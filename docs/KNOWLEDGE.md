@@ -77,7 +77,8 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
 
 - Standing orders walk at the **end** of the owner's turn (27 November 2026; before, at its start). A
   `GoTo` that finds no moves left is accepted and walks later: code that then frees whatever carried
-  the unit (a ship) has to check that the unit has left the square (`pickup.rs`, `advance`).
+  the unit (a ship) has to check that the unit has left the square (`unit/voyage_walk.rs`,
+  `advance_voyage`; the sea scout's landing still does not: task 863).
 
 ## A gathering force changes what a test sees (task 837)
 
@@ -88,6 +89,13 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
   the test target changes more than the square.
 - **The speed guard's game is not the same game after an AI change.** The snapshots are fixed, but the AI plays other
   turns from them (more battles, more marches), so compare the profile by function, not only the ms a turn.
+
+## An order given inside a command (task 830)
+
+- The movement helper gives its orders from within `Command::CheckTasks`, so the player never sends
+  them and sees only their events. Give them through `World::helper_order` (`unit/task_walk.rs`): a
+  refused or stopped one is then told as `Event::HelperOrderFailed` with the order. Without that the
+  refused-order log cannot name it, and a walk a full square stopped is not sent again.
 
 ## A new command (task 830)
 

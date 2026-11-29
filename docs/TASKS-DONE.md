@@ -684,6 +684,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 824 | AI | (done) Decide whether to raze a captured city by whether the wizard wants to keep it, without a random roll |
 | 825 | Options | (done) Setting: console cheats off, so that a game started with it can never unlock them |
 | 828 | Core / AI | Army ledger: a roster of each player's units, used heavily by the AI's unit management (done) |
+| 830 | Core / AI | The computer player's unit tasks are kept in its army ledger and core does their movement (done) |
 | 831 | AI | A settings file for the strategic AI's levers (`ai_strategy.ron`) (done) |
 | 832 | AI | (done) A settings file for the battle AI's levers (`ai_battle.ron`), with no change of behaviour |
 | 835 | AI | Move the tuning numbers written inside the strategic AI's functions into `ai_strategy.ron` (done) |
@@ -763,6 +764,44 @@ the drawing changes. *Needs:* nothing.
 Needs: the data (20 spells for each of the 14 races), a `Magic`-like record for a neutral player in the core (known spells, reserve; saved with the game), the learning step in the growth code, the casting strength rule, the battle and overland AI hooks, the client showing what a neutral city knows when the player has the knowledge (the enemy city screen), help text, and tests with fixed seeds. Do the balance with soak runs, since a city with spells changes every siege.
 
 **825. (done) Console cheats off.** Asked for by the user, 26 November 2026. A game setting, chosen when the game is made and saved with it: with it, the console's cheat mode (`mode override`, `docs/console.md`) cannot be switched on in that game, then or after a load, and the player is told why. Today any game can switch it on, and the game is then marked in its override log. Check what else changes a game the same way (the debug screens call the same override mutators) and close it too. A switch on the setup screen with its text keys, `docs/game-settings.md`, and tests under both values. *Needs:* nothing. Decided by the user, 29 November 2026: the setting only has to stop the cheat mode from being switched on, so the client's screenshot flags that call the override mutators stay open.
+
+**830. The computer player's unit tasks in the army ledger (done).** Asked for by the user, 27 November 2026, first as unit orders for players that use the computer player's unit automation. An order or task uses only what its owner knows and does only what the player could do by commands (`docs/design.md` section 8; path finding by the player's knowledge is task 649), and never changes diplomacy by itself.
+
+**Built (player orders):** the army ledger holds the orders (`unit/ledger.rs`), core walks them at the end of the turn, and the client's Order button offers Go to, Patrol, scout, meld, settle, build a road, escort, reinforce and Cancel orders (`docs/game-flow.md` 3.2). The computer player orders its own units itself: of these it uses only Go to and road building.
+
+**Built (stage 1, 27 and 28 November 2026):** the computer player's unit tasks, the musters and the squares of its gathering forces are in its army ledger (`unit/task.rs`). It has no copy of them: it reads the ledger and changes it with a command for each change (`Command::Task`), and the ledger records which ship carries which unit, a sea scout's party included. The turns a role and a plan began stay in the ledger; the game hands the world the current round. The base roles of all units go into the ledger in one command, and only those that changed; core runs none of its after-command checks for a task command. The unused copy of its unit handling is gone.
+
+**Built (stage 2, 28 November 2026):** the movement helper in core (`unit/task_walk.rs`, `unit/travel.rs`): `Command::WalkTasks` walks units to where their tasks send them, through towers and gates too, and `Command::CheckTasks` gives back the missions without a target and sends on the units that lost their walk. The computer player records each task and then calls the helper (`ai-unit-registry.md`, "Orders"). New: the role `Rest`, and a task's objective beside its square (`Raid`, `March`, `Perimeter`). It still moves its ships itself.
+
+**Built (stage 3, 29 November 2026):** the ship handling is in core. The helper looks the passengers over, walks them to their boarding square, carries out the voyages (`unit/voyage_walk.rs`) and sails and parks the bridge ships (`unit/bridge_walk.rs`), as the `Check::Passengers`, `Check::Boarding`, `Check::Voyages` and `Check::Bridges` of `Command::CheckTasks`; the voyages and the choice of the boarding square are read in `unit/voyage.rs`. An order of the helper's that the game refuses or stops is told as `Event::HelperOrderFailed`. Found on the way and fixed: a ship sailed off with units that had no moves left to step ashore. What the computer player still orders itself is listed in `ai-unit-registry.md` "Orders".
+
+**The design** (the user, 27 November 2026; it covers the war tasks too):
+- The computer player registers its unit tasks, all of them, the war tasks and their target squares included, in the army ledger its player owns, and no longer orders each unit by itself. The tasks themselves are unchanged.
+- It uses the ledger itself: it reads and changes the tasks there, with no copy of its own.
+- Of target squares the ledger records only those of each unit's own job. Plans such as the campaign's target, the plan of a landing and the square of a plane crossing stay with the computer player.
+- The ledger records the transport assignments: which unit is to be carried by which ship.
+- It calls a helper in core that does the movement part of the tasks: the helper checks that the targets are legal, ends the orders that have no target any more, moves the units that can move, and loads units on ships or lands them ashore. It may return a unit with an invalid order to "awaiting orders"; it changes nothing else about a task, and it calls no attack.
+- The computer player calls the helper twice in its turn: at the start, and again after its jobs have given out tasks, so that a new task still moves its unit in the same turn.
+- Decisions stay with the computer player (targets, rally points, which ship takes whom, spells, war), as does what a unit does on arrival (meld, found a city, start a road).
+- The helper's logic is what the computer player does by itself today, moved as it is.
+- The players' own orders are left as they are (task 838).
+
+Decided for stage 2 (the user, 28 November 2026):
+- Every walk comes from a recorded task, written before the units set out; a task whose walk has no way is given back. The computer player calls the helper for each job's units at once, in place of twice a turn, so the order of the walks stays.
+- `Reinforce` names the city to reinforce.
+- `Raid`, `March` and `Perimeter`: the task's square is the staging square beside what is attacked, and a second field names the objective. Collecting a force away from the fighting is `Muster`. Soldiers of a campaign that stand beside the target already are `March` at once.
+- Wounded units get a task of their own, `Rest`, with the choice made: go to a healer (the unit is named, and the walk follows it), to a city, out of the enemy's range, or stay. With an enemy near they go to a healer or a city only when that is farther from the enemy, else out of range; with none near, healer first, then city, then stay. The task ends when the unit has mended.
+- An enemy is near within 3 squares, both for resting units and for the settlers and spirits that walk without an escort (both are settings of `ai_strategy.ron`).
+
+Decided for stage 3 (the user, 29 November 2026):
+- Core gets the ship handling, moved as it is: reading the voyages, checking the passengers, walking them to the boarding square, the steps of a voyage, and the bridge ship's sailing and parking. Any player can send these commands.
+- Core also chooses the boarding square: from the units, the destination, the ships offered (it picks one of them) and the search settings. The computer player still decides who travels together and which ships are free.
+- The computer player keeps the grouping, the calling off of a scouting ship, the taking over of a ship that already carries waiting units, the landing plans, ports, ship building and war, which strait gets a bridge and for how long, and the sea scout's landing party.
+- For the human player this stage builds the core commands only; the rest is task 838.
+
+Built in stages with a stop after each: (1, built) the task records move into the ledger, through commands, so that replays hold, older saves load, and the unused copy goes; (2, built) the helper checks the targets and walks, through towers and gates too; (3, built) the ships.
+
+Docs: `docs/ecs-structure.md`, `docs/ai-design.md`, `docs/ai-unit-registry.md`, `docs/turn-structure.md`. *Needs:* nothing.
 
 **831. (done) A settings file for the strategic AI.** Asked for by the user, 27 November 2026: the strategic AI and the battle AI each have all their levers in one file, and this comes before the strike-force work (`docs/ai-strike-force.md`). Today `f4x-def/content/ai_sites.ron` holds the weights for city sites and everything else is in the code: roughly 150 numeric constants, and about 130 tuning numbers read through `knob` (a default in the code that the environment variable `AIS_<NAME>` overrides). Not every constant is a lever: a number that tunes what the AI does moves, a fact of the code (a table of neighbour squares) and a rule of the game stay.
 - A new `f4x-def/content/ai_strategy.ron`, read like the other content (its struct in `f4x-def/src/rules`, the hash record updated with `scripts/ron_hashes.py`), grouped by subject, each value with a comment that says what it steers. The file holds every value; the code has no second default.

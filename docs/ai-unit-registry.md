@@ -71,11 +71,11 @@ Listed in priority order (the lower number wins a claim, section 4). The roles w
 |---|---|---|---|
 | `Rest` | a wounded soldier mending, with what it does decided: it goes to a healer (`with` = the healer, followed wherever it stands), to a city or out of the enemy's range (`to`), or stays (`to` = its square) | soldiers | `recover.rs` |
 | `Settle` | a settler walking to a site to found a city (`to` = the site) | settlers | `expand.rs` |
-| `TransportReady` | a ship whose planned passengers (tied to it) fill it, with its target, until it sails (`to` = the sea square of a landing, the sea square of a rescue) | ships | `naval.rs`, `pickup.rs` |
-| `Transporting` | a ship that has sailed with its load, on its way to its target (a landing to its sea square, rescued soldiers to a port) | ships | `naval.rs`, `pickup.rs` |
+| `TransportReady` | a ship whose planned passengers (tied to it) fill it, with its target, until it sails (`to` = the sea square of a landing, the sea square of a rescue) | ships | `pickup.rs` |
+| `Transporting` | a ship that has sailed with its load, on its way to its target (a landing to its sea square, rescued soldiers to a port) | ships | `unit/voyage_walk.rs` (core) |
 | `SeaParty` | the fighters a sea scout carries to put ashore | soldiers | `scout.rs` |
 | `PlanarScout` | the scout walking to an open tower to change plane (`to` = the tower) | one unit | `scout.rs` |
-| `TransportSpace` | a ship with a target whose planned passengers (tied to it) are fewer than it holds: on its way to the port to load a landing (`to` = the port), holding part of a load, or on its way to the sea square where stranded soldiers wait (`to` = the square) | ships | `naval.rs`, `pickup.rs` |
+| `TransportSpace` | a ship with a target whose planned passengers (tied to it) are fewer than it holds: on its way to the port to load a landing (`to` = the port), holding part of a load, or on its way to the sea square where stranded soldiers wait (`to` = the square) | ships | `pickup.rs` |
 | `Perimeter` | a soldier dealing with the enemy in the zone of a city (`to` = the square it attacks from, `objective` = the enemy's square) | soldiers | `perimeter.rs` |
 | `Reinforce` | a soldier on its way to an under-defended own city, or kept in a threatened one (`to` = the city it reinforces; released on arrival unless the city is threatened) | soldiers | `reinforce.rs` |
 | `Raid` | out on a tower, node or encounter site (`to` = the square beside it, `objective` = the site) | soldiers | `raid.rs`, `naval.rs` |

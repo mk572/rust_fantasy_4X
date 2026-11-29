@@ -144,7 +144,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 826 | Low | Combat / Options | Optional setting: broken city walls stay broken until repaired from the build menu |
 | 827 | Low | Core / Options | Optional setting: refugees of a razed city move to cities of their race or settle nearby |
 | 829 | Medium | Core / AI / Lairs | The monster player: played like any computer player, its lair monsters lasting units, and cities it can conquer |
-| 830 | Medium | Core / AI | The computer player's unit tasks are kept in its army ledger and core does their movement |
 | 833 | Medium | Core / Def | Check the rules outside the battle for numbers that stand in the code, and move them into the content |
 | 834 | Low | Housekeeping | Decide what becomes of the old branch `claude/content-packs-units-buildings` |
 | 838 | Low | Core / Client | The players' own unit orders move onto the movement helper of task 830 |
@@ -165,6 +164,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 860 | Low | Learn | Repair the learning tool (`tools/f4x-learn`): it does not compile against the current game |
 | 861 | Medium | AI | Soak and tune the diplomacy numbers (`diplomacy_b` levers) |
 | 862 | Low | AI | Aim land spells only at the squares a city works |
+| 863 | Low | AI | A sea scout's landing party is not released before it has left the ship |
 
 ## Descriptions
 
@@ -903,42 +903,6 @@ Rampage and ruin work as they do today (`rampage_city`), what becomes of the att
 
 Docs: `docs/lairs.md`, `docs/ecs-structure.md`, `docs/design.md` section 8 (the monster player's own rules are exceptions to "no special rules for neutral units"), `docs/game-settings.md`, `docs/turn-structure.md`, `docs/ai-design.md`. *Needs:* nothing.
 
-**830. The computer player's unit tasks in the army ledger.** Asked for by the user, 27 November 2026, first as unit orders for players that use the computer player's unit automation. An order or task uses only what its owner knows and does only what the player could do by commands (`docs/design.md` section 8; path finding by the player's knowledge is task 649), and never changes diplomacy by itself.
-
-**Built (player orders):** the army ledger holds the orders (`unit/ledger.rs`), core walks them at the end of the turn, and the client's Order button offers Go to, Patrol, scout, meld, settle, build a road, escort, reinforce and Cancel orders (`docs/game-flow.md` 3.2). The computer player orders its own units itself: of these it uses only Go to and road building.
-
-**Built (stage 1, 27 and 28 November 2026):** the computer player's unit tasks, the musters and the squares of its gathering forces are in its army ledger (`unit/task.rs`). It has no copy of them: it reads the ledger and changes it with a command for each change (`Command::Task`), and the ledger records which ship carries which unit, a sea scout's party included. The turns a role and a plan began stay in the ledger; the game hands the world the current round. The base roles of all units go into the ledger in one command, and only those that changed; core runs none of its after-command checks for a task command. The unused copy of its unit handling is gone.
-
-**Built (stage 2, 28 November 2026):** the movement helper in core (`unit/task_walk.rs`, `unit/travel.rs`): `Command::WalkTasks` walks units to where their tasks send them, through towers and gates too, and `Command::CheckTasks` gives back the missions without a target and sends on the units that lost their walk. The computer player records each task and then calls the helper (`ai-unit-registry.md`, "Orders"). New: the role `Rest`, and a task's objective beside its square (`Raid`, `March`, `Perimeter`). It still moves its ships itself.
-
-**To be built** (the user's design, 27 November 2026; it covers the war tasks too):
-- The computer player registers its unit tasks, all of them, the war tasks and their target squares included, in the army ledger its player owns, and no longer orders each unit by itself. The tasks themselves are unchanged.
-- It uses the ledger itself: it reads and changes the tasks there, with no copy of its own.
-- Of target squares the ledger records only those of each unit's own job. Plans such as the campaign's target, the plan of a landing and the square of a plane crossing stay with the computer player.
-- The ledger records the transport assignments: which unit is to be carried by which ship.
-- It calls a helper in core that does the movement part of the tasks: the helper checks that the targets are legal, ends the orders that have no target any more, moves the units that can move, and loads units on ships or lands them ashore. It may return a unit with an invalid order to "awaiting orders"; it changes nothing else about a task, and it calls no attack.
-- The computer player calls the helper twice in its turn: at the start, and again after its jobs have given out tasks, so that a new task still moves its unit in the same turn.
-- Decisions stay with the computer player (targets, rally points, which ship takes whom, spells, war), as does what a unit does on arrival (meld, found a city, start a road).
-- The helper's logic is what the computer player does by itself today, moved as it is.
-- The players' own orders are left as they are (task 838).
-
-Decided for stage 2 (the user, 28 November 2026):
-- Every walk comes from a recorded task, written before the units set out; a task whose walk has no way is given back. The computer player calls the helper for each job's units at once, in place of twice a turn, so the order of the walks stays.
-- `Reinforce` names the city to reinforce.
-- `Raid`, `March` and `Perimeter`: the task's square is the staging square beside what is attacked, and a second field names the objective. Collecting a force away from the fighting is `Muster`. Soldiers of a campaign that stand beside the target already are `March` at once.
-- Wounded units get a task of their own, `Rest`, with the choice made: go to a healer (the unit is named, and the walk follows it), to a city, out of the enemy's range, or stay. With an enemy near they go to a healer or a city only when that is farther from the enemy, else out of range; with none near, healer first, then city, then stay. The task ends when the unit has mended.
-- An enemy is near within 3 squares, both for resting units and for the settlers and spirits that walk without an escort (both are settings of `ai_strategy.ron`).
-
-Decided for stage 3 (the user, 29 November 2026):
-- Core gets the ship handling, moved as it is: reading the voyages, checking the passengers, walking them to the boarding square, the steps of a voyage, and the bridge ship's sailing and parking. Any player can send these commands.
-- Core also chooses the boarding square: from the units, the destination, the ships offered (it picks one of them) and the search settings. The computer player still decides who travels together and which ships are free.
-- The computer player keeps the grouping, the calling off of a scouting ship, the taking over of a ship that already carries waiting units, the landing plans, ports, ship building and war, which strait gets a bridge and for how long, and the sea scout's landing party.
-- For the human player this stage builds the core commands only; the rest is task 838.
-
-Built in stages with a stop after each: (1, built) the task records move into the ledger, through commands, so that replays hold, older saves load, and the unused copy goes; (2, built) the helper checks the targets and walks, through towers and gates too; (3) the ships.
-
-Docs: `docs/ecs-structure.md`, `docs/ai-design.md`, `docs/ai-unit-registry.md`, `docs/turn-structure.md`. *Needs:* nothing.
-
 **833. Rule numbers outside the battle.** Asked for by the user, 27 November 2026. The rule numbers of the battle are in the content; the rest of the game was not checked for them. Look through `f4x-core`, `f4x-master`, `f4x-newgame` and `f4x-def` for numbers of game rules that stand in the code, numbers written inside functions as well as named constants (`docs/archive/constants-review.md` listed the `const` and `static` items only).
 - A rule number moves into the content (the row it belongs to, or `rules.ron`), where the engine and the AI read the same entry; a copy of it in the AI goes.
 - No change of value: the pinned scripted plays move only in the content fingerprint of their files. Tests read the values from the content.
@@ -998,3 +962,5 @@ Docs: `docs/ecs-structure.md`, `docs/ai-design.md`, `docs/ai-unit-registry.md`, 
 - Search only the city's area (`f4x_core::city::economy::area_offsets`), nearest squares first: for a curse on an enemy city (Corruption) and, as the user decided on 29 November 2026, for the volcano on own land too.
 - The same holds for every land spell that helps the caster's own city. Change Terrain is in the game, but the AI does not cast it yet (`LEFT_ALONE` in `wizardry.rs`: no model of what a changed square is worth; the same for Transmute). Whoever teaches the AI these spells aims them with the same search.
 *Needs:* nothing.
+
+**863. A sea scout's landing party stays booked until it is ashore.** Noticed on 29 November 2026 while task 830 was built, and shown with a temporary test. `put_ashore` (`f4x-ai/src/scout.rs`) sends the rider to land and, as soon as the walk is accepted, takes the role `SeaParty` from it and makes it a scout. A rider with no moves left is still aboard then: its walk is only a standing order, the ship sails on at the owner's next turn and carries it off, and the rider is left on the ship with no walk and no role. Release the rider only when it has left the ship's square, and keep the ship there until then (the same fault was fixed for the voyages: `unit/voyage_walk.rs`, `advance_voyage`). Test on the shipped rules with a rider that has just gone aboard. *Needs:* nothing.
