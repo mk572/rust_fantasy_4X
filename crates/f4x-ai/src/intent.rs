@@ -13,6 +13,7 @@
 //! Tests: at the end of this file, on the shipped rules.
 
 use crate::lever::Levered;
+use f4x_core::city::economy::area_offsets;
 use f4x_core::city::gate::{ASTRAL_GATE, EARTH_GATE, GATE};
 use f4x_core::diplomacy::Treaty;
 use f4x_core::map::Position;
@@ -202,23 +203,20 @@ pub(crate) fn strike_square(view: &PlayerView, spell: SpellId) -> Option<Target>
     best.map(|(_, square)| Target::Tile(square))
 }
 
-/// The squares of the two rings round a city, nearest first, in a fixed order.
-fn rings(view: &PlayerView, city: Position) -> Vec<Position> {
-    let mut out = Vec::new();
-    for radius in 1..=2i32 {
-        for dy in -radius..=radius {
-            for dx in -radius..=radius {
-                if dx.abs().max(dy.abs()) == radius {
-                    out.extend(view.shift(city, dx, dy));
-                }
-            }
-        }
-    }
-    out
+/// The squares a city works (`area_offsets`), nearest first, in a fixed order. The city's own
+/// square is left out: a volcano there would collapse its buildings.
+fn worked_land(view: &PlayerView, city: Position) -> Vec<Position> {
+    let mut offsets: Vec<(i32, i32)> = area_offsets().filter(|&o| o != (0, 0)).collect();
+    // A stable sort: the squares of one distance stay row by row.
+    offsets.sort_by_key(|&(dx, dy)| dx.abs().max(dy.abs()));
+    offsets
+        .into_iter()
+        .filter_map(|(dx, dy)| view.shift(city, dx, dy))
+        .collect()
 }
 
-/// A square of the land of the most populous city of a wizard at war that the spell can be aimed
-/// at, or the magic node such a wizard holds.
+/// A square worked by the most populous city of a wizard at war that the spell can be aimed at,
+/// or the magic node such a wizard holds.
 pub(crate) fn land_curse_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let def = view.spell(spell);
     if TerrainEffect::WarpNode.is_in(def) {
@@ -241,21 +239,20 @@ pub(crate) fn land_curse_target(view: &PlayerView, spell: SpellId) -> Option<Tar
         .collect();
     cities.sort_by_key(|&(n, c, _)| (std::cmp::Reverse(n), view.serial_of(c)));
     cities.into_iter().find_map(|(_, _, city)| {
-        rings(view, city)
+        worked_land(view, city)
             .into_iter()
             .map(Target::Tile)
             .find(|&t| view.can_aim(spell, Some(t)))
     })
 }
 
-/// A free square of the wizard's own land, next to one of its cities, for a volcano; the
-/// fortress city first.
+/// A free square that one of the wizard's cities works, for a volcano; the fortress city first.
 pub(crate) fn land_boost_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let fortress = view.fortress();
     let mut cities = view.my_cities();
     cities.sort_by_key(|&(c, p)| (Some(p) != fortress, view.serial_of(c)));
     cities.into_iter().find_map(|(_, city)| {
-        rings(view, city)
+        worked_land(view, city)
             .into_iter()
             .map(Target::Tile)
             .find(|&t| view.can_aim(spell, Some(t)))
@@ -268,7 +265,9 @@ mod tests {
     use crate::testworld::{
         at, game, game_rival_across, shipped, spawn, COAST_CITY, ENEMY_CITY, P0, P1,
     };
+    use f4x_core::city::economy::works;
     use f4x_core::diplomacy::DiplomacyCommand;
+    use f4x_core::map::{Grid, Plane};
     use f4x_core::world::{Command, World};
     use f4x_master::Game;
 
@@ -437,8 +436,24 @@ mod tests {
         Ok(())
     }
 
+    /// Changes every square the city on `city` works, its own left out; the corners of the
+    /// square round it stay as they are.
+    fn change_worked_land(
+        w: &mut Game,
+        city: Position,
+        change: impl Fn(&mut Grid, u32, u32),
+    ) -> TestResult {
+        let squares = worked_land(&PlayerView::new(w, P0), city);
+        let mut map = w.map().ok_or("the game has a map")?.clone();
+        for square in squares {
+            change(map.plane_mut(square.plane), square.x, square.y);
+        }
+        w.set_map(map);
+        Ok(())
+    }
+
     #[test]
-    fn corruption_goes_to_the_land_beside_an_enemy_city_at_war() -> TestResult {
+    fn corruption_goes_to_a_square_an_enemy_city_at_war_works() -> TestResult {
         let mut w = game_rival_across(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
         w.reveal_map(P0);
@@ -453,27 +468,43 @@ mod tests {
         else {
             return Err("no square for Corruption".into());
         };
-        let enemy = f4x_core::map::Position {
-            plane: f4x_core::map::Plane::Myrror,
+        let enemy = Position {
+            plane: Plane::Myrror,
             ..at(ENEMY_CITY.0, ENEMY_CITY.1)
         };
-        assert_eq!(square.plane, enemy.plane);
-        assert!(
-            square != enemy && square.x.abs_diff(enemy.x) <= 2 && square.y.abs_diff(enemy.y) <= 2
+        let width = w.map().ok_or("the game has a map")?.width();
+        assert!(square != enemy && works(width, enemy, square));
+        change_worked_land(&mut w, enemy, |grid, x, y| grid.set_corrupted(x, y, true))?;
+        assert_eq!(
+            land_curse_target(&PlayerView::new(&w, P0), corruption),
+            None,
+            "the corners are not the city's land"
         );
         Ok(())
     }
 
     #[test]
-    fn a_volcano_goes_to_a_free_square_beside_an_own_city() -> TestResult {
-        let w = game(COAST_CITY, 8 /* high_men */);
-        let Some(Target::Tile(square)) =
-            land_boost_target(&PlayerView::new(&w, P0), spell(98 /* raise_volcano */)?)
+    fn a_volcano_goes_to_a_free_square_an_own_city_works() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let volcano = spell(98 /* raise_volcano */)?;
+        let Some(Target::Tile(square)) = land_boost_target(&PlayerView::new(&w, P0), volcano)
         else {
             return Err("no square for a volcano".into());
         };
         let city = at(COAST_CITY.0, COAST_CITY.1);
-        assert!(square != city && square.x.abs_diff(city.x) <= 2 && square.y.abs_diff(city.y) <= 2);
+        let width = w.map().ok_or("the game has a map")?.width();
+        assert!(square != city && works(width, city, square));
+        let mountains = w
+            .content()
+            .terrains
+            .id_numbered(6 /* mountains */)
+            .ok_or("mountains are shipped")?;
+        change_worked_land(&mut w, city, |grid, x, y| grid.set(x, y, mountains))?;
+        assert_eq!(
+            land_boost_target(&PlayerView::new(&w, P0), volcano),
+            None,
+            "the corners are not the city's land"
+        );
         Ok(())
     }
 }

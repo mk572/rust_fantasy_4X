@@ -415,8 +415,10 @@ the realms of a wizard at war (Nature's Wrath, Life Force, Evil Omens, unless it
 own books), and never (Planar Seal); Great Unsummoning waits while the wizard has creatures of its
 own. A match over the enum has no catch-all, so a new effect gets a use before the code builds.
 New kinds: a storm or the Black Wind on the strongest enemy stack by a city of the wizard (at least
-half the garrison), Corruption beside the biggest enemy city and Warp Node on its node, a volcano
-by an own city, and an Astral Gate in the city the army crosses from. A wall goes to the city with
+half the garrison), Corruption on the land the biggest enemy city works and Warp Node on its node,
+a volcano on the land an own city works (both nearest the city first, never on its own square or a
+corner outside its area; a further land spell that touches a city uses the same search,
+`worked_land` in `intent.rs`), and an Astral Gate in the city the army crosses from. A wall goes to the city with
 an enemy stack by it first. The spells still left alone are listed with the reason in `LEFT_ALONE`
 (`wizardry.rs`), and a test keeps the list true. Trades: a fighter over `garrison_wanted` (one
 to spare) is for sale at peace. What needs a soak is task 641.
