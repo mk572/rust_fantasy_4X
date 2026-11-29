@@ -279,7 +279,7 @@ the human who is at war with another wizard the human is not at war with asks th
 At the start of a player's turn the core counts, for every partner of a wizard pact, whether it has units within
 `diplomacy.trespass_distance` squares (`rules.ron`) of one of the player's cities, in sight of the player
 (`diplomacy/trespass.rs`). Allies move through each other's land without warnings, so that they can fight together;
-the setting `allied_trespass_penalty` ("Diplomatic penalty for trespassing while allied", off in every rule set, on is
+the setting `allied_trespass_penalty` ("Diplomatic penalty for trespassing while allied", off in every shipped set, on is
 the original's rule) counts them too. Settlers and units that can build (engineers) do not count. Each such turn in a row raises
 `DiplomacyEvent::Trespassing { owner, intruder, warning }`; a turn without them starts the count again, as does any
 change of the treaty. At warning `diplomacy.trespass_warnings` the owner has a choice (`World::trespass_choices`):

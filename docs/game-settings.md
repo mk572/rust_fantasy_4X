@@ -112,7 +112,7 @@ Draft of the fields (names are proposals; ranges are enforced by `GameSettings::
 | wizards | `starting_gold` | `Split`, 0..=2000 | 75 / 150 | `Player::new` (`gold: 100`) |
 | wizards | `starting_mana` | `Split`, 0..=2000 | 0 / 0 | `Player::new` (`mana: 0`) |
 | starting_units | `settler`, `magic_spirit`, `trireme` | bool each | off | built (tasks 581 to 583): `f4x-newgame/src/setup.rs::start_player`, `launch_start_ship` (4.2) |
-| – | `console_cheats` | bool | on (every level and rule set) | built (task 825), a field of `GameSettings` itself: **no difficulty level and no rule set changes it** and it never makes a level "custom". Custom screen row `custom.console_cheats`; the console's `settings` shows it. Off: `mode override` is refused with the reason, and a console already in that mode leaves it when it gets such a game (`f4x-console` `Session::sync`: `docs/console.md`, "Override commands"). It closes the console's cheat mode only: the client's screenshot flags (`--offer`, `--event`, `--battle-field`) still change a game |
+| – | `console_cheats` | bool | on (every level and rule set) | built (task 825), a field of `GameSettings` itself: **no difficulty level and no shipped set changes it** and it never makes a level "custom". Custom screen row `custom.console_cheats` (Version tab); the console's `settings` shows it. Off: `mode override` is refused with the reason, and a console already in that mode leaves it when it gets such a game (`f4x-console` `Session::sync`: `docs/console.md`, "Override commands"). It closes the console's cheat mode only: the client's screenshot flags (`--offer`, `--event`, `--battle-field`) still change a game |
 | ai | `randomise_wizards` and the AI wizard rules | see 4.8 | original | `f4x-newgame/src/setup.rs` |
 | ai | `growth_percent` | 100..=800 | 150 | not built (original table) |
 | ai | `outpost_growth_percent` | 100..=800 | 150 | not built |
@@ -139,7 +139,7 @@ Draft of the fields (names are proposals; ranges are enforced by `GameSettings::
 | world | `neutral_city_size_bonus` | -2..=6 | from preset | `f4x-newgame/src/neutral.rs`, `city/neutral.rs`: `(d + 1) / 3` terms |
 | world | `raider_percent` | 0..=300 | from preset | `threat/raider.rs` (task 376): the party is `troops * raider_percent / 100`, `troops * d / 6` in the original |
 | rules | `max_tile` | `usize`, `max_battle_side`..=50 (`MAX_TILE_LIMIT`, half the sanity limit) | 9 in v1.31 (the original's), 20 in v1.6 and the MK mod (`DEFAULT_MAX_TILE`) | units that may walk onto one square (`World::max_tile()`, `World::tile_limit(at)`: twice as much on a tower). Units put on a square (hired, summoned, built, freed, raised, recalled) are never refused for it; `TILE_SANITY_LIMIT` (100) is the one hard ceiling (`unit/sanity.rs`, `divergences.md`). A prisoner freed from a lair stands on the lair's square in the winner's service. |
-| rules | `max_battle_side` | `usize`, 1..=9 | 9 in every rule set | units one side fights with in a battle (`World::max_battle_side()`, `Battle::max_side`): the strongest of a larger stack fight, the rest are a reserve; summoning stops at it; the AI's parties, garrison sizes of neutral cities and lair guards follow it. `unit::MAX_STACK` is only its ceiling and default. On the Custom screen |
+| rules | `max_battle_side` | `usize`, 1..=9 | 9 in every shipped set | units one side fights with in a battle (`World::max_battle_side()`, `Battle::max_side`): the strongest of a larger stack fight, the rest are a reserve; summoning stops at it; the AI's parties, garrison sizes of neutral cities and lair guards follow it. `unit::MAX_STACK` is only its ceiling and default. On the Custom screen |
 | rules | `max_city_size` | 5..=40 | 25 | built (18 November 2026): `RuleSettings`, read by `Economy::max_city_size` and `World` growth; no longer in `rules.ron`; a cap above 25 still wants the check of task 590's text (art, growth tables, balance) |
 | rules | `min_city_distance` | 1..=8 | 4 | built (18 November 2026): `RuleSettings`, read by `can_found_city`, the neutral-city generator, the surveyor and the AI's site search (`city_site.rs`); no longer in `rules.ron` |
 | rules | `safe_flee` | `Split<bool>` | Intro, Easy: on | `battle/world.rs::overland_aftermath` (4.7) |
@@ -152,13 +152,13 @@ Draft of the fields (names are proposals; ranges are enforced by `GameSettings::
 | rules | `miners_guild_half_ore` | bool | off (on in v1.6) | `city/economy.rs` `square_economy`: off (the original), a Miner's Guild doubles the unit-cost saving of iron ore and coal (5 to 10 percent, 10 to 20); on (patch 1.50, note 251), it adds half (5 to 7, 10 to 15), as it does to the gold and mana of the other minerals. The ore's saving doubles for a dwarf city first, then the guild's factor applies. |
 | rules | `spell_binding_always_succeeds` | bool | off (on in v1.6) | `spell/dispel.rs` `attack_global`: off (the original), Spell Binding is a dispel roll of twenty times the spell's cost (20,000) against the enchantment's difficulty, so it almost always takes the enchantment but can fail; on (patch 1.50, note 269), it never fails |
 | rules | `lair_full_heal` | bool | on (v1.31 and v1.6) | `feature/lair.rs` `enter_site`, `finish_site_battle`, `keep_lair_wounds`, `heal_lairs` (turn.rs, on the monsters' turn): on (the original, `Lair_Make_Guardians`), every assault meets the lair's full guard, made anew for the fight. Off, the guards that die in an assault that does not clear the site stay dead, the living keep the hit points they lost (`Lair::hurt`, one number a guard), come back wounded into the next fight and mend a tenth of their hit points each turn (at least one), as a garrison does, so that an assault in waves wears a lair down. Custom screen `custom.lair_full_heal` |
-| rules | `cavalry_halberdier_abilities` | bool | off (every rule set) | `world/setting.rs` `apply_content_settings` (called when a game is made or loaded): on, every unit of `targets.cavalry_units` (`rules.ron`) gets First Strike (23) and every unit of `targets.halberdier_units` gets Negate First Strike (48) added to its abilities in the game's own copy of the content, so battle, the unit screens and the AI's ratings all read it. Off: the shipped rows (the orc cavalry lacks First Strike; the beastmen, draconian, dwarven, high elf, Klackon and orc halberdiers lack Negate First Strike). The setting only adds; it never takes an ability away. Label "Cavalry have First Strike and halberdiers Negate First Strike (all races)"; see `docs/divergences.md` section 50. |
-| rules | `multiple_summoning_circles` | bool | off (every rule set) | `wizard/fortress.rs` (`put_circle`, `move_fortress_to`), `spell/cast.rs` (`spell_needs_target`, `check_target`), `spell/hero.rs`: on, the Summoning Circle spell and Move Fortress (when a circle stood in the old fortress city) add a circle and keep the old ones (a captured or destroyed city loses only its own), and a wizard with more than one circle gives the city (`Target::City`) when casting a summoning spell, every creation at a circle: a creature or hero summon (`Target::City`), Resurrection (`Target::HeroAt`), a hero or mercenaries hired from an offer (`Command::AcceptOffer.at`, refused with `OfferError::Circle` when not given); Word of Recall (`Target::UnitAt`, in battle `SpellAim::UnitTo`, which Recall Hero uses too; the circle where the fight is is not offered) sends the unit to the circle named. The text console: `accept` and `resurrect` take `at=x,y`, `bcast` takes `unit:N@x,y`, a `cast` target `unit:N@x,y`; the cheat `hire <hero> [player] [x,y[,plane]]` takes any square of the map. The AI picks the circle with the most enemy stacks near it (`f4x-ai` `wizardry.rs` `summon_circle`). Off: one circle, replaced by the next. |
+| rules | `cavalry_halberdier_abilities` | bool | off (every shipped set) | `world/setting.rs` `apply_content_settings` (called when a game is made or loaded): on, every unit of `targets.cavalry_units` (`rules.ron`) gets First Strike (23) and every unit of `targets.halberdier_units` gets Negate First Strike (48) added to its abilities in the game's own copy of the content, so battle, the unit screens and the AI's ratings all read it. Off: the shipped rows (the orc cavalry lacks First Strike; the beastmen, draconian, dwarven, high elf, Klackon and orc halberdiers lack Negate First Strike). The setting only adds; it never takes an ability away. Label "Cavalry have First Strike and halberdiers Negate First Strike (all races)"; see `docs/divergences.md` section 50. |
+| rules | `multiple_summoning_circles` | bool | off (every shipped set) | `wizard/fortress.rs` (`put_circle`, `move_fortress_to`), `spell/cast.rs` (`spell_needs_target`, `check_target`), `spell/hero.rs`: on, the Summoning Circle spell and Move Fortress (when a circle stood in the old fortress city) add a circle and keep the old ones (a captured or destroyed city loses only its own), and a wizard with more than one circle gives the city (`Target::City`) when casting a summoning spell, every creation at a circle: a creature or hero summon (`Target::City`), Resurrection (`Target::HeroAt`), a hero or mercenaries hired from an offer (`Command::AcceptOffer.at`, refused with `OfferError::Circle` when not given); Word of Recall (`Target::UnitAt`, in battle `SpellAim::UnitTo`, which Recall Hero uses too; the circle where the fight is is not offered) sends the unit to the circle named. The text console: `accept` and `resurrect` take `at=x,y`, `bcast` takes `unit:N@x,y`, a `cast` target `unit:N@x,y`; the cheat `hire <hero> [player] [x,y[,plane]]` takes any square of the map. The AI picks the circle with the most enemy stacks near it (`f4x-ai` `wizardry.rs` `summon_circle`). Off: one circle, replaced by the next. |
 | rules | `farmer_food`, `worker_production` | `HalfInt`, 0 to 10 | 2 each | `Economy::farmer_food` and `worker_production` (`city/economy.rs`): the base food of a farmer and production of a worker, for a city of a race that names no value of its own in `races.ron` (`farmer_food`, `worker_production` are `Option`; halfling farmers 3, dwarf and klackon workers 3) and for a city with no race. |
 | rules | `roads_at_start` | bool | on (v1.31 and v1.6) | `f4x-core/src/map/start_road.rs` `lay_start_roads`, called by `f4x-newgame/src/setup.rs` once for each plane after the neutral cities: on (the original, `Generate_Roads`), two neutral cities on one landmass at a range of 10 or less (the longer side plus half the shorter, the short way round the wrap) are joined by a straight line of roads plotted as `Path_Wrap` does, unless a square of it before the last is ocean; the roads between cities on Myrror are enchanted; every city stands on a road (plain, on both planes). Off, the new world has no road (a road an engineer finishes beside a town still makes a road under that town, whatever the setting says: `map/road.rs` `road_under_towns_beside`). The original's range has no wrap (ReMoM: OGBUG) and its enchanted road under a Myrran city lands on the wrong square; both are done as meant |
 | rules | `river_roads` | bool | off | `unit/movement.rs` `straight_step_cost` and `unit/pathing/grid.rs` + `path_grid.rs` (`with_rivers`): on, a step from a river square to an adjacent river square costs half a move like a road step (never less than the square's own cost, never an enchanted road's nothing, also on Myrror; a step where one square has no river, or a road already there, is unchanged). Off (the original): a river does not touch movement. Task 786; the river has no flow direction, so both ways cost the same |
 | rules | `expanded_diplomacy` | bool | off in v1.31, on in v1.6 and the MK mod | `diplomacy/mod.rs` `check_proposal`, the client's diplomacy menu (`diplomacy_screen.rs`), `f4x-ai` `map_swap.rs`: on, diplomacy offers what the original does not have: between partners of a pact or an alliance an exchange of world maps, a trade pact and a research pact (tasks 612, 580; surrender and protection, tasks 845 and 846, are to come under it). It also gates their effects (`city/economy.rs`, `wizard/magic_income.rs`). Custom screen `custom.expanded_diplomacy`, label "Expanded diplomacy options". `diplomacy.md`, "Expanded diplomacy options" |
-| rules | `allied_trespass_penalty` | bool | off (every rule set) | `diplomacy/trespass.rs` `minds_trespass`: off, an ally's units near a wizard's cities are not held against it, so allies can use each other's land; on (the original's rule), an ally is warned turn by turn and the owner chooses at the last warning, as with a wizard pact. Custom screen `custom.allied_trespass_penalty`, label "Diplomatic penalty for trespassing while allied". `diplomacy.md` section 6 |
+| rules | `allied_trespass_penalty` | bool | off (every shipped set) | `diplomacy/trespass.rs` `minds_trespass`: off, an ally's units near a wizard's cities are not held against it, so allies can use each other's land; on (the original's rule), an ally is warned turn by turn and the owner chooses at the last warning, as with a wizard pact. Custom screen `custom.allied_trespass_penalty`, label "Diplomatic penalty for trespassing while allied". `diplomacy.md` section 6 |
 | rules | `defeat_loot` | bool | on (v1.31 and v1.6) | `wizard/fortress.rs` `take_spoils`, the one place for what a winner takes: fame, mana, gold and spells (patch 1.52 notes 771 and 105): on (the original, `Conquer_Player`), the victor who takes a wizard's fortress or last city gets half the loser's mana, and half their gold when the wizard is defeated (a banished wizard who then gives up loses half of what mana is left again, as in `Resolve_Wizard_Conquest`); off, the victor gets neither and the reserves are lost with the wizard. The 5 fame stays either way. |
 | rules | `extend_tiny_islands` | bool | off (off in v1.31 and v1.6) | `f4x-newgame/src/island.rs`, called by `mapgen.rs` `generate` (towers and nodes, either generator) `setup.rs` `build_out_start_island` (each wizard's start town, once it is placed) and `neutral.rs` `generate_neutral_cities` (each neutral city, once its site is chosen): off, the land stays as the generator left it and a wizard, a neutral city, a tower or a node can stand on a speck of land; on, the land mass of each is built out, a square at a time beside the land (towns first within their work radius), to `MIN_LAND` (12) squares and `MIN_NEAR` (4) squares of land to work within two squares of a town; no land bridge to another landmass is made (ships carry units across) |
 | rules | `mix_neutral_races` | bool | off | `f4x-newgame/src/neutral.rs` `generate_neutral_cities`: off (the original's way), each independent city rolls its race among the races of its plane, all equally likely; on, among all 14 races by `neutral_weight` in `races.ron` (Arcanus and Myrror weights, 70 in total on each plane and 10 for each race: the Myrran races mostly on Myrror, High Men, High Elf and Halfling mostly on Arcanus) |
@@ -203,20 +203,15 @@ implemented). The file also holds `max_opponents`, the `land_sizes` (Small 15, M
 full record; the screens apply it when the player moves the difficulty control. The record also
 stores `difficulty` itself, because the AI (task 148) and the hall of fame read it.
 
-**Custom.** The advanced screen has a **difficulty dropdown** with the five levels and **Custom**.
-Choosing a level fills in all its values (after a confirmation when something was changed by hand).
-**Custom covers only the settings the original's difficulty touches**: starting gold, picks, the AI
-city multipliers and upkeep, the AI wizard block, lair guards and treasure, neutral city size,
-raiders, whether random events are on, safe flee and the score scale. Changing any of these switches
-the dropdown to Custom at once, and putting them all back shows the level again. "Custom" is
-therefore derived, not stored: it is the state `settings != for_difficulty(settings.basic.difficulty)`
-over those settings. `basic.difficulty` keeps the level the game was based on (shown as "Custom
-(based on Hard)"); the AI's play strength (task 148) and the score label read it.
+**Custom.** Nothing is stored: a game's settings are "Custom" on the screens that say so when they differ
+from their level (`GameSettings::is_level`). Choosing another level keeps what the player changed by
+hand (5.3).
 
-Everything else is an **extra** and never changes the dropdown: starting mana, books per realm,
-starting units, event frequency, the Spell of Mastery and Spell of Return
-switches, heroes, lairs and neutral cities on or off, the stack limit, city limits, map size,
-no Myrror and hardcore. A Hard game with settlers added is still honestly "Hard".
+`is_level` compares the wizard, AI, world and rule groups, the random-events switch and the score
+scale with the level's. The map choices (`basic`), starting units, console cheats and the other event
+figures never make a game "Custom": a Hard game with settlers added is still "Hard".
+`basic.difficulty` keeps the level the game was based on; the AI's play strength (task 148) and the
+score label read it.
 
 All values are the original's where it has one (`INITGAME.c`, `EVENTS.c`, `CITYCALC.c`,
 `MOM_DAT.c`, `MAPGEN.c`, `SCORE.c`):
@@ -280,8 +275,7 @@ Notes:
   - Settings that took effect at creation (`picks`, `starting_gold`, map size) are saved too, for
     the screens and the hall of fame; only the ones read during play (stack limit, events, Mastery,
     Return, city limits, scoring) have to be right after a load.
-- **The rule sets** (`settings::RuleSet`, the Custom screen's first dropdown): v1.31 (the original's, the base), v1.6 community patch, **MK's mod** and Fully customized. MK's mod is the author's own set of options; it starts as a copy of v1.6 (15 November 2026) and its changes go in `RuleSet::applied`. The soak takes them as `--rules 1.31|1.6|mk`.
-- **The Custom screen and the in-game list** (`custom_screen.rs`, task 503, first version): one table of rows (`custom_screen::rows`) names every gameplay setting of `GameSettings`; the new-game Custom screen edits them (two stone boxes side by side), the in-game Game settings box lists the same rows read-only, and a test checks that the rows reach every field of the record. The Rules dropdown marks rows: choosing a rule set (or a difficulty) shows the rows it changed in green until the player changes them, and once a set is chosen a row that differs from it is red while the set stays chosen; Fully customized marks nothing. Added for the 1.40 patch (task 530): `rules.trireme_capacity` (2 to 8) and `rules.galley_capacity` (5 to 8), copied into the game's content as the ships' Transport stat; `world.monster_start_turn` (30, 40 or 50, used from Average up; Intro and Easy stay at 50); and a sixth difficulty level, Extreme, between Hard and Impossible (level 4; Impossible is level 5). It is a level like any other and changes no rule set. Its AI bonuses are the patch's (300% growth, production, gold, mana and food, research 130, maintenance 40); its other figures sit between Hard and Impossible, chosen with the user: your starting gold 40, AI picks 14, units' upkeep 60%, erasure dice (2, 4), lair guards 110%, raiders 60%, event pressure 90%, score 250%; the rest as Hard and Impossible; the rules that count in levels (the raider and monster clocks, the AI's temper, neutral cities, the spell library) read the level number as it is, a six-step scale with Impossible, 5, the highest, so Impossible's clocks and temper run one step above the original's. `half_upkeep` and `arcane_candidate_cap` were content-only; they are now in `RuleSettings` (the content keeps the default for a new game) and are copied into the game's own content at creation and load, so a save keeps them.
+- **The setting sets and the Custom screen** are section 5. The 1.40 patch (task 530) added `rules.trireme_capacity` (2 to 8) and `rules.galley_capacity` (5 to 8), copied into the game's content as the ships' Transport stat; `world.monster_start_turn` (30, 40 or 50, used from Average up; Intro and Easy stay at 50); and a sixth difficulty level, Extreme, between Hard and Impossible (level 4; Impossible is level 5). It is a level like any other and changes no set. Its AI bonuses are the patch's (300% growth, production, gold, mana and food, research 130, maintenance 40); its other figures sit between Hard and Impossible, chosen with the user: your starting gold 40, AI picks 14, units' upkeep 60%, erasure dice (2, 4), lair guards 110%, raiders 60%, event pressure 90%, score 250%; the rest as Hard and Impossible; the rules that count in levels (the raider and monster clocks, the AI's temper, neutral cities, the spell library) read the level number as it is, a six-step scale with Impossible, 5, the highest, so Impossible's clocks and temper run one step above the original's. `half_upkeep` and `arcane_candidate_cap` were content-only; they are now in `RuleSettings` (the content keeps the default for a new game) and are copied into the game's own content at creation and load, so a save keeps them.
 - **Settings are fixed once the game starts.** There is no in-game editing, no console `set`
   command and no cheat for them, so a replay of the same seed and commands stays the same game. The
   exception is a deliberately listed set of **mid-game-safe** fields (none in version 1). A game
@@ -337,7 +331,7 @@ Today the values travel in separate places: `setup::NewGame` (difficulty, magic,
 `f4x-newgame/src/setup.rs::start_player` gives each wizard a capital of four citizens (three farming), the
 race's starting army (`start_army` in `races.ron`: spearmen and swordsmen, two swordsmen for a race without
 spearmen) and three buildings. Three switches add units to that start (built, tasks 581 to 583, 29 November 2026). They are
-a group of their own in the record, `GameSettings::starting_units`: **no difficulty level and no rule set fills them
+a group of their own in the record, `GameSettings::starting_units`: **no difficulty level and no shipped set fills them
 in**, so they never make a level "Custom". Each applies to every wizard, human and computer alike, and all are
 off by default.
 
@@ -587,91 +581,64 @@ note ("Average + extras").
 
 ## 5. The screens
 
-### 5.1 Base settings (task 94's screen)
+### 5.1 The options step
 
-The screen of task 94, in two blocks. The first is the original's options step, as
-`options_screen.rs` builds it; the second is the presentation part (not saved with a game).
+The original's options step (`options_screen.rs`): difficulty, opponents, land size and magic power,
+the map size and the map generator, and a **Custom** button that opens the screen of 5.2. A
+difficulty chosen here keeps what the player changed on the Custom screen.
 
-```
- Settings
-  GAME
-   Difficulty      < Intro | Easy | [Average] | Hard | Impossible >
-   Opponents       < 1 | 2 | 3 | 4 >
-   Land size       < Small | Medium | [Large] >
-   Magic power     < Weak | [Normal] | Powerful >
-   Seed            [ 4711          ]  (task 148)
-   [ Advanced settings... ]                 Average (original values)
-  PRESENTATION
-   Music / sound volume, animation and message speeds, show enemy moves ...
-   [ Cancel ]                               [ OK ]
-```
+### 5.2 The Custom screen (task 576)
 
-- **Advanced settings...** opens the advanced screen over this one and comes back to it. The note
-  beside the button reads "Average (original values)" while nothing differs from the level,
-  "Custom (based on Hard)" once the dropdown shows Custom, and "Average + extras" when only the
-  extras (units, switches, map) were changed.
-- Changing the difficulty here re-applies the level to the advanced values, after a confirmation
-  when they were changed by hand.
-- From the start menu (86) and in game: in game the GAME block and the advanced screen are
-  read-only.
-- Stage 2 of section 9 builds this screen with the **original's** four choices and no button;
-  the button arrives with stage 3.
+`custom_screen.rs` shows every setting of the table `f4x_def::settings::row::rows`, with tab markers
+on the left; a tab with changes by hand shows their number. The title and a line "Rules: set.
+Difficulty: level." stay on every tab. A click steps a value on, a right click back; Up, Down, Left
+and Right change the tab. OK keeps the settings, Back drops them. A new setting is one row of the
+table (its tab, text key, kind, getter and setter) and its text; a test fails when a field of the
+record has no row, and another when a tab no longer fits.
 
-### 5.2 Advanced settings
+| Tab | Settings |
+|---|---|
+| Version | the setting sets (5.3) and console cheats |
+| Difficulty | the level, starting gold, mana and picks, how the computer wizards are made, their cities' bonuses, neutral city size, raider size, score |
+| Wizards | book limits, Life with Death, Myrran and Alchemy variants, starting units |
+| Races | which races the computer wizards and the neutral cities get, food of a farmer, production of a worker |
+| Map | opponents, land, size, magic power, generator, towers, neutral cities, roads, nodes, minerals, encounter sites and monsters |
+| Economy | settlers, city size and distance, upkeep, production, treasure |
+| Magic | Spell of Mastery and Spell of Return, other spell rules, summoning circles |
+| Battle | fleeing, units on a square and in a battle, walls, immunities, battlefield, forecast |
+| Units | unit abilities, ship capacity, heroes and items |
+| Diplomacy and events | relations, diplomacy options, loot, random events |
 
-A new `advanced_settings_screen.rs`, a scrolling list in sections, each row a label, a control and
-a short help line, drawn with the existing `ui` widgets. Controls are four kinds: **stepper**
-(number with left/right and a typed value), **choice** (the enum rows), **toggle** and **percent**.
-Rows that hold a `Split` show two steppers, "You" and "AI". The top row is the **difficulty
-dropdown**.
+The same screen serves three uses (`custom_screen::Mode`): the settings of the next game, the
+default game settings (below), and a running game's, which is read-only and has no sets.
 
-```
- Advanced settings
- Difficulty  [ Average v ]          (Intro, Easy, Average, Hard, Impossible, Custom)
- ───────────────────────────────────────────────────────────────────────────────
- START                                  (rows below change the dropdown to Custom)
-   Starting gold                  You < 75 >   AI < 150 >
-   Picks to spend                 You < 11 >   AI < 11 >
- COMPUTER WIZARDS
-   City growth                    < 150% >
-   Production, gold, mana, food   < 150% >  < 150% >  < 150% >  < 150% >
-   Research                       < 100% >
-   Upkeep and maintenance         < 75% >   < 100% >
-   Random wizards, refill picks   [x]      Books merged  < 0% >   Erasure  < 1d3 >
- WORLD
-   Lair guards                    < 75% >    Lair treasure   < 133% >
-   Neutral city size              < +1 >     Raiders         < 33% >
- EVENTS AND END
-   Random events                  [x]
-   Fleeing is safe                You [ ]    AI [ ]
-   Final score                    < 100% >
- EXTRAS                                 (rows below do not change the dropdown)
-   Starting mana                  You < 0 >    AI < 0 >
-   Books per realm, most          < 11 >
-   Human gets the computer wizards' bonuses   [ ]
-   Event frequency                < Half | [Normal] | Double >
-   Settlers [ ]       Magic Spirit [ ]       Trireme [ ]       (starting units, 4.2)
-   Spell of Mastery wins          [x]
-   Spell of Return                < All wizards | Human only | Off >
-   Heroes                         [x]        Lairs  [x]    Neutral cities  [x]
-   Units in a stack, most         < 9 >      (1 to 9; more: see archive/large-stacks.md)
-   City size, largest             < 25 >     Distance between cities < 4 >
-   Hardcore                       [ ]       (stage 4)
-   No Myrror                      [ ]       (stage 4)
-   Map width / height             < 60 > < 40 >    Towers, sites, nodes ...
+### 5.3 Setting sets
 
-   [ Reset to level ]   [ Back ]
-```
+A game's settings are three layers: the **difficulty level**, a **setting set** on top of it (a
+version, a patch or a mod), and the player's **changes by hand** on top of that. The screen shows a
+change by hand in red, and in green what the last Apply or difficulty choice changed.
 
-Rules for the screen:
+- A set (`f4x_def::settings::set::SettingSet`) names only what it changes of the level, by the ids
+  of the rows (the text key without `custom.`). It holds settings alone, no units or spells.
+- Shipped sets are `setting_sets` in `rules_settings.ron`: **1.3 with bugfixes** (`v131`, no changes,
+  the first, which a new game starts with), **1.6 community patch** (`v160`) and **MK's mod**
+  (`mk_mod`, the author's own options; it started as a copy of v1.6). Their names are the keys
+  `custom.set_<id>`. The soak takes them as `--rules 1.31|1.6|mk`.
+- The player's sets are files in `settings/sets/`:
 
-- Rows of the START, COMPUTER WIZARDS, WORLD and EVENTS AND END blocks are the level-filled ones; each has a default marker and, when it differs from the level, shows the level's value as a
-  dim hint, and **Reset to level** puts them all back.
-- A value outside its range cannot be typed; the stepper clamps, and the cross-checks (section 7)
-  show an inline message rather than blocking silently.
-- The start menu's **Load** list shows the difficulty (or "Custom") for each save, read from the
-  saved settings.
-- Console: `settings` prints the record, `new ... key=value` sets fields (3.4).
+  ```ron
+  (name: "Big battles", changes: {"max_tile": 18, "walls_cover_city": true, "farmer_food": 2.5,
+                                  "spell_of_return": "human_only"})
+  ```
+
+  Without a name the file name is used. A file that names an unknown setting or a value out of range
+  is refused with the reason. To import a set, copy its file into the folder.
+- **Load...** reads a file and lists it beside the shipped sets without applying it. **Save...** asks
+  for a name and writes the settings as they differ from v1.3 at the chosen difficulty, map choices
+  included; the saved set becomes the applied one.
+- **Apply** puts the selected set under the changes by hand, which stay. **Apply with Override**
+  drops them: the settings are the level and the set.
+- A change of difficulty keeps the set and the changes by hand.
 
 ## 6. Room for more
 
@@ -730,7 +697,7 @@ the same spirit as `game.magic_strength = self.magic_strength.min(2)` today.
   its three modes with a human and an AI loser; stack limit 5 (move, gate, spell, battle summons,
   AI gathering all stop at five); starting gold and mana at setup, split human and AI; events off fire
   nothing and `event_frequency` Half fires about half as many nothing over a long run.
-- Screen: the pure parts (preset application, "customised" detection, row table ranges) in unit
+- Screen: the pure parts (applying a set, the changes by hand, the row table's ranges) in unit
   tests; drawing is checked by hand with a screenshot, as other screens are.
 
 ## 9. Stages
@@ -787,4 +754,10 @@ Still open:
 
 ## Default game settings
 
-The start menu's Settings screen has a "Default Game Settings" button: the Custom screen's list for the settings every new game starts from (`settings::DefaultGame`, kept in `settings/default_game.ron`; without the file they are v1.31 at the content's figures). The options step starts from them, and a difficulty chosen there keeps what the defaults changed from their own level (`custom_screen::on_level`). A save that does not name a setting takes its value from them (`settings::with_fallback`, used by `App::load_from`), not from the built-in value.
+The start menu's Settings screen has a "Default Game Settings" button: the Custom screen for the
+settings every new game starts from (`settings::DefaultGame`: the set and the settings, kept in
+`settings/default_game.ron`; without the file they are v1.3 with bugfixes at the content's level). The
+options step starts from them, and a difficulty chosen there keeps what the defaults changed. A
+shipped set is read from the content as it is today; a player's own is kept whole in the file. A save
+that does not name a setting takes its value from them (`settings::with_fallback`, used by
+`App::load_from`), not from the built-in value.

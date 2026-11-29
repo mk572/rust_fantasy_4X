@@ -21,8 +21,6 @@
     "options.weak": "Weak",
     "options.powerful": "Powerful",
     "options.settings": "Settings",
-    "options.next_game": "For the next game",
-    "options.this_game": "This game (cannot be changed)",
     "options.title": "Game Options",
     "options.magic": "Magic",
     "options.difficulty": "Difficulty",
@@ -32,7 +30,6 @@
     "options.land_medium": "Medium",
     "options.land_large": "Large",
     "options.land_huge": "Huge",
-    "options.magic_power": "Magic power",
     "options.custom": " (custom)",
     "options.line_seed": "Map seed: {seed}",
 }

@@ -4,12 +4,12 @@
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
+use f4x_core::world::setting::row::rebased;
+use f4x_core::world::setting::set::SettingSet;
 use f4x_core::world::setting::{BasicSettings, GameSettings, SettingsDef};
 use macroquad::prelude::*;
 
-use crate::font::Ink;
-use crate::font_ramp;
-use crate::frame::{Align, Layout};
+use crate::frame::Layout;
 use crate::newgame_flow::ng_ink;
 use crate::ui::{self, PANEL};
 use crate::view::{App, Screen};
@@ -62,11 +62,8 @@ pub(crate) struct OptionsState {
     /// The settings of the Custom screen, when the player kept some: they replace the level's
     /// figures for the new game.
     pub custom: Option<f4x_core::world::setting::GameSettings>,
-    /// The rule set the Custom screen's dropdown shows.
-    pub preset: crate::custom_screen::Preset,
-    /// The player's default game settings (Settings screen), which a new difficulty keeps the
-    /// changes of; none until they are read.
-    pub base: Option<f4x_def::settings::DefaultGame>,
+    /// The setting set applied last (the Custom screen's Version tab).
+    pub set: SettingSet,
 }
 
 impl OptionsState {
@@ -90,18 +87,17 @@ impl OptionsState {
                 .unwrap_or(0) as u8,
             original_generator: b.original_map_generator,
             custom: None,
-            preset: Default::default(),
-            base: None,
+            set: settings.base_set().clone(),
         }
     }
 
-    /// The settings these choices make: the level's figures with the basic choices on top, or
+    /// The settings these choices make: the level's figures under the set with the basic choices on top, or
     /// the Custom screen's record when the player kept one.
     pub fn settings(&self, settings: &SettingsDef) -> GameSettings {
         if let Some(custom) = self.custom {
             return custom;
         }
-        let mut s = GameSettings::for_difficulty(settings, self.difficulty);
+        let mut s = self.set.settings(settings, self.difficulty);
         s.basic.opponents = self.opponents.clamp(1, settings.max_opponents);
         s.basic.land_percent = self.land_percent(settings);
         s.basic.magic_strength = self.magic;
@@ -116,13 +112,8 @@ impl OptionsState {
     /// Keep the Custom screen's record, and show its basic choices on the options step: the
     /// opponents, the magic power and the generator as they are, the land and the map the
     /// nearest size.
-    pub fn keep_custom(
-        &mut self,
-        custom: GameSettings,
-        preset: crate::custom_screen::Preset,
-        settings: &SettingsDef,
-    ) {
-        self.preset = preset;
+    pub fn keep_custom(&mut self, custom: GameSettings, set: SettingSet, settings: &SettingsDef) {
+        self.set = set;
         self.difficulty = custom
             .basic
             .difficulty
@@ -140,21 +131,31 @@ impl OptionsState {
         self.custom = Some(custom);
     }
 
-    /// A change on the options step itself: the Custom record follows the basic choices, except
-    /// a new difficulty, which fills in its figures again and drops the record.
+    /// A click on one of the four buttons of the options step (from the top: difficulty,
+    /// opponents, land size, magic power): on to the next choice, the last followed by the first.
+    pub fn click(&mut self, button: usize, settings: &SettingsDef) {
+        let most = settings.max_opponents;
+        match button {
+            0 => self.difficulty = (self.difficulty + 1) % (f4x_def::settings::MAX_DIFFICULTY + 1),
+            1 => self.opponents = self.opponents.clamp(1, most) % most + 1,
+            2 => self.land = (self.land + 1) % settings.land_sizes.len() as u8,
+            3 => self.magic = (self.magic + 1) % MAGIC_LEVELS.len() as u8,
+            _ => return,
+        }
+        self.changed_here(button == 0, settings);
+    }
+
+    /// A change on the options step itself: the Custom record follows the basic choices, and a
+    /// new difficulty fills in its figures under the set, with the player's own changes on top.
     pub fn changed_here(&mut self, difficulty_changed: bool, settings: &SettingsDef) {
+        let Some(custom) = self.custom else {
+            return;
+        };
         if difficulty_changed {
-            self.custom = None;
-            self.preset = Default::default();
-            if let Some(base) = self.base {
-                let level = self.settings(settings);
-                let merged = crate::custom_screen::on_level(&base, level, settings);
-                if merged != level {
-                    self.custom = Some(merged);
-                    self.preset = base.preset;
-                }
-            }
-        } else if let Some(custom) = self.custom {
+            let old = self.set.settings(settings, custom.basic.difficulty);
+            let new = self.set.settings(settings, self.difficulty);
+            self.custom = Some(rebased(&custom, &old, new));
+        } else {
             let mut fresh = self.clone();
             fresh.custom = None;
             let base = fresh.settings(settings);
@@ -190,16 +191,15 @@ impl OptionsState {
 }
 
 impl App {
-    /// Make `rec` the default game settings: the next new game starts from them, and so does a
-    /// difficulty chosen on the options step (it keeps what `rec` changed).
+    /// Make `rec` the default game settings: the next new game starts from them, and a
+    /// difficulty chosen on the options step keeps what `rec` changed.
     pub(crate) fn apply_default_game(&mut self, rec: f4x_def::settings::DefaultGame) {
         let def = self.game.content().as_loaded().settings.clone();
-        self.default_game = rec;
         let mut o = OptionsState::from_settings(&def);
-        o.base = Some(rec);
         if rec != f4x_def::settings::DefaultGame::factory(&def) {
-            o.keep_custom(rec.settings, rec.preset, &def);
+            o.keep_custom(rec.settings, rec.current_set(&def), &def);
         }
+        self.default_game = rec;
         self.options = o;
     }
 
@@ -284,18 +284,9 @@ impl Page for OptionsPage {
                 app.draw_styled(view, &ng_ink(1, 201), line, 167.0, 170.0 + 8.0 * i as f32);
             }
         }
-        let o = &mut app.options;
-        let picked = changed;
-        match changed {
-            Some(0) => o.difficulty = (o.difficulty + 1) % 5,
-            Some(1) => o.opponents = o.opponents.clamp(1, most) % most + 1,
-            Some(2) => o.land = (o.land + 1) % sizes,
-            Some(3) => o.magic = (o.magic + 1) % 3,
-            _ => {}
-        }
-        if picked.is_some() {
+        if let Some(button) = changed {
             let settings = app.game.content().as_loaded().settings.clone();
-            app.options.changed_here(picked == Some(0), &settings);
+            app.options.click(button, &settings);
         }
         if app.options.custom.is_some() {
             let text = app.text("custom.active");
@@ -313,203 +304,6 @@ impl Page for OptionsPage {
         }
     }
 }
-
-/// What the game is played with, opened from the Settings screen's Game button.
-/// In a game it shows the settings and changes nothing; from the start menu there is no
-/// game, so it is the options for the next one. Back returns to the Settings screen.
-#[derive(Default)]
-pub(crate) struct GameSettingsPage {
-    /// The first row in view, when the list is longer than the box.
-    top: usize,
-}
-
-/// The value after (or, going back, before) `current` of `count`, wrapping.
-fn cycled(current: usize, count: usize, back: bool) -> usize {
-    let count = count.max(1);
-    (current + if back { count - 1 } else { 1 }) % count
-}
-
-impl Page for GameSettingsPage {
-    fn frame(&mut self, app: &mut App, input: &Input) {
-        clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
-        let lay = Layout::new();
-        let view = (lay.origin.x, lay.origin.y, lay.scale);
-        let bw = app
-            .art_picture("resource", 0, 0)
-            .map_or(186.0, |t| crate::resolution::logical_w(&t));
-        let from_menu = app.menu.from_menu;
-        // What each row says and whether a click changes it: (label or line, value, clickable).
-        let mut items: Vec<(String, String, bool)> = Vec::new();
-        if from_menu {
-            let settings = &app.game.content().as_loaded().settings;
-            let o = &app.options;
-            let land = settings
-                .land_sizes
-                .get(usize::from(o.land))
-                .map_or(String::new(), |s| app.text(land_key(&s.id)));
-            items.push((
-                app.text("options.difficulty"),
-                app.text(DIFFICULTIES[usize::from(o.difficulty)]),
-                true,
-            ));
-            items.push((app.text("options.opponents"), o.opponents.to_string(), true));
-            items.push((app.text("options.land_size"), land, true));
-            items.push((
-                app.text("options.magic_power"),
-                app.text(MAGIC_LEVELS[usize::from(o.magic)]),
-                true,
-            ));
-            let seed = app.text_with(
-                "options.line_seed",
-                &Args::new().text("seed", app.seed.to_string()),
-            );
-            items.push((seed, String::new(), false));
-        } else {
-            // Every setting the game was made with, read-only; the list scrolls.
-            for (label, value) in crate::custom_screen::lines(
-                app.texts(),
-                app.game.settings(),
-                &app.game.content().as_loaded().settings,
-            ) {
-                items.push((label, value, false));
-            }
-            let seed = app.text_with(
-                "options.line_seed",
-                &Args::new().text("seed", app.game.seed().to_string()),
-            );
-            items.push((seed, String::new(), false));
-        }
-        let rows_in_view = items.len().min(SETTINGS_VISIBLE);
-        let last = items.len() - rows_in_view;
-        let wheel = input.mouse_wheel().1;
-        if wheel > 0.0 || input.key_pressed(KeyCode::Up) {
-            self.top = self.top.saturating_sub(1);
-        }
-        if wheel < 0.0 || input.key_pressed(KeyCode::Down) {
-            self.top = self.top.saturating_add(1);
-        }
-        if input.key_pressed(KeyCode::PageUp) {
-            self.top = self.top.saturating_sub(SETTINGS_VISIBLE);
-        }
-        if input.key_pressed(KeyCode::PageDown) {
-            self.top = self.top.saturating_add(SETTINGS_VISIBLE);
-        }
-        self.top = self.top.min(last);
-        let total = items.len();
-        let range = app.text_with(
-            "custom.range",
-            &Args::new()
-                .count("from", self.top + 1)
-                .count("to", self.top + rows_in_view)
-                .count("of", total),
-        );
-        let items: Vec<_> = items
-            .into_iter()
-            .enumerate()
-            .skip(self.top)
-            .take(rows_in_view)
-            .collect();
-        let more = if total > rows_in_view { 10.0 } else { 0.0 };
-        let bh = 29.0 + items.len() as f32 * SETTINGS_ROW + 8.0 + 12.0 + 14.0 + more;
-        let (bx, by) = (
-            ((crate::resolution::DESIGN_W - bw) / 2.0).floor(),
-            ((crate::resolution::DESIGN_H - bh) / 2.0).floor(),
-        );
-        app.draw_stone_box(&lay, bx, by, bh);
-        let gold = Ink::Set(font_ramp::NOTIFY_TEXT);
-        let light = Ink::Set(font_ramp::DIALOG_TEXT);
-        let (title, which) = (
-            app.text("options.settings"),
-            app.text(if from_menu {
-                "options.next_game"
-            } else {
-                "options.this_game"
-            }),
-        );
-        app.stone_text(
-            view,
-            4,
-            gold,
-            &title,
-            bx + bw / 2.0,
-            by + 6.0,
-            Align::Center,
-        );
-        app.stone_text(
-            view,
-            1,
-            light,
-            &which,
-            bx + bw / 2.0,
-            by + 17.0,
-            Align::Center,
-        );
-        let (left, right) = (
-            input.mouse_pressed(MouseButton::Left),
-            input.mouse_pressed(MouseButton::Right),
-        );
-        let mut changed: Option<usize> = None;
-        for (n, (i, (label, value, clickable))) in items.iter().enumerate() {
-            let i = *i;
-            let y = by + 29.0 + n as f32 * SETTINGS_ROW;
-            let r = lay.rect((bx + 6.0, y - 1.0, bw - 12.0, SETTINGS_ROW));
-            let hover = *clickable && ui::hit(r, true, input).hovered();
-            if hover {
-                draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.5, 0.38, 0.26, 1.0));
-            }
-            app.stone_text(view, 1, light, label, bx + 9.0, y, Align::Left);
-            app.stone_text(view, 1, gold, value, bx + bw - 9.0, y, Align::Right);
-            if hover && (left || right) {
-                changed = Some(i);
-            }
-        }
-        if let Some(i) = changed {
-            let back = right;
-            let lands = app.game.content().as_loaded().settings.land_sizes.len();
-            let most = app.game.content().as_loaded().settings.max_opponents;
-            let o = &mut app.options;
-            match i {
-                0 => {
-                    o.difficulty = cycled(usize::from(o.difficulty), DIFFICULTIES.len(), back) as u8
-                }
-                1 => {
-                    let at = usize::from(o.opponents.clamp(1, most)) - 1;
-                    o.opponents = 1 + cycled(at, usize::from(most), back) as u8;
-                }
-                2 => o.land = cycled(usize::from(o.land), lands, back) as u8,
-                3 => o.magic = cycled(usize::from(o.magic), MAGIC_LEVELS.len(), back) as u8,
-                _ => {}
-            }
-        }
-        if total > rows_in_view {
-            app.stone_text(
-                view,
-                1,
-                light,
-                &range,
-                bx + 9.0,
-                by + bh - 34.0,
-                Align::Left,
-            );
-        }
-        let back_label = app.text("ui.back");
-        let back = app.red_button_sized(
-            &lay,
-            &back_label,
-            bx + (bw - 60.0) / 2.0,
-            by + bh - 24.0,
-            60.0,
-            input,
-        );
-        if back || input.key_pressed(KeyCode::Escape) {
-            app.open_settings();
-        }
-    }
-}
-
-const SETTINGS_ROW: f32 = 10.0;
-/// Rows of the game settings box in view at once; a longer list scrolls.
-const SETTINGS_VISIBLE: usize = 12;
 
 /// The text key of a land size of `rules_settings.ron`, by its id; an id a language has no words for
 /// shows as the id itself.
@@ -541,7 +335,23 @@ mod tests {
     }
 
     #[test]
-    fn extreme_is_a_level_between_hard_and_impossible_and_changes_no_rule_set() {
+    fn clicking_the_difficulty_goes_through_every_level_and_round() {
+        let settings = shipped_settings();
+        let mut o = OptionsState::from_settings(settings);
+        o.difficulty = 0;
+        let seen: Vec<u8> = (0..f4x_def::settings::LEVELS)
+            .map(|_| {
+                o.click(0, settings);
+                o.difficulty
+            })
+            .collect();
+        let mut expected: Vec<u8> = (1..=f4x_def::settings::MAX_DIFFICULTY).collect();
+        expected.push(0);
+        assert_eq!(seen, expected);
+    }
+
+    #[test]
+    fn extreme_is_a_level_between_hard_and_impossible_and_keeps_the_set() {
         let settings = shipped_settings();
         assert_eq!(DIFFICULTIES[3], "options.hard");
         assert_eq!(
@@ -553,10 +363,10 @@ mod tests {
         o.difficulty = f4x_def::settings::EXTREME;
         o.changed_here(true, settings);
         assert!(o.custom.is_none());
-        assert_eq!(o.preset, Default::default());
+        assert_eq!(&o.set, settings.base_set());
         let made = o.settings(settings);
         assert_eq!(made.ai.production_percent, 300);
-        assert_eq!(made.rules.galley_capacity, 5, "the v1.31 rules stay");
+        assert_eq!(made.rules.galley_capacity, 5, "the first set's rules stay");
     }
 
     #[test]
@@ -571,7 +381,7 @@ mod tests {
         custom.basic.map_width = 75;
         custom.basic.map_height = 50;
         custom.basic.diagonal_extra_cost = true;
-        o.keep_custom(custom, Default::default(), settings);
+        o.keep_custom(custom, settings.base_set().clone(), settings);
         let made = o.settings(settings);
         assert_eq!(made, custom);
         // The options step shows what the record says.
@@ -584,11 +394,14 @@ mod tests {
         assert_eq!(made.basic.opponents, 5);
         assert_eq!(made.wizards.starting_gold.human, 300);
         assert!(made.basic.diagonal_extra_cost);
-        // A new difficulty fills in its own figures again.
+        // A new difficulty fills in its figures and keeps the player's own changes.
         o.difficulty = 1;
         o.changed_here(true, settings);
-        assert!(o.custom.is_none());
-        assert_eq!(o.settings(settings).wizards.starting_gold.human, 100);
+        let made = o.settings(settings);
+        assert_eq!(made.basic.difficulty, 1);
+        assert_eq!(made.ai.production_percent, 125);
+        assert_eq!(made.wizards.starting_gold.human, 300);
+        assert_eq!((made.basic.opponents, made.basic.map_width), (5, 75));
     }
 
     #[test]
@@ -598,16 +411,13 @@ mod tests {
         let mut rec = DefaultGame::factory(settings);
         assert!(!rec.settings.rules.limit_ai_races, "off by default");
         // Untouched defaults change nothing.
-        let mut o = OptionsState::from_settings(settings);
-        o.base = Some(rec);
-        o.difficulty = 3;
-        o.changed_here(true, settings);
-        assert!(o.custom.is_none());
+        let mut app = crate::view::App::for_test();
+        app.apply_default_game(rec.clone());
+        assert!(app.options.custom.is_none());
         // "Limit AI races" on in the defaults: the new game has it on, at any difficulty.
         rec.settings.rules.limit_ai_races = true;
-        let mut o = OptionsState::from_settings(settings);
-        o.base = Some(rec);
-        o.keep_custom(rec.settings, rec.preset, settings);
+        app.apply_default_game(rec);
+        let o = &mut app.options;
         assert!(o.settings(settings).rules.limit_ai_races);
         o.difficulty = 4;
         o.changed_here(true, settings);

@@ -135,7 +135,7 @@ Decided with task 32; code in `f4x-newgame/src/setup.rs`, `city/economy.rs` (`si
 - **A race from the wrong plane is refused** when the player names one (a Myrran wizard needs a
   Myrror race, anyone else an Arcanus one). The original's new-game screen just never offers
   it.
-- **Twelve units on a square in v1.31** (decided by the user, 10 November 2026). The original allows nine. The v1.31 rule set (`rules_settings.ron`, `rules.max_tile: 12`) keeps the usability gain of larger stacks (freed heroes and the like) without changing play much; a battle side stays at nine (the `max_battle_side` setting, 1 to 9). The `max_tile` setting runs from the battle side to 20; v1.6 takes 20.
+- **Twelve units on a square in v1.31** (decided by the user, 10 November 2026). The original allows nine. The v1.31 level figures (`rules_settings.ron`, `rules.max_tile: 12`) keeps the usability gain of larger stacks (freed heroes and the like) without changing play much; a battle side stays at nine (the `max_battle_side` setting, 1 to 9). The `max_tile` setting runs from the battle side to 20; v1.6 takes 20.
 - **Upkeep before growth is *not* a departure:** the turn pays upkeep before cities grow, as
   the original does (`game-flow.md` section 4).
 
@@ -405,7 +405,7 @@ the original's ways. Kept there; listed so this file is a complete index.
   points"), and turns open ground only, where the original tests the terrain group (grass and dirt).
 - **Cracks Call** works on the one square aimed at (as `Apply_Cracks_Call` does); the help's
   "fissure" suggests more. It never swallows a unit with Merging (patch IW106; the original lets
-  it, a logic error: such a unit moves through the ground). Fixed for every rule set, no setting.
+  it, a logic error: such a unit moves through the ground). Fixed for every setting set, no setting.
 - **Heroes' skill at the fortress** (`Player_Hero_Casting_Skill`): half a hero's mana for each
   hero on the fortress square, added to the skill that pays for a spell over turns, for that turn
   only. The spell book's displayed limit in the original includes it; the limit for casting at once
@@ -1042,7 +1042,7 @@ The original rolls inside `Change_Relations` and its callers (`Random(3)` for a 
   and at the last warning chooses itself: break the treaty, declare war, or overlook it. Settlers and engineers do
   not count (`diplomacy.md` section 6).
 - **Allies.** The original holds trespassing against allies too; its 1.50 patch does not. **Ours:** it does not,
-  unless the setting `allied_trespass_penalty` is on (off in every rule set).
+  unless the setting `allied_trespass_penalty` is on (off in every shipped set).
 - **Call to arms.** An ally asked into a war joins it, ends the alliance by refusing, or first names a price, once; a
   price not paid leaves joining and refusing. The caller thinks a little less of an ally that names one. The original
   has no price (`diplomacy.md` section 6).

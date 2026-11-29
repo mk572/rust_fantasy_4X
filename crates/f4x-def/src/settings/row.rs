@@ -1,0 +1,1035 @@
+//! The table of the settings a player can change one by one: for each its text key and id (the end
+//! of the key, which a setting set file names it by), the tab of the Custom screen it is on, how
+//! it is changed and where it lives in [`GameSettings`]. Every field of the record has a row but
+//! the difficulty, which is the layer under the sets (`set.rs`).
+
+use super::*;
+use crate::half_int::HalfInt;
+
+/// A tab of the Custom screen: one group of settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Tab {
+    /// The setting sets, and the settings that belong to no group.
+    Version,
+    Difficulty,
+    Wizard,
+    Race,
+    Map,
+    Economy,
+    Magic,
+    Battle,
+    Unit,
+    /// Diplomacy and random events.
+    Diplomacy,
+}
+
+impl Tab {
+    /// In the order the screen lists them.
+    pub const ALL: [Tab; 10] = [
+        Tab::Version,
+        Tab::Difficulty,
+        Tab::Wizard,
+        Tab::Race,
+        Tab::Map,
+        Tab::Economy,
+        Tab::Magic,
+        Tab::Battle,
+        Tab::Unit,
+        Tab::Diplomacy,
+    ];
+}
+
+/// The words of a choice: their text keys, and what a key has after its area and before the
+/// word's id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Words {
+    prefix: &'static str,
+    pub keys: &'static [&'static str],
+}
+
+impl Words {
+    /// The ids of the words, as a setting set file writes them.
+    pub fn ids(self) -> impl Iterator<Item = &'static str> {
+        self.keys.iter().map(move |key| {
+            let name = key.split_once('.').map_or(*key, |(_, name)| name);
+            name.strip_prefix(self.prefix).unwrap_or(name)
+        })
+    }
+}
+
+/// How a setting is changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// A whole number from `min` to `max` in steps of `step`, `suffix` after it (`%`).
+    Num {
+        min: i32,
+        max: i32,
+        step: i32,
+        suffix: &'static str,
+    },
+    /// On or off.
+    Flag,
+    /// Half-squares (the value is in halves: 5 is 2.5), `min` to `max`.
+    Half { min: i32, max: i32 },
+    /// One of these words, by index.
+    Choice(Words),
+}
+
+/// One setting: its id and tab, how it is changed, and where it lives in the record.
+#[derive(Clone, Copy)]
+pub struct Row {
+    pub tab: Tab,
+    /// The text key of the setting's name.
+    pub label: &'static str,
+    /// The label without its area: the name of the setting in a set file.
+    pub id: &'static str,
+    pub kind: Kind,
+    pub get: fn(&GameSettings) -> i32,
+    pub set: fn(&mut GameSettings, i32),
+    /// Whether the row can be changed with these settings; if not it is shown grey.
+    pub open: fn(&GameSettings) -> bool,
+    /// A closed row reads as nothing (off, or none), whatever the record keeps.
+    pub zero_when_closed: bool,
+}
+
+impl Row {
+    /// The value the settings are played with: a closed switch or count reads as zero.
+    pub fn shown(&self, s: &GameSettings) -> i32 {
+        if self.zero_when_closed && !(self.open)(s) {
+            0
+        } else {
+            (self.get)(s)
+        }
+    }
+}
+
+const MAGIC: Words = Words {
+    prefix: "",
+    keys: &["options.weak", "options.normal", "options.powerful"],
+};
+const MELEE: Words = Words {
+    prefix: "melee_",
+    keys: &[
+        "custom.melee_zero",
+        "custom.melee_half",
+        "custom.melee_full",
+    ],
+};
+const ACCESS: Words = Words {
+    prefix: "access_",
+    keys: &[
+        "custom.access_all",
+        "custom.access_human_only",
+        "custom.access_off",
+    ],
+};
+const FREQUENCY: Words = Words {
+    prefix: "frequency_",
+    keys: &[
+        "custom.frequency_half",
+        "custom.frequency_normal",
+        "custom.frequency_double",
+    ],
+};
+
+/// A spell access setting as the number of its choice word, and back.
+fn access_value(access: SpellAccess) -> i32 {
+    match access {
+        SpellAccess::All => 0,
+        SpellAccess::HumanOnly => 1,
+        SpellAccess::Off => 2,
+    }
+}
+
+fn access_of(value: i32) -> SpellAccess {
+    match value {
+        0 => SpellAccess::All,
+        1 => SpellAccess::HumanOnly,
+        _ => SpellAccess::Off,
+    }
+}
+
+/// The smallest and largest value of a range and a step of one, for a number row.
+fn span(range: &std::ops::RangeInclusive<u8>) -> (i32, i32, i32) {
+    (i32::from(*range.start()), i32::from(*range.end()), 1)
+}
+
+fn row(
+    tab: Tab,
+    label: &'static str,
+    kind: Kind,
+    get: fn(&GameSettings) -> i32,
+    set: fn(&mut GameSettings, i32),
+) -> Row {
+    Row {
+        tab,
+        label,
+        id: label.strip_prefix("custom.").unwrap_or(label),
+        kind,
+        get,
+        set,
+        open: |_| true,
+        zero_when_closed: false,
+    }
+}
+
+fn num(
+    tab: Tab,
+    label: &'static str,
+    (min, max, step): (i32, i32, i32),
+    suffix: &'static str,
+    get: fn(&GameSettings) -> i32,
+    set: fn(&mut GameSettings, i32),
+) -> Row {
+    let kind = Kind::Num {
+        min,
+        max,
+        step,
+        suffix,
+    };
+    row(tab, label, kind, get, set)
+}
+
+fn flag(
+    tab: Tab,
+    label: &'static str,
+    get: fn(&GameSettings) -> i32,
+    set: fn(&mut GameSettings, i32),
+) -> Row {
+    Row {
+        zero_when_closed: true,
+        ..row(tab, label, Kind::Flag, get, set)
+    }
+}
+
+fn choice(
+    tab: Tab,
+    label: &'static str,
+    words: Words,
+    get: fn(&GameSettings) -> i32,
+    set: fn(&mut GameSettings, i32),
+) -> Row {
+    row(tab, label, Kind::Choice(words), get, set)
+}
+
+/// A row that means something only with lairs: closed without them.
+fn with_lairs(row: Row) -> Row {
+    Row {
+        open: |s| s.world.lairs_enabled,
+        ..row
+    }
+}
+
+/// `s` with lairs, to read the number of sites it keeps while it has none.
+fn with_lairs_on(s: &GameSettings) -> GameSettings {
+    let mut s = *s;
+    s.world.lairs_enabled = true;
+    s
+}
+
+/// A count of encounter sites: none without lairs.
+fn sites(row: Row) -> Row {
+    Row {
+        zero_when_closed: true,
+        ..with_lairs(row)
+    }
+}
+
+/// Every setting, tab by tab in the order the screen lists them.
+pub fn rows() -> Vec<Row> {
+    vec![
+        // Version
+        flag(
+            Tab::Version,
+            "custom.console_cheats",
+            |s| s.console_cheats.into(),
+            |s, v| s.console_cheats = v != 0,
+        ),
+        // Difficulty
+        num(
+            Tab::Difficulty,
+            "custom.gold_you",
+            (0, 2000, 25),
+            "",
+            |s| s.wizards.starting_gold.human,
+            |s, v| s.wizards.starting_gold.human = v,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.gold_ai",
+            (0, 2000, 25),
+            "",
+            |s| s.wizards.starting_gold.ai,
+            |s, v| s.wizards.starting_gold.ai = v,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.mana_you",
+            (0, 2000, 25),
+            "",
+            |s| s.wizards.starting_mana.human,
+            |s, v| s.wizards.starting_mana.human = v,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.mana_ai",
+            (0, 2000, 25),
+            "",
+            |s| s.wizards.starting_mana.ai,
+            |s, v| s.wizards.starting_mana.ai = v,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.picks_you",
+            (5, 20, 1),
+            "",
+            |s| s.wizards.picks.human.into(),
+            |s, v| s.wizards.picks.human = v as u8,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.picks_ai",
+            (5, 20, 1),
+            "",
+            |s| s.wizards.picks.ai.into(),
+            |s, v| s.wizards.picks.ai = v as u8,
+        ),
+        flag(
+            Tab::Difficulty,
+            "custom.ai_randomise",
+            |s| s.ai.wizards.randomise.into(),
+            |s, v| s.ai.wizards.randomise = v != 0,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_merge",
+            (0, 100, 5),
+            "%",
+            |s| s.ai.wizards.consolidate_percent.into(),
+            |s, v| s.ai.wizards.consolidate_percent = v as u8,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_erasure_dice",
+            (0, 10, 1),
+            "",
+            |s| s.ai.wizards.erasure_dice.0.into(),
+            |s, v| s.ai.wizards.erasure_dice.0 = v as u8,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_erasure_sides",
+            (0, 20, 1),
+            "",
+            |s| s.ai.wizards.erasure_dice.1.into(),
+            |s, v| s.ai.wizards.erasure_dice.1 = v as u8,
+        ),
+        flag(
+            Tab::Difficulty,
+            "custom.ai_myrran",
+            |s| s.ai.wizards.myrran_rule.into(),
+            |s, v| s.ai.wizards.myrran_rule = v != 0,
+        ),
+        flag(
+            Tab::Difficulty,
+            "custom.ai_summoning_spell",
+            |s| s.ai.wizards.guaranteed_summoning_spell.into(),
+            |s, v| s.ai.wizards.guaranteed_summoning_spell = v != 0,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_growth",
+            (10, 800, 5),
+            "%",
+            |s| s.ai.growth_percent.into(),
+            |s, v| s.ai.growth_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_outpost_growth",
+            (10, 800, 5),
+            "%",
+            |s| s.ai.outpost_growth_percent.into(),
+            |s, v| s.ai.outpost_growth_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_production",
+            (10, 800, 5),
+            "%",
+            |s| s.ai.production_percent.into(),
+            |s, v| s.ai.production_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_gold",
+            (10, 800, 5),
+            "%",
+            |s| s.ai.gold_percent.into(),
+            |s, v| s.ai.gold_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_mana",
+            (10, 800, 5),
+            "%",
+            |s| s.ai.mana_percent.into(),
+            |s, v| s.ai.mana_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_food",
+            (10, 800, 5),
+            "%",
+            |s| s.ai.food_percent.into(),
+            |s, v| s.ai.food_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_research",
+            (10, 800, 5),
+            "%",
+            |s| s.ai.research_percent.into(),
+            |s, v| s.ai.research_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_maintenance",
+            (10, 800, 5),
+            "%",
+            |s| s.ai.maintenance_percent.into(),
+            |s, v| s.ai.maintenance_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.ai_unit_upkeep",
+            (10, 800, 5),
+            "%",
+            |s| s.ai.unit_upkeep_percent.into(),
+            |s, v| s.ai.unit_upkeep_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.city_bonus",
+            (0, 6, 1),
+            "",
+            |s| s.world.neutral_city_size_bonus.into(),
+            |s, v| s.world.neutral_city_size_bonus = v as u8,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.raider_size",
+            (0, 300, 5),
+            "%",
+            |s| s.world.raider_percent.into(),
+            |s, v| s.world.raider_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
+            "custom.score",
+            (10, 500, 10),
+            "%",
+            |s| s.scoring.score_percent.into(),
+            |s, v| s.scoring.score_percent = v as u16,
+        ),
+        // Wizards
+        num(
+            Tab::Wizard,
+            "custom.max_books",
+            (5, 13, 1),
+            "",
+            |s| s.wizards.max_books_per_realm.into(),
+            |s, v| s.wizards.max_books_per_realm = v as u8,
+        ),
+        num(
+            Tab::Wizard,
+            "custom.max_books_total",
+            (12, 65, 1),
+            "",
+            |s| s.wizards.max_books_total.into(),
+            |s, v| s.wizards.max_books_total = v as u8,
+        ),
+        flag(
+            Tab::Wizard,
+            "custom.ban_life_and_death",
+            |s| s.rules.ban_life_and_death.into(),
+            |s, v| s.rules.ban_life_and_death = v != 0,
+        ),
+        flag(
+            Tab::Wizard,
+            "custom.two_pick_myrran",
+            |s| s.rules.two_pick_myrran.into(),
+            |s, v| s.rules.two_pick_myrran = v != 0,
+        ),
+        flag(
+            Tab::Wizard,
+            "custom.adamant_alchemy",
+            |s| s.rules.adamant_alchemy.into(),
+            |s, v| s.rules.adamant_alchemy = v != 0,
+        ),
+        flag(
+            Tab::Wizard,
+            "custom.start_settler",
+            |s| s.starting_units.settler.into(),
+            |s, v| s.starting_units.settler = v != 0,
+        ),
+        flag(
+            Tab::Wizard,
+            "custom.start_magic_spirit",
+            |s| s.starting_units.magic_spirit.into(),
+            |s, v| s.starting_units.magic_spirit = v != 0,
+        ),
+        flag(
+            Tab::Wizard,
+            "custom.start_trireme",
+            |s| s.starting_units.trireme.into(),
+            |s, v| s.starting_units.trireme = v != 0,
+        ),
+        // Race
+        flag(
+            Tab::Race,
+            "custom.limit_ai_races",
+            |s| s.rules.limit_ai_races.into(),
+            |s, v| s.rules.limit_ai_races = v != 0,
+        ),
+        flag(
+            Tab::Race,
+            "custom.mix_neutral_races",
+            |s| s.rules.mix_neutral_races.into(),
+            |s, v| s.rules.mix_neutral_races = v != 0,
+        ),
+        row(
+            Tab::Race,
+            "custom.farmer_food",
+            Kind::Half { min: 0, max: 20 },
+            |s| s.rules.farmer_food.raw(),
+            |s, v| s.rules.farmer_food = HalfInt::from_raw(v),
+        ),
+        row(
+            Tab::Race,
+            "custom.worker_production",
+            Kind::Half { min: 0, max: 20 },
+            |s| s.rules.worker_production.raw(),
+            |s, v| s.rules.worker_production = HalfInt::from_raw(v),
+        ),
+        // Map
+        num(
+            Tab::Map,
+            "custom.opponents",
+            (1, i32::from(MAX_OPPONENTS), 1),
+            "",
+            |s| s.basic.opponents.into(),
+            |s, v| s.basic.opponents = v as u8,
+        ),
+        num(
+            Tab::Map,
+            "custom.land",
+            (1, 99, 1),
+            "%",
+            |s| s.basic.land_percent.into(),
+            |s, v| {
+                // The original generator cannot make more land than its limit.
+                let most = if s.basic.original_map_generator {
+                    ORIGINAL_GENERATOR_MAX_LAND
+                } else {
+                    99
+                };
+                s.basic.land_percent = (v as u8).min(most);
+            },
+        ),
+        num(
+            Tab::Map,
+            "custom.map_width",
+            (
+                i32::from(*MAP_WIDTHS.start()),
+                i32::from(*MAP_WIDTHS.end()),
+                5,
+            ),
+            "",
+            |s| s.basic.map_width.into(),
+            |s, v| s.basic.map_width = v as u16,
+        ),
+        num(
+            Tab::Map,
+            "custom.map_height",
+            (
+                i32::from(*MAP_HEIGHTS.start()),
+                i32::from(*MAP_HEIGHTS.end()),
+                5,
+            ),
+            "",
+            |s| s.basic.map_height.into(),
+            |s, v| s.basic.map_height = v as u16,
+        ),
+        choice(
+            Tab::Map,
+            "custom.magic",
+            MAGIC,
+            |s| s.basic.magic_strength.into(),
+            |s, v| s.basic.magic_strength = v as u8,
+        ),
+        flag(
+            Tab::Map,
+            "custom.original_generator",
+            |s| s.basic.original_map_generator.into(),
+            |s, v| {
+                s.basic.original_map_generator = v != 0;
+                if v != 0 {
+                    s.basic.land_percent = s.basic.land_percent.min(ORIGINAL_GENERATOR_MAX_LAND);
+                }
+            },
+        ),
+        flag(
+            Tab::Map,
+            "custom.extend_tiny_islands",
+            |s| s.rules.extend_tiny_islands.into(),
+            |s, v| s.rules.extend_tiny_islands = v != 0,
+        ),
+        flag(
+            Tab::Map,
+            "custom.diagonal_extra_cost",
+            |s| s.basic.diagonal_extra_cost.into(),
+            |s, v| s.basic.diagonal_extra_cost = v != 0,
+        ),
+        row(
+            Tab::Map,
+            "custom.start_reveal_radius",
+            Kind::Half { min: 0, max: 20 },
+            |s| s.world.start_reveal_radius.raw(),
+            |s, v| s.world.start_reveal_radius = HalfInt::from_raw(v),
+        ),
+        num(
+            Tab::Map,
+            "custom.towers",
+            (0, 40, 1),
+            "",
+            |s| s.basic.tower_count().into(),
+            |s, v| s.basic.towers = Some(v as u8),
+        ),
+        num(
+            Tab::Map,
+            "custom.neutral_cities",
+            (0, 60, 1),
+            "",
+            |s| s.basic.neutral_city_count() as i32,
+            |s, v| s.basic.neutral_cities = Some(v as u8),
+        ),
+        flag(
+            Tab::Map,
+            "custom.roads_at_start",
+            |s| s.rules.roads_at_start.into(),
+            |s, v| s.rules.roads_at_start = v != 0,
+        ),
+        num(
+            Tab::Map,
+            "custom.nodes_arcanus",
+            span(&NODES_RANGE),
+            "",
+            |s| s.node_count(0).into(),
+            |s, v| s.world.nodes_arcanus = Some(v as u8),
+        ),
+        num(
+            Tab::Map,
+            "custom.nodes_myrror",
+            span(&NODES_RANGE),
+            "",
+            |s| s.node_count(1).into(),
+            |s, v| s.world.nodes_myrror = Some(v as u8),
+        ),
+        num(
+            Tab::Map,
+            "custom.mineral_arcanus",
+            span(&MINERAL_PERCENT_RANGE),
+            "%",
+            |s| s.world.mineral_percent_arcanus.into(),
+            |s, v| s.world.mineral_percent_arcanus = v as u8,
+        ),
+        num(
+            Tab::Map,
+            "custom.mineral_myrror",
+            span(&MINERAL_PERCENT_RANGE),
+            "%",
+            |s| s.world.mineral_percent_myrror.into(),
+            |s, v| s.world.mineral_percent_myrror = v as u8,
+        ),
+        flag(
+            Tab::Map,
+            "custom.lairs",
+            |s| s.world.lairs_enabled.into(),
+            |s, v| s.world.lairs_enabled = v != 0,
+        ),
+        sites(num(
+            Tab::Map,
+            "custom.strong_sites",
+            span(&SITES_RANGE),
+            "",
+            |s| with_lairs_on(s).strong_site_count() as i32,
+            |s, v| s.world.strong_sites = Some(v as u8),
+        )),
+        sites(num(
+            Tab::Map,
+            "custom.weak_sites",
+            span(&SITES_RANGE),
+            "",
+            |s| with_lairs_on(s).weak_site_count() as i32,
+            |s, v| s.world.weak_sites = Some(v as u8),
+        )),
+        num(
+            Tab::Map,
+            "custom.lair_guards",
+            (0, 300, 5),
+            "%",
+            |s| s.world.lair_guard_percent.into(),
+            |s, v| s.world.lair_guard_percent = v as u16,
+        ),
+        flag(
+            Tab::Map,
+            "custom.stronger_lairs",
+            |s| s.rules.stronger_lairs.into(),
+            |s, v| s.rules.stronger_lairs = v != 0,
+        ),
+        with_lairs(flag(
+            Tab::Map,
+            "custom.monsters",
+            |s| s.world.monsters_enabled.into(),
+            |s, v| s.world.monsters_enabled = v != 0,
+        )),
+        with_lairs(num(
+            Tab::Map,
+            "custom.monster_start",
+            (MONSTER_START_EARLIEST.into(), MONSTER_START_TURN.into(), 10),
+            "",
+            |s| s.world.monster_start_turn.into(),
+            |s, v| s.world.monster_start_turn = v as u8,
+        )),
+        flag(
+            Tab::Map,
+            "custom.raiders",
+            |s| s.world.raiders_enabled.into(),
+            |s, v| s.world.raiders_enabled = v != 0,
+        ),
+        flag(
+            Tab::Map,
+            "custom.sea_raids",
+            |s| s.world.sea_raids.into(),
+            |s, v| s.world.sea_raids = v != 0,
+        ),
+        // Economy
+        flag(
+            Tab::Economy,
+            "custom.settlers_cost_citizen",
+            |s| s.rules.settlers_cost_citizen.into(),
+            |s, v| s.rules.settlers_cost_citizen = v != 0,
+        ),
+        flag(
+            Tab::Economy,
+            "custom.keep_surplus_production",
+            |s| s.rules.keep_surplus_production.into(),
+            |s, v| s.rules.keep_surplus_production = v != 0,
+        ),
+        num(
+            Tab::Economy,
+            "custom.max_city_size",
+            span(&MAX_CITY_SIZE_RANGE),
+            "",
+            |s| s.rules.max_city_size.into(),
+            |s, v| s.rules.max_city_size = v as u8,
+        ),
+        num(
+            Tab::Economy,
+            "custom.min_city_distance",
+            span(&MIN_CITY_DISTANCE_RANGE),
+            "",
+            |s| s.rules.min_city_distance.into(),
+            |s, v| s.rules.min_city_distance = v as u8,
+        ),
+        flag(
+            Tab::Economy,
+            "custom.half_upkeep",
+            |s| s.rules.half_upkeep.into(),
+            |s, v| s.rules.half_upkeep = v != 0,
+        ),
+        flag(
+            Tab::Economy,
+            "custom.miners_guild_half_ore",
+            |s| s.rules.miners_guild_half_ore.into(),
+            |s, v| s.rules.miners_guild_half_ore = v != 0,
+        ),
+        flag(
+            Tab::Economy,
+            "custom.river_roads",
+            |s| s.rules.river_roads.into(),
+            |s, v| s.rules.river_roads = v != 0,
+        ),
+        num(
+            Tab::Economy,
+            "custom.lair_treasure",
+            (0, 500, 5),
+            "%",
+            |s| s.world.lair_treasure_percent.into(),
+            |s, v| s.world.lair_treasure_percent = v as u16,
+        ),
+        flag(
+            Tab::Economy,
+            "custom.treasure_patch_150",
+            |s| s.rules.treasure_patch_150.into(),
+            |s, v| s.rules.treasure_patch_150 = v != 0,
+        ),
+        // Magic
+        choice(
+            Tab::Magic,
+            "custom.spell_of_mastery",
+            ACCESS,
+            |s| access_value(s.rules.spell_of_mastery),
+            |s, v| s.rules.spell_of_mastery = access_of(v),
+        ),
+        choice(
+            Tab::Magic,
+            "custom.spell_of_return",
+            ACCESS,
+            |s| access_value(s.rules.spell_of_return),
+            |s, v| s.rules.spell_of_return = access_of(v),
+        ),
+        flag(
+            Tab::Magic,
+            "custom.suppress_spares_return",
+            |s| s.rules.suppress_spares_return.into(),
+            |s, v| s.rules.suppress_spares_return = v != 0,
+        ),
+        flag(
+            Tab::Magic,
+            "custom.spell_binding_always_succeeds",
+            |s| s.rules.spell_binding_always_succeeds.into(),
+            |s, v| s.rules.spell_binding_always_succeeds = v != 0,
+        ),
+        num(
+            Tab::Magic,
+            "custom.arcane_cap",
+            (0, 20, 1),
+            "",
+            |s| s.rules.arcane_candidate_cap.into(),
+            |s, v| s.rules.arcane_candidate_cap = v as u8,
+        ),
+        flag(
+            Tab::Magic,
+            "custom.multiple_summoning_circles",
+            |s| s.rules.multiple_summoning_circles.into(),
+            |s, v| s.rules.multiple_summoning_circles = v != 0,
+        ),
+        // Battle
+        flag(
+            Tab::Battle,
+            "custom.flee_you",
+            |s| s.rules.safe_flee.human.into(),
+            |s, v| s.rules.safe_flee.human = v != 0,
+        ),
+        flag(
+            Tab::Battle,
+            "custom.flee_ai",
+            |s| s.rules.safe_flee.ai.into(),
+            |s, v| s.rules.safe_flee.ai = v != 0,
+        ),
+        num(
+            Tab::Battle,
+            "custom.max_battle_side",
+            (1, MAX_STACK as i32, 1),
+            "",
+            |s| s.rules.max_battle_side as i32,
+            |s, v| s.rules.max_battle_side = v as usize,
+        ),
+        num(
+            Tab::Battle,
+            "custom.max_tile",
+            (MAX_STACK as i32, MAX_TILE_LIMIT as i32, 1),
+            "",
+            |s| s.rules.max_tile as i32,
+            |s, v| s.rules.max_tile = v as usize,
+        ),
+        choice(
+            Tab::Battle,
+            "custom.melee_vs_fliers",
+            MELEE,
+            |s| match s.rules.melee_vs_fliers {
+                MeleeVsFliers::Zero => 0,
+                MeleeVsFliers::Half => 1,
+                MeleeVsFliers::Full => 2,
+            },
+            |s, v| {
+                s.rules.melee_vs_fliers = match v {
+                    0 => MeleeVsFliers::Zero,
+                    1 => MeleeVsFliers::Half,
+                    _ => MeleeVsFliers::Full,
+                }
+            },
+        ),
+        flag(
+            Tab::Battle,
+            "custom.walls_cover_city",
+            |s| s.rules.walls_cover_city.into(),
+            |s, v| s.rules.walls_cover_city = v != 0,
+        ),
+        flag(
+            Tab::Battle,
+            "custom.original_battlefield",
+            |s| s.rules.original_battlefield.into(),
+            |s, v| s.rules.original_battlefield = v != 0,
+        ),
+        flag(
+            Tab::Battle,
+            "custom.illusion_immunity_protects",
+            |s| s.rules.illusion_immunity_protects.into(),
+            |s, v| s.rules.illusion_immunity_protects = v != 0,
+        ),
+        flag(
+            Tab::Battle,
+            "custom.death_immunity_exceptions",
+            |s| s.rules.death_immunity_exceptions.into(),
+            |s, v| s.rules.death_immunity_exceptions = v != 0,
+        ),
+        flag(
+            Tab::Battle,
+            "custom.magic_immunity_exceptions",
+            |s| s.rules.magic_immunity_exceptions.into(),
+            |s, v| s.rules.magic_immunity_exceptions = v != 0,
+        ),
+        flag(
+            Tab::Battle,
+            "custom.lair_full_heal",
+            |s| s.rules.lair_full_heal.into(),
+            |s, v| s.rules.lair_full_heal = v != 0,
+        ),
+        flag(
+            Tab::Battle,
+            "custom.combat_forecast",
+            |s| s.rules.combat_forecast.into(),
+            |s, v| s.rules.combat_forecast = v != 0,
+        ),
+        // Unit
+        flag(
+            Tab::Unit,
+            "custom.cavalry_halberdier_abilities",
+            |s| s.rules.cavalry_halberdier_abilities.into(),
+            |s, v| s.rules.cavalry_halberdier_abilities = v != 0,
+        ),
+        num(
+            Tab::Unit,
+            "custom.trireme_capacity",
+            (TRIREME_CAPACITY.into(), MAX_SHIP_CAPACITY.into(), 1),
+            "",
+            |s| s.rules.trireme_capacity.into(),
+            |s, v| s.rules.trireme_capacity = v as u8,
+        ),
+        num(
+            Tab::Unit,
+            "custom.galley_capacity",
+            (GALLEY_CAPACITY.into(), MAX_SHIP_CAPACITY.into(), 1),
+            "",
+            |s| s.rules.galley_capacity.into(),
+            |s, v| s.rules.galley_capacity = v as u8,
+        ),
+        flag(
+            Tab::Unit,
+            "custom.heroes",
+            |s| s.world.heroes_enabled.into(),
+            |s, v| s.world.heroes_enabled = v != 0,
+        ),
+        // Diplomacy
+        flag(
+            Tab::Diplomacy,
+            "custom.color_wheel_relations",
+            |s| s.rules.color_wheel_relations.into(),
+            |s, v| s.rules.color_wheel_relations = v != 0,
+        ),
+        flag(
+            Tab::Diplomacy,
+            "custom.expanded_diplomacy",
+            |s| s.rules.expanded_diplomacy.into(),
+            |s, v| s.rules.expanded_diplomacy = v != 0,
+        ),
+        flag(
+            Tab::Diplomacy,
+            "custom.allied_trespass_penalty",
+            |s| s.rules.allied_trespass_penalty.into(),
+            |s, v| s.rules.allied_trespass_penalty = v != 0,
+        ),
+        flag(
+            Tab::Diplomacy,
+            "custom.defeat_loot",
+            |s| s.rules.defeat_loot.into(),
+            |s, v| s.rules.defeat_loot = v != 0,
+        ),
+        flag(
+            Tab::Diplomacy,
+            "custom.random_events",
+            |s| s.events.random_events.into(),
+            |s, v| s.events.random_events = v != 0,
+        ),
+        choice(
+            Tab::Diplomacy,
+            "custom.event_frequency",
+            FREQUENCY,
+            |s| match s.events.frequency {
+                EventFrequency::Half => 0,
+                EventFrequency::Normal => 1,
+                EventFrequency::Double => 2,
+            },
+            |s, v| {
+                s.events.frequency = match v {
+                    0 => EventFrequency::Half,
+                    1 => EventFrequency::Normal,
+                    _ => EventFrequency::Double,
+                }
+            },
+        ),
+        num(
+            Tab::Diplomacy,
+            "custom.event_pressure",
+            (10, 200, 5),
+            "%",
+            |s| s.events.pressure_percent.into(),
+            |s, v| s.events.pressure_percent = v as u16,
+        ),
+        num(
+            Tab::Diplomacy,
+            "custom.event_start",
+            span(&EVENT_START_TURN_RANGE),
+            "",
+            |s| s.events.start_turn.into(),
+            |s, v| s.events.start_turn = v as u8,
+        ),
+    ]
+}
+
+/// The ids of the rows in which `work` differs from `reference`. The counts that follow the map's
+/// size (nodes, towers, cities, sites) are compared with what `reference` gives on `work`'s map, so
+/// a larger map alone is not a change of every one of them.
+pub fn changed(work: &GameSettings, reference: &GameSettings) -> Vec<&'static str> {
+    let mut on_map = *reference;
+    on_map.basic.map_width = work.basic.map_width;
+    on_map.basic.map_height = work.basic.map_height;
+    rows()
+        .into_iter()
+        .filter(|r| {
+            let base = if matches!(r.id, "map_width" | "map_height") {
+                reference
+            } else {
+                &on_map
+            };
+            (r.get)(work) != (r.get)(base)
+        })
+        .map(|r| r.id)
+        .collect()
+}
+
+/// `new` with the player's own changes on top: every row in which `work` differs from `old`, the
+/// settings it was changed from.
+pub fn rebased(work: &GameSettings, old: &GameSettings, new: GameSettings) -> GameSettings {
+    let own = changed(work, old);
+    let mut out = new;
+    for r in rows() {
+        if own.contains(&r.id) {
+            (r.set)(&mut out, (r.get)(work));
+        }
+    }
+    out
+}

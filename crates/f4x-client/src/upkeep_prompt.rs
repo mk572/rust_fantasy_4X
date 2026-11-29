@@ -89,20 +89,33 @@ impl App {
     /// A stone box of `height` with the frame's bottom edge: the stone of `resource.lbx` 0 and the
     /// last rows of 1, whose button wells a box with red buttons does not use.
     pub(crate) fn draw_stone_box(&mut self, lay: &Layout, x: f32, y: f32, height: f32) {
+        let width = self
+            .art_picture("resource", 0, 0)
+            .map_or(0.0, |t| crate::resolution::logical_w(&t));
+        self.draw_wide_stone_box(lay, x, y, width, height);
+    }
+
+    /// A stone box of any width: a box wider than the picture repeats a plain band of it.
+    pub(crate) fn draw_wide_stone_box(
+        &mut self,
+        lay: &Layout,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    ) {
         const FOOT_ROWS: f32 = 6.0;
-        self.draw_stone(lay, x, y, height - 4.0);
-        let foot = self
-            .art_picture("resource", 1, 0)
-            .map_or(24.0, |t| crate::resolution::logical_h(&t));
-        self.draw_pic_rows(
-            lay,
-            "resource",
-            1,
-            x,
-            y + height - foot,
-            y + height - FOOT_ROWS,
-            y + height,
-        );
+        self.draw_stone_across(lay, x, y, width, height - 4.0);
+        if let Some(tex) = self.art_picture("resource", 1, 0) {
+            let from = crate::resolution::logical_h(&tex) - FOOT_ROWS;
+            stone_slice(
+                lay,
+                &tex,
+                (from, FOOT_ROWS),
+                (x, y + height - FOOT_ROWS),
+                width,
+            );
+        }
     }
 
     /// One line of text on a stone box, in the colours of the original's confirmation boxes: the
@@ -131,27 +144,20 @@ impl App {
     /// The stone of `resource.lbx` 0 down to `height`: the picture is only as tall as the
     /// original's short boxes, so a taller one repeats a plain band from its middle.
     pub(crate) fn draw_stone(&mut self, lay: &Layout, x: f32, y: f32, height: f32) {
+        let width = self
+            .art_picture("resource", 0, 0)
+            .map_or(0.0, |t| crate::resolution::logical_w(&t));
+        self.draw_stone_across(lay, x, y, width, height);
+    }
+
+    fn draw_stone_across(&mut self, lay: &Layout, x: f32, y: f32, width: f32, height: f32) {
         const BAND: (f32, f32) = (30.0, 20.0);
         let Some(tex) = self.art_picture("resource", 0, 0) else {
             return;
         };
-        let (w, h) = (
-            crate::resolution::logical_w(&tex),
-            crate::resolution::logical_h(&tex),
-        );
+        let h = crate::resolution::logical_h(&tex);
         let slice = |from: f32, rows: f32, at: f32| {
-            let p = lay.point(x, y + at);
-            draw_texture_ex(
-                &tex,
-                p.x,
-                p.y,
-                WHITE,
-                DrawTextureParams {
-                    dest_size: Some(vec2(w * lay.scale, rows * lay.scale)),
-                    source: Some(crate::resolution::pixel_rect(Rect::new(0.0, from, w, rows))),
-                    ..Default::default()
-                },
-            );
+            stone_slice(lay, &tex, (from, rows), (x, y + at), width);
         };
         if height <= h {
             slice(0.0, height, 0.0);
@@ -167,6 +173,51 @@ impl App {
             at += rows;
         }
         slice(h - tail, tail, at);
+    }
+}
+
+/// The columns of a picture `picture` wide that fill `width`, each as (from, how many, where):
+/// the whole picture's left part for a width up to its own, else its left edge, its middle as
+/// often as it fits and its right edge.
+fn stone_columns(picture: f32, width: f32) -> Vec<(f32, f32, f32)> {
+    const EDGE: f32 = 16.0;
+    if width <= picture || picture <= 2.0 * EDGE {
+        return vec![(0.0, width.min(picture), 0.0)];
+    }
+    let mut out = vec![(0.0, EDGE, 0.0)];
+    let mut at = EDGE;
+    while at < width - EDGE {
+        let columns = (picture - 2.0 * EDGE).min(width - EDGE - at);
+        out.push((EDGE, columns, at));
+        at += columns;
+    }
+    out.push((picture - EDGE, EDGE, width - EDGE));
+    out
+}
+
+/// The `rows` of a stone picture from row `from`, drawn `width` wide with its top left at `at`.
+fn stone_slice(
+    lay: &Layout,
+    tex: &Texture2D,
+    (from, rows): (f32, f32),
+    (x, y): (f32, f32),
+    width: f32,
+) {
+    for (left, columns, across) in stone_columns(crate::resolution::logical_w(tex), width) {
+        let p = lay.point(x + across, y);
+        draw_texture_ex(
+            tex,
+            p.x,
+            p.y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(vec2(columns * lay.scale, rows * lay.scale)),
+                source: Some(crate::resolution::pixel_rect(Rect::new(
+                    left, from, columns, rows,
+                ))),
+                ..Default::default()
+            },
+        );
     }
 }
 

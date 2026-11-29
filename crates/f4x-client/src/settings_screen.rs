@@ -235,10 +235,7 @@ impl Page for SettingsPage {
             && app.red_button_sized(&lay, &game_label, 31.0, 186.0, 60.0, input)
         {
             app.save_preferences();
-            app.open_page(
-                Screen::GameSettings,
-                crate::options_screen::GameSettingsPage::default(),
-            );
+            app.open_running_settings();
             return;
         }
         if leaves(ok_hit.clicked(), input) {
@@ -250,16 +247,6 @@ impl Page for SettingsPage {
 impl App {
     pub(crate) fn open_settings(&mut self) {
         self.open_page(Screen::Settings, SettingsPage);
-    }
-
-    /// The game settings box (the `--game-settings` screenshot): the choices for the next game
-    /// when `from_menu`, else what the running game is played with.
-    pub(crate) fn open_game_settings(&mut self, from_menu: bool) {
-        self.menu.from_menu = from_menu;
-        self.open_page(
-            Screen::GameSettings,
-            crate::options_screen::GameSettingsPage::default(),
-        );
     }
 
     /// The two volume sliders beside their switches: a press or a drag on a bar sets that volume.

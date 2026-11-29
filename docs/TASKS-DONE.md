@@ -525,6 +525,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 570 | Client | Wizard gems: a face and a diamond frame drawn apart and put together at run time, for custom wizard pictures (done) |
 | 573 | Core | (done) City build queues: the player lists what a city builds, in order |
 | 575 | Client | Open the city screen at the start of the human's turn for a city that finished building (done) |
+| 576 | Client | Tabbed view in the Custom settings screen, with setting sets (done) |
 | 579 | Console | Console commands for lairs and map features (done) |
 | 580 | Core | Trade pact and research pact (done) |
 | 581 | Core | Starting settlers: each wizard may start with Settlers (done) |
@@ -684,6 +685,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 786 | Movement | (done) Faster movement along rivers |
 | 810 | Magic | ~~Neutral cities: their own mana and spells~~ (skipped) |
 | 812 | AI | Record the battle AI's orders for replays (done) |
+| 816 | Map | ~~Mines, lumber camps and hunter's lodges on the map~~ (skipped) |
 | 822 | Architecture | (done) Split the game (time, turn order, players: `f4x-master`) from the world (map, units, items, cities: `f4x-core`) |
 | 824 | AI | (done) Decide whether to raze a captured city by whether the wizard wants to keep it, without a random roll |
 | 825 | Options | (done) Setting: console cheats off, so that a game started with it can never unlock them |
@@ -737,6 +739,8 @@ the drawing changes. *Needs:* nothing.
 6. Text keys, a console command, tests per command and for a save and load, `docs/ecs-structure.md`, `design.md`, `auto-builder.md`, `game-settings.md`, `divergences.md`.
 
 Long unit names that do not fit the buttons are a task of their own. *Needs:* nothing.
+
+**576. Tabbed view in the Custom settings screen (done).** Asked for by the user, 14 November 2026, and widened on 30 November 2026: tab markers on the left (Version, Difficulty, Wizards, Races, Map, Economy, Magic, Battle, Units, Diplomacy and events), and setting sets (versions and mods) with Load, Save, Apply and Apply with Override. Built 30 November 2026: `docs/game-settings.md` section 5.
 
 **579. Console commands for lairs and map features. (done)** Asked for by the user, 14 November 2026; closed 29 November 2026. Built: the override commands `lair`, `unlair` and `feature` (`docs/console.md`); `lair` and `feature` refuse a terrain that does not allow the feature (`FeatureDef::stands_on`, a tower on both planes); the query `lairinfo` shows the monsters and, in override mode only, the treasure of a site; tests in `crates/f4x-console/src/tests/cheat.rs`. Fixed on the way: a tower put over a feature on the other plane left that feature behind. Left out, at the user's word: choosing the guards of a new lair, `clearlair` (`unlair` is enough), the list queries `lairs` and `features` (`lairinfo` looks at one site) and any note in `docs/lairs.md`.
 
@@ -793,6 +797,13 @@ Done 29 November 2026: the last six are cast, each in a narrow situation describ
 - **Interaction with deals (task P31).** This item makes it possible to learn spells from neutral cities: a city can teach a spell it knows, for a gift, for its liking of the wizard, or as the price of a deal (a wizard learns it under the normal limits for learning spells: the books, the realm and rarity rules and the spells it already knows). Tribute in mana, and spells given as a gift, work on the city's reserve. The offers themselves belong to task P31, which comes first.
 
 Needs: the data (20 spells for each of the 14 races), a `Magic`-like record for a neutral player in the core (known spells, reserve; saved with the game), the learning step in the growth code, the casting strength rule, the battle and overland AI hooks, the client showing what a neutral city knows when the player has the knowledge (the enemy city screen), help text, and tests with fixed seeds. Do the balance with soak runs, since a city with spells changes every siege.
+
+**816. ~~Mines, lumber camps and hunter's lodges on the map~~ (skipped).** Skipped on 30 November 2026 at the user's word: won't implement. As written: `mapback.lbx` entries 87 (mine), 88 (lumber camp) and 90
+(hunter's lodge) are extracted, but the original game never places them: they are not part of it (they may come from
+Caster of Magic). Moved here from the on-hold task 124. Decide what they are for before drawing them: a site type on
+the map that a building, spell, unit or ability can refer to (a mine for ore and mana, a lumber camp for wood, a lodge
+for food), placed by the generator and shown with these pictures. Low priority; do it with task 787 (the community
+patch and Caster of Magic content).
 
 **825. (done) Console cheats off.** Asked for by the user, 26 November 2026. A game setting, chosen when the game is made and saved with it: with it, the console's cheat mode (`mode override`, `docs/console.md`) cannot be switched on in that game, then or after a load, and the player is told why. Today any game can switch it on, and the game is then marked in its override log. Check what else changes a game the same way (the debug screens call the same override mutators) and close it too. A switch on the setup screen with its text keys, `docs/game-settings.md`, and tests under both values. *Needs:* nothing. Decided by the user, 29 November 2026: the setting only has to stop the cheat mode from being switched on, so the client's screenshot flags that call the override mutators stay open.
 

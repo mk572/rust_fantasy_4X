@@ -814,7 +814,7 @@ fn the_players_default_game_file_is_read_back_brought_into_range_and_a_bad_one_i
     rec.save(&path).expect("saved");
     assert_eq!(
         DefaultGame::load(&path),
-        Some(rec),
+        Some(rec.clone()),
         "what is saved is read back"
     );
     for bad in ["", "garbage", "(", "()", "(preset: Nonsense)", "\u{0}"] {

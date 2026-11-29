@@ -11,6 +11,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::rules::{Id, RealmId, RetortDef, SpellId};
 
+pub mod row;
+pub mod set;
+use set::SettingSet;
+
 /// A retort, by number.
 pub type Retort = Id<RetortDef>;
 
@@ -52,7 +56,7 @@ pub const WEAK_SITES_PER_REFERENCE_AREA: u32 = 32;
 pub const SITES_RANGE: std::ops::RangeInclusive<u8> = 0..=100;
 
 /// The default of the `max_tile` setting (the community patch's and the mod's): units that may
-/// walk onto one square. The rule set of v1.31 takes the original's nine (`rules_settings.ron`).
+/// walk onto one square. The v1.31 levels take the original's nine (`rules_settings.ron`).
 /// Read the game's own limit with `World::max_tile()`.
 pub const DEFAULT_MAX_TILE: usize = 20;
 
@@ -70,7 +74,7 @@ pub const TILE_SANITY_LIMIT: usize = 100;
 pub const PICKS: u8 = 11;
 
 /// Most units a battle side fights with: the ceiling and the default of the `max_battle_side`
-/// setting (nine in every rule set). Read the game's own limit with `World::max_battle_side()`.
+/// setting (nine in every shipped set). Read the game's own limit with `World::max_battle_side()`.
 pub const MAX_STACK: usize = 9;
 
 /// Land as a share of each plane's tiles for the three sizes.
@@ -578,17 +582,17 @@ pub struct RuleSettings {
     pub suppress_spares_return: bool,
     /// Whether an ally's units near a wizard's cities are held against it: on, an ally is warned
     /// and the wizard chooses at the last warning, as with a wizard pact (the original's rule). Off,
-    /// allies may move through each other's land (the default in every rule set).
+    /// allies may move through each other's land (the default in every shipped set).
     #[serde(default = "fb_allied_trespass_penalty")]
     pub allied_trespass_penalty: bool,
     /// Whether diplomacy offers what the original does not have, such as an exchange of world
     /// maps (`docs/diplomacy.md`, "Expanded diplomacy options"). Off under v1.31, on in the
-    /// other rule sets.
+    /// other shipped sets.
     #[serde(default = "fb_expanded_diplomacy")]
     pub expanded_diplomacy: bool,
     /// The original's limit on the races of the computer wizards above Normal difficulty: on,
     /// an AI wizard on Arcanus is Klackon, High Elf, Halfling, High Men or Nomad (`Generate_Home_Cities`);
-    /// off, any Arcanus race. Myrror races are never limited. Off by default in both rule sets
+    /// off, any Arcanus race. Myrror races are never limited. Off by default in every shipped set
     /// (our choice; the original has it on).
     #[serde(default = "fb_limit_ai_races")]
     pub limit_ai_races: bool,
@@ -608,7 +612,7 @@ pub struct RuleSettings {
     /// whatever its own row says (`rules.ron` `targets` lists them). Off (the shipped rows): the
     /// rows as they are, where the orc cavalry lacks First Strike and the halberdiers of six
     /// races lack Negate First Strike. The setting only adds the ability, it never takes one
-    /// away. Off in every rule set.
+    /// away. Off in every shipped set.
     #[serde(default = "fb_cavalry_halberdier_abilities")]
     pub cavalry_halberdier_abilities: bool,
     /// Who may research and cast the Spell of Mastery (the spell that wins the game). All: every
@@ -623,7 +627,7 @@ pub struct RuleSettings {
     /// A wizard may have several summoning circles. Off: the Summoning Circle spell and Move
     /// Fortress put the one circle in the new city, and it leaves the old one. On: they add a
     /// circle and keep the old ones, and when a wizard with more than one circle casts a summoning
-    /// spell, they choose the city the creature appears in. Off in every rule set.
+    /// spell, they choose the city the creature appears in. Off in every shipped set.
     #[serde(default = "fb_multiple_summoning_circles")]
     pub multiple_summoning_circles: bool,
 }
@@ -946,7 +950,7 @@ pub struct ScoreSettings {
 }
 
 /// The units each wizard starts with on top of the race's starting army, human and computer
-/// wizards alike. All off by default. No difficulty level and no rule set fills these in. Which
+/// wizards alike. All off by default. No difficulty level and no shipped set fills these in. Which
 /// units the spirit and the ship are is `start_spirit` and `start_ship` of `rules.ron`; they pay
 /// their upkeep like any other unit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -973,7 +977,7 @@ pub struct GameSettings {
     #[serde(default)]
     pub starting_units: StartingUnits,
     /// Whether the console's cheat mode (`mode override`, `docs/console.md`) can be switched on in
-    /// this game. A choice of its own: no difficulty level and no rule set changes it.
+    /// this game. A choice of its own: no difficulty level and no shipped set changes it.
     #[serde(default = "fb_console_cheats")]
     pub console_cheats: bool,
 }
@@ -985,13 +989,15 @@ fn fb_console_cheats() -> bool {
 /// Where the player's default game settings are kept.
 pub const DEFAULT_GAME_FILE: &str = "settings/default_game.ron";
 
-/// The default game settings: the rule set and the settings every new game starts from, and the
+/// The default game settings: the setting set and the settings every new game starts from, and the
 /// fallback for a setting a save file does not name (`with_fallback`). Without the file they are
 /// `DefaultGame::factory`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DefaultGame {
-    /// The rule set the Custom screen's dropdown shows for them.
-    pub preset: RuleSet,
+    /// The set the settings were made from, whole, so that it stays when its file goes. A file
+    /// from before sets names none.
+    #[serde(default)]
+    pub set: SettingSet,
     pub settings: GameSettings,
 }
 
@@ -1016,17 +1022,24 @@ impl DefaultGame {
         std::fs::write(path, text).map_err(failed)
     }
 
-    /// What they are when nothing was chosen: v1.31 at the content's new-game figures.
+    /// What they are when nothing was chosen: the first set at the content's new-game level.
     pub fn factory(def: &SettingsDef) -> Self {
-        let level = GameSettings::for_difficulty(def, def.new_game.difficulty);
-        let work = GameSettings {
-            basic: def.new_game,
-            ..level
-        };
+        let set = def.base_set().clone();
         Self {
-            preset: RuleSet::V131,
-            settings: RuleSet::V131.applied(work, def),
+            settings: set.settings(def, def.new_game.difficulty),
+            set,
         }
+    }
+
+    /// The set to go on from: a shipped one as the content has it today, a player's own as it
+    /// was kept, and the first set when the record names none.
+    pub fn current_set(&self, def: &SettingsDef) -> SettingSet {
+        if !self.set.name.is_empty() {
+            return self.set.clone();
+        }
+        def.setting_set(&self.set.id)
+            .unwrap_or_else(|| def.base_set())
+            .clone()
     }
 }
 
@@ -1041,79 +1054,12 @@ pub struct LevelDef {
     pub scoring: ScoreSettings,
 }
 
-/// The rule sets a new game can start from (the Custom screen's dropdown, the soak's `--rules`).
-/// Picking one fills in its settings; `Custom` is every setting by hand.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-pub enum RuleSet {
-    /// The original's last official patch: the rules as the original and ReMoM have them, which
-    /// `rules_settings.ron` holds for each difficulty level.
-    #[default]
-    V131,
-    /// The community patch's rule changes.
-    V160,
-    /// MK's mod: the options its author wants. It starts as a copy of v1.6 and takes its own
-    /// changes in [`RuleSet::applied`].
-    MkMod,
-    /// Every setting by hand.
-    Custom,
-}
-
-impl RuleSet {
-    pub const ALL: [RuleSet; 4] = [
-        RuleSet::V131,
-        RuleSet::V160,
-        RuleSet::MkMod,
-        RuleSet::Custom,
-    ];
-
-    /// `work` with this rule set's rules: the difficulty level's figures for everything but the
-    /// basic choices (the map, the opponents), the starting units and the console cheats, which
-    /// stay. `Custom` changes nothing.
-    pub fn applied(self, work: GameSettings, def: &SettingsDef) -> GameSettings {
-        let level = GameSettings::for_difficulty(def, work.basic.difficulty);
-        let base = GameSettings {
-            basic: BasicSettings {
-                diagonal_extra_cost: level.basic.diagonal_extra_cost,
-                ..work.basic
-            },
-            starting_units: work.starting_units,
-            console_cheats: work.console_cheats,
-            ..level
-        };
-        // The patch's changes, as far as they are defined (task 530, from IW018 on still to
-        // check): ships carry eight (IW003).
-        let v160 = GameSettings {
-            rules: RuleSettings {
-                trireme_capacity: MAX_SHIP_CAPACITY,
-                galley_capacity: MAX_SHIP_CAPACITY,
-                max_tile: DEFAULT_MAX_TILE,
-                walls_cover_city: true,
-                miners_guild_half_ore: true,
-                spell_binding_always_succeeds: true,
-                suppress_spares_return: true,
-                // Not the patch's: our own offers come with the newer rule sets.
-                expanded_diplomacy: true,
-                keep_surplus_production: true,
-                ..base.rules
-            },
-            ..base
-        };
-        match self {
-            RuleSet::V131 => base,
-            RuleSet::V160 => v160,
-            // A copy of v1.6 for now; MK's own options are set here, on top of it.
-            RuleSet::MkMod => v160,
-            RuleSet::Custom => work,
-        }
-    }
-}
-
 /// How many difficulty levels the file has: Intro, Easy, Average, Hard, Extreme, Impossible.
 pub const LEVELS: usize = 6;
 /// The last level, Impossible.
 pub const MAX_DIFFICULTY: u8 = 5;
 /// Extreme (patch 1.40), a level between Hard and Impossible. It is a level like any other:
-/// choosing it changes no rule set.
+/// choosing it changes no setting set.
 pub const EXTREME: u8 = 4;
 
 /// One land size on the new-game options step.
@@ -1181,6 +1127,9 @@ pub struct SettingsDef {
     pub map_sizes: Vec<MapSize>,
     /// Intro, Easy, Average, Hard, Extreme, Impossible; empty or exactly [`LEVELS`].
     pub levels: Vec<LevelDef>,
+    /// The setting sets that ship, in the order the Custom screen lists them; the first is the
+    /// one a new game starts with.
+    pub setting_sets: Vec<SettingSet>,
     /// The spells a new wizard knows and may research.
     pub spell_library: SpellLibraryDef,
 }
@@ -1286,6 +1235,22 @@ impl Default for BasicSettings {
 }
 
 impl SettingsDef {
+    /// The set a new game starts with: the first one, or one that changes nothing for content
+    /// without sets.
+    pub fn base_set(&self) -> &SettingSet {
+        static NONE: SettingSet = SettingSet {
+            id: String::new(),
+            name: String::new(),
+            changes: std::collections::BTreeMap::new(),
+        };
+        self.setting_sets.first().unwrap_or(&NONE)
+    }
+
+    /// The shipped set with this id.
+    pub fn setting_set(&self, id: &str) -> Option<&SettingSet> {
+        self.setting_sets.iter().find(|s| s.id == id)
+    }
+
     /// The level `difficulty` (above Impossible counts as Impossible), if the file has levels.
     pub fn level(&self, difficulty: u8) -> Option<&LevelDef> {
         self.levels.get(usize::from(difficulty.min(MAX_DIFFICULTY)))
@@ -1322,6 +1287,22 @@ impl SettingsDef {
         }
         for p in self.spell_library.validate() {
             problems.push(p);
+        }
+        if self.setting_sets.is_empty() {
+            problems.missing(F, "", "setting_sets");
+        }
+        let mut set_ids = std::collections::HashSet::new();
+        for set in &self.setting_sets {
+            problems.extend_opt(crate::load::id_problem(F, "setting set", &set.id));
+            let at = format!("setting set {:?}", set.id);
+            if !set_ids.insert(&set.id) {
+                problems.duplicate(F, at.clone(), "the id", format!("{:?}", set.id));
+            }
+            for mut p in set.validate() {
+                p.file = F.to_string();
+                p.at = format!("{at}: {}", p.at);
+                problems.push(p);
+            }
         }
         if !(1..=MAX_OPPONENTS).contains(&self.max_opponents) {
             problems.out_of_range(

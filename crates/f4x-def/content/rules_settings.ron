@@ -346,6 +346,39 @@
         ),
     ],
 
+    // The setting sets of the Custom screen's Version tab (and of the soak's `--rules`), the
+    // first the one a new game starts with. A set names only what it changes of the difficulty
+    // level, by the ids of the settings (`crates/f4x-def/src/settings/row.rs`). A player's own
+    // sets (`settings/sets/*.ron`) have the same form, with a `name`.
+    setting_sets: [
+        // The original's last official patch: the levels above as they are.
+        (id: "v131", changes: {}),
+        // The community patch's rule changes, as far as they are defined (task 530).
+        (id: "v160", changes: {
+            "trireme_capacity": 8, // IW003: ships carry eight
+            "galley_capacity": 8,
+            "max_tile": 20,
+            "walls_cover_city": true,
+            "miners_guild_half_ore": true,
+            "spell_binding_always_succeeds": true,
+            "suppress_spares_return": true,
+            "expanded_diplomacy": true, // not the patch's: our own offers come with the newer sets
+            "keep_surplus_production": true,
+        }),
+        // MK's mod: the options its author wants. It starts as a copy of v1.6.
+        (id: "mk_mod", changes: {
+            "trireme_capacity": 8,
+            "galley_capacity": 8,
+            "max_tile": 20,
+            "walls_cover_city": true,
+            "miners_guild_half_ore": true,
+            "spell_binding_always_succeeds": true,
+            "suppress_spares_return": true,
+            "expanded_diplomacy": true,
+            "keep_surplus_production": true,
+        }),
+    ],
+
     // What a new wizard knows and may research (the original's spell library set-up, `INITGAME.c`
     // `Init_Computer_Players_Spell_Library` and `NewGame.c`). The three tables have twelve rows,
     // one for each number of books in a realm, 0 to 11. A count above the number of spells the

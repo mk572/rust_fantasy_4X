@@ -1089,18 +1089,15 @@ mod tests {
         Ok(())
     }
 
-    /// Off (the default and both rule sets), the map is what the generator made: the same game
+    /// Off (the default and every shipped set), the map is what the generator made: the same game
     /// with the setting on differs only where an island was built out.
     #[test]
     fn without_the_setting_the_map_is_left_as_generated() -> TestResult {
         let content = shipped();
         let def = &content.settings;
-        let base = f4x_def::settings::GameSettings::for_difficulty(def, 2);
-        for set in [
-            f4x_def::settings::RuleSet::V131,
-            f4x_def::settings::RuleSet::V160,
-        ] {
-            assert!(!set.applied(base, def).rules.extend_tiny_islands, "{set:?}");
+        for set in &def.setting_sets {
+            let made = set.settings(def, 2);
+            assert!(!made.rules.extend_tiny_islands, "{}", set.id);
         }
         let land = |on: bool| -> Result<usize, Box<dyn std::error::Error>> {
             let mut total = 0;

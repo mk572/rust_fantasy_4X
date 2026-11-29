@@ -21,8 +21,6 @@
     "options.weak": "Schwach",
     "options.powerful": "Mächtig",
     "options.settings": "Einstellungen",
-    "options.next_game": "Für das nächste Spiel",
-    "options.this_game": "Dieses Spiel (nicht änderbar)",
     "options.title": "Spieloptionen",
     "options.magic": "Magie",
     "options.difficulty": "Schwierigkeit",
@@ -32,7 +30,6 @@
     "options.land_medium": "Mittel",
     "options.land_large": "Groß",
     "options.land_huge": "Riesig",
-    "options.magic_power": "Magiekraft",
     "options.custom": " (eigene)",
     "options.line_seed": "Kartenstartwert: {seed}",
 }
