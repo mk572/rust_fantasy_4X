@@ -164,7 +164,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 860 | Low | Learn | Repair the learning tool (`tools/f4x-learn`): it does not compile against the current game |
 | 861 | Medium | AI | Soak and tune the diplomacy numbers (`diplomacy_b` levers) |
 | 862 | Low | AI | Aim land spells only at the squares a city works |
-| 863 | Low | AI | A sea scout's landing party is not released before it has left the ship |
 
 ## Descriptions
 
@@ -962,5 +961,3 @@ Docs: `docs/lairs.md`, `docs/ecs-structure.md`, `docs/design.md` section 8 (the 
 - Search only the city's area (`f4x_core::city::economy::area_offsets`), nearest squares first: for a curse on an enemy city (Corruption) and, as the user decided on 29 November 2026, for the volcano on own land too.
 - The same holds for every land spell that helps the caster's own city. Change Terrain is in the game, but the AI does not cast it yet (`LEFT_ALONE` in `wizardry.rs`: no model of what a changed square is worth; the same for Transmute). Whoever teaches the AI these spells aims them with the same search.
 *Needs:* nothing.
-
-**863. A sea scout's landing party stays booked until it is ashore.** Noticed on 29 November 2026 while task 830 was built, and shown with a temporary test. `put_ashore` (`f4x-ai/src/scout.rs`) sends the rider to land and, as soon as the walk is accepted, takes the role `SeaParty` from it and makes it a scout. A rider with no moves left is still aboard then: its walk is only a standing order, the ship sails on at the owner's next turn and carries it off, and the rider is left on the ship with no walk and no role. Release the rider only when it has left the ship's square, and keep the ship there until then (the same fault was fixed for the voyages: `unit/voyage_walk.rs`, `advance_voyage`). Test on the shipped rules with a rider that has just gone aboard. *Needs:* nothing.

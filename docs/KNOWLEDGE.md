@@ -78,7 +78,7 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
 - Standing orders walk at the **end** of the owner's turn (27 November 2026; before, at its start). A
   `GoTo` that finds no moves left is accepted and walks later: code that then frees whatever carried
   the unit (a ship) has to check that the unit has left the square (`unit/voyage_walk.rs`,
-  `advance_voyage`; the sea scout's landing still does not: task 863).
+  `advance_voyage`; `scout.rs`, `put_ashore`).
 
 ## A gathering force changes what a test sees (task 837)
 

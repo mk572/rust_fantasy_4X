@@ -56,7 +56,8 @@ A group is the set of units that share a `party` id (`new_party`, `group`, `memb
   came for keep their own roles, tagged `Crossing::Sea`, with `with` = the ship and `boarding` = the
   shore tile where they board (`voyage::voyages`);
 - a **sea scout's party**: each of the party holds `SeaParty` with `with` = the ship that carries it
-  (`scout::board`);
+  (`scout::board`) until it has left the ship's square for the shore (`scout::put_ashore`; a rider
+  with no moves left keeps it, and the ship waits for it);
 - an **escort**: the escort holds `Escort` with `with` = the unit it guards (`escort_of`); when the
   charge no longer holds `Settle`, `Road` or `Meld` (it founded its city, finished, or died)
   `escort::run` releases the escort.

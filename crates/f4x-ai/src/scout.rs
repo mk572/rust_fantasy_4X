@@ -418,7 +418,7 @@ fn land_unclaimed(view: &PlayerView, start: Position) -> bool {
 }
 
 /// A sea scout beside land nobody holds puts one of its party ashore to explore it. Returns
-/// whether it did.
+/// whether the ship's turn went on it: the rider went ashore, or has yet to and the ship waits.
 fn put_ashore(ai: &mut Ai, game: &mut Game, ship_at: Position, events: &mut Vec<Event>) -> bool {
     use f4x_core::map::terrain::TerrainClass;
     let me = ai.player;
@@ -463,6 +463,11 @@ fn put_ashore(ai: &mut Ai, game: &mut Game, ship_at: Position, events: &mut Vec<
         .is_ok()
     {
         return false;
+    }
+    // A rider with no moves left walks later: it keeps its place in the party and the ship waits,
+    // since sailing it would carry the rider off.
+    if PlayerView::new(game, me).unit_position(rider) == Some(ship_at) {
+        return true;
     }
     // Ashore, the rider is an ordinary scout.
     ai.write(game).release(serial, crate::roles::Role::SeaParty);
@@ -1041,6 +1046,45 @@ mod tests {
         );
         let landed = w.units().unit_position(walker);
         assert!(landed.is_some_and(|p| p.x == 28), "{landed:?}");
+    }
+
+    #[test]
+    fn a_rider_with_no_moves_stays_booked_and_the_ship_waits_until_it_is_ashore() {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let sea = at(27, 9);
+        let boat = spawn(&mut w, P0, sea, 36 /* galley */, 1)[0];
+        let walker = spawn(&mut w, P0, at(28, 9), 104 /* high_men_spearmen */, 1)[0];
+        w.explore(P0, sea, HalfInt::from_raw(3));
+        // Going aboard takes its moves.
+        w.move_stack(&[walker], sea).expect("aboard");
+        assert_eq!(w.units().unit_moves_left(walker), HalfInt::from_raw(0));
+        let (ship, rider) = {
+            let view = PlayerView::new(&w, P0);
+            (view.serial_of(boat), view.serial_of(walker))
+        };
+        let mut ai = Ai::new(P0);
+        let _ = ai
+            .write(&mut w)
+            .claim(ship, crate::roles::Role::Scout, None);
+        let _ = ai
+            .write(&mut w)
+            .claim(rider, crate::roles::Role::SeaParty, None);
+        ai.sea_scouting = true;
+        scout(&mut ai, &mut w, &mut Vec::new());
+        assert_eq!(w.units().unit_position(walker), Some(sea), "no moves");
+        assert!(
+            ai.tasks(&w).roles.is(rider, crate::roles::Role::SeaParty),
+            "still booked"
+        );
+        assert_eq!(w.units().unit_position(boat), Some(sea));
+        // Its owner's next turn: it has moves again.
+        w.balance_farmers(P0);
+        w.play_round();
+        scout(&mut ai, &mut w, &mut Vec::new());
+        assert_eq!(w.units().unit_position(boat), Some(sea), "the ship waited");
+        let landed = w.units().unit_position(walker);
+        assert!(landed.is_some_and(|p| p.x == 28), "{landed:?}");
+        assert!(ai.tasks(&w).roles.is(rider, crate::roles::Role::Scout));
     }
 
     #[test]
