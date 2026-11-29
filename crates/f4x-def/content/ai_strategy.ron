@@ -974,6 +974,8 @@
         lycanthropy: 3,
         // spells on units,
         unit_buff: 4,
+        // Change Terrain on another wizard's volcano, a desert or a swamp,
+        change_terrain: 4,
         // Mutation,
         mutate: 4,
         // an Earth Gate (it saves the army its walk, it does not make it stronger),
@@ -992,8 +994,10 @@
         wizard_curse: 8,
         // Disjunction,
         disjunction: 8,
-        // and spells that strike the whole world.
+        // spells that strike the whole world,
         world_spell: 8,
+        // and Change Terrain on forests, hills or mountains for a city at its food limit.
+        change_terrain_other: 9,
     ),
     // What a wizard feels about the others, -100 to 100 (opinion.rs, docs/diplomacy.md section 5). Overrides: AIS_OPINION_<NAME>; none reaches the lists.
     opinion: (

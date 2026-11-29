@@ -621,6 +621,8 @@ levers!(
         city_buff: u8,
         global_buff: u8,
         land_boost: u8,
+        change_terrain: u8,
+        change_terrain_other: u8,
         city_curse: u8,
         land_curse: u8,
         wizard_curse: u8,

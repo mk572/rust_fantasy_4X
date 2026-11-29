@@ -49,6 +49,8 @@ pub enum Kind {
     /// Enchant Road: the roads between the fortress and the places that matter, so that the
     /// army and the settlers cross the land at no cost in moves (`enchant_road.rs`).
     EnchantRoad,
+    /// Change Terrain: more food on the land of a city (`change_terrain.rs`).
+    ChangeTerrain,
     /// Nature's Cures: heals the whole stack on the target unit's square.
     Cure,
     /// A curse or blow on a city of a wizard the AI is at war with.
@@ -195,6 +197,9 @@ pub fn kind(rules: &Rules, def: &SpellDef) -> Kind {
     if f4x_core::spell::terraform::TerrainEffect::EnchantRoad.is_in(def) {
         return Kind::EnchantRoad;
     }
+    if f4x_core::spell::terraform::TerrainEffect::ChangeTerrain.is_in(def) {
+        return Kind::ChangeTerrain;
+    }
     match UnitEffect::of(def) {
         Some(UnitEffect::NaturesCures) => return Kind::Cure,
         Some(UnitEffect::ChaosChannels) => return Kind::Mutate,
@@ -312,6 +317,7 @@ fn priority(l: &LadderLevers, k: Kind) -> u8 {
         Kind::Mastery => 0,
         Kind::Explore => l.explore,
         Kind::EnchantRoad => l.enchant_road,
+        Kind::ChangeTerrain => l.change_terrain,
         Kind::Cure => l.cure,
         Kind::Summon => l.summon,
         Kind::SummonHero => l.summon_hero,
@@ -366,6 +372,27 @@ fn cast_rank(ladder: &LadderLevers, k: Kind, traits: &crate::objective::Traits) 
         rank
     } else {
         rank.max(1)
+    }
+}
+
+/// [`cast_rank`] of a spell as things stand: Change Terrain with no volcano of another wizard, no
+/// desert and no swamp to change waits behind the other spells (`change_terrain_other`).
+fn spell_rank(
+    view: &PlayerView,
+    k: Kind,
+    spell: SpellId,
+    traits: &crate::objective::Traits,
+) -> i32 {
+    let ladder = &view.levers().ladder;
+    let other = k == Kind::ChangeTerrain
+        && matches!(
+            crate::change_terrain::choice(view, spell),
+            Some((crate::change_terrain::Tier::Other, _))
+        );
+    if other {
+        i32::from(ladder.change_terrain_other) * 4
+    } else {
+        cast_rank(ladder, k, traits)
     }
 }
 
@@ -852,6 +879,7 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
             .map(Target::Tile)
             .filter(|&t| view.can_aim(spell, Some(t))),
         Kind::EnchantRoad => crate::enchant_road::target(view, spell),
+        Kind::ChangeTerrain => crate::change_terrain::choice(view, spell).map(|(_, t)| t),
         Kind::Disenchant => cursed_city(view)
             .map(Target::Tile)
             .filter(|&t| view.can_aim(spell, Some(t))),
@@ -1549,6 +1577,7 @@ fn aim_for(ai: &Ai, view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target
 const SITUATION_KINDS: &[(Kind, &str)] = &[
     (Kind::Explore, "explore"),
     (Kind::EnchantRoad, "enchant road"),
+    (Kind::ChangeTerrain, "change terrain"),
     (Kind::Cure, "cure"),
     (Kind::Disenchant, "disenchant"),
     (Kind::Recall, "recall"),
@@ -1635,10 +1664,10 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
         // A spirit for a node that is open or being cleared comes before everything else.
         let spirit = crate::meld::spirit_wanted(ai, &view, game.round());
         let priority_spirit = |s: SpellId| spirit && summons_melder(&view, view.spell(s));
-        options.sort_by_key(|&(k, _cost, s)| {
+        options.sort_by_cached_key(|&(k, _cost, s)| {
             (
                 !priority_spirit(s),
-                cast_rank(&view.levers().ladder, k, &traits),
+                spell_rank(&view, k, s, &traits),
                 std::cmp::Reverse(rated[&s]),
                 s,
             )
@@ -1665,6 +1694,7 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
                         | Kind::WorldSpell
                         | Kind::LandCurse
                         | Kind::LandBoost
+                        | Kind::ChangeTerrain
                 )
             {
                 continue;
@@ -1746,7 +1776,7 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
                 Kind::Gate | Kind::EarthGate => {
                     now && room && upkeep_ok(&view, def) && target.is_some()
                 }
-                Kind::LandCurse | Kind::LandBoost => {
+                Kind::LandCurse | Kind::LandBoost | Kind::ChangeTerrain => {
                     now && room
                         && mana - cost >= view.levers().shared.mana_reserve
                         && target.is_some()
@@ -1810,6 +1840,7 @@ mod tests {
     use crate::testworld::levers;
     use crate::testworld::{at, fresh_game, game, shipped, spawn, COAST_CITY, ENEMY_CITY, P0, P1};
     use f4x_core::diplomacy::DiplomacyCommand;
+    use f4x_core::map::terrain::TerrainClass;
     use f4x_core::player::{PlayerId, Treasury};
     use f4x_core::wizard::objective::Objective;
     use f4x_def::half_int::HalfInt;
@@ -2014,6 +2045,7 @@ mod tests {
             (38 /* herb_mastery */, Kind::GlobalBuff),
             (10 /* earth_lore */, Kind::Explore),
             (55 /* enchant_road */, Kind::EnchantRoad),
+            (15 /* change_terrain */, Kind::ChangeTerrain),
             (19 /* natures_cures */, Kind::Cure),
             (204 /* disenchant_area */, Kind::Disenchant),
             (52 /* disenchant_true */, Kind::Disenchant),
@@ -2687,10 +2719,6 @@ mod tests {
     /// or has no worth the AI can weigh yet.
     const LEFT_ALONE: &[(u16, &str)] = &[
         (
-            15, /* change_terrain */
-            "no model of what a changed square is worth",
-        ),
-        (
             18, /* transmute */
             "no model of what a changed mineral is worth",
         ),
@@ -2743,6 +2771,54 @@ mod tests {
         let mut expected: Vec<u16> = LEFT_ALONE.iter().map(|&(n, _)| n).collect();
         expected.sort_unstable();
         assert_eq!(left, expected, "a spell gained or lost its use");
+    }
+
+    #[test]
+    fn change_terrain_is_cast_early_on_a_desert_and_last_on_other_land() -> TestResult {
+        let change = spell(15 /* change_terrain */)?;
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        w.reveal_map(P0);
+        treasury(&mut w, P0)?.mana = HalfInt::from_int(5_000);
+        w.cheat_learn_spell(P0, change);
+        let lay = |w: &mut Game, dx: u32, class: TerrainClass| -> TestResult {
+            let square = at(COAST_CITY.0 - dx, COAST_CITY.1);
+            let terrain = w
+                .content()
+                .terrains
+                .first_of_class(class, square.plane)
+                .ok_or("the class is shipped")?;
+            w.scenario_set_terrain(square, terrain);
+            Ok(())
+        };
+        let rank = |w: &Game, k: Kind, id: SpellId| {
+            let view = PlayerView::new(w, P0);
+            spell_rank(&view, k, id, &crate::objective::traits(&view))
+        };
+        let last = spell(113 /* meteor_storm */)?;
+        lay(&mut w, 1, TerrainClass::Forest)?;
+        lay(&mut w, 2, TerrainClass::Forest)?;
+        let view = PlayerView::new(&w, P0);
+        let city = view
+            .city_at(at(COAST_CITY.0, COAST_CITY.1))
+            .ok_or("the home city")?;
+        let fed = view.city_economy(city).ok_or("an economy")?.max_size;
+        w.scenario_set_citizens(city, fed);
+        assert!(rank(&w, Kind::ChangeTerrain, change) > rank(&w, Kind::WorldSpell, last));
+        lay(&mut w, 2, TerrainClass::Desert)?;
+        assert!(rank(&w, Kind::ChangeTerrain, change) < rank(&w, Kind::WorldSpell, last));
+
+        cast(&Ai::new(P0), &mut w, &mut Vec::new());
+        let desert = at(COAST_CITY.0 - 2, COAST_CITY.1);
+        let begun = w
+            .wizard(P0)
+            .ok_or("player 0 is a wizard")?
+            .casting()
+            .is_some_and(|c| c.spell == change);
+        assert!(
+            begun || w.economy().terrain_class_at(desert) == Some(TerrainClass::Grassland),
+            "the spell is begun or done"
+        );
+        Ok(())
     }
 
     #[test]

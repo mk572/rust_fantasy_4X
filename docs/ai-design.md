@@ -417,9 +417,9 @@ own. A match over the enum has no catch-all, so a new effect gets a use before t
 New kinds: a storm or the Black Wind on the strongest enemy stack by a city of the wizard (at least
 half the garrison), Corruption on the land the biggest enemy city works and Warp Node on its node,
 a volcano on the land an own city works (both nearest the city first, never on its own square or a
-corner outside its area; a further land spell that touches a city uses the same search,
-`worked_land` in `intent.rs`), and an Astral Gate in the city the army crosses from. A wall goes to the city with
-an enemy stack by it first. The spells still left alone are listed with the reason in `LEFT_ALONE`
+corner outside its area; a further land spell that touches a city keeps to its area too), Change
+Terrain on the land of an own city (section 17), and an Astral Gate in the city the army crosses
+from. A wall goes to the city with an enemy stack by it first. The spells still left alone are listed with the reason in `LEFT_ALONE`
 (`wizardry.rs`), and a test keeps the list true. Trades: a fighter over `garrison_wanted` (one
 to spare) is for sale at peace. What needs a soak is task 641.
 
@@ -1035,6 +1035,30 @@ A garrison does not ask for it, a march or a raid asks for it only when a fast s
 wanted, a scout is chosen by it first (the autobuilder's exploration profile and its offence
 profile read it). The war jobs of task 646 use `party_mobility` to pick a strike party.
 
+
+## 17. Change Terrain (task 642)
+
+`change_terrain.rs`. Only the squares a city of the wizard works (its own square included) are
+changed. The squares, as decided by the user on 29 November 2026:
+
+- **First another wizard's volcano**, whatever the treaty and the city's size (it gives that wizard
+  power), the fortress city first. The cast leaves mountains. Cast rank `change_terrain`.
+
+The rest feeds a city, and only one whose largest size is below the size cap:
+
+- **Then a desert or a swamp**, in any such city. In a city the square that gains the most food
+  comes first, so a desert before a swamp. Cast rank `change_terrain`.
+- **Else a forest, hills or mountains**, only in a city whose population has reached its largest
+  size (mountains gain the least, so they come last). Cast rank `change_terrain_other`, behind
+  every other spell. A city is never left without a forest, without hills or without mountains:
+  the square is skipped when an own city that works it has no other one of its class. A river
+  square does not count as that other one, as it gives no production; a volcano counts as
+  mountains.
+- Among cities the one whose population is nearest its largest size comes first.
+- **Never:** grassland (it would become forest), a river square (it gives its food whatever the
+  ground), corrupted land (it gives nothing until it is cleaned) and the wizard's own volcano.
+
+It is cast, as the other land spells, when the pool pays the whole cost and keeps the mana reserve.
 
 ## Attacks (task 836, 27 November 2026)
 

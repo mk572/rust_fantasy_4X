@@ -938,6 +938,26 @@ impl<'a> PlayerView<'a> {
                 .is_some_and(|m| m.plane(at.plane).has_river(at.x as i32, at.y as i32))
     }
 
+    /// Is an explored square corrupted?
+    pub fn is_corrupted(&self, at: Position) -> bool {
+        self.explored(at) && self.world.is_corrupted(at)
+    }
+
+    /// Who raised the volcano on an explored square, if a spell raised one there.
+    pub fn volcano_owner(&self, at: Position) -> Option<PlayerId> {
+        self.explored(at)
+            .then(|| self.world.economy().volcano_at(at))
+            .flatten()
+    }
+
+    /// What Change Terrain would turn an explored square into, `None` when it cannot be cast on
+    /// the square.
+    pub fn change_terrain_result(&self, at: Position) -> Option<TerrainClass> {
+        self.explored(at)
+            .then(|| self.world.change_terrain_result(at).ok())
+            .flatten()
+    }
+
     /// Is there an enchanted road on an explored square (every road on Myrror is one)?
     pub fn has_enchanted_road(&self, at: Position) -> bool {
         self.explored(at)

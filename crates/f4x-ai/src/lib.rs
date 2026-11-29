@@ -18,6 +18,7 @@ pub mod battle;
 mod bridge;
 mod budget;
 mod builder;
+mod change_terrain;
 mod city_site;
 mod controller;
 mod craft;

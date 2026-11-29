@@ -76,12 +76,16 @@ impl World {
 
     /// What Change Terrain turns the square into, or why it is not a valid target:
     /// deserts, forests, hills and swamps become grassland, grassland becomes forest,
-    /// mountains become hills, and a volcano becomes plain mountains.
+    /// mountains become hills, and a volcano becomes plain mountains. A river square is changed
+    /// like the ground it runs over and keeps its river (`divergences.md`).
     pub fn change_terrain_result(&self, at: Position) -> Result<TerrainClass, TargetError> {
         let class = self
             .economy()
             .terrain_class_at(at)
             .ok_or(TargetError::OffMap)?;
+        if self.economy().volcano_at(at).is_some() {
+            return Ok(TerrainClass::Mountains);
+        }
         match class {
             TerrainClass::Desert
             | TerrainClass::Forest

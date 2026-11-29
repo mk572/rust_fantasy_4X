@@ -3,6 +3,7 @@
 //! the content's.
 
 use crate::support::{around, content, state, text, worlds};
+use f4x_core::feature::def::FeatureKind;
 use f4x_core::map::corruption::{PurifyError, PURIFY_TURNS};
 use f4x_core::map::road::{RoadError, RIVER_BRIDGE_TURNS};
 use f4x_core::map::start_road::path_wrap;
@@ -585,6 +586,166 @@ fn corrupted_land_heals_by_itself_in_time() {
             !w.is_corrupted(q)
         });
         assert!(healed, "{name}: corrupted after {rounds} rounds");
+    }
+}
+
+// ---- Change Terrain ----
+
+fn river(w: &World, p: Position) -> bool {
+    let map = w.map().expect("a map");
+    map.plane(p.plane).has_river(p.x as i32, p.y as i32)
+}
+
+fn lay(w: &mut Table, q: Position, class: TerrainClass) {
+    let terrain = w
+        .content()
+        .terrains
+        .first_of_class(class, q.plane)
+        .unwrap_or_else(|| panic!("no {class:?} in the content"));
+    w.scenario_set_terrain(q, terrain);
+}
+
+/// Casts Change Terrain on `q` and holds the square to what the game said it would become.
+fn change(w: &mut Table, p: PlayerId, q: Position, name: &str) -> TerrainClass {
+    let next = w
+        .change_terrain_result(q)
+        .unwrap_or_else(|e| panic!("{name} {q:?}: {e:?}"));
+    let events = cast(w, p, 15 /* change_terrain */, Target::Tile(q));
+    assert_eq!(refusal(&events), None, "{name} {q:?}: {events:?}");
+    assert_eq!(w.economy().terrain_class_at(q), Some(next), "{name} {q:?}");
+    next
+}
+
+#[test]
+fn a_mineral_stays_on_whatever_change_terrain_makes_of_its_square(
+) -> Result<(), Box<dyn std::error::Error>> {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        w.cheat_reveal(p);
+        let (city, home) = w.economy().cities_of(p)[0];
+        let minerals: Vec<_> = w
+            .content()
+            .features
+            .defs()
+            .iter()
+            .filter(|d| d.kind == FeatureKind::Mineral)
+            .cloned()
+            .collect();
+        assert!(!minerals.is_empty(), "the content has minerals");
+        // A square for each mineral, the city's own land first.
+        let area: Vec<Position> = w
+            .economy()
+            .city_area(home)
+            .into_iter()
+            .map(|(q, _)| q)
+            .collect();
+        let mut free: Vec<Position> = Vec::new();
+        for q in area.into_iter().chain(squares(&w, home.plane)) {
+            if bare(&w, q) && !river(&w, q) && !free.contains(&q) {
+                free.push(q);
+            }
+        }
+        assert!(free.len() >= minerals.len(), "{name}: too few bare squares");
+
+        for (def, &q) in minerals.iter().zip(&free) {
+            let name = format!("{name}: {}", def.id);
+            let id = w
+                .content()
+                .features
+                .id_numbered(def.num)
+                .ok_or("the mineral has an id")?;
+            for &start in def.spawn.iter().flat_map(|r| &r.terrain) {
+                lay(&mut w, q, start);
+                assert!(w.cheat_set_feature(q, Some(id)), "{name}");
+                // Cast until the terrain comes round again, past every class the chain has.
+                let mut seen = vec![start];
+                let mut strayed = false;
+                loop {
+                    let class = change(&mut w, p, q, &name);
+                    assert_eq!(w.economy().feature_id_at(q), Some(id), "{name}: {class:?}");
+                    // What reads a mineral takes it on any land.
+                    let grid = w.map().ok_or("a map")?.plane(q.plane);
+                    let ctx = w.economy().square_ctx(city).ok_or("a city")?;
+                    let gives = w
+                        .economy()
+                        .square_yield(grid, q.x as i32, q.y as i32, false, ctx);
+                    assert_eq!(
+                        (gives.gold > HalfInt::ZERO, gives.mana > HalfInt::ZERO),
+                        (def.city.gold > HalfInt::ZERO, def.city.mana > HalfInt::ZERO),
+                        "{name}: {class:?} {gives:?}"
+                    );
+                    assert!(w.economy().city_economy(city).is_some(), "{name}");
+                    PlayerView::new(&w, p).site_specials(home);
+                    // Transmute may or may not have a use for it; asking is safe.
+                    let _ = w.transmute_result(q);
+                    strayed |= !def.stands_on(class, q.plane);
+                    if seen.contains(&class) {
+                        break;
+                    }
+                    seen.push(class);
+                }
+                assert!(strayed, "{name}: never left its own terrain from {start:?}");
+            }
+            // Left where the map would never have put it, for the rounds below.
+            while w
+                .economy()
+                .terrain_class_at(q)
+                .is_some_and(|c| def.stands_on(c, q.plane))
+            {
+                change(&mut w, p, q, &name);
+            }
+        }
+
+        // The game saves, loads and goes on with its minerals astray.
+        let saved = w.snapshot().to_text()?;
+        let mut back = Snapshot::from_text(&saved)?.restore(content())?;
+        assert_eq!(text(&back), saved, "{name}");
+        let mut rng = w.rng.clone();
+        for round in 0..30 {
+            w.start_player_turn(p, 2);
+            back.start_player_turn(p, 2, &mut rng);
+            w.end_round();
+            back.end_round(&mut rng);
+            assert_eq!(text(&back), text(&w), "{name}: round {round}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn change_terrain_changes_the_ground_under_a_river_and_leaves_the_river() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        w.cheat_reveal(p);
+        let found = Plane::all()
+            .flat_map(|plane| squares(&w, plane))
+            .find(|&q| river(&w, q) && bare(&w, q) && w.change_terrain_result(q).is_ok());
+        let Some(q) = found else {
+            continue;
+        };
+        tried += 1;
+        change(&mut w, p, q, &name);
+        assert!(river(&w, q), "{name}: {q:?}");
+    }
+    assert!(tried > 0, "no world had a river to change");
+}
+
+#[test]
+fn change_terrain_turns_a_volcano_into_mountains() {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        w.cheat_reveal(p);
+        // No volcano rises on a river.
+        let q = squares(&w, Plane::Arcanus)
+            .find(|&q| bare(&w, q) && !river(&w, q))
+            .expect("a bare square");
+        lay(&mut w, q, TerrainClass::Grassland);
+        cast(&mut w, p, 98 /* raise_volcano */, Target::Tile(q));
+        assert!(w.economy().volcano_at(q).is_some(), "{name}");
+        let class = change(&mut w, p, q, &name);
+        assert_eq!(class, TerrainClass::Mountains, "{name}");
+        assert!(w.economy().volcano_at(q).is_none(), "{name}");
     }
 }
 

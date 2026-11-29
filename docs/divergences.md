@@ -1066,3 +1066,13 @@ production units will be lost"). **Ours** (task 573) gives every city a build qu
 queue"), and under the setting `keep_surplus_production` (off under v1.31, on under v1.6 and the MK mod)
 what is above a finished item's cost goes to the next one. As in the original, changing the item keeps the
 production gathered.
+
+## 56. Change Terrain on rivers and movement costs
+
+The original refuses Change Terrain on a river square (a river is a terrain of its own there).
+**Ours allows it** (decided by the user, 29 November 2026: the refusal counts as a bug): a river is
+a layer over the terrain, so the ground under it changes and the river stays. The original also
+keeps a changed square's old movement cost (a bug the wiki describes); ours reads the cost from the
+new terrain. As in the original, a mineral or a site on the square stays, whatever the new terrain,
+and a volcano becomes mountains.
+
