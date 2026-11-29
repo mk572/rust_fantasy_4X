@@ -1,6 +1,7 @@
-//! The movement helper's work for the ships (`unit/task_walk.rs`): it looks the passengers over
-//! and walks them to their boarding tiles. A player calls it with `Command::CheckTasks`
-//! (`Check::Passengers`, `Check::Boarding`). It reads the voyages from the army ledger
+//! The movement helper's work for the ships (`unit/task_walk.rs`): it looks the passengers over,
+//! walks them to their boarding tiles and carries out the voyages: the ships sail, the units go
+//! aboard and step ashore. A player calls it with `Command::CheckTasks` (`Check::Passengers`,
+//! `Check::Boarding`, `Check::Voyages`). It reads the voyages from the army ledger
 //! (`unit/voyage.rs`), takes off a ship's list who cannot be carried and moves the units that can
 //! move; which ship takes whom is the player's choice (`docs/ai-unit-registry.md`, "Ships").
 //!
@@ -12,7 +13,8 @@ use crate::player::view::PlayerView;
 use crate::player::PlayerId;
 use crate::unit::task::{Change, Crossing, Role};
 use crate::unit::voyage::{
-    behind_full_squares, can_walk_onto, is_aboard, needs_the_sea, places_at, tied_to,
+    any_at, behind_full_squares, can_walk_onto, drop_for, is_aboard, needs_the_sea, places_at,
+    shore_of, tied_to, voyages, Pickup,
 };
 use crate::world::rng::GameRng;
 use crate::world::serial::Serial;
@@ -213,16 +215,8 @@ impl World {
                     break;
                 };
                 let units = waiting.drain(..count).collect();
-                let command = Command::GoTo { units, to: tile };
-                let out = self.execute_command(command, round, rng);
-                // Refused, or taken and stopped on the first step: no more are sent to the tile.
-                let stopped = out.iter().any(|e| match e {
-                    Event::Rejected(_) => true,
-                    Event::OrderFailed { player: p, .. } => *p == player,
-                    _ => false,
-                });
-                events.extend(out);
-                if stopped {
+                // Once one is refused or stopped, no more are sent to the tile.
+                if !self.helper_walk(player, units, tile, round, rng, &mut events) {
                     break;
                 }
             }
@@ -260,5 +254,211 @@ impl World {
             }
         }
         events
+    }
+
+    /// `Check::Voyages`: every voyage of the ledger takes its next step.
+    pub(crate) fn sail_voyages(
+        &mut self,
+        player: PlayerId,
+        round: u32,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
+        let mut events = Vec::new();
+        // Read once: what one voyage changes does not reach the others in this step.
+        let all = voyages(&self.player_tasks(player).roles);
+        for pickup in all {
+            self.advance_voyage(player, &pickup, round, rng, &mut events);
+        }
+        events
+    }
+
+    /// The units of the group, aboard at `at`, step onto the land square beside it that is nearest to
+    /// `dest`. Whether they were sent.
+    #[allow(clippy::too_many_arguments)]
+    fn step_ashore(
+        &mut self,
+        player: PlayerId,
+        group: &[Serial],
+        at: Position,
+        dest: Position,
+        round: u32,
+        rng: &mut GameRng,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        let (units, shore) = {
+            let view = PlayerView::new(self, player);
+            let units: Vec<hecs::Entity> = view
+                .my_units()
+                .into_iter()
+                .filter(|&u| {
+                    group.contains(&view.serial_of(u)) && view.unit_position(u) == Some(at)
+                })
+                .collect();
+            (units, shore_of(&view, at, dest))
+        };
+        let Some(shore) = shore.filter(|_| !units.is_empty()) else {
+            return false;
+        };
+        self.helper_walk(player, units, shore, round, rng, events)
+    }
+
+    /// One step of a voyage: sail to the sea square, take the units aboard, sail to the destination,
+    /// put them ashore.
+    fn advance_voyage(
+        &mut self,
+        player: PlayerId,
+        pickup: &Pickup,
+        round: u32,
+        rng: &mut GameRng,
+        events: &mut Vec<Event>,
+    ) {
+        let (ship, ship_pos, aboard, total, on_land, drop, idle, free) = {
+            let view = PlayerView::new(self, player);
+            let Some(ship) = view
+                .my_units()
+                .into_iter()
+                .find(|&u| view.serial_of(u) == pickup.ship)
+            else {
+                return;
+            };
+            let ship_pos = view.unit_position(ship);
+            let group: Vec<hecs::Entity> = view
+                .my_units()
+                .into_iter()
+                .filter(|&u| pickup.group.contains(&view.serial_of(u)))
+                .collect();
+            let aboard: Vec<hecs::Entity> = group
+                .iter()
+                .copied()
+                .filter(|&u| view.unit_position(u) == ship_pos && ship_pos != Some(pickup.tile))
+                .collect();
+            let on_land: Vec<hecs::Entity> = group
+                .iter()
+                .copied()
+                .filter(|&u| view.unit_position(u) == Some(pickup.tile))
+                .collect();
+            (
+                ship,
+                ship_pos,
+                aboard,
+                group.len(),
+                on_land,
+                drop_for(&view, ship, pickup.dest),
+                !view.unit_has_order(ship),
+                self.economy().ship_room(ship) as usize,
+            )
+        };
+        let Some(ship_pos) = ship_pos else {
+            return;
+        };
+        let everyone = aboard.len() == total;
+        if everyone {
+            let Some(drop) = drop else {
+                return;
+            };
+            if ship_pos == drop {
+                let in_port = PlayerView::new(self, player).city_at(ship_pos).is_some();
+                // In a port the units are in their city; at sea they step ashore first. Units with
+                // no moves left walk later, and the ship waits: sailing, it would carry them off.
+                let landed = in_port
+                    || self.step_ashore(
+                        player,
+                        &pickup.group,
+                        ship_pos,
+                        pickup.dest,
+                        round,
+                        rng,
+                        events,
+                    ) && !any_at(&PlayerView::new(self, player), &pickup.group, ship_pos);
+                if landed {
+                    for &serial in &pickup.group {
+                        let crossing = None;
+                        self.change_task(player, Change::SetCrossing { serial, crossing }, round);
+                        self.change_task(player, Change::Unboard { serial }, round);
+                        // A unit that was on the march is free again once ashore: its player judges
+                        // it where it stands. The other roles walk on to their target.
+                        let role = Role::March;
+                        self.change_task(player, Change::Release { serial, role }, round);
+                    }
+                    let serial = pickup.ship;
+                    self.change_task(player, Change::ReleaseAny { serial }, round);
+                }
+                return;
+            }
+            if idle && self.room_for_one(drop) {
+                let sailed = self.helper_walk(player, vec![ship], drop, round, rng, events);
+                if sailed {
+                    let change = Change::Depart {
+                        ship: pickup.ship,
+                        to: drop,
+                    };
+                    self.change_task(player, change, round);
+                }
+            }
+            return;
+        }
+        if ship_pos == pickup.sea {
+            // The square holds the ship, what is aboard and whatever else stands there, up to the
+            // limit of a square: no more units are sent than it has room for.
+            let room = self
+                .max_tile()
+                .saturating_sub(self.economy().army_at(pickup.sea).len());
+            let mut on_land = on_land;
+            // The ship is full: a unit sent to it is refused ("target is water") every turn, so the
+            // ship sails with what it has and the units left behind are let off the plan, which is
+            // made again for them with another ship.
+            if free == 0 && !aboard.is_empty() {
+                let left: Vec<Serial> = {
+                    let view = PlayerView::new(self, player);
+                    on_land.iter().map(|&u| view.serial_of(u)).collect()
+                };
+                for serial in left {
+                    self.change_task(player, Change::Unboard { serial }, round);
+                }
+                return;
+            }
+            on_land.truncate(room.min(free));
+            if !on_land.is_empty() {
+                self.helper_walk(player, on_land, pickup.sea, round, rng, events);
+            }
+            return;
+        }
+        if idle && self.room_for_one(pickup.sea) {
+            self.helper_walk(player, vec![ship], pickup.sea, round, rng, events);
+        }
+    }
+
+    /// A walk of the helper's own; whether the game took it and the units could set out. One
+    /// that is refused, or taken and stopped on its first step, is told with its units and its
+    /// destination (`Event::WalkFailed`) after the game's own events.
+    fn helper_walk(
+        &mut self,
+        player: PlayerId,
+        units: Vec<hecs::Entity>,
+        to: Position,
+        round: u32,
+        rng: &mut GameRng,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        let command = Command::GoTo {
+            units: units.clone(),
+            to,
+        };
+        let out = self.execute_command(command, round, rng);
+        let failed = out.iter().any(|e| match e {
+            Event::Rejected(_) => true,
+            Event::OrderFailed { player: p, .. } => *p == player,
+            _ => false,
+        });
+        events.extend(out);
+        if failed {
+            events.push(Event::WalkFailed { player, units, to });
+        }
+        !failed
+    }
+
+    /// Whether one more unit fits on the square (a tower is one square on both planes).
+    fn room_for_one(&self, to: Position) -> bool {
+        self.economy().army_at(to).len() < self.max_tile()
     }
 }

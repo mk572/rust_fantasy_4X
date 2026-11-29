@@ -1,6 +1,7 @@
 //! Class 9, the ship handling: what it reads (`unit/voyage.rs`: the voyages recorded in the army
 //! ledger, the choice of the boarding tile and the square a ship drops its load on) and what the
-//! helper does with it (`unit/voyage_walk.rs`: the passengers looked over and walked aboard).
+//! helper does with it (`unit/voyage_walk.rs`: the passengers looked over, walked aboard and
+//! carried over).
 
 use crate::support::{around, worlds};
 use f4x_core::map::terrain::TerrainClass;
@@ -416,4 +417,106 @@ fn a_booked_unit_that_is_not_on_its_way_is_told_and_one_that_can_walk_loses_its_
         astray += 1;
     }
     assert!(walking > 0 && astray > 0, "no world had a case to try");
+}
+
+/// A turn of the owner passes: the walks go on and the moves come back.
+fn pass_turn(w: &mut Table, player: PlayerId, turn: u32) {
+    w.end_player_turn(player);
+    w.start_player_turn(player, turn);
+}
+
+#[test]
+fn a_voyage_takes_the_units_aboard_sails_and_puts_them_ashore() {
+    let mut landed = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        // A square of another coast the ship can reach.
+        let far = {
+            let view = PlayerView::new(&w, player);
+            walkable(&w, &case.units, case.land).into_iter().find(|&p| {
+                view.distance(p, case.land).is_some_and(|d| d > 2)
+                    && drop_for(&view, case.ship, p).is_some()
+            })
+        };
+        let Some(far) = far else {
+            continue;
+        };
+        let (ship, group) = book(&mut w, &case, far, case.land);
+        for &serial in &group {
+            let role = Role::March;
+            change(
+                &mut w,
+                player,
+                Change::Claim {
+                    serial,
+                    role,
+                    to: Some(far),
+                },
+            );
+        }
+        check(&mut w, player, Check::Voyages);
+        assert!(
+            case.units
+                .iter()
+                .all(|&u| w.units().unit_position(u) == Some(case.sea)),
+            "{name}: aboard"
+        );
+        for turn in 2..40 {
+            if voyages(&w.player_tasks(player).roles).is_empty() {
+                break;
+            }
+            pass_turn(&mut w, player, turn);
+            check(&mut w, player, Check::Voyages);
+        }
+        let tasks = w.player_tasks(player);
+        assert_eq!(voyages(&tasks.roles), Vec::new(), "{name}: still under way");
+        for (&u, &s) in case.units.iter().zip(&group) {
+            let at = w.units().unit_position(u).expect("a square");
+            assert!(!ocean(&w, at), "{name}: at sea {at:?}");
+            assert_ne!(at, case.land, "{name}: not carried");
+            assert_eq!(tasks.roles.crossing_of(s), None, "{name}");
+            assert_eq!(tasks.roles.boarding_of(s), None, "{name}");
+            assert!(!tasks.roles.is(s, Role::March), "{name}: free once ashore");
+        }
+        assert!(
+            tasks.roles.is(ship, Role::AwaitingOrders),
+            "{name}: the ship"
+        );
+        landed += 1;
+    }
+    assert!(landed > 0, "no world had a voyage to try");
+}
+
+#[test]
+fn a_walk_of_a_voyage_the_game_refuses_is_told_with_its_units_and_destination() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        // Units across the water stand on their boarding tile: the ship's square is no walk away.
+        let Some(far) = over_the_sea(&w, &case) else {
+            continue;
+        };
+        let units = (0..case.units.len())
+            .map(|_| {
+                create(&mut w, case.player, far, 104 /* high_men_spearmen */)
+            })
+            .collect();
+        let case = Coast { units, ..case };
+        book(&mut w, &case, case.land, far);
+        let events = check(&mut w, case.player, Check::Voyages);
+        assert!(
+            events.iter().any(|e| matches!(
+                e,
+                Event::WalkFailed { units, to, .. } if *units == case.units && *to == case.sea
+            )),
+            "{name}: {events:?}"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had land over the sea");
 }

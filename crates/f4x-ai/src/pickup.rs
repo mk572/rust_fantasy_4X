@@ -8,9 +8,11 @@
 //! group one boarding tile is chosen, so that the units walk to the same beach: the coastal tile
 //! (with a sea square beside it that a free ship can reach) where the last unit and the ship
 //! arrive soonest, with a unit whose walk is far longer than the others' left for the next ship.
-//! The units step aboard with an ordinary move, the ship sails to the sea square beside the
-//! destination (or into the port, when the destination is a coastal city), the units step ashore
-//! and their tag is cleared: the dispatcher sends them on to their target (`dispatch::revalidate`).
+//! The jobs here group the units, choose the free ships and book the voyages; the movement helper
+//! in core carries them out (`unit/voyage_walk.rs`): the units step aboard with an ordinary move,
+//! the ship sails to the sea square beside the destination (or into the port, when the destination
+//! is a coastal city), the units step ashore and their tag is cleared: the dispatcher sends them on
+//! to their target (`dispatch::revalidate`).
 //!
 //! The units tied to a ship hold their own role; `Assignment::with` is the ship and
 //! `Assignment::boarding` the tile. A ship sent for them holds `TransportSpace` (the sea square as
@@ -25,7 +27,7 @@ use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::unit::voyage::Pickup;
-use f4x_core::unit::voyage::{self, any_at, can_walk_onto, drop_for, plan_group, shore_of, Plan};
+use f4x_core::unit::voyage::{self, can_walk_onto, plan_group, Plan};
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event, World};
 use f4x_master::Game;
@@ -81,9 +83,8 @@ pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
     adopt_passengers(ai, game);
     assign_ships(ai, game);
     walk_to_shore(ai, game, events);
-    for pickup in voyages(ai, game) {
-        advance(ai, game, &pickup, events);
-    }
+    // Every voyage takes its next step (`Check::Voyages`).
+    ai.sail_voyages(game, events);
 }
 
 /// Carrying units comes before scouting: when units wait for a ship and every ship is scouting
@@ -317,161 +318,6 @@ fn book(
     }
 }
 
-/// The units of the group, aboard at `at`, step onto the land square beside it that is nearest to
-/// `dest`. Whether they were sent.
-fn step_ashore(
-    ai: &Ai,
-    game: &mut Game,
-    group: &[Serial],
-    at: Position,
-    dest: Position,
-    events: &mut Vec<Event>,
-) -> bool {
-    let (units, shore) = {
-        let view = PlayerView::new(game, ai.player);
-        let units: Vec<hecs::Entity> = view
-            .my_units()
-            .into_iter()
-            .filter(|&u| group.contains(&view.serial_of(u)) && view.unit_position(u) == Some(at))
-            .collect();
-        (units, shore_of(&view, at, dest))
-    };
-    let Some(shore) = shore.filter(|_| !units.is_empty()) else {
-        return false;
-    };
-    ai.send(game, Command::GoTo { units, to: shore }, events)
-        .is_ok()
-}
-
-/// One step of a voyage: sail to the sea square, take the units aboard, sail to the destination,
-/// put them ashore.
-fn advance(ai: &mut Ai, game: &mut Game, pickup: &Pickup, events: &mut Vec<Event>) {
-    let me = ai.player;
-    let (ship, ship_pos, aboard, total, on_land, drop, idle, free) = {
-        let view = PlayerView::new(game, me);
-        let Some(ship) = view
-            .my_units()
-            .into_iter()
-            .find(|&u| view.serial_of(u) == pickup.ship)
-        else {
-            return;
-        };
-        let ship_pos = view.unit_position(ship);
-        let group: Vec<hecs::Entity> = view
-            .my_units()
-            .into_iter()
-            .filter(|&u| pickup.group.contains(&view.serial_of(u)))
-            .collect();
-        let aboard: Vec<hecs::Entity> = group
-            .iter()
-            .copied()
-            .filter(|&u| view.unit_position(u) == ship_pos && ship_pos != Some(pickup.tile))
-            .collect();
-        let on_land: Vec<hecs::Entity> = group
-            .iter()
-            .copied()
-            .filter(|&u| view.unit_position(u) == Some(pickup.tile))
-            .collect();
-        (
-            ship,
-            ship_pos,
-            aboard,
-            group.len(),
-            on_land,
-            drop_for(&view, ship, pickup.dest),
-            !view.unit_has_order(ship),
-            game.economy().ship_room(ship) as usize,
-        )
-    };
-    let Some(ship_pos) = ship_pos else {
-        return;
-    };
-    let everyone = aboard.len() == total;
-    if everyone {
-        let Some(drop) = drop else {
-            return;
-        };
-        if ship_pos == drop {
-            let in_port = PlayerView::new(game, me).city_at(ship_pos).is_some();
-            // In a port the units are in their city; at sea they step ashore first. Units with
-            // no moves left walk later, and the ship waits: sailing, it would carry them off.
-            let landed = in_port
-                || step_ashore(ai, game, &pickup.group, ship_pos, pickup.dest, events)
-                    && !any_at(&PlayerView::new(game, me), &pickup.group, ship_pos);
-            if landed {
-                for s in &pickup.group {
-                    ai.write(game).set_crossing(*s, None);
-                    ai.write(game).unboard(*s);
-                    // A unit that was on the march is free again once ashore: the war job judges
-                    // it where it stands (`war.rs`). The other roles walk on to their target.
-                    ai.write(game).release(*s, Role::March);
-                }
-                ai.write(game).release_any(pickup.ship);
-            }
-            return;
-        }
-        if idle && Ai::room_at(game, drop, 1) {
-            let sailed = ai
-                .send(
-                    game,
-                    Command::GoTo {
-                        units: vec![ship],
-                        to: drop,
-                    },
-                    events,
-                )
-                .is_ok();
-            if sailed {
-                ai.write(game).depart(pickup.ship, drop);
-            }
-        }
-        return;
-    }
-    if ship_pos == pickup.sea {
-        // The square holds the ship, what is aboard and whatever else stands there, up to the
-        // limit of a square: no more units are sent than it has room for.
-        let room = game
-            .max_tile()
-            .saturating_sub(game.economy().army_at(pickup.sea).len());
-        let mut on_land = on_land;
-        // The ship is full: a unit sent to it is refused ("target is water") every turn, so the
-        // ship sails with what it has and the units left behind are let off the plan, which is
-        // made again for them with another ship.
-        if free == 0 && !aboard.is_empty() {
-            let left: Vec<Serial> = {
-                let view = PlayerView::new(game, me);
-                on_land.iter().map(|&u| view.serial_of(u)).collect()
-            };
-            for s in left {
-                ai.write(game).unboard(s);
-            }
-            return;
-        }
-        on_land.truncate(room.min(free));
-        if !on_land.is_empty() {
-            let _ = ai.send(
-                game,
-                Command::GoTo {
-                    units: on_land,
-                    to: pickup.sea,
-                },
-                events,
-            );
-        }
-        return;
-    }
-    if idle && Ai::room_at(game, pickup.sea, 1) {
-        let _ = ai.send(
-            game,
-            Command::GoTo {
-                units: vec![ship],
-                to: pickup.sea,
-            },
-            events,
-        );
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -531,6 +377,29 @@ mod tests {
         }
         found.truncate(n);
         found
+    }
+
+    /// A voyage of the ship waiting at `sea` with the units aboard, bound for `land`, where
+    /// they boarded. The units' creation numbers.
+    fn voyage_with_all_aboard(
+        ai: &mut Ai,
+        w: &mut Game,
+        units: &[hecs::Entity],
+        sea: Position,
+        land: Position,
+    ) -> Vec<Serial> {
+        strand(ai, w, units, land);
+        let (ship, group): (Serial, Vec<Serial>) = {
+            let view = PlayerView::new(w, P0);
+            let ship = view.my_units().into_iter().find(|&u| is_ship(&view, u));
+            let group = units.iter().map(|&u| view.serial_of(u)).collect();
+            (view.serial_of(ship.expect("a ship")), group)
+        };
+        assert!(ai.write(w).plan_ship(ship, group.len(), group.len(), sea));
+        for &s in &group {
+            ai.write(w).board_at(s, ship, land);
+        }
+        group
     }
 
     fn run_turns(ai: &mut Ai, w: &mut Game, n: usize) {
@@ -1351,16 +1220,13 @@ mod tests {
             vec![(UnitId::new(174 /* zombies */), 1)],
             Vec::new(),
         )?;
-        let ai = Ai::new(P0);
-        let group: Vec<_> = {
-            let view = PlayerView::new(&w, P0);
-            soldiers.iter().map(|&u| view.serial_of(u)).collect()
-        };
-        assert!(step_ashore(&ai, &mut w, &group, sea, land, &mut Vec::new()));
-        // They used their moves going aboard. A standing order walks as its owner's turn ends: this
-        // turn's end finds no moves left, the next one's does.
-        w.play_round();
-        w.play_round();
+        let mut ai = Ai::new(P0);
+        voyage_with_all_aboard(&mut ai, &mut w, &soldiers, sea, land);
+        // They used their moves going aboard.
+        for _ in 0..3 {
+            ai.sail_voyages(&mut w, &mut Vec::new());
+            w.play_round();
+        }
         let view = PlayerView::new(&w, P0);
         for &u in &soldiers {
             let at = view.unit_position(u).ok_or("a position")?;
@@ -1382,27 +1248,12 @@ mod tests {
             let view = PlayerView::new(&w, P0);
             sea_beside(&view, land).ok_or("a sea square beside the shore")?
         };
-        let ship = spawn(&mut w, P0, sea, 36 /* galley */, 1)[0];
+        spawn(&mut w, P0, sea, 36 /* galley */, 1);
         // Going aboard takes their moves.
         w.move_stack(&soldiers, sea).map_err(|e| format!("{e:?}"))?;
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
-        strand(&mut ai, &mut w, &soldiers, land);
-        let (ship, group): (Serial, Vec<Serial>) = {
-            let view = PlayerView::new(&w, P0);
-            let group = soldiers.iter().map(|&u| view.serial_of(u)).collect();
-            (view.serial_of(ship), group)
-        };
-        for &s in &group {
-            ai.write(&mut w).board_at(s, ship, land);
-        }
-        let voyage = Pickup {
-            ship,
-            tile: land,
-            sea,
-            dest: land,
-            group: group.clone(),
-        };
+        let group = voyage_with_all_aboard(&mut ai, &mut w, &soldiers, sea, land);
         let aboard = |w: &Game| {
             let view = PlayerView::new(w, P0);
             soldiers
@@ -1410,14 +1261,14 @@ mod tests {
                 .filter(|&&u| view.unit_position(u) == Some(sea))
                 .count()
         };
-        advance(&mut ai, &mut w, &voyage, &mut Vec::new());
+        ai.sail_voyages(&mut w, &mut Vec::new());
         assert_eq!(aboard(&w), soldiers.len(), "no moves");
         for &s in &group {
             assert_eq!(ai.tasks(&w).roles.boarding_of(s), Some(land), "booked");
             assert_eq!(ai.tasks(&w).roles.crossing_of(s), Some(Crossing::Sea));
         }
         w.play_round();
-        advance(&mut ai, &mut w, &voyage, &mut Vec::new());
+        ai.sail_voyages(&mut w, &mut Vec::new());
         assert_eq!(aboard(&w), 0, "ashore");
         for &s in &group {
             assert_eq!(ai.tasks(&w).roles.boarding_of(s), None);

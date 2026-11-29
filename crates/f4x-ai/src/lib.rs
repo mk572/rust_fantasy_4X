@@ -780,36 +780,19 @@ impl Ai {
         let _ = self.submit(game, command, events, Keep::All);
     }
 
+    /// Have the movement helper take every voyage a step on.
+    #[track_caller]
+    pub(crate) fn sail_voyages(&self, game: &mut Game, events: &mut Vec<Event>) {
+        let command = self.check_command(Check::Voyages);
+        let _ = self.submit(game, command, events, Keep::All);
+    }
+
     fn check_command(&self, check: Check) -> Command {
         Command::CheckTasks {
             player: self.player,
             check,
             door: self.crossing,
         }
-    }
-
-    /// The walk to a boarding tile the helper began and the game stopped, as the order it stands
-    /// for: what the log names and `retry_blocked` sends again.
-    fn boarding_walk(&self, world: &World, command: &Command, event: &Event) -> Option<Command> {
-        let Command::CheckTasks {
-            check: Check::Boarding,
-            ..
-        } = command
-        else {
-            return None;
-        };
-        let Event::OrderFailed { player, units, .. } = event else {
-            return None;
-        };
-        if *player != self.player {
-            return None;
-        }
-        let serial = world.units().serial_of(*units.first()?);
-        let to = self.tasks(world).roles.boarding_of(serial)?;
-        Some(Command::GoTo {
-            units: units.clone(),
-            to,
-        })
     }
 
     /// [`Ai::walk`] for a walk that may go through doors, where the AI leaves it to the helper to
@@ -907,19 +890,7 @@ impl Ai {
             Command::Battle(_) => game.command_actor(&command).unwrap_or(self.player),
             _ => self.player,
         };
-        let sent = command.clone();
         let out = game.apply(sender, command);
-        // The boarding walks the helper began and the game stopped, each with the reason.
-        let stopped: Vec<(Command, bool)> = out
-            .iter()
-            .filter_map(|e| {
-                let walk = self.boarding_walk(game, &sent, e)?;
-                let Event::OrderFailed { why, .. } = e else {
-                    return None;
-                };
-                Some((walk, SendError::Stopped(*why).is_no_room()))
-            })
-            .collect();
         let answered = keep == Keep::AllButAnswers
             && out.iter().any(|e| {
                 matches!(
@@ -932,58 +903,16 @@ impl Ai {
                     )
                 )
             });
-        // A refusal first; else an order that was taken and stopped on its first step.
-        let refused = out
-            .iter()
-            .find_map(|e| match e {
-                Event::Rejected(why) => Some(SendError::Rejected(*why)),
-                _ => None,
-            })
-            .or_else(|| {
-                out.iter().find_map(|e| match e {
-                    Event::OrderFailed { player, why, .. } if *player == self.player => {
-                        Some(SendError::Stopped(*why))
-                    }
-                    _ => None,
-                })
-            });
+        let refused = self.refusal_in(&out);
         if let Some(command) = kept.filter(|_| !answered) {
-            for e in &out {
-                // A standing order that stopped on a refused step is a refusal too.
-                if let Event::OrderFailed { why, player, .. } = e {
-                    if *player == self.player {
-                        let walk = self.boarding_walk(game, &sent, e);
-                        self.refusals.borrow_mut().push(Refusal {
-                            turn: game.round(),
-                            player: self.player,
-                            source: format!("{}:{}", at.file(), at.line()),
-                            command: walk.map_or_else(|| command.clone(), |w| format!("{w:?}")),
-                            reason: with_detail(
-                                format!("OrderFailed {why:?}"),
-                                step_detail(game, e),
-                            ),
-                        });
-                    }
-                }
-                if let Event::Rejected(reason) = e {
-                    self.refusals.borrow_mut().push(Refusal {
-                        turn: game.round(),
-                        player: self.player,
-                        source: format!("{}:{}", at.file(), at.line()),
-                        command: command.clone(),
-                        reason: with_detail(
-                            match reason {
-                                f4x_core::world::Rejection::NoPath(n) => {
-                                    format!("NoPath({})", n.name())
-                                }
-                                other => format!("{other:?}"),
-                            },
-                            rejection_detail(game, reason, target.as_ref()),
-                        ),
-                    });
-                }
-            }
+            // What a walk of the helper's own was refused is logged under that walk, below.
+            let own = out
+                .iter()
+                .rposition(|e| matches!(e, Event::WalkFailed { .. }))
+                .map_or(0, |last| last + 1);
+            self.log_refusals(at, game, &command, target.as_ref(), &out[own..]);
         }
+        self.heed_helper_walks(at, game, &out);
         for e in &out {
             if let Event::BoardingBlocked {
                 player,
@@ -1014,11 +943,82 @@ impl Ai {
                     .push(walk_command.expect("a walking order"));
             }
         }
-        if !self.retrying.get() {
-            let no_room = stopped.into_iter().filter(|&(_, no_room)| no_room);
-            self.blocked.borrow_mut().extend(no_room.map(|(w, _)| w));
-        }
         refused.map_or(Ok(()), Err)
+    }
+
+    /// Why a command whose events these are did not go through: a refusal first; else an order
+    /// that was taken and stopped on its first step.
+    fn refusal_in(&self, out: &[Event]) -> Option<SendError> {
+        out.iter()
+            .find_map(|e| match e {
+                Event::Rejected(why) => Some(SendError::Rejected(*why)),
+                _ => None,
+            })
+            .or_else(|| {
+                out.iter().find_map(|e| match e {
+                    Event::OrderFailed { player, why, .. } if *player == self.player => {
+                        Some(SendError::Stopped(*why))
+                    }
+                    _ => None,
+                })
+            })
+    }
+
+    /// Every refusal among the events goes into the refused-order log under `command`.
+    fn log_refusals(
+        &self,
+        at: &std::panic::Location,
+        game: &Game,
+        command: &str,
+        target: Option<&Aim>,
+        out: &[Event],
+    ) {
+        for e in out {
+            // A standing order that stopped on a refused step is a refusal too.
+            let reason = match e {
+                Event::OrderFailed { why, player, .. } if *player == self.player => {
+                    with_detail(format!("OrderFailed {why:?}"), step_detail(game, e))
+                }
+                Event::Rejected(reason) => with_detail(
+                    match reason {
+                        f4x_core::world::Rejection::NoPath(n) => format!("NoPath({})", n.name()),
+                        other => format!("{other:?}"),
+                    },
+                    rejection_detail(game, reason, target),
+                ),
+                _ => continue,
+            };
+            self.note_failure_at(at, game, command.to_string(), reason);
+        }
+    }
+
+    /// The walks the movement helper began and the game refused or stopped (`Event::WalkFailed`,
+    /// after the game's own events): each is logged, and sent again by `retry_blocked`, as the
+    /// order it stands for.
+    fn heed_helper_walks(&self, at: &std::panic::Location, game: &Game, out: &[Event]) {
+        let mut start = 0;
+        for (i, e) in out.iter().enumerate() {
+            let Event::WalkFailed { player, units, to } = e else {
+                continue;
+            };
+            let its = &out[start..i];
+            start = i + 1;
+            if *player != self.player {
+                continue;
+            }
+            let walk = Command::GoTo {
+                units: units.clone(),
+                to: *to,
+            };
+            if self.record_refusals {
+                let aim = Aim::Walk(units.clone(), *to);
+                self.log_refusals(at, game, &format!("{walk:?}"), Some(&aim), its);
+            }
+            let no_room = self.refusal_in(its).is_some_and(SendError::is_no_room);
+            if no_room && !self.retrying.get() {
+                self.blocked.borrow_mut().push(walk);
+            }
+        }
     }
 
     /// Send again the walking orders the game stopped for lack of room, now that the other jobs

@@ -564,6 +564,13 @@ pub enum Event {
         tile: map::Position,
         why: unit::pathing::failure::NoPath,
     },
+    /// A walk the movement helper began for a voyage and the game refused or stopped; the
+    /// game's own event, which says why, comes before it.
+    WalkFailed {
+        player: player::PlayerId,
+        units: Vec<hecs::Entity>,
+        to: map::Position,
+    },
     /// Moving into hostile units or a hostile city: the attack is for the combat layer.
     AttackRequested {
         attackers: Vec<hecs::Entity>,

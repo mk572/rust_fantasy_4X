@@ -310,7 +310,7 @@ pub(crate) fn is_aboard(view: &PlayerView, unit: hecs::Entity) -> bool {
 }
 
 /// Whether a unit of the group stands at `at`.
-pub fn any_at(view: &PlayerView, group: &[Serial], at: Position) -> bool {
+pub(crate) fn any_at(view: &PlayerView, group: &[Serial], at: Position) -> bool {
     view.my_units()
         .into_iter()
         .any(|u| view.unit_position(u) == Some(at) && group.contains(&view.serial_of(u)))

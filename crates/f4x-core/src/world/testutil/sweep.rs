@@ -126,6 +126,7 @@ pub fn commands(w: &World) -> Vec<Command> {
             crate::unit::task_walk::Check::Escorts,
             crate::unit::task_walk::Check::Passengers,
             crate::unit::task_walk::Check::Boarding,
+            crate::unit::task_walk::Check::Voyages,
         ] {
             out.push(Command::CheckTasks {
                 player: p,

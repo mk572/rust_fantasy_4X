@@ -39,6 +39,9 @@ pub enum Check {
     Passengers,
     /// The units booked on a ship walk to their boarding tile (`unit/voyage_walk.rs`).
     Boarding,
+    /// Every voyage takes its next step: the ship sails to the boarding tile, the units go
+    /// aboard, the ship sails on and they step ashore (`unit/voyage_walk.rs`).
+    Voyages,
 }
 
 /// The tasks whose target is looked over, in this order.
@@ -188,6 +191,7 @@ impl World {
             }
             Check::Passengers => events = self.look_over_passengers(player, round),
             Check::Boarding => events = self.walk_to_boarding(player, round, rng),
+            Check::Voyages => events = self.sail_voyages(player, round, rng),
         }
         events
     }

@@ -416,7 +416,9 @@ of everyone's.
 - The **movement helper** (`unit/task_walk.rs`, `unit/travel.rs`) carries out the movement of those
   tasks when it is called: `Command::WalkTasks` walks units to where their tasks send them,
   `Command::CheckTasks` gives back the tasks that have no target any more and sends on the units that
-  lost their walk (`ai-unit-registry.md`, "Orders"). Both move units like any walk.
+  lost their walk (`ai-unit-registry.md`, "Orders"). Both move units like any walk. `CheckTasks`
+  also carries out the ship voyages recorded in the tasks (`unit/voyage_walk.rs`, reading them with
+  `unit/voyage.rs`).
 - A serving hero is in it, like any unit. A hero that is not serving is not: **heroes stay in the hero
   list** (the hero entities, `all_heroes`, 3.5) whatever happens to them. A hero that leaves has the
   parts of its body taken off its entry (`unit::strip_body`, which lists every component a unit can
