@@ -339,9 +339,11 @@ impl Metrics {
     }
 }
 
-/// What the wizards of one or more games did with one spell (see [`Tally::spell_rows`]); each count
-/// is in wizards, one per wizard and game, except `casts`, which is every cast.
+/// What was done with one spell in one or more games (see [`Tally::spell_rows`]). The first four
+/// counts are in wizards, one per wizard and game; the casts are every cast, each in one of three
+/// columns: on the map, by a wizard in a battle, by a unit in a battle.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SpellRow {
     /// Wizards whose books let them research it (it was open to research, or they learned it).
     pub could: u32,
@@ -351,17 +353,22 @@ pub struct SpellRow {
     pub knew: u32,
     /// Wizards that cast it, on the map or in a battle.
     pub casters: u32,
-    /// Casts by wizards, on the map and in battles (a unit's own spell is not one).
-    pub casts: u32,
+    /// Casts on the map.
+    pub map_casts: u32,
+    /// Casts by wizards in battles.
+    pub battle_casts: u32,
+    /// Casts by units in battles (a hero, a creature, an item's charge).
+    pub unit_casts: u32,
 }
 
 impl SpellRow {
-    /// Casts per wizard that knew the spell (and per game: a wizard is counted once a game).
+    /// Casts by wizards per wizard that knew the spell (and per game: a wizard is counted once a
+    /// game).
     pub fn casts_per_knower(&self) -> f64 {
         if self.knew == 0 {
             0.0
         } else {
-            f64::from(self.casts) / f64::from(self.knew)
+            f64::from(self.map_casts + self.battle_casts) / f64::from(self.knew)
         }
     }
 }
@@ -378,29 +385,34 @@ pub fn add_spell_rows<'a>(
             t.learned += r.learned;
             t.knew += r.knew;
             t.casters += r.casters;
-            t.casts += r.casts;
+            t.map_casts += r.map_casts;
+            t.battle_casts += r.battle_casts;
+            t.unit_casts += r.unit_casts;
         }
     }
     sum
 }
 
 /// A table with a row for each spell of the rules: wizards that could research it, learned it,
-/// knew it at the end, cast it, and the casts per wizard that knew it.
+/// knew it at the end, cast it; the casts on the map, by wizards in battle and by units; and the
+/// wizards' casts per wizard that knew it.
 pub fn spell_table(rules: &Rules, rows: &BTreeMap<String, SpellRow>) -> String {
     let mut out = format!(
-        "{:<28} {:>6} {:>8} {:>6} {:>7} {:>7} {:>9}\n",
-        "spell", "could", "learned", "knew", "cast", "casts", "per knower"
+        "{:<28} {:>6} {:>8} {:>6} {:>7} {:>7} {:>7} {:>7} {:>10}\n",
+        "spell", "could", "learned", "knew", "casters", "map", "battle", "units", "per knower"
     );
     for (_, def) in rules.spells.iter() {
         let r = rows.get(&def.id).copied().unwrap_or_default();
         out.push_str(&format!(
-            "{:<28} {:>6} {:>8} {:>6} {:>7} {:>7} {:>9.2}\n",
+            "{:<28} {:>6} {:>8} {:>6} {:>7} {:>7} {:>7} {:>7} {:>10.2}\n",
             def.id,
             r.could,
             r.learned,
             r.knew,
             r.casters,
-            r.casts,
+            r.map_casts,
+            r.battle_casts,
+            r.unit_casts,
             r.casts_per_knower()
         ));
     }
@@ -768,6 +780,9 @@ pub struct Tally {
     /// (a unit's own mana is not counted: it is not the reserve).
     #[serde(default)]
     battle_mana: BTreeMap<String, i64>,
+    /// The casts of `battle_casts` that a unit made (the rest are the wizards').
+    #[serde(default)]
+    unit_casts: BTreeMap<String, u32>,
     /// How many wizards know each spell at the end of the game, by the spell's id.
     #[serde(default)]
     known: BTreeMap<String, u32>,
@@ -783,10 +798,10 @@ pub struct Tally {
     /// The situations that called for a kind of spell the wizard did not know (see [`UnmetWants`]).
     #[serde(default)]
     unmet_wants: UnmetWants,
-    /// The casts of one game by wizard (player number) and spell id; folded into `spell_rows` by
-    /// `note_known`.
+    /// The wizards of one game (player number) that cast each spell (by its id); folded into
+    /// `spell_rows` by `note_known`.
     #[serde(skip)]
-    cast_by: BTreeMap<(u8, String), u32>,
+    cast_by: BTreeSet<(u8, String)>,
     /// Per wizard (by player number): the mana spent over the game (net of what Alchemy added),
     /// and the pool after the last round.
     #[serde(default)]
@@ -861,8 +876,9 @@ impl Tally {
             landed_on: vec![BTreeSet::new(); count + 1],
             casts: BTreeMap::new(),
             battle_casts: BTreeMap::new(),
+            unit_casts: BTreeMap::new(),
             spell_rows: BTreeMap::new(),
-            cast_by: BTreeMap::new(),
+            cast_by: BTreeSet::new(),
             cast_failures: CastFailures::new(),
             unmet_wants: UnmetWants::new(),
             battle_mana: BTreeMap::new(),
@@ -1147,13 +1163,19 @@ impl Tally {
                     }
                 }
             }
-            for ((who, id), n) in &self.cast_by {
-                if *who == p.0 {
-                    let r = self.spell_rows.entry(id.clone()).or_default();
-                    r.casters += 1;
-                    r.casts += n;
-                }
-            }
+        }
+        // The casts come from the totals, so that none is left out of the table, whoever made it.
+        for (_, id) in &self.cast_by {
+            self.spell_rows.entry(id.clone()).or_default().casters += 1;
+        }
+        for (id, &n) in &self.casts {
+            self.spell_rows.entry(id.clone()).or_default().map_casts += n;
+        }
+        for (id, &n) in &self.battle_casts {
+            let units = self.unit_casts.get(id).copied().unwrap_or(0);
+            let r = self.spell_rows.entry(id.clone()).or_default();
+            r.battle_casts += n - units;
+            r.unit_casts += units;
         }
     }
 
@@ -1497,7 +1519,7 @@ impl Tally {
                 }
                 Event::SpellCast { player, spell } => {
                     let id = world.content().rules.spells.get(*spell).id.clone();
-                    *self.cast_by.entry((player.0, id.clone())).or_default() += 1;
+                    self.cast_by.insert((player.0, id.clone()));
                     *self.casts.entry(id).or_default() += 1;
                     self.bump(*player, |m| m.spells_cast += 1)
                 }
@@ -1510,16 +1532,15 @@ impl Tally {
                             f4x_battle::side::Side::Attacker => attacker,
                             f4x_battle::side::Side::Defender => defender,
                         };
-                        *self.cast_by.entry((caster.0, id.clone())).or_default() += 1;
+                        self.cast_by.insert((caster.0, id.clone()));
                     }
                     *self.battle_mana.entry(id.clone()).or_default() += mana.floor() as i64;
                     *self.battle_casts.entry(id).or_default() += 1;
                 }
                 Event::Battle(BattleEvent::UnitSpellCast { spell, .. }) => {
-                    *self
-                        .battle_casts
-                        .entry(world.content().rules.spells.get(*spell).id.clone())
-                        .or_default() += 1;
+                    let id = world.content().rules.spells.get(*spell).id.clone();
+                    *self.unit_casts.entry(id.clone()).or_default() += 1;
+                    *self.battle_casts.entry(id).or_default() += 1;
                 }
                 Event::SpellFailed { spell, reason, .. } => self.fail(
                     world,
@@ -2366,6 +2387,32 @@ mod tests {
         assert_eq!(tally.battle_casts()["fire_bolt"], 2);
         assert_eq!(tally.battle_casts()["web"], 1);
         assert!(tally.casts().is_empty(), "a battle cast is not a map cast");
+        // The table keeps the wizard's casts, the unit's and the map's apart.
+        tally.record(
+            &world,
+            world.round(),
+            None,
+            &[Event::SpellCast {
+                player: PlayerId(1),
+                spell: bolt,
+            }],
+        );
+        tally.note_known(&world);
+        let rows = tally.spell_rows();
+        let of = |id: &str| rows.get(id).copied().unwrap_or_default();
+        assert_eq!(
+            (of("fire_bolt").map_casts, of("fire_bolt").battle_casts),
+            (1, 2)
+        );
+        assert_eq!(of("fire_bolt").unit_casts, 0);
+        assert_eq!(of("fire_bolt").casters, 1);
+        assert_eq!((of("web").battle_casts, of("web").unit_casts), (0, 1));
+        let table = spell_table(rules, rows);
+        assert_eq!(
+            table.lines().count(),
+            rules.spells.iter().count() + 1,
+            "a row for every spell"
+        );
         let never = never_cast_in(rules, tally.battle_casts(), CastContext::Battle);
         assert!(!never.iter().any(|s| s == "fire_bolt" || s == "web"));
         assert!(never.iter().any(|s| s == "magic_vortex"), "{never:?}");

@@ -903,7 +903,7 @@ pub fn game(
     logln!(log, "spells known (wizards): {}", casts_line(tally.known()));
     logln!(
         log,
-        "spell table (wizards that could research, learned, knew, cast; casts; per knower):\n{}",
+        "spell table (wizards that could research, learned, knew, cast; casts on the map, by wizards in battle, by units; wizard casts per knower):\n{}",
         spell_table(&game.content().rules, tally.spell_rows())
     );
     logln!(

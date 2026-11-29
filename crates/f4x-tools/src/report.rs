@@ -292,7 +292,7 @@ fn print_casts_of(content: &Content, played: &[&Played], who: &str) {
     println!("{who}, spells known (wizards): {}", casts_line(&known));
     let rows = add_spell_rows(played.iter().map(|g| g.result.tally.spell_rows()));
     println!(
-        "{who}, wizards per spell (could research, learned, knew, cast it; casts, per knower):"
+        "{who}, spell table (wizards that could research, learned, knew, cast; casts on the map, by wizards in battle, by units; wizard casts per knower):"
     );
     print!("{}", spell_table(&content.rules, &rows));
     let failed = add_failures(played.iter().map(|g| g.result.tally.cast_failures()));

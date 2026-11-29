@@ -16,7 +16,7 @@ use f4x_core::player::view::PlayerView;
 use f4x_core::rules::exec::Target;
 use f4x_core::spell::unit_effect::UnitEffect;
 use f4x_core::unit::travel::mirror;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::{CastContext, Duration, SpellDef, SpellId, SpellTarget};
 
@@ -1650,47 +1650,77 @@ fn aim_for(ai: &Ai, view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target
     }
 }
 
-/// The kinds of spell that answer a situation of the map (a target exists or it does not), by the
-/// name the soak prints. A situation for which the wizard knows no spell of the kind is a want
-/// it cannot meet (`Ai::unmet_spell_wants`).
-const SITUATION_KINDS: &[(Kind, &str)] = &[
-    (Kind::Explore, "explore"),
-    (Kind::EnchantRoad, "enchant road"),
-    (Kind::ChangeTerrain, "change terrain"),
-    (Kind::Cure, "cure"),
-    (Kind::Disenchant, "disenchant"),
-    (Kind::Recall, "recall"),
-    (Kind::PlaneShift, "plane shift"),
-    (Kind::Stasis, "stasis"),
-    (Kind::Cross, "cross water"),
-    (Kind::Disjunction, "disjunction"),
-    (Kind::StackStrike, "strike a stack"),
-    (Kind::LandCurse, "curse land"),
-    (Kind::LandBoost, "boost land"),
-    (Kind::CityCurse, "curse a city"),
-    (Kind::Blast, "spell blast"),
-    (Kind::Gate, "astral gate"),
-];
+/// The name the soak prints for a kind of spell that answers a situation, one a wizard is in or
+/// not; `None` for a kind that is of use whatever the situation, where a count would only say how
+/// long the wizard played. Every kind is named here, so a new one does not build until it is
+/// sorted.
+fn situation(k: Kind) -> Option<&'static str> {
+    Some(match k {
+        Kind::Explore => "explore",
+        Kind::EnchantRoad => "enchant road",
+        Kind::ChangeTerrain => "change terrain",
+        Kind::Cure => "cure",
+        Kind::Disenchant => "disenchant",
+        Kind::Recall => "recall",
+        Kind::PlaneShift => "plane shift",
+        Kind::Stasis => "stasis",
+        Kind::Cross => "cross water",
+        Kind::Disjunction => "disjunction",
+        Kind::StackStrike => "strike a stack",
+        Kind::LandCurse => "curse land",
+        Kind::LandBoost => "boost land",
+        Kind::CityCurse => "curse a city",
+        Kind::WizardCurse => "curse a wizard",
+        Kind::WorldSpell => "strike the world",
+        Kind::Blast => "spell blast",
+        Kind::Lycanthropy => "lycanthropy",
+        Kind::Gate => "astral gate",
+        Kind::EarthGate => "earth gate",
+        Kind::MoveFortress => "move fortress",
+        Kind::SummoningCircle => "summoning circle",
+        Kind::Transmute => "transmute",
+        Kind::DarkRituals => "dark rituals",
+        Kind::SpellLock => "spell lock",
+        Kind::PlanarSeal => "planar seal",
+        // A creature, a hero, the win, a boon, or a better unit or city is always of use.
+        Kind::Mastery
+        | Kind::Summon
+        | Kind::SummonHero
+        | Kind::UnitBuff
+        | Kind::CityBuff
+        | Kind::GlobalBuff
+        | Kind::Mutate => return None,
+        // Not cast by the AI.
+        Kind::Other => return None,
+    })
+}
+
+/// Whether the wizard is in the situation the spell answers, knowing it or not.
+fn in_situation(ai: &Ai, view: &PlayerView, round: u32, spell: SpellId, k: Kind) -> bool {
+    match k {
+        // These ask no target: their own rule says.
+        Kind::WorldSpell => crate::intent::global_wanted(view, view.spell(spell)),
+        Kind::PlanarSeal => crate::niche::seal_wanted(view, ai.campaign, round),
+        _ => aim_for(ai, view, spell, k).is_some(),
+    }
+}
 
 /// Count the situations the wizard could use a spell for and knows none of the kind: for each kind
-/// of `SITUATION_KINDS` that no known spell has, a spell of that kind (the first in the rules)
-/// is aimed as if it were known, and a target counts as one want, once a turn.
-fn note_unmet(ai: &Ai, view: &PlayerView, world: &World, known: &[(Kind, i32, SpellId)]) {
-    for &(k, name) in SITUATION_KINDS {
-        if known.iter().any(|&(have, ..)| have == k) {
-            continue;
-        }
-        let Some(spell) = world
-            .content()
-            .rules
-            .spells
-            .iter()
-            .map(|(id, _)| id)
-            .find(|&id| kind(&view.content().rules, view.spell(id)) == k)
-        else {
+/// with a situation (`situation`) that no known spell has, a spell of that kind (the first in the
+/// rules) is tried as if it were known, and each kind in its situation counts as one want, once a
+/// turn.
+fn note_unmet(ai: &Ai, view: &PlayerView, round: u32, known: &[(Kind, i32, SpellId)]) {
+    let mut tried: Vec<Kind> = Vec::new();
+    for (spell, def) in view.content().rules.spells.iter() {
+        let k = kind(&view.content().rules, def);
+        let Some(name) = situation(k) else {
             continue;
         };
-        if aim_for(ai, view, spell, k).is_some() {
+        if tried.contains(&k) {
+            continue;
+        }
+        tried.push(k);
+        if !known.iter().any(|&(have, ..)| have == k) && in_situation(ai, view, round, spell, k) {
             ai.note_unmet_spell(name);
         }
     }
@@ -1732,7 +1762,7 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
             })
             .filter(|&(k, cost, _)| k != Kind::Other && cost > 0)
             .collect();
-        note_unmet(ai, &view, game, &options);
+        note_unmet(ai, &view, game.round(), &options);
         let traits = crate::objective::traits(&view);
         // The intents in the order the wizard's objective ranks them; within an intent the helper's
         // rating puts the best spell first.
@@ -1942,6 +1972,7 @@ mod tests {
     use f4x_core::map::terrain::TerrainClass;
     use f4x_core::player::{PlayerId, Treasury};
     use f4x_core::wizard::objective::Objective;
+    use f4x_core::world::World;
     use f4x_def::half_int::HalfInt;
     use f4x_def::rules::RealmId;
     use f4x_master::Game;
@@ -2479,6 +2510,23 @@ mod tests {
         w.scenario_casting(P0, rituals, 0);
         resolve_paid(&Ai::new(P0), &mut w, &mut Vec::new());
         assert!(w.wizard(P0).ok_or("a wizard")?.casting().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn a_situation_for_a_spell_the_wizard_does_not_know_is_counted_once_a_turn() -> TestResult {
+        let w = game(COAST_CITY, 8 /* high_men */);
+        let ai = Ai::new(P0);
+        let view = PlayerView::new(&w, P0);
+        note_unmet(&ai, &view, w.round(), &[]);
+        let wanted = ai.unmet_spell_wants();
+        assert!(!wanted.is_empty(), "unexplored land calls for Earth Lore");
+        assert!(wanted.iter().all(|&(_, turns)| turns == 1), "{wanted:?}");
+        // A kind the wizard has a spell of is not missed.
+        let lore = spell(10 /* earth_lore */)?;
+        let ai = Ai::new(P0);
+        note_unmet(&ai, &view, w.round(), &[(Kind::Explore, 1, lore)]);
+        assert!(ai.unmet_spell_wants().iter().all(|&(n, _)| n != "explore"));
         Ok(())
     }
 

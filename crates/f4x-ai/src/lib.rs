@@ -551,7 +551,7 @@ impl Ai {
     }
 
     /// The turns the wizard had a situation for a kind of spell and knew none of the kind, by the
-    /// kind (see `wizardry::SITUATION_KINDS`).
+    /// kind (see `wizardry::situation`).
     pub fn unmet_spell_wants(&self) -> Vec<(&'static str, u32)> {
         self.unmet_spells
             .borrow()
