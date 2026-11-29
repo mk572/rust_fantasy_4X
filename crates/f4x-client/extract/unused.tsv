@@ -109,3 +109,5 @@ spellscr	8	8	spell_screens/oversbak
 spellscr	12	12	spell_screens/globalmk
 spellscr	45	45	spell_screens/guisebak
 cmbtfx	7	7	art/cmbtfx_mind_twist
+desert	0	105	art/battle/tiles/desert
+tundra	0	52	art/battle/tiles/tundra

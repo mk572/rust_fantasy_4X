@@ -160,7 +160,8 @@ impl Placer {
             return Some(format!("screens/{place}"));
         }
         // The battlefield's ground, trees and rocks: four terrains on Arcanus (`cmbgrass`...) and
-        // Myrror (`cmbgrasc`...), and two sets (`desert`, `tundra`) the original never loads.
+        // Myrror (`cmbgrasc`...), and the files `desert` and `tundra`, which nothing loads
+        // (`unused.tsv`).
         let terrain = match lbx {
             "cmbgrass" | "cmbgrasc" => Some("grassland"),
             "cmbdesrt" | "cmbdesrc" | "desert" => Some("desert"),
@@ -328,7 +329,7 @@ mod tests {
         );
         assert_eq!(
             p.place("tundra", 50).as_deref(),
-            Some("art/battle/tiles/tundra/tundra_050")
+            Some("../assets-unused/art/battle/tiles/tundra/tundra_050")
         );
         assert_eq!(
             p.place("cmbtwall", 1).as_deref(),
