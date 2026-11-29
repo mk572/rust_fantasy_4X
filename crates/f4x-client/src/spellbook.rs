@@ -9,6 +9,7 @@ use crate::font_ramp;
 use crate::input::Input;
 use crate::page::Page;
 use crate::page_turn::{Book, BookTurn};
+use crate::spell_help::SpellHit;
 use crate::text::Args;
 use crate::ui;
 use f4x_core::rules::exec::Target;
@@ -660,8 +661,8 @@ impl BookUi {
         self.last_left = 0;
     }
 
-    /// The spell listed at `(x, y)` (320 by 200 coordinates) of the open book, with its area.
-    pub(crate) fn book_spell_at(&self, x: f32, y: f32) -> Option<(SpellId, (f32, f32, f32, f32))> {
+    /// The spell listed at `(x, y)` (320 by 200 coordinates) of the open book.
+    pub(crate) fn book_spell_at(&self, x: f32, y: f32) -> Option<SpellHit> {
         let left = self.left;
         for (side, page_i) in [(0usize, left), (1, left + 1)] {
             let page = self.pages.get(page_i)?;
@@ -669,7 +670,15 @@ impl BookUi {
             for (i, &spell) in page.spells.iter().enumerate() {
                 let area = (x0, 29.0 + 22.0 * i as f32, 121.0, 17.0);
                 if x >= area.0 && x < area.0 + area.2 && y >= area.1 && y < area.1 + area.3 {
-                    return Some((spell, area));
+                    return Some(SpellHit {
+                        spell,
+                        area,
+                        cost_here: self
+                            .combat
+                            .as_ref()
+                            .and_then(|entries| entries.get(&spell))
+                            .map(|entry| entry.cost),
+                    });
                 }
             }
         }
@@ -932,7 +941,7 @@ impl BookUi {
 }
 
 impl Page for BookUi {
-    fn spell_at(&self, x: f32, y: f32) -> Option<(SpellId, (f32, f32, f32, f32))> {
+    fn spell_at(&self, _app: &App, x: f32, y: f32) -> Option<SpellHit> {
         self.book_spell_at(x, y)
     }
 
@@ -1116,7 +1125,11 @@ impl BookUi {
                     // A known spell that cannot be cast from here (a battle spell on the map)
                     // is described instead.
                     self.last_left = left;
-                    app.ask_spell_help(spell, (x0, 29.0 + 22.0 * i as f32, 121.0, 17.0));
+                    app.ask_spell_help(SpellHit {
+                        spell,
+                        area: (x0, 29.0 + 22.0 * i as f32, 121.0, 17.0),
+                        cost_here: None,
+                    });
                     return;
                 }
             }

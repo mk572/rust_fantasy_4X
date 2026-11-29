@@ -3,6 +3,8 @@
 //! (`crates/f4x-client/content/help_screens.ron`, from `HLPENTRY.LBX`) that name the topic they open; the topic's
 //! text is the game's own (`crates/f4x-lang/content/text/en/help/help.ron`; the original's is never read). A topic with no text opens nothing. A click or a key closes the pop-up.
 //!
+//! A spell listed in a book has its own scroll on the same paper (`spell_help.rs`).
+//!
 //! The screen under it is frozen: the frame it opened on is kept as a picture, so a click that
 //! closes the pop-up cannot reach a button below. With Expanding Help on, the box grows out of the
 //! area that was asked about, with lines from the area's corners to the box's.
@@ -15,6 +17,7 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
+use crate::spell_help::{SpellHit, SpellPicture, FIGURE};
 use crate::view::{App, Screen};
 use f4x_core::world_event::EventKind;
 
@@ -35,6 +38,8 @@ const SPACE_BELOW: f32 = 5.0;
 const PAPER_WIDTH: f32 = 217.0;
 /// The tallest the text on the scroll may be before it scrolls.
 const MAX_TEXT: f32 = 200.0 - 2.0 * ROLL - SPACE_ABOVE - TITLE_HEIGHT - ENTRY_GAP - SPACE_BELOW;
+/// The room between the facts of a spell and its picture at their right.
+const FIGURE_GAP: f32 = 4.0;
 
 /// Seconds the box takes to grow out of the area.
 const GROW_SECONDS: f64 = 0.25;
@@ -59,6 +64,8 @@ pub(crate) struct HelpPopup {
     opened: f64,
     /// The frame that was on the screen when it opened.
     frozen: Texture2D,
+    /// A spell's picture, at the top right of its scroll.
+    figure: Option<SpellPicture>,
 }
 
 impl Modal for HelpPopup {
@@ -77,6 +84,8 @@ impl Modal for HelpPopup {
 #[derive(Default)]
 pub(crate) struct HelpUi {
     pub request: Option<HelpRequest>,
+    /// A spell's scroll that was asked for.
+    pub spell: Option<SpellHit>,
     /// For the screenshot check (`--help X,Y`): ask about this point at once, and skip the
     /// growing.
     pub probe: Option<(i32, i32)>,
@@ -129,22 +138,9 @@ impl App {
         })
     }
 
-    /// Ask for the pop-up of a spell's own topic, out of the area `from`. False without a topic.
-    pub(crate) fn ask_spell_help(
-        &mut self,
-        spell: f4x_def::rules::SpellId,
-        from: (f32, f32, f32, f32),
-    ) -> bool {
-        let help = self.game.content().rules.spells.get(spell).help;
-        let Some(topic) = self.help.topic_of(help) else {
-            return false;
-        };
-        self.help_ui.request = Some(HelpRequest {
-            topic: topic.index,
-            extra: None,
-            from,
-        });
-        true
+    /// Ask for the scroll of a spell, out of the area it is listed in.
+    pub(crate) fn ask_spell_help(&mut self, hit: SpellHit) {
+        self.help_ui.spell = Some(hit);
     }
 
     /// The help of a random event under the point (320x200 coordinates): the world event's name
@@ -230,32 +226,30 @@ impl App {
                 return;
             }
         }
-        if !(input.mouse_pressed(MouseButton::Right) || probe.is_some())
-            || self.help.topics.is_empty()
-        {
+        if !(input.mouse_pressed(MouseButton::Right) || probe.is_some()) {
             return;
         }
-        let Some(id) = self.help_screen_id() else {
-            return;
-        };
         let lay = Layout::new();
         let (mx, my) = input.mouse_position();
         let (x, y) = probe.unwrap_or((
             ((mx - lay.origin.x) / lay.scale).floor() as i32,
             ((my - lay.origin.y) / lay.scale).floor() as i32,
         ));
-        // A spell in the spell book opens its own description.
-        if matches!(self.screen, Screen::Spellbook) {
-            let hit = self
-                .pages
-                .get(&self.screen)
-                .and_then(|page| page.spell_at(x as f32, y as f32));
-            if let Some((spell, from)) = hit {
-                if self.ask_spell_help(spell, from) {
-                    return;
-                }
-            }
+        // A listed spell opens its own scroll.
+        let spell = self
+            .pages
+            .get(&self.screen)
+            .and_then(|page| page.spell_at(self, x as f32, y as f32));
+        if let Some(hit) = spell {
+            self.ask_spell_help(hit);
+            return;
         }
+        if self.help.topics.is_empty() {
+            return;
+        }
+        let Some(id) = self.help_screen_id() else {
+            return;
+        };
         if matches!(self.screen, Screen::UnitSheet) {
             let hit = self
                 .pages
@@ -307,6 +301,10 @@ impl App {
 
     /// After the frame is drawn: keep it as a picture and open the pop-up that was asked for.
     pub(crate) fn open_help_after_frame(&mut self) {
+        if let Some(hit) = self.help_ui.spell.take() {
+            self.open_spell_popup(hit);
+            return;
+        }
         let Some(request) = self.help_ui.request.take() else {
             return;
         };
@@ -321,34 +319,77 @@ impl App {
         if let Some(weapon) = request.extra.and_then(|i| self.help.topic(i)) {
             parts.push(weapon.clone());
         }
-        let wrap = |app: &Self, width: f32| {
-            let mut lines = Vec::new();
-            for (i, part) in parts.iter().enumerate() {
-                if i > 0 {
+        let lines = self.help_lines(&parts);
+        self.open_popup(parts[0].title.clone(), lines, request.from, None);
+    }
+
+    /// The scroll of a spell: its picture beside the facts, then the text of its help topic.
+    fn open_spell_popup(&mut self, hit: SpellHit) {
+        let def = self.game.content().rules.spells.get(hit.spell);
+        let (title, help) = (self.names.spell(def.num).to_string(), def.help);
+        let figure = self.spell_figure(hit.spell);
+        let line = self.art.text_height(1) + 1.0;
+        // The lines beside the picture are narrower.
+        let beside = (FIGURE.1 / line).ceil() as usize;
+        let mut lines = Vec::new();
+        for fact in self.spell_fact_lines(hit.spell, hit.cost_here) {
+            let width = if lines.len() < beside {
+                TEXT_WIDTH - FIGURE.0 - FIGURE_GAP
+            } else {
+                TEXT_WIDTH
+            };
+            lines.extend(self.bm_wrap(1, &fact, width));
+        }
+        let mut parts = Vec::new();
+        if let Some(topic) = self.help.topic_of(help) {
+            parts.push(topic.clone());
+            if let Some(more) = topic.include.and_then(|i| self.help.topic(i)) {
+                parts.push(more.clone());
+            }
+        }
+        // The text starts under the picture, after a blank line.
+        lines.resize((lines.len() + 1).max(beside), String::new());
+        lines.extend(self.help_lines(&parts));
+        self.open_popup(title, lines, hit.area, figure);
+    }
+
+    /// The wrapped lines of the topics, each after the first under its title.
+    fn help_lines(&self, parts: &[f4x_def::help::HelpTopic]) -> Vec<String> {
+        let mut lines = Vec::new();
+        for (i, part) in parts.iter().enumerate() {
+            if i > 0 {
+                lines.push(String::new());
+                lines.push(format!("\u{1}{}", part.title));
+            }
+            let text = crate::hotkeys::fill_keys(&part.text, &self.hotkeys);
+            for paragraph in text.lines() {
+                if paragraph.trim().is_empty() {
                     lines.push(String::new());
-                    lines.push(format!("\u{1}{}", part.title));
-                }
-                let text = crate::hotkeys::fill_keys(&part.text, &app.hotkeys);
-                for paragraph in text.lines() {
-                    if paragraph.trim().is_empty() {
-                        lines.push(String::new());
-                    } else {
-                        lines.extend(app.bm_wrap(1, paragraph, width));
-                    }
+                } else {
+                    lines.extend(self.bm_wrap(1, paragraph, TEXT_WIDTH));
                 }
             }
-            lines
-        };
-        let lines = wrap(self, TEXT_WIDTH);
+        }
+        lines
+    }
+
+    fn open_popup(
+        &mut self,
+        title: String,
+        lines: Vec<String>,
+        from: (f32, f32, f32, f32),
+        figure: Option<SpellPicture>,
+    ) {
         let frozen = Texture2D::from_image(&get_screen_data());
         frozen.set_filter(FilterMode::Nearest);
         self.modals.open(HelpPopup {
-            title: parts[0].title.clone(),
+            title,
             lines,
             scroll: 0,
-            from: request.from,
+            from,
             opened: get_time(),
             frozen,
+            figure,
         });
     }
 
@@ -469,6 +510,11 @@ impl App {
                 y,
             );
             y += TITLE_HEIGHT;
+            // The picture scrolls out of sight with the first line.
+            if let Some(figure) = popup.figure.as_ref().filter(|_| top_line == 0) {
+                let at = (left + TEXT_LEFT + TEXT_WIDTH - FIGURE.0, y);
+                self.draw_spell_figure(&lay, figure, at, get_time() - popup.opened);
+            }
             for (i, text) in body.iter().enumerate() {
                 if let Some(heading) = text.strip_prefix('\u{1}') {
                     self.draw_styled(

@@ -6,11 +6,13 @@
 //! not refused for the kind.
 
 use crate::support::{content, state, text, worlds};
+use f4x_core::item::crafting::Craft;
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
-use f4x_core::rules::SpellId;
+use f4x_core::rules::{RealmId, SpellId};
 use f4x_core::spell::dispel::CounterEffect;
+use f4x_core::spell::facts::{SpellAimedAt, SpellKind, SpellLearn};
 use f4x_core::spell::target_error::TargetError;
 use f4x_core::wizard::magic::{MagicError, Retort};
 use f4x_core::world::save::Snapshot;
@@ -1074,5 +1076,218 @@ fn the_strength_against_a_global_spell_is_the_mana_times_the_spells_factor_and_a
         }
         let dispel = SpellId::new(202 /* dispel_magic */);
         assert_eq!(w.global_attack_strength(p, dispel, 0), None, "{name}");
+    }
+}
+
+#[test]
+fn the_facts_of_a_spell_agree_with_what_casting_it_asks() {
+    for (name, w, p, _) in rivals() {
+        for (id, def) in w.content().rules.spells.iter() {
+            let at = format!("{name}: {}", def.id);
+            let facts = w.spell_facts(p, id).expect("a wizard");
+            assert_eq!((facts.realm, facts.rarity), (def.realm, def.rarity), "{at}");
+            let on_map = def.contexts.contains(&CastContext::Overland);
+            let in_battle = def.contexts.contains(&CastContext::Battle);
+            assert_eq!(
+                facts.priced_by_item,
+                Craft::from_spell(id).is_some(),
+                "{at}"
+            );
+            assert_eq!(
+                facts.overland_cost,
+                (on_map && !facts.priced_by_item).then(|| w.casting_cost(p, id, false)),
+                "{at}"
+            );
+            assert_eq!(
+                facts.battle_cost,
+                in_battle.then(|| w.casting_cost(p, id, true)),
+                "{at}"
+            );
+            assert_eq!(facts.kind == SpellKind::Summon, w.spell_summons(id), "{at}");
+            assert_eq!(
+                facts.kind == SpellKind::Battle,
+                !on_map && !w.spell_summons(id),
+                "{at}"
+            );
+            match facts.kind {
+                SpellKind::OverlandAndBattle => assert!(on_map && in_battle, "{at}"),
+                SpellKind::Overland => assert!(on_map && !in_battle, "{at}"),
+                SpellKind::Summon | SpellKind::Enchantment | SpellKind::Battle => {}
+            }
+            if facts.aimed_at == SpellAimedAt::SummoningCircle {
+                assert!(facts.kind == SpellKind::Summon && on_map, "{at}");
+            }
+            assert_eq!(
+                facts.research_cost,
+                w.wizard(p)
+                    .expect("a wizard")
+                    .research_cost(w.content(), id),
+                "{at}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_facts_name_the_kind_and_the_target_of_a_spell() {
+    let (_, w, p, _) = rivals().remove(0);
+    let of = |n: u16| w.spell_facts(p, SpellId::new(n)).expect("a wizard");
+    let said = |n: u16| (of(n).kind, of(n).aimed_at);
+    let target = SpellAimedAt::Target;
+    let circle = SpellAimedAt::SummoningCircle;
+    assert_eq!(said(6 /* war_bears */), (SpellKind::Summon, circle));
+    assert_eq!(said(133 /* resurrection */), (SpellKind::Summon, circle));
+    assert_eq!(said(208 /* summon_hero */), (SpellKind::Summon, circle));
+    assert_eq!(
+        said(45 /* phantom_warriors */),
+        (SpellKind::Summon, target(SpellTarget::Tile))
+    );
+    assert_eq!(
+        said(83 /* fire_bolt */),
+        (SpellKind::Battle, target(SpellTarget::EnemyUnit))
+    );
+    assert_eq!(
+        said(7 /* stone_skin */),
+        (SpellKind::Enchantment, target(SpellTarget::OwnUnit))
+    );
+    assert_eq!(
+        said(163 /* dark_rituals */),
+        (SpellKind::Enchantment, target(SpellTarget::OwnCity))
+    );
+    assert_eq!(
+        said(3 /* wall_of_stone */),
+        (SpellKind::OverlandAndBattle, target(SpellTarget::OwnCity))
+    );
+    assert_eq!(
+        said(10 /* earth_lore */),
+        (SpellKind::Overland, target(SpellTarget::Tile))
+    );
+}
+
+#[test]
+fn the_upkeep_in_the_facts_is_what_the_wizard_pays_a_turn() {
+    let (_, mut w, p, _) = rivals().remove(0);
+    let (skin, bears) = (
+        SpellId::new(7 /* stone_skin */),
+        SpellId::new(6 /* war_bears */),
+    );
+    let (channeler, conjurer) = (
+        Retort::new(8 /* channeler */),
+        Retort::new(15 /* conjurer */),
+    );
+    w.cheat_set_retort(p, channeler, false);
+    w.cheat_set_retort(p, conjurer, false);
+    let listed = w.content().rules.spells.get(skin).upkeep as i32;
+    let creature: i32 = w
+        .content()
+        .rules
+        .spells
+        .get(bears)
+        .effects
+        .iter()
+        .filter_map(|r| match r.effect {
+            Effect::Summon { unit, count } => {
+                Some(w.content().rules.units.get(unit).upkeep.mana as i32 * i32::from(count))
+            }
+            _ => None,
+        })
+        .sum();
+    let paid = |w: &Table| {
+        let of = |s| w.spell_facts(p, s).expect("a wizard");
+        (of(skin).upkeep, of(bears).creature_upkeep, of(bears).upkeep)
+    };
+    let whole = |mana| Some(HalfInt::from_int(mana));
+    assert_eq!(paid(&w), (whole(listed), whole(creature), None));
+    w.cheat_set_retort(p, channeler, true);
+    w.cheat_set_retort(p, conjurer, true);
+    let sheet = w.wizard(p).expect("a wizard");
+    let (spell_percent, unit_percent) = (
+        sheet.upkeep_percent(&w.content().rules),
+        sheet.unit_upkeep_percent(&w.content().rules),
+    );
+    assert!(spell_percent < 100 && unit_percent < 100);
+    let discounted = (creature * unit_percent + 99) / 100;
+    assert_eq!(
+        paid(&w),
+        (
+            Some(HalfInt::from_int(listed).percent(spell_percent)),
+            Some(HalfInt::from_int(discounted).percent(spell_percent)),
+            None
+        )
+    );
+}
+
+#[test]
+fn the_facts_say_how_the_wizard_can_come_by_a_spell() {
+    for (name, mut w, p, _) in rivals() {
+        let realm = RealmId::new(0 /* nature */);
+        let most = w.settings().wizards.max_books_per_realm;
+        let mut seen = std::collections::BTreeMap::new();
+        for books in 0..=most {
+            w.cheat_set_books(p, realm, books);
+            let spells: Vec<SpellId> = w
+                .content()
+                .rules
+                .spells
+                .iter()
+                .filter(|(_, d)| d.realm == realm)
+                .map(|(id, _)| id)
+                .collect();
+            for id in spells {
+                let at = format!("{name}: {books} books, spell {id:?}");
+                let learn = w.spell_facts(p, id).expect("a wizard").learn;
+                let sheet = w.wizard(p).expect("a wizard");
+                let allowed = sheet.books_allow(w.content().rules.spells.get(id));
+                match learn {
+                    SpellLearn::Known => assert!(sheet.knows(id), "{at}"),
+                    SpellLearn::Research => assert!(sheet.can_research(id), "{at}"),
+                    SpellLearn::FindOnly => assert!(allowed, "{at}"),
+                    SpellLearn::NoBooks => assert!(books == 0 && !allowed, "{at}"),
+                    SpellLearn::TooFewBooks => assert!(books > 0 && !allowed, "{at}"),
+                    SpellLearn::Mastery | SpellLearn::NotInGame => panic!("{at}: {learn:?}"),
+                }
+                *seen.entry(format!("{learn:?}")).or_insert(0) += 1;
+            }
+        }
+        for learn in ["FindOnly", "NoBooks", "TooFewBooks"] {
+            assert!(
+                seen.contains_key(learn),
+                "{name}: no spell was {learn}: {seen:?}"
+            );
+        }
+
+        // The same spell as the wizard comes to have it.
+        let (id, _) = w
+            .content()
+            .rules
+            .spells
+            .iter()
+            .find(|&(id, d)| d.realm == realm && !w.wizard(p).expect("a wizard").knows(id))
+            .expect("a spell to learn");
+        w.cheat_learn_spell(p, id);
+        assert_eq!(
+            w.spell_facts(p, id).expect("a wizard").learn,
+            SpellLearn::Known,
+            "{name}"
+        );
+        w.cheat_forget_spell(p, id);
+        assert_eq!(
+            w.spell_facts(p, id).expect("a wizard").learn,
+            SpellLearn::Research,
+            "{name}: a forgotten spell the books allow can be researched"
+        );
+
+        let mastery = SpellId::new(213 /* spell_of_mastery */);
+        w.cheat_forget_spell(p, mastery);
+        let want = if w.mastery_open_to(p) {
+            SpellLearn::Mastery
+        } else {
+            SpellLearn::NotInGame
+        };
+        let learn = w.spell_facts(p, mastery).expect("a wizard").learn;
+        assert!(
+            learn == want || learn == SpellLearn::Research,
+            "{name}: {learn:?}"
+        );
     }
 }

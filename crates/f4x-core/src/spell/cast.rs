@@ -1188,7 +1188,7 @@ impl World {
             {
                 mana = mana * 3 / 2;
             }
-            mana = (mana * unit_percent + 99) / 100;
+            mana = crate::wizard::magic::unit_upkeep(mana, unit_percent);
             if mana > 0 {
                 items.push(UpkeepItem {
                     kind: UpkeepKind::Unit(unit),

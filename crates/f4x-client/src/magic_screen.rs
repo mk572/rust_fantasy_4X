@@ -14,6 +14,7 @@ use crate::font_ramp;
 use crate::input::Input;
 use crate::page::Page;
 use crate::panel_button_art::Panel;
+use crate::spell_help::SpellHit;
 use crate::text::Args;
 use crate::ui;
 use f4x_core::world::Command;
@@ -36,6 +37,28 @@ const EDGE_STATS: Color = rgb(0x28, 0x28, 0x41);
 const INFO_BOX: (f32, f32, f32, f32) = (12.0, 16.0, 296.0, 44.0);
 const INFO_FILL: Color = rgb(0x68, 0x46, 0x1C);
 const INFO_EDGE: Color = rgb(0x14, 0x0C, 0x08);
+
+/// Where the casting and the researching spell are named in the box of facts: one row each, in
+/// its right half.
+const INFO_ROW: f32 = 12.0;
+
+/// The `i`th name of the enchantment list on its page: where it is written, its font style and
+/// its area.
+fn enchantment_slot(i: usize, two_columns: bool) -> (f32, f32, usize, (f32, f32, f32, f32)) {
+    if two_columns {
+        let (x, y) = (171.0 + 69.0 * (i % 2) as f32, 81.0 + 9.0 * (i / 2) as f32);
+        (x, y, 0, (x - 2.0, y - 1.0, 65.0, 8.0))
+    } else {
+        let (x, y) = (171.0, 80.0 + 10.0 * i as f32);
+        (x, y, 2, (x - 2.0, y - 1.0, 120.0, 9.0))
+    }
+}
+
+/// The enchantments on one page of the list, when there are `all`: one column of nine, or two.
+fn enchantment_page(all: usize) -> (bool, usize) {
+    let two_columns = all >= 10;
+    (two_columns, if two_columns { 18 } else { 9 })
+}
 
 const STAFF_X: &[f32] = &[29.0, 75.0, 122.0];
 /// The picture entries of each staff: empty, full, locked (`magic.lbx`).
@@ -424,7 +447,7 @@ impl MagicUi {
         let inner = lay.rect((bx, by, bw, bh));
         draw_rectangle(inner.x, inner.y, inner.w, inner.h, INFO_FILL);
         for (i, (l1, v1, l2, v2)) in rows.into_iter().enumerate() {
-            let y = by + 5.0 + 12.0 * i as f32;
+            let y = by + 5.0 + INFO_ROW * i as f32;
             let style = Style::sh_set(4, 3).edge(EDGE_STATS);
             app.draw_styled(view, &style, &l1, bx + 8.0, y);
             app.draw_styled(view, &style.right(), &v1, bx + bw / 2.0 - 10.0, y);
@@ -540,8 +563,7 @@ impl MagicUi {
         input: &Input,
     ) {
         let list = app.overland_enchantments();
-        let two_columns = list.len() >= 10;
-        let per_page = if two_columns { 18 } else { 9 };
+        let (two_columns, per_page) = enchantment_page(list.len());
         if self.first >= list.len() {
             self.first = 0;
         }
@@ -552,15 +574,7 @@ impl MagicUi {
                 .spell(app.game.content().rules.spells.get(spell).num)
                 .to_string();
             let ink = app.banner_ink(owner.0, &[172, 216, 123, 201, 211]);
-            let (x, y, style) = if two_columns {
-                (
-                    171.0 + 69.0 * (i % 2) as f32,
-                    81.0 + 9.0 * (i / 2) as f32,
-                    0,
-                )
-            } else {
-                (171.0, 80.0 + 10.0 * i as f32, 2)
-            };
+            let (x, y, style, area) = enchantment_slot(i, two_columns);
             app.draw_styled(
                 view,
                 &Style::inked(style, ink).shadow().edge(EDGE_FIGURES),
@@ -568,12 +582,7 @@ impl MagicUi {
                 x,
                 y,
             );
-            let rect = if two_columns {
-                lay.rect((x - 2.0, y - 1.0, 65.0, 8.0))
-            } else {
-                lay.rect((x - 2.0, y - 1.0, 120.0, 9.0))
-            };
-            if active && owner == HUMAN && ui::hit(rect, true, input).clicked() {
+            if active && owner == HUMAN && ui::hit(lay.rect(area), true, input).clicked() {
                 self.turn_off = Some(spell);
             }
         }
@@ -698,6 +707,40 @@ impl MagicUi {
 }
 
 impl Page for MagicUi {
+    /// The spells named on the screen: the one being cast, the one being researched and the
+    /// overland enchantments. None under a box.
+    fn spell_at(&self, app: &App, x: f32, y: f32) -> Option<SpellHit> {
+        if self.alchemy.is_some() || self.turn_off.is_some() {
+            return None;
+        }
+        let wizard = app.game.wizard(HUMAN)?;
+        let (bx, by, bw, _) = INFO_BOX;
+        let casting = wizard.casting().map(|c| c.spell);
+        let named = [casting, wizard.researching()]
+            .into_iter()
+            .enumerate()
+            .filter_map(|(row, spell)| {
+                let top = by + 4.0 + INFO_ROW * row as f32;
+                Some((spell?, (bx + bw / 2.0, top, bw / 2.0, INFO_ROW)))
+            });
+        let list = app.overland_enchantments();
+        let (two_columns, per_page) = enchantment_page(list.len());
+        let listed = list
+            .iter()
+            .skip(self.first)
+            .take(per_page)
+            .enumerate()
+            .map(|(i, &(spell, _))| (spell, enchantment_slot(i, two_columns).3));
+        named
+            .chain(listed)
+            .find(|(_, a)| x >= a.0 && x < a.0 + a.2 && y >= a.1 && y < a.1 + a.3)
+            .map(|(spell, area)| SpellHit {
+                spell,
+                area,
+                cost_here: None,
+            })
+    }
+
     fn frame(&mut self, app: &mut App, input: &Input) {
         let modal = self.alchemy.is_some() || self.turn_off.is_some();
         if !modal
@@ -796,6 +839,34 @@ impl Page for MagicUi {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_spell_named_on_the_screen_gives_its_help() {
+        let mut app = App::for_test();
+        let research = app
+            .game
+            .wizard(HUMAN)
+            .and_then(|w| w.candidates().first().copied())
+            .expect("a spell on offer");
+        app.game.apply(
+            HUMAN,
+            Command::SetResearch {
+                player: HUMAN,
+                spell: research,
+            },
+        );
+        let global = SpellId::new(34 /* nature_awareness */);
+        app.game.world_mut().scenario_add_global(HUMAN, global);
+        let mut ui = MagicUi::default();
+        let at = |ui: &MagicUi, app: &App, x, y| ui.spell_at(app, x, y).map(|h| h.spell);
+        // The two rows of the box of facts and the first line of the list.
+        assert_eq!(at(&ui, &app, 250.0, 25.0), None, "nothing is being cast");
+        assert_eq!(at(&ui, &app, 250.0, 37.0), Some(research));
+        assert_eq!(at(&ui, &app, 180.0, 83.0), Some(global));
+        assert_eq!(at(&ui, &app, 180.0, 150.0), None, "an empty line");
+        ui.turn_off = Some(global);
+        assert_eq!(at(&ui, &app, 180.0, 83.0), None, "a question is open");
+    }
 
     #[test]
     fn the_staves_always_add_up_to_fifty() {

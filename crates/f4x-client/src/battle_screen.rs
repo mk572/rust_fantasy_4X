@@ -2870,6 +2870,11 @@ pub(crate) fn diamond(sx: f32, sy: f32, scale: f32, color: Color, fill: bool) {
 
 /// The battle is its own page, over whatever the screen was.
 impl Page for BattleUi {
+    fn spell_at(&self, _app: &App, x: f32, y: f32) -> Option<crate::spell_help::SpellHit> {
+        // Only while the combat book lies open.
+        self.spell_list.then(|| self.book.book_spell_at(x, y))?
+    }
+
     fn animating(&self) -> bool {
         self.shown.is_some()
     }
@@ -2936,6 +2941,27 @@ impl Page for BattleUi {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_open_combat_book_gives_a_spells_help_with_its_price_here() {
+        let app = App::for_test();
+        let spell = SpellId::new(83 /* fire_bolt */);
+        let mut ui = BattleUi::default();
+        ui.book.pages = app.book_pages(&[spell], crate::spellbook::SMALL_PAGE);
+        let entry = crate::spellbook::CombatEntry {
+            cost: 7,
+            extra: false,
+            icons: 1,
+        };
+        ui.book.combat = Some(HashMap::from([(spell, entry)]));
+        // The first entry of the left page.
+        let (x, y) = (40.0, 35.0);
+        assert_eq!(ui.spell_at(&app, x, y), None, "the book is shut");
+        ui.spell_list = true;
+        let hit = ui.spell_at(&app, x, y).expect("the first spell");
+        assert_eq!((hit.spell, hit.cost_here), (spell, Some(7)));
+        assert_eq!(ui.spell_at(&app, 200.0, 35.0), None, "an empty page");
+    }
 
     #[test]
     fn a_square_is_found_by_its_centre() {

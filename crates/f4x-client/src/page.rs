@@ -11,8 +11,7 @@ use std::mem::{discriminant, Discriminant};
 
 use crate::audio::Track;
 use crate::input::Input;
-use f4x_def::rules::SpellId;
-
+use crate::spell_help::SpellHit;
 use crate::view::{App, Screen};
 
 pub(crate) trait Page {
@@ -27,8 +26,9 @@ pub(crate) trait Page {
         None
     }
 
-    /// The spell listed at `(x, y)` (320 by 200 coordinates) in an open book, with its area.
-    fn spell_at(&self, _x: f32, _y: f32) -> Option<(SpellId, (f32, f32, f32, f32))> {
+    /// The spell listed at `(x, y)` (320 by 200 coordinates) on this screen, whose help a
+    /// right-click opens.
+    fn spell_at(&self, _app: &App, _x: f32, _y: f32) -> Option<SpellHit> {
         None
     }
 

@@ -5,6 +5,7 @@
 pub mod cast;
 pub mod city;
 pub mod dispel;
+pub mod facts;
 pub mod global_enchantment;
 pub mod hero;
 pub mod instance;

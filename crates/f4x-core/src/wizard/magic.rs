@@ -194,6 +194,12 @@ pub fn upkeep_release_order(entries: &[(i32, i32)]) -> Vec<usize> {
     order
 }
 
+/// A unit's mana upkeep at the percent its wizard pays of it (a Conjurer's 75), a fraction of a
+/// mana rounded up.
+pub(crate) fn unit_upkeep(mana: i32, percent: i32) -> i32 {
+    (mana * percent + 99) / 100
+}
+
 /// What to do about the mana upkeep: the items to give up (`upkeep_release_order`) so that the
 /// reserve can pay the rest, and what is then owed. A Channeler's items count half (`percent` 50).
 pub(crate) fn upkeep_plan(
