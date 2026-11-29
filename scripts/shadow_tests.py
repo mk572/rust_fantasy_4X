@@ -11,7 +11,7 @@ What it does:
   * Flags a test that reads the shipped content (`shipped()`, `rules.units`, `content.rules`, ...)
     and has an `assert` with a number other than 0 and 1 in it.
   * Writes the list, by crate and file with the line of each test and its first such assert, to
-    `docs/tests-on-shadow-settings.md` (`--out` for another file).
+    `outputs/tests-on-shadow-settings.md`, a folder git ignores (`--out` for another file).
 
 It is a text search: most rows are a fixed number used as the *input* of a scenario (a unit to spawn,
 a position), which is no shadow setting. Treat the list as the worksheet to read, not as the verdict;
@@ -26,7 +26,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import imaginary_tests as it  # noqa: E402
 
-DEFAULT_OUT = "docs/tests-on-shadow-settings.md"
+DEFAULT_OUT = "outputs/tests-on-shadow-settings.md"
 
 READS_CONTENT = re.compile(
     r"\b(shipped\(\)|rules\.(units|buildings|spells|races|abilities|items|heroes|retorts)"
@@ -94,6 +94,7 @@ def main() -> int:
     if not os.path.isdir(it.CRATES):
         sys.exit("run it from the repository root")
     found, total = candidates()
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w", encoding="utf8") as handle:
         handle.write(render(found, total))
     print(f"{len(found)} of {total} tests listed in {args.out}")

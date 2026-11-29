@@ -12,8 +12,8 @@ What it does:
     through any number of helpers: `spearman()` -> `BattleUnit::simple`), contains one of the
     patterns in `PATTERNS`. A function above the file's `#[cfg(test)]` is the game's own code,
     not a test helper: a test that calls the loader is not flagged for what the loader builds.
-  * Writes the list, by crate and file with the line of each test, to `docs/tests-on-imaginary-units.md`
-    (`--out` for another file).
+  * Writes the list, by crate and file with the line of each test, to
+    `outputs/tests-on-imaginary-units.md`, a folder git ignores (`--out` for another file).
 
 It is a text search, not a compiler: it can flag a test that is fine (a pure function tested with
 a made-up input) and it cannot see a made-up situation built by other means (a number written
@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 
 CRATES = "crates"
 SKIPPED_CRATES = ("f4x-ai-ref",)
-DEFAULT_OUT = "docs/tests-on-imaginary-units.md"
+DEFAULT_OUT = "outputs/tests-on-imaginary-units.md"
 
 # What each pattern means, as the list names it. Settings (`g.settings.rules.x = ..`) are not rule
 # sets, so only `content.rules` assignments count. `MADE_UP` is the core of the rule (a unit, a
@@ -279,6 +279,7 @@ def main() -> int:
         flag(fns)
         if any(f.is_test and f.reasons for f in fns):
             report.append((path, fns))
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w", encoding="utf8") as handle:
         handle.write(render(report, total))
     made_up, hand_built = split_by_tier(report)
