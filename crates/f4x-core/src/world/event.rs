@@ -550,6 +550,20 @@ pub enum Event {
         to: map::Position,
         why: unit::movement::MoveError,
     },
+    /// The movement helper took a unit off the list of the ship booked for it
+    /// (`unit/voyage_walk.rs`).
+    PassengerLeft {
+        player: player::PlayerId,
+        unit: world::serial::Serial,
+        faults: Vec<unit::voyage_walk::PassengerFault>,
+    },
+    /// No walk leads these units to their boarding tile: they are off their ship's list.
+    BoardingBlocked {
+        player: player::PlayerId,
+        units: Vec<world::serial::Serial>,
+        tile: map::Position,
+        why: unit::pathing::failure::NoPath,
+    },
     /// Moving into hostile units or a hostile city: the attack is for the combat layer.
     AttackRequested {
         attackers: Vec<hecs::Entity>,

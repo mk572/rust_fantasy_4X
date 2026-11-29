@@ -18,17 +18,14 @@
 //! sails. [`voyages`] reads them back.
 
 use crate::lever::Levered;
-use crate::roles::{Crossing, Role};
+use crate::roles::Role;
 use crate::view::is_ship;
 use crate::Ai;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::unit::voyage::Pickup;
-use f4x_core::unit::voyage::{
-    self, any_at, behind_full_squares, can_walk_onto, drop_for, is_aboard, needs_the_sea,
-    places_at, plan_group, shore_of, tied_to, Plan,
-};
+use f4x_core::unit::voyage::{self, any_at, can_walk_onto, drop_for, plan_group, shore_of, Plan};
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event, World};
 use f4x_master::Game;
@@ -126,210 +123,16 @@ fn call_off_a_scout_ship(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) 
 }
 
 /// The sweep of the ship ties in the unit registry, at the start of the turn (before any job has
-/// moved a unit) and again before the pickups.
-///
-/// **The sea tag** (`Crossing::Sea`: the unit waits for a ship) survives only for a walker
-/// (`PlayerView::is_walker`, the unit alone: a stack with a Wind Walker is left out on purpose, it
-/// would give false alarms) that either rides a ship or has a destination that needs the sea. Any
-/// other unit with the tag loses it, together with its place on a passenger list: the job that
-/// owns the unit decides again (walk, a new tag, a new job).
-///
-/// **A unit booked on a ship** (a boarding tile and a ship) must also be where a passenger is:
-/// aboard that ship, or on its way to the boarding tile (standing on it, under an order, or
-/// waiting for room there or on the way: [`places_at`], [`behind_full_squares`]), and the ship
-/// must exist. One that is not is taken off the list but keeps its tag, if the tag survives, and
-/// is booked again.
-///
-/// What the world changed is dropped without a word: an ended plan (no destination, no tag), a
-/// ship that is gone, a target that no longer needs the sea, a boarding tile that can no longer be
-/// walked onto. Any other fault of a booked unit goes into the refused-order log
-/// (`BadPassenger`), so a soak shows the job that left a passenger behind (the strike that walked
-/// one into a city) instead of a ship that waits for it for hundreds of turns. Last, the ships
-/// that have nobody left to fetch are released.
+/// moved a unit) and again before the pickups: the movement helper looks the passengers over
+/// (`Check::Passengers`, `unit/voyage_walk.rs`).
 pub(crate) fn tidy_unit_registry(ai: &mut Ai, game: &mut Game) {
-    let world: &World = game;
-    // (unit, whether to clear its sea tag, what to say about it)
-    let mut broken: Vec<(Serial, bool, Option<String>)> = Vec::new();
-    {
-        let view = PlayerView::new(world, ai.player);
-        let tasks = view.tasks();
-        let mine = view.my_units();
-        for &u in &mine {
-            let s = view.serial_of(u);
-            let tagged = tasks.roles.crossing_of(s) == Some(Crossing::Sea);
-            let booking = tasks.roles.boarding_of(s).zip(tasks.roles.with_of(s));
-            if !tagged && booking.is_none() {
-                continue;
-            }
-            let to = tasks.roles.destination_of(s);
-            // The plan is over: no tag, or no target to cross to and no ship under the unit.
-            let on_ship = world.economy().carrier_of(u).is_some();
-            if to.is_none() && !on_ship {
-                broken.push((s, true, None));
-                continue;
-            }
-            let mut faults: Vec<String> = Vec::new();
-            // The tag: a walker that rides a ship or has a target over the sea.
-            let walker = view.is_walker(u);
-            let sea = on_ship || to.is_some_and(|t| needs_the_sea(world, u, t));
-            let tag_dies = !tagged || !walker || !sea;
-            // Whether the booking is over for a reason that is the world's, not a job's.
-            let mut over = false;
-            if !walker {
-                faults.push("it is no walker (it flies, walks on water or the like)".to_string());
-            } else if !sea {
-                over = true;
-            } else if !tagged {
-                faults.push("it has no sea tag".to_string());
-            }
-            // The booking: on its ship, or on the way to board it.
-            if let Some((tile, ship_serial)) = booking {
-                match mine
-                    .iter()
-                    .copied()
-                    .find(|&x| view.serial_of(x) == ship_serial)
-                {
-                    None => over = true,
-                    Some(ship) => {
-                        let pos = view.unit_position(u);
-                        let aboard = pos.is_some() && pos == view.unit_position(ship);
-                        let on_its_way = || {
-                            pos == Some(tile)
-                                || view.unit_has_order(u)
-                                || places_at(&tasks.roles, &view, world, tile) == 0
-                                || behind_full_squares(world, &[u], tile)
-                        };
-                        if !aboard && !can_walk_onto(&view, tile) {
-                            over = true;
-                        } else if !aboard && !on_its_way() {
-                            faults.push(format!(
-                                "not aboard ship {ship_serial:?} and not on the way to its boarding tile {tile:?} (at {pos:?})"
-                            ));
-                        }
-                    }
-                }
-            }
-            if faults.is_empty() && !over {
-                continue;
-            }
-            // Only a booked unit is reported: a tag that goes stale with the world is no news.
-            let said = (booking.is_some() && !faults.is_empty()).then(|| faults.join("; "));
-            broken.push((s, tag_dies, said));
-        }
-    }
-    for (s, clear_tag, why) in broken {
-        if let Some(why) = why {
-            ai.note_failure(
-                game,
-                format!("passenger {s:?} booked on a ship"),
-                crate::with_detail("BadPassenger".to_string(), Some(why)),
-            );
-        }
-        ai.write(game).unboard(s);
-        if clear_tag {
-            ai.write(game).set_crossing(s, None);
-        }
-    }
-    let planned = {
-        let tasks = ai.tasks(game);
-        let mut planned = tasks.roles.members(Role::TransportSpace);
-        planned.extend(tasks.roles.members(Role::TransportReady));
-        planned.extend(tasks.roles.members(Role::Transporting));
-        planned
-    };
-    for ship in planned {
-        // A ship of the campaign has no party; one of a pickup has, and it needs its units.
-        let empty = {
-            let tasks = ai.tasks(game);
-            tasks.roles.party_of(ship).is_some() && tied_to(&tasks.roles, ship).is_empty()
-        };
-        if empty {
-            ai.write(game).release_any(ship);
-        }
-    }
+    ai.look_over_passengers(game);
 }
 
-/// The units tied to a ship that stand elsewhere and have no order walk to their boarding tile.
+/// The units tied to a ship that stand elsewhere and have no order walk to their boarding tile
+/// (`Check::Boarding`).
 fn walk_to_shore(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
-    let me = ai.player;
-    let mut sends: Vec<(Position, Position, Vec<hecs::Entity>)> = Vec::new();
-    {
-        let view = PlayerView::new(game, me);
-        let tasks = view.tasks();
-        for u in view.my_units() {
-            let serial = view.serial_of(u);
-            let Some(tile) = tasks.roles.boarding_of(serial) else {
-                continue;
-            };
-            let Some(pos) = view.unit_position(u) else {
-                continue;
-            };
-            if pos == tile || view.unit_has_order(u) || is_aboard(&view, u) {
-                continue;
-            }
-            match sends.iter_mut().find(|(p, t, _)| *p == pos && *t == tile) {
-                Some((_, _, list)) => list.push(u),
-                None => sends.push((pos, tile, vec![u])),
-            }
-        }
-    }
-    sends.sort_by_key(|(p, t, _)| (p.plane as u8, p.y, p.x, t.y, t.x));
-    for (_, tile, mut waiting) in sends {
-        // The largest part of the stack that has room on the tile and a way to it goes, then the
-        // largest of the rest. Who is left waits for room, as `tidy_unit_registry` expects.
-        loop {
-            let free = places_at(
-                &ai.tasks(game).roles,
-                &PlayerView::new(game, me),
-                game,
-                tile,
-            );
-            let Some(count) = (1..=free.min(waiting.len()))
-                .rev()
-                .find(|&n| game.find_path(&waiting[..n], tile).is_some())
-            else {
-                break;
-            };
-            let units = waiting.drain(..count).collect();
-            if ai
-                .send(game, Command::GoTo { units, to: tile }, events)
-                .is_err()
-            {
-                break;
-            }
-        }
-        let Some(&first) = waiting.first() else {
-            continue;
-        };
-        // No way to the tile, and not for full squares: the units were grouped by what one of them
-        // reaches and cannot walk there. They are let off the plan, which is made again, and the
-        // log says why.
-        let places = places_at(
-            &ai.tasks(game).roles,
-            &PlayerView::new(game, me),
-            game,
-            tile,
-        );
-        if places == 0
-            || game.find_path(&[first], tile).is_some()
-            || behind_full_squares(game, &[first], tile)
-        {
-            continue;
-        }
-        let why = game.why_no_path(&waiting, tile);
-        let serials: Vec<_> = {
-            let view = PlayerView::new(game, me);
-            waiting.iter().map(|&u| view.serial_of(u)).collect()
-        };
-        ai.note_failure(
-            game,
-            format!("units {serials:?} cannot walk to their boarding tile {tile:?}"),
-            format!("NoPath({}){}{why}", why.name(), crate::DETAIL_SEPARATOR),
-        );
-        for s in serials {
-            ai.write(game).unboard(s);
-        }
-    }
+    ai.walk_to_boarding(game, events);
 }
 
 /// A ship with no job that carries units waiting for a ship, at sea: it is theirs. They went
@@ -672,6 +475,7 @@ fn advance(ai: &mut Ai, game: &mut Game, pickup: &Pickup, events: &mut Vec<Event
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::roles::Crossing;
     use crate::testworld::levers;
     use crate::testworld::{at, game, spawn, spawn_site, COAST_CITY, ENEMY_CITY, P0};
     use f4x_core::map::terrain::TerrainClass;

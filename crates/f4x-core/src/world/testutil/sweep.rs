@@ -124,6 +124,8 @@ pub fn commands(w: &World) -> Vec<Command> {
                 unfit_sites: Vec::new(),
             },
             crate::unit::task_walk::Check::Escorts,
+            crate::unit::task_walk::Check::Passengers,
+            crate::unit::task_walk::Check::Boarding,
         ] {
             out.push(Command::CheckTasks {
                 player: p,

@@ -1,5 +1,6 @@
-//! Class 9, what the ship handling reads (`unit/voyage.rs`): the voyages recorded in the army
-//! ledger, the choice of the boarding tile and the square a ship drops its load on.
+//! Class 9, the ship handling: what it reads (`unit/voyage.rs`: the voyages recorded in the army
+//! ledger, the choice of the boarding tile and the square a ship drops its load on) and what the
+//! helper does with it (`unit/voyage_walk.rs`: the passengers looked over and walked aboard).
 
 use crate::support::{around, worlds};
 use f4x_core::map::terrain::TerrainClass;
@@ -7,11 +8,13 @@ use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::UnitId;
-use f4x_core::unit::task::{Change, Role};
+use f4x_core::unit::task::{Change, Crossing, Role};
+use f4x_core::unit::task_walk::Check;
 use f4x_core::unit::voyage::{drop_for, plan_group, shore_of, voyages, Pickup};
+use f4x_core::unit::voyage_walk::PassengerFault;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::testutil::Table;
-use f4x_core::world::{Command, World};
+use f4x_core::world::{Command, Event, World};
 
 /// A galley at sea and two spearmen on one square of the shore beside it.
 struct Coast {
@@ -203,4 +206,214 @@ fn a_ship_drops_its_load_on_the_sea_beside_the_target_and_the_units_step_onto_la
         tried += 1;
     }
     assert!(tried > 0, "no world had a coast to try");
+}
+
+fn check(w: &mut Table, player: PlayerId, check: Check) -> Vec<Event> {
+    w.apply(Command::CheckTasks {
+        player,
+        check,
+        door: None,
+    })
+}
+
+/// The units wait for a ship to take them to `to` and are booked on it, to board at `tile`.
+/// Their creation numbers and the ship's.
+fn book(w: &mut Table, case: &Coast, to: Position, tile: Position) -> (Serial, Vec<Serial>) {
+    let player = case.player;
+    let ship = w.units().serial_of(case.ship);
+    let group: Vec<Serial> = case.units.iter().map(|&u| w.units().serial_of(u)).collect();
+    let (role, party) = (
+        Role::TransportReady,
+        w.player_tasks(player).roles.new_party(),
+    );
+    change(
+        w,
+        player,
+        Change::PlanShip {
+            ship,
+            planned: 2,
+            capacity: 2,
+            to: case.sea,
+        },
+    );
+    change(
+        w,
+        player,
+        Change::Group {
+            serials: vec![ship],
+            role,
+            party,
+            with: None,
+        },
+    );
+    for &serial in &group {
+        change(
+            w,
+            player,
+            Change::Claim {
+                serial,
+                role: Role::Reinforce,
+                to: Some(to),
+            },
+        );
+        change(
+            w,
+            player,
+            Change::SetCrossing {
+                serial,
+                crossing: Some(Crossing::Sea),
+            },
+        );
+        change(w, player, Change::BoardAt { serial, ship, tile });
+    }
+    (ship, group)
+}
+
+/// The empty land squares the units can walk to, their own left out.
+fn walkable(w: &World, units: &[hecs::Entity], from: Position) -> Vec<Position> {
+    let mut squares: Vec<Position> = w
+        .reachable_squares(units)
+        .into_iter()
+        .filter(|&p| p != from && !ocean(w, p) && empty(w, p))
+        .collect();
+    squares.sort_by_key(|p| (p.plane as u8, p.y, p.x));
+    squares
+}
+
+/// An empty land square of the coast's plane that the units cannot walk to for the water between.
+fn over_the_sea(w: &World, case: &Coast) -> Option<Position> {
+    let map = w.map().expect("a map");
+    (0..map.height())
+        .flat_map(|y| {
+            (0..map.width()).map(move |x| Position {
+                x,
+                y,
+                plane: case.land.plane,
+            })
+        })
+        .filter(|&p| !ocean(w, p) && empty(w, p))
+        .find(|&p| {
+            w.find_path(&case.units, p).is_none()
+                && matches!(
+                    w.why_no_path(&case.units, p),
+                    f4x_core::unit::pathing::failure::NoPath::CutOff { .. }
+                )
+        })
+}
+
+#[test]
+fn booked_units_walk_to_their_boarding_tile() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let Some(&tile) = walkable(&w, &case.units, case.land).first() else {
+            continue;
+        };
+        book(&mut w, &case, case.land, tile);
+        check(&mut w, case.player, Check::Boarding);
+        for &u in &case.units {
+            assert!(
+                w.unit_has_order(u) || w.units().unit_position(u) != Some(case.land),
+                "{name}: did not set out"
+            );
+        }
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast to try");
+}
+
+#[test]
+fn units_with_no_walk_to_their_boarding_tile_are_taken_off_the_list_and_told() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let Some(far) = over_the_sea(&w, &case) else {
+            continue;
+        };
+        let (_, group) = book(&mut w, &case, far, far);
+        let events = check(&mut w, case.player, Check::Boarding);
+        assert!(
+            matches!(
+                events.as_slice(),
+                [Event::BoardingBlocked { units, tile, .. }] if *units == group && *tile == far
+            ),
+            "{name}: {events:?}"
+        );
+        let tasks = w.player_tasks(case.player);
+        for &s in &group {
+            assert_eq!(tasks.roles.boarding_of(s), None, "{name}");
+            assert_eq!(tasks.roles.crossing_of(s), Some(Crossing::Sea), "{name}");
+        }
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had land over the sea");
+}
+
+#[test]
+fn a_booked_unit_that_is_not_on_its_way_is_told_and_one_that_can_walk_loses_its_tag_quietly() {
+    let (mut astray, mut walking) = (0, 0);
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let Some(&near) = walkable(&w, &case.units, case.land).first() else {
+            continue;
+        };
+        // The units stand on their boarding tile and the target needs no ship: the booking is
+        // over, which is the world's doing.
+        let (ship, group) = book(&mut w, &case, near, case.land);
+        let events = check(&mut w, case.player, Check::Passengers);
+        assert_eq!(events, Vec::new(), "{name}");
+        let tasks = w.player_tasks(case.player);
+        for &s in &group {
+            assert_eq!(tasks.roles.boarding_of(s), None, "{name}");
+            assert_eq!(tasks.roles.crossing_of(s), None, "{name}");
+        }
+        assert!(
+            tasks.roles.is(ship, Role::AwaitingOrders),
+            "{name}: the ship has nobody left to fetch"
+        );
+        walking += 1;
+    }
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let (Some(far), Some(&tile)) = (
+            over_the_sea(&w, &case),
+            walkable(&w, &case.units, case.land).first(),
+        ) else {
+            continue;
+        };
+        // Booked to board elsewhere, and standing there with no walk.
+        let (ship, group) = book(&mut w, &case, far, tile);
+        let events = check(&mut w, case.player, Check::Passengers);
+        assert_eq!(events.len(), group.len(), "{name}: {events:?}");
+        for (event, &serial) in events.iter().zip(&group) {
+            assert_eq!(
+                *event,
+                Event::PassengerLeft {
+                    player: case.player,
+                    unit: serial,
+                    faults: vec![PassengerFault::Astray {
+                        ship,
+                        tile,
+                        at: Some(case.land),
+                    }],
+                },
+                "{name}"
+            );
+        }
+        let tasks = w.player_tasks(case.player);
+        for &s in &group {
+            assert_eq!(tasks.roles.boarding_of(s), None, "{name}");
+            assert_eq!(tasks.roles.crossing_of(s), Some(Crossing::Sea), "{name}");
+        }
+        astray += 1;
+    }
+    assert!(walking > 0 && astray > 0, "no world had a case to try");
 }

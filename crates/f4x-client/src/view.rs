@@ -1572,6 +1572,8 @@ impl App {
             | Event::SummoningCircleMoved { player, .. }
             | Event::ShipLanded { player, .. }
             | Event::ShipStranded { player, .. }
+            | Event::PassengerLeft { player, .. }
+            | Event::BoardingBlocked { player, .. }
             | Event::ItemMade { player, .. }
             | Event::ItemsAwarded { player, .. }
             | Event::HeroJoined { player, .. }

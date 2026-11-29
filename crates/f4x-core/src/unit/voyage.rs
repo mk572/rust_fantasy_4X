@@ -68,7 +68,7 @@ pub fn voyages(roles: &Registry) -> Vec<Pickup> {
 }
 
 /// The units a ship comes for, in serial order.
-pub fn tied_to(roles: &Registry, ship: Serial) -> Vec<Serial> {
+pub(crate) fn tied_to(roles: &Registry, ship: Serial) -> Vec<Serial> {
     roles
         .tied_with(ship)
         .into_iter()
@@ -263,7 +263,7 @@ pub fn plan_group(
 
 /// Whether a walker at its square needs a ship to reach `to`: no way on land, the sea cuts it off.
 /// A way blocked by full squares only, another plane or a hostile square is no sea.
-pub fn needs_the_sea(world: &World, unit: hecs::Entity, to: Position) -> bool {
+pub(crate) fn needs_the_sea(world: &World, unit: hecs::Entity, to: Position) -> bool {
     use crate::unit::pathing::failure::NoPath;
     world.find_path(&[unit], to).is_none()
         && matches!(world.why_no_path(&[unit], to), NoPath::CutOff { .. })
@@ -271,7 +271,12 @@ pub fn needs_the_sea(world: &World, unit: hecs::Entity, to: Position) -> bool {
 
 /// The places of a boarding tile still to give: the limit of a square less the units on it and
 /// the passengers walking to it under an order.
-pub fn places_at(roles: &Registry, view: &PlayerView, world: &World, tile: Position) -> usize {
+pub(crate) fn places_at(
+    roles: &Registry,
+    view: &PlayerView,
+    world: &World,
+    tile: Position,
+) -> usize {
     let walking = view
         .my_units()
         .into_iter()
@@ -287,14 +292,14 @@ pub fn places_at(roles: &Registry, view: &PlayerView, world: &World, tile: Posit
 }
 
 /// Whether the only ways to `tile` lead through full squares: the traffic moves on.
-pub fn behind_full_squares(world: &World, units: &[hecs::Entity], tile: Position) -> bool {
+pub(crate) fn behind_full_squares(world: &World, units: &[hecs::Entity], tile: Position) -> bool {
     use crate::unit::pathing::failure::NoPath;
     world.find_path(units, tile).is_none()
         && world.why_no_path(units, tile) == NoPath::OnlyThroughFullSquares
 }
 
 /// Whether the unit rides a ship at its square.
-pub fn is_aboard(view: &PlayerView, unit: hecs::Entity) -> bool {
+pub(crate) fn is_aboard(view: &PlayerView, unit: hecs::Entity) -> bool {
     view.unit_position(unit).is_some_and(|p| {
         view.my_units().into_iter().any(|s| {
             is_ship(view, s)

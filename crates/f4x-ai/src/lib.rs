@@ -80,6 +80,8 @@ use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::unit::task::{Assembly, Tasks};
+use f4x_core::unit::task_walk::Check;
+use f4x_core::unit::voyage_walk::PassengerFault;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event, World};
 use f4x_master::{Game, Plans};
@@ -117,6 +119,17 @@ thread_local! {
 /// The last command sent on this thread (`Debug` form), to say which order a panic came with.
 pub fn last_order() -> Option<String> {
     LAST_ORDER.with(|l| l.borrow().as_ref().map(|c| format!("{c:?}")))
+}
+
+/// What the refused-order log says of a passenger the helper took off its ship's list.
+fn passenger_fault(fault: &PassengerFault) -> String {
+    match fault {
+        PassengerFault::NoWalker => "it is no walker (it flies, walks on water or the like)".into(),
+        PassengerFault::NoSeaTag => "it has no sea tag".into(),
+        PassengerFault::Astray { ship, tile, at } => format!(
+            "not aboard ship {ship:?} and not on the way to its boarding tile {tile:?} (at {at:?})"
+        ),
+    }
 }
 
 /// What stopped a standing order on its step: the square it could not enter and what is there.
@@ -693,10 +706,20 @@ impl Ai {
     /// refused-order log, with the line that asks.
     #[track_caller]
     pub(crate) fn note_failure(&self, game: &Game, what: String, reason: String) {
+        self.note_failure_at(std::panic::Location::caller(), game, what, reason);
+    }
+
+    /// [`Ai::note_failure`] under another place's name.
+    fn note_failure_at(
+        &self,
+        at: &std::panic::Location,
+        game: &Game,
+        what: String,
+        reason: String,
+    ) {
         if !self.record_refusals {
             return;
         }
-        let at = std::panic::Location::caller();
         self.refusals.borrow_mut().push(Refusal {
             turn: game.round(),
             player: self.player,
@@ -728,6 +751,65 @@ impl Ai {
             door: self.crossing,
         };
         self.submit(game, command, events, Keep::All)
+    }
+
+    /// Have the movement helper look the passengers over; a fault it finds goes into the
+    /// refused-order log (`BadPassenger`).
+    #[track_caller]
+    pub(crate) fn look_over_passengers(&self, game: &mut Game) {
+        let command = self.check_command(Check::Passengers);
+        let mut events = Vec::new();
+        // The check itself is never refused for a reason the plan should hear of.
+        let _ = self.submit(game, command, &mut events, Keep::All);
+        for e in events {
+            if let Event::PassengerLeft { unit, faults, .. } = &e {
+                let why: Vec<String> = faults.iter().map(passenger_fault).collect();
+                self.note_failure(
+                    game,
+                    format!("passenger {unit:?} booked on a ship"),
+                    with_detail("BadPassenger".to_string(), Some(why.join("; "))),
+                );
+            }
+        }
+    }
+
+    /// Have the movement helper walk the units booked on a ship to their boarding tiles.
+    #[track_caller]
+    pub(crate) fn walk_to_boarding(&self, game: &mut Game, events: &mut Vec<Event>) {
+        let command = self.check_command(Check::Boarding);
+        let _ = self.submit(game, command, events, Keep::All);
+    }
+
+    fn check_command(&self, check: Check) -> Command {
+        Command::CheckTasks {
+            player: self.player,
+            check,
+            door: self.crossing,
+        }
+    }
+
+    /// The walk to a boarding tile the helper began and the game stopped, as the order it stands
+    /// for: what the log names and `retry_blocked` sends again.
+    fn boarding_walk(&self, world: &World, command: &Command, event: &Event) -> Option<Command> {
+        let Command::CheckTasks {
+            check: Check::Boarding,
+            ..
+        } = command
+        else {
+            return None;
+        };
+        let Event::OrderFailed { player, units, .. } = event else {
+            return None;
+        };
+        if *player != self.player {
+            return None;
+        }
+        let serial = world.units().serial_of(*units.first()?);
+        let to = self.tasks(world).roles.boarding_of(serial)?;
+        Some(Command::GoTo {
+            units: units.clone(),
+            to,
+        })
     }
 
     /// [`Ai::walk`] for a walk that may go through doors, where the AI leaves it to the helper to
@@ -825,7 +907,19 @@ impl Ai {
             Command::Battle(_) => game.command_actor(&command).unwrap_or(self.player),
             _ => self.player,
         };
+        let sent = command.clone();
         let out = game.apply(sender, command);
+        // The boarding walks the helper began and the game stopped, each with the reason.
+        let stopped: Vec<(Command, bool)> = out
+            .iter()
+            .filter_map(|e| {
+                let walk = self.boarding_walk(game, &sent, e)?;
+                let Event::OrderFailed { why, .. } = e else {
+                    return None;
+                };
+                Some((walk, SendError::Stopped(*why).is_no_room()))
+            })
+            .collect();
         let answered = keep == Keep::AllButAnswers
             && out.iter().any(|e| {
                 matches!(
@@ -858,11 +952,12 @@ impl Ai {
                 // A standing order that stopped on a refused step is a refusal too.
                 if let Event::OrderFailed { why, player, .. } = e {
                     if *player == self.player {
+                        let walk = self.boarding_walk(game, &sent, e);
                         self.refusals.borrow_mut().push(Refusal {
                             turn: game.round(),
                             player: self.player,
                             source: format!("{}:{}", at.file(), at.line()),
-                            command: command.clone(),
+                            command: walk.map_or_else(|| command.clone(), |w| format!("{w:?}")),
                             reason: with_detail(
                                 format!("OrderFailed {why:?}"),
                                 step_detail(game, e),
@@ -889,6 +984,24 @@ impl Ai {
                 }
             }
         }
+        for e in &out {
+            if let Event::BoardingBlocked {
+                player,
+                units,
+                tile,
+                why,
+            } = e
+            {
+                if *player == self.player {
+                    self.note_failure_at(
+                        at,
+                        game,
+                        format!("units {units:?} cannot walk to their boarding tile {tile:?}"),
+                        format!("NoPath({}){DETAIL_SEPARATOR}{why}", why.name()),
+                    );
+                }
+            }
+        }
         events.extend(
             out.into_iter()
                 .filter(|e| !(answered && matches!(e, Event::Rejected(_)))),
@@ -900,6 +1013,10 @@ impl Ai {
                     .borrow_mut()
                     .push(walk_command.expect("a walking order"));
             }
+        }
+        if !self.retrying.get() {
+            let no_room = stopped.into_iter().filter(|&(_, no_room)| no_room);
+            self.blocked.borrow_mut().extend(no_room.map(|(w, _)| w));
         }
         refused.map_or(Ok(()), Err)
     }

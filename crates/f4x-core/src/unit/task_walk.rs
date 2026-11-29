@@ -34,6 +34,11 @@ pub enum Check {
     },
     /// The escorts that fell behind go to where their charges stand now.
     Escorts,
+    /// The units booked on a ship, or waiting for one: who cannot be carried is taken off the
+    /// list, and a ship with nobody left to fetch is released (`unit/voyage_walk.rs`).
+    Passengers,
+    /// The units booked on a ship walk to their boarding tile (`unit/voyage_walk.rs`).
+    Boarding,
 }
 
 /// The tasks whose target is looked over, in this order.
@@ -181,11 +186,13 @@ impl World {
                     self.send_on(unit, Role::Escort, door, round, rng, &mut events);
                 }
             }
+            Check::Passengers => events = self.look_over_passengers(player, round),
+            Check::Boarding => events = self.walk_to_boarding(player, round, rng),
         }
         events
     }
 
-    fn change_task(&mut self, player: PlayerId, change: Change, round: u32) {
+    pub(crate) fn change_task(&mut self, player: PlayerId, change: Change, round: u32) {
         if let Some(owner) = self.player_entity(player) {
             crate::unit::ledger::change_tasks(&self.ecs, owner, change, round);
         }

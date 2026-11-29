@@ -119,15 +119,17 @@ campaign has no ferry code of its own any more, and `Role::Voyage` and `Role::Co
 `Pickup` in the code is a read-back of the registry (`voyage::voyages`), not a store. What the ship
 handling reads is in core (`unit/voyage.rs`, task 830): the voyages, the choice of the boarding tile
 (`voyage::plan_group`: of the ships offered to it, with the search settings the caller gives) and the
-square where a ship drops its load. The computer player's jobs still carry the voyages out
-(`f4x-ai`, `pickup.rs`).
+square where a ship drops its load. The movement helper looks the passengers over and walks them to
+their boarding tile (`unit/voyage_walk.rs`: `Check::Passengers`, `Check::Boarding`, "Orders" below).
+The computer player's jobs still book the voyages and carry out their steps (`f4x-ai`, `pickup.rs`).
 
 **Where they board and land.** A boarding tile and a landing square hold no guarded site and nobody
 hostile in sight: a walk onto either moves nobody and is not refused. A tile with room for part of a
 stack gets that part; the rest wait, and stay booked while the tile or the way to it is full. A
 booking ends without a log line when the world ends it (the ship is gone, the target needs no sea
-crossing any more, the boarding tile can no longer be walked onto); `BadPassenger` is logged for the
-other faults.
+crossing any more, the boarding tile can no longer be walked onto). The other faults are told as
+`Event::PassengerLeft`, which the computer player logs as `BadPassenger`; units no walk leads to
+their boarding tile are told as `Event::BoardingBlocked`.
 
 The three scouting roles (`Scout`, `PlanarScout`, `SeaParty`) count as "out scouting"
 (`is_scouting`, `scouting`), which the army and garrison use to leave those units alone.
@@ -224,7 +226,14 @@ command (`unit/travel.rs`); every other task walks. The helper's check (`Command
 `dispatch.rs`) comes twice more: before the jobs it gives up the missions that are over and sends on
 the units that lost their walk (section 5, step 2); after the jobs that move the charges it sends the
 escorts that fell behind. It chooses no target, calls no attack, and of a task changes nothing but
-to give it back or to tag it for a crossing (below). Ships are not its business yet (task 830).
+to give it back or to tag it for a crossing (below).
+
+Two more checks are for the ships (task 830). `Check::Passengers`, at the start of the turn and again
+before the pickups, takes off a ship's list who cannot be carried, clears the sea tag of who needs no
+ship any more and releases a ship with nobody left to fetch. `Check::Boarding` walks the booked units
+to their boarding tile, the largest part of a stack that fits first; a walk a full square stops is
+sent again by the computer player after its other jobs. The ships' own sailing and the landings are
+not the helper's business yet.
 
 What the AI still orders itself: `Command::GoTo` for the ships' voyages and their landings
 (`pickup.rs`, `bridge.rs`, the scout put ashore), for the walk onto an unguarded site
