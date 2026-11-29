@@ -389,6 +389,11 @@ impl World {
         if self.ecs.satisfies::<&unit::Unit>(thing) == Ok(true) {
             self.change_sides(thing, player, unit::ledger::Departure::ChangedSides);
         } else if let Some(owner) = self.player_entity(player) {
+            // A city that changes hands loses its build queue.
+            let before = self.ecs.get::<&player::Owner>(thing).map(|o| o.0).ok();
+            if before != Some(owner) {
+                self.strip::<city::production::BuildQueue>(thing);
+            }
             let _ = self.ecs.insert_one(thing, player::Owner(owner));
         }
     }
@@ -807,6 +812,10 @@ impl World {
                 Ok(()) => Vec::new(),
                 Err(e) => vec![Event::Rejected(Rejection::Production(e))],
             },
+            Command::SetBuildQueue { city, items } => match self.set_build_queue(city, items) {
+                Ok(()) => Vec::new(),
+                Err(e) => vec![Event::Rejected(Rejection::Production(e))],
+            },
             Command::SetAutoBuild { city, plan } => match self.set_autobuild(city, plan, rng) {
                 Ok(()) => Vec::new(),
                 Err(e) => vec![Event::Rejected(Rejection::Production(e))],
@@ -832,8 +841,12 @@ impl World {
                 }
                 Vec::new()
             }
-            Command::SellBuilding { city, building } => match self.sell_building(city, building) {
-                Ok(_) => Vec::new(),
+            Command::SellBuilding { city, building } => match self.sell_and_move_on(city, building)
+            {
+                Ok((_, dropped)) => dropped
+                    .into_iter()
+                    .map(|item| Event::QueueDropped { city, item })
+                    .collect(),
                 Err(e) => vec![Event::Rejected(Rejection::Production(e))],
             },
             Command::SetFarmers { city, farmers } => {

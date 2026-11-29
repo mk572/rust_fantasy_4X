@@ -7,6 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::city::production::ProductionItem;
 use crate::map::Position;
 use crate::player::PlayerId;
 use crate::world::World;
@@ -128,6 +129,27 @@ pub fn world_problems(w: &World) -> Vec<String> {
                 "serial",
                 format!("{} shares its creation number", info.name),
             );
+        }
+        // A build queue waits behind an item that can be finished, holds nothing behind Trade
+        // Goods or Housing, and has a building once.
+        if !economy.city_queue(city).is_empty() {
+            let list = economy.build_list(city);
+            let head = economy.city_production(city).item;
+            if head.is_none_or(|i| i.is_endless()) {
+                say("queue", format!("{} queues behind {head:?}", info.name));
+            }
+            if list.iter().rev().skip(1).any(|i| i.is_endless()) {
+                say(
+                    "queue",
+                    format!("{} queues behind an endless item", info.name),
+                );
+            }
+            let twice = list.iter().enumerate().any(|(i, item)| {
+                matches!(item, ProductionItem::Building(_)) && list[..i].contains(item)
+            });
+            if twice {
+                say("queue", format!("{} queues a building twice", info.name));
+            }
         }
     }
 
@@ -306,6 +328,17 @@ mod tests {
         w.scenario_found_city(owner, at, "Twin", None, 1);
         let bad = world_problems(&w);
         assert!(bad.iter().any(|b| b.starts_with("city-twice:")), "{bad:#?}");
+    }
+
+    #[test]
+    fn a_queue_behind_an_endless_item_is_found() {
+        let mut w = world();
+        let (city, ..) = w.economy().cities().remove(0);
+        w.put(
+            city,
+            crate::city::production::BuildQueue(vec![ProductionItem::TradeGoods; 2]),
+        );
+        only(&w, "queue");
     }
 
     #[test]

@@ -22,6 +22,7 @@ mod c9_map;
 mod c9_order;
 mod c9_path;
 mod c9_player;
+mod c9_queue;
 mod c9_rules;
 mod c9_spell;
 mod c9_task;

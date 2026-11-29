@@ -8,7 +8,7 @@ use f4x_core::city::autobuild::{BuildPlan, Focus, Mix};
 use f4x_core::world::Command;
 use macroquad::prelude::*;
 
-use crate::city_screen::{CityPage, Layout};
+use crate::city_screen::CityPage;
 use crate::font::Ink;
 use crate::font_ramp;
 use crate::frame::{Align, Layout as FrameLayout};
@@ -77,27 +77,28 @@ impl App {
         self.open_page(Screen::City(city), page);
     }
 
-    /// The "Auto" button in the window where the production is chosen (`city_screen.rs`), at
-    /// `(x, y)` and `width` wide; opens the dialog when clicked.
+    /// The "Auto" button of the production screen, at `(x, y)` and `width` wide; opens the
+    /// dialog when clicked, and answers whether it did.
     pub(crate) fn draw_autobuild_button(
         &mut self,
         page: &mut CityPage,
-        _lay: Layout,
         (x, y, width): (f32, f32, f32),
         input: &Input,
-    ) {
+    ) -> bool {
         let city = page.city;
         let plan = self.game.autobuild_of(city).map(|a| a.plan);
         let own = plan.is_some();
         let text = label(self.texts(), plan.as_ref());
         let frame = FrameLayout::new();
-        if self.red_button_sized(&frame, &text, x, y, width, input) {
+        let clicked = self.red_button_sized(&frame, &text, x, y, width, input);
+        if clicked {
             self.choosing = false;
             page.autobuild = Some(AutoDialog {
                 plan: plan.unwrap_or_default(),
                 had_plan: own,
             });
         }
+        clicked
     }
 
     /// Draw the dialog and handle it. Returns true while it is open.

@@ -708,6 +708,12 @@ impl App {
                         .term("item", self.item_term(item));
                     Some(self.text_with("log.production_blocked", &args))
                 }
+                Event::QueueDropped { city, item } => {
+                    let args = Args::new()
+                        .text("city", self.city_name(city))
+                        .term("item", self.item_term(item));
+                    Some(self.text_with("log.queue_dropped", &args))
+                }
                 Event::ProductionImpossible { city, item } => {
                     let args = Args::new()
                         .text("city", self.city_name(city))
@@ -1218,6 +1224,14 @@ impl App {
         self.item_term(item).text
     }
 
+    /// `item_name` where space is tight: the shorter name when the language has one.
+    pub(crate) fn item_short_name(
+        &self,
+        item: f4x_core::city::production::ProductionItem,
+    ) -> String {
+        self.item_term(item).short().to_string()
+    }
+
     /// What a city produces, as a term for the messages that need a form of its name.
     pub(crate) fn item_term(
         &self,
@@ -1573,6 +1587,7 @@ impl App {
             Event::ProductionCompleted { city, .. }
             | Event::ProductionBlocked { city, .. }
             | Event::ProductionImpossible { city, .. }
+            | Event::QueueDropped { city, .. }
             | Event::ChaosRiftStrikes { city, .. }
             | Event::CityGrew { city, .. }
             | Event::CityShrank { city, .. }

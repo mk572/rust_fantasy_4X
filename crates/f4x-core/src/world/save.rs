@@ -647,6 +647,9 @@ pub struct CitySave {
     pub wards: Vec<u16>,
     pub item: Option<ItemSave>,
     pub progress: HalfInt,
+    /// What the city builds after `item`, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub queue: Vec<ItemSave>,
     /// Temporary modifiers.
     pub effects: Vec<crate::spell::temp_effect::TempEffect>,
     /// Taken this turn by this player, who may still raze it.
@@ -1178,6 +1181,12 @@ impl World {
                         .collect(),
                     item: production.item.map(item_save),
                     progress: production.progress,
+                    queue: self
+                        .economy()
+                        .city_queue(e)
+                        .into_iter()
+                        .map(item_save)
+                        .collect(),
                     effects: self.units().temp_effects(e),
                     conquered: self
                         .ecs
@@ -1887,23 +1896,26 @@ impl Snapshot {
                         .ok_or(LoadError::UnknownId("building", b.to_string()))
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            let item = c
-                .item
-                .map(|i| match i {
-                    ItemSave::Building(b) => rules
-                        .buildings
-                        .id_numbered(b)
-                        .map(ProductionItem::Building)
-                        .ok_or(LoadError::UnknownId("building", b.to_string())),
-                    ItemSave::Unit(u) => rules
-                        .units
-                        .id_numbered(u)
-                        .map(ProductionItem::Unit)
-                        .ok_or(LoadError::UnknownId("unit", u.to_string())),
-                    ItemSave::TradeGoods => Ok(ProductionItem::TradeGoods),
-                    ItemSave::Housing => Ok(ProductionItem::Housing),
-                })
-                .transpose()?;
+            let load_item = |i: &ItemSave| match *i {
+                ItemSave::Building(b) => rules
+                    .buildings
+                    .id_numbered(b)
+                    .map(ProductionItem::Building)
+                    .ok_or(LoadError::UnknownId("building", b.to_string())),
+                ItemSave::Unit(u) => rules
+                    .units
+                    .id_numbered(u)
+                    .map(ProductionItem::Unit)
+                    .ok_or(LoadError::UnknownId("unit", u.to_string())),
+                ItemSave::TradeGoods => Ok(ProductionItem::TradeGoods),
+                ItemSave::Housing => Ok(ProductionItem::Housing),
+            };
+            let item = c.item.as_ref().map(load_item).transpose()?;
+            let queue = c
+                .queue
+                .iter()
+                .map(load_item)
+                .collect::<Result<Vec<_>, _>>()?;
             let race = c
                 .race
                 .map(|r| {
@@ -1962,6 +1974,9 @@ impl Snapshot {
             }
             if let Some(a) = c.autobuild {
                 world.put(entity, a);
+            }
+            if !queue.is_empty() {
+                world.put(entity, crate::city::production::BuildQueue(queue));
             }
             if let Some(by) = c.conquered.and_then(|p| world.player_entity(PlayerId(p))) {
                 world.put(entity, crate::city::conquest::Conquered(by));

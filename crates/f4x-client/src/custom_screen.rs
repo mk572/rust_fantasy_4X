@@ -556,6 +556,11 @@ pub(crate) fn rows() -> Vec<Row> {
             |s, v| s.rules.settlers_cost_citizen = v != 0,
         ),
         flag(
+            "custom.keep_surplus_production",
+            |s| s.rules.keep_surplus_production.into(),
+            |s, v| s.rules.keep_surplus_production = v != 0,
+        ),
+        flag(
             "custom.illusion_immunity_protects",
             |s| s.rules.illusion_immunity_protects.into(),
             |s, v| s.rules.illusion_immunity_protects = v != 0,

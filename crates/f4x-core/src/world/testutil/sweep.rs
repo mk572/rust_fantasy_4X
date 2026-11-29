@@ -490,6 +490,29 @@ pub fn commands(w: &World) -> Vec<Command> {
                 item: crate::city::production::ProductionItem::Unit(u),
             });
         }
+        // Build lists: empty, units one after another, a building twice, and an endless item
+        // in front.
+        use crate::city::production::ProductionItem as Item;
+        out.push(Command::SetBuildQueue {
+            city: c,
+            items: Vec::new(),
+        });
+        for &u in unit_ids.iter().step_by(7) {
+            out.push(Command::SetBuildQueue {
+                city: c,
+                items: vec![Item::Unit(u), Item::Unit(u), Item::TradeGoods],
+            });
+            out.push(Command::SetBuildQueue {
+                city: c,
+                items: vec![Item::Housing, Item::Unit(u)],
+            });
+        }
+        for &b in buildings.iter().step_by(5) {
+            out.push(Command::SetBuildQueue {
+                city: c,
+                items: vec![Item::Building(b), Item::Building(b)],
+            });
+        }
         out.push(Command::SetProduction {
             city: c,
             item: crate::city::production::ProductionItem::TradeGoods,

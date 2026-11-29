@@ -332,6 +332,7 @@ impl World {
         let mut p = self.economy().city_production(city);
         p.item = None;
         self.put(city, p);
+        self.strip::<crate::city::production::BuildQueue>(city);
     }
 
     /// Set the number of citizens of a city, as a scenario sets it up.

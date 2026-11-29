@@ -98,6 +98,7 @@ mod player_files;
 mod pointer;
 mod preferences;
 mod production_screen;
+mod queue_draft;
 mod resolution;
 mod resource_breakdown;
 mod resurrect_prompt;

@@ -205,7 +205,7 @@ macro_rules! drawing_ops {
             conquer_city(city: $crate::world::testutil::Entity, winner: $crate::player::PlayerId, city_damage: u32) -> Vec<$crate::world::Event>;
             raze_city(player: $crate::player::PlayerId, city: $crate::world::testutil::Entity) -> Vec<$crate::world::Event>;
             found_neutral_city(pos: $crate::map::Position, race: $crate::rules::RaceId) -> $crate::world::testutil::Entity;
-            apply_production(city: $crate::world::testutil::Entity, production: f4x_def::half_int::HalfInt) -> Option<$crate::city::production::ProductionItem>;
+            apply_production(city: $crate::world::testutil::Entity, production: f4x_def::half_int::HalfInt) -> Option<$crate::city::production::Finished>;
             declare_peace(a: $crate::player::PlayerId, b: $crate::player::PlayerId) -> ();
             enter_site(units: &[$crate::world::testutil::Entity], to: $crate::map::Position) -> Result<Vec<$crate::world::Event>, $crate::feature::lair::SiteError>;
             meld(units: &[$crate::world::testutil::Entity]) -> Result<Vec<$crate::world::Event>, $crate::feature::node::MeldError>;

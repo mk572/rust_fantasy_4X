@@ -38,6 +38,7 @@ impl World {
             | Command::SetBridge { unit, .. }
             | Command::SettleOutpost { unit, .. } => first(&[*unit]),
             Command::SetProduction { city: c, .. }
+            | Command::SetBuildQueue { city: c, .. }
             | Command::BuyProduction { city: c }
             | Command::SetFarmers { city: c, .. }
             | Command::SetAutoBuild { city: c, .. }

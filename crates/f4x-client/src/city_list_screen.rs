@@ -98,7 +98,9 @@ impl App {
                         let left = (f4x_def::half_int::HalfInt::from_int(cost as i32)
                             - prod.progress)
                             .max(f4x_def::half_int::HalfInt::ZERO);
-                        (left.raw() as u32).div_ceil(e.production.raw() as u32)
+                        (left.raw() as u32)
+                            .div_ceil(e.production.raw() as u32)
+                            .max(1)
                     })
                 });
                 Row {

@@ -192,9 +192,7 @@ impl World {
         if self.ecs.get::<&Population>(city).map_or(0, |p| p.figures) == 0 {
             return events;
         }
-        if let Some(item) = self.production_impossible(city) {
-            events.push(Event::ProductionImpossible { city, item });
-        }
+        events.extend(self.production_impossible(city));
         self.autobuild_refresh(city, rng);
         let Some(eco) = self.economy().city_economy(city) else {
             return events;
@@ -215,8 +213,16 @@ impl World {
         }
         if let Some(item) = self.production_blocked(city, eco.production) {
             events.push(Event::ProductionBlocked { city, item });
-        } else if let Some(item) = self.apply_production(city, eco.production, rng) {
-            events.push(Event::ProductionCompleted { city, item });
+        } else if let Some(done) = self.apply_production(city, eco.production, rng) {
+            events.push(Event::ProductionCompleted {
+                city,
+                item: done.item,
+            });
+            events.extend(
+                done.dropped
+                    .into_iter()
+                    .map(|item| Event::QueueDropped { city, item }),
+            );
         }
         events
     }

@@ -298,6 +298,7 @@ impl VisionEffect {
             C::ClearOrders { .. }
             | C::SetStandby { .. }
             | C::SetProduction { .. }
+            | C::SetBuildQueue { .. }
             | C::BuyProduction { .. }
             | C::SetFarmers { .. }
             | C::BalanceFarmers { .. }

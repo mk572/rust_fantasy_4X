@@ -201,6 +201,13 @@ pub enum Command {
         city: hecs::Entity,
         item: city::production::ProductionItem,
     },
+    /// Give a city its build list: what it builds now, then what it builds after that
+    /// (`Economy::can_queue` has the rules). An empty list leaves it with nothing to build.
+    SetBuildQueue {
+        #[serde(with = "world::stable_ref::one")]
+        city: hecs::Entity,
+        items: Vec<city::production::ProductionItem>,
+    },
     /// Pay gold to finish the current item at the next turn change.
     BuyProduction {
         #[serde(with = "world::stable_ref::one")]

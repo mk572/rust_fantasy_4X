@@ -974,7 +974,6 @@ impl World {
             let mut p = self.economy().city_production(city);
             if p.item != Some(item) {
                 p.item = Some(item);
-                p.progress = HalfInt::ZERO;
                 self.put(city, p);
                 self.note_production_change(city);
             }

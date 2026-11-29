@@ -40,6 +40,7 @@ pub const TABLE: &[CommandDef] = &[
     legal!("gate", "gate <units> <x,y[,plane]>", "Teleport the stack through Earth Gates to another of your cities that has one (one move).", gate),
     legal!("enter", "enter <units> <x,y[,plane]>", "Assault a guarded site (tower, node or lair) the stack stands next to.", enter),
     legal!("produce", "produce <city> <building|unit|trade|housing>", "Set what a city builds. Ids or names; `options` lists what is possible.", produce),
+    legal!("queue", "queue <city> [building|unit|trade|housing ...]", "Set a city's build queue: what it builds now, then what follows, one word each (ids). With no item the city builds nothing.", queue),
     legal!("raze", "raze <city>", "Destroy the city you have just taken (before the turn ends): more fame lost, a tenth of its buildings' cost looted.", raze),
     legal!("buy", "buy <city>", "Pay gold to finish the current item at the next turn change.", buy),
     legal!("farmers", "farmers <city> <number>", "Set how many citizens farm.", farmers),
@@ -257,6 +258,17 @@ fn produce(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let city = ctx.my_city(a, 0)?;
     let item = production_item(ctx, &a.rest(1))?;
     ctx.apply(Command::SetProduction { city, item })
+}
+
+fn queue(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
+    let city = ctx.my_city(a, 0)?;
+    let items = a
+        .words
+        .iter()
+        .skip(1)
+        .map(|word| production_item(ctx, word))
+        .collect::<Result<Vec<_>, _>>()?;
+    ctx.apply(Command::SetBuildQueue { city, items })
 }
 
 fn buy(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {

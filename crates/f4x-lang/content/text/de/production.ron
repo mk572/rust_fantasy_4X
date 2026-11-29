@@ -1,8 +1,15 @@
-// Die Beschriftungen und die Warnung des Produktionsbildschirms. Ein Schlüssel steht nur in einer Datei (docs/text.md).
+// Die Beschriftungen und Fragen des Produktionsbildschirms. Ein Schlüssel steht nur in einer Datei (docs/text.md).
 {
     "production.cost": "Kosten",
     "production.maintenance": "Unterhalt",
     "production.allows": "Erlaubt",
     "production.and": "und",
-    "production.garrison_full": "Die Garnison der Stadt ist voll; es passen keine Einheiten mehr hinein.",
+    "production.filter_buildings": "Gebäude",
+    "production.filter_units": "Einheiten",
+    "production.current": "Aktuell",
+    "production.queue": "Bauliste",
+    "production.ask_stop": "Produktion abbrechen: {item}?",
+    "production.ask_remove": "Aus der Bauliste streichen: {item}?",
+    "production.ask_also": "Damit entfällt auch: {items}.",
+    "production.ask_change": "Aktuelle Produktion wechseln zu: {item}?",
 }

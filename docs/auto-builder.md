@@ -4,6 +4,10 @@ The design the project owner agreed, with every weight. Numbers marked *(tune)* 
 guesses to adjust in play; they are constants and one table at the top of
 `crates/f4x-core/src/city/autobuild.rs`, so tuning touches no rules.
 
+**The queue comes first.** A city with a build queue (`design.md`, "Build queue") works down it; the
+auto-builder picks only when the queue has run out. Taking over a city that is on nothing, Housing or
+Trade Goods keeps the production the city has gathered.
+
 **The auto-builder is a helper for the human player.** The computer wizards do not use it: they
 choose what a city builds themselves, in `f4x-ai` (`design.md`, "A finished item ends the
 production"). A finished item leaves a city with no production unless a plan picks the next one.
@@ -229,7 +233,8 @@ building. Off by default; the garrison rule alone reacts then.
    **Done**: `apply_production` asks `World::autobuild_choice` after a building and after a unit;
    the news line is the existing "city: item complete" message.
 4. The dialog in the client. **Done** (`autobuild_dialog.rs`: the Auto button at the bottom
-   left of the production screen (`production_screen.rs`, Change on the city screen) opens it; `--shot --city
+   right of the production screen (`production_screen.rs`, Change on the city screen) gives the city the
+   edited queue and opens it; `--shot --city
    --autobuild` shows it, `--shot --city --choose` the window with the button).
 5. The scripted AI sets plans. **Done** (not soak-tested: the behaviour tests are ignored by
    default and were not run).

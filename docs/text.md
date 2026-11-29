@@ -51,6 +51,10 @@ gives the values; it holds no sentence. This is what makes a second language pos
   `dat`, `gen`, `dat_pl`, ...). A form the term lacks prints as the text, a unit the language lacks is
   the English one. A `gender: "unit"` choice reads the term's gender. A unit's name is always the
   whole name, race included ("Dwarven Swordsmen"); nothing glues a race to a unit in code.
+  A term may carry a shorter name, the form `short`, for where space is tight
+  (`(text: "Barbarian Spearmen", plural: true, short: "Spearmen")`): a message asks with `{unit:short}`, code
+  with `Term::short` (`App::item_short_name`); a name without one prints in full. The race units have it, and the
+  production screen's lists and panel use it. A language writes its own; it does not inherit the English one.
   A term may be tagged `plural: true` (a noun plural in form: "City Walls", "Spearmen", "Trade Goods");
   a `number` choice picks the wording by it, so one key serves "the Library falls" and "the City Walls
   fall": `(number: "building", singular: "the {building} falls", plural: "the {building} fall")`.

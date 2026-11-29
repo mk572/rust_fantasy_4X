@@ -1,41 +1,84 @@
-//! The production screen (`Production_Screen`, ProdScr.c): a full screen with the buildings the
-//! city may build in a column on the left, the units on the right, and between them the
-//! original's panel for the one picked (`Thing_View_Draw` called as `uvt_Prod`): a building's
-//! picture, maintenance, what it allows and its description; a unit's sheet with its cost.
-//! A click on another item picks it, a click on the picked one, or OK, starts it; Cancel and
-//! Esc leave. Positions are the original's.
+//! The production screen (`Production_Screen`, ProdScr.c): a full screen with what the city may
+//! add to its build queue in a column on the left (buildings and units, each kind switched on and
+//! off at the top), the current item and the queue on the right, and between them the
+//! original's panel for the item the mouse is on (`Thing_View_Draw` called as `uvt_Prod`): a
+//! building's picture, maintenance, what it allows and its description; a unit's sheet with its
+//! cost. A click on the left adds the item, a click on the right takes it off, dragging on the
+//! right changes the order (`queue_draft.rs` says what each does and when it asks). The edits are
+//! a draft: OK gives the city the list, Cancel and Esc leave it as it was. The panel's positions
+//! are the original's.
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
 use crate::input::Input;
+use crate::queue_draft::{self, Change, Question};
+use crate::scroll::Window;
+use crate::sell_prompt::{YES_NO, YES_OR_NO_ONLY};
+use crate::text::Args;
 use crate::ui;
 use f4x_core::city::production::ProductionItem;
 use f4x_core::world::Command;
 use macroquad::prelude::*;
 
 use crate::city_screen::CityPage;
-use crate::frame::Layout;
+use crate::frame::{Disabled, Layout};
 use crate::view::{App, Screen, HUMAN};
 
-const ROWS: usize = 12;
-const ROW_HEIGHT: f32 = 14.0;
+/// A button of a column: the top of the original's tab picture, and the step to the next, which
+/// leaves a pixel between them.
+const TAB: (f32, f32) = (74.0, 11.0);
+const PITCH: f32 = TAB.1 + 1.0;
 /// The shadow of a production list item: `Set_Outline_Color(PAL_TURQUOISE_LIGHT)`, 244 of the unit view's palette.
 const EDGE_ITEM: Color = rgb(0x61, 0x9A, 0x9A);
 /// The shadow of the picked item: `PAL_TURQUOISE_DARK`, 248.
 const EDGE_PICKED: Color = rgb(0x24, 0x61, 0x61);
 
-/// The panel's left edge, and the units column's.
+/// The panel's left edge, and the queue's column.
 const PANEL_X: f32 = 74.0;
-const UNITS_X: f32 = 240.0;
-/// A city holds at most this many units.
-const GARRISON_LIMIT: usize = 9;
+const QUEUE_X: f32 = 240.0;
+/// The left column: the two filter buttons, the list and its arrows.
+const FILTER_Y: f32 = 2.0;
+const FILTER_W: f32 = 36.0;
+const LIST_Y: f32 = 15.0;
+const LIST_ROWS: usize = 14;
+const LIST_ARROWS: (f32, f32) = (24.0, 187.0);
+/// The right column: the current item, the queue, its arrows and the Auto button.
+const CURRENT_Y: f32 = 10.0;
+const QUEUE_Y: f32 = 32.0;
+const QUEUE_ROWS: usize = 11;
+const QUEUE_ARROWS: (f32, f32) = (264.0, 169.0);
+/// The red buttons along the bottom: Cancel, OK and Auto.
+const BUTTON_Y: f32 = 181.0;
+const AUTO: (f32, f32, f32) = (241.0, BUTTON_Y, 74.0);
+/// The pixels the mouse moves with the button held before it is a drag and no click.
+const DRAG_START: f32 = 3.0;
+
+/// An entry of the right column held with the mouse.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Drag {
+    /// Its place in the list.
+    from: usize,
+    /// Where the button went down.
+    at: Vec2,
+    /// The mouse has left that spot.
+    moved: bool,
+}
 
 /// What the production screen remembers while it is open.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ProductionUi {
-    pub selected: Option<ProductionItem>,
-    /// The first row shown of the buildings and of the units.
+    /// The build list as edited, the current item first; read from the city when the screen is
+    /// first drawn.
+    pub draft: Option<Vec<ProductionItem>>,
+    /// The item the panel shows: the one the mouse was on last.
+    pub shown: Option<ProductionItem>,
+    /// The first row shown of the left list and of the queue.
     pub scroll: [usize; 2],
+    /// The kinds left out of the left list: buildings (with Trade Goods and Housing), units.
+    pub hidden: [bool; 2],
+    pub drag: Option<Drag>,
+    /// A change that waits for the player's word.
+    pub question: Option<Question>,
     /// A warning box waits for a click.
     pub warning: Option<String>,
     /// Opened this frame: the click that opened it must not answer it.
@@ -44,151 +87,411 @@ pub(crate) struct ProductionUi {
     pub panel: crate::unit_screen::SheetPanel,
 }
 
+impl ProductionUi {
+    /// A box is open, which Esc answers before it leaves the screen.
+    pub(crate) fn asking(&self) -> bool {
+        self.question.is_some() || self.warning.is_some()
+    }
+
+    /// Show `item` in the panel.
+    fn show(&mut self, item: ProductionItem) {
+        if self.shown != Some(item) {
+            self.shown = Some(item);
+            self.panel.first = 0;
+        }
+    }
+}
+
+/// The place in a list of `length` entries that a drop at `at` means; none outside the right
+/// column.
+fn drop_place(at: Vec2, first: usize, length: usize) -> Option<usize> {
+    let end = QUEUE_Y + PITCH * QUEUE_ROWS as f32;
+    if at.x < QUEUE_X || at.y >= end || length == 0 {
+        return None;
+    }
+    let place = if at.y < CURRENT_Y + PITCH {
+        0
+    } else {
+        // The heading between the two counts as the top of the queue.
+        let row = ((at.y - QUEUE_Y) / PITCH).floor().max(0.0) as usize;
+        1 + first + row
+    };
+    Some(place.min(length - 1))
+}
+
+/// The mouse in the original's pixels.
+fn design_mouse(lay: &Layout, input: &Input) -> Vec2 {
+    (Vec2::from(input.mouse_position()) - lay.origin) / lay.scale
+}
+
 impl App {
-    /// The first city's screen with the production menu open (the `--choose` screenshot).
+    /// The first city's screen with the production menu open and a few items queued (the
+    /// `--choose` screenshot). With `unit` the panel shows the first unit.
     pub(crate) fn open_test_production(&mut self, unit: bool) {
         let Screen::City(city) = self.screen else {
             return;
         };
         let mut page = CityPage::new(city);
         self.open_production(&mut page);
-        if unit {
-            // For screenshots: the first unit of the list is the one picked.
-            let (_, units) = self.production_columns(city);
-            if let Some(first) = units.into_iter().next() {
-                page.prod.selected = Some(first);
+        let mut draft = Vec::new();
+        for _ in 0..4 {
+            // The first thing the list offers that is not queued yet.
+            if let Some(item) = self
+                .offered_items(city, &draft)
+                .into_iter()
+                .find(|i| !i.is_endless() && !draft.contains(i))
+            {
+                draft = queue_draft::added(&draft, item);
             }
         }
+        draft = queue_draft::added(&draft, ProductionItem::Housing);
+        if unit {
+            page.prod.shown = self
+                .offered_items(city, &draft)
+                .into_iter()
+                .find(|i| matches!(i, ProductionItem::Unit(_)));
+        }
+        page.prod.draft = Some(draft);
         self.open_page(Screen::City(city), page);
     }
 
-    /// Open the production screen over `page`'s city with its current production picked.
+    /// Open the production screen over `page`'s city.
     pub(crate) fn open_production(&mut self, page: &mut CityPage) {
         page.prod = ProductionUi {
-            selected: self.game.economy().city_production(page.city).item,
             fresh: true,
             ..Default::default()
         };
         self.choosing = true;
     }
 
-    /// Everything the city may start, as the left column (trade goods, housing, buildings)
-    /// and the right (units).
-    fn production_columns(&self, city: hecs::Entity) -> (Vec<ProductionItem>, Vec<ProductionItem>) {
-        let items = self.buildable_items(city);
-        let (units, mut buildings): (Vec<_>, Vec<_>) = items
+    /// What the left column offers to add to `draft`: Trade Goods and Housing, the buildings,
+    /// then the units.
+    fn offered_items(&self, city: hecs::Entity, draft: &[ProductionItem]) -> Vec<ProductionItem> {
+        let rules = &self.game.content().rules;
+        let economy = self.game.economy();
+        let specials = [ProductionItem::TradeGoods, ProductionItem::Housing];
+        let buildings = rules
+            .buildings
+            .iter()
+            .map(|(id, _)| ProductionItem::Building(id));
+        let units = rules.units.iter().map(|(id, _)| ProductionItem::Unit(id));
+        specials
             .into_iter()
-            .partition(|i| matches!(i, ProductionItem::Unit(_)));
-        // The two specials lead the buildings.
-        buildings.sort_by_key(|i| match i {
-            ProductionItem::TradeGoods => 0,
-            ProductionItem::Housing => 1,
-            _ => 2,
-        });
-        (buildings, units)
+            .chain(buildings)
+            .chain(units)
+            .filter(|&item| queue_draft::offered(&economy, city, draft, item))
+            .collect()
     }
 
     pub(crate) fn draw_production_screen(&mut self, page: &mut CityPage, input: &Input) {
         let city = page.city;
         let lay = Layout::new();
         clear_background(Color::new(0.03, 0.09, 0.09, 1.0));
-        let (buildings, units) = self.production_columns(city);
         let fresh = std::mem::take(&mut page.prod.fresh);
-        let full = self.game.units().units_at(self.city_position(city)).len() >= GARRISON_LIMIT;
-        let selected = page
-            .prod
-            .selected
-            .filter(|s| buildings.contains(s) || units.contains(s))
-            .or_else(|| buildings.first().copied());
-        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        let mut draft = page.prod.draft.take().unwrap_or_else(|| {
+            let economy = self.game.economy();
+            economy.valid_queue(city, &economy.build_list(city))
+        });
+        // While a box is open, the screen under it takes no input.
+        let waiting = fresh || page.prod.asking();
+        let quiet = Input::default();
+        let live = if waiting { &quiet } else { input };
 
         // The middle panel first: the tabs overlap its edges.
-        if let Some(item) = selected {
-            self.draw_production_panel(city, item, &mut page.prod.panel, &lay, input);
+        let offered = self.offered_items(city, &draft);
+        if page.prod.shown.is_none() {
+            page.prod.shown = draft.first().or(offered.first()).copied();
+        }
+        if let Some(item) = page.prod.shown {
+            self.draw_production_panel(city, item, &mut page.prod.panel, &lay, live);
         }
 
-        let (_, wheel) = input.mouse_wheel();
-        if wheel != 0.0 {
-            let column = usize::from(input.mouse_position().0 > lay.origin.x + 120.0 * lay.scale);
-            let len = [buildings.len(), units.len()][column];
-            let max = len.saturating_sub(ROWS);
-            let scroll = &mut page.prod.scroll[column];
-            *scroll = (*scroll as i32 - wheel.signum() as i32).clamp(0, max as i32) as usize;
+        self.draw_offer_column(&mut page.prod, &mut draft, &offered, &lay, live);
+        let change = self.draw_queue_column(city, &mut page.prod, &draft, &lay, live);
+        match change {
+            Change::Apply(list) => draft = list,
+            Change::Ask(question) => page.prod.question = Some(question),
+            Change::Refuse(why) => page.prod.warning = Some(self.text(why.key())),
+            Change::Nothing => {}
         }
 
-        let waiting = page.prod.warning.is_some() || fresh;
-        let mut clicked = None;
-        for (column, list) in [&buildings, &units].into_iter().enumerate() {
-            let x = if column == 0 { 0.0 } else { UNITS_X };
-            let first = page.prod.scroll[column].min(list.len().saturating_sub(1));
-            for (row, item) in list.iter().skip(first).take(ROWS).enumerate() {
-                let y = 4.0 + ROW_HEIGHT * row as f32;
-                self.draw_pic(&lay, "unitview", 31 + column, 0, x, y);
-                let picked = selected == Some(*item);
-                let blocked = column == 1 && full;
-                // The ramp by state, and the edge: the picked item's is the darker teal.
-                let ramp = if blocked {
-                    font_ramp::PROD_BLOCKED
-                } else if picked {
-                    font_ramp::PROD_PICKED
-                } else {
-                    font_ramp::PROD_NORMAL
-                };
-                let edge = if picked { EDGE_PICKED } else { EDGE_ITEM };
-                let name = self.item_name(*item);
-                self.draw_styled(
-                    view,
-                    &Style::inked(2, Ink::Set(ramp)).shadow().edge(edge),
-                    &name,
-                    x + 2.0 + column as f32,
-                    y + 1.0,
-                );
-                let tab = lay.rect((x, y, 74.0, 11.0));
-                if !waiting && ui::hit(tab, true, input).clicked() {
-                    clicked = Some((*item, blocked));
-                }
-            }
-        }
-
-        let city_lay = crate::city_screen::Layout::new();
-        self.draw_autobuild_button(page, city_lay, (2.0, 181.0, 70.0), input);
+        let auto = self.draw_autobuild_button(page, AUTO, live);
         let (cancel, ok) = (self.text("ui.cancel"), self.text("ui.ok"));
-        let cancel = self.red_button(&lay, &cancel, 99.0, 181.0, input);
-        let ok = self.red_button(&lay, &ok, 172.0, 181.0, input);
+        let cancel = self.red_button(&lay, &cancel, 99.0, BUTTON_Y, live);
+        let ok = self.red_button(&lay, &ok, 172.0, BUTTON_Y, live);
 
         if let Some(text) = page.prod.warning.clone() {
-            if self.warning_box(&lay, &text, input) {
+            // The frame that raised it does not close it.
+            if waiting && self.warning_box(&lay, &text, input) {
                 page.prod.warning = None;
             }
-            return;
+        } else if let Some(question) = page.prod.question.clone() {
+            if waiting {
+                let text = self.question_text(&question);
+                let buttons = match question {
+                    Question::Remove { .. } => &YES_NO,
+                    Question::Current { .. } => &YES_OR_NO_ONLY,
+                };
+                if let Some(yes) = self.question_box(&lay, &text, buttons, input) {
+                    page.prod.question = None;
+                    if let Some(list) = question.answer(yes) {
+                        draft = list;
+                    }
+                }
+            }
+        } else if !fresh {
+            if live.key_pressed(KeyCode::Escape) || cancel {
+                self.choosing = false;
+            } else if ok || live.key_pressed(KeyCode::Enter) || auto {
+                // The Auto button leaves for its dialog, with the list as it stands.
+                self.give_queue(city, draft.clone());
+                self.choosing = false;
+            }
         }
-        if fresh {
-            return;
+        page.prod.draft = Some(draft);
+    }
+
+    /// Give the city the list, if it differs from what it has.
+    fn give_queue(&mut self, city: hecs::Entity, items: Vec<ProductionItem>) {
+        if items != self.game.economy().build_list(city) {
+            let events = self
+                .game
+                .apply(HUMAN, Command::SetBuildQueue { city, items });
+            self.note(events);
         }
-        if input.key_pressed(KeyCode::Escape) || cancel {
-            self.choosing = false;
-        } else if ok || input.key_pressed(KeyCode::Enter) {
-            self.start_production(city, selected);
-        } else if let Some((item, blocked)) = clicked {
-            if blocked {
-                page.prod.warning = Some(self.text("production.garrison_full"));
-            } else if selected == Some(item) {
-                self.start_production(city, Some(item));
-            } else {
-                page.prod.selected = Some(item);
-                page.prod.panel.first = 0;
+    }
+
+    /// The left column: the filter buttons, what can be added and the arrows.
+    fn draw_offer_column(
+        &mut self,
+        ui_state: &mut ProductionUi,
+        draft: &mut Vec<ProductionItem>,
+        offered: &[ProductionItem],
+        lay: &Layout,
+        input: &Input,
+    ) {
+        for (kind, key) in ["production.filter_buildings", "production.filter_units"]
+            .into_iter()
+            .enumerate()
+        {
+            let at = (1.0 + (FILTER_W + 1.0) * kind as f32, FILTER_Y);
+            let label = self.text(key);
+            let on = !ui_state.hidden[kind];
+            self.red_button_face_sized(lay, &label, at, on, FILTER_W, input);
+            let rect = lay.rect((at.0, at.1, FILTER_W, TAB.1 + 1.0));
+            // One kind stays on.
+            if ui::hit(rect, true, input).clicked() && (!on || !ui_state.hidden[1 - kind]) {
+                ui_state.hidden[kind] = on;
+                ui_state.scroll[0] = 0;
+            }
+        }
+        let list: Vec<_> = offered
+            .iter()
+            .copied()
+            .filter(|i| !ui_state.hidden[usize::from(matches!(i, ProductionItem::Unit(_)))])
+            .collect();
+        let mouse = design_mouse(lay, input);
+        let window = self.scroll_column(
+            lay,
+            Window::new(ui_state.scroll[0], LIST_ROWS, list.len()),
+            LIST_ARROWS,
+            mouse.x < TAB.0,
+            input,
+        );
+        ui_state.scroll[0] = window.first;
+        for (row, index) in window.rows().enumerate() {
+            let item = list[index];
+            let y = LIST_Y + PITCH * row as f32;
+            let rect = lay.rect((0.0, y, TAB.0, TAB.1));
+            let hit = ui::hit(rect, true, input);
+            if hit.hovered() {
+                ui_state.show(item);
+            }
+            let name = self.item_short_name(item);
+            let lit = ui_state.shown == Some(item);
+            self.draw_tab(lay, 31, (0.0, y), &name, lit);
+            if hit.clicked() {
+                *draft = queue_draft::added(draft, item);
+                // The queue shows its end, where the item went.
+                ui_state.scroll[1] = draft.len();
             }
         }
     }
 
-    fn start_production(&mut self, city: hecs::Entity, item: Option<ProductionItem>) {
-        if let Some(item) = item {
-            let events = self
-                .game
-                .apply(HUMAN, Command::SetProduction { city, item });
-            self.note(events);
+    /// The right column: the current item, the queue and the arrows; what a click or a drag
+    /// there comes to.
+    fn draw_queue_column(
+        &mut self,
+        city: hecs::Entity,
+        ui_state: &mut ProductionUi,
+        draft: &[ProductionItem],
+        lay: &Layout,
+        input: &Input,
+    ) -> Change {
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        for (key, y) in [
+            ("production.current", CURRENT_Y - 8.0),
+            ("production.queue", QUEUE_Y - 8.0),
+        ] {
+            let word = self.text(key);
+            self.draw_styled(
+                view,
+                &Style::unit_view(1).center(),
+                &word,
+                QUEUE_X + TAB.0 / 2.0,
+                y,
+            );
         }
-        self.choosing = false;
+        let mouse = design_mouse(lay, input);
+        let window = self.scroll_column(
+            lay,
+            Window::new(
+                ui_state.scroll[1],
+                QUEUE_ROWS,
+                draft.len().saturating_sub(1),
+            ),
+            QUEUE_ARROWS,
+            mouse.x >= QUEUE_X,
+            input,
+        );
+        ui_state.scroll[1] = window.first;
+
+        let held = ui_state.drag.filter(|d| d.moved).map(|d| d.from);
+        if draft.is_empty() {
+            let nothing = self.text("city.nothing");
+            self.draw_tab(lay, 32, (QUEUE_X, CURRENT_Y), &nothing, false);
+        }
+        // The places shown, with the height of each.
+        let shown = std::iter::once((0, CURRENT_Y)).chain(
+            window
+                .rows()
+                .enumerate()
+                .map(|(row, i)| (i + 1, QUEUE_Y + PITCH * row as f32)),
+        );
+        for (place, y) in shown {
+            let Some(&item) = draft.get(place) else {
+                continue;
+            };
+            let hit = ui::hit(lay.rect((QUEUE_X, y, TAB.0, TAB.1)), true, input);
+            if hit.hovered() && held.is_none() {
+                ui_state.show(item);
+            }
+            if hit.clicked() {
+                ui_state.drag = Some(Drag {
+                    from: place,
+                    at: mouse,
+                    moved: false,
+                });
+            }
+            if held != Some(place) {
+                let name = self.item_short_name(item);
+                // The current item is always lit, in the light ink of the picked item.
+                let lit = place == 0 || (hit.hovered() && held.is_none());
+                self.draw_tab(lay, 32, (QUEUE_X, y), &name, lit);
+            }
+        }
+
+        let Some(mut drag) = ui_state.drag else {
+            return Change::Nothing;
+        };
+        drag.moved |= mouse.distance(drag.at) > DRAG_START;
+        if input.mouse_down(MouseButton::Left) {
+            ui_state.drag = Some(drag);
+            if let Some(&item) = draft.get(drag.from).filter(|_| drag.moved) {
+                // The held entry goes with the mouse.
+                let at = (mouse.x - TAB.0 / 2.0, mouse.y - TAB.1 / 2.0);
+                let name = self.item_short_name(item);
+                self.draw_tab(lay, 32, (at.0.floor(), at.1.floor()), &name, true);
+            }
+            return Change::Nothing;
+        }
+        ui_state.drag = None;
+        let economy = self.game.economy();
+        if !drag.moved {
+            return queue_draft::removed(&economy, city, draft, drag.from);
+        }
+        match drop_place(mouse, window.first, draft.len()) {
+            Some(to) => queue_draft::dragged(&economy, city, draft, drag.from, to),
+            None => Change::Nothing,
+        }
+    }
+
+    /// The arrows of a column and the wheel over it (`over`): the window after them. A list that
+    /// fits has no arrows.
+    fn scroll_column(
+        &mut self,
+        lay: &Layout,
+        window: Window,
+        (x, y): (f32, f32),
+        over: bool,
+        input: &Input,
+    ) -> Window {
+        let mut rows = if over {
+            crate::scroll::step(input.mouse_wheel().1, false, false)
+        } else {
+            0
+        };
+        if window.scrolls() {
+            for (entry, dx, enabled, step) in [
+                (3, 0.0, window.can_up(), -1),
+                (4, 20.0, window.can_down(), 1),
+            ] {
+                let look = (enabled, Disabled::Fade(0.45));
+                if self.pic_button(lay, ("unitview", entry), (x + dx, y), look, input) {
+                    rows += step;
+                }
+            }
+        }
+        window.moved(rows)
+    }
+
+    /// A button of a column: the tab picture `entry` cut to the button's height, and the name.
+    fn draw_tab(&mut self, lay: &Layout, entry: usize, (x, y): (f32, f32), name: &str, lit: bool) {
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        self.draw_pic_rows(lay, "unitview", entry, x, y, y, y + TAB.1);
+        // The ramp by state, and the edge: the picked item's is the darker teal.
+        let (ramp, edge) = if lit {
+            (font_ramp::PROD_PICKED, EDGE_PICKED)
+        } else {
+            (font_ramp::PROD_NORMAL, EDGE_ITEM)
+        };
+        self.draw_styled(
+            view,
+            &Style::inked(2, Ink::Set(ramp)).shadow().edge(edge),
+            name,
+            x + 2.0,
+            y + 1.0,
+        );
+    }
+
+    /// What the box of a question says.
+    fn question_text(&self, question: &Question) -> String {
+        let ask = |key: &str, item: ProductionItem| {
+            self.text_with(key, &Args::new().term("item", self.item_term(item)))
+        };
+        match question {
+            Question::Remove {
+                item,
+                also,
+                current,
+                ..
+            } => {
+                let key = if *current {
+                    "production.ask_stop"
+                } else {
+                    "production.ask_remove"
+                };
+                let mut text = ask(key, *item);
+                if !also.is_empty() {
+                    let names: Vec<_> = also.iter().map(|&i| self.item_name(i)).collect();
+                    let args = Args::new().text("items", names.join(", "));
+                    text.push(' ');
+                    text.push_str(&self.text_with("production.ask_also", &args));
+                }
+                text
+            }
+            Question::Current { item, .. } => ask("production.ask_change", *item),
+        }
     }
 
     /// `Thing_View_Draw` for the production screen.
@@ -206,7 +509,8 @@ impl App {
         match item {
             ProductionItem::Unit(id) => {
                 let def = self.game.content().rules.units.get(id).clone();
-                let sheet = self.offer_sheet(&def, None, HUMAN.0);
+                let mut sheet = self.offer_sheet(&def, None, HUMAN.0);
+                sheet.name = sheet.term.short().to_string();
                 self.draw_production_sheet(lay, &sheet, (px, py), sheet_panel, input);
                 let mut price = cost.to_string();
                 if cost != def.cost {
@@ -326,13 +630,15 @@ impl App {
             }
             text.push_str(&allows[allows.len() - 1]);
             text.push('.');
+            // A line of the font each: closer and the tails run into the line below.
+            let pitch = self.art.text_height(2);
             for (i, line) in self.bm_wrap(2, &text, 100.0).iter().enumerate() {
                 self.draw_styled(
                     view,
                     &Style::unit_view(2),
                     line,
                     px + 64.0,
-                    py + 59.0 + 7.0 * i as f32,
+                    py + 59.0 + pitch * i as f32,
                 );
             }
         }
@@ -413,6 +719,81 @@ mod tests {
         assert!(!app
             .production_allows(city, Some(barracks))
             .contains(&armory_name));
+        Ok(())
+    }
+
+    #[test]
+    fn every_button_of_the_queue_is_a_place_to_drop_on() {
+        let length = QUEUE_ROWS + 5;
+        let middle = |y: f32| vec2(QUEUE_X + TAB.0 / 2.0, y + TAB.1 / 2.0);
+        assert_eq!(drop_place(middle(CURRENT_Y), 3, length), Some(0));
+        for row in 0..QUEUE_ROWS {
+            let y = QUEUE_Y + PITCH * row as f32;
+            for first in [0, 3] {
+                assert_eq!(
+                    drop_place(middle(y), first, length),
+                    Some(1 + first + row),
+                    "row {row} from {first}"
+                );
+            }
+        }
+        // Below the last entry means the end; the other columns mean nothing.
+        assert_eq!(drop_place(middle(QUEUE_Y + 3.0 * PITCH), 0, 2), Some(1));
+        assert_eq!(drop_place(vec2(PANEL_X, QUEUE_Y), 0, length), None);
+        assert_eq!(drop_place(middle(AUTO.1), 0, length), None);
+        assert_eq!(drop_place(middle(CURRENT_Y), 0, 0), None);
+    }
+
+    #[test]
+    fn ok_gives_the_city_the_edited_list() -> TestResult {
+        let mut app = App::for_test();
+        let city = app
+            .game
+            .economy()
+            .cities_of(HUMAN)
+            .first()
+            .map(|c| c.0)
+            .ok_or("the wizard has no city")?;
+        let unit = app
+            .offered_items(city, &[])
+            .into_iter()
+            .find(|i| matches!(i, ProductionItem::Unit(_)))
+            .ok_or("no unit")?;
+        let list = vec![unit, unit, ProductionItem::Housing];
+        app.give_queue(city, list.clone());
+        assert_eq!(app.game.economy().build_list(city), list);
+        Ok(())
+    }
+
+    #[test]
+    fn a_short_name_stands_in_where_space_is_tight() {
+        let app = App::for_test();
+        let unit = |id| ProductionItem::Unit(id);
+        let spearmen = unit(f4x_def::rules::UnitId::new(39)) /* barbarian_spearmen */;
+        let trireme = unit(f4x_def::rules::UnitId::new(35)) /* trireme */;
+        assert!(app
+            .item_name(spearmen)
+            .ends_with(&app.item_short_name(spearmen)));
+        assert_ne!(app.item_short_name(spearmen), app.item_name(spearmen));
+        // A name without a shorter one stays whole.
+        assert_eq!(app.item_short_name(trireme), app.item_name(trireme));
+    }
+
+    #[test]
+    fn a_question_names_what_goes_with_the_item() -> TestResult {
+        let app = App::for_test();
+        let barracks = ProductionItem::Building(f4x_def::rules::BuildingId::new(3)) /* barracks */;
+        let armory = ProductionItem::Building(f4x_def::rules::BuildingId::new(4)) /* armory */;
+        let text = app.question_text(&Question::Remove {
+            item: barracks,
+            also: vec![armory],
+            current: true,
+            yes: Vec::new(),
+        });
+        for item in [barracks, armory] {
+            let name = app.item_name(item);
+            assert!(text.contains(&name), "{name}: {text}");
+        }
         Ok(())
     }
 }

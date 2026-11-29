@@ -837,8 +837,7 @@ the spell (68); Disenchant Area needs something of another wizard's on the squar
 a node says nodes may not be changed (34); a volcano cannot rise on a river (86); Lycanthropy refuses a
 unit that Chaos Channels has already changed (64; the original's test forgets the wings, `CC_FLIGHT`,
 so it lets a winged unit through); Lycanthropy refuses a catapult, which our data counts as a
-fantastic unit (the wiki lists catapults as valid targets, which we take for a bug); a summoning needs room on the square (21); a finished unit waits, with its cost
-paid, while nine units stand in the city (50, 66; `Event::ProductionBlocked`); Web is refused on a
+fantastic unit (the wiki lists catapults as valid targets, which we take for a bug); a summoning needs room on the square (21); Web is refused on a
 non-corporeal unit (71); a mass spell with no unit it can touch (79 to 83) is refused at the cast
 (`NothingToHit`). Floating Island (58 to 60) was already refused by `check_floating_island`.
 
@@ -1060,3 +1059,10 @@ what they have explored, agree a trade pact (a neutral race too), which raises t
 towns and the most a town earns from trade, and agree a research pact, which gives both a share of their combined
 research, more for shared spell books (`diplomacy.md`, "Expanded diplomacy options").
 
+## 55. Build queues and surplus production
+
+The original's cities build one item, and what is made above its cost is lost (`NEXTTURN.c`, "surplus
+production units will be lost"). **Ours** (task 573) gives every city a build queue (`design.md`, "Build
+queue"), and under the setting `keep_surplus_production` (off under v1.31, on under v1.6 and the MK mod)
+what is above a finished item's cost goes to the next one. As in the original, changing the item keeps the
+production gathered.

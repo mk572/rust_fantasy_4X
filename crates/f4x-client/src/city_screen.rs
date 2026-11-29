@@ -251,8 +251,11 @@ impl App {
                 return;
             }
         }
+        // A box of the production screen answers Esc itself.
+        let asking = self.choosing && page.prod.asking();
         if !selling
             && !renaming
+            && !asking
             && (input.key_pressed(KeyCode::Escape)
                 || (input.mouse_pressed(MouseButton::Right) && !choosing))
         {
@@ -1752,7 +1755,10 @@ impl App {
                         - prod.progress)
                         .max(f4x_def::half_int::HalfInt::ZERO);
                     if eco.production > f4x_def::half_int::HalfInt::ZERO {
-                        let turns = (remaining.raw() as u32).div_ceil(eco.production.raw() as u32);
+                        // A turn at least: a surplus may cover the whole cost already.
+                        let turns = (remaining.raw() as u32)
+                            .div_ceil(eco.production.raw() as u32)
+                            .max(1);
                         self.draw_styled(
                             view,
                             &Style::city_figures().right(),
@@ -1859,27 +1865,6 @@ impl App {
         };
         let look = (enabled, Disabled::Fade(0.45));
         self.pic_button(&lay, ("backgrnd", entry), (x, y), look, input)
-    }
-
-    /// Everything the city may start building: buildings, then units, then the two specials.
-    pub(crate) fn buildable_items(&self, city: hecs::Entity) -> Vec<ProductionItem> {
-        let rules = &self.game.content().rules;
-        let mut items = Vec::new();
-        for (id, _) in rules.buildings.iter() {
-            let item = ProductionItem::Building(id);
-            if self.game.economy().can_build(city, item).is_ok() {
-                items.push(item);
-            }
-        }
-        for (id, _) in rules.units.iter() {
-            let item = ProductionItem::Unit(id);
-            if self.game.economy().can_build(city, item).is_ok() {
-                items.push(item);
-            }
-        }
-        items.push(ProductionItem::TradeGoods);
-        items.push(ProductionItem::Housing);
-        items
     }
 }
 

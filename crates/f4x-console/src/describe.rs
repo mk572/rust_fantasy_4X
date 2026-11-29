@@ -122,11 +122,16 @@ pub fn event(world: &World, e: &Event) -> String {
         }
         Event::ProductionBlocked { city, item: i } => {
             format!(
-                "{} cannot finish {} yet: the city is full or too small",
+                "{} cannot finish {} yet: the city is too small",
                 city_name(world, *city),
                 item(world, *i)
             )
         }
+        Event::QueueDropped { city, item: i } => format!(
+            "{} drops {} from its build queue: it cannot be built any more",
+            city_name(world, *city),
+            item(world, *i)
+        ),
         Event::ProductionImpossible { city, item: i } => format!(
             "{} can no longer produce {}",
             city_name(world, *city),

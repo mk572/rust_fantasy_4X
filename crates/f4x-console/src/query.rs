@@ -491,6 +491,16 @@ fn city(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         }
         None => ctx.say("producing nothing"),
     }
+    let queue: Vec<String> = ctx
+        .game
+        .economy()
+        .city_queue(c)
+        .into_iter()
+        .map(|item| describe::item(ctx.game, item))
+        .collect();
+    if !queue.is_empty() {
+        ctx.say(format!("then: {}", queue.join(", ")));
+    }
     let mut garrison = ctx.game.economy().garrison(at);
     ctx.game.units().sort_by_serial(&mut garrison);
     for u in garrison {

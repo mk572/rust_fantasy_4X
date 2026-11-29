@@ -33,6 +33,7 @@
     "refuse_wizard.production_error_not_enough_gold": "Du hast nicht genug Gold.",
     "refuse_wizard.production_error_not_coastal": "Nur eine Küstenstadt kann Schiffe bauen.",
     "refuse_wizard.production_error_too_small": "Eine Stadt braucht zwei Bürger, um Siedler zu bauen.",
+    "refuse_wizard.production_error_endless_not_last": "Nach Handelsgütern oder Wohnraum kann in der Bauliste nichts folgen.",
     "refuse_wizard.production_error_not_built": "Die Stadt hat kein solches Gebäude.",
     "refuse_wizard.production_error_already_sold": "Die Stadt hat diese Runde bereits ein Gebäude verkauft.",
     "refuse_wizard.hero_error_unknown": "Es gibt keinen solchen Helden.",

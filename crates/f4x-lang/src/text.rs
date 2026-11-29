@@ -109,6 +109,12 @@ impl Term {
         }
     }
 
+    /// The shorter name for where space is tight (the form `short`, `{name:short}`), else the
+    /// plain text.
+    pub fn short(&self) -> &str {
+        self.form("short")
+    }
+
     /// The named form, else the plain text.
     pub fn form(&self, name: &str) -> &str {
         self.forms

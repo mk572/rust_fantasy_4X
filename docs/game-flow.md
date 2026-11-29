@@ -52,7 +52,7 @@ The commands are the variants of `Command` (`world/command.rs`, each with its do
 |---|---|
 | Units and movement | `MoveStack`, `GoTo`, `WalkTasks`, `CheckTasks`, `ClearOrders`, `SetStandby`, `SetBridge`, `ShiftPlane`, `EarthGate`, `EnterSite`, `Meld`, `Purify`, `BuildRoad`, `DismissUnit`, `SettleOutpost` |
 | Battles | `BeginBattle`, `AutoResolve`, `Defend`, `Battle` (an order in the battle being fought) |
-| Cities | `SetProduction`, `BuyProduction`, `SellBuilding`, `SetFarmers`, `BalanceFarmers`, `SetAutoBuild`, `SetGrandVizier`, `RenameCity`, `RazeCity` |
+| Cities | `SetProduction`, `SetBuildQueue`, `BuyProduction`, `SellBuilding`, `SetFarmers`, `BalanceFarmers`, `SetAutoBuild`, `SetGrandVizier`, `RenameCity`, `RazeCity` |
 | Treasury and shortages | `SetTaxRate`, `Alchemy`, `ReleaseTroops`, `ReleaseUpkeep` |
 | Magic | `SetPowerSplit`, `SetResearch`, `CastSpell`, `ResolveCast`, `CancelCast`, `TurnOffSpell`, `TurnOffCitySpell`, `TurnOffUnitSpell` |
 | Items and offers | `CraftItem`, `MoveItem`, `ScrapItem`, `SellItem`, `AcceptOffer`, `RejectOffer` |

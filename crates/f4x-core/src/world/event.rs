@@ -87,8 +87,13 @@ pub enum Event {
         city: hecs::Entity,
         item: city::production::ProductionItem,
     },
-    /// A unit is finished but the city's square holds nine units already: it waits.
+    /// A unit is finished but the city is too small for it (Settlers take a citizen): it waits.
     ProductionBlocked {
+        city: hecs::Entity,
+        item: city::production::ProductionItem,
+    },
+    /// A queued item the city can no longer build is taken off its build queue.
+    QueueDropped {
         city: hecs::Entity,
         item: city::production::ProductionItem,
     },

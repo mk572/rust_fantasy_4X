@@ -1,4 +1,5 @@
 // The names of the unit definitions, by the definition's number (`num` in units.ron). A language has the same file in its own folder.
+// `short` is the name where space is tight (`{unit:short}`): the race units drop their race.
 {
     0: "Dwarf",  // dwarf
     1: "Barbarian",  // barbarian
@@ -39,121 +40,121 @@
     36: "Galley",  // galley
     37: "Catapult",  // catapult
     38: "Warship",  // warship
-    39: (text: "Barbarian Spearmen", plural: true),  // barbarian_spearmen
-    40: (text: "Barbarian Swordsmen", plural: true),  // barbarian_swordsmen
-    41: (text: "Barbarian Bowmen", plural: true),  // barbarian_bowmen
-    42: (text: "Barbarian Cavalry", plural: true),  // barbarian_cavalry
-    43: "Barbarian Shaman",  // barbarian_shaman
-    44: (text: "Barbarian Settlers", plural: true),  // barbarian_settlers
-    45: (text: "Barbarian Berserkers", plural: true),  // barbarian_berserkers
-    46: (text: "Beastmen Spearmen", plural: true),  // beastmen_spearmen
-    47: (text: "Beastmen Swordsmen", plural: true),  // beastmen_swordsmen
-    48: (text: "Beastmen Halberdiers", plural: true),  // beastmen_halberdiers
-    49: (text: "Beastmen Bowmen", plural: true),  // beastmen_bowmen
-    50: (text: "Beastmen Priests", plural: true),  // beastmen_priests
-    51: (text: "Beastmen Magicians", plural: true),  // beastmen_magicians
-    52: (text: "Beastmen Engineers", plural: true),  // beastmen_engineers
-    53: (text: "Beastmen Settlers", plural: true),  // beastmen_settlers
-    54: (text: "Beastmen Centaurs", plural: true),  // beastmen_centaurs
-    55: (text: "Beastmen Manticores", plural: true),  // beastmen_manticores
-    56: (text: "Beastmen Minotaurs", plural: true),  // beastmen_minotaurs
-    57: (text: "Dark Elven Spearmen", plural: true),  // dark_elf_spearmen
-    58: (text: "Dark Elven Swordsmen", plural: true),  // dark_elf_swordsmen
-    59: (text: "Dark Elven Halberdiers", plural: true),  // dark_elf_halberdiers
-    60: (text: "Dark Elven Cavalry", plural: true),  // dark_elf_cavalry
-    61: (text: "Dark Elven Priests", plural: true),  // dark_elf_priests
-    62: (text: "Dark Elven Settlers", plural: true),  // dark_elf_settlers
-    63: (text: "Dark Elven Nightblades", plural: true),  // dark_elf_nightblades
-    64: (text: "Dark Elven Warlocks", plural: true),  // dark_elf_warlocks
-    65: (text: "Dark Elven Nightmares", plural: true),  // dark_elf_nightmares
-    66: (text: "Draconian Spearmen", plural: true),  // draconian_spearmen
-    67: (text: "Draconian Swordsmen", plural: true),  // draconian_swordsmen
-    68: (text: "Draconian Halberdiers", plural: true),  // draconian_halberdiers
-    69: (text: "Draconian Bowmen", plural: true),  // draconian_bowmen
-    70: "Draconian Shaman",  // draconian_shaman
-    71: (text: "Draconian Magicians", plural: true),  // draconian_magicians
-    72: (text: "Draconian Engineers", plural: true),  // draconian_engineers
-    73: (text: "Draconian Settlers", plural: true),  // draconian_settlers
-    74: (text: "Draconian Doom Drakes", plural: true),  // draconian_doom_drakes
-    75: "Draconian Air Ship",  // draconian_air_ship
-    76: (text: "Dwarven Swordsmen", plural: true),  // dwarven_swordsmen
-    77: (text: "Dwarven Halberdiers", plural: true),  // dwarven_halberdiers
-    78: (text: "Dwarven Engineers", plural: true),  // dwarven_engineers
-    79: (text: "Dwarven Hammerhands", plural: true),  // dwarven_hammerhands
-    80: "Dwarven Steam Cannon",  // dwarven_steam_cannon
-    81: "Dwarven Golem",  // dwarven_golem
-    82: (text: "Dwarven Settlers", plural: true),  // dwarven_settlers
-    83: (text: "Gnoll Spearmen", plural: true),  // gnoll_spearmen
-    84: (text: "Gnoll Swordsmen", plural: true),  // gnoll_swordsmen
-    85: (text: "Gnoll Halberdiers", plural: true),  // gnoll_halberdiers
-    86: (text: "Gnoll Bowmen", plural: true),  // gnoll_bowmen
-    87: (text: "Gnoll Settlers", plural: true),  // gnoll_settlers
-    88: (text: "Gnoll Wolf Riders", plural: true),  // gnoll_wolf_riders
-    89: (text: "Halfling Spearmen", plural: true),  // halfling_spearmen
-    90: (text: "Halfling Swordsmen", plural: true),  // halfling_swordsmen
-    91: (text: "Halfling Bowmen", plural: true),  // halfling_bowmen
-    92: "Halfling Shaman",  // halfling_shaman
-    93: (text: "Halfling Settlers", plural: true),  // halfling_settlers
-    94: (text: "Halfling Slingers", plural: true),  // halfling_slingers
-    95: (text: "High Elven Spearmen", plural: true),  // high_elf_spearmen
-    96: (text: "High Elven Swordsmen", plural: true),  // high_elf_swordsmen
-    97: (text: "High Elven Halberdiers", plural: true),  // high_elf_halberdiers
-    98: (text: "High Elven Cavalry", plural: true),  // high_elf_cavalry
-    99: (text: "High Elven Magicians", plural: true),  // high_elf_magicians
-    100: (text: "High Elven Settlers", plural: true),  // high_elf_settlers
-    101: (text: "High Elven Longbowmen", plural: true),  // high_elf_longbowmen
-    102: (text: "High Elven Lords", plural: true),  // high_elf_elven_lords
-    103: (text: "High Elven Pegasai", plural: true),  // high_elf_pegasai
-    104: (text: "High Men Spearmen", plural: true),  // high_men_spearmen
-    105: (text: "High Men Swordsmen", plural: true),  // high_men_swordsmen
-    106: (text: "High Men Bowmen", plural: true),  // high_men_bowmen
-    107: (text: "High Men Cavalry", plural: true),  // high_men_cavalry
-    108: (text: "High Men Priests", plural: true),  // high_men_priests
-    109: (text: "High Men Magicians", plural: true),  // high_men_magicians
-    110: (text: "High Men Engineers", plural: true),  // high_men_engineers
-    111: (text: "High Men Settlers", plural: true),  // high_men_settlers
-    112: (text: "High Men Pikemen", plural: true),  // high_men_pikemen
-    113: (text: "High Men Paladins", plural: true),  // high_men_paladins
-    114: (text: "Klackon Spearmen", plural: true),  // klackon_spearmen
-    115: (text: "Klackon Swordsmen", plural: true),  // klackon_swordsmen
-    116: (text: "Klackon Halberdiers", plural: true),  // klackon_halberdiers
-    117: (text: "Klackon Engineers", plural: true),  // klackon_engineers
-    118: (text: "Klackon Settlers", plural: true),  // klackon_settlers
-    119: "Klackon Stag Beetle",  // klackon_stag_beetle
-    120: (text: "Lizardman Spearmen", plural: true),  // lizardman_spearmen
-    121: (text: "Lizardman Swordsmen", plural: true),  // lizardman_swordsmen
-    122: (text: "Lizardman Halberdiers", plural: true),  // lizardman_halberdiers
-    123: (text: "Lizardman Javelineers", plural: true),  // lizardman_javelineers
-    124: "Lizardman Shaman",  // lizardman_shaman
-    125: (text: "Lizardman Settlers", plural: true),  // lizardman_settlers
-    126: "Lizardman Dragon Turtle",  // lizardman_dragon_turtle
-    127: (text: "Nomad Spearmen", plural: true),  // nomad_spearmen
-    128: (text: "Nomad Swordsmen", plural: true),  // nomad_swordsmen
-    129: (text: "Nomad Bowmen", plural: true),  // nomad_bowmen
-    130: (text: "Nomad Priests", plural: true),  // nomad_priests
-    131: (text: "Nomad Magicians", plural: true),  // nomad_magicians
-    132: (text: "Nomad Settlers", plural: true),  // nomad_settlers
-    133: (text: "Nomad Horsebowmen", plural: true),  // nomad_horsebowmen
-    134: (text: "Nomad Pikemen", plural: true),  // nomad_pikemen
-    135: (text: "Nomad Rangers", plural: true),  // nomad_rangers
-    136: (text: "Nomad Griffins", plural: true),  // nomad_griffins
-    137: (text: "Orcish Spearmen", plural: true),  // orc_spearmen
-    138: (text: "Orcish Swordsmen", plural: true),  // orc_swordsmen
-    139: (text: "Orcish Halberdiers", plural: true),  // orc_halberdiers
-    140: (text: "Orcish Bowmen", plural: true),  // orc_bowmen
-    141: (text: "Orcish Cavalry", plural: true),  // orc_cavalry
-    142: (text: "Orcish Shaman", an: true),  // orc_shaman
-    143: (text: "Orcish Magicians", plural: true),  // orc_magicians
-    144: (text: "Orcish Engineers", plural: true),  // orc_engineers
-    145: (text: "Orcish Settlers", plural: true),  // orc_settlers
-    146: (text: "Orcish Wyvern Riders", plural: true),  // orc_wyvern_riders
-    147: (text: "Troll Spearmen", plural: true),  // troll_spearmen
-    148: (text: "Troll Swordsmen", plural: true),  // troll_swordsmen
-    149: (text: "Troll Halberdiers", plural: true),  // troll_halberdiers
-    150: "Troll Shaman",  // troll_shaman
-    151: (text: "Troll Settlers", plural: true),  // troll_settlers
-    152: (text: "Troll War Trolls", plural: true),  // troll_war_trolls
-    153: (text: "Troll War Mammoths", plural: true),  // troll_war_mammoths
+    39: (text: "Barbarian Spearmen", plural: true, short: "Spearmen"),  // barbarian_spearmen
+    40: (text: "Barbarian Swordsmen", plural: true, short: "Swordsmen"),  // barbarian_swordsmen
+    41: (text: "Barbarian Bowmen", plural: true, short: "Bowmen"),  // barbarian_bowmen
+    42: (text: "Barbarian Cavalry", plural: true, short: "Cavalry"),  // barbarian_cavalry
+    43: (text: "Barbarian Shaman", short: "Shaman"),  // barbarian_shaman
+    44: (text: "Barbarian Settlers", plural: true, short: "Settlers"),  // barbarian_settlers
+    45: (text: "Barbarian Berserkers", plural: true, short: "Berserkers"),  // barbarian_berserkers
+    46: (text: "Beastmen Spearmen", plural: true, short: "Spearmen"),  // beastmen_spearmen
+    47: (text: "Beastmen Swordsmen", plural: true, short: "Swordsmen"),  // beastmen_swordsmen
+    48: (text: "Beastmen Halberdiers", plural: true, short: "Halberdiers"),  // beastmen_halberdiers
+    49: (text: "Beastmen Bowmen", plural: true, short: "Bowmen"),  // beastmen_bowmen
+    50: (text: "Beastmen Priests", plural: true, short: "Priests"),  // beastmen_priests
+    51: (text: "Beastmen Magicians", plural: true, short: "Magicians"),  // beastmen_magicians
+    52: (text: "Beastmen Engineers", plural: true, short: "Engineers"),  // beastmen_engineers
+    53: (text: "Beastmen Settlers", plural: true, short: "Settlers"),  // beastmen_settlers
+    54: (text: "Beastmen Centaurs", plural: true, short: "Centaurs"),  // beastmen_centaurs
+    55: (text: "Beastmen Manticores", plural: true, short: "Manticores"),  // beastmen_manticores
+    56: (text: "Beastmen Minotaurs", plural: true, short: "Minotaurs"),  // beastmen_minotaurs
+    57: (text: "Dark Elven Spearmen", plural: true, short: "Spearmen"),  // dark_elf_spearmen
+    58: (text: "Dark Elven Swordsmen", plural: true, short: "Swordsmen"),  // dark_elf_swordsmen
+    59: (text: "Dark Elven Halberdiers", plural: true, short: "Halberdiers"),  // dark_elf_halberdiers
+    60: (text: "Dark Elven Cavalry", plural: true, short: "Cavalry"),  // dark_elf_cavalry
+    61: (text: "Dark Elven Priests", plural: true, short: "Priests"),  // dark_elf_priests
+    62: (text: "Dark Elven Settlers", plural: true, short: "Settlers"),  // dark_elf_settlers
+    63: (text: "Dark Elven Nightblades", plural: true, short: "Nightblades"),  // dark_elf_nightblades
+    64: (text: "Dark Elven Warlocks", plural: true, short: "Warlocks"),  // dark_elf_warlocks
+    65: (text: "Dark Elven Nightmares", plural: true, short: "Nightmares"),  // dark_elf_nightmares
+    66: (text: "Draconian Spearmen", plural: true, short: "Spearmen"),  // draconian_spearmen
+    67: (text: "Draconian Swordsmen", plural: true, short: "Swordsmen"),  // draconian_swordsmen
+    68: (text: "Draconian Halberdiers", plural: true, short: "Halberdiers"),  // draconian_halberdiers
+    69: (text: "Draconian Bowmen", plural: true, short: "Bowmen"),  // draconian_bowmen
+    70: (text: "Draconian Shaman", short: "Shaman"),  // draconian_shaman
+    71: (text: "Draconian Magicians", plural: true, short: "Magicians"),  // draconian_magicians
+    72: (text: "Draconian Engineers", plural: true, short: "Engineers"),  // draconian_engineers
+    73: (text: "Draconian Settlers", plural: true, short: "Settlers"),  // draconian_settlers
+    74: (text: "Draconian Doom Drakes", plural: true, short: "Doom Drakes"),  // draconian_doom_drakes
+    75: (text: "Draconian Air Ship", short: "Air Ship"),  // draconian_air_ship
+    76: (text: "Dwarven Swordsmen", plural: true, short: "Swordsmen"),  // dwarven_swordsmen
+    77: (text: "Dwarven Halberdiers", plural: true, short: "Halberdiers"),  // dwarven_halberdiers
+    78: (text: "Dwarven Engineers", plural: true, short: "Engineers"),  // dwarven_engineers
+    79: (text: "Dwarven Hammerhands", plural: true, short: "Hammerhands"),  // dwarven_hammerhands
+    80: (text: "Dwarven Steam Cannon", short: "Steam Cannon"),  // dwarven_steam_cannon
+    81: (text: "Dwarven Golem", short: "Golem"),  // dwarven_golem
+    82: (text: "Dwarven Settlers", plural: true, short: "Settlers"),  // dwarven_settlers
+    83: (text: "Gnoll Spearmen", plural: true, short: "Spearmen"),  // gnoll_spearmen
+    84: (text: "Gnoll Swordsmen", plural: true, short: "Swordsmen"),  // gnoll_swordsmen
+    85: (text: "Gnoll Halberdiers", plural: true, short: "Halberdiers"),  // gnoll_halberdiers
+    86: (text: "Gnoll Bowmen", plural: true, short: "Bowmen"),  // gnoll_bowmen
+    87: (text: "Gnoll Settlers", plural: true, short: "Settlers"),  // gnoll_settlers
+    88: (text: "Gnoll Wolf Riders", plural: true, short: "Wolf Riders"),  // gnoll_wolf_riders
+    89: (text: "Halfling Spearmen", plural: true, short: "Spearmen"),  // halfling_spearmen
+    90: (text: "Halfling Swordsmen", plural: true, short: "Swordsmen"),  // halfling_swordsmen
+    91: (text: "Halfling Bowmen", plural: true, short: "Bowmen"),  // halfling_bowmen
+    92: (text: "Halfling Shaman", short: "Shaman"),  // halfling_shaman
+    93: (text: "Halfling Settlers", plural: true, short: "Settlers"),  // halfling_settlers
+    94: (text: "Halfling Slingers", plural: true, short: "Slingers"),  // halfling_slingers
+    95: (text: "High Elven Spearmen", plural: true, short: "Spearmen"),  // high_elf_spearmen
+    96: (text: "High Elven Swordsmen", plural: true, short: "Swordsmen"),  // high_elf_swordsmen
+    97: (text: "High Elven Halberdiers", plural: true, short: "Halberdiers"),  // high_elf_halberdiers
+    98: (text: "High Elven Cavalry", plural: true, short: "Cavalry"),  // high_elf_cavalry
+    99: (text: "High Elven Magicians", plural: true, short: "Magicians"),  // high_elf_magicians
+    100: (text: "High Elven Settlers", plural: true, short: "Settlers"),  // high_elf_settlers
+    101: (text: "High Elven Longbowmen", plural: true, short: "Longbowmen"),  // high_elf_longbowmen
+    102: (text: "High Elven Lords", plural: true, short: "Elven Lords"),  // high_elf_elven_lords
+    103: (text: "High Elven Pegasai", plural: true, short: "Pegasai"),  // high_elf_pegasai
+    104: (text: "High Men Spearmen", plural: true, short: "Spearmen"),  // high_men_spearmen
+    105: (text: "High Men Swordsmen", plural: true, short: "Swordsmen"),  // high_men_swordsmen
+    106: (text: "High Men Bowmen", plural: true, short: "Bowmen"),  // high_men_bowmen
+    107: (text: "High Men Cavalry", plural: true, short: "Cavalry"),  // high_men_cavalry
+    108: (text: "High Men Priests", plural: true, short: "Priests"),  // high_men_priests
+    109: (text: "High Men Magicians", plural: true, short: "Magicians"),  // high_men_magicians
+    110: (text: "High Men Engineers", plural: true, short: "Engineers"),  // high_men_engineers
+    111: (text: "High Men Settlers", plural: true, short: "Settlers"),  // high_men_settlers
+    112: (text: "High Men Pikemen", plural: true, short: "Pikemen"),  // high_men_pikemen
+    113: (text: "High Men Paladins", plural: true, short: "Paladins"),  // high_men_paladins
+    114: (text: "Klackon Spearmen", plural: true, short: "Spearmen"),  // klackon_spearmen
+    115: (text: "Klackon Swordsmen", plural: true, short: "Swordsmen"),  // klackon_swordsmen
+    116: (text: "Klackon Halberdiers", plural: true, short: "Halberdiers"),  // klackon_halberdiers
+    117: (text: "Klackon Engineers", plural: true, short: "Engineers"),  // klackon_engineers
+    118: (text: "Klackon Settlers", plural: true, short: "Settlers"),  // klackon_settlers
+    119: (text: "Klackon Stag Beetle", short: "Stag Beetle"),  // klackon_stag_beetle
+    120: (text: "Lizardman Spearmen", plural: true, short: "Spearmen"),  // lizardman_spearmen
+    121: (text: "Lizardman Swordsmen", plural: true, short: "Swordsmen"),  // lizardman_swordsmen
+    122: (text: "Lizardman Halberdiers", plural: true, short: "Halberdiers"),  // lizardman_halberdiers
+    123: (text: "Lizardman Javelineers", plural: true, short: "Javelineers"),  // lizardman_javelineers
+    124: (text: "Lizardman Shaman", short: "Shaman"),  // lizardman_shaman
+    125: (text: "Lizardman Settlers", plural: true, short: "Settlers"),  // lizardman_settlers
+    126: (text: "Lizardman Dragon Turtle", short: "Dragon Turtle"),  // lizardman_dragon_turtle
+    127: (text: "Nomad Spearmen", plural: true, short: "Spearmen"),  // nomad_spearmen
+    128: (text: "Nomad Swordsmen", plural: true, short: "Swordsmen"),  // nomad_swordsmen
+    129: (text: "Nomad Bowmen", plural: true, short: "Bowmen"),  // nomad_bowmen
+    130: (text: "Nomad Priests", plural: true, short: "Priests"),  // nomad_priests
+    131: (text: "Nomad Magicians", plural: true, short: "Magicians"),  // nomad_magicians
+    132: (text: "Nomad Settlers", plural: true, short: "Settlers"),  // nomad_settlers
+    133: (text: "Nomad Horsebowmen", plural: true, short: "Horsebowmen"),  // nomad_horsebowmen
+    134: (text: "Nomad Pikemen", plural: true, short: "Pikemen"),  // nomad_pikemen
+    135: (text: "Nomad Rangers", plural: true, short: "Rangers"),  // nomad_rangers
+    136: (text: "Nomad Griffins", plural: true, short: "Griffins"),  // nomad_griffins
+    137: (text: "Orcish Spearmen", plural: true, short: "Spearmen"),  // orc_spearmen
+    138: (text: "Orcish Swordsmen", plural: true, short: "Swordsmen"),  // orc_swordsmen
+    139: (text: "Orcish Halberdiers", plural: true, short: "Halberdiers"),  // orc_halberdiers
+    140: (text: "Orcish Bowmen", plural: true, short: "Bowmen"),  // orc_bowmen
+    141: (text: "Orcish Cavalry", plural: true, short: "Cavalry"),  // orc_cavalry
+    142: (text: "Orcish Shaman", an: true, short: "Shaman"),  // orc_shaman
+    143: (text: "Orcish Magicians", plural: true, short: "Magicians"),  // orc_magicians
+    144: (text: "Orcish Engineers", plural: true, short: "Engineers"),  // orc_engineers
+    145: (text: "Orcish Settlers", plural: true, short: "Settlers"),  // orc_settlers
+    146: (text: "Orcish Wyvern Riders", plural: true, short: "Wyvern Riders"),  // orc_wyvern_riders
+    147: (text: "Troll Spearmen", plural: true, short: "Spearmen"),  // troll_spearmen
+    148: (text: "Troll Swordsmen", plural: true, short: "Swordsmen"),  // troll_swordsmen
+    149: (text: "Troll Halberdiers", plural: true, short: "Halberdiers"),  // troll_halberdiers
+    150: (text: "Troll Shaman", short: "Shaman"),  // troll_shaman
+    151: (text: "Troll Settlers", plural: true, short: "Settlers"),  // troll_settlers
+    152: (text: "Troll War Trolls", plural: true, short: "War Trolls"),  // troll_war_trolls
+    153: (text: "Troll War Mammoths", plural: true, short: "War Mammoths"),  // troll_war_mammoths
     154: "Magic Spirit",  // magic_spirit
     155: (text: "Hell Hounds", plural: true),  // hell_hounds
     156: (text: "Gargoyles", plural: true),  // gargoyles

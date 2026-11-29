@@ -1,7 +1,7 @@
 # f4x-core: test design
 
 `f4x-core` is the game: the deterministic simulation every other crate sits on. All change goes through
-`World::apply(Command) -> Vec<Event>` (53 commands); a refused command comes back as `Event::Rejected(Rejection)`,
+`World::apply(Command) -> Vec<Event>` (54 commands); a refused command comes back as `Event::Rejected(Rejection)`,
 where `Rejection` wraps the 22 per-feature error enums and gives each a text key. Around `apply` are the save and
 load of a game (`Snapshot`), replay (a snapshot plus the commands since), undo, the turn processing (`turn`), and the
 subsystems: map, units and movement, cities and the economy, wizards and spells, items and heroes, features and

@@ -424,6 +424,10 @@ pub struct RuleSettings {
     /// one when they are finished. Off: Settlers cost production only.
     #[serde(default = "fb_settlers_cost_citizen")]
     pub settlers_cost_citizen: bool,
+    /// Production above the cost of a finished item stays with the city for the next one. Off:
+    /// it is lost.
+    #[serde(default = "fb_keep_surplus_production")]
+    pub keep_surplus_production: bool,
     /// How hard a walking unit hits a flying one in melee.
     #[serde(default = "fb_melee_vs_fliers")]
     pub melee_vs_fliers: MeleeVsFliers,
@@ -875,6 +879,12 @@ fn fb_settlers_cost_citizen() -> bool {
     fallback("settlers_cost_citizen", |g| g.rules.settlers_cost_citizen)
 }
 
+fn fb_keep_surplus_production() -> bool {
+    fallback("keep_surplus_production", |g| {
+        g.rules.keep_surplus_production
+    })
+}
+
 fn fb_illusion_immunity_protects() -> bool {
     fallback("illusion_immunity_protects", |g| {
         g.rules.illusion_immunity_protects
@@ -1083,6 +1093,7 @@ impl RuleSet {
                 suppress_spares_return: true,
                 // Not the patch's: our own offers come with the newer rule sets.
                 expanded_diplomacy: true,
+                keep_surplus_production: true,
                 ..base.rules
             },
             ..base

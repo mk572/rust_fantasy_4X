@@ -15,7 +15,7 @@ use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::{BuildingId, Stat, UnitId, UnitKind};
 use crate::unit::Experience;
-use crate::world::World;
+use crate::world::{Event, World};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ProductionItem {
@@ -26,6 +26,19 @@ pub enum ProductionItem {
     /// Speed up population growth instead of building anything.
     Housing,
 }
+
+impl ProductionItem {
+    /// Trade Goods and Housing are never finished, so nothing can come after them.
+    pub fn is_endless(self) -> bool {
+        matches!(self, Self::TradeGoods | Self::Housing)
+    }
+}
+
+/// What a city builds after its current item ([`Production`]), in order. Only a city with such
+/// items has the component, and only while it works on one that can be finished. The list is
+/// set by [`World::set_build_queue`]; its rules are those of [`Economy::can_queue`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BuildQueue(pub Vec<ProductionItem>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Production {
@@ -51,6 +64,8 @@ pub enum ProductionError {
     AlreadySold,
     /// Settlers need a city of two citizens: one stays.
     TooSmall,
+    /// Something would come after Trade Goods or Housing in a build queue.
+    EndlessNotLast,
 }
 
 impl ProductionError {
@@ -67,8 +82,29 @@ impl ProductionError {
             Self::NotBuilt => "refuse_wizard.production_error_not_built",
             Self::AlreadySold => "refuse_wizard.production_error_already_sold",
             Self::TooSmall => "refuse_wizard.production_error_too_small",
+            Self::EndlessNotLast => "refuse_wizard.production_error_endless_not_last",
         }
     }
+}
+
+/// What a finished item leaves behind (`World::apply_production`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Finished {
+    pub item: ProductionItem,
+    /// Queued items that were dropped because the city can no longer build them.
+    pub dropped: Vec<ProductionItem>,
+}
+
+/// A reason that takes a queued item off a city's list for good. A city too small for
+/// Settlers is not one: it grows.
+fn is_lost(error: ProductionError) -> bool {
+    matches!(
+        error,
+        ProductionError::AlreadyBuilt
+            | ProductionError::MissingBuilding
+            | ProductionError::WrongRace
+            | ProductionError::NotCoastal
+    )
 }
 
 /// What a building brings when sold: a third of its cost, city walls half of that, at least 1
@@ -131,6 +167,17 @@ impl Economy<'_> {
         city: hecs::Entity,
         item: ProductionItem,
     ) -> Result<(), ProductionError> {
+        self.can_build_after(city, item, &[])
+    }
+
+    /// Whether the city could start `item` once it has finished the buildings among `earlier`
+    /// (the items before it in a build queue).
+    pub fn can_build_after(
+        &self,
+        city: hecs::Entity,
+        item: ProductionItem,
+        earlier: &[ProductionItem],
+    ) -> Result<(), ProductionError> {
         let rules = &self.content.rules;
         let race_id = self
             .ecs
@@ -138,11 +185,7 @@ impl Economy<'_> {
             .map(|r| r.0)
             .map_err(|_| ProductionError::NotACity)?;
         let race = rules.races.get(race_id);
-        let built = self
-            .ecs
-            .get::<&Buildings>(city)
-            .map(|b| b.0.clone())
-            .map_err(|_| ProductionError::NotACity)?;
+        let built = self.built_after(city, earlier)?;
         match item {
             ProductionItem::TradeGoods | ProductionItem::Housing => Ok(()),
             ProductionItem::Building(b) => {
@@ -184,6 +227,88 @@ impl Economy<'_> {
                 }
                 self.requirements_met(&built, &def.requires)
             }
+        }
+    }
+
+    /// The city's buildings and those among `earlier`.
+    fn built_after(
+        &self,
+        city: hecs::Entity,
+        earlier: &[ProductionItem],
+    ) -> Result<Vec<BuildingId>, ProductionError> {
+        let mut built = self
+            .ecs
+            .get::<&Buildings>(city)
+            .map(|b| b.0.clone())
+            .map_err(|_| ProductionError::NotACity)?;
+        built.extend(earlier.iter().filter_map(|i| match i {
+            ProductionItem::Building(b) => Some(*b),
+            _ => None,
+        }));
+        Ok(built)
+    }
+
+    /// The items queued after the current one.
+    pub fn city_queue(&self, city: hecs::Entity) -> Vec<ProductionItem> {
+        self.ecs
+            .get::<&BuildQueue>(city)
+            .map(|q| q.0.clone())
+            .unwrap_or_default()
+    }
+
+    /// Everything the city is to build, the current item first.
+    pub fn build_list(&self, city: hecs::Entity) -> Vec<ProductionItem> {
+        let mut list: Vec<_> = self.city_production(city).item.into_iter().collect();
+        list.extend(self.city_queue(city));
+        list
+    }
+
+    /// Whether the city may take `items` as its build list, the current item first. Each item
+    /// must be one the city could start after those before it (so a building is in the list
+    /// once), and nothing comes after Trade Goods or Housing. Settlers the list holds already
+    /// may stay in a city that has become too small for them.
+    pub fn can_queue(
+        &self,
+        city: hecs::Entity,
+        items: &[ProductionItem],
+    ) -> Result<(), ProductionError> {
+        if self.ecs.get::<&Buildings>(city).is_err() {
+            return Err(ProductionError::NotACity);
+        }
+        let held = self.build_list(city);
+        items
+            .iter()
+            .enumerate()
+            .try_for_each(|(i, &item)| self.fits_queue(city, &items[..i], item, &held))
+    }
+
+    /// `items` without those that cannot be where they are (`can_queue`), in order: what
+    /// needed a building that is gone from the list goes with it.
+    pub fn valid_queue(&self, city: hecs::Entity, items: &[ProductionItem]) -> Vec<ProductionItem> {
+        let held = self.build_list(city);
+        let mut kept = Vec::new();
+        for &item in items {
+            if self.fits_queue(city, &kept, item, &held).is_ok() {
+                kept.push(item);
+            }
+        }
+        kept
+    }
+
+    /// Whether `item` may follow `earlier` in the city's build list, which is `held` now.
+    fn fits_queue(
+        &self,
+        city: hecs::Entity,
+        earlier: &[ProductionItem],
+        item: ProductionItem,
+        held: &[ProductionItem],
+    ) -> Result<(), ProductionError> {
+        if earlier.iter().any(|e| e.is_endless()) {
+            return Err(ProductionError::EndlessNotLast);
+        }
+        match self.can_build_after(city, item, earlier) {
+            Err(ProductionError::TooSmall) if held.contains(&item) => Ok(()),
+            other => other,
         }
     }
 
@@ -465,8 +590,60 @@ impl World {
         let mut p = self.economy().city_production(city);
         p.item = Some(item);
         self.put(city, p);
+        // The queue stays, less a building that is now the current item; nothing waits behind
+        // Trade Goods or Housing.
+        let mut queue = self.economy().city_queue(city);
+        if item.is_endless() {
+            queue.clear();
+        } else if matches!(item, ProductionItem::Building(_)) {
+            queue.retain(|&q| q != item);
+        }
+        self.put_queue(city, queue);
         self.note_production_change(city);
         Ok(())
+    }
+
+    /// Give the city its build list: the first item is the one it works on, the rest follow in
+    /// order. The production gathered stays with the city. An empty list leaves it with nothing
+    /// to build.
+    pub fn set_build_queue(
+        &mut self,
+        city: hecs::Entity,
+        mut items: Vec<ProductionItem>,
+    ) -> Result<(), ProductionError> {
+        self.economy().can_queue(city, &items)?;
+        let mut p = self.economy().city_production(city);
+        p.item = (!items.is_empty()).then(|| items.remove(0));
+        self.put(city, p);
+        self.put_queue(city, items);
+        self.note_production_change(city);
+        Ok(())
+    }
+
+    fn put_queue(&mut self, city: hecs::Entity, queue: Vec<ProductionItem>) {
+        if queue.is_empty() {
+            self.strip::<BuildQueue>(city);
+        } else {
+            self.put(city, BuildQueue(queue));
+        }
+    }
+
+    /// Take the next item off the queue that the city can still build: that item, and those
+    /// before it that were dropped.
+    fn next_queued(&mut self, city: hecs::Entity) -> (Option<ProductionItem>, Vec<ProductionItem>) {
+        let mut queue = self.economy().city_queue(city).into_iter();
+        let mut dropped = Vec::new();
+        let mut next = None;
+        for item in queue.by_ref() {
+            if self.economy().can_build(city, item).is_err_and(is_lost) {
+                dropped.push(item);
+            } else {
+                next = Some(item);
+                break;
+            }
+        }
+        self.put_queue(city, queue.collect());
+        (next, dropped)
     }
 
     /// Pay to complete the current item at the next turn change.
@@ -506,25 +683,43 @@ impl World {
         city: hecs::Entity,
         building: BuildingId,
     ) -> Result<u32, ProductionError> {
+        self.sell_and_move_on(city, building)
+            .map(|(price, _)| price)
+    }
+
+    /// [`sell_building`](Self::sell_building), with the queued items that were dropped when the
+    /// sale ended what the city was building.
+    pub(crate) fn sell_and_move_on(
+        &mut self,
+        city: hecs::Entity,
+        building: BuildingId,
+    ) -> Result<(u32, Vec<ProductionItem>), ProductionError> {
         let (owner, cost) = self.economy().sell_plan(city, building)?;
         let ends_production = self.economy().production_needs(city, building);
         remove_building(&self.ecs, city, building)?;
         self.put(city, SoldBuilding(building));
+        let mut dropped = Vec::new();
         if ends_production {
+            // The next of the queue, else Housing.
+            let (next, lost) = self.next_queued(city);
+            dropped = lost;
             let mut p = self.economy().city_production(city);
-            p.item = Some(ProductionItem::Housing);
+            p.item = Some(next.unwrap_or(ProductionItem::Housing));
             self.put(city, p);
         }
         if let Some(t) = self.treasury_mut(owner) {
             t.gold += cost as i32;
         }
-        Ok(cost)
+        Ok((cost, dropped))
     }
 
-    /// The current item when the city can no longer build it (a building it needs is gone, or
-    /// the like): the city falls back to Trade Goods.
-    pub(crate) fn production_impossible(&mut self, city: hecs::Entity) -> Option<ProductionItem> {
-        let item = self.economy().city_production(city).item?;
+    /// When the city can no longer build its current item (a building it needs is gone, or the
+    /// like) it goes on to the next of its queue, else falls back to Trade Goods. What
+    /// happened, as events.
+    pub(crate) fn production_impossible(&mut self, city: hecs::Entity) -> Vec<Event> {
+        let Some(item) = self.economy().city_production(city).item else {
+            return Vec::new();
+        };
         let gone = matches!(
             self.economy().can_build(city, item),
             Err(ProductionError::MissingBuilding
@@ -532,17 +727,28 @@ impl World {
                 | ProductionError::NotCoastal)
         );
         if !gone {
-            return None;
+            return Vec::new();
         }
+        let (next, dropped) = self.next_queued(city);
         let mut p = self.economy().city_production(city);
-        p.item = Some(ProductionItem::TradeGoods);
+        p.item = Some(next.unwrap_or(ProductionItem::TradeGoods));
         self.put(city, p);
-        Some(item)
+        let first = match next {
+            Some(_) => Event::QueueDropped { city, item },
+            None => Event::ProductionImpossible { city, item },
+        };
+        std::iter::once(first)
+            .chain(
+                dropped
+                    .into_iter()
+                    .map(|item| Event::QueueDropped { city, item }),
+            )
+            .collect()
     }
 
-    /// Add this turn's production and complete the item if it is covered.
-    /// A unit that would be finished now but finds the square full (nine units): the unit waits
-    /// with its cost paid and the production of this turn is not added. Returns the unit.
+    /// A unit that would be finished now but cannot leave the city (it takes a citizen the city
+    /// does not have to spare) waits with its cost paid: once covered, nothing more is added to
+    /// it. Returns the unit.
     pub(crate) fn production_blocked(
         &mut self,
         city: hecs::Entity,
@@ -563,18 +769,24 @@ impl World {
         if !too_small {
             return None;
         }
-        self.put(city, p);
+        let paid = HalfInt::from_int(self.economy().item_cost(city, item) as i32);
+        if self.economy().city_production(city).progress < paid {
+            self.put(city, p);
+        }
         Some(item)
     }
 
-    /// Returns what was completed.
+    /// Add this turn's production and complete the item if it is covered: the city goes on to
+    /// the next item of its queue, else the auto-builder's choice, else nothing. With the
+    /// setting `keep_surplus_production` what was made above the cost stays for that item,
+    /// else it is lost. Returns what was completed.
     pub fn apply_production(
         &mut self,
         city: hecs::Entity,
         production: HalfInt,
         rng: &mut GameRng,
-    ) -> Option<ProductionItem> {
-        let (item, mut p, at, owner) = match self.economy().advance_production(city, production)? {
+    ) -> Option<Finished> {
+        let (item, p, at, owner) = match self.economy().advance_production(city, production)? {
             Advance::Waiting(p) => {
                 self.put(city, p);
                 return None;
@@ -587,20 +799,16 @@ impl World {
             } => (item, production, at, owner),
         };
         let cost = self.economy().item_cost(city, item);
+        let kept = if self.settings.rules.keep_surplus_production {
+            (p.progress - HalfInt::from_int(cost as i32)).max(HalfInt::ZERO)
+        } else {
+            HalfInt::ZERO
+        };
         match item {
             ProductionItem::Building(b) => {
                 if let Ok(mut buildings) = self.ecs.get::<&mut Buildings>(city) {
                     buildings.0.push(b);
                 }
-                self.autobuild_spent(city, item, cost);
-                // The building's upkeep is in the net gold the choice below reads.
-                self.note_production_change(city);
-                // Surplus production is lost. The city has nothing in hand until its owner
-                // chooses again, unless the auto-builder (a human's helper) picks the next item.
-                p = Production {
-                    item: self.autobuild_choice(city, owner, rng),
-                    progress: HalfInt::ZERO,
-                };
             }
             ProductionItem::Unit(u) => {
                 let (xp, weapons) =
@@ -617,18 +825,25 @@ impl World {
                 if weapons > 0 {
                     self.put(unit, crate::unit::WeaponQuality(weapons));
                 }
-                p.progress = HalfInt::ZERO;
-                self.autobuild_spent(city, item, cost);
-                // The unit's upkeep (and the citizen it cost) is in the net gold the choice
-                // below reads.
-                self.note_production_change(city);
-                // Likewise: nothing in hand, unless the auto-builder picks the next item.
-                p.item = self.autobuild_choice(city, owner, rng);
             }
-            ProductionItem::TradeGoods | ProductionItem::Housing => {}
+            ProductionItem::TradeGoods | ProductionItem::Housing => return None,
         }
-        self.put(city, p);
-        Some(item)
+        self.autobuild_spent(city, item, cost);
+        // The new building's upkeep, or the unit's (and the citizen it cost), is in the net
+        // gold the auto-builder's choice below reads.
+        self.note_production_change(city);
+        let (queued, dropped) = self.next_queued(city);
+        // The city has nothing in hand until its owner chooses again, unless the queue or the
+        // auto-builder (a human's helper) has the next item.
+        let next = queued.or_else(|| self.autobuild_choice(city, owner, rng));
+        self.put(
+            city,
+            Production {
+                item: next,
+                progress: kept,
+            },
+        );
+        Some(Finished { item, dropped })
     }
 
     /// Turning the Vizier on: cities with nothing to build (or housing) get a building now.
@@ -645,13 +860,9 @@ impl World {
                 continue;
             }
             if let Some(item) = self.autobuild_choice(city, player, rng) {
-                self.put(
-                    city,
-                    Production {
-                        item: Some(item),
-                        progress: HalfInt::ZERO,
-                    },
-                );
+                let mut p = self.economy().city_production(city);
+                p.item = Some(item);
+                self.put(city, p);
             }
         }
     }
