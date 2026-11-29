@@ -787,6 +787,13 @@ impl Ai {
         let _ = self.submit(game, command, events, Keep::All);
     }
 
+    /// Have the movement helper sail and park the bridge ships.
+    #[track_caller]
+    pub(crate) fn keep_bridges(&self, game: &mut Game, events: &mut Vec<Event>) {
+        let command = self.check_command(Check::Bridges);
+        let _ = self.submit(game, command, events, Keep::All);
+    }
+
     fn check_command(&self, check: Check) -> Command {
         Command::CheckTasks {
             player: self.player,
@@ -905,14 +912,14 @@ impl Ai {
             });
         let refused = self.refusal_in(&out);
         if let Some(command) = kept.filter(|_| !answered) {
-            // What a walk of the helper's own was refused is logged under that walk, below.
+            // What an order of the helper's own was refused is logged under that order, below.
             let own = out
                 .iter()
-                .rposition(|e| matches!(e, Event::WalkFailed { .. }))
+                .rposition(|e| matches!(e, Event::HelperOrderFailed { .. }))
                 .map_or(0, |last| last + 1);
             self.log_refusals(at, game, &command, target.as_ref(), &out[own..]);
         }
-        self.heed_helper_walks(at, game, &out);
+        self.heed_helper_orders(at, game, &out);
         for e in &out {
             if let Event::BoardingBlocked {
                 player,
@@ -992,13 +999,13 @@ impl Ai {
         }
     }
 
-    /// The walks the movement helper began and the game refused or stopped (`Event::WalkFailed`,
-    /// after the game's own events): each is logged, and sent again by `retry_blocked`, as the
-    /// order it stands for.
-    fn heed_helper_walks(&self, at: &std::panic::Location, game: &Game, out: &[Event]) {
+    /// The orders the movement helper gave and the game refused or stopped
+    /// (`Event::HelperOrderFailed`, after the game's own events): each is logged as the order it
+    /// is, and a walk stopped for lack of room is sent again by `retry_blocked`.
+    fn heed_helper_orders(&self, at: &std::panic::Location, game: &Game, out: &[Event]) {
         let mut start = 0;
         for (i, e) in out.iter().enumerate() {
-            let Event::WalkFailed { player, units, to } = e else {
+            let Event::HelperOrderFailed { player, order } = e else {
                 continue;
             };
             let its = &out[start..i];
@@ -1006,17 +1013,16 @@ impl Ai {
             if *player != self.player {
                 continue;
             }
-            let walk = Command::GoTo {
-                units: units.clone(),
-                to: *to,
+            let aim = match &**order {
+                Command::GoTo { units, to } => Some(Aim::Walk(units.clone(), *to)),
+                _ => None,
             };
             if self.record_refusals {
-                let aim = Aim::Walk(units.clone(), *to);
-                self.log_refusals(at, game, &format!("{walk:?}"), Some(&aim), its);
+                self.log_refusals(at, game, &format!("{order:?}"), aim.as_ref(), its);
             }
             let no_room = self.refusal_in(its).is_some_and(SendError::is_no_room);
-            if no_room && !self.retrying.get() {
-                self.blocked.borrow_mut().push(walk);
+            if aim.is_some() && no_room && !self.retrying.get() {
+                self.blocked.borrow_mut().push((**order).clone());
             }
         }
     }

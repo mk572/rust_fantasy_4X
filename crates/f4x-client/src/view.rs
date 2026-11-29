@@ -1574,7 +1574,7 @@ impl App {
             | Event::ShipStranded { player, .. }
             | Event::PassengerLeft { player, .. }
             | Event::BoardingBlocked { player, .. }
-            | Event::WalkFailed { player, .. }
+            | Event::HelperOrderFailed { player, .. }
             | Event::ItemMade { player, .. }
             | Event::ItemsAwarded { player, .. }
             | Event::HeroJoined { player, .. }

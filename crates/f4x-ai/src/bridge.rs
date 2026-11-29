@@ -3,8 +3,9 @@
 //! sea square needs no ferry: the units wait for the bridge and walk over it.
 //!
 //! A bridge ship holds the role `Role::Bridge` with its square as `to`; it is free of every
-//! other job (no pickup or voyage takes it), sails to its square once and stays there, and is
-//! released when nobody has asked for the bridge for `bridge_keep_turns` turns. The units that wait for
+//! other job (no pickup or voyage takes it), sails to its square once and stays there (the
+//! movement helper in core sails and parks it, `unit/bridge_walk.rs`), and is released here when
+//! nobody has asked for the bridge for `bridge_keep_turns` turns. The units that wait for
 //! it are tagged `Crossing::Bridge`: the pickup leaves them alone, and the tag is cleared the
 //! turn a walk leads to their target.
 //!
@@ -93,106 +94,34 @@ pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
     serve(ai, game, events);
 }
 
-/// A ship of the wizard as the post-keeping looks at it.
-struct Ship {
-    unit: hecs::Entity,
-    serial: Serial,
-    at: Option<Position>,
-    /// The square of its `Role::Bridge`, if it holds one.
-    post: Option<Position>,
-    /// Whether the game has it parked as a bridge.
-    parked: bool,
-    ordered: bool,
-}
-
-/// The bridge ships: sail to the square, park there, and go back to the fleet when nobody has
-/// asked for the bridge for a while; a ship that is a bridge for the game but holds no role of
-/// it (a role dropped, a saved game) is let off its post.
+/// The bridge ships: one that nobody has asked for in a while goes back to the fleet; the
+/// movement helper sails the others to their squares, parks them there and takes a ship that
+/// holds the role no more off its post (`Check::Bridges`).
 fn keep_posts(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
-    let me = ai.player;
     let turn = game.round();
-    let ships: Vec<Ship> = {
-        let view = PlayerView::new(game, me);
-        let tasks = view.tasks();
-        view.my_units()
+    let keep = game.levers().engineers.bridge_keep_turns;
+    let stale: Vec<Serial> = {
+        let tasks = ai.tasks(game);
+        tasks
+            .roles
+            .members(Role::Bridge)
             .into_iter()
-            .filter(|&u| is_ship(&view, u))
-            .map(|u| {
-                let s = view.serial_of(u);
-                Ship {
-                    unit: u,
-                    serial: s,
-                    at: view.unit_position(u),
-                    post: tasks.roles.target_of(s, Role::Bridge),
-                    parked: game.economy().is_bridge(u),
-                    ordered: view.unit_has_order(u),
-                }
+            .filter(|&s| tasks.roles.target_of(s, Role::Bridge).is_some())
+            .filter(|&s| {
+                let asked = tasks.roles.get(s).map_or(turn, |a| a.planned);
+                turn.saturating_sub(asked) > keep
             })
             .collect()
     };
-    for Ship {
-        unit: ship,
-        serial,
-        at,
-        post,
-        parked,
-        ordered,
-    } in ships
-    {
-        let held = ai.tasks(game).roles.is(serial, Role::Bridge);
-        if !held {
-            if parked {
-                ai.order(
-                    game,
-                    Command::SetBridge {
-                        unit: ship,
-                        on: false,
-                    },
-                    events,
-                );
-            }
-            continue;
-        }
-        let asked = ai.tasks(game).roles.get(serial).map_or(turn, |a| a.planned);
-        let Some(post) = post else {
-            ai.write(game).release_any(serial);
-            continue;
-        };
-        if turn.saturating_sub(asked) > game.levers().engineers.bridge_keep_turns {
-            ai.write(game).release_any(serial);
-            if parked {
-                ai.order(
-                    game,
-                    Command::SetBridge {
-                        unit: ship,
-                        on: false,
-                    },
-                    events,
-                );
-            }
-            continue;
-        }
-        if at == Some(post) {
-            if !parked {
-                ai.order(
-                    game,
-                    Command::SetBridge {
-                        unit: ship,
-                        on: true,
-                    },
-                    events,
-                );
-            }
-        } else if !ordered {
-            let _ = ai.send(
-                game,
-                Command::GoTo {
-                    units: vec![ship],
-                    to: post,
-                },
-                events,
-            );
-        }
+    for s in stale {
+        ai.write(game).release_any(s);
+    }
+    let parked = PlayerView::new(game, ai.player)
+        .my_units()
+        .into_iter()
+        .any(|u| game.economy().is_bridge(u));
+    if parked || ai.tasks(game).roles.any(Role::Bridge) {
+        ai.keep_bridges(game, events);
     }
 }
 

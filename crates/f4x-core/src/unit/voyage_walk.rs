@@ -18,7 +18,7 @@ use crate::unit::voyage::{
 };
 use crate::world::rng::GameRng;
 use crate::world::serial::Serial;
-use crate::world::{Command, Event, World};
+use crate::world::{Event, World};
 
 /// Why the helper took a booked unit off its ship's list, when it is not the world's doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -426,35 +426,6 @@ impl World {
         if idle && self.room_for_one(pickup.sea) {
             self.helper_walk(player, vec![ship], pickup.sea, round, rng, events);
         }
-    }
-
-    /// A walk of the helper's own; whether the game took it and the units could set out. One
-    /// that is refused, or taken and stopped on its first step, is told with its units and its
-    /// destination (`Event::WalkFailed`) after the game's own events.
-    fn helper_walk(
-        &mut self,
-        player: PlayerId,
-        units: Vec<hecs::Entity>,
-        to: Position,
-        round: u32,
-        rng: &mut GameRng,
-        events: &mut Vec<Event>,
-    ) -> bool {
-        let command = Command::GoTo {
-            units: units.clone(),
-            to,
-        };
-        let out = self.execute_command(command, round, rng);
-        let failed = out.iter().any(|e| match e {
-            Event::Rejected(_) => true,
-            Event::OrderFailed { player: p, .. } => *p == player,
-            _ => false,
-        });
-        events.extend(out);
-        if failed {
-            events.push(Event::WalkFailed { player, units, to });
-        }
-        !failed
     }
 
     /// Whether one more unit fits on the square (a tower is one square on both planes).

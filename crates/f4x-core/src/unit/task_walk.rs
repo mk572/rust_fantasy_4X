@@ -18,7 +18,7 @@ use crate::unit::task::{Change, Crossing, Role};
 use crate::unit::travel::Travel;
 use crate::world::rng::GameRng;
 use crate::world::serial::Serial;
-use crate::world::{Event, Rejection, World};
+use crate::world::{Command, Event, Rejection, World};
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{MovementType, Stat};
 
@@ -42,6 +42,9 @@ pub enum Check {
     /// Every voyage takes its next step: the ship sails to the boarding tile, the units go
     /// aboard, the ship sails on and they step ashore (`unit/voyage_walk.rs`).
     Voyages,
+    /// The bridge ships sail to their squares and park there; a ship parked without the role is
+    /// taken off its post (`unit/bridge_walk.rs`).
+    Bridges,
 }
 
 /// The tasks whose target is looked over, in this order.
@@ -152,6 +155,47 @@ impl World {
         }
     }
 
+    /// An order the helper gives on a player's behalf; whether the game took it and the units
+    /// could set out. One that is refused, or taken and stopped on its first step, is told as
+    /// `Event::HelperOrderFailed` after the game's own events.
+    pub(crate) fn helper_order(
+        &mut self,
+        player: PlayerId,
+        order: Command,
+        round: u32,
+        rng: &mut GameRng,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        let out = self.execute_command(order.clone(), round, rng);
+        let failed = out.iter().any(|e| match e {
+            Event::Rejected(_) => true,
+            Event::OrderFailed { player: p, .. } => *p == player,
+            _ => false,
+        });
+        events.extend(out);
+        if failed {
+            events.push(Event::HelperOrderFailed {
+                player,
+                order: Box::new(order),
+            });
+        }
+        !failed
+    }
+
+    /// [`World::helper_order`] for a walk to `to`.
+    pub(crate) fn helper_walk(
+        &mut self,
+        player: PlayerId,
+        units: Vec<hecs::Entity>,
+        to: Position,
+        round: u32,
+        rng: &mut GameRng,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        let walk = Command::GoTo { units, to };
+        self.helper_order(player, walk, round, rng, events)
+    }
+
     /// `Command::CheckTasks`.
     pub(crate) fn check_tasks(
         &mut self,
@@ -192,6 +236,7 @@ impl World {
             Check::Passengers => events = self.look_over_passengers(player, round),
             Check::Boarding => events = self.walk_to_boarding(player, round, rng),
             Check::Voyages => events = self.sail_voyages(player, round, rng),
+            Check::Bridges => events = self.keep_bridges(player, round, rng),
         }
         events
     }

@@ -121,8 +121,10 @@ handling reads is in core (`unit/voyage.rs`, task 830): the voyages, the choice 
 (`voyage::plan_group`: of the ships offered to it, with the search settings the caller gives) and the
 square where a ship drops its load. The movement helper looks the passengers over and walks them to
 their boarding tile and carries out the voyages (`unit/voyage_walk.rs`: `Check::Passengers`,
-`Check::Boarding`, `Check::Voyages`, "Orders" below). The computer player's jobs group the waiting
-units, choose the free ships and book the voyages (`f4x-ai`, `pickup.rs`).
+`Check::Boarding`, `Check::Voyages`, "Orders" below). It also sails and parks the bridge ships
+(`unit/bridge_walk.rs`: `Check::Bridges`). The computer player's jobs group the waiting units,
+choose the free ships and book the voyages (`f4x-ai`, `pickup.rs`), and choose which strait gets a
+bridge and how long it is kept (`bridge.rs`).
 
 **Where they board and land.** A boarding tile and a landing square hold no guarded site and nobody
 hostile in sight: a walk onto either moves nobody and is not refused. A tile with room for part of a
@@ -229,7 +231,7 @@ the units that lost their walk (section 5, step 2); after the jobs that move the
 escorts that fell behind. It chooses no target, calls no attack, and of a task changes nothing but
 to give it back or to tag it for a crossing (below).
 
-Three more checks are for the ships (task 830). `Check::Passengers`, at the start of the turn and again
+Four more checks are for the ships (task 830). `Check::Passengers`, at the start of the turn and again
 before the pickups, takes off a ship's list who cannot be carried, clears the sea tag of who needs no
 ship any more and releases a ship with nobody left to fetch. `Check::Boarding` walks the booked units
 to their boarding tile, the largest part of a stack that fits first; a walk a full square stops is
@@ -237,12 +239,14 @@ sent again by the computer player after its other jobs. `Check::Voyages` then ta
 step on: the ship sails to the sea square beside the boarding tile, the units step aboard, the ship
 sails to the drop and they step ashore; a ship that is full sails with what it has. Once they are
 ashore (or in a port) their crossing tag and booking are gone, a marcher is released and the ship is
-free. A walk of a voyage or of the boarding that the game refuses or stops is told as
-`Event::WalkFailed`, with its units and destination, after the game's own event.
+free. `Check::Bridges` sails each ship with the bridge role to its square and parks it there
+(`Command::SetBridge`), takes a parked ship without the role off its post and gives back a bridge
+role with no square. An order of the helper's for a voyage, the boarding or a bridge that the game
+refuses or stops is told as `Event::HelperOrderFailed`, with the order, after the game's own event.
 
-What the AI still orders itself: `Command::GoTo` for the bridge ships (`bridge.rs`) and the scout
-put ashore, for the walk onto an unguarded site
-(`assault.rs`) and for the monsters (`monster.rs`), road work with `Command::BuildRoad`, a plane
+What the AI still orders itself: `Command::GoTo` for a ship it has just chosen for a bridge
+(`bridge.rs`: a refusal makes it give the ship back) and for the scout put ashore, for the walk
+onto an unguarded site (`assault.rs`) and for the monsters (`monster.rs`), road work with `Command::BuildRoad`, a plane
 shift at the campaign's crossing, and
 `Command::ClearOrders` to end a walk it no longer wants. It gives no standing order of a player
 (`Command::GiveOrder`; the players' own orders move onto the helper with task 838). The core walks a

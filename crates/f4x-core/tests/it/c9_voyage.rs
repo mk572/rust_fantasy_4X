@@ -1,7 +1,7 @@
 //! Class 9, the ship handling: what it reads (`unit/voyage.rs`: the voyages recorded in the army
 //! ledger, the choice of the boarding tile and the square a ship drops its load on) and what the
 //! helper does with it (`unit/voyage_walk.rs`: the passengers looked over, walked aboard and
-//! carried over).
+//! carried over), and the ship bridges it keeps (`unit/bridge_walk.rs`).
 
 use crate::support::{around, worlds};
 use f4x_core::map::terrain::TerrainClass;
@@ -512,11 +512,120 @@ fn a_walk_of_a_voyage_the_game_refuses_is_told_with_its_units_and_destination() 
         assert!(
             events.iter().any(|e| matches!(
                 e,
-                Event::WalkFailed { units, to, .. } if *units == case.units && *to == case.sea
+                Event::HelperOrderFailed { order, .. }
+                    if **order == Command::GoTo { units: case.units.clone(), to: case.sea }
             )),
             "{name}: {events:?}"
         );
         tried += 1;
     }
     assert!(tried > 0, "no world had land over the sea");
+}
+
+/// The ship of the case holds a bridge role for `post`.
+fn post_at(w: &mut Table, case: &Coast, post: Option<Position>) -> Serial {
+    let serial = w.units().serial_of(case.ship);
+    let role = Role::Bridge;
+    change(
+        w,
+        case.player,
+        Change::Claim {
+            serial,
+            role,
+            to: post,
+        },
+    );
+    serial
+}
+
+#[test]
+fn a_ship_with_a_bridge_role_is_parked_on_its_square_and_taken_off_when_the_role_is_gone() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let serial = post_at(&mut w, &case, Some(case.sea));
+        check(&mut w, case.player, Check::Bridges);
+        assert!(w.economy().is_bridge(case.ship), "{name}");
+        // Another look changes nothing.
+        assert_eq!(
+            check(&mut w, case.player, Check::Bridges),
+            Vec::new(),
+            "{name}"
+        );
+        assert!(w.economy().is_bridge(case.ship), "{name}");
+        change(&mut w, case.player, Change::ReleaseAny { serial });
+        check(&mut w, case.player, Check::Bridges);
+        assert!(!w.economy().is_bridge(case.ship), "{name}");
+        // A bridge role with no square is given back.
+        let serial = post_at(&mut w, &case, None);
+        check(&mut w, case.player, Check::Bridges);
+        assert!(
+            !w.player_tasks(case.player).roles.is(serial, Role::Bridge),
+            "{name}"
+        );
+        assert!(!w.economy().is_bridge(case.ship), "{name}");
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast to try");
+}
+
+/// The squares of open sea two steps from `from`.
+fn seas_two_off(view: &PlayerView, from: Position) -> Vec<Position> {
+    (-2i32..=2)
+        .flat_map(|dy| (-2i32..=2).map(move |dx| (dx, dy)))
+        .filter_map(|(dx, dy)| view.shift(from, dx, dy))
+        .filter(|&p| view.distance(from, p) == Some(2))
+        .filter(|&p| view.terrain_class(p) == Some(TerrainClass::Ocean))
+        .collect()
+}
+
+#[test]
+fn a_bridge_ship_away_from_its_square_sails_there_and_a_square_it_cannot_reach_is_told() {
+    let mut sailed = 0;
+    let mut refused = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        // A square on land with no city: no ship sails there.
+        let serial = post_at(&mut w, &case, Some(case.land));
+        if w.economy().city_at(case.land).is_none() {
+            let events = check(&mut w, case.player, Check::Bridges);
+            assert!(
+                events.iter().any(|e| matches!(
+                    e,
+                    Event::HelperOrderFailed { order, .. }
+                    if **order == Command::GoTo { units: vec![case.ship], to: case.land }
+                )),
+                "{name}: {events:?}"
+            );
+            refused += 1;
+        }
+        change(&mut w, case.player, Change::ReleaseAny { serial });
+        // A square of open sea two steps off that the ship can reach.
+        let post = {
+            let view = PlayerView::new(&w, case.player);
+            seas_two_off(&view, case.sea)
+                .into_iter()
+                .find(|&p| w.find_path(&[case.ship], p).is_some())
+        };
+        let Some(post) = post else {
+            continue;
+        };
+        post_at(&mut w, &case, Some(post));
+        for turn in 2..10 {
+            check(&mut w, case.player, Check::Bridges);
+            if w.economy().is_bridge(case.ship) {
+                break;
+            }
+            pass_turn(&mut w, case.player, turn);
+        }
+        assert_eq!(w.units().unit_position(case.ship), Some(post), "{name}");
+        assert!(w.economy().is_bridge(case.ship), "{name}");
+        sailed += 1;
+    }
+    assert!(sailed > 0, "no world had open sea to sail to");
+    assert!(refused > 0, "no world had a square out of reach");
 }
