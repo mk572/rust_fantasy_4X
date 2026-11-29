@@ -127,18 +127,23 @@ pub(crate) fn put_circle(wizard: &mut WizardMut, pos: Position, keep: bool) {
     wizard.put(Some(SummonAt(circles)));
 }
 
-/// Move the fortress (and a summoning circle with it) to the city at `pos`; with `keep` the circles the
-/// wizard has stay.
+/// Move the fortress to the city at `pos`. A summoning circle that stood in the old fortress city
+/// goes with it (with `keep` it is added and the circles the wizard has stay); one placed elsewhere
+/// stays where it is.
 pub(crate) fn move_fortress_to(
     wizard: &mut WizardMut,
     pos: Position,
     keep: bool,
 ) -> Result<(), FortressError> {
-    if wizard.view().fortress().is_none() {
+    let view = wizard.view();
+    let Some(old) = view.fortress() else {
         return Err(FortressError::WrongState);
-    }
+    };
+    let with_circle = view.summon_circles().contains(&old);
     wizard.put(Some(Fortress(pos)));
-    put_circle(wizard, pos, keep);
+    if with_circle {
+        put_circle(wizard, pos, keep);
+    }
     Ok(())
 }
 
@@ -316,7 +321,8 @@ impl World {
         ])
     }
 
-    /// Move the fortress (and the summoning circle with it) to another of the wizard's cities.
+    /// Move the fortress to another of the wizard's cities, whose race (if it has one) becomes the
+    /// capital race. A summoning circle in the old fortress city moves too.
     pub fn move_fortress(
         &mut self,
         player: PlayerId,
@@ -324,9 +330,13 @@ impl World {
     ) -> Result<Vec<Event>, FortressError> {
         let pos = self.economy().own_city_pos(player, city)?;
         let keep = self.settings.rules.multiple_summoning_circles;
+        let race = self.economy().city_race(city);
         match self.wizard_mut(player) {
             Some(mut w) => move_fortress_to(&mut w, pos, keep)?,
             None => return Err(FortressError::WrongState),
+        }
+        if race.is_some() {
+            self.wizard_set(player, CapitalRace(race));
         }
         Ok(vec![Event::FortressMoved { player, pos }])
     }

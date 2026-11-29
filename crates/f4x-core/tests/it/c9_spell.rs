@@ -18,7 +18,7 @@ use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::effects::{Effect, EffectRule, Trigger};
-use f4x_def::rules::{CastContext, ModOp, SpellTarget, Stat, UnitId};
+use f4x_def::rules::{CastContext, ModOp, RaceId, SpellTarget, Stat, UnitId};
 
 /// What a target is, for the table of what each spell takes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -204,16 +204,10 @@ fn refusal(events: &[Event]) -> Option<Rejection> {
     })
 }
 
-/// A wizard with two cities, the circle in the first, and a summoning spell they know.
-pub(crate) fn two_cities(w: &mut Table) -> (PlayerId, hecs::Entity, hecs::Entity, SpellId) {
-    let p = w
-        .player_ids()
-        .into_iter()
-        .find(|&p| !w.is_neutral_player(p) && w.wizard(p).is_some())
-        .expect("a wizard");
-    // A second city, a few squares from the first.
+/// Found a city of `race` for the wizard a few squares from their first one.
+fn found_near(w: &mut Table, p: PlayerId, race: Option<RaceId>) -> hecs::Entity {
     let home = w.economy().cities_of(p)[0].1;
-    'found: for dx in -6i32..=6 {
+    for dx in -6i32..=6 {
         for dy in -6i32..=6 {
             let (x, y) = (home.x as i32 + dx, home.y as i32 + dy);
             if x < 0 || y < 0 {
@@ -227,15 +221,27 @@ pub(crate) fn two_cities(w: &mut Table) -> (PlayerId, hecs::Entity, hecs::Entity
             let events = w.apply(Command::FoundCity {
                 owner: p,
                 pos,
-                name: "Second".to_owned(),
-                race: None,
+                name: format!("Town {dx} {dy}"),
+                race,
                 population: 3,
             });
             if refusal(&events).is_none() {
-                break 'found;
+                return w.economy().city_at(pos).expect("the new city");
             }
         }
     }
+    panic!("no city could be founded");
+}
+
+/// A wizard with two cities, the circle in the first, and a summoning spell they know.
+pub(crate) fn two_cities(w: &mut Table) -> (PlayerId, hecs::Entity, hecs::Entity, SpellId) {
+    let p = w
+        .player_ids()
+        .into_iter()
+        .find(|&p| !w.is_neutral_player(p) && w.wizard(p).is_some())
+        .expect("a wizard");
+    // A second city, a few squares from the first.
+    found_near(w, p, None);
     let cities = w.economy().cities_of(p);
     assert!(cities.len() >= 2, "no second city could be founded");
     let spell = w
@@ -293,6 +299,43 @@ fn a_second_summoning_circle_replaces_the_first_unless_the_setting_keeps_both() 
             .expect("restores");
         assert_eq!(circles(&again, p), circles(&w, p));
     }
+}
+
+#[test]
+fn a_moved_fortress_takes_the_citys_race_and_leaves_a_circle_that_stood_elsewhere() {
+    let (_, mut w) = worlds().remove(0);
+    let (p, first, second, _) = two_cities(&mut w);
+    let capital = w.wizard(p).expect("a wizard").capital_race();
+    let other = w
+        .content()
+        .rules
+        .races
+        .iter()
+        .map(|(id, _)| id)
+        .find(|&r| Some(r) != capital)
+        .expect("another race");
+    let third = found_near(&mut w, p, Some(other));
+    let (b, c) = (pos_of(&w, p, second), pos_of(&w, p, third));
+
+    // The circle stands in the second city, the fortress in the first.
+    w.move_summoning_circle(p, second).expect("moved");
+    w.move_fortress(p, third).expect("moved");
+    assert_eq!(w.wizard(p).expect("a wizard").capital_race(), Some(other));
+    assert_eq!(circles(&w, p), [b]);
+
+    // A city with no race leaves the capital race as it was.
+    w.move_fortress(p, second).expect("moved");
+    assert_eq!(w.wizard(p).expect("a wizard").capital_race(), Some(other));
+    // Now the circle stands with the fortress and goes with it.
+    w.move_fortress(p, third).expect("moved");
+    assert_eq!(circles(&w, p), [c]);
+    let first_race = w.economy().city_race(first);
+    w.move_fortress(p, first).expect("moved");
+    assert_eq!(
+        w.wizard(p).expect("a wizard").capital_race(),
+        first_race.or(Some(other))
+    );
+    assert_eq!(circles(&w, p), [pos_of(&w, p, first)]);
 }
 
 #[test]

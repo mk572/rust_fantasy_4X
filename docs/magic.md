@@ -230,8 +230,9 @@ cities) and, while banished, `Banishment`; a defeated one has no fortress and th
 - **Power:** the fortress city adds one mana per book to the power base (five more on Myrror).
 - **Summoning:** summoned creatures appear at the circle, and a summoning spell then needs no
   target. Without a circle (tests, odd setups) they appear where aimed.
-- **Move Fortress** moves the fortress and the circle to another own city; **Summoning Circle**
-  moves only the circle. Both are instant city-targeted spells that run engine hooks
+- **Move Fortress** moves the fortress to another own city, whose race becomes the capital race
+  (and so decides the racial unrest everywhere); the circle goes with it only when it stood in the
+  old fortress city. **Summoning Circle** moves only the circle. Both are instant city-targeted spells that run engine hooks
   (`move_fortress`, `move_summoning_circle`); the importer maps the original spells to them.
 - **Capture:** `World::capture_city(city, winner)` (for the combat layer to call) changes the
   owner. Taking the fortress city **banishes** the wizard: fortress and circle are gone, the
