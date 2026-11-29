@@ -389,6 +389,22 @@ menu. `--save FILE` and `--load FILE` do the same from the
 command line. Before each turn end the client puts more citizens on farms if the army would
 otherwise go hungry, so the starting troops do not starve unnoticed.
 
+### City borders
+
+The map shows the border of each city's land (`city_border.rs`; the original has none): the squares the
+city works (`economy::area_offsets`), neutral cities included. The switch "City Borders" on the Settings
+screen (`client_settings.ron`: `city_borders`, default on) turns it off.
+
+- **Line:** dashes of two pixels with a gap of one, one pixel of the 320 by 200 picture wide at every zoom, in the owner's banner colour,
+  just inside the owner's land, so two lands that touch show both colours side by side.
+- **One owner:** its cities' squares are one piece of land, with no line between its cities.
+- **Two owners on one square:** the square is cut through its middle and the two borders touch there:
+  straight when the cities lie more than twice as far apart along one axis as along the other, else
+  diagonally. Where land overlaps more deeply (cities closer than the usual least distance), the cut still
+  runs half way between the cities.
+- **Fog:** a border shows on every explored square, whether or not its city has been explored.
+- **Cache:** each plane's lines are made again only when its cities or their owners change.
+
 ## 10. Adding to the flow
 
 - **A player action:** a `Command` variant, handled in `World::apply`, with its check as a

@@ -34,14 +34,15 @@ const ROWS: &[(Pref, f32, f32)] = &[
     (Pref::EndOfTurnWait, 31.0, 174.0),
     (Pref::StrategicCombatOnly, 192.0, 52.0),
     (Pref::AutoUnitInformation, 192.0, 63.0),
-    (Pref::EnemyMoves, 192.0, 101.0),
-    (Pref::EnemySpells, 192.0, 112.0),
-    (Pref::SpellAnimations, 192.0, 123.0),
-    (Pref::ExpandingHelp, 192.0, 134.0),
-    (Pref::LeftClickMoves, 192.0, 145.0),
-    (Pref::DimBehindBoxes, 192.0, 156.0),
-    (Pref::EdgeScrolling, 192.0, 165.0),
-    (Pref::OpenFinishedCities, 192.0, 174.0),
+    (Pref::EnemyMoves, 192.0, 88.0),
+    (Pref::EnemySpells, 192.0, 97.0),
+    (Pref::SpellAnimations, 192.0, 106.0),
+    (Pref::ExpandingHelp, 192.0, 115.0),
+    (Pref::LeftClickMoves, 192.0, 124.0),
+    (Pref::DimBehindBoxes, 192.0, 133.0),
+    (Pref::EdgeScrolling, 192.0, 142.0),
+    (Pref::OpenFinishedCities, 192.0, 151.0),
+    (Pref::CityBorders, 192.0, 160.0),
 ];
 
 pub(crate) fn help_topic(pref: Pref) -> u16 {
@@ -67,16 +68,17 @@ pub(crate) fn help_topic(pref: Pref) -> u16 {
         Pref::DimBehindBoxes => 809,
         Pref::EdgeScrolling => 810,
         Pref::OpenFinishedCities => 811,
+        Pref::CityBorders => 812,
     }
 }
 
 /// The switch whose row holds the point (320x200 coordinates), and the row's rectangle.
 pub(crate) fn row_at(x: f32, y: f32) -> Option<(Pref, (f32, f32, f32, f32))> {
     ROWS.iter()
-        .find(|&&(_, left, top)| {
-            x >= left && x < left + ROW_WIDTH && y >= top && y < top + ROW_HEIGHT
+        .find(|&&(pref, left, top)| {
+            x >= left && x < left + row_width(pref) && y >= top && y < top + ROW_HEIGHT
         })
-        .map(|&(pref, left, top)| (pref, (left, top, ROW_WIDTH, ROW_HEIGHT)))
+        .map(|&(pref, left, top)| (pref, (left, top, row_width(pref), ROW_HEIGHT)))
 }
 
 /// The group headings: text and place.
@@ -84,26 +86,54 @@ const HEADINGS: &[(&str, f32, f32)] = &[
     ("settings.sound", 31.0, 42.0),
     ("settings.messages", 31.0, 92.0),
     ("settings.combat", 192.0, 42.0),
-    ("settings.display", 192.0, 92.0),
+    ("settings.display", 192.0, 79.0),
 ];
 
-/// The volume sliders: label x, bar x and width, and the row's top.
-const SLIDERS: &[(&str, f32, f32, f32)] = &[
-    ("settings.music_volume", 100.0, 126.0, 40.0),
-    ("settings.effects_volume", 172.0, 209.0, 46.0),
-];
-const SLIDER_Y: f32 = 187.0;
+/// The volume sliders, each beside the switch it belongs to: that switch, in the order music,
+/// effects.
+const SLIDERS: [Pref; 2] = [Pref::BackgroundMusic, Pref::SoundEffects];
+/// Where the bar of a slider starts and how wide it is.
+const SLIDER_X: f32 = 130.0;
+const SLIDER_W: f32 = 50.0;
+/// How far a press may miss the end of a bar and still set the volume.
+const SLIDER_SLACK: f32 = 2.0;
+
+/// The area of the slider beside `pref` that takes presses (320x200 coordinates), if it has one.
+fn slider_area(pref: Pref) -> Option<(f32, f32, f32, f32)> {
+    let &(_, _, y) = ROWS
+        .iter()
+        .find(|r| r.0 == pref && SLIDERS.contains(&pref))?;
+    Some((
+        SLIDER_X - SLIDER_SLACK,
+        y,
+        SLIDER_W + 2.0 * SLIDER_SLACK,
+        ROW_HEIGHT,
+    ))
+}
 
 /// OK's click area: left, top, right, bottom.
 const OK_AREA: (f32, f32, f32, f32) = (265.0, 175.0, 306.0, 189.0);
+/// The Default Game Settings button: left, top and width.
+const DEFAULT_GAME_AT: (f32, f32, f32) = (97.0, 186.0, 114.0);
 /// The row's click width, from the box's left edge.
 const ROW_WIDTH: f32 = 144.0;
 const ROW_HEIGHT: f32 = 9.0;
 
+/// The width of a switch's click area: up to its slider, when it has one.
+fn row_width(pref: Pref) -> f32 {
+    ROWS.iter()
+        .find(|r| r.0 == pref)
+        .zip(slider_area(pref))
+        .map_or(ROW_WIDTH, |(row, slider)| slider.0 - row.1)
+}
+
 /// The switch whose row the left button went down on this frame.
 fn clicked_switch(lay: &Layout, input: &Input) -> Option<Pref> {
     ROWS.iter()
-        .find(|&&(_, x, y)| ui::hit(lay.rect((x, y, ROW_WIDTH, ROW_HEIGHT)), true, input).clicked())
+        .find(|&&(pref, x, y)| {
+            let area = (x, y, row_width(pref), ROW_HEIGHT);
+            ui::hit(lay.rect(area), true, input).clicked()
+        })
         .map(|&(pref, _, _)| pref)
 }
 
@@ -191,9 +221,10 @@ impl Page for SettingsPage {
             ok_hit.held(),
             1.0,
         );
-        app.volume_sliders(&lay, view, mouse, input);
+        app.volume_sliders(&lay, mouse, input);
         let defaults_label = app.text("settings.default_game");
-        if app.red_button_sized(&lay, &defaults_label, 148.0, 166.0, 114.0, input) {
+        let (x, y, w) = DEFAULT_GAME_AT;
+        if app.red_button_sized(&lay, &defaults_label, x, y, w, input) {
             app.save_preferences();
             app.open_default_game();
             return;
@@ -231,19 +262,18 @@ impl App {
         );
     }
 
-    /// The two volume sliders in the bottom row: a press or a drag on a bar sets that volume.
-    fn volume_sliders(&mut self, lay: &Layout, view: (f32, f32, f32), mouse: Vec2, input: &Input) {
-        for (i, &(key, label_x, bar_x, bar_w)) in SLIDERS.iter().enumerate() {
-            let label = self.text(key);
-            self.draw_styled(view, &Style::sh_set(2, 2), &label, label_x, SLIDER_Y + 1.0);
-            let bar = lay.rect((bar_x, SLIDER_Y + 2.0, bar_w, 5.0));
-            let hit = lay.rect((bar_x - 2.0, SLIDER_Y - 1.0, bar_w + 4.0, 11.0));
-            let volume = if i == 0 {
-                &mut self.prefs.music_volume
-            } else {
-                &mut self.prefs.effects_volume
+    /// The two volume sliders beside their switches: a press or a drag on a bar sets that volume.
+    fn volume_sliders(&mut self, lay: &Layout, mouse: Vec2, input: &Input) {
+        for pref in SLIDERS {
+            let Some(area) = slider_area(pref) else {
+                continue;
             };
-            if ui::hit(hit, true, input).held() {
+            let bar = lay.rect((SLIDER_X, area.1 + 2.0, SLIDER_W, 5.0));
+            let volume = match pref {
+                Pref::BackgroundMusic => &mut self.prefs.music_volume,
+                _ => &mut self.prefs.effects_volume,
+            };
+            if ui::hit(lay.rect(area), true, input).held() {
                 *volume = volume_at(mouse.x, bar.x, bar.w);
             }
             let fraction = f32::from(*volume) / 100.0;
@@ -297,7 +327,7 @@ mod tests {
             assert!(help.topic(help_topic(pref)).is_some(), "{pref:?}");
             assert_eq!(row_at(x + 5.0, y + 4.0).map(|r| r.0), Some(pref));
         }
-        assert_eq!(row_at(300.0, 100.0), None);
+        assert_eq!(row_at(180.0, 100.0), None);
     }
 
     #[test]
@@ -313,7 +343,7 @@ mod tests {
     #[test]
     fn a_click_beside_the_rows_or_a_right_click_flips_nothing() {
         let lay = Layout::new();
-        let off = lay.rect((300.0, 100.0, 0.0, 0.0));
+        let off = lay.rect((180.0, 100.0, 0.0, 0.0));
         assert_eq!(
             clicked_switch(&lay, &Input::click(MouseButton::Left, off.x, off.y)),
             None
@@ -329,11 +359,38 @@ mod tests {
     fn the_rows_do_not_overlap() {
         for (i, a) in ROWS.iter().enumerate() {
             for b in &ROWS[i + 1..] {
-                let apart = a.1 + ROW_WIDTH <= b.1
-                    || b.1 + ROW_WIDTH <= a.1
+                let apart = a.1 + row_width(a.0) <= b.1
+                    || b.1 + row_width(b.0) <= a.1
                     || a.2 + ROW_HEIGHT <= b.2
                     || b.2 + ROW_HEIGHT <= a.2;
                 assert!(apart, "{:?} and {:?}", a.0, b.0);
+            }
+        }
+    }
+
+    /// The button is in the bottom row, under every switch and left of OK.
+    #[test]
+    fn the_default_game_button_covers_no_row_and_not_ok() {
+        let (left, top, width) = DEFAULT_GAME_AT;
+        for &(pref, _, y) in ROWS {
+            assert!(y + ROW_HEIGHT <= top, "{pref:?}");
+        }
+        assert!(left + width <= OK_AREA.0);
+    }
+
+    #[test]
+    fn each_slider_sits_beside_its_switch_clear_of_every_click_area() {
+        for pref in SLIDERS {
+            let (left, top, width, height) = slider_area(pref).expect("a slider");
+            let row = ROWS.iter().find(|r| r.0 == pref).expect("a row");
+            assert_eq!((top, height), (row.2, ROW_HEIGHT), "{pref:?}");
+            assert!(row.1 < left, "{pref:?}");
+            for &(other, x, y) in ROWS {
+                let apart = x + row_width(other) <= left
+                    || left + width <= x
+                    || y + ROW_HEIGHT <= top
+                    || top + height <= y;
+                assert!(apart, "{pref:?} and {other:?}");
             }
         }
     }

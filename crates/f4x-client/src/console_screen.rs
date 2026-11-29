@@ -48,6 +48,10 @@ impl App {
             self.screen = self.console.back;
         } else {
             self.console.back = self.screen;
+            // A game loaded since the console was last open may not allow its cheat mode.
+            if let Some(line) = self.console.console.sync(&self.game) {
+                self.console.lines.push(line);
+            }
             self.open_page(Screen::Console, ConsolePage);
         }
     }

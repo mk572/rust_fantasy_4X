@@ -6,7 +6,5 @@
     "settings.display": "Display",
     "settings.game": "Game...",
     "settings.default_game": "Default Game Settings",
-    "settings.music_volume": "Music",
-    "settings.effects_volume": "Effects",
     "settings.save_failed": "Could not save the settings: {why}",
 }

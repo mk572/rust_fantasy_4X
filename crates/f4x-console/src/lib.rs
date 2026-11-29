@@ -166,6 +166,8 @@ pub struct CommandDef {
 pub struct Session {
     /// The player the console plays for.
     pub player: PlayerId,
+    /// The player the console was made for: `player` unless the cheat `as` changed it.
+    pub home: PlayerId,
     pub mode: Mode,
     pub access: Access,
     /// Set by `quit`: the front end should close.
@@ -213,6 +215,7 @@ impl Console {
         Self {
             session: Session {
                 player,
+                home: player,
                 mode: if access == Access::ReadOnly {
                     Mode::ReadOnly
                 } else {
@@ -258,6 +261,12 @@ impl Console {
         }
     }
 
+    /// Fit the console to `game`, which a front end may have replaced since the last line: see
+    /// [`Session::sync`].
+    pub fn sync(&mut self, game: &Game) -> Option<String> {
+        self.session.sync(game)
+    }
+
     /// Run one line against `game`.
     pub fn execute(&mut self, game: &mut Game, line: &str) -> Reply {
         let result = self.run(game, line);
@@ -289,16 +298,21 @@ impl Console {
         };
         let def =
             find(&name.to_lowercase()).ok_or_else(|| fail(ConsoleError::Unknown(name.clone())))?;
-        self.permitted(def.kind).map_err(fail)?;
+        // The front end may have replaced the game: leave the cheat mode before judging the line.
+        let left = Vec::from_iter(self.session.sync(game));
+        self.permitted(def.kind)
+            .map_err(|e| (left.clone(), Vec::new(), e))?;
         let mut ctx = Ctx {
             game,
             session: &mut self.session,
-            out: Vec::new(),
+            out: left,
             events: Vec::new(),
             bypassed: false,
         };
         let result = (def.run)(&mut ctx, &Args { words: rest });
         let (mut out, mut events, bypassed) = (ctx.out, ctx.events, ctx.bypassed);
+        // So may the command itself (`load`, `new`, `replay`).
+        out.extend(self.session.sync(game));
         // A command that changed the world by hand may have decided the game.
         for event in game.check_end() {
             out.push(describe::event(game, &event));
@@ -319,6 +333,27 @@ impl Console {
         }
     }
 }
+
+impl Session {
+    /// A game made without console cheats (`GameSettings::console_cheats`) takes the console out
+    /// of the override mode and back to its own player. The line that says why, if the console was
+    /// changed.
+    fn sync(&mut self, game: &Game) -> Option<String> {
+        if game.settings().console_cheats
+            || (self.mode != Mode::Override && self.player == self.home)
+        {
+            return None;
+        }
+        if self.mode == Mode::Override {
+            self.mode = Mode::Legal;
+        }
+        self.player = self.home;
+        Some(format!("mode {}: {NO_CHEATS}", self.mode.name()))
+    }
+}
+
+/// Why a game refuses the override mode.
+pub(crate) const NO_CHEATS: &str = "this game was made with console cheats off";
 
 impl Ctx<'_> {
     pub fn say(&mut self, line: impl Into<String>) {

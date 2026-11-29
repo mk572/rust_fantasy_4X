@@ -149,6 +149,8 @@ pub struct App {
     pub(crate) diplomats: f4x_ai::Diplomats,
     /// Budget and income, made again only when the game changed (`frame_cache.rs`).
     pub(crate) cache: crate::frame_cache::FrameCache,
+    /// The borders of the cities' land, kept until a plane's cities change.
+    borders: crate::city_border::BorderCache,
     /// The turn change is under way: the rivals take their turns one after another and the
     /// human may be defending against one (this holds what happened so far).
     pub(crate) turn_events: Option<Vec<Event>>,
@@ -392,6 +394,7 @@ impl App {
             ais: Vec::new(),
             diplomats: f4x_ai::Diplomats::new(),
             cache: Default::default(),
+            borders: Default::default(),
             turn_events: None,
             autosave: std::path::PathBuf::from(AUTOSAVE),
             master_state: f4x_master::State {
@@ -2786,6 +2789,9 @@ impl App {
                 }
             }
         }
+        if self.prefs.get(crate::preferences::Pref::CityBorders) {
+            self.draw_city_borders(&screen_of, t);
+        }
         for (entity, city, pos) in &cities {
             if pos.plane != self.plane
                 || !self.game.is_explored(
@@ -2809,6 +2815,51 @@ impl App {
         self.draw_units(&screen_of, &visible, width, t);
         gl.flush();
         gl.quad_gl.scissor(None);
+    }
+
+    /// The cities of `plane`, each with its owner.
+    pub(crate) fn cities_with_owners(&self, plane: Plane) -> Vec<(Position, PlayerId)> {
+        let economy = self.game.economy();
+        economy
+            .cities()
+            .into_iter()
+            .filter(|(_, _, at)| at.plane == plane)
+            .filter_map(|(city, _, at)| Some((at, economy.city_owner(city)?)))
+            .collect()
+    }
+
+    /// The borders of the cities' land (`city_border`), on the explored squares, whether or not
+    /// the city itself has been explored.
+    fn draw_city_borders(&mut self, screen_of: &dyn Fn(u32, u32) -> Vec2, t: Vec2) {
+        let Some(map) = self.game.map() else {
+            return;
+        };
+        let (width, height) = (map.width(), map.height());
+        let cities = self.cities_with_owners(self.plane);
+        let edges = self.borders.get(self.plane, width, height, cities);
+        // One pixel of the 320 by 200 picture.
+        let pixel = crate::frame::Layout::new().scale;
+        let r = self.map_rect();
+        for edge in edges.iter() {
+            let (x, y) = edge.square;
+            let at = screen_of(x, y);
+            let off_map =
+                at.x + t.x < r.x || at.x > r.x + r.w || at.y + t.y < r.y || at.y > r.y + r.h;
+            let square = Position {
+                plane: self.plane,
+                x,
+                y,
+            };
+            if off_map || !self.game.is_explored(HUMAN, square) {
+                continue;
+            }
+            let color = self.banner_color(edge.owner.0);
+            // The dashes are placed from the map's top left corner.
+            let origin = at - vec2(x as f32, y as f32) * t;
+            for dot in crate::city_border::dashes(edge, t, pixel) {
+                draw_rectangle(origin.x + dot.x, origin.y + dot.y, pixel, pixel, color);
+            }
+        }
     }
 
     /// One icon per occupied tile (the selected stack's first unit, else the first unit).

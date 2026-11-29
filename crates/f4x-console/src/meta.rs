@@ -30,7 +30,7 @@ pub const TABLE: &[CommandDef] = &[
         name: "mode",
         kind: Kind::Query,
         usage: "mode [readonly|legal|override]",
-        help: "Show or set the mode. In readonly mode only queries run; legal allows normal play; override also allows cheats, and switching it on is written to the game's override log.",
+        help: "Show or set the mode. In readonly mode only queries run; legal allows normal play; override also allows cheats, and switching it on is written to the game's override log. A game made with console cheats off refuses it.",
         run: mode,
     },
     CommandDef {
@@ -169,6 +169,13 @@ fn mode(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
             wanted.name()
         )));
     }
+    if wanted == Mode::Override && !ctx.game.settings().console_cheats {
+        return Err(ConsoleError::NotAllowed(format!(
+            "{} mode is off: {}",
+            wanted.name(),
+            crate::NO_CHEATS
+        )));
+    }
     if wanted == Mode::Override && ctx.session.mode != Mode::Override {
         let entry = format!("turn {}: mode override", ctx.game.round());
         ctx.game.world_mut().record_override(&entry);
@@ -247,6 +254,11 @@ fn settings(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
     } else {
         ctx.say("random events off");
     }
+    let cheats = ctx.game.settings().console_cheats;
+    ctx.say(format!(
+        "console cheats {}",
+        if cheats { "on" } else { "off" }
+    ));
     Ok(())
 }
 

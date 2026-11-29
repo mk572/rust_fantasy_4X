@@ -1,5 +1,5 @@
 //! Off: a right click moves; Play Intro; Dim Behind Boxes; Edge Scrolling; Open Finished Cities).
-//! Twenty-one switches that change how the game is shown or asked about, not its rules. They live
+//! Twenty-two switches that change how the game is shown or asked about, not its rules. They live
 //! outside the saves, in `settings/preferences.txt`, one `name=0|1` line each, so every game shares
 //! them.
 
@@ -29,6 +29,7 @@ pub(crate) enum Pref {
     DimBehindBoxes,
     EdgeScrolling,
     OpenFinishedCities,
+    CityBorders,
 }
 
 pub(crate) const PREFS: &[Pref] = &[
@@ -53,6 +54,7 @@ pub(crate) const PREFS: &[Pref] = &[
     Pref::DimBehindBoxes,
     Pref::EdgeScrolling,
     Pref::OpenFinishedCities,
+    Pref::CityBorders,
 ];
 
 impl Pref {
@@ -80,6 +82,7 @@ impl Pref {
             Pref::DimBehindBoxes => "dim_behind_boxes",
             Pref::EdgeScrolling => "edge_scrolling",
             Pref::OpenFinishedCities => "open_finished_cities",
+            Pref::CityBorders => "city_borders",
         }
     }
 
@@ -107,6 +110,7 @@ impl Pref {
             Pref::DimBehindBoxes => "preferences.dim_behind_boxes",
             Pref::EdgeScrolling => "preferences.edge_scrolling",
             Pref::OpenFinishedCities => "preferences.open_finished_cities",
+            Pref::CityBorders => "preferences.city_borders",
         }
     }
 

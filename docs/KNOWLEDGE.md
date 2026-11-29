@@ -220,6 +220,9 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   `ContentCheck::Ignore` and check that the targets stay, then replace only the `content:` fingerprint
   in them and the checksum of the first line (FNV-1a of the rest, `world/save.rs`).
 
+- **A client screenshot run with `--turns N` overwrites the player's `saves/autosave.ron`** (the game
+  autosaves at every round, also from a source checkout). Copy the file aside first, or end the turns
+  in `f4x-tools console` in a scratch folder and `--load` that save, which writes nothing.
 - **A client screenshot is the same every time only with `--seed N`.** Two runs of `--city` without it differ in
   about a million pixels; with `--seed 5` they are equal. So a change in how pictures are read (task 471, the sprite
   packs) is checked by shooting a dozen screens (`--city`, `--armies`, `--unit-list`, `--magic`...) from the loose

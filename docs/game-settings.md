@@ -112,6 +112,7 @@ Draft of the fields (names are proposals; ranges are enforced by `GameSettings::
 | wizards | `starting_gold` | `Split`, 0..=2000 | 75 / 150 | `Player::new` (`gold: 100`) |
 | wizards | `starting_mana` | `Split`, 0..=2000 | 0 / 0 | `Player::new` (`mana: 0`) |
 | starting_units | `settler`, `magic_spirit`, `trireme` | bool each | off | built (tasks 581 to 583): `f4x-newgame/src/setup.rs::start_player`, `launch_start_ship` (4.2) |
+| – | `console_cheats` | bool | on (every level and rule set) | built (task 825), a field of `GameSettings` itself: **no difficulty level and no rule set changes it** and it never makes a level "custom". Custom screen row `custom.console_cheats`; the console's `settings` shows it. Off: `mode override` is refused with the reason, and a console already in that mode leaves it when it gets such a game (`f4x-console` `Session::sync`: `docs/console.md`, "Override commands"). It closes the console's cheat mode only: the client's screenshot flags (`--offer`, `--event`, `--battle-field`) still change a game |
 | ai | `randomise_wizards` and the AI wizard rules | see 4.8 | original | `f4x-newgame/src/setup.rs` |
 | ai | `growth_percent` | 100..=800 | 150 | not built (original table) |
 | ai | `outpost_growth_percent` | 100..=800 | 150 | not built |

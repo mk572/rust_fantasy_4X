@@ -121,6 +121,12 @@ They run only in the override mode: a console with `Access::Full` (the client's)
 A cheat is not a player's command (`docs/turn-structure.md` 10.4): a replay does not record it, and it
 adds nothing to the undo history.
 
+**A game can be made without it** (the setting `console_cheats` off, chosen on the Custom screen and saved
+with the game): `mode override` is refused and the reply says why. A console that is in override mode when it
+gets such a game (`load`, `new`, `replay`, or the front end loading one) goes back to `mode legal` and to its
+own player (the cheat `as` is undone), and says why: with the reply to the line, or when the client's console
+is next opened.
+
 | What | Command |
 |---|---|
 | Gold, mana, fame | `give <gold\|mana\|fame> <amount> [player]` |

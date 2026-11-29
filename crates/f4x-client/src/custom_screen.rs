@@ -793,6 +793,11 @@ pub(crate) fn rows() -> Vec<Row> {
             |s| s.rules.galley_capacity.into(),
             |s, v| s.rules.galley_capacity = v as u8,
         ),
+        flag(
+            "custom.console_cheats",
+            |s| s.console_cheats.into(),
+            |s, v| s.console_cheats = v != 0,
+        ),
         Heading("custom.h_events"),
         flag(
             "custom.random_events",
@@ -1550,6 +1555,30 @@ mod tests {
         };
         let merged = on_level(&base, GameSettings::for_difficulty(def, 4), def);
         assert_eq!(merged.starting_units, chosen);
+    }
+
+    /// Console cheats are a choice of their own too, under both values.
+    #[test]
+    fn rule_sets_and_levels_leave_the_console_cheats_alone() {
+        let def = crate::test_app::shipped::settings();
+        for chosen in [false, true] {
+            let mut p = page(def);
+            p.work.console_cheats = chosen;
+            assert!(p.work.is_level(def), "{chosen}");
+            for preset in Preset::ALL {
+                p.choose(preset, Some(5), def);
+                assert_eq!(p.work.console_cheats, chosen, "{preset:?}");
+            }
+            let base = f4x_def::settings::DefaultGame {
+                preset: Preset::V131,
+                settings: GameSettings {
+                    console_cheats: chosen,
+                    ..GameSettings::for_difficulty(def, 2)
+                },
+            };
+            let merged = on_level(&base, GameSettings::for_difficulty(def, 4), def);
+            assert_eq!(merged.console_cheats, chosen);
+        }
     }
 
     #[test]

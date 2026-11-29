@@ -54,6 +54,91 @@ fn override_commands_need_the_override_mode() {
     assert!(c.execute(&mut w, "history").text().contains("give gold"));
 }
 
+fn remove_save(c: &Console, name: &str) {
+    std::fs::remove_file(c.session.saves_dir.join(format!("{name}.ron"))).expect("the save");
+}
+
+/// A game with the setting `console_cheats` as given.
+fn game_with_cheats(allowed: bool) -> Game {
+    let mut spec = NewGame {
+        seed: 7,
+        ..NewGame::default()
+    };
+    spec.settings.console_cheats = allowed;
+    new_game(content(), &spec).expect("the shipped content starts a game")
+}
+
+#[test]
+fn the_setting_console_cheats_decides_whether_the_override_mode_can_be_switched_on() {
+    for allowed in [false, true] {
+        let (mut w, mut c) = (game_with_cheats(allowed), console());
+        let on = c.execute(&mut w, "mode override");
+        assert_eq!(on.ok, allowed, "{on:?}");
+        assert_eq!(c.session.mode == Mode::Override, allowed);
+        assert_eq!(w.cheated(), allowed, "a refusal marks nothing");
+        assert_eq!(c.execute(&mut w, "give gold 1").ok, allowed);
+        if !allowed {
+            assert!(matches!(err(&on), ConsoleError::NotAllowed(_)), "{on:?}");
+            assert!(on.text().contains("console cheats off"), "{}", on.text());
+        }
+        let shown = c.execute(&mut w, "settings").text();
+        let word = if allowed { "on" } else { "off" };
+        assert!(shown.contains(&format!("console cheats {word}")), "{shown}");
+        // It is saved with the game.
+        let restored = w
+            .snapshot()
+            .restore(w.content().clone())
+            .expect("the snapshot restores");
+        assert_eq!(restored.settings().console_cheats, allowed);
+        if !allowed {
+            let mut again = console();
+            let name = "cheats_off";
+            assert!(again.execute(&mut w, &format!("save {name}")).ok);
+            let loaded = again.execute(&mut w, &format!("load {name}"));
+            assert!(loaded.ok, "{loaded:?}");
+            assert!(!again.execute(&mut w, "mode override").ok);
+            remove_save(&again, name);
+        }
+    }
+}
+
+#[test]
+fn a_console_in_the_cheat_mode_leaves_it_when_the_game_it_gets_does_not_allow_it() {
+    let name = "cheats_off_switch";
+    let (mut off, mut saver) = (game_with_cheats(false), console());
+    assert!(saver.execute(&mut off, &format!("save {name}")).ok);
+
+    // The console's own `load` brings the game.
+    let (mut w, mut c) = (game_with_cheats(true), console());
+    assert!(c.execute(&mut w, "mode override").ok);
+    assert!(c.execute(&mut w, "as 1").ok);
+    let loaded = c.execute(&mut w, &format!("load {name}"));
+    assert!(loaded.ok, "{loaded:?}");
+    assert!(
+        loaded.text().contains("console cheats off"),
+        "{}",
+        loaded.text()
+    );
+    assert_eq!(c.session.mode, Mode::Legal);
+    assert_eq!(c.session.player, HUMAN);
+    assert!(!w.cheated());
+    remove_save(&c, name);
+
+    // The front end brings it: the next line is judged by the new game.
+    let (mut w, mut c) = (game_with_cheats(true), console());
+    assert!(c.execute(&mut w, "mode override").ok);
+    let gold = off.player(HUMAN).expect("a player").treasury().gold;
+    let refused = c.execute(&mut off, "give gold 500");
+    assert!(!refused.ok, "{refused:?}");
+    assert!(
+        refused.text().contains("console cheats off"),
+        "{}",
+        refused.text()
+    );
+    assert_eq!(off.player(HUMAN).expect("a player").treasury().gold, gold);
+    assert!(!off.cheated());
+}
+
 #[test]
 fn a_game_that_entered_the_cheat_mode_is_marked_for_good_and_stays_so_in_a_save() {
     let (mut w, mut c) = (game(), console());

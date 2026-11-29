@@ -962,6 +962,14 @@ pub struct GameSettings {
     pub scoring: ScoreSettings,
     #[serde(default)]
     pub starting_units: StartingUnits,
+    /// Whether the console's cheat mode (`mode override`, `docs/console.md`) can be switched on in
+    /// this game. A choice of its own: no difficulty level and no rule set changes it.
+    #[serde(default = "fb_console_cheats")]
+    pub console_cheats: bool,
+}
+
+fn fb_console_cheats() -> bool {
+    fallback("console_cheats", |g| g.console_cheats)
 }
 
 /// Where the player's default game settings are kept.
@@ -1049,8 +1057,8 @@ impl RuleSet {
     ];
 
     /// `work` with this rule set's rules: the difficulty level's figures for everything but the
-    /// basic choices (the map, the opponents) and the starting units, which stay. `Custom`
-    /// changes nothing.
+    /// basic choices (the map, the opponents), the starting units and the console cheats, which
+    /// stay. `Custom` changes nothing.
     pub fn applied(self, work: GameSettings, def: &SettingsDef) -> GameSettings {
         let level = GameSettings::for_difficulty(def, work.basic.difficulty);
         let base = GameSettings {
@@ -1059,6 +1067,7 @@ impl RuleSet {
                 ..work.basic
             },
             starting_units: work.starting_units,
+            console_cheats: work.console_cheats,
             ..level
         };
         // The patch's changes, as far as they are defined (task 530, from IW018 on still to
@@ -1464,6 +1473,7 @@ impl GameSettings {
             events: level.events,
             scoring: level.scoring,
             starting_units: StartingUnits::default(),
+            console_cheats: true,
         }
     }
 
