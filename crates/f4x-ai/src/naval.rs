@@ -6,6 +6,7 @@ use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::diplomacy::{DiplomacyCommand, Treaty};
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
+pub(crate) use f4x_core::unit::voyage::landing;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event};
 use f4x_def::rules::{BuildingId, Rules};
@@ -115,53 +116,6 @@ fn my_ships(view: &PlayerView) -> Vec<hecs::Entity> {
         .collect();
     view.sort_by_serial(&mut ships);
     ships
-}
-
-/// A landing for `city`: the land square nearest to it (by steps over land) that touches the sea,
-/// and a sea square beside that. The troops walk the rest of the way. `None` if no coast is
-/// known on its land mass.
-pub(crate) fn landing(view: &PlayerView, city: Position) -> Option<(Position, Position)> {
-    use f4x_core::map::terrain::TerrainClass;
-    use std::collections::{HashSet, VecDeque};
-    let mut seen: HashSet<Position> = HashSet::new();
-    let mut queue: VecDeque<Position> = VecDeque::new();
-    seen.insert(city);
-    queue.push_back(city);
-    while let Some(here) = queue.pop_front() {
-        if seen.len() > 900 {
-            break;
-        }
-        for dy in -1i32..=1 {
-            for dx in -1i32..=1 {
-                let Some(next) = view.shift(here, dx, dy) else {
-                    continue;
-                };
-                if !seen.insert(next) {
-                    continue;
-                }
-                if matches!(view.terrain_class(next), Some(TerrainClass::Ocean) | None) {
-                    continue;
-                }
-                queue.push_back(next);
-                if view.hostile_at(next).is_some() || view.has_lair(next) || view.in_node(next) {
-                    continue;
-                }
-                for sy in -1i32..=1 {
-                    for sx in -1i32..=1 {
-                        let Some(sea) = view.shift(next, sx, sy) else {
-                            continue;
-                        };
-                        if view.terrain_class(sea) == Some(TerrainClass::Ocean)
-                            && view.hostile_at(sea).is_none()
-                        {
-                            return Some((next, sea));
-                        }
-                    }
-                }
-            }
-        }
-    }
-    None
 }
 
 /// Whether the plan's target is a tower, not a city.

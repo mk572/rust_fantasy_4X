@@ -25,6 +25,7 @@ pub mod task_walk;
 pub mod transport;
 pub mod travel;
 pub mod undead;
+pub mod voyage;
 
 use crate::rules::damage_type::DamageTypes;
 use crate::rules::unit_flag::{UnitFlag, UnitFlags};

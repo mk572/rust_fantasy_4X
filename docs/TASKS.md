@@ -929,6 +929,12 @@ Decided for stage 2 (the user, 28 November 2026):
 - Wounded units get a task of their own, `Rest`, with the choice made: go to a healer (the unit is named, and the walk follows it), to a city, out of the enemy's range, or stay. With an enemy near they go to a healer or a city only when that is farther from the enemy, else out of range; with none near, healer first, then city, then stay. The task ends when the unit has mended.
 - An enemy is near within 3 squares, both for resting units and for the settlers and spirits that walk without an escort (both are settings of `ai_strategy.ron`).
 
+Decided for stage 3 (the user, 29 November 2026):
+- Core gets the ship handling, moved as it is: reading the voyages, checking the passengers, walking them to the boarding square, the steps of a voyage, and the bridge ship's sailing and parking. Any player can send these commands.
+- Core also chooses the boarding square: from the units, the destination, the ships offered (it picks one of them) and the search settings. The computer player still decides who travels together and which ships are free.
+- The computer player keeps the grouping, the calling off of a scouting ship, the taking over of a ship that already carries waiting units, the landing plans, ports, ship building and war, which strait gets a bridge and for how long, and the sea scout's landing party.
+- For the human player this stage builds the core commands only; the rest is task 838.
+
 Built in stages with a stop after each: (1, built) the task records move into the ledger, through commands, so that replays hold, older saves load, and the unused copy goes; (2, built) the helper checks the targets and walks, through towers and gates too; (3) the ships.
 
 Docs: `docs/ecs-structure.md`, `docs/ai-design.md`, `docs/ai-unit-registry.md`, `docs/turn-structure.md`. *Needs:* nothing.
@@ -946,7 +952,11 @@ Docs: `docs/ecs-structure.md`, `docs/ai-design.md`, `docs/ai-unit-registry.md`, 
 - Check whether anything in it is still wanted for modding support (task 788; compare `docs/archive/crate-layout-plan-c copy.md`). What is wanted goes into task 788 as text. Then tag the branch, so that its commits are kept, and delete it.
 *Needs:* nothing.
 
-**838. Players' unit orders on the movement helper.** Asked for by the user, 27 November 2026, as a task of its own, to be left alone until then. The players' orders (`unit/order.rs`, walked at the end of the owner's turn) and the computer player's tasks (task 830) are then carried out by separate code. Move the players' orders onto the helper of task 830, so that there is one implementation. The Order button of the client and what an order may do stay (`docs/game-flow.md` 3.2); where the two behave differently (when units walk, what ends an order) is decided with the user first. *Needs:* 830.
+**838. Players' unit orders on the movement helper.** Asked for by the user, 27 November 2026, as a task of its own, to be left alone until then. The players' orders (`unit/order.rs`, walked at the end of the owner's turn) and the computer player's tasks (task 830) are then carried out by separate code. Move the players' orders onto the helper of task 830, so that there is one implementation. The Order button of the client and what an order may do stay (`docs/game-flow.md` 3.2); where the two behave differently (when units walk, what ends an order, when a human player's voyage advances) is decided with the user first. For the ships (the user, 29 November 2026):
+- Before the helper gives a human player's ship the transport role, the client asks in a confirmation box (Cancel left, the confirming button right). Choosing a voyage and recording it are therefore separate steps.
+- A ship on automatic transport is shown with a T on the map, like the marks of other automatic commands. Today `B`, `G` and `P` are drawn on the unit pictures of the side panel only (`unit_window.rs`); the map has no letters.
+
+*Needs:* 830.
 
 **840. Special events in monster-held cities.** Asked for by the user, 27 November 2026. A city the monster player holds does something by the monsters that hold it, for example: zombies make more zombies; dragons amass a pile of gold. Which monsters do what, how often, and what becomes of the result (such as the gold when the city is taken back) is decided with the user first. The events and their numbers are content; their messages are text keys. *Needs:* 829.
 

@@ -30,6 +30,7 @@ mod c9_task_walk;
 mod c9_threat;
 mod c9_turn;
 mod c9_unit;
+mod c9_voyage;
 mod c9_wizard;
 mod c9_world;
 mod support;

@@ -54,7 +54,7 @@ A group is the set of units that share a `party` id (`new_party`, `group`, `memb
 - a **pickup** (task 647): the ship holds `TransportSpace` (or `TransportReady` when the units fill it) with
   `to` = the sea square, then `Transporting` with the drop square beside the destination; the units it
   came for keep their own roles, tagged `Crossing::Sea`, with `with` = the ship and `boarding` = the
-  shore tile where they board (`pickup::voyages`);
+  shore tile where they board (`voyage::voyages`);
 - a **sea scout's party**: each of the party holds `SeaParty` with `with` = the ship that carries it
   (`scout::board`);
 - an **escort**: the escort holds `Escort` with `with` = the unit it guards (`escort_of`); when the
@@ -116,7 +116,11 @@ Every voyage is a pickup, whoever its units are: a landing party (`March` agains
 city), a reinforcement, a settler for a site over the sea. `Registry::plan_ship` sets the role from the count; the
 campaign has no ferry code of its own any more, and `Role::Voyage` and `Role::Colonize` are gone.
 
-`Pickup` in the code is a read-back of the registry (`pickup::voyages`), not a store.
+`Pickup` in the code is a read-back of the registry (`voyage::voyages`), not a store. What the ship
+handling reads is in core (`unit/voyage.rs`, task 830): the voyages, the choice of the boarding tile
+(`voyage::plan_group`: of the ships offered to it, with the search settings the caller gives) and the
+square where a ship drops its load. The computer player's jobs still carry the voyages out
+(`f4x-ai`, `pickup.rs`).
 
 **Where they board and land.** A boarding tile and a landing square hold no guarded site and nobody
 hostile in sight: a walk onto either moves nobody and is not refused. A tile with room for part of a

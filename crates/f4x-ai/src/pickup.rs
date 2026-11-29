@@ -18,79 +18,24 @@
 //! sails. [`voyages`] reads them back.
 
 use crate::lever::Levered;
-use crate::roles::{Crossing, Registry, Role};
+use crate::roles::{Crossing, Role};
 use crate::view::is_ship;
 use crate::Ai;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
+use f4x_core::unit::voyage::Pickup;
+use f4x_core::unit::voyage::{
+    self, any_at, behind_full_squares, can_walk_onto, drop_for, is_aboard, needs_the_sea,
+    places_at, plan_group, shore_of, tied_to, Plan,
+};
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event, World};
 use f4x_master::Game;
 
-/// A ship on its way to fetch units waiting at `tile`, as the registry gives it back.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Pickup {
-    pub ship: Serial,
-    /// The shore tile where the units board.
-    pub tile: Position,
-    /// The sea square the ship is sent to: beside the tile while it fetches, then beside the
-    /// destination.
-    pub sea: Position,
-    /// Where the units want to go.
-    pub dest: Position,
-    /// The units it came for.
-    pub group: Vec<Serial>,
-}
-
 /// The ships on their way to fetch units, with the units each came for.
 pub fn voyages(ai: &Ai, world: &World) -> Vec<Pickup> {
-    let tasks = ai.tasks(world);
-    let roles = &tasks.roles;
-    let mut ships = roles.members(Role::TransportSpace);
-    ships.extend(roles.members(Role::TransportReady));
-    ships.extend(roles.members(Role::Transporting));
-    ships.sort();
-    ships
-        .into_iter()
-        .filter_map(|ship| {
-            let sea = roles.get(ship).and_then(|a| a.to)?;
-            let group = tied_to(roles, ship);
-            let first = *group.first()?;
-            Some(Pickup {
-                ship,
-                tile: roles.boarding_of(first)?,
-                sea,
-                dest: roles.destination_of(
-                    group
-                        .iter()
-                        .copied()
-                        .find(|&s| roles.is(s, Role::Settle))
-                        .unwrap_or(first),
-                )?,
-                group,
-            })
-        })
-        .collect()
-}
-
-/// The units a ship comes for, in serial order.
-fn tied_to(roles: &Registry, ship: Serial) -> Vec<Serial> {
-    roles
-        .tied_with(ship)
-        .into_iter()
-        .filter(|&s| roles.boarding_of(s).is_some())
-        .collect()
-}
-
-/// The turns the unit takes to get to `to` (0 when it is there), by the game's own path.
-fn turns(view: &PlayerView, unit: hecs::Entity, to: Position) -> Option<u32> {
-    if view.unit_position(unit) == Some(to) {
-        return Some(0);
-    }
-    let steps = view.path(&[unit], to)?.len() as u32;
-    let moves = view.unit_stat(unit, f4x_def::rules::Stat::Moves).max(1) as u32;
-    Some(steps.div_ceil(moves))
+    voyage::voyages(&ai.tasks(world).roles)
 }
 
 /// Whether units bound for `b` may share a ship with units bound for `a`: the squares lie on one
@@ -127,176 +72,6 @@ fn same_landmass(view: &PlayerView, a: Position, b: Position) -> bool {
         }
     }
     false
-}
-
-/// The square and the eight around it.
-fn around<'a>(view: &'a PlayerView, at: Position) -> impl Iterator<Item = Position> + 'a {
-    (-1i32..=1)
-        .flat_map(|dy| (-1i32..=1).map(move |dx| (dx, dy)))
-        .filter_map(move |(dx, dy)| view.shift(at, dx, dy))
-}
-
-/// The sea squares beside `land` that nobody hostile holds.
-fn seas_beside<'a>(view: &'a PlayerView, land: Position) -> impl Iterator<Item = Position> + 'a {
-    around(view, land).filter(|&sea| {
-        view.terrain_class(sea) == Some(TerrainClass::Ocean) && view.hostile_at(sea).is_none()
-    })
-}
-
-/// The first of [`seas_beside`].
-fn sea_beside(view: &PlayerView, land: Position) -> Option<Position> {
-    seas_beside(view, land).next()
-}
-
-/// A land square walkers can step onto: no guarded site and nobody hostile. A walk onto either
-/// moves nobody, and the order ends without a refusal.
-fn can_walk_onto(view: &PlayerView, p: Position) -> bool {
-    view.terrain_class(p)
-        .is_some_and(|t| t != TerrainClass::Ocean)
-        && !view.has_lair(p)
-        && view.hostile_at(p).is_none()
-}
-
-/// Where units aboard a ship at `sea` step ashore: the square beside it nearest to `dest`.
-fn shore_of(view: &PlayerView, sea: Position, dest: Position) -> Option<Position> {
-    around(view, sea)
-        .filter(|&p| can_walk_onto(view, p))
-        .min_by_key(|&p| (view.distance(p, dest).unwrap_or(u32::MAX), p.y, p.x))
-}
-
-/// Where a ship drops units bound for `dest`: the city itself when it is a port the ship can
-/// sail into, else a sea square beside it.
-fn drop_for(view: &PlayerView, ship: hecs::Entity, dest: Position) -> Option<Position> {
-    if view.city_at(dest).is_some()
-        && (view.unit_position(ship) == Some(dest) || view.can_reach(&[ship], dest))
-    {
-        return Some(dest);
-    }
-    // A destination inland (a tower, a far city) is reached from the nearest coast: the units
-    // walk the rest.
-    let sea = seas_beside(view, dest)
-        .find(|&sea| shore_of(view, sea, dest).is_some())
-        .or_else(|| crate::naval::landing(view, dest).map(|(_, sea)| sea))?;
-    (view.unit_position(ship) == Some(sea) || view.can_reach(&[ship], sea)).then_some(sea)
-}
-
-/// What a boarding plan costs: the later of the last unit and the ship, the walking turns in all,
-/// the sail to the destination, and the tile's place for a stable order.
-type PlanCost = (u32, u32, u32, u8, u32, u32);
-
-/// A boarding plan for a group: the tile, the sea square beside it, the ship and the units that
-/// go aboard.
-#[derive(Debug, Clone)]
-struct Plan {
-    tile: Position,
-    sea: Position,
-    ship: hecs::Entity,
-    units: Vec<hecs::Entity>,
-}
-
-/// The coastal tiles near the units that a ship could lie beside, the best few by the squares the
-/// units must cover to get there.
-fn candidates(view: &PlayerView, units: &[hecs::Entity]) -> Vec<Position> {
-    let mut found: Vec<Position> = Vec::new();
-    for &u in units {
-        let Some(at) = view.unit_position(u) else {
-            continue;
-        };
-        let range = view.levers().transport.shore_range;
-        for dy in -range..=range {
-            for dx in -range..=range {
-                let Some(p) = view.shift(at, dx, dy) else {
-                    continue;
-                };
-                if found.contains(&p) || !can_walk_onto(view, p) || sea_beside(view, p).is_none() {
-                    continue;
-                }
-                found.push(p);
-            }
-        }
-    }
-    let spread = |p: &Position| -> u32 {
-        units
-            .iter()
-            .filter_map(|&u| view.unit_position(u))
-            .map(|q| view.distance(q, *p).unwrap_or(1000))
-            .sum()
-    };
-    found.sort_by_key(|p| (spread(p), p.y, p.x));
-    found.truncate(view.levers().transport.candidates);
-    found
-}
-
-/// The best boarding plan for the units bound for `dest`, with the ships free to take them (each
-/// with its room): the tile and ship where the last unit or the ship arrives soonest, then the
-/// fewest walking turns in all, then the shortest sail to the destination.
-fn plan_group(
-    view: &PlayerView,
-    units: &[hecs::Entity],
-    lead: &[hecs::Entity],
-    dest: Position,
-    ships: &[(hecs::Entity, usize)],
-) -> Option<Plan> {
-    let mut best: Option<(PlanCost, Plan)> = None;
-    for tile in candidates(view, units) {
-        let Some(sea) = sea_beside(view, tile) else {
-            continue;
-        };
-        let mut walks: Vec<(u32, hecs::Entity)> = units
-            .iter()
-            .filter_map(|&u| Some((turns(view, u, tile)?, u)))
-            .collect();
-        // The lead group's units come first, whatever they walk: they are why the ship sails.
-        walks.sort_by_key(|&(t, u)| (!lead.contains(&u), t, view.serial_of(u)));
-        let Some(fastest) = walks.iter().map(|&(t, _)| t).min() else {
-            continue;
-        };
-        for &(ship, room) in ships {
-            if view
-                .unit_position(ship)
-                .is_none_or(|p| p.plane != tile.plane)
-            {
-                continue;
-            }
-            let (Some(arrive), Some(drop)) = (turns(view, ship, sea), drop_for(view, ship, dest))
-            else {
-                continue;
-            };
-            let chosen: Vec<(u32, hecs::Entity)> = walks
-                .iter()
-                .copied()
-                .filter(|&(t, _)| t <= fastest + view.levers().transport.straggler_turns)
-                .take(room.max(1))
-                .collect();
-            let last = chosen.iter().map(|&(t, _)| t).max().unwrap_or(0);
-            let total: u32 = chosen.iter().map(|&(t, _)| t).sum();
-            // The longer the group waits for the slowest unit or the ship, the worse; a plan that
-            // takes more units is better than one that leaves them for another ship.
-            let key = (
-                last.max(arrive),
-                total,
-                view.distance(sea, drop).unwrap_or(u32::MAX),
-                tile.plane as u8,
-                tile.y,
-                tile.x,
-            );
-            let better = best.as_ref().is_none_or(|(k, p)| {
-                chosen.len() > p.units.len() || (chosen.len() == p.units.len() && key < *k)
-            });
-            if better {
-                best = Some((
-                    key,
-                    Plan {
-                        tile,
-                        sea,
-                        ship,
-                        units: chosen.into_iter().map(|(_, u)| u).collect(),
-                    },
-                ));
-            }
-        }
-    }
-    best.map(|(_, plan)| plan)
 }
 
 /// One turn of the waiting units and the ships that fetch them.
@@ -348,14 +123,6 @@ fn call_off_a_scout_ship(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) 
     let serial = PlayerView::new(game, me).serial_of(ship);
     ai.write(game).release(serial, Role::Scout);
     ai.order(game, Command::ClearOrders { units: vec![ship] }, events);
-}
-
-/// Whether a walker at its square needs a ship to reach `to`: no way on land, the sea cuts it off.
-/// A way blocked by full squares only, another plane or a hostile square is no sea.
-fn needs_the_sea(world: &World, unit: hecs::Entity, to: Position) -> bool {
-    use f4x_core::unit::pathing::failure::NoPath;
-    world.find_path(&[unit], to).is_none()
-        && matches!(world.why_no_path(&[unit], to), NoPath::CutOff { .. })
 }
 
 /// The sweep of the ship ties in the unit registry, at the start of the turn (before any job has
@@ -482,30 +249,6 @@ pub(crate) fn tidy_unit_registry(ai: &mut Ai, game: &mut Game) {
     }
 }
 
-/// The places of a boarding tile still to give: the limit of a square less the units on it and
-/// the passengers walking to it under an order.
-fn places_at(roles: &Registry, view: &PlayerView, world: &World, tile: Position) -> usize {
-    let walking = view
-        .my_units()
-        .into_iter()
-        .filter(|&u| {
-            view.unit_has_order(u)
-                && view.unit_position(u) != Some(tile)
-                && roles.boarding_of(view.serial_of(u)) == Some(tile)
-        })
-        .count();
-    world
-        .max_tile()
-        .saturating_sub(world.economy().army_at(tile).len() + walking)
-}
-
-/// Whether the only ways to `tile` lead through full squares: the traffic moves on.
-fn behind_full_squares(world: &World, units: &[hecs::Entity], tile: Position) -> bool {
-    use f4x_core::unit::pathing::failure::NoPath;
-    world.find_path(units, tile).is_none()
-        && world.why_no_path(units, tile) == NoPath::OnlyThroughFullSquares
-}
-
 /// The units tied to a ship that stand elsewhere and have no order walk to their boarding tile.
 fn walk_to_shore(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
     let me = ai.player;
@@ -587,17 +330,6 @@ fn walk_to_shore(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
             ai.write(game).unboard(s);
         }
     }
-}
-
-/// Whether the unit rides a ship at its square.
-fn is_aboard(view: &PlayerView, unit: hecs::Entity) -> bool {
-    view.unit_position(unit).is_some_and(|p| {
-        view.my_units().into_iter().any(|s| {
-            is_ship(view, s)
-                && view.unit_position(s) == Some(p)
-                && view.passengers_of(s).contains(&unit)
-        })
-    })
 }
 
 /// A ship with no job that carries units waiting for a ship, at sea: it is theirs. They went
@@ -732,7 +464,9 @@ fn assign_ships(ai: &mut Ai, game: &mut Game) {
                 }
             }
             groups = rest;
-            let Some(plan) = plan_group(&view, &region, &lead, dest, &free) else {
+            let Some(plan) =
+                plan_group(&view, &region, &lead, dest, &free, &view.levers().transport)
+            else {
                 continue;
             };
             free.retain(|&(s, _)| s != plan.ship);
@@ -778,13 +512,6 @@ fn book(
     for &s in units {
         ai.write(game).board_at(s, ship, tile);
     }
-}
-
-/// Whether a unit of the group stands at `at`.
-fn any_at(view: &PlayerView, group: &[Serial], at: Position) -> bool {
-    view.my_units()
-        .into_iter()
-        .any(|u| view.unit_position(u) == Some(at) && group.contains(&view.serial_of(u)))
 }
 
 /// The units of the group, aboard at `at`, step onto the land square beside it that is nearest to
@@ -948,6 +675,7 @@ mod tests {
     use crate::testworld::levers;
     use crate::testworld::{at, game, spawn, spawn_site, COAST_CITY, ENEMY_CITY, P0};
     use f4x_core::map::terrain::TerrainClass;
+    use f4x_core::unit::voyage::{candidates, sea_beside, turns};
     use f4x_def::rules::UnitId;
     use f4x_master::Game;
 
@@ -1101,7 +829,7 @@ mod tests {
             Some(last.max(turns(&view, ship, sea_beside(&view, t)?)?))
         };
         let chosen = cost(tile).ok_or("the chosen tile is reachable")?;
-        for p in candidates(&view, &boarded) {
+        for p in candidates(&view, &boarded, &levers().transport) {
             if let Some(other) = cost(p) {
                 assert!(chosen <= other, "{tile:?} {chosen} vs {p:?} {other}");
             }
