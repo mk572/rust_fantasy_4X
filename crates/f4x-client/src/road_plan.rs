@@ -13,7 +13,7 @@ use macroquad::prelude::*;
 use crate::action_button_art::Action;
 use crate::frame::Layout;
 use crate::ui::{self, button, GOLD};
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 /// A road being planned.
 #[derive(Debug, Clone)]
@@ -116,13 +116,10 @@ impl App {
             return;
         }
         plan.path.truncate(sum.shown);
-        let events = self.game.apply(
-            HUMAN,
-            Command::BuildRoad {
-                units: plan.units,
-                path: plan.path,
-            },
-        );
+        let events = self.command_by_hand(Command::BuildRoad {
+            units: plan.units,
+            path: plan.path,
+        });
         self.note(events);
     }
 
@@ -316,6 +313,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::view::HUMAN;
     use f4x_def::testdir::TestResult;
 
     #[test]

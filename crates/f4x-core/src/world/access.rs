@@ -16,6 +16,7 @@ use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
 
 use crate::rules::{BuildingId, RaceId, SpellId};
+use crate::unit::task::Role;
 use crate::unit::{Experience, Hurt, Order};
 use crate::world::World;
 
@@ -122,23 +123,11 @@ impl World {
         crate::unit::ledger::order_of(&self.ecs, unit)
     }
 
-    /// The square the unit's standing order takes it to: the end of its path, the square of the
-    /// unit it escorts, the last square of its road. `None` for a scout that has chosen none.
+    /// The square the unit's standing order takes it to: the end of its path or the last square
+    /// of its road.
     pub fn unit_destination(&self, unit: hecs::Entity) -> Option<crate::map::Position> {
         match self.unit_order(unit)? {
             Order::GoTo(path) => path.last().copied(),
-            Order::Scout(scouting) => scouting.trip.map(|t| t.to),
-            Order::Meld(trip) | Order::Reinforce(trip) | Order::Settle { trip, .. } => {
-                Some(trip.to)
-            }
-            Order::Escort(charge) => {
-                let owner = self.player_entity(self.units().unit_owner(unit)?)?;
-                let ledger = self
-                    .ecs
-                    .get::<&crate::unit::ledger::ArmyLedger>(owner)
-                    .ok()?;
-                self.units().unit_position(ledger.unit(charge)?)
-            }
             Order::Road(work) => Some(work.rest.last().copied().unwrap_or(work.at)),
         }
     }
@@ -157,12 +146,27 @@ impl World {
             .map_or_else(|| TasksRef::Nobody(Default::default()), TasksRef::Held)
     }
 
-    /// Is the unit waiting for orders: moves left, and neither on standby nor under an order?
-    /// What the main screen cycles through.
+    /// Whether the unit's task has it wait for the movement helper (`unit/task_walk.rs`): an
+    /// escort, a unit booked on a ship, a ship that fetches units or is a bridge.
+    pub fn unit_waits_on_task(&self, unit: hecs::Entity) -> bool {
+        let Some(owner) = self.units().unit_owner(unit) else {
+            return false;
+        };
+        let serial = self.units().serial_of(unit);
+        let tasks = self.player_tasks(owner);
+        tasks.roles.boarding_of(serial).is_some()
+            || tasks.roles.is(serial, Role::Escort)
+            || tasks.roles.is(serial, Role::Bridge)
+            || tasks.roles.role_of(serial).is_some_and(Role::is_transport)
+    }
+
+    /// Is the unit waiting for orders: moves left, neither on standby nor under an order, and
+    /// not waiting on its task? What the main screen cycles through.
     pub fn unit_is_idle(&self, unit: hecs::Entity) -> bool {
         self.units().unit_moves_left(unit) > 0
             && self.units().unit_standby(unit).is_none()
             && !self.unit_has_order(unit)
+            && !self.unit_waits_on_task(unit)
     }
 
     // ---- for tests and tools --------------------------------------------------------

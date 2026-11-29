@@ -531,8 +531,7 @@ pub enum Event {
         from: map::Position,
         to: map::Position,
     },
-    /// A standing order ended before it was done, with no step refused: its unit saw an enemy,
-    /// its target is gone, no way leads there, or there is nothing left to do.
+    /// A standing order ended before it was done, with no step refused: its unit saw an enemy.
     OrderOver {
         player: player::PlayerId,
         units: Vec<hecs::Entity>,
@@ -638,8 +637,6 @@ pub enum Rejection {
     Move(unit::movement::MoveError),
     /// A go-to order found no way, and why.
     NoPath(unit::pathing::failure::NoPath),
-    /// An order that cannot be given.
-    Order(unit::OrderError),
     Production(city::production::ProductionError),
     Magic(wizard::magic::MagicError),
     Fortress(wizard::fortress::FortressError),
@@ -676,7 +673,6 @@ impl Rejection {
             Self::FoundCity(e) => e.key(),
             Self::Move(e) => e.key(),
             Self::NoPath(e) => e.key(),
-            Self::Order(e) => e.key(),
             Self::Production(e) => e.key(),
             Self::Magic(e) => e.key(),
             Self::Fortress(e) => e.key(),

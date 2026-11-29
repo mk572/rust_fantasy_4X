@@ -8,6 +8,7 @@ use std::path::Path;
 use crate::text::Args;
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::PlayerId;
+use f4x_core::unit::task::Role;
 use f4x_core::unit::Standby;
 use f4x_core::world::rng::GameRng;
 use f4x_def::content::Content;
@@ -1445,10 +1446,24 @@ impl App {
         let undo = self.game.undo_enabled();
         self.game.set_undo(false);
         let progress = self.run_master();
-        self.game.set_undo(undo);
         events.extend(progress.events);
         let waits = matches!(progress.stopped, f4x_master::Stopped::Waiting(_));
-        if waits && self.master_state.phase != f4x_master::Phase::Acting(HUMAN) {
+        let own_turn = self.master_state.phase == f4x_master::Phase::Acting(HUMAN);
+        // The human's turn begins: the movement helper looks their units' tasks over, as it does
+        // in a computer player's turn.
+        let helped = if waits && own_turn {
+            self.check_unit_tasks()
+        } else {
+            Vec::new()
+        };
+        self.game.set_undo(undo);
+        // The rivals hear what the helper did, as they hear the rest of the human's turn.
+        for ai in &mut self.ais {
+            ai.notice(&self.game, &helped);
+        }
+        f4x_master::Controller::notice(&mut self.neutral_ai, &self.game, &helped);
+        events.extend(helped);
+        if waits && !own_turn {
             // A turn waits for the human: to answer an attack, which is asked at once, or a
             // proposal (`queue_proposal` asks), or to finish a battle. The frame loop goes on
             // once that is done.
@@ -2447,12 +2462,9 @@ impl App {
         if self.hotkeys.pressed("plane_shift", input) {
             // The plane button: the selected units change plane if they can, else the view does.
             let shifted = !self.selection.is_empty() && {
-                let events = self.game.apply(
-                    HUMAN,
-                    Command::ShiftPlane {
-                        units: self.selection.clone(),
-                    },
-                );
+                let events = self.command_by_hand(Command::ShiftPlane {
+                    units: self.selection.clone(),
+                });
                 let ok = !events
                     .iter()
                     .any(|e| matches!(e, f4x_core::world::Event::Rejected(_)));
@@ -2548,13 +2560,10 @@ impl App {
         // A stack in a city with an Earth Gate that is sent to another city with one is
         // teleported there at once, for one move (`MainScr.c`, the Earth Gate branch).
         if self.game.can_use_earth_gate(&self.selection, pos).is_ok() {
-            let events = self.game.apply(
-                HUMAN,
-                Command::EarthGate {
-                    units: self.selection.clone(),
-                    to: pos,
-                },
-            );
+            let events = self.command_by_hand(Command::EarthGate {
+                units: self.selection.clone(),
+                to: pos,
+            });
             self.note(events);
             if let Some(at) = self.selection_position() {
                 self.center_on(at);
@@ -2646,21 +2655,15 @@ impl App {
         match self.special_action() {
             Special::Build => self.settle(),
             Special::Meld => {
-                let events = self.game.apply(
-                    HUMAN,
-                    Command::Meld {
-                        units: self.selection.clone(),
-                    },
-                );
+                let events = self.command_by_hand(Command::Meld {
+                    units: self.selection.clone(),
+                });
                 self.note(events);
             }
             Special::Purify => {
-                let events = self.game.apply(
-                    HUMAN,
-                    Command::Purify {
-                        units: self.selection.clone(),
-                    },
-                );
+                let events = self.command_by_hand(Command::Purify {
+                    units: self.selection.clone(),
+                });
                 self.note(events);
             }
             Special::None if self.selection.is_empty() => self.settle(),
@@ -2699,9 +2702,7 @@ impl App {
             return;
         };
         let name = self.next_city_name();
-        let events = self
-            .game
-            .apply(HUMAN, Command::SettleOutpost { unit, name });
+        let events = self.command_by_hand(Command::SettleOutpost { unit, name });
         let founded = events.iter().find_map(|e| match e {
             Event::CityFounded { city, .. } => Some(*city),
             _ => None,
@@ -2999,6 +3000,15 @@ impl App {
             let view = (at.x, at.y, k);
             let count = units.len().to_string();
             self.draw_styled(view, &Style::outlined(1).right(), &count, 19.0, 11.0);
+        }
+        // A stack with one of your ships on automatic transport carries a T.
+        let transport = owner == HUMAN.0
+            && units
+                .iter()
+                .any(|&u| self.unit_task(u).is_some_and(Role::is_transport));
+        if transport {
+            let view = (at.x, at.y, k);
+            self.draw_styled(view, &Style::outlined(1), "T", 2.0, 2.0);
         }
     }
 

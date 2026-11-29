@@ -146,7 +146,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 829 | Medium | Core / AI / Lairs | The monster player: played like any computer player, its lair monsters lasting units, and cities it can conquer |
 | 833 | Medium | Core / Def | Check the rules outside the battle for numbers that stand in the code, and move them into the content |
 | 834 | Low | Housekeeping | Decide what becomes of the old branch `claude/content-packs-units-buildings` |
-| 838 | Low | Core / Client | The players' own unit orders move onto the movement helper of task 830 |
 | 840 | Low | Core / Lairs | Special events in the cities monsters hold (zombies make more zombies, dragons pile up gold) |
 | 845 | Medium | Core | Diplomacy offer: demand surrender |
 | 846 | Medium | Core | Diplomacy offer: protection pact *Needs:* 777 |
@@ -914,12 +913,6 @@ Docs: `docs/lairs.md`, `docs/ecs-structure.md`, `docs/design.md` section 8 (the 
 - **State:** built on a far older code base. A trial merge had 26 conflicts, and `main` had about 1700 commits since the branch forked: it cannot be merged as it is.
 - Check whether anything in it is still wanted for modding support (task 788; compare `docs/archive/crate-layout-plan-c copy.md`). What is wanted goes into task 788 as text. Then tag the branch, so that its commits are kept, and delete it.
 *Needs:* nothing.
-
-**838. Players' unit orders on the movement helper.** Asked for by the user, 27 November 2026, as a task of its own, to be left alone until then. The players' orders (`unit/order.rs`, walked at the end of the owner's turn) and the computer player's tasks (task 830) are then carried out by separate code. Move the players' orders onto the helper of task 830, so that there is one implementation. The Order button of the client and what an order may do stay (`docs/game-flow.md` 3.2); where the two behave differently (when units walk, what ends an order, when a human player's voyage advances) is decided with the user first. For the ships (the user, 29 November 2026):
-- Before the helper gives a human player's ship the transport role, the client asks in a confirmation box (Cancel left, the confirming button right). Choosing a voyage and recording it are therefore separate steps.
-- A ship on automatic transport is shown with a T on the map, like the marks of other automatic commands. Today `B`, `G` and `P` are drawn on the unit pictures of the side panel only (`unit_window.rs`); the map has no letters.
-
-*Needs:* 830.
 
 **840. Special events in monster-held cities.** Asked for by the user, 27 November 2026. A city the monster player holds does something by the monsters that hold it, for example: zombies make more zombies; dragons amass a pile of gold. Which monsters do what, how often, and what becomes of the result (such as the gold when the city is taken back) is decided with the user first. The events and their numbers are content; their messages are text keys. *Needs:* 829.
 

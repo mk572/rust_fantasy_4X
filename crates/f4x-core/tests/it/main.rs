@@ -11,7 +11,6 @@ mod c9_battle;
 mod c9_city;
 mod c9_conquest;
 mod c9_diplomacy;
-mod c9_errand;
 mod c9_event;
 mod c9_feature;
 mod c9_hero;

@@ -656,9 +656,6 @@ impl World {
                 Vec::new()
             }
             Command::GoTo { units, to } => self.go_to(&units, to, rng),
-            Command::GiveOrder { units, errand } => self
-                .give_errand(&units, errand, rng)
-                .unwrap_or_else(|why| vec![Event::Rejected(why)]),
             Command::WalkTasks {
                 player: _,
                 units,

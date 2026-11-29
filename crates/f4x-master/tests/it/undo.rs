@@ -100,3 +100,35 @@ fn a_recording_runs_from_its_start_to_its_stop_and_takes_back_what_undo_takes_ba
     assert!(!game.is_recording());
     assert!(game.stop_recording().is_none());
 }
+
+#[test]
+fn the_commands_of_one_step_are_taken_back_together() {
+    let (_, mut game) = games().remove(0);
+    game.start_recording();
+    game.set_undo(true);
+    let recorded = |game: &f4x_master::Game| {
+        let replay = game.replay_so_far().expect("recording");
+        replay.entries.len()
+    };
+    let (before, entries) = (text(game.world()), recorded(&game));
+    game.as_one_step(|game| {
+        a_change_that_can_be_taken_back(game).expect("a change");
+        a_change_that_can_be_taken_back(game).expect("another change");
+    });
+    game.undo().expect("takes it back");
+    assert_eq!(text(game.world()), before);
+    assert_eq!(recorded(&game), entries, "the step is still recorded");
+    assert!(!game.can_undo(), "more than one step");
+}
+
+#[test]
+fn a_step_with_something_that_cannot_be_taken_back_keeps_no_history() {
+    let (_, mut game) = games().remove(0);
+    game.set_undo(true);
+    a_change_that_can_be_taken_back(&mut game).expect("a change");
+    game.as_one_step(|game| {
+        busy_round(game, 3);
+        a_change_that_can_be_taken_back(game).expect("a change after it");
+    });
+    assert!(!game.can_undo());
+}

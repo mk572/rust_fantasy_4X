@@ -148,7 +148,19 @@ impl Game {
         }
     }
 
-    /// The last command did nothing that stays (it was refused or taken back).
+    /// How many entries the record holds.
+    pub(super) fn recorded(&self) -> usize {
+        self.recording.as_ref().map_or(0, |r| r.entries.len())
+    }
+
+    /// What the record holds past its first `kept` entries was taken back.
+    pub(super) fn forget_commands_after(&mut self, kept: usize) {
+        if let Some(r) = self.recording.as_mut() {
+            r.entries.truncate(kept);
+        }
+    }
+
+    /// The last command did nothing that stays (it was refused).
     pub(super) fn forget_last_command(&mut self) {
         if let Some(r) = self.recording.as_mut() {
             r.entries.pop();

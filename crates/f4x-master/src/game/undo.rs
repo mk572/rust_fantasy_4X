@@ -6,6 +6,8 @@
 //! random generator, or started a battle cannot be taken back, and neither can anything
 //! before it. A step of the turn order (`game/step.rs`) clears the history.
 //!
+//! One order of a player may take several commands ([`Game::as_one_step`]).
+//!
 //! Tests: in tests/it/undo.rs.
 
 use f4x_core::world::save::Snapshot;
@@ -22,6 +24,8 @@ struct Entry {
     state: GameState,
     snapshot: Snapshot,
     label: String,
+    /// How many commands the record held before it.
+    recorded: usize,
 }
 
 /// Whether undo is on, and what it can take back.
@@ -29,6 +33,10 @@ struct Entry {
 pub(super) struct History {
     on: bool,
     entries: Vec<Entry>,
+    /// A step of several commands is being taken ([`Game::as_one_step`]).
+    grouped: bool,
+    /// Something since that step began cannot be taken back.
+    cut: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +81,37 @@ impl Game {
     /// Forget what could be taken back.
     pub(super) fn forget_history(&mut self) {
         self.history.entries.clear();
+        self.history.cut = true;
+    }
+
+    /// Take what `run` sends as one step: one [`Game::undo`] takes all of it back, named after
+    /// the first command of it. When one of them cannot be taken back, none of them can, nor can
+    /// anything before them.
+    pub fn as_one_step<R>(&mut self, run: impl FnOnce(&mut Self) -> R) -> R {
+        if self.history.grouped {
+            return run(self);
+        }
+        let before = std::mem::take(&mut self.history.entries);
+        self.history.grouped = true;
+        self.history.cut = false;
+        let result = run(self);
+        self.history.grouped = false;
+        let first = std::mem::replace(&mut self.history.entries, before)
+            .into_iter()
+            .next();
+        if self.history.cut {
+            self.history.entries.clear();
+        } else if let Some(entry) = first {
+            self.history.entries.push(entry);
+            self.trim_history();
+        }
+        result
+    }
+
+    fn trim_history(&mut self) {
+        if self.history.entries.len() > DEPTH {
+            self.history.entries.remove(0);
+        }
     }
 
     /// Name of the command that [`Game::undo`] would take back.
@@ -107,15 +146,18 @@ impl Game {
                 .iter()
                 .any(|e| matches!(e, Event::BattleStarted { .. }));
         if irreversible {
-            self.history.entries.clear();
+            self.forget_history();
         } else if let Some(snapshot) = snapshot {
+            // The command itself is on the record already.
+            let recorded = self.recorded().saturating_sub(1);
             self.history.entries.push(Entry {
                 state,
                 snapshot,
                 label,
+                recorded,
             });
-            if self.history.entries.len() > DEPTH {
-                self.history.entries.remove(0);
+            if !self.history.grouped {
+                self.trim_history();
             }
         }
         events
@@ -134,7 +176,7 @@ impl Game {
                 world.keep_locations_of(&self.world);
                 self.world = world;
                 self.state = entry.state;
-                self.forget_last_command();
+                self.forget_commands_after(entry.recorded);
                 Ok(entry.label)
             }
             Err(_) => {

@@ -249,9 +249,11 @@ What the AI still orders itself: `Command::GoTo` for a ship it has just chosen f
 (`bridge.rs`: a refusal makes it give the ship back) and for the scout put ashore, for the walk
 onto an unguarded site (`assault.rs`) and for the monsters (`monster.rs`), road work with `Command::BuildRoad`, a plane
 shift at the campaign's crossing, and
-`Command::ClearOrders` to end a walk it no longer wants. It gives no standing order of a player
-(`Command::GiveOrder`; the players' own orders move onto the helper with task 838). The core walks a
+`Command::ClearOrders` to end a walk it no longer wants. The core walks a
 walk at once and at the end of each turn (section 5).
+
+A human player's tasks are the same tags, set by the client's Order menu and walked by the same
+helper, which the client calls at the start of the human's turn (task 838, `game-flow.md` 3.2).
 
 ### The road
 

@@ -254,17 +254,10 @@ impl World {
                 self.stop_road(group);
                 return events;
             };
-            let mut moving = self.with_escorts(group, work.at);
-            let mut step = self.move_stack(&moving, next);
-            // An escort that cannot go where its charge goes is left behind.
-            if matches!(step, Err(MoveError::Impassable)) && moving.len() > group.len() {
-                moving = group.to_vec();
-                step = self.move_stack(&moving, next);
-            }
-            match step {
+            match self.move_stack(group, next) {
                 Ok(crate::unit::movement::Entry::Free) => {
                     events.push(Event::UnitsMoved {
-                        units: moving,
+                        units: group.to_vec(),
                         from: work.at,
                         to: next,
                     });

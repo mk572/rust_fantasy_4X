@@ -690,6 +690,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 835 | AI | Move the tuning numbers written inside the strategic AI's functions into `ai_strategy.ron` (done) |
 | 836 | AI | Strike forces, step 1: one attack module decides and carries out every AI attack, at one threshold (done) |
 | 837 | AI | Strike forces, step 2: a force gathers at a rally point and moves to one square beside its target (done) |
+| 838 | Core / Client | The players' own unit orders move onto the movement helper of task 830 (done) |
 | 839 | AI | (done) Treaty partners: a penalty for melding a node near a partner's city, no walk repeated onto a partner's square |
 | 841 | Core | Saves written before the farmer fix (more farmers than citizens) are refused: decide whether they load (done) |
 | 842 | Core | Raiders and monsters count a player on the other plane as being on their landmass (done) |
@@ -867,6 +868,14 @@ Done 29 November 2026: the numbers are levers of `ai_strategy.ron`, and 8 games 
 - The special routes of section 5.6: across the sea, raids, tower crossing, Astral Gate, Plane Shift, and where the AI casts its gates.
 - Tests and documents as in sections 7 and 8, as far as they concern this step.
 *Needs:* nothing.
+
+**838. Players' unit orders on the movement helper (done).** Asked for by the user, 27 November 2026, as a task of its own, to be left alone until then. The players' orders (`unit/order.rs`, walked at the end of the owner's turn) and the computer player's tasks (task 830) are then carried out by separate code. Move the players' orders onto the helper of task 830, so that there is one implementation. The Order button of the client and what an order may do stay (`docs/game-flow.md` 3.2); where the two behave differently (when units walk, what ends an order, when a human player's voyage advances) is decided with the user first. For the ships (the user, 29 November 2026):
+- Before the helper gives a human player's ship the transport role, the client asks in a confirmation box (Cancel left, the confirming button right). Choosing a voyage and recording it are therefore separate steps.
+- A ship on automatic transport is shown with a T on the map, like the marks of other automatic commands. Today `B`, `G` and `P` are drawn on the unit pictures of the side panel only (`unit_window.rs`); the map has no letters.
+
+Done, 29 November 2026, on the user's plan: no change to the AI; the player-only order code is gone; the human sets the AI's task tags in the client; the same helpers run at the same time for both (`docs/game-flow.md` 3.2). What changed for a player: Scout goes to one square picked and does not explore on by itself; Meld and Settle walk there and the player acts on arrival; Reinforce keeps its task until taken back; Escort catches up at the start of the turn; a task with no target is dropped without a word, and none ends when an enemy comes into sight. A ship is offered when the task is given and not again later. The Order menu also got a Bridge line for ships.
+
+*Needs:* 830.
 
 **839. Treaty partners: nodes, walks. (done)** **Closed** (the user, 28 November 2026): considered done with the diplomacy updates; a penalty for melding a node near a partner's city is too specific and is not built. As written: asked for by the user, 27 November 2026. A partner is a player with a pact or an alliance (`World::bound_by_treaty`).
 - **Nodes:** melding with a node that is closer to a partner's city (read here as: closer than to any city of the one who melds) does carry a diplomatic penalty. There is none today. Its size is a number of `ai_strategy.ron`, decided with the user.

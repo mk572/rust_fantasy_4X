@@ -24,12 +24,6 @@ pub enum Command {
         units: Vec<hecs::Entity>,
         to: map::Position,
     },
-    /// Give the units of one square a standing order other than a walk or a road.
-    GiveOrder {
-        #[serde(with = "world::stable_ref::many")]
-        units: Vec<hecs::Entity>,
-        errand: unit::Errand,
-    },
     /// The movement helper: the units, which stand on one square, set out for where the task of
     /// the first of them sends them (`unit/task_walk.rs`). `door` is a square they may change
     /// plane on besides the towers and gates (a Plane Shift to be cast there).

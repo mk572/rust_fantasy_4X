@@ -19,7 +19,6 @@ pub mod mutation;
 pub mod order;
 pub mod pathing;
 pub mod sanity;
-pub mod scouting;
 pub mod stasis;
 pub mod task;
 pub mod task_walk;
@@ -76,7 +75,7 @@ pub const WEAPON_ADAMANTIUM: u8 = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct MovesLeft(pub HalfInt);
 
-pub use order::{Errand, Order, OrderEnd, OrderError, Scouting, Trip};
+pub use order::{Order, OrderEnd};
 
 /// What a player has told an idle unit to do about being asked for orders (the main screen's
 /// Done and Patrol buttons): `Done` skips it for this turn, `Patrol` until it moves one step

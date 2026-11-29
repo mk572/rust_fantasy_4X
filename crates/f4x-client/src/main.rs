@@ -128,6 +128,7 @@ mod undead_scene;
 mod unit_list_screen;
 mod unit_screen;
 mod unit_sheet;
+mod unit_task;
 mod unit_window;
 mod upkeep_prompt;
 mod view;

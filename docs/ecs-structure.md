@@ -394,18 +394,18 @@ of everyone's.
 
 - It **points at the unit entities and copies nothing** of theirs: what a unit is and where it
   stands are read from the unit.
-- It holds the units' **standing orders** (`unit::Order`, by creation number: go to, scout, meld,
-  settle, reinforce, escort, road work), and with each the enemies its unit knew of when it was
-  given. Nothing else does: an order is not a component of the unit. It is read with
+- It holds the units' **standing orders** (`unit::Order`, by creation number: go to, road work),
+  and with each the enemies its unit knew of when it was given. Nothing else does: an order is not a component of the unit. It is read with
   `World::unit_order`, `unit_has_order` and `unit_destination`, written by `ledger::give_order`,
   `advance_order` and `end_order`, and ends with the unit's place in the ledger (it leaves or changes
   sides). The save keeps each unit's order (and what it has seen) with the unit's record, and the
-  loader gives it to the ledger; the road work of an older save is read as an order. The core carries
+  loader gives it to the ledger; the road work of an older save is read as an order, and the orders
+  that are tasks now are dropped. The core carries
   the orders out (`game-flow.md` 3.2).
 - It holds the **unit tasks** the player has set (`unit::task::Tasks`: each unit's role, the target
   of its own job, the turns its role and plan began, the ship that carries it, the musters, and the
-  square each gathering force rallies on and attacks from). The computer players change them with
-  `Command::Task`, one change (`task::Change`) a command, dated with the round the world is given; a
+  square each gathering force rallies on and attacks from). Players, computer and human (the client's Order menu), change
+  them with `Command::Task`, one change (`task::Change`) a command, dated with the round the world is given; a
   change orders no unit about, nothing in the rules acts on the tasks by itself, and core runs none
   of its after-command checks for it (`World::execute`). `World::player_tasks` and
   `PlayerView::tasks` read them, by reference (`ledger::TasksRef`). They speak of living units only:

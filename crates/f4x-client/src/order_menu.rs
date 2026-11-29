@@ -1,17 +1,19 @@
 //! The unit window's Order button: a list of the orders for the selected units, and for an order
 //! with a target the choice of the square on the map (`docs/game-flow.md` 3.2). Escape or a
-//! right-click leaves either without an order.
+//! right-click leaves either without an order. Scout, Meld, Settle, Reinforce, Escort and Bridge
+//! set the unit tasks (`unit_task.rs`).
 //!
 //! Tests: below.
 
 use crate::city_pick::Step;
 use crate::input::Input;
 use crate::modal::{keep, Modal};
+use crate::unit_task::Mission;
 use crate::view::{App, Screen, HUMAN};
 use f4x_core::map::Position;
 use f4x_core::rules::Stat;
-use f4x_core::unit::{Errand, Standby};
-use f4x_core::world::{Command, Event};
+use f4x_core::unit::task::Role;
+use f4x_core::unit::Standby;
 use f4x_def::rules::Ability;
 use macroquad::prelude::*;
 
@@ -26,6 +28,8 @@ pub(crate) enum Choice {
     Road,
     Escort,
     Reinforce,
+    /// A ship parks on a sea square, and walkers cross over it.
+    Bridge,
     Patrol,
     /// Take back what the units were told to do.
     Cancel,
@@ -42,6 +46,7 @@ impl Choice {
             Choice::Road => "order.road",
             Choice::Escort => "order.escort",
             Choice::Reinforce => "order.reinforce",
+            Choice::Bridge => "order.bridge",
             Choice::Patrol => "order.patrol",
             Choice::Cancel => "order.cancel",
         }
@@ -64,10 +69,12 @@ pub(crate) struct ChargeMenu {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Aim {
     Walk,
+    Scout,
     Meld,
     Settle,
     Escort,
     Reinforce,
+    Bridge,
 }
 
 impl Aim {
@@ -75,10 +82,12 @@ impl Aim {
     fn prompt(self) -> &'static str {
         match self {
             Aim::Walk => "order.pick_square",
+            Aim::Scout => "order.pick_scout",
             Aim::Meld => "order.pick_node",
             Aim::Settle => "order.pick_site",
             Aim::Escort => "order.pick_charge",
             Aim::Reinforce => "order.pick_city",
+            Aim::Bridge => "order.pick_bridge",
         }
     }
 }
@@ -134,37 +143,14 @@ impl App {
         if !self.game.economy().cities_of(HUMAN).is_empty() {
             choices.push(Choice::Reinforce);
         }
+        if any(&|u| self.game.economy().is_ship(u)) {
+            choices.push(Choice::Bridge);
+        }
         choices.push(Choice::Patrol);
         if any(&|u| self.unit_told(u)) {
             choices.push(Choice::Cancel);
         }
         choices
-    }
-
-    /// Whether the unit has been told something: an order or standby.
-    fn unit_told(&self, unit: hecs::Entity) -> bool {
-        self.game.unit_has_order(unit) || self.game.units().unit_standby(unit).is_some()
-    }
-
-    /// Take back what the units were told, so that they await orders again.
-    pub(crate) fn wake(&mut self, units: Vec<hecs::Entity>) {
-        let units: Vec<_> = units.into_iter().filter(|&u| self.unit_told(u)).collect();
-        if units.is_empty() {
-            return;
-        }
-        self.game.apply(
-            HUMAN,
-            Command::ClearOrders {
-                units: units.clone(),
-            },
-        );
-        self.game.apply(
-            HUMAN,
-            Command::SetStandby {
-                units,
-                standby: None,
-            },
-        );
     }
 
     /// The Order button.
@@ -216,7 +202,7 @@ impl App {
             Step::Cancel => None,
             Step::Pick => {
                 let charge = menu.charges[row];
-                self.give_errand(Errand::Escort { charge });
+                self.give_task(Mission::Escort(charge));
                 None
             }
         }
@@ -231,11 +217,8 @@ impl App {
             Choice::Settle => self.pick_target(Aim::Settle),
             Choice::Escort => self.pick_target(Aim::Escort),
             Choice::Reinforce => self.pick_target(Aim::Reinforce),
-            Choice::Scout => self.give_errand(Errand::Scout {
-                to: None,
-                avoid: Vec::new(),
-                favour: Vec::new(),
-            }),
+            Choice::Bridge => self.pick_target(Aim::Bridge),
+            Choice::Scout => self.pick_target(Aim::Scout),
             // The road is planned square by square (`road_plan.rs`).
             Choice::Road => {
                 self.screen = Screen::Map;
@@ -276,12 +259,11 @@ impl App {
                 self.send_go_to(self.selection.clone(), pos);
                 self.leave_if_told();
             }
-            Aim::Meld => self.give_errand(Errand::Meld { to: pos }),
-            Aim::Settle => self.give_errand(Errand::Settle {
-                to: pos,
-                name: None,
-            }),
-            Aim::Reinforce => self.give_errand(Errand::Reinforce { to: pos }),
+            Aim::Scout => self.give_task(Mission::To(Role::Scout, pos)),
+            Aim::Meld => self.give_task(Mission::To(Role::Meld, pos)),
+            Aim::Settle => self.give_task(Mission::To(Role::Settle, pos)),
+            Aim::Reinforce => self.give_task(Mission::To(Role::Reinforce, pos)),
+            Aim::Bridge => self.give_bridge(pos),
             Aim::Escort => self.escort_at(pos),
         }
         true
@@ -297,34 +279,14 @@ impl App {
             .collect();
         match charges.as_slice() {
             [] => self.log.push(self.text("order.nobody_to_escort")),
-            &[charge] => self.give_errand(Errand::Escort { charge }),
+            &[charge] => self.give_task(Mission::Escort(charge)),
             _ => self.modals.open(ChargeMenu { charges, row: 0 }),
         }
     }
 
-    /// Give the selected units an order.
-    fn give_errand(&mut self, errand: Errand) {
-        let events = self.game.apply(
-            HUMAN,
-            Command::GiveOrder {
-                units: self.selection.clone(),
-                errand,
-            },
-        );
-        let founded = events.iter().find_map(|e| match e {
-            Event::CityFounded { city, .. } => Some(*city),
-            _ => None,
-        });
-        self.note(events);
-        match founded {
-            Some(city) => self.open_outpost(city, true),
-            None => self.leave_if_told(),
-        }
-    }
-
-    /// A stack that has its order is not asked again: the next one is.
-    fn leave_if_told(&mut self) {
-        if self.selection.iter().all(|&u| self.game.unit_has_order(u)) {
+    /// A stack that has been told what to do is not asked again: the next one is.
+    pub(crate) fn leave_if_told(&mut self) {
+        if !self.selection.is_empty() && self.selection.iter().all(|&u| self.unit_told(u)) {
             self.select_next_idle(false);
         }
     }
@@ -460,6 +422,7 @@ mod tests {
             (111 /* high_men_settlers */, Choice::Settle),
             (110 /* high_men_engineers */, Choice::Road),
             (154 /* magic_spirit */, Choice::Meld),
+            (36 /* galley */, Choice::Bridge),
         ] {
             assert!(!app.order_choices().contains(&choice), "{unit}");
             let id = app
@@ -487,8 +450,8 @@ mod tests {
         app.selection = vec![first];
         app.choose_order(Choice::Escort);
         assert!(app.order_target_click(at));
-        assert!(app.game.unit_has_order(first));
-        assert!(!app.game.unit_has_order(second));
+        assert_eq!(app.unit_task(first), Some(Role::Escort));
+        assert_eq!(app.unit_task(second), None);
         Ok(())
     }
 

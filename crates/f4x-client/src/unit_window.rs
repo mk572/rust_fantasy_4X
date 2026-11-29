@@ -11,8 +11,8 @@ use crate::input::Input;
 use crate::text::Args;
 use crate::ui;
 use f4x_core::map::Position;
+use f4x_core::unit::task::Role;
 use f4x_core::unit::Standby;
-use f4x_core::world::Command;
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::Ability;
 use macroquad::prelude::*;
@@ -205,9 +205,12 @@ impl App {
             };
             self.draw_unit_picture(lay, unit, at, selected, tint);
             self.draw_unit_attributes(lay, unit, at);
+            let transport = self.unit_task(unit).is_some_and(Role::is_transport);
             let mark = if self.game.unit_building_road(unit) {
                 Some("B")
-            } else if self.game.unit_has_order(unit) {
+            } else if transport {
+                Some("T")
+            } else if self.game.unit_has_order(unit) || self.game.unit_waits_on_task(unit) {
                 Some("G")
             } else {
                 None
@@ -323,13 +326,7 @@ impl App {
 
     /// The Done button and the Patrol order: the units are skipped, and the next stack is picked.
     pub(crate) fn stand_by(&mut self, units: Vec<hecs::Entity>, standby: Standby) {
-        self.game.apply(
-            HUMAN,
-            Command::SetStandby {
-                units,
-                standby: Some(standby),
-            },
-        );
+        self.set_standby(units, standby);
         self.select_next_idle(false);
     }
 

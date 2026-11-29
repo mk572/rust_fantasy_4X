@@ -37,7 +37,7 @@ impl Modal for AttackWar {
                         on: self.on,
                     }),
                 );
-                events.extend(app.game.apply(HUMAN, self.then));
+                events.extend(app.command_by_hand(self.then));
                 app.note(events);
                 None
             }
@@ -70,7 +70,7 @@ impl App {
         match self.war_to_declare(to) {
             Some(on) => self.modals.open(AttackWar { on, then: command }),
             None => {
-                let events = self.game.apply(HUMAN, command);
+                let events = self.command_by_hand(command);
                 self.note(events);
             }
         }

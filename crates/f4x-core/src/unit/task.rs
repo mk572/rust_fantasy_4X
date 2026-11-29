@@ -1034,6 +1034,14 @@ impl Registry {
 }
 
 impl Role {
+    /// A ship's voyage: it waits for its load, is about to sail or sails with it.
+    pub fn is_transport(self) -> bool {
+        matches!(
+            self,
+            Role::TransportSpace | Role::TransportReady | Role::Transporting
+        )
+    }
+
     /// Which role wins when a unit is found in two lists: the lower number. A settler's task and
     /// a ship's voyage come first, the fall-backs last.
     /// A role the audit gives a unit from where it stands and what it is doing, when no routine

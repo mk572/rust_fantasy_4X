@@ -565,7 +565,11 @@ pub struct UnitSave {
     /// The moves left, saved as half-moves, the form older saves have.
     #[serde(with = "f4x_def::half_int::raw")]
     pub moves: HalfInt,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "saved_order",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub order: Option<Order>,
     /// The enemies the unit knew of when it got its order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -2198,3 +2202,27 @@ fn restore_fog(f: FogSave, map: Option<&Map>) -> Result<Fog, LoadError> {
 pub mod file;
 
 pub use file::{load_game, save_game, SaveError};
+
+/// A unit's order as saves have it. The orders to explore, meld, settle, reinforce and escort,
+/// which saves of 27 to 29 November 2026 may hold, are dropped: those are unit tasks now.
+fn saved_order<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Order>, D::Error> {
+    use serde::de::IgnoredAny;
+    #[derive(serde::Deserialize)]
+    #[serde(rename = "Order")]
+    #[allow(dead_code)]
+    enum Saved {
+        GoTo(Vec<Position>),
+        Road(crate::map::road::RoadWork),
+        Scout(IgnoredAny),
+        Meld(IgnoredAny),
+        Settle { trip: IgnoredAny, name: IgnoredAny },
+        Reinforce(IgnoredAny),
+        Escort(IgnoredAny),
+    }
+    let saved: Option<Saved> = serde::Deserialize::deserialize(from)?;
+    Ok(saved.and_then(|order| match order {
+        Saved::GoTo(path) => Some(Order::GoTo(path)),
+        Saved::Road(work) => Some(Order::Road(work)),
+        _ => None,
+    }))
+}

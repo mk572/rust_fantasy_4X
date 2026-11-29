@@ -1,9 +1,11 @@
 //! Standing orders (`GoTo`) are walked at the end of the owner's turn, group by group. A group whose next
 //! square is full waits for the groups that can move, and goes in once they have: a column of big
-//! stacks walking one way clears from its head, whatever the order of their creation.
+//! stacks walking one way clears from its head, whatever the order of their creation. A save with
+//! an order that is no more loads without it.
 
 use crate::support::{around, WORLDS};
 use f4x_core::rules::UnitId;
+use f4x_core::world::save::Snapshot;
 use f4x_core::world::testutil::fresh;
 use f4x_core::world::{Command, Event};
 use f4x_def::half_int::HalfInt;
@@ -168,4 +170,65 @@ fn a_stack_that_stays_blocked_is_told_why() {
         "the blocked stack was not told"
     );
     assert_eq!(w.units().unit_position(walker), Some(a));
+}
+
+/// Saves of 27 to 29 November 2026 may hold the orders to explore, meld, settle, reinforce and
+/// escort (unit tasks now). The texts below are as the game wrote them.
+#[test]
+fn a_save_with_an_order_that_is_no_more_loads_without_it() {
+    let (wizards, seed) = WORLDS[0];
+    let mut w = fresh(wizards, seed).expect("a fresh game");
+    let wizard = w
+        .player_ids()
+        .into_iter()
+        .find(|&p| w.wizard(p).is_some())
+        .expect("a wizard");
+    let unit = w.units().player_units(wizard)[0];
+    let from = w.units().unit_position(unit).expect("a position");
+    w.scenario_set_moves_left(unit, HalfInt::ZERO);
+    let to = around(&w, from)
+        .into_iter()
+        .find(|&to| w.find_path(&[unit], to).is_some())
+        .expect("a square to walk to");
+    w.apply(Command::GoTo {
+        units: vec![unit],
+        to,
+    });
+    assert!(w.unit_has_order(unit));
+    let text = w.snapshot().to_text().expect("a save");
+    let start = text.find("order: Some(GoTo(").expect("the walk is saved");
+    let open = start + "order: Some".len();
+    let mut depth = 0;
+    let end = open
+        + text[open..]
+            .find(|c| {
+                depth += i32::from(c == '(') - i32::from(c == ')');
+                depth == 0
+            })
+            .expect("the end of the order")
+        + 1;
+    let square = format!("(plane: {:?}, x: {}, y: {})", to.plane, to.x, to.y);
+    let trip = format!("(to: {square}, path: [{square}])");
+    for old in [
+        format!("Scout((trip: Some({trip}), avoid: [{square}], favour: []))"),
+        "Scout((trip: None, avoid: [], favour: []))".to_string(),
+        format!("Meld({trip})"),
+        format!("Settle(trip: {trip}, name: Some(\"Newtown\"))"),
+        format!("Reinforce({trip})"),
+        "Escort((1))".to_string(),
+    ] {
+        let saved = format!("{}order: Some({old}){}", &text[..start], &text[end..]);
+        let world = Snapshot::from_text(&saved)
+            .expect("the save is read")
+            .restore(w.shared_content())
+            .expect("the save is restored");
+        let unit = world.units().player_units(wizard)[0];
+        assert!(!world.unit_has_order(unit), "{old}");
+    }
+    let world = Snapshot::from_text(&text)
+        .expect("the save is read")
+        .restore(w.shared_content())
+        .expect("the save is restored");
+    let unit = world.units().player_units(wizard)[0];
+    assert!(world.unit_has_order(unit), "a walk is kept");
 }
