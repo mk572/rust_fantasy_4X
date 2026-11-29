@@ -337,6 +337,28 @@
         gate_far: 8,
         // The most cities with an Earth Gate.
         gates_max: 3,
+        // The Summoning Circle moves to an own city at least this many squares nearer the
+        // campaign's target (or onto its plane).
+        circle_gain: 10,
+        // Dark Rituals: a city whose religious buildings give this much mana or more,
+        rituals_power: 6,
+        // that has room for no more than this many citizens,
+        rituals_room: 1,
+        // and no more than this percent of rebels.
+        rituals_rebels_percent: 20,
+        // Spell Lock: a fighter with this many other lasting spells or more,
+        lock_enchantments: 3,
+        // and this many times as strong as the average fighter.
+        lock_edge: 2.0,
+        // Move Fortress goes to a race that calms this many citizens or more over the empire,
+        fortress_calm: 3,
+        // or to a city that cuts the casting cost in the campaign's battles by this much (tenths
+        // of the spell's cost: 10 is one times the cost),
+        fortress_range_gain: 10,
+        // a city of this many citizens or more,
+        fortress_size: 6,
+        // and farther than this from every known city of a wizard at war.
+        fortress_front: 8,
         // Gold above this is turned into mana once the cities have bought what they can.
         gold_kept: 1000,
         // The race for the Spell of Mastery is run when the AI would finish this many times sooner than the rival.
@@ -976,14 +998,26 @@
         unit_buff: 4,
         // Change Terrain on another wizard's volcano, a desert or a swamp,
         change_terrain: 4,
+        // the Summoning Circle nearer the war (before the creatures are summoned),
+        summoning_circle: 2,
         // Mutation,
         mutate: 4,
         // an Earth Gate (it saves the army its walk, it does not make it stronger),
         earth_gate: 4,
         // spells on own cities,
         city_buff: 5,
+        // Transmute of a silver ore into mithril,
+        transmute: 5,
+        // Dark Rituals,
+        dark_rituals: 5,
+        // Spell Lock on a much enchanted unit,
+        spell_lock: 5,
+        // Move Fortress,
+        move_fortress: 5,
         // global enchantments,
         global_buff: 6,
+        // Planar Seal,
+        planar_seal: 6,
         // raising a volcano,
         land_boost: 6,
         // curses on cities,

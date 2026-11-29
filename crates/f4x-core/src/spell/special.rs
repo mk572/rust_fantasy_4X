@@ -34,6 +34,16 @@ impl World {
         .ok_or(TargetError::NothingToTransmute)
     }
 
+    /// [`Economy::city_ore_weapons`](crate::city::economy::Economy) under the game's settings.
+    pub(crate) fn city_ore_weapons(
+        &self,
+        city: hecs::Entity,
+        owner: crate::player::PlayerId,
+    ) -> u8 {
+        self.economy()
+            .city_ore_weapons(city, owner, self.settings.rules.adamant_alchemy)
+    }
+
     /// Floating Island needs a water square with no enemy units on it and room for the island:
     /// it is raised where the wizard aims.
     pub fn check_floating_island(

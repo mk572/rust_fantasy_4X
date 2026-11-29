@@ -82,7 +82,8 @@ pub(crate) fn global_use(rules: &Rules, effect: GlobalEffect) -> GlobalUse<'_> {
         E::Tranquility => GlobalUse::Against(&realms.tranquility_realms, &[]),
         // The spells of its realms are dearer for every wizard, the caster too.
         E::EvilOmens => GlobalUse::Against(&realms.evil_omens_realms, &realms.evil_omens_realms),
-        // No unit of the caster can change plane either.
+        // No unit of the caster can change plane either: not a spell to cast for its own sake
+        // (`niche::seal_wanted` says when it pays).
         E::PlanarSeal => GlobalUse::Never,
     }
 }

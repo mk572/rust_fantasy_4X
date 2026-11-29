@@ -958,6 +958,22 @@ impl<'a> PlayerView<'a> {
             .flatten()
     }
 
+    /// The mineral Transmute would make of the one on an explored square, `None` when there is
+    /// none it can change.
+    pub fn transmute_result(&self, at: Position) -> Option<crate::map::FeatureId> {
+        self.explored(at)
+            .then(|| self.world.transmute_result(at).ok())
+            .flatten()
+    }
+
+    /// The weapons the ores and the alchemists guild of one of the player's cities give the units
+    /// it trains (`economy::city_weapon_quality`): 0 where its cities work no ore at all. `None`
+    /// for another's city.
+    pub fn city_ore_weapons(&self, city: hecs::Entity) -> Option<u8> {
+        self.is_my_city(city)
+            .then(|| self.world.city_ore_weapons(city, self.me))
+    }
+
     /// Is there an enchanted road on an explored square (every road on Myrror is one)?
     pub fn has_enchanted_road(&self, at: Position) -> bool {
         self.explored(at)

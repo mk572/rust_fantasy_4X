@@ -92,7 +92,20 @@ pub enum Kind {
     /// Earth Gate: a gate in the rally city and in the far cities that send troops to it, so that
     /// the troops arrive at once (`earth_gate_target`).
     EarthGate,
-    /// Everything else: not cast by the AI yet.
+    /// Move Fortress: to a race the empire likes better, or nearer the war (`fortress.rs`).
+    MoveFortress,
+    /// Summoning Circle: nearer the war the summoned creatures go to (`fortress.rs`).
+    SummoningCircle,
+    /// Transmute: a silver ore into mithril for a city that arms its recruits (`niche.rs`).
+    Transmute,
+    /// Dark Rituals on a full, calm city of many religious buildings (`niche.rs`).
+    DarkRituals,
+    /// Spell Lock on a much enchanted champion (`niche.rs`).
+    SpellLock,
+    /// Planar Seal: keeps the planes apart while that pays, and is ended when it stops
+    /// (`niche.rs`).
+    PlanarSeal,
+    /// Everything else: not cast by the AI.
     Other,
 }
 
@@ -103,7 +116,7 @@ fn has_hook(def: &SpellDef, name: &str) -> bool {
 }
 
 /// Whether the spell summons a spirit that can meld with a node.
-fn summons_melder(view: &PlayerView, def: &SpellDef) -> bool {
+pub(crate) fn summons_melder(view: &PlayerView, def: &SpellDef) -> bool {
     def.effects.iter().any(|r| match &r.effect {
         Effect::Summon { unit, .. } => view.content().rules.units.get(*unit).can_meld(),
         _ => false,
@@ -200,10 +213,34 @@ pub fn kind(rules: &Rules, def: &SpellDef) -> Kind {
     if f4x_core::spell::terraform::TerrainEffect::ChangeTerrain.is_in(def) {
         return Kind::ChangeTerrain;
     }
+    if f4x_core::spell::terraform::TerrainEffect::Transmute.is_in(def) {
+        return Kind::Transmute;
+    }
+    if f4x_core::spell::city::CityEffect::DarkRituals.is_in(def) {
+        return Kind::DarkRituals;
+    }
+    if def.has_hook_arg(
+        f4x_core::spell::special::MOVE_BUILDING,
+        f4x_core::spell::special::MOVE_FORTRESS,
+    ) {
+        return Kind::MoveFortress;
+    }
+    if def.has_hook_arg(
+        f4x_core::spell::special::MOVE_BUILDING,
+        f4x_core::spell::special::MOVE_CIRCLE,
+    ) {
+        return Kind::SummoningCircle;
+    }
+    if crate::intent::global_effect(def)
+        == Some(f4x_core::spell::global_enchantment::GlobalEffect::PlanarSeal)
+    {
+        return Kind::PlanarSeal;
+    }
     match UnitEffect::of(def) {
         Some(UnitEffect::NaturesCures) => return Kind::Cure,
         Some(UnitEffect::ChaosChannels) => return Kind::Mutate,
         Some(UnitEffect::Lycanthropy) => return Kind::Lycanthropy,
+        Some(UnitEffect::SpellLock) => return Kind::SpellLock,
         _ => {}
     }
     if def.has_hook_arg(
@@ -267,11 +304,9 @@ pub fn kind(rules: &Rules, def: &SpellDef) -> Kind {
             crate::intent::gain_when_added(*stat, *value >= f4x_def::half_int::HalfInt::ZERO)
         }
         Effect::GrantAbility(_) => true,
-        // Spell Lock is read by the battle AI, not worth a cast of its own.
-        Effect::Custom { name, args } if name == "unit_effect" => {
-            !args.iter().any(|a| a == "spell_lock")
+        Effect::Custom { name, .. } => {
+            matches!(name.as_str(), "unit_effect" | "city_effect" | "wall")
         }
-        Effect::Custom { name, .. } => name == "city_effect" || name == "wall",
         _ => false,
     };
     match def.target {
@@ -341,6 +376,12 @@ fn priority(l: &LadderLevers, k: Kind) -> u8 {
         Kind::StackStrike => l.stack_strike,
         Kind::LandCurse => l.land_curse,
         Kind::LandBoost => l.land_boost,
+        Kind::MoveFortress => l.move_fortress,
+        Kind::SummoningCircle => l.summoning_circle,
+        Kind::Transmute => l.transmute,
+        Kind::DarkRituals => l.dark_rituals,
+        Kind::SpellLock => l.spell_lock,
+        Kind::PlanarSeal => l.planar_seal,
         Kind::Other => u8::MAX,
     }
 }
@@ -402,6 +443,7 @@ pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
     alchemy(ai, game, events);
     stop_aimless(ai, game, events);
     resolve_paid(ai, game, events);
+    end_seal(ai, game, events);
     split(ai, game, events);
     research(ai, game, events);
     cast(ai, game, events);
@@ -831,21 +873,51 @@ fn resolve_paid(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
             return;
         }
         let k = kind(&view.content().rules, view.spell(spell));
-        if aims_at_crossers(&view.content().rules, view.spell(spell), k) {
-            cross_aim(&view, spell, k)
-        } else {
-            pick_target(&view, spell)
-        }
-    };
-    if let Some(target) = target {
-        ai.order(
-            game,
-            Command::ResolveCast {
+        match aim_for(ai, &view, spell, k) {
+            Some(target) => Some(Command::ResolveCast {
                 player: ai.player,
                 target,
-            },
-            events,
-        );
+            }),
+            // The reason for one of these may be gone by the time it is paid for: it is given
+            // up, as a spell that waits for its target holds up all others.
+            None if matches!(
+                k,
+                Kind::MoveFortress
+                    | Kind::SummoningCircle
+                    | Kind::Transmute
+                    | Kind::DarkRituals
+                    | Kind::SpellLock
+            ) =>
+            {
+                Some(Command::CancelCast { player: ai.player })
+            }
+            None => None,
+        }
+    };
+    if let Some(command) = target {
+        ai.order(game, command, events);
+    }
+}
+
+/// Planar Seal is ended when keeping the planes apart no longer pays (`niche::seal_pays`).
+fn end_seal(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+    let spell = {
+        let view = PlayerView::new(game, ai.player);
+        let Some(m) = view.wizard() else {
+            return;
+        };
+        m.global_instances()
+            .into_iter()
+            .map(|(spell, _)| spell)
+            .find(|&s| kind(&view.content().rules, view.spell(s)) == Kind::PlanarSeal)
+            .filter(|_| !crate::niche::seal_pays(&view, game.round()))
+    };
+    if let Some(spell) = spell {
+        let command = Command::TurnOffSpell {
+            player: ai.player,
+            spell,
+        };
+        ai.order(game, command, events);
     }
 }
 
@@ -933,6 +1005,9 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
         Kind::StackStrike => crate::intent::strike_square(view, spell),
         Kind::LandCurse => crate::intent::land_curse_target(view, spell),
         Kind::LandBoost => crate::intent::land_boost_target(view, spell),
+        Kind::Transmute => crate::niche::transmute_target(view, spell),
+        Kind::DarkRituals => crate::niche::rituals_target(view, spell),
+        Kind::SpellLock => crate::niche::lock_target(view, spell),
         Kind::CityCurse => curse_city(view, spell).map(Target::City),
         Kind::Blast | Kind::WizardCurse => view
             .rivals_at_war()
@@ -1564,6 +1639,10 @@ fn aim_for(ai: &Ai, view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target
         gate_target(ai, view, spell)
     } else if k == Kind::EarthGate {
         earth_gate_target(ai, view, spell)
+    } else if k == Kind::MoveFortress {
+        crate::fortress::move_target(view, ai.campaign, spell)
+    } else if k == Kind::SummoningCircle {
+        crate::fortress::circle_target(view, ai.campaign, spell)
     } else if aims_at_crossers(&view.content().rules, def, k) {
         cross_aim(view, spell, k)
     } else {
@@ -1695,6 +1774,11 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
                         | Kind::LandCurse
                         | Kind::LandBoost
                         | Kind::ChangeTerrain
+                        | Kind::MoveFortress
+                        | Kind::Transmute
+                        | Kind::DarkRituals
+                        | Kind::SpellLock
+                        | Kind::PlanarSeal
                 )
             {
                 continue;
@@ -1773,13 +1857,28 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
                 | Kind::Blast
                 | Kind::StackStrike
                 | Kind::Stasis => now && target.is_some(),
-                Kind::Gate | Kind::EarthGate => {
+                Kind::Gate | Kind::EarthGate | Kind::SpellLock => {
                     now && room && upkeep_ok(&view, def) && target.is_some()
                 }
                 Kind::LandCurse | Kind::LandBoost | Kind::ChangeTerrain => {
                     now && room
                         && mana - cost >= view.levers().shared.mana_reserve
                         && target.is_some()
+                }
+                // Spells with no upkeep that are no creatures: whatever the mana share.
+                Kind::MoveFortress
+                | Kind::SummoningCircle
+                | Kind::Transmute
+                | Kind::DarkRituals => {
+                    now && mana - cost >= view.levers().shared.mana_reserve && target.is_some()
+                }
+                Kind::PlanarSeal => {
+                    now && room
+                        && mana - cost >= view.levers().shared.mana_reserve
+                        && upkeep_ok(&view, def)
+                        && !magic.has_global(spell)
+                        && view.globals_of_enemies().iter().all(|&(s, _)| s != spell)
+                        && crate::niche::seal_wanted(&view, ai.campaign, game.round())
                 }
                 // Blows at an enemy at war, from mana the AI can spare.
                 Kind::CityCurse | Kind::WizardCurse | Kind::Disjunction => {
@@ -2064,14 +2163,18 @@ mod tests {
             (40 /* natures_wrath */, Kind::WorldSpell),
             (58 /* spell_blast */, Kind::Blast),
             (68 /* stasis */, Kind::Stasis),
-            (18 /* transmute */, Kind::Other),
+            (18 /* transmute */, Kind::Transmute),
+            (28 /* move_fortress */, Kind::MoveFortress),
+            (203 /* summoning_circle */, Kind::SummoningCircle),
+            (163 /* dark_rituals */, Kind::DarkRituals),
+            (54 /* spell_lock */, Kind::SpellLock),
             (132 /* plane_shift */, Kind::PlaneShift),
             (34 /* nature_awareness */, Kind::GlobalBuff),
             (116 /* chaos_surge */, Kind::GlobalBuff),
             (79 /* suppress_magic */, Kind::WorldSpell),
             (156 /* life_force */, Kind::WorldSpell),
             (199 /* death_wish */, Kind::WorldSpell),
-            (135 /* planar_seal */, Kind::Other),
+            (135 /* planar_seal */, Kind::PlanarSeal),
             (139 /* heavenly_light */, Kind::CityBuff),
             (155 /* consecration */, Kind::CityBuff),
             (3 /* wall_of_stone */, Kind::CityBuff),
@@ -2365,6 +2468,33 @@ mod tests {
         assert!(!wizard.is_banished(), "the wizard is home again");
         assert!(wizard.casting().is_none());
         assert_eq!(wizard.fortress(), Some(at(COAST_CITY.0, COAST_CITY.1)));
+        Ok(())
+    }
+
+    #[test]
+    fn a_paid_spell_whose_reason_is_gone_is_given_up() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let rituals = spell(163 /* dark_rituals */)?;
+        w.cheat_learn_spell(P0, rituals);
+        w.scenario_casting(P0, rituals, 0);
+        resolve_paid(&Ai::new(P0), &mut w, &mut Vec::new());
+        assert!(w.wizard(P0).ok_or("a wizard")?.casting().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn planar_seal_is_ended_when_it_no_longer_pays() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let seal = spell(135 /* planar_seal */)?;
+        w.cheat_learn_spell(P0, seal);
+        w.scenario_add_global(P0, seal);
+        let sealed = |w: &Game| {
+            w.wizard(P0)
+                .is_some_and(|m| m.global_instances().iter().any(|&(s, _)| s == seal))
+        };
+        assert!(sealed(&w));
+        end_seal(&Ai::new(P0), &mut w, &mut Vec::new());
+        assert!(!sealed(&w), "no rival to keep out");
         Ok(())
     }
 
@@ -2708,7 +2838,13 @@ mod tests {
         assert_eq!(aim(&w, &ai), None, "no campaign: no gate");
         ai.campaign = Some(enemy);
         assert_eq!(aim(&w, &ai), Some(Target::City(rally_city)));
-        w.scenario_enchant_city(rally_city, gate, P0);
+        // A gate paid over several turns is aimed when it is done.
+        w.scenario_casting(P0, gate, 0);
+        resolve_paid(&ai, &mut w, &mut Vec::new());
+        assert!(w.wizard(P0).ok_or("a wizard")?.casting().is_none());
+        assert!(PlayerView::new(&w, P0)
+            .city_enchantments(rally_city)
+            .contains(&gate));
         assert_eq!(aim(&w, &ai), Some(Target::City(other_city)));
         w.scenario_enchant_city(other_city, gate, P0);
         assert_eq!(aim(&w, &ai), None, "the pair is done");
@@ -2718,30 +2854,6 @@ mod tests {
     /// The overland spells the AI leaves alone, and why (task 509). Each is cast by something else
     /// or has no worth the AI can weigh yet.
     const LEFT_ALONE: &[(u16, &str)] = &[
-        (
-            18, /* transmute */
-            "no model of what a changed mineral is worth",
-        ),
-        (
-            28, /* move_fortress */
-            "the AI never moves its fortress",
-        ),
-        (
-            203, /* summoning_circle */
-            "the AI never moves its summoning circle",
-        ),
-        (
-            54, /* spell_lock */
-            "protects a unit from dispels in battle; no overland worth",
-        ),
-        (
-            163, /* dark_rituals */
-            "costs the city its growth and adds unrest",
-        ),
-        (
-            135, /* planar_seal */
-            "shuts the planes to the caster's own army as well",
-        ),
         (
             133, /* resurrection */
             "cast by `resurrect`, which picks the hero",

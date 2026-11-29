@@ -412,15 +412,16 @@ world spells are sorted by the typed effect of the rules (`GlobalEffect`, `World
 of ids: a boon for any caster (Nature Awareness, Just Cause), one for a wizard whose books lean to
 its realm (Chaos Surge), a strike while at war (Time Stop, Armageddon, Death Wish), a strike at
 the realms of a wizard at war (Nature's Wrath, Life Force, Evil Omens, unless it hurts the caster's
-own books), and never (Planar Seal); Great Unsummoning waits while the wizard has creatures of its
+own books), and by a rule of its own (Planar Seal, section 18); Great Unsummoning waits while the wizard has creatures of its
 own. A match over the enum has no catch-all, so a new effect gets a use before the code builds.
 New kinds: a storm or the Black Wind on the strongest enemy stack by a city of the wizard (at least
 half the garrison), Corruption on the land the biggest enemy city works and Warp Node on its node,
 a volcano on the land an own city works (both nearest the city first, never on its own square or a
 corner outside its area; a further land spell that touches a city keeps to its area too), Change
 Terrain on the land of an own city (section 17), and an Astral Gate in the city the army crosses
-from. A wall goes to the city with an enemy stack by it first. The spells still left alone are listed with the reason in `LEFT_ALONE`
-(`wizardry.rs`), and a test keeps the list true. Trades: a fighter over `garrison_wanted` (one
+from. A wall goes to the city with an enemy stack by it first. The spells of the narrow situations are
+section 18. The overland spells cast by other code are listed in `LEFT_ALONE` (`wizardry.rs`), and a
+test keeps the list true. Trades: a fighter over `garrison_wanted` (one
 to spare) is for sale at peace. What needs a soak is task 641.
 
 ### 6.6 The learned agent
@@ -588,7 +589,7 @@ in section 8.1.
 | 2 | 226 | Spell of Mastery in the engine: data, research list, cost (7.1, 7.2) | done |
 | 3 | 227 | Research choice and power split (5.3) | done |
 | 4 | 228 | Casting beyond summons; the win spell cast (5.3, 7.3) | done (task 228) |
-| 5 | 228 | The special spells in the AI (Earth Lore, Word of Recall, Nature's Cures...) | done, except Transmute (task 434, skipped) and Plane Shift (task 495) |
+| 5 | 228 | The special spells in the AI (Earth Lore, Word of Recall, Nature's Cures...) | done (Transmute: section 18; Plane Shift: task 495) |
 | 6 | 229 | War: target value, memory of garrisons, defence (5.2, 5.4) | partly: unreachable targets, committed marches, strike force; no garrison memory yet |
 | 7 | 229 | Stack strength shared with the battle AI | not done (`worth` and `expected_damage` exist in `f4x-ai/src/battle/order.rs`) |
 | 8 | 230 | Ships and other land masses | not done |
@@ -685,7 +686,7 @@ unit tests in `wizardry.rs` and `f4x-ai/src/battle/order.rs`, `tools/f4x-learn/t
 - **Memory of enemy garrisons** and a **threat map** (section 5.2): a city out of sight is
   guessed at three average units.
 - **The special spells in the AI** (step 5): Earth Lore, Word of Recall and Nature's Cures are
-  cast; Transmute is left uncast on purpose (task 434, skipped), Plane Shift waits for task 495.
+  cast; Transmute only in its one use (section 18), Plane Shift waits for task 495.
 - **Sallying out and fleeing** (6.4), **a shared strength function** (step 7): `worth` and
   `expected_damage` in `f4x-ai/src/battle/order.rs` are the pieces.
 - **Heroes and items** (`heroes-items-design.md`) once they exist.
@@ -1059,6 +1060,26 @@ The rest feeds a city, and only one whose largest size is below the size cap:
   ground), corrupted land (it gives nothing until it is cleaned) and the wizard's own volcano.
 
 It is cast, as the other land spells, when the pool pays the whole cost and keeps the mana reserve.
+
+## 18. Spells for narrow situations (task 642)
+
+Each has a rank of its own in the `ladder` levers and its thresholds in the `magic` levers
+(`ai_strategy.ron`). The kinds with no upkeep are cast when the reserve of mana stays after them
+(`mana_reserve`). A spell paid over several turns is aimed when it is done (`resolve_paid`); one of
+this list (but Planar Seal, which asks no target) that has no reason left then is given up
+(`CancelCast`), since a spell waiting for its target holds up all others.
+
+| Spell | Cast when | Target |
+|---|---|---|
+| Transmute (`niche.rs`) | an own city has an alchemists guild (or Alchemy, under `adamant_alchemy`), no mithril or adamantium yet, and silver ore in its area | the silver, which becomes mithril; the most productive such city first; not on land a rival's city works |
+| Dark Rituals (`niche.rs`) | a city has room for `rituals_room` citizens at most, `rituals_rebels_percent` rebels at most, and religious buildings giving `rituals_power` mana (none under Evil Presence) | the city that gives the most |
+| Spell Lock (`niche.rs`) | a fighter `lock_edge` times as strong as the average one carries `lock_enchantments` lasting spells; the upkeep is covered | the one whose spells cost the most |
+| Move Fortress (`fortress.rs`) | another city's race calms `fortress_calm` citizens over the empire (and battles at the campaign's target get no dearer to cast in), or the campaign's battles get `fortress_range_gain` cheaper (and no unrest is added). A Channeler gains nothing by distance. The fortress leaves Myrror only for the range | a city of `fortress_size` citizens with a full garrison, no enemy near, no city of a wizard at war within `fortress_front` |
+| Summoning Circle (`fortress.rs`) | a campaign is on, the wizard summons soldiers, and a quiet city on the target's plane is `circle_gain` squares nearer than any circle (or none is on that plane); with no campaign and no war, a circle away from home goes back | that city; the fortress city |
+| Planar Seal (`niche.rs`) | the upkeep is covered, every own city and unit and the campaign's target are on the fortress's plane, and keeping the planes apart pays: a wizard at war has cities on both planes; or one lives on the other plane alone, or (on Myrror) no rival has a known city here, while the wizard is not in the last phase (the Spell of Mastery under way counts as a reason to stay shut) | the world |
+
+Planar Seal is turned off when it no longer pays (`end_seal`); where the wizard's units are does not
+matter then.
 
 ## Attacks (task 836, 27 November 2026)
 

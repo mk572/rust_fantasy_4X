@@ -553,6 +553,22 @@ impl Economy<'_> {
         })
     }
 
+    /// The weapons the guild and the ores of a city give the units of `owner` trained there:
+    /// [`city_weapon_quality`](Self::city_weapon_quality), without the guild for an Alchemy
+    /// wizard under the setting `adamant_alchemy`.
+    pub(crate) fn city_ore_weapons(
+        &self,
+        city: hecs::Entity,
+        owner: PlayerId,
+        adamant_alchemy: bool,
+    ) -> u8 {
+        let alchemist = adamant_alchemy
+            && self.wizard(owner).is_some_and(|m| {
+                m.stat(&self.content.rules, crate::rules::Stat::StartingWeapons, 0) >= 1
+            });
+        self.city_weapon_quality_with(city, alchemist)
+    }
+
     /// What a unit finished in this city starts with: its experience and the quality of its
     /// weapons (a wizard with Alchemy gives every unit at least magic weapons: `StartingWeapons`).
     /// With `adamant_alchemy` (the setting) an Alchemy wizard's cities work the ores without the
@@ -563,11 +579,7 @@ impl Economy<'_> {
         owner: PlayerId,
         adamant_alchemy: bool,
     ) -> (u32, u8) {
-        let alchemist = adamant_alchemy
-            && self.wizard(owner).is_some_and(|m| {
-                m.stat(&self.content.rules, crate::rules::Stat::StartingWeapons, 0) >= 1
-            });
-        let mut weapons = self.city_weapon_quality_with(city, alchemist);
+        let mut weapons = self.city_ore_weapons(city, owner, adamant_alchemy);
         if let Some(m) = self.wizard(owner) {
             let better = m.stat(
                 &self.content.rules,
