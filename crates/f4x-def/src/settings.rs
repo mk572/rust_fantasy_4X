@@ -581,8 +581,8 @@ pub struct RuleSettings {
     #[serde(default = "fb_suppress_spares_return")]
     pub suppress_spares_return: bool,
     /// Whether an ally's units near a wizard's cities are held against it: on, an ally is warned
-    /// and the wizard chooses at the last warning, as with a wizard pact (the original's rule). Off,
-    /// allies may move through each other's land (the default in every shipped set).
+    /// and the wizard chooses at the last warning, as with a wizard pact (the original's rule; on in
+    /// v1.31). Off, allies may move through each other's land (the other shipped sets).
     #[serde(default = "fb_allied_trespass_penalty")]
     pub allied_trespass_penalty: bool,
     /// Whether diplomacy offers what the original does not have, such as an exchange of world
@@ -592,8 +592,8 @@ pub struct RuleSettings {
     pub expanded_diplomacy: bool,
     /// The original's limit on the races of the computer wizards above Normal difficulty: on,
     /// an AI wizard on Arcanus is Klackon, High Elf, Halfling, High Men or Nomad (`Generate_Home_Cities`);
-    /// off, any Arcanus race. Myrror races are never limited. Off by default in every shipped set
-    /// (our choice; the original has it on).
+    /// off, any Arcanus race. Myrror races are never limited. On in v1.31, off in the other shipped
+    /// sets.
     #[serde(default = "fb_limit_ai_races")]
     pub limit_ai_races: bool,
     /// A wizard does not combine Life and Death books: on, the new-wizard screen refuses the second
@@ -612,7 +612,7 @@ pub struct RuleSettings {
     /// whatever its own row says (`rules.ron` `targets` lists them). Off (the shipped rows): the
     /// rows as they are, where the orc cavalry lacks First Strike and the halberdiers of six
     /// races lack Negate First Strike. The setting only adds the ability, it never takes one
-    /// away. Off in every shipped set.
+    /// away. Off in v1.31 and v1.6, on in MK's mod.
     #[serde(default = "fb_cavalry_halberdier_abilities")]
     pub cavalry_halberdier_abilities: bool,
     /// Who may research and cast the Spell of Mastery (the spell that wins the game). All: every
@@ -627,7 +627,7 @@ pub struct RuleSettings {
     /// A wizard may have several summoning circles. Off: the Summoning Circle spell and Move
     /// Fortress put the one circle in the new city, and it leaves the old one. On: they add a
     /// circle and keep the old ones, and when a wizard with more than one circle casts a summoning
-    /// spell, they choose the city the creature appears in. Off in every shipped set.
+    /// spell, they choose the city the creature appears in. Off in v1.31 and v1.6, on in MK's mod.
     #[serde(default = "fb_multiple_summoning_circles")]
     pub multiple_summoning_circles: bool,
 }
@@ -1785,7 +1785,12 @@ impl GameSettings {
         let b = &mut self.basic;
         b.difficulty = b.difficulty.min(MAX_DIFFICULTY);
         b.opponents = b.opponents.clamp(1, MAX_OPPONENTS);
-        b.land_percent = b.land_percent.clamp(1, 99);
+        let most_land = if b.original_map_generator {
+            ORIGINAL_GENERATOR_MAX_LAND
+        } else {
+            99
+        };
+        b.land_percent = b.land_percent.clamp(1, most_land);
         b.magic_strength = b.magic_strength.min(2);
         b.map_width = b.map_width.clamp(*MAP_WIDTHS.start(), *MAP_WIDTHS.end());
         b.map_height = b.map_height.clamp(*MAP_HEIGHTS.start(), *MAP_HEIGHTS.end());

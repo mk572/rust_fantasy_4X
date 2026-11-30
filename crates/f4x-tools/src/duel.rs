@@ -318,7 +318,7 @@ fn note(r: &mut Report, line: String) {
 /// The invariants of one event.
 fn check(content: &Content, b: &Battle, event: &BattleEvent, label: &str, r: &mut Report) {
     let types_of = |abilities: &[f4x_core::rules::Ability]| -> Vec<DamageTypes> {
-        abilities
+        let attacks: Vec<_> = abilities
             .iter()
             .filter_map(|ab| {
                 let def = content
@@ -327,9 +327,22 @@ fn check(content: &Content, b: &Battle, event: &BattleEvent, label: &str, r: &mu
                     .iter()
                     .find(|(_, a)| a.num == ab.num())?
                     .1;
-                let attack = def.attack.as_ref()?;
-                (!attack.types.is_empty())
-                    .then(|| DamageTypes::of(&attack.types).with(DamageType::Ranged))
+                def.attack.as_ref()
+            })
+            .collect();
+        // Under the rule setting an attack with an exception is not of the magic type.
+        let excepted =
+            b.magic_immunity_exceptions && attacks.iter().any(|a| a.magic_immunity_exception);
+        attacks
+            .iter()
+            .filter(|a| !a.types.is_empty())
+            .map(|a| {
+                let types = DamageTypes::of(&a.types).with(DamageType::Ranged);
+                if excepted {
+                    types.without(DamageType::Magic)
+                } else {
+                    types
+                }
             })
             .collect()
     };

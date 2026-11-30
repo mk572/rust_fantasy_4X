@@ -1346,14 +1346,14 @@ fn a_lair_looks_as_strong_as_its_guards_times_one_of_the_listed_percentages() {
             seen.insert(listed[0]);
         }
         assert_eq!(
-            f4x_core::player::view::PlayerView::new(&s.w, s.p).lair_apparent(s.site),
+            f4x_core::player::view::PlayerView::new(&s.w, s.other).lair_apparent(s.site),
             None,
             "{}",
             s.name
         );
-        s.w.explore(s.p, s.site, f4x_def::half_int::HalfInt::from_int(1));
+        s.w.explore(s.other, s.site, f4x_def::half_int::HalfInt::from_int(1));
         assert_eq!(
-            f4x_core::player::view::PlayerView::new(&s.w, s.p).lair_apparent(s.site),
+            f4x_core::player::view::PlayerView::new(&s.w, s.other).lair_apparent(s.site),
             Some(looks),
             "{}",
             s.name

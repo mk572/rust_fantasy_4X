@@ -1546,16 +1546,32 @@ fn ships_cannot_attack_the_land() {
     for (name, mut w) in worlds() {
         let ids = w.wizards();
         let (a, b) = (ids[0], ids[1]);
-        let Some((shore, sea)) = beside_the_sea(&w, TerrainClass::Grassland) else {
+        // Two land squares by one sea square, of whatever kind of land the coast has.
+        let coast = [
+            TerrainClass::Grassland,
+            TerrainClass::Forest,
+            TerrainClass::Hills,
+            TerrainClass::Desert,
+            TerrainClass::Tundra,
+            TerrainClass::Swamp,
+        ]
+        .into_iter()
+        .find_map(|class| {
+            let (shore, sea) = beside_the_sea(&w, class)?;
+            let start = around(&w, sea).into_iter().find(|&at| {
+                at != shore
+                    && w.units().units_at(at).is_empty()
+                    && w.economy().city_at(at).is_none()
+                    && w.economy().lair_at(at).is_none()
+                    && w.economy()
+                        .terrain_class_at(at)
+                        .is_some_and(|c| c != TerrainClass::Ocean)
+            })?;
+            Some((shore, sea, start))
+        });
+        let Some((shore, sea, start)) = coast else {
             continue;
         };
-        let inland = around(&w, sea).into_iter().find(|&at| {
-            at != shore
-                && w.units().units_at(at).is_empty()
-                && w.economy().city_at(at).is_none()
-                && w.economy().terrain_class_at(at) == Some(TerrainClass::Grassland)
-        });
-        let Some(start) = inland else { continue };
         let target = make(&mut w, b, shore, walker);
         let own = make(&mut w, a, sea, ship);
         let soldier = make(&mut w, a, start, walker);

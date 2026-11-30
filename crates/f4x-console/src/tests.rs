@@ -444,6 +444,7 @@ fn a_crowded_game_is_warned_about_and_still_starts() {
 fn the_originals_map_generator_makes_a_playable_game_with_the_real_content() -> TestResult {
     let mut spec = NewGame::with_wizards(3);
     spec.seed = 11;
+    spec.settings.basic.original_map_generator = false;
     let noise = new_game(content(), &spec)?;
     spec.settings.basic.original_map_generator = true;
     let mut w = new_game(content(), &spec)?;
@@ -711,8 +712,6 @@ fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult
         w.economy().city_sight(city),
         f4x_def::half_int::HalfInt::from_raw(5)
     );
-    // A rival's plain unit four squares away and an invisible one three squares away, and a
-    // plain one five squares away.
     let home = w.city_position(city).expect("the city is on the map");
     let width = w.map().expect("the game has a map").width();
     let rival = PlayerId(1);
@@ -720,18 +719,6 @@ fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult
         x: (home.x + dx) % width,
         ..home
     };
-    let spawn = |w: &mut Game, id: u16, dx: u32| {
-        let def = w
-            .content()
-            .rules
-            .units
-            .id_numbered(id)
-            .expect("the shipped content has it");
-        w.spawn_unit(rival, beside(dx), def)
-    };
-    let near = spawn(&mut w, 39 /* barbarian_spearmen */, 4);
-    let ghost = spawn(&mut w, 63 /* dark_elf_nightblades */, 3);
-    let far = spawn(&mut w, 39 /* barbarian_spearmen */, 5);
     // What the wizard makes out: the square is in sight and the unit is not hidden.
     let sees = |w: &World, unit: hecs::Entity| {
         let at = w
@@ -741,7 +728,11 @@ fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult
         let seen = w.economy().visibility(HUMAN, at.plane);
         seen[(at.y * width + at.x) as usize] && w.economy().unit_visible_to(unit, HUMAN)
     };
-    assert!(!sees(&w, near), "four squares is out of sight at first");
+    let four = beside(4);
+    assert!(
+        !w.economy().visibility(HUMAN, four.plane)[(four.y * width + four.x) as usize],
+        "four squares is out of sight at first"
+    );
     w.treasury_mut(HUMAN)
         .expect("the player has a treasury")
         .mana = f4x_def::half_int::HalfInt::from_int(5000);
@@ -771,6 +762,21 @@ fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult
         w.economy().city_sight(city),
         f4x_def::half_int::HalfInt::from_raw(9)
     );
+    // A rival's plain unit four squares away and an invisible one three squares away, and a
+    // plain one five squares away. They come once the eye is cast: their player would move them
+    // in the rounds before.
+    let spawn = |w: &mut Game, id: u16, dx: u32| {
+        let def = w
+            .content()
+            .rules
+            .units
+            .id_numbered(id)
+            .expect("the shipped content has it");
+        w.spawn_unit(rival, beside(dx), def)
+    };
+    let near = spawn(&mut w, 39 /* barbarian_spearmen */, 4);
+    let ghost = spawn(&mut w, 63 /* dark_elf_nightblades */, 3);
+    let far = spawn(&mut w, 39 /* barbarian_spearmen */, 5);
     assert!(sees(&w, near), "the eye reveals what is four squares away");
     assert!(!sees(&w, ghost), "an invisible unit stays hidden");
     assert!(!sees(&w, far), "five squares is still out of sight");
@@ -1808,9 +1814,12 @@ fn a_spell_costs_skill_and_range_priced_mana_and_only_one_a_turn() {
         .expect("a battle is on")
         .caster(Side::Attacker)
         .expect("the side has a caster");
-    // Fire Bolt costs 5; the mana is that times the range multiplier.
+    // Fire Bolt costs 5; the mana is that times the range multiplier (in tenths), halves kept.
     assert_eq!(before.skill_left - after.skill_left, 5);
-    assert_eq!(before.mana - after.mana, 5 * before.range / 10);
+    assert_eq!(
+        before.mana - after.mana,
+        f4x_def::half_int::HalfInt::from_raw(5 * before.range / 5)
+    );
     assert_eq!(
         w.player(HUMAN).expect("the player exists").treasury().mana,
         after.mana,

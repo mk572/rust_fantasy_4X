@@ -676,13 +676,19 @@ fn a_river_in_the_sea_is_found() {
 
 #[test]
 fn a_pole_of_grass_is_found() {
-    let mut g = standard_map();
+    // The rule of the polar rows is the noise generator's.
+    let case = WorldCase {
+        variant: Variant::NoiseGenerator,
+        ..standard()
+    };
+    let mut g = (*generated(case)).clone();
     let grass = content()
         .terrains
         .first_of_class(TerrainClass::Grassland, Plane::Arcanus)
         .expect("grassland");
     g.map.plane_mut(Plane::Arcanus).set(3, 0, grass);
-    assert!(tag(&problems_of(&g), "pole"));
+    let problems = map_problems(&g, content(), &params(case), true);
+    assert!(tag(&problems, "pole"));
 }
 
 // ---- properties of the map over the matrix ----
@@ -723,7 +729,7 @@ fn more_land_asked_for_is_more_land_made() {
     };
     // The noise generator: every step up is more land, all the way to 99.
     let noise: Vec<u32> = [10, 30, 60, 90, 99]
-        .map(|l| share(Variant::Plain, l))
+        .map(|l| share(Variant::NoiseGenerator, l))
         .into();
     assert!(noise.windows(2).all(|p| p[0] < p[1]), "{noise:?}");
     // The original's walks, up to the most the settings let it be asked for.

@@ -71,7 +71,11 @@ pub fn worlds() -> Vec<WorldCase> {
     }
     // Both generators at the ends of the land share.
     for &land in &lands() {
-        for &variant in &[Variant::OriginalGenerator, Variant::ExtendTinyIslands] {
+        for &variant in &[
+            Variant::OriginalGenerator,
+            Variant::NoiseGenerator,
+            Variant::ExtendTinyIslands,
+        ] {
             out.push(WorldCase {
                 seed: 12,
                 land,

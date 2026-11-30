@@ -1,7 +1,7 @@
 // Texte des Bildschirms „Eigene Regeln“ der Neues-Spiel-Optionen und der Liste der Einstellungen eines laufenden Spiels.
 // Ein Schlüssel steht nur in einer Datei (docs/text.md).
 {
-    "custom.title": "Eigene Regeln",
+    "custom.title": "Eigene Regeln: {tab}",
     "custom.hint": "Klick: weiter. Rechts: zurück.",
     "custom.button": "Eigene",
     "custom.active": "Eigene Regeln",
@@ -27,7 +27,7 @@
     "custom.own_changes": "Von Hand geändert: {n}",
     "custom.summary": "Regeln: {set}. Schwierigkeit: {level}.",
     "custom.running": "Dieses Spiel. Schwierigkeit: {level}.",
-    "custom.running_title": "Spieleinstellungen",
+    "custom.running_title": "Spieleinstellungen: {tab}",
     "custom.load_title": "Laden",
     "custom.load_none": "Keine Einstellungsdateien in {folder}.",
     "custom.save_title": "Speichern",
@@ -119,11 +119,11 @@
     "custom.defeat_loot": "Der Sieger nimmt die Hälfte von Gold und Mana des besiegten Magiers",
     "custom.stronger_lairs": "Stärkere Höhlen (Patch 1.50)",
     "custom.treasure_patch_150": "Höhlenschatz von Patch 1.50",
-    "custom.suppress_spares_return": "Magie unterdrücken verschont den Zauber der Rückkehr",
+    "custom.suppress_affects_return": "Magie unterdrücken wirkt auf den Zauber der Rückkehr",
     "custom.expanded_diplomacy": "Erweiterte Diplomatie-Optionen",
     "custom.allied_trespass_penalty": "Diplomatische Strafe für das Eindringen unter Verbündeten",
     "custom.console_cheats": "Schummelmodus der Konsole",
-    "custom.defaults_title": "Standardeinstellungen für neue Spiele",
+    "custom.defaults_title": "Standardeinstellungen: {tab}",
     "custom.limit_ai_races": "Völkerwahl der KI bei höheren Schwierigkeiten begrenzen",
     "custom.ban_life_and_death": "Bücher von Leben und Tod bei einem Magier verbieten",
     "custom.spell_of_mastery": "Zauber der Meisterschaft",

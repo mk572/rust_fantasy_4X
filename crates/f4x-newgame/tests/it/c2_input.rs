@@ -67,7 +67,7 @@ fn every_setting_at_either_end_makes_a_game_that_keeps_the_rules() {
         let (low, high) = limits(&knob);
         let name = knob.name;
         for (end, value) in [("low", low), ("high", high)] {
-            for variant in [Variant::Plain, Variant::OriginalGenerator] {
+            for variant in [Variant::NoiseGenerator, Variant::OriginalGenerator] {
                 let case = WorldCase { variant, ..std };
                 let mut settings = case.settings();
                 (knob.set)(&mut settings, value);

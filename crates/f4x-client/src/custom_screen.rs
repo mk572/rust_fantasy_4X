@@ -8,7 +8,7 @@
 
 use std::path::PathBuf;
 
-use crate::font::{rgb, Ink};
+use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
 use crate::frame::Align;
 use crate::frame::Layout;
@@ -381,14 +381,16 @@ const TAB_WIDTH: f32 = 70.0;
 const TAB_GAP: f32 = 2.0;
 /// The space left of the tabs and right of the box.
 const MARGIN: f32 = 3.0;
-const TAB_HEIGHT: f32 = 18.0;
+const TAB_HEIGHT: f32 = 17.0;
 /// Lines in a column.
 pub(crate) const COLUMN: usize = 15;
 const ROW: f32 = 9.0;
 /// Where the first line is, below the top of the box.
-const TOP: f32 = 29.0;
-/// Height of the box: the title, the lines and the buttons under them.
-const BOX_HEIGHT: f32 = TOP + COLUMN as f32 * ROW + 8.0 + 12.0 + 14.0;
+const TOP: f32 = 17.0;
+/// Height of the box: the summary line, the settings and the buttons under them.
+const BOX_HEIGHT: f32 = TOP + COLUMN as f32 * ROW + 4.0 + 12.0 + 14.0;
+/// Where the headline above the box is.
+const HEADLINE_Y: f32 = 1.0;
 /// Height of an entry of a list: a set, a difficulty.
 const ENTRY: f32 = 11.0;
 
@@ -444,7 +446,7 @@ impl App {
         let all = rows();
         let mut clicked = None;
         for (i, tab) in Tab::ALL.into_iter().enumerate() {
-            let y = at.y + 4.0 + i as f32 * (TAB_HEIGHT + 1.0);
+            let y = at.y + 2.0 + i as f32 * (TAB_HEIGHT + 1.0);
             let on = tab == current;
             // The open tab reaches into the box.
             let w = TAB_WIDTH + if on { TAB_GAP + 3.0 } else { 0.0 };
@@ -764,7 +766,8 @@ impl Page for CustomPage {
         let at = Place {
             lay: Layout::with_width(MARGIN + TAB_WIDTH + TAB_GAP + width + MARGIN),
             x: MARGIN + TAB_WIDTH + TAB_GAP,
-            y: ((crate::resolution::DESIGN_H - BOX_HEIGHT) / 2.0).floor(),
+            // At the foot of the screen, the headline above it.
+            y: crate::resolution::DESIGN_H - BOX_HEIGHT - 1.0,
             width,
         };
         let def = app.game.content().as_loaded().settings.clone();
@@ -776,22 +779,22 @@ impl Page for CustomPage {
         };
         let boxed = self.boxed.is_some();
         app.draw_wide_stone_box(&at.lay, at.x, at.y, at.width, BOX_HEIGHT);
-        let gold = Ink::Set(font_ramp::NOTIFY_TEXT);
         let light = Ink::Set(font_ramp::DIALOG_TEXT);
-        let title = app.text(match self.mode {
+        let key = match self.mode {
             Mode::NewGame => "custom.title",
             Mode::Defaults => "custom.defaults_title",
             Mode::Running => "custom.running_title",
-        });
+        };
+        let tab = app.text(tab_key(self.tab));
+        let title = app.text_with(key, &Args::new().text("tab", tab));
         let middle = at.x + at.width / 2.0;
-        app.stone_text(
+        // The headline names the tab open at the start of the frame; a click changes it next frame.
+        app.draw_styled(
             at.view(),
-            4,
-            gold,
+            &Style::sh_nearest(5, ui::GOLD).center(),
             &title,
             middle,
-            at.y + 6.0,
-            Align::Center,
+            HEADLINE_Y,
         );
         let level = usize::from(
             self.work
@@ -816,7 +819,7 @@ impl Page for CustomPage {
             light,
             &summary,
             middle,
-            at.y + 18.0,
+            at.y + 6.0,
             Align::Center,
         );
         let own = self.own_changes(&def);

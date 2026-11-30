@@ -59,7 +59,7 @@ fn war() -> Result<Game, String> {
 
 /// A game in which the first wizard keeps three global enchantments going.
 fn enchanted() -> Result<Game, String> {
-    let mut w = fresh(31)?;
+    let mut w = fresh(32)?;
     let me = w.player_ids()[0];
     w.treasury_mut(me).ok_or("no treasury")?.mana = f4x_def::half_int::HalfInt::from_int(30_000);
     for id in [

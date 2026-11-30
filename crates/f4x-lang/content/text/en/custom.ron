@@ -1,7 +1,7 @@
 // Player-facing messages of the Custom screen of the new-game options and of the list of a running
 // game's settings. One key is in one file only (docs/text.md).
 {
-    "custom.title": "Custom Rules",
+    "custom.title": "Custom Rules: {tab}",
     "custom.hint": "Click: next. Right: back.",
     "custom.button": "Custom",
     "custom.active": "Custom rules",
@@ -27,7 +27,7 @@
     "custom.own_changes": "Changed by hand: {n}",
     "custom.summary": "Rules: {set}. Difficulty: {level}.",
     "custom.running": "This game. Difficulty: {level}.",
-    "custom.running_title": "Game Settings",
+    "custom.running_title": "Game Settings: {tab}",
     "custom.load_title": "Load",
     "custom.load_none": "There are no setting files in {folder}.",
     "custom.save_title": "Save",
@@ -119,11 +119,11 @@
     "custom.defeat_loot": "Victor takes half the defeated wizard's gold and mana",
     "custom.stronger_lairs": "Stronger lairs (patch 1.50)",
     "custom.treasure_patch_150": "Lair treasure of patch 1.50",
-    "custom.suppress_spares_return": "Suppress Magic spares Spell of Return",
+    "custom.suppress_affects_return": "Suppress Magic affects Spell of Return",
     "custom.expanded_diplomacy": "Expanded diplomacy options",
     "custom.allied_trespass_penalty": "Diplomatic penalty for trespassing while allied",
     "custom.console_cheats": "Console cheats",
-    "custom.defaults_title": "Default Game Settings",
+    "custom.defaults_title": "Default Game Settings: {tab}",
     "custom.limit_ai_races": "Limit AI race picks at higher difficulties",
     "custom.ban_life_and_death": "Ban Life and Death books in one wizard",
     "custom.spell_of_mastery": "Spell of Mastery",
