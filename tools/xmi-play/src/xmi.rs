@@ -201,12 +201,14 @@ fn library_timbre(library: &[u8], patch: u8, bank: u8) -> Option<&[u8]> {
         }
         if e[0] == patch && e[1] == bank {
             let at = u32::from_le_bytes([e[2], e[3], e[4], e[5]]) as usize;
-            let size = u16::from_le_bytes(*library.get(at..at + 2)?.try_into().ok()?);
+            let size_end = at.checked_add(2)?;
+            let size_bytes: [u8; 2] = library.get(at..size_end)?.try_into().ok()?;
+            let size = u16::from_le_bytes(size_bytes);
             // A GTL timbre record is its 2-byte size field plus 246 bytes of MT-32 data.
             if size != 248 {
                 return None;
             }
-            let start = at.checked_add(2)?;
+            let start = size_end;
             let end = start.checked_add(246)?;
             return library.get(start..end);
         }
@@ -394,7 +396,7 @@ mod tests {
         library.extend([0xff, 0, 0, 0, 0, 0]);
         for (_, _, data) in entries {
             library.extend(248u16.to_le_bytes());
-            library.extend(data);
+            library.extend_from_slice(data);
         }
         library
     }
