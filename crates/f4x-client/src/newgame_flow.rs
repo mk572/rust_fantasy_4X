@@ -93,11 +93,16 @@ impl CreateState {
     }
 }
 
+/// The blackletter title of a creation step, gold with the black shadow.
+pub(crate) fn ng_title() -> Style {
+    Style::inked(5, Ink::Set(crate::font_ramp::MENU_WORD)).shadow()
+}
+
 impl App {
     /// The wizard's name under the portrait (`(77, 119)`), the portrait, and the title.
     pub(crate) fn ng_frame(&mut self, lay: &Layout, title: &str, portrait: Option<usize>) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
-        self.draw_styled(view, &Style::shadowed(5).center(), title, 242.0, 1.0);
+        self.draw_styled(view, &ng_title().center(), title, 242.0, 1.0);
         if let Some(p) = portrait {
             let entry = self.art.wizard(u8::try_from(p).unwrap_or(u8::MAX)).portrait;
             self.draw_pic(lay, "wizards", entry, 0, 24.0, 10.0);
@@ -358,8 +363,7 @@ impl CreateState {
         let lay = Layout::new();
         let r = lay.rect(crate::resolution::SCREEN);
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.2, 0.15, 0.1, 1.0));
-        let background = if self.step == Step::Picks { 41 } else { 0 };
-        app.draw_pic(&lay, "newgame", background, 0, 0.0, 0.0);
+        app.draw_pic(&lay, "newgame", 0, 0, 0.0, 0.0);
         // A warning box has the input until it is closed.
         let had_warning = self.warn.is_some();
         if !input.mouse_down(MouseButton::Left) {
@@ -409,7 +413,7 @@ impl CreateState {
         } else {
             "create.select_wizard"
         });
-        app.draw_styled(view, &Style::shadowed(5).center(), &title, 242.0, 1.0);
+        app.draw_styled(view, &ng_title().center(), &title, 242.0, 1.0);
         let clicked = input.mouse_pressed(MouseButton::Left) && self.ng_input();
         let mut chosen = None;
         let mut over = None;
@@ -436,15 +440,10 @@ impl CreateState {
             let name = defs
                 .get(i)
                 .map_or_else(|| app.text("create.custom"), |d| d.1.clone());
-            let cx = x0 + 34.0 + shift;
-            app.draw_styled(
-                view,
-                &ng_ink(3, 31).center(),
-                &name,
-                cx + 1.0,
-                y + 4.0 + shift + 1.0,
-            );
-            app.draw_styled(view, &ng_ink(3, 187).center(), &name, cx, y + 3.0 + shift);
+            // `Newgame_Screen_1_2_Draw`: the light copy a pixel right and below the dark name.
+            let (cx, cy) = (x0 + 33.0 + shift, y + 3.0 + shift);
+            app.draw_styled(view, &ng_ink(3, 31).center(), &name, cx + 1.0, cy + 1.0);
+            app.draw_styled(view, &ng_ink(3, 187).center(), &name, cx, cy);
         }
         // The wizard under the mouse.
         let shown = self.hover;
@@ -502,7 +501,7 @@ impl CreateState {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         app.draw_pic(lay, "newgame", 40, 0, 181.0, 17.0);
         let title = app.text("create.wizard_name");
-        app.draw_styled(view, &Style::shadowed(5).center(), &title, 242.0, 1.0);
+        app.draw_styled(view, &ng_title().center(), &title, 242.0, 1.0);
         if let Some(p) = self.build.portrait {
             let entry = app.art.wizard(p).portrait;
             app.draw_pic(lay, "wizards", entry, 0, 24.0, 10.0);

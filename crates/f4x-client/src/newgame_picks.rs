@@ -3,7 +3,8 @@
 //! all) and, for each realm with two or more books, its starting spells (a click takes or drops
 //! one; the commons are chosen up to `books - 1`, and with eleven books two uncommon and one
 //! rare). The pick rules are the core's (`WizardBuild`, `retort_available`, `retort_cost`);
-//! this file is the pictures and the clicks. Positions are the original's.
+//! this file is the pictures and the clicks. The spells step stands where the original's does;
+//! the picks step is laid out our way.
 
 use crate::create_screen::CreateState;
 use crate::input::Input;
@@ -17,7 +18,7 @@ use macroquad::prelude::*;
 
 use crate::create_screen::Step;
 use crate::frame::Layout;
-use crate::newgame_flow::{book_base, ng_ink};
+use crate::newgame_flow::{book_base, ng_ink, ng_title};
 use crate::view::App;
 
 /// The realms in the order of the rows and of `TBL_Realm_Order`.
@@ -74,16 +75,34 @@ pub(crate) fn prerequisite_text(
         .join(", ")
 }
 
+/// The picks step's shelves, inside the outer portrait frame: the original's shelves without
+/// their lettering, widened (`scripts/picks_shelves_text_free.py`), and where they stand.
+const SHELVES: &[u8] = include_bytes!("../assets/new_game/picks_shelves.png");
+const SHELVES_AT: (f32, f32) = (21.0, 8.0);
+/// The rows of books on those shelves: their middle, the top of the first (a book's 21 rows end on
+/// the plank), the step from shelf to shelf, and the realm name's place below the books' top.
+const SHELF_MIDDLE: f32 = 79.0;
+const SHELF_TOP: f32 = 7.0;
+const SHELF_STEP: f32 = 25.0;
+const SHELF_NAME: f32 = 4.0;
+/// The retort box: its top, and the height of each of its two halves, a spell list picture of 39
+/// rows (`newgame` 48 and 49) without the edge at the seam.
+const RETORT_TOP: f32 = 26.0;
+const RETORT_HALF: f32 = 38.0;
+
 impl App {
-    /// The box under the spell lists with the help text of the spell the pointer is over, so the
-    /// player knows what they pick; a hint when it is over none.
-    fn spell_help_box(
+    /// The box under a list of spells or retorts, from `top` down, with the name and help text of
+    /// the entry the pointer is over (`hovered`: its name and help topic), so the player knows
+    /// what they pick; `hint` when it is over none.
+    fn pick_help_box(
         &mut self,
         lay: &Layout,
-        view: (f32, f32, f32),
         top: f32,
-        hovered: Option<f4x_def::rules::SpellId>,
+        hint: &str,
+        no_help: &str,
+        hovered: Option<(String, Option<u16>)>,
     ) {
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
         let (x, w) = (167.0, 148.0);
         let bottom = 178.0;
         if bottom - top < 24.0 {
@@ -92,8 +111,8 @@ impl App {
         let r = lay.rect((x, top + 2.0, w, bottom - top - 2.0));
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.07, 0.05, 0.75));
         draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, Color::new(0.35, 0.25, 0.15, 1.0));
-        let Some(id) = hovered else {
-            let hint = self.text("picks.spell_hint");
+        let Some((name, topic)) = hovered else {
+            let hint = self.text(hint);
             let lines = self.bm_wrap(0, &hint, w - 8.0);
             for (i, line) in lines.iter().enumerate() {
                 self.draw_styled(
@@ -106,12 +125,10 @@ impl App {
             }
             return;
         };
-        let def = self.game.content().as_loaded().rules.spells.get(id);
-        let name = self.names.spell(def.num).to_string();
         let text = self
             .help
-            .topic_of(def.help)
-            .map_or_else(|| self.text("picks.no_spell_help"), |t| t.text.clone());
+            .topic_of(topic)
+            .map_or_else(|| self.text(no_help), |t| t.text.clone());
         self.draw_styled(view, &ng_ink(1, 178), &name, x + 4.0, top + 5.0);
         let rows = (((bottom - top - 2.0) - 17.0) / 7.0).floor().max(1.0) as usize;
         let mut lines = self.bm_wrap(0, &text, w - 8.0);
@@ -124,12 +141,32 @@ impl App {
         for (i, line) in lines.iter().enumerate() {
             self.draw_styled(
                 view,
-                &ng_ink(0, 187),
+                &ng_ink(0, 50),
                 line,
                 x + 4.0,
                 top + 15.0 + 7.0 * i as f32,
             );
         }
+    }
+
+    /// Draw the rectangle `part` of picture `entry` of `newgame` with its top left at `(x, y)`.
+    fn ng_picture_part(&mut self, lay: &Layout, entry: usize, part: Rect, (x, y): (f32, f32)) {
+        let Some(tex) = self.art_picture("newgame", entry, 0) else {
+            return;
+        };
+        let k = tex.width() / crate::resolution::logical_size(&tex).x;
+        let at = lay.point(x, y);
+        draw_texture_ex(
+            &tex,
+            at.x,
+            at.y,
+            WHITE,
+            DrawTextureParams {
+                source: Some(Rect::new(part.x * k, part.y * k, part.w * k, part.h * k)),
+                dest_size: Some(vec2(part.w, part.h) * lay.scale),
+                ..Default::default()
+            },
+        );
     }
 }
 impl CreateState {
@@ -272,24 +309,46 @@ impl CreateState {
         }
     }
 
-    /// Screen 4: the books and the retorts.
+    /// Screen 4: the books on the left, on shelves in the portrait frame, and the retorts on the
+    /// right with the help of the one the pointer is over. Our layout: the original puts the books on
+    /// the right and squeezes the retorts above them.
     pub(crate) fn step_picks(&mut self, app: &mut App, lay: &Layout, input: &Input) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
-        if let Some(p) = self.build.portrait {
-            let entry = app.art.wizard(p).portrait;
-            app.draw_pic(lay, "wizards", entry, 0, 24.0, 10.0);
+        // The shelves cover the inside of the frame, and with it the background's game title.
+        if let Some(tex) = app.art.embedded("picks_shelves", SHELVES) {
+            let size = crate::resolution::logical_size(tex) * lay.scale;
+            let at = lay.point(SHELVES_AT.0, SHELVES_AT.1);
+            let params = DrawTextureParams {
+                dest_size: Some(size),
+                ..Default::default()
+            };
+            draw_texture_ex(tex, at.x, at.y, WHITE, params);
         }
+        app.draw_pic(lay, "newgame", 47, 0, 181.0, 18.0);
+        app.draw_pic(lay, "newgame", 51, 0, 196.0, 180.0);
+        let title = app.text("picks.custom_wizard");
+        app.draw_styled(view, &ng_title().center(), &title, 242.0, 1.0);
         let mouse: Vec2 = input.mouse_position().into();
         let live = self.ng_input();
         let dragging = live && !self.ignore_drag;
         let left = self.picks_left(app);
 
-        // The rows of books: a drag sets the count (eight pixels a book).
+        // The rows of books, centred for the most books a realm may have: a drag sets the count
+        // (eight pixels a book).
+        let most = app
+            .options
+            .settings(&app.game.content().as_loaded().settings)
+            .wizards
+            .max_books_per_realm;
+        let shelf_left = SHELF_MIDDLE - 4.0 * f32::from(most);
+        let drag_left = shelf_left - 7.0;
+        let drag_width = 8.0 * f32::from(most) + 8.0;
         let mut slide = None;
         for (i, realm) in REALM_ORDER.iter().enumerate() {
-            let y = 47.0 + 26.0 * i as f32;
-            if ui::hit(lay.rect((190.0, y, 104.0, 22.0)), dragging, input).held() {
-                let x = (mouse.x - lay.origin.x) / lay.scale - 190.0;
+            let y = SHELF_TOP + SHELF_STEP * i as f32;
+            let row = lay.rect((drag_left, y, drag_width, SHELF_STEP));
+            if ui::hit(row, dragging, input).held() {
+                let x = (mouse.x - lay.origin.x) / lay.scale - drag_left;
                 slide = Some((*realm, (x / 8.0).floor().max(0.0) as u8));
             }
         }
@@ -297,30 +356,42 @@ impl CreateState {
             self.set_books(app, realm, n);
         }
         for (i, &realm) in REALM_ORDER.iter().enumerate() {
+            let y = SHELF_TOP + SHELF_STEP * i as f32;
+            // The realm's name, which its books cover as they are added (as in the original).
+            let name = app.names.realm(realm.num()).to_string();
+            app.draw_styled(
+                view,
+                &ng_ink(4, realm_colour(realm))
+                    .shadow()
+                    .edge(Color::new(0.0, 0.0, 0.0, 1.0))
+                    .center(),
+                &name,
+                SHELF_MIDDLE,
+                y + SHELF_NAME,
+            );
             for k in 0..self.build.books_in(realm) {
                 let var = self.rows[usize::from(k).min(10)];
                 let entry = 24 + book_base(realm) + usize::from(var);
-                app.draw_pic(
-                    lay,
-                    "newgame",
-                    entry,
-                    0,
-                    197.0 + 8.0 * f32::from(k),
-                    49.0 + 26.0 * i as f32,
-                );
+                app.draw_pic(lay, "newgame", entry, 0, shelf_left + 8.0 * f32::from(k), y);
             }
         }
-        // The shelf under the portrait: life, death, chaos, nature, sorcery.
+        // The shelf under the frame: life, death, chaos, nature, sorcery.
         let build = self.build.clone();
         self.ng_shelf(app, lay, REALM_ORDER, &|r| build.books_in(r));
 
-        // The retorts: three columns of six.
+        // The retorts: two columns in a box two spell lists high.
+        for (entry, from, top) in [(48, 0.0, RETORT_TOP), (49, 1.0, RETORT_TOP + RETORT_HALF)] {
+            let part = Rect::new(0.0, from, 152.0, RETORT_HALF);
+            app.ng_picture_part(lay, entry, part, (167.0, top));
+        }
         let mut clicked = None;
+        let mut hovered = None;
         let all: Vec<Retort> = all_retorts(&app.game.content().as_loaded().rules).collect();
+        let per_column = all.len().div_ceil(2).max(1);
         for (i, &retort) in all.iter().enumerate() {
-            let (col, row) = (i / 6, i % 6);
-            let x = [171.0, 210.0, 260.0][col];
-            let y = 5.0 + 7.0 * row as f32;
+            let (col, row) = (i / per_column, i % per_column);
+            let x = 175.0 + 74.0 * col as f32;
+            let y = RETORT_TOP + 3.0 + 7.0 * row as f32;
             let known = self.build.retorts.contains(&retort);
             let rules = &app.game.content().as_loaded().rules;
             let open = self.retort_in_game(app, retort)
@@ -339,26 +410,38 @@ impl CreateState {
             app.draw_styled(view, &ng_ink(0, 16), &name, x + 1.0, y + 1.0);
             app.draw_styled(view, &ng_ink(0, ink), &name, x, y);
             if known {
-                let mark = [165.0, 204.0, 254.0][col];
-                app.draw_pic(lay, "newgame", 52, 0, mark, y + 1.0);
+                app.draw_pic(lay, "newgame", 52, 0, x - 6.0, y + 1.0);
             }
-            let (x0, x1) = [(164.0, 202.0), (203.0, 252.0), (253.0, 319.0)][col];
-            if ui::hit(lay.rect((x0, y, x1 - x0, 7.0)), live, input).clicked() {
+            let cell = lay.rect((x - 5.0, y - 1.0, 70.0, 7.0));
+            let state = ui::hit(cell, live, input);
+            if state.hovered() {
+                hovered = Some(retort);
+            }
+            if state.clicked() {
                 clicked = Some(retort);
             }
         }
+        let hovered = hovered.map(|r| {
+            let help = app.game.content().as_loaded().rules.retorts.get(r).help;
+            (app.retort_name(r), help)
+        });
+        app.pick_help_box(
+            lay,
+            RETORT_TOP + 2.0 * RETORT_HALF,
+            "picks.retort_hint",
+            "picks.no_retort_help",
+            hovered,
+        );
         if let Some(r) = clicked {
             self.click_retort(app, r);
         }
 
-        // The picks left, the abilities, the name and the OK button.
+        // The picks left, the abilities and the OK button.
         let left = self.picks_left(app);
         let count = app.text_with("picks.left", &Args::new().count("n", left));
         // `m_dark_colors` (31) on `m_light_colors` (187), the light one pixel right and below.
         app.draw_styled(view, &ng_ink(3, 187).center(), &count, 222.0, 186.0);
         app.draw_styled(view, &ng_ink(3, 31).center(), &count, 221.0, 185.0);
-        let name = self.build.name.clone();
-        app.ng_name(lay, &name);
         self.ng_abilities(app, lay);
         let ok = left == 0;
         app.draw_small_ok(lay, input, (252.0, 182.0), ok);
@@ -541,7 +624,17 @@ impl CreateState {
                 }
             }
         }
-        app.spell_help_box(lay, view, 39.0 + 51.0 * sections.len() as f32, hovered);
+        let help = hovered.map(|id| {
+            let def = app.game.content().as_loaded().rules.spells.get(id);
+            (app.names.spell(def.num).to_string(), def.help)
+        });
+        app.pick_help_box(
+            lay,
+            39.0 + 51.0 * sections.len() as f32,
+            "picks.spell_hint",
+            "picks.no_spell_help",
+            help,
+        );
         if let Some((id, add)) = toggle {
             if add {
                 self.build.spells.push(id);

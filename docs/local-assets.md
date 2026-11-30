@@ -132,6 +132,13 @@ sheet, `crates/f4x-client/assets/gem/frame.sheet.png` (`scripts/make_gem_frames.
 the original's art, kept in the repository at the project owner's choice (17 November 2026). The portraits
 (`art/wizards/<id>/face`) stay local-only, like every other wizard picture.
 
+## Exception: the custom wizard's bookshelves
+
+The five bookshelves of the picks picture (`newgame` 41) without the realm names, widened to stand inside the
+portrait frame, are committed as `crates/f4x-client/assets/new_game/picks_shelves.png`, 116 x 124
+(`scripts/picks_shelves_text_free.py`), and embedded in the client (`newgame_picks.rs`), which draws the names as
+text. They are the original's art, kept in the repository like the other text-free screen pictures.
+
 ## Exception: the city grid's tiles
 
 The road lattice under a city in a battle (`cmbtcity` 0, 126 x 64: 4 x 4 squares) is committed as one sprite sheet of

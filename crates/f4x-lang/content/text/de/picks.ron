@@ -13,6 +13,7 @@
     "picks.make_all": "Du musst alle deine Wahlpunkte vergeben, bevor du weitermachen kannst",
     "picks.needs_heroes": "Dieses Spiel hat weder Helden noch Gegenstände, {retort} nützt also nichts",
     "picks.left": (count: "n", one: "{n} Wahlpunkt", other: "{n} Wahlpunkte"),
+    "picks.custom_wizard": "Eigener Zauberer",
     "picks.select_spells": "Zauber wählen: {realm}",
     "picks.common": "Gewöhnlich",
     "picks.uncommon": "Ungewöhnlich",
@@ -21,5 +22,7 @@
     "picks.rarity_row": "{rarity}: {n}",
     "picks.spell_hint": "Zeige auf einen Zauber, um darüber zu lesen.",
     "picks.no_spell_help": "Für diesen Zauber gibt es keinen Hilfetext.",
+    "picks.retort_hint": "Zeige auf eine Fähigkeit, um darüber zu lesen.",
+    "picks.no_retort_help": "Für diese Fähigkeit gibt es keinen Hilfetext.",
     "picks.none_left_here": "Du hast in diesem Bereich keine Wahlpunkte mehr; zum Abwählen klicke auf einen gewählten Eintrag",
 }

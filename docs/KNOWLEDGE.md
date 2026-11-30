@@ -217,7 +217,10 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   times, the victory and conquest scenes draw frames 0 to the current one over each other. Read the
   call count before the frame number.
 - **The books hide the realm titles on the new-game picks screen** ("Life" shows as "ife"). The original
-  does the same: do not move them.
+  does the same: do not move them. (Our picks screen has the shelves in the portrait frame, the names drawn
+  as text under the books.)
+- **Palette colour 187 of the new-game screens is dark**: it is the light brown pictures' ink (names on
+  the buttons), unreadable on the dark panels; light text there is colour 50.
 
 ## Tools and builds
 
