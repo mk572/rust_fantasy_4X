@@ -340,6 +340,9 @@ pub struct UnitDef {
     /// Buildings the producing city must have.
     #[serde(default)]
     pub requires: Vec<BuildingId>,
+    /// No city builds it: `requires` names a building its race cannot build, on purpose.
+    #[serde(default)]
+    pub never_built: bool,
     #[serde(default)]
     pub level_path: Option<Id<LevelPathDef>>,
     #[serde(default)]

@@ -17,7 +17,7 @@ player 107 cities 2 citizens 9 buildings 5 units 2 hits 24/24 squares x 14 y 28 
 player 108 cities 2 citizens 16 buildings 7 units 1 hits 12/12 squares x 13 y 11 spells 0 gold 757.5 mana 0
 player 109 cities 2 citizens 17 buildings 7 units 2 hits 18/18 squares x 34 y 34 spells 0 gold 936.5 mana 0
 player 110 cities 1 citizens 14 buildings 3 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 1174.5 mana 0
-player 111 cities 3 citizens 14 buildings 10 units 8 hits 54/54 squares x 120 y 268 spells 0 gold 1120 mana 0
+player 111 cities 3 citizens 14 buildings 10 units 8 hits 72/72 squares x 120 y 268 spells 0 gold 370 mana 0
 player 112 cities 0 citizens 0 buildings 0 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 150 mana 0
 player 113 cities 1 citizens 4 buildings 3 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 782 mana 0
-kinds draconian_halberdiers 2, dwarven_halberdiers 2, dwarven_swordsmen 2, gnoll_halberdiers 2, halfling_slingers 2, high_elf_spearmen 1, high_elf_swordsmen 3, high_men_swordsmen 1, klackon_halberdiers 1, klackon_spearmen 1, klackon_swordsmen 2, nomad_magicians 6, nomad_swordsmen 2
+kinds draconian_halberdiers 2, dwarven_halberdiers 2, dwarven_swordsmen 2, gnoll_halberdiers 2, halfling_slingers 2, high_elf_spearmen 1, high_elf_swordsmen 3, high_men_swordsmen 1, klackon_halberdiers 1, klackon_spearmen 1, klackon_swordsmen 2, nomad_swordsmen 8

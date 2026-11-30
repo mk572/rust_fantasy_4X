@@ -882,8 +882,11 @@ fn each_way_a_file_can_be_wrong_gives_its_own_kind_and_names_file_and_place() {
         write(&dir, file, &text);
         issues_of(&dir)
     };
-    // Cut off in the middle: not the format.
-    let i = case("units.ron", &|t| t[..t.len() / 2].to_string());
+    // Cut off in the middle, at the end of a line so that no name is cut in two: not the format.
+    let i = case("units.ron", &|t| {
+        let end = t[..t.len() / 2].rfind('\n').unwrap_or_default();
+        t[..end].to_string()
+    });
     assert!(
         i.iter().any(|i| i.kind == IssueKind::Corrupt
             && i.file == "units.ron"

@@ -1071,12 +1071,16 @@ fn check_units(r: &Rules, p: &mut Issues) {
                 p.dangling(F, &who, "abilities", "ability", a.num());
             }
         }
+        let mut unbuildable = false;
         for &b in &u.requires {
             match r.buildings.try_get(b) {
                 None => p.dangling(F, &who, "requires", "building", b.num()),
                 Some(bd) => {
                     if let Some(race) = u.race {
                         if !bd.races.contains(&race) {
+                            unbuildable = true;
+                        }
+                        if !bd.races.contains(&race) && !u.never_built {
                             p.conflict(
                                 F,
                                 &who,
@@ -1089,6 +1093,13 @@ fn check_units(r: &Rules, p: &mut Issues) {
                     }
                 }
             }
+        }
+        if u.never_built && !unbuildable {
+            p.conflict(
+                F,
+                &who,
+                "it is never_built but its race can build all it requires",
+            );
         }
         if let Some(path) = u.level_path {
             if r.level_paths.try_get(path).is_none() {
