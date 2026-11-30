@@ -201,7 +201,14 @@ fn library_timbre(library: &[u8], patch: u8, bank: u8) -> Option<&[u8]> {
         }
         if e[0] == patch && e[1] == bank {
             let at = u32::from_le_bytes([e[2], e[3], e[4], e[5]]) as usize;
-            return library.get(at + 2..at + 2 + 246);
+            let size = u16::from_le_bytes(*library.get(at..at + 2)?.try_into().ok()?);
+            // A GTL timbre record is its 2-byte size field plus 246 bytes of MT-32 data.
+            if size != 248 {
+                return None;
+            }
+            let start = at.checked_add(2)?;
+            let end = start.checked_add(246)?;
+            return library.get(start..end);
         }
     }
     None
@@ -373,6 +380,67 @@ mod tests {
         assert_eq!(timbre_address(1), 0x08_0000 + 2 * 128);
         assert_eq!(patch_address(0), 0x05_0000);
         assert_eq!(patch_address(16), 0x05_0000 + 128);
+    }
+
+    /// Build a small GTL library using the on-disk format: six-byte directory entries,
+    /// an ff terminator, then 248-byte records (two-byte size + 246-byte timbre).
+    fn gtl_library(entries: &[(u8, u8, [u8; 246])]) -> Vec<u8> {
+        let records_at = (entries.len() + 1) * 6;
+        let mut library = Vec::new();
+        for (i, &(patch, bank, _)) in entries.iter().enumerate() {
+            library.extend([patch, bank]);
+            library.extend(((records_at + i * 248) as u32).to_le_bytes());
+        }
+        library.extend([0xff, 0, 0, 0, 0, 0]);
+        for (_, _, data) in entries {
+            library.extend(248u16.to_le_bytes());
+            library.extend(data);
+        }
+        library
+    }
+
+    #[test]
+    fn gtl_lookup_uses_patch_and_bank_and_reads_the_sized_record() {
+        let a = [0x11; 246];
+        let b = [0x22; 246];
+        let library = gtl_library(&[(5, 55, a), (5, 60, b)]);
+
+        assert_eq!(library_timbre(&library, 5, 55), Some(a.as_slice()));
+        assert_eq!(library_timbre(&library, 5, 60), Some(b.as_slice()));
+        assert_eq!(library_timbre(&library, 5, 100), None);
+        assert_eq!(library_timbre(&library, 6, 55), None);
+    }
+
+    #[test]
+    fn gtl_lookup_rejects_bad_record_sizes_and_truncated_records() {
+        let data = [0x35; 246];
+        let mut library = gtl_library(&[(12, 100, data)]);
+        let record = 12; // one directory entry and its six-byte terminator
+        library[record..record + 2].copy_from_slice(&247u16.to_le_bytes());
+        assert_eq!(library_timbre(&library, 12, 100), None);
+
+        let mut library = gtl_library(&[(12, 100, data)]);
+        library.truncate(library.len() - 1);
+        assert_eq!(library_timbre(&library, 12, 100), None);
+
+        let mut library = gtl_library(&[(12, 100, data)]);
+        // A syntactically valid directory entry with an offset beyond the file.
+        library[2..6].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert_eq!(library_timbre(&library, 12, 100), None);
+    }
+
+    #[test]
+    fn timbre_setup_uploads_the_data_and_points_the_requested_patch_at_its_slot() {
+        let data = [0x2a; 246];
+        let library = gtl_library(&[(37, 60, data)]);
+        let messages = timbre_setup(&[(37, 60)], &library, false);
+
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0], dt1(timbre_address(0), &data));
+        assert_eq!(
+            messages[1],
+            dt1(patch_address(37), &[2, 0, 24, 50, 12, 0, 1, 0])
+        );
     }
 
     #[test]
