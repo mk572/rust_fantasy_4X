@@ -356,13 +356,14 @@ pub struct Ai {
     #[serde(skip)]
     refusals: RefCell<Vec<Refusal>>,
     /// The walking orders this turn that the game stopped for lack of room on a square (a full
-    /// stack): `dispatch::run` sends them again once the other jobs have moved their units
-    /// (`Ai::retry_blocked`).
+    /// stack), each with the line that sent it: `dispatch::run` sends them again once the other
+    /// jobs have moved their units (`Ai::retry_blocked`).
     #[serde(skip)]
-    blocked: RefCell<Vec<Command>>,
-    /// Set while the blocked orders are being sent again, so that one still blocked is not kept twice.
+    blocked: RefCell<Vec<(Sender, Command)>>,
+    /// Set while a blocked order is being sent again, to the line that sent it first: one still
+    /// blocked is not kept twice, and a refusal is logged under that line.
     #[serde(skip)]
-    retrying: std::cell::Cell<bool>,
+    retrying: std::cell::Cell<Option<Sender>>,
     /// What the commands that changed the unit tasks raised this turn (`task_writer.rs`).
     #[serde(skip)]
     task_events: RefCell<Vec<Event>>,
@@ -537,7 +538,7 @@ impl Ai {
             record_refusals: false,
             refusals: RefCell::new(Vec::new()),
             blocked: RefCell::new(Vec::new()),
-            retrying: std::cell::Cell::new(false),
+            retrying: std::cell::Cell::new(None),
             task_events: RefCell::new(Vec::new()),
             old_roles: roles::Registry::default(),
             clock: plan_clock::PlanClock::default(),
@@ -844,7 +845,8 @@ impl Ai {
     }
 
     /// Send a command that the game may refuse as the AI expects (it cannot know, say, that a site
-    /// has no guards left): its refusal is not a bug, so the refused-order log does not keep it.
+    /// has no guards left): of its refusals the refused-order log keeps only those of a site or a
+    /// move ([`Keep::SiteAndMove`]).
     #[track_caller]
     fn probe(
         &self,
@@ -852,7 +854,7 @@ impl Ai {
         command: Command,
         events: &mut Vec<Event>,
     ) -> Result<(), SendError> {
-        self.submit(game, command, events, Keep::Nothing)
+        self.submit(game, command, events, Keep::SiteAndMove)
     }
 
     #[track_caller]
@@ -867,8 +869,9 @@ impl Ai {
             // The other wizard's turn ended the game: nothing more can be ordered.
             return Err(SendError::GameOver);
         }
-        let at = std::panic::Location::caller();
-        let kept = (self.record_refusals && keep != Keep::Nothing).then(|| format!("{command:?}"));
+        let caller = std::panic::Location::caller();
+        let at = self.retrying.get().unwrap_or(caller);
+        let kept = self.record_refusals.then(|| format!("{command:?}"));
         LAST_ORDER.with(|l| *l.borrow_mut() = Some(command.clone()));
         let target = match &command {
             Command::GoTo { units, to } | Command::MoveStack { units, to } => {
@@ -920,7 +923,7 @@ impl Ai {
                 .iter()
                 .rposition(|e| matches!(e, Event::HelperOrderFailed { .. }))
                 .map_or(0, |last| last + 1);
-            self.log_refusals(at, game, &command, target.as_ref(), &out[own..]);
+            self.log_refusals(at, game, &command, target.as_ref(), &out[own..], keep);
         }
         self.heed_helper_orders(at, game, &out);
         for e in &out {
@@ -945,12 +948,12 @@ impl Ai {
             out.into_iter()
                 .filter(|e| !(answered && matches!(e, Event::Rejected(_)))),
         );
-        let retry = !answered && !self.retrying.get();
+        let retry = !answered && self.retrying.get().is_none();
         if let (Some(why), Some(Aim::Walk(..)), true) = (refused, &target, retry) {
             if why.is_no_room() {
                 self.blocked
                     .borrow_mut()
-                    .push(walk_command.expect("a walking order"));
+                    .push((at, walk_command.expect("a walking order")));
             }
         }
         refused.map_or(Ok(()), Err)
@@ -974,7 +977,8 @@ impl Ai {
             })
     }
 
-    /// Every refusal among the events goes into the refused-order log under `command`.
+    /// Every refusal among the events that `keep` wants goes into the refused-order log under
+    /// `command`.
     fn log_refusals(
         &self,
         at: &std::panic::Location,
@@ -982,8 +986,9 @@ impl Ai {
         command: &str,
         target: Option<&Aim>,
         out: &[Event],
+        keep: Keep,
     ) {
-        for e in out {
+        for e in out.iter().filter(|e| keep.logs(e)) {
             // A standing order that stopped on a refused step is a refusal too.
             let reason = match e {
                 Event::OrderFailed { why, player, .. } if *player == self.player => {
@@ -1005,7 +1010,7 @@ impl Ai {
     /// The orders the movement helper gave and the game refused or stopped
     /// (`Event::HelperOrderFailed`, after the game's own events): each is logged as the order it
     /// is, and a walk stopped for lack of room is sent again by `retry_blocked`.
-    fn heed_helper_orders(&self, at: &std::panic::Location, game: &Game, out: &[Event]) {
+    fn heed_helper_orders(&self, at: Sender, game: &Game, out: &[Event]) {
         let mut start = 0;
         for (i, e) in out.iter().enumerate() {
             let Event::HelperOrderFailed { player, order } = e else {
@@ -1021,11 +1026,12 @@ impl Ai {
                 _ => None,
             };
             if self.record_refusals {
-                self.log_refusals(at, game, &format!("{order:?}"), aim.as_ref(), its);
+                let order = format!("{order:?}");
+                self.log_refusals(at, game, &order, aim.as_ref(), its, Keep::All);
             }
             let no_room = self.refusal_in(its).is_some_and(SendError::is_no_room);
-            if aim.is_some() && no_room && !self.retrying.get() {
-                self.blocked.borrow_mut().push((**order).clone());
+            if aim.is_some() && no_room && self.retrying.get().is_none() {
+                self.blocked.borrow_mut().push((at, (**order).clone()));
             }
         }
     }
@@ -1036,13 +1042,13 @@ impl Ai {
     /// column of big stacks walking one way clears from its head.
     pub(crate) fn retry_blocked(&self, game: &mut Game, events: &mut Vec<Event>) {
         let mut waiting = std::mem::take(&mut *self.blocked.borrow_mut());
-        self.retrying.set(true);
         while !waiting.is_empty() {
             let mut still = Vec::new();
             let mut sent = false;
-            for command in waiting {
-                match self.submit(game, command.clone(), events, Keep::Nothing) {
-                    Err(why) if why.is_no_room() => still.push(command),
+            for (at, command) in waiting {
+                self.retrying.set(Some(at));
+                match self.submit(game, command.clone(), events, Keep::SiteAndMove) {
+                    Err(why) if why.is_no_room() => still.push((at, command)),
                     Ok(()) => sent = true,
                     // Refused for another reason (the units have no moves left, say): over.
                     Err(_) => {}
@@ -1053,20 +1059,42 @@ impl Ai {
             }
             waiting = still;
         }
-        self.retrying.set(false);
+        self.retrying.set(None);
     }
 }
+
+/// The line of the AI that sends a command, as the refused-order log names it.
+type Sender = &'static std::panic::Location<'static>;
 
 /// What the refused-order log keeps of a command the game refuses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Keep {
     /// Every refusal.
     All,
-    /// Nothing: the refusal is expected.
-    Nothing,
+    /// For a command whose refusal the AI expects: only a refused site or move. A walk that
+    /// still finds no room when sent again was logged the first time.
+    SiteAndMove,
     /// Every refusal but "no way" and "no room", which the AI asks the movement helper to find
     /// out (`Ai::try_walk`).
     AllButAnswers,
+}
+
+impl Keep {
+    /// Whether this refusal goes into the refused-order log.
+    fn logs(self, event: &Event) -> bool {
+        use f4x_core::unit::movement::MoveError;
+        use f4x_core::world::Rejection;
+        match self {
+            Self::All | Self::AllButAnswers => true,
+            Self::SiteAndMove => match event {
+                Event::Rejected(Rejection::Site(_)) => true,
+                Event::Rejected(Rejection::Move(why)) => {
+                    !matches!(why, MoveError::StackFull | MoveError::NoRoom)
+                }
+                _ => false,
+            },
+        }
+    }
 }
 
 /// Why a command the AI sent did not go through: the game was over already, a rule refused it
@@ -1278,6 +1306,69 @@ mod send_tests {
         );
         assert_eq!(sent, Err(SendError::Stopped(MoveError::StackFull)));
         Ok(())
+    }
+
+    #[test]
+    fn the_log_keeps_the_refusal_of_an_assault_on_a_site_with_no_guards() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let units = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 1);
+        crate::testworld::spawn_site(&mut w, at(5, 9), Vec::new(), Vec::new())?;
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        crate::assault::assault(&ai, &mut w, &units, at(5, 9), &mut Vec::new());
+        let refused = ai.take_refusals();
+        assert!(
+            refused
+                .iter()
+                .any(|r| r.reason.starts_with("Site(NoSite)") && r.source.contains("assault.rs")),
+            "{refused:?}"
+        );
+        // The stack walks onto the site all the same.
+        assert_eq!(w.units().unit_position(units[0]), Some(at(5, 9)));
+        Ok(())
+    }
+
+    #[test]
+    fn a_walk_sent_again_for_a_unit_that_lost_its_task_is_logged_under_the_line_that_sent_it() {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let units = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 1);
+        let limit = w.max_tile();
+        spawn(&mut w, P0, at(5, 9), 113, limit);
+        let serial = PlayerView::new(&w, P0).serial_of(units[0]);
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        ai.write(&mut w)
+            .claim(serial, roles::Role::Meld, Some(at(5, 9)))
+            .expect("a free unit");
+        let mut events = Vec::new();
+        assert!(ai.walk(&mut w, units, &mut events).is_err());
+        let first = ai.take_refusals();
+        // The task ends before the walk is sent again.
+        ai.write(&mut w).release_many(&[serial], roles::Role::Meld);
+        ai.retry_blocked(&mut w, &mut events);
+        let again = ai.take_refusals();
+        assert!(
+            matches!(&again[..], [r] if r.reason.starts_with("Move(BadSelection)")
+                && r.source == first[0].source),
+            "{first:?} then {again:?}"
+        );
+    }
+
+    #[test]
+    fn a_walk_that_still_finds_no_room_is_not_logged_again() {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let rear = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 1);
+        let limit = w.max_tile();
+        spawn(&mut w, P0, at(5, 9), 113, limit);
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        let mut events = Vec::new();
+        let to = at(5, 9);
+        ai.order(&mut w, Command::GoTo { units: rear, to }, &mut events);
+        assert_eq!(ai.take_refusals().len(), 1);
+        ai.retry_blocked(&mut w, &mut events);
+        let again = ai.take_refusals();
+        assert!(again.is_empty(), "{again:?}");
     }
 
     #[test]

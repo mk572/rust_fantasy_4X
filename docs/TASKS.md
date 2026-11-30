@@ -149,7 +149,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 852 | Low | Battle / Client | Ship battles: ships move and attack, hulls can be attacked, masts |
 | 853 | Low | Client | A picture of the wreck when a ship dies in a sea battle |
 | 854 | High | AI | Fewer cities founded since raids start from the site: find the cause |
-| 855 | Medium | AI | The pickup and bridge jobs stop sending units again to squares they cannot reach |
+| 855 | Medium | AI | The pickup, escort and bridge jobs stop sending units again to squares they cannot reach |
 | 856 | Low | Battle | Sea battles with large fleets: a deck for every ship |
 | 857 | Low | Battle / Client | Sea battles: units on the water beside a hull look as if aboard |
 | 858 | Medium | AI | Remember lost fights against enemy units and cities |
@@ -908,7 +908,8 @@ Docs: `docs/lairs.md`, `docs/ecs-structure.md`, `docs/design.md` section 8 (the 
 
 **854. Fewer cities founded with site-first raids.** Found by the soak after task 849 (28 November 2026): 32 games of 250 turns, the same seeds, before and after. Cities founded 1203 to 1112 (down in 19 games, up in 10; 95% range of the change per game -4.6 to -1.1), settlers lost in battle 392 to 422. The rest of the comparison: attacks lost on lairs 260 to 233 and on neutral cities 64 to 49, sites cleared 915 to 917, cities captured 491 to 477, no panics. A guess that is not yet checked: raids now take soldiers up to `sites.range` (30) away, so settlers wait for escorts. Find the cause before changing anything, then compare the same games again.
 
-**855. Pickup and bridge resend units to unreachable squares.** In the soaks of 28 November 2026 most refused orders are `GoTo`s of `pickup.rs` and `bridge.rs` that end "cut off", the same unit and square turn after turn (354 of 651 refused rows from `pickup.rs` on Myrror in one run of 32 games, in a few of the games). The job should learn that there is no way: drop or change the task, and not ask again while nothing has changed. The refused-order log of a soak shows whether it is gone.
+**855. Pickup, escort and bridge resend units to unreachable squares.** In the soaks of 28 November 2026 most refused orders are `GoTo`s of `pickup.rs` and `bridge.rs` that end "cut off", the same unit and square turn after turn (354 of 651 refused rows from `pickup.rs` on Myrror in one run of 32 games, in a few of the games). The job should learn that there is no way: drop or change the task, and not ask again while nothing has changed. The refused-order log of a soak shows whether it is gone.
+The escort walk (`escort.rs`, the `ai.walk` at the end of the settlers' and spirits' walk) does the same: in the 465 games of 30 November 2026 (`soak-out/night-20261130/morning/REPORT.md`) it had 35,949 of 87,756 refused rows (`pickup.rs` 40,541, `bridge.rs` 6,497): 22,593 cut off by water (the same order up to 298 turns in a row), 6,674 `StackFull` (up to 400) and 5,703 with a full target square or a way through full squares only. From reading the code, not tested: it asks whether the squares can be reached only to decide whether the escort is left behind, and sends the walk also when neither the stack nor the charge alone can get there.
 
 **856. A deck for every ship of a large fleet.** The sea field is a diamond of about 200 squares: any five ships of the shipped deck sizes fit, six or more may not, and a ship without a deck sails as a unit and shows as its map sprite (`layout::ship_decks`; a side may have nine ships). Tried on paper on 28 November 2026 and not decided: decks of 2 by 4, 3 by 5 and 4 by 6 held every fleet tried, up to seven mixed ships. A smaller size needs `units.ron`, the table of `ship_art.rs` and `scripts/make_ship_art.py`.
 

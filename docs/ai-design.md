@@ -876,7 +876,10 @@ let go for lack of food, let go for lack of gold (`metrics.rs`, from the game's 
 the same wizard has sent the same command from the same line and had it refused (1 for the first time). `detail` holds the
 facts of the failure when the game knows them: why a go-to found no way (`NoPath`: the target is water, land for a ship,
 full, an enemy, or the walk stopped at a square with a blocker beyond it, `unit/pathing/failure.rs`) and which square stopped a
-standing order and what holds it. `python3 scripts/refused_summary.py FILE` groups the log by source, reason and kind of
+standing order and what holds it. A command whose refusal the AI expects (the assault on a site that may have no guards
+left, `Ai::probe`; a walk sent again after a full square, `Ai::retry_blocked`) is logged only for a refused site or move
+(`Site(..)`, `Move(..)`); a resent walk is logged under the line that sent it first, and one that still finds no room is
+not logged again. `python3 scripts/refused_summary.py FILE` groups the log by source, reason and kind of
 detail and marks an order asked again for ten turns as a loop. A panic in a soak names the seed, turn and player and the last
 order the AI sent.
 
