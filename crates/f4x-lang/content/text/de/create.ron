@@ -6,6 +6,8 @@
         neuter: "Tab: es"),
     "create.default_name": "Du",
     "create.pick_race": "Wähle zuerst ein Volk.",
+    "create.pick_banner": "Wähle zuerst ein Banner.",
+    "create.need_arcanian": "Mit dem Talent Myrraner kannst du nur ein myrranisches Volk wählen.",
     "create.race_hint": "Zeige auf ein Volk, um darüber zu lesen. Klicke darauf, um es zu wählen, dann auf OK.",
     "create.race.barbarian": "Schlichte Siedler von Arcanus. Ihre Städte wachsen schnell und ihre Truppen werfen Waffen, was zu stetiger Ausdehnung und einfacher Kriegsführung passt. Freundlich zu Nomaden und Orks.",
     "create.race.gnoll": "Ein einfaches Kriegervolk von Arcanus mit den stärksten regulären Truppen der Ebene, aber wenig Raum für späteres Wachstum. Setze auf frühe Eroberung und Plünderung. Leicht zu verstehen.",

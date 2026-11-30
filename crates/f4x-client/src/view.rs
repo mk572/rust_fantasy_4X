@@ -1680,7 +1680,9 @@ impl App {
         self.cam.x = self.cam.x.rem_euclid(self.params.width as f32);
     }
 
-    pub(crate) fn new_map(&mut self, seed: u64) {
+    /// Start a new game on `seed`. A refused one leaves the game as it was and answers with the
+    /// reason in the player's language.
+    pub(crate) fn new_map(&mut self, seed: u64) -> Result<(), String> {
         let content = self.game.content().clone();
         match Self::new_game(
             seed,
@@ -1712,6 +1714,7 @@ impl App {
                 if self.game.settings().starting_units.trireme && !self.has_coastal_fortress() {
                     self.log.push(self.text("log.no_start_ship"));
                 }
+                Ok(())
             }
             Err(e) => {
                 // The reason in the player's language, then the line that says the map failed.
@@ -1720,8 +1723,9 @@ impl App {
                     .into_iter()
                     .fold(Args::new(), |args, (name, value)| args.text(name, value));
                 let why = self.text_with(e.text_key(), &reason);
-                let args = Args::new().text("why", why);
+                let args = Args::new().text("why", why.clone());
                 self.log.push(self.text_with("log.map_failed", &args));
+                Err(why)
             }
         }
     }

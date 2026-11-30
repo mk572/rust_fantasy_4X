@@ -7,6 +7,8 @@
         neuter: "Tab: they"),
     "create.default_name": "You",
     "create.pick_race": "Select a race first.",
+    "create.pick_banner": "Select a banner first.",
+    "create.need_arcanian": "A Myrran wizard can only select a Myrran race.",
     "create.race_hint": "Point at a race to read about it. Click a race to pick it, then OK.",
     "create.race.barbarian": "Low-tech settlers of Arcanus. Their towns breed fast and their troops throw weapons, which suits steady expansion and plain warfare. Friendly with Nomads and Orcs.",
     "create.race.gnoll": "A low-tech warrior race of Arcanus with the strongest regular troops of the plane, but little room to grow later. Plan on early conquest and plunder. Easy to get along with.",

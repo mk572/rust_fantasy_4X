@@ -3,7 +3,8 @@
 //! the picks (`newgame_picks.rs`), the spells (`newgame_picks.rs`), Select Race and Select
 //! Banner. A ready-made wizard goes Wizard, Name, Race, Banner; a custom one Wizard (Custom),
 //! Picture, Name, Picks, Spells, Race, Banner. Esc goes one step back. Positions are the
-//! original's. The rules behind the choices are the core's (`WizardBuild`).
+//! original's. The rules behind the choices are the core's (`WizardBuild`). The race and banner
+//! steps keep the choice clicked until OK confirms it.
 
 use crate::font::{Ink, Style};
 use crate::input::Input;
@@ -578,7 +579,8 @@ impl CreateState {
         }
     }
 
-    /// Screen 6: the races, the Myrran ones only for a wizard with the Myrran retort.
+    /// Screen 6: the races of the plane the wizard starts on: the Myrran ones for a wizard with
+    /// the Myrran retort, else the Arcanian ones.
     fn step_race(&mut self, app: &mut App, lay: &Layout, input: &Input) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         app.draw_pic(lay, "newgame", 54, 0, 164.0, 18.0);
@@ -604,6 +606,17 @@ impl CreateState {
             .iter()
             .map(|r| (app.names.race(r.num).to_string(), r.id.clone()))
             .unzip();
+        let on_myrror: Vec<bool> = app
+            .game
+            .content()
+            .rules
+            .races
+            .defs()
+            .iter()
+            .map(|r| r.myrror)
+            .collect();
+        // A pick made before the Myrran retort was taken or given up no longer holds.
+        self.race_pick = self.race_pick.filter(|&r| on_myrror[r] == myrran);
         let live = self.ng_input();
         let clicked = input.mouse_pressed(MouseButton::Left) && live;
         let (arcanian_title, myrran_title) =
@@ -629,11 +642,12 @@ impl CreateState {
             134.0,
         );
         let mut chosen = None;
-        let mut refused = false;
+        let mut refused = None;
         let mut hovered = None;
-        for (list, top, allowed) in [(&arcanian, 38.0, true), (&myrran_list, 147.0, myrran)] {
+        for (list, top) in [(&arcanian, 38.0), (&myrran_list, 147.0)] {
             for (i, race) in list.iter().enumerate() {
                 let Some(race) = *race else { continue };
+                let allowed = on_myrror[race] == myrran;
                 let y = top + 10.0 * i as f32;
                 let hot = ui::hit(lay.rect((168.0, y, 64.0, 8.0)), live, input).hovered();
                 if hot {
@@ -658,15 +672,19 @@ impl CreateState {
                     if allowed {
                         chosen = Some(race);
                     } else {
-                        refused = true;
+                        refused = Some(if on_myrror[race] {
+                            "create.need_myrran"
+                        } else {
+                            "create.need_arcanian"
+                        });
                     }
                 }
             }
         }
         // What the race is like, for the one the pointer is over (or else the one picked).
         app.race_summary_box(lay, view, hovered.or(self.race_pick), &names, &ids);
-        if refused {
-            self.warn = Some(app.text("create.need_myrran"));
+        if let Some(key) = refused {
+            self.warn = Some(app.text(key));
         }
         if let Some(race) = chosen {
             self.race_pick = Some(race);
@@ -687,7 +705,7 @@ impl CreateState {
         }
     }
 
-    /// A click on one takes the banner and starts the game.
+    /// Screen 7: the flags. A click picks one, OK starts the game with it.
     fn step_banner(&mut self, app: &mut App, lay: &Layout, input: &Input) {
         let portrait = self.build.portrait.map(usize::from);
         let title = app.text("create.select_banner");
@@ -696,47 +714,40 @@ impl CreateState {
         app.ng_name(lay, &name);
         self.ng_build_shelf(app, lay);
         let live = self.ng_input();
-        let mut clicked = None;
-        for column in 0..2 {
-            for row in 0..5 {
-                let (x, y) = (170.0 + 74.0 * column as f32, 26.0 + 34.0 * row as f32);
-                let entry = row + 5 * column;
-                let area = lay.rect((x - 2.0, y - 4.0, 74.0, 30.0));
-                let hot = ui::hit(area, live, input).hovered();
-                if app.draw_pic(lay, "banner_flags", entry, 0, x, y).is_none() {
-                    draw_rectangle(
-                        area.x,
-                        area.y,
-                        area.w,
-                        area.h,
-                        Color::new(0.4, 0.3, 0.2, 1.0),
-                    );
-                }
-                if hot {
-                    draw_rectangle_lines(
-                        area.x,
-                        area.y,
-                        area.w,
-                        area.h,
-                        2.0,
-                        Color::new(1.0, 0.95, 0.6, 1.0),
-                    );
-                    if input.mouse_pressed(MouseButton::Left) {
-                        clicked = Some((column, row));
-                    }
-                }
+        for (entry, &banner) in FLAG_BANNERS.iter().enumerate() {
+            let (column, row) = (entry / 5, entry % 5);
+            let (x, y) = (170.0 + 74.0 * column as f32, 26.0 + 34.0 * row as f32);
+            // The areas end above the Back and OK buttons.
+            let area = lay.rect((x - 2.0, y - 3.0, 73.0, 22.0));
+            let state = ui::hit(area, live, input);
+            if app.draw_pic(lay, "banner_flags", entry, 0, x, y).is_none() {
+                draw_rectangle(
+                    area.x,
+                    area.y,
+                    area.w,
+                    area.h,
+                    Color::new(0.4, 0.3, 0.2, 1.0),
+                );
+            }
+            if state.clicked() {
+                self.build.banner = Some(banner);
+            }
+            let frame = if self.build.banner == Some(banner) {
+                Some((2.0 * lay.scale, Color::new(1.0, 0.95, 0.6, 1.0)))
+            } else if state.hovered() {
+                Some((lay.scale, Color::new(1.0, 0.95, 0.6, 0.6)))
+            } else {
+                None
+            };
+            if let Some((thickness, colour)) = frame {
+                draw_rectangle_lines(area.x, area.y, area.w, area.h, thickness, colour);
             }
         }
-        match clicked {
-            Some((column, row)) => {
-                self.build.banner = Some(FLAG_BANNERS[row + 5 * column]);
-                self.begin_game(app);
-            }
-            None => {
-                if input.key_pressed(KeyCode::Escape) && live {
-                    self.create_back(app);
-                }
-            }
+        app.draw_small_ok(lay, input, (286.0, 182.0), self.build.banner.is_some());
+        if ui::hit(lay.rect((285.0, 181.0, 32.0, 16.0)), live, input).clicked() {
+            self.confirm_banner(app);
+        } else if input.key_pressed(KeyCode::Escape) && live {
+            self.create_back(app);
         }
     }
 

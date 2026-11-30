@@ -179,13 +179,26 @@ impl CreateState {
         };
         app.human_build = Some(build);
         app.human_preset = self.preset;
-        app.new_map(app.seed);
+        // The log is not on the creation screen, so a refusal is told in the warning box.
+        if let Err(why) = app.new_map(app.seed) {
+            self.warn = Some(why);
+        }
+    }
+
+    /// OK on the banner step: start the game with the banner picked.
+    pub(crate) fn confirm_banner(&mut self, app: &mut App) {
+        if self.build.banner.is_none() {
+            self.warn = Some(app.text("create.pick_banner"));
+            return;
+        }
+        self.begin_game(app);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::view::{Screen, HUMAN};
 
     #[test]
     fn the_five_realms_of_magic_hold_books_and_arcane_does_not() {
@@ -218,6 +231,43 @@ mod tests {
             state.build.spells, spells,
             "the same books call for the same spells"
         );
+    }
+
+    #[test]
+    fn ok_on_the_banner_step_needs_a_banner_and_then_starts_the_game_with_it() {
+        let mut app = App::for_test();
+        let mut state = CreateState::empty();
+        state.pick_preset(&mut app, Some(0));
+        app.screen = Screen::Create;
+        state.confirm_banner(&mut app);
+        assert_eq!(state.warn, Some(app.text("create.pick_banner")));
+        assert!(matches!(app.screen, Screen::Create));
+        state.warn = None;
+        state.build.banner = Some(3);
+        let race = app.game.content().rules.races.defs();
+        app.race = race
+            .iter()
+            .position(|r| !r.myrror)
+            .expect("an Arcanus race");
+        state.confirm_banner(&mut app);
+        assert_eq!(state.warn, None);
+        assert!(matches!(app.screen, Screen::Map));
+        assert_eq!(app.banner_index(HUMAN.0), 3);
+    }
+
+    #[test]
+    fn a_game_that_is_refused_says_why_on_the_creation_screen() {
+        let mut app = App::for_test();
+        let mut state = CreateState::empty();
+        state.pick_preset(&mut app, Some(0));
+        app.screen = Screen::Create;
+        state.build.banner = Some(0);
+        // A race of the other plane than the wizard's.
+        let race = app.game.content().rules.races.defs();
+        app.race = race.iter().position(|r| r.myrror).expect("a Myrror race");
+        state.confirm_banner(&mut app);
+        assert!(state.warn.is_some());
+        assert!(matches!(app.screen, Screen::Create));
     }
 
     #[test]

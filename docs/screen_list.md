@@ -85,7 +85,7 @@ and forth between them (Cancel goes back one step).
 | 4 Picks | `Newgame_Screen_4__WIP` | Custom only: spend eleven picks on spell books, retorts and extras. | **Done** (`newgame_picks.rs`: drag in a realm's row for its books, click a retort; the refusals are the original's). |
 | 5 Spells | `Newgame_Screen_5` | Custom only: choose the starting spells for each realm. | **Done** (`newgame_picks.rs`, a screen for each realm with two or more books). |
 | 6 Race | `Newgame_Screen_6__WIP` | Choose the wizard's race (home city race). | **Done** (`newgame_flow.rs`; the Myrran races need the Myrran retort). |
-| 7 Banner | `Newgame_Screen_7__WIP` | Choose the banner colour. | **Done** (`newgame_flow.rs`: five flags; a click starts the game). |
+| 7 Banner | `Newgame_Screen_7__WIP` | Choose the banner colour. | **Done** (`newgame_flow.rs`: ten flags; a click picks one, OK starts the game). |
 
 ## 4. The advisors (`Advisor_Screen`, `AdvsrScr.c`)
 
