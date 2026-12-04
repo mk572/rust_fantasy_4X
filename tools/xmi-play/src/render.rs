@@ -4,19 +4,19 @@ use std::path::{Path, PathBuf};
 
 use mt32_rs::analog::AnalogMode;
 use mt32_rs::engine::Engine;
-use mt32_rs::midi::Parser;
+use mt32_rs::midi::{Parser, Sink};
 
-use crate::xmi;
+use crate::xmi::{self, Library, Timing};
 
 /// The two ROM files the renderer reads (the new revision).
 pub const CONTROL_ROM: &str = "mt32_ctrl_2_07.rom";
 pub const PCM_ROM: &str = "mt32_pcm.rom";
 
-/// The ROMs and the timbre library, read once.
+/// The ROMs and the timbre library, read once; the library is checked whole when read.
 pub struct Unit {
     pub control: Vec<u8>,
     pub pcm: Vec<u8>,
-    pub library: Vec<u8>,
+    pub library: Library,
 }
 
 impl Unit {
@@ -24,11 +24,45 @@ impl Unit {
     pub fn read(roms: &Path, timbres: &Path) -> Result<Unit, String> {
         let read =
             |p: PathBuf| std::fs::read(&p).map_err(|e| format!("cannot read {}: {e}", p.display()));
+        let library = Library::read(&read(timbres.to_path_buf())?)
+            .map_err(|e| format!("{}: {e}", timbres.display()))?;
         Ok(Unit {
             control: read(roms.join(CONTROL_ROM))?,
             pcm: read(roms.join(PCM_ROM))?,
-            library: read(timbres.to_path_buf())?,
+            library,
         })
+    }
+}
+
+/// What the rendering of one song used and what it had to leave out.
+#[derive(Debug, Default)]
+pub struct Report {
+    /// The timbres put into the unit: (patch, bank, slot, name).
+    pub uploaded: Vec<(u8, u8, usize, String)>,
+    /// Rhythm keys that keep the unit's own sound (the library has no timbre for them).
+    pub rhythm_own: Vec<u8>,
+    pub tempo_events: usize,
+    /// Everything dropped or replaced by a default: the reader's, the setup's and the program
+    /// changes'.
+    pub warnings: Vec<String>,
+}
+
+impl Report {
+    /// One line for the console: what was uploaded and what the unit's own sounds stand in for.
+    pub fn summary(&self, timing: Timing) -> String {
+        let names: Vec<&str> = self.uploaded.iter().map(|u| u.3.as_str()).collect();
+        let tempo = match (timing, self.tempo_events) {
+            (_, 0) => String::new(),
+            (Timing::Fixed, n) => format!(", {n} tempo events ignored (fixed 120 Hz)"),
+            (Timing::TempoEvents, n) => format!(", {n} tempo events applied"),
+        };
+        format!(
+            "{} timbres uploaded ({}), {} rhythm keys with the unit's own sound{tempo}, {} warnings",
+            self.uploaded.len(),
+            names.join(", "),
+            self.rhythm_own.len(),
+            self.warnings.len()
+        )
     }
 }
 
@@ -37,23 +71,140 @@ pub struct Rendered {
     pub samples: Vec<(i16, i16)>,
     pub rate: u32,
     pub events: usize,
+    pub report: Report,
 }
 
-/// Render `sequence` of the song file `song` on a fresh unit.
-pub fn render(
-    unit: &Unit,
-    song: &Path,
-    sequence: usize,
-    verbose: bool,
-) -> Result<Rendered, String> {
+/// How to render.
+#[derive(Debug, Clone, Copy)]
+pub struct Options {
+    pub sequence: usize,
+    pub timing: Timing,
+    /// Print the timbres and every event.
+    pub verbose: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            sequence: 0,
+            timing: Timing::Fixed,
+            verbose: false,
+        }
+    }
+}
+
+/// Hands the parser's messages to the engine and keeps what the parser had to drop: every message
+/// is built here, so a dropped one is a bug of this program, not of the song.
+struct Checked<'a> {
+    engine: &'a mut Engine,
+    dropped: Vec<&'static str>,
+}
+
+impl Sink for Checked<'_> {
+    fn short_message(&mut self, message: u32) {
+        self.engine.play_msg(message);
+    }
+    fn sysex(&mut self, frame: &[u8]) {
+        self.engine.play_sysex(frame);
+    }
+    fn dropped(&mut self, what: &'static str) {
+        self.dropped.push(what);
+    }
+}
+
+/// Where timbre memory starts in the emulation's table of timbres (banks A and B come first).
+const MEMORY_TIMBRES: usize = 128;
+
+/// Apply the setup at once and read the unit's memory back: every uploaded timbre must be in its
+/// slot and its patch must point at it, or the song would play other sounds. The unit clamps each
+/// parameter to its range, as the real one does: a parameter byte that reads back lower than it was
+/// sent is a value out of range in the library, returned as a warning; a name that differs, or any
+/// other difference, means the message did not land and is an error.
+fn upload(engine: &mut Engine, setup: &xmi::Setup) -> Result<Vec<String>, String> {
+    for message in &setup.messages {
+        engine.play_sysex_now(message);
+    }
+    let memory = engine.memory();
+    let mut warnings = Vec::new();
+    for u in &setup.uploaded {
+        let landed = memory.bank_timbre(MEMORY_TIMBRES + u.slot);
+        for (at, (&got, &sent)) in landed.iter().zip(&u.timbre).enumerate() {
+            if got == sent {
+                continue;
+            }
+            let what = format!(
+                "timbre patch {} bank {} ({}), byte {at} ({})",
+                u.patch,
+                u.bank,
+                u.name,
+                timbre_byte(at)
+            );
+            if got < sent && at >= 10 {
+                warnings.push(format!("{what}: the unit clamps {sent} to {got}"));
+            } else {
+                return Err(format!(
+                    "{what} did not land in slot {}: it reads {got:#04x}, {sent:#04x} was sent",
+                    u.slot
+                ));
+            }
+        }
+        let patch = memory.patch(usize::from(u.patch));
+        if patch != xmi::patch_entry(u.slot) {
+            return Err(format!(
+                "patch {} does not point at slot {}: patch memory reads {patch:02x?}",
+                u.patch, u.slot
+            ));
+        }
+    }
+    Ok(warnings)
+}
+
+/// Which part of an MT-32 timbre byte `at` belongs to: the common part (name, structures, partial
+/// mute, envelope mode) or a partial's parameter.
+fn timbre_byte(at: usize) -> String {
+    match at {
+        0..=9 => "name".into(),
+        10..=13 => "common".into(),
+        _ => {
+            let (partial, param) = ((at - 14) / 58 + 1, (at - 14) % 58);
+            let group = match param {
+                0..=4 => "WG",
+                5..=13 => "pitch envelope",
+                14..=16 => "pitch LFO",
+                17..=30 => "TVF",
+                _ => "TVA",
+            };
+            format!("partial {partial}, {group} parameter {param}")
+        }
+    }
+}
+
+/// Render a song of the song file `song` on a fresh unit.
+pub fn render(unit: &Unit, song: &Path, options: Options) -> Result<Rendered, String> {
     let bytes = std::fs::read(song).map_err(|e| format!("cannot read {}: {e}", song.display()))?;
-    let file = xmi::parse(&bytes, sequence)?;
+    let file = xmi::parse(&bytes, options.sequence, options.timing)?;
+    let setup = xmi::timbre_setup(&file.timbres, &unit.library);
+    let mut warnings = file.warnings.clone();
+    warnings.extend(setup.warnings.iter().cloned());
+    warnings.extend(xmi::program_warnings(&file, &setup));
+    if options.verbose {
+        for u in &setup.uploaded {
+            println!(
+                "timbre patch {} bank {}: {:?} in slot {}",
+                u.patch, u.bank, u.name, u.slot
+            );
+        }
+        if !setup.rhythm_own.is_empty() {
+            println!(
+                "rhythm keys with the unit's own sound: {:?}",
+                setup.rhythm_own
+            );
+        }
+    }
     let mut engine = Engine::open_with_analog(&unit.control, &unit.pcm, AnalogMode::Accurate)
         .map_err(|e| format!("the ROMs are not usable: {e}"))?;
+    warnings.extend(upload(&mut engine, &setup)?);
     let mut parser = Parser::new();
-    for sysex in xmi::timbre_setup(&file.timbres, &unit.library, verbose) {
-        parser.parse(&sysex, &mut engine);
-    }
     let rate = engine.output_sample_rate();
     let mut samples: Vec<(i16, i16)> = Vec::new();
     let render = |engine: &mut Engine, frames: usize, samples: &mut Vec<(i16, i16)>| {
@@ -66,16 +217,38 @@ pub fn render(
         if due > samples.len() {
             render(&mut engine, due - samples.len(), &mut samples);
         }
-        if verbose {
+        if options.verbose {
             println!("{:8.3}s {:02x?}", event.seconds, event.bytes);
         }
-        parser.parse(&event.bytes, &mut engine);
+        let mut sink = Checked {
+            engine: &mut engine,
+            dropped: Vec::new(),
+        };
+        parser.parse(&event.bytes, &mut sink);
+        if !sink.dropped.is_empty() {
+            return Err(format!(
+                "the MIDI parser dropped the message {:02x?} at {:.3} s: {}",
+                event.bytes,
+                event.seconds,
+                sink.dropped.join(", ")
+            ));
+        }
     }
     render(&mut engine, 3 * rate as usize, &mut samples); // the release and the reverb
     Ok(Rendered {
         samples,
         rate,
         events: file.events.len(),
+        report: Report {
+            uploaded: setup
+                .uploaded
+                .iter()
+                .map(|u| (u.patch, u.bank, u.slot, u.name.clone()))
+                .collect(),
+            rhythm_own: setup.rhythm_own.clone(),
+            tempo_events: file.tempo_events,
+            warnings,
+        },
     })
 }
 

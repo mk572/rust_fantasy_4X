@@ -288,3 +288,20 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   pictures of the outpost screen; the city screen drew them for each ten until the symbol font (ReMoM `LOADER.c`
   `city_big_resource_icon_seg`, 93 the black gold of upkeep). Read the entry in ReMoM's loader before taking an
   icon number from a neighbour.
+
+## The MT-32 music (`tools/xmi-play`, 4 December 2026)
+
+- **SysEx addresses are flat or printed, never mixed.** The MT-32 manual prints addresses as three 7-bit
+  bytes (`08 00 00` for timbre memory); arithmetic on them must happen on the flat form
+  (`(a & 0x7f0000) >> 2 | (a & 0x7f00) >> 1 | a & 0x7f`). The player passed printed addresses to an encoder
+  that expects flat ones, so every timbre went to `20 xx 00` (the display) and every patch to `14 xx xx`:
+  all songs played on the factory sounds, unnoticed, because the emulator ignores such writes silently. The
+  player now reads the unit's memory back after the upload and fails on any difference.
+- **XMI ticks are a fixed 1/120 s.** MIDIFORM built the MIDI tempo into the delays and left the tempo events
+  in the stream; the Miles driver ignores them (ScummVM forces them to 500 000 us). Applying them made most
+  songs 30 to 80 percent longer (the main menu 102 s instead of 69 s). `--tempo-events` keeps the old
+  timing to compare.
+- **`fat.mt` (GTL):** 256 directory entries of (patch, bank, 4-byte offset), ended by `ff ff` (2 bytes,
+  not a 6-byte entry); records are a size of 248 that counts itself, then 246 bytes of timbre. Ten records
+  of bank 60 are all zero (unused). The songs use bank 55 and, for the rhythm keys, bank 127, which the
+  library does not have: the unit's own drum sounds play.
