@@ -605,7 +605,7 @@ impl<'a> UnitView<'a> {
     }
 
     /// A ship (sails, or carries others) or a flier (flies by nature or by a spell).
-    fn is_ship_or_flier(&self, unit: hecs::Entity) -> bool {
+    pub fn is_ship_or_flier(&self, unit: hecs::Entity) -> bool {
         use crate::rules::MovementType;
         self.unit_def(unit)
             .is_some_and(|d| matches!(d.movement, MovementType::Sailing | MovementType::Flying))

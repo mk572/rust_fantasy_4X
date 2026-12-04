@@ -403,6 +403,9 @@
         // How many squares a land spell's finder values on copies of the world (task 896), its
         // best by its own measure first: each one is a copy, a cost to the turn.
         land_candidates: 3,
+        // The fallen Zombie Mastery raises for the wizard a turn while it is at war (a
+        // placeholder, task 890), each worth a normal fighter of its own.
+        zombies_at_war: 0.2,
         // A loss to an enemy at war counts this much of a gain of our own.
         harm_weight: 0.5,
         // A spell that defends a city in its battles is worth its share (defence_spells) of
@@ -411,14 +414,19 @@
         // A spell that trains the units a city builds (Altar of Battle) is worth what it adds to the
         // fighters the city makes over the horizon, with this share of its production going to them.
         military_share: 0.5,
-        // The global enchantments that strengthen units in every fight: the share of the worth of
-        // the units they strengthen (placeholders until measured, task 705).
+        // The global enchantments that change units in every fight: the share of the worth of
+        // the units of a group they change, for the caster (share) and for every other wizard
+        // (rivals, counted for those at war at harm_weight), negative for a loss; a spell may have
+        // a row for each group (placeholders until measured, tasks 705, 890).
         army_spells: [
             (spell: 38 /* herb_mastery */, units: All, share: 0.05),
-            (spell: 116 /* chaos_surge */, units: Realm(Chaos), share: 0.2),
+            (spell: 57 /* wind_mastery */, units: ShipsAndFliers, share: 0.05, rivals: -0.05),
+            (spell: 116 /* chaos_surge */, units: Realm(Chaos), share: 0.2, rivals: 0.2),
             (spell: 154 /* holy_arms */, units: Normal, share: 0.1),
             (spell: 158 /* crusade */, units: Normal, share: 0.15),
             (spell: 160 /* charm_of_life */, units: All, share: 0.15),
+            (spell: 197 /* eternal_night */, units: Realm(Death), share: 0.1, rivals: 0.1),
+            (spell: 197 /* eternal_night */, units: Realm(Life), share: -0.1, rivals: -0.1),
         ],
         // The spells that defend a city in its battles (a test keeps a row for each), and Nature's
         // Eye, counted only at war with an enemy near (threatened_only): the share of the worth of

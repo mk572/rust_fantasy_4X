@@ -60,7 +60,11 @@ Zombie Mastery.
    (median 20) in four games of 150 turns.
 4. Zombie Mastery: nothing while the wizard is at war with no one; at war, `zombies_at_war` (a lever,
    zombies a turn, a placeholder) × a zombie's worth × `upkeep_turns` × `output_time_value`. No battle
-   record is read.
+   record is read. The fallen rise as themselves, so a zombie is worth the mean of the wizard's normal
+   fighters.
+5. Done (task 890): `army_spells` rows have a `rivals` share (`spellhelper::army_share`), counted for each
+   wizard at war over the units of its the wizard sees (`PlayerView::seen_units_of`); `ShipsAndFliers` is
+   the group of Wind Mastery; Doom and Zombie Mastery in `spellhelper::mastery_worth`.
 
 ## One appraisal a turn
 

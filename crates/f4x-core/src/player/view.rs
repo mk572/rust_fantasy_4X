@@ -495,6 +495,26 @@ impl<'a> PlayerView<'a> {
         self.world.units().unit_is_settler(unit)
     }
 
+    /// Whether the unit sails or flies (a ship, a transport, a flier): what Wind Mastery speeds
+    /// or slows.
+    pub fn unit_is_ship_or_flier(&self, unit: hecs::Entity) -> bool {
+        self.world.units().is_ship_or_flier(unit)
+    }
+
+    /// The units of `player` the player sees now (on a square in sight, and made out): what it
+    /// knows of another's army.
+    pub fn seen_units_of(&self, player: PlayerId) -> Vec<hecs::Entity> {
+        let units = self.world.units();
+        units
+            .player_units(player)
+            .into_iter()
+            .filter(|&u| {
+                units.unit_position(u).is_some_and(|at| self.sees(at))
+                    && self.world.economy().unit_visible_to(u, self.me)
+            })
+            .collect()
+    }
+
     /// Whether the unit's weapons are magical (heroes, fantastic creatures, a flaming or blessed
     /// weapon): they hurt what normal weapons barely scratch.
     pub fn unit_has_magical_weapon(&self, unit: hecs::Entity) -> bool {

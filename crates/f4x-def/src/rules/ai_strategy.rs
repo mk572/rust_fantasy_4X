@@ -558,6 +558,7 @@ levers!(
         road_square: f32,
         explored_square: f32,
         land_candidates: u32,
+        zombies_at_war: f32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.
@@ -588,7 +589,13 @@ pub struct ArmySpell {
     /// The spell's number.
     pub spell: u16,
     pub units: ArmyScope,
+    /// What it changes for the caster's units of the group, a share of their worth (negative
+    /// for a loss).
     pub share: f32,
+    /// What it changes for the same units of every other wizard, the same way (a spell on every
+    /// wizard's units, task 890: Chaos Surge, Eternal Night; Wind Mastery slows the others').
+    #[serde(default)]
+    pub rivals: f32,
 }
 
 /// The units a spell of [`ArmySpell`] strengthens.
@@ -599,6 +606,8 @@ pub enum ArmyScope {
     Normal,
     /// The creatures of a realm.
     Realm(super::Realm),
+    /// The ships and the fliers (Wind Mastery).
+    ShipsAndFliers,
 }
 
 /// What an overland enchantment does to a wizard's feeling for its caster.

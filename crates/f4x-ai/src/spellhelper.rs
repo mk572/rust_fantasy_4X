@@ -268,33 +268,110 @@ fn loss_per_citizen(view: &PlayerView, spell: SpellId, enemy: PlayerId) -> f32 {
     }
 }
 
-/// What the units a global enchantment strengthens in every fight are worth (`army_spells`):
-/// the share of the worth of the wizard's fighters it reaches.
+/// What a global enchantment that changes units in every fight is worth (`army_spells`, task
+/// 890): for each group of units it changes, its share of the worth of the wizard's fighters of
+/// the group, less, at `harm_weight`, its `rivals` share of the fighters of the group the wizard
+/// sees of each wizard at war with it (a gain to them counts against the spell, a loss in its
+/// favour).
 fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
     use f4x_def::rules::ai_strategy::ArmyScope;
     let num = view.spell(spell).num;
-    let units = view.my_units();
-    view.levers()
+    let reach = |units: &[hecs::Entity], scope: ArmyScope| -> f32 {
+        units
+            .iter()
+            .filter(|&&u| is_fighter(view, u))
+            .filter(|&&u| match scope {
+                ArmyScope::ShipsAndFliers => view.unit_is_ship_or_flier(u),
+                _ => view.unit_def(u).is_some_and(|d| match scope {
+                    ArmyScope::All => true,
+                    ArmyScope::Normal => d.kind == f4x_def::rules::UnitKind::Normal,
+                    ArmyScope::Realm(r) => d.realm == Some(r),
+                    ArmyScope::ShipsAndFliers => false,
+                }),
+            })
+            .map(|&u| view.unit_power(u))
+            .sum()
+    };
+    let rows: Vec<_> = view
+        .levers()
         .spell_value
         .army_spells
         .iter()
         .filter(|a| a.spell == num)
+        .collect();
+    if rows.is_empty() {
+        return 0.0;
+    }
+    let mine = view.my_units();
+    let foes: Vec<Vec<hecs::Entity>> = view
+        .rivals_at_war()
+        .into_iter()
+        .map(|f| view.seen_units_of(f))
+        .collect();
+    let harm = view.levers().spell_value.harm_weight;
+    rows.into_iter()
         .map(|a| {
-            let reached: f32 = units
-                .iter()
-                .filter(|&&u| is_fighter(view, u))
-                .filter(|&&u| {
-                    view.unit_def(u).is_some_and(|d| match a.units {
-                        ArmyScope::All => true,
-                        ArmyScope::Normal => d.kind == f4x_def::rules::UnitKind::Normal,
-                        ArmyScope::Realm(r) => d.realm == Some(r),
-                    })
-                })
-                .map(|&u| view.unit_power(u))
-                .sum();
-            a.share * reached
+            let theirs: f32 = foes.iter().map(|units| reach(units, a.units)).sum();
+            a.share * reach(&mine, a.units) - harm * a.rivals * theirs
         })
         .sum()
+}
+
+/// What a mastery that changes the units to come is worth (task 890, `docs/overland-spell-ai.md`,
+/// "Spells on every unit"): Doom Mastery as Altar of Battle, the army the military share of the
+/// cities' production buys by the output measure, grown by the mean gain of a mutation (Chaos
+/// Channels on the wizard's normal fighters); Zombie Mastery, at war only, `zombies_at_war` a turn
+/// over the horizon, each worth the mean of the wizard's normal fighters. Nothing for another
+/// spell.
+fn mastery_worth(view: &PlayerView, spell: SpellId) -> f32 {
+    use f4x_core::spell::global_enchantment::GlobalEffect;
+    let def = view.spell(spell);
+    let doom = GlobalEffect::DoomMastery.is_in(def);
+    let zombies = GlobalEffect::ZombieMastery.is_in(def);
+    if !doom && !zombies {
+        return 0.0;
+    }
+    let rules = &view.content().rules;
+    let normal: Vec<hecs::Entity> = view
+        .my_units()
+        .into_iter()
+        .filter(|&u| {
+            is_fighter(view, u)
+                && view
+                    .unit_def(u)
+                    .is_some_and(|d| d.kind == f4x_def::rules::UnitKind::Normal)
+        })
+        .collect();
+    let power: f32 = normal.iter().map(|&u| view.unit_power(u)).sum();
+    if normal.is_empty() || power <= 0.0 {
+        return 0.0;
+    }
+    let levers = &view.levers().spell_value;
+    if zombies {
+        if view.rivals_at_war().is_empty() {
+            return 0.0;
+        }
+        return levers.zombies_at_war
+            * (power / normal.len() as f32)
+            * rules.config.upkeep_turns as f32
+            * levers.output_time_value;
+    }
+    let Some(channels) = rules.spells.iter().find_map(|(id, d)| {
+        (crate::wizardry::kind(rules, d) == crate::wizardry::Kind::Mutate).then_some(id)
+    }) else {
+        return 0.0;
+    };
+    let gained: f32 = normal
+        .iter()
+        .map(|&u| view.unit_power_with_spell(u, channels) - view.unit_power(u))
+        .sum();
+    let army: f32 = view
+        .my_cities()
+        .into_iter()
+        .filter_map(|(c, _)| view.city_economy(c))
+        .map(|e| e.production.as_f32() * levers.military_share * per_output(rules))
+        .sum();
+    army * (gained / power).max(0.0)
 }
 
 /// What a global enchantment kept by the wizard is worth, in spearmen: what it changes in the
@@ -319,7 +396,9 @@ pub(crate) fn global_worth(view: &PlayerView, spell: SpellId) -> f32 {
             loss_per_citizen(view, spell, enemy) * citizens as f32
         })
         .sum();
-    own + army_share(view, spell) + view.levers().spell_value.harm_weight * harm
+    own + army_share(view, spell)
+        + mastery_worth(view, spell)
+        + view.levers().spell_value.harm_weight * harm
 }
 
 /// What a curse on an enemy's city is worth, in spearmen: what it would take from the city
@@ -1209,6 +1288,74 @@ mod tests {
                 def.id
             );
         }
+        Ok(())
+    }
+
+    /// A spell on every wizard's units counts a foe's gain against it and its loss for it (task
+    /// 890): Chaos Surge is worth less once a rival at war shows Chaos creatures, nothing of them
+    /// counts at peace; Eternal Night is worth less to a wizard of Life creatures than nothing.
+    #[test]
+    fn a_spell_on_every_wizards_units_weighs_the_foes_at_war() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let surge = SpellId::new(116 /* chaos_surge */);
+        let night = SpellId::new(197 /* eternal_night */);
+        spawn(
+            &mut w,
+            P0,
+            at(INLAND_CITY.0, INLAND_CITY.1),
+            155, /* hell_hounds */
+            2,
+        );
+        // The rival's Chaos creatures by the wizard's city, where it sees them.
+        spawn(
+            &mut w,
+            P1,
+            at(INLAND_CITY.0 + 1, INLAND_CITY.1),
+            159, /* chaos_spawn */
+            2,
+        );
+        let worth = |w: &f4x_core::world::World, s| army_share(&PlayerView::new(w, P0), s);
+        let at_peace = worth(&w, surge);
+        assert!(at_peace > 0.0, "{at_peace}");
+        w.declare_war(P0, P1);
+        let at_war = worth(&w, surge);
+        assert!(at_war < at_peace, "{at_war} {at_peace}");
+        spawn(
+            &mut w,
+            P0,
+            at(INLAND_CITY.0, INLAND_CITY.1),
+            175, /* unicorns */
+            2,
+        );
+        let with_life = worth(&w, night);
+        assert!(with_life < 0.0, "{with_life}");
+        Ok(())
+    }
+
+    /// Doom Mastery is worth the mutations of the fighters the cities train, more with more
+    /// production, nothing without normal fighters to measure a mutation by; Zombie Mastery is
+    /// worth something at war only.
+    #[test]
+    fn the_masteries_of_units_to_come_are_worth_the_army_they_change() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let doom = SpellId::new(117 /* doom_mastery */);
+        let zombies = SpellId::new(188 /* zombie_mastery */);
+        assert_eq!(mastery_worth(&PlayerView::new(&w, P0), doom), 0.0);
+        spawn(
+            &mut w,
+            P0,
+            at(INLAND_CITY.0, INLAND_CITY.1),
+            104, /* high_men_spearmen */
+            3,
+        );
+        let one_city = mastery_worth(&PlayerView::new(&w, P0), doom);
+        assert!(one_city > 0.0, "{one_city}");
+        second_city(&mut w, P0, 10, 4);
+        let two = mastery_worth(&PlayerView::new(&w, P0), doom);
+        assert!(two > one_city, "{two} {one_city}");
+        assert_eq!(mastery_worth(&PlayerView::new(&w, P0), zombies), 0.0);
+        w.declare_war(P0, P1);
+        assert!(mastery_worth(&PlayerView::new(&w, P0), zombies) > 0.0);
         Ok(())
     }
 
