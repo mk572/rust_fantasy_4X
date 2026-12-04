@@ -8,6 +8,7 @@ use f4x_battle::battle::{Battle, BattleCommand, BattleError, BattleEvent};
 use f4x_battle::map;
 use f4x_battle::map::{BattleMap, Pos};
 use f4x_battle::testutil::*;
+use f4x_battle::Side;
 use f4x_def::half_int::HalfInt;
 use f4x_def::testdir::TestResult;
 
@@ -438,6 +439,43 @@ fn striking_into_a_city_behind_a_wall_of_fire_burns_the_attacker() -> TestResult
         events.first(),
         Some(BattleEvent::SpellDamaged { unit: 0, .. })
     ));
+    Ok(())
+}
+
+/// The burn may kill the striker before it strikes: when it was its side's last unit, that command
+/// ends the battle (`docs/f4x-battle-test-design.md`, "Seen while writing this", 1).
+#[test]
+fn a_last_attacker_burned_to_death_at_a_wall_of_fire_ends_the_battle_at_once() -> TestResult {
+    let spot = wall_spot();
+    let mut killed = false;
+    for seed in 0..200 {
+        let mut b = city_battle(
+            &[(104 /* high_men_spearmen */, spot.outside)],
+            &[(104 /* high_men_spearmen */, spot.wall)],
+        );
+        b = reseeded(&b, seed);
+        b.units[0].set_hit_points(1);
+        b.wall_of_fire = true;
+        let events = b
+            .apply(BattleCommand::Attack { unit: 0, target: 1 })
+            .map_err(|e| format!("{e:?}"))?;
+        if b.unit(0).ok_or("unit is missing")?.is_active() {
+            continue;
+        }
+        killed = true;
+        assert_eq!(b.winner, Some(Side::Defender), "seed {seed}");
+        assert!(
+            matches!(
+                events.last(),
+                Some(BattleEvent::Ended {
+                    winner: Side::Defender
+                })
+            ),
+            "seed {seed}: {events:?}"
+        );
+        break;
+    }
+    assert!(killed, "no seed let the wall burn the last point away");
     Ok(())
 }
 

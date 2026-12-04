@@ -490,7 +490,8 @@ impl Battle {
         &self.content.rules.battle
     }
 
-    /// Start a battle. Unit ids are assigned in list order; the attacker moves first.
+    /// Build a battle. Unit ids are assigned in list order; the attacker moves first, once the
+    /// battle is set up (wizards, settings, fields) and [`Battle::start`] has begun its turn.
     pub fn new(
         content: std::sync::Arc<f4x_def::content::Content>,
         attacker: PlayerId,
@@ -533,9 +534,15 @@ impl Battle {
             wizards: Default::default(),
         };
         b.bind_units();
-        let _ = b.begin_side_turn();
-        b.check_winner();
         b
+    }
+
+    /// Begin the first turn of a battle that is set up: what acts as the attacker's turn begins
+    /// (regeneration, fields) and the end of a fight with a side that has no one to fight.
+    pub fn start(&mut self) -> Vec<BattleEvent> {
+        let mut events = self.begin_side_turn();
+        events.extend(self.check_winner());
+        events
     }
 
     /// Give every unit the content and the wizards, so it can work its numbers out. A battle
@@ -1036,11 +1043,11 @@ impl Battle {
                     && in_city_area(t.cell)
                 {
                     events.extend(self.burn(unit));
-                    if !self.units[unit].is_active() {
-                        return Ok(events);
-                    }
                 }
-                events.extend(self.melee(unit, target));
+                // Burned to death, it strikes no more; the battle may be over (below).
+                if self.units[unit].is_active() {
+                    events.extend(self.melee(unit, target));
+                }
             }
             BattleCommand::Shoot { unit, target } => {
                 let u = self.check_unit(unit)?;

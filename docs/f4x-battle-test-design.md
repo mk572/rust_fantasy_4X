@@ -33,7 +33,7 @@ times, such a battle still ends and still looks right. So the tests guard four t
 
 - **No world.** The crate sits below core; its tests have no `World`, no `new_game`, no overland units. A battle is
   built from the shipped content: `testutil::unit_as(number, side)` (the unit from its definition, as
-  `BattleUnit::from_def` makes it), `open_map()`, the generated fields of `map/layout`, and `Battle::new`. Core
+  `BattleUnit::from_def` makes it), `open_map()`, the generated fields of `map/layout`, `Battle::new` and `Battle::start`. Core
   already checks that a unit and a battle it builds equal the ones built here; that test stays in core.
 - **A stub world for spells.** `apply_spell` and `check_aim` ask the world through `AimWorld` and `CastWorld`. The
   tests use one stub in `testutil` (`StubWorld`) whose answers are fields a test sets (a unit's source kind, a
@@ -332,17 +332,18 @@ it checks") become part of the checker.
 The normal run of the whole suite stays under a few seconds with nextest; the deep run and the extra random
 battles are for a failure, a release, or the night.
 
-## Seen while writing this
+## Findings
 
-To be confirmed by the tests of the class named, then fixed with the test that found it or made a task:
+Seen while writing this design, each confirmed by a test that failed and fixed with it (4 December 2026):
 
-1. `apply`, `Attack` into a city behind a Wall of Fire: when the burn kills the attacker, the command returns
-   early, before `check_winner`. If that was the side's last unit, the battle has no winner until the next
-   command (class 2: winner set exactly when a side has no active unit; class 3: `Ended` missing).
-2. `Battle::new` drops the events of the first `begin_side_turn` (`let _ =`): whatever acts at the start of turn
-   1 (a field spell, a regeneration) happens without an event (class 3).
-3. The settings of a battle are `#[serde(default)]`: a battle saved before a field existed loads with the
-   default, which is meant; whether a battle saved *with* a non-default value keeps it is class 6's round trip.
+| # | Hole | Class | Test | Outcome |
+|---|------|-------|------|---------|
+| 1 | `apply`, `Attack` into a city behind a Wall of Fire: when the burn killed the attacker, the command returned before `check_winner`; if it was the side's last unit, the battle had no winner until the next command | 2, 3 | `wall::a_last_attacker_burned_to_death_at_a_wall_of_fire_ends_the_battle_at_once` | fixed: the command goes on to the winner check |
+| 2 | `Battle::new` began the first turn and dropped its events (`let _ =`): a wounded regenerating attacker healed at the start with nothing told; and it began the turn before the game had set up the wizards, settings and fields | 3 | `battle::the_start_of_the_first_turn_tells_what_it_did` | fixed: `Battle::new` only builds; `Battle::start` begins the first turn and returns its events; core calls it once the battle is set up and tells them after `BattleStarted` |
+| 3 | Found with 2: a battle won as it begins (a side with no one to fight, such as a lone ship on land) was never written back after `BeginBattle`, so it stayed open and blocked every later fight | 11 | `f4x-core` `c9_battle::a_side_with_no_one_to_fight_loses_as_the_battle_begins_and_nothing_is_left_open` | fixed: `start_battle` writes back a battle that is over at the start |
+
+Still for class 6's round trip: the settings of a battle are `#[serde(default)]`; whether a battle saved *with* a
+non-default value keeps it.
 
 ## Open questions
 

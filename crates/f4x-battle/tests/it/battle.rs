@@ -20,6 +20,26 @@ use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{Ability, SpellId};
 use f4x_def::testdir::{shipped, TestResult};
 
+/// What happens as the first turn begins is told like any other turn's start
+/// (`docs/f4x-battle-test-design.md`, "Seen while writing this", 2).
+#[test]
+fn the_start_of_the_first_turn_tells_what_it_did() -> TestResult {
+    let mut troll = unit_as(147 /* troll_spearmen */, Side::Attacker).at((3, 10));
+    let full = troll.hit_points();
+    troll.set_hit_points(full - 1);
+    let enemy = unit_as(104 /* high_men_spearmen */, Side::Defender).at((17, 10));
+    let mut b = Battle::new(content(), A, D, open_map(), vec![troll, enemy], 1);
+    let events = b.start();
+    let healed = b.unit(0).ok_or("unit is missing")?.hit_points() - (full - 1);
+    assert!(healed > 0, "a regenerating unit heals as its turn begins");
+    assert_eq!(
+        events,
+        vec![BattleEvent::SpellHealed { unit: 0, healed }],
+        "the healing is told"
+    );
+    Ok(())
+}
+
 /// The unit of the content `number` as a battle makes it (taken from a battle that has one).
 #[test]
 fn a_new_battle_starts_with_the_attacker_and_full_moves() -> TestResult {

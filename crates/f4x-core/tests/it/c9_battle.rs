@@ -398,6 +398,59 @@ fn fliers_fight_on_the_sea_without_a_ship() {
     assert!(tried > 0, "no world had two neighbouring sea squares");
 }
 
+/// A ship that cannot sail onto land does not fight there (`is_landlocked_ship`): a stack of
+/// nothing else has no one to fight, so the battle is lost as it begins, and it is written back at
+/// once, not left open.
+#[test]
+fn a_side_with_no_one_to_fight_loses_as_the_battle_begins_and_nothing_is_left_open() {
+    use f4x_def::rules::MovementType;
+    let content = crate::support::content();
+    let ship = content
+        .rules
+        .units
+        .iter()
+        .find(|(_, d)| d.movement == MovementType::Sailing)
+        .map(|(id, _)| id)
+        .expect("a ship");
+    let mut tried = 0;
+    for mut f in faceoffs() {
+        let at = f.w.units().unit_position(f.defender).expect("a position");
+        f.w.apply(Command::DismissUnit { unit: f.defender });
+        let made = f.w.apply(Command::CreateUnit {
+            owner: f.b,
+            pos: at,
+            unit: ship,
+        });
+        if made.iter().any(|e| matches!(e, Event::Rejected(_))) {
+            continue;
+        }
+        tried += 1;
+        f.defender = f.w.units().units_at(at)[0];
+        let events = start(&mut f);
+        let name = &f.name;
+        assert_eq!(refusal(&events), None, "{name}: {events:?}");
+        assert!(!f.w.in_battle(), "{name}: the battle is left open");
+        assert!(
+            events.iter().any(|e| matches!(
+                e,
+                Event::Battle(BattleEvent::Ended {
+                    winner: Side::Attacker
+                })
+            )),
+            "{name}: the end is told: {events:?}"
+        );
+        assert_eq!(
+            events
+                .iter()
+                .filter(|e| matches!(e, Event::BattleEnded { winner, .. } if *winner == f.a))
+                .count(),
+            1,
+            "{name}: the attacker wins once: {events:?}"
+        );
+    }
+    assert!(tried > 0, "no world took a ship on land");
+}
+
 #[test]
 fn ships_fight_on_the_sea() {
     use f4x_core::map::Position;

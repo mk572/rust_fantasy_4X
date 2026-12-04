@@ -94,6 +94,8 @@ pub fn real_battle(ours: &[(u16, Pos)], theirs: &[(u16, Pos)], seed: u64) -> Bat
     for side in [Side::Attacker, Side::Defender] {
         battle.set_caster(side, BattleCaster::with_mana(0, HalfInt::ZERO, range));
     }
+    // The first turn's events are of no use to the tests that only want a battle to play.
+    let _ = battle.start();
     battle
 }
 /// A battle of one Merging unit and one spearman each side, and a second spearman for each

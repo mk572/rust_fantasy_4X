@@ -778,6 +778,8 @@ impl World {
             }
         }
         self.battle_casters(&mut battle, site);
+        // The first turn begins once the battle is set up, and what it does is told.
+        let opening = battle.start();
         self.battle = Some(ActiveBattle {
             battle,
             sources,
@@ -786,11 +788,15 @@ impl World {
             benched,
         });
         self.attack_relations(a_owner, d_owner);
-        Ok(vec![Event::BattleStarted {
+        let mut events = vec![Event::BattleStarted {
             attacker: a_owner,
             defender: d_owner,
             site,
-        }])
+        }];
+        events.extend(opening.into_iter().map(Event::Battle));
+        // A side with no one to fight (all left out) has lost before the first blow.
+        self.finish_if_over(&mut events, rng);
+        Ok(events)
     }
 
     /// The decks of the ships of both sides in a sea battle: each ship with a deck square set that
