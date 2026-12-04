@@ -707,6 +707,8 @@ original task numbers. Newest work is merged in ascending order by number.
 | 849 | AI | (done) Raids start from the site: closest first, soldiers from up to 30 squares away *Needs:* 848 |
 | 862 | AI | Aim land spells only at the squares a city works (done) |
 | 863 | AI | A sea scout's landing party is not released before it has left the ship (done) |
+| 868 | AI / Rules | A unit's worth from the measured ratings alone: the stat formula of `battle::power` goes everywhere (done) |
+| 871 | AI | The battle AI weighs units by their rating and the health they have left, not by `battle::strength` (done) |
 
 ## Descriptions
 
@@ -717,3 +719,38 @@ original task numbers. Newest work is merged in ascending order by number.
 - Check whether anything in it is still wanted for modding support (task 788; compare `docs/archive/crate-layout-plan-c copy.md`). What is wanted goes into task 788 as text. Then tag the branch, so that its commits are kept, and delete it.
 *Needs:* nothing.
 - **Done (4 December 2026):** the user dropped the branch: it was deleted on GitHub without a tag and nothing was carried into task 788, as modding is to be rethought separately.
+
+**868. A unit's worth from the measured ratings alone (done).** Asked for by the user, 4 December 2026: the stat formula
+(`f4x-battle/src/power.rs`: `unit_power`, `kernel`, `ABILITY_BONUS`, `def_formula`) ignores how special
+abilities interact and goes from the code everywhere, completely; the measured ratings (`unit_ratings.ron`, task
+655, in High Men spearmen) are the measure. What the formula does today and what takes its place:
+- a unit with no rating row fell back to the formula: the ships (trireme, galley, warship, floating island) are
+  worth nothing as fighters until task 869 rates them; settlers stay worth nothing;
+- items, lasting spells and curses moved a unit's rating by the formula's ratio (`UnitView::compute_power`): a
+  temporary multiplier in `unit_ratings.ron` takes its place, first assumptions to be stated with the change (for
+  example each item +15 percent, each own lasting spell +10 percent, each curse -10 percent); task 724 measures
+  the items, task 870 the spells;
+- `unit_power_with_spell` uses the same temporary multiplier until task 870 (Heroism keeps the rating of the
+  higher level);
+- `def_power` (lairs, the city builder, raids, assaults, summons) reads the rating;
+- the ladder tool (`f4x-tools/src/ladder.rs`) drops its formula columns; `power_scale` stays as it is (task 872).
+`battle::strength` is task 871. *Done* (4 December 2026): all of the above; the placeholders are 0.15, 0.10 and
+0.10; a spell that only grants abilities the unit has adds nothing (Regeneration on a troll); the pinned digests
+and fixtures moved only by the content fingerprint. No AI comparison (the user's decision, 4 December 2026):
+`soak-versus` cannot see the change, since the measure is in core and the battle crate, which the frozen reference
+shares, and the battle AI is not part of the reference; two plain soaks of the commits before and after would.
+The reference is marked stale.
+
+**871. The battle AI weighs units by their rating (done).** Asked for by the user, 4 December 2026. The battle AI's worth
+of a unit (`f4x-ai/src/battle/order.rs` `worth`) and of a summon (`battle/cast.rs`) is `battle::strength`, the
+bare stat formula on the health left. Use the unit's rating at its level (with the temporary multiplier of task
+868) times the share of its hit points it has left; a summon is its rating. `battle::strength` goes. The shares of
+`ai_battle.ron` that weigh a worth against mana (`worth_floor` and the like) were tuned to the formula's scale:
+compare with `scripts/ai_battle.py` and the duel harness and retune. *Needs:* 868.
+*Done* (4 December 2026): `Battle::unit_worth(&BattleUnit)` is the rating of the unit's battle level times
+`UnitRatings::carried_factor` (items, now on the sheet as `Sheet::items`; its own side's lasting spells overland
+and in the battle; the other side's curses) times its health; the AI's `worth` and the summon value read it;
+`battle::strength` is gone. The shares of `ai_battle.ron` are all ratios of worths, or a worth over mana where
+only the order of the casts counts, so the change of scale alone moves nothing. One test's premise moved with
+the measure (draconian spearmen are worth more than High Men swordsmen by the ratings). No AI comparison, as
+for task 868.
