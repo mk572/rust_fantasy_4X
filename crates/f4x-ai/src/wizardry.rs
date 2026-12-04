@@ -140,7 +140,7 @@ pub(crate) fn lycanthropy_target(
         .content()
         .rules
         .unit_worth(view.content().rules.units.get(wolf), 0);
-    let cast = view.casting_cost(spell).max(1) as f32;
+    let cast = crate::spellhelper::lifetime_mana(view, spell, 0.0);
     let mut units: Vec<hecs::Entity> = view
         .my_units()
         .into_iter()
@@ -2301,6 +2301,21 @@ mod tests {
                 .ok_or("player 1 is a wizard")?
                 .set_split(20, 40, 40)
                 .map_err(|e| format!("{e:?}"))?;
+            // Summon Hero is the only summoning it knows: a creature summon of the same step may
+            // rate better for its mana, and this is about the heroes it has.
+            let known: Vec<_> = w
+                .wizard(P1)
+                .ok_or("player 1 is a wizard")?
+                .known()
+                .iter()
+                .copied()
+                .collect();
+            for spell in known {
+                let rules = &w.content().rules;
+                if kind(rules, rules.spells.get(spell)) == Kind::Summon {
+                    w.cheat_forget_spell(P1, spell);
+                }
+            }
             w.cheat_learn_spell(P1, summon_hero);
             for k in 0..hired {
                 w.hire_hero(P1, k)

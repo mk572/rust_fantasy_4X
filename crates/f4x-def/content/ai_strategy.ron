@@ -298,8 +298,13 @@
     magic: (
         // How much a spell of a realm the wizard has all its books in gains.
         rate_affinity: 0.5,
-        // The weight of a spell's upkeep against its casting cost.
-        rate_upkeep: 12.0,
+        // A spell that adds to the army is rated by the strength it adds over what it costs: the
+        // casting cost and the upkeep it brings (its own, and that of the units it brings) for
+        // this many turns.
+        upkeep_turns: 50.0,
+        // A summoned hero is worth this many times its rating when it comes: it gains experience
+        // and carries items, which a creature does not (a placeholder until measured).
+        hero_prospect: 1.5,
         // Mana that does the work of one average soldier in a fight (above 0).
         mana_per_soldier: 20.0,
         // The most soldiers the spells of one battle are counted for.

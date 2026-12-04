@@ -204,7 +204,8 @@ levers!(
     /// Casting overland: which spell, when, and the mana it takes.
     MagicLevers {
         rate_affinity: f32,
-        rate_upkeep: f32,
+        upkeep_turns: f32,
+        hero_prospect: f32,
         mana_per_soldier: f32,
         most_soldiers: f32,
         mana_wanted_percent: i32,

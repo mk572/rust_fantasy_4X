@@ -16,6 +16,50 @@ use f4x_def::rules::{CastContext, SpellDef, SpellId};
 
 use crate::wizardry::Kind;
 
+/// What a spell costs the wizard over its life, in mana: the casting cost and the upkeep it brings
+/// for `upkeep_turns` turns: its own, that of the creatures it summons (both as the wizard pays
+/// them, `PlayerView::spell_facts`) and `more` a turn (what a hero it brings is paid; gold, food
+/// and mana weigh the same).
+pub(crate) fn lifetime_mana(view: &PlayerView, spell: SpellId, more: f32) -> f32 {
+    let upkeep = view.spell_facts(spell).map_or(0.0, |f| {
+        f.upkeep.map_or(0.0, |u| u.as_f32()) + f.creature_upkeep.map_or(0.0, |u| u.as_f32())
+    });
+    (view.casting_cost(spell).max(1) as f32 + (upkeep + more) * view.levers().magic.upkeep_turns)
+        .max(1.0)
+}
+
+/// What a hero a spell brings is worth and what it is paid a turn: the mean over the heroes the
+/// spell draws from (the whole class, as a human reads it in the spell's description, not who is
+/// free), the worth at the level a hero comes at, times `hero_prospect` (a hero gains experience
+/// and carries items). `None` for a spell that brings no hero.
+fn summoned_hero(view: &PlayerView, def: &SpellDef) -> Option<(f32, f32)> {
+    use f4x_core::hero::kind::{unit_of, CHAMPIONS, HEROES};
+    use f4x_core::spell::hero::{torin, HeroSummon};
+    let rules = &view.content().rules;
+    let kinds: Vec<usize> = match HeroSummon::of(def)? {
+        HeroSummon::Hero => (0..HEROES).collect(),
+        HeroSummon::Champion => (HEROES..HEROES + CHAMPIONS).collect(),
+        HeroSummon::Torin => vec![torin(rules)],
+        HeroSummon::Resurrection => return None,
+    };
+    let units: Vec<&f4x_def::rules::UnitDef> = kinds
+        .into_iter()
+        .filter_map(|k| unit_of(rules, k))
+        .map(|u| rules.units.get(u))
+        .collect();
+    if units.is_empty() {
+        return None;
+    }
+    let n = units.len() as f32;
+    let worth = units.iter().map(|d| rules.unit_worth(d, 0)).sum::<f32>() / n;
+    let upkeep = units
+        .iter()
+        .map(|d| d.upkeep.gold.as_f32() + d.upkeep.food.as_f32() + d.upkeep.mana as f32)
+        .sum::<f32>()
+        / n;
+    Some((worth * view.levers().magic.hero_prospect, upkeep))
+}
+
 /// What the creatures a spell summons are worth in battle, in the AI's own measure.
 fn summoned_strength(view: &PlayerView, def: &SpellDef) -> f32 {
     def.effects
@@ -39,10 +83,7 @@ fn summoned_strength(view: &PlayerView, def: &SpellDef) -> f32 {
 /// and that the game lets it be cast on counts, and a spell that adds nothing to any of them
 /// (an ability the units have, a stat it does not read) is worth nothing and has no unit.
 pub(crate) fn best_buff(view: &PlayerView, spell: SpellId) -> Option<(hecs::Entity, f32)> {
-    let def = view.spell(spell);
-    let mana = (view.casting_cost(spell).max(1) as f32
-        + def.upkeep as f32 * view.levers().magic.rate_upkeep)
-        .max(1.0);
+    let mana = lifetime_mana(view, spell, 0.0);
     let mut units: Vec<hecs::Entity> = view
         .my_units()
         .into_iter()
@@ -62,19 +103,20 @@ pub(crate) fn best_buff(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
         .map(|(gain, u)| (u, gain / mana))
 }
 
-/// How good the spell is for its intent: higher is better. Summons are rated by the strength they
-/// bring for each point of mana they cost (the casting cost and the upkeep over twenty turns);
-/// a lasting spell on a unit by what it adds to the unit it does most for, over its mana
-/// ([`best_buff`]); every other spell by its cost, a dear spell being the stronger, less its upkeep.
+/// How good the spell is for its intent: higher is better. A spell that adds to the army is rated
+/// by the strength it adds for each point of mana it costs over its life ([`lifetime_mana`]): a
+/// summon by the creatures it brings, a hero summoning by the hero ([`summoned_hero`]), a lasting
+/// spell on a unit by what it adds to the unit it does most for ([`best_buff`]). Every other spell
+/// by its cost, a dear spell being the stronger, less its upkeep (task 705 rates them by effect).
 pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
     let def = view.spell(spell);
     let cost = view.casting_cost(spell).max(1) as f32;
     let upkeep = def.upkeep as f32;
     let base = match kind {
-        Kind::Summon => {
-            summoned_strength(view, def)
-                / (cost + upkeep * view.levers().magic.rate_upkeep).max(1.0)
-        }
+        Kind::Summon => summoned_strength(view, def) / lifetime_mana(view, spell, 0.0),
+        Kind::SummonHero => summoned_hero(view, def).map_or(0.0, |(worth, paid)| {
+            worth / lifetime_mana(view, spell, paid)
+        }),
         // The strength the werewolf adds over the unit it replaces for the spell's mana and the
         // unit given up, one for one: a summon of the same strength and cost is better, as it
         // costs no unit.
@@ -82,10 +124,7 @@ pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
         Kind::UnitBuff => best_buff(view, spell).map_or(0.0, |b| b.1),
         // The cheapest spell that takes a walker over the sea (its cost and the upkeep as for a
         // summon): the one on the cheapest terms goes first.
-        Kind::Cross => {
-            let magic = view.levers().magic;
-            magic.cross_rate / (cost + upkeep * magic.rate_upkeep).max(1.0)
-        }
+        Kind::Cross => view.levers().magic.cross_rate / lifetime_mana(view, spell, 0.0),
         _ => cost / (1.0 + upkeep),
     };
     let affinity = view.wizard().map_or(1.0, |w| {
@@ -207,6 +246,69 @@ mod tests {
         P0, P1,
     };
     use crate::wizardry::kind;
+
+    /// The spells of a kind in the shipped rules.
+    fn of_kind(view: &PlayerView, k: Kind) -> Vec<SpellId> {
+        let rules = &view.content().rules;
+        rules
+            .spells
+            .iter()
+            .filter(|(_, d)| kind(rules, d) == k)
+            .map(|(id, _)| id)
+            .collect()
+    }
+
+    /// A summon is charged the upkeep of what it brings: one whose creatures cost upkeep costs
+    /// more over its life than its casting cost.
+    #[test]
+    fn the_upkeep_of_a_summoned_creature_counts_in_the_cost_of_its_summon() -> TestResult {
+        let w = fresh_game()?;
+        let view = PlayerView::new(&w, P1);
+        let mut kept = 0;
+        for spell in of_kind(&view, Kind::Summon) {
+            let facts = view.spell_facts(spell).ok_or("a wizard")?;
+            let cast = view.casting_cost(spell) as f32;
+            let life = lifetime_mana(&view, spell, 0.0);
+            let name = &view.spell(spell).id;
+            if facts.creature_upkeep.is_some() {
+                kept += 1;
+                assert!(life > cast, "{name}: {life} against {cast}");
+            }
+            assert!(rate(&view, spell, Kind::Summon) > 0.0, "{name}");
+        }
+        assert!(kept > 0, "the rules have creatures with upkeep");
+        Ok(())
+    }
+
+    /// A hero summoning is rated as a summon is, by the hero it brings over the mana and the
+    /// hero's pay; the hero is worth more than its rating when it comes, for what it grows into.
+    #[test]
+    fn a_hero_summoning_is_rated_by_the_hero_it_brings_for_its_cost() -> TestResult {
+        let w = fresh_game()?;
+        let view = PlayerView::new(&w, P1);
+        let rules = &view.content().rules;
+        let spells = of_kind(&view, Kind::SummonHero);
+        assert!(!spells.is_empty(), "the rules have hero summonings");
+        let prospect = view.levers().magic.hero_prospect;
+        for spell in spells {
+            let name = &view.spell(spell).id;
+            let (worth, paid) = summoned_hero(&view, view.spell(spell)).ok_or("a hero")?;
+            assert!(worth > 0.0 && paid > 0.0, "{name}: {worth}, {paid}");
+            let least = rules
+                .units
+                .iter()
+                .filter(|(_, d)| d.kind == f4x_def::rules::UnitKind::Hero)
+                .map(|(_, d)| rules.unit_worth(d, 0))
+                .fold(f32::INFINITY, f32::min);
+            assert!(worth >= least * prospect, "{name}: {worth}");
+            assert!(
+                lifetime_mana(&view, spell, paid) > lifetime_mana(&view, spell, 0.0),
+                "{name}: the hero's pay counts"
+            );
+            assert!(rate(&view, spell, Kind::SummonHero) > 0.0, "{name}");
+        }
+        Ok(())
+    }
 
     #[test]
     fn a_summon_is_rated_by_the_strength_it_brings_for_its_mana(

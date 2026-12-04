@@ -167,6 +167,11 @@ impl<'a> PlayerView<'a> {
         self.world.casting_cost(self.me, spell, false)
     }
 
+    /// The spell as the player's wizard sees it: its costs and upkeep (`World::spell_facts`).
+    pub fn spell_facts(&self, spell: SpellId) -> Option<crate::spell::facts::SpellFacts> {
+        self.world.spell_facts(self.me, spell)
+    }
+
     /// The other wizards casting the Spell of Mastery and the mana each has still to pay.
     pub fn rival_mastery_casters(&self) -> Vec<(PlayerId, i32)> {
         let mut found = self.world.mastery_casters();
