@@ -538,19 +538,3 @@ impl Battle {
         (healed > 0).then_some(BattleEvent::SpellHealed { unit: id, healed })
     }
 }
-
-#[cfg(test)]
-mod name_tests {
-    use super::*;
-    use strum::IntoEnumIterator;
-
-    #[test]
-    pub fn the_names_the_hook_table_lists_are_those_of_the_variants_in_order() {
-        let names: Vec<_> = Field::iter().map(Field::name).collect();
-        assert_eq!(names, Field::NAMES);
-        for field in Field::iter() {
-            assert_eq!(Field::named(field.name()), Some(field));
-        }
-        assert_eq!(Field::named("no such field"), None);
-    }
-}

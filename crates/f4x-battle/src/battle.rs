@@ -696,11 +696,14 @@ impl Battle {
         let lost_to_confusion = [Side::Attacker, Side::Defender]
             .into_iter()
             .find(|&s| all_lent(s));
+        // Those destroyed here die as any unit does: the events tell it.
+        let mut died = Vec::new();
         if let Some(loser) = lost_to_confusion {
             for u in &mut self.units {
                 if u.is_active() && u.turned_from == Some(loser) {
                     u.kill();
                     u.status = Status::Dead;
+                    died.push(u.id);
                 }
             }
         }
@@ -746,13 +749,17 @@ impl Battle {
                     u.kill();
                     u.status = Status::Dead;
                     u.damage_kinds[2] = u.damage_kinds[2].max(1);
+                    died.push(u.id);
                 }
                 if let Some(owner) = u.turned_from.take().or_else(|| u.bound_from.take()) {
                     u.side = owner;
                 }
             }
         }
-        let mut events = Vec::new();
+        let mut events: Vec<BattleEvent> = died
+            .into_iter()
+            .map(|unit| BattleEvent::UnitDied { unit })
+            .collect();
         if exhausted {
             events.push(BattleEvent::Exhausted);
         }

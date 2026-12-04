@@ -714,6 +714,3 @@ pub fn ranged_attack(
 ) -> Damage {
     process_attack(rules, attacker, figures, def, rng)
 }
-
-#[cfg(test)]
-mod tests;

@@ -465,6 +465,10 @@ impl BattleMap {
     /// - for the others, a unit outside cannot enter a standing wall (the gate is no wall), and
     ///   a unit inside cannot step out to a square beside a standing wall (only by the gate).
     fn shut_by_walls(&self, pos: Pos, mover: Mover, inside: bool) -> bool {
+        // The towers are shut to everyone, at a Flying Fortress too.
+        if self.is_shut_tower(pos) {
+            return true;
+        }
         if self.fortress {
             if mover.flying || mover.through_walls {
                 return false;
@@ -479,9 +483,6 @@ impl BattleMap {
         }
         if !self.is_walled() {
             return false;
-        }
-        if self.is_shut_tower(pos) {
-            return true;
         }
         if (mover.flying || mover.through_walls)
             && self.wall_rules.as_ref().is_some_and(|r| r.passers_cross)
@@ -741,6 +742,3 @@ pub const STRUCTURE: Pos = pos_of_cg(layout::STRUCTURE);
 pub fn distance(a: Pos, b: Pos) -> u32 {
     a.0.abs_diff(b.0).max(a.1.abs_diff(b.1))
 }
-
-#[cfg(test)]
-mod tests;

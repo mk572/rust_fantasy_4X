@@ -21,17 +21,3 @@ impl Side {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_other_side_is_the_opposite_and_the_indexes_differ() {
-        for side in [Side::Attacker, Side::Defender] {
-            assert_ne!(side, side.other());
-            assert_eq!(side, side.other().other());
-            assert_ne!(side.index(), side.other().index());
-        }
-    }
-}

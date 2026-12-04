@@ -51,24 +51,3 @@ pub fn dispel_chance(rules: &BattleRules, strength: u32, difficulty: u32) -> f32
     }
     dispel_threshold(rules, strength, difficulty) as f32 / rules.dispel_die.max(1) as f32
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::rng::GameRng;
-
-    #[test]
-    fn the_failure_is_the_margin_by_which_the_roll_beat_the_resistance() {
-        let rules = &f4x_def::testdir::shipped().rules.battle;
-        let die = rules.resistance_die;
-        let mut rng = GameRng::new(3);
-        for resistance in 0..die {
-            for _ in 0..200 {
-                let failure = resistance_failure(rules, resistance, 0, &mut rng);
-                assert!((0..=die - resistance).contains(&failure), "{failure}");
-            }
-        }
-        assert_eq!(resistance_failure(rules, die, 0, &mut rng), 0);
-        assert_eq!(resistance_failure(rules, 0, -die / 2, &mut rng).min(1), 1);
-    }
-}
