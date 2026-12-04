@@ -682,13 +682,7 @@ levers!(
 levers!(
     /// The choice of research: what the turns a spell takes are multiplied by.
     ResearchLevers {
-        new_fighting: f32,
-        new_buff: f32,
-        owned_buff: f32,
-        owned_other: f32,
         mastery_turns: f32,
-        road_new: f32,
-        road_never: f32,
     }
 );
 

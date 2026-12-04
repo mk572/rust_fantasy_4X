@@ -715,6 +715,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 875 | Core | (done) Preview of a city with one more lasting spell: its economy as it would be with a city or global enchantment, for the AI to weigh |
 | 876 | AI | (done) City, global and curse spells rated by what they change, in spearmen, over their lifetime mana *Needs:* 875 |
 | 877 | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 884 to 896 (done) |
+| 878 | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 (done) |
 | 879 | AI | (done) Every overland spell and how the AI values it, in a table like the battle spells' (`docs/battle-spell-ai.md`); the spells no preview shows get a value of their own |
 | 880 | AI / Rules | (done) A player's strength on two axes, tallied by the core: military (the army and ten turns of its cities' output) and turns to Mastery; the diplomacy reads them |
 | 881 | Client | (done) The Astrologer comes back as a subscreen of History: every wizard's military and turns to Mastery *Needs:* 880 |
@@ -858,6 +859,10 @@ score is never cast). Done on 4 December 2026 (`docs/overland-spell-ai.md`, "One
 `need_multiplier` (3, the user's choice), the objective's boost as `boost_step` a point, Resurrection a kind on
 the score. The soak (4 games of 150 turns) cast the same 69 spells as before; the AI battle waits for a hand fork
 of the reference AI (the one task 882 needs too) and is still to run.
+
+**878. Research by value (done).** Step 4 of the plan of 875. Research picks by the turns a spell takes, times flat
+weights for a sort the wizard has or has not (`research_score`). Pick by the spell's value as of now (876) for
+each point of research, so that a spell the wizard can use well comes first. *Needs:* 877. Done on 4 December 2026 (`docs/overland-spell-ai.md`, "One appraisal a turn"): fewer spells learned (71 against 119 in 4 soak games), the strong summons early; a second battle spell is worth nothing to research.
 
 **879. Every overland spell and its value (done).** Asked for by the user, 4 December 2026, after task 876: some spells
 need an evaluation of their own, and not all have been checked. As task 600 did for the battle spells

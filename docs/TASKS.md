@@ -28,7 +28,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 867 | Medium | Client | Save during a battle: the player can save from the battle screen, and a game saved in a battle goes on exactly from there |
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
-| 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
 
 ## Descriptions
@@ -74,10 +73,6 @@ uses the temporary multiplier of task 868. Measure each lasting unit spell with 
 705) as a multiplier of the unit's worth (by unit class where the spell's effect depends on it, as Haste does on
 an archer), write the table into content, and read it there; the temporary multiplier for spells goes. Long runs
 through `scripts/cool_run.sh`. *Needs:* 868.
-
-**878. Research by value.** Step 4 of the plan of 875. Research picks by the turns a spell takes, times flat
-weights for a sort the wizard has or has not (`research_score`). Pick by the spell's value as of now (876) for
-each point of research, so that a spell the wizard can use well comes first. *Needs:* 877.
 
 **882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
 and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of

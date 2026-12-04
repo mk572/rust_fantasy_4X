@@ -72,6 +72,15 @@ The AI works out the value and the best target of each spell it can cast once a 
 keeps it for the turn: the ranking, the aim and the need multipliers (task 877) read that, and nothing works
 a value out twice. Research (task 878) values the spells it could research once, when it chooses.
 
+Research (done, task 878, `wizardry::research_value`): each candidate by what it is worth as of now for one
+cast (`worth_at` at its aim × its lifetime mana) for each point of research, a liked sort `like_share`
+cheaper; a spell for battle only by what the mana adds to a fight with a first battle spell
+(`spellhelper::battle_spell_gain`, nothing once one is known); of equal worth the cheaper first; the Spell of
+Mastery first within `mastery_turns` (or racing), last before. The flat weights (`new_fighting`, `new_buff`,
+`owned_buff`, `owned_other`, `road_new`, `road_never`) are gone. In 4 soak games of 150 turns the wizards
+learned 71 spells instead of 119 (they go for their strong summons early: Unicorns, Chimeras) and cast 62
+instead of 69. A second or later battle spell is worth nothing to research, so the wizards take them last.
+
 Done (task 896): `wizardry::appraise` finds each known spell's aim once (`aim_for`) and values it there
 (`spellhelper::worth_at`); the choice of a cast reads both. A spell the pool cannot pay is neither aimed
 nor valued (the summons are, for saving up). `rate` is `worth_at` at the aim without the wizard's plans

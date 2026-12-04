@@ -1047,22 +1047,10 @@
         // takes this off the lean (adds it).
         neighbour: 0.1,
     ),
-    // The choice of research: what the turns a spell takes are multiplied by. Overrides: AIS_RESEARCH_<NAME>.
+    // The choice of research, by what a spell is worth for each point of research (task 878). Overrides: AIS_RESEARCH_<NAME>.
     research: (
-        // Of a sort the wizard has none of yet: a summon or a spell that harms in battle,
-        new_fighting: 0.25,
-        // and a spell on a unit or a city.
-        new_buff: 0.7,
-        // Of a sort it has: a spell on a unit or a city,
-        owned_buff: 1.5,
-        // and any other (a summon or a spell that harms in battle counts as it is).
-        owned_other: 1.5,
         // The Spell of Mastery is researched last while it takes more turns than this, unless a rival races for it.
         mastery_turns: 250.0,
-        // Enchant Road not yet known, when the wizard can have engineers,
-        road_new: 0.5,
-        // and when it cannot.
-        road_never: 2.0,
     ),
     // What a wizard feels about the others, -100 to 100 (opinion.rs, docs/diplomacy.md section 5). Overrides: AIS_OPINION_<NAME>; none reaches the lists.
     opinion: (

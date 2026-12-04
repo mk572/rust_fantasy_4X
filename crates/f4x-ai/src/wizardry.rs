@@ -710,52 +710,46 @@ fn category(rules: &Rules, def: &SpellDef) -> (Kind, bool) {
     (kind(rules, def), battle_harm)
 }
 
-/// Turns of research a candidate costs, with adjustments (cheaper when the AI has no spell of its
-/// sort yet and the sort wins battles or fights, dearer when it has one).
-fn research_score(
+/// What researching a candidate is worth for each point of research (task 878,
+/// `docs/overland-spell-ai.md`, "Research"), higher first: what the spell is worth to the wizard
+/// as of now for one cast, in spearmen (`spellhelper::worth_at` at its aim, as the cast loop
+/// appraises it, times its lifetime mana), or for a spell that harms in battle only, what the
+/// wizard's mana adds to a fight once it has a battle spell (`spellhelper::battle_spell_gain`);
+/// over its research cost, a liked sort the objective's `like_share` cheaper. The Spell of Mastery
+/// goes first once it is within `mastery_turns` (or the wizard races for it) and last before.
+fn research_value(
+    ai: &Ai,
     view: &PlayerView,
     spell: SpellId,
-    have: &[(Kind, bool)],
     income: i32,
-    racing: bool,
     traits: &crate::objective::Traits,
-) -> f32 {
+) -> (u8, f32) {
     let def = view.spell(spell);
-    let turns = view.research_cost(spell) as f32 / income.max(1) as f32;
-    let cat = category(&view.content().rules, def);
-    let owned = have.contains(&cat);
-    let levers = view.levers().research;
-    let mut score = turns;
-    if cat.1 || cat.0 == Kind::Summon {
-        score *= if owned { 1.0 } else { levers.new_fighting };
-    } else if cat.0 == Kind::UnitBuff || cat.0 == Kind::CityBuff {
-        score *= if owned {
-            levers.owned_buff
+    let rules = &view.content().rules;
+    let (k, battle_harm) = category(rules, def);
+    let cost = view.research_cost(spell).max(1) as f32;
+    if k == Kind::Mastery {
+        let turns = cost / income.max(1) as f32;
+        let near = turns <= view.levers().research.mastery_turns || ai.racing;
+        return (if near { 0 } else { 2 }, 0.0);
+    }
+    let worth = if k == Kind::Other {
+        if battle_harm {
+            crate::spellhelper::battle_spell_gain(view)
         } else {
-            levers.new_buff
-        };
-    } else if owned {
-        score *= levers.owned_other;
-    }
-    // The Spell of Mastery takes thousands of points: the AI goes for it only when it is within
-    // reach, and otherwise takes it last.
-    // (Unless another wizard is casting it and the AI can still beat them to it.)
-    if cat.0 == Kind::Mastery && turns > levers.mastery_turns && !racing {
-        score = score * 100.0 + 1.0e6;
-    }
-    // Roads at no cost in moves are a big advantage, so the spell is researched early.
-    if cat.0 == Kind::EnchantRoad {
-        // Dearer when no road is ever built: only the roads of the world's start are left.
-        score *= match (owned, crate::road::engineers_possible(view)) {
-            (true, _) => 1.0,
-            (false, true) => levers.road_new,
-            (false, false) => levers.road_never,
-        };
-    }
-    if liked(def, cat.0, traits) {
-        score *= traits.like_share;
-    }
-    score
+            0.0
+        }
+    } else {
+        let target = aim_for(ai, view, spell, k);
+        crate::spellhelper::worth_at(view, spell, k, target, &ai.spells_cast)
+            * crate::spellhelper::lifetime_mana(view, spell, 0.0)
+    };
+    let liked = if liked(def, k, traits) {
+        traits.like_share.max(f32::MIN_POSITIVE)
+    } else {
+        1.0
+    };
+    (1, worth.max(0.0) / (cost * liked))
 }
 
 /// Whether the wizard's objective has a liking for this sort of spell.
@@ -788,18 +782,28 @@ fn research(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
         if m.researching().is_some() {
             return;
         }
-        let have: Vec<(Kind, bool)> = m
-            .known()
-            .iter()
-            .map(|&s| category(&view.content().rules, view.spell(s)))
-            .collect();
         let income = view.income().research;
         let traits = crate::objective::traits(&view);
-        view.research_choices().into_iter().min_by(|&a, &b| {
-            research_score(&view, a, &have, income, ai.racing, &traits)
-                .total_cmp(&research_score(&view, b, &have, income, ai.racing, &traits))
-                .then(a.cmp(&b))
-        })
+        // Of equal worth (nothing to use it on now) the cheaper to research first.
+        let mut valued: Vec<((u8, f32), i32, SpellId)> = view
+            .research_choices()
+            .into_iter()
+            .map(|s| {
+                (
+                    research_value(ai, &view, s, income, &traits),
+                    view.research_cost(s),
+                    s,
+                )
+            })
+            .collect();
+        valued.sort_by(|a, b| {
+            a.0 .0
+                .cmp(&b.0 .0)
+                .then(b.0 .1.total_cmp(&a.0 .1))
+                .then(a.1.cmp(&b.1))
+                .then(a.2.cmp(&b.2))
+        });
+        valued.first().map(|&(.., s)| s)
     };
     if let Some(spell) = spell {
         ai.order(
@@ -2342,6 +2346,39 @@ mod tests {
 
     /// Time Stop is begun when the pool pays the cast and keeps it going `time_stop_turns`
     /// turns, and not while the wizard researches the Spell of Mastery (task 895).
+    /// Research goes by what a spell is worth as of now for each point (task 878): Disenchant is
+    /// worth researching once a city of the wizard's is cursed, a first spell for battle while it
+    /// has none, and the Spell of Mastery comes last while it is far off.
+    #[test]
+    fn research_is_valued_by_what_the_spell_would_do_now() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let ai = Ai::new(P0);
+        let traits = |w: &World| crate::objective::traits(&PlayerView::new(w, P0));
+        let value = |w: &World, s| {
+            let view = PlayerView::new(w, P0);
+            research_value(&ai, &view, s, view.income().research, &traits(w))
+        };
+        let area = spell(204 /* disenchant_area */)?;
+        let calm = value(&w, area);
+        let city = w
+            .economy()
+            .city_at(at(COAST_CITY.0, COAST_CITY.1))
+            .ok_or("a city")?;
+        w.scenario_enchant_city(city, spell(189 /* famine */)?, P1);
+        let cursed = value(&w, area);
+        assert!(cursed.1 > calm.1, "{cursed:?} {calm:?}");
+        let mastery = w
+            .content()
+            .rules
+            .spells
+            .iter()
+            .find(|(_, d)| kind(&w.content().rules, d) == Kind::Mastery)
+            .map(|(id, _)| id)
+            .ok_or("the Spell of Mastery")?;
+        assert_eq!(value(&w, mastery).0, 2, "far off: last");
+        Ok(())
+    }
+
     #[test]
     fn a_wizard_stops_time_when_it_can_keep_it_going() -> TestResult {
         let mut w = fresh_game()?;

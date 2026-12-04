@@ -1170,8 +1170,23 @@ pub(crate) fn spell_power(view: &PlayerView) -> f32 {
     if !has_battle_spell(view) {
         return 0.0;
     }
+    mana_soldiers(view)
+}
+
+/// The soldiers the usable mana is worth in a fight with a battle spell, at most `most_soldiers`.
+fn mana_soldiers(view: &PlayerView) -> f32 {
     let levers = view.levers().magic;
     (usable_mana(view) / levers.mana_per_soldier).min(levers.most_soldiers) * average_strength(view)
+}
+
+/// What a first spell for battle adds to the wizard's fights (task 878, the worth of researching
+/// one): the soldiers its usable mana is worth then; nothing once it knows one.
+pub(crate) fn battle_spell_gain(view: &PlayerView) -> f32 {
+    if has_battle_spell(view) {
+        0.0
+    } else {
+        mana_soldiers(view)
+    }
 }
 
 /// The share (0 to 1) of `units` units the wizard can give magical weapons before a fight: it
