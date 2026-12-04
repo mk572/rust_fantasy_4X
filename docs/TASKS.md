@@ -28,6 +28,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 867 | Medium | Client | Save during a battle: the player can save from the battle screen, and a game saved in a battle goes on exactly from there |
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
+| 873 | Medium | AI | Rework the city part of a wizard's power in statecraft: a city weighs what it is (size, production), not a flat `city_power` |
 
 ## Descriptions
 
@@ -72,3 +73,14 @@ uses the temporary multiplier of task 868. Measure each lasting unit spell with 
 705) as a multiplier of the unit's worth (by unit class where the spell's effect depends on it, as Haste does on
 an archer), write the table into content, and read it there; the temporary multiplier for spells goes. Long runs
 through `scripts/cool_run.sh`. *Needs:* 868.
+
+**873. A city's weight in a wizard's power.** Asked for by the user, 4 December 2026. The AI's diplomacy weighs a
+wizard by `Power::score` (`f4x-ai/src/statecraft.rs`): its army (`army_strength`, in whole spearmen) plus
+`city_power` (8 spearmen, `ai_strategy.ron`) for each city it knows. Every city counts the same, a hamlet as much as
+a capital: the size of a city and what it produces count for nothing. The score decides who leads the game
+(`leader_margin`, the coalitions), the fear of a neighbour and the prey it is (`diplo_b_stance.rs`, `diplo_b.rs`),
+the wish for peace and the calls to war (`war_call.rs`). `city_power` was a number picked by hand (task 510,
+100 gold of units; converted to spearmen at the median price of a spearman's worth). Plan how a city should weigh
+(its size and production as the observer can see them, what it adds to the army it can build, or the garrison the
+AI wants there times its average soldier) and make the score follow it, still reading only what a human could see
+(`design.md` section 8). Needs planning before any code.
