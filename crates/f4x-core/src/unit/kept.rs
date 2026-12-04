@@ -281,20 +281,22 @@ pub(crate) fn keep_city_economy(
     });
 }
 
-/// The city on each square, made by `make` when not kept yet; `None` when nothing is kept for
-/// this world now.
-pub(crate) fn city_squares(
+/// What `slot` of the kept values holds, made by `make` and put there when it holds nothing yet;
+/// `None` when nothing is kept for this world now (another world, or a change under way).
+fn made_once<T>(
     ecs: &hecs::World,
-    make: impl FnOnce() -> FastMap<Position, hecs::Entity>,
-) -> Option<Rc<FastMap<Position, hecs::Entity>>> {
+    slot: fn(&mut Kept) -> &mut Option<Rc<T>>,
+    make: impl FnOnce() -> T,
+) -> Option<Rc<T>> {
     let kept = KEPT.with(|k| {
-        let k = k.borrow();
-        let kept = k.as_ref().filter(|kept| kept.serves_units(ecs))?;
-        Some(kept.city_squares.clone())
+        let mut k = k.borrow_mut();
+        let kept = k.as_mut().filter(|kept| kept.serves_units(ecs))?;
+        Some(slot(kept).clone())
     })?;
     if kept.is_some() {
         return kept;
     }
+    // Made with the cache let go: `make` may read other kept values.
     let made = Rc::new(make());
     KEPT.with(|k| {
         if let Some(kept) = k
@@ -302,10 +304,19 @@ pub(crate) fn city_squares(
             .as_mut()
             .filter(|kept| kept.serves_units(ecs))
         {
-            kept.city_squares = Some(made.clone());
+            *slot(kept) = Some(made.clone());
         }
     });
     Some(made)
+}
+
+/// The city on each square, made by `make` when not kept yet; `None` when nothing is kept for
+/// this world now.
+pub(crate) fn city_squares(
+    ecs: &hecs::World,
+    make: impl FnOnce() -> FastMap<Position, hecs::Entity>,
+) -> Option<Rc<FastMap<Position, hecs::Entity>>> {
+    made_once(ecs, |k| &mut k.city_squares, make)
 }
 
 /// Every city with its square and owner, made by `make` when not kept yet; `None` when nothing
@@ -314,25 +325,7 @@ pub(crate) fn city_rows(
     ecs: &hecs::World,
     make: impl FnOnce() -> Vec<CityRow>,
 ) -> Option<Rc<Vec<CityRow>>> {
-    let kept = KEPT.with(|k| {
-        let k = k.borrow();
-        let kept = k.as_ref().filter(|kept| kept.serves_units(ecs))?;
-        Some(kept.city_rows.clone())
-    })?;
-    if kept.is_some() {
-        return kept;
-    }
-    let made = Rc::new(make());
-    KEPT.with(|k| {
-        if let Some(kept) = k
-            .borrow_mut()
-            .as_mut()
-            .filter(|kept| kept.serves_units(ecs))
-        {
-            kept.city_rows = Some(made.clone());
-        }
-    });
-    Some(made)
+    made_once(ecs, |k| &mut k.city_rows, make)
 }
 
 /// Whether every kept city economy is worked out again and compared: always in dev and test
