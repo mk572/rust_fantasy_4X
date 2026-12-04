@@ -27,7 +27,7 @@
     "unit.carries": "Trägt {n}",
     "unit.ability_value": "{name} {n}",
     "unit.ability_plus": "{name} +{n}",
-    "unit.caster": "Zauberer {n} MP",
+    "unit.caster": "Zauberer {n} {#mana}",
     "unit.undead": "Untot",
     "unit.stasis_held": "In Stase gehalten",
     "unit.mutation_armor": "Dämonenhaut",

@@ -9,7 +9,7 @@ use std::path::Path;
 use crate::text::Term;
 use f4x_def::content::Content;
 use f4x_def::names::NameBundle;
-use f4x_def::rules::Realm;
+use f4x_def::rules::{Realm, Resource};
 use f4x_def::text::{Gender, FALLBACK_LANGUAGE};
 use serde::de::DeserializeOwned;
 
@@ -24,6 +24,8 @@ pub struct Names {
     race: Table<(Term, Term, Term)>,
     /// By realm: `text/<language>/name/realm.ron` keys its rows `Nature:` and so on.
     realm: BTreeMap<Realm, Term>,
+    /// By resource: `text/<language>/name/resource.ron`, a resource's name and abbreviation.
+    resource: BTreeMap<Resource, ResourceName>,
     retort: Table<Term>,
     wizard: Table<String>,
     spell: Table<Term>,
@@ -42,6 +44,54 @@ pub struct Names {
     hero: Table<Vec<String>>,
     /// The rival wizards' names, one list for each slot (a list of the table is a slot).
     rival: Vec<Vec<(String, Gender)>>,
+}
+
+/// A resource's row of `text/<language>/name/resource.ron`: its name and, if the language has
+/// one, its abbreviation ("MP"), which messages put in as `{#mana}` ([`expand_shorts`]); empty
+/// where it has none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
+pub struct ResourceName {
+    pub name: Term,
+    #[serde(default)]
+    pub short: String,
+}
+
+/// The resources' abbreviations in `lang` (a row the language has replaces the fallback
+/// language's), for [`expand_shorts`].
+pub fn resource_shorts(dirs: &[&Path], lang: &str) -> Result<BTreeMap<Resource, String>, String> {
+    let rows: BTreeMap<Resource, ResourceName> = table_by(dirs, lang, "resource")?;
+    Ok(rows
+        .into_iter()
+        .filter(|(_, row)| !row.short.is_empty())
+        .map(|(r, row)| (r, row.short))
+        .collect())
+}
+
+/// `text` with every `{#name}` replaced by the abbreviation of the resource whose alias is `name`
+/// (`{#mana}` is "MP" in English). A name that is no resource, or a resource the language gives no
+/// abbreviation, is an error, so the load stops instead of showing the markup.
+pub fn expand_shorts(text: &str, shorts: &BTreeMap<Resource, String>) -> Result<String, String> {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("{#") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + 2..];
+        let end = after
+            .find('}')
+            .ok_or_else(|| format!("an unclosed abbreviation: {}", &rest[at..]))?;
+        let name = &after[..end];
+        let resource = Resource::ALL
+            .into_iter()
+            .find(|r| r.alias() == name)
+            .ok_or_else(|| format!("an abbreviation of an unknown resource: {{#{name}}}"))?;
+        let short = shorts.get(&resource).ok_or_else(|| {
+            format!("{{#{name}}}: text/<language>/name/resource.ron gives {resource:?} no short")
+        })?;
+        out.push_str(short);
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    Ok(out)
 }
 
 /// The table `text/<lang>/name/<file>.ron` of the first of `dirs` that has it, over the same
@@ -112,6 +162,7 @@ impl Names {
             building: table(dirs, lang, "building")?,
             race: table(dirs, lang, "race")?,
             realm: table_by(dirs, lang, "realm")?,
+            resource: table_by(dirs, lang, "resource")?,
             retort: table(dirs, lang, "retort")?,
             wizard: table(dirs, lang, "wizard")?,
             spell: table(dirs, lang, "spell")?,
@@ -181,6 +232,23 @@ impl Names {
     }
     pub fn realm_term(&self, realm: Realm) -> Term {
         self.realm.get(&realm).cloned().unwrap_or_default()
+    }
+    /// A resource's name with its forms and gender ("mana", for a sentence).
+    pub fn resource_term(&self, resource: Resource) -> Term {
+        self.resource
+            .get(&resource)
+            .map(|r| r.name.clone())
+            .unwrap_or_default()
+    }
+    /// A resource's abbreviation ("MP"), or its name where the language has none.
+    pub fn resource_short(&self, resource: Resource) -> &str {
+        self.resource.get(&resource).map_or("", |r| {
+            if r.short.is_empty() {
+                &r.name.text
+            } else {
+                &r.short
+            }
+        })
     }
     pub fn retort(&self, num: u16) -> &str {
         get_term(&self.retort, num)
@@ -395,6 +463,14 @@ impl Names {
                 "name: realm {realm:?} has no name in text/<language>/name/realm.ron"
             ));
         }
+        for resource in Resource::ALL
+            .iter()
+            .filter(|r| !self.resource.contains_key(r))
+        {
+            out.push(format!(
+                "name: resource {resource:?} has no name in text/<language>/name/resource.ron"
+            ));
+        }
         for path in rules.level_paths.defs() {
             let named = self.level_path.get(&path.num).map_or(0, Vec::len);
             if named != path.level_count() {
@@ -501,6 +577,36 @@ mod tests {
             (names.race_adjective(0), names.race_adjective(1)),
             ("Elven", "Orc")
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_resource_abbreviation_is_put_in_by_the_language_and_a_wrong_one_stops_the_load(
+    ) -> TestResult {
+        let dir = TestDir::new("names_shorts");
+        std::fs::create_dir_all(dir.join("text/en/name"))?;
+        std::fs::create_dir_all(dir.join("text/xx/name"))?;
+        std::fs::write(
+            dir.join("text/en/name/resource.ron"),
+            r#"{ Mana: (name: "mana", short: "MP"), Research: (name: "research", short: "RP"),
+                 Food: (name: "food") }"#,
+        )?;
+        std::fs::write(
+            dir.join("text/xx/name/resource.ron"),
+            r#"{ Research: (name: "Forschung", short: "FP") }"#,
+        )?;
+        let shorts = resource_shorts(&[&dir], "xx")?;
+        assert_eq!(
+            expand_shorts("{n} {#mana}, {n} {#research}", &shorts).as_deref(),
+            Ok("{n} MP, {n} FP")
+        );
+        assert!(expand_shorts("{#silver}", &shorts).is_err());
+        assert!(expand_shorts("{#food}", &shorts).is_err());
+        assert!(expand_shorts("{#mana", &shorts).is_err());
+        let names = Names::load(&[&dir], "xx")?;
+        assert_eq!(names.resource_short(Resource::Research), "FP");
+        assert_eq!(names.resource_short(Resource::Food), "food");
+        assert_eq!(names.resource_term(Resource::Research).text, "Forschung");
         Ok(())
     }
 

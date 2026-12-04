@@ -1265,7 +1265,14 @@ mod tests {
             granted: &[],
             hero_level: None,
         });
-        assert_eq!(names(&list), ["Caster 20 mp"]);
+        // The caster's row is the message with the unit's mana, and the message carries the
+        // language's abbreviation of mana, whatever the two are worded.
+        let caster = en().get("unit.caster", &Args::new().count("n", 20));
+        assert_eq!(names(&list), [caster.as_str()]);
+        let short = crate::test_app::shipped::names()
+            .resource_short(f4x_def::rules::Resource::Mana)
+            .to_string();
+        assert!(caster.contains(&short) && caster.contains("20"), "{caster}");
     }
 
     #[test]

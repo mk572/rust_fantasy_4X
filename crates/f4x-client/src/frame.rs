@@ -313,12 +313,16 @@ impl App {
             (
                 self.texts.half_amount(gold),
                 265.0,
-                self.text("ui.gold_unit"),
+                self.names
+                    .resource_short(f4x_def::rules::Resource::Gold)
+                    .to_string(),
             ),
             (
                 self.texts.half_amount(mana),
                 303.0,
-                self.text("ui.mana_unit"),
+                self.names
+                    .resource_short(f4x_def::rules::Resource::Mana)
+                    .to_string(),
             ),
         ] {
             self.draw_styled(view, &Style::sh_set(style, 0).right(), &value, right, 68.0);

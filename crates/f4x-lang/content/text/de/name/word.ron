@@ -1,4 +1,4 @@
-// Allgemeine Wörter, die in Sätze eingesetzt werden, nach Schlüssel: Größe einer Stadt, Ressource, Erz.
+// Allgemeine Wörter, die in Sätze eingesetzt werden, nach Schlüssel: Größe einer Stadt, Monat, Erz.
 // Ein Wort ist ein einfacher Text oder ein Term mit Geschlecht und Formen (docs/text.md).
 {
     "city_size.outpost": (text: "Außenposten", gender: Masculine, def: "der Außenposten", def_acc: "den Außenposten", def_dat: "dem Außenposten", def_gen: "des Außenpostens", a: "ein Außenposten", a_acc: "einen Außenposten", a_dat: "einem Außenposten", a_gen: "eines Außenpostens"),
@@ -20,10 +20,6 @@
     "month.october": "Oktober",
     "month.november": "November",
     "month.december": "Dezember",
-
-    "resource.mana": (text: "Mana", gender: Neuter),
-    "resource.gold": (text: "Gold", gender: Neuter),
-    "resource.food": (text: "Nahrung", gender: Feminine),
 
     "ore.iron_ore": (text: "Eisen", gender: Neuter),
     "ore.coal": (text: "Kohle", gender: Feminine),

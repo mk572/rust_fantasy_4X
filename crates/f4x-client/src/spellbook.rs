@@ -396,7 +396,11 @@ impl App {
         let cost = if entry.cost == 0 {
             "?".to_string()
         } else {
-            format!("{}{} MP", entry.cost, if entry.extra { "+" } else { "" })
+            let more = if entry.extra { "+" } else { "" };
+            self.text_with(
+                "magic.mp",
+                &Args::new().text("n", format!("{}{more}", entry.cost)),
+            )
         };
         self.draw_styled(view, &Style::nearest(1, color).right(), &cost, x + 121.0, y);
         let symbol = realm_symbol(realm);
@@ -858,7 +862,7 @@ impl BookUi {
         app.draw_styled(
             view,
             &style.right(),
-            &format!("{} MP", cost.max(0)),
+            &app.text_with("magic.mp", &Args::new().count("n", cost.max(0))),
             x + 121.0,
             y,
         );

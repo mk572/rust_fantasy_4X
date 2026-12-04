@@ -46,9 +46,6 @@
     "ui.no": "Nein",
     "ui.back": "Zurück",
     "ui.cancel": "Abbrechen",
-    "ui.gold_unit": "GM",
-    "ui.mana_unit": "MP",
-    "ui.power_unit": "ZK",
     "ui.amount_half": "½",
     "ui.amount_whole_and_half": "{n}½",
 }

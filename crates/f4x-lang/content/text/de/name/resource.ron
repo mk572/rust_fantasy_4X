@@ -1,0 +1,11 @@
+// Die Namen der Ressourcen und ihre Abkürzungen ("GM"), nach Ressource; eine Nachricht schreibt
+// eine Abkürzung als {#gold}.
+{
+    Food: (name: (text: "Nahrung", gender: Feminine)),
+    Production: (name: (text: "Produktion", gender: Feminine)),
+    Gold: (name: (text: "Gold", gender: Neuter), short: "GM"),
+    Power: (name: (text: "Zauberkraft", gender: Feminine), short: "ZK"),
+    Mana: (name: (text: "Mana", gender: Neuter), short: "MP"),
+    Research: (name: (text: "Forschung", gender: Feminine), short: "FP"),
+    Skill: (name: (text: "Zauberfertigkeit", gender: Feminine), short: "ZP"),
+}

@@ -1,4 +1,4 @@
-// Common words the sentences put in, by key: a city's size, a resource, an ore. A word is a plain
+// Common words the sentences put in, by key: a city's size, a month, an ore. A word is a plain
 // string or a term with its tags and forms (docs/text.md). A language has the same file in its own folder.
 {
     "city_size.outpost": (text: "Outpost", an: true),
@@ -20,10 +20,6 @@
     "month.october": "October",
     "month.november": "November",
     "month.december": "December",
-
-    "resource.mana": "mana",
-    "resource.gold": "gold",
-    "resource.food": "food",
 
     // What a mine or a deposit is of ("an iron deposit"), by the mineral's id.
     "ore.iron_ore": (text: "iron", an: true),

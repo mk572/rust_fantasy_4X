@@ -123,9 +123,9 @@ fn put(lines: &mut Vec<Line>, item: Item, amount: HalfInt) {
 
 impl Economy<'_> {
     /// Where `resource` of `city` comes from, with `farmers` farming as the city has them. None
-    /// for mana, which a city does not make (its power is the row).
+    /// for mana and skill, which a city does not make (its power is the row).
     pub fn city_breakdown(&self, city: hecs::Entity, resource: Resource) -> Option<Breakdown> {
-        if resource == Resource::Mana {
+        if matches!(resource, Resource::Mana | Resource::Skill) {
             return None;
         }
         let farmers = self.ecs.get::<&Farmers>(city).map_or(0, |f| f.0);
@@ -245,14 +245,14 @@ impl Economy<'_> {
                     HalfInt::from_int(compute(Stat::CityResearch, 0, m))
                 });
             }
-            Resource::Mana => return None,
+            Resource::Mana | Resource::Skill => return None,
         }
         let total = match resource {
             Resource::Food => eco.food,
             Resource::Production => eco.production,
             Resource::Gold => eco.gold,
             Resource::Power => eco.mana,
-            Resource::Mana => return None,
+            Resource::Mana | Resource::Skill => return None,
             Resource::Research => HalfInt::from_int(eco.research),
         };
         let sum: HalfInt = lines.iter().map(|l| l.amount).sum();

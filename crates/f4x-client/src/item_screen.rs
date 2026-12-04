@@ -18,7 +18,7 @@ use crate::ui;
 use f4x_core::item::armory::{ItemError, ItemSpot, Spot};
 use f4x_core::item::Item;
 use f4x_core::world::Command;
-use f4x_def::rules::SlotKind;
+use f4x_def::rules::{Resource, SlotKind};
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -506,17 +506,19 @@ impl Page for ItemUi {
             wx + 200.0,
             wy + 164.0,
         );
+        let gold_short = app.names.resource_short(Resource::Gold).to_string();
         app.draw_styled(
             view,
             &Style::shadowed(0),
-            &app.text("ui.gold_unit"),
+            &gold_short,
             wx + 169.0,
             wy + 164.0,
         );
+        let mana_short = app.names.resource_short(Resource::Mana).to_string();
         app.draw_styled(
             view,
             &Style::shadowed(0),
-            &app.text("ui.mana_unit"),
+            &mana_short,
             wx + 203.0,
             wy + 164.0,
         );

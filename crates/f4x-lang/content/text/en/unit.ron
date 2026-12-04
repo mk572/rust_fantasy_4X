@@ -28,7 +28,7 @@
     "unit.carries": "Carries {n}",
     "unit.ability_value": "{name} {n}",
     "unit.ability_plus": "{name} +{n}",
-    "unit.caster": "Caster {n} mp",
+    "unit.caster": "Caster {n} {#mana}",
     "unit.undead": "Undead",
     "unit.stasis_held": "Held in Stasis",
     "unit.mutation_armor": "Demon Skin",

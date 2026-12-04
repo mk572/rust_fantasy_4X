@@ -585,12 +585,11 @@ impl App {
                 (x + 48.0, y + 24.0),
                 Align::Right,
             );
-            text(
-                self,
-                &self.text("ui.mana_unit"),
-                (x + 51.0, y + 24.0),
-                Align::Left,
-            );
+            let mana_short = self
+                .names
+                .resource_short(f4x_def::rules::Resource::Mana)
+                .to_string();
+            text(self, &mana_short, (x + 51.0, y + 24.0), Align::Left);
         } else if u.ammo > 0 {
             text(
                 self,

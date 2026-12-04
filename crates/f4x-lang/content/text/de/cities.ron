@@ -8,6 +8,6 @@
     "cities.prd": "Prd",
     "cities.producing": "Produziert",
     "cities.time": "Zeit",
-    "cities.reserve_gold": "{n}GM",
-    "cities.reserve_mana": "{n}MP",
+    "cities.reserve_gold": "{n}{#gold}",
+    "cities.reserve_mana": "{n}{#mana}",
 }

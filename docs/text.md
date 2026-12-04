@@ -37,6 +37,10 @@ gives the values; it holds no sentence. This is what makes a second language pos
 - `{name}` puts in a value; `{{` and `}}` print a brace.
 - `{@name}` puts in a symbol of the symbol font (`{@gold}`, `{@food10}`, `{@chaos}`; the names are
   `f4x_lang::symbol::SYMBOLS`, `docs/fonts.md` "The symbol font"), in messages and in the help.
+- `{#name}` puts in a resource's abbreviation in the language (`{#mana}` is "MP", `{#research}` "RP" in
+  English and "FP" in German): `short` of the resource's row in `name/resource.ron`, the resource
+  named by its alias (`Resource::alias`). An unknown resource, or one the language gives no
+  abbreviation, stops the load. Code that draws an abbreviation alone asks `Names::resource_short`.
 - `count` picks a form by the plural rule of the language (`text::plural`: zero, one, few, many,
   other; `other` is required, `zero` wins for 0 when given).
 - `gender` picks a form by the gender of the named argument (`Args::named`). A hero's gender is
@@ -95,14 +99,16 @@ Debug output of the console and test messages are not player-facing and stay in 
 
 ## What stays outside
 
-- **Common words** the sentences put in (a city's size, a resource, an ore) are in `name/word.ron`, a map
-  from a key (`city_size.town`, `resource.gold`, `ore.iron_ore`) to a term; code asks
+- **Common words** the sentences put in (a city's size, a month, an ore) are in `name/word.ron`, a map
+  from a key (`city_size.town`, `ore.iron_ore`) to a term; code asks
   `Names::word(key)` and passes it with `Args::term`. A word is not a message, so it is not a key of
   `text/<lang>/*.ron`; put a word there only when a sentence needs its forms or tags (`{ore:a}`).
 - Names of the numbered rules tables are one file each in `crates/f4x-lang/content/text/<lang>/name/`: `unit.ron`,
   `spell.ron`, `building.ron`, `race.ron` (name, plural and adjective: `4: ("Dwarf", "Dwarves", "Dwarven")`), `realm.ron`, `ability.ron`,
   `item.ron`, `item_power.ron`, `terrain.ron`, `feature.ron` (the map features). A file is a RON map from the definition's `num` to its name
-  (`{ 95: "Spearmen" }`); `realm.ron` is keyed by the realm instead (`{ Nature: "Nature" }`, the `Realm` enum). The loader puts the name of the language in `crates/f4x-client/content/client_settings.ron` on each
+  (`{ 95: "Spearmen" }`); `realm.ron` is keyed by the realm instead (`{ Nature: "Nature" }`, the `Realm` enum), and
+  `resource.ron` by the resource (`{ Mana: (name: "mana", short: "MP") }`, the `Resource` enum: its
+  name, `Names::resource_term`, and its abbreviation, empty where it has none). The loader puts the name of the language in `crates/f4x-client/content/client_settings.ron` on each
   definition (`def.name`, so the screens need no change), a number the language leaves out is
   English, and a definition with no English name or a name for a number nobody has is a load error.
   A language is the same files in its own folder. Not yet in tables: ability descriptions, the

@@ -99,7 +99,7 @@ impl App {
             Resource::Food => self.text("breakdown.food"),
             Resource::Production => self.text("breakdown.production"),
             Resource::Gold => self.text("breakdown.gold"),
-            Resource::Power | Resource::Mana => self.text("breakdown.power"),
+            Resource::Power | Resource::Mana | Resource::Skill => self.text("breakdown.power"),
             Resource::Research => self.text("breakdown.research"),
         }
     }

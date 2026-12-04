@@ -10,7 +10,7 @@ use crate::input::Input;
 use crate::text::Args;
 use f4x_core::world::{Event, LossCause};
 use f4x_core::world_event::EventKind;
-use f4x_def::rules::SpellTarget;
+use f4x_def::rules::{Resource, SpellTarget};
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -115,10 +115,10 @@ impl App {
                     ));
                 }
                 Event::Shortage { player, what } if rival_name(player).is_some() => {
-                    let what = self.names.word(match what {
-                        f4x_core::world::Shortage::Mana => "resource.mana",
-                        f4x_core::world::Shortage::Gold => "resource.gold",
-                        f4x_core::world::Shortage::Food => "resource.food",
+                    let what = self.names.resource_term(match what {
+                        f4x_core::world::Shortage::Mana => Resource::Mana,
+                        f4x_core::world::Shortage::Gold => Resource::Gold,
+                        f4x_core::world::Shortage::Food => Resource::Food,
                     });
                     let args = self
                         .wizard_arg(Args::new(), "wizard", *player)

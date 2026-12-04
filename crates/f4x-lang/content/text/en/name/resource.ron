@@ -1,0 +1,11 @@
+// The names of the resources and their abbreviations ("GP"), by resource; a message writes an
+// abbreviation as {#gold} (docs/text.md). A language has the same file in its own folder.
+{
+    Food: (name: "food"),
+    Production: (name: "production"),
+    Gold: (name: "gold", short: "GP"),
+    Power: (name: "power", short: "PP"),
+    Mana: (name: "mana", short: "MP"),
+    Research: (name: "research", short: "RP"),
+    Skill: (name: "casting skill", short: "SP"),
+}

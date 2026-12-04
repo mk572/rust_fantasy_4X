@@ -19,7 +19,7 @@ use crate::text::Args;
 use crate::ui;
 use f4x_core::world::Command;
 use f4x_def::half_int::HalfInt;
-use f4x_def::rules::SpellId;
+use f4x_def::rules::{Resource, SpellId};
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -647,13 +647,15 @@ impl MagicUi {
             px + 28.0,
             py + 26.0,
         );
+        let gold_short = app.names.resource_short(Resource::Gold).to_string();
         app.draw_styled(
             view,
             &Style::inked(1, Ink::Set(font_ramp::ALCHEMY_AMOUNT)).right(),
-            &app.text("ui.gold_unit"),
+            &gold_short,
             px + 40.0,
             py + 26.0,
         );
+        let power_short = app.names.resource_short(Resource::Power).to_string();
         app.draw_styled(
             view,
             &Style::inked(1, Ink::Set(font_ramp::ALCHEMY_AMOUNT)).right(),
@@ -664,7 +666,7 @@ impl MagicUi {
         app.draw_styled(
             view,
             &Style::inked(1, Ink::Set(font_ramp::ALCHEMY_AMOUNT)).right(),
-            &app.text("ui.power_unit"),
+            &power_short,
             px + 142.0,
             py + 26.0,
         );

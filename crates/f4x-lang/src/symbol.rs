@@ -7,7 +7,7 @@
 use f4x_def::rules::{Realm, Resource};
 
 /// A symbol's name in the markup and its character: a resource's is [`Resource::symbol`] (power
-/// has none of its own, it is drawn with mana's), a realm's [`Realm::symbol`], each named by its
+/// and casting skill have none of their own, they are drawn with mana's), a realm's [`Realm::symbol`], each named by its
 /// alias.
 pub const SYMBOLS: &[(&str, char)] = &[
     ("food", Resource::Food.symbol()),
@@ -128,7 +128,7 @@ mod tests {
         for resource in Resource::ALL {
             assert!(is_symbol(resource.symbol()), "{resource:?}");
             assert!(is_symbol(resource.symbol_ten()), "{resource:?}");
-            if resource != Resource::Power {
+            if !matches!(resource, Resource::Power | Resource::Skill) {
                 assert_eq!(
                     symbol(resource.alias()),
                     Some(resource.symbol()),

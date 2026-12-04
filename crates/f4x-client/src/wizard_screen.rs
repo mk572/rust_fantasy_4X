@@ -14,7 +14,7 @@ use macroquad::prelude::*;
 
 use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
-use f4x_def::rules::Realm;
+use f4x_def::rules::{Realm, Resource};
 
 /// Where the panel's top-left sits on the 320 by 200 screen, and its size.
 const PANEL: (f32, f32, f32, f32) = (75.0, 2.0, 180.0, 196.0);
@@ -199,17 +199,19 @@ impl Page for WizardUi {
             px + 159.0,
             py + 75.0,
         );
+        let gold_short = app.names.resource_short(Resource::Gold).to_string();
+        let mana_short = app.names.resource_short(Resource::Mana).to_string();
         app.draw_styled(
             view,
             &Style::gold_shadowed(0),
-            &app.text("ui.gold_unit"),
+            &gold_short,
             px + 34.0,
             py + 75.0,
         );
         app.draw_styled(
             view,
             &Style::gold_shadowed(0),
-            &app.text("ui.mana_unit"),
+            &mana_short,
             px + 162.0,
             py + 75.0,
         );
