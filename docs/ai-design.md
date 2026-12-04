@@ -574,6 +574,20 @@ later), so those counters (`units adrift`, `missions over`, `war plan ... change
 happened, and its `marches launched` counts every stack sent (many times the new AI's count for a
 campaign): leave all of these out when comparing the two.
 
+*A second exception (4 December 2026, by the project owner's order).* To measure the day's spell and strength
+work (tasks 868–897) against the AI before it, the reference was forked from `5e453d9c` (the last commit before
+task 868) and repaired once: it read levers and battle functions that work had removed (29 errors). Its
+`frozen.rs` keeps the old values of the removed levers (the cast `ladder`, the `research` weights,
+`rate_upkeep`, `cross_rate`, `city_power`, `dominant_army`, `dominant_cities`, `army_threshold_pct`,
+`army_fear_divisor`) and the old battle AI's `strength` formula. Since task 872 core and the content measure
+units in spearmen (the old power units were spearmen × `power_scale`, 105): the fork counts a wizard's army in
+diplomacy and opinion in its old power units (`army_power`: core's spearmen × 105, with the old integer
+levers), its `def_power` is core's `unit_worth` (it is compared with core's `unit_power`), and `cross_rate`
+is converted to spearmen. The two levers still in the content that changed that day (`march_margin`,
+`no_fighter_strength`) were only rescaled to spearmen, so the fork reads them as they are. What it cannot
+keep: the old unit measure itself (it weighs units by the measured ratings, as the live AI does), and any
+other change to core the fork reads without a compile error.
+
 What a soak counts for each wizard (`metrics.rs`), besides the counts above: battles by who attacked and what
 the other side was (`attacks won on` / `attacks lost on` / `defenses won against` / `defenses lost against`
 a wizard, a neutral city, a lair; a neutral city is the player of a race, a lair the monsters: tower, node
