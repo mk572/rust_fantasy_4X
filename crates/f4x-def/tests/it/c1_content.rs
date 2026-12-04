@@ -823,6 +823,8 @@ fn the_numbers_the_strategic_ai_keeps_for_rows_of_other_files_must_name_rows() {
     refuse("retort", |s| s.width.tall_retorts.push(NOWHERE));
     refuse("spell", |s| s.opinion.enchantments[0].spell = NOWHERE);
     refuse("spell", |s| s.opinion.city_spells[0].0 = NOWHERE);
+    refuse("spell", |s| s.spell_value.army_spells[0].spell = NOWHERE);
+    refuse("spell", |s| s.spell_value.defence_spells[0].spell = NOWHERE);
 }
 
 #[test]

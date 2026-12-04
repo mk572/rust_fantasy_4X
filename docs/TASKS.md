@@ -31,7 +31,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 884 to 896 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
-| 885 | Medium | AI | The defending city spells (and Nature's Eye) worth a share of the city and its garrison, a share per spell *Needs:* 884 |
 | 886 | Medium | Core | A preview of the losses a strike is expected to cause (units, wounds, buildings, citizens, land) |
 | 887 | Medium | AI | The strikes valued by their expected losses, the caster's own counted against them *Needs:* 884, 886 |
 | 888 | Medium | Core | Previews of a city's economy with one square changed and with the fortress moved |
@@ -111,8 +110,6 @@ each point of research, so that a spell the wizard can use well comes first. *Ne
 **882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
 and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of
 the reference AI) and retune them so that wars, peace and coalitions happen at sane rates. *Needs:* 880.
-
-**885. The defending city spells.** `docs/overland-spell-ai.md`, "The measure". A defending spell is worth its own share × (the city's worth + its garrison's worth), × `calm_defence` with no enemy near: a table of shares in `spell_value`, 0.25 each until measured, with a test that every spell `spell::city::defends_in_battle` names has a row. Nature's Eye is one of them, counted only at war and with an enemy near. *Needs:* 884.
 
 **886. A preview of a strike's losses.** `docs/overland-spell-ai.md`, "Strikes". Core gives, for a strike spell and target (a lasting one: for one turn), the expected losses by the numbers the spell uses: each unit's chance to die and its expected damage (the battle's odds for a damage spell), each building's chance to fall, the citizens and the land lost, per player. Ice Storm, Fire Storm, Black Wind, Earthquake, Call the Void, Chaos Rift, Great Unsummoning, Death Wish, Meteor Storm, Great Wasting, Armageddon. Tests: the preview of each against the mean of many casts on the same world.
 

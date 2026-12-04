@@ -459,6 +459,17 @@ fn check_ai_strategy(r: &Rules, p: &mut Issues) {
             p.dangling(F, "opinion", what, "spell", n);
         }
     }
+    let v = &r.ai_strategy.spell_value;
+    let spells = v
+        .army_spells
+        .iter()
+        .map(|a| ("army_spells", a.spell))
+        .chain(v.defence_spells.iter().map(|d| ("defence_spells", d.spell)));
+    for (what, n) in spells {
+        if r.spells.id_numbered(n).is_none() {
+            p.dangling(F, "spell_value", what, "spell", n);
+        }
+    }
 }
 
 /// `realms.ron`: one row for each realm, in order, so every realm has its row.

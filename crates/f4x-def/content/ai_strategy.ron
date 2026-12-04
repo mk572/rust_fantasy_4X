@@ -395,10 +395,8 @@
         output_time_value: 0.5,
         // A loss to an enemy at war counts this much of a gain of our own.
         harm_weight: 0.5,
-        // A spell that defends a city in its battles (a wall, Heavenly Light) is worth this share
-        // of the garrison's worth,
-        defence_share: 0.25,
-        // and this part of that while no enemy is near the city.
+        // A spell that defends a city in its battles is worth its share (defence_spells) of
+        // the city's worth and its garrison's, and this part of that while no enemy is near.
         calm_defence: 0.25,
         // A spell that trains the units a city builds (Altar of Battle) is worth what it adds to the
         // fighters the city makes over the horizon, with this share of its production going to them.
@@ -411,6 +409,20 @@
             (spell: 154 /* holy_arms */, units: Normal, share: 0.1),
             (spell: 158 /* crusade */, units: Normal, share: 0.15),
             (spell: 160 /* charm_of_life */, units: All, share: 0.15),
+        ],
+        // The spells that defend a city in its battles (a test keeps a row for each), and Nature's
+        // Eye, counted only at war with an enemy near (threatened_only): the share of the worth of
+        // the city and its garrison (placeholders until measured, task 885).
+        defence_spells: [
+            (spell: 3 /* wall_of_stone */, share: 0.25),
+            (spell: 12 /* natures_eye */, share: 0.25, threatened_only: true),
+            (spell: 72 /* spell_ward */, share: 0.25),
+            (spell: 77 /* flying_fortress */, share: 0.25),
+            (spell: 87 /* wall_of_fire */, share: 0.25),
+            (spell: 139 /* heavenly_light */, share: 0.25),
+            (spell: 155 /* consecration */, share: 0.25),
+            (spell: 178 /* wall_of_darkness */, share: 0.25),
+            (spell: 185 /* cloud_of_shadow */, share: 0.25),
         ],
     ),
     // How the power is split between mana, research and skill, in percent.

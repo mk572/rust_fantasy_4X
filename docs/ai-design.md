@@ -436,8 +436,9 @@ does most for; one that trains the recruits (Altar of Battle: the starting exper
 the figures are) is worth the army `military_share` of its production buys by that measure, grown
 by the share the spell adds to the rating of the strongest fighter the city can build (task 883),
 so it goes to the main military city;
-one that defends the city in battle (`spell::city::defends_in_battle`) adds `defence_share` of the
-garrison, `calm_defence` of that with no enemy near. A global enchantment is worth what it changes
+one that defends the city in battle (`spell::city::defends_in_battle`) adds its share
+(`spell_value.defence_spells`, task 885) of the city's worth and its garrison's, `calm_defence` of
+that with no enemy near; Nature's Eye is in that table too, counted only at war with an enemy near. A global enchantment is worth what it changes
 in the wizard's cities, the share of the units it strengthens (`spell_value.army_spells`, read from
 the descriptions) and, at `harm_weight`, what it takes from the cities of the wizards at war. The
 harm to another's city, whose figures a human does not see, is what the spell would take from the

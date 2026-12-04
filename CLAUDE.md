@@ -53,6 +53,7 @@ Refer to `docs/ecs-structure.md`
   (`crates/f4x-core/tests/pins/core_drift.txt`, `crates/f4x-master/tests/pins/drift.txt`): the failure names
   the fields that moved and the command that refreshes that file; if the move is meant, run it
   (`F4X_REFRESH_PINS=1 cargo test ...`, `docs/f4x-core-test-design.md` class 8) and review the diff.
+  `scripts/refresh_records.sh` refreshes all of these records at once and says which pin fields moved.
 
 - **Names are singular** for modules, files and types of an entity or a concept (`unit`, `lair`,
   `item`, `UnitView`), also in the other crates. Plural stays for `Vec` fields, registries and `.ron`

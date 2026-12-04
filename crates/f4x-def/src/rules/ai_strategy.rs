@@ -550,7 +550,6 @@ levers!(
     /// its battlefield spells do.
     SpellValueLevers {
         harm_weight: f32,
-        defence_share: f32,
         calm_defence: f32,
         military_share: f32,
         resources_per_rating: f32,
@@ -559,8 +558,23 @@ levers!(
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.
         army_spells: Vec<ArmySpell>,
+        /// The spells that defend a city in its battles, and Nature's Eye (task 885).
+        defence_spells: Vec<DefenceSpell>,
     }
 );
+
+/// A spell that defends a city: worth `share` of the city's worth and its garrison's, less
+/// while no enemy is near (`calm_defence`), or nothing then when `threatened_only` (Nature's
+/// Eye: its sight warns of an attack, which needs a war and an enemy near).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefenceSpell {
+    /// The spell's number.
+    pub spell: u16,
+    pub share: f32,
+    #[serde(default)]
+    pub threatened_only: bool,
+}
 
 /// A global enchantment that strengthens some of the wizard's units in every fight, as its
 /// description says: worth `share` of what those units are worth.

@@ -125,20 +125,41 @@ fn city_change(view: &PlayerView, city: hecs::Entity, spell: SpellId, caster: Pl
     city_worth(view, &then, per_figure) - city_worth(view, &now, per_figure)
 }
 
-/// What a spell that defends a city in its battles is worth there: `defence_share` of the worth
-/// of the wizard's units in it, `calm_defence` of that while no enemy is near.
-fn defence_worth(view: &PlayerView, at: Position) -> f32 {
+/// What a spell that defends a city is worth there (`defence_spells`, task 885): its share of the
+/// city's worth over the horizon ([`city_worth`]) and the worth of the wizard's units in it,
+/// `calm_defence` of that while no enemy at war is near; a spell that only warns of an attack
+/// (Nature's Eye, `threatened_only`) nothing then. Nothing for a spell without a row.
+fn defence_worth(view: &PlayerView, city: hecs::Entity, at: Position, spell: SpellId) -> f32 {
     let levers = &view.levers().spell_value;
+    let num = view.spell(spell).num;
+    let Some(row) = levers.defence_spells.iter().find(|d| d.spell == num) else {
+        return 0.0;
+    };
+    let near = !view
+        .enemies_near(at, view.levers().shared.near_city_radius)
+        .is_empty();
+    let calm = if near {
+        1.0
+    } else if row.threatened_only {
+        return 0.0;
+    } else {
+        levers.calm_defence
+    };
     let garrison: f32 = view
         .my_units()
         .into_iter()
         .filter(|&u| view.unit_position(u) == Some(at))
         .map(|u| view.unit_power(u))
         .sum();
-    let near = !view
-        .enemies_near(at, view.levers().shared.near_city_radius)
-        .is_empty();
-    levers.defence_share * garrison * if near { 1.0 } else { levers.calm_defence }
+    let worth = view.city_economy(city).map_or(0.0, |e| {
+        let per_figure = if e.figures > 0 {
+            made(&e) / e.figures as f32
+        } else {
+            0.0
+        };
+        city_worth(view, &e, per_figure)
+    });
+    row.share * (worth + garrison) * calm
 }
 
 /// What a spell that trains the units a city builds (Altar of Battle: they start with more
@@ -194,12 +215,10 @@ fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
 /// The city a lasting spell on one of the wizard's cities does most for, with what it is worth
 /// there in spearmen: what it changes in the city's figures ([`city_change`]), what it adds to
 /// the fighters the city trains ([`trained_worth`]: Altar of Battle goes to the city that makes
-/// the most of them) and, for a spell that defends the city in battle, a share of its garrison
-/// ([`defence_worth`]). Only a city
-/// with citizens that does not carry the spell yet and that the game lets it be cast on counts;
+/// the most of them) and, for a spell that defends the city, a share of the city and its
+/// garrison ([`defence_worth`]). Only a city with citizens that does not carry the spell yet and that the game lets it be cast on counts;
 /// a spell worth nothing anywhere has no city.
 pub(crate) fn best_city(view: &PlayerView, spell: SpellId) -> Option<(hecs::Entity, f32)> {
-    let defends = f4x_core::spell::city::defends_in_battle(view.spell(spell));
     let mut cities = view.my_cities();
     cities.sort_by_key(|&(c, _)| view.serial_of(c));
     let mut rated: Vec<(f32, hecs::Entity)> = cities
@@ -209,11 +228,7 @@ pub(crate) fn best_city(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
                 && view.city_economy(c).is_some_and(|e| e.figures > 0)
         })
         .map(|(c, at)| {
-            let guard = if defends {
-                defence_worth(view, at)
-            } else {
-                0.0
-            };
+            let guard = defence_worth(view, c, at, spell);
             let change = city_change(view, c, spell, view.me()) + trained_worth(view, c, spell);
             (change + guard, c)
         })
@@ -689,9 +704,18 @@ mod tests {
     fn a_defending_spell_is_worth_more_with_an_enemy_by_the_city() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
         let home = at(INLAND_CITY.0, INLAND_CITY.1);
+        let wall = SpellId::new(3 /* wall_of_stone */);
+        let eye = SpellId::new(12 /* natures_eye */);
+        let city = PlayerView::new(&w, P0).city_at(home).ok_or("the city")?;
+        let worth = |w: &f4x_core::world::World, spell| {
+            defence_worth(&PlayerView::new(w, P0), city, home, spell)
+        };
+        let bare = worth(&w, wall);
+        assert!(bare > 0.0, "the city itself is worth defending");
         spawn(&mut w, P0, home, 104 /* high_men_spearmen */, 2);
-        let calm = defence_worth(&PlayerView::new(&w, P0), home);
-        assert!(calm > 0.0);
+        let calm = worth(&w, wall);
+        assert!(calm > bare, "the garrison adds: {calm} {bare}");
+        assert_eq!(worth(&w, eye), 0.0, "no warning wanted in a calm city");
         w.declare_war(P0, P1);
         spawn(
             &mut w,
@@ -700,9 +724,31 @@ mod tests {
             104, /* high_men_spearmen */
             1,
         );
-        let threatened = defence_worth(&PlayerView::new(&w, P0), home);
+        let threatened = worth(&w, wall);
         assert!(threatened > calm, "{threatened} {calm}");
+        assert!(
+            worth(&w, eye) > 0.0,
+            "Nature's Eye warns of the enemy by the city"
+        );
         Ok(())
+    }
+
+    /// Every spell that defends a city in its battles has its share in `defence_spells`.
+    #[test]
+    fn every_spell_that_defends_a_city_has_a_share() {
+        let rules = &f4x_def::testdir::shipped().rules;
+        let levers = &rules.ai_strategy.spell_value;
+        let missing: Vec<&str> = rules
+            .spells
+            .iter()
+            .filter(|(_, d)| f4x_core::spell::city::defends_in_battle(d))
+            .filter(|(_, d)| !levers.defence_spells.iter().any(|r| r.spell == d.num))
+            .map(|(_, d)| d.id.as_str())
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "no share in defence_spells: {missing:?}"
+        );
     }
 
     /// A curse on an enemy's city is worth more on a city of more citizens, and nothing to a
