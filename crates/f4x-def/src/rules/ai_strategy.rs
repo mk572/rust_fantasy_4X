@@ -559,6 +559,18 @@ levers!(
         explored_square: f32,
         land_candidates: u32,
         zombies_at_war: f32,
+        detect_magic: f32,
+        awareness: f32,
+        aura_of_majesty: f32,
+        majesty_maniacal: f32,
+        majesty_ruthless: f32,
+        majesty_aggressive: f32,
+        majesty_chaotic: f32,
+        majesty_lawful: f32,
+        majesty_peaceful: f32,
+        subversion_per_wizard: f32,
+        planar_seal: f32,
+        summoning_circle: f32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.

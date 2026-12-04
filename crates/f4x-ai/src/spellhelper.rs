@@ -317,6 +317,45 @@ fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
         .sum()
 }
 
+/// What a spell of sight or standing is worth, in spearmen (task 891, `docs/overland-spell-ai.md`,
+/// "Sight, diplomacy and fame"), by levers: Detect Magic once the wizard knows Spell Blast,
+/// Awareness and Nature Awareness until the wizard has cast it once (`cast_before`), Aura of
+/// Majesty times the factor of the wizard's personality. Nothing for another spell.
+fn standing_worth(view: &PlayerView, spell: SpellId, cast_before: &[u16]) -> f32 {
+    use f4x_core::spell::global_enchantment::GlobalEffect;
+    use f4x_core::wizard::objective::Personality;
+    let def = view.spell(spell);
+    let levers = &view.levers().spell_value;
+    let rules = &view.content().rules;
+    if GlobalEffect::DetectMagic.is_in(def) {
+        let blast = view.wizard().is_some_and(|w| {
+            w.known()
+                .iter()
+                .any(|&s| crate::wizardry::kind(rules, rules.spells.get(s)) == Kind::Blast)
+        });
+        return if blast { levers.detect_magic } else { 0.0 };
+    }
+    if GlobalEffect::Awareness.is_in(def) || GlobalEffect::NatureAwareness.is_in(def) {
+        return if cast_before.contains(&def.num) {
+            0.0
+        } else {
+            levers.awareness
+        };
+    }
+    if GlobalEffect::AuraOfMajesty.is_in(def) {
+        let factor = match view.wizard().map(|w| w.personality()).unwrap_or_default() {
+            Personality::Maniacal => levers.majesty_maniacal,
+            Personality::Ruthless => levers.majesty_ruthless,
+            Personality::Aggressive => levers.majesty_aggressive,
+            Personality::Chaotic => levers.majesty_chaotic,
+            Personality::Lawful => levers.majesty_lawful,
+            Personality::Peaceful => levers.majesty_peaceful,
+        };
+        return levers.aura_of_majesty * factor;
+    }
+    0.0
+}
+
 /// What a mastery that changes the units to come is worth (task 890, `docs/overland-spell-ai.md`,
 /// "Spells on every unit"): Doom Mastery as Altar of Battle, the army the military share of the
 /// cities' production buys by the output measure, grown by the mean gain of a mutation (Chaos
@@ -624,17 +663,20 @@ pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
         spell,
         kind,
         crate::wizardry::plain_aim(view, spell, kind),
+        &[],
     )
 }
 
 /// What `spell` (of `kind`) is worth for its mana aimed at `target`, the aim its finder picks
 /// (task 896: the turn's appraisal finds the aim once and values the spell there): see [`rate`].
-/// A spell that needs an aim is worth nothing without one.
+/// A spell that needs an aim is worth nothing without one. `cast_before`: the spells the wizard
+/// has cast, by number (Awareness is worth casting once).
 pub(crate) fn worth_at(
     view: &PlayerView,
     spell: SpellId,
     kind: Kind,
     target: Option<Target>,
+    cast_before: &[u16],
 ) -> f32 {
     let def = view.spell(spell);
     let cost = view.casting_cost(spell).max(1) as f32;
@@ -673,7 +715,32 @@ pub(crate) fn worth_at(
             }
             _ => 0.0,
         },
-        Kind::GlobalBuff => global_worth(view, spell) / lifetime_mana(view, spell, 0.0),
+        Kind::GlobalBuff => {
+            (global_worth(view, spell) + standing_worth(view, spell, cast_before))
+                / lifetime_mana(view, spell, 0.0)
+        }
+        // Subversion for the wizards it sets against the victim; the other curses on a wizard by
+        // the cost until task 893.
+        Kind::WizardCurse if f4x_core::spell::wizard::WizardEffect::Subversion.is_in(def) => {
+            match target {
+                Some(Target::Player(victim)) if view.rivals_at_war().contains(&victim) => {
+                    view.levers().spell_value.subversion_per_wizard
+                        * view.met_by_both(victim) as f32
+                        / lifetime_mana(view, spell, 0.0)
+                }
+                _ => 0.0,
+            }
+        }
+        Kind::PlanarSeal => {
+            if view.rivals_at_war().is_empty() {
+                0.0
+            } else {
+                view.levers().spell_value.planar_seal / lifetime_mana(view, spell, 0.0)
+            }
+        }
+        Kind::SummoningCircle => target.map_or(0.0, |_| {
+            view.levers().spell_value.summoning_circle / lifetime_mana(view, spell, 0.0)
+        }),
         // A world strike: what it changes in the cities and the army, and the losses it causes.
         Kind::WorldSpell => {
             (global_worth(view, spell) + strike_worth(view, spell, None))
@@ -697,9 +764,9 @@ pub(crate) fn worth_at(
             target.map_or(0.0, |t| strike_worth(view, spell, Some(t)))
                 / lifetime_mana(view, spell, 0.0)
         }
-        // Valued by the cost until their tasks (`docs/overland-spell-ai.md`): the spells of sight
-        // and standing 891, the magic contests 892, the curses on a wizard and the unit spells
-        // 893, moving by magic 894; the Spell of Mastery is a rule outside the score.
+        // Valued by the cost until their tasks (`docs/overland-spell-ai.md`): the magic contests
+        // 892, the curses on a wizard and the unit spells 893, moving by magic 894; the Spell of
+        // Mastery is a rule outside the score.
         Kind::Mastery
         | Kind::Cure
         | Kind::WizardCurse
@@ -712,10 +779,8 @@ pub(crate) fn worth_at(
         | Kind::PlaneShift
         | Kind::Gate
         | Kind::EarthGate
-        | Kind::SummoningCircle
         | Kind::DarkRituals
         | Kind::SpellLock
-        | Kind::PlanarSeal
         | Kind::Other => cost / (1.0 + upkeep),
     };
     let affinity = view.wizard().map_or(1.0, |w| {
@@ -1356,6 +1421,34 @@ mod tests {
         assert_eq!(mastery_worth(&PlayerView::new(&w, P0), zombies), 0.0);
         w.declare_war(P0, P1);
         assert!(mastery_worth(&PlayerView::new(&w, P0), zombies) > 0.0);
+        Ok(())
+    }
+
+    /// The spells of sight and standing by their rules (task 891): Detect Magic once Spell Blast
+    /// is known, Awareness until cast once, Planar Seal at war, Aura of Majesty something.
+    #[test]
+    fn the_spells_of_sight_and_standing_are_worth_something_when_they_serve() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let detect = SpellId::new(206 /* detect_magic */);
+        let awareness = SpellId::new(209 /* awareness */);
+        let aura = SpellId::new(59 /* aura_of_majesty */);
+        let seal = SpellId::new(135 /* planar_seal */);
+        let worth = |w: &f4x_core::world::World, s, before: &[u16]| {
+            let view = PlayerView::new(w, P0);
+            let k = crate::wizardry::kind(&view.content().rules, view.spell(s));
+            worth_at(&view, s, k, None, before)
+        };
+        assert_eq!(worth(&w, detect, &[]), 0.0, "no Spell Blast known");
+        let blast = SpellId::new(58 /* spell_blast */);
+        assert!(w.cheat_learn_spell(P0, blast));
+        assert!(worth(&w, detect, &[]) > 0.0, "Spell Blast known");
+        let fresh = worth(&w, awareness, &[]);
+        let num = w.content().rules.spells.get(awareness).num;
+        assert!(worth(&w, awareness, &[num]) < fresh, "{fresh}");
+        assert!(worth(&w, aura, &[]) > 0.0);
+        assert_eq!(worth(&w, seal, &[]), 0.0, "at peace");
+        w.declare_war(P0, P1);
+        assert!(worth(&w, seal, &[]) > 0.0, "at war");
         Ok(())
     }
 

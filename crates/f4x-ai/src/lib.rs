@@ -333,6 +333,10 @@ pub struct Ai {
     unreachable_since: u32,
     /// No reachable square shows anything new: scouting by land is over.
     frontier_closed: bool,
+    /// The overland spells the wizard has begun to cast, by number (task 891: Awareness is worth
+    /// casting once).
+    #[serde(default)]
+    pub(crate) spells_cast: Vec<u16>,
     /// Whether refused commands are kept (see [`Ai::take_refusals`]) and the ones kept so far.
     /// What was last seen of each rival casting the Spell of Mastery (`race.rs`).
     #[serde(serialize_with = "persist::sorted")]
@@ -509,6 +513,7 @@ impl Ai {
             settler_fates: settler_fate::SettlerFates::default(),
             bad_scout_targets: Vec::new(),
             frontier_closed: false,
+            spells_cast: Vec::new(),
             march_started: 0,
             march_target: None,
             naval: None,

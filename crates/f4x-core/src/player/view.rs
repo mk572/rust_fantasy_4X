@@ -221,6 +221,18 @@ impl<'a> PlayerView<'a> {
             .collect()
     }
 
+    /// How many wizards the player has met that have met `victim` too (the wizards' screen shows
+    /// whom a met wizard knows): those Subversion sets against it.
+    pub fn met_by_both(&self, victim: PlayerId) -> u32 {
+        let d = &self.world.diplomacy;
+        self.world
+            .player_ids()
+            .into_iter()
+            .filter(|&w| w != self.me && w != victim && self.world.is_wizard(w))
+            .filter(|&w| d.have_met(self.me, w) && d.have_met(w, victim))
+            .count() as u32
+    }
+
     /// The treaty the player has with another wizard (a player knows its own treaties).
     pub fn treaty_with(&self, other: PlayerId) -> crate::diplomacy::Treaty {
         self.world.treaty(self.me, other)

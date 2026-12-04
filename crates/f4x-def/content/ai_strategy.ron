@@ -406,6 +406,25 @@
         // The fallen Zombie Mastery raises for the wizard a turn while it is at war (a
         // placeholder, task 890), each worth a normal fighter of its own.
         zombies_at_war: 0.2,
+        // The spells of sight and standing (task 891), in spearmen, all placeholders: Detect
+        // Magic once the wizard knows Spell Blast,
+        detect_magic: 10.0,
+        // Awareness and Nature Awareness until the wizard has cast it once,
+        awareness: 10.0,
+        // Aura of Majesty, times the factor of the wizard's personality,
+        aura_of_majesty: 10.0,
+        majesty_maniacal: 0.5,
+        majesty_ruthless: 0.5,
+        majesty_aggressive: 0.75,
+        majesty_chaotic: 1.0,
+        majesty_lawful: 1.5,
+        majesty_peaceful: 1.5,
+        // Subversion for each wizard met that has met the victim too (at war),
+        subversion_per_wizard: 5.0,
+        // Planar Seal while at war,
+        planar_seal: 30.0,
+        // and Summoning Circle when the fortress logic finds a better city for it.
+        summoning_circle: 20.0,
         // A loss to an enemy at war counts this much of a gain of our own.
         harm_weight: 0.5,
         // A spell that defends a city in its battles is worth its share (defence_spells) of

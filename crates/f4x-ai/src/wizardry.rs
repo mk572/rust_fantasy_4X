@@ -1680,7 +1680,7 @@ fn appraise(
                 spell,
                 target,
                 worth: if payable {
-                    crate::spellhelper::worth_at(view, spell, kind, target)
+                    crate::spellhelper::worth_at(view, spell, kind, target, &ai.spells_cast)
                 } else {
                     0.0
                 },
@@ -1692,10 +1692,10 @@ fn appraise(
 /// Where a spell would go without the wizard's plans (`spellhelper::rate`): its finder's aim,
 /// Move Fortress's without a campaign to be near.
 pub(crate) fn plain_aim(view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target> {
-    if k == Kind::MoveFortress {
-        crate::fortress::move_target(view, None, spell)
-    } else {
-        pick_target(view, spell)
+    match k {
+        Kind::MoveFortress => crate::fortress::move_target(view, None, spell),
+        Kind::SummoningCircle => crate::fortress::circle_target(view, None, spell),
+        _ => pick_target(view, spell),
     }
 }
 
@@ -1795,7 +1795,7 @@ fn note_unmet(ai: &Ai, view: &PlayerView, round: u32, known: &[(Kind, i32, Spell
     }
 }
 
-fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn cast(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
     let me = ai.player;
     if resurrect(ai, game, events) {
         return;
@@ -2040,6 +2040,10 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
             },
             events,
         );
+        let num = game.content().rules.spells.get(spell).num;
+        if !ai.spells_cast.contains(&num) {
+            ai.spells_cast.push(num);
+        }
     }
 }
 
@@ -2181,7 +2185,7 @@ mod tests {
             &PlayerView::new(&w, P1),
             w.round()
         ));
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         let view = PlayerView::new(&w, P1);
         let casting = view
             .wizard()
@@ -2401,7 +2405,7 @@ mod tests {
             let heroes = |w: &World| PlayerView::new(w, P1).my_heroes().len();
             let before = heroes(&w);
             let mut events = Vec::new();
-            cast(&ai, &mut w, &mut events);
+            cast(&mut ai, &mut w, &mut events);
             let begun = w
                 .wizard(P1)
                 .ok_or("player 1 is a wizard")?
@@ -2664,7 +2668,7 @@ mod tests {
             .ok_or("player 0 is a wizard")?
             .set_split(20, 40, 40)
             .map_err(|e| format!("{e:?}"))?;
-        let ai = Ai::new(P0);
+        let mut ai = Ai::new(P0);
         let enemy_city = at(ENEMY_CITY.0, ENEMY_CITY.1);
         w.explore(P0, enemy_city, HalfInt::from_raw(3));
         let enemy = w
@@ -2678,7 +2682,7 @@ mod tests {
                 .any(|c| c.0 == enemy)
         };
         assert!(aimed(&w), "the test world shows the enemy city");
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert!(
             w.wizard(P0)
                 .ok_or("player 0 is a wizard")?
@@ -2690,7 +2694,7 @@ mod tests {
             player: P0,
             on: P1,
         }));
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         let began = w
             .wizard(P0)
             .ok_or("player 0 is a wizard")?
@@ -2723,18 +2727,18 @@ mod tests {
         ))));
         wizard.get_mut::<f4x_core::wizard::sheet::Skill>().points = 20_000;
         wizard.set_split(55, 0, 45).map_err(|e| format!("{e:?}"))?;
-        let ai = Ai::new(P0);
+        let mut ai = Ai::new(P0);
         let began = |w: &World| -> Result<bool, &'static str> {
             let magic = w.wizard(P0).ok_or("player 0 is a wizard")?;
             Ok(magic.casting().is_some() || magic.has_global(storm))
         };
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert!(!began(&w)?, "at peace: nothing on the world");
         w.command(Command::Diplomacy(DiplomacyCommand::DeclareWar {
             player: P0,
             on: P1,
         }));
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert!(began(&w)?, "at war: Meteor Storm begun or cast");
         Ok(())
     }
@@ -2804,7 +2808,7 @@ mod tests {
             (view.serial_of(walkers[0]), view.serial_of(ship))
         };
         ai.write(&mut w).board_at(rider, carrier, at(9, 6));
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert!(!has(&w, walkers[0], 8)?, "its ship is coming");
         assert!(has(&w, walkers[1], 8)?, "the first that waits with no ship");
         assert!(!has(&w, walkers[2], 8)?, "one spell, one unit");
@@ -2822,13 +2826,13 @@ mod tests {
         let flier = spawn(&mut w, P0, at(9, 6), 164 /* great_drake */, 1)[0];
         crate::roles::register(&mut ai, &mut w);
         // Nobody waits for a ship.
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         for &u in &walkers {
             assert!(!has(&w, u, 8)? && !has(&w, u, 63)?);
         }
         // A flier that carries the sea tag is no walker: it is not aimed at.
         wait_for_a_ship(&mut ai, &mut w, &[flier]);
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert!(!has(&w, flier, 8)? && !has(&w, flier, 63)?);
         Ok(())
     }
@@ -2843,14 +2847,14 @@ mod tests {
         let stack = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 3);
         crate::roles::register(&mut ai, &mut w);
         wait_for_a_ship(&mut ai, &mut w, &[lone[0], stack[0], stack[1], stack[2]]);
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         let carriers: Vec<_> = stack
             .iter()
             .filter(|&&u| has(&w, u, 63) == Ok(true))
             .collect();
         assert_eq!(carriers.len(), 1, "one Wind Walker in the big stack");
         assert!(!has(&w, lone[0], 63)?);
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         let again = stack
             .iter()
             .filter(|&&u| has(&w, u, 63) == Ok(true))
@@ -2868,7 +2872,7 @@ mod tests {
         let units = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 2);
         crate::roles::register(&mut ai, &mut w);
         wait_for_a_ship(&mut ai, &mut w, &units);
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert!(units.iter().any(|&u| has(&w, u, 8) == Ok(true)));
         assert!(units.iter().all(|&u| has(&w, u, 63) == Ok(false)));
         Ok(())
@@ -2883,7 +2887,7 @@ mod tests {
         crate::roles::register(&mut ai, &mut w);
         // The last one waits: by serial order the buff would go to the first.
         wait_for_a_ship(&mut ai, &mut w, &units[2..]);
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert!(has(&w, units[2], 56)?);
         assert!(!has(&w, units[0], 56)? && !has(&w, units[1], 56)?);
         Ok(())
@@ -2904,15 +2908,15 @@ mod tests {
                 .count()
         };
         // Nobody waits: no island.
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert_eq!(islands(&w), 0, "nobody waits for a ship");
         wait_for_a_ship(&mut ai, &mut w, &units);
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert_eq!(islands(&w), 1, "an island for the waiting units");
         // It has no work yet: no second one is raised.
         crate::roles::register(&mut ai, &mut w);
         wait_for_a_ship(&mut ai, &mut w, &units);
-        cast(&ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert_eq!(islands(&w), 1, "one island at a time");
         Ok(())
     }
@@ -3054,7 +3058,7 @@ mod tests {
         lay(&mut w, 2, TerrainClass::Desert)?;
         assert!(rank(&w, Kind::ChangeTerrain, change) < rank(&w, Kind::WorldSpell, last));
 
-        cast(&Ai::new(P0), &mut w, &mut Vec::new());
+        cast(&mut Ai::new(P0), &mut w, &mut Vec::new());
         let desert = at(COAST_CITY.0 - 2, COAST_CITY.1);
         let begun = w
             .wizard(P0)
@@ -3531,7 +3535,7 @@ mod tests {
             spawn(&mut w, P1, p, 104, 8);
         }
         let cost = PlayerView::new(&w, P1).casting_cost(lycanthropy);
-        let ai = Ai::new(P1);
+        let mut ai = Ai::new(P1);
         let werewolves = |w: &World| {
             PlayerView::new(w, P1)
                 .my_units()
@@ -3551,7 +3555,7 @@ mod tests {
                 spawn(&mut w, P1, *p, 104, 3);
             }
             resolve_paid(&ai, &mut w, &mut Vec::new());
-            cast(&ai, &mut w, &mut Vec::new());
+            cast(&mut ai, &mut w, &mut Vec::new());
             if werewolves(&w) > 0 {
                 break;
             }

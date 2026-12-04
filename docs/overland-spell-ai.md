@@ -63,7 +63,7 @@ Zombie Mastery.
    record is read. The fallen rise as themselves, so a zombie is worth the mean of the wizard's normal
    fighters.
 5. Done (task 890): `army_spells` rows have a `rivals` share (`spellhelper::army_share`), counted for each
-   wizard at war over the units of its the wizard sees (`PlayerView::seen_units_of`); `ShipsAndFliers` is
+   wizard at war over the units of it the wizard sees (`PlayerView::seen_units_of`); `ShipsAndFliers` is
    the group of Wind Mastery; Doom and Zombie Mastery in `spellhelper::mastery_worth`.
 
 ## One appraisal a turn
@@ -91,6 +91,11 @@ spell to a kind `worth_at` names or to the rules below.
 - **Aura of Majesty**: a lever value times a factor of the wizard's personality (`Personality`: more for
   Peaceful and Lawful, less for Maniacal and Ruthless), a table in `spell_value`.
 - **Just Cause**: the change of unrest in the cities only, as now (`city_change`); its fame is not counted.
+- Done (task 891): `spellhelper::standing_worth` (Detect Magic, Awareness, Aura of Majesty, with a lever
+  for each personality, `majesty_*`); the AI remembers the spells it has begun (`Ai::spells_cast`).
+  Subversion: `subversion_per_wizard` for each wizard the caster has met that has met the victim too
+  (`PlayerView::met_by_both`: the wizards' screen shows whom a met wizard knows), at war; Planar Seal
+  `planar_seal` at war; Summoning Circle `summoning_circle` when the fortress logic finds it a city.
 
 ## Magic contests
 
