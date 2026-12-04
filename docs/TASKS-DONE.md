@@ -715,6 +715,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 875 | Core | (done) Preview of a city with one more lasting spell: its economy as it would be with a city or global enchantment, for the AI to weigh |
 | 876 | AI | (done) City, global and curse spells rated by what they change, in spearmen, over their lifetime mana *Needs:* 875 |
 | 880 | AI / Rules | (done) A player's strength on two axes, tallied by the core: military (the army and ten turns of its cities' output) and turns to Mastery; the diplomacy reads them |
+| 881 | Client | (done) The Astrologer comes back as a subscreen of History: every wizard's military and turns to Mastery *Needs:* 880 |
 
 ## Descriptions
 
@@ -847,3 +848,11 @@ turns: early projections are thousands of turns and say little) before the milit
 `dominant_military`. In a fresh game the military is mostly the cities' ten turns (18 to 40 spearmen against
 armies of 3 to 9) and the turns to Mastery are 16,000 to 31,000. The diplomacy's tests passed unchanged; the
 pinned plays did not move.
+
+**881. The Astrologer as a subscreen of History (done).** Asked for by the user, 4 December 2026. The original's
+Astrologer (F5, `Status_Screen`) was replaced by the Diplomat (task 489). It comes back as a subscreen: a button
+on the History screen (`advisor_screen.rs`) switches to it, and it shows what the AI weighs a wizard by (880):
+every wizard's military, with its army and its cities' share, and its turns to Mastery. The original's three
+scores (`wizard/astrology.rs`: power, army by upkeep, research by place in the realm) are not shown there; record
+that in `docs/divergences.md`. Update `docs/screen_list.md` (the F5 row) and `docs/diplomacy.md` (which says the
+Diplomat replaces the Astrologer). Every text a key in `crates/f4x-lang/content/text/en/`. *Needs:* 880.

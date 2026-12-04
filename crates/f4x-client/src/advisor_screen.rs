@@ -1,7 +1,10 @@
-//! The Historian (`Powergraph_Screen` in `AdvsrScr.c`) and the Cartographer: full pictures from
-//! `reload.lbx` with the map or the wizards' figures drawn over them; Esc or a click leaves. The
-//! original's Astrologer (`Status_Screen`, the bars of army, magic and research) is gone: its place
-//! in the advisor list, F5, is the Diplomat, the Diplomacy list (`diplomacy_list_screen.rs`).
+//! The Historian (`Powergraph_Screen` in `AdvsrScr.c`), the Astrologer (`Status_Screen`) and the
+//! Cartographer: full pictures from `reload.lbx` with the map or the wizards' figures drawn over
+//! them; Esc or a click leaves. The Astrologer is a subscreen of the Historian (task 881): a link on
+//! each goes to the other (in the History header, under the Astrologer's picture). It shows what the AI weighs a wizard by (the round's
+//! tally, `docs/ai-diplomacy-b.md` "Strength"), not the original's three scores
+//! (`docs/divergences.md`); its place in the advisor list, F5, is the Diplomat
+//! (`diplomacy_list_screen.rs`).
 //!
 //! Tests: none, because it only draws and needs a window.
 
@@ -58,6 +61,25 @@ impl App {
         {
             self.screen = Screen::Map;
         }
+    }
+}
+
+impl App {
+    /// For a screenshot (`--astrologer`): the Astrologer, every rival met and the round's tally
+    /// taken.
+    pub fn open_test_astrologer(&mut self) {
+        let others: Vec<_> = self
+            .game
+            .player_ids()
+            .into_iter()
+            .filter(|&id| id != HUMAN && self.game.is_wizard(id))
+            .collect();
+        for id in others {
+            self.game.world_mut().make_contact(HUMAN, id);
+        }
+        let round = self.game.round();
+        self.game.world_mut().scenario_reckon_tally(round);
+        self.open_page(Screen::Astrologer, AstrologerPage);
     }
 }
 
@@ -175,6 +197,148 @@ impl Page for HistoryPage {
                 10.0,
                 23.0 + row as f32 * 9.0,
             );
+        }
+        if link(app, &lay, input, "advisor.astrologer_link", HISTORY_LINK) {
+            app.open_page(Screen::Astrologer, AstrologerPage);
+            return;
+        }
+        app.leave_on_click_or_escape(input);
+    }
+}
+
+/// Where the link to the Astrologer is written on the Historian: in the header, left of the title.
+const HISTORY_LINK: (f32, f32) = (12.0, 12.0);
+/// Where the link back to the Historian is written on the Astrologer: under its picture.
+const ASTROLOGER_LINK: (f32, f32) = (22.0, 193.0);
+
+/// The link to the other of the two screens, brighter under the mouse; true on the frame it is
+/// clicked.
+fn link(app: &mut App, lay: &Layout, input: &Input, key: &str, (x, y): (f32, f32)) -> bool {
+    let view = (lay.origin.x, lay.origin.y, lay.scale);
+    let text = app.text(key);
+    let gold = Style::inked(1, Ink::Set(font_ramp::GOLD_TEXT))
+        .shadow()
+        .edge(EDGE);
+    let width = app.draw_styled(view, &gold, &text, x, y);
+    let hit = ui::hit(lay.rect((x - 2.0, y - 1.0, width + 4.0, 8.0)), true, input);
+    if hit.hovered() {
+        let bright = Style::nearest(1, WHITE).shadow().edge(EDGE);
+        app.draw_styled(view, &bright, &text, x, y);
+    }
+    hit.clicked()
+}
+
+/// Where the Astrologer's picture is drawn.
+const STATUS_AT: (f32, f32) = (20.0, 11.0);
+/// The longest bar, in pixels.
+const BAR: f32 = 170.0;
+
+/// "Current Status Of Wizards" (task 881): for each wizard met, its military (the army, and the
+/// cities' share in a lighter shade), its army alone, and its turns to the Spell of Mastery (the
+/// nearest has the longest bar), each with its figure.
+pub(crate) struct AstrologerPage;
+
+impl Page for AstrologerPage {
+    fn frame(&mut self, app: &mut App, input: &Input) {
+        clear_background(BLACK);
+        let lay = Layout::new();
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        let (sx, sy) = STATUS_AT;
+        if app.draw_pic(&lay, "reload", 1, 0, sx, sy).is_none() {
+            let r = lay.rect((sx, sy, 277.0, 181.0));
+            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.08, 0.07, 0.06, 1.0));
+        }
+        app.draw_styled(
+            view,
+            &Style::inked(4, Ink::Set(font_ramp::GOLD_TEXT))
+                .shadow()
+                .edge(EDGE)
+                .center(),
+            &app.text("advisor.status_title"),
+            sx + 138.0,
+            sy + 10.0,
+        );
+        let headings = [
+            app.text("advisor.military"),
+            app.text("advisor.army"),
+            app.text("advisor.mastery"),
+        ];
+        for (i, text) in headings.iter().enumerate() {
+            app.draw_styled(
+                view,
+                &Style::sh_set(2, 3).edge(EDGE).center(),
+                text,
+                sx + 138.0,
+                sy + 23.0 + 49.0 * i as f32,
+            );
+        }
+
+        let wizards = app.known_wizards();
+        let rows: Vec<_> = wizards
+            .iter()
+            .filter_map(|&id| {
+                let w = app.game.wizard(id)?;
+                Some((w.name(), w.banner(), app.game.tally().strength(id)))
+            })
+            .collect();
+        let most = |f: &dyn Fn(&f4x_core::world::tally::Strength) -> f32| {
+            rows.iter()
+                .map(|r| f(&r.2))
+                .fold(0.0_f32, f32::max)
+                .max(1.0)
+        };
+        let (top_military, top_army) = (most(&|s| s.military()), most(&|s| s.army()));
+        let nearest = rows.iter().filter_map(|r| r.2.mastery_turns).min();
+        let figure = Style::inked(0, Ink::Set(font_ramp::GOLD_TEXT))
+            .shadow()
+            .edge(EDGE);
+        for (row, (name, banner, strength)) in rows.iter().enumerate() {
+            let colour = app.art.banner_color(*banner);
+            let mastery = match (strength.mastery_turns, nearest) {
+                (Some(t), Some(best)) => (
+                    best.max(1) as f32 / t.max(1) as f32,
+                    app.text_with("advisor.turns", &Args::new().count("n", t as i32)),
+                ),
+                _ => (0.0, app.text("advisor.never")),
+            };
+            let sections = [
+                (
+                    strength.military() / top_military,
+                    strength.army() / top_military,
+                    format!("{:.0}", strength.military()),
+                ),
+                (
+                    strength.army() / top_army,
+                    strength.army() / top_army,
+                    format!("{:.0}", strength.army()),
+                ),
+                (mastery.0, mastery.0, mastery.1),
+            ];
+            for (section, (whole, solid, text)) in sections.into_iter().enumerate() {
+                let y = sy + 35.0 + 49.0 * section as f32 + row as f32 * 7.0;
+                app.draw_styled(view, &figure, name, sx + 14.0, y);
+                let (bx, length) = (sx + 64.0, (whole * BAR).round());
+                let bar = |from: f32, width: f32, c: Color| {
+                    let r = lay.rect((bx + from, y + 1.0, width, 2.0));
+                    draw_rectangle(r.x, r.y, r.w, r.h, c);
+                };
+                let solid = (solid * BAR).round().min(length);
+                bar(0.0, solid + 1.0, colour);
+                bar(solid + 1.0, length - solid, Color { a: 0.45, ..colour });
+                let shade = lay.rect((bx, y + 3.0, length + 1.0, 1.0));
+                draw_rectangle(
+                    shade.x,
+                    shade.y,
+                    shade.w,
+                    shade.h,
+                    Color::new(0.0, 0.0, 0.0, 0.5),
+                );
+                app.draw_styled(view, &figure, &text, bx + length + 4.0, y);
+            }
+        }
+        if link(app, &lay, input, "advisor.history_link", ASTROLOGER_LINK) {
+            app.open_page(Screen::History, HistoryPage);
+            return;
         }
         app.leave_on_click_or_escape(input);
     }

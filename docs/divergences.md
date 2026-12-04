@@ -427,9 +427,17 @@ Decided 16 October 2026, from ReMoM's `AdvsrScr.c`, `Surveyor.c`, `REPORT.c`, `S
   original keeps a scouted flag per lair (`Misc_Flags`), which we do not have.
 - **The Surveyor is a map mode** (the side panel over the right column, the map live), a click
   centres the map. The original is a screen of its own with the same panel; the look is the same.
-- **The Astrologer's Spell Research** counts a spell's place in its realm in the order of our
-  content, not the original's spell table (`Astrologer_Research`); the scores are only a comparison.
-  Only wizards are compared, never the independent players.
+- **The Astrologer is a subscreen of History** (task 881), reached by a link on the History screen,
+  not an advisor of its own (F5 is the Diplomat, task 489). It does not show the original's three
+  scores (army strength by upkeep, magic power, spell research); it shows what the AI weighs a wizard
+  by (`docs/ai-diplomacy-b.md`, "Strength: two axes"): the military (the army, and in a lighter shade
+  the share of its cities' output over `war_turns`), the army alone, and the turns to the Spell of
+  Mastery ("never" when the wizard cannot reach it). The figures are those of the round's tally, all
+  seeing, for every wizard met.
+- **The original's Spell Research score** (still the third place on the Diplomacy list) counts a
+  spell's place in its realm in the order of our content, not the original's spell table
+  (`Astrologer_Research`); the scores are only a comparison. Only wizards are compared, never the
+  independent players.
 - **The History screen prints the real month** in its corner. ReMoM's reconstruction always prints
   the ninth month name (`months[8]`); we have not checked the original's code, so this may be its
   behaviour copied, or a reconstruction slip.

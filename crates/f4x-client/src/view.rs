@@ -65,6 +65,8 @@ pub enum Screen {
     Cartographer,
     /// "History Of Wizards Power" (F4).
     History,
+    /// "Current Status Of Wizards", reached from History (task 881).
+    Astrologer,
     /// The game has ended: result and score.
     GameOver,
     /// The text console (backquote key).
@@ -1888,6 +1890,7 @@ impl App {
             Screen::Options => self.page_frame(input),
             Screen::Cartographer => self.page_frame(input),
             Screen::History => self.page_frame(input),
+            Screen::Astrologer => self.page_frame(input),
             Screen::Settings => self.page_frame(input),
             Screen::GameSettings => self.page_frame(input),
             Screen::MainMenu => {

@@ -31,7 +31,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 879 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 879 | Medium | AI | Every overland spell and how the AI values it, in a table like the battle spells' (`docs/battle-spell-ai.md`); the spells no preview shows get a value of their own |
-| 881 | Medium | Client | The Astrologer comes back as a subscreen of History: every wizard's military and turns to Mastery *Needs:* 880 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 880 |
 
 ## Descriptions
@@ -109,14 +108,6 @@ strikes (Earthquake, Call the Void), Chaos Rift, Evil Presence, the gates, Spell
 which are a share of the garrison and should be a share of what the city is worth (`city_value.rs`, task 873). Done already: Altar of Battle, as
 a buff on every fighter the main military city makes (4 December 2026). A test keeps the table true, as
 `every_battle_spell_has_a_value_or_waits_for_what_it_needs` does. *Needs:* nothing.
-
-**881. The Astrologer as a subscreen of History.** Asked for by the user, 4 December 2026. The original's
-Astrologer (F5, `Status_Screen`) was replaced by the Diplomat (task 489). It comes back as a subscreen: a button
-on the History screen (`advisor_screen.rs`) switches to it, and it shows what the AI weighs a wizard by (880):
-every wizard's military, with its army and its cities' share, and its turns to Mastery. The original's three
-scores (`wizard/astrology.rs`: power, army by upkeep, research by place in the realm) are not shown there; record
-that in `docs/divergences.md`. Update `docs/screen_list.md` (the F5 row) and `docs/diplomacy.md` (which says the
-Diplomat replaces the Astrologer). Every text a key in `crates/f4x-lang/content/text/en/`. *Needs:* 880.
 
 **882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
 and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of

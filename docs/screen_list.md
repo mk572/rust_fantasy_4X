@@ -89,15 +89,15 @@ and forth between them (Cancel goes back one step).
 
 ## 4. The advisors (`Advisor_Screen`, `AdvsrScr.c`)
 
-A menu of nine entries, each a screen or window. All are **Done** (task 71): the list box `advisor.rs`, History and Cartographer in `advisor_screen.rs`, the Diplomat (replacing the Astrologer) in `diplomacy_list_screen.rs`, the Surveyor in `surveyor.rs`, the Chancellor in `chancellor.rs`, the Grand Vizier question in `advisor.rs`.
+A menu of nine entries, each a screen or window. All are **Done** (task 71): the list box `advisor.rs`, History and Cartographer in `advisor_screen.rs`, the Diplomat (in the Astrologer's place) in `diplomacy_list_screen.rs`, the Astrologer as a subscreen of History in `advisor_screen.rs`, the Surveyor in `surveyor.rs`, the Chancellor in `chancellor.rs`, the Grand Vizier question in `advisor.rs`.
 
 | Key | Name | What it shows |
 |---|---|---|
 | F1 | Surveyor (`Surveyor_Screen`, `Surveyor.c`) | The map with a cursor; for the square under it: the terrain's food, production and gold bonuses, and the maximum population and bonuses a city founded there would get; says why a city cannot be built there (water, lair, tower, magic node, closer than three squares to another city). |
 | F2 | Cartographer (`Cartographer_Screen__WIP`) | The whole world map of one plane, zoomed out; N switches plane, clicking a spot moves the main map there. |
 | F3 | Apprentice (`Apprentice_Screen`, `Spellbook.c`) | The "big book": the library of every spell the wizard knows and, on the first page, the spells being researched. **Done** (`bigbook.rs`, F3): the library then the research pages; the research choice and the learned-spell notice use the same book. |
-| F4 | History (`Powergraph_Screen`) | A graph of each wizard's power over the turns ("History Of Wizards Power"). |
-| F5 | Astrologer (`Status_Screen`) | "Current Status Of Wizards": a comparison of the wizards (including research). **Replaced** (task 489) by the Diplomat, the Diplomacy list, which shows the same three scores as places. |
+| F4 | History (`Powergraph_Screen`) | A graph of each wizard's power over the turns ("History Of Wizards Power"). The "Astrologer" link in its header opens the Astrologer (F5 row). |
+| F5 | Astrologer (`Status_Screen`) | "Current Status Of Wizards": a comparison of the wizards (including research). Its F5 place went to the Diplomat (task 489), the Diplomacy list, which shows the original's three scores as places. **Done** as a subscreen of History (task 881): the "Astrologer" link in the History header opens it, its "History" link goes back; it shows every met wizard's military (army and cities' share), army and turns to the Spell of Mastery, the figures the AI weighs (`docs/divergences.md` section 14). `--shot --astrologer` shows it. |
 | F6 | Chancellor (`Chancellor_Screen__WIP`, `REPORT.c`) | The report scroll: what happened this turn (see section 5). |
 | F7 | Tax Collector (`TaxCollector_Window`) | Tax rate table: gold per population and the unrest each rate causes. The tax rate is chosen here. |
 | F8 | Grand Vizier (`Grand_Vizier_Window`) | Asks whether the Grand Vizier may choose what the cities build (auto-build). **Done:** F8 asks the question in the stone confirmation box over the map (a modal) when switching it on and switches it off at once; the console has `vizier on|off`. |
