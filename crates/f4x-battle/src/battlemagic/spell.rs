@@ -153,9 +153,11 @@ impl Battle {
         };
         let state = unit.defender_state(&self.content.rules, self.field_bonus_for(unit));
         let resistance = effective_resistance(state.resistance, &state.immunities, realm);
-        let needed = resistance + modifier - self.save_penalty;
-        let die = self.content.rules.battle.resistance_die.max(1);
-        (die - needed.clamp(0, die)) as f32 / die as f32
+        crate::resistance::failure_chance(
+            &self.content.rules.battle,
+            resistance,
+            modifier - self.save_penalty,
+        )
     }
 
     /// A resistance check of one unit against a realm: whether it *fails*.

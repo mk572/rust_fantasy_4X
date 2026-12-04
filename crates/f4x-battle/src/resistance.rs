@@ -16,6 +16,13 @@ pub fn resistance_failure(
     (roll - (resistance + modifier)).max(0)
 }
 
+/// The chance that [`resistance_failure`] fails: a roll of the resistance die over `resistance`
+/// and `modifier`.
+pub fn failure_chance(rules: &BattleRules, resistance: i32, modifier: i32) -> f32 {
+    let die = rules.resistance_die.max(1);
+    (die - (resistance + modifier).clamp(0, die)) as f32 / die as f32
+}
+
 /// Whether a dispel of `strength` beats something of `difficulty`: a roll of 1 to `dispel_die` at or
 /// under `dispel_die * strength / (strength + difficulty)`.
 pub fn dispel_roll(

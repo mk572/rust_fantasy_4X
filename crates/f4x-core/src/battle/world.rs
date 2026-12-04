@@ -359,6 +359,50 @@ impl World {
         false
     }
 
+    /// The odds of [`Self::spell_hit_overland_unit`] on a unit (task 886), struck `bolts` times
+    /// in a row until it dies (Chaos Rift strikes five times): over `samples` strikes on copies
+    /// of the unit, drawn from a stream of their own (the game's is not touched), the share that
+    /// kill it, and the mean share of its full hit points lost in the others (counted as none
+    /// where it dies). `None` for something that is not a unit.
+    pub(crate) fn overland_hit_odds(
+        &self,
+        unit: hecs::Entity,
+        strength: i32,
+        traits: &crate::rules::effects::DamageTraits,
+        nature: f4x_def::rules::attack_nature::AttackNature,
+        bolts: u32,
+        samples: u32,
+    ) -> Option<(f32, f32)> {
+        use rand::SeedableRng;
+        let start = self.overland_defender(unit)?;
+        let full = (start.figures_max as i32 * start.hits).max(1) as f32;
+        let mut rng = rand_pcg::Pcg64Mcg::seed_from_u64(0x0DD5 ^ unit.to_bits().get());
+        let (mut deaths, mut wounds) = (0u32, 0.0f32);
+        for _ in 0..samples {
+            let mut state = start.clone();
+            for _ in 0..bolts {
+                let _ = f4x_battle::battlemagic::casting::damage_state_with_spell(
+                    &self.content.rules,
+                    &mut state,
+                    strength,
+                    traits,
+                    nature,
+                    &mut rng,
+                );
+                if state.figures == 0 {
+                    break;
+                }
+            }
+            if state.figures == 0 {
+                deaths += 1;
+            } else {
+                wounds += (start.hit_points() - state.hit_points()).max(0) as f32 / full;
+            }
+        }
+        let n = samples.max(1) as f32;
+        Some((deaths as f32 / n, wounds / n))
+    }
+
     /// An overland unit as a defender: what its numbers are now, with the global enchantments of
     /// its owner, and the wounds it has.
     fn overland_defender(&self, unit: hecs::Entity) -> Option<super::attack::DefenderState> {

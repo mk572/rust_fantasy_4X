@@ -31,7 +31,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 884 to 896 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
-| 886 | Medium | Core | A preview of the losses a strike is expected to cause (units, wounds, buildings, citizens, land) |
 | 887 | Medium | AI | The strikes valued by their expected losses, the caster's own counted against them *Needs:* 884, 886 |
 | 888 | Medium | Core | Previews of a city's economy with one square changed and with the fortress moved |
 | 889 | Medium | AI | The terrain spells and Move Fortress valued by the change of output; Enchant Road and Earth Lore by levers *Needs:* 884, 888 |
@@ -110,8 +109,6 @@ each point of research, so that a spell the wizard can use well comes first. *Ne
 **882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
 and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of
 the reference AI) and retune them so that wars, peace and coalitions happen at sane rates. *Needs:* 880.
-
-**886. A preview of a strike's losses.** `docs/overland-spell-ai.md`, "Strikes". Core gives, for a strike spell and target (a lasting one: for one turn), the expected losses by the numbers the spell uses: each unit's chance to die and its expected damage (the battle's odds for a damage spell), each building's chance to fall, the citizens and the land lost, per player. Ice Storm, Fire Storm, Black Wind, Earthquake, Call the Void, Chaos Rift, Great Unsummoning, Death Wish, Meteor Storm, Great Wasting, Armageddon. Tests: the preview of each against the mean of many casts on the same world.
 
 **887. The strikes valued.** `docs/overland-spell-ai.md`, "Strikes". The AI prices the preview of 886: a unit killed its worth, wounds the share of hit points lost × its worth × `wound_share` (0.25), a building its cost ÷ `resources_per_rating`, citizens and land as output; the caster's own losses in full against the spell, a wizard at war at `harm_weight`, others not at all; a lasting strike one turn's loss × `upkeep_turns` × `output_time_value`; at its best target (the stack near a city becomes a need of 877). *Needs:* 884, 886.
 

@@ -28,7 +28,9 @@ Meteor Storm, Great Wasting, Armageddon. A strike is worth the losses it is expe
 
 1. Core previews the expected losses of a spell on a target (for a lasting spell, of one turn) with the
    numbers the spell uses: each unit's chance to die and its expected damage, each building's chance to fall,
-   the citizens and the land lost.
+   the citizens and the land lost (`World::strike_preview`, `spell/strike.rs`, task 886; `PlayerView` keeps
+   what the player sees). The resistance checks are counted as odds; a damage roll is drawn 64 times on copies
+   of the unit, from a stream of its own. The tests hold each spell's preview against the mean of 400 casts.
 2. The AI prices them: a unit killed its worth; wounds the share of hit points lost × its worth ×
    `wound_share` (0.25, wounds heal); a building its cost ÷ `resources_per_rating`; citizens and land the
    output lost, as above.

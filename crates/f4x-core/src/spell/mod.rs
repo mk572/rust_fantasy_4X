@@ -11,6 +11,7 @@ pub mod hero;
 pub mod instance;
 pub mod special;
 pub mod stacking;
+pub mod strike;
 pub mod target_error;
 pub mod temp_effect;
 pub mod terraform;

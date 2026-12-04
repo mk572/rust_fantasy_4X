@@ -801,6 +801,34 @@ impl<'a> PlayerView<'a> {
             .unwrap_or(false)
     }
 
+    /// What `spell` cast by the player at `target` is expected to cost those it hits
+    /// ([`World::strike_preview`], task 886), of what the player can know: its own units and
+    /// cities, the units of others it sees now, and the cities of others on squares it has
+    /// explored.
+    pub fn strike_preview(
+        &self,
+        spell: SpellId,
+        target: Option<crate::rules::exec::Target>,
+    ) -> crate::spell::strike::StrikePreview {
+        let mut preview = self.world.strike_preview(self.me, spell, target);
+        let units = self.world.units();
+        preview.units.retain(|l| {
+            l.owner == self.me
+                || units.unit_position(l.unit).is_some_and(|at| self.sees(at))
+                    && self.world.economy().unit_visible_to(l.unit, self.me)
+        });
+        let known = |city: hecs::Entity, owner: PlayerId| {
+            owner == self.me
+                || self
+                    .world
+                    .city_position(city)
+                    .is_some_and(|at| self.explored(at))
+        };
+        preview.buildings.retain(|l| known(l.city, l.owner));
+        preview.cities.retain(|l| known(l.city, l.owner));
+        preview
+    }
+
     /// The cities of other players on squares the player has explored.
     pub fn known_cities(&self) -> Vec<(hecs::Entity, PlayerId, Position)> {
         self.world

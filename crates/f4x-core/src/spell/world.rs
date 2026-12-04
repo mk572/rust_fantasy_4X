@@ -259,7 +259,7 @@ impl World {
         (units_lost, buildings_lost, citizens_lost)
     }
 
-    fn buildings_of(&self, city: hecs::Entity) -> Vec<crate::rules::BuildingId> {
+    pub(crate) fn buildings_of(&self, city: hecs::Entity) -> Vec<crate::rules::BuildingId> {
         self.ecs
             .get::<&crate::city::economy::Buildings>(city)
             .map(|b| b.0.clone())

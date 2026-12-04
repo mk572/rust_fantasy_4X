@@ -111,7 +111,7 @@ impl World {
     }
 
     /// The units on the map that the spell may touch, with the realm each is judged by.
-    fn all_units_with_owner(&self) -> Vec<(hecs::Entity, PlayerId)> {
+    pub(crate) fn all_units_with_owner(&self) -> Vec<(hecs::Entity, PlayerId)> {
         let units = self.units();
         self.player_ids()
             .into_iter()
