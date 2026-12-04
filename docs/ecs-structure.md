@@ -149,7 +149,7 @@ A wrong structure is moved and not worked around, and names are singular.
 
 | Entity | Module | Components |
 |---|---|---|
-| **Player** | `player/` | `PlayerId`, `Treasury {gold, mana}`, `Tax`, `Bonus`, `History`, `GrandVizier`, `Offers`, `Defeat`, `Control`, `Neutral` (marker), `WizardLink`, `Serial` |
+| **Player** | `player/` | `PlayerId`, `Treasury {gold, mana}`, `Tax`, `Bonus`, `History`, `GrandVizier`, `Offers`, `Defeat`, `Control`, `Neutral` (marker), `WizardLink`, `PlayerItems` (once it has held an item), `Serial` |
 | **Wizard** | `wizard/` | `Name`, `Portrait`, `Banner`, `CapitalRace`, `Books`, `Retorts`, `Skill`, `PowerSplit`, `Research`, `KnownSpells`, `Candidates`, `Fame`, `Personality`, `Objective`, `Fortress`, `SummonAt`, `Banishment`, `PlayerLink`, `Serial` |
 | **Unit** | `unit/` | `Unit`, `Owner`, `Position`, `Hurt`, `Experience`, `WeaponQuality`, `MovesLeft`, `Standby`, `Serial`, `Bridge` (a ship parked as a bridge, `unit/transport.rs`), and the other components it has today |
 | **Hero** | `hero/` | `Hero` (type number, name, abilities, casting skill, spells), `HeroState`, `Owner`, `Experience`, `Serial`; the unit components while serving, `ItemSlots` among them |
@@ -289,10 +289,12 @@ An item instance is an entity (`item/entity.rs`). Its data is one component, `It
 kind, cost, icon, `ItemBonus`, power ids, charges, optional prefab id, and `made`, the parts of a default name), next to `Serial` and
 `HeldBy`: `Hero(entity, slot)`, `Vault(player, slot)`, `Award(player)`, `Crafting(player)` or
 `Offered(player)`. Moving an item changes `HeldBy`; an item with no holder is despawned.
-A serving hero's body carries `ItemSlots`, the item entities in its three slots, so what a hero
-carries is read off the hero and not found by a scan of the items. It is derived, not saved: the
-item moves (`spawn_item_with`, `hold_item`, `despawn_item`) keep it equal to `HeldBy`, and
-`check::world_problems` compares the two (`item-slot`).
+The holders name their items too: a serving hero's body carries `ItemSlots`, the item entities in
+its three slots, and a player `PlayerItems` (the vault by slot, the award list and the offers oldest
+first, the item being crafted), so what a hero or a wizard holds is read off the holder and not
+found by a scan of the items. Both are derived, not saved: the item moves (`spawn_item_with`,
+`hold_item`, `despawn_item`, and `item::entity::forget` before a despawn outside `World`) keep
+them equal to `HeldBy`, and `check::world_problems` compares the two (`item-slot`, `item-list`).
 The prefabs already made stay a registry on `World` (`prefab_taken`).
 
 - **The vault has no limit** (the original's four slots are the size of the item screen, which shows

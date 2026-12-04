@@ -1,10 +1,12 @@
 //! Items as entities: one entity for each item that exists, with its data ([`Item`]),
 //! a creation number and who holds it ([`HeldBy`]). Moving an item changes its `HeldBy`; an item
 //! that nobody holds is despawned. The holders are a hero's three slots, the fortress vault, the
-//! award list, an item being crafted and an item on offer. A serving hero's body also carries
-//! [`ItemSlots`], the entities in its three slots, so that what a hero carries is read off the
-//! hero; [`World::spawn_item_with`], [`World::hold_item`] and [`World::despawn_item`] keep the
-//! two sides equal (`check::world_problems` compares them).
+//! award list, an item being crafted and an item on offer. The holders also name their items: a
+//! serving hero's body carries [`ItemSlots`], a player [`PlayerItems`], so that what a hero or a
+//! wizard holds is read off the holder and not found by a scan of every item.
+//! [`World::spawn_item_with`], [`World::hold_item`] and [`World::despawn_item`] (and
+//! [`forget`] for the one despawn outside `World`) keep the two sides equal;
+//! `check::world_problems` compares them.
 //!
 //! Tests: in item/armory.rs and hero/world.rs.
 
@@ -36,6 +38,108 @@ pub(crate) fn slots_of(ecs: &hecs::World, unit: Entity) -> ItemSlots {
         .map_or_else(|_| ItemSlots::default(), |s| *s)
 }
 
+/// The items a player holds, each list in the order the game reads it: the vault by slot (no
+/// empty slot at the end), the award list and the offers oldest first, the item being crafted.
+/// Every entry's item has the matching `HeldBy`. Derived, not saved: a load rebuilds it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PlayerItems {
+    pub vault: Vec<Option<Entity>>,
+    pub awards: Vec<Entity>,
+    pub crafting: Option<Entity>,
+    pub offered: Vec<Entity>,
+}
+
+/// The items of a player: none for a player that has no list (it never held one).
+fn player_items_of(ecs: &hecs::World, player: PlayerId) -> Option<hecs::Ref<'_, PlayerItems>> {
+    let e = crate::player::find_entity(ecs, player)?;
+    ecs.get::<&PlayerItems>(e).ok()
+}
+
+/// Oldest first: the order of the award list and the offers.
+fn age(ecs: &hecs::World, item: Entity) -> (Option<Serial>, u32) {
+    (ecs.get::<&Serial>(item).map(|s| *s).ok(), item.id())
+}
+
+/// The holder `by` names `item` among its items.
+fn note(ecs: &mut hecs::World, item: Entity, by: HeldBy) {
+    if let HeldBy::Hero(hero, slot) = by {
+        let mut slots = slots_of(ecs, hero);
+        if let Some(s) = slots.0.get_mut(slot as usize) {
+            *s = Some(item);
+            crate::world::put_in(ecs, hero, slots);
+        }
+        return;
+    }
+    let Some(player) = by.player().and_then(|p| crate::player::find_entity(ecs, p)) else {
+        return;
+    };
+    let mut list = ecs
+        .get::<&PlayerItems>(player)
+        .map_or_else(|_| PlayerItems::default(), |l| (*l).clone());
+    let by_age = |list: &mut Vec<Entity>| {
+        let at = list.partition_point(|&e| age(ecs, e) < age(ecs, item));
+        list.insert(at, item);
+    };
+    match by {
+        HeldBy::Vault(_, slot) => {
+            let slot = slot as usize;
+            if list.vault.len() <= slot {
+                list.vault.resize(slot + 1, None);
+            }
+            list.vault[slot] = Some(item);
+        }
+        HeldBy::Award(_) => by_age(&mut list.awards),
+        HeldBy::Crafting(_) => list.crafting = Some(item),
+        HeldBy::Offered(_) => by_age(&mut list.offered),
+        HeldBy::Hero(..) => {}
+    }
+    crate::world::put_in(ecs, player, list);
+}
+
+/// The holder of `item` lets go of it (its place may hold another item already, in the middle
+/// of a swap). Call it before an item leaves its holder or the game.
+pub(crate) fn forget(ecs: &mut hecs::World, item: Entity) {
+    let Ok(by) = ecs.get::<&HeldBy>(item).map(|h| *h) else {
+        return;
+    };
+    if let HeldBy::Hero(hero, slot) = by {
+        if let Ok(mut slots) = ecs.get::<&mut ItemSlots>(hero) {
+            if let Some(s) = slots.0.get_mut(slot as usize).filter(|s| **s == Some(item)) {
+                *s = None;
+            }
+        }
+        return;
+    }
+    let Some(player) = by.player().and_then(|p| crate::player::find_entity(ecs, p)) else {
+        return;
+    };
+    let Ok(mut list) = ecs.get::<&mut PlayerItems>(player) else {
+        return;
+    };
+    match by {
+        HeldBy::Vault(_, slot) => {
+            if let Some(s) = list
+                .vault
+                .get_mut(slot as usize)
+                .filter(|s| **s == Some(item))
+            {
+                *s = None;
+            }
+            while list.vault.last() == Some(&None) {
+                list.vault.pop();
+            }
+        }
+        HeldBy::Award(_) => list.awards.retain(|&e| e != item),
+        HeldBy::Crafting(_) => {
+            if list.crafting == Some(item) {
+                list.crafting = None;
+            }
+        }
+        HeldBy::Offered(_) => list.offered.retain(|&e| e != item),
+        HeldBy::Hero(..) => {}
+    }
+}
+
 /// Who holds an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeldBy {
@@ -63,10 +167,9 @@ impl HeldBy {
 
 /// The item a player's crafting spell is making, with its entity.
 pub(crate) fn crafting_of(ecs: &hecs::World, player: PlayerId) -> Option<(Entity, Item)> {
-    ecs.query::<(&Item, &HeldBy)>()
-        .iter()
-        .find(|(_, (_, h))| **h == HeldBy::Crafting(player))
-        .map(|(e, (i, _))| (e, i.clone()))
+    let e = player_items_of(ecs, player)?.crafting?;
+    let item = (*ecs.get::<&Item>(e).ok()?).clone();
+    Some((e, item))
 }
 
 impl<'a> ItemView<'a> {
@@ -108,18 +211,45 @@ impl<'a> ItemView<'a> {
         self.slots(unit).0.get(slot).copied().flatten()
     }
 
+    /// The items a player holds (empty for a player that never held one).
+    pub fn player_items(&self, player: PlayerId) -> PlayerItems {
+        player_items_of(self.ecs, player).map_or_else(PlayerItems::default, |l| (*l).clone())
+    }
+
     /// The item in a slot of the player's vault.
     pub fn vault_item_entity(&self, player: PlayerId, slot: usize) -> Option<Entity> {
-        self.held(|h| h == HeldBy::Vault(player, slot as u16))
-            .first()
-            .map(|(e, _)| *e)
+        player_items_of(self.ecs, player)?
+            .vault
+            .get(slot)
+            .copied()
+            .flatten()
     }
 
     /// The items waiting on the player's award list, oldest first.
     pub fn award_entities(&self, player: PlayerId) -> Vec<Entity> {
-        self.held(|h| h == HeldBy::Award(player))
-            .into_iter()
-            .map(|(e, _)| e)
+        player_items_of(self.ecs, player).map_or_else(Vec::new, |l| l.awards.clone())
+    }
+
+    /// The items offered to the player, oldest first.
+    pub fn offered_entities(&self, player: PlayerId) -> Vec<Entity> {
+        player_items_of(self.ecs, player).map_or_else(Vec::new, |l| l.offered.clone())
+    }
+
+    /// The items in the player's vault and on its award list, oldest first (what it can trade).
+    pub fn armory_items(&self, player: PlayerId) -> Vec<(Entity, Item)> {
+        let Some(list) = player_items_of(self.ecs, player) else {
+            return Vec::new();
+        };
+        let mut all: Vec<Entity> = list
+            .vault
+            .iter()
+            .flatten()
+            .chain(&list.awards)
+            .copied()
+            .collect();
+        all.sort_by_key(|&e| age(self.ecs, e));
+        all.into_iter()
+            .filter_map(|e| Some((e, self.item(e)?)))
             .collect()
     }
 
@@ -134,24 +264,17 @@ impl<'a> ItemView<'a> {
 
     /// The vault and the award list of a player, as one value.
     pub fn armory(&self, player: PlayerId) -> Armory {
-        let mut armory = Armory::default();
-        for (_, (item, by)) in self.ecs.query::<(&Item, &HeldBy)>().iter() {
-            if let HeldBy::Vault(p, slot) = by {
-                if *p == player {
-                    let slot = *slot as usize;
-                    if armory.vault.len() <= slot {
-                        armory.vault.resize(slot + 1, None);
-                    }
-                    armory.vault[slot] = Some(item.clone());
-                }
-            }
+        let Some(list) = player_items_of(self.ecs, player) else {
+            return Armory::default();
+        };
+        Armory {
+            vault: list
+                .vault
+                .iter()
+                .map(|e| e.and_then(|e| self.item(e)))
+                .collect(),
+            awards: list.awards.iter().filter_map(|&e| self.item(e)).collect(),
         }
-        armory.awards = self
-            .held(|h| h == HeldBy::Award(player))
-            .into_iter()
-            .map(|(_, i)| i)
-            .collect();
-        armory
     }
 
     /// How many items `by` selects.
@@ -174,32 +297,8 @@ impl World {
     /// [`World::spawn_item`] with a creation number already taken (a load).
     pub(crate) fn spawn_item_with(&mut self, serial: Serial, item: Item, by: HeldBy) -> Entity {
         let e = self.ecs.spawn((item, by, serial));
-        self.fill_slot(e, by);
+        note(&mut self.ecs, e, by);
         e
-    }
-
-    /// A hero's slot gets the item when `by` is one.
-    fn fill_slot(&mut self, item: Entity, by: HeldBy) {
-        if let HeldBy::Hero(hero, slot) = by {
-            let mut slots = slots_of(&self.ecs, hero);
-            if let Some(s) = slots.0.get_mut(slot as usize) {
-                *s = Some(item);
-                self.put(hero, slots);
-            }
-        }
-    }
-
-    /// A hero's slot that holds the item lets go of it (another item may be in it already, in
-    /// the middle of a swap).
-    fn empty_slot(&mut self, item: Entity) {
-        let by = self.ecs.get::<&HeldBy>(item).map(|h| *h);
-        if let Ok(HeldBy::Hero(hero, slot)) = by {
-            if let Ok(mut slots) = self.ecs.get::<&mut ItemSlots>(hero) {
-                if let Some(s) = slots.0.get_mut(slot as usize).filter(|s| **s == Some(item)) {
-                    *s = None;
-                }
-            }
-        }
     }
 
     /// Hand an item to another holder.
@@ -213,14 +312,14 @@ impl World {
             let serial = self.take_serial();
             self.put(item, serial);
         }
-        self.empty_slot(item);
+        forget(&mut self.ecs, item);
         self.put(item, by);
-        self.fill_slot(item, by);
+        note(&mut self.ecs, item, by);
     }
 
     /// The item is gone from the game.
     pub(crate) fn despawn_item(&mut self, item: Entity) {
-        self.empty_slot(item);
+        forget(&mut self.ecs, item);
         let _ = self.ecs.despawn(item);
     }
 

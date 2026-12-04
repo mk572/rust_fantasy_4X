@@ -311,11 +311,11 @@ impl World {
     /// The item entity of an offer to `player` (offers carry the item's description; the entity
     /// is held as `Offered`).
     fn offered_item(&self, player: PlayerId, item: &Item) -> Option<hecs::Entity> {
-        self.items()
-            .held(|h| h == crate::item::entity::HeldBy::Offered(player))
+        let items = self.items();
+        items
+            .offered_entities(player)
             .into_iter()
-            .find(|(_, i)| i == item)
-            .map(|(e, _)| e)
+            .find(|&e| items.item(e).as_ref() == Some(item))
     }
 
     /// One wizard's offers this turn: item, mercenaries, hero.

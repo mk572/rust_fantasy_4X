@@ -96,16 +96,57 @@ pub fn world_problems(w: &World) -> Vec<String> {
         }
     }
 
-    // Hero items: an item held in a hero's slot is in that slot of the hero's `ItemSlots`, and
-    // every slot names an item held there.
+    // Held items: an item held by a hero's slot or a player is named by the holder's
+    // `ItemSlots` or `PlayerItems`, and every name there is an item held so.
     {
-        use crate::item::entity::{slots_of, HeldBy, ItemSlots};
+        use crate::item::entity::{slots_of, HeldBy, ItemSlots, PlayerItems};
+        let items = w.items();
         for (item, by) in w.ecs.query::<&HeldBy>().iter() {
+            if let Some(p) = by.player() {
+                let list = items.player_items(p);
+                let named = match *by {
+                    HeldBy::Vault(_, slot) => list.vault.get(slot as usize) == Some(&Some(item)),
+                    HeldBy::Award(_) => list.awards.contains(&item),
+                    HeldBy::Crafting(_) => list.crafting == Some(item),
+                    HeldBy::Offered(_) => list.offered.contains(&item),
+                    HeldBy::Hero(..) => true,
+                };
+                if !named {
+                    say(
+                        "item-list",
+                        format!("{item:?} held by {by:?} is not in its list"),
+                    );
+                }
+            }
             if let HeldBy::Hero(hero, slot) = *by {
                 if slots_of(&w.ecs, hero).0.get(slot as usize) != Some(&Some(item)) {
                     say(
                         "item-slot",
                         format!("{item:?} is held in slot {slot} of {hero:?}, which has it not"),
+                    );
+                }
+            }
+        }
+        for (player, list) in w
+            .ecs
+            .query::<(&PlayerItems, &crate::player::PlayerId)>()
+            .iter()
+            .map(|(_, (l, p))| (*p, l.clone()))
+            .collect::<Vec<_>>()
+        {
+            let named = list
+                .vault
+                .iter()
+                .enumerate()
+                .filter_map(|(slot, e)| Some(((*e)?, HeldBy::Vault(player, slot as u16))))
+                .chain(list.awards.iter().map(|&e| (e, HeldBy::Award(player))))
+                .chain(list.crafting.map(|e| (e, HeldBy::Crafting(player))))
+                .chain(list.offered.iter().map(|&e| (e, HeldBy::Offered(player))));
+            for (item, by) in named {
+                if items.held_by(item) != Some(by) {
+                    say(
+                        "item-list",
+                        format!("{player:?} names {item:?} as {by:?}, held elsewhere"),
                     );
                 }
             }
@@ -290,6 +331,18 @@ mod tests {
         let u = some_unit(&w);
         w.put(u, ItemSlots([Some(in_vault), None, None]));
         only(&w, "item-slot");
+    }
+
+    #[test]
+    fn a_vault_item_missing_from_its_players_list_is_found() {
+        use crate::item::entity::PlayerItems;
+        let mut w = world();
+        let p = w.wizards()[0];
+        let def = &w.content().rules.items.defs()[0];
+        w.give_item(p, crate::item::Item::from_def(def));
+        let player = w.player_entity(p).expect("the player");
+        w.put(player, PlayerItems::default());
+        only(&w, "item-list");
     }
 
     #[test]

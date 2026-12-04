@@ -111,11 +111,7 @@ fn holdings(world: &World, owner: PlayerId, to: PlayerId) -> Vec<Goods> {
     }
     let mut serials: Vec<_> = world
         .items()
-        .held(|h| {
-            matches!(h,
-            f4x_core::item::entity::HeldBy::Vault(p, _)
-            | f4x_core::item::entity::HeldBy::Award(p) if p == owner)
-        })
+        .armory_items(owner)
         .into_iter()
         .map(|(e, _)| world.units().serial_of(e))
         .collect();
@@ -476,11 +472,7 @@ fn sell(world: &World, minds: &Diplomats, me: PlayerId, other: PlayerId) -> Opti
     let armory = world.items().armory(me);
     let serials = world
         .items()
-        .held(|h| {
-            matches!(h,
-            f4x_core::item::entity::HeldBy::Vault(p, _)
-            | f4x_core::item::entity::HeldBy::Award(p) if p == me)
-        })
+        .armory_items(me)
         .into_iter()
         .map(|(e, _)| world.units().serial_of(e));
     if armory.items().next().is_some() {

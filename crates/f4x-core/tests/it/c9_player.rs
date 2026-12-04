@@ -443,3 +443,25 @@ fn without_heroes_nobody_is_offered_a_hero_or_an_item() {
         }
     }
 }
+
+#[test]
+fn an_item_offered_is_held_until_it_is_turned_down_and_then_is_gone() {
+    use f4x_core::item::entity::HeldBy;
+    use f4x_core::player::offer::OfferKind;
+    let (_, mut w) = worlds().remove(0);
+    let p = wizards(&w)[0];
+    // Gold to spare: an item the wizard cannot pay for is not offered.
+    w.treasury_mut(p).expect("a treasury").gold += 50_000;
+    let round = w.round;
+    w.cheat_offer(p, OfferKind::Item, round)
+        .expect("an item is offered");
+    let offered = |w: &World| w.items().count_held(|h| h == HeldBy::Offered(p));
+    assert_eq!(offered(&w), 1);
+    assert_eq!(w.items().offered_entities(p).len(), 1);
+    assert_eq!(f4x_core::check::world_problems(&w), Vec::<String>::new());
+    let at = w.offers(p).len() - 1;
+    w.reject_offer(p, at).expect("turned down");
+    assert_eq!(offered(&w), 0, "the item turned down is still held");
+    assert!(w.items().offered_entities(p).is_empty());
+    assert_eq!(f4x_core::check::world_problems(&w), Vec::<String>::new());
+}

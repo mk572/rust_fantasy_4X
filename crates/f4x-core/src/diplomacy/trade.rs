@@ -126,7 +126,7 @@ impl Goods {
 /// The item with this creation number in the vault or on the award list of `owner`.
 pub fn armory_item(view: &World, owner: PlayerId, serial: Serial) -> Option<(hecs::Entity, Item)> {
     view.items()
-        .held(|h| matches!(h, HeldBy::Vault(p, _) | HeldBy::Award(p) if p == owner))
+        .armory_items(owner)
         .into_iter()
         .find(|(e, _)| view.units().serial_of(*e) == serial)
 }

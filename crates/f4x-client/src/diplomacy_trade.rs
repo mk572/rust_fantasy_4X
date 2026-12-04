@@ -204,11 +204,7 @@ impl App {
                 }
             }
             Cat::Item => {
-                for (entity, item) in self.game.items().held(|h| {
-                    matches!(h,
-                        f4x_core::item::entity::HeldBy::Vault(p, _)
-                        | f4x_core::item::entity::HeldBy::Award(p) if p == owner)
-                }) {
+                for (entity, item) in self.game.items().armory_items(owner) {
                     put(
                         Goods::item(self.game.units().serial_of(entity)),
                         self.names.item_name(&item, &self.texts),

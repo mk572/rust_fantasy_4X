@@ -869,6 +869,7 @@ impl<'a> WizardMut<'a> {
         }
         if let Some(player) = crate::wizard::entity::player_id_of(self.ecs, self.entity) {
             if let Some((item, _)) = crate::item::entity::crafting_of(self.ecs, player) {
+                crate::item::entity::forget(self.ecs, item);
                 let _ = self.ecs.despawn(item);
             }
         }
