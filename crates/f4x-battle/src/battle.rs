@@ -34,7 +34,6 @@ use crate::attack::{self, Damage, Fighter};
 use crate::battlemagic::field::Field;
 use crate::battlemagic::vortex;
 use crate::map::{distance, in_city_area, BattleMap, Pos};
-use crate::power;
 use crate::rng::GameRng;
 
 pub use crate::battlemagic::caster::{BattleCaster, SpellAim};
@@ -1324,9 +1323,9 @@ impl Battle {
     }
 }
 
-/// What an attack value, a defence value and hit points are worth together: the kernel of
-/// [`power::unit_power`], for a unit in a fight (the hit points it has left now) where no unit
-/// definition is at hand. Everything outside a fight uses `power::unit_power`.
+/// What an attack value, a defence value and hit points are worth together, for the battle AI's
+/// worth of a unit in a fight. A stat formula that knows nothing of abilities: it goes with task 871,
+/// which weighs units by their measured rating.
 pub fn strength(attack: i32, defense: i32, hit_points: i32) -> f32 {
-    power::kernel(attack as f32, defense as f32, hit_points as f32)
+    (attack.max(0) as f32 * 1.5 + defense.max(0) as f32 + 1.0) * hit_points.max(0) as f32
 }

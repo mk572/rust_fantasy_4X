@@ -611,22 +611,22 @@ mod tests {
     #[test]
     fn a_weak_party_leaves_a_site_whose_guards_it_knows_to_be_too_strong() -> TestResult {
         // The guards are as many great drakes as it takes for them to be worth three times the
-        // party in the measure of the rules (`battle::power`): the test is about the decision to
+        // party in the measure of the rules (`Rules::unit_worth`): the test is about the decision to
         // leave a site that is too strong by that measure, not about which unit is stronger.
         const PARTY: usize = 4;
         let content = game(COAST_CITY, 8 /* high_men */);
         let rules = &content.content().rules;
-        let one_paladin = f4x_battle::power::def_power(
+        let one_paladin = rules.unit_worth(
             rules.units.get(f4x_def::rules::UnitId::new(
                 113, /* high_men_paladins */
             )),
-            rules,
+            0,
         );
-        let one_drake = f4x_battle::power::def_power(
+        let one_drake = rules.unit_worth(
             rules
                 .units
                 .get(f4x_def::rules::UnitId::new(164 /* great_drake */)),
-            rules,
+            0,
         );
         let guards = (3.0 * PARTY as f32 * one_paladin / one_drake)
             .ceil()

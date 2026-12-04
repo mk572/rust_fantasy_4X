@@ -19,7 +19,6 @@ pub(crate) use f4x_battle::battle::*;
 pub(crate) use f4x_battle::battle::{content_ref, load};
 pub(crate) use f4x_battle::battlemagic::field;
 pub(crate) use f4x_battle::map;
-pub(crate) use f4x_battle::power;
 pub(crate) use f4x_battle::{
     BattleUnit, Fate, HeroSheet, ItemCharge, Lasting, Sheet, Side, Status, UnitCasting, WizardSheet,
 };

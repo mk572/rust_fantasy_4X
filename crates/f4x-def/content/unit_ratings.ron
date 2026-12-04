@@ -16,9 +16,15 @@
 //   units.ron  0631f6354c56ba3cdc4e44d4d41e887803aa0a1ea5ade28436a2e181adea8081
 (
     hero_factor: 1.0,
-    // What one spearman is in the numbers the AI's thresholds were tuned to: the median of the old formula
-    // (`battle::power`) over the worth at level 1 of the units that are not heroes.
+    // What one spearman is in the numbers the AI's thresholds were tuned to (task 872 rewrites them in
+    // spearmen and drops this).
     power_scale: 105,
+    // Placeholders until measured: what each item a hero carries (task 724), each lasting spell of the
+    // unit's own side and each curse of another side (task 870) add to or take from a unit's worth, as
+    // shares of its rating.
+    item_share: 0.15,
+    spell_share: 0.10,
+    curse_share: 0.10,
     units: [
         (num: 0, id: "dwarf", levels: [2.78, 4.70, 8.29, 12.7, 16.4, 28.9, 35.0, 47.5, 66.8]),
         (num: 1, id: "barbarian", levels: [2.63, 4.60, 8.84, 13.8, 18.1, 32.5, 38.7, 50.7, 69.1]),

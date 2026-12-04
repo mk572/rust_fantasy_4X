@@ -1319,7 +1319,7 @@ fn a_lair_looks_as_strong_as_its_guards_times_one_of_the_listed_percentages() {
         let strength: f32 = lair
             .guards
             .iter()
-            .map(|&(u, n)| f4x_battle::power::def_power(rules.units.get(u), rules) * n as f32)
+            .map(|&(u, n)| rules.unit_worth(rules.units.get(u), 0) * n as f32)
             .sum();
         let looks = lair.apparent.expect("a placed lair was judged");
         let listed: Vec<u32> = rules

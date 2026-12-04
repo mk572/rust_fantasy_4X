@@ -55,17 +55,15 @@ pub struct Report {
     /// Per unit number: fights and wins.
     pub by_unit: BTreeMap<u16, (u32, u32)>,
     /// What each group battle of `teams` came to, for the table of how well the sum of the unit
-    /// ratings (and, beside it, the old formula) tells the winner (task 721).
+    /// ratings tells the winner (task 721).
     pub groups: Vec<GroupFight>,
 }
 
-/// One battle of two groups: what each side is worth by the unit combat ratings and by the old
-/// formula (`battle::power`), and who won.
+/// One battle of two groups: what each side is worth by the unit combat ratings, and who won.
 #[derive(Debug, Clone, Copy)]
 pub struct GroupFight {
     /// Attacker's and defender's worth by the ratings (`None` when a unit has no row).
     pub rating: Option<(f32, f32)>,
-    pub formula: (f32, f32),
     pub winner: Option<Side>,
 }
 
@@ -480,7 +478,7 @@ pub fn teams(
 }
 
 /// The worth of a group of recruits by the ratings (the strongest `max_battle_side` of them
-/// added, as the game's forecast does) and by the old formula.
+/// added, as the game's forecast does).
 fn group_fight(
     content: &Content,
     ours: &[u16],
@@ -489,33 +487,25 @@ fn group_fight(
 ) -> GroupFight {
     let rules = &content.rules;
     let max = f4x_def::settings::MAX_STACK;
-    let worth = |list: &[u16], rated: bool| -> Option<f32> {
+    let worth = |list: &[u16]| -> Option<f32> {
         let mut v: Vec<f32> = list
             .iter()
             .map(|&n| {
                 let d = rules.units.iter().find(|(_, u)| u.num == n)?.1;
-                if rated {
-                    rules.combat_rating(d, 0)
-                } else {
-                    Some(f4x_battle::power::def_formula(d))
-                }
+                rules.combat_rating(d, 0)
             })
             .collect::<Option<Vec<f32>>>()?;
         v.sort_by(|a, b| b.total_cmp(a));
         Some(v.iter().take(max).sum())
     };
     GroupFight {
-        rating: worth(ours, true).zip(worth(theirs, true)),
-        formula: (
-            worth(ours, false).unwrap_or(0.0),
-            worth(theirs, false).unwrap_or(0.0),
-        ),
+        rating: worth(ours).zip(worth(theirs)),
         winner,
     }
 }
 
-/// The share of group battles the side with the larger sum wins, by the ratings and by the old
-/// formula, and by how much larger the sum is (task 721).
+/// The share of group battles the side with the larger sum of ratings wins, and by how much larger
+/// the sum is (task 721).
 fn print_groups(r: &Report) {
     if r.groups.is_empty() {
         return;
@@ -543,7 +533,6 @@ fn print_groups(r: &Report) {
         t
     };
     let by_rating = |g: &GroupFight| g.rating;
-    let by_formula = |g: &GroupFight| Some(g.formula);
     let line = |name: &str, t: [u32; 3]| {
         let n = t.iter().sum::<u32>().max(1);
         println!(
@@ -554,9 +543,8 @@ fn print_groups(r: &Report) {
             100.0 * f64::from(t[2]) / f64::from(n),
         );
     };
-    println!("group battles: the side with the larger sum of ratings, and of the old formula:");
+    println!("group battles: the side with the larger sum of ratings:");
     line("ratings", tally(&by_rating, 0.0, f32::INFINITY));
-    line("formula", tally(&by_formula, 0.0, f32::INFINITY));
     println!("by how much larger the sum of the ratings is (larger over smaller):");
     let edges = [1.0, 1.2, 1.5, 2.0, 3.0, 5.0, f32::INFINITY];
     for pair in edges.windows(2) {
@@ -656,10 +644,6 @@ mod tests {
             .groups
             .iter()
             .any(|g| g.rating.is_some_and(|(a, d)| a > 0.0 && d > 0.0)));
-        assert!(r
-            .groups
-            .iter()
-            .all(|g| g.formula.0 > 0.0 && g.formula.1 > 0.0));
     }
 
     #[test]

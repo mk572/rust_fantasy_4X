@@ -21,7 +21,7 @@ lint commands are in `CLAUDE.md`; the design of the tests of single crates is in
   modules that only turn a name into a number. Look the number up in the content file.
 - A unit always has a real player as owner (`ecs-structure.md` 3.3).
 - `scripts/shadow_tests.py` lists the tests that assert a number and read the content.
-- Whether the measure of a unit's strength (`battle::power`) matches the battles is the job of the
+- Whether the measure of a unit's strength (the ratings of `unit_ratings.ron`) matches the battles is the job of the
   duel harness (`duel.md`), not of a test.
 
 ## Content hashes

@@ -7,8 +7,7 @@ through the `AimWorld` and `CastWorld` traits). Around it: the dice and the atta
 `resistance`, `special`, `weapon`), the unit's numbers (`unit`, `unit/stats`, `field_bonus`, `lasting`), the
 field (`map`, `map/layout`: the original's generator, the walls, the ships, the deployment), the battle magic
 (`battlemagic`: aims, fields, vortices, unit casts, the demon), the end of a fight (`check_winner`, `spoils`,
-`undead`), the save checks (`load`), the list of legal commands (`legal_command`) and the measure of a unit's
-strength (`power`). It reads `f4x-def` and nothing else; `f4x-core` builds battles from the world and writes them
+`undead`), the save checks (`load`), the list of legal commands (`legal_command`). It reads `f4x-def` and nothing else; `f4x-core` builds battles from the world and writes them
 back (`docs/design.md` section 2).
 
 This document says what the crate's tests must guard, from the ways a battle can go wrong. It is written from the
@@ -51,7 +50,7 @@ times, such a battle still ends and still looks right. So the tests guard four t
   folder and changes one row through its type, as `f4x-newgame` does.
 - **What belongs elsewhere.** Building a battle from the world, the write-back (wounds, deaths, items, conquest),
   the wizard's mana and the save that ties a battle to the world's entities: core (class 9, battle). Win rates and
-  whether `power` ranks units well: the duel harness (`docs/duel.md`), never a test. The battle screen: the client.
+  whether the ratings rank units well: the duel harness (`docs/duel.md`), never a test. The battle screen: the client.
 
 ## The battle matrix
 
@@ -167,7 +166,7 @@ Guard:
 ### 6. The same inputs give another battle, or a saved one goes on differently
 
 The battle has its own `GameRng` (seed and count of draws). The ways it fails: a hash-ordered container walked in a
-decision (`reachable` returns a `HashMap`), a float in a decision (`power`, `strength`, `failure_chance` are
+decision (`reachable` returns a `HashMap`), a float in a decision (`strength`, `failure_chance` are
 `f32`: for display and the AI only, never for the outcome), a draw taken in one branch and not another, a field
 the save forgets (`#[serde(skip)]` content, `#[serde(default)]` settings that load as the default instead of the
 battle's value), the content not bound again after a load.
@@ -213,7 +212,7 @@ Guard, as properties with the numbers read from `battle.ron`:
 ### 8. The code and the content disagree
 
 The crate names rows of the content by number: `SpellId::new(104)` (doom bolt), `96`, `125`, `5`, `94`, `165`,
-`46`, `UnitId::new(169)` (demon), the ability numbers of `power::ABILITY_BONUS`, the help topics of the battle
+`46`, `UnitId::new(169)` (demon), the help topics of the battle
 info lines (`info.rs`), the text keys of `BattleError`, `SpellError` and the info lines, and the eight outcomes of
 `ChaosCalled`.
 
@@ -291,7 +290,7 @@ and 10 for every unit and spell; a test here is for an order or an interaction t
 - Restate the implementation: a checker that recomputes `process_attack` the same way proves nothing. Where the
   only statement of the expected value is the code, a property of the result stays (conservation, monotonicity,
   thresholds at chosen rolls) and the example goes.
-- Test `power` or the battle AI's choices against expected numbers (`docs/testing.md`, memory "no tests on unit
+- Test a unit's rating or the battle AI's choices against expected numbers (`docs/testing.md`, memory "no tests on unit
   ratings").
 - Assert the wording of a message: a refusal is matched by its variant and its key.
 

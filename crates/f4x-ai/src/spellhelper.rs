@@ -25,10 +25,10 @@ fn summoned_strength(view: &PlayerView, def: &SpellDef) -> f32 {
             _ => None,
         })
         .map(|(unit, count)| {
-            f4x_battle::power::def_power(
-                view.content().rules.units.get(unit),
-                &view.content().rules,
-            ) * f32::from(count)
+            view.content()
+                .rules
+                .unit_worth(view.content().rules.units.get(unit), 0)
+                * f32::from(count)
         })
         .sum()
 }

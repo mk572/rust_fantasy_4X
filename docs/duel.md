@@ -22,7 +22,7 @@ target/release/f4x-tools duel spells [--unit N] [--level 1-6 | --balance] [--spe
 - `teams`: `--battles` (default 6000) random groups of 1 to `--max-team` (default 4) units against
   each other, drawn from the set with a small generator seeded by `--seed`.
   Heroes are left out (a plain battle gives them no rolled abilities). The report ends with the share of
-  battles the side with the larger sum of unit ratings wins, beside the old formula's, and by how much
+  battles the side with the larger sum of unit ratings wins, and by how much
   larger the sum is (task 721; `docs/combat-rating.md`).
 - The set: `--units` (content numbers, comma separated), `--all`, or by default the units that have
   an ability with an `attack` or a `defence` rule in `abilities.ron` (read from the data, no ability
@@ -157,7 +157,7 @@ casts. A different seed set gives different rolls, so the table is one sample of
 
 Units with no attack, and those that cannot enter a plain battle, are left out and listed. About
 16,000 pairs a level take a few minutes on four threads: run it through `scripts/cool_run.sh`.
-Reading it for the unit strength measure (`battle::power`): compare `worth` with `unit_power`; a
+It is where the unit strength measure comes from (`unit_ratings.ron`, `--ratings`); a
 wipeout or a stalemate bounds the ratio, it does not measure it.
 
 ## Spell effects (`duel spells`, task 705)
@@ -196,7 +196,7 @@ What it showed (20 November 2026, reference units 47 and 101, the soak-out analy
   `a_small_set_plays_through_without_a_violation`.
 - **Groups of one kind against groups of another** (task 655): `make_battle` already takes lists; add
   a mode that takes two unit numbers and a count for each (the counts from the measure,
-  `battle::power::unit_power` in `f4x-core`, so that the two sides are worth the same) and reports the
+  `UnitView::unit_power` in `f4x-core`, so that the two sides are worth the same) and reports the
   win rate of each side.
 - **The measure against the engine**: the CSV is the engine's ordering of the units; compare it with
   the order of `unit_power` (and the AI's `worth`, `f4x-ai/src/battle/order.rs`) to find where the

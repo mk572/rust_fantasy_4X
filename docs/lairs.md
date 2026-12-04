@@ -33,7 +33,7 @@ Differences from the original (gap tasks in TASKS.md):
 Not in the original. Whenever a site gets a new set of guards (a new world, a lair added later,
 monsters that settle in it or hold a ruined city), it is also given what the guards **look** to be
 worth (`feature::lair::apparent_strength`, kept as `Lair::apparent` and in saves): their strength
-(`f4x_battle::power::def_power`) times one of the percentages of `apparent_percent` in `lairs.ron`,
+(`Rules::unit_worth`, the measured rating) times one of the percentages of `apparent_percent` in `lairs.ron`,
 each as likely. The percentage follows from the square and the guards, so it draws from no stream
 of the game; a save from before the number was kept gets it when loaded. Guards that die in a
 failed assault do not change it. The computer player judges a site it has explored by it until it

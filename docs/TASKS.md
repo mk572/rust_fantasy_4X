@@ -79,8 +79,11 @@ abilities interact and goes from the code everywhere, completely; the measured r
   higher level);
 - `def_power` (lairs, the city builder, raids, assaults, summons) reads the rating;
 - the ladder tool (`f4x-tools/src/ladder.rs`) drops its formula columns; `power_scale` stays as it is (task 872).
-`battle::strength` is task 871. Measure the change with an AI comparison (`scripts/ai_battle.py`, `docs/testing.md`
-"Soaks and AI comparisons") and refresh the pinned digests on purpose.
+`battle::strength` is task 871. *Done* (4 December 2026): all of the above; the placeholders are 0.15, 0.10 and
+0.10; a spell that only grants abilities the unit has adds nothing (Regeneration on a troll); the pinned digests
+and fixtures moved only by the content fingerprint. *Left:* measure the change with an AI comparison
+(`scripts/ai_battle.py`, `docs/testing.md` "Soaks and AI comparisons") against a reference forked by hand from the
+commit before it (`python3 scripts/fork_ai.py --from REF --replace`; the reference is marked stale).
 
 **869. Ratings for the ships.** Asked for by the user, 4 December 2026. The trireme, the galley, the warship and the
 floating island have no row in `unit_ratings.ron`; since task 868 they are worth nothing in a fight. Measure them at

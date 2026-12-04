@@ -454,7 +454,7 @@ fn raw_profiles(d: &crate::rules::UnitDef, rules: &crate::rules::Rules) -> [f32;
     // What the unit adds to a battle is one number, whichever side begins it. An army unit is
     // also worth what it takes to get it to the fight: offence is that strength with the speed it
     // brings, defence is the strength alone (a garrison does not walk).
-    let power = crate::battle::power::def_power(d, rules);
+    let power = rules.unit_worth(d, 0);
     let offense = power * (1.0 + 0.15 * (mobility - 1.0).max(0.0));
     let defense = power;
     let sailing = matches!(d.movement, MovementType::Sailing);
@@ -469,7 +469,7 @@ fn raw_profiles(d: &crate::rules::UnitDef, rules: &crate::rules::Rules) -> [f32;
     [offense, defense, exploration]
 }
 
-/// What a soldier is worth for its price: its strength (`battle::power::def_power`) over the square
+/// What a soldier is worth for its price: its strength (`Rules::unit_worth`) over the square
 /// root of its cost over its life (a tenth power for an elite army, so the dear units win). An army
 /// unit (`walks`) is also worth what it takes to get it to the fight: a bonus for speed; a garrison
 /// does not walk and never weighs it. The one ranking of soldiers, for the city's own choice
@@ -480,7 +480,7 @@ pub fn soldier_value(
     walks: bool,
     elite: bool,
 ) -> f32 {
-    let power = crate::battle::power::def_power(d, rules);
+    let power = rules.unit_worth(d, 0);
     let reach = if walks {
         let mobility = crate::unit::mobility::def_mobility(d, &rules.config.abilities);
         1.0 + 0.15 * (mobility - 1.0).max(0.0)

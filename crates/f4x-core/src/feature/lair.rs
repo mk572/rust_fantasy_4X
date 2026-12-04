@@ -117,14 +117,14 @@ pub struct Lair {
 }
 
 /// What a new set of `guards` on `at` looks to be worth: their strength
-/// (`f4x_battle::power::def_power`) times one of the percentages of
+/// (`Rules::unit_worth`) times one of the percentages of
 /// `LairRules::apparent_percent`. Which one follows from the square and the guards, so it draws
 /// from no stream of the game and the same site looks the same every time.
 pub fn apparent_strength(content: &Content, at: Position, guards: &[(UnitId, u32)]) -> u32 {
     let rules = &content.rules;
     let strength: f32 = guards
         .iter()
-        .map(|&(id, n)| f4x_battle::power::def_power(rules.units.get(id), rules) * n as f32)
+        .map(|&(id, n)| rules.unit_worth(rules.units.get(id), 0) * n as f32)
         .sum();
     let mix = guards.iter().fold(
         (at.plane as u64) << 40 | u64::from(at.x) << 20 | u64::from(at.y),

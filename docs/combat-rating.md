@@ -29,7 +29,8 @@ The outcome tables of the runs are archived in `duel-out/` (local, not committed
 - One row per unit that fights (180 of 196; settlers, ships and units with no attack have none).
   `Rules::combat_rating(unit_def, level)` returns the row's number for the experience level (from
   0, as `UnitView::unit_level`), a level past the last number taking the last, and a hero's times
-  `hero_factor`; `None` for a unit with no row (callers fall back to `battle::power`).
+  `hero_factor`; `None` for a unit with no row. `Rules::unit_worth` is the same in the AI's scale and 0 for
+  a unit with no row (a settler; the ships until task 869).
 - `levels` holds levels 1 to 6 for a normal unit (Recruit to Champion) and 1 to 9 for a hero, one
   number for a creature, which does not level (the run of 20 November 2026, `duel-out/2026-11-20-ladder-2`,
   archived in `reference/ladder-2026-11-20.zip`; cross-level fights fit one scale over all levels).
@@ -77,8 +78,8 @@ and the players' skill are not counted.
 
 ## The plan to wire it in
 
-The AI weighs units in many places, nearly all through two functions: `battle::power::unit_power`
-(a unit) and `def_power` (a definition), read through `PlayerView::unit_power`,
+The AI weighs units in many places, nearly all through two functions (today `UnitView::unit_power` for a
+unit and `Rules::unit_worth` for a definition; at the time the stat formula of `battle::power`), read through `PlayerView::unit_power`,
 `ai::view::unit_strength` and `fighting_strength` (the strongest `max_battle_side` units summed).
 So the first step swaps the measure behind those two and everything that reads it changes at once;
 the rest tunes what the numbers are compared with. Task 718 (one measure, one fighter predicate, no
@@ -102,6 +103,13 @@ the combat factor in these combinations and leaves the others where they are.
   It is still the strength **at full health** (callers that care about wounds, such as the battle
   AI's `worth`, count the hit points left themselves). `def_power(def, rules)` is the rating at the
   first level; a unit with no row keeps the old formula (`def_formula`).
+- **The formula goes (task 868, 4 December 2026).** The stat formula ignored how special abilities
+  interact, so it went from the code: `unit_power` is the rating of the unit's level (`Rules::unit_worth`)
+  times `UnitRatings::carried_factor`, placeholder shares in `unit_ratings.ron` for each item (+0.15,
+  task 724 measures them), each lasting spell of the unit's own side (+0.10) and each curse (-0.10; task
+  870 measures the spells); `unit_power_with_spell` counts the spell as one more lasting spell, Heroism
+  as the rating of the level it gives. A unit with no row is worth nothing (the ships until task 869).
+  `def_power` is `Rules::unit_worth(def, 0)`. The battle AI's `battle::strength` is task 871.
 - **The scale.** The AI's thresholds were tuned to the old numbers, and mostly compare a strength with a
   strength, so `power_scale` (105 in `unit_ratings.ron` after the run of 20 November, 69.2 before it, written by the `--combine` run: the median of
   the old formula over the level 1 rating of the units that are not heroes) puts a typical unit where

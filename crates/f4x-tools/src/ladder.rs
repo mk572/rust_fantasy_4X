@@ -1018,25 +1018,16 @@ pub fn rank_csv(content: &Content, strength: &BTreeMap<u16, f64>, pairs: &[Pair]
     // are buffed, so their mean would not be a plain unit).
     let pawn = strength.get(&PAWN).copied().unwrap_or(0.0);
     let mut out = String::from(
-        "rank,unit,name,kind,worth,spearmen,bracket,wins,losses,even,draws,misfit,power,power_worth,cost,beats_above_its_rank,loses_below_its_rank\n",
+        "rank,unit,name,kind,worth,spearmen,bracket,wins,losses,even,draws,misfit,cost,beats_above_its_rank,loses_below_its_rank\n",
     );
-    // The unit strength measure of the game (`battle::power`, the base stats) as a multiple of the
-    // weakest unit's, to hold beside `worth` (it knows no levels: read it at level 1).
-    let power_of = |u: u16| {
+    let cost_of = |u: u16| {
         content
             .rules
             .units
             .iter()
             .find(|(_, d)| d.num == u)
-            .map_or((0.0, 0), |(_, d)| {
-                (f64::from(f4x_battle::power::def_formula(d)), d.cost)
-            })
+            .map_or(0, |(_, d)| d.cost)
     };
-    let least = rows
-        .iter()
-        .map(|r| power_of(r.0).0)
-        .filter(|p| *p > 0.0)
-        .fold(f64::MAX, f64::min);
     for (i, (u, s)) in rows.iter().enumerate() {
         let (mut w, mut l, mut e, mut d) = (0, 0, 0, 0);
         for p in pairs {
@@ -1061,7 +1052,7 @@ pub fn rank_csv(content: &Content, strength: &BTreeMap<u16, f64>, pairs: &[Pair]
             .map(|r| r * r)
             .collect();
         let misfit = (squares.iter().sum::<f64>() / squares.len().max(1) as f64).sqrt();
-        let (power, cost) = power_of(*u);
+        let cost = cost_of(*u);
         // The opponents the unit does most better and most worse against than its rank says.
         let mut seen: Vec<(f64, u16)> = pairs
             .iter()
@@ -1082,7 +1073,7 @@ pub fn rank_csv(content: &Content, strength: &BTreeMap<u16, f64>, pairs: &[Pair]
         let over = list(seen.iter().take(4).collect());
         let under = list(seen.iter().rev().take(4).collect());
         out += &format!(
-            "{},{},{},{},{:.2},{:.2},{},{w},{l},{e},{d},{misfit:.2},{power:.1},{:.2},{cost},{over},{under}\n",
+            "{},{},{},{},{:.2},{:.2},{},{w},{l},{e},{d},{misfit:.2},{cost},{over},{under}\n",
             i + 1,
             u,
             name(content, *u),
@@ -1090,7 +1081,6 @@ pub fn rank_csv(content: &Content, strength: &BTreeMap<u16, f64>, pairs: &[Pair]
             (s - floor).exp(),
             (s - pawn).exp(),
             bracket((s - pawn).exp()),
-            power / least
         );
     }
     out
@@ -1318,28 +1308,18 @@ fn combine_levels(
     if let Some(path) = ratings {
         let mut sorted: Vec<u16> = set.clone();
         sorted.sort_unstable();
-        let mut scales: Vec<f64> = sorted
-            .iter()
-            .filter(|&&u| {
-                content
-                    .rules
-                    .units
-                    .iter()
-                    .any(|(_, d)| d.num == u && d.kind != f4x_def::rules::UnitKind::Hero)
-            })
-            .filter_map(|&u| {
-                let d = content.rules.units.iter().find(|(_, d)| d.num == u)?.1;
-                Some(f64::from(f4x_battle::power::def_formula(d)) / worth(u, range[0]))
-            })
-            .collect();
-        scales.sort_by(f64::total_cmp);
-        let power_scale = scales.get(scales.len() / 2).copied().unwrap_or(1.0);
+        // The scale and the placeholder shares are not measured here: they are written through as
+        // the rules have them (tasks 724, 870 and 872).
+        let ratings = &content.rules.ratings;
         let mut ron = format!(
-            "// What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the\n// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/duel.md`). `levels` is the worth at\n// experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a\n// creature, which does not level); a higher level takes the last number. It is a rough guide, a\n// few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases\n// (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the\n// game rolls for a hero (no items), so `hero_factor` is 1.\n// Written by `f4x-tools duel ladder --combine {}-{} --ratings FILE`; no unit of the settler kind.\n{}(\n    hero_factor: 1.0,\n    // What one spearman is in the numbers the AI's thresholds were tuned to: the median of the old formula\n    // (`battle::power`) over the worth at level 1 of the units that are not heroes.\n    power_scale: {},\n    units: [\n",
+            "// What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the\n// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/duel.md`). `levels` is the worth at\n// experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a\n// creature, which does not level); a higher level takes the last number. It is a rough guide, a\n// few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases\n// (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the\n// game rolls for a hero (no items), so `hero_factor` is 1.\n// Written by `f4x-tools duel ladder --combine {}-{} --ratings FILE`; no unit of the settler kind.\n{}(\n    hero_factor: 1.0,\n    // What one spearman is in the numbers the AI's thresholds were tuned to (task 872 rewrites them in\n    // spearmen and drops this).\n    power_scale: {},\n    // Placeholders until measured: what each item a hero carries (task 724), each lasting spell of the\n    // unit's own side and each curse of another side (task 870) add to or take from a unit's worth, as\n    // shares of its rating.\n    item_share: {},\n    spell_share: {},\n    curse_share: {},\n    units: [\n",
             range[0],
             range[range.len() - 1],
             made_for(content_dir),
-            sig3(power_scale)
+            ratings.power_scale,
+            ratings.item_share,
+            ratings.spell_share,
+            ratings.curse_share
         );
         for u in sorted {
             let values: Vec<String> = if levels_up(content, u) {

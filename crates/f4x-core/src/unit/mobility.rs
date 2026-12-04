@@ -1,4 +1,4 @@
-//! The second measure of a unit (the first is what it adds to a battle, `battle::power`): how
+//! The second measure of a unit (the first is what it adds to a battle, `UnitView::unit_power`): how
 //! quickly and easily it gets to a target square. It is the unit's movement rate times a
 //! multiplier for what its kind of movement and its abilities do for it: the best one that applies,
 //! as they mostly overlap, never several multiplied together. A flat multiplier, not a

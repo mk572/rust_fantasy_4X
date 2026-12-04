@@ -1013,7 +1013,8 @@ by a tower, a landing (judged square by square), the perimeter, the stranded gro
 and the neutral stacks. The soldiers beyond the party stay where they are, available. A stack of
 twelve walking about only crowds the squares it stands on and blocks the next stack.
 
-**One measure of a unit's strength (17 November 2026).** `f4x_core::battle::power`
+**One measure of a unit's strength (17 November 2026; since task 868, 4 December 2026, it is the measured
+rating and the formula below is gone: `docs/combat-rating.md`).** `f4x_core::battle::power`
 (`unit_power`, `def_power`, `PlayerView::unit_power`): what a unit adds to a battle, with no side
 to it (a battle is a series of blows both ways): attack (the better of melee and ranged, a quarter
 of the other), defence with a tenth of resistance, hit points over all figures at *full* health, and

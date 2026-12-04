@@ -506,7 +506,7 @@ impl<'a> PlayerView<'a> {
         self.world.units().party_mobility(units)
     }
 
-    /// What the unit adds to a battle at full health (`battle::power::unit_power`).
+    /// What the unit adds to a battle at full health (`UnitView::unit_power`, the measured ratings).
     pub fn unit_power(&self, unit: hecs::Entity) -> f32 {
         self.world.units().unit_power(unit)
     }

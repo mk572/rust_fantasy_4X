@@ -217,10 +217,19 @@ pub struct UnitRatings {
     /// What a hero is worth beyond its table row: the rows were fought without the abilities,
     /// spells and items the game rolls for a hero, so a hero's rating is its row times this.
     pub hero_factor: f32,
-    /// What one spearman is in the numbers the AI's thresholds were tuned to (the strength the
-    /// formula of `battle::power` gave a unit): the median of that formula over the ratings, so
-    /// that a typical unit weighs about what it did and the play starts where it was.
+    /// What one spearman is in the numbers the AI's thresholds were tuned to, so that a typical
+    /// unit weighs about what it did when they were tuned (task 872 rewrites them in spearmen and
+    /// drops this).
     pub power_scale: f32,
+    /// What each item a hero carries adds to its worth, as a share of its rating. A placeholder
+    /// until it is measured (task 724).
+    pub item_share: f32,
+    /// What each lasting spell of its own side adds to a unit's worth, as a share of its rating
+    /// (Heroism is in the unit's level instead). A placeholder until it is measured (task 870).
+    pub spell_share: f32,
+    /// What each lasting spell of another side (a curse) takes from a unit's worth, as a share of
+    /// its rating. A placeholder until it is measured (task 870).
+    pub curse_share: f32,
     /// One row per unit, in the order of the unit numbers.
     #[serde(default)]
     pub units: Vec<UnitRating>,
@@ -240,6 +249,14 @@ pub struct UnitRating {
 }
 
 impl UnitRatings {
+    /// What a unit's rating is multiplied by for what it carries beyond its level: `items` items,
+    /// `spells` lasting spells of its own side and `curses` of another side. Never below 0.
+    pub fn carried_factor(&self, items: usize, spells: usize, curses: usize) -> f32 {
+        (1.0 + self.item_share * items as f32 + self.spell_share * spells as f32
+            - self.curse_share * curses as f32)
+            .max(0.0)
+    }
+
     /// The row of the unit with this number.
     pub fn row(&self, num: u16) -> Option<&UnitRating> {
         self.units
@@ -1710,8 +1727,7 @@ impl Rules {
 
     /// The combat rating of a unit at an experience level (from 0; the level of
     /// `UnitView::unit_level`): its worth in High Men spearmen (`UnitRatings`), a hero's times
-    /// the hero factor. `None` for a unit with no row (a settler, a unit of a rule set that has no
-    /// ratings): the callers fall back to `battle::power`.
+    /// the hero factor. `None` for a unit with no row (a settler; the ships until task 869).
     pub fn combat_rating(&self, unit: &UnitDef, level: usize) -> Option<f32> {
         let row = self.ratings.row(unit.num)?;
         let value = *row.levels.get(level).or_else(|| row.levels.last())?;
@@ -1722,11 +1738,17 @@ impl Rules {
         })
     }
 
-    /// [`Self::combat_rating`] in the units of `battle::power` (times `power_scale`): what the AI
-    /// and the game weigh a unit by.
+    /// [`Self::combat_rating`] times `power_scale`, the scale the AI's thresholds are tuned to
+    /// (task 872): what the AI and the game weigh a unit by.
     pub fn combat_power(&self, unit: &UnitDef, level: usize) -> Option<f32> {
         self.combat_rating(unit, level)
             .map(|r| r * self.ratings.power_scale)
+    }
+
+    /// What a unit of this definition is worth in a fight at a level: [`Self::combat_power`], and
+    /// nothing for a unit with no row (a settler does not fight; the ships wait for task 869).
+    pub fn unit_worth(&self, unit: &UnitDef, level: usize) -> f32 {
+        self.combat_power(unit, level).unwrap_or(0.0)
     }
 
     /// Whether `race` is left out of the building's list for its own sake, not because it cannot

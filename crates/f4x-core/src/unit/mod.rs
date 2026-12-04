@@ -685,13 +685,12 @@ impl<'a> UnitView<'a> {
         mobility::party_mobility(&members, carried, flying)
     }
 
-    /// What the unit adds to a battle at full health: the one measure of strength. A unit with a
-    /// row in the rating file is worth its measured combat rating at its experience level
-    /// (`Rules::combat_power`), times what it carries beyond that level: the formula of
-    /// `battle::power` on its stats and abilities now over the formula on the stats and abilities of
-    /// its level alone (an item or a spell raises it, a curse lowers it; a hero's rolled abilities are in its rating).
-    /// A unit with no row is worth the formula. Kept for a computer wizard's turn (see
-    /// `unit::kept`).
+    /// What the unit adds to a battle at full health: the one measure of strength. It is the
+    /// measured combat rating of its definition at its experience level (`Rules::unit_worth`; the
+    /// level holds Heroism, Warlord and Crusade), times what it carries beyond that level: its
+    /// items, the lasting spells of its own side and the curses of another
+    /// (`UnitRatings::carried_factor`, placeholders until tasks 724 and 870 measure them). A unit
+    /// with no rating row is worth nothing. Kept for a computer wizard's turn (see `unit::kept`).
     pub fn unit_power(&self, unit: hecs::Entity) -> f32 {
         if let Some(kept) = kept::power(self.ecs, unit) {
             if kept::checking() {
@@ -705,66 +704,54 @@ impl<'a> UnitView<'a> {
     }
 
     fn compute_power(&self, unit: hecs::Entity) -> f32 {
-        let now = crate::battle::power::unit_power(
-            |s| self.unit_stat(unit, s),
-            |a| self.unit_has_ability(unit, a),
-        );
         let Some(def) = self.unit_def(unit) else {
-            return now;
+            return 0.0;
         };
-        let level = self.unit_level(unit);
-        let Some(rated) = self.content.rules.combat_power(def, level) else {
-            return now;
-        };
-        // The stats and abilities of the level alone: the row's own, the unit's innate abilities
-        // and the bonuses of its level path.
-        let mut mods = self.level_modifiers(unit, 0..level + 1);
-        for &id in &def.abilities {
-            mods.extend(passive_modifiers(
-                &self.content.rules.abilities.get(id).effects,
-                Source::Ability(id),
-            ));
-        }
-        // A hero's rating was measured with the abilities the game rolls for it (task 655), so
-        // they are part of the level alone: only items, spells and curses move it from there.
-        let mut rolled = Vec::new();
-        if let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) {
-            let magic = crate::battle::world::ranged_kind_of(
-                &self.unit_abilities(unit),
-                &self.content.rules,
-            ) == crate::battle::RangedKind::Magic;
-            mods.extend(hero.abilities.modifiers(&self.content.rules, level, magic));
-            rolled = hero.abilities.ids();
-        }
-        let base = crate::battle::power::unit_power(
-            |s| compute(s, def.stats.get(&s).map_or(0, |v| v.floor()), &mods),
-            |a| def.abilities.contains(&a) || rolled.contains(&a),
-        );
-        if base > 0.0 {
-            rated * now / base
-        } else {
-            rated
-        }
+        let rules = &self.content.rules;
+        let (items, spells, curses) = self.carried(unit);
+        rules.unit_worth(def, self.unit_level(unit))
+            * rules.ratings.carried_factor(items, spells, curses)
     }
 
-    /// What the unit would add to a battle with `spell` lasting on it, at full health: its
-    /// [`UnitView::unit_power`] times what the formula of `battle::power` makes of its stats and
-    /// abilities with the spell's modifiers and granted abilities added over what it has now. A
-    /// spell that adds nothing (an ability the unit has already) gives its present power. This is
-    /// the effect of the spell on this unit, for the AI to weigh a buff against another buff or
-    /// another unit.
+    /// What a unit carries beyond its level, for its worth: its items, the lasting spells of its
+    /// own side and those of another side (curses). Heroism is counted in the level, not here.
+    fn carried(&self, unit: hecs::Entity) -> (usize, usize, usize) {
+        let items = crate::item::ItemView::new(self.ecs, self.content)
+            .hero_items(unit)
+            .iter()
+            .count();
+        let owner = self.unit_owner(unit);
+        let (mut spells, mut curses) = (0, 0);
+        for (spell, caster) in self.unit_enchantments(unit) {
+            if self.content.rules.spells.get(spell).has_hook(HEROISM) {
+                continue;
+            }
+            if Some(caster) == owner {
+                spells += 1;
+            } else {
+                curses += 1;
+            }
+        }
+        (items, spells, curses)
+    }
+
+    /// What the unit would add to a battle with `spell` of its own side lasting on it, at full
+    /// health, for the AI to weigh a buff against another buff or another unit: Heroism gives the
+    /// rating of the level it lifts the unit to; another spell counts as one more lasting spell in
+    /// [`UnitView::unit_power`] (a placeholder until task 870 measures each spell). A spell that is
+    /// on the unit already, or that only grants abilities the unit has, adds nothing.
     pub fn unit_power_with_spell(&self, unit: hecs::Entity, spell: crate::rules::SpellId) -> f32 {
         let now = self.unit_power(unit);
         let Some(def) = self.unit_def(unit) else {
             return now;
         };
-        let spell_def = self.content.rules.spells.get(spell);
+        let rules = &self.content.rules;
+        let spell_def = rules.spells.get(spell);
         // Heroism lifts the level: what it adds is the rating of the higher level over the
         // present one's (a unit already as high gains nothing).
         if spell_def.has_hook(HEROISM) {
             let level = self.unit_level(unit);
             let lifted = self.level_with(unit, true);
-            let rules = &self.content.rules;
             return match (
                 rules.combat_power(def, level),
                 rules.combat_power(def, lifted),
@@ -775,27 +762,28 @@ impl<'a> UnitView<'a> {
                 _ => now,
             };
         }
-        let effects = &spell_def.effects;
-        let mut mods = (*self.modifiers_shared(unit)).clone();
-        mods.extend(passive_modifiers(effects, Source::Spell(spell)));
-        let granted: Vec<Ability> = effects
+        if self
+            .unit_enchantments(unit)
             .iter()
-            .filter_map(|r| match r.effect {
-                f4x_def::rules::effects::Effect::GrantAbility(a) => Some(a),
-                _ => None,
-            })
-            .collect();
-        let formula = |mods: &[Modifier], extra: &[Ability]| {
-            crate::battle::power::unit_power(
-                |s| compute(s, def.stats.get(&s).map_or(0, |v| v.floor()), mods),
-                |a| self.unit_has_ability(unit, a) || extra.contains(&a),
-            )
-        };
-        let before = formula(&self.modifiers_shared(unit), &[]);
+            .any(|&(on, _)| on == spell)
+        {
+            return now;
+        }
+        // A spell that only grants abilities the unit has already (Regeneration on a troll) adds
+        // nothing.
+        let grants_only_what_it_has = spell_def.effects.iter().all(|r| {
+            matches!(r.effect, f4x_def::rules::effects::Effect::GrantAbility(a)
+                if self.unit_has_ability(unit, a))
+        });
+        if !spell_def.effects.is_empty() && grants_only_what_it_has {
+            return now;
+        }
+        let (items, spells, curses) = self.carried(unit);
+        let before = rules.ratings.carried_factor(items, spells, curses);
         if before <= 0.0 {
             return now;
         }
-        now * formula(&mods, &granted) / before
+        now * rules.ratings.carried_factor(items, spells + 1, curses) / before
     }
 
     /// Units standing on `pos`, in a stable order.
