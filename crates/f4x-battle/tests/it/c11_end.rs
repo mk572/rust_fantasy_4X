@@ -1,0 +1,335 @@
+//! Class 11: the end of a battle (`docs/combat.md` sections 3 and 4, the rules of `battle/spoils.rs` and
+//! `battle/undead.rs`). Over the end of every random play of the matrix: the units are settled (the
+//! winner's merged come up, the loser's slip away, a creature still bound is destroyed, every lent unit
+//! goes home); the spoils follow the renown rules of the content (experience by the fallen, fled ones not
+//! counted, fame up for the winner and down for the loser, nothing for monsters) and more fallen never
+//! give less; a unit is revived or raised only under its rule.
+
+use f4x_battle::battle::spoils::Spoils;
+use f4x_battle::battle::Battle;
+use f4x_battle::testutil::{content, random_play, StubWorld};
+use f4x_battle::unit::{Fate, Status};
+use f4x_battle::Side;
+use f4x_def::id::MONSTERS;
+use f4x_def::rules::damage_type::DamageType;
+use f4x_def::rules::realm::Realm;
+use f4x_def::rules::unit_effect::UnitEffect;
+use f4x_def::rules::UnitKind;
+
+use crate::support::{cut, matrix, play_limit};
+
+/// Every random play of the matrix, the battle just before its last command and at its end.
+fn ends() -> Vec<(String, Battle, Battle)> {
+    let mut out = Vec::new();
+    for case in cut(matrix()) {
+        let (mut b, _) = case.build();
+        let world = StubWorld::sourced(&b);
+        let limit = play_limit(&b);
+        let mut last = None;
+        random_play(
+            &mut b,
+            &world,
+            case.seed ^ 0x11,
+            limit,
+            |before, _, after| {
+                if before.winner.is_none() && after.winner.is_some() {
+                    last = Some((before.clone(), after.clone()));
+                }
+            },
+        );
+        if let Some((before, after)) = last {
+            out.push((case.describe(), before, after));
+        }
+    }
+    out
+}
+
+#[test]
+fn at_the_end_every_unit_is_settled_as_the_rules_say() {
+    let rules = &content().rules;
+    let ends = ends();
+    assert!(
+        ends.len() > matrix().len() / 2,
+        "most plays end ({} of {})",
+        ends.len(),
+        matrix().len()
+    );
+    let mut wrong = Vec::new();
+    for (what, before, after) in &ends {
+        let won = after.winner.expect("over");
+        for (u, v) in before.units.iter().zip(&after.units) {
+            let mut fail = |s: &str| wrong.push(format!("{what}: unit {}: {s}", u.id));
+            if v.status == Status::Merged {
+                fail("still under the ground");
+            }
+            if v.turned_from.is_some() || v.bound_from.is_some() {
+                fail("still lent");
+            }
+            let owner = u.turned_from.or(u.bound_from).unwrap_or(u.side);
+            if v.side != owner {
+                fail("not back with its owner");
+            }
+            if u.status == Status::Merged {
+                let came_up = v.status == Status::Active && u.side == won;
+                let slipped = v.status == Status::Fled && v.slipped && u.side != won;
+                if !came_up && !slipped {
+                    fail("merged, and neither came up for the winner nor slipped away");
+                }
+            }
+            let bound = u.is_active()
+                && u.bound_from.is_some()
+                && u.effects(rules).contains(UnitEffect::CreatureBinding);
+            if bound && v.status != Status::Dead {
+                fail("still bound at the end and not destroyed");
+            }
+        }
+    }
+    wrong.truncate(30);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The spoils of an ended battle as the rules of the content state them: two points of fame at most,
+/// each for a count of fallen enemies or a very rare one; experience for each fallen enemy; heroes
+/// cost the loser more.
+fn spoils_problems(b: &Battle) -> Vec<String> {
+    let rules = &content().rules;
+    let renown = &rules.config.renown;
+    let s: Spoils = b.spoils(rules);
+    let mut out = Vec::new();
+    let Some(won) = b.winner else {
+        return vec!["not over".to_string()];
+    };
+    if b.player_of(won) == MONSTERS {
+        if (s.experience, s.winner_fame, s.loser_fame) != (0, 0, 0) {
+            out.push(format!("monsters won and got {s:?}"));
+        }
+        return out;
+    }
+    let fallen: Vec<_> = b
+        .units
+        .iter()
+        .filter(|u| u.side != won && u.status == Status::Dead)
+        .collect();
+    if s.experience != fallen.len() as u32 * renown.xp_per_kill {
+        out.push(format!(
+            "{} fallen give {} experience",
+            fallen.len(),
+            s.experience
+        ));
+    }
+    let rare = fallen.iter().any(|u| {
+        u.unit_id.is_some_and(|id| {
+            let d = rules.units.get(id);
+            matches!(d.kind, UnitKind::Fantastic | UnitKind::Summoned)
+                && d.cost >= renown.rare_foe_cost
+        })
+    });
+    let points = i32::from(fallen.len() >= renown.fame_kills) + i32::from(rare);
+    if s.winner_fame != points {
+        out.push(format!(
+            "the winner's fame {} for {} fallen, rare {rare}",
+            s.winner_fame,
+            fallen.len()
+        ));
+    }
+    if s.loser_fame > -points {
+        out.push(format!(
+            "the loser's fame {} is above {}",
+            s.loser_fame, -points
+        ));
+    }
+    let heroes = fallen.iter().any(|u| {
+        u.source.is_some()
+            && u.unit_id
+                .is_some_and(|id| rules.units.get(id).kind == UnitKind::Hero)
+    });
+    if !heroes && s.loser_fame != -points {
+        out.push(format!(
+            "the loser's fame {} with no hero lost, {} for the points",
+            s.loser_fame, -points
+        ));
+    }
+    out
+}
+
+#[test]
+fn the_spoils_of_every_end_follow_the_renown_rules() {
+    let mut wrong = Vec::new();
+    for (what, _, after) in ends() {
+        wrong.extend(
+            spoils_problems(&after)
+                .into_iter()
+                .map(|p| format!("{what}: {p}")),
+        );
+        // The same battle won by monsters gives nothing.
+        let mut monsters = after.clone();
+        match after.winner {
+            Some(Side::Attacker) => monsters.attacker = MONSTERS,
+            _ => monsters.defender = MONSTERS,
+        }
+        wrong.extend(
+            spoils_problems(&monsters)
+                .into_iter()
+                .map(|p| format!("{what}, monsters: {p}")),
+        );
+    }
+    wrong.truncate(30);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn one_more_fallen_enemy_never_gives_less_and_one_that_fled_gives_nothing() {
+    let rules = &content().rules;
+    for (what, _, after) in ends() {
+        let won = after.winner.expect("over");
+        let base = after.spoils(rules);
+        for id in 0..after.units.len() {
+            let u = &after.units[id];
+            if u.side == won {
+                continue;
+            }
+            let mut more = after.clone();
+            more.units[id].status = Status::Dead;
+            let s = more.spoils(rules);
+            assert!(
+                s.experience >= base.experience
+                    && s.winner_fame >= base.winner_fame
+                    && s.loser_fame <= base.loser_fame,
+                "{what}: unit {id} fallen: {s:?} against {base:?}"
+            );
+            let mut fled = after.clone();
+            fled.units[id].status = Status::Fled;
+            let s = fled.spoils(rules);
+            assert!(
+                s.experience <= base.experience && s.winner_fame <= base.winner_fame,
+                "{what}: unit {id} fled: {s:?} against {base:?}"
+            );
+        }
+        let mut not_over = after.clone();
+        not_over.winner = None;
+        let s = not_over.spoils(rules);
+        assert_eq!(
+            (s.experience, s.winner_fame, s.loser_fame),
+            (0, 0, 0),
+            "{what}: spoils before the end"
+        );
+    }
+}
+
+#[test]
+fn a_unit_is_revived_or_raised_only_under_its_rule() {
+    let rules = &content().rules;
+    for (what, _, after) in ends() {
+        let won = after.winner.expect("over");
+        for u in &after.units {
+            if after.revived(u) {
+                assert!(
+                    u.status == Status::Dead
+                        && u.regenerates()
+                        && u.side == won
+                        && u.fate() == Fate::Slain,
+                    "{what}: unit {} revived",
+                    u.id
+                );
+            }
+            for kind in [
+                UnitKind::Normal,
+                UnitKind::Hero,
+                UnitKind::Summoned,
+                UnitKind::Fantastic,
+            ] {
+                for mastery in [false, true] {
+                    let death_proof = u.is_immune_to(&[DamageType::Death], rules);
+                    if after.is_zombified(u, Some(kind), mastery, rules) {
+                        assert!(
+                            mastery
+                                && kind == UnitKind::Normal
+                                && u.fate() != Fate::Gone
+                                && !death_proof,
+                            "{what}: unit {} a zombie",
+                            u.id
+                        );
+                    }
+                    if after.is_raised_by(u, Some(kind), mastery, rules)
+                        && !after.is_zombified(u, Some(kind), mastery, rules)
+                    {
+                        assert!(
+                            u.side != won
+                                && u.fate() == Fate::Drained
+                                && u.realm != Some(Realm::Death)
+                                && kind != UnitKind::Hero
+                                && !death_proof,
+                            "{what}: unit {} raised",
+                            u.id
+                        );
+                    }
+                }
+            }
+        }
+        let mut open = after.clone();
+        open.winner = None;
+        assert!(open.units.iter().all(
+            |u| !open.revived(u) && !open.is_raised_by(u, Some(UnitKind::Normal), true, rules)
+        ));
+    }
+}
+
+/// The random plays seldom end with a unit under the ground or lent: those ends, made by hand.
+#[test]
+fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
+    let wyrm = 189; /* great_wyrm */
+    let spearmen = 104; /* high_men_spearmen */
+    let (b, _) = f4x_battle::testutil::Case::new(&[wyrm, spearmen], &[wyrm, spearmen], 3).build();
+    // Both wyrms under the ground; the defender's spearmen fall: the defender has only a merged unit.
+    let mut m = b.clone();
+    for id in [0, 2] {
+        m.units[id].status = Status::Merged;
+    }
+    m.units[3].kill();
+    m.units[3].status = Status::Dead;
+    m.check_winner();
+    assert_eq!(m.winner, Some(Side::Attacker));
+    assert_eq!(
+        m.units[0].status,
+        Status::Active,
+        "the winner's wyrm comes up"
+    );
+    assert!(
+        m.units[2].status == Status::Fled && m.units[2].slipped,
+        "the loser's slips away"
+    );
+    // A defender's unit lent to the attacker (confused) counts for the defender: the attacker's own
+    // fall, the defender wins, and the lent unit goes home.
+    let (b, _) =
+        f4x_battle::testutil::Case::new(&[spearmen, spearmen], &[spearmen, spearmen, spearmen], 3)
+            .build();
+    let mut l = b.clone();
+    l.units[2].turned_from = Some(Side::Defender);
+    l.units[2].side = Side::Attacker;
+    for id in [0, 1] {
+        l.units[id].kill();
+        l.units[id].status = Status::Dead;
+    }
+    l.check_winner();
+    assert_eq!(l.winner, Some(Side::Defender));
+    // A possessed unit counts for the side it fights on: the defender's others fall, the attacker
+    // wins, and the unit goes home (whether this should end the battle: the design's open questions).
+    let mut p = b.clone();
+    p.units[2].bound_from = Some(Side::Defender);
+    p.units[2].side = Side::Attacker;
+    for id in [3, 4] {
+        p.units[id].kill();
+        p.units[id].status = Status::Dead;
+    }
+    p.check_winner();
+    assert_eq!(p.winner, Some(Side::Attacker));
+    for b in [&l, &p] {
+        let u = &b.units[2];
+        assert!(
+            u.is_active()
+                && u.side == Side::Defender
+                && u.turned_from.is_none()
+                && u.bound_from.is_none()
+        );
+    }
+}

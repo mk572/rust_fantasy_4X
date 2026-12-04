@@ -2,6 +2,7 @@
 //! class, and the matrix of battles they play in `support`.
 
 mod c10_magic;
+mod c11_end;
 mod c1_refusal;
 mod c2_invariant;
 mod c3_event;
