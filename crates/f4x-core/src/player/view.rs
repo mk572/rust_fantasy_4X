@@ -669,15 +669,27 @@ impl<'a> PlayerView<'a> {
         city: hecs::Entity,
         spell: SpellId,
     ) -> Option<CityEconomy> {
+        self.city_economy_under(city, spell, self.me)
+    }
+
+    /// [`PlayerView::city_economy_with_spell`] with the spell cast by `caster`: what another
+    /// wizard's curse on the city, or its global enchantment, would do to one of the player's own
+    /// cities (what the player can see of a spell's harm; another's city has no figures to see).
+    pub fn city_economy_under(
+        &self,
+        city: hecs::Entity,
+        spell: SpellId,
+        caster: PlayerId,
+    ) -> Option<CityEconomy> {
         if !self.is_my_city(city) {
             return None;
         }
         use crate::city::economy::Supposed;
         let supposed = match self.spell(spell).target {
             f4x_def::rules::SpellTarget::OwnCity | f4x_def::rules::SpellTarget::EnemyCity => {
-                Supposed::City(city, spell, self.me)
+                Supposed::City(city, spell, caster)
             }
-            _ => Supposed::Global(self.me, spell),
+            _ => Supposed::Global(caster, spell),
         };
         self.world.city_economy_supposing(city, supposed)
     }

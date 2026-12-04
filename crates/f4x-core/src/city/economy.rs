@@ -32,6 +32,9 @@ use crate::world::World;
 mod breakdown;
 pub use breakdown::{Breakdown, Item, Line, Resource};
 
+/// Tens of people to a citizen (a figure): [`Population::tens`] runs up to it.
+pub const TENS_PER_FIGURE: u32 = 100;
+
 /// Citizens plus tens of people (0..100), so one citizen is 100 tens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Population {

@@ -712,6 +712,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 872 | AI | (done) Worth in spearmen everywhere: `power_scale` goes and every threshold compared with a worth is rewritten *Needs:* 868, 871 |
 | 874 | Rules / AI | (done) One upkeep horizon: core's `lifetime_cost` (100 turns, a code constant) and the AI's spell rating (`upkeep_turns`, 50) read one lever of f4x-def |
 | 875 | Core | (done) Preview of a city with one more lasting spell: its economy as it would be with a city or global enchantment, for the AI to weigh |
+| 876 | AI | (done) City, global and curse spells rated by what they change, in spearmen, over their lifetime mana *Needs:* 875 |
 
 ## Descriptions
 
@@ -786,3 +787,15 @@ would be with a given city enchantment on it, or with a given global enchantment
 (`Economy` reads its spells in one place that the preview adds the spell to), and expose it in `PlayerView`. Tests:
 a spell that adds a yield (Gaia's Blessing: food and production) shows it in the preview and not in the city; a
 curse (Famine) shows its loss; a spell already on the city changes nothing. Done on 4 December 2026: `economy::Supposed` (a city or a global enchantment counted as cast), read where the `Economy` reads the spells of a city (`city_spells`) and the globals of a wizard (`keeps_global`); `World::city_economy_supposing` and `PlayerView::city_economy_with_spell` (own cities only; the farmers stay). Tests (`c9_spell.rs`): for every lasting city and global spell, by the owner and by another wizard, the preview equals the city once the spell is cast; a spell already there changes nothing; another's city has no preview.
+
+**876. City, global and curse spells rated by what they change (done).** Step 2 of the plan of 875. `spellhelper::rate`
+gives the spells that do not add to the army their cost over their upkeep, which says nothing of what they do.
+Rate them as the army spells: a value in spearmen over `lifetime_mana`. A city buff: the change of the city's
+yields (food, production, gold, power, research; resources one to one) over the horizon of 874, in spearmen by
+`gold_per_rating`, at the city it does most for (the aim follows the value, not a fixed order). A city's defence
+(walls, Heavenly Light, Cloud of Shadow, Spell Ward): a share of the worth of its garrison, as the battle AI rates
+its battlefield spells. A global enchantment: the sum of its city changes, and for the spells on every unit
+(Crusade, Holy Arms, Charm of Life) a share of the worth of the army. A curse: the same change to the enemy's
+city, times a lever for what harm to an enemy is worth against a gain of our own. Every share is a lever of
+`ai_strategy.ron`. Tests: two cities of different sizes give one spell two values; a spell with nothing to
+change is worth nothing. *Needs:* 875. Done on 4 December 2026 (`spellhelper.rs`: `best_city`, `global_worth`, `curse_worth`; levers `spell_value` in `ai_strategy.ron`; `ai-design.md` 6.5). The aim of a city spell follows its worth. Found on the way, for 877: in a starting game the defending spells are worth little (a share of a small garrison, not of what the city is worth), and the spells no preview shows (Nature's Eye, Altar of Battle, Aura of Majesty, Wind Mastery, the city strikes, Meteor Storm, Just Cause in a calm city) are worth nothing, so a single score would never cast them. The drift pins moved only in the content.

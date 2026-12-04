@@ -8,8 +8,10 @@
 use crate::lever::Levered;
 use crate::military::average_strength;
 use crate::view::{fighting_strength, is_fighter};
-use f4x_core::map::Plane;
+use f4x_core::city::economy::CityEconomy;
+use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
+use f4x_core::player::PlayerId;
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{CastContext, SpellDef, SpellId};
@@ -104,11 +106,185 @@ pub(crate) fn best_buff(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
         .map(|(gain, u)| (u, gain / mana))
 }
 
+// ---- the spells that change a city or the whole army (task 876) ----------------------------
+
+/// What a city makes in a turn, every resource alike (food, production, gold less its upkeep,
+/// research, power), as the costs count them.
+fn made(e: &CityEconomy) -> f32 {
+    e.food.as_f32()
+        + e.production.as_f32()
+        + (e.gold - e.gold_upkeep).as_f32()
+        + e.research as f32
+        + e.mana.as_f32()
+}
+
+/// What a city is worth over the horizon (`upkeep_turns`), in spearmen (a resource is worth one
+/// `gold_per_rating`th of one): what it makes each turn, and the people it grows, each of whom
+/// makes `per_figure` a turn from the time it is a citizen.
+fn city_worth(view: &PlayerView, e: &CityEconomy, per_figure: f32) -> f32 {
+    let rules = &view.content().rules;
+    let turns = rules.config.upkeep_turns as f32;
+    // The citizens grown by turn t make per_figure * growth * t / TENS each: summed over the turns.
+    let tens = f4x_core::city::economy::TENS_PER_FIGURE as f32;
+    let grown = per_figure * e.growth_tens as f32 * turns * (turns + 1.0) / (2.0 * tens);
+    (made(e) * turns + grown) / rules.config.trade.gold_per_rating.max(1) as f32
+}
+
+/// What `spell`, cast by `caster` and lasting, changes in one of the wizard's own cities, in
+/// spearmen (negative for a loss): the wizard's own spell, or what an enemy's would do there.
+fn city_change(view: &PlayerView, city: hecs::Entity, spell: SpellId, caster: PlayerId) -> f32 {
+    let (Some(now), Some(then)) = (
+        view.city_economy(city),
+        view.city_economy_under(city, spell, caster),
+    ) else {
+        return 0.0;
+    };
+    let per_figure = if now.figures > 0 {
+        made(&now) / now.figures as f32
+    } else {
+        0.0
+    };
+    city_worth(view, &then, per_figure) - city_worth(view, &now, per_figure)
+}
+
+/// What a spell that defends a city in its battles is worth there: `defence_share` of the worth
+/// of the wizard's units in it, `calm_defence` of that while no enemy is near.
+fn defence_worth(view: &PlayerView, at: Position) -> f32 {
+    let levers = &view.levers().spell_value;
+    let garrison: f32 = view
+        .my_units()
+        .into_iter()
+        .filter(|&u| view.unit_position(u) == Some(at))
+        .map(|u| view.unit_power(u))
+        .sum();
+    let near = !view
+        .enemies_near(at, view.levers().shared.near_city_radius)
+        .is_empty();
+    levers.defence_share * garrison * if near { 1.0 } else { levers.calm_defence }
+}
+
+/// The city a lasting spell on one of the wizard's cities does most for, with what it is worth
+/// there in spearmen: what it changes in the city's figures ([`city_change`]) and, for a spell
+/// that defends the city in battle, a share of its garrison ([`defence_worth`]). Only a city
+/// with citizens that does not carry the spell yet and that the game lets it be cast on counts;
+/// a spell worth nothing anywhere has no city.
+pub(crate) fn best_city(view: &PlayerView, spell: SpellId) -> Option<(hecs::Entity, f32)> {
+    let defends = f4x_core::spell::city::defends_in_battle(view.spell(spell));
+    let mut cities = view.my_cities();
+    cities.sort_by_key(|&(c, _)| view.serial_of(c));
+    let mut rated: Vec<(f32, hecs::Entity)> = cities
+        .into_iter()
+        .filter(|&(c, _)| {
+            !view.city_enchantments(c).contains(&spell)
+                && view.city_economy(c).is_some_and(|e| e.figures > 0)
+        })
+        .map(|(c, at)| {
+            let guard = if defends {
+                defence_worth(view, at)
+            } else {
+                0.0
+            };
+            (city_change(view, c, spell, view.me()) + guard, c)
+        })
+        .filter(|&(worth, _)| worth > 0.0)
+        .collect();
+    // The first of equals in serial order wins: the sort is stable.
+    rated.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rated
+        .into_iter()
+        .find(|&(_, c)| view.can_aim(spell, Some(f4x_core::rules::exec::Target::City(c))))
+        .map(|(worth, c)| (c, worth))
+}
+
+/// What `spell` cast by `enemy` would take from a city of the wizard for each of its citizens,
+/// in spearmen, over all its cities: the measure of its harm to another's city, whose figures
+/// the wizard cannot see (it sees the citizens, `city_report`).
+fn loss_per_citizen(view: &PlayerView, spell: SpellId, enemy: PlayerId) -> f32 {
+    let (mut loss, mut citizens) = (0.0, 0u32);
+    for (city, _) in view.my_cities() {
+        loss -= city_change(view, city, spell, enemy);
+        citizens += view.city_economy(city).map_or(0, |e| e.figures);
+    }
+    if citizens == 0 {
+        0.0
+    } else {
+        (loss / citizens as f32).max(0.0)
+    }
+}
+
+/// What the units a global enchantment strengthens in every fight are worth (`army_spells`):
+/// the share of the worth of the wizard's fighters it reaches.
+fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
+    use f4x_def::rules::ai_strategy::ArmyScope;
+    let num = view.spell(spell).num;
+    let units = view.my_units();
+    view.levers()
+        .spell_value
+        .army_spells
+        .iter()
+        .filter(|a| a.spell == num)
+        .map(|a| {
+            let reached: f32 = units
+                .iter()
+                .filter(|&&u| is_fighter(view, u))
+                .filter(|&&u| {
+                    view.unit_def(u).is_some_and(|d| match a.units {
+                        ArmyScope::All => true,
+                        ArmyScope::Normal => d.kind == f4x_def::rules::UnitKind::Normal,
+                        ArmyScope::Realm(r) => d.realm == Some(r),
+                    })
+                })
+                .map(|&u| view.unit_power(u))
+                .sum();
+            a.share * reached
+        })
+        .sum()
+}
+
+/// What a global enchantment kept by the wizard is worth, in spearmen: what it changes in the
+/// wizard's cities, the share of the units it strengthens, and, at `harm_weight`, what it takes
+/// from the cities of the wizards at war with it (their citizens, at [`loss_per_citizen`]).
+pub(crate) fn global_worth(view: &PlayerView, spell: SpellId) -> f32 {
+    let own: f32 = view
+        .my_cities()
+        .into_iter()
+        .map(|(c, _)| city_change(view, c, spell, view.me()))
+        .sum();
+    let foes = view.rivals_at_war();
+    let harm: f32 = foes
+        .iter()
+        .map(|&enemy| {
+            let citizens: u32 = view
+                .known_cities()
+                .into_iter()
+                .filter(|&(_, owner, _)| owner == enemy)
+                .filter_map(|(c, _, _)| view.city_report(c).map(|r| r.figures))
+                .sum();
+            loss_per_citizen(view, spell, enemy) * citizens as f32
+        })
+        .sum();
+    own + army_share(view, spell) + view.levers().spell_value.harm_weight * harm
+}
+
+/// What a curse on an enemy's city is worth, in spearmen: what it would take from the city
+/// (its citizens at [`loss_per_citizen`]), at `harm_weight`.
+pub(crate) fn curse_worth(view: &PlayerView, spell: SpellId, city: hecs::Entity) -> f32 {
+    view.city_report(city).map_or(0.0, |r| {
+        view.levers().spell_value.harm_weight
+            * loss_per_citizen(view, spell, r.owner)
+            * r.figures as f32
+    })
+}
+
 /// How good the spell is for its intent: higher is better. A spell that adds to the army is rated
 /// by the strength it adds for each point of mana it costs over its life ([`lifetime_mana`]): a
 /// summon by the creatures it brings, a hero summoning by the hero ([`summoned_hero`]), a lasting
-/// spell on a unit by what it adds to the unit it does most for ([`best_buff`]). Every other spell
-/// by its cost, a dear spell being the stronger, less its upkeep (task 705 rates them by effect).
+/// spell on a unit by what it adds to the unit it does most for ([`best_buff`]). A spell on a city,
+/// a global enchantment and a curse on a city by what they change in spearmen, as the battle AI
+/// rates its casts (task 876): a city spell at the city it does most for ([`best_city`]), a global
+/// by the wizard's cities, army and enemies ([`global_worth`]), a curse by its harm
+/// ([`curse_worth`]). Every other spell by its cost, a dear spell being the stronger, less its
+/// upkeep (the spells that answer a need, task 877).
 pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
     let def = view.spell(spell);
     let cost = view.casting_cost(spell).max(1) as f32;
@@ -126,6 +302,17 @@ pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
         // The cheapest spell that takes a walker over the sea (its cost and the upkeep as for a
         // summon): the one on the cheapest terms goes first.
         Kind::Cross => view.levers().magic.cross_rate / lifetime_mana(view, spell, 0.0),
+        // What the spell changes in a city, the army or the enemy's cities over its mana.
+        Kind::CityBuff => {
+            best_city(view, spell).map_or(0.0, |b| b.1) / lifetime_mana(view, spell, 0.0)
+        }
+        Kind::GlobalBuff | Kind::WorldSpell => {
+            global_worth(view, spell) / lifetime_mana(view, spell, 0.0)
+        }
+        Kind::CityCurse => {
+            crate::wizardry::curse_city(view, spell).map_or(0.0, |c| curse_worth(view, spell, c))
+                / lifetime_mana(view, spell, 0.0)
+        }
         _ => cost / (1.0 + upkeep),
     };
     let affinity = view.wizard().map_or(1.0, |w| {
@@ -244,7 +431,7 @@ mod tests {
     type TestResult = Result<(), Box<dyn std::error::Error>>;
     use crate::testworld::{
         at, fresh_game, game, game_rival_across, learn_a_battle_spell, set_mana, spawn, COAST_CITY,
-        P0, P1,
+        INLAND_CITY, P0, P1,
     };
     use crate::wizardry::kind;
 
@@ -404,6 +591,139 @@ mod tests {
             crate::site::expected_vs(&view, at(33, 9), 0.0) * w.levers().attack.attack_force;
         assert!(soldiers < needed);
         assert!(with >= needed);
+        Ok(())
+    }
+
+    /// A second city of the west wizard beside its first, with `figures` citizens.
+    fn second_city(
+        w: &mut f4x_master::Game,
+        owner: PlayerId,
+        x: u32,
+        figures: u32,
+    ) -> hecs::Entity {
+        let race = w.content().rules.races.id_numbered(8 /* high_men */);
+        w.scenario_found_city(owner, at(x, 10), "Second", race, figures)
+    }
+
+    /// A spell on a city is worth what it changes in that city: one spell is worth two amounts
+    /// in two cities of different sizes, and the larger city's gold doubles to more.
+    #[test]
+    fn a_city_spell_is_worth_what_it_changes_in_the_city_it_is_on() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let small = second_city(&mut w, P0, 6, 2);
+        let view = PlayerView::new(&w, P0);
+        let big = view
+            .city_at(at(INLAND_CITY.0, INLAND_CITY.1))
+            .ok_or("the first city")?;
+        let spells = of_kind(&view, Kind::CityBuff);
+        let differ = spells
+            .iter()
+            .filter(|&&s| city_change(&view, big, s, P0) != city_change(&view, small, s, P0))
+            .count();
+        assert!(differ > 0, "no city spell tells the cities apart");
+        let prosperity = SpellId::new(145 /* prosperity */);
+        let (on_big, on_small) = (
+            city_change(&view, big, prosperity, P0),
+            city_change(&view, small, prosperity, P0),
+        );
+        assert!(on_big > on_small && on_small > 0.0, "{on_big} {on_small}");
+        Ok(())
+    }
+
+    /// A spell the city carries already changes nothing there, so it is worth nothing there.
+    #[test]
+    fn a_spell_on_the_city_already_is_worth_nothing_there() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let city = PlayerView::new(&w, P0)
+            .city_at(at(INLAND_CITY.0, INLAND_CITY.1))
+            .ok_or("the city")?;
+        let spells = of_kind(&PlayerView::new(&w, P0), Kind::CityBuff);
+        for &spell in &spells {
+            w.scenario_enchant_city(city, spell, P0);
+        }
+        let view = PlayerView::new(&w, P0);
+        for spell in spells {
+            assert_eq!(
+                city_change(&view, city, spell, P0),
+                0.0,
+                "{}",
+                view.spell(spell).id
+            );
+        }
+        Ok(())
+    }
+
+    /// A spell that defends a city is worth a share of its garrison, more with an enemy near.
+    #[test]
+    fn a_defending_spell_is_worth_more_with_an_enemy_by_the_city() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let home = at(INLAND_CITY.0, INLAND_CITY.1);
+        spawn(&mut w, P0, home, 104 /* high_men_spearmen */, 2);
+        let calm = defence_worth(&PlayerView::new(&w, P0), home);
+        assert!(calm > 0.0);
+        w.declare_war(P0, P1);
+        spawn(
+            &mut w,
+            P1,
+            at(INLAND_CITY.0 + 1, INLAND_CITY.1),
+            104, /* high_men_spearmen */
+            1,
+        );
+        let threatened = defence_worth(&PlayerView::new(&w, P0), home);
+        assert!(threatened > calm, "{threatened} {calm}");
+        Ok(())
+    }
+
+    /// A curse on an enemy's city is worth more on a city of more citizens, and nothing to a
+    /// wizard none of whose own cities it would hurt.
+    #[test]
+    fn a_curse_on_a_city_is_worth_more_on_a_larger_city() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let small = second_city(&mut w, P1, 30, 2);
+        w.cheat_reveal(P0);
+        let view = PlayerView::new(&w, P0);
+        let big = view.city_at(at(28, 6)).ok_or("the enemy city")?;
+        let curses = of_kind(&view, Kind::CityCurse);
+        let mut hurt = 0;
+        for spell in curses {
+            let (on_big, on_small) = (
+                curse_worth(&view, spell, big),
+                curse_worth(&view, spell, small),
+            );
+            assert!(
+                on_big >= on_small,
+                "{}: {on_big} {on_small}",
+                view.spell(spell).id
+            );
+            hurt += usize::from(on_big > on_small);
+        }
+        assert!(hurt > 0, "no curse takes anything from a city");
+        Ok(())
+    }
+
+    /// A global enchantment that strengthens the army is worth a share of the units it reaches.
+    #[test]
+    fn a_global_that_strengthens_the_army_is_worth_a_share_of_it() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let view = PlayerView::new(&w, P0);
+        let num = view
+            .levers()
+            .spell_value
+            .army_spells
+            .first()
+            .ok_or("an army spell")?
+            .spell;
+        let spell = SpellId::new(num);
+        let before = global_worth(&view, spell);
+        spawn(
+            &mut w,
+            P0,
+            at(INLAND_CITY.0, INLAND_CITY.1),
+            104, /* high_men_spearmen */
+            4,
+        );
+        let after = global_worth(&PlayerView::new(&w, P0), spell);
+        assert!(after > before, "{after} {before}");
         Ok(())
     }
 }

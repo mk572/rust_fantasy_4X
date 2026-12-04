@@ -424,6 +424,22 @@ section 18. The overland spells cast by other code are listed in `LEFT_ALONE` (`
 test keeps the list true. Trades: a fighter over `garrison_wanted` (one
 to spare) is for sale at peace. What needs a soak is task 641.
 
+**Task 876 (4 December 2026): spells rated by what they change, as the battle AI rates its casts.**
+Within a kind (the ladder of `ai_strategy.ron` still orders the kinds; task 877 turns it into tiers),
+a spell is rated by a worth in spearmen over its mana over its life (`spellhelper::lifetime_mana`,
+`upkeep_turns` of `rules.ron`), as a summon is by its creatures. A spell on an own city is worth
+what it changes in the city's figures (`PlayerView::city_economy_with_spell`, core's preview of
+task 875: every resource alike over the horizon, the people it grows at what a citizen of the city
+makes, a resource being one `gold_per_rating`th of a spearman), at the city it does most for; one
+that defends the city in battle (`spell::city::defends_in_battle`) adds `defence_share` of the
+garrison, `calm_defence` of that with no enemy near. A global enchantment is worth what it changes
+in the wizard's cities, the share of the units it strengthens (`spell_value.army_spells`, read from
+the descriptions) and, at `harm_weight`, what it takes from the cities of the wizards at war. The
+harm to another's city, whose figures a human does not see, is what the spell would take from the
+wizard's own cities for each citizen, times the citizens of the target (`city_report`). What no
+preview shows (Nature's Eye, Aura of Majesty, a city strike) is worth nothing yet: it comes last in
+its kind.
+
 ### 6.6 The learned agent
 
 `f4x-learn`'s baseline and imitation target is `next_command`. After step 10 its numbers move.

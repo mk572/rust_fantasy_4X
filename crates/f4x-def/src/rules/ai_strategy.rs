@@ -544,6 +544,42 @@ pub struct ObjectiveTable {
     pub expansionist: ObjectiveLevers,
 }
 
+levers!(
+    /// What the spells that change a city or the wizard's whole army are worth (task 876): the
+    /// shares that turn what they change into a worth in spearmen, as the battle AI's shares of
+    /// its battlefield spells do.
+    SpellValueLevers {
+        harm_weight: f32,
+        defence_share: f32,
+        calm_defence: f32,
+    }
+    lists {
+        /// The global enchantments that strengthen units of the wizard in every fight.
+        army_spells: Vec<ArmySpell>,
+    }
+);
+
+/// A global enchantment that strengthens some of the wizard's units in every fight, as its
+/// description says: worth `share` of what those units are worth.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArmySpell {
+    /// The spell's number.
+    pub spell: u16,
+    pub units: ArmyScope,
+    pub share: f32,
+}
+
+/// The units a spell of [`ArmySpell`] strengthens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ArmyScope {
+    All,
+    /// The normal units (not the fantastic creatures, not the heroes).
+    Normal,
+    /// The creatures of a realm.
+    Realm(super::Realm),
+}
+
 /// What an overland enchantment does to a wizard's feeling for its caster.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -734,6 +770,7 @@ pub struct StrategyAiRules {
     pub building: BuildingLevers,
     pub forge: ForgeLevers,
     pub magic: MagicLevers,
+    pub spell_value: SpellValueLevers,
     pub split: SplitLevers,
     pub items: ItemLevers,
     pub battle_spend: BattleSpendLevers,
@@ -754,6 +791,7 @@ pub struct StrategyAiRules {
 
 /// The levers that are a share, so at most 1.
 const AT_MOST_ONE: &[&str] = &[
+    "calm_defence",
     "shared_share",
     "neutral_share",
     "tall_below",
@@ -832,6 +870,8 @@ impl StrategyAiRules {
         self.building.each(&mut |n, l| f("building", "", n, l));
         self.forge.each(&mut |n, l| f("forge", "", n, l));
         self.magic.each(&mut |n, l| f("magic", "", n, l));
+        self.spell_value
+            .each(&mut |n, l| f("spell_value", "SPELL_VALUE_", n, l));
         self.split.each(&mut |n, l| f("split", "", n, l));
         self.items.each(&mut |n, l| f("items", "", n, l));
         self.battle_spend

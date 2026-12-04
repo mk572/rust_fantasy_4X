@@ -928,27 +928,30 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let def = view.spell(spell);
     match kind(&view.content().rules, def) {
         Kind::UnitBuff => crate::spellhelper::best_buff(view, spell).map(|(u, _)| Target::Unit(u)),
-        Kind::CityBuff => {
-            // A city with an enemy stack by it first, then the fortress.
-            let fortress = view.fortress();
-            let mut cities = view.my_cities();
-            cities.sort_by_key(|&(c, p)| {
-                (
-                    view.enemies_near(p, view.levers().shared.near_city_radius)
-                        .is_empty(),
-                    Some(p) != fortress,
-                    view.serial_of(c),
-                )
-            });
-            cities
-                .into_iter()
-                .filter(|&(c, _)| {
-                    !view.city_enchantments(c).contains(&spell)
-                        && view.city_economy(c).is_some_and(|e| e.figures > 0)
-                })
-                .map(|(c, _)| Target::City(c))
-                .find(|&t| view.can_aim(spell, Some(t)))
-        }
+        // The city the spell does most for; a spell whose worth cannot be seen (Nature's Eye,
+        // Altar of Battle) a city with an enemy stack by it first, then the fortress.
+        Kind::CityBuff => crate::spellhelper::best_city(view, spell)
+            .map(|(c, _)| Target::City(c))
+            .or_else(|| {
+                let fortress = view.fortress();
+                let mut cities = view.my_cities();
+                cities.sort_by_key(|&(c, p)| {
+                    (
+                        view.enemies_near(p, view.levers().shared.near_city_radius)
+                            .is_empty(),
+                        Some(p) != fortress,
+                        view.serial_of(c),
+                    )
+                });
+                cities
+                    .into_iter()
+                    .filter(|&(c, _)| {
+                        !view.city_enchantments(c).contains(&spell)
+                            && view.city_economy(c).is_some_and(|e| e.figures > 0)
+                    })
+                    .map(|(c, _)| Target::City(c))
+                    .find(|&t| view.can_aim(spell, Some(t)))
+            }),
         Kind::Explore => explore_target(view)
             .map(Target::Tile)
             .filter(|&t| view.can_aim(spell, Some(t))),
@@ -1435,7 +1438,7 @@ fn quick_enough(levers: &StrategyAiRules, cost: i32, power: i32) -> bool {
 
 /// The most populous city of a wizard at war with the AI that the spell can be aimed at and
 /// does not already lie on.
-fn curse_city(view: &PlayerView, spell: SpellId) -> Option<hecs::Entity> {
+pub(crate) fn curse_city(view: &PlayerView, spell: SpellId) -> Option<hecs::Entity> {
     let mut cities: Vec<(u32, hecs::Entity)> = view
         .known_cities()
         .into_iter()

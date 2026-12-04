@@ -47,6 +47,22 @@ crate::hook::effect_enum! {
     SpellWard = "spell_ward",
 }
 
+/// The city effects that change the battles fought at the city (`World::battle_at` reads them).
+const IN_BATTLE: &[CityEffect] = &[
+    CityEffect::FlyingFortress,
+    CityEffect::CloudOfShadow,
+    CityEffect::HeavenlyLight,
+    CityEffect::SpellWard,
+    CityEffect::Consecration,
+];
+
+/// Whether a spell on a city defends it in the battles fought there: a wall (Wall of Stone, of
+/// Fire, of Darkness) or an effect the battle reads (Flying Fortress, Cloud of Shadow, Heavenly
+/// Light, the wards). For the AI to weigh it by the garrison it guards (task 876).
+pub fn defends_in_battle(def: &crate::rules::SpellDef) -> bool {
+    def.hook_args(crate::hook::WALL).is_some() || IN_BATTLE.iter().any(|e| e.is_in(def))
+}
+
 /// The realms a Spell Ward can be set against.
 pub const WARD_REALMS: &[Realm] = crate::rules::BOOK_REALMS;
 

@@ -29,7 +29,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
 | 873 | Medium | AI | Rework the city part of a wizard's power in statecraft: a city weighs what it is (size, production), not a flat `city_power` |
-| 876 | Medium | AI | City, global and curse spells rated by what they change, in spearmen, over their lifetime mana *Needs:* 875 |
 | 877 | Medium | AI | The cast ladder becomes tiers: the spells that carry a value compete on one score, the ladder keeps only the spells that answer a need *Needs:* 876 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 
@@ -87,18 +86,6 @@ the wish for peace and the calls to war (`war_call.rs`). `city_power` was a numb
 (its size and production as the observer can see them, what it adds to the army it can build, or the garrison the
 AI wants there times its average soldier) and make the score follow it, still reading only what a human could see
 (`design.md` section 8). Needs planning before any code.
-
-**876. City, global and curse spells rated by what they change.** Step 2 of the plan of 875. `spellhelper::rate`
-gives the spells that do not add to the army their cost over their upkeep, which says nothing of what they do.
-Rate them as the army spells: a value in spearmen over `lifetime_mana`. A city buff: the change of the city's
-yields (food, production, gold, power, research; resources one to one) over the horizon of 874, in spearmen by
-`gold_per_rating`, at the city it does most for (the aim follows the value, not a fixed order). A city's defence
-(walls, Heavenly Light, Cloud of Shadow, Spell Ward): a share of the worth of its garrison, as the battle AI rates
-its battlefield spells. A global enchantment: the sum of its city changes, and for the spells on every unit
-(Crusade, Holy Arms, Charm of Life) a share of the worth of the army. A curse: the same change to the enemy's
-city, times a lever for what harm to an enemy is worth against a gain of our own. Every share is a lever of
-`ai_strategy.ron`. Tests: two cities of different sizes give one spell two values; a spell with nothing to
-change is worth nothing. *Needs:* 875.
 
 **877. The cast ladder becomes tiers.** Step 3 of the plan of 875. The kinds of spells are tried in a fixed order
 (`ai_strategy.ron` `ladder`), so a city buff never competes with a summon on what it brings. Once every spell that

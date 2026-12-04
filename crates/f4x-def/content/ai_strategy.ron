@@ -381,6 +381,28 @@
         // A wizard leans to a realm when this percent of its books or more are of it.
         lean_share_pct: 50,
     ),
+    // What the spells that change a city or the whole army are worth (task 876). A spell's value
+    // is in spearmen, scored against its mana over its life as a summon's is; what it changes in a
+    // city's figures counts over `upkeep_turns` (rules.ron), a resource a turn being worth one
+    // `gold_per_rating`th of a spearman.
+    spell_value: (
+        // A loss to an enemy at war counts this much of a gain of our own.
+        harm_weight: 0.5,
+        // A spell that defends a city in its battles (a wall, Heavenly Light) is worth this share
+        // of the garrison's worth,
+        defence_share: 0.25,
+        // and this part of that while no enemy is near the city.
+        calm_defence: 0.25,
+        // The global enchantments that strengthen units in every fight: the share of the worth of
+        // the units they strengthen (placeholders until measured, task 705).
+        army_spells: [
+            (spell: 38 /* herb_mastery */, units: All, share: 0.05),
+            (spell: 116 /* chaos_surge */, units: Realm(Chaos), share: 0.2),
+            (spell: 154 /* holy_arms */, units: Normal, share: 0.1),
+            (spell: 158 /* crusade */, units: Normal, share: 0.15),
+            (spell: 160 /* charm_of_life */, units: All, share: 0.15),
+        ],
+    ),
     // How the power is split between mana, research and skill, in percent.
     split: (
         // The balanced split every wizard starts from: mana,
