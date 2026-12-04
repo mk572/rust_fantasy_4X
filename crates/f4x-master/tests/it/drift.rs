@@ -11,8 +11,8 @@
 use std::collections::BTreeMap;
 
 use f4x_core::check::digest;
-use f4x_core::world::testutil::pin;
 use f4x_core::world::testutil::sweep::commands;
+use f4x_def::testdir::pin;
 use f4x_master::Game;
 
 use crate::support::{busy_round, games};

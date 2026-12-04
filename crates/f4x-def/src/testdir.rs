@@ -3,6 +3,8 @@
 //! the temp folder, so that two test runs at the same time (two `cargo test`, nextest) and two tests
 //! of one run never share a folder.
 
+pub mod pin;
+
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};

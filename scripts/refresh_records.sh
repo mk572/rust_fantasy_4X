@@ -1,7 +1,7 @@
 #!/bin/bash
 # Refresh the records a change of content or game behaviour made on purpose moves: the content
 # hashes, the fresh games, the regression saves and targets, and the pinned digests of the scripted
-# plays (core and master). Then print which fields of the pins moved, for review: when only
+# plays (battle, core and master). Then print which fields of the pins moved, for review: when only
 # `content` moved, the change did not alter the scripted plays. Commit the records with the change.
 #
 #   scripts/refresh_records.sh               refresh all of them
@@ -9,7 +9,7 @@
 #
 # Writes: crates/*/content.sha256, crates/f4x-core/tests/saves/fresh_*.save,
 # tests/regression/*.save and *.target, crates/f4x-core/tests/pins/core_drift.txt,
-# crates/f4x-master/tests/pins/drift.txt.
+# crates/f4x-master/tests/pins/drift.txt, crates/f4x-battle/tests/pins/battle_drift.txt.
 set -eu
 cd "$(dirname "$0")/.."
 usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -26,11 +26,13 @@ case "${1:-}" in
 esac
 python3 scripts/ron_hashes.py --update
 F4X_REFRESH_FIXTURES=1 cargo test -q -p f4x-newgame --test it fixtures
+F4X_REFRESH_PINS=1 cargo test -q -p f4x-battle --features testutil --test it c12_
 F4X_REFRESH_PINS=1 cargo test -q -p f4x-core --features testutil --test it c8_
 F4X_REFRESH_REGRESSION=saves cargo test -q -p f4x-master --test it regression
 F4X_REFRESH_REGRESSION=targets cargo test -q -p f4x-master --test it regression
 F4X_REFRESH_PINS=1 cargo test -q -p f4x-master --test it drift
-for pins in crates/f4x-core/tests/pins/core_drift.txt crates/f4x-master/tests/pins/drift.txt; do
+for pins in crates/f4x-battle/tests/pins/battle_drift.txt crates/f4x-core/tests/pins/core_drift.txt \
+    crates/f4x-master/tests/pins/drift.txt; do
     moved=$(git diff -U0 "$pins" | awk '
         /^[-+][^-+]/ && /: / {
             side = substr($0, 1, 1); line = substr($0, 2)

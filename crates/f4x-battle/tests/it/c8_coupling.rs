@@ -172,3 +172,78 @@ fn every_unit_of_the_content_fights_on_each_side_of_the_matrix() {
         );
     }
 }
+
+/// Every `N /* alias */` of the tests and their support: (file, number, alias).
+fn numbers_in_tests() -> Vec<(String, u16, String)> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = vec![
+        root.join("tests/it"),
+        root.join("src/testutil"),
+        root.join("src/testutil.rs"),
+    ];
+    let mut found = Vec::new();
+    while let Some(path) = files.pop() {
+        if path.is_dir() {
+            for e in std::fs::read_dir(&path).expect("a folder") {
+                files.push(e.expect("an entry").path());
+            }
+            continue;
+        }
+        let name = path
+            .file_name()
+            .expect("a name")
+            .to_string_lossy()
+            .to_string();
+        let text = std::fs::read_to_string(&path).expect("a source file");
+        let mut rest = text.as_str();
+        while let Some(at) = rest.find(" /* ") {
+            let digits: String = rest[..at]
+                .chars()
+                .rev()
+                .take_while(char::is_ascii_digit)
+                .collect();
+            let after = &rest[at + 4..];
+            rest = after;
+            let Some(end) = after.find(" */") else { break };
+            let alias = &after[..end];
+            if digits.is_empty() || !alias.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
+                continue;
+            }
+            let number: String = digits.chars().rev().collect();
+            found.push((
+                name.clone(),
+                number.parse().expect("a number"),
+                alias.to_string(),
+            ));
+        }
+    }
+    found
+}
+
+#[test]
+fn every_number_the_tests_name_is_the_row_of_its_comment() {
+    let r = &content().rules;
+    let found = numbers_in_tests();
+    assert!(
+        found.len() > 20,
+        "the scan finds the numbers ({})",
+        found.len()
+    );
+    for (file, number, alias) in found {
+        let ids = [
+            r.units
+                .id_numbered(number)
+                .map(|u| r.units.get(u).id.clone()),
+            r.spells
+                .id_numbered(number)
+                .map(|s| r.spells.get(s).id.clone()),
+            r.abilities
+                .id_numbered(number)
+                .map(|a| r.abilities.get(a).id.clone()),
+        ];
+        assert!(
+            ids.iter().flatten().any(|id| *id == alias),
+            "{file}: {number} /* {alias} */ is none of {ids:?}"
+        );
+    }
+}

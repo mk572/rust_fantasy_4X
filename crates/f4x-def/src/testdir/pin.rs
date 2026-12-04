@@ -1,7 +1,8 @@
 //! Pinned digests: a test plays something, writes one line for each checkpoint and holds the lines
 //! against a file (`docs/f4x-core-test-design.md`, class 8).
 //!
-//! Tests: through the tests that use it (`c8_drift.rs` here, `drift.rs` in `f4x-master`).
+//! Tests: through the tests that use it (`c8_drift.rs` of `f4x-core`, `drift.rs` of `f4x-master`,
+//! `c12_drift.rs` of `f4x-battle`).
 
 use std::collections::BTreeMap;
 use std::path::Path;

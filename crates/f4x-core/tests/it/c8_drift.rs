@@ -9,8 +9,8 @@
 
 use crate::support::{commands, text, worlds};
 use f4x_core::check::digest;
-use f4x_core::world::testutil::pin;
 use f4x_core::world::testutil::Table;
+use f4x_def::testdir::pin;
 use std::collections::BTreeMap;
 
 const PINS: &str = "tests/pins/core_drift.txt";
