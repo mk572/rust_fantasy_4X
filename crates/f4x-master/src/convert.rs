@@ -116,7 +116,9 @@ pub(crate) fn from_old(text: &str, game_version: &str) -> Result<SaveFile, LoadE
             oldest: OLDEST,
         });
     }
-    let old: OldSnapshot = ron::from_str(text).map_err(|e| LoadError::Parse(e.to_string()))?;
+    // Version 4 wrote realms by number.
+    let old: OldSnapshot = f4x_core::rules::read_realms_by_number(|| ron::from_str(text))
+        .map_err(|e: ron::error::SpannedError| LoadError::Parse(e.to_string()))?;
     let round = old.turn;
     let flow = old.flow;
     let diplomacy = DiplomacySave {

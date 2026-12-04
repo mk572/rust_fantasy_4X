@@ -4,7 +4,10 @@
 //! (`docs/fonts.md`, "The symbol font"). The pictures of the characters are the client's
 //! (`f4x_extract::symbol_font`); this table only names them.
 
-/// A symbol's name in the markup and its character.
+use f4x_def::rules::Realm;
+
+/// A symbol's name in the markup and its character (a realm's is [`Realm::symbol`], named by its
+/// alias).
 pub const SYMBOLS: &[(&str, char)] = &[
     ("food", '\u{1F35E}'),
     ("production", '\u{26CF}'),
@@ -18,22 +21,17 @@ pub const SYMBOLS: &[(&str, char)] = &[
     ("research10", '\u{1F4D6}'),
     ("gold_upkeep", '\u{26AB}'),
     ("gold_upkeep10", '\u{1F4B8}'),
-    ("nature", '\u{1F333}'),
-    ("sorcery", '\u{1F4A7}'),
-    ("chaos", '\u{1F525}'),
-    ("life", '\u{2625}'),
-    ("death", '\u{1F480}'),
-    ("arcane", '\u{25C9}'),
+    ("nature", Realm::Nature.symbol()),
+    ("sorcery", Realm::Sorcery.symbol()),
+    ("chaos", Realm::Chaos.symbol()),
+    ("life", Realm::Life.symbol()),
+    ("death", Realm::Death.symbol()),
+    ("arcane", Realm::Arcane.symbol()),
 ];
 
 /// The character of the symbol called `name`.
 pub fn symbol(name: &str) -> Option<char> {
     SYMBOLS.iter().find(|(n, _)| *n == name).map(|&(_, c)| c)
-}
-
-/// The symbol of `realm` (named by its alias).
-pub fn realm_symbol(realm: f4x_def::rules::Realm) -> Option<char> {
-    symbol(realm.alias())
 }
 
 /// Whether `c` is one of the symbols.
@@ -123,12 +121,8 @@ mod tests {
                 "{name} twice"
             );
         }
-        for realm in f4x_def::rules::Realm::ALL {
-            assert!(realm_symbol(realm).is_some(), "{realm:?}");
+        for realm in Realm::ALL {
+            assert_eq!(symbol(realm.alias()), Some(realm.symbol()), "{realm:?}");
         }
-        assert_eq!(
-            realm_symbol(f4x_def::rules::Realm::Arcane),
-            symbol("arcane")
-        );
     }
 }

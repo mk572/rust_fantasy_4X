@@ -147,9 +147,7 @@ pub(crate) struct CombatEntry {
 
 /// The symbol of a realm as text for the symbol font (no realm: arcane's).
 fn realm_symbol(realm: Option<Realm>) -> String {
-    f4x_lang::symbol::realm_symbol(realm.unwrap_or(Realm::Arcane))
-        .map(String::from)
-        .unwrap_or_default()
+    realm.unwrap_or(Realm::Arcane).symbol().to_string()
 }
 
 /// The realms in the order of the book's pages.

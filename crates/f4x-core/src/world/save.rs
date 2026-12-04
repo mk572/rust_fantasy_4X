@@ -35,7 +35,7 @@ use crate::wizard::fortress::{Banishment, Fortress, SummonAt};
 use crate::world::serial::Serial;
 use f4x_def::content::Content;
 
-use crate::rules::SpellId;
+use crate::rules::{Realm, SpellId};
 use crate::unit::{Experience, Hurt, MovesLeft, Order, Unit};
 
 use crate::wizard::entity::Wizard;
@@ -49,8 +49,22 @@ use crate::world::World;
 /// kind of entity as its own list (`docs/ecs-structure.md` section 3.9). Version 4 writes everything
 /// that has a number in the content (spells, items, powers, abilities, prefab items) by that number.
 /// Version 5 keeps the round, the end of the game and the plans out of the world
-/// (`docs/turn-structure.md` 10.8).
-pub const SAVE_VERSION: u32 = 5;
+/// (`docs/turn-structure.md` 10.8). Version 6 writes realms by name (`Nature`), not by number.
+pub const SAVE_VERSION: u32 = 6;
+
+/// The last save version that wrote realms by number: such a file is read with
+/// [`read_save_body`], which reads them so.
+pub const REALMS_BY_NUMBER_UP_TO: u32 = 5;
+
+/// Run `read` (the parse of a save or replay body of layout `version`) so that it reads realms
+/// as that version wrote them.
+pub fn read_save_body<T>(version: u32, read: impl FnOnce() -> T) -> T {
+    if version <= REALMS_BY_NUMBER_UP_TO {
+        crate::rules::read_realms_by_number(read)
+    } else {
+        read()
+    }
+}
 
 /// The version of the game itself (the workspace version in `Cargo.toml`), written into every save.
 pub const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -155,10 +169,10 @@ pub enum HeldSave {
     Offered(u8),
 }
 
-/// A magic node as saved: [`crate::feature::node::Node`] with its realm by number.
+/// A magic node as saved: [`crate::feature::node::Node`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeSave {
-    pub realm: u16,
+    pub realm: Realm,
     pub power: u8,
     pub aura: Vec<(u32, u32)>,
     #[serde(default)]
@@ -376,8 +390,8 @@ pub struct WizardSave {
     pub banner: u8,
     pub capital_race: Option<u16>,
     pub fame: i32,
-    /// Realm number and books.
-    pub books: Vec<(u16, u8)>,
+    /// Realm and books.
+    pub books: Vec<(Realm, u8)>,
     /// The retorts by number (`retorts.ron`), not by name.
     pub retorts: Vec<Retort>,
     pub skill_points: i32,
@@ -441,11 +455,7 @@ impl WizardSave {
             banner: w.banner(),
             capital_race: w.capital_race().map(|r| r.num()),
             fame: w.fame(),
-            books: w
-                .books()
-                .into_iter()
-                .map(|(realm, n)| (realm.num(), n))
-                .collect(),
+            books: w.books().into_iter().collect(),
             retorts: w.retorts().into_iter().collect(),
             skill_points: w.skill_points(),
             skill_left: w.skill_left(),
@@ -501,13 +511,7 @@ impl WizardSave {
         wizard.put(self.banished.then(|| Banishment {
             by: self.banished_by.map(PlayerId),
         }));
-        let mut books = std::collections::BTreeMap::new();
-        for (num, n) in self.books {
-            let realm = crate::rules::Realm::from_num(num)
-                .ok_or_else(|| LoadError::UnknownId("realm", num.to_string()))?;
-            books.insert(realm, n);
-        }
-        *wizard.get_mut::<Books>() = Books(books);
+        *wizard.get_mut::<Books>() = Books(self.books.into_iter().collect());
         for r in &self.retorts {
             if rules.retorts.id_numbered(r.num()).is_none() {
                 return Err(LoadError::UnknownId("retort", r.num().to_string()));
@@ -641,8 +645,8 @@ pub struct CitySave {
     pub farmers: u32,
     pub race: Option<u16>,
     pub buildings: Vec<u16>,
-    /// The numbers of the realms a Spell Ward guards the city against.
-    pub wards: Vec<u16>,
+    /// The realms a Spell Ward guards the city against.
+    pub wards: Vec<Realm>,
     pub item: Option<ItemSave>,
     pub progress: HalfInt,
     /// What the city builds after `item`, in order.
@@ -902,7 +906,7 @@ impl World {
                     .get::<&crate::feature::node::Node>(e)
                     .ok()
                     .map(|n| NodeSave {
-                        realm: n.realm.num(),
+                        realm: n.realm,
                         power: n.power,
                         aura: n.aura.clone(),
                         guardian: n.guardian,
@@ -1171,12 +1175,7 @@ impl World {
                         .get::<&Buildings>(e)
                         .map(|b| b.0.iter().map(|b| b.num()).collect())
                         .unwrap_or_default(),
-                    wards: self
-                        .economy()
-                        .city_wards(e)
-                        .iter()
-                        .map(|w| w.num())
-                        .collect(),
+                    wards: self.economy().city_wards(e),
                     item: production.item.map(item_save),
                     progress: production.progress,
                     queue: self
@@ -1306,7 +1305,8 @@ pub fn with_setting_fallback<T>(
 /// Refuse a save or replay of another save layout, or of a game version outside
 /// `OLDEST_COMPATIBLE_VERSION..=GAME_VERSION`.
 pub fn check_versions(version: u32, game_version: &str) -> Result<(), LoadError> {
-    if version != SAVE_VERSION {
+    // A version 5 save differs only in its realm numbers, which `read_save_body` reads.
+    if version != SAVE_VERSION && version != REALMS_BY_NUMBER_UP_TO {
         return Err(LoadError::Version {
             found: version,
             supported: SAVE_VERSION,
@@ -1334,9 +1334,11 @@ pub fn check_versions(version: u32, game_version: &str) -> Result<(), LoadError>
     Ok(())
 }
 
-pub(crate) fn check_snapshot_text(text: &str) -> Result<(), LoadError> {
+/// The layout version of a snapshot's text, once it is one this game reads.
+pub(crate) fn check_snapshot_text(text: &str) -> Result<u32, LoadError> {
     let h: header::Snapshot = ron::from_str(text).map_err(|e| LoadError::Parse(e.to_string()))?;
-    check_versions(h.version, &h.game_version)
+    check_versions(h.version, &h.game_version)?;
+    Ok(h.version)
 }
 
 impl Snapshot {
@@ -1367,11 +1369,13 @@ impl Snapshot {
     }
 
     pub fn from_text(text: &str) -> Result<Self, LoadError> {
-        check_snapshot_text(text)?;
+        let version = check_snapshot_text(text)?;
         // A save from before a setting existed has no value for it; one that lacks anything else
         // fails to parse.
         with_setting_fallback(|| {
-            ron::from_str::<Self>(text).map_err(|e| LoadError::Parse(e.to_string()))
+            read_save_body(version, || {
+                ron::from_str::<Self>(text).map_err(|e| LoadError::Parse(e.to_string()))
+            })
         })
     }
 
@@ -1453,7 +1457,7 @@ impl Snapshot {
     }
 
     fn rebuild(self, content: std::sync::Arc<Content>) -> Result<World, LoadError> {
-        if self.version != SAVE_VERSION {
+        if self.version != SAVE_VERSION && self.version != REALMS_BY_NUMBER_UP_TO {
             return Err(LoadError::Version {
                 found: self.version,
                 supported: SAVE_VERSION,
@@ -1604,10 +1608,8 @@ impl Snapshot {
             let node = f
                 .node
                 .map(|n| {
-                    let realm = crate::rules::Realm::from_num(n.realm)
-                        .ok_or_else(|| LoadError::UnknownId("realm", n.realm.to_string()))?;
                     Ok(crate::feature::node::Node {
-                        realm,
+                        realm: n.realm,
                         power: n.power,
                         aura: n.aura,
                         guardian: n.guardian,
@@ -1945,14 +1947,7 @@ impl Snapshot {
             }
             effects_load(&mut world.ecs, entity, c.effects);
             if !c.wards.is_empty() {
-                let wards = c
-                    .wards
-                    .iter()
-                    .map(|&n| {
-                        crate::rules::Realm::from_num(n)
-                            .ok_or(LoadError::UnknownId("realm", n.to_string()))
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
+                let wards = c.wards;
                 crate::world::put_in(
                     &mut world.ecs,
                     entity,

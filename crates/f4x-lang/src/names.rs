@@ -9,6 +9,7 @@ use std::path::Path;
 use crate::text::Term;
 use f4x_def::content::Content;
 use f4x_def::names::NameBundle;
+use f4x_def::rules::Realm;
 use f4x_def::text::{Gender, FALLBACK_LANGUAGE};
 use serde::de::DeserializeOwned;
 
@@ -21,7 +22,8 @@ pub struct Names {
     ability: Table<Term>,
     building: Table<Term>,
     race: Table<(Term, Term, Term)>,
-    realm: Table<Term>,
+    /// By realm: `text/<language>/name/realm.ron` keys its rows `Nature:` and so on.
+    realm: BTreeMap<Realm, Term>,
     retort: Table<Term>,
     wizard: Table<String>,
     spell: Table<Term>,
@@ -109,7 +111,7 @@ impl Names {
             ability: table(dirs, lang, "ability")?,
             building: table(dirs, lang, "building")?,
             race: table(dirs, lang, "race")?,
-            realm: table(dirs, lang, "realm")?,
+            realm: table_by(dirs, lang, "realm")?,
             retort: table(dirs, lang, "retort")?,
             wizard: table(dirs, lang, "wizard")?,
             spell: table(dirs, lang, "spell")?,
@@ -174,11 +176,11 @@ impl Names {
     pub fn building(&self, num: u16) -> &str {
         get_term(&self.building, num)
     }
-    pub fn realm(&self, realm: f4x_def::rules::Realm) -> &str {
-        get_term(&self.realm, realm.num())
+    pub fn realm(&self, realm: Realm) -> &str {
+        self.realm.get(&realm).map_or("", |t| t.text.as_str())
     }
-    pub fn realm_term(&self, realm: f4x_def::rules::Realm) -> Term {
-        term(&self.realm, realm.num())
+    pub fn realm_term(&self, realm: Realm) -> Term {
+        self.realm.get(&realm).cloned().unwrap_or_default()
     }
     pub fn retort(&self, num: u16) -> &str {
         get_term(&self.retort, num)
@@ -341,12 +343,6 @@ impl Names {
             self.race.keys().copied().collect(),
         );
         check(
-            "realm",
-            "realm",
-            rules.realms.defs().iter().map(|d| d.realm.num()).collect(),
-            term_nums(&self.realm),
-        );
-        check(
             "retort",
             "retort",
             rules.retorts.defs().iter().map(|d| d.num).collect(),
@@ -394,6 +390,11 @@ impl Names {
             rules.hero_templates.iter().map(|t| t.unit.num()).collect(),
             self.hero.keys().copied().collect(),
         );
+        for realm in Realm::ALL.iter().filter(|r| !self.realm.contains_key(r)) {
+            out.push(format!(
+                "name: realm {realm:?} has no name in text/<language>/name/realm.ron"
+            ));
+        }
         for path in rules.level_paths.defs() {
             let named = self.level_path.get(&path.num).map_or(0, Vec::len);
             if named != path.level_count() {

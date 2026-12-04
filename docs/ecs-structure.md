@@ -338,7 +338,7 @@ log refer to them, and a race that returns finds what it had.
 - A saved game is a `SaveFile` (`f4x-master`, `game/save.rs`): the versions, the game's own state (`game`:
   round, phase, game over), the world (`world`, a `Snapshot`, which also loads on its own) and the
   computer players' `plans` (`docs/turn-structure.md` 10.8).
-- The world's part (`world/save.rs`, `SAVE_VERSION = 5`) writes each entity kind as its own list: `players`,
+- The world's part (`world/save.rs`, `SAVE_VERSION = 6`) writes each entity kind as its own list: `players`,
   `wizards` (one for each player that is no neutral player, naming its player by id), `heroes`,
   `units` (a unit with the creation number of a hero is that hero's body), `cities`, `features`,
   `items` and `spells` (every spell instance: the lasting ones and the cast in progress, with its

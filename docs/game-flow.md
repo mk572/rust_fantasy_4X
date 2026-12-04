@@ -388,13 +388,15 @@ saves with the long form still load. `save_game` writes to `<file>.tmp` and rena
 damages an existing one. Saves live in `saves/` (gitignored). What the player chose (preferences, default game settings, hotkeys, language) lives in `settings/` (gitignored), not in `saves/`; files an older version kept in `saves/` are moved over at the first start (`player_files.rs`).
 
 **Versions.** `SAVE_VERSION` is bumped when the layout changes incompatibly. Adding optional
-fields does not need a bump. Version 4 saves are converted to version 5 when they are read
-(`f4x-master/src/convert.rs`, to be retired by task 823). Version 3 saves (names for spells, items
+fields does not need a bump. Version 6 writes realms by name (`Nature`); a version 5 save, which
+wrote them by number and is otherwise the same, is read as it is (`save::read_save_body` reads its
+realms by number, `f4x_def::rules::read_realms_by_number`). Version 4 saves are converted when they
+are read (`f4x-master/src/convert.rs`, to be retired by task 823). Version 3 saves (names for spells, items
 and powers) are refused with the version message.
 
 **Game version.** The game has one version, the workspace `version` in `Cargo.toml` (now 0.0.8),
 read as `save::GAME_VERSION`. Every save records it in `game_version` and in the header
-comment (`// f4x save, version 5, game 0.0.8`). A load reads a save or replay when `SAVE_VERSION`
+comment (`// f4x save, version 6, game 0.0.8`). A load reads a save or replay when `SAVE_VERSION`
 matches and its game version lies from `save::OLDEST_COMPATIBLE_VERSION` up to `GAME_VERSION`
 (compared as numbers); the converter reads the older ones, replays excepted. Raise
 `OLDEST_COMPATIBLE_VERSION` when a change makes older files unreadable; leave it when they still

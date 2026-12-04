@@ -11,8 +11,8 @@ use f4x_core::player::PlayerId;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::save::file::{read_text, with_content_fallback, write_text};
 use f4x_core::world::save::{
-    check_versions, signed, with_setting_fallback, ContentCheck, Integrity, LoadError, SaveError,
-    Snapshot, GAME_VERSION, SAVE_VERSION,
+    check_versions, read_save_body, signed, with_setting_fallback, ContentCheck, Integrity,
+    LoadError, SaveError, Snapshot, GAME_VERSION, SAVE_VERSION,
 };
 use f4x_def::content::Content;
 use f4x_def::load::ContentIssue;
@@ -134,7 +134,7 @@ impl SaveFile {
                 return convert::from_old(text, &header.game_version);
             }
             check_versions(header.version, &header.game_version)?;
-            ron::from_str(text).map_err(parse_error)
+            read_save_body(header.version, || ron::from_str(text).map_err(parse_error))
         })
     }
 

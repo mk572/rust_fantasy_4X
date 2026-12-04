@@ -170,3 +170,38 @@ fn a_game_keeps_the_place_in_the_round_it_was_saved_at() {
     let (back, _) = read(&written(&game, Vec::new())).expect("loads");
     assert_eq!(back.phase(), game.phase());
 }
+
+#[test]
+fn a_save_of_version_5_with_realms_by_number_reads_as_the_same_game() {
+    use f4x_core::rules::Realm;
+    let (_, game) = games().remove(0);
+    let full = written(&game, Vec::new());
+    // The form version 5 wrote: the books, the Spell Wards and the nodes with realm numbers.
+    let realm_lines = ["books: [", "wards: [", "realm: "];
+    let mut old = String::new();
+    let mut numbered = 0;
+    for line in full.lines() {
+        let mut line = line.replace(&format!("version: {SAVE_VERSION},"), "version: 5,");
+        if realm_lines.iter().any(|k| line.contains(k)) {
+            for realm in Realm::ALL {
+                let name = format!("{realm:?}");
+                numbered += line.matches(name.as_str()).count();
+                line = line.replace(&name, &realm.num().to_string());
+            }
+        }
+        old.push_str(&line);
+        old.push('\n');
+    }
+    assert!(numbered > 0, "the save holds no realm to write by number");
+    assert!(old.contains("version: 5,"));
+    let (back, _) = read(&old).expect("a version 5 save loads");
+    for p in game.player_ids() {
+        assert_eq!(
+            back.wizard(p).map(|w| w.books()),
+            game.wizard(p).map(|w| w.books()),
+            "{p:?}"
+        );
+    }
+    let realms = |g: &Game| -> Vec<Realm> { g.economy().nodes().iter().map(|n| n.realm).collect() };
+    assert_eq!(realms(&back), realms(&game));
+}
