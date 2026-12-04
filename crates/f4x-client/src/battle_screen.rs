@@ -9,6 +9,7 @@
 use f4x_core::spell::unit_effect::UnitEffect;
 use f4x_def::rules::Ability;
 use std::collections::{HashMap, VecDeque};
+use std::path::Path;
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
@@ -33,7 +34,7 @@ use crate::battle_ground::{self, Piece};
 use crate::battle_turn::Turn;
 use crate::frame::{Align, Layout};
 use crate::ui::{self, bar, GOLD};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen, HUMAN, QUICKSAVE};
 
 /// Row height and the most rows of the list of the fallen.
 const FALLEN_ROW: f32 = 10.0;
@@ -162,7 +163,7 @@ pub(crate) struct BattleUi {
     placing: Option<usize>,
     /// The information window (the Info button) is open.
     info_open: bool,
-    /// How far the view of the field is turned (the Turn button, the R key); kept for the battle.
+    /// How far the view of the field is turned (the two turn arrows, the R key); kept for the battle.
     turn: Turn,
 }
 
@@ -1465,6 +1466,10 @@ impl App {
             self.draw_battle(ui, &battle, false, None, input);
             return;
         }
+        // The map's keys of the game menu and the quick save work here too (task 867).
+        if self.battle_game_keys(input) {
+            return self.draw_battle(ui, &battle, false, None, &Input::default());
+        }
         ui.ai_timer -= dt;
 
         let mine = Self::human_side(&battle);
@@ -1498,7 +1503,7 @@ impl App {
         let mouse: Vec2 = input.mouse_position().into();
         let hovered = cell_at((mouse.x - ox) / scale, (mouse.y - oy) / scale, ui.turn)
             .filter(|&p| battle.map.is_playable(p))
-            .filter(|_| !Self::turn_button_rect().contains(mouse));
+            .filter(|_| !Self::on_field_button(mouse));
 
         if my_turn && !ui.info_open {
             self.battle_input(ui, &battle, hovered, input);
@@ -1519,6 +1524,27 @@ impl App {
                 ui.info_open = false;
             }
         }
+    }
+
+    /// The keys of the game that a fight takes from the map: the game menu, quick save and quick
+    /// load. True when the battle screen is left (the slots, or a loaded game).
+    fn battle_game_keys(&mut self, input: &Input) -> bool {
+        if self.hotkeys.pressed("quick_save", input) {
+            self.save_to(Path::new(QUICKSAVE));
+        }
+        if self.hotkeys.pressed("quick_load", input) {
+            if let Err(e) = self.load_from(Path::new(QUICKSAVE)) {
+                self.log.push(
+                    self.text_with("log.load_failed", &Args::new().text("why", e.to_string())),
+                );
+            }
+            return true;
+        }
+        if self.hotkeys.pressed("game_menu", input) {
+            self.open_slots(false);
+            return true;
+        }
+        false
     }
 
     fn battle_input(

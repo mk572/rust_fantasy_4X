@@ -34,6 +34,11 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
   a copy and compared with the original is off by that: such a test calls `apply_wizard_settings`
   first (found in task 889, when the land previews were copies; task 888 made them copy-free). The test world does not apply them everywhere: the
   diplomacy tests are tuned to cities without them.
+- **`set_human` changes who is human, not the bonuses**: the fresh saves have no human, so every
+  wizard has the computer's bonuses; a test that makes one of them human with `set_human` and then
+  compares the game with a loaded copy finds the human's cities making half as much again in the
+  original. Call `apply_wizard_settings` after `set_human` (`f4x-master` `support::field`, found in
+  task 867).
 
 ## The model
 

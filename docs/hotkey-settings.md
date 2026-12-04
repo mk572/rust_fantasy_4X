@@ -17,6 +17,9 @@ reads it.
   nothing selected (or Shift held) they scroll the map. Two other actions on one key both fire. A key and the same key with Shift (`F` and `Shift+F`) are two keys, but a plain chord also matches while Shift is held, so the code that handles a pair checks the Shift one first (`find_previous_army` before `find_next_army`).
 - **What is not in the file:** the keys of a screen's own boxes (Enter and Escape in a question, the
   arrows in a list, the letters of a screen's buttons) and the battle's keys stay where they are.
+- **In a battle:** `game_menu`, `quick_save` and `quick_load` work on the battle screen too (task 867); the
+  battle's own keys (`S`, `W`, `A`, `R`, `U`, `F`, `D`, `E`, Tab, Enter, Space) do not use the file, so a
+  key moved there may also do a battle's thing.
 - **Help:** the Keys topic (`crates/f4x-lang/content/text/en/help/help.ron`, topic 900, shown with the Game button's help) writes
   `{key:action}` where a key goes, and the pop-up fills in the keys in force, so it follows a change.
   Other help topics can do the same.

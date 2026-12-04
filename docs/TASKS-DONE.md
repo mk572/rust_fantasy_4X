@@ -708,6 +708,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 849 | AI | (done) Raids start from the site: closest first, soldiers from up to 30 squares away *Needs:* 848 |
 | 862 | AI | Aim land spells only at the squares a city works (done) |
 | 863 | AI | A sea scout's landing party is not released before it has left the ship (done) |
+| 867 | Client | Save during a battle: the player can save from the battle screen, and a game saved in a battle goes on exactly from there (done) |
 | 868 | AI / Rules | A unit's worth from the measured ratings alone: the stat formula of `battle::power` goes everywhere (done) |
 | 871 | AI | The battle AI weighs units by their rating and the health they have left, not by `battle::strength` (done) |
 | 872 | AI | (done) Worth in spearmen everywhere: `power_scale` goes and every threshold compared with a worth is rewritten *Needs:* 868, 871 |
@@ -764,6 +765,23 @@ save slots do not list it.
 - Check whether anything in it is still wanted for modding support (task 788; compare `docs/archive/crate-layout-plan-c copy.md`). What is wanted goes into task 788 as text. Then tag the branch, so that its commits are kept, and delete it.
 *Needs:* nothing.
 - **Done (4 December 2026):** the user dropped the branch: it was deleted on GitHub without a tag and nothing was carried into task 788, as modding is to be rethought separately.
+
+**867. Save during a battle (done).** Asked for by the user, 4 December 2026. A save made during a battle must bring
+the battle back as it stood: where each unit is, its health, the shots and mana it has spent, the wizards' skill
+and mana spent, whether they cast this turn, the enchantments and fields in force, the walls, the vortices, the
+dice. The engine already writes all of it (`Snapshot.battle`, `f4x-core/src/battle/save.rs`: the whole `Battle`
+and the units, items and lair it refers to, checked against the world on load), and the client reopens the
+battle screen after loading such a save (`view.rs`, `load`). What is missing:
+- the player cannot save during a battle: quick save is read in `overworld_input` only, and the battle screen
+  has no save of its own (found by reading the code, 4 December 2026; check the menu too);
+- no test saves a game in a battle and plays on: in `f4x-master` (`tests/it/persist.rs`), a battle saved at
+  several points (after moves, attacks, a cast, a field spell, an end of turn), loaded, and both games played on
+  with the same commands give the same events and the same game. The battle alone (without the world) is class 6
+  of task 866.
+Done 5 December 2026: a Game button at the top left of the battle field opens the save slots (OK comes back to
+the fight), and `game_menu`, `quick_save` and `quick_load` work in a battle; the slots, settings and start menu may
+stand over a battle (`Screen::over_battle`). `persist.rs` saves after the first move, strike, cast, field spell
+and end of turn (after every order in the deep run) and plays both games on, through the battle and two rounds.
 
 **868. A unit's worth from the measured ratings alone (done).** Asked for by the user, 4 December 2026: the stat formula
 (`f4x-battle/src/power.rs`: `unit_power`, `kernel`, `ABILITY_BONUS`, `def_formula`) ignores how special

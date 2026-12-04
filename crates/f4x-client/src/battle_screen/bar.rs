@@ -17,10 +17,26 @@ const BAR_Y: f32 = 164.0;
 const BUTTONS_Y: f32 = 168.0;
 const LEFT_BUTTONS_X: f32 = 144.0;
 const RIGHT_BUTTONS_X: f32 = 170.0;
-/// The Turn button over the map's bottom left corner (a gold button is 26 by 10): each press
-/// turns the view of the field a quarter turn (task 450). The top right is the box of a unit's
-/// abilities, the top left the log.
-const TURN_BUTTON: (f32, f32, f32, f32) = (3.0, 152.0, 26.0, 10.0);
+/// The two turn buttons over the map's bottom left corner (half a gold button each): each press
+/// turns the view of the field a quarter turn the way its arrow points (task 450). The top right
+/// is the box of a unit's abilities, the top left the Game button and the log.
+const TURN_BACK_BUTTON: (f32, f32, f32, f32) = (3.0, 152.0, 13.0, 10.0);
+const TURN_ON_BUTTON: (f32, f32, f32, f32) = (17.0, 152.0, 13.0, 10.0);
+/// An upright half circle with its arrow down at the right end: a quarter turn clockwise. The
+/// other button's arrow is its mirror.
+const TURN_ARROW: [&str; 7] = [
+    "...####....",
+    "..#....#...",
+    ".#......#..",
+    ".#......#..",
+    ".#....#####",
+    ".......###.",
+    "........#..",
+];
+/// The Game button over the map's top left corner: it opens the save slots (task 867).
+const GAME_BUTTON: (f32, f32, f32, f32) = (3.0, 3.0, 26.0, 10.0);
+/// Where the lines of the log start, right of the Game button.
+const LOG_X: f32 = 32.0;
 /// The window of the unit under the pointer (`x1, y1`).
 const SCAN: (f32, f32, f32, f32) = (156.0, 4.0, 68.0, 39.0);
 
@@ -135,12 +151,14 @@ impl App {
             .rect((0.0, 0.0, crate::resolution::DESIGN_W, BAR_Y))
             .contains(point)
             && !ui.box_rect.is_some_and(|r| r.contains(point))
-            && !Self::turn_button_rect().contains(point)
+            && !Self::on_field_button(point)
     }
 
-    /// Where the Turn button is, on the window.
-    pub(super) fn turn_button_rect() -> Rect {
-        Layout::new().rect((TURN_BUTTON.0, TURN_BUTTON.1, TURN_BUTTON.2, TURN_BUTTON.3))
+    /// Whether a window point is on one of the buttons over the map (Turn, Game).
+    pub(super) fn on_field_button(point: Vec2) -> bool {
+        [TURN_BACK_BUTTON, TURN_ON_BUTTON, GAME_BUTTON]
+            .into_iter()
+            .any(|b| Layout::new().rect(b).contains(point))
     }
 
     /// Text in the panel's font colours: light, with a dark shadow down and to the right.
@@ -297,18 +315,32 @@ impl App {
             ui.spell_unit = None;
             ui.fallen_list = None;
         }
-        // Turn (or the R key) turns the view of the field a quarter turn clockwise; Shift+R turns
-        // it back. The turn is only a view.
+        // The two arrows (or R, and Shift+R) turn the view of the field a quarter turn the way they
+        // point: the right one clockwise, the left one back. The turn is only a view.
+        let mirrored: Vec<String> = TURN_ARROW
+            .iter()
+            .map(|r| r.chars().rev().collect())
+            .collect();
+        let mirrored: Vec<&str> = mirrored.iter().map(String::as_str).collect();
+        let shift = input.key_down(KeyCode::LeftShift) || input.key_down(KeyCode::RightShift);
+        let key = input.key_pressed(KeyCode::R);
+        let (bx, by, bw, _) = TURN_BACK_BUTTON;
+        let back = Self::battle_icon_button(&lay, (bx, by), bw, &mirrored, input) || key && shift;
+        let (ox, oy, ow, _) = TURN_ON_BUTTON;
+        let on = Self::battle_icon_button(&lay, (ox, oy), ow, &TURN_ARROW, input) || key && !shift;
+        if back || on {
+            ui.turn = ui.turn.step(back);
+        }
+        // Game (or the game menu's key) opens the save slots; OK there comes back to the fight.
         if self.battle_button(
             &lay,
-            "battle.button_turn",
-            (TURN_BUTTON.0, TURN_BUTTON.1),
+            "battle.button_game",
+            (GAME_BUTTON.0, GAME_BUTTON.1),
             true,
             input,
-        ) || input.key_pressed(KeyCode::R)
-        {
-            let back = input.key_down(KeyCode::LeftShift) || input.key_down(KeyCode::RightShift);
-            ui.turn = ui.turn.step(back);
+        ) {
+            self.open_slots(false);
+            return;
         }
         // Info lists the effects in force.
         let has_info = self
@@ -352,7 +384,7 @@ impl App {
         let line = self.art.text_height(1) + 2.0;
         let lines: Vec<String> = ui.log.iter().rev().take(3).rev().cloned().collect();
         for (i, text) in lines.iter().enumerate() {
-            let at = (4.0, 3.0 + line * i as f32);
+            let at = (LOG_X, 3.0 + line * i as f32);
             self.draw_styled(view, &Style::flat(1, LIGHTGRAY).shadow(), text, at.0, at.1);
         }
         self.draw_scanned_unit(battle, hovered, view);
@@ -363,7 +395,7 @@ impl App {
                 &Args::new().term("unit", self.battle_unit_term(u)),
             );
             let y = 3.0 + line * 3.0;
-            self.draw_styled(view, &Style::flat(1, LIGHTGRAY).shadow(), &hint, 4.0, y);
+            self.draw_styled(view, &Style::flat(1, LIGHTGRAY).shadow(), &hint, LOG_X, y);
         }
     }
 

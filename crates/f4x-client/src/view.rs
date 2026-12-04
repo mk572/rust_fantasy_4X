@@ -96,6 +96,29 @@ pub enum Screen {
     Craft,
 }
 
+impl Screen {
+    /// Whether the screen may stand over a battle that is being fought: the battle's own, and the
+    /// game menu's (the save slots and what they lead to, task 867). Any other goes back to the
+    /// battle.
+    pub(crate) fn over_battle(self) -> bool {
+        matches!(
+            self,
+            Screen::Battle
+                | Screen::Console
+                | Screen::UnitSheet
+                | Screen::Slots
+                | Screen::Settings
+                | Screen::GameSettings
+                | Screen::MainMenu
+                | Screen::HallOfFame
+                | Screen::Credits
+                | Screen::Options
+                | Screen::Create
+                | Screen::Intro
+        )
+    }
+}
+
 pub struct App {
     pub(crate) game: crate::revised::Revised<Game>,
     pub(crate) art: Art,
@@ -1816,10 +1839,7 @@ impl App {
         if self.game.in_battle() {
             if self.pages.get(&Screen::Battle).is_none() {
                 self.open_battle_screen();
-            } else if !matches!(
-                self.screen,
-                Screen::Battle | Screen::Console | Screen::UnitSheet
-            ) {
+            } else if !self.screen.over_battle() {
                 self.screen = Screen::Battle;
             }
         } else if !matches!(self.screen, Screen::Battle) {

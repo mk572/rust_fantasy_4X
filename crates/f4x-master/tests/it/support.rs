@@ -148,6 +148,8 @@ pub fn field() -> Field {
         .collect();
     let (a, b) = (wizards[0], wizards[1]);
     game.world_mut().set_human(Some(b));
+    // The human has no computer's bonuses, as in a game made or loaded with them.
+    game.world_mut().apply_wizard_settings();
     let map = game.map().expect("a map");
     let free = |p: Position| {
         game.units().units_at(p).is_empty()

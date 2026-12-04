@@ -372,6 +372,64 @@ impl App {
         );
         state.clicked()
     }
+
+    /// A battle button `width` pixels wide (the gold blank cut to that width) with a picture
+    /// instead of a label: `icon` is its rows, `#` an inked pixel. True on the frame it is clicked.
+    pub(crate) fn battle_icon_button(
+        lay: &Layout,
+        at: (f32, f32),
+        width: f32,
+        icon: &[&str],
+        input: &Input,
+    ) -> bool {
+        let s = lay.scale;
+        let tex = battle_texture(false);
+        let (tw, th) = (tex.width(), tex.height());
+        let p = lay.point(at.0, at.1);
+        let state = ui::hit(Rect::new(p.x, p.y, width * s, th * s), true, input);
+        let pressed = state.held();
+        let push = f32::from(u8::from(pressed)) * s;
+        if pressed {
+            draw_rectangle(p.x, p.y, width * s, th * s, rgb(8, 4, 4));
+        }
+        // The blank's left part, then its right edge, so the bevel stays whole.
+        let edge = 3.0_f32.min(width / 2.0);
+        for (from, to, w) in [(0.0, 0.0, width - edge), (tw - edge, width - edge, edge)] {
+            draw_texture_ex(
+                &tex,
+                p.x + to * s + push,
+                p.y + push,
+                WHITE,
+                DrawTextureParams {
+                    dest_size: Some(vec2(w, th - f32::from(u8::from(pressed))) * s),
+                    source: Some(Rect::new(from, 0.0, w, th)),
+                    ..Default::default()
+                },
+            );
+        }
+        // The picture, centred, in the labels' ink over their light edge.
+        let rows = icon.len() as f32;
+        let cols = icon.iter().map(|r| r.len()).max().unwrap_or(0) as f32;
+        let left = p.x + ((width - cols) / 2.0).floor() * s + push;
+        let top = p.y + ((th - rows) / 2.0).floor() * s + push;
+        for (shift, color) in [
+            (1.0, Color::from_rgba(255, 196, 56, 140)),
+            (0.0, rgb(52, 40, 28)),
+        ] {
+            for (y, row) in icon.iter().enumerate() {
+                for (x, _) in row.chars().enumerate().filter(|&(_, c)| c == '#') {
+                    draw_rectangle(
+                        left + (x as f32 + shift * 0.5) * s,
+                        top + (y as f32 + shift * 0.5) * s,
+                        s,
+                        s,
+                        color,
+                    );
+                }
+            }
+        }
+        state.clicked()
+    }
 }
 
 #[cfg(test)]
