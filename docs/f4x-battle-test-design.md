@@ -425,9 +425,13 @@ missing from the file, so the values are kept today, and the test keeps it so.
   square is open or closed as the battle answers (class 2); a merged unit's square blocks nobody.
 - Possession on the defender's last unit ends the battle at once (the possessed unit counts for the side it
   fights on), and the unit then goes home to the loser still standing. Should the battle end so, and should the
-  unit stand? The checker accepts it today (`c10_magic`, `c11_end`).
-- A flier webbed over water is grounded where it hovers and stands on water. Is that meant, or should it fall
-  (the original), or should a web not ground a flier over water? The checker accepts it.
+  unit stand? The checker accepts it today (`c10_magic`, `c11_end`). The original (ReMoM `Combat.c`):
+  `Check_For_Winner` counts a unit for its controller, so possessing the last enemy unit ends the battle there
+  too; but `End_Of_Combat` treats Possession as Creature Binding: a possessed or bound unit on the winning side is
+  destroyed (`bus_Gone`), one on the losing side goes back to the other side. Ours sends a possessed unit home
+  standing (5 December 2026; not yet decided whether to follow).
+- A flier webbed over water is grounded where it hovers and stands on water: task 904 (flying split from
+  floating). The checker accepts it until then.
 - `BattleError::OutOfRange` is never raised (class 1 names it as not given): remove it, or raise it where meant.
 - A cast with mana of 2^31 or more (`mana as i32`, in `check_unit_cast` and in core's check of a wizard's cast)
   wraps to a negative pool and is refused with `TooLittle` instead of `TooExpensive` (the fuzz of class 5 found
