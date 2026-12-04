@@ -354,5 +354,5 @@ missing from the file, so the values are kept today, and the test keeps it so.
 - Which invariants of class 2 the rules really demand: the list is a start, to be checked against
   `docs/combat.md` as the checker is written; a rule the docs do not state is asked, not made up. Decided: a
   square is open or closed as the battle answers (class 2); a merged unit's square blocks nobody.
-- Whether `power` and `strength` should move out of the crate (they are the AI's measure, not a rule of the
-  fight); until then they are covered only by class 5 (no panic) and class 6 (no float in a decision).
+- `power` and `strength` (the stat formula) are leaving the code (tasks 868, 871): no test is written for them
+  here.
