@@ -65,6 +65,14 @@ pub fn world_problems(w: &World) -> Vec<String> {
             Some(at) if on_map(at) => *per_square.entry(at).or_default() += 1,
             at => say("unit-square", format!("{u:?} stands at {at:?}")),
         }
+        if let Some(at) = units.unit_position(u) {
+            if !w.occupancy.knows(u, at) {
+                say(
+                    "unit-index",
+                    format!("{u:?} at {at:?} is not in the square index"),
+                );
+            }
+        }
         if !serials.insert(units.serial_of(u)) {
             say("serial", format!("{u:?} shares its creation number"));
         }
@@ -276,6 +284,17 @@ mod tests {
         let at = w.units().unit_position(u).expect("a square");
         w.put(u, Position { x: 10_000, ..at });
         only(&w, "unit-square");
+    }
+
+    #[test]
+    fn a_unit_moved_past_the_square_index_is_found() {
+        let mut w = world();
+        let u = some_unit(&w);
+        let at = w.units().unit_position(u).expect("a square");
+        w.ecs
+            .insert_one(u, Position { x: at.x + 1, ..at })
+            .expect("the unit");
+        only(&w, "unit-index");
     }
 
     #[test]

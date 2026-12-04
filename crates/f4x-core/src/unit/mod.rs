@@ -16,6 +16,7 @@ pub mod ledger;
 pub mod mobility;
 pub mod movement;
 pub mod mutation;
+pub mod occupancy;
 pub mod order;
 pub mod pathing;
 pub mod sanity;
@@ -106,11 +107,24 @@ pub use f4x_def::settings::{MAX_STACK, MAX_TILE_LIMIT, TILE_SANITY_LIMIT};
 pub struct UnitView<'a> {
     pub(crate) ecs: &'a hecs::World,
     pub(crate) content: &'a Content,
+    /// The world's index of who stands where (task 901); without it a square's units are found
+    /// by looking at every unit.
+    pub(crate) occupancy: Option<&'a occupancy::Occupancy>,
 }
 
 impl<'a> UnitView<'a> {
     pub fn new(ecs: &'a hecs::World, content: &'a Content) -> Self {
-        UnitView { ecs, content }
+        UnitView {
+            ecs,
+            content,
+            occupancy: None,
+        }
+    }
+
+    /// Answer the questions about a square from the world's index (task 901).
+    pub(crate) fn with_occupancy(mut self, occupancy: &'a occupancy::Occupancy) -> Self {
+        self.occupancy = Some(occupancy);
+        self
     }
 
     /// A player's magic (retorts and global spells), for what the owner adds to its units.
@@ -788,13 +802,16 @@ impl<'a> UnitView<'a> {
 
     /// Units standing on `pos`, in a stable order.
     pub fn units_at(&self, pos: Position) -> Vec<hecs::Entity> {
-        let mut out: Vec<_> = self
-            .ecs
-            .query::<(&Unit, &Position)>()
-            .iter()
-            .filter(|(_, (_, p))| **p == pos)
-            .map(|(e, _)| e)
-            .collect();
+        let mut out: Vec<_> = match self.occupancy {
+            Some(index) => index.units_on(self.ecs, pos),
+            None => self
+                .ecs
+                .query::<(&Unit, &Position)>()
+                .iter()
+                .filter(|(_, (_, p))| **p == pos)
+                .map(|(e, _)| e)
+                .collect(),
+        };
         self.sort_by_serial(&mut out);
         out
     }
@@ -947,7 +964,7 @@ impl World {
     /// The unit rules' view of the game: the world, the content and the players. The methods
     /// below ask it.
     pub fn units(&self) -> UnitView<'_> {
-        UnitView::new(&self.ecs, &self.content)
+        UnitView::new(&self.ecs, &self.content).with_occupancy(&self.occupancy)
     }
 
     /// Create a unit with full moves and health, and let its owner see around it.
@@ -957,6 +974,7 @@ impl World {
             .player_entity(owner)
             .expect("a unit is spawned for a player that exists");
         let e = spawn(&mut self.ecs, &self.content, serial, player, pos, unit);
+        self.occupancy.moved(e, None, pos, &self.ecs);
         self.watch_tile(pos);
         let sight = self.units().unit_sight(e);
         if owner != crate::player::MONSTERS {

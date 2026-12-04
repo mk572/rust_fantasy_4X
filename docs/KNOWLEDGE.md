@@ -209,6 +209,15 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   --players 5`) and compare the logs with the timings stripped (task 831: 4,677 equal lines).
 - **Profile** with `sample PID 15 -file OUT` on `f4x-tools soak --from ...` in the background (the release
   binary keeps symbols): self time at the top of the stack, shares in the call graph tree.
+- **Where a late soak spends its time (task 901, 5 December 2026).** The 5-wizard bench snapshot,
+  turns 401 to 480, sampled: `UnitView::units_at` (a scan of every unit) was 3% of the soak, the
+  occupancy checks of path searches (`full_squares`, the hostile squares) well under 1%. The city
+  economy was 55% (`Economy::city_economy_with`, mostly from `PlayerView::city_economy`), and 13% of
+  the whole was `Economy::cities()` inside it: the road-trade sum lists, names and sorts every city of
+  the world for each city it works out. Profile before taking a cache on (task 902).
+- **A unit gets a square through `World::put`, `put_bundle` or `spawn_unit`** (the hero's body comes
+  by `put_bundle`). Anything that keeps track of squares hooks there (`unit/occupancy.rs`, the tile
+  sanity watch).
 - **Timing a soak: not through plain `cool_run.sh`.** It runs under `taskpolicy -b` (efficiency cores):
   820 ms a turn against 130 ms plain. Timing runs (`scripts/perf_guard.py`, `soak --every`) use
   `cool_run.sh --timing` or plain. `soak --every N` prints milliseconds per phase.

@@ -77,6 +77,8 @@ pub struct World {
     /// The squares where a unit was put since the last command ended (`unit/sanity.rs`): the only
     /// squares that command can have pushed over the sanity limit.
     pub(crate) tile_watch: Vec<map::Position>,
+    /// Who stands on each square (`unit/occupancy.rs`, task 901).
+    pub(crate) occupancy: unit::occupancy::Occupancy,
     /// The figures the budget is made of while a player's cities build, patched after each
     /// completed item instead of worked out afresh (`World::kept_budget`).
     pub(crate) budget_parts: std::cell::RefCell<Option<player::finance::BudgetParts>>,
@@ -165,6 +167,8 @@ impl World {
         // A unit given a square is a unit put on it: the sanity limit looks at that square.
         if let Some(&at) = (&component as &dyn std::any::Any).downcast_ref::<map::Position>() {
             self.watch_tile(at);
+            let from = self.units().unit_position(entity);
+            self.occupancy.moved(entity, from, at, &self.ecs);
         }
         put_in(&mut self.ecs, entity, component);
     }
@@ -178,7 +182,15 @@ impl World {
     /// Give `entity` a bundle of components; see [`put_in`].
     #[track_caller]
     pub(crate) fn put_bundle(&mut self, entity: hecs::Entity, bundle: impl hecs::DynamicBundle) {
+        let from = self.units().unit_position(entity);
         put_bundle_in(&mut self.ecs, entity, bundle);
+        // A bundle with a square puts the entity on it, as `put` does.
+        if let Some(to) = self.units().unit_position(entity) {
+            if from != Some(to) {
+                self.watch_tile(to);
+                self.occupancy.moved(entity, from, to, &self.ecs);
+            }
+        }
     }
 
     pub fn new() -> Self {
@@ -199,6 +211,7 @@ impl World {
             vision: Default::default(),
             net_gold_memo: Default::default(),
             tile_watch: Vec::new(),
+            occupancy: Default::default(),
             budget_parts: Default::default(),
             tally: Default::default(),
             next_serial: 1,
@@ -1055,8 +1068,7 @@ impl World {
             }
         }
         for &u in units {
-            let _ = self.ecs.insert_one(u, to);
-            self.watch_tile(to);
+            self.put(u, to);
             let _ = self.ecs.insert_one(u, unit::MovesLeft(HalfInt::ZERO));
         }
         self.explore(owner, to, map::fog::sight_for(2));

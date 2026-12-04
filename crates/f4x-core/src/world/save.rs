@@ -977,6 +977,7 @@ impl World {
             vision: _,
             net_gold_memo: _,
             tile_watch: _,
+            occupancy: _,
             budget_parts: _,
             // What belongs to the session, not the game: learned battle players, the orders of the
             // last auto-resolved battle, the confirmation of one command, and the items of the last
@@ -1804,6 +1805,8 @@ impl Snapshot {
                 crate::unit::ledger::give_order(&world.ecs, entity, order, &seen);
             }
         }
+        // Every unit is on its square now: the index of who stands where is made from them.
+        world.occupancy = crate::unit::occupancy::Occupancy::build(&world.ecs);
         for (player, tasks) in tasks {
             // What the save says of units that are not there is left out. No turn is recorded.
             let change = crate::unit::task::Change::Import(Box::new(tasks));

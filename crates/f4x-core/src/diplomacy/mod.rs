@@ -1644,8 +1644,7 @@ impl World {
             return;
         };
         self.set_owner(unit, to);
-        let _ = self.ecs.insert_one(unit, at);
-        self.watch_tile(at);
+        self.put(unit, at);
     }
 
     /// Take off every city the spells that `a` and `b` cast on each other's cities.

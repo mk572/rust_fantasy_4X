@@ -442,3 +442,18 @@ of everyone's.
   (`PlayerSave::departed`, left out when empty). In test builds every change of the world ends with a
   check of the ledgers against the units (`check::army_problems`, also part of `world_problems`).
 
+
+### 3.13 Who stands where
+
+`World::occupancy` (`unit/occupancy.rs`, task 901) holds, for each square, the entities put on it, so
+that `units_at` reads one square instead of every unit. The `Position` component stays the truth: the
+index holds handles only and an answer is checked against each unit's own square when it is read, so
+an entry that went stale (a unit that died, left its body, or was moved behind the index's back) does
+no harm. What must not happen is a unit on a square the index does not know: every way a unit gets a
+square goes through `World::put`, `World::put_bundle` or `World::spawn_unit`, which tell the index;
+the loader builds it afresh once the units are in. `UnitView` and `Economy` use it when made by
+`World::units()` and `World::economy()`; a view over a bare `hecs::World` (a battle, a free function)
+looks at every unit as before.
+- It is not saved. In test and dev builds every `units_at` answer is compared with a scan of all units
+  (release builds with `F4X_CHECK_SQUARES=1`), and `world_problems` reports a unit missing from it
+  (`unit-index`).

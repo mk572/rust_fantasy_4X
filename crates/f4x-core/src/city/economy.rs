@@ -247,6 +247,8 @@ pub struct Economy<'a> {
     pub(crate) own_cities: Option<(PlayerId, &'a crate::fast::FastSet<Position>)>,
     /// A lasting spell counted as if it were cast, for a preview (task 875); none in play.
     pub(crate) supposed: Option<Supposed>,
+    /// The world's index of who stands where (task 901); see [`UnitView::with_occupancy`].
+    pub(crate) occupancy: Option<&'a crate::unit::occupancy::Occupancy>,
 }
 
 /// A lasting spell the economy counts as cast though it is not: what a city would make with it
@@ -300,6 +302,7 @@ impl<'a> Economy<'a> {
             ship_room: None,
             own_cities: None,
             supposed: None,
+            occupancy: None,
         }
     }
 
@@ -507,7 +510,20 @@ impl<'a> Economy<'a> {
 
     /// The unit rules over the same pieces.
     pub(crate) fn units(&self) -> UnitView<'a> {
-        UnitView::new(self.ecs, self.content)
+        let view = UnitView::new(self.ecs, self.content);
+        match self.occupancy {
+            Some(index) => view.with_occupancy(index),
+            None => view,
+        }
+    }
+
+    /// Answer the questions about a square from the world's index (task 901).
+    pub(crate) fn with_occupancy(
+        mut self,
+        occupancy: &'a crate::unit::occupancy::Occupancy,
+    ) -> Self {
+        self.occupancy = Some(occupancy);
+        self
     }
 
     pub(crate) fn wizard(&self, id: PlayerId) -> Option<crate::wizard::entity::Wizard<'a>> {
@@ -1515,6 +1531,7 @@ impl World {
     /// The economy rules over the world, the map, the content and the players.
     pub fn economy(&self) -> Economy<'_> {
         Economy::new(&self.ecs, self.map.as_ref(), &self.content)
+            .with_occupancy(&self.occupancy)
             .with_events(&self.events)
             .with_trade_pacts(
                 self.settings
