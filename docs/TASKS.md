@@ -31,6 +31,9 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 879 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 879 | Medium | AI | Every overland spell and how the AI values it, in a table like the battle spells' (`docs/battle-spell-ai.md`); the spells no preview shows get a value of their own |
+| 880 | Medium | AI / Rules | A player's strength on two axes, tallied by the core: military (the army and ten turns of its cities' output) and turns to Mastery; the diplomacy reads them |
+| 881 | Medium | Client | The Astrologer comes back as a subscreen of History: every wizard's military and turns to Mastery *Needs:* 880 |
+| 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 880 |
 
 ## Descriptions
 
@@ -107,3 +110,34 @@ strikes (Earthquake, Call the Void), Chaos Rift, Evil Presence, the gates, Spell
 which are a share of the garrison and should be a share of what the city is worth (`city_value.rs`, task 873). Done already: Altar of Battle, as
 a buff on every fighter the main military city makes (4 December 2026). A test keeps the table true, as
 `every_battle_spell_has_a_value_or_waits_for_what_it_needs` does. *Needs:* nothing.
+
+**880. A player's strength on two axes.** Decided with the user, 4 December 2026 (`docs/ai-diplomacy-b.md`,
+"Strength"). The diplomacy weighs a player by one number, `Power::score`: the army and 50 turns of city output at
+`output_weight` 0.2, a guess that answers neither "who wins a war" nor "who is winning the game". There are two ways
+to win, so two measures, and the AI chooses which it heeds:
+- **Military** (conquest): the army now (`army_strength`) and what its cities make in `war_turns` (10, a game
+  setting in `rules.ron`, the human sees the figure) at `gold_per_rating` resources a spearman, with no discount.
+- **Turns to Mastery** (the Spell of Mastery): the research left on it (`Sheet::research_cost`: 60,000 less half of
+  every spell gained) at the wizard's research a turn, then its casting cost at its casting skill and power;
+  capped when nothing moves it.
+
+Both are worked out by the core in the round's tally (`world/tally.rs`), all-seeing (`design.md` section 8). The
+AI: fear, prey, the peace gap, two fronts, `too_strong_pct`, the call of an ally, the busy army and the demands
+of a far stronger asker read military; dominance is one ratio of military with the least number of cities
+(`dominant_cities` goes); the leader is ahead on either measure (`leader_margin` on military, a new
+`mastery_margin` on the turns to Mastery; the caster of the Spell of Mastery stays the leader); the opinion's
+drip for a much stronger army stays on the army, as in the original. The diplomacy stops reading
+`city_value::output_worth` and `output_weight` (whether the spell values keep them is a question of its own).
+Tests on shipped content, mutation-checked. *Needs:* nothing.
+
+**881. The Astrologer as a subscreen of History.** Asked for by the user, 4 December 2026. The original's
+Astrologer (F5, `Status_Screen`) was replaced by the Diplomat (task 489). It comes back as a subscreen: a button
+on the History screen (`advisor_screen.rs`) switches to it, and it shows what the AI weighs a wizard by (880):
+every wizard's military, with its army and its cities' share, and its turns to Mastery. The original's three
+scores (`wizard/astrology.rs`: power, army by upkeep, research by place in the realm) are not shown there; record
+that in `docs/divergences.md`. Update `docs/screen_list.md` (the F5 row) and `docs/diplomacy.md` (which says the
+Diplomat replaces the Astrologer). Every text a key in `crates/f4x-lang/content/text/en/`. *Needs:* 880.
+
+**882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
+and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of
+the reference AI) and retune them so that wars, peace and coalitions happen at sane rates. *Needs:* 880.

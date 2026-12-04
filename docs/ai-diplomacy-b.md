@@ -7,13 +7,31 @@
 * **Friendship** (how likeable): the wizard's own opinion of the other, its feeling and its lasting regard
   (`opinion.rs`). Makes the wizard overlook faults and trade, make pacts, ally and accept peace. (The trades
   also weigh `statecraft::affinity`: fame, a Charismatic retort, the same race, shared books.)
-* **Fear** (how threatening): how near and how strong the other is (cities, army score, distance), and how
+* **Fear** (how threatening): how near and how strong the other is (its military, "Strength" below; distance), and how
   ruthless: a slowly fading memory of what the wizard saw it do (cities razed, wars declared, treaties broken,
   the nasty spells), from events a human could see too. Fear does not push one way: it **makes the reaction
   extreme**, and the strength ratio picks the direction. Against someone who outclasses it, the wizard grovels
   (asks for peace early, gifts, accepts hard terms); against an equal or a weaker one it strikes first.
 * **Strategic** (power politics): the weak and reachable neighbour is prey; the weaker wizards ally against the
   leader; a shared enemy makes a friend; a runner for the Spell of Mastery is stopped.
+
+## Strength: two axes (decided 4 December 2026, task 880)
+
+There are two ways to win, so the AI weighs a player on two measures, and chooses which it heeds. Both are
+worked out by the core once a round for every player (the round's tally, `world/tally.rs`), the same for every
+observer whatever it has explored (`design.md` section 8): judging by the cities one has seen would make an empire
+of which only an outpost was seen look like prey. The human sees the same figures on the Astrologer (task 881).
+
+* **Military** (conquest): the army now (what its units are worth in a fight, in spearmen, `army_strength`) and
+  what its cities make in `war_turns` (10, `rules.ron`) at `gold_per_rating` (10) resources a spearman, every
+  resource alike, with no discount: what it fights with and what it can raise while a war lasts. Fear, prey, the
+  peace gap, two fronts, `TOO_STRONG_PCT`, the call of an ally, the busy army, the demands of a far stronger asker
+  and dominance read it.
+* **Turns to Mastery** (the Spell of Mastery): how soon the wizard could complete it: the research left on it
+  (60,000 less half of every spell gained, `Sheet::research_cost`) at its research a turn, then its casting cost
+  at its casting skill and power. The leader is the one ahead on either measure (`LEADER_MARGIN` on military,
+  `MASTERY_MARGIN` on the turns), and the caster of the Spell of Mastery.
+* The opinion's drip for a much stronger army stays on the army alone, as in the original.
 
 ## War weariness (one number for each war)
 
@@ -61,12 +79,8 @@ peace_wish = weariness
   below 0, and starting again when a new war begins) + `DRIFT_PER_TEN` (7) for every ten turns since the last clash
   or the start of the war: a war with nothing in it wears down at 0.7 a turn.
 * **Fear** = nearness (100 minus `NEAR_PER_SQUARE` (5) for each square between the nearest cities, from 0 to 100) times
-  their might (their power as a percent of ours, less 50, from 0 to 100), divided by 100. Power is the army (what its units
-  are worth in a fight, in whole spearmen) plus what its cities are worth: what they all make in a turn, over
-  `upkeep_turns`, `gold_per_rating` resources a spearman, at the shared `output_weight` (0.2: a unit that fights
-  today is worth more than one ready later; `city_value.rs`, task 873). Both are the round's tally, worked out by
-  the core once a round for every player (`world/tally.rs`), the same for every observer whatever it has explored
-  (`design.md` section 8, the exception of 4 December 2026). Ruthlessness is added to it
+  their might (their military as a percent of ours, less 50, from 0 to 100; "Strength" above), divided by 100.
+  Ruthlessness is added to it
   (times the nearness): the memory notes a razed city (`RUTH_RAZE` 15), a war declared (`RUTH_WAR` 6) and a treaty
   broken (`RUTH_BROKEN` 10), a fortress taken (`RUTH_FORTRESS` 10) or a wizard destroyed (`RUTH_DESTROYED` 20), the last two by every wizard that has met the winner, by a wizard it has met, fading by half every `RUTH_HALF` (150) turns, at most `RUTH_CAP`
   (60). The strategic term also has the Mastery caster (`MASTERY` -60) and the leader (`LEADER` -15 against the
