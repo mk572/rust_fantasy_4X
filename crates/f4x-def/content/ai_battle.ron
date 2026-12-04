@@ -2,8 +2,8 @@
 // These are the AI's tuning, not rules of the game. A run may override one with the environment
 // variable `AIK_<NAME>`, the name in capitals (`AIK_FLEE_STRENGTH_RATIO=3`).
 //
-// The worth of a unit is what it is worth in a fight as it stands: its strength times what it has
-// left. Its health is the part of its hit points it still has (0 to 1).
+// The worth of a unit is what it is worth in a fight as it stands: its measured rating and what it
+// carries, times the share of its hit points it has left (`Battle::unit_worth`). Its health is the part of its hit points it still has (0 to 1).
 (
     // How the units move and strike.
     orders: (

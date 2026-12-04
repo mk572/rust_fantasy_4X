@@ -109,7 +109,8 @@ the combat factor in these combinations and leaves the others where they are.
   task 724 measures them), each lasting spell of the unit's own side (+0.10) and each curse (-0.10; task
   870 measures the spells); `unit_power_with_spell` counts the spell as one more lasting spell, Heroism
   as the rating of the level it gives. A unit with no row is worth nothing (the ships until task 869).
-  `def_power` is `Rules::unit_worth(def, 0)`. The battle AI's `battle::strength` is task 871.
+  `def_power` is `Rules::unit_worth(def, 0)`. The battle AI weighs a unit the same way, times the share of
+  its hit points it has left (`Battle::unit_worth`, task 871); `battle::strength` is gone too.
 - **The scale.** The AI's thresholds were tuned to the old numbers, and mostly compare a strength with a
   strength, so `power_scale` (105 in `unit_ratings.ron` after the run of 20 November, 69.2 before it, written by the `--combine` run: the median of
   the old formula over the level 1 rating of the units that are not heroes) puts a typical unit where

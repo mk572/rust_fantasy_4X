@@ -285,6 +285,7 @@ impl World {
         sheet.modifiers = view.own_modifiers(unit);
         sheet.granted = view.unit_granted_abilities(unit);
         sheet.enchantments = view.unit_enchantment_ids(unit);
+        sheet.items = view.items().carried(unit).len() as u32;
         sheet.ranged_kind = ranged_kind_of(&abilities, rules);
         sheet.abilities = abilities;
         sheet.flags = flags;

@@ -1153,6 +1153,48 @@ impl Battle {
         Ok(events)
     }
 
+    /// What a unit is worth in the fight as it stands: the measured rating of its level
+    /// (`Rules::unit_worth`) times what it carries beyond that level (`UnitRatings::carried_factor`:
+    /// its items, the lasting spells of its own side, overland and in this battle, and the curses
+    /// of the other side; Heroism is in the level), times the share of its hit points it has left.
+    /// Nothing for a unit with no rating row or no definition. The unit need not be on the field (the
+    /// AI weighs copies it makes).
+    pub fn unit_worth(&self, u: &BattleUnit) -> f32 {
+        let rules = &self.content.rules;
+        let Some(def) = u.unit_id.map(|d| rules.units.get(d)) else {
+            return 0.0;
+        };
+        let heroism = |spell: SpellId| {
+            rules
+                .spells
+                .get(spell)
+                .has_hook(f4x_def::rules::hook_name::HEROISM)
+        };
+        let owner = self.player_of(u.sheet().home);
+        let mut spells = u
+            .sheet()
+            .enchantments
+            .iter()
+            .filter(|&&s| !heroism(s))
+            .count();
+        let mut curses = 0;
+        for (spell, caster) in u.combat_spells() {
+            if heroism(spell) {
+                continue;
+            }
+            if caster == owner {
+                spells += 1;
+            } else {
+                curses += 1;
+            }
+        }
+        let factor = rules
+            .ratings
+            .carried_factor(u.sheet().items as usize, spells, curses);
+        let health = (u.hit_points().max(0) as f32 / u.max_hit_points().max(1) as f32).min(1.0);
+        rules.unit_worth(def, u.level()) * factor * health
+    }
+
     pub fn fighter(&self, id: usize, vs_flier_blocked: bool) -> Fighter {
         let u = self.now_of(&self.units[id]);
         let rules = &self.content.rules;
@@ -1321,11 +1363,4 @@ impl Battle {
         events.extend(self.crush_wall_under(att, def));
         events
     }
-}
-
-/// What an attack value, a defence value and hit points are worth together, for the battle AI's
-/// worth of a unit in a fight. A stat formula that knows nothing of abilities: it goes with task 871,
-/// which weighs units by their measured rating.
-pub fn strength(attack: i32, defense: i32, hit_points: i32) -> f32 {
-    (attack.max(0) as f32 * 1.5 + defense.max(0) as f32 + 1.0) * hit_points.max(0) as f32
 }

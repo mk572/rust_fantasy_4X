@@ -33,7 +33,7 @@ use f4x_battle::{BattleUnit, Side};
 use f4x_core::battle::spell::{slay_allows, BattleEffect};
 use f4x_core::rules::effects::{Effect, EffectRule, TargetSel};
 use f4x_core::rules::unit_flag::UnitFlag;
-use f4x_core::rules::{ModOp, SpellDef, SpellId, Stat};
+use f4x_core::rules::{ModOp, SpellDef, SpellId};
 use f4x_core::spell::unit_effect::UnitEffect;
 use f4x_core::world::World;
 use f4x_def::rules::ai_battle::BattleAiRules;
@@ -821,18 +821,10 @@ fn rule_value(
         Effect::Summon {
             unit: id, count, ..
         } => {
-            let d = world.content().rules.units.get(*id);
-            let stat = |s: Stat| d.stats.get(&s).map_or(0, |v| v.floor());
-            let hp = stat(Stat::MaxHp).max(1) * stat(Stat::Figures).max(1);
+            let rules = &world.content().rules;
             // Fresh units fight at once but are an extra target: a share of their worth, on the
-            // footing of `worth` above (the strength of a unit as it stands in a fight).
-            spells.summon_share
-                * f4x_battle::battle::strength(
-                    stat(Stat::Melee).max(stat(Stat::Ranged)),
-                    stat(Stat::Defense),
-                    hp,
-                )
-                * f32::from(*count)
+            // footing of `worth` (a fresh unit at its first level, at full health).
+            spells.summon_share * rules.unit_worth(rules.units.get(*id), 0) * f32::from(*count)
         }
         Effect::Modify { op, value, .. } => {
             // A blessing on the strongest of ours is worth a share of its strength; a curse on
@@ -864,6 +856,7 @@ mod tests {
     use f4x_battle::battle::BattleCommand;
     use f4x_battle::Side;
     use f4x_core::player::view::PlayerView;
+    use f4x_core::rules::Stat;
     use f4x_core::world::Command;
     use f4x_def::testdir::TestResult;
     use f4x_master::Game;

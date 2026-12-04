@@ -32,6 +32,9 @@ pub struct Sheet {
     pub granted: Vec<Ability>,
     /// The ids of the lasting spells it has overland.
     pub enchantments: Vec<SpellId>,
+    /// How many items it carries (a hero), for its worth (`Battle::unit_worth`).
+    #[serde(default)]
+    pub items: u32,
     /// What it is by nature: flies, has a magical weapon.
     pub flags: UnitFlags,
     pub ranged_kind: RangedKind,
@@ -60,6 +63,7 @@ impl Sheet {
             abilities: Vec::new(),
             granted: Vec::new(),
             enchantments: Vec::new(),
+            items: 0,
             flags: UnitFlags::NONE,
             ranged_kind: RangedKind::None,
             xp: 0,

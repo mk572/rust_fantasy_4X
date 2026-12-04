@@ -103,6 +103,13 @@ bare stat formula on the health left. Use the unit's rating at its level (with t
 868) times the share of its hit points it has left; a summon is its rating. `battle::strength` goes. The shares of
 `ai_battle.ron` that weigh a worth against mana (`worth_floor` and the like) were tuned to the formula's scale:
 compare with `scripts/ai_battle.py` and the duel harness and retune. *Needs:* 868.
+*Done* (4 December 2026): `Battle::unit_worth(&BattleUnit)` is the rating of the unit's battle level times
+`UnitRatings::carried_factor` (items, now on the sheet as `Sheet::items`; its own side's lasting spells overland
+and in the battle; the other side's curses) times its health; the AI's `worth` and the summon value read it;
+`battle::strength` is gone. The shares of `ai_battle.ron` are all ratios of worths, or a worth over mana where
+only the order of the casts counts, so the change of scale alone moves nothing. One test's premise moved with
+the measure (draconian spearmen are worth more than High Men swordsmen by the ratings). *Left:* the AI
+comparison, together with task 868's.
 
 **872. Worth in spearmen everywhere.** Asked for by the user, 4 December 2026. `power_scale` (105, the median of the
 old formula) multiplies the ratings so that the AI's thresholds, tuned to the formula, still hold

@@ -151,10 +151,10 @@ pub fn baseline_command(battle: &Battle) -> BattleCommand {
 
 // ---- the smarter AI ------------------------------------------------------------
 
-/// What a unit is worth in a fight: its strength times what it has left.
+/// What a unit is worth in a fight as it stands: its measured rating and what it carries, times
+/// the share of its hit points it has left (`Battle::unit_worth`).
 pub fn worth(battle: &Battle, u: &BattleUnit) -> f32 {
-    let u = battle.now_of(u);
-    f4x_battle::battle::strength(u.melee().max(u.ranged()), u.defense(), u.hit_points())
+    battle.unit_worth(u)
 }
 
 /// The damage (hit points) `attacker` is expected to do to `target` with one attack of kind
@@ -731,14 +731,16 @@ mod tests {
 
     #[test]
     fn a_walker_outmatched_by_fliers_it_cannot_hurt_holds_its_place() {
-        // As strong as it is: the walk goes on (it blocks and fights what comes).
+        // Not outmatched: the walk goes on (it blocks and fights what comes).
         let b = real_battle(
-            &[(105 /* high_men_swordsmen */, (3, 5))],
-            &[(
-                66, /* draconian_spearmen: fliers no stronger than ours */
-                (10, 5),
-            )],
+            &[(113 /* high_men_paladins */, (3, 5))],
+            &[(66 /* draconian_spearmen */, (10, 5))],
             1,
+        );
+        assert!(b.units[1].flag(UnitFlag::Flies));
+        assert!(
+            worth(&b, &b.units[1]) <= worth(&b, &b.units[0]),
+            "the fliers are no stronger than ours"
         );
         assert!(matches!(
             next_command(&b),
