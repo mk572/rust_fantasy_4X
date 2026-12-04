@@ -162,6 +162,12 @@ At `harm_weight`, on a rival at war only.
 - **Chaos Channels**: a unit buff, the mean gain of a mutation (`unit_power_with_spell`).
 - **Dark Rituals**: a city buff, by the city preview.
 - **Resurrection**: as Summon Hero, the worth of the hero it brings back.
+- Done (task 893): `spellhelper::wizard_curse_worth` (core's `World::expected_drain` and
+  `expected_unminding`, the averages of the rules' rolls; a rival's skill is guessed as the wizard's own),
+  `cure_worth`, `stasis_worth` (`stasis_share`, the foe's units seen there), `lock_worth`
+  (`spell_lock_share` of the guarded enchantments' cost), Chaos Channels as a unit buff, Dark Rituals by
+  the city preview, `resurrection_worth` (the fallen hero core would raise). Resurrection keeps its rule
+  of its own until the ladder goes (task 877); its value is in `worth_at` for the score and the reports.
 
 ## Outside the score
 

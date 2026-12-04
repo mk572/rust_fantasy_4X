@@ -483,6 +483,90 @@ fn blast_worth(view: &PlayerView, rival: PlayerId) -> f32 {
         / levers.resources_per_rating.max(f32::MIN_POSITIVE)
 }
 
+// ---- the curses on a wizard, the unit spells, Resurrection (task 893) --------------------
+
+/// What a curse on a wizard at war is worth, in spearmen, at `harm_weight`: Drain Power the mana
+/// it takes on average at `resources_per_rating`; Cruel Unminding the skill it takes on average
+/// (from a skill guessed as the wizard's own: another's is not on show) as a flow by the output
+/// measure. Nothing for another curse.
+fn wizard_curse_worth(view: &PlayerView, spell: SpellId) -> f32 {
+    use f4x_core::spell::wizard::WizardEffect;
+    let def = view.spell(spell);
+    let levers = &view.levers().spell_value;
+    let taken = if WizardEffect::DrainPower.is_in(def) {
+        view.expected_drain() / levers.resources_per_rating.max(f32::MIN_POSITIVE)
+    } else if WizardEffect::CruelUnminding.is_in(def) {
+        f4x_core::world::World::expected_unminding(view.casting_power())
+            * per_output(&view.content().rules)
+    } else {
+        0.0
+    };
+    levers.harm_weight * taken
+}
+
+/// What Nature's Cures on the stack of unit `u` is worth, in spearmen: the hit points it heals,
+/// as a share of each unit's, of the unit's worth at `wound_share`.
+fn cure_worth(view: &PlayerView, u: hecs::Entity) -> f32 {
+    let Some(at) = view.unit_position(u) else {
+        return 0.0;
+    };
+    let share = view.levers().spell_value.wound_share;
+    view.my_units()
+        .into_iter()
+        .filter(|&m| view.unit_position(m) == Some(at))
+        .map(|m| {
+            let (hits, max) = view.unit_hits(m);
+            let missing = max.saturating_sub(hits) as f32 / max.max(1) as f32;
+            missing * view.unit_power(m) * share
+        })
+        .sum()
+}
+
+/// What Stasis at `at` is worth, in spearmen: `stasis_share` of the worth of the units of
+/// wizards at war it holds there, at `harm_weight`.
+fn stasis_worth(view: &PlayerView, at: Position) -> f32 {
+    let held: f32 = view
+        .rivals_at_war()
+        .into_iter()
+        .flat_map(|f| view.seen_units_of(f))
+        .filter(|&u| view.unit_position(u) == Some(at))
+        .map(|u| view.unit_power(u))
+        .sum();
+    let levers = &view.levers().spell_value;
+    levers.harm_weight * levers.stasis_share * held
+}
+
+/// What Spell Lock on unit `u` is worth while the wizard is at war, in spearmen: `spell_lock_share`
+/// of what the enchantments it guards cost, at `resources_per_rating`.
+fn lock_worth(view: &PlayerView, u: hecs::Entity) -> f32 {
+    if view.rivals_at_war().is_empty() {
+        return 0.0;
+    }
+    let levers = &view.levers().spell_value;
+    let cost: i32 = crate::niche::kept_spells(view, u)
+        .into_iter()
+        .map(|s| view.casting_cost(s))
+        .sum();
+    levers.spell_lock_share * cost as f32 / levers.resources_per_rating.max(f32::MIN_POSITIVE)
+}
+
+/// What Resurrection is worth for its mana, as a Summon Hero: the worth of the hero it would bring
+/// back (`hero_prospect` of it), over the spell's mana and the hero's upkeep; nothing without a
+/// fallen hero.
+fn resurrection_worth(view: &PlayerView, spell: SpellId) -> f32 {
+    let rules = &view.content().rules;
+    let Some(def) = view
+        .resurrection_pick()
+        .and_then(|k| f4x_core::hero::kind::unit_of(rules, k))
+        .map(|u| rules.units.get(u))
+    else {
+        return 0.0;
+    };
+    let upkeep = def.upkeep.gold.as_f32() + def.upkeep.food.as_f32() + def.upkeep.mana as f32;
+    rules.unit_worth(def, 0) * view.levers().magic.hero_prospect
+        / lifetime_mana(view, spell, upkeep)
+}
+
 /// What a spell of sight or standing is worth, in spearmen (task 891, `docs/overland-spell-ai.md`,
 /// "Sight, diplomacy and fame"), by levers: Detect Magic once the wizard knows Spell Blast,
 /// Awareness and Nature Awareness until the wizard has cast it once (`cast_before`), Aura of
@@ -959,20 +1043,50 @@ pub(crate) fn worth_at(
             target.map_or(0.0, |t| strike_worth(view, spell, Some(t)))
                 / lifetime_mana(view, spell, 0.0)
         }
-        // Valued by the cost until their tasks (`docs/overland-spell-ai.md`): the curses on a
-        // wizard and the unit spells 893, moving by magic 894; the Spell of Mastery is a rule
-        // outside the score.
+        // The curses on a wizard, the unit spells, Dark Rituals and Resurrection (task 893).
+        Kind::WizardCurse => match target {
+            Some(Target::Player(victim)) if view.rivals_at_war().contains(&victim) => {
+                wizard_curse_worth(view, spell) / lifetime_mana(view, spell, 0.0)
+            }
+            _ => 0.0,
+        },
+        Kind::Cure => match target {
+            Some(Target::Unit(u)) => cure_worth(view, u) / lifetime_mana(view, spell, 0.0),
+            _ => 0.0,
+        },
+        Kind::Stasis => match target {
+            Some(Target::Tile(at)) => stasis_worth(view, at) / lifetime_mana(view, spell, 0.0),
+            _ => 0.0,
+        },
+        Kind::Mutate => match target {
+            Some(Target::Unit(u)) => {
+                buff_gain(view, spell, u).max(0.0) / lifetime_mana(view, spell, 0.0)
+            }
+            _ => 0.0,
+        },
+        Kind::SpellLock => match target {
+            Some(Target::Unit(u)) => lock_worth(view, u) / lifetime_mana(view, spell, 0.0),
+            _ => 0.0,
+        },
+        Kind::DarkRituals => match target {
+            Some(Target::City(c)) => {
+                city_change(view, c, spell, view.me()).max(0.0) / lifetime_mana(view, spell, 0.0)
+            }
+            _ => 0.0,
+        },
+        Kind::Other
+            if f4x_core::spell::hero::HeroSummon::of(def)
+                == Some(f4x_core::spell::hero::HeroSummon::Resurrection) =>
+        {
+            resurrection_worth(view, spell)
+        }
+        // Valued by the cost until their task (`docs/overland-spell-ai.md`): moving by magic
+        // 894; the Spell of Mastery is a rule outside the score.
         Kind::Mastery
-        | Kind::Cure
-        | Kind::WizardCurse
-        | Kind::Stasis
-        | Kind::Mutate
         | Kind::Recall
         | Kind::PlaneShift
         | Kind::Gate
         | Kind::EarthGate
-        | Kind::DarkRituals
-        | Kind::SpellLock
         | Kind::Other => cost / (1.0 + upkeep),
     };
     let affinity = view.wizard().map_or(1.0, |w| {
@@ -1526,14 +1640,15 @@ mod tests {
             .unwrap_or("")
             .to_lowercase()
             .replace('\n', " ");
-        // Cast by a rule of its own today; valued by task 893.
-        let waiting = [133 /* resurrection */];
         let w = game(INLAND_CITY, 8 /* high_men */);
         let rules = &w.content().rules;
         for (_, def) in rules.spells.iter() {
+            // Resurrection is valued as a Summon Hero, though cast by a rule of its own.
+            let raised = f4x_core::spell::hero::HeroSummon::of(def)
+                == Some(f4x_core::spell::hero::HeroSummon::Resurrection);
             if !def.contexts.contains(&CastContext::Overland)
                 || crate::wizardry::kind(rules, def) != Kind::Other
-                || waiting.contains(&def.num)
+                || raised
             {
                 continue;
             }
@@ -1719,6 +1834,41 @@ mod tests {
         w.declare_war(P0, P1);
         let at_war = counter_worth(&PlayerView::new(&w, P0), omens);
         assert!(at_war > 0.0, "the foe's books outweigh its own: {at_war}");
+        Ok(())
+    }
+
+    /// The curses on a wizard count at war only, Nature's Cures the wounds of the stack, Stasis
+    /// the foe's units it holds, Resurrection nothing with no hero fallen (task 893).
+    #[test]
+    fn the_curses_and_unit_spells_are_worth_what_they_do() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        w.make_contact(P0, P1);
+        let drain = SpellId::new(171 /* drain_power */);
+        let worth = |w: &f4x_core::world::World, s, t| {
+            let view = PlayerView::new(w, P0);
+            let k = crate::wizardry::kind(&view.content().rules, view.spell(s));
+            worth_at(&view, s, k, Some(t), &[])
+        };
+        assert_eq!(worth(&w, drain, Target::Player(P1)), 0.0, "at peace");
+        let home = at(INLAND_CITY.0, INLAND_CITY.1);
+        let stack = spawn(&mut w, P0, home, 104 /* high_men_spearmen */, 2);
+        let first = *stack.first().ok_or("a unit")?;
+        let cures = SpellId::new(19 /* natures_cures */);
+        assert_eq!(worth(&w, cures, Target::Unit(first)), 0.0, "nobody hurt");
+        w.scenario_set_hurt(first, 1);
+        assert!(worth(&w, cures, Target::Unit(first)) > 0.0, "a wound");
+        let there = at(INLAND_CITY.0 + 1, INLAND_CITY.1);
+        spawn(&mut w, P1, there, 104 /* high_men_spearmen */, 2);
+        let stasis = SpellId::new(68 /* stasis */);
+        assert_eq!(worth(&w, stasis, Target::Tile(there)), 0.0, "at peace");
+        w.declare_war(P0, P1);
+        assert!(worth(&w, drain, Target::Player(P1)) > 0.0, "at war");
+        assert!(worth(&w, stasis, Target::Tile(there)) > 0.0, "the foe held");
+        let view = PlayerView::new(&w, P0);
+        assert_eq!(
+            resurrection_worth(&view, SpellId::new(133 /* resurrection */)),
+            0.0
+        );
         Ok(())
     }
 

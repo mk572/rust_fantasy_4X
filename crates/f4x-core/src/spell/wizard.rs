@@ -31,6 +31,9 @@ crate::hook::effect_enum! {
     Subversion = "subversion",
 }
 
+/// The die of the percent of casting skill Cruel Unminding takes.
+const UNMINDING_DIE: u32 = 10;
+
 /// The hook of the spells that strike a city: the argument says which.
 pub const CITY_STRIKE: &str = "city_strike";
 
@@ -68,6 +71,17 @@ impl World {
         taken
     }
 
+    /// The mana Drain Power takes on average, before the victim's pool caps it.
+    pub fn expected_drain(&self) -> f32 {
+        let e = &self.content.rules.config.spell_effects;
+        e.drain_rolls as f32 * (e.drain_die as f32 + 1.0) / 2.0
+    }
+
+    /// The skill Cruel Unminding takes on average from a wizard of casting skill `skill`.
+    pub fn expected_unminding(skill: i32) -> f32 {
+        (skill as f32 * (UNMINDING_DIE as f32 + 1.0) / 2.0 / 100.0).max(1.0)
+    }
+
     /// Cruel Unminding: the victim permanently loses 1 to 10 percent of their casting skill (at
     /// least a point). Returns the skill lost.
     pub(crate) fn cruel_unminding(&mut self, victim: PlayerId, rng: &mut GameRng) -> i32 {
@@ -78,7 +92,7 @@ impl World {
             .view()
             .stat(rules, crate::rules::Stat::CastingSkill, 0);
         let skill = wizard.view().casting_skill(rules);
-        let lost = (skill * rng.roll(10) as i32 / 100).max(1);
+        let lost = (skill * rng.roll(UNMINDING_DIE) as i32 / 100).max(1);
         // The extra points the retorts give are not part of what the spell eats into.
         let target = (skill - lost - bonus).max(0);
         let mut sheet = wizard.get_mut::<crate::wizard::sheet::Skill>();
@@ -381,4 +395,49 @@ impl World {
 pub enum ShakeError {
     /// The entity has no square or no buildings: it is not a city.
     NotACity,
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::player::PlayerId;
+    use crate::world::rng::GameRng;
+    use crate::world::testutil::fresh;
+    use f4x_def::half_int::HalfInt;
+
+    /// The averages the AI weighs the curses by (task 893) are those of the rolls: Drain Power's
+    /// over many casts on a full pool, Cruel Unminding's over many casts on a fresh skill.
+    #[test]
+    fn the_expected_drain_and_unminding_are_the_mean_of_the_rolls() -> Result<(), String> {
+        let victim = PlayerId(1);
+        let mut w = fresh(2, 7)?;
+        let mut rng = GameRng::new(5);
+        let casts = 2000;
+        let (mut drained, mut unminded) = (0.0, 0.0);
+        let skill = w
+            .wizard(victim)
+            .map(|m| m.casting_skill(&w.content().rules))
+            .ok_or("a wizard")?;
+        for _ in 0..casts {
+            w.treasury_mut(victim).ok_or("a treasury")?.mana = HalfInt::from_int(100_000);
+            drained += w.drain_power(victim, &mut rng).as_f32();
+        }
+        // Each cast on the skill the wizard starts with.
+        let minds = 200;
+        for _ in 0..minds {
+            let mut copy = fresh(2, 7)?;
+            unminded += copy.cruel_unminding(victim, &mut rng) as f32;
+        }
+        let (drain, unmind) = (drained / casts as f32, unminded / minds as f32);
+        let want_drain = w.expected_drain();
+        assert!(
+            (drain - want_drain).abs() < want_drain * 0.05,
+            "{drain} {want_drain}"
+        );
+        let want_unmind = crate::world::World::expected_unminding(skill);
+        assert!(
+            (unmind - want_unmind).abs() < want_unmind * 0.15 + 0.5,
+            "{unmind} {want_unmind} (skill {skill})"
+        );
+        Ok(())
+    }
 }

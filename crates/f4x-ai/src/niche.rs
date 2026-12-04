@@ -109,7 +109,7 @@ pub(crate) fn rituals_target(view: &PlayerView, spell: SpellId) -> Option<Target
 }
 
 /// The lasting spells on a unit that its owner cast to make it better (what Spell Lock keeps).
-fn kept_spells(view: &PlayerView, unit: hecs::Entity) -> Vec<SpellId> {
+pub(crate) fn kept_spells(view: &PlayerView, unit: hecs::Entity) -> Vec<SpellId> {
     view.unit_enchantments(unit)
         .into_iter()
         .filter(|&s| {

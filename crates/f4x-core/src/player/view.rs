@@ -351,6 +351,17 @@ impl<'a> PlayerView<'a> {
         self.world.dispel_odds(self.me, spell, held, caster)
     }
 
+    /// The fallen hero a computer wizard would bring back with Resurrection (`hero::kind`),
+    /// if any.
+    pub fn resurrection_pick(&self) -> Option<usize> {
+        self.world.units().ai_resurrection_pick()
+    }
+
+    /// The mana Drain Power takes on average (`World::expected_drain`).
+    pub fn expected_drain(&self) -> f32 {
+        self.world.expected_drain()
+    }
+
     /// Who keeps the global enchantment `instance` going.
     pub fn global_caster(&self, instance: hecs::Entity) -> Option<PlayerId> {
         self.world.spells().caster_player(instance)

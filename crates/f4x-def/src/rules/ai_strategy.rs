@@ -572,6 +572,8 @@ levers!(
         planar_seal: f32,
         summoning_circle: f32,
         counter_spell: f32,
+        stasis_share: f32,
+        spell_lock_share: f32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.
@@ -832,6 +834,8 @@ pub struct StrategyAiRules {
 
 /// The levers that are a share, so at most 1.
 const AT_MOST_ONE: &[&str] = &[
+    "stasis_share",
+    "spell_lock_share",
     "output_time_value",
     "wound_share",
     "calm_defence",
