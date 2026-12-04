@@ -146,6 +146,20 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   a caller that sends several units to one square stops at the first refusal for want of room. When a
   soak counts refused orders, look at the sources first: one loop was two thirds of 13,888.
 
+## A switch that never switches back (task 898)
+
+- **An AI flag set on "nothing left" must be worked out again, not kept.** The AI's `frontier_closed`
+  was set once no scout had new ground in walking reach and was lifted only by a planar scout's
+  crossing or the search by sea. Conquest, landings and cleared towers widen the reach later, which
+  the flag never saw: in an AI battle a wizard with 300 units stopped scouting on turn 270 with half
+  its plane seen and never found the cities on the other plane. A fact like this is recomputed each
+  turn (`nothing_on_foot`), or the routine simply asks again (a unit becomes a scout only when it has
+  a target).
+- **A scout's target is an explored square when the new ground is across water**: the shore beside
+  it. The mission sweep (`task_walk.rs`) therefore keeps a scout's target while unseen ground lies
+  within the scout's sight of it, not only while the square itself is unexplored, or the target was
+  given up by the sweep in the turn it was chosen.
+
 ## Speed and caches (tasks 428, 512, 514)
 
 - **A write that cost nothing on a copy costs a command in the world.** When the computer player's

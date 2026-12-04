@@ -216,9 +216,9 @@ pub fn cities(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
         let view = PlayerView::new(game, me);
         crate::scout::search_scouts(ai, &view).len()
     };
-    let scout_city = (scouts < crate::scout::wanted(&game.levers().scouting, mine.len(), true)
+    let scout_city = (scouts
+        < crate::scout::wanted_now(&PlayerView::new(game, me), mine.len(), true)
         && roster.idle_fighters == 0
-        && !ai.frontier_closed
         && crate::phase::phase(&PlayerView::new(game, me), game.round())
             == crate::phase::Phase::Build)
         .then(|| {
@@ -837,8 +837,8 @@ mod tests {
             matches!(item, Some(ProductionItem::Unit(_))),
             "a unit for the scouting: {item:?}"
         );
-        // Once somebody scouts, the city goes back to its plan.
-        ai.frontier_closed = true;
+        // With nothing left to scout, the city goes back to its plan.
+        w.reveal_map(P0);
         let city = capital(&w)?;
         let _ = w.set_production(city, ProductionItem::Housing);
         cities(&mut ai, &mut w, &mut Vec::new());
@@ -865,7 +865,7 @@ mod tests {
         );
         let stranded = spawn(&mut w, P0, at(9, 9), 104 /* high_men_spearmen */, 2);
         let mut ai = Ai::new(P0);
-        ai.frontier_closed = true;
+        w.reveal_map(P0);
         let serials: Vec<_> = {
             let view = PlayerView::new(&w, P0);
             stranded.iter().map(|&u| view.serial_of(u)).collect()
@@ -913,7 +913,7 @@ mod tests {
                 waiting,
             );
             let mut ai = Ai::new(P0);
-            ai.frontier_closed = true;
+            w.reveal_map(P0);
             crate::roles::register(&mut ai, &mut w);
             let serials: Vec<_> = {
                 let view = PlayerView::new(&w, P0);
@@ -942,7 +942,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         spawn(&mut w, P0, at(9, 9), 104 /* high_men_spearmen */, 6);
         let mut ai = Ai::new(P0);
-        ai.frontier_closed = true;
+        w.reveal_map(P0);
         crate::roles::register(&mut ai, &mut w);
         let roster = Roster::of(&PlayerView::new(&w, P0));
         assert!(
@@ -1116,7 +1116,7 @@ mod tests {
             item: ProductionItem::TradeGoods,
         });
         let mut ai = Ai::new(P0);
-        ai.frontier_closed = true;
+        w.reveal_map(P0);
         crate::roles::register(&mut ai, &mut w);
         cities(&mut ai, &mut w, &mut Vec::new());
         // It looks at every building it can build: a library or a temple is chosen over trade goods.

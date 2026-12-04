@@ -734,6 +734,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 895 | AI | Time Stop as a rule: cast when it can be kept three turns, unless going for the Spell of Mastery (done) |
 | 896 | AI | One appraisal of the spells a turn, kept for the turn: value and best target of each spell, read by ranking and aim (done) |
 | 897 | Core / AI | The land previews of 888 as one supposed square, not a copy of the world (done) |
+| 898 | AI / Core | (done) Scouting never stops while ground is unexplored: no "frontier closed"; a scout with nothing in walking reach goes by ship or through a cleared tower, which every walk may use as a door |
 
 ## Descriptions
 
@@ -948,3 +949,28 @@ spell makes to its square, from its own rule), `Supposed::Square` read through `
 `land_candidates` are gone. Tests: each preview equals the real cast (Change Terrain, Corruption, Raise Volcano,
 Transmute, Warp Node, Move Fortress), a city the change does not reach is unchanged, mutation-checked. Soak (4 games
 × 150 turns): the same play, 38.6–54.5 s a game against 43.3–62.5 s.
+
+**898. Scouting goes on across the water and the planes (done).** Asked for by the user, 4 December 2026. The AI kept a
+one-way flag, `frontier_closed`: once no scout had new ground in walking reach, land scouting stopped for good and
+only a planar scout crossing or the search by sea lifted it. In the AI battle of 4 December (seed 3) a wizard with
+300 units closed it on turn 270 with half its plane seen and 1% of Myrror, and never scouted again, so it never
+found the cities across. The decisions (the user, 4 December 2026):
+- the flag goes, with everything it switched (the land scouts, the scout a city builds, the spirit as a scout, the
+  start of the search by sea);
+- a scout with no new ground in walking reach takes the best new ground anywhere: on its plane over the water, or on
+  the other plane (the far side of a cleared tower counts, unseen). Its walk goes through a tower when one leads
+  there; otherwise core tags it as waiting for a ship or for a crossing of the planes, and the ship jobs carry it;
+- **every tower the player has cleared and seen is a door** of `Travel` (core), like an own Astral Gate, for every
+  walk that takes doors (the scouts join the raid, march, perimeter and muster); `any_gets_to` counts a door that
+  changes plane only for squares on the other plane;
+- **the scouts wanted** are today's number times the unexplored share of both planes, rounded up: one at least
+  while any ground is unseen. A unit is taken as a scout only when it has a target;
+- the search by sea starts when no scout has new ground in walking reach (and no rival wizard's city is known), as
+  worked out each turn.
+
+Also: the mission sweep keeps a scout's target while unseen ground lies within the scout's sight of it (a target
+across the water is an explored shore), and the count of unexplored squares moved to `PlayerView::unexplored_near`.
+AI battle against the reference of 4 December (8 seeds, 400 turns, 2 players): in the mixed games the new AI's
+plane crossings went from 0.2 to 2.7 a wizard, troops landed from 48 to 147, cities captured from 5.6 to 10.5;
+wins in the mixed games went from 6-6 (4 undecided) to 2 for the new AI, 6 for the reference, 8 undecided. The
+core part (tower doors, the scout rule) changed the reference's games too.

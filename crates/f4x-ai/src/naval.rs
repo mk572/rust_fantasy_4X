@@ -339,8 +339,8 @@ pub(crate) fn declare_war_on_city(
     }
 }
 
-/// With every walkable square explored and no enemy city known, a ship looks for the rest of the
-/// world: the first coastal city builds one, and it scouts like any scout.
+/// With no new ground in walking reach of any scout and no enemy city known, a ship looks for the
+/// rest of the world: the first coastal city builds one, and it scouts like any scout.
 fn sea_scout(ai: &mut Ai, game: &mut Game) {
     let me = ai.player;
     let view = PlayerView::new(game, me);
@@ -350,7 +350,7 @@ fn sea_scout(ai: &mut Ai, game: &mut Game) {
         .any(|&(_, o, _)| view.is_rival_wizard(o));
     if ai.naval.is_some()
         || ai.campaign.is_some()
-        || !ai.frontier_closed
+        || !ai.nothing_on_foot
         || !nothing_known
         || ai.sea_done
     {
@@ -372,7 +372,6 @@ fn sea_scout(ai: &mut Ai, game: &mut Game) {
         let _ = ai
             .write(game)
             .claim(serial, crate::roles::Role::Scout, None);
-        ai.frontier_closed = false;
         ai.sea_scouting = true;
     }
 }
@@ -559,16 +558,15 @@ mod tests {
     }
 
     #[test]
-    fn an_idle_ship_scouts_once_no_rival_is_known_and_the_land_is_explored() {
+    fn an_idle_ship_scouts_once_no_rival_is_known_and_no_scout_has_land_in_walking_reach() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let ship = spawn(&mut w, P0, port(), 36 /* galley */, 1)[0];
         let serial = PlayerView::new(&w, P0).serial_of(ship);
         let mut ai = Ai::new(P0);
-        ai.frontier_closed = true;
+        ai.nothing_on_foot = true;
         sea_scout(&mut ai, &mut w);
         assert!(ai.sea_scouting);
         assert!(ai.tasks(&w).roles.is_scouting(serial));
-        assert!(!ai.frontier_closed, "scouting by sea reopens the search");
     }
 
     #[test]
@@ -577,7 +575,7 @@ mod tests {
         spawn(&mut w, P0, port(), 36 /* galley */, 1);
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        ai.frontier_closed = true;
+        ai.nothing_on_foot = true;
         sea_scout(&mut ai, &mut w);
         assert!(!ai.sea_scouting, "the enemy city is known");
         let mut fresh = game(COAST_CITY, 8 /* high_men */);

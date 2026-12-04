@@ -602,6 +602,38 @@ mod tests {
         Ok(())
     }
 
+    /// A tower the wizard has cleared is a door to the other plane for any of its units; a
+    /// guarded one is not (task 898).
+    #[test]
+    fn a_cleared_tower_is_a_way_to_the_other_plane_and_a_guarded_one_is_not() -> TestResult {
+        use crate::testworld::spawn_tower;
+        let tower = at(8, 6);
+        let far = Position {
+            plane: f4x_core::map::Plane::Myrror,
+            ..at(6, 6)
+        };
+        for (intact, through) in [(true, false), (false, true)] {
+            let mut w = world()?;
+            spawn_tower(&mut w, tower, intact)?;
+            let unit = spawn(&mut w, P0, at(5, 5), 104 /* high_men_spearmen */, 1)[0];
+            let ai = Ai::new(P0);
+            let trip = turns(&ai, &w, unit, far);
+            assert_eq!(
+                trip.as_ref().and_then(|t| t.door).map(|d| d.entry),
+                through.then_some(tower),
+                "intact {intact}: {trip:?}"
+            );
+            let travel = Travel::new(&w, ai.player, ai.crossing);
+            let view = PlayerView::new(&w, P0);
+            assert_eq!(travel.any_gets_to(&view, &[unit], &[far]), through);
+            assert!(
+                !travel.any_gets_to(&view, &[unit], &[at(30, 6)]),
+                "a tower is no way over the sea of this plane"
+            );
+        }
+        Ok(())
+    }
+
     /// No square serves as a rally point when the only way is over squares beside the target.
     #[test]
     fn units_beside_the_target_have_no_rally_point() -> TestResult {

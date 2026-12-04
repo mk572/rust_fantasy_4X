@@ -912,6 +912,25 @@ impl<'a> PlayerView<'a> {
         self.world.is_explored(self.me, at)
     }
 
+    /// How many squares within the sight `look` of `at` the player has not explored (moved from
+    /// `f4x-ai`'s scouting, task 898: the movement helper asks it of a scout's target too).
+    pub fn unexplored_near(&self, at: Position, look: HalfInt) -> u32 {
+        let mut n = 0;
+        let reach = crate::map::fog::squares_seen(look) as i32;
+        for dy in -reach..=reach {
+            for dx in (-reach..=reach)
+                .filter(|&dx| crate::map::fog::in_sight(dx, dy, look, self.diagonal_extra_cost()))
+            {
+                if let Some(p) = self.shift(at, dx, dy) {
+                    if !self.explored(p) {
+                        n += 1;
+                    }
+                }
+            }
+        }
+        n
+    }
+
     /// The share (0 to 1) of a plane's squares the player has explored.
     pub fn explored_share(&self, plane: crate::map::Plane) -> f32 {
         let Some(grid) = self.world.map().map(|m| m.plane(plane)) else {

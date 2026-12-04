@@ -199,9 +199,12 @@ two units) with a frontier search: from every reachable square, the nearest squa
 explored with an unexplored neighbour, scored by how many unexplored squares lie within sight
 radius, minus path distance. Scouts get distinct targets (a per-AI claim list, like
 `settler_targets`). The first fighter built in a capital with nothing to attack becomes a scout;
-a flying or fast unit is preferred. Units on a scouting trip are not counted as garrison. When
-no frontier is reachable by land the AI stops scouting and notes that other land masses need
-ships (step 8).
+a flying or fast unit is preferred. Units on a scouting trip are not counted as garrison.
+Scouting never stops while ground is unseen (task 898): a scout with no new ground in walking
+reach takes the best new ground anywhere, over the water or on the other plane (the unseen far
+side of a cleared tower counts), and goes there through a tower or waits for a ship. The scouts
+wanted are the base number times the unexplored share of both planes, rounded up, and a unit
+becomes a scout only when it has a target.
 
 ### 5.2 Choosing and reaching a war (steps 2 and 6)
 
@@ -1147,7 +1150,7 @@ A stack beside a target attacks when the units that may attack it are at least `
 
 The jobs only **build up a force** that can take a target; whether it attacks is `attack.rs`'s. `assembly.rs` holds how a force gets there, for the campaign (`war.rs`), the raids (`raid.rs`) and the perimeter. The way and the walk through doors are core's (`f4x_core::unit::travel`), used by the movement helper of the unit tasks (`ai-unit-registry.md`, "Orders"). Where the idea came from and what is left for later: [`ai-strike-force.md`](ai-strike-force.md).
 
-**Travel time** to a square is the shorter of the walk and the way through a door: from an own Earth Gate city to another on the same plane, through an own Astral Gate city or the campaign's crossing to the other plane, or where the units stand when all of them travel between the planes by themselves. Going through counts as a turn. A unit whose way through a door is the shorter one takes it (`Travel::step`); one standing on a crossing that is not open yet (a Plane Shift not yet cast) waits there. The walk from a square a unit does not stand on is `PlayerView::way`.
+**Travel time** to a square is the shorter of the walk and the way through a door: from an own Earth Gate city to another on the same plane, through an own Astral Gate city, a tower the player has cleared and seen (task 898) or the campaign's crossing to the other plane, or where the units stand when all of them travel between the planes by themselves. Going through counts as a turn. A unit whose way through a door is the shorter one takes it (`Travel::step`); one standing on a crossing that is not open yet (a Plane Shift not yet cast) waits there. The walk from a square a unit does not stand on is `PlayerView::way`.
 
 **The square beside the target.** One for each target, and every unit sent against it goes there (it is the square of the unit's task, the target its objective): the last square before the target on the way of the unit that arrives last. It holds no enemy, lair, city or tower and has room for the force. It is kept until it is blocked; then the open square nearest to it takes its place.
 

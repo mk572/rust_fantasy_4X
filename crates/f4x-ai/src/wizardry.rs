@@ -2150,6 +2150,24 @@ mod tests {
         w.treasury_mut(player).ok_or("the player has a treasury")
     }
 
+    /// One of the wizard's units out scouting, so that no other unit is wanted for it.
+    fn one_scout(ai: &mut Ai, w: &mut Game) -> TestResult {
+        crate::roles::register(ai, w);
+        let serial = {
+            let view = PlayerView::new(w, ai.player);
+            let unit = view
+                .my_units()
+                .into_iter()
+                .find(|&u| !crate::view::is_ship(&view, u))
+                .ok_or("a unit to scout")?;
+            view.serial_of(unit)
+        };
+        ai.write(w)
+            .claim(serial, crate::roles::Role::Scout, None)
+            .map_err(|e| format!("{e:?}"))?;
+        Ok(())
+    }
+
     #[test]
     fn an_open_node_and_no_spirit_make_the_spirit_the_first_summon() -> TestResult {
         use f4x_core::feature::entity::Placement;
@@ -2168,7 +2186,8 @@ mod tests {
         w.cheat_learn_spell(P1, dearest);
         treasury(&mut w, P1)?.mana = HalfInt::from_int(5_000);
         let mut ai = Ai::new(P1);
-        ai.frontier_closed = true;
+        // A unit already scouts: no spirit is wanted for it.
+        one_scout(&mut ai, &mut w)?;
         assert!(!crate::meld::spirit_wanted(
             &ai,
             &PlayerView::new(&w, P1),
@@ -2475,8 +2494,8 @@ mod tests {
         for hired in [0, 6] {
             let mut w = fresh_game()?;
             let mut ai = Ai::new(P1);
-            // Nothing left to scout: no spirit is wanted ahead of the hero.
-            ai.frontier_closed = true;
+            // A unit already scouts: no spirit is wanted ahead of the hero.
+            one_scout(&mut ai, &mut w)?;
             treasury(&mut w, P1)?.gold = f4x_def::half_int::HalfInt::from_int(50_000);
             treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
             w.wizard_mut(P1)

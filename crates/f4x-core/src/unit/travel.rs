@@ -96,7 +96,8 @@ pub fn mirror(p: Position) -> Position {
     Position { plane, ..p }
 }
 
-/// The doors every unit of the player may use: its Earth Gates and Astral Gates, and `door`.
+/// The doors every unit of the player may use: its Earth Gates and Astral Gates, the towers it has
+/// seen cleared (task 898), and `door`.
 fn doors(world: &World, player: PlayerId, door: Option<Position>) -> Vec<Door> {
     let view = PlayerView::new(world, player);
     let cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
@@ -125,7 +126,19 @@ fn doors(world: &World, player: PlayerId, door: Option<Position>) -> Vec<Door> {
         .iter()
         .copied()
         .filter(|&p| has(p, ASTRAL_GATE) && view.city_at(mirror(p)).is_none());
-    found.extend(astral.chain(door).map(|entry| Door {
+    // A tower nobody guards any more takes anyone across; its far side need not be seen.
+    let towers = view
+        .towers()
+        .into_iter()
+        .filter(|&(_, intact)| !intact)
+        .map(|(p, _)| p);
+    let mut entries: Vec<Position> = Vec::new();
+    for entry in astral.chain(towers).chain(door) {
+        if !entries.contains(&entry) {
+            entries.push(entry);
+        }
+    }
+    found.extend(entries.into_iter().map(|entry| Door {
         entry,
         exit: mirror(entry),
         passage: Passage::Plane,
@@ -241,7 +254,8 @@ impl Travel {
 
     /// Whether any of the units could get to any of `squares`: one search for each kind of unit,
     /// that stops at the first square found, so that a target nothing can get to (across the
-    /// water) costs no search for each square round it. A door may take a unit anywhere.
+    /// water) costs no search for each square round it. A door may take a unit anywhere: an Earth
+    /// Gate on its plane, one to the other plane to the squares there.
     pub fn any_gets_to(
         &self,
         view: &PlayerView,
@@ -250,7 +264,12 @@ impl Travel {
     ) -> bool {
         let mut asked: Vec<ReachSignature> = Vec::new();
         units.iter().any(|&u| {
-            if !self.doors.is_empty()
+            let here = view.unit_position(u).map(|p| p.plane);
+            let through = |d: &Door| match d.passage {
+                Passage::EarthGate => true,
+                Passage::Plane => squares.iter().any(|s| Some(s.plane) != here),
+            };
+            if self.doors.iter().any(through)
                 || view.unit_has_flag(u, UnitFlag::PlanarTravel)
                 || view.unit_position(u).is_some_and(|p| squares.contains(&p))
             {

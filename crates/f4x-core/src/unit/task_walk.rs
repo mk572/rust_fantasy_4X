@@ -70,7 +70,7 @@ enum NotSent {
 fn takes_doors(role: Role) -> bool {
     matches!(
         role,
-        Role::Raid | Role::March | Role::Perimeter | Role::Muster
+        Role::Raid | Role::March | Role::Perimeter | Role::Muster | Role::Scout
     )
 }
 
@@ -304,7 +304,12 @@ impl World {
                         && view.can_found_city(target)
                         && !unfit_sites.contains(&serial)
                 }
-                Role::Scout => !view.explored(target),
+                // While the target still shows new ground within the scout's sight (task 898: a
+                // target across the water is an explored shore by unseen land).
+                Role::Scout => {
+                    !view.explored(target)
+                        || view.unexplored_near(target, view.unit_sight(unit)) > 0
+                }
                 Role::Meld => view.nodes().iter().any(|n| {
                     n.pos == target && !n.warped && n.owner != Some(player) && !view.has_lair(n.pos)
                 }),

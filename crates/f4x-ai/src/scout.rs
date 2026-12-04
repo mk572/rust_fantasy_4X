@@ -35,6 +35,15 @@ pub(crate) fn wanted(levers: &ScoutingLevers, cities: usize, building: bool) -> 
     base + levers.scouts as usize
 }
 
+/// The scouts wanted now: [`wanted`] times the share of both planes not yet explored, rounded up,
+/// so one at least while any ground is unseen and none once both planes are (task 898).
+pub(crate) fn wanted_now(view: &PlayerView, cities: usize, building: bool) -> usize {
+    let shares: Vec<f32> = Plane::all().map(|p| 1.0 - view.explored_share(p)).collect();
+    let unseen = shares.iter().sum::<f32>() / shares.len().max(1) as f32;
+    (wanted(&view.levers().scouting, cities, building) as f32 * unseen.clamp(0.0, 1.0)).ceil()
+        as usize
+}
+
 /// The same square on the other plane.
 fn across(at: Position) -> Position {
     let plane = match at.plane {
@@ -47,7 +56,7 @@ fn across(at: Position) -> Position {
 /// Whether the ground across a tower is still unexplored, so that crossing it shows something.
 pub(crate) fn worth_crossing(view: &PlayerView, tower: Position) -> bool {
     let sight = HalfInt::from_raw(view.levers().scouting.across_sight_halves);
-    unexplored_near(view, across(tower), sight) > 0
+    view.unexplored_near(across(tower), sight) > 0
 }
 
 /// Past the build-up, a plane the wizard has hardly seen and has no unit on is worth a crossing
@@ -67,20 +76,24 @@ fn blind_across(view: &PlayerView, tower: Position, round: u32) -> bool {
 pub fn scout(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
     let me = ai.player;
     planar_scout(ai, game, events);
-    if ai.frontier_closed {
-        return;
-    }
     ai.write(game).tidy_musters();
-    let (scouts, cities, building) = {
+    let (scouts, wanted) = {
         let view = PlayerView::new(game, me);
+        let building = crate::phase::phase(&view, game.round()) == crate::phase::Phase::Build;
         (
             search_scouts(ai, &view),
-            view.my_cities().len(),
-            crate::phase::phase(&view, game.round()) == crate::phase::Phase::Build,
+            wanted_now(&view, view.my_cities().len(), building),
         )
     };
-    if scouts.len() < wanted(&game.levers().scouting, cities, building) {
-        if let Some(unit) = recruit(ai, game, None) {
+    if scouts.len() < wanted {
+        // Only a unit with new ground to go to becomes a scout: with none anywhere it stays where
+        // it is, and the next turn asks again.
+        let recruit = recruit(ai, game, None).filter(|&u| {
+            PlayerView::new(game, me)
+                .unit_position(u)
+                .is_some_and(|at| next_target(ai, game, u, at).is_some())
+        });
+        if let Some(unit) = recruit {
             let serial = PlayerView::new(game, me).serial_of(unit);
             let _ = ai
                 .write(game)
@@ -114,9 +127,22 @@ pub fn scout(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
         // built. The flag stood for hundreds of turns while land scouts went on (task 567).
         ai.sea_scouting = false;
     }
+    // Whether any scout still has new ground in walking reach, for the search by sea.
+    ai.nothing_on_foot = {
+        let view = PlayerView::new(game, me);
+        let tasks = view.tasks();
+        let left = search_scouts(ai, &view);
+        !left.is_empty()
+            && left.iter().all(|&u| {
+                tasks
+                    .roles
+                    .target_of(view.serial_of(u), crate::roles::Role::Scout)
+                    .is_none_or(|t| !view.can_reach(&[u], t))
+            })
+    };
     if !found_any {
-        // Nothing reachable shows anything new: the rest of the map needs ships or a gate.
-        ai.frontier_closed = true;
+        // No scout has new ground to go to, on foot, by ship or across the planes: they are
+        // let go, and a unit is taken again once there is some (task 898).
         // Listed before the search by sea is ended: its ships stop with it.
         let over: Vec<Serial> = {
             let view = PlayerView::new(game, me);
@@ -164,8 +190,98 @@ fn next_target(ai: &Ai, game: &Game, unit: hecs::Entity, pos: Position) -> Optio
         .filter(|(s, _)| *s != serial)
         .map(|(_, p)| p)
         .chain(ai.bad_scout_targets.iter().copied())
+        // The far side of the tower the planar scout is bound for is its to look at.
+        .chain(ai.planar_tower.map(f4x_core::unit::travel::mirror))
         .collect();
     best_target_with(&view, unit, pos, &claimed, &ai.war_plan.recon)
+        .or_else(|| far_target(&view, unit, pos, &claimed))
+}
+
+/// With no new ground in walking reach: the best new ground anywhere else, less the squares on
+/// the way (task 898). On this plane it lies over the water, and the walk tags the scout as
+/// waiting for a ship; on the other plane it is reached through a tower the wizard has cleared,
+/// whose far side counts even unseen. A ship sails where it scouts: it has no such target.
+fn far_target(
+    view: &PlayerView,
+    unit: hecs::Entity,
+    from: Position,
+    claimed: &[Position],
+) -> Option<Position> {
+    use f4x_core::map::terrain::TerrainClass;
+    if is_ship(view, unit) {
+        return None;
+    }
+    let (width, height) = view.map_size()?;
+    let levers = view.levers().scouting;
+    let keep_apart = levers.keep_apart;
+    let look = view.unit_sight(unit);
+    let reachable = view.reachable(&[unit]);
+    let taken = |p: Position| {
+        claimed
+            .iter()
+            .any(|&c| distance(view, c, p).is_some_and(|d| d < keep_apart))
+    };
+    // The towers to the other plane: (the square on this plane, its far side).
+    let towers: Vec<(Position, Position)> = view
+        .towers()
+        .into_iter()
+        .filter(|&(p, intact)| !intact && p.plane == from.plane)
+        .map(|(p, _)| (p, f4x_core::unit::travel::mirror(p)))
+        .collect();
+    // The squares to walk to reach `p`: on this plane straight there, on the other through the
+    // nearest tower.
+    let way = |p: Position| -> Option<u32> {
+        if p.plane == from.plane {
+            return distance(view, from, p);
+        }
+        towers
+            .iter()
+            .filter_map(|&(entry, exit)| {
+                Some(distance(view, from, entry)? + distance(view, exit, p)?)
+            })
+            .min()
+    };
+    let mut best: Option<(f32, Position)> = None;
+    let mut consider = |p: Position| {
+        if p == from || taken(p) || reachable.contains(&p) {
+            return;
+        }
+        let fresh = view.unexplored_near(p, look);
+        if fresh == 0 {
+            return;
+        }
+        let Some(walk) = way(p) else {
+            return;
+        };
+        let value = fresh as f32 - walk as f32 * levers.walk_cost * levers.walk_weight;
+        let better = match best {
+            None => true,
+            Some((v, b)) => {
+                value > v || (value == v && (p.plane as u8, p.y, p.x) < (b.plane as u8, b.y, b.x))
+            }
+        };
+        if better {
+            best = Some((value, p));
+        }
+    };
+    for &(_, exit) in &towers {
+        consider(exit);
+    }
+    for plane in Plane::all() {
+        for y in 0..height {
+            for x in 0..width {
+                let p = Position { plane, x, y };
+                if view.explored(p)
+                    && view
+                        .terrain_class(p)
+                        .is_some_and(|t| t != TerrainClass::Ocean)
+                {
+                    consider(p);
+                }
+            }
+        }
+    }
+    best.map(|(_, p)| p)
 }
 
 /// One turn of one scout: it is left to its walk, gives up a target it makes no way to, or is
@@ -556,7 +672,6 @@ fn planar_scout(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
             let _ = ai
                 .write(game)
                 .claim(serial, crate::roles::Role::Scout, None);
-            ai.frontier_closed = false;
             ai.bad_scout_targets.clear();
         }
     } else if idle {
@@ -643,7 +758,7 @@ pub(crate) fn best_target_with(
         {
             continue;
         }
-        let fresh = unexplored_near(view, p, look);
+        let fresh = view.unexplored_near(p, look);
         if fresh == 0 {
             continue;
         }
@@ -667,24 +782,6 @@ pub(crate) fn best_target_with(
         }
     }
     best.map(|(_, p)| p)
-}
-
-/// How many squares within the sight `look` of `at` the wizard has not explored.
-fn unexplored_near(view: &PlayerView, at: Position, look: HalfInt) -> u32 {
-    let mut n = 0;
-    let reach = f4x_core::map::fog::squares_seen(look) as i32;
-    for dy in -reach..=reach {
-        for dx in (-reach..=reach)
-            .filter(|&dx| f4x_core::map::fog::in_sight(dx, dy, look, view.diagonal_extra_cost()))
-        {
-            if let Some(p) = view.shift(at, dx, dy) {
-                if !view.explored(p) {
-                    n += 1;
-                }
-            }
-        }
-    }
-    n
 }
 
 #[cfg(test)]
@@ -740,8 +837,6 @@ mod tests {
         let (mut w, mut ai, ship, serial) = idle_ship();
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 3);
         crate::roles::register(&mut ai, &mut w);
-        // The land search is over, which does not stop a spare ship.
-        ai.frontier_closed = true;
         spare_ships(&mut ai, &mut w, &mut Vec::new());
         assert!(ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
         assert_ne!(w.units().unit_position(ship), Some(city()));
@@ -751,7 +846,7 @@ mod tests {
             .roles
             .members(crate::roles::Role::SeaParty)
             .is_empty());
-        assert!(ai.frontier_closed && !ai.sea_scouting);
+        assert!(!ai.sea_scouting);
     }
 
     #[test]
@@ -832,15 +927,15 @@ mod tests {
         let far = at(4, 4);
         let view = PlayerView::new(&w, P0);
         assert_eq!(
-            unexplored_near(&view, far, HalfInt::from_raw(5)),
+            view.unexplored_near(far, HalfInt::from_raw(5)),
             25,
             "all 25 squares of a look of 2.5 squares unseen"
         );
         // The city's own surroundings are known.
-        assert_eq!(unexplored_near(&view, city(), HalfInt::from_raw(1)), 0);
+        assert_eq!(view.unexplored_near(city(), HalfInt::from_raw(1)), 0);
         w.reveal_map(P0);
         let view = PlayerView::new(&w, P0);
-        assert_eq!(unexplored_near(&view, far, HalfInt::from_raw(5)), 0);
+        assert_eq!(view.unexplored_near(far, HalfInt::from_raw(5)), 0);
     }
 
     #[test]
@@ -852,7 +947,7 @@ mod tests {
             best_target(&view, walker, city(), &[]).ok_or("there is something to explore")?;
         assert_ne!(target, city());
         assert!(view.reachable(&[walker]).contains(&target));
-        assert!(unexplored_near(&view, target, HalfInt::from_raw(3)) > 0);
+        assert!(view.unexplored_near(target, HalfInt::from_raw(3)) > 0);
         // The same choice every time.
         assert_eq!(best_target(&view, walker, city(), &[]), Some(target));
         Ok(())
@@ -909,7 +1004,7 @@ mod tests {
         scout(&mut ai, &mut w, &mut Vec::new());
         assert_eq!(ai.tasks(&w).roles.scouting().len(), 1);
         assert_eq!(ai.scout_targets(&w).len(), 1);
-        assert!(!ai.frontier_closed);
+        assert!(!ai.nothing_on_foot, "the scout walks to its ground");
     }
 
     #[test]
@@ -931,17 +1026,105 @@ mod tests {
         crate::roles::register(&mut ai, &mut w);
         scout(&mut ai, &mut w, &mut Vec::new());
         assert!(ai.tasks(&w).roles.scouting().is_empty());
-        assert!(!ai.frontier_closed);
+        assert!(!ai.nothing_on_foot, "no scout, no search by sea");
+    }
+
+    /// Every square of `plane` in the columns `xs` explored for player 0.
+    fn explore_columns(w: &mut Game, plane: Plane, xs: std::ops::RangeInclusive<u32>) {
+        let height = PlayerView::new(w, P0).map_size().map_or(0, |(_, h)| h);
+        for x in xs {
+            for y in 0..height {
+                w.explore(P0, Position { plane, x, y }, HalfInt::from_raw(2));
+            }
+        }
+    }
+
+    /// With its own island seen to the last square, a scout still goes for new ground: across
+    /// the sea it waits for a ship, with the ground it is bound for (task 898).
+    #[test]
+    fn a_scout_with_nothing_new_on_its_island_waits_for_a_ship_to_new_ground() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
+        explore_columns(&mut w, Plane::Arcanus, 0..=26);
+        // The west shore of the east island is seen, the rest of it is not.
+        explore_columns(&mut w, Plane::Arcanus, 28..=28);
+        let mut ai = Ai::new(P0);
+        scout(&mut ai, &mut w, &mut Vec::new());
+        let &(serial, to) = ai
+            .tasks(&w)
+            .roles
+            .targeted(crate::roles::Role::Scout)
+            .first()
+            .ok_or("a scout bound for new ground")?;
+        // The sweep over the missions finds that no walk leads there.
+        crate::dispatch::revalidate(&mut ai, &mut w, &mut Vec::new());
+        assert_eq!(to.plane, Plane::Arcanus);
+        assert!(to.x >= 28, "on the east island: {to:?}");
+        assert_eq!(
+            ai.tasks(&w).roles.crossing_of(serial),
+            Some(crate::roles::Crossing::Sea)
+        );
+        assert!(ai.nothing_on_foot, "the search by sea may start");
+        Ok(())
+    }
+
+    /// With all of its plane seen, a scout goes for new ground on the other plane through a
+    /// tower the wizard has cleared: it walks to the tower (task 898). The far side of the tower
+    /// is seen, so no planar scout is sent.
+    #[test]
+    fn a_scout_with_its_plane_seen_walks_through_a_cleared_tower_to_the_other() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let tower = at(4, 4);
+        spawn_tower(&mut w, tower, false)?;
+        spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 3);
+        explore_columns(&mut w, Plane::Arcanus, 0..=39);
+        explore_columns(&mut w, Plane::Myrror, 0..=5);
+        let mut ai = Ai::new(P0);
+        scout(&mut ai, &mut w, &mut Vec::new());
+        let &(serial, to) = ai
+            .tasks(&w)
+            .roles
+            .targeted(crate::roles::Role::Scout)
+            .first()
+            .ok_or("a scout bound for the other plane")?;
+        assert_eq!(ai.tasks(&w).roles.planar(), None, "no planar scout");
+        assert_eq!(to.plane, Plane::Myrror);
+        assert_eq!(
+            ai.tasks(&w).roles.crossing_of(serial),
+            None,
+            "a way through the tower"
+        );
+        let view = PlayerView::new(&w, P0);
+        let unit = view
+            .my_units()
+            .into_iter()
+            .find(|&u| view.serial_of(u) == serial)
+            .ok_or("the scout")?;
+        assert!(view.unit_has_order(unit) || view.unit_position(unit) == Some(tower));
+        Ok(())
+    }
+
+    /// Fewer scouts are wanted as the map is seen, and none once both planes are.
+    #[test]
+    fn the_scouts_wanted_shrink_with_the_ground_seen() {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let count = |w: &Game| wanted_now(&PlayerView::new(w, P0), 1, true);
+        let full = wanted(&levers().scouting, 1, true);
+        assert!(count(&w) <= full && count(&w) > 0);
+        explore_columns(&mut w, Plane::Arcanus, 0..=39);
+        let half = count(&w);
+        assert!(half > 0 && half <= full.div_ceil(2), "{half} of {full}");
+        w.reveal_map(P0);
+        assert_eq!(count(&w), 0);
     }
 
     #[test]
-    fn when_nothing_new_can_be_reached_scouting_by_land_is_over() {
+    fn with_both_planes_seen_nobody_scouts() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
         scout(&mut ai, &mut w, &mut Vec::new());
-        assert!(ai.frontier_closed);
         assert!(ai.tasks(&w).roles.scouting().is_empty());
         assert!(ai.scout_targets(&w).is_empty());
     }
@@ -966,7 +1149,7 @@ mod tests {
                 .write(&mut w)
                 .claim(serial, crate::roles::Role::Scout, None);
             scout(&mut ai, &mut w, &mut Vec::new());
-            assert!(ai.frontier_closed);
+            assert!(!ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
             assert!(!ai.sea_scouting);
             assert_eq!(ai.sea_done, done);
         }
@@ -984,7 +1167,7 @@ mod tests {
             !ai.tasks(&w).roles.scouting().is_empty(),
             "a scout is recruited on land"
         );
-        assert!(!ai.frontier_closed, "land scouting goes on");
+        assert!(!ai.nothing_on_foot, "land scouting goes on");
         assert!(!ai.sea_scouting, "the flag does not outlive the ship");
         assert!(!ai.sea_done, "a lost ship is built again");
     }
@@ -1151,8 +1334,7 @@ mod tests {
             .find(|&u| PlayerView::new(&w, P0).serial_of(u) == serial)
             .ok_or("the scout lives")?;
         assert!(PlayerView::new(&w, P0).unit_has_order(unit));
-        // Standing on the tower, it goes across, and the search is open again over there.
-        ai.frontier_closed = true;
+        // Standing on the tower, it goes across.
         let spare = spawn(&mut w, P0, tower, 104 /* high_men_spearmen */, 1)[0];
         // The one on its way is replaced by the one standing on the tower.
         ai.write(&mut w)
@@ -1166,7 +1348,6 @@ mod tests {
             w.units().unit_position(spare).map(|p| p.plane),
             Some(Plane::Myrror)
         );
-        assert!(!ai.frontier_closed);
         assert_eq!(ai.tasks(&w).roles.planar(), None);
         Ok(())
     }
@@ -1217,16 +1398,6 @@ mod tests {
         scout(&mut ai, &mut w, &mut Vec::new());
         assert_eq!(ai.tasks(&w).roles.planar(), None);
         Ok(())
-    }
-
-    #[test]
-    fn a_closed_frontier_is_left_alone() {
-        let mut w = game(COAST_CITY, 8 /* high_men */);
-        spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
-        let mut ai = Ai::new(P0);
-        ai.frontier_closed = true;
-        scout(&mut ai, &mut w, &mut Vec::new());
-        assert!(ai.tasks(&w).roles.scouting().is_empty());
     }
 
     #[test]

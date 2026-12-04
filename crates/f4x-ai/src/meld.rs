@@ -44,7 +44,6 @@ pub(crate) fn spirit_wanted(ai: &Ai, view: &PlayerView, round: u32) -> bool {
     // Early in the game a spirit is the best scout there is: it flies over what a soldier cannot
     // cross, and it is cheap (`scout.rs` recruits it).
     if crate::phase::phase(view, round) == crate::phase::Phase::Build
-        && !ai.frontier_closed
         && crate::scout::search_scouts(ai, view).is_empty()
     {
         return true;

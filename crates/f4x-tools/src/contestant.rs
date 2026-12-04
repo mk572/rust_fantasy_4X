@@ -98,12 +98,7 @@ macro_rules! contestant {
             }
             fn describe(&self, world: &World) -> String {
                 format!(
-                    "{}, scouts {:?}, campaign {:?}, landing {:?}",
-                    if self.frontier_closed() {
-                        " (frontier closed)"
-                    } else {
-                        ""
-                    },
+                    ", scouts {:?}, campaign {:?}, landing {:?}",
                     self.scout_targets(world)
                         .into_iter()
                         .map(|(_, p)| (p.x, p.y))

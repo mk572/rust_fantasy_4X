@@ -180,7 +180,8 @@ stands**, and the turn is run by the dispatcher (`dispatch.rs`):
 2. **Give up the missions that are over** (`dispatch::revalidate`, before any new job): the AI
    says which settlers' sites it holds unfit and calls the helper's check ("Orders" below). A unit
    whose raid, scout, meld, march, settle, road or reinforcement target is no target any more (the
-   lair is gone, the ground is explored, the node is taken, the city is lost) loses its role and its
+   lair is gone, no unseen ground is left within the scout's sight of its target, the node is taken,
+   the city is lost) loses its role and its
    order and awaits orders; one that lost its walk short of its target is sent on (a raid or march
    counts as arrived beside its objective). Counted as `missions over, unit reset to awaiting
    orders`.
@@ -366,7 +367,7 @@ the unit that arrives last, never in a city.
   the planar scout, and drops the plan that has stood too long. A cleared site restarts it.
 - When a role ends (target reached, called off, nothing left to do, dropped by the clock) the unit
   is demoted to `AwaitingOrders` in the same call; the next routine that wants it claims it. A
-  scout that finds nothing reachable to explore ends its role alone.
+  scout that finds no new ground to go to, on foot, by ship or through a tower, ends its role alone.
 - A unit made in the middle of the AI's turn is given a base role by the end-of-turn audit; units
   made by the turn change or by a summon of the wizard's step are given one at the start of the AI's
   turn (`roles::register`, after `wizardry::run`).
@@ -385,8 +386,8 @@ the unit that arrives last, never in a city.
   cast on a walker that waits, the cheapest spell first, from the pool without the third the other
   spells leave over; the next sweep (`pickup::tidy_unit_registry`) drops the tag of a unit that no
   longer needs a ship;
-- nobody holds a scouting role, no soldier is spare and the frontier is open (build phase): one city
-  builds the fastest cheap fighter, which `scout.rs` recruits.
+- fewer scouts than wanted, no soldier spare (build phase): one city builds the fastest cheap
+  fighter, which `scout.rs` recruits when it has a target.
 
 ## 10. Known gaps
 

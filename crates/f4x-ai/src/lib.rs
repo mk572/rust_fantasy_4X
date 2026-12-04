@@ -331,8 +331,10 @@ pub struct Ai {
     /// Enemy cities no march found a way to, and when the last was added.
     unreachable: Vec<Position>,
     unreachable_since: u32,
-    /// No reachable square shows anything new: scouting by land is over.
-    frontier_closed: bool,
+    /// This turn no scout had new ground in walking reach (worked out each turn by `scout.rs`,
+    /// read by the search by sea; task 898).
+    #[serde(default)]
+    nothing_on_foot: bool,
     /// The overland spells the wizard has begun to cast, by number (task 891: Awareness is worth
     /// casting once).
     #[serde(default)]
@@ -512,7 +514,7 @@ impl Ai {
             sites: city_site::SiteBook::default(),
             settler_fates: settler_fate::SettlerFates::default(),
             bad_scout_targets: Vec::new(),
-            frontier_closed: false,
+            nothing_on_foot: false,
             spells_cast: Vec::new(),
             march_started: 0,
             march_target: None,
@@ -606,10 +608,6 @@ impl Ai {
     /// soak's summary.
     pub fn settler_failures(&self) -> Vec<(&'static str, u32)> {
         self.settler_fates.counts()
-    }
-
-    pub fn frontier_closed(&self) -> bool {
-        self.frontier_closed
     }
 
     /// Answer what other players have proposed to this one, on a turn of theirs.
