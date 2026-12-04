@@ -4,7 +4,7 @@
 
 Proposal and investigation plan. This document does not prescribe a broad ECS rewrite or assume that unit lookup is the dominant cost in complete games. Measure representative headless games first, then implement the smallest changes supported by the measurements.
 
-**Proposal A is done (task 901, 5 December 2026):** `World::occupancy`, see `docs/ecs-structure.md` 3.13. The benchmark plan below was not needed as new work: `scripts/perf_guard.py` (bench snapshots and timing), `soak --every` and `sample` (`docs/KNOWLEDGE.md`, "Speed and caches") already do it. A profile of the 5-wizard bench snapshot found `units_at` at 3% of a late soak and the city economy at 55%: that is task 902. Proposals B and C wait for a profile that points at them.
+**Proposal A is done (task 901, 5 December 2026):** `World::occupancy`, see `docs/ecs-structure.md` 3.13. The benchmark plan below was not needed as new work: `scripts/perf_guard.py` (bench snapshots and timing), `soak --every` and `sample` (`docs/KNOWLEDGE.md`, "Speed and caches") already do it. A profile of the 5-wizard bench snapshot found `units_at` at 3% of a late soak and the city economy at 55%: that is task 902, done (216 to 88 ms a turn; `docs/ecs-structure.md` 3.14, `docs/KNOWLEDGE.md` "Where a late soak spends its time"). Proposals B and C wait for a profile that points at them; what is left of a late soak is task 903.
 
 ## Goals
 

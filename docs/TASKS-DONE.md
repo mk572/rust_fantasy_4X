@@ -738,6 +738,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 898 | AI / Core | (done) Scouting never stops while ground is unexplored: no "frontier closed"; a scout with nothing in walking reach goes by ship or through a cleared tower, which every walk may use as a door |
 | 899 | AI / Rules | An estimate of the combat rating from a unit's stats and abilities, for the units of a mod that the ladder has not measured (done) |
 | 901 | Core | An index of the units on each square, so that `units_at` does not look at every unit (done) |
+| 902 | Core | The city economy is 55% of a late soak: `Economy::cities()` in the road-trade sum, and the work of `PlayerView::city_economy` (done) |
 
 ## Descriptions
 
@@ -1012,3 +1013,14 @@ looked up in play.
 test builds and with `F4X_CHECK_SQUARES=1`; the saves of the bench games (2 and 5 wizards, turns 401 to 460)
 and of new games (seeds 1 to 3, 5 wizards, 250 turns) are the same as before. A profile showed `units_at` was
 3% of a late soak, so the gain is small; the time is in the city economy (902).
+
+**902. The city economy in a late soak (done).** Found by profiling for task 901, 5 December 2026. On the
+5-wizard bench snapshot the city economy was 55% of a late soak. Done the same day as an overnight run: the
+AI works a curse's loss per citizen out once per enemy, not once per city it weighs; the grid keeps its road
+networks (`Grid::road_net`, as the original's per-city road connections), so road trade walks no roads; a
+computer wizard's turn keeps each city's figures, the city on each square and the list of cities until the
+next change of the world (`docs/ecs-structure.md` 3.14, checked on every hit in test builds and with
+`F4X_CHECK_CITIES=1`); city areas look only at nearby cities; a stack's grid gathers the owner's cities only
+when made afresh; the global curses on a city are looked up by the players' entities. Each step was proven by
+identical saves of both bench games (turns 401 to 480) and six new games. `perf_guard.py`: 2 wizards 163 to
+77 ms a turn, 5 wizards 216 to 88; the city economy is 13% of the soak now, and the limits were reset.

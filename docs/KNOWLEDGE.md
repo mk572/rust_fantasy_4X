@@ -209,12 +209,21 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   --players 5`) and compare the logs with the timings stripped (task 831: 4,677 equal lines).
 - **Profile** with `sample PID 15 -file OUT` on `f4x-tools soak --from ...` in the background (the release
   binary keeps symbols): self time at the top of the stack, shares in the call graph tree.
-- **Where a late soak spends its time (task 901, 5 December 2026).** The 5-wizard bench snapshot,
-  turns 401 to 480, sampled: `UnitView::units_at` (a scan of every unit) was 3% of the soak, the
-  occupancy checks of path searches (`full_squares`, the hostile squares) well under 1%. The city
-  economy was 55% (`Economy::city_economy_with`, mostly from `PlayerView::city_economy`), and 13% of
-  the whole was `Economy::cities()` inside it: the road-trade sum lists, names and sorts every city of
-  the world for each city it works out. Profile before taking a cache on (task 902).
+- **Where a late soak spends its time (tasks 901 and 902, 5 December 2026).** The 5-wizard bench
+  snapshot, turns 401 to 480, sampled. Before 902 the city economy was 55% (`Economy::city_economy_with`,
+  mostly from `PlayerView::city_economy`), `units_at` 3%. After 902 (216 to 88 ms a turn) the city
+  economy is 13%, and no single thing stands out: path searches 13%, `end_orders_on_sight` 8%, unit
+  modifiers 9%, the battle AI's casts 5% (task 903).
+- **Look for work repeated inside an AI loop before caching the engine.** The largest single win of 902
+  was in the AI: a curse's loss per citizen depends on the spell and the enemy, but was worked out again
+  (every own city, twice) for each enemy city weighed. Profile by caller (`sample`, then sum the counts
+  by parent frame) to find such loops.
+- **A `hecs` query costs its setup on every call**, however few entities match: it walks the
+  archetypes. Scans of the cities made in many places (road trade, city areas, city counts, owned
+  squares) were 5% of the soak in query setup; one list kept per change of the world took 8 to 9% off.
+- **A value kept for an AI turn can be dropped when any change begins** (`kept::pause`) instead of
+  after the commands named harmful: nothing to name, nothing to forget, and the AI asks most often
+  between two commands anyway. The city values of task 902 are kept so (`docs/ecs-structure.md` 3.14).
 - **A unit gets a square through `World::put`, `put_bundle` or `spawn_unit`** (the hero's body comes
   by `put_bundle`). Anything that keeps track of squares hooks there (`unit/occupancy.rs`, the tile
   sanity watch).

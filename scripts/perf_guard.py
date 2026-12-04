@@ -35,7 +35,10 @@ EVERY = 20
 # 5 wizards: 140 to 160 on 27 November 2026, by the project owner. Since the AI gathers strike
 # forces (task 837) the window plays a busier game (151 ms); over turns 401 to 520 the mean was
 # the same as before.
-LIMITS_MS = {2: 70, 5: 160}
+# 5 December 2026 (task 902): the snapshots made anew for task 901 play a busier game with 2 wizards
+# (163 ms a turn before 902, over its limit of 70); after 902 the code takes 77 and 88 ms, and the
+# limits are about 1.6 times that again.
+LIMITS_MS = {2: 125, 5: 140}
 
 LINE = re.compile(r"turn (\d+): (.*?) \(\d+ entities\) \[[0-9.]+s, (\d+) ms a turn\]")
 PHASES = re.compile(r"ms a turn by phase: (.*)")

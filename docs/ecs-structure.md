@@ -457,3 +457,20 @@ looks at every unit as before.
 - It is not saved. In test and dev builds every `units_at` answer is compared with a scan of all units
   (release builds with `F4X_CHECK_SQUARES=1`), and `world_problems` reports a unit missing from it
   (`unit-index`).
+
+### 3.14 What a computer wizard's turn keeps of the cities
+
+Task 902. Two kinds of derived values, neither saved:
+- **The road networks** (`Grid::road_net`, `map/mod.rs`): each road square carries the number of its
+  network (eight neighbours, x wrapping), worked out when first asked and dropped by `Grid::set_road`,
+  the only change of a road. Two cities trade by road when their squares are on one network; new and
+  razed cities need nothing, as the table is of roads. The original keeps the same per city (ReMoM
+  `Reset_City_Road_Connection_Bitfields`), within one plane.
+- **The cities as they are between two changes** (`unit/kept.rs`, armed by `World::keep_for_turn`): the
+  figures of each city asked for (`World::kept_city_economy`: `PlayerView::city_economy`, `city_report`,
+  `farming_headroom`, the budget and the magic income), the city on each square (`Economy::city_at`),
+  and the list of cities with square and owner (`Economy::city_rows`: road trade, city areas, city
+  counts, `can_found_city`). They are dropped when a change of the world begins (`kept::pause`, walks
+  included), so no command needs naming; `Command::Task` writes unit tasks only and skips the pause.
+  Test and dev builds, and release builds with `F4X_CHECK_CITIES=1`, compare every hit with a value
+  made afresh.
