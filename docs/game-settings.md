@@ -695,7 +695,7 @@ the same spirit as `game.magic_strength = self.magic_strength.min(2)` today.
 - Baseline: the internal `flat` preset (100 gold for all, AI percents 100, picks 11, no
   randomisation) reproduces today's soak byte for byte, which proves the plumbing is neutral. The
   Average preset then changes the soak once (3.2); regenerate it and say so in the commit, as for
-  task 219. `flat` is used by the soak and learning tools only.
+  task 219. (`flat` was removed by task 459, 2 November 2026: the soak and the learning tools play a real level.)
 - Custom: changing any level-filled value shows Custom; putting it back shows the level again;
   changing an extra does not.
 - AI wizards: with a fixed seed, no repeated preset, the Myrran rule holds for four or more wizards

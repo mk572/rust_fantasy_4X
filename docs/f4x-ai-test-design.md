@@ -147,8 +147,7 @@ A *game* is `(seed, wizards, settings, rounds)`:
 - **settings**:
   - the shipped defaults;
   - every difficulty level;
-  - a symmetric game with no difficulty bonuses (`design.md` section 8 names `GameSettings::flat`, which no longer
-    exists; the bonuses set to none);
+  - a game with the difficulty bonuses set to none through the advanced settings;
   - heroes off, lairs off;
   - Mastery off;
   - the smallest and the largest map.
