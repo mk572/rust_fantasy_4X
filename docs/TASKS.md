@@ -30,6 +30,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
 | 900 | Medium | AI / Rules | Support abilities measured in group fights (Leadership, Prayermaster, Holy Bonus, Resistance to All, Healing, Summon Demon), the ratings and the estimate refitted |
+| 902 | Medium | Core | The city economy is 55% of a late soak: `Economy::cities()` in the road-trade sum, and the work of `PlayerView::city_economy` |
 
 ## Descriptions
 
@@ -84,3 +85,14 @@ against one, so what a unit gives the others of its side does not show: Leadersh
 and Resistance to All beyond the bearer, Healing, Summon Demon (the user thinks the chosen and the healer are
 rated too low for it). Measure each with `duel teams`: the same group with and without the bearer's bonus, then
 correct the ratings and refit the estimate (899).
+
+**902. The city economy in a late soak.** Found by profiling for task 901, 5 December 2026 (`docs/KNOWLEDGE.md`,
+"Where a late soak spends its time"). On the 5-wizard bench snapshot (turns 401 to 480)
+`Economy::city_economy_with` is 55% of the soak, called mostly by `PlayerView::city_economy` (the AI), then
+`World::city_economy_supposing`, `city_yield_of` and the magic income. Inside it: `Economy::cities()` 13% of
+the whole (the road-trade sum, `city/economy.rs` near line 822, lists, names and sorts every city of the
+world for each city; `World::is_dormant` calls `cities()` too, 5%), `land_of` 10%, `city_modifiers` 9%,
+`city_area` 8%. First step: walk the cities without the names and the sort where the order does not matter
+(the trade sum), and find why the AI asks for the same city's economy so often within one command (a
+per-command memo like `unit/kept.rs`, with its check). Prove each step by equal saves on the bench games and
+time it with `scripts/perf_guard.py`.

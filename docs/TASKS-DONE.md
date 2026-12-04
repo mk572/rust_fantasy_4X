@@ -737,6 +737,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 897 | Core / AI | The land previews of 888 as one supposed square, not a copy of the world (done) |
 | 898 | AI / Core | (done) Scouting never stops while ground is unexplored: no "frontier closed"; a scout with nothing in walking reach goes by ship or through a cleared tower, which every walk may use as a door |
 | 899 | AI / Rules | An estimate of the combat rating from a unit's stats and abilities, for the units of a mod that the ladder has not measured (done) |
+| 901 | Core | An index of the units on each square, so that `units_at` does not look at every unit (done) |
 
 ## Descriptions
 
@@ -1004,3 +1005,10 @@ unit's cost instead of reading `unit_efficiency.ron`. Prototype: half the units 
 within x1.5 (`docs/combat-rating.md`, "The estimate"). Done 4 December 2026: the fit in Rust gives the same
 numbers; every unit's worth is worked out once when the content is loaded (`Rules::resolve_worth`) and only
 looked up in play.
+
+**901. An index of who stands where (done).** Asked for by the user, 5 December 2026, from
+`docs/headless-ai-performance.md` (proposal A). `World::occupancy` (`unit/occupancy.rs`,
+`docs/ecs-structure.md` 3.13) keeps the units of each square; `units_at` reads it. Checked on every read in
+test builds and with `F4X_CHECK_SQUARES=1`; the saves of the bench games (2 and 5 wizards, turns 401 to 460)
+and of new games (seeds 1 to 3, 5 wizards, 250 turns) are the same as before. A profile showed `units_at` was
+3% of a late soak, so the gain is small; the time is in the city economy (902).
