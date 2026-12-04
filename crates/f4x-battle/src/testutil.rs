@@ -20,8 +20,10 @@ use std::sync::{Arc, OnceLock};
 use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
 use f4x_def::id::PlayerId;
-use f4x_def::rules::{SpellId, UnitId};
+use f4x_def::rules::attack_nature::Mode;
+use f4x_def::rules::{Ability, SpellId, UnitId};
 
+use crate::attack::{Combatant, DefenderState};
 use crate::battle::Battle;
 use crate::battlemagic::caster::{range_percent, BattleCaster};
 use crate::map::{BattleMap, Pos};
@@ -31,7 +33,7 @@ use crate::unit::BattleUnit;
 
 pub use case::{Case, Ground};
 pub use check::{battle_problems, step_problems, Problem};
-pub use drive::{act, random_play, scripted, Play, Step};
+pub use drive::{act, end_turns, random_play, scripted, spell_for, Play, Step};
 pub use stub::StubWorld;
 
 /// The attacker of a test battle.
@@ -135,4 +137,74 @@ pub fn battle_spells() -> Vec<SpellId> {
         .collect();
     all.sort_unstable_by_key(|s| s.num());
     all
+}
+
+/// The battle rules of the shipped content.
+pub fn rules() -> f4x_def::rules::BattleRules {
+    content().rules.battle.clone()
+}
+
+/// What it costs to cross the squares of a field, as shipped.
+pub fn movement() -> f4x_def::rules::battle_number::MovementRules {
+    content().rules.battle.movement
+}
+
+/// The battle with the ability `number` taken off `unit`: the one difference between the unit
+/// as shipped and the same unit without it.
+pub fn without(b: &Battle, unit: usize, number: u16) -> Battle {
+    let mut c = b.clone();
+    c.units[unit].strip(Ability::new(number));
+    c
+}
+
+/// The first unit `number` of the content in `b`.
+pub fn unit_of(b: &Battle, number: u16) -> BattleUnit {
+    let kind = Some(unit_id(number));
+    b.units
+        .iter()
+        .find(|u| u.unit_id == kind)
+        .expect("the battle has the unit")
+        .clone()
+}
+
+/// A defender of `figures` figures of `hits` hit points and `defense`, for a single attack.
+pub fn target(figures: u32, hits: i32, defense: i32) -> DefenderState {
+    DefenderState {
+        hits,
+        defense,
+        figures,
+        figures_max: figures,
+        ..Default::default()
+    }
+}
+
+/// A ranged attack of `strength` dice and nothing else.
+pub fn bolt(strength: i32) -> Combatant {
+    Combatant {
+        strength,
+        to_hit: 0,
+        mode: Mode::Ranged,
+        ..Default::default()
+    }
+}
+
+/// What a unit's numbers were at some moment: its own with what the battlefield added then.
+pub struct Was {
+    pub melee: i32,
+    pub ranged: i32,
+    pub defense: i32,
+    pub resistance: i32,
+    pub to_hit: i32,
+}
+
+/// The numbers of unit `i` of `b` now.
+pub fn was(b: &Battle, i: usize) -> Was {
+    let n = b.now(i).expect("the unit is there");
+    Was {
+        melee: n.melee(),
+        ranged: n.ranged(),
+        defense: n.defense(),
+        resistance: n.resistance(),
+        to_hit: n.to_hit(),
+    }
 }

@@ -30,6 +30,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
 | 900 | Medium | AI / Rules | Support abilities measured in group fights (Leadership, Prayermaster, Holy Bonus, Resistance to All, Healing, Summon Demon), the ratings and the estimate refitted |
 | 903 | Low | Core / AI | A late soak after 902: path searches, orders ending on sight, unit modifiers, the battle AI's casts |
+| 904 | Low | Rules | Flying split from floating: a flier that cannot use its wings (a web, sleep) over water crashes, a floater does not |
 
 ## Descriptions
 
@@ -78,3 +79,16 @@ searches (`find_path_from`, `grid_path`) 13%, `World::end_orders_on_sight` 8% (a
 vision grid it makes), unit modifiers (`compute_modifiers`) 9%, the battle AI's casts 5%, the queries of the
 items a hero holds (`UnitView::carried`) 3%. Profile each before changing it; prove a step by equal saves of
 the bench games and new games and time it with `scripts/perf_guard.py`.
+
+**904. Flying and floating.** Asked for by the user, 5 December 2026 (task 866 found it: an open question of
+`docs/f4x-battle-test-design.md`). Today one flag, `UnitFlag::Flies` (from `MovementType::Flying` and the
+abilities), says how a unit moves, and a web or Black Sleep takes it away (`sync_flags` in
+`crates/f4x-battle/src/unit/stats.rs`: `Grounds` removes `Flies`). A flier webbed over water is then a walker
+standing on water, which the battle accepts. Split the two kinds: a **flying** unit keeps itself up with its
+wings and comes down when it cannot move them, so over a square a walker cannot enter it crashes (what that
+does: decide from the original, ReMoM `Combat.c`, and the wiki, and write it in `docs/combat.md`); a
+**floating** unit (to be listed: the ones that hover without wings) stays up when it is held. Work: (1) the two
+kinds in the content (`units.ron`, the abilities and spells that give flight) and in `UnitFlag`; (2) what
+grounding does to each, over land and over water, in `f4x-battle`; (3) the AI's and the screen's reading of
+the flag; (4) tests: class 2's checker (`may_stand` in `testutil/check.rs`) refuses a grounded flier on a
+square it cannot enter, and class 13 shows the crash and the floater held aloft.

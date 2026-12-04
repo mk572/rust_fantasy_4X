@@ -1,15 +1,15 @@
-//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), carried over from
-//! the old suite's `tests/it/fields.rs` without the tests classes 1 to 12 replace (the table in the design).
+//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), from the old
+//! suite's `tests/it/fields.rs` without the tests classes 1 to 12 replace (the table in the design), on `testutil`.
 //!
 //! What lasting battle spells do to the units they touch: webs, binding and seizing, the resistance
 //! checks of destroying spells.
 //!
 //! Tests: this is the test file.
 
-use crate::old::*;
 use f4x_battle::battle::Battle;
 use f4x_battle::battle::BattleEvent;
 use f4x_battle::battlemagic::field::Field;
+use f4x_battle::testutil::*;
 use f4x_battle::{Confusion, FieldBonus, Side, Status};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::realm::Realm;
@@ -21,7 +21,7 @@ use f4x_def::testdir::{shipped, TestResult};
 fn what_a_unit_brings_to_the_web_follows_its_attacks() {
     // The strength of unit `number` as it ships; `ammo` of 0 for a unit that has shot its last.
     let web = |number: u16, ammo: Option<i32>| {
-        let mut u = unit_numbered(number);
+        let mut u = unit_as(number, Side::Attacker);
         if let Some(ammo) = ammo {
             u.set_ammo(ammo);
         }
@@ -66,7 +66,7 @@ fn what_a_unit_brings_to_the_web_follows_its_attacks() {
 fn a_seized_unit_acts_for_the_enemy_for_a_turn_and_goes_home_when_its_side_has_others() {
     let mut seen = 0;
     for seed in 0..200 {
-        let mut b = real_battle(
+        let mut b = battle_of(
             &[(105 /* high_men_swordsmen */, (3, 5))],
             &[
                 (104 /* high_men_spearmen */, (8, 5)),
@@ -104,7 +104,7 @@ fn a_seized_unit_acts_for_the_enemy_for_a_turn_and_goes_home_when_its_side_has_o
 #[test]
 fn figures_that_fail_their_resistance_are_destroyed() -> TestResult {
     let slay = |foe: u16, resistance: i32| {
-        let mut b = real_battle(
+        let mut b = battle_of(
             &[(105 /* high_men_swordsmen */, (5, 5))],
             &[(foe, (6, 5))],
             3,
@@ -156,13 +156,17 @@ fn defense_of(b: &f4x_battle::battle::Battle, i: usize) -> i32 {
 
 #[test]
 fn a_holy_bonus_goes_at_once_when_its_unit_dies_and_comes_with_a_summon() {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(105 /* high_men_swordsmen */, (3, 5))],
         &[(104 /* high_men_spearmen */, (17, 5))],
         1,
     );
     let (plain, enemy) = (defense_of(&b, 0), defense_of(&b, 1));
-    let angel = b.add_summoned(Side::Attacker, unit_numbered(178 /* arch_angel */), (3, 6));
+    let angel = b.add_summoned(
+        Side::Attacker,
+        unit_as(178 /* arch_angel */, Side::Attacker),
+        (3, 6),
+    );
     let level = b.units[angel].special_level;
     assert!(level > 0);
     // Nothing was refreshed: the bonus is there as the summon is.
@@ -175,7 +179,7 @@ fn a_holy_bonus_goes_at_once_when_its_unit_dies_and_comes_with_a_summon() {
 
 #[test]
 fn a_field_taken_down_takes_its_numbers_with_it_at_once() {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(177 /* angel */, (3, 5))],
         &[(171 /* shadow_demons */, (17, 5))],
         3,
@@ -285,12 +289,12 @@ fn holy_bonus_and_resistance_to_all_help_the_whole_side_and_do_not_add_up() {
     // A unit without a melee attack gets defence and resistance but no attack.
     let settlers = b.add_summoned(
         Side::Attacker,
-        unit_numbered(73 /* draconian_settlers */),
+        unit_as(73 /* draconian_settlers */, Side::Attacker),
         (3, 7),
     );
     let settlers_before = was(&b, settlers);
     assert_eq!(settlers_before.melee, 0);
-    let arch_angel = b.add_summoned(Side::Attacker, unit_numbered(178), (3, 6));
+    let arch_angel = b.add_summoned(Side::Attacker, unit_as(178, Side::Attacker), (3, 6));
     let level = b.units[arch_angel].special_level;
     assert!(level >= 2);
     let (p, a) = (&b.units[0], &b.units[settlers]);
@@ -323,11 +327,15 @@ fn holy_bonus_and_resistance_to_all_help_the_whole_side_and_do_not_add_up() {
     );
     // A second, weaker holy unit (an angel) does not add, and Resistance to All (a guardian
     // spirit, level 1) adds to the resistance only.
-    b.add_summoned(Side::Attacker, unit_numbered(177 /* angel */), (4, 6));
+    b.add_summoned(
+        Side::Attacker,
+        unit_as(177 /* angel */, Side::Attacker),
+        (4, 6),
+    );
     assert_eq!(b.now(0).unwrap().defense(), plain.defense + level);
     b.add_summoned(
         Side::Attacker,
-        unit_numbered(176 /* guardian_spirit */),
+        unit_as(176 /* guardian_spirit */, Side::Attacker),
         (4, 7),
     );
     let p = &b.units[0];
@@ -736,7 +744,7 @@ fn mana_leak_drains_the_enemy_wizard_and_its_spell_shots() -> TestResult {
 
 #[test]
 fn blur_takes_one_off_the_chance_to_hit_unless_the_attacker_sees_through_illusions() {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(105 /* high_men_swordsmen */, (5, 5))],
         &[(104 /* high_men_spearmen */, (9, 5))],
         3,
@@ -750,7 +758,7 @@ fn blur_takes_one_off_the_chance_to_hit_unless_the_attacker_sees_through_illusio
         "only the blurred side's units are harder to hit"
     );
     // Skeletons see through illusions.
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(165 /* skeletons */, (5, 5))],
         &[(104 /* high_men_spearmen */, (9, 5))],
         3,
@@ -762,7 +770,7 @@ fn blur_takes_one_off_the_chance_to_hit_unless_the_attacker_sees_through_illusio
 #[test]
 fn an_invisible_creature_is_harder_to_hit_unless_the_attacker_sees_through_illusions() {
     // A night stalker is invisible.
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(105 /* high_men_swordsmen */, (5, 5))],
         &[(167 /* night_stalker */, (6, 5))],
         3,
@@ -771,14 +779,14 @@ fn an_invisible_creature_is_harder_to_hit_unless_the_attacker_sees_through_illus
     assert_eq!(b.invisibility_penalty(1, 0), 0);
     b.units[0].cell = (1, 5);
     assert_eq!(b.invisibility_penalty(0, 1), 5, "one for each square");
-    let b = real_battle(
+    let b = battle_of(
         &[(165 /* skeletons */, (5, 5))],
         &[(167 /* night_stalker */, (6, 5))],
         3,
     );
     assert_eq!(b.invisibility_penalty(0, 1), 0, "skeletons see through it");
     // Mass Invisibility does the same for the caster's whole side.
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(105 /* high_men_swordsmen */, (5, 5))],
         &[(104 /* high_men_spearmen */, (6, 5))],
         3,
@@ -789,4 +797,9 @@ fn an_invisible_creature_is_harder_to_hit_unless_the_attacker_sees_through_illus
         spell_for(Field::MassInvisibility),
     );
     assert_eq!(b.invisibility_penalty(0, 1), 1);
+}
+
+/// A battle of shipped units, the sides' first units standing far apart, and the dice seeded 3.
+fn pair(ours: u16, theirs: u16) -> Battle {
+    battle_of(&[(ours, (3, 5))], &[(theirs, (17, 5))], 3)
 }

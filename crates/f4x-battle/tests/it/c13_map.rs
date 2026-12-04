@@ -1,9 +1,9 @@
-//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), carried over from
-//! the old suite's `src/map/tests.rs` without the tests classes 1 to 12 replace (the table in the design).
+//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), from the old
+//! suite's `src/map/tests.rs` without the tests classes 1 to 12 replace (the table in the design), on `testutil`.
 
-use crate::old::{movement, open_map};
 use f4x_battle::map::layout::{Set, Spec};
 use f4x_battle::map::*;
+use f4x_battle::testutil::{movement, open_map};
 use f4x_def::half_int::HalfInt;
 use f4x_def::map::TerrainClass;
 use f4x_def::testdir::TestResult;

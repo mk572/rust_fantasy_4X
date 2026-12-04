@@ -1,5 +1,5 @@
-//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), carried over from
-//! the old suite's `src/attack/tests.rs` without the tests classes 1 to 12 replace (the table in the design).
+//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), from the old
+//! suite's `src/attack/tests.rs` without the tests classes 1 to 12 replace (the table in the design), on `testutil`.
 
 use f4x_battle::attack::*;
 use f4x_battle::special::SpecialAttacks;
@@ -11,7 +11,7 @@ use f4x_def::rules::SpellId;
 use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
 
-use crate::old::rules;
+use f4x_battle::testutil::rules;
 
 fn rng(seed: u64) -> Pcg64Mcg {
     Pcg64Mcg::seed_from_u64(seed)

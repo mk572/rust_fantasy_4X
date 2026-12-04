@@ -1,5 +1,5 @@
-//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), carried over from
-//! the old suite's `tests/it/battle.rs` without the tests classes 1 to 12 replace (the table in the design).
+//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), from the old
+//! suite's `tests/it/battle.rs` without the tests classes 1 to 12 replace (the table in the design), on `testutil`.
 //!
 //! The battle's own rules, fought on real units of the shipped content on an open field: moving,
 //! attacking, turns, fleeing, merging, teleporting, deployment, nodes, gazes, life steal, webs,
@@ -7,13 +7,13 @@
 //!
 //! Tests: this is the test file; the units come from `f4x_battle::testutil`.
 
-use crate::old::*;
 use f4x_battle::battle::{Battle, BattleCommand, BattleError, BattleEvent};
 use f4x_battle::battlemagic::caster::BattleCaster;
 use f4x_battle::battlemagic::field::Field;
 use f4x_battle::map::distance;
 use f4x_battle::map::{Cell, Pos};
 use f4x_battle::special::SpecialAttacks;
+use f4x_battle::testutil::*;
 use f4x_battle::{BattleUnit, Side, Status};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::attack_nature::{AttackNature, Mode};
@@ -25,7 +25,7 @@ use f4x_def::testdir::{shipped, TestResult};
 
 #[test]
 fn a_new_battle_starts_with_the_attacker_and_full_moves() -> TestResult {
-    let b = real_battle(
+    let b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(104 /* high_men_spearmen */, (17, 10))],
         1,
@@ -49,7 +49,7 @@ fn a_new_battle_starts_with_the_attacker_and_full_moves() -> TestResult {
 
 #[test]
 fn a_melee_attack_hurts_both_sides_and_costs_half_the_allowance() -> TestResult {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (9, 10))],
         &[(104 /* high_men_spearmen */, (10, 10))],
         3,
@@ -90,7 +90,7 @@ fn a_melee_attack_hurts_both_sides_and_costs_half_the_allowance() -> TestResult 
 
 #[test]
 fn turns_alternate_and_moves_come_back() -> TestResult {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(107 /* high_men_cavalry */, (3, 10))],
         &[(107 /* high_men_cavalry */, (17, 10))],
         1,
@@ -138,7 +138,7 @@ fn turns_alternate_and_moves_come_back() -> TestResult {
 
 #[test]
 fn fleeing_hands_the_battle_to_the_other_side() -> TestResult {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(104 /* high_men_spearmen */, (17, 10))],
         1,
@@ -163,7 +163,7 @@ fn fleeing_hands_the_battle_to_the_other_side() -> TestResult {
 /// 1.50 note 747: a ranged attack uses up all the unit's movement, as a melee attack does.
 #[test]
 fn a_ranged_attack_uses_up_the_rest_of_the_movement() -> TestResult {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(101 /* high_elf_longbowmen */, (3, 10))],
         &[(151 /* troll_settlers */, (8, 10))],
         1,
@@ -201,7 +201,7 @@ fn merging_needs_the_ability_and_half_a_move() -> TestResult {
 
 #[test]
 fn a_teleporter_cannot_go_into_rock_and_a_walker_cannot_teleport() {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(175 /* unicorns */, (3, 10))],
         &[(104 /* high_men_spearmen */, (17, 10))],
         1,
@@ -214,7 +214,7 @@ fn a_teleporter_cannot_go_into_rock_and_a_walker_cannot_teleport() {
         }),
         Err(BattleError::Unreachable)
     );
-    let mut w = real_battle(
+    let mut w = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(104 /* high_men_spearmen */, (17, 10))],
         1,
@@ -232,7 +232,7 @@ fn a_teleporter_cannot_go_into_rock_and_a_walker_cannot_teleport() {
 fn units_deploy_melee_first_and_shooters_behind_them() {
     use f4x_battle::map::deployment_order;
     // Spearmen and bowmen, alternately.
-    let all = real_battle(
+    let all = battle_of(
         &[
             (104 /* high_men_spearmen */, (3, 10)),
             (106 /* high_men_bowmen */, (3, 11)),
@@ -275,7 +275,7 @@ fn units_deploy_melee_first_and_shooters_behind_them() {
             .enumerate()
             .map(|(i, &n)| (n, (3, 10 + i as i32))),
     );
-    let all = real_battle(&army, &[(104 /* high_men_spearmen */, (17, 10))], 1);
+    let all = battle_of(&army, &[(104 /* high_men_spearmen */, (17, 10))], 1);
     let mut units = vec![unit_of(&all, 104 /* high_men_spearmen */)];
     units.extend(shooters.iter().map(|&n| unit_of(&all, n)));
     let melee: Vec<i32> = units.iter().map(|u| u.own_melee).collect();
@@ -286,7 +286,7 @@ fn units_deploy_melee_first_and_shooters_behind_them() {
 #[test]
 fn a_nodes_aura_helps_its_realms_creatures_on_both_sides() {
     // A chaos creature with a ranged attack against a nature creature.
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(159 /* chaos_spawn */, (3, 10))],
         &[(180 /* sprites */, (17, 10))],
         4,
@@ -312,7 +312,7 @@ fn a_nodes_aura_helps_its_realms_creatures_on_both_sides() {
 #[test]
 fn the_log_names_the_immunity_that_stopped_a_shot() {
     // Longbowmen against a necromancer: the arrow is stopped by missile immunity (a missile).
-    let proof = real_battle(
+    let proof = battle_of(
         &[(101 /* high_elf_longbowmen */, (3, 10))],
         &[(32 /* necromancer */, (5, 10))],
         1,
@@ -348,7 +348,7 @@ fn the_log_names_the_immunity_that_stopped_a_shot() {
 #[test]
 fn a_defender_with_a_gaze_stones_the_attackers_before_they_strike() -> TestResult {
     // Spearmen attack a basilisk.
-    let start = real_battle(
+    let start = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(182 /* basilisk */, (4, 10))],
         1,
@@ -373,7 +373,7 @@ fn a_defender_with_a_gaze_stones_the_attackers_before_they_strike() -> TestResul
 fn a_gaze_works_when_the_attack_strength_is_down_to_zero() -> TestResult {
     // A basilisk under Weakness or Mind Storm has no ranged strength left, but its gaze does
     // not need any (1.50 note 153).
-    let mut start = real_battle(
+    let mut start = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(182 /* basilisk */, (4, 10))],
         1,
@@ -398,7 +398,7 @@ fn a_gaze_works_when_the_attack_strength_is_down_to_zero() -> TestResult {
 #[test]
 fn a_life_stealing_shot_heals_the_shooter() -> TestResult {
     // A demon lord, hurt, shoots a spearman.
-    let mut start = real_battle(
+    let mut start = battle_of(
         &[(173 /* demon_lord */, (3, 10))],
         &[(104 /* high_men_spearmen */, (5, 10))],
         1,
@@ -418,7 +418,7 @@ fn a_life_stealing_shot_heals_the_shooter() -> TestResult {
 #[test]
 fn a_spell_save_makes_the_resistance_checks_of_the_cast_harder() {
     // War bears have a resistance of 6.
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (1, 1))],
         &[(179 /* war_bears */, (5, 5))],
         3,
@@ -432,7 +432,7 @@ fn a_spell_save_makes_the_resistance_checks_of_the_cast_harder() {
 #[test]
 fn a_spell_caster_shoots_with_its_mana_and_mana_leak_costs_a_shot() -> TestResult {
     // An efreet casts fireballs: twenty mana, three a shot.
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(162 /* efreet */, (3, 10))],
         &[(104 /* high_men_spearmen */, (4, 10))],
         1,
@@ -463,7 +463,7 @@ fn a_spell_caster_shoots_with_its_mana_and_mana_leak_costs_a_shot() -> TestResul
         (0, 0)
     );
     // A unit with spell shots but no mana of its own (the magicians) simply loses one.
-    let mut plain = unit_numbered(51 /* beastmen_magicians */);
+    let mut plain = unit_as(51 /* beastmen_magicians */, Side::Attacker);
     let shots = plain.ammo;
     assert_eq!(plain.mana, 0);
     plain.leak_mana(leak, &shipped().rules);
@@ -477,7 +477,7 @@ fn a_spell_caster_shoots_with_its_mana_and_mana_leak_costs_a_shot() -> TestResul
 #[test]
 fn healing_cannot_bring_back_what_was_destroyed() {
     // Four troll figures.
-    let mut u = unit_numbered(147 /* troll_spearmen */);
+    let mut u = unit_as(147 /* troll_spearmen */, Side::Attacker);
     let (figures, h) = (u.figures_start, u.hits);
     assert_eq!(u.figures, figures);
     // One figure lost to destruction, one to ordinary blows.
@@ -510,7 +510,7 @@ fn healing_cannot_bring_back_what_was_destroyed() {
 #[test]
 fn extra_hits_do_not_count_as_the_units_real_strength() {
     // War bears: two figures.
-    let mut u = unit_numbered(179 /* war_bears */);
+    let mut u = unit_as(179 /* war_bears */, Side::Attacker);
     let max = u.max_hit_points();
     assert_eq!(u.figures_start, 2);
     u.heal_points(4, true);
@@ -521,7 +521,7 @@ fn extra_hits_do_not_count_as_the_units_real_strength() {
 
 #[test]
 fn a_vortex_crushes_the_unit_it_lands_on_and_is_steered_once_a_turn_by_its_owner() -> TestResult {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(104 /* high_men_spearmen */, (11, 10))],
         5,
@@ -567,7 +567,7 @@ fn a_vortex_crushes_the_unit_it_lands_on_and_is_steered_once_a_turn_by_its_owner
 /// Task 711: the Magic Vortex does nothing to a magic-immune unit it lands on or passes.
 #[test]
 fn a_vortex_does_nothing_to_a_magic_immune_unit() -> TestResult {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(113 /* high_men_paladins */, (11, 10))],
         5,
@@ -587,7 +587,7 @@ fn a_vortex_does_nothing_to_a_magic_immune_unit() -> TestResult {
 #[test]
 fn an_invisible_unit_shows_after_it_attacks_until_its_next_turn_and_to_those_who_see_through(
 ) -> TestResult {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(167 /* night_stalker */, (5, 10))],
         1,
@@ -616,7 +616,7 @@ fn an_invisible_unit_shows_after_it_attacks_until_its_next_turn_and_to_those_who
     );
     assert!(!b.seen_by(Side::Attacker, 1));
     // Skeletons are immune to illusions: they see it from the start.
-    let b = real_battle(
+    let b = battle_of(
         &[(165 /* skeletons */, (3, 10))],
         &[(167 /* night_stalker */, (17, 10))],
         1,
@@ -630,7 +630,7 @@ fn an_invisible_unit_shows_after_it_attacks_until_its_next_turn_and_to_those_who
 
 #[test]
 fn invisibility_that_begins_in_battle_hides_the_unit_at_once() {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(104 /* high_men_spearmen */, (17, 10))],
         1,
@@ -652,7 +652,7 @@ fn invisibility_that_begins_in_battle_hides_the_unit_at_once() {
 /// Drake (resistance 12) shrugs it off while spearmen do not.
 #[test]
 fn disintegrate_as_call_chaos_throws_it_spares_the_unit_that_resists() -> TestResult {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(164, (0, 0))],
         &[(104 /* high_men_spearmen */, (20, 20))],
         1,
@@ -786,7 +786,7 @@ fn damage_over_seeds(start: &Battle, shoot: bool) -> i32 {
 fn archers_shoot_with_ammunition_and_range_costs_accuracy() -> TestResult {
     // Longbowmen against a lone troll settler, who has the hit points to take every volley.
     let battle = |range: i32| {
-        real_battle(
+        battle_of(
             &[(101 /* high_elf_longbowmen */, (3, 10))],
             &[(151 /* troll_settlers */, (3 + range, 10))],
             1,
@@ -841,7 +841,7 @@ fn archers_shoot_with_ammunition_and_range_costs_accuracy() -> TestResult {
 #[test]
 fn a_walkers_melee_against_a_flier_follows_the_setting_and_the_flier_hits_back() -> TestResult {
     use f4x_def::settings::MeleeVsFliers;
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(105 /* high_men_swordsmen */, (9, 10))],
         &[(103 /* high_elf_pegasai, a flier */, (10, 10))],
         8,
@@ -985,7 +985,7 @@ fn a_merged_unit_leaves_the_field_and_comes_up_on_the_next_turn_wherever_it_like
 #[test]
 fn weapon_immunity_blunts_normal_blows_but_not_magical_ones() {
     // Swordsmen against werewolves, who are immune to weapons.
-    let stone = real_battle(
+    let stone = battle_of(
         &[(105 /* high_men_swordsmen */, (3, 10))],
         &[(168 /* werewolves */, (4, 10))],
         1,
@@ -1006,7 +1006,7 @@ fn weapon_immunity_blunts_normal_blows_but_not_magical_ones() {
 #[test]
 fn missile_immunity_stops_arrows_completely() {
     // Longbowmen against a necromancer, who is immune to missiles.
-    let proof = real_battle(
+    let proof = battle_of(
         &[(101 /* high_elf_longbowmen */, (3, 10))],
         &[(32 /* necromancer */, (5, 10))],
         1,
@@ -1023,7 +1023,7 @@ fn missile_immunity_stops_arrows_completely() {
 #[test]
 fn magic_immunity_and_fire_immunity_each_stop_a_fireball() {
     // Magicians' fireballs against paladins (magic immunity) and a fire elemental (fire immunity).
-    let warded = real_battle(
+    let warded = battle_of(
         &[(51 /* beastmen_magicians */, (3, 10))],
         &[(113 /* high_men_paladins */, (5, 10))],
         1,
@@ -1031,7 +1031,7 @@ fn magic_immunity_and_fire_immunity_each_stop_a_fireball() {
     let open = damage_over_seeds(&without(&warded, 1, 40 /* magic_immunity */), true);
     assert!(open > 20, "{open}");
     assert_eq!(damage_over_seeds(&warded, true), 0);
-    let fireproof = real_battle(
+    let fireproof = battle_of(
         &[(51 /* beastmen_magicians */, (3, 10))],
         &[(158 /* fire_elemental */, (5, 10))],
         1,
@@ -1052,7 +1052,7 @@ fn fire_breath_is_stopped_by_fire_immunity_and_magic_immunity() {
             40,  /* magic_immunity */
         ),
     ] {
-        let shielded = real_battle(
+        let shielded = battle_of(
             &[(74 /* draconian_doom_drakes */, (3, 10))],
             &[(foe, (4, 10))],
             1,
@@ -1068,7 +1068,7 @@ fn fire_breath_is_stopped_by_fire_immunity_and_magic_immunity() {
 #[test]
 fn an_illusion_ignores_armor_unless_the_defender_sees_through_it() {
     // Phantom warriors against skeletons, who see through illusions.
-    let seen = real_battle(
+    let seen = battle_of(
         &[(192 /* phantom_warriors */, (3, 10))],
         &[(165 /* skeletons */, (4, 10))],
         1,
@@ -1080,7 +1080,7 @@ fn an_illusion_ignores_armor_unless_the_defender_sees_through_it() {
 
 #[test]
 fn vortices_wander_three_squares_each_turn_and_there_are_at_most_ten() {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(104 /* high_men_spearmen */, (17, 10))],
         8,
@@ -1100,7 +1100,7 @@ fn vortices_wander_three_squares_each_turn_and_there_are_at_most_ten() {
 
 #[test]
 fn an_invisible_unit_is_unseen_and_cannot_be_aimed_at_until_it_gives_itself_away() {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(167 /* night_stalker */, (17, 10))],
         1,
@@ -1153,4 +1153,20 @@ fn the_magic_type_of_the_marked_attacks_goes_when_the_exceptions_are_on() {
         assert!(nature(false).types.contains(DamageType::Magic), "{num}");
         assert!(!nature(true).types.contains(DamageType::Magic), "{num}");
     }
+}
+
+/// A battle of one Merging unit and one spearman each side, and a second spearman for each
+/// side so that one unit lost does not end it.
+fn merging_battle() -> Battle {
+    battle_of(
+        &[
+            (189 /* great_wyrm */, (3, 10)),
+            (104 /* high_men_spearmen */, (3, 12)),
+        ],
+        &[
+            (104 /* high_men_spearmen */, (17, 10)),
+            (104 /* high_men_spearmen */, (17, 12)),
+        ],
+        1,
+    )
 }

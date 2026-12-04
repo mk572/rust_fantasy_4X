@@ -1,5 +1,5 @@
-//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), carried over from
-//! the old suite's `tests/it/wall.rs` without the tests classes 1 to 12 replace (the table in the design).
+//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), from the old
+//! suite's `tests/it/wall.rs` without the tests classes 1 to 12 replace (the table in the design), on `testutil`.
 //!
 //! The walls and the enchantments of a city in a battle on real units of the shipped content: wall
 //! crushers, the wall of fire and of darkness, a flying fortress, and what the walls do to damage
@@ -7,10 +7,10 @@
 //!
 //! Tests: this is the test file; the units come from `f4x_battle::testutil`.
 
-use crate::old::*;
 use f4x_battle::battle::{Battle, BattleCommand, BattleError, BattleEvent};
 use f4x_battle::map;
 use f4x_battle::map::{BattleMap, Pos};
+use f4x_battle::testutil::*;
 use f4x_battle::Side;
 use f4x_def::half_int::HalfInt;
 use f4x_def::testdir::TestResult;
@@ -29,7 +29,7 @@ struct WallSpot {
 
 /// A battle of the real game at a city, walled or not: `ours` attack, `theirs` defend.
 fn siege(ours: &[(u16, Pos)], theirs: &[(u16, Pos)], walled: bool, seed: u64) -> Battle {
-    let mut b = real_battle(ours, theirs, seed);
+    let mut b = battle_of(ours, theirs, seed);
     b.map = open_map().with_city(walled);
     b.note_invisibility();
     b
@@ -76,7 +76,7 @@ fn city_map() -> BattleMap {
 
 /// A battle of the real game at an open city, `ours` against `theirs`.
 fn city_battle(ours: &[(u16, Pos)], theirs: &[(u16, Pos)]) -> Battle {
-    let mut b = real_battle(ours, theirs, 5);
+    let mut b = battle_of(ours, theirs, 5);
     b.map = city_map();
     b
 }
@@ -367,7 +367,7 @@ fn attackers_inside_the_city_hurt_it_each_turn() -> TestResult {
     }
     assert_eq!(b.city_damage, 2);
     // A battle in the open has no city to hurt.
-    let b = real_battle(
+    let b = battle_of(
         &[(104 /* high_men_spearmen */, (13, 11))],
         &[(104 /* high_men_spearmen */, (15, 11))],
         1,
@@ -516,7 +516,7 @@ fn a_wall_of_darkness_stops_shots_into_the_city_unless_the_shooter_sees_through(
 #[test]
 fn a_flying_fortress_shuts_the_city_to_walkers_and_its_walkers_in() {
     let map = city_map().with_flying_fortress();
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[
             (107 /* high_men_cavalry */, (10, 11)),
             (103 /* high_elf_pegasai */, (10, 12)),

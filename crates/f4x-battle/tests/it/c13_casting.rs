@@ -1,15 +1,15 @@
-//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), carried over from
-//! the old suite's `tests/it/casting.rs` without the tests classes 1 to 12 replace (the table in the design).
+//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), from the old
+//! suite's `tests/it/casting.rs` without the tests classes 1 to 12 replace (the table in the design), on `testutil`.
 //!
 //! Spells that hit and heal, on real units: the strength of a bolt, warp lightning, magic immunity
 //! and righteousness, healing, and where a summoned creature may appear.
 //!
 //! Tests: this is the test file.
 
-use crate::old::*;
 use f4x_battle::attack::{spell_attack, Volley};
 use f4x_battle::attack::{Combatant, DefenderState};
 use f4x_battle::battlemagic::caster::BattleCaster;
+use f4x_battle::testutil::*;
 use f4x_battle::Side;
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::attack_nature::AttackNature;
@@ -79,7 +79,7 @@ fn warp_lightning_is_a_chain_of_weaker_and_weaker_bolts() {
 fn magic_immunity_and_righteousness_turn_spells_away() {
     // A spell of the realm hits the unit `foe` of the content, blessed or not.
     let strike = |foe: u16, blessed: bool, realm| {
-        let mut b = real_battle(
+        let mut b = battle_of(
             &[(104 /* high_men_spearmen */, (3, 5))],
             &[(foe, (8, 5))],
             1,
@@ -102,7 +102,7 @@ fn magic_immunity_and_righteousness_turn_spells_away() {
 
 #[test]
 fn healing_brings_figures_back_and_a_new_creature_arrives_ready_to_act() {
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 5))],
         &[(104 /* high_men_spearmen */, (8, 5))],
         1,
@@ -124,7 +124,7 @@ fn healing_brings_figures_back_and_a_new_creature_arrives_ready_to_act() {
 
 #[test]
 fn creatures_appear_only_on_a_free_square_of_the_casters_half() {
-    let b = real_battle(
+    let b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 5))],
         &[(104 /* high_men_spearmen */, (17, 5))],
         1,
@@ -152,7 +152,7 @@ fn a_mana_budget_caps_what_the_wizard_can_afford_and_is_used_up_by_casting() -> 
     far.budget = Some(HalfInt::from_int(8));
     assert_eq!(far.affordable(), 4);
     // Casting spends it.
-    let mut b = real_battle(
+    let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(104 /* high_men_spearmen */, (17, 10))],
         1,

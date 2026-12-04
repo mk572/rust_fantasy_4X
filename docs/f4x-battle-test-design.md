@@ -314,8 +314,7 @@ and 10 for every unit and spell; a test here is for an order or an interaction t
 | `c10_magic.rs` | 10 | every battle spell, Counter Magic, ward, vortices, unit casts |
 | `c11_end.rs` | 11 | winner, spoils, revival, the end of merged, lent and bound units |
 | `c12_drift.rs` | 12 | the pinned digests |
-| `c13_battle.rs`, `c13_attack.rs`, `c13_casting.rs`, `c13_fields.rs`, `c13_map.rs`, `c13_wall.rs` | 13 | the old suite's examples of one rule each, carried over as they were, less those classes 1 to 12 replace (the table below) |
-| `old.rs` | | the old suite's helpers, as they were, for the class 13 modules (battles whose wizards have no mana) |
+| `c13_battle.rs`, `c13_attack.rs`, `c13_casting.rs`, `c13_fields.rs`, `c13_map.rs`, `c13_wall.rs` | 13 | the old suite's examples of one rule each, less those classes 1 to 12 replace (the table below), on the helpers of `testutil` (the old helpers are gone; its battles have rich wizards, and a test that needs another sets its own) |
 
 In `src`, inline tests stay only for private helpers no public call reaches (the layout's internals, the mud and
 the diagonal cost of one step), each a property. The checker, the drivers and the stub are in `src/testutil.rs`
