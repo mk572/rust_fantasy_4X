@@ -736,6 +736,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 896 | AI | One appraisal of the spells a turn, kept for the turn: value and best target of each spell, read by ranking and aim (done) |
 | 897 | Core / AI | The land previews of 888 as one supposed square, not a copy of the world (done) |
 | 898 | AI / Core | (done) Scouting never stops while ground is unexplored: no "frontier closed"; a scout with nothing in walking reach goes by ship or through a cleared tower, which every walk may use as a door |
+| 899 | AI / Rules | An estimate of the combat rating from a unit's stats and abilities, for the units of a mod that the ladder has not measured (done) |
 
 ## Descriptions
 
@@ -990,3 +991,16 @@ AI battle against the reference of 4 December (8 seeds, 400 turns, 2 players): i
 plane crossings went from 0.2 to 2.7 a wizard, troops landed from 48 to 147, cities captured from 5.6 to 10.5;
 wins in the mixed games went from 6-6 (4 undecided) to 2 for the new AI, 6 for the reference, 8 undecided. The
 core part (tower doors, the scout rule) changed the reference's games too.
+
+**899. An estimate of the combat rating (done).** Asked for by the user, 4 December 2026. A unit with no row in
+`unit_ratings.ron` (a mod's) is worth nothing to the AI. `Rules::combat_rating` falls back to an estimate made
+from the unit's stats at its level and its abilities (`unit_estimate.ron`, fitted to the measured ratings by
+`f4x-tools duel ladder --estimate FILE`): log rating over attack (figures, hit odds, shots, the figures' worth
+over the unit's life), hit points, defence, resistance and moves with their squares and products; the hero
+abilities and the bearer's own share of the side bonuses as stats; abilities by the parts of their definition,
+the figure-killing ones as one group by their kill chance, a column for the rest; doom gaze and invisibility set
+by hand. A row counts only for the unit with its id; ships stay unrated (869). The garrison choice computes a
+unit's cost instead of reading `unit_efficiency.ron`. Prototype: half the units within x1.15 of their rating, 90%
+within x1.5 (`docs/combat-rating.md`, "The estimate"). Done 4 December 2026: the fit in Rust gives the same
+numbers; every unit's worth is worked out once when the content is loaded (`Rules::resolve_worth`) and only
+looked up in play.
