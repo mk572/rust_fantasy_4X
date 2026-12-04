@@ -405,21 +405,24 @@ impl World {
         use crate::rules::{Stat, UnitKind};
         let mut sorted = units.to_vec();
         self.units().sort_by_serial(&mut sorted);
-        sorted.sort_by_key(|&u| {
+        let class = |u: hecs::Entity| {
             let hero = self
                 .units()
                 .unit_def(u)
                 .is_some_and(|d| d.kind == UnitKind::Hero);
             let combat = self.units().unit_stat(u, Stat::Melee) > 0
                 || self.units().unit_stat(u, Stat::Ranged) > 0;
-            (
-                !hero,
-                !combat,
-                std::cmp::Reverse((self.units().unit_power(u) * 10.0) as i64),
-                std::cmp::Reverse(self.units().unit_experience(u)),
-            )
-        });
-        sorted
+            (!hero, !combat)
+        };
+        let mut keyed: Vec<_> = sorted
+            .into_iter()
+            .map(|u| {
+                let units = self.units();
+                (class(u), units.unit_power(u), units.unit_experience(u), u)
+            })
+            .collect();
+        keyed.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(b.2.cmp(&a.2)));
+        keyed.into_iter().map(|(.., u)| u).collect()
     }
 
     /// The (at most nine) units that fight out of those sent: all of them up to nine, else the

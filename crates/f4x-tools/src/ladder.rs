@@ -1308,15 +1308,14 @@ fn combine_levels(
     if let Some(path) = ratings {
         let mut sorted: Vec<u16> = set.clone();
         sorted.sort_unstable();
-        // The scale and the placeholder shares are not measured here: they are written through as
-        // the rules have them (tasks 724, 870 and 872).
+        // The placeholder shares are not measured here: they are written through as the rules have
+        // them (tasks 724 and 870).
         let ratings = &content.rules.ratings;
         let mut ron = format!(
-            "// What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the\n// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/duel.md`). `levels` is the worth at\n// experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a\n// creature, which does not level); a higher level takes the last number. It is a rough guide, a\n// few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases\n// (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the\n// game rolls for a hero (no items), so `hero_factor` is 1.\n// Written by `f4x-tools duel ladder --combine {}-{} --ratings FILE`; no unit of the settler kind.\n{}(\n    hero_factor: 1.0,\n    // What one spearman is in the numbers the AI's thresholds were tuned to (task 872 rewrites them in\n    // spearmen and drops this).\n    power_scale: {},\n    // Placeholders until measured: what each item a hero carries (task 724), each lasting spell of the\n    // unit's own side and each curse of another side (task 870) add to or take from a unit's worth, as\n    // shares of its rating.\n    item_share: {},\n    spell_share: {},\n    curse_share: {},\n    units: [\n",
+            "// What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the\n// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/duel.md`). `levels` is the worth at\n// experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a\n// creature, which does not level); a higher level takes the last number. It is a rough guide, a\n// few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases\n// (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the\n// game rolls for a hero (no items), so `hero_factor` is 1.\n// Written by `f4x-tools duel ladder --combine {}-{} --ratings FILE`; no unit of the settler kind.\n{}(\n    hero_factor: 1.0,\n    // Placeholders until measured: what each item a hero carries (task 724), each lasting spell of the\n    // unit's own side and each curse of another side (task 870) add to or take from a unit's worth, as\n    // shares of its rating.\n    item_share: {},\n    spell_share: {},\n    curse_share: {},\n    units: [\n",
             range[0],
             range[range.len() - 1],
             made_for(content_dir),
-            ratings.power_scale,
             ratings.item_share,
             ratings.spell_share,
             ratings.curse_share

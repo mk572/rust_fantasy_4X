@@ -3,7 +3,8 @@
 // variable `AIS_<NAME>`: the name in capitals (`AIS_ATTACK_FORCE=1.6`), with the group's prefix where
 // the head of a group gives one (`AIS_DIPLO_B_OFFER=70`).
 //
-// Strengths are the AI's measure of what units are worth in battle; distances are in squares.
+// Strengths are the AI's measure of what units are worth in battle, in High Men spearmen (the unit
+// combat ratings, `unit_ratings.ron`); distances are in squares.
 (
     // What several jobs read.
     shared: (
@@ -45,10 +46,10 @@
         perimeter_site_range: 4,
         // Soldiers further than this from an enemy in a city's zone are not called.
         perimeter_reach: 6,
-        // Strength a campaign wants beyond attack_force times what it expects to meet.
-        march_margin: 1.0,
-        // The strength of an average soldier of a wizard that has no fighter.
-        no_fighter_strength: 20.0,
+        // Strength a campaign wants beyond attack_force times what it expects to meet, in spearmen.
+        march_margin: 0.01,
+        // The strength of an average soldier of a wizard that has no fighter, in spearmen.
+        no_fighter_strength: 0.19,
     ),
     // Which town a campaign marches on (the war plan, and the choice of a landing or a crossing).
     target: (
@@ -365,8 +366,9 @@
         race_lead: 1.25,
         // The mana a fight can use: the pool, up to this many times the casting skill.
         usable_skill: 3.0,
-        // The weight of a spell that takes walkers over the sea against a summon of the same step.
-        cross_rate: 1000.0,
+        // The weight of a spell that takes walkers over the sea against a summon of the same step
+        // (a summon weighs the spearmen it brings for each point of mana).
+        cross_rate: 9.5,
         // A global enchantment is dispelled when its cost is at most this many times the strength of the dispel.
         dispel_margin: 4,
         // The fewest fighters before a spell on a unit is cast.

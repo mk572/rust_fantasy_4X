@@ -68,10 +68,12 @@ pub(crate) fn strength_wanted(
 /// starts with, at most what a battle holds.
 pub(crate) fn units_for(view: &PlayerView, strength: f32) -> usize {
     let levers = view.levers();
-    ((strength / crate::military::average_strength(view).max(1.0)).ceil() as usize).clamp(
-        levers.attack.min_march,
-        levers.target.max_force.min(view.max_battle_side()),
-    )
+    ((strength / crate::military::average_strength(view).max(crate::military::LEAST_STRENGTH))
+        .ceil() as usize)
+        .clamp(
+            levers.attack.min_march,
+            levers.target.max_force.min(view.max_battle_side()),
+        )
 }
 
 /// What a town is worth to take.
@@ -106,7 +108,7 @@ pub(crate) fn next_score(
     foothold: bool,
 ) -> f32 {
     let walk = t.from_us.unwrap_or(levers.unknown_walk) as f32 * levers.next_distance;
-    let held = t.defence / average.max(1.0) * levers.defence_squares;
+    let held = t.defence / average.max(crate::military::LEAST_STRENGTH) * levers.defence_squares;
     let mut score = levers.next_worth * worth(levers, t) - walk - held;
     if on_route {
         score += levers.route_bonus;
@@ -451,9 +453,9 @@ mod tests {
         let w = game(COAST_CITY, 8 /* high_men */);
         let view = PlayerView::new(&w, P0);
         let target = at(4, 4);
-        let weak = HashMap::from([(target, (1.0, 2))]);
-        let strong =
-            HashMap::from([(target, (crate::military::average_strength(&view) * 30.0, 2))]);
+        let average = crate::military::average_strength(&view);
+        let weak = HashMap::from([(target, (average * 0.1, 2))]);
+        let strong = HashMap::from([(target, (average * 30.0, 2))]);
         let (a, b) = (
             strength_wanted(&view, &weak, 2, target),
             strength_wanted(&view, &strong, 2, target),

@@ -709,6 +709,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 863 | AI | A sea scout's landing party is not released before it has left the ship (done) |
 | 868 | AI / Rules | A unit's worth from the measured ratings alone: the stat formula of `battle::power` goes everywhere (done) |
 | 871 | AI | The battle AI weighs units by their rating and the health they have left, not by `battle::strength` (done) |
+| 872 | AI | (done) Worth in spearmen everywhere: `power_scale` goes and every threshold compared with a worth is rewritten *Needs:* 868, 871 |
 
 ## Descriptions
 
@@ -754,3 +755,17 @@ and in the battle; the other side's curses) times its health; the AI's `worth` a
 only the order of the casts counts, so the change of scale alone moves nothing. One test's premise moved with
 the measure (draconian spearmen are worth more than High Men swordsmen by the ratings). No AI comparison, as
 for task 868.
+
+**872. (done) Worth in spearmen everywhere.** Asked for by the user, 4 December 2026. `power_scale` (105, the median of the
+old formula) multiplies the ratings so that the AI's thresholds, tuned to the formula, still hold
+(`Rules::combat_power`). Drop it: every number compared with a worth (`ai_strategy.ron`, the constants of
+`f4x-ai`, core's `army_strength` and the lair's apparent strength, the forecast) is rewritten in spearmen, so the
+behaviour stays the same; then `combat_power` goes and `combat_rating` is the measure. Check with an AI comparison
+that nothing moved beyond rounding. *Needs:* 868, 871. Done 4 December 2026: `power_scale` and `combat_power` are gone, `unit_worth` is
+the rating. Not a ratio and so divided by 105: `march_margin` (0.01), `no_fighter_strength` (0.19), `cross_rate`
+(9.5) and the floor of a divided average (`military::LEAST_STRENGTH`, 0.01). A lair's apparent strength is an
+`f32` (whole spearmen were too coarse; the save types lost `Eq`), and the defenders' preset and the overland
+spell ranking compare floats instead of rounded integer keys. Core's `army_strength` is the cost of the units, not
+a worth, and the forecast already used the ratings: neither changed. No AI comparison: the drift pins (4 worlds,
+40 turns) moved only in the content fingerprint and the lairs' apparent strength, so the play is the same
+(`docs/combat-rating.md`).

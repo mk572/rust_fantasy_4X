@@ -725,7 +725,7 @@ mod tests {
             site,
             vec![(UnitId::new(164) /* great_drake */, 3)],
             Vec::new(),
-            Some(1),
+            Some(0.01),
         )?;
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);

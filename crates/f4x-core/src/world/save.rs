@@ -94,7 +94,7 @@ fn version_parts(version: &str) -> Option<Vec<u32>> {
     version.split('.').map(|p| p.parse().ok()).collect()
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Snapshot {
     pub version: u32,
     /// The game version that wrote the save.
@@ -182,7 +182,7 @@ pub struct NodeSave {
 }
 
 /// A guarded site as saved: [`crate::feature::lair::Lair`] with its guards by unit number.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LairSave {
     pub intact: bool,
     /// Unit number and count.
@@ -197,11 +197,11 @@ pub struct LairSave {
     #[serde(default)]
     pub hurt: Vec<u32>,
     #[serde(default)]
-    pub apparent: Option<u32>,
+    pub apparent: Option<f32>,
 }
 
 /// A terrain feature entity: its creation number, what it is, where it stands and what it holds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FeatureSave {
     pub serial: u64,
     /// The number of the feature in the content; `None` for a volcano.

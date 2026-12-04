@@ -97,7 +97,7 @@ pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
 }
 
 // The mana a wizard's spells add to a fight, in soldiers (task 502): a tower's guards are worth
-// 900 to 3,900, nine soldiers alone do not beat them, but the battle spells the pool can pay for
+// about 9 to 37 spearmen, nine soldiers alone do not beat them, but the battle spells the pool can pay for
 // do the work of more soldiers.
 
 /// Does the wizard know a spell it can cast in a battle?
@@ -177,7 +177,7 @@ pub(crate) fn mana_goal(view: &PlayerView, blocked: &[Plane], round: u32) -> i32
         .filter(|&u| is_fighter(view, u) && !crate::recover::needs_rest(view, u))
         .collect();
     let best_nine = fighting_strength(view, &fighters);
-    let each = average_strength(view).max(1.0);
+    let each = average_strength(view).max(crate::military::LEAST_STRENGTH);
     let levers = view.levers().magic;
     let reachable = best_nine + levers.most_soldiers * each;
     let Some(start) = view.my_cities().first().map(|&(_, p)| p) else {
@@ -263,7 +263,7 @@ mod tests {
         w.set_round(400); // the end of the game: not a build-up
         let one = spawn(&mut w, P0, at(10, 6), 113 /* high_men_paladins */, 1);
         // Guards that look two and a half soldiers strong.
-        let looks = (2.5 * crate::view::stack_strength(&PlayerView::new(&w, P0), &one)) as u32;
+        let looks = 2.5 * crate::view::stack_strength(&PlayerView::new(&w, P0), &one);
         crate::testworld::spawn_tower_looking(&mut w, at(33, 9), true, Some(looks))?;
         w.reveal_map(P0);
         assert_eq!(
@@ -289,7 +289,7 @@ mod tests {
         let mut w = game_rival_across(COAST_CITY, 8 /* high_men */);
         let paladins = spawn(&mut w, P0, at(10, 6), 113 /* high_men_paladins */, 1);
         // Guards that look twice as strong as the soldier.
-        let looks = (2.0 * crate::view::stack_strength(&PlayerView::new(&w, P0), &paladins)) as u32;
+        let looks = 2.0 * crate::view::stack_strength(&PlayerView::new(&w, P0), &paladins);
         crate::testworld::spawn_tower_looking(&mut w, at(33, 9), true, Some(looks))?;
         w.reveal_map(P0);
         learn_a_battle_spell(&mut w)?;

@@ -87,7 +87,7 @@ pub(crate) fn reroll_hoard(rng: &mut impl Rng, value: i32, items: usize) -> (u32
 
 /// What a guarded site holds: its guards and its treasure. Towers, magic nodes and the encounter
 /// sites each have one, a component of their entity.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Lair {
     /// False once cleared.
     pub intact: bool,
@@ -113,14 +113,14 @@ pub struct Lair {
     /// What the guards looked to be worth when they came ([`apparent_strength`]): what a player
     /// that has not seen them judges the site by. `None` only until the site is placed.
     #[serde(default)]
-    pub apparent: Option<u32>,
+    pub apparent: Option<f32>,
 }
 
 /// What a new set of `guards` on `at` looks to be worth: their strength
 /// (`Rules::unit_worth`) times one of the percentages of
 /// `LairRules::apparent_percent`. Which one follows from the square and the guards, so it draws
 /// from no stream of the game and the same site looks the same every time.
-pub fn apparent_strength(content: &Content, at: Position, guards: &[(UnitId, u32)]) -> u32 {
+pub fn apparent_strength(content: &Content, at: Position, guards: &[(UnitId, u32)]) -> f32 {
     let rules = &content.rules;
     let strength: f32 = guards
         .iter()
@@ -137,7 +137,7 @@ pub fn apparent_strength(content: &Content, at: Position, guards: &[(UnitId, u32
     let percent = table
         .get((roll % table.len().max(1) as u64) as usize)
         .map_or(100, |&p| p);
-    (strength * percent as f32 / 100.0).round() as u32
+    strength * percent as f32 / 100.0
 }
 
 impl Lair {

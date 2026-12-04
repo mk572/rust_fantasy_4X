@@ -753,8 +753,8 @@ impl<'a> UnitView<'a> {
             let level = self.unit_level(unit);
             let lifted = self.level_with(unit, true);
             return match (
-                rules.combat_power(def, level),
-                rules.combat_power(def, lifted),
+                rules.combat_rating(def, level),
+                rules.combat_rating(def, lifted),
             ) {
                 (Some(now_rated), Some(lifted_rated)) if lifted > level && now_rated > 0.0 => {
                     now * lifted_rated / now_rated

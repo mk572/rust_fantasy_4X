@@ -795,7 +795,7 @@ fn best_enemy_city(
     memory: &HashMap<Position, (f32, u32)>,
     focus: Option<PlayerId>,
 ) -> Option<Position> {
-    let average = average_strength(view).max(1.0);
+    let average = average_strength(view).max(crate::military::LEAST_STRENGTH);
     let cities = view.known_cities();
     // A wizard about to win with the Spell of Mastery comes first, if any of its cities is known.
     let focus = focus.filter(|&f| {

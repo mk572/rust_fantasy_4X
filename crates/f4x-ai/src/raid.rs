@@ -864,7 +864,7 @@ mod tests {
                 pos,
                 vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)],
                 Vec::new(),
-                Some((looks * one) as u32),
+                Some(looks * one),
             )?;
         }
         w.reveal_map(P0);

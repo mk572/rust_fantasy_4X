@@ -28,7 +28,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 867 | Medium | Client | Save during a battle: the player can save from the battle screen, and a game saved in a battle goes on exactly from there |
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
-| 872 | Medium | AI | Worth in spearmen everywhere: `power_scale` goes and every threshold compared with a worth is rewritten *Needs:* 868, 871 |
 
 ## Descriptions
 
@@ -73,10 +72,3 @@ uses the temporary multiplier of task 868. Measure each lasting unit spell with 
 705) as a multiplier of the unit's worth (by unit class where the spell's effect depends on it, as Haste does on
 an archer), write the table into content, and read it there; the temporary multiplier for spells goes. Long runs
 through `scripts/cool_run.sh`. *Needs:* 868.
-
-**872. Worth in spearmen everywhere.** Asked for by the user, 4 December 2026. `power_scale` (105, the median of the
-old formula) multiplies the ratings so that the AI's thresholds, tuned to the formula, still hold
-(`Rules::combat_power`). Drop it: every number compared with a worth (`ai_strategy.ron`, the constants of
-`f4x-ai`, core's `army_strength` and the lair's apparent strength, the forecast) is rewritten in spearmen, so the
-behaviour stays the same; then `combat_power` goes and `combat_rating` is the measure. Check with an AI comparison
-that nothing moved beyond rounding. *Needs:* 868, 871.

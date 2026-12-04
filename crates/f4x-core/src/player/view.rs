@@ -1008,7 +1008,7 @@ impl<'a> PlayerView<'a> {
 
     /// What the site on an explored square looked to be worth when its guards came
     /// (`feature::lair::apparent_strength`): all the player knows of guards it has not seen.
-    pub fn lair_apparent(&self, at: Position) -> Option<u32> {
+    pub fn lair_apparent(&self, at: Position) -> Option<f32> {
         if !self.explored(at) {
             return None;
         }

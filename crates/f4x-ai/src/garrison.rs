@@ -28,7 +28,7 @@ fn typical_strength(view: &PlayerView) -> f32 {
         .map(|u| unit_strength(view, u))
         .collect();
     if each.is_empty() {
-        return 1.0;
+        return crate::military::LEAST_STRENGTH;
     }
     each.iter().sum::<f32>() / each.len() as f32
 }

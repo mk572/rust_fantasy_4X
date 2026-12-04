@@ -1327,7 +1327,7 @@ fn a_lair_looks_as_strong_as_its_guards_times_one_of_the_listed_percentages() {
             .apparent_percent
             .iter()
             .copied()
-            .filter(|&p| (strength * p as f32 / 100.0).round() as u32 == looks)
+            .filter(|&p| (strength * p as f32 / 100.0 - looks).abs() <= 1e-4 * strength.max(1.0))
             .collect();
         assert!(
             !listed.is_empty(),

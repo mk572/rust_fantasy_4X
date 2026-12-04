@@ -96,8 +96,8 @@ policing (`unit_efficiency.ron` is the rating over the cost, still blind to spee
 a unit by the gold it costs to make as well as by the rating. Replacing the measure (task 720) changes
 the combat factor in these combinations and leaves the others where they are.
 
-- **Done (task 720, 20 November 2026).** `UnitView::unit_power(unit)` is `Rules::combat_power(def,
-  level)` (the rating times `power_scale`) of the unit's experience level, times what it carries
+- **Done (task 720, 20 November 2026).** `UnitView::unit_power(unit)` was `Rules::combat_power(def,
+  level)` (the rating times `power_scale`, gone with task 872) of the unit's experience level, times what it carries
   beyond that level: the old formula on its stats and abilities now over the old formula on the stats
   and abilities of its level alone (an item, a spell or a rolled ability raises it, a curse lowers it).
   It is still the strength **at full health** (callers that care about wounds, such as the battle
@@ -112,12 +112,19 @@ the combat factor in these combinations and leaves the others where they are.
   `def_power` is `Rules::unit_worth(def, 0)`. The battle AI weighs a unit the same way, times the share of
   its hit points it has left (`Battle::unit_worth`, task 871); `battle::strength` is gone too.
 - **The scale.** The AI's thresholds were tuned to the old numbers, and mostly compare a strength with a
-  strength, so `power_scale` (105 in `unit_ratings.ron` after the run of 20 November, 69.2 before it, written by the `--combine` run: the median of
-  the old formula over the level 1 rating of the units that are not heroes) puts a typical unit where
-  it was and the thresholds (the levers `attack_force`, `guess`, `strength_wanted`, the
-  raid yardsticks) stay as they are. The ratings change the *ratios between* units, which is the point
-  (an elite spearman is nine times a recruit; a great drake is worth 250 spearmen, the old formula
-  gave about a tenth of that gap). Not soaked: the real test is whether the AI beats the reference AI.
+  strength, so for a while `power_scale` (105 in `unit_ratings.ron` after the run of 20 November, 69.2
+  before it: the median of the old formula over the level 1 rating of the units that are not heroes) put a
+  typical unit where it was. The ratings change the *ratios between* units, which is the point (an elite
+  spearman is nine times a recruit; a great drake is worth 250 spearmen, the old formula gave about a
+  tenth of that gap).
+- **Spearmen everywhere (task 872, 4 December 2026).** `power_scale` and `Rules::combat_power` are gone:
+  every worth is in spearmen (`Rules::unit_worth`, the rating). The few numbers that were not a ratio of
+  two worths were divided by 105: `march_margin` 0.01, `no_fighter_strength` 0.19 and `cross_rate` 9.5
+  (`ai_strategy.ron`), the floor of an average strength that is divided by (`military::LEAST_STRENGTH`,
+  0.01). A lair's apparent strength is a float now (in whole spearmen it would lose its precision), and
+  the two orderings that rounded a worth to an integer key (the defenders' preset, the overland spell
+  ranking) compare the floats. The drift pins moved only in the content fingerprint and the lairs'
+  apparent strength: the play itself did not move, so no AI comparison was run.
 
 ### Step 2: groups (task 721)
 

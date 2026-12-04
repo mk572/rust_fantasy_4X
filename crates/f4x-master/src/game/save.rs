@@ -70,7 +70,7 @@ impl GameState {
 }
 
 /// A saved game.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SaveFile {
     pub version: u32,
     /// The game version that wrote the save.

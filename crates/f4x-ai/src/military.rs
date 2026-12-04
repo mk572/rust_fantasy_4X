@@ -114,6 +114,10 @@ pub(crate) fn threats(view: &PlayerView) -> Vec<(Position, f32)> {
     found
 }
 
+/// The least strength, in spearmen, an average is taken as when something is divided by it: a
+/// guard against fighters that are worth nothing.
+pub(crate) const LEAST_STRENGTH: f32 = 0.01;
+
 /// The mean strength of the AI's fighters (`no_fighter_strength` with none). Worked out once for a view: it walks
 /// every own unit, and the plans ask for it once per target.
 pub(crate) fn average_strength(view: &PlayerView) -> f32 {

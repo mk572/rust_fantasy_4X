@@ -1751,7 +1751,7 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
             .filter(|&u| is_fighter(&view, u))
             .count();
         // What each known spell is, dearest first within a kind so the strongest is tried first.
-        let mut options: Vec<(Kind, i32, SpellId)> = magic
+        let options: Vec<(Kind, i32, SpellId)> = magic
             .known()
             .iter()
             .copied()
@@ -1768,21 +1768,22 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
         let traits = crate::objective::traits(&view);
         // The intents in the order the wizard's objective ranks them; within an intent the helper's
         // rating puts the best spell first.
-        let rated: std::collections::HashMap<SpellId, i64> = options
-            .iter()
-            .map(|&(k, _, s)| (s, (crate::spellhelper::rate(&view, s, k) * 1000.0) as i64))
-            .collect();
         // A spirit for a node that is open or being cleared comes before everything else.
         let spirit = crate::meld::spirit_wanted(ai, &view, game.round());
         let priority_spirit = |s: SpellId| spirit && summons_melder(&view, view.spell(s));
-        options.sort_by_cached_key(|&(k, _cost, s)| {
-            (
-                !priority_spirit(s),
-                spell_rank(&view, k, s, &traits),
-                std::cmp::Reverse(rated[&s]),
-                s,
-            )
+        let mut keyed: Vec<_> = options
+            .into_iter()
+            .map(|(k, cost, s)| {
+                let rank = (!priority_spirit(s), spell_rank(&view, k, s, &traits));
+                (rank, crate::spellhelper::rate(&view, s, k), (k, cost, s))
+            })
+            .collect();
+        keyed.sort_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then(b.1.total_cmp(&a.1))
+                .then(a.2 .2.cmp(&b.2 .2))
         });
+        let options: Vec<(Kind, i32, SpellId)> = keyed.into_iter().map(|(.., o)| o).collect();
         let mut found = None;
         // Saving up for a summon the pool cannot pay yet: the cheap lasting spells wait, or they
         // take the mana (and then the income, as upkeep) every turn and no summon is ever begun.

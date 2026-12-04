@@ -217,10 +217,6 @@ pub struct UnitRatings {
     /// What a hero is worth beyond its table row: the rows were fought without the abilities,
     /// spells and items the game rolls for a hero, so a hero's rating is its row times this.
     pub hero_factor: f32,
-    /// What one spearman is in the numbers the AI's thresholds were tuned to, so that a typical
-    /// unit weighs about what it did when they were tuned (task 872 rewrites them in spearmen and
-    /// drops this).
-    pub power_scale: f32,
     /// What each item a hero carries adds to its worth, as a share of its rating. A placeholder
     /// until it is measured (task 724).
     pub item_share: f32,
@@ -1738,17 +1734,11 @@ impl Rules {
         })
     }
 
-    /// [`Self::combat_rating`] times `power_scale`, the scale the AI's thresholds are tuned to
-    /// (task 872): what the AI and the game weigh a unit by.
-    pub fn combat_power(&self, unit: &UnitDef, level: usize) -> Option<f32> {
-        self.combat_rating(unit, level)
-            .map(|r| r * self.ratings.power_scale)
-    }
-
-    /// What a unit of this definition is worth in a fight at a level: [`Self::combat_power`], and
-    /// nothing for a unit with no row (a settler does not fight; the ships wait for task 869).
+    /// What a unit of this definition is worth in a fight at a level, in spearmen: its
+    /// [`Self::combat_rating`], and nothing for a unit with no row (a settler does not fight; the
+    /// ships wait for task 869). What the AI and the game weigh a unit by.
     pub fn unit_worth(&self, unit: &UnitDef, level: usize) -> f32 {
-        self.combat_power(unit, level).unwrap_or(0.0)
+        self.combat_rating(unit, level).unwrap_or(0.0)
     }
 
     /// Whether `race` is left out of the building's list for its own sake, not because it cannot
