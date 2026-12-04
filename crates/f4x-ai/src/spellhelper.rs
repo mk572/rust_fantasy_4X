@@ -131,6 +131,23 @@ fn city_change(view: &PlayerView, city: hecs::Entity, spell: SpellId, caster: Pl
     city_worth(view, &then, per_figure) - city_worth(view, &now, per_figure)
 }
 
+/// What a lasting spell `caster` keeps on one of the wizard's cities or on the world costs the
+/// city, in spearmen (positive for a loss): the city without it less the city as it is.
+fn city_lift(view: &PlayerView, city: hecs::Entity, spell: SpellId, caster: PlayerId) -> f32 {
+    let (Some(now), Some(then)) = (
+        view.city_economy(city),
+        view.city_economy_without(city, spell, caster),
+    ) else {
+        return 0.0;
+    };
+    let per_figure = if then.figures > 0 {
+        made(&then) / then.figures as f32
+    } else {
+        0.0
+    };
+    city_worth(view, &then, per_figure) - city_worth(view, &now, per_figure)
+}
+
 /// What a spell that defends a city is worth there (`defence_spells`, task 885): its share of the
 /// city's worth over the horizon ([`city_worth`]) and the worth of the wizard's units in it,
 /// `calm_defence` of that while no enemy at war is near; a spell that only warns of an attack
@@ -268,30 +285,37 @@ fn loss_per_citizen(view: &PlayerView, spell: SpellId, enemy: PlayerId) -> f32 {
     }
 }
 
+/// What the fighters of a group (`army_spells`) among `units` are worth in a fight.
+fn group_power(
+    view: &PlayerView,
+    units: &[hecs::Entity],
+    scope: f4x_def::rules::ai_strategy::ArmyScope,
+) -> f32 {
+    use f4x_def::rules::ai_strategy::ArmyScope;
+    units
+        .iter()
+        .filter(|&&u| is_fighter(view, u))
+        .filter(|&&u| match scope {
+            ArmyScope::ShipsAndFliers => view.unit_is_ship_or_flier(u),
+            _ => view.unit_def(u).is_some_and(|d| match scope {
+                ArmyScope::All => true,
+                ArmyScope::Normal => d.kind == f4x_def::rules::UnitKind::Normal,
+                ArmyScope::Realm(r) => d.realm == Some(r),
+                ArmyScope::ShipsAndFliers => false,
+            }),
+        })
+        .map(|&u| view.unit_power(u))
+        .sum()
+}
+
 /// What a global enchantment that changes units in every fight is worth (`army_spells`, task
 /// 890): for each group of units it changes, its share of the worth of the wizard's fighters of
 /// the group, less, at `harm_weight`, its `rivals` share of the fighters of the group the wizard
 /// sees of each wizard at war with it (a gain to them counts against the spell, a loss in its
 /// favour).
 fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
-    use f4x_def::rules::ai_strategy::ArmyScope;
     let num = view.spell(spell).num;
-    let reach = |units: &[hecs::Entity], scope: ArmyScope| -> f32 {
-        units
-            .iter()
-            .filter(|&&u| is_fighter(view, u))
-            .filter(|&&u| match scope {
-                ArmyScope::ShipsAndFliers => view.unit_is_ship_or_flier(u),
-                _ => view.unit_def(u).is_some_and(|d| match scope {
-                    ArmyScope::All => true,
-                    ArmyScope::Normal => d.kind == f4x_def::rules::UnitKind::Normal,
-                    ArmyScope::Realm(r) => d.realm == Some(r),
-                    ArmyScope::ShipsAndFliers => false,
-                }),
-            })
-            .map(|&u| view.unit_power(u))
-            .sum()
-    };
+    let reach = |units: &[hecs::Entity], scope| group_power(view, units, scope);
     let rows: Vec<_> = view
         .levers()
         .spell_value
@@ -315,6 +339,148 @@ fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
             a.share * reach(&mine, a.units) - harm * a.rivals * theirs
         })
         .sum()
+}
+
+// ---- the magic contests (task 892) --------------------------------------------------------
+
+/// The realms a counter spell acts on and whether it strikes its caster too (Evil Omens), or
+/// `None` for a spell that is none.
+fn counter_realms(view: &PlayerView, spell: SpellId) -> Option<(Vec<f4x_def::rules::Realm>, bool)> {
+    use f4x_core::spell::global_enchantment::GlobalEffect;
+    let def = view.spell(spell);
+    let effects = &view.content().rules.config.spell_effects;
+    if GlobalEffect::SuppressMagic.is_in(def) {
+        Some((f4x_def::rules::Realm::ALL.to_vec(), false))
+    } else if GlobalEffect::LifeForce.is_in(def) {
+        Some((effects.life_force_realms.clone(), false))
+    } else if GlobalEffect::Tranquility.is_in(def) {
+        Some((effects.tranquility_realms.clone(), false))
+    } else if GlobalEffect::NaturesWrath.is_in(def) {
+        Some((effects.natures_wrath_realms.clone(), false))
+    } else if GlobalEffect::EvilOmens.is_in(def) {
+        Some((effects.evil_omens_realms.clone(), true))
+    } else {
+        None
+    }
+}
+
+/// What a counter spell kept by the wizard is worth, in spearmen (task 892): `counter_spell`
+/// times the share of the books in its realms of each wizard at war with it, less the wizard's
+/// own share where it strikes the caster too. Nothing for another spell.
+fn counter_worth(view: &PlayerView, spell: SpellId) -> f32 {
+    let Some((realms, struck_too)) = counter_realms(view, spell) else {
+        return 0.0;
+    };
+    let theirs: f32 = view
+        .rivals_at_war()
+        .into_iter()
+        .map(|p| view.book_share(p, &realms))
+        .sum();
+    let own = if struck_too {
+        view.book_share(view.me(), &realms)
+    } else {
+        0.0
+    };
+    view.levers().spell_value.counter_spell * (theirs - own)
+}
+
+/// What a lasting spell `held`, kept by another wizard `caster`, costs the wizard, in spearmen
+/// (task 892): by the rules of the families, from the wizard's side. What it changes in the
+/// wizard's cities, its units (the `rivals` share of `army_spells`), its losses to a lasting
+/// strike, its books under a counter spell, in full; what it gives a caster at war with the
+/// wizard (the `share` of its units the wizard sees), at `harm_weight`.
+fn held_spell_cost(view: &PlayerView, caster: PlayerId, held: SpellId) -> f32 {
+    let cities: f32 = view
+        .my_cities()
+        .into_iter()
+        .map(|(c, _)| city_lift(view, c, held, caster))
+        .sum();
+    let num = view.spell(held).num;
+    let levers = &view.levers().spell_value;
+    let at_war = view.rivals_at_war().contains(&caster);
+    let mine = view.my_units();
+    let theirs = if at_war {
+        view.seen_units_of(caster)
+    } else {
+        Vec::new()
+    };
+    let army: f32 = levers
+        .army_spells
+        .iter()
+        .filter(|a| a.spell == num)
+        .map(|a| {
+            -a.rivals * group_power(view, &mine, a.units)
+                + levers.harm_weight * a.share * group_power(view, &theirs, a.units)
+        })
+        .sum();
+    let me = view.me();
+    let strike = -priced_strike(
+        view,
+        held,
+        &view.strike_preview_by(caster, held, None),
+        |owner| if owner == me { -1.0 } else { 0.0 },
+    );
+    let counter = counter_realms(view, held).map_or(0.0, |(realms, _)| {
+        levers.counter_spell * view.book_share(me, &realms)
+    });
+    cities + army + strike + counter
+}
+
+/// What ending (or taking) another wizard's global enchantment `instance` is worth, in
+/// spearmen: what it costs the wizard, times the chance of the spell (core's dispel odds); Spell
+/// Binding also what the enchantment is worth to the wizard once it keeps it.
+fn disjunction_worth(view: &PlayerView, spell: SpellId, instance: hecs::Entity) -> f32 {
+    let Some(caster) = view.global_caster(instance) else {
+        return 0.0;
+    };
+    let Some(held) = view
+        .globals_of_enemies()
+        .into_iter()
+        .find(|&(_, i)| i == instance)
+        .map(|(s, _)| s)
+    else {
+        return 0.0;
+    };
+    let binding = matches!(
+        f4x_core::spell::dispel::CounterEffect::of(view.spell(spell)),
+        Some((f4x_core::spell::dispel::CounterEffect::SpellBinding, _))
+    );
+    let taken = if binding {
+        global_worth(view, held)
+    } else {
+        0.0
+    };
+    view.dispel_odds(spell, held, caster) * (held_spell_cost(view, caster, held) + taken)
+}
+
+/// What Disenchant at `at` is worth, in spearmen: for each curse on the wizard's city there, what
+/// it costs the city times the chance of the dispel.
+fn disenchant_worth(view: &PlayerView, spell: SpellId, at: Position) -> f32 {
+    let Some(city) = view
+        .my_cities()
+        .into_iter()
+        .find(|&(_, p)| p == at)
+        .map(|(c, _)| c)
+    else {
+        return 0.0;
+    };
+    view.city_curses_by(city)
+        .into_iter()
+        .map(|(curse, caster)| {
+            view.dispel_odds(spell, curse, caster) * city_lift(view, city, curse, caster)
+        })
+        .sum()
+}
+
+/// What Spell Blast on `rival` is worth, in spearmen: the full cost of the spell it is casting,
+/// as far as the wizard sees it (Detect Magic), at `harm_weight`.
+fn blast_worth(view: &PlayerView, rival: PlayerId) -> f32 {
+    let Some(casting) = view.casting_of(rival) else {
+        return 0.0;
+    };
+    let levers = &view.levers().spell_value;
+    levers.harm_weight * view.spell(casting).cost as f32
+        / levers.resources_per_rating.max(f32::MIN_POSITIVE)
 }
 
 /// What a spell of sight or standing is worth, in spearmen (task 891, `docs/overland-spell-ai.md`,
@@ -476,22 +642,32 @@ fn citizen_output(view: &PlayerView) -> f32 {
 /// wizard at war with it at `harm_weight`, anyone else not at all; a lasting strike's one turn
 /// counts over `upkeep_turns` at `output_time_value`. Nothing for a spell that is no strike.
 pub(crate) fn strike_worth(view: &PlayerView, spell: SpellId, target: Option<Target>) -> f32 {
-    let preview = view.strike_preview(spell, target);
-    if preview == Default::default() {
-        return 0.0;
-    }
-    let rules = &view.content().rules;
-    let levers = &view.levers().spell_value;
     let foes = view.rivals_at_war();
+    let harm = view.levers().spell_value.harm_weight;
     let side = |owner: PlayerId| {
         if owner == view.me() {
             -1.0
         } else if foes.contains(&owner) {
-            levers.harm_weight
+            harm
         } else {
             0.0
         }
     };
+    priced_strike(view, spell, &view.strike_preview(spell, target), side)
+}
+
+/// The losses of a strike (`preview`) priced as [`strike_worth`] says, each owner's at `side`.
+fn priced_strike(
+    view: &PlayerView,
+    spell: SpellId,
+    preview: &f4x_core::spell::strike::StrikePreview,
+    side: impl Fn(PlayerId) -> f32,
+) -> f32 {
+    if *preview == Default::default() {
+        return 0.0;
+    }
+    let rules = &view.content().rules;
+    let levers = &view.levers().spell_value;
     let units: f32 = preview
         .units
         .iter()
@@ -716,9 +892,28 @@ pub(crate) fn worth_at(
             _ => 0.0,
         },
         Kind::GlobalBuff => {
-            (global_worth(view, spell) + standing_worth(view, spell, cast_before))
+            (global_worth(view, spell)
+                + standing_worth(view, spell, cast_before)
+                + counter_worth(view, spell))
                 / lifetime_mana(view, spell, 0.0)
         }
+        // A magic contest: what the spell ends, at its odds (task 892).
+        Kind::Disjunction => match target {
+            Some(Target::Spell(i)) => {
+                disjunction_worth(view, spell, i) / lifetime_mana(view, spell, 0.0)
+            }
+            _ => 0.0,
+        },
+        Kind::Disenchant => match target {
+            Some(Target::Tile(at)) => {
+                disenchant_worth(view, spell, at) / lifetime_mana(view, spell, 0.0)
+            }
+            _ => 0.0,
+        },
+        Kind::Blast => match target {
+            Some(Target::Player(p)) => blast_worth(view, p) / lifetime_mana(view, spell, 0.0),
+            _ => 0.0,
+        },
         // Subversion for the wizards it sets against the victim; the other curses on a wizard by
         // the cost until task 893.
         Kind::WizardCurse if f4x_core::spell::wizard::WizardEffect::Subversion.is_in(def) => {
@@ -764,15 +959,12 @@ pub(crate) fn worth_at(
             target.map_or(0.0, |t| strike_worth(view, spell, Some(t)))
                 / lifetime_mana(view, spell, 0.0)
         }
-        // Valued by the cost until their tasks (`docs/overland-spell-ai.md`): the magic contests
-        // 892, the curses on a wizard and the unit spells 893, moving by magic 894; the Spell of
-        // Mastery is a rule outside the score.
+        // Valued by the cost until their tasks (`docs/overland-spell-ai.md`): the curses on a
+        // wizard and the unit spells 893, moving by magic 894; the Spell of Mastery is a rule
+        // outside the score.
         Kind::Mastery
         | Kind::Cure
         | Kind::WizardCurse
-        | Kind::Disenchant
-        | Kind::Disjunction
-        | Kind::Blast
         | Kind::Stasis
         | Kind::Mutate
         | Kind::Recall
@@ -1449,6 +1641,84 @@ mod tests {
         assert_eq!(worth(&w, seal, &[]), 0.0, "at peace");
         w.declare_war(P0, P1);
         assert!(worth(&w, seal, &[]) > 0.0, "at war");
+        Ok(())
+    }
+
+    /// The magic contests are worth what they end at their odds (task 892): Disenchant the
+    /// famine on the wizard's city, Disjunction a foe's Crusade while its soldiers are in sight,
+    /// Spell Blast a cast the wizard sees.
+    #[test]
+    fn a_magic_contest_is_worth_what_it_ends() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        w.make_contact(P0, P1);
+        let home = at(INLAND_CITY.0, INLAND_CITY.1);
+        let city = w.economy().city_at(home).ok_or("a city")?;
+        let area = SpellId::new(204 /* disenchant_area */);
+        let view = PlayerView::new(&w, P0);
+        assert_eq!(disenchant_worth(&view, area, home), 0.0, "no curse");
+        w.scenario_enchant_city(city, SpellId::new(189 /* famine */), P1);
+        assert!(disenchant_worth(&PlayerView::new(&w, P0), area, home) > 0.0);
+        w.declare_war(P0, P1);
+        w.scenario_add_global(P1, SpellId::new(158 /* crusade */));
+        spawn(
+            &mut w,
+            P1,
+            at(INLAND_CITY.0 + 1, INLAND_CITY.1),
+            104, /* high_men_spearmen */
+            3,
+        );
+        let view = PlayerView::new(&w, P0);
+        let (_, crusade) = *view
+            .globals_of_enemies()
+            .first()
+            .ok_or("the foe's Crusade")?;
+        let disjunction = SpellId::new(210 /* disjunction */);
+        let ended = disjunction_worth(&view, disjunction, crusade);
+        assert!(ended > 0.0, "{ended}");
+        let odds = view.dispel_odds(disjunction, SpellId::new(158 /* crusade */), P1);
+        assert!(odds > 0.0 && odds < 1.0, "{odds}");
+        assert_eq!(blast_worth(&view, P1), 0.0, "nothing cast");
+        Ok(())
+    }
+
+    /// A counter spell is worth the books a foe at war has in its realms, and Evil Omens less for
+    /// the wizard's own books there.
+    #[test]
+    fn a_counter_spell_is_worth_the_foes_books_in_its_realms() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        w.make_contact(P0, P1);
+        let omens = SpellId::new(198 /* evil_omens */);
+        let realms = &w
+            .content()
+            .rules
+            .config
+            .spell_effects
+            .evil_omens_realms
+            .clone();
+        let realm = *realms.first().ok_or("a realm Evil Omens strikes")?;
+        assert!(w.cheat_set_books(P1, realm, 4));
+        assert!(w.cheat_set_books(P0, realm, 1));
+        let other = *f4x_def::rules::Realm::ALL
+            .iter()
+            .find(|r| {
+                !realms.contains(r)
+                    && w.content()
+                        .rules
+                        .realms
+                        .defs()
+                        .iter()
+                        .any(|d| d.realm == **r)
+            })
+            .ok_or("a realm Evil Omens spares")?;
+        assert!(w.cheat_set_books(P0, other, 3));
+        let view = PlayerView::new(&w, P0);
+        assert!(
+            counter_worth(&view, omens) < 0.0,
+            "nobody at war: only its own books"
+        );
+        w.declare_war(P0, P1);
+        let at_war = counter_worth(&PlayerView::new(&w, P0), omens);
+        assert!(at_war > 0.0, "the foe's books outweigh its own: {at_war}");
         Ok(())
     }
 

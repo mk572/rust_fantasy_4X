@@ -112,6 +112,13 @@ spell to a kind `worth_at` names or to the rules below.
 - **The counter spells** (Suppress Magic, Life Force, Tranquility, Evil Omens, Nature's Wrath): a lever value
   times the share of spellbooks in the realms they act on held by the rivals at war (the books show on a
   met wizard's sheet), less the caster's own share where it is struck too (Evil Omens).
+- Done (task 892): `spellhelper::held_spell_cost` prices a rival's lasting spell from the wizard's side (its
+  cities without it, `Supposed::LiftedCity`/`LiftedGlobal`; its units by the `rivals` share; its losses to
+  the rival's lasting strike, `PlayerView::strike_preview_by`; its books under a counter spell; the
+  caster's gain at `harm_weight`), times `World::dispel_odds` (core's formula, `dispel_chance`). Spell
+  Blast aims at the costliest cast it sees (`PlayerView::casting_of`: Detect Magic, or the Spell of
+  Mastery); without Detect Magic it no longer aims blind. `counter_spell` (30) is a placeholder. Not
+  counted in what a dispel ends: a rival's masteries of units to come and its spells of standing.
 
 ## The land
 

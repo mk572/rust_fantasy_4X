@@ -35,8 +35,22 @@ pub fn dispel_roll(
         return false;
     }
     let die = u64::from(rules.dispel_die.max(1));
-    let chance = die * u64::from(strength) / u64::from(strength + difficulty);
-    rng.next_u64() % die < chance
+    rng.next_u64() % die < dispel_threshold(rules, strength, difficulty)
+}
+
+/// The rolls of the die at or under which a dispel works.
+fn dispel_threshold(rules: &BattleRules, strength: u32, difficulty: u32) -> u64 {
+    let die = u64::from(rules.dispel_die.max(1));
+    die * u64::from(strength) / u64::from(strength + difficulty).max(1)
+}
+
+/// The chance (0 to 1) that a dispel of `strength` beats something of `difficulty`
+/// ([`dispel_roll`]).
+pub fn dispel_chance(rules: &BattleRules, strength: u32, difficulty: u32) -> f32 {
+    if strength == 0 {
+        return 0.0;
+    }
+    dispel_threshold(rules, strength, difficulty) as f32 / rules.dispel_die.max(1) as f32
 }
 
 #[cfg(test)]

@@ -140,6 +140,49 @@ impl World {
         Some((def.cost + extra) * number.max(1) * power)
     }
 
+    /// What the extra mana adds to the strength of an overland dispel (Disenchant Area and True):
+    /// in proportion to the spell's cost.
+    pub(crate) fn dispel_boost(def: &crate::rules::SpellDef, extra: u32) -> u32 {
+        match CounterEffect::of(def) {
+            Some((CounterEffect::Dispel, strength)) if def.cost > 0 => extra * strength / def.cost,
+            _ => 0,
+        }
+    }
+
+    /// The strength of `spell` cast overland by `by` with `extra` mana against an enchantment: a
+    /// dispel's number and boost times the caster's dispel power, an attack on a global
+    /// enchantment [`World::global_attack_strength`]; `None` for a spell that dispels nothing.
+    pub fn dispel_strength(&self, by: PlayerId, spell: SpellId, extra: u32) -> Option<u32> {
+        let def = self.content.rules.spells.get(spell);
+        match CounterEffect::of(def)? {
+            (CounterEffect::Dispel, number) => {
+                Some((number + Self::dispel_boost(def, extra)) * self.dispel_power(by))
+            }
+            (CounterEffect::CounterMagic, _) => None,
+            _ => self.global_attack_strength(by, spell, extra),
+        }
+    }
+
+    /// The chance (0 to 1) that `spell` cast overland by `by` ends `held`, cast by `caster`.
+    pub fn dispel_odds(
+        &self,
+        by: PlayerId,
+        spell: SpellId,
+        held: SpellId,
+        caster: PlayerId,
+    ) -> f32 {
+        if self.global_attack_certain(spell) {
+            return 1.0;
+        }
+        self.dispel_strength(by, spell, 0).map_or(0.0, |s| {
+            f4x_battle::resistance::dispel_chance(
+                &self.content.rules.battle,
+                s,
+                self.dispel_difficulty(held, Some(caster)),
+            )
+        })
+    }
+
     /// Whether the attack `spell` makes on a global enchantment cannot fail: Spell Binding, when
     /// the setting says so (patch 1.50, note 269).
     pub fn global_attack_certain(&self, spell: SpellId) -> bool {

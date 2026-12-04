@@ -31,7 +31,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 884 to 896 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
-| 892 | Medium | AI | The magic contests valued: what Disjunction, Spell Binding, Disenchant and Spell Blast end; the counter spells by the rivals' books |
 | 893 | Medium | AI | Drain Power, Cruel Unminding, Nature's Cures, Stasis, Spell Lock, Chaos Channels, Dark Rituals and Resurrection valued *Needs:* 884 |
 | 894 | Medium | AI | Word of Recall, Plane Shift, Earth Gate and Astral Gate join the logic that casts the crossing spells |
 | 895 | Medium | AI | Time Stop as a rule: cast when it can be kept three turns, unless going for the Spell of Mastery |
@@ -103,8 +102,6 @@ each point of research, so that a spell the wizard can use well comes first. *Ne
 **882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
 and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of
 the reference AI) and retune them so that wars, peace and coalitions happen at sane rates. *Needs:* 880.
-
-**892. The magic contests.** `docs/overland-spell-ai.md`, "Magic contests". Disjunction, Disjunction True and Disenchant are worth the value of what they end, priced by the rules of the other families from our side, times the chance of success (core's dispel odds); Spell Binding that and the spell's worth to us once held; Spell Blast the full cost of the spell the rival casts at `harm_weight` (seen with Detect Magic); Suppress Magic, Life Force, Tranquility, Evil Omens and Nature's Wrath a lever value times the share of the books in their realms held by the rivals at war, less the caster's own where it is struck too.
 
 **893. Curses on a wizard, the unit spells, Dark Rituals, Resurrection.** `docs/overland-spell-ai.md`. Drain Power: the mana expected ÷ `resources_per_rating`; Cruel Unminding: the skill expected, as a flow by the output measure (both at `harm_weight`, at war); Nature's Cures: the hit points healed as a share of the stack × `wound_share`; Stasis: the enemy units held × a lever share at `harm_weight`; Spell Lock: a share of the enchantments it guards, at war; Chaos Channels: a unit buff (mean mutation); Dark Rituals: a city buff by the preview; Resurrection: as Summon Hero, the worth of the hero. *Needs:* 884.
 

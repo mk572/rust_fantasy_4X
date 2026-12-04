@@ -1019,7 +1019,16 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
         Kind::DarkRituals => crate::niche::rituals_target(view, spell),
         Kind::SpellLock => crate::niche::lock_target(view, spell),
         Kind::CityCurse => curse_city(view, spell).map(Target::City),
-        Kind::Blast | Kind::WizardCurse => view
+        // Spell Blast at the costliest spell it sees a wizard at war casting (Detect Magic, or
+        // the Spell of Mastery, which every wizard sees; task 892).
+        Kind::Blast => view
+            .rivals_at_war()
+            .into_iter()
+            .filter_map(|p| view.casting_of(p).map(|s| (view.spell(s).cost, p)))
+            .filter(|&(_, p)| view.can_aim(spell, Some(Target::Player(p))))
+            .max_by_key(|&(cost, p)| (cost, std::cmp::Reverse(p)))
+            .map(|(_, p)| Target::Player(p)),
+        Kind::WizardCurse => view
             .rivals_at_war()
             .into_iter()
             .map(Target::Player)
@@ -3233,7 +3242,7 @@ mod tests {
     }
 
     #[test]
-    fn a_wizard_blasts_a_rival_at_war_who_is_casting_and_leaves_one_who_is_not() -> TestResult {
+    fn a_wizard_blasts_a_rival_at_war_it_sees_casting_and_leaves_one_who_is_not() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
         let blast = spell(58 /* spell_blast */)?;
@@ -3246,6 +3255,11 @@ mod tests {
         }));
         assert!(aim(&w).is_none(), "the rival casts nothing");
         w.scenario_casting(P1, spell(113 /* meteor_storm */)?, 100);
+        assert!(
+            aim(&w).is_none(),
+            "the cast is not seen without Detect Magic"
+        );
+        w.scenario_add_global(P0, spell(206 /* detect_magic */)?);
         assert_eq!(aim(&w), Some(Target::Player(P1)));
         Ok(())
     }

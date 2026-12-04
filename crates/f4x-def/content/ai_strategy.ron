@@ -425,6 +425,9 @@
         planar_seal: 30.0,
         // and Summoning Circle when the fortress logic finds a better city for it.
         summoning_circle: 20.0,
+        // A counter spell (Suppress Magic, Life Force, Tranquility, Evil Omens, Nature's Wrath)
+        // times the share of the books in its realms (task 892, a placeholder).
+        counter_spell: 30.0,
         // A loss to an enemy at war counts this much of a gain of our own.
         harm_weight: 0.5,
         // A spell that defends a city in its battles is worth its share (defence_spells) of

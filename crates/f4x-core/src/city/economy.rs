@@ -257,6 +257,10 @@ pub enum Supposed {
     City(hecs::Entity, crate::rules::SpellId, PlayerId),
     /// A global enchantment kept by the player.
     Global(PlayerId, crate::rules::SpellId),
+    /// A lasting spell taken away (task 892: what a dispel would end): the enchantment on the
+    /// city, or the global enchantment the player keeps.
+    LiftedCity(hecs::Entity, crate::rules::SpellId),
+    LiftedGlobal(PlayerId, crate::rules::SpellId),
 }
 
 impl<'a> Economy<'a> {
@@ -298,17 +302,29 @@ impl<'a> Economy<'a> {
     /// one last (once).
     pub(crate) fn city_spells(&self, city: hecs::Entity) -> Vec<(crate::rules::SpellId, PlayerId)> {
         let mut spells = crate::spell::instance::Spells::new(self.ecs).city_enchantments(city);
-        if let Some(Supposed::City(c, spell, caster)) = self.supposed {
-            if c == city && !spells.iter().any(|&(s, _)| s == spell) {
+        match self.supposed {
+            Some(Supposed::City(c, spell, caster))
+                if c == city && !spells.iter().any(|&(s, _)| s == spell) =>
+            {
                 spells.push((spell, caster));
             }
+            Some(Supposed::LiftedCity(c, spell)) if c == city => {
+                spells.retain(|&(s, _)| s != spell)
+            }
+            _ => {}
         }
         spells
     }
 
-    /// Whether the player keeps a global enchantment with this effect, the supposed one too.
+    /// Whether the player keeps a global enchantment with this effect, the supposed one too, not
+    /// the one supposed lifted.
     pub(crate) fn keeps_global(&self, player: PlayerId, effect: GlobalEffect) -> bool {
         let rules = &self.content.rules;
+        if matches!(self.supposed, Some(Supposed::LiftedGlobal(p, spell))
+            if p == player && effect.is_in(rules.spells.get(spell)))
+        {
+            return false;
+        }
         self.wizard(player)
             .is_some_and(|m| crate::spell::global_enchantment::magic_has_effect(&m, rules, effect))
             || matches!(self.supposed, Some(Supposed::Global(p, spell))

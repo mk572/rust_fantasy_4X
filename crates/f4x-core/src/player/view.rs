@@ -345,6 +345,78 @@ impl<'a> PlayerView<'a> {
         Some(self.world.dispel_difficulty(spell, Some(caster)))
     }
 
+    /// The chance (0 to 1) that the player's `spell` ends `held`, cast by `caster`
+    /// (`World::dispel_odds`).
+    pub fn dispel_odds(&self, spell: SpellId, held: SpellId, caster: PlayerId) -> f32 {
+        self.world.dispel_odds(self.me, spell, held, caster)
+    }
+
+    /// Who keeps the global enchantment `instance` going.
+    pub fn global_caster(&self, instance: hecs::Entity) -> Option<PlayerId> {
+        self.world.spells().caster_player(instance)
+    }
+
+    /// The spell another wizard is casting, as the player's Detect Magic shows it, or the Spell
+    /// of Mastery, which every wizard sees.
+    pub fn casting_of(&self, other: PlayerId) -> Option<SpellId> {
+        let seen = self
+            .world
+            .detect_magic_view(self.me)
+            .into_iter()
+            .find(|&(p, _)| p == other)
+            .map(|(_, s)| s);
+        seen.or_else(|| {
+            self.rival_mastery_casters()
+                .iter()
+                .any(|&(p, _)| p == other)
+                .then(|| {
+                    self.world
+                        .wizard(other)
+                        .and_then(|w| w.casting())
+                        .map(|c| c.spell)
+                })
+                .flatten()
+        })
+    }
+
+    /// The share of the spellbooks of wizard `who` (the player, or one it has met: the books are
+    /// on show on the wizards' screen) in `realms`; 0 for one it has not met.
+    pub fn book_share(&self, who: PlayerId, realms: &[Realm]) -> f32 {
+        if who != self.me && !self.world.diplomacy.have_met(self.me, who) {
+            return 0.0;
+        }
+        self.world.wizard(who).map_or(0.0, |w| {
+            let total = w.total_books().max(1) as f32;
+            realms.iter().map(|&r| w.books_in(r) as f32).sum::<f32>() / total
+        })
+    }
+
+    /// The curses on one of the player's cities: the spells other wizards cast on it, with who
+    /// cast each.
+    pub fn city_curses_by(&self, city: hecs::Entity) -> Vec<(SpellId, PlayerId)> {
+        self.world
+            .spells()
+            .city_enchantments(city)
+            .into_iter()
+            .filter(|&(_, caster)| caster != self.me)
+            .collect()
+    }
+
+    /// What `spell`, cast and kept by `caster`, would strike at `target` (`World::strike_preview`),
+    /// of what the player sees: another's strike as it falls on the player.
+    pub fn strike_preview_by(
+        &self,
+        caster: PlayerId,
+        spell: SpellId,
+        target: Option<crate::rules::exec::Target>,
+    ) -> crate::spell::strike::StrikePreview {
+        let mut preview = self.world.strike_preview(caster, spell, target);
+        preview.units.retain(|l| l.owner == self.me);
+        preview.buildings.retain(|l| l.owner == self.me);
+        preview.cities.retain(|l| l.owner == self.me);
+        preview
+    }
+
     /// The lasting spells on the whole world that wizards at war with the player keep going, with
     /// the instance to aim Disjunction at.
     pub fn globals_of_enemies(&self) -> Vec<(SpellId, hecs::Entity)> {
@@ -755,6 +827,28 @@ impl<'a> PlayerView<'a> {
             _ => Supposed::Global(caster, spell),
         };
         self.world.city_economy_supposing(city, supposed)
+    }
+
+    /// The figures of one of the player's cities as they would be without the lasting `spell`
+    /// `caster` keeps on it or on the world (what a dispel would end, task 892); `None` for
+    /// another's city.
+    pub fn city_economy_without(
+        &self,
+        city: hecs::Entity,
+        spell: SpellId,
+        caster: PlayerId,
+    ) -> Option<CityEconomy> {
+        if !self.is_my_city(city) {
+            return None;
+        }
+        use crate::city::economy::Supposed;
+        let lifted = match self.spell(spell).target {
+            f4x_def::rules::SpellTarget::OwnCity | f4x_def::rules::SpellTarget::EnemyCity => {
+                Supposed::LiftedCity(city, spell)
+            }
+            _ => Supposed::LiftedGlobal(caster, spell),
+        };
+        self.world.city_economy_supposing(city, lifted)
     }
 
     /// The food the player's cities would add if half of their workers went to the fields: what

@@ -1050,12 +1050,7 @@ impl World {
         };
         let def = self.content.rules.spells.get(spell).clone();
         let this = target.unwrap_or(Target::Player(player));
-        let boost = match crate::spell::dispel::CounterEffect::of(&def) {
-            Some((crate::spell::dispel::CounterEffect::Dispel, strength)) if def.cost > 0 => {
-                extra.max(0) as u32 * strength / def.cost
-            }
-            _ => 0,
-        };
+        let boost = World::dispel_boost(&def, extra.max(0) as u32);
         let ctx = Context {
             this,
             owner: player,

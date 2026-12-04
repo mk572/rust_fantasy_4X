@@ -571,6 +571,7 @@ levers!(
         subversion_per_wizard: f32,
         planar_seal: f32,
         summoning_circle: f32,
+        counter_spell: f32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.

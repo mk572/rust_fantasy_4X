@@ -1397,6 +1397,34 @@ fn a_spell_already_on_the_city_changes_nothing_in_its_preview() {
     }
 }
 
+/// A lasting spell supposed lifted (task 892, what a dispel would end) gives the city as it was
+/// before the spell: on the city, and kept on the world by another wizard.
+#[test]
+fn a_spell_supposed_lifted_gives_the_city_as_it_was_before() {
+    use f4x_core::city::economy::Supposed;
+    for (spell, on_city) in lasting_city_and_global_spells() {
+        for (name, mut w) in worlds() {
+            let wizards = w.wizards();
+            let (owner, other) = (wizards[0], wizards[1]);
+            let city = w.economy().cities_of(owner)[0].0;
+            let before = w.economy().city_economy(city);
+            let lifted = if on_city {
+                w.scenario_enchant_city(city, spell, other);
+                Supposed::LiftedCity(city, spell)
+            } else {
+                w.scenario_add_global(other, spell);
+                Supposed::LiftedGlobal(other, spell)
+            };
+            assert_eq!(
+                w.city_economy_supposing(city, lifted),
+                before,
+                "{name}: {}",
+                content().rules.spells.get(spell).id
+            );
+        }
+    }
+}
+
 #[test]
 fn a_wizard_previews_only_its_own_cities() {
     use f4x_core::player::view::PlayerView;
