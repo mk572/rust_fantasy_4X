@@ -1519,6 +1519,25 @@ impl<'a> Economy<'a> {
 
 impl World {
     /// The economy rules over the world, the map, the content and the players.
+    /// [`Economy::city_economy`], kept while a computer wizard's turn is kept and the world does
+    /// not change (`unit::kept`, task 902).
+    pub(crate) fn kept_city_economy(&self, city: hecs::Entity) -> Option<CityEconomy> {
+        use crate::unit::kept;
+        if let Some(economy) = kept::city_economy(&self.ecs, city) {
+            if kept::checking_cities() {
+                assert_eq!(
+                    economy,
+                    self.economy().city_economy(city),
+                    "the kept economy of {city:?} is stale"
+                );
+            }
+            return economy;
+        }
+        let economy = self.economy().city_economy(city);
+        kept::keep_city_economy(&self.ecs, city, &economy);
+        economy
+    }
+
     pub fn economy(&self) -> Economy<'_> {
         Economy::new(&self.ecs, self.map.as_ref(), &self.content)
             .with_occupancy(&self.occupancy)

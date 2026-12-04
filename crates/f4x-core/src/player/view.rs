@@ -772,7 +772,7 @@ impl<'a> PlayerView<'a> {
         if !self.is_my_city(city) {
             return None;
         }
-        self.world.economy().city_economy(city)
+        self.world.kept_city_economy(city)
     }
 
     /// What one of the player's cities made as the round began (`world/tally.rs`); `None` for

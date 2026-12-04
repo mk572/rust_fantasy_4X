@@ -16,7 +16,13 @@
 //! harmless in `map::vision::VisionEffect` (a walk changes where a unit stands, and nothing a
 //! unit's modifiers or abilities are made of depends on that). `F4X_CHECK_UNITS=1` works every hit
 //! out again and panics when the kept one differs.
+//!
+//! The figures of the player's cities are kept too (task 902), but only until the next change of
+//! the world, a walk included: they are dropped when one begins. `Command::Task` is no change
+//! here (it writes the unit tasks only, and skips the pause). Dev and test builds, and
+//! `F4X_CHECK_CITIES=1`, work every hit out again and panic when the kept one differs.
 
+use crate::city::economy::CityEconomy;
 use crate::fast::{FastMap, FastSet};
 use crate::map::Position;
 use crate::player::PlayerId;
@@ -46,6 +52,10 @@ struct Kept {
     /// what they are made of, and none of them changes by a walk except the room, which each
     /// entry remembers.
     grids: FastMap<GridKey, Rc<CachedGrid>>,
+    /// `World::kept_city_economy`: the figures of a city as it is, which the AI asks for again
+    /// and again within one command (task 902). Any change of the world may change them, so
+    /// they are dropped when one begins ([`pause`]), walks included.
+    economies: FastMap<hecs::Entity, Option<CityEconomy>>,
 }
 
 impl Kept {
@@ -82,6 +92,7 @@ pub(crate) fn pause() -> Paused {
     KEPT.with(|k| {
         if let Some(kept) = k.borrow_mut().as_mut() {
             kept.paused += 1;
+            kept.economies.clear();
         }
     });
     Paused
@@ -111,6 +122,7 @@ pub(crate) fn clear() {
             kept.power.clear();
             kept.hostile = None;
             kept.grids.clear();
+            kept.economies.clear();
         }
     });
 }
@@ -226,6 +238,37 @@ pub(crate) fn keep_grid(ecs: &hecs::World, key: GridKey, grid: &Rc<CachedGrid>) 
             kept.grids.insert(key, grid.clone());
         }
     });
+}
+
+pub(crate) fn city_economy(ecs: &hecs::World, city: hecs::Entity) -> Option<Option<CityEconomy>> {
+    KEPT.with(|k| {
+        let k = k.borrow();
+        let kept = k.as_ref().filter(|kept| kept.serves_units(ecs))?;
+        kept.economies.get(&city).cloned()
+    })
+}
+
+pub(crate) fn keep_city_economy(
+    ecs: &hecs::World,
+    city: hecs::Entity,
+    economy: &Option<CityEconomy>,
+) {
+    KEPT.with(|k| {
+        if let Some(kept) = k
+            .borrow_mut()
+            .as_mut()
+            .filter(|kept| kept.serves_units(ecs))
+        {
+            kept.economies.insert(city, economy.clone());
+        }
+    });
+}
+
+/// Whether every kept city economy is worked out again and compared: always in dev and test
+/// builds, with `F4X_CHECK_CITIES` set in a release build (slow).
+pub(crate) fn checking_cities() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    cfg!(debug_assertions) || *ON.get_or_init(|| std::env::var_os("F4X_CHECK_CITIES").is_some())
 }
 
 /// Set `F4X_CHECK_UNITS` to work every kept answer out again and compare (slow).
