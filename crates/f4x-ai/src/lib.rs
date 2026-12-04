@@ -20,6 +20,7 @@ mod budget;
 mod builder;
 mod change_terrain;
 mod city_site;
+mod city_value;
 mod controller;
 mod craft;
 mod diplo_b;

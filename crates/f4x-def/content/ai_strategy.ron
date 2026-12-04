@@ -18,6 +18,9 @@
         river_worth: 0.5,
         // Mana the wizard keeps back from a craft, before it starts a global enchantment and before it sends an item to a hero away from the fortress.
         mana_reserve: 200,
+        // What a city makes over the horizon (`upkeep_turns`) counts at this share in its worth: a
+        // unit that fights today is worth more than one ready in ten turns (task 873).
+        output_weight: 0.2,
     ),
     // When the armies, parties and monsters attack.
     attack: (
@@ -563,9 +566,6 @@
         on_arms: true,
         // Whether the AI trades.
         on_trade: true,
-        // A city's worth in army points: spearmen (about 100 gold of units, at the median price of
-        // a spearman's worth).
-        city_power: 8,
         // A neighbour that the AI's army is this percent of,
         dominant_army: 160,
         // and its cities this percent,

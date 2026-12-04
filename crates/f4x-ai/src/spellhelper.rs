@@ -5,10 +5,10 @@
 //! wizard's books favour its realm. The AI never names a spell itself. The weights are numbers
 //! in one place, so a run can tune them (`AIS_RATE_*`) and a later fit can learn them.
 
+use crate::city_value::{city_worth, made};
 use crate::lever::Levered;
 use crate::military::average_strength;
 use crate::view::{fighting_strength, is_fighter};
-use f4x_core::city::economy::CityEconomy;
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
@@ -107,28 +107,6 @@ pub(crate) fn best_buff(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
 }
 
 // ---- the spells that change a city or the whole army (task 876) ----------------------------
-
-/// What a city makes in a turn, every resource alike (food, production, gold less its upkeep,
-/// research, power), as the costs count them.
-fn made(e: &CityEconomy) -> f32 {
-    e.food.as_f32()
-        + e.production.as_f32()
-        + (e.gold - e.gold_upkeep).as_f32()
-        + e.research as f32
-        + e.mana.as_f32()
-}
-
-/// What a city is worth over the horizon (`upkeep_turns`), in spearmen (a resource is worth one
-/// `gold_per_rating`th of one): what it makes each turn, and the people it grows, each of whom
-/// makes `per_figure` a turn from the time it is a citizen.
-fn city_worth(view: &PlayerView, e: &CityEconomy, per_figure: f32) -> f32 {
-    let rules = &view.content().rules;
-    let turns = rules.config.upkeep_turns as f32;
-    // The citizens grown by turn t make per_figure * growth * t / TENS each: summed over the turns.
-    let tens = f4x_core::city::economy::TENS_PER_FIGURE as f32;
-    let grown = per_figure * e.growth_tens as f32 * turns * (turns + 1.0) / (2.0 * tens);
-    (made(e) * turns + grown) / rules.config.trade.gold_per_rating.max(1) as f32
-}
 
 /// What `spell`, cast by `caster` and lasting, changes in one of the wizard's own cities, in
 /// spearmen (negative for a loss): the wizard's own spell, or what an enemy's would do there.

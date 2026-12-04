@@ -153,3 +153,27 @@ fn neutral_races_take_part_too() -> TestResult {
     assert!(value >= levers().diplomacy_b.declare, "{value}");
     Ok(())
 }
+
+/// A wizard's power counts its cities by what they are worth, not by their number: one city of
+/// the east wizard weighs more when it is larger, and nothing while the west wizard has not seen
+/// it (task 873).
+#[test]
+fn a_larger_city_weighs_more_in_a_wizards_power_and_an_unseen_one_nothing() {
+    let power_with = |figures: u32, seen: bool| {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let race = w.content().rules.races.id_numbered(8 /* high_men */);
+        let at_rival = at(WEST_RIVAL.0, WEST_RIVAL.1);
+        w.scenario_found_city(P1, at_rival, "Rival", race, figures);
+        w.make_contact(P0, P1);
+        if seen {
+            w.explore(P0, at_rival, HalfInt::from_raw(3));
+        }
+        Scene::new(&w, P0).power(&w, P1)
+    };
+    let (small, large) = (power_with(2, true), power_with(8, true));
+    assert_eq!(small.cities, large.cities, "one city each");
+    assert!(small.city_worth > 0, "{small:?}");
+    assert!(large.city_worth > small.city_worth, "{small:?} {large:?}");
+    assert!(large.score() > small.score(), "{small:?} {large:?}");
+    assert_eq!(power_with(8, false).city_worth, 0, "unseen");
+}

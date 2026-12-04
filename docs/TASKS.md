@@ -28,7 +28,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 867 | Medium | Client | Save during a battle: the player can save from the battle screen, and a game saved in a battle goes on exactly from there |
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
-| 873 | Medium | AI | Rework the city part of a wizard's power in statecraft: a city weighs what it is (size, production), not a flat `city_power` |
 | 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 879 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 879 | Medium | AI | Every overland spell and how the AI values it, in a table like the battle spells' (`docs/battle-spell-ai.md`); the spells no preview shows get a value of their own |
@@ -77,17 +76,6 @@ uses the temporary multiplier of task 868. Measure each lasting unit spell with 
 an archer), write the table into content, and read it there; the temporary multiplier for spells goes. Long runs
 through `scripts/cool_run.sh`. *Needs:* 868.
 
-**873. A city's weight in a wizard's power.** Asked for by the user, 4 December 2026. The AI's diplomacy weighs a
-wizard by `Power::score` (`f4x-ai/src/statecraft.rs`): its army (`army_strength`, in whole spearmen) plus
-`city_power` (8 spearmen, `ai_strategy.ron`) for each city it knows. Every city counts the same, a hamlet as much as
-a capital: the size of a city and what it produces count for nothing. The score decides who leads the game
-(`leader_margin`, the coalitions), the fear of a neighbour and the prey it is (`diplo_b_stance.rs`, `diplo_b.rs`),
-the wish for peace and the calls to war (`war_call.rs`). `city_power` was a number picked by hand (task 510,
-100 gold of units; converted to spearmen at the median price of a spearman's worth). Plan how a city should weigh
-(its size and production as the observer can see them, what it adds to the army it can build, or the garrison the
-AI wants there times its average soldier) and make the score follow it, still reading only what a human could see
-(`design.md` section 8). Needs planning before any code.
-
 **877. The cast ladder becomes one score with the needs as multipliers.** Step 3 of the plan of 875. The kinds of
 spells are tried in a fixed order (`ai_strategy.ron` `ladder`), so a city buff never competes with a summon on what
 it brings. Once every spell carries a value (876, 879), every spell competes on one score, value over lifetime
@@ -116,6 +104,6 @@ to each spell that no preview shows, or that a preview shows only in part, in th
 lifetime mana): Nature's Eye, Aura of Majesty, Wind Mastery, Just Cause (fame), Nature Awareness, Detect Magic,
 Awareness, Eternal Night, Zombie Mastery, Doom Mastery, Suppress Magic, Time Stop, Meteor Storm, the city
 strikes (Earthquake, Call the Void), Chaos Rift, Evil Presence, the gates, Spell Ward, and the defending spells,
-which are a share of the garrison and not of what the city is worth (see 873). Done already: Altar of Battle, as
+which are a share of the garrison and should be a share of what the city is worth (`city_value.rs`, task 873). Done already: Altar of Battle, as
 a buff on every fighter the main military city makes (4 December 2026). A test keeps the table true, as
 `every_battle_spell_has_a_value_or_waits_for_what_it_needs` does. *Needs:* nothing.

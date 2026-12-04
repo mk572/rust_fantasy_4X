@@ -75,8 +75,7 @@ pub(crate) fn ask(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, ally: Playe
     }
     let enemy = {
         let scene = Scene::new(game, me);
-        let weights = game.levers().diplomacy;
-        let mine = scene.power(game, me).score(&weights);
+        let mine = scene.power(game, me).score();
         scene
             .others
             .iter()
@@ -85,7 +84,7 @@ pub(crate) fn ask(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, ally: Playe
                 game.check_proposal(me, ally, ProposalKind::WarOn(t))
                     .is_ok()
             })
-            .map(|&t| (scene.power(game, t).score(&weights), t))
+            .map(|&t| (scene.power(game, t).score(), t))
             .filter(|&(power, _)| power * 100 >= mine * k.call_enemy_pct)
             .max()
             .map(|(_, t)| t)

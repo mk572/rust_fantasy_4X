@@ -55,10 +55,9 @@ pub(crate) fn war_support(
     }
     let memory = &minds.of(judge);
     let scene = Scene::new(game, judge);
-    let weights = game.levers().diplomacy;
     let (m, t) = (
-        scene.power(game, judge).score(&weights).max(1),
-        scene.power(game, third).score(&weights),
+        scene.power(game, judge).score().max(1),
+        scene.power(game, third).score(),
     );
     if t * 100 > m * k.too_strong_pct {
         return None;

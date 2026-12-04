@@ -63,11 +63,10 @@ pub(crate) fn regard(
     round: u32,
 ) -> Regard {
     let k = world.levers().diplomacy_b;
-    let sk = world.levers().diplomacy;
     let opinion = memory.opinion(world, me, other);
     let friendship = opinion.hidden + opinion.friendship;
     let (mine, theirs) = (scene.power(world, me), scene.power(world, other));
-    let (m, t) = (mine.score(&sk).max(1), theirs.score(&sk));
+    let (m, t) = (mine.score().max(1), theirs.score());
     let distance = nearest(world, scene, me, other);
     let near = distance.map_or(0, |d| (100 - k.near_per_square * d as i32).clamp(0, 100));
     let might = (t * 100 / m - k.might_floor).clamp(0, 100);
@@ -104,7 +103,7 @@ pub(crate) fn regard(
         let danger = wars
             .iter()
             .copied()
-            .max_by_key(|&w| (scene.power(world, w).score(&sk), std::cmp::Reverse(w.0)));
+            .max_by_key(|&w| (scene.power(world, w).score(), std::cmp::Reverse(w.0)));
         if danger == Some(other) {
             strategic += k.two_fronts;
         }
@@ -138,12 +137,11 @@ pub(crate) fn peace_wish(
     round: u32,
 ) -> i32 {
     let k = world.levers().diplomacy_b;
-    let sk = world.levers().diplomacy;
     let scene = Scene::new(world, me);
     let r = regard(world, me, other, &scene, memory, round);
     let (m, t) = (
-        scene.power(world, me).score(&sk).max(1),
-        scene.power(world, other).score(&sk),
+        scene.power(world, me).score().max(1),
+        scene.power(world, other).score(),
     );
     // Losing is a wish for peace, far ahead is not.
     let gap = (t - m) * k.gap / t.max(m);

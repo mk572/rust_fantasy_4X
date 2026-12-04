@@ -710,6 +710,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 868 | AI / Rules | A unit's worth from the measured ratings alone: the stat formula of `battle::power` goes everywhere (done) |
 | 871 | AI | The battle AI weighs units by their rating and the health they have left, not by `battle::strength` (done) |
 | 872 | AI | (done) Worth in spearmen everywhere: `power_scale` goes and every threshold compared with a worth is rewritten *Needs:* 868, 871 |
+| 873 | AI | (done) Rework the city part of a wizard's power in statecraft: a city weighs what it is (size, production), not a flat `city_power` |
 | 874 | Rules / AI | (done) One upkeep horizon: core's `lifetime_cost` (100 turns, a code constant) and the AI's spell rating (`upkeep_turns`, 50) read one lever of f4x-def |
 | 875 | Core | (done) Preview of a city with one more lasting spell: its economy as it would be with a city or global enchantment, for the AI to weigh |
 | 876 | AI | (done) City, global and curse spells rated by what they change, in spearmen, over their lifetime mana *Needs:* 875 |
@@ -772,6 +773,23 @@ spell ranking compare floats instead of rounded integer keys. Core's `army_stren
 a worth, and the forecast already used the ratings: neither changed. No AI comparison: the drift pins (4 worlds,
 40 turns) moved only in the content fingerprint and the lairs' apparent strength, so the play is the same
 (`docs/combat-rating.md`).
+
+**873. A city's weight in a wizard's power (done).** Asked for by the user, 4 December 2026. The AI's diplomacy weighs a
+wizard by `Power::score` (`f4x-ai/src/statecraft.rs`): its army (`army_strength`, in whole spearmen) plus
+`city_power` (8 spearmen, `ai_strategy.ron`) for each city it knows. Every city counts the same, a hamlet as much as
+a capital: the size of a city and what it produces count for nothing. The score decides who leads the game
+(`leader_margin`, the coalitions), the fear of a neighbour and the prey it is (`diplo_b_stance.rs`, `diplo_b.rs`),
+the wish for peace and the calls to war (`war_call.rs`). `city_power` was a number picked by hand (task 510,
+100 gold of units; converted to spearmen at the median price of a spearman's worth). Plan how a city should weigh
+(its size and production as the observer can see them, what it adds to the army it can build, or the garrison the
+AI wants there times its average soldier) and make the score follow it, still reading only what a human could see
+(`design.md` section 8). Needs planning before any code. *Done 4 December 2026:* `f4x-ai/src/city_value.rs` gives a
+city's worth in spearmen: what it makes over `upkeep_turns` (growth included for an own city), `gold_per_rating`
+resources a spearman, at the shared lever `output_weight` (0.2, the user's choice: a unit that fights today is worth
+more than one ready later, and a city should rate high). `Power::score` is the army plus the cities as the observer
+sees them (citizens times what a citizen makes in its own cities, its own cities measured the same way); the city
+count stays for the dominance check, `city_power` is gone. The city and global spell values of 876 use the same
+measure and the same weight.
 
 **874. One upkeep horizon (done).** Found on 4 December 2026 while planning 875 to 878. What a unit costs over its life
 (`city/autobuild.rs` `lifetime_cost`, used by the builders of core and the AI) counts 100 turns of upkeep, a

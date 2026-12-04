@@ -19,6 +19,7 @@ levers!(
         rival_range: u32,
         river_worth: f32,
         mana_reserve: i32,
+        output_weight: f32,
     }
 );
 
@@ -357,7 +358,6 @@ levers!(
         on_factors: bool,
         on_arms: bool,
         on_trade: bool,
-        city_power: i32,
         dominant_army: i32,
         dominant_cities: i32,
         dominant_min_cities: usize,
@@ -792,6 +792,7 @@ pub struct StrategyAiRules {
 
 /// The levers that are a share, so at most 1.
 const AT_MOST_ONE: &[&str] = &[
+    "output_weight",
     "calm_defence",
     "military_share",
     "shared_share",

@@ -20,16 +20,19 @@ use crate::Ai;
 use f4x_master::Game;
 
 /// Army and cities of one player, as the observer sees them: the army in whole spearmen
-/// (`army_strength`).
+/// (`army_strength`), the cities by count and by worth, in whole spearmen
+/// (`city_value::seen_worth`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Power {
     pub army: i32,
     pub cities: i32,
+    pub city_worth: i32,
 }
 
 impl Power {
-    pub(crate) fn score(self, k: &DiplomacyLevers) -> i32 {
-        self.army + k.city_power * self.cities
+    /// The army and what the cities are worth, in spearmen (task 873).
+    pub(crate) fn score(self) -> i32 {
+        self.army + self.city_worth
     }
 }
 
@@ -39,6 +42,8 @@ pub(crate) struct Scene {
     pub(crate) me: PlayerId,
     known: Vec<(PlayerId, f4x_core::map::Position)>,
     pub(crate) mine: Vec<f4x_core::map::Position>,
+    /// The worth of each city the observer knows, its own included, by owner.
+    worth: Vec<(PlayerId, f32)>,
     /// The living diplomats the observer has met.
     pub(crate) others: Vec<PlayerId>,
 }
@@ -53,8 +58,22 @@ impl Scene {
             .filter(|&p| world.have_met(me, p))
             .filter(|&p| world.player(p).is_some_and(|q| !q.is_defeated()))
             .collect();
+        let per_citizen = crate::city_value::made_per_citizen(&view);
+        let seen = |citizens: u32| crate::city_value::seen_worth(&view, citizens, per_citizen);
+        let worth = view
+            .my_cities()
+            .into_iter()
+            .map(|(c, _)| (me, seen(view.city_economy(c).map_or(0, |e| e.figures))))
+            .chain(
+                view.known_cities()
+                    .into_iter()
+                    .filter_map(|(c, _, _)| view.city_report(c))
+                    .map(|r| (r.owner, seen(r.figures))),
+            )
+            .collect();
         Self {
             me,
+            worth,
             known: view
                 .known_cities()
                 .into_iter()
@@ -71,9 +90,16 @@ impl Scene {
         } else {
             self.known.iter().filter(|(o, _)| *o == who).count()
         };
+        let city_worth: f32 = self
+            .worth
+            .iter()
+            .filter(|(o, _)| *o == who)
+            .map(|&(_, w)| w)
+            .sum();
         Power {
             army: army_strength(world, who).round() as i32,
             cities: cities as i32,
+            city_worth: city_worth.round() as i32,
         }
     }
 
@@ -104,7 +130,7 @@ pub(crate) fn leader_of(world: &World, observer: PlayerId) -> Option<PlayerId> {
         .iter()
         .copied()
         .chain(std::iter::once(observer))
-        .map(|p| (scene.power(world, p).score(&k), p))
+        .map(|p| (scene.power(world, p).score(), p))
         .collect();
     scores.sort_by_key(|&(s, p)| (std::cmp::Reverse(s), p.0));
     let (best, leader) = *scores.first()?;
