@@ -24,7 +24,8 @@ pub(crate) fn lifetime_mana(view: &PlayerView, spell: SpellId, more: f32) -> f32
     let upkeep = view.spell_facts(spell).map_or(0.0, |f| {
         f.upkeep.map_or(0.0, |u| u.as_f32()) + f.creature_upkeep.map_or(0.0, |u| u.as_f32())
     });
-    (view.casting_cost(spell).max(1) as f32 + (upkeep + more) * view.levers().magic.upkeep_turns)
+    (view.casting_cost(spell).max(1) as f32
+        + (upkeep + more) * view.content().rules.config.upkeep_turns as f32)
         .max(1.0)
 }
 

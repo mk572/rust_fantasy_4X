@@ -710,6 +710,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 868 | AI / Rules | A unit's worth from the measured ratings alone: the stat formula of `battle::power` goes everywhere (done) |
 | 871 | AI | The battle AI weighs units by their rating and the health they have left, not by `battle::strength` (done) |
 | 872 | AI | (done) Worth in spearmen everywhere: `power_scale` goes and every threshold compared with a worth is rewritten *Needs:* 868, 871 |
+| 874 | Rules / AI | (done) One upkeep horizon: core's `lifetime_cost` (100 turns, a code constant) and the AI's spell rating (`upkeep_turns`, 50) read one lever of f4x-def |
 
 ## Descriptions
 
@@ -769,3 +770,9 @@ spell ranking compare floats instead of rounded integer keys. Core's `army_stren
 a worth, and the forecast already used the ratings: neither changed. No AI comparison: the drift pins (4 worlds,
 40 turns) moved only in the content fingerprint and the lairs' apparent strength, so the play is the same
 (`docs/combat-rating.md`).
+
+**874. One upkeep horizon (done).** Found on 4 December 2026 while planning 875 to 878. What a unit costs over its life
+(`city/autobuild.rs` `lifetime_cost`, used by the builders of core and the AI) counts 100 turns of upkeep, a
+constant in code; the AI's rating of spells counts 50 (`ai_strategy.ron` `magic.upkeep_turns`, 4 December 2026).
+Both answer one question, what a thing costs over the time it serves: make it one lever in f4x-def (the game rules
+memory: numbers that engine and AI both read live in content), read by both, and pick its value. Done on 4 December 2026: `RulesConfig::upkeep_turns` (`rules.ron`, 50), read by `lifetime_cost` (now with the rules), the AI's `lifetime_mana` and the efficiency writer of `duel ladder`; `unit_efficiency.ron` keeps the 100 it was made with until it is made again. The drift pins moved only in the content.

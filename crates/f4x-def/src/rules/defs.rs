@@ -949,6 +949,10 @@ pub struct RulesConfig {
     pub casting_range: CastingRange,
     /// What wizards ask for goods in a trade.
     pub trade: TradeRules,
+    /// The turns of upkeep that count beside the price in what a thing costs over the time it
+    /// serves (a unit, a lasting spell, the creatures a spell brings): gold, food and mana alike.
+    /// Read by the builders and by the AI's rating of spells (task 874).
+    pub upkeep_turns: u32,
     /// How the combat forecast words how the sides compare.
     pub forecast: ForecastRules,
     /// Relations, treaties and negotiations.

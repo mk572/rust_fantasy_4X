@@ -1345,11 +1345,11 @@ fn combine_levels(
 }
 
 /// The efficiency file: for every rated unit the rating (averaged over the measured levels, a
-/// hero's with its factor) over the base cost plus 100 turns of upkeep, gold, food and mana
-/// counting alike (the half-upkeep setting of the basic troops is not applied).
+/// hero's with its factor) over the base cost plus `upkeep_turns` turns of upkeep (`RulesConfig`),
+/// gold, food and mana counting alike (the half-upkeep setting of the basic troops is not applied).
 fn write_efficiency(content: &Content, path: &Path) -> Result<(), String> {
-    let turns = 100u32;
     let rules = &content.rules;
+    let turns = rules.config.upkeep_turns;
     let rated = |num: u16| -> Option<(String, f64, f64)> {
         let (_, def) = rules.units.iter().find(|(_, u)| u.num == num)?;
         let row = rules.ratings.row(num)?;

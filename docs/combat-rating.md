@@ -53,7 +53,8 @@ The outcome tables of the runs are archived in `duel-out/` (local, not committed
 - **Efficiency** (`crates/f4x-def/content/unit_efficiency.ron`, `Rules::efficiency.row(num)`, optional):
   the rating per resource, for choosing garrisons, what to build and what to hire. The rating is
   averaged over the measured levels (a creature's is flat, a hero's has its factor), the cost is the
-  base cost plus 100 turns of upkeep with gold, food and mana counting alike (the half-upkeep setting is
+  base cost plus `upkeep_turns` turns of upkeep (`rules.ron`, the one horizon of task 874; the file
+  records the number it was made with) with gold, food and mana counting alike (the half-upkeep setting is
   not applied); `per_100` is rating per 100 resources and `relative` that over a High Men spearman's
   (1.71). Regenerate with `duel ladder --efficiency crates/f4x-def/content/unit_efficiency.ron` after the
   ratings (without `--levels`, or it fights the ladder again into `--out`). **Garrison caveat:** only normal units and heroes calm unrest (half a rebel each, as in the

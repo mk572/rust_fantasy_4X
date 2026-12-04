@@ -38,9 +38,6 @@ const RIVAL_RANGE: u32 = 10;
 /// An elite plan leaves out the fighters that cost this percent of the dearest one the city can
 /// build, or less.
 const CHEAP_UNIT_PCT: u32 = 35;
-/// How many turns of upkeep a unit is expected to cost; its worth is set against the price plus
-/// this much upkeep, so a cheap unit with the same upkeep as a strong one is not a bargain.
-const UPKEEP_HORIZON: f32 = 100.0;
 /// The sharpness of the unit roll: a candidate is weighed `(score / best)^SHARPNESS`.
 const SHARPNESS: i32 = 4;
 /// Candidates below this share of the best score are not rolled for.
@@ -440,12 +437,13 @@ fn ranked_buildings(content: &Content, plan: &BuildPlan, f: &CityFacts) -> Vec<(
 
 // ---- scoring units -------------------------------------------------------------------------
 
-/// What a unit costs over its life: the price plus its upkeep for [`UPKEEP_HORIZON`] turns. Gold,
-/// food and mana count one to one (a city does not make food at twice the rate of gold). The one
+/// What a unit costs over its life: the price plus its upkeep for `upkeep_turns` turns
+/// (`RulesConfig`, task 874), so a cheap unit with the same upkeep as a strong one is not a
+/// bargain. Gold, food and mana count one to one (a city does not make food at twice the rate of gold). The one
 /// definition of the cost of a unit, also used by the AI's builder.
-pub fn lifetime_cost(d: &crate::rules::UnitDef) -> f32 {
+pub fn lifetime_cost(d: &crate::rules::UnitDef, rules: &crate::rules::Rules) -> f32 {
     let upkeep = d.upkeep.gold.as_f32() + d.upkeep.food.as_f32() + d.upkeep.mana as f32;
-    (d.cost.max(1) as f32 + UPKEEP_HORIZON * upkeep).max(1.0)
+    (d.cost.max(1) as f32 + rules.config.upkeep_turns as f32 * upkeep).max(1.0)
 }
 
 /// The three profiles of a unit, before they are divided by the best candidate's.
@@ -487,7 +485,7 @@ pub fn soldier_value(
     } else {
         1.0
     };
-    let cost = lifetime_cost(d);
+    let cost = lifetime_cost(d, rules);
     power * reach / if elite { cost.powf(0.1) } else { cost.sqrt() }
 }
 
@@ -596,7 +594,7 @@ fn ranked_units(
             let fit = off_weight * p[0] / best[0] + def * p[1] / best[1] + exp * p[2] / best[2];
             // Value for the cost over the unit's life (price and upkeep): the square root of it,
             // or, for an elite army, a tenth power only, so the dear units win.
-            let cost = lifetime_cost(d);
+            let cost = lifetime_cost(d, &content.rules);
             (
                 u,
                 fit / if plan.elite_units {
