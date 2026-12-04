@@ -29,7 +29,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
 | 873 | Medium | AI | Rework the city part of a wizard's power in statecraft: a city weighs what it is (size, production), not a flat `city_power` |
-| 877 | Medium | AI | The cast ladder becomes tiers: the spells that carry a value compete on one score, the ladder keeps only the spells that answer a need *Needs:* 879 |
+| 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 879 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 879 | Medium | AI | Every overland spell and how the AI values it, in a table like the battle spells' (`docs/battle-spell-ai.md`); the spells no preview shows get a value of their own |
 
@@ -88,12 +88,19 @@ the wish for peace and the calls to war (`war_call.rs`). `city_power` was a numb
 AI wants there times its average soldier) and make the score follow it, still reading only what a human could see
 (`design.md` section 8). Needs planning before any code.
 
-**877. The cast ladder becomes tiers.** Step 3 of the plan of 875. The kinds of spells are tried in a fixed order
-(`ai_strategy.ron` `ladder`), so a city buff never competes with a summon on what it brings. Once every spell that
-adds to the army, a city or the wizard carries a value (876), those kinds compete on one score, value over
-lifetime mana; the ladder keeps only the spells that answer a need as it comes (a cure, a recall, Stasis, Spell
-Blast, a crossing, Plane Shift, a disenchant, exploring), as the battle AI's tiers do. The objective's boost
-(`Traits::cast_boost`) multiplies the value of the kinds it likes instead of moving their step. Check the change
+**877. The cast ladder becomes one score with the needs as multipliers.** Step 3 of the plan of 875. The kinds of
+spells are tried in a fixed order (`ai_strategy.ron` `ladder`), so a city buff never competes with a summon on what
+it brings. Once every spell carries a value (876, 879), every spell competes on one score, value over lifetime
+mana, and the ladder goes. What the AI wants done now does not become a tier of its own but a multiplier on the
+value of the spells that do it (the user, 4 December 2026), read by the need code that is there today
+(`wizardry.rs`: the targets of `aim_for` and the conditions of the cast loop): a spirit for a node being cleared
+(`meld::spirit_wanted`), walkers waiting on a shore for a ship (`cross_target`), a hurt stack (Cure) or a
+stranded one (Recall), an enemy stack by a city (the storms, Stasis, the defending spells; `calm_defence` is the
+first of these), a curse on an own city (Disenchant), a rival casting a dear spell (Spell Blast), an army too thin
+for the war plan (the summons). A spell whose need is not there keeps its plain value, or none when it does
+nothing without its target. Each multiplier is a lever of `ai_strategy.ron`. The objective's boost
+(`Traits::cast_boost`) becomes a multiplier the same way, on the kinds it likes. The limits that are not a
+ranking (the mana room, the upkeep share, saving up for a summon, the army cap) stay as they are. Check the change
 with an AI battle (`scripts/ai_battle.py`), not only the drift pins. *Needs:* 879 (a spell worth nothing on the
 score is never cast).
 
