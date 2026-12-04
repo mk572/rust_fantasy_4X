@@ -157,11 +157,7 @@ impl World {
 
     /// How many cities (outposts too) a player has.
     pub fn city_count(&self, player: PlayerId) -> usize {
-        self.economy()
-            .cities()
-            .iter()
-            .filter(|(_, c, _)| c.owner == player)
-            .count()
+        self.economy().city_count(player)
     }
 
     /// The cities and visible units of other players on the squares `keep` accepts.

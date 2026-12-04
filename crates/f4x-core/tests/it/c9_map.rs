@@ -1182,3 +1182,67 @@ fn a_square_off_the_map_is_nothing_to_the_map_rules() {
         assert!(!w.is_corrupted(off), "{name}");
     }
 }
+
+/// The squares a walk along roads reaches from `from` (eight neighbours, x wrapping), `from`
+/// included; none without a road there.
+fn road_reach(w: &World, from: Position) -> std::collections::HashSet<(u32, u32)> {
+    let grid = w.map().expect("a map").plane(from.plane);
+    let mut seen = std::collections::HashSet::new();
+    if !grid.has_road(from.x as i32, from.y as i32) {
+        return seen;
+    }
+    let mut queue = vec![from];
+    seen.insert((from.x, from.y));
+    while let Some(p) = queue.pop() {
+        for n in around(w, p) {
+            if has_road(w, n) && seen.insert((n.x, n.y)) {
+                queue.push(n);
+            }
+        }
+    }
+    seen
+}
+
+#[test]
+fn two_squares_are_on_one_road_net_when_a_walk_on_roads_joins_them() {
+    // Task 902: the road trade reads the networks instead of walking the roads for each city.
+    for (name, mut w) in worlds() {
+        for plane in Plane::all() {
+            let cities: Vec<Position> = w
+                .economy()
+                .cities()
+                .into_iter()
+                .map(|(.., p)| p)
+                .filter(|p| p.plane == plane)
+                .collect();
+            let check = |w: &World, when: &str| {
+                let grid = w.map().expect("a map").plane(plane);
+                for &a in &cities {
+                    let reach = road_reach(w, a);
+                    let net = grid.road_net(a.x as i32, a.y as i32);
+                    assert_eq!(net.is_some(), !reach.is_empty(), "{name} {when}: {a:?}");
+                    for &b in &cities {
+                        let joined = net.is_some() && grid.road_net(b.x as i32, b.y as i32) == net;
+                        assert_eq!(
+                            joined,
+                            reach.contains(&(b.x, b.y)),
+                            "{name} {when}: {a:?} and {b:?}"
+                        );
+                    }
+                }
+            };
+            check(&w, "as made");
+            // Cut the road beside each city in turn (the networks are asked for in between),
+            // then lay it again.
+            for &c in &cities {
+                let Some(cut) = around(&w, c).into_iter().find(|&p| has_road(&w, p)) else {
+                    continue;
+                };
+                w.scenario_set_road(cut, false);
+                check(&w, "cut");
+                w.scenario_set_road(cut, true);
+                check(&w, "laid again");
+            }
+        }
+    }
+}

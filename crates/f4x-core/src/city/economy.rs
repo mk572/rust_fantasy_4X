@@ -15,7 +15,7 @@ use crate::spell::city::CityEffect;
 use crate::spell::global_enchantment::GlobalEffect;
 use f4x_def::half_int::HalfInt;
 use f4x_def::quarter_int::QuarterInt;
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 
 use crate::city::{City, CityInfo};
 use crate::map::ground::{Changed, Ground, SquareChange};
@@ -799,39 +799,29 @@ impl<'a> Economy<'a> {
             return 0;
         };
         let grid = map.plane(at.plane);
-        if !grid.has_road(at.x as i32, at.y as i32) {
+        let Some(net) = grid.road_net(at.x as i32, at.y as i32) else {
             return 0;
-        }
-        let (w, h) = (grid.width() as i32, grid.height() as i32);
-        let mut seen = HashSet::from([(at.x, at.y)]);
-        let mut queue = VecDeque::from([(at.x, at.y)]);
-        while let Some((x, y)) = queue.pop_front() {
-            for dy in -1i32..=1 {
-                for dx in -1i32..=1 {
-                    let ny = y as i32 + dy;
-                    if (dx == 0 && dy == 0) || !(0..h).contains(&ny) {
-                        continue;
-                    }
-                    let nx = (x as i32 + dx).rem_euclid(w);
-                    if grid.has_road(nx, ny) && seen.insert((nx as u32, ny as u32)) {
-                        queue.push_back((nx as u32, ny as u32));
-                    }
-                }
-            }
-        }
+        };
         let owner = self.city_owner(city);
         let pact_percent = self.content.rules.config.diplomacy.trade_pact_percent;
         let mut total = 0;
-        for (e, c, p) in self.cities() {
-            if e == city || p.plane != at.plane || !seen.contains(&(p.x, p.y)) {
+        // A sum: the cities in any order (task 902).
+        for (e, (_, p, o)) in self.ecs.query::<(&City, &Position, &Owner)>().iter() {
+            if e == city
+                || p.plane != at.plane
+                || grid.road_net(p.x as i32, p.y as i32) != Some(net)
+            {
                 continue;
             }
+            let Some(c_owner) = crate::player::id_of(self.ecs, o.0) else {
+                continue;
+            };
             let pop = self.ecs.get::<&Population>(e).map_or(0, |p| p.figures) as i32;
             let other = self.ecs.get::<&CityRace>(e).ok().map(|r| r.0);
             let partner = self
                 .trade_pacts
                 .zip(owner)
-                .is_some_and(|(pacts, o)| pacts.has_trade_pact(o, c.owner));
+                .is_some_and(|(pacts, o)| pacts.has_trade_pact(o, c_owner));
             total += if partner {
                 pop * pact_percent
             } else if other == race {
