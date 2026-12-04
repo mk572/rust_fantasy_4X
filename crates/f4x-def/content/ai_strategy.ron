@@ -1190,10 +1190,6 @@
         ongoing_divisor: 10,
         // the Spell of Mastery being cast by this (above 0).
         mastery_ongoing_divisor: 2,
-        // A stronger army is feared when this percent of how many times it is stronger is at most 100,
-        army_threshold_pct: 50,
-        // by what is missing to 101 divided by this, in hundredths of a point a turn (above 0).
-        army_fear_divisor: 2,
         // Too many cities are looked at on every turn that is a multiple of this (above 0).
         overcrowd_every: 2,
         // The surplus of cities is divided by the size of the land plus this, less the difficulty,

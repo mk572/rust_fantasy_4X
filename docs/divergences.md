@@ -854,8 +854,10 @@ Left out on purpose:
 - **Dispelled-enchantment notices (18, 19, 20, 45, 46) and the rampage (10):** task 351.
 - **The human-only branches of the diplomacy rules (task 368).** The original's code treats the human differently
   in five places; this game decides each. **Army size and city count** (`Diplomacy_Growth`): the original lowers
-  the AI wizards' relation to the *human* when the human's army is much stronger or the human holds too many
-  cities; **ours:** it holds for every wizard, so an AI that grows far ahead is disliked by the others (`diplomacy_growth`).
+  the AI wizards' relation to the *human* when the human's army is stronger or the human holds too many
+  cities; **ours:** the city count holds for every wizard, so an AI that spreads too far is disliked by the others;
+  the army's is dropped (4 December 2026): a weaker wizard liking a stronger one less worked against the AI's own
+  diplomacy, which meets a stronger neighbour by its fear (`ai-diplomacy-b.md`).
   **Peace duration** after a war: the original leaves only the human alone for `7 + Random(6)` turns; **ours:** each of
   the two is left alone by the other, and an AI wizard does not start a war of its own accord on a wizard with
   time left (`f4x-ai` `diplomacy::quarrel`). **Peace patience** wears down by a quarter of what an attacker does

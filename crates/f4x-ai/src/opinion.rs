@@ -528,7 +528,6 @@ impl Memory {
         }
         self.looked = Some(round);
         let turn = round;
-        let mine = world.tally().strength(me).army();
         let treaties = world.levers().diplomacy_b;
         let k = &world.levers().opinion;
         let intruders = world.trespassers(me);
@@ -561,22 +560,6 @@ impl Memory {
                     if let Some((value, action)) = enchantment_reaction(world, spell, me) {
                         self.change(world, me, other, value / divisor, action, round);
                     }
-                }
-            }
-            // An army much stronger than its own: `roll(100) >= strength * army_threshold_pct / its own`,
-            // then one in twenty, -10, here the average.
-            let theirs = world.tally().strength(other).army();
-            if mine > 0.0 && theirs > mine {
-                let threshold = (theirs * k.army_threshold_pct as f32 / mine) as i32;
-                if threshold <= 100 {
-                    self.drip(
-                        world,
-                        me,
-                        other,
-                        -(101 - threshold) / k.army_fear_divisor,
-                        Action::Threat,
-                        round,
-                    );
                 }
             }
             // Too many cities, looked at every few turns: the surplus over the allowance.
@@ -1252,24 +1235,5 @@ mod tests {
         let fighters = beside_the_city(104 /* high_men_spearmen */);
         let engineers = beside_the_city(110 /* high_men_engineers */);
         assert!(fighters < engineers, "{fighters} against {engineers}");
-    }
-
-    #[test]
-    fn an_army_a_little_stronger_than_its_own_is_disliked_and_a_weaker_one_is_not() {
-        let after = |mine, theirs| {
-            let mut w = pair(mine, theirs, 101);
-            let mut m = mind(&w, 0);
-            m.slot(&w, P0, P1).default = 0;
-            looks(&mut w, &mut m, 9);
-            m.friendship(&w, P0, P1)
-        };
-        // It starts where it drifts to: only the army moves it.
-        assert!(
-            after(8, 12) < after(8, 8),
-            "{} against {}",
-            after(8, 12),
-            after(8, 8)
-        );
-        assert_eq!(after(12, 8), after(8, 8));
     }
 }
