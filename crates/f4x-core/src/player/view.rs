@@ -801,6 +801,16 @@ impl<'a> PlayerView<'a> {
             .unwrap_or(false)
     }
 
+    /// The world as it would be with the player's `spell` cast at `target`
+    /// ([`World::supposing_cast`], task 888), read through a view of its own.
+    pub fn after_cast(
+        &self,
+        spell: SpellId,
+        target: Option<crate::rules::exec::Target>,
+    ) -> Option<crate::spell::suppose::SupposedWorld> {
+        self.world.supposing_cast(self.me, spell, target)
+    }
+
     /// What `spell` cast by the player at `target` is expected to cost those it hits
     /// ([`World::strike_preview`], task 886), of what the player can know: its own units and
     /// cities, the units of others it sees now, and the cities of others on squares it has

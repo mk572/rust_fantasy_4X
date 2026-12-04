@@ -100,9 +100,10 @@ a value out twice (today `rate` finds a spell's best city or unit and the aim fi
 ## The land
 
 - **Change Terrain, Transmute, Raise Volcano, Corruption, Warp Node**: the change of a city's output a turn,
-  priced by the output measure above; our own cities in full, an enemy's at `harm_weight`. Core previews a
-  city's economy with one square changed (as it does for a city enchantment, task 875); the target finders
-  stay and pick by that value.
+  priced by the output measure above; our own cities in full, an enemy's at `harm_weight`. Core casts the
+  spell on a copy of the world (`World::supposing_cast`, `PlayerView::after_cast`, `spell/suppose.rs`, task
+  888: the game's own rule, dice of the copy's own, read through the player's own view of the copy); the
+  target finders stay and pick by that value.
 - **Enchant Road**: a lever value for each road square it enchants on the route its target finder picks.
 - **Earth Lore**: a lever value times the unexplored squares it would show.
 
