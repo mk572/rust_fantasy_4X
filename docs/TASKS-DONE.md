@@ -714,6 +714,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 874 | Rules / AI | (done) One upkeep horizon: core's `lifetime_cost` (100 turns, a code constant) and the AI's spell rating (`upkeep_turns`, 50) read one lever of f4x-def |
 | 875 | Core | (done) Preview of a city with one more lasting spell: its economy as it would be with a city or global enchantment, for the AI to weigh |
 | 876 | AI | (done) City, global and curse spells rated by what they change, in spearmen, over their lifetime mana *Needs:* 875 |
+| 879 | AI | (done) Every overland spell and how the AI values it, in a table like the battle spells' (`docs/battle-spell-ai.md`); the spells no preview shows get a value of their own |
 | 880 | AI / Rules | (done) A player's strength on two axes, tallied by the core: military (the army and ten turns of its cities' output) and turns to Mastery; the diplomacy reads them |
 | 881 | Client | (done) The Astrologer comes back as a subscreen of History: every wizard's military and turns to Mastery *Needs:* 880 |
 
@@ -823,6 +824,18 @@ its battlefield spells. A global enchantment: the sum of its city changes, and f
 city, times a lever for what harm to an enemy is worth against a gain of our own. Every share is a lever of
 `ai_strategy.ron`. Tests: two cities of different sizes give one spell two values; a spell with nothing to
 change is worth nothing. *Needs:* 875. Done on 4 December 2026 (`spellhelper.rs`: `best_city`, `global_worth`, `curse_worth`; levers `spell_value` in `ai_strategy.ron`; `ai-design.md` 6.5). The aim of a city spell follows its worth. Found on the way, for 877: in a starting game the defending spells are worth little (a share of a small garrison, not of what the city is worth), and the spells no preview shows (Nature's Eye, Altar of Battle, Aura of Majesty, Wind Mastery, the city strikes, Meteor Storm, Just Cause in a calm city) are worth nothing, so a single score would never cast them. The drift pins moved only in the content.
+
+**879. Every overland spell and its value (done).** Asked for by the user, 4 December 2026, after task 876: some spells
+need an evaluation of their own, and not all have been checked. As task 600 did for the battle spells
+(`docs/battle-spell-ai.md`), list every spell with an Overland context: its kind for the AI (`wizardry::kind`),
+how `spellhelper::rate` values it, and whether that value says what the spell does. Then give a value of its own
+to each spell that no preview shows, or that a preview shows only in part, in the same measure (spearmen over
+lifetime mana): Nature's Eye, Aura of Majesty, Wind Mastery, Just Cause (fame), Nature Awareness, Detect Magic,
+Awareness, Eternal Night, Zombie Mastery, Doom Mastery, Suppress Magic, Time Stop, Meteor Storm, the city
+strikes (Earthquake, Call the Void), Chaos Rift, Evil Presence, the gates, Spell Ward, and the defending spells,
+which are a share of the garrison and should be a share of what the city is worth (`city_value.rs`, task 873). Done already: Altar of Battle, as
+a buff on every fighter the main military city makes (4 December 2026). A test keeps the table true, as
+`every_battle_spell_has_a_value_or_waits_for_what_it_needs` does. *Needs:* nothing. Done on 4 December 2026 with the user: the table of what the AI weighs each spell at in four games (`f4x-tools spell-values`) and the way each family of spells gets its value, written in `docs/overland-spell-ai.md`; the work is tasks 883 to 896, the test that keeps the table true is in 896.
 
 **880. A player's strength on two axes (done).** Decided with the user, 4 December 2026 (`docs/ai-diplomacy-b.md`,
 "Strength"). The diplomacy weighs a player by one number, `Power::score`: the army and 50 turns of city output at

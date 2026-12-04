@@ -1563,3 +1563,38 @@ mod send_tests {
         );
     }
 }
+
+/// One overland spell as the AI weighs it, for reports (`f4x-tools spell-values`, task 879).
+#[derive(Debug, Clone)]
+pub struct SpellWeight {
+    pub spell: f4x_def::rules::SpellId,
+    /// The AI's kind of the spell (`wizardry::Kind`), as its debug name.
+    pub kind: String,
+    /// Whether the wizard knows the spell.
+    pub known: bool,
+    /// The score the AI ranks it by: its value over its lifetime mana, times the wizard's affinity.
+    pub score: f32,
+    /// Its mana over its life: the cast and `upkeep_turns` of upkeep.
+    pub lifetime_mana: f32,
+}
+
+/// Every overland spell as `player` weighs it now (task 879).
+pub fn spell_weights(world: &World, player: PlayerId) -> Vec<SpellWeight> {
+    let view = PlayerView::new(world, player);
+    let rules = &view.content().rules;
+    rules
+        .spells
+        .iter()
+        .filter(|(_, d)| d.contexts.contains(&f4x_def::rules::CastContext::Overland))
+        .map(|(id, def)| {
+            let kind = wizardry::kind(rules, def);
+            SpellWeight {
+                spell: id,
+                kind: format!("{kind:?}"),
+                known: view.wizard().is_some_and(|w| w.knows(id)),
+                score: spellhelper::rate(&view, id, kind),
+                lifetime_mana: spellhelper::lifetime_mana(&view, id, 0.0),
+            }
+        })
+        .collect()
+}

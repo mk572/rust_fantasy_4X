@@ -28,10 +28,23 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 867 | Medium | Client | Save during a battle: the player can save from the battle screen, and a game saved in a battle goes on exactly from there |
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
-| 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 879 |
+| 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 884 to 896 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
-| 879 | Medium | AI | Every overland spell and how the AI values it, in a table like the battle spells' (`docs/battle-spell-ai.md`); the spells no preview shows get a value of their own |
-| 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 880 |
+| 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
+| 883 | Medium | AI | Altar of Battle is worth 100 to 900 spearmen, more than a Sky Drake: check and fix `trained_worth` |
+| 884 | Medium | AI | The output measure of the spells: `resources_per_rating` and `output_time_value` in place of `output_weight` |
+| 885 | Medium | AI | The defending city spells (and Nature's Eye) worth a share of the city and its garrison, a share per spell *Needs:* 884 |
+| 886 | Medium | Core | A preview of the losses a strike is expected to cause (units, wounds, buildings, citizens, land) |
+| 887 | Medium | AI | The strikes valued by their expected losses, the caster's own counted against them *Needs:* 884, 886 |
+| 888 | Medium | Core | Previews of a city's economy with one square changed and with the fortress moved |
+| 889 | Medium | AI | The terrain spells and Move Fortress valued by the change of output; Enchant Road and Earth Lore by levers *Needs:* 884, 888 |
+| 890 | Medium | AI | The spells on every unit: rivals' gains counted, negative shares, ships and fliers, Doom Mastery, Zombie Mastery *Needs:* 883 |
+| 891 | Medium | AI | Values for Detect Magic, Awareness, Nature Awareness, Aura of Majesty, Subversion, Planar Seal, Summoning Circle |
+| 892 | Medium | AI | The magic contests valued: what Disjunction, Spell Binding, Disenchant and Spell Blast end; the counter spells by the rivals' books |
+| 893 | Medium | AI | Drain Power, Cruel Unminding, Nature's Cures, Stasis, Spell Lock, Chaos Channels, Dark Rituals and Resurrection valued *Needs:* 884 |
+| 894 | Medium | AI | Word of Recall, Plane Shift, Earth Gate and Astral Gate join the logic that casts the crossing spells |
+| 895 | Medium | AI | Time Stop as a rule: cast when it can be kept three turns, unless going for the Spell of Mastery |
+| 896 | Medium | AI | One appraisal of the spells a turn, kept for the turn: value and best target of each spell, read by ranking and aim |
 
 ## Descriptions
 
@@ -97,18 +110,34 @@ score is never cast).
 weights for a sort the wizard has or has not (`research_score`). Pick by the spell's value as of now (876) for
 each point of research, so that a spell the wizard can use well comes first. *Needs:* 877.
 
-**879. Every overland spell and its value.** Asked for by the user, 4 December 2026, after task 876: some spells
-need an evaluation of their own, and not all have been checked. As task 600 did for the battle spells
-(`docs/battle-spell-ai.md`), list every spell with an Overland context: its kind for the AI (`wizardry::kind`),
-how `spellhelper::rate` values it, and whether that value says what the spell does. Then give a value of its own
-to each spell that no preview shows, or that a preview shows only in part, in the same measure (spearmen over
-lifetime mana): Nature's Eye, Aura of Majesty, Wind Mastery, Just Cause (fame), Nature Awareness, Detect Magic,
-Awareness, Eternal Night, Zombie Mastery, Doom Mastery, Suppress Magic, Time Stop, Meteor Storm, the city
-strikes (Earthquake, Call the Void), Chaos Rift, Evil Presence, the gates, Spell Ward, and the defending spells,
-which are a share of the garrison and should be a share of what the city is worth (`city_value.rs`, task 873). Done already: Altar of Battle, as
-a buff on every fighter the main military city makes (4 December 2026). A test keeps the table true, as
-`every_battle_spell_has_a_value_or_waits_for_what_it_needs` does. *Needs:* nothing.
-
 **882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
 and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of
 the reference AI) and retune them so that wars, peace and coalitions happen at sane rates. *Needs:* 880.
+
+**883. Altar of Battle's worth.** Found with `f4x-tools spell-values` on 4 December 2026: Altar of Battle is worth 100 to 900 spearmen at turns 50 to 150, more than a Sky Drake (354). Check how `spellhelper::trained_worth` counts the fighters a city trains over the horizon and what each gains, and fix it; a test that its worth stays below that of the strongest summon of the same mana would only be a guess, so test the count of fighters against the city's production. Doom Mastery (890) is valued the same way.
+
+**884. The output measure of the spells.** Decided with the user, 4 December 2026 (`docs/overland-spell-ai.md`, "The measure"). X resources a turn are worth X × `upkeep_turns` × `output_time_value` ÷ `resources_per_rating` spearmen: two levers in `ai_strategy.ron` `spell_value`, `resources_per_rating: 50` (written, the median over the rated normal units of cost and 50 turns of upkeep per rating, not read from the unit table) and `output_time_value: 0.5`. `city_value::per_output` reads them; `output_weight` goes. The diplomacy (`war_turns`, `gold_per_rating`) is not touched.
+
+**885. The defending city spells.** `docs/overland-spell-ai.md`, "The measure". A defending spell is worth its own share × (the city's worth + its garrison's worth), × `calm_defence` with no enemy near: a table of shares in `spell_value`, 0.25 each until measured, with a test that every spell `spell::city::defends_in_battle` names has a row. Nature's Eye is one of them, counted only at war and with an enemy near. *Needs:* 884.
+
+**886. A preview of a strike's losses.** `docs/overland-spell-ai.md`, "Strikes". Core gives, for a strike spell and target (a lasting one: for one turn), the expected losses by the numbers the spell uses: each unit's chance to die and its expected damage (the battle's odds for a damage spell), each building's chance to fall, the citizens and the land lost, per player. Ice Storm, Fire Storm, Black Wind, Earthquake, Call the Void, Chaos Rift, Great Unsummoning, Death Wish, Meteor Storm, Great Wasting, Armageddon. Tests: the preview of each against the mean of many casts on the same world.
+
+**887. The strikes valued.** `docs/overland-spell-ai.md`, "Strikes". The AI prices the preview of 886: a unit killed its worth, wounds the share of hit points lost × its worth × `wound_share` (0.25), a building its cost ÷ `resources_per_rating`, citizens and land as output; the caster's own losses in full against the spell, a wizard at war at `harm_weight`, others not at all; a lasting strike one turn's loss × `upkeep_turns` × `output_time_value`; at its best target (the stack near a city becomes a need of 877). *Needs:* 884, 886.
+
+**888. Previews of a changed square and a moved fortress.** `docs/overland-spell-ai.md`, "The land" and "Moving". Core gives a city's economy as it would be with one square of its land changed (Change Terrain, Transmute, Raise Volcano, Corruption, Warp Node), and every city's economy of a wizard with its fortress in another city (the capital race sets the racial unrest), as `economy::Supposed` does for a city enchantment (task 875). Tests: each preview equals the city once the spell is cast.
+
+**889. The land spells and Move Fortress valued.** `docs/overland-spell-ai.md`. The change of output of the cities (ours in full, an enemy's at `harm_weight`) by the output measure, from the previews of 888; the target finders pick by that value. Enchant Road: a lever value for each road square it enchants on its route; Earth Lore: a lever value times the unexplored squares it shows. *Needs:* 884, 888.
+
+**890. The spells on every unit.** `docs/overland-spell-ai.md`, "Spells on every unit". The `army_spells` table takes every such spell, with negative shares (Eternal Night) and a group of ships and fliers (Wind Mastery); a spell that changes every wizard's units counts the gains of a wizard at war against it at `harm_weight` (Chaos Surge, Eternal Night, Wind Mastery). Doom Mastery as Altar of Battle, each fighter worth the mean gain of a mutation. Zombie Mastery: nothing at peace, at war `zombies_at_war` (a lever) × a zombie's worth over the horizon. *Needs:* 883.
+
+**891. The spells of sight and standing.** `docs/overland-spell-ai.md`. Lever values: Detect Magic once Spell Blast is known; Awareness and Nature Awareness until cast once (the AI remembers it); Aura of Majesty times a factor of the wizard's personality (a table); Subversion for each wizard that has met the victim (at war); Planar Seal at war; Summoning Circle when the fortress logic picks a better city.
+
+**892. The magic contests.** `docs/overland-spell-ai.md`, "Magic contests". Disjunction, Disjunction True and Disenchant are worth the value of what they end, priced by the rules of the other families from our side, times the chance of success (core's dispel odds); Spell Binding that and the spell's worth to us once held; Spell Blast the full cost of the spell the rival casts at `harm_weight` (seen with Detect Magic); Suppress Magic, Life Force, Tranquility, Evil Omens and Nature's Wrath a lever value times the share of the books in their realms held by the rivals at war, less the caster's own where it is struck too.
+
+**893. Curses on a wizard, the unit spells, Dark Rituals, Resurrection.** `docs/overland-spell-ai.md`. Drain Power: the mana expected ÷ `resources_per_rating`; Cruel Unminding: the skill expected, as a flow by the output measure (both at `harm_weight`, at war); Nature's Cures: the hit points healed as a share of the stack × `wound_share`; Stasis: the enemy units held × a lever share at `harm_weight`; Spell Lock: a share of the enchantments it guards, at war; Chaos Channels: a unit buff (mean mutation); Dark Rituals: a city buff by the preview; Resurrection: as Summon Hero, the worth of the hero. *Needs:* 884.
+
+**894. One logic to move units by magic.** `docs/overland-spell-ai.md`, "Moving". Word of Recall, Plane Shift, Earth Gate and Astral Gate join the logic that casts Water Walking, Wind Walking and Floating Island for walkers that cannot get where they go (`cross_target`): it chooses among the spells that would do it and values them alike.
+
+**895. Time Stop as a rule.** `docs/overland-spell-ai.md`, "Magic contests". Outside the score: a wizard casts Time Stop when its mana and income pay the cast and keep it `time_stop_turns` (3, a lever) turns, unless it is going for the Spell of Mastery itself (researching or casting it).
+
+**896. One appraisal of the spells a turn.** Asked for by the user, 4 December 2026 (`docs/overland-spell-ai.md`, "One appraisal a turn"). The AI works out the value and the best target of each spell it can cast once a turn, in one call, and keeps it for the turn; the ranking, the aim and the need multipliers (877) read it, nothing works a value out twice (today `rate` finds the best city or unit and the aim finds it again). A test keeps the table of `docs/overland-spell-ai.md` true: every overland spell has a value, or is one of the rules outside the score.

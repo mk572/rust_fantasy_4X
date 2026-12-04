@@ -15,6 +15,7 @@ mod queries;
 mod report;
 mod soak;
 mod spell_duel;
+mod spell_values;
 #[cfg(test)]
 mod testutil;
 mod versus;
@@ -55,6 +56,9 @@ const USAGE: &str = "usage:
   f4x-tools queries --from SAVE [--player N] [--repeat N]
                                               time the game queries the client asks for in every frame
                                               on a saved game (task 476)
+  f4x-tools spell-values --from SAVE [--from SAVE ...]
+                                              every overland spell as each AI wizard of a saved game
+                                              weighs it now: kind, known, score, lifetime mana (task 879)
   f4x-tools soak-versus [--seeds A..B] [--turns N] [--players 2..5] [--snapshots-every N] [--out DIR]
                                               the AI under work against the frozen reference (scripts/fork_ai.py):
                                               four games a seed (ref only, new in each half of the seats, new only)
@@ -76,6 +80,7 @@ fn main() -> ExitCode {
         Some("world-methods") => world_methods::run(&args[1..]),
         Some("soak") => soak::run(&args[1..]),
         Some("queries") => queries::run(&args[1..]),
+        Some("spell-values") => spell_values::run(&args[1..]),
         Some("soak-versus") => versus::run(&args[1..]),
         Some("duel") => duel::run(&args[1..]),
         Some("soak-diff") => versus::diff(&args[1..]),
