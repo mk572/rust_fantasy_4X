@@ -32,6 +32,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 903 | Low | Core / AI | A late soak after 902: path searches, orders ending on sight, unit modifiers, the battle AI's casts |
 | 904 | Low | Rules | Flying split from floating: a flier that cannot use its wings (a web, sleep) over water crashes, a floater does not |
 | 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
+| 906 | High | AI / Core | The AI behind a seat: it reads only `PlayerView` and acts only by `send`, no `World` or `Game` (`docs/f4x-ai-test-design.md`, "The boundary comes first") |
 
 ## Descriptions
 
@@ -108,4 +109,16 @@ outcome, or kept with a comment saying why it cannot wrap;
 (3) the save checks (`check_shape`) refuse a negative amount where one is still signed;
 (4) tests: class 1 refuses the out-of-range spend with the right reason, class 5's fuzz keeps the extremes, and
 the crate's normal run stays as fast. Behaviour must not move otherwise: equal drift pins and soak saves.
+
+**906. The AI behind a seat.** Asked for by the user, 5 December 2026: the game may one day run as a server with
+the computer players as clients, so the AI must use only a client's interface now, and regressions are shut off
+by the types and a lint rather than tested for. The plan, the inventory of what the AI reaches today and the
+guard are in `docs/f4x-ai-test-design.md`, "The boundary comes first". In short: a `Seat` in `f4x-master` (the
+player's `PlayerView`, `send(Command)`, what the player's screen shows of the turn) that `Controller` hands the
+AI instead of `&mut Game`; the queries the AI asks the game move into `PlayerView` and answer from what the
+player knows; the battle AI takes the battle as its side sees it; each AI keeps its own memory; `notice` gets
+only the player's events; the host keeps the vision cache and the refused-order log. Before the work: the AI
+drift pins (class 10 of that plan), so that a rerouting step shows it moves nothing; a step that narrows what
+the AI knows refreshes them and is measured by `soak-versus` against a reference forked before the work. At the
+end: `crates/f4x-ai/clippy.toml` disallows `World`, `Game` and `Game::apply`.
 

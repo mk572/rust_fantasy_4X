@@ -27,14 +27,84 @@ from the code and the rules (`design.md` section 8, `ai-design.md`), not from th
 way of working is the one of `docs/f4x-core-test-design.md` and `docs/f4x-battle-test-design.md`: a test comes
 only for a need this document names.
 
+## The boundary comes first
+
+The game may one day run as a server, with each computer player a client of it. Such a client has no `World`
+and no `Game`: it has what its player is told and a channel to send commands. So the AI must use only that
+interface now. Testing that it plays fair while it holds the whole game would guard the wrong thing.
+
+Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `play` and `react`, and `&Game` in
+`notice`. `Game` dereferences to `World`, mutably too. So the AI can read and change anything:
+
+- **Reads.** 88 functions take `&World`, 24 `&Game` and 152 `&mut Game`. About 150 calls read
+  `units()`, `economy()` and `map()` directly, on any square and any player (`units_at`, `army_at`, `unit_owner`,
+  `city_production`, `lair_at`). Beside `PlayerView`, the AI asks the game for:
+  - paths and reach: `find_path`, `reachable_squares`, `reaches_any`, `attackers_reaching`, `can_attack_onto`,
+    `why_no_path`, `blocker_at`, `task_destination`;
+  - diplomacy: `treaty`, `have_met`, `check_proposal`, `trespass_choices`, `trespassers`, `bound_by_treaty`,
+    `war_age`;
+  - the battle: `battle`, `legal_battle_casts`, `legal_unit_casts`, `next_battle_command`, `preview_spell_damage`,
+    `in_battle`, `max_battle_side`;
+  - the turn: `round`, `game_over`, `waiting_attack`, `is_call_to_arms`, `map_news`, `levers`, `tally`;
+  - the shortfalls: `upkeep_shortfall`, `treasury_shortfall`.
+- **Writes.** It sends commands through `Ai::order` and `Ai::send`, but also through direct `game.apply` calls in
+  `economy.rs`, `wizardry.rs`, `diplo_b_talk.rs` (twice) and `task_writer.rs`. It also runs the game's vision
+  cache itself (`keep_for_turn`, `drop_kept`, `begin_kept_budget`, `end_kept_budget`).
+- **The battle AI.** Core calls `next_command(&World)` as its scripted battle player (`set_battle_ai`).
+- **Shared memory.** The AIs share their memories through the game's `Diplomats` table, so that one AI can
+  answer a proposal made to another.
+- **Events.** `notice` hands every AI every event of every step, not only those its player is told.
+- **Diagnostics.** The refused-order log reads the world to explain a refusal (`rejection_detail`,
+  `side_detail`, `step_detail`). That is the host's job, not the player's.
+
+### The work (task 906)
+
+1. **A seat.** `f4x-master` gets a `Seat`: it holds the game and the player privately and offers only
+   - `view()`, the player's `PlayerView`;
+   - `send(Command)`, which applies it for the player and returns the events or the refusal;
+   - what a player's screen shows of the turn: the round, an attack waiting, a proposal made to it.
+
+   `Controller::play` and `react` take a `Seat`, and `notice` takes the events the player is told. The host
+   (master) runs the vision cache around a seat's turn, and keeps the refused-order log with its details.
+2. **The queries.** Each query above that a player may ask moves into `PlayerView` and answers from what the
+   player knows: a path over the squares it has seen, the treaties it is party to, the battle as its side sees
+   it. A query a player may not ask goes away, and the AI does without it.
+3. **The AI's functions** take `&PlayerView` (or the `Seat`) in place of `&World` and `&Game`. The battle AI
+   takes the battle as its side sees it.
+4. **One AI, one player.** Each AI keeps its own memory and answers only for its own player. The `Diplomats`
+   table stops being a shared channel between AIs.
+
+**Steps that move nothing and steps that do.** A step that only reroutes (a `game.apply` through `send`, a
+query moved unchanged into `PlayerView`) must leave the play the same: the drift pins of class 10 stay equal.
+That is why the pins come before the work. A step that narrows what the AI knows (a path over seen squares
+only) changes its play rightly. Such a step refreshes the pins and is measured by `soak-versus` against a
+reference forked before the work.
+
+**Later, for a real server.** `PlayerView` borrows the `World` today. A network client would back it with its
+own copy of what the player was told, and commands would name units by serial rather than by entity. Once the AI
+uses only `PlayerView` and `send`, that change is behind the interface and does not reach the AI.
+
+### The guard against regressions
+
+- **Types.** Nothing hands the AI a `World` or a `Game`: its controllers get a `Seat`, and `PlayerView` has no
+  way back to the world.
+- **A lint.** `crates/f4x-ai/clippy.toml` lists `World`, `Game` and `Game::apply` as disallowed types and
+  methods, so `cargo clippy --workspace --tests` fails where one comes back. Whether clippy reads a crate's own
+  `clippy.toml` in this workspace is to be confirmed when it is set up. Test support that builds a world says so
+  with an `allow` on its module, and only there: a test builds the world, then hands the AI a `Seat` over it.
+- **What is left to test.** Whether `PlayerView` itself answers only what the player may know is core's
+  question (`docs/f4x-core-test-design.md`): a metamorphic test that changes only hidden things and asks for
+  the same answers. Whether `send` is the only way in is the types' and the lint's.
+
 ## Why an AI needs its own kind of testing
 
 An AI has no rule of its own to be right about. A wrong choice still makes a legal game, and the soaks measure
 whether it plays well (`ai-design.md` section 8, `docs/testing.md` "Soaks and AI comparisons"). So the tests do
 not judge how well it plays. They guard the things it must never do, whatever it chooses:
 
-- **break the rule of the human.** It sees more than a player sees, or changes the game other than by a
-  command a player could send (`design.md` section 8, the two rules).
+- **reach past its seat.** It sees more than a player sees, or changes the game other than by a command a
+  player could send (`design.md` section 8, the two rules). After task 906 the interface itself prevents this,
+  and the tests only check that the interface still holds.
 - **waste or jam its turn.** It sends commands the game refuses, sends the same refused order every turn, leaves
   a unit without a task for ever, or keeps a plan whose target is gone.
 - **break the game around it.** It panics, does not end its turn, takes ever longer, or plays a battle that
@@ -44,7 +114,7 @@ not judge how well it plays. They guard the things it must never do, whatever it
 - **lose touch with the content.** A lever, spell, building or unit appears that the AI never reads or values.
 
 Its decisions are the other half: one module, one situation, the choice it makes. Those are examples, and the
-625 tests today are mostly that (class 12).
+625 tests today are mostly that (class 11).
 
 ## What the crate's tests can and cannot use
 
@@ -64,7 +134,7 @@ Its decisions are the other half: one module, one situation, the choice it makes
 - **What belongs elsewhere:**
   - whether the AI plays well: the soaks and `soak-versus`;
   - win rates of units: the duels;
-  - whether a command is legal: core;
+  - whether a command is legal, and whether `PlayerView` answers only what the player may know: core;
   - whether a battle follows its rules: `f4x-battle`;
   - the difficulty bonuses: core and the settings.
 
@@ -99,55 +169,20 @@ says.
 
 ## The failure classes (objectives)
 
-### 1. The AI changes the game other than by a command
+### 1. The AI reaches past its seat
 
-The AI holds `&mut Game`, so nothing stops it calling a method that changes the game without a command a human
-could send. It sends commands through `Ai::order` and `Ai::send` in `lib.rs`, but also through direct
-`game.apply` calls:
+After task 906 this is held by the types and the lint above, not by a test of play. What a test adds:
 
-- `economy.rs` (the tax rate);
-- `wizardry.rs` (the power split);
-- `diplo_b_talk.rs`, twice;
-- `task_writer.rs`.
+- **The turn is its commands.** The seat records what the AI sends. A clone of the game from before the turn,
+  with the same commands applied by the test, equals the game after the turn. This catches a write the types
+  let through (a cache, an interior mutability, a static).
+- **No back channel.** The source check (in the manner of `scripts/imaginary_tests.py`) finds no `static`
+  with interior mutability, thread-local or global that carries state between AIs, beyond `LAST_ORDER` (for a
+  panic report) and the levers read once.
+- **The lint is on.** A test reads `crates/f4x-ai/clippy.toml` and checks that it still lists `World`, `Game`
+  and `Game::apply`, so the guard cannot be dropped quietly.
 
-**Guard: the turn is its commands.** Every `apply` the AI makes is recorded (a test hook in `testutil`, on the
-one path each call goes through). Then a clone of the game from before the turn has the same commands applied
-by the test, in order and for the same player. The game after the turn must equal the clone, with the
-generator's draws and the AI's own state set aside. Every game of the matrix and every turn of the cut is
-checked this way.
-
-A source check (in the manner of `scripts/imaginary_tests.py`) lists the calls on `Game` and `World` that change
-them. Outside `testutil` and the tests, it allows only `apply`, `keep_for_turn` and `drop_kept`.
-
-### 2. The AI knows what its player cannot see
-
-Rule 2 of `design.md` section 8 says the AI sees what a human would see. 88 of its functions take a `&World`
-rather than a `PlayerView`, and it reads `units().units_at`, `economy().army_at`, `units().unit_owner`,
-`economy().city_production` and `economy().lair_at` on squares it has not necessarily seen. Many of these
-calls are on its own units or on rules, which is allowed. Which ones reach hidden things is not known today.
-
-**Guard: what it cannot see does not change what it does.** This is a metamorphic test. Take a game, and a
-copy that differs only in what the AI's player cannot see:
-
-- an enemy stack added, moved or taken away under the fog;
-- an unseen city's production, garrison or buildings changed;
-- an unseen lair's guards changed;
-- another wizard's mana, research or spells changed.
-
-The AI's first turn sends the same commands in both. Only the first turn is compared, because a command whose
-outcome depends on the hidden state (a battle) makes the rest differ rightly. Each change is checked to be
-unseen by the player's `PlayerView` before the comparison counts.
-
-**The allowed exceptions** are named in the test, each with its decision:
-
-- a player's whole strength from the core's tally (`PlayerView::strength`, the user, 4 December 2026);
-- an unseen lair's stored apparent strength (until task 851).
-
-**An audit** lists every `&World` read the AI makes outside `PlayerView`, each marked as its own units, the
-rules, the strength tally, or "to check". The audit is a table here, not a test, and each "to check" becomes
-one of the hidden changes above.
-
-### 3. The AI sends commands the game refuses
+### 2. The AI sends commands the game refuses
 
 A refused command is a wasted step at best. At worst it is a loop: the same order refused every turn, and a unit
 that never moves again. The AI keeps its refusals (`record_refusals`, `take_refusals`) with the line that sent
@@ -163,7 +198,7 @@ them, and the soaks count them, but no test bounds them.
 The list starts from what the soaks show today (the refused-order log). Each entry that comes from a mistake of
 the AI is a finding, not an entry.
 
-### 4. A turn panics, does not end, or grows without bound
+### 3. A turn panics, does not end, or grows without bound
 
 `play_turn`, `react`, `answer_proposals`, `settle` and `NeutralAi` are called by every host at every turn.
 
@@ -182,7 +217,7 @@ the AI is a finding, not an entry.
   order of the list. Every score a module ranks by is finite over the played games. This means a debug assertion
   at each ranking, one helper the modules share, and that helper sorts with `total_cmp`.
 
-### 5. The same inputs give another play
+### 4. The same inputs give another play
 
 The soaks, the replays, `soak-versus` and the saved plans all rely on this (`ai-design.md` section 1, rule 5).
 
@@ -203,7 +238,7 @@ The soaks, the replays, `soak-versus` and the saved plans all rely on this (`ai-
 - **No dice of its own.** The AI draws no random number of its own. The source check of class 1 flags any
   generator or clock it constructs.
 
-### 6. The battle AI orders what the battle refuses, or plays a battle that never ends
+### 5. The battle AI orders what the battle refuses, or plays a battle that never ends
 
 `next_command` is called for every command of every battle a computer side fights, including the auto-resolve of
 a human's battle.
@@ -220,9 +255,9 @@ world, `battle_problems`), built through core, with the AI on both sides:
   the side to move is the one asked.
 
 The battle AI's choices against expected numbers are no test (memory "no tests on unit ratings"). Its value
-functions keep their property tests (class 8).
+functions keep their property tests (class 7).
 
-### 7. Plans that never end, and units left without a task
+### 6. Plans that never end, and units left without a task
 
 The army ledger, the war plan, the sites, the naval plan and the campaign are kept from turn to turn. The way they
 fail:
@@ -244,7 +279,7 @@ plans mean:
 It has a negative test per rule (a plan broken on purpose) and runs after every turn of the played games. A unit
 that stays without a task beyond a bound read from the levers fails it.
 
-### 8. The code and the content disagree
+### 7. The code and the content disagree
 
 The AI reads the levers, and it values every spell, building and unit of the content.
 
@@ -265,7 +300,7 @@ The AI reads the levers, and it values every spell, building and unit of the con
 - **Numbers by alias.** Every `N /* alias */` in the tests names that unit or spell (the check of
   `f4x-battle` class 8, shared).
 
-### 9. Diplomacy answers
+### 8. Diplomacy answers
 
 `answer_proposals` and `settle` answer a human's proposal while the human waits. The AI's memory is shared
 through the game's `Diplomats` table.
@@ -281,7 +316,7 @@ through the game's `Diplomats` table.
 Diplomacy changes only by a player's decision (memory "core never changes diplomacy"). The core tests that side,
 and here only the AI's side of it is tested.
 
-### 10. Whole-game capabilities
+### 9. Whole-game capabilities
 
 A few things the AI must be able to do at all:
 
@@ -295,7 +330,7 @@ These are the five ignored tests of `behaviour.rs` today. They stay ignored (slo
 and are listed in `docs/testing.md`. Each asserts only that the capability happens within a bound read from the
 game, never how well.
 
-### 11. A change moves the AI's play without being seen
+### 10. A change moves the AI's play without being seen
 
 Nothing in the test suite pins what the AI does today. `f4x-master`'s drift pins play rounds without it, because
 master does not depend on this crate. A change to the core, the content or the AI moves the soaks, and the soaks
@@ -304,15 +339,16 @@ are seen only when someone runs them.
 **Guard:** pinned digests of a few played games of the matrix, in `tests/pins/ai_drift.txt`. They are the
 master's save, cut at its fields and hashed, plus the AIs' plan text, at chosen rounds, using
 `f4x_def::testdir::pin`. A failure names the games and the fields that moved. Refreshing is
-`F4X_REFRESH_PINS=1 cargo test -p f4x-ai --test it c11_`, and `scripts/refresh_records.sh` refreshes them with the
+`F4X_REFRESH_PINS=1 cargo test -p f4x-ai --test it c10_`, and `scripts/refresh_records.sh` refreshes them with the
 others. They are no rule: they say what the AI does today, so that a move is seen and reviewed.
 
-### 12. Decisions
+### 11. Decisions
 
 One module, one situation, one choice: a city with an enemy stack near calls in its troops; a curse is not cast
 on a neighbour at peace; a ship parks in the strait as a bridge. These are the 625 tests of today, mostly inline
-on `testworld`. They stay as the examples of the crate, reviewed against the rules below. Those that classes 3, 5,
-7 or 8 replace for every game or every spell are removed with a successor named in a table, as for the battle.
+on `testworld`. They stay as the examples of the crate, reviewed against the rules below, and are moved onto a
+`Seat` as task 906 changes the functions they call. Those that classes 2, 4,
+6 or 7 replace for every game or every spell are removed with a successor named in a table, as for the battle.
 
 ## What a test here may not do
 
@@ -330,31 +366,32 @@ The integration tests are `crates/f4x-ai/tests/it/`, one test program:
 | Module | Class | Holds |
 |---|---|---|
 | `support.rs` | | the play matrix and its cut, the shared played games, the recorded commands |
-| `c1_commands.rs` | 1 | the turn is its commands; the source check of what the AI calls |
-| `c2_information.rs` | 2 | the hidden changes and the same first turn; the allowed exceptions |
-| `c3_refusal.rs` | 3 | refusals over the played games against the list of those the AI may meet |
-| `c4_robust.rs` | 4 | no panic, the turn ends, the count of commands, the defeated, finite scores |
-| `c5_persist.rs` | 5 | determinism, plans through a save at every round, older saves, the environment |
-| `c6_battle.rs` | 6 | the battle AI over `f4x-battle`'s matrix, with its checker |
-| `c7_plans.rs` | 7 | `plan_problems` and its negative tests; units adrift |
-| `c8_coupling.rs` | 8 | levers read, kinds of every spell, building and unit, value properties |
-| `c9_diplomacy.rs` | 9 | answers to proposals |
-| `c10_capability.rs` | 10 | the whole-game capabilities (ignored) |
-| `c11_drift.rs` | 11 | the pinned digests |
+| `c1_seat.rs` | 1 | the turn is its commands; no back channel; the lint is on |
+| `c2_refusal.rs` | 2 | refusals over the played games against the list of those the AI may meet |
+| `c3_robust.rs` | 3 | no panic, the turn ends, the count of commands, the defeated, finite scores |
+| `c4_persist.rs` | 4 | determinism, plans through a save at every round, older saves, the environment |
+| `c5_battle.rs` | 5 | the battle AI over `f4x-battle`'s matrix, with its checker |
+| `c6_plans.rs` | 6 | `plan_problems` and its negative tests; units adrift |
+| `c7_coupling.rs` | 7 | levers read, kinds of every spell, building and unit, value properties |
+| `c8_diplomacy.rs` | 8 | answers to proposals |
+| `c9_capability.rs` | 9 | the whole-game capabilities (ignored) |
+| `c10_drift.rs` | 10 | the pinned digests |
 
-In `src`, the decision tests of class 12 stay inline, on `testworld`. The command recorder, `plan_problems`, the
+In `src`, the decision tests of class 11 stay inline, on `testworld`. The command recorder, `plan_problems`, the
 play matrix's games and `testworld` itself move to `src/testutil.rs` behind a `testutil` feature, so that
 `f4x-tools` (the soak) can run the same checkers.
 
 ## Order of work
 
-1. `testutil`: the shared played games, the command recorder, `plan_problems` with its negative tests.
-2. Classes 1, 4 and 5 over the played games: the contracts everything else relies on.
-3. Class 3, starting the list of refusals from a soak's refused-order log. Each mistake found is a finding.
-4. Class 2: the audit of the `&World` reads first, then the hidden changes. Each leak found is a finding.
-5. Classes 6 and 7; then 8 and 9.
-6. Class 11 (pins). Class 10 moved from `behaviour.rs`.
-7. Class 12: the existing tests reviewed against the rules above. Those replaced are removed, with a table of
+1. `testutil`: the shared played games. Class 10 (the pins) on them, so that the boundary work can show which of
+   its steps move nothing.
+2. Task 906, the boundary, step by step as above. Rerouting steps keep the pins; narrowing steps refresh them
+   and are measured by `soak-versus`. The lint goes on when the last `&World` is gone.
+3. Class 1 on the seat; then classes 3 and 4 (robustness, determinism and saves) over the played games.
+4. Class 2, starting the list of refusals from a soak's refused-order log. Each mistake found is a finding.
+5. Classes 5 and 6 (`plan_problems` with its negative tests); then 7 and 8.
+6. Class 9, moved from `behaviour.rs`.
+7. Class 11: the existing tests reviewed against the rules above. Those replaced are removed, with a table of
    successors.
 8. A mutation pass (`scripts/test_deep.sh --mutants`), with its findings below:
    - on the guards: `lib.rs` (`order`, `send`, `retry_blocked`), `plan_clock.rs`, `roles.rs`, `dispatch.rs`
@@ -374,13 +411,16 @@ None yet.
 ## Open questions
 
 - **The tests there are.** The battle crate's tests were removed first and rebuilt. Here the 625 tests are
-  mostly decision examples on `testworld`, which class 12 keeps. The suggestion is to keep them and add the
+  mostly decision examples on `testworld`, which class 11 keeps. The suggestion is to keep them and add the
   classes beside them, removing only those a class replaces, rather than removing them all first.
-- **A leak that class 2 finds.** Each is either fixed (the AI reads it from `PlayerView`) or made an allowed
-  exception by the user's decision. Until then, the test names it as known.
-- **The pins of class 11.** They move with every change to the AI's play, which is most changes to this crate.
+- **The two allowed exceptions** to rule 2 (a player's whole strength from the tally, an unseen lair's apparent
+  strength until task 851) become `PlayerView` queries like any other, named as exceptions in `PlayerView`
+  rather than in the AI.
+- **The pins during task 906.** Many steps narrow what the AI knows, and each refreshes the pins. The suggestion
+  is that each such step is its own commit, with its `soak-versus` line in its message.
+- **The pins of class 10.** They move with every change to the AI's play, which is most changes to this crate.
   The suggestion is a few games, few checkpoints, and one refresh command, so that a move costs a reviewed
   refresh and nothing more.
 - **Refusals.** Should the list of refusals the AI may meet be a list of reasons (any number allowed), or reasons
-  with a bound on how many per game? The suggestion is reasons only, plus the rule that the same command is not
+  with a bound on how many per game (class 2)? The suggestion is reasons only, plus the rule that the same command is not
   refused two turns running.
