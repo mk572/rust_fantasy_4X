@@ -25,6 +25,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 |---|---|---|---|
 | 865 | Low | Tools | Music: does song 111 (lose by magic) repeat its looped part, and does the game loop the song? |
 | 866 | Medium | Tests | The test suite of `f4x-battle`, rebuilt from `docs/f4x-battle-test-design.md` |
+| 867 | Medium | Client | Save during a battle: the player can save from the battle screen, and a game saved in a battle goes on exactly from there |
 
 
 ## Descriptions
@@ -45,3 +46,16 @@ the warning.
 `docs/f4x-battle-test-design.md` describes, in its order of work: the test helpers (stub world, the two
 drivers, the checker `battle_problems` with its negative tests), then the classes 1 to 13, the old tests
 mapped to their successors and removed, and a mutation pass. The findings go into the design document.
+
+**867. Save during a battle.** Asked for by the user, 4 December 2026. A save made during a battle must bring
+the battle back as it stood: where each unit is, its health, the shots and mana it has spent, the wizards' skill
+and mana spent, whether they cast this turn, the enchantments and fields in force, the walls, the vortices, the
+dice. The engine already writes all of it (`Snapshot.battle`, `f4x-core/src/battle/save.rs`: the whole `Battle`
+and the units, items and lair it refers to, checked against the world on load), and the client reopens the
+battle screen after loading such a save (`view.rs`, `load`). What is missing:
+- the player cannot save during a battle: quick save is read in `overworld_input` only, and the battle screen
+  has no save of its own (found by reading the code, 4 December 2026; check the menu too);
+- no test saves a game in a battle and plays on: in `f4x-master` (`tests/it/persist.rs`), a battle saved at
+  several points (after moves, attacks, a cast, a field spell, an end of turn), loaded, and both games played on
+  with the same commands give the same events and the same game. The battle alone (without the world) is class 6
+  of task 866.

@@ -38,7 +38,10 @@ times, such a battle still ends and still looks right. So the tests guard four t
 - **A stub world for spells.** `apply_spell` and `check_aim` ask the world through `AimWorld` and `CastWorld`. The
   tests use one stub in `testutil` (`StubWorld`) whose answers are fields a test sets (a unit's source kind, a
   summoning circle, a global the caster keeps, the illusion rule, a confirmation). It holds no rule of its own: it
-  answers questions, the battle decides. What the real world answers is core's test.
+  answers questions, the battle decides. What the real world answers is core's test. Whatever a spell does
+  overland (Animate Dead, Raise Dead, Chaos Channels, Call Chaos, the overland part of Dispel) is tested in core
+  or in the integration tests, never here; here only what the battle decides about them (decided 4 December
+  2026).
 - **No AI.** The players of the tests are two drivers in `testutil`: `random_play(battle, seed)`, which picks a
   command from `legal_commands` (and, with a wizard, a spell from the stub's list of legal casts) with its own
   seeded generator, and `scripted(battle, commands)`. The battle AI (`f4x-ai`) is not a dependency.
@@ -97,9 +100,10 @@ core and the duel harness call the same one), written from the rules and not fro
 
 - units are numbered by their place; every unit's side is `Attacker` or `Defender` and its `turned_from` /
   `bound_from` names the other side;
-- an active unit stands on a square of the field that its movement allows (not a blocked square for a walker, not
-  off a ship deck at sea, not inside a standing wall section); no two active units share a square; a merged,
-  fled, dead or recalled unit holds no square that blocks another;
+- an active unit stands on a square that the battle says it may enter, asked from the battle and its map, which
+  read the settings and the content; the checker knows nothing of what makes a square closed (today the towers
+  of a city wall; that is to change), so it holds whatever the rule becomes; no two active units share a
+  square; a merged, fled, dead or recalled unit holds no square that blocks another;
 - figures between 0 and the definition's (with the lasting spells that change it); front damage below a figure's
   hit points; a dead unit has no figures and an active unit has at least one; hit points, moves, ammunition and
   mana are not negative and not above their maximum (haste counted);
@@ -227,8 +231,8 @@ deployment and the paths.
 Guard:
 - **Field properties**, for every overland terrain and city variant over the seeds: the deployment squares of
   each side are free, open and as many as the side limit; every deployment square of a side can reach the
-  other side's for a walker on open city ground (no side walled in); walls stand only on wall sites and round
-  the city area, the gate is a gap; ships and island decks hold their side; the new rows and columns mirror the
+  other side's for a walker (no side shut in), with what may be entered asked from the map and never from the
+  shape of the walls or towers; ships and island decks hold their side; the new rows and columns mirror the
   nearest original cell, as `docs/combat.md` section 3 says.
 - **Same draws as the original**: the original part of a field is pinned per terrain and seed (class 12). The
   pins come from the generator today; if a field of the original is ever extracted, it replaces them.
@@ -342,15 +346,13 @@ Seen while writing this design, each confirmed by a test that failed and fixed w
 | 2 | `Battle::new` began the first turn and dropped its events (`let _ =`): a wounded regenerating attacker healed at the start with nothing told; and it began the turn before the game had set up the wizards, settings and fields | 3 | `battle::the_start_of_the_first_turn_tells_what_it_did` | fixed: `Battle::new` only builds; `Battle::start` begins the first turn and returns its events; core calls it once the battle is set up and tells them after `BattleStarted` |
 | 3 | Found with 2: a battle won as it begins (a side with no one to fight, such as a lone ship on land) was never written back after `BeginBattle`, so it stayed open and blocked every later fight | 11 | `f4x-core` `c9_battle::a_side_with_no_one_to_fight_loses_as_the_battle_begins_and_nothing_is_left_open` | fixed: `start_battle` writes back a battle that is over at the start |
 
-Still for class 6's round trip: the settings of a battle are `#[serde(default)]`; whether a battle saved *with* a
-non-default value keeps it.
+Class 6's round trip also saves a battle with every setting changed: `#[serde(default)]` only fills in a value
+missing from the file, so the values are kept today, and the test keeps it so.
 
 ## Open questions
 
-- Which invariants of class 2 the rules really demand (a unit inside a standing wall section, a merged unit's
-  square): the list is a start, to be checked against `docs/combat.md` as the checker is written.
-- How much of the stub world is enough: a spell whose effect is the world's (Animate Dead, Chaos Channels, Call
-  Chaos, Dispel's overland part) gives no events in `apply_spell`; its battle side is tested here and the rest in
-  core.
+- Which invariants of class 2 the rules really demand: the list is a start, to be checked against
+  `docs/combat.md` as the checker is written; a rule the docs do not state is asked, not made up. Decided: a
+  square is open or closed as the battle answers (class 2); a merged unit's square blocks nobody.
 - Whether `power` and `strength` should move out of the crate (they are the AI's measure, not a rule of the
   fight); until then they are covered only by class 5 (no panic) and class 6 (no float in a decision).
