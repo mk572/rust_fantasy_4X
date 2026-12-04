@@ -430,10 +430,12 @@ a spell is rated by a worth in spearmen over its mana over its life (`spellhelpe
 `upkeep_turns` of `rules.ron`), as a summon is by its creatures. A spell on an own city is worth
 what it changes in the city's figures (`PlayerView::city_economy_with_spell`, core's preview of
 task 875: every resource alike over the horizon, the people it grows at what a citizen of the city
-makes, a resource being one `gold_per_rating`th of a spearman), at the city it does most for; one
-that trains the recruits (Altar of Battle: the starting experience, previewed as the figures are)
-is worth the rating it adds to the strongest fighter the city can build, for as many as
-`military_share` of its production makes over the horizon, so it goes to the main military city;
+makes, by the output measure of task 884: X a turn is worth X × `upkeep_turns` ×
+`output_time_value` ÷ `resources_per_rating` spearmen, `docs/overland-spell-ai.md`), at the city it
+does most for; one that trains the recruits (Altar of Battle: the starting experience, previewed as
+the figures are) is worth the army `military_share` of its production buys by that measure, grown
+by the share the spell adds to the rating of the strongest fighter the city can build (task 883),
+so it goes to the main military city;
 one that defends the city in battle (`spell::city::defends_in_battle`) adds `defence_share` of the
 garrison, `calm_defence` of that with no enemy near. A global enchantment is worth what it changes
 in the wizard's cities, the share of the units it strengthens (`spell_value.army_spells`, read from

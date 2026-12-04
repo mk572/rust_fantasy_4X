@@ -1,9 +1,7 @@
 //! What a city is worth, in spearmen (task 873): what it makes over the horizon
-//! (`upkeep_turns`), every resource alike and `gold_per_rating` of them a spearman, at
-//! `output_weight` (a unit that fights today is worth more than one ready in ten turns). An own
-//! city is read from its economy; the cities of a player as the diplomacy weighs them from what
-//! they all make, the all-seeing aggregate the core tallies once a round
-//! (`f4x_core::world::tally`).
+//! (`upkeep_turns`), every resource alike, by the output measure of the spells
+//! (`docs/overland-spell-ai.md`, "The measure", task 884): `resources_per_rating` resources a
+//! spearman, at `output_time_value`. An own city is read from its economy.
 
 use crate::lever::Levered;
 use f4x_core::city::economy::CityEconomy;
@@ -20,11 +18,12 @@ pub(crate) fn made(e: &CityEconomy) -> f32 {
         + e.mana.as_f32()
 }
 
-/// Spearmen for each resource made over the horizon: the turns, one `gold_per_rating`th of a
-/// spearman each, at `output_weight`.
-fn per_output(rules: &Rules) -> f32 {
-    rules.config.upkeep_turns as f32 * rules.levers().shared.output_weight
-        / rules.config.trade.gold_per_rating.max(1) as f32
+/// Spearmen for each resource made a turn over the horizon (the output measure): the turns, one
+/// `resources_per_rating`th of a spearman each, at `output_time_value`.
+pub(crate) fn per_output(rules: &Rules) -> f32 {
+    let levers = &rules.levers().spell_value;
+    rules.config.upkeep_turns as f32 * levers.output_time_value
+        / levers.resources_per_rating.max(f32::MIN_POSITIVE)
 }
 
 /// What a city is worth over the horizon, in spearmen: what it makes each turn, and the people it

@@ -18,9 +18,6 @@
         river_worth: 0.5,
         // Mana the wizard keeps back from a craft, before it starts a global enchantment and before it sends an item to a hero away from the fortress.
         mana_reserve: 200,
-        // What a city makes over the horizon (`upkeep_turns`) counts at this share in its worth: a
-        // unit that fights today is worth more than one ready in ten turns (task 873).
-        output_weight: 0.2,
     ),
     // When the armies, parties and monsters attack.
     attack: (
@@ -386,9 +383,16 @@
     ),
     // What the spells that change a city or the whole army are worth (task 876). A spell's value
     // is in spearmen, scored against its mana over its life as a summon's is; what it changes in a
-    // city's figures counts over `upkeep_turns` (rules.ron), a resource a turn being worth one
-    // `gold_per_rating`th of a spearman.
+    // city's figures counts over `upkeep_turns` (rules.ron) by the output measure below
+    // (`docs/overland-spell-ai.md`, the measure).
     spell_value: (
+        // Resources a spearman of rating costs over its service: the median over the rated normal
+        // units of (cost + 50 turns of upkeep) / rating, 4 December 2026. Written here, not read
+        // from the units, so that a change of units does not move every spell's value (above 0).
+        resources_per_rating: 50.0,
+        // What output counts at against a unit that fights now: the army it builds comes later
+        // than a summon that fights the turn it is cast (at most 1).
+        output_time_value: 0.5,
         // A loss to an enemy at war counts this much of a gain of our own.
         harm_weight: 0.5,
         // A spell that defends a city in its battles (a wall, Heavenly Light) is worth this share

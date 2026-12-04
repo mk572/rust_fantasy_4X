@@ -14,8 +14,8 @@ each spell at in a saved game.
     2026. Written, not read from the unit table, so that a change of units does not move it; adjust by hand.
   - `output_time_value: 0.5`: an army that output builds comes later than a summon that fights the turn it
     is cast.
-  - `output_weight` goes (only the spells used it). The diplomacy's military (`war_turns`, `gold_per_rating`)
-    is a different question and stays.
+  - `output_weight` is gone (only the spells used it; task 884). The diplomacy's military (`war_turns`,
+    `gold_per_rating`) is a different question and stays.
 - **Defending a city** (walls, Spell Ward, Flying Fortress, Heavenly Light, Consecration, Cloud of Shadow):
   the spell's own share × (the city's worth + its garrison's worth), × `calm_defence` while no enemy is
   near. The shares are a table in `spell_value`, every one 0.25 until measured; a test keeps a row for every
@@ -51,9 +51,11 @@ Zombie Mastery.
 2. A spell that changes every wizard's units counts the rivals' too: a gain to a wizard at war against the
    spell at `harm_weight`, a loss to it in its favour (Chaos Surge, Eternal Night, Wind Mastery).
 3. Doom Mastery is valued as Altar of Battle: the fighters the cities train over the horizon, each worth
-   the mean gain of a mutation (Chaos Channels through `unit_power_with_spell`). Altar of Battle is worth
-   100 to 900 spearmen in the games of 4 December 2026, more than a Sky Drake: `trained_worth` is checked and
-   fixed first, as a task of its own.
+   the mean gain of a mutation (Chaos Channels through `unit_power_with_spell`). Altar of Battle came to
+   100 to 900 spearmen in the games of 4 December 2026, more than a Sky Drake (354): it counted as many
+   fighters as the production paid the purchase of, upkeep left out. Since task 883 it is the army the
+   military share of production buys by the output measure, grown by the rating the spell adds: 3 to 70
+   (median 20) in four games of 150 turns.
 4. Zombie Mastery: nothing while the wizard is at war with no one; at war, `zombies_at_war` (a lever,
    zombies a turn, a placeholder) × a zombie's worth × `upkeep_turns` × `output_time_value`. No battle
    record is read.

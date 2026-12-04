@@ -717,6 +717,8 @@ original task numbers. Newest work is merged in ascending order by number.
 | 879 | AI | (done) Every overland spell and how the AI values it, in a table like the battle spells' (`docs/battle-spell-ai.md`); the spells no preview shows get a value of their own |
 | 880 | AI / Rules | (done) A player's strength on two axes, tallied by the core: military (the army and ten turns of its cities' output) and turns to Mastery; the diplomacy reads them |
 | 881 | Client | (done) The Astrologer comes back as a subscreen of History: every wizard's military and turns to Mastery *Needs:* 880 |
+| 883 | AI | Altar of Battle is worth 100 to 900 spearmen, more than a Sky Drake: check and fix `trained_worth` (done) |
+| 884 | AI | The output measure of the spells: `resources_per_rating` and `output_time_value` in place of `output_weight` (done) |
 
 ## Descriptions
 
@@ -869,3 +871,7 @@ every wizard's military, with its army and its cities' share, and its turns to M
 scores (`wizard/astrology.rs`: power, army by upkeep, research by place in the realm) are not shown there; record
 that in `docs/divergences.md`. Update `docs/screen_list.md` (the F5 row) and `docs/diplomacy.md` (which says the
 Diplomat replaces the Astrologer). Every text a key in `crates/f4x-lang/content/text/en/`. *Needs:* 880.
+
+**883. Altar of Battle's worth (done).** Found with `f4x-tools spell-values` on 4 December 2026: Altar of Battle is worth 100 to 900 spearmen at turns 50 to 150, more than a Sky Drake (354). Check how `spellhelper::trained_worth` counts the fighters a city trains over the horizon and what each gains, and fix it; a test that its worth stays below that of the strongest summon of the same mana would only be a guess, so test the count of fighters against the city's production. Doom Mastery (890) is valued the same way. Done on 4 December 2026: it counted as many fighters as `military_share` of 50 turns of production paid the purchase of, upkeep left out (71 gnoll spearmen in one city), each gaining the rating table's elite over its green (about 10 spearmen). It is now the army that share of production buys by the output measure (884), times the share the spell adds to the strongest fighter's rating (elite ÷ green − 1): 3 to 70, median 20, in four games of 150 turns. Test: the worth stays within that army grown by the most gain of a unit the city builds.
+
+**884. The output measure of the spells (done).** Decided with the user, 4 December 2026 (`docs/overland-spell-ai.md`, "The measure"). X resources a turn are worth X × `upkeep_turns` × `output_time_value` ÷ `resources_per_rating` spearmen: two levers in `ai_strategy.ron` `spell_value`, `resources_per_rating: 50` (written, the median over the rated normal units of cost and 50 turns of upkeep per rating, not read from the unit table) and `output_time_value: 0.5`. `city_value::per_output` reads them; `output_weight` goes. The diplomacy (`war_turns`, `gold_per_rating`) is not touched. Done on 4 December 2026: a resource a turn is now worth 0.5 spearmen, half of what it was, so the city spells weigh half.

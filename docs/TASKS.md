@@ -31,8 +31,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 884 to 896 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
-| 883 | Medium | AI | Altar of Battle is worth 100 to 900 spearmen, more than a Sky Drake: check and fix `trained_worth` |
-| 884 | Medium | AI | The output measure of the spells: `resources_per_rating` and `output_time_value` in place of `output_weight` |
 | 885 | Medium | AI | The defending city spells (and Nature's Eye) worth a share of the city and its garrison, a share per spell *Needs:* 884 |
 | 886 | Medium | Core | A preview of the losses a strike is expected to cause (units, wounds, buildings, citizens, land) |
 | 887 | Medium | AI | The strikes valued by their expected losses, the caster's own counted against them *Needs:* 884, 886 |
@@ -113,10 +111,6 @@ each point of research, so that a spell the wizard can use well comes first. *Ne
 **882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
 and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of
 the reference AI) and retune them so that wars, peace and coalitions happen at sane rates. *Needs:* 880.
-
-**883. Altar of Battle's worth.** Found with `f4x-tools spell-values` on 4 December 2026: Altar of Battle is worth 100 to 900 spearmen at turns 50 to 150, more than a Sky Drake (354). Check how `spellhelper::trained_worth` counts the fighters a city trains over the horizon and what each gains, and fix it; a test that its worth stays below that of the strongest summon of the same mana would only be a guess, so test the count of fighters against the city's production. Doom Mastery (890) is valued the same way.
-
-**884. The output measure of the spells.** Decided with the user, 4 December 2026 (`docs/overland-spell-ai.md`, "The measure"). X resources a turn are worth X × `upkeep_turns` × `output_time_value` ÷ `resources_per_rating` spearmen: two levers in `ai_strategy.ron` `spell_value`, `resources_per_rating: 50` (written, the median over the rated normal units of cost and 50 turns of upkeep per rating, not read from the unit table) and `output_time_value: 0.5`. `city_value::per_output` reads them; `output_weight` goes. The diplomacy (`war_turns`, `gold_per_rating`) is not touched.
 
 **885. The defending city spells.** `docs/overland-spell-ai.md`, "The measure". A defending spell is worth its own share × (the city's worth + its garrison's worth), × `calm_defence` with no enemy near: a table of shares in `spell_value`, 0.25 each until measured, with a test that every spell `spell::city::defends_in_battle` names has a row. Nature's Eye is one of them, counted only at war and with an enemy near. *Needs:* 884.
 

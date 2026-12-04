@@ -19,7 +19,6 @@ levers!(
         rival_range: u32,
         river_worth: f32,
         mana_reserve: i32,
-        output_weight: f32,
     }
 );
 
@@ -554,6 +553,8 @@ levers!(
         defence_share: f32,
         calm_defence: f32,
         military_share: f32,
+        resources_per_rating: f32,
+        output_time_value: f32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.
@@ -791,7 +792,7 @@ pub struct StrategyAiRules {
 
 /// The levers that are a share, so at most 1.
 const AT_MOST_ONE: &[&str] = &[
-    "output_weight",
+    "output_time_value",
     "calm_defence",
     "military_share",
     "shared_share",
@@ -821,6 +822,7 @@ const SIGNED: &[&str] = &[
 
 /// The levers that must be more than 0: the AI divides by them, steps by them, or needs a range.
 const ABOVE_ZERO: &[&str] = &[
+    "resources_per_rating",
     "immune_discount",
     "mana_per_soldier",
     "most_paying_turns",

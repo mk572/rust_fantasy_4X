@@ -5,7 +5,7 @@
 //! wizard's books favour its realm. The AI never names a spell itself. The weights are numbers
 //! in one place, so a run can tune them (`AIS_RATE_*`) and a later fit can learn them.
 
-use crate::city_value::{city_worth, made};
+use crate::city_value::{city_worth, made, per_output};
 use crate::lever::Levered;
 use crate::military::average_strength;
 use crate::view::{fighting_strength, is_fighter};
@@ -142,10 +142,11 @@ fn defence_worth(view: &PlayerView, at: Position) -> f32 {
 }
 
 /// What a spell that trains the units a city builds (Altar of Battle: they start with more
-/// experience) is worth there, in spearmen, as a lasting spell on each of them would be: the
-/// strongest fighter the city can build (as a forge city does, `forge.rs`), as many of them as
-/// `military_share` of its production makes over the horizon, each worth its rating at the level
-/// it would start at over the level it starts at now. Nothing for a spell that trains no one.
+/// experience) is worth there, in spearmen (task 883): the army that `military_share` of the
+/// city's production buys over the horizon, by the output measure (`per_output`: its upkeep is in
+/// `resources_per_rating`), grown by what the spell adds to each of them: the rating of the
+/// strongest fighter the city can build (as a forge city does, `forge.rs`) at the level it would
+/// start at, over its rating at the level it starts at now. Nothing for a spell that trains no one.
 fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
     let (Some(now), Some(then), Some(economy)) = (
         view.city_starting_xp(city, None),
@@ -181,12 +182,13 @@ fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
             .combat_rating(unit, rules.xp_level(unit, xp))
             .unwrap_or(0.0)
     };
-    let gain = rating(then) - rating(now);
-    let price = unit.cost.max(1) as f32 * economy.unit_cost_percent.max(1) as f32 / 100.0;
-    let made = economy.production.as_f32()
-        * rules.config.upkeep_turns as f32
-        * view.levers().spell_value.military_share;
-    made / price * gain
+    let before = rating(now);
+    if before <= 0.0 {
+        return 0.0;
+    }
+    let army =
+        economy.production.as_f32() * view.levers().spell_value.military_share * per_output(rules);
+    army * (rating(then) / before - 1.0)
 }
 
 /// The city a lasting spell on one of the wizard's cities does most for, with what it is worth
@@ -778,6 +780,47 @@ mod tests {
             trained_worth(&view, big, SpellId::new(145 /* prosperity */)),
             0.0
         );
+        Ok(())
+    }
+
+    /// The fighters a spell trains are worth no more than the army the city's military share of
+    /// production buys by the output measure, grown by the most a unit the city can build gains
+    /// from its first level to the level the spell starts it at: not as many fighters as the production pays the
+    /// purchase of, upkeep left out (task 883: Altar of Battle came to more than a Sky Drake).
+    #[test]
+    fn the_fighters_a_spell_trains_are_bounded_by_what_the_production_buys() -> TestResult {
+        let w = game(INLAND_CITY, 8 /* high_men */);
+        let view = PlayerView::new(&w, P0);
+        let city = view
+            .city_at(at(INLAND_CITY.0, INLAND_CITY.1))
+            .ok_or("the first city")?;
+        let rules = &view.content().rules;
+        let altar = SpellId::new(146 /* altar_of_battle */);
+        let xp = view
+            .city_starting_xp(city, Some(altar))
+            .ok_or("starting xp")?;
+        let most_gain = rules
+            .units
+            .iter()
+            .filter(|&(id, _)| {
+                view.can_build(city, f4x_core::city::production::ProductionItem::Unit(id))
+                    .is_ok()
+            })
+            .filter_map(|(_, d)| {
+                let first = rules.combat_rating(d, 0)?;
+                let last = rules.combat_rating(d, rules.xp_level(d, xp))?;
+                (first > 0.0).then_some(last / first - 1.0)
+            })
+            .fold(0.0, f32::max);
+        let production = view
+            .city_economy(city)
+            .ok_or("economy")?
+            .production
+            .as_f32();
+        let bound =
+            production * view.levers().spell_value.military_share * per_output(rules) * most_gain;
+        let worth = trained_worth(&view, city, altar);
+        assert!(worth > 0.0 && worth <= bound, "{worth} {bound}");
         Ok(())
     }
 }
