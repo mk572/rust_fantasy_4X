@@ -7,7 +7,6 @@
     "refuse_battle.battle_error_no_moves_left": "That unit has no moves left.",
     "refuse_battle.battle_error_unreachable": "That unit cannot reach that square.",
     "refuse_battle.battle_error_not_adjacent": "That target is not next to the unit.",
-    "refuse_battle.battle_error_out_of_range": "That target is out of range.",
     "refuse_battle.battle_error_already_attacked": "That unit has attacked this turn already.",
     "refuse_battle.battle_error_no_ranged_attack": "That unit has no ranged attack.",
     "refuse_battle.battle_error_out_of_ammo": "That unit is out of ammunition.",

@@ -7,7 +7,6 @@
     "refuse_battle.battle_error_no_moves_left": "Diese Einheit hat keine Bewegung mehr.",
     "refuse_battle.battle_error_unreachable": "Diese Einheit kann dieses Feld nicht erreichen.",
     "refuse_battle.battle_error_not_adjacent": "Dieses Ziel liegt nicht neben der Einheit.",
-    "refuse_battle.battle_error_out_of_range": "Dieses Ziel ist außer Reichweite.",
     "refuse_battle.battle_error_already_attacked": "Diese Einheit hat diese Runde bereits angegriffen.",
     "refuse_battle.battle_error_no_ranged_attack": "Diese Einheit hat keinen Fernangriff.",
     "refuse_battle.battle_error_out_of_ammo": "Dieser Einheit ist die Munition ausgegangen.",

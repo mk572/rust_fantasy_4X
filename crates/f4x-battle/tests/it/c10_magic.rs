@@ -167,8 +167,8 @@ fn effect_problems(
         SpellType::Turn { .. } => {
             let t = target.expect("a unit");
             if enchanted(t) {
-                // A unit taken for the battle goes back to its owner when the battle ends (the
-                // end of a side's last unit: an open question of the design).
+                // Taking a side's last unit ends the battle, and the taken unit is destroyed
+                // with its owner's side restored (ReMoM `End_Of_Combat`).
                 let returned =
                     after.winner.is_some() && after.units[t].side == before.units[t].side;
                 if after.units[t].side != side && !returned {

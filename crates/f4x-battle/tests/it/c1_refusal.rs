@@ -26,7 +26,6 @@ fn variant(e: BattleError) -> String {
         BattleError::NoMovesLeft => "NoMovesLeft",
         BattleError::Unreachable => "Unreachable",
         BattleError::NotAdjacent => "NotAdjacent",
-        BattleError::OutOfRange => "OutOfRange",
         BattleError::AlreadyAttacked => "AlreadyAttacked",
         BattleError::NoRangedAttack => "NoRangedAttack",
         BattleError::OutOfAmmo => "OutOfAmmo",
@@ -64,14 +63,13 @@ fn variant(e: BattleError) -> String {
 }
 
 /// Every variant the match above names.
-const EVERY_VARIANT: [&str; 32] = [
+const EVERY_VARIANT: [&str; 31] = [
     "Over",
     "NoSuchUnit",
     "NotYours",
     "NoMovesLeft",
     "Unreachable",
     "NotAdjacent",
-    "OutOfRange",
     "AlreadyAttacked",
     "NoRangedAttack",
     "OutOfAmmo",
@@ -100,11 +98,7 @@ const EVERY_VARIANT: [&str; 32] = [
 ];
 
 /// The variants nothing in this crate gives, and who does.
-const NOT_GIVEN_HERE: [(&str, &str); 3] = [
-    (
-        "OutOfRange",
-        "nobody: no command has a range (a shot reaches the whole field)",
-    ),
+const NOT_GIVEN_HERE: [(&str, &str); 2] = [
     (
         "Spell(NotForBattle)",
         "the game, which knows the wizard's spells (`f4x-core` `check_spell`)",
@@ -812,7 +806,6 @@ fn every_refusal_has_its_sentence_in_the_shipped_text() {
             E::NoMovesLeft,
             E::Unreachable,
             E::NotAdjacent,
-            E::OutOfRange,
             E::AlreadyAttacked,
             E::NoRangedAttack,
             E::OutOfAmmo,

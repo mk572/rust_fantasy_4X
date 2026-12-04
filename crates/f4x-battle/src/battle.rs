@@ -103,7 +103,6 @@ pub enum BattleError {
     NoMovesLeft,
     Unreachable,
     NotAdjacent,
-    OutOfRange,
     AlreadyAttacked,
     NoRangedAttack,
     OutOfAmmo,
@@ -136,7 +135,6 @@ impl BattleError {
             Self::NoMovesLeft => "refuse_battle.battle_error_no_moves_left",
             Self::Unreachable => "refuse_battle.battle_error_unreachable",
             Self::NotAdjacent => "refuse_battle.battle_error_not_adjacent",
-            Self::OutOfRange => "refuse_battle.battle_error_out_of_range",
             Self::AlreadyAttacked => "refuse_battle.battle_error_already_attacked",
             Self::NoRangedAttack => "refuse_battle.battle_error_no_ranged_attack",
             Self::OutOfAmmo => "refuse_battle.battle_error_out_of_ammo",
@@ -741,12 +739,9 @@ impl Battle {
         }
         if winner.is_some() {
             for u in &mut self.units {
-                // A creature still under Creature Binding is destroyed (Possession only lasts).
-                if u.is_active()
-                    && u.bound_from.is_some()
-                    && u.effects(&self.content.rules)
-                        .contains(f4x_def::rules::unit_effect::UnitEffect::CreatureBinding)
-                {
+                // A unit still taken by Possession or Creature Binding is destroyed when its taker
+                // wins, and goes back to its owner when its taker loses (ReMoM `End_Of_Combat`).
+                if u.is_active() && u.bound_from.is_some() && winner == Some(u.side) {
                     u.kill();
                     u.status = Status::Dead;
                     u.damage_kinds[2] = u.damage_kinds[2].max(1);

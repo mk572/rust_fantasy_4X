@@ -414,6 +414,8 @@ Found while building the suite (5 December 2026):
 | 5 | The towers of a Flying Fortress could be entered: `shut_by_walls` asked about the fortress before the towers | 2, 9 | `c9_field::the_towers_of_a_wall_are_shut_to_every_unit_at_a_flying_fortress_too` | fixed: the towers are shut first, at every city |
 | 6 | `GameRng::fill_bytes` counted one draw however many values it used: a generator that had filled more than 8 bytes resumed elsewhere (nothing fills bytes today) | 6 | `c6_persist::bytes_drawn_from_the_generator_count_as_the_values_they_used` | fixed: the bytes are made of the generator's own counted values (the same bytes as before) |
 | 7 | `Combatant::strength_against` panicked on a negative strength (`clamp` with its upper end below the lower); play never gives one, as strengths floor at 0 | 7 | `c7_dice::blows_at_the_ends_of_their_numbers_keep_the_damage_in_bounds` | fixed: the dice lost are clamped to the strength, or to nothing |
+| 8 | A unit still taken by Possession when its taker won went home standing to the loser; the original (ReMoM `End_Of_Combat`) destroys a unit taken by Possession or Creature Binding when its taker wins, and sends it home when its taker loses | 11 | `c11_end::merged_and_lent_units_at_an_end_made_by_hand_are_settled_too` | aligned with the original, as the user decided |
+| 9 | `BattleError::OutOfRange` was never raised (no command has a range) | 1 | `c1_refusal` (every variant reached or named) | removed with its sentence, as the user decided |
 
 Class 6's round trip also saves a battle with every setting changed: `#[serde(default)]` only fills in a value
 missing from the file, so the values are kept today, and the test keeps it so.
@@ -423,16 +425,8 @@ missing from the file, so the values are kept today, and the test keeps it so.
 - Which invariants of class 2 the rules really demand: the list is a start, to be checked against
   `docs/combat.md` as the checker is written; a rule the docs do not state is asked, not made up. Decided: a
   square is open or closed as the battle answers (class 2); a merged unit's square blocks nobody.
-- Possession on the defender's last unit ends the battle at once (the possessed unit counts for the side it
-  fights on), and the unit then goes home to the loser still standing. Should the battle end so, and should the
-  unit stand? The checker accepts it today (`c10_magic`, `c11_end`). The original (ReMoM `Combat.c`):
-  `Check_For_Winner` counts a unit for its controller, so possessing the last enemy unit ends the battle there
-  too; but `End_Of_Combat` treats Possession as Creature Binding: a possessed or bound unit on the winning side is
-  destroyed (`bus_Gone`), one on the losing side goes back to the other side. Ours sends a possessed unit home
-  standing (5 December 2026; not yet decided whether to follow).
 - A flier webbed over water is grounded where it hovers and stands on water: task 904 (flying split from
   floating). The checker accepts it until then.
-- `BattleError::OutOfRange` is never raised (class 1 names it as not given): remove it, or raise it where meant.
 - A cast with mana of 2^31 or more (`mana as i32`, in `check_unit_cast` and in core's check of a wizard's cast)
   wraps to a negative pool and is refused with `TooLittle` instead of `TooExpensive` (the fuzz of class 5 found
   it). The stub driver checks a wizard's cast as core does, wrap included.

@@ -13,7 +13,6 @@ use f4x_battle::Side;
 use f4x_def::id::MONSTERS;
 use f4x_def::rules::damage_type::DamageType;
 use f4x_def::rules::realm::Realm;
-use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::UnitKind;
 
 use crate::support::{cut, matrix, play_limit};
@@ -46,7 +45,6 @@ fn ends() -> Vec<(String, Battle, Battle)> {
 
 #[test]
 fn at_the_end_every_unit_is_settled_as_the_rules_say() {
-    let rules = &content().rules;
     let ends = ends();
     assert!(
         ends.len() > matrix().len() / 2,
@@ -76,11 +74,11 @@ fn at_the_end_every_unit_is_settled_as_the_rules_say() {
                     fail("merged, and neither came up for the winner nor slipped away");
                 }
             }
-            let bound = u.is_active()
-                && u.bound_from.is_some()
-                && u.effects(rules).contains(UnitEffect::CreatureBinding);
-            if bound && v.status != Status::Dead {
-                fail("still bound at the end and not destroyed");
+            // Taken by Possession or Creature Binding: destroyed if its taker won (home if not:
+            // the case made by hand below, as one taken by the loser may fall or flee in the last command).
+            let taken = u.is_active() && u.bound_from.is_some();
+            if taken && u.side == won && v.status != Status::Dead {
+                fail("still taken by the winner at the end and not destroyed");
             }
         }
     }
@@ -313,7 +311,7 @@ fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
     l.check_winner();
     assert_eq!(l.winner, Some(Side::Defender));
     // A possessed unit counts for the side it fights on: the defender's others fall, the attacker
-    // wins, and the unit goes home (whether this should end the battle: the design's open questions).
+    // wins with it, and it is destroyed (ReMoM `End_Of_Combat`).
     let mut p = b.clone();
     p.units[2].bound_from = Some(Side::Defender);
     p.units[2].side = Side::Attacker;
@@ -321,9 +319,24 @@ fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
         p.units[id].kill();
         p.units[id].status = Status::Dead;
     }
-    p.check_winner();
+    let events = p.check_winner();
     assert_eq!(p.winner, Some(Side::Attacker));
-    for b in [&l, &p] {
+    let u = &p.units[2];
+    assert!(
+        u.status == Status::Dead
+            && u.fate() == Fate::Gone
+            && u.side == Side::Defender
+            && u.bound_from.is_none()
+    );
+    assert!(events.contains(&f4x_battle::battle::BattleEvent::UnitDied { unit: 2 }));
+    // Taken by the side that loses (at the turn limit: it counts for its taker): it goes home standing.
+    let mut q = b.clone();
+    q.units[2].bound_from = Some(Side::Defender);
+    q.units[2].side = Side::Attacker;
+    q.turn = q.rules().turn_limit + 1;
+    q.check_winner();
+    assert_eq!(q.winner, Some(Side::Defender));
+    for b in [&l, &q] {
         let u = &b.units[2];
         assert!(
             u.is_active()

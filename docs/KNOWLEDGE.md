@@ -260,8 +260,8 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
 
 - `check_winner` counts a unit **lent by Confusion** (`turned_from`) for its owner, but a unit taken by
   **Possession or Creature Binding** (`bound_from`) for the side it fights on. So possessing the enemy's last
-  unit ends the battle at once, and the unit then goes home to the loser still standing (an open question in
-  `docs/f4x-battle-test-design.md`); a side left with only lent units loses them on the spot.
+  unit ends the battle at once, and the taken unit is then destroyed (as in the original, `End_Of_Combat`); a
+  side left with only lent units loses them on the spot.
 - A battle test that wants a wizard's casts must check the mana as core does (`mana as i32`, `TooLittle` below
   the cost): `testutil::drive::check_wizard_spell` is that check; the random plays and the drift pins depend on it.
 
