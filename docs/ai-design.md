@@ -425,7 +425,7 @@ test keeps the list true. Trades: a fighter over `garrison_wanted` (one
 to spare) is for sale at peace. What needs a soak is task 641.
 
 **Task 876 (4 December 2026): spells rated by what they change, as the battle AI rates its casts.**
-Within a kind (the ladder of `ai_strategy.ron` still orders the kinds; task 877 turns it into tiers),
+Every spell (the ladder of kinds went in task 877: one score, `docs/overland-spell-ai.md`, "One score"),
 a spell is rated by a worth in spearmen over its mana over its life (`spellhelper::lifetime_mana`,
 `upkeep_turns` of `rules.ron`), as a summon is by its creatures. A spell on an own city is worth
 what it changes in the city's figures (`PlayerView::city_economy_with_spell`, core's preview of
@@ -1090,7 +1090,7 @@ It is cast, as the other land spells, when the pool pays the whole cost and keep
 
 ## 18. Spells for narrow situations (task 642)
 
-Each has a rank of its own in the `ladder` levers and its thresholds in the `magic` levers
+Each is ranked on the one score (task 877) and has its thresholds in the `magic` levers
 (`ai_strategy.ron`). The kinds with no upkeep are cast when the reserve of mana stays after them
 (`mana_reserve`). A spell paid over several turns is aimed when it is done (`resolve_paid`); one of
 this list (but Planar Seal, which asks no target) that has no reason left then is given up

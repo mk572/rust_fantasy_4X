@@ -55,8 +55,9 @@ pub struct Traits {
     /// (`AIBUILD.c` weights the categories of a city's buildings by objective; here the auto-builder
     /// takes the focus, and the weight is how many cities take which).
     pub variety: Option<(Focuses, u64)>,
-    /// How far a kind of spell moves up the order of casting (`wizardry::cast_rank`): four is one
-    /// step of the ladder (`AIDUDES.c` weights the categories of overland spells by objective).
+    /// How much the objective likes a sort of spell on the score (`wizardry::liking`: a
+    /// `boost_step` for each point; `AIDUDES.c` weights the categories of overland spells by
+    /// objective).
     pub cast_boost: [(Like, i32); 5],
 }
 
@@ -199,7 +200,7 @@ mod tests {
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
     #[test]
-    fn only_the_pragmatist_keeps_every_city_alike_and_the_ladder_of_spells() -> TestResult {
+    fn only_the_pragmatist_keeps_every_city_alike_and_likes_every_spell_alike() -> TestResult {
         let none = traits_of(levers(), None);
         assert!(none.variety.is_none() && none.cast_boost.iter().all(|&(_, by)| by == 0));
         for o in [

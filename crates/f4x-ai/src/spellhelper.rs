@@ -1129,12 +1129,7 @@ pub(crate) fn worth_at(
             }
             _ => 0.0,
         },
-        Kind::Other
-            if f4x_core::spell::hero::HeroSummon::of(def)
-                == Some(f4x_core::spell::hero::HeroSummon::Resurrection) =>
-        {
-            resurrection_worth(view, spell)
-        }
+        Kind::Resurrection => target.map_or(0.0, |_| resurrection_worth(view, spell)),
         // The Spell of Mastery is a rule outside the score, as is a spell the AI does not cast.
         Kind::Mastery | Kind::Other => cost / (1.0 + upkeep),
     };
@@ -1692,12 +1687,8 @@ mod tests {
         let w = game(INLAND_CITY, 8 /* high_men */);
         let rules = &w.content().rules;
         for (_, def) in rules.spells.iter() {
-            // Resurrection is valued as a Summon Hero, though cast by a rule of its own.
-            let raised = f4x_core::spell::hero::HeroSummon::of(def)
-                == Some(f4x_core::spell::hero::HeroSummon::Resurrection);
             if !def.contexts.contains(&CastContext::Overland)
                 || crate::wizardry::kind(rules, def) != Kind::Other
-                || raised
             {
                 continue;
             }

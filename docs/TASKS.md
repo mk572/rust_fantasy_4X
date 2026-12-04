@@ -28,7 +28,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 867 | Medium | Client | Save during a battle: the player can save from the battle screen, and a game saved in a battle goes on exactly from there |
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
-| 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 884 to 896 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
 
@@ -75,22 +74,6 @@ uses the temporary multiplier of task 868. Measure each lasting unit spell with 
 705) as a multiplier of the unit's worth (by unit class where the spell's effect depends on it, as Haste does on
 an archer), write the table into content, and read it there; the temporary multiplier for spells goes. Long runs
 through `scripts/cool_run.sh`. *Needs:* 868.
-
-**877. The cast ladder becomes one score with the needs as multipliers.** Step 3 of the plan of 875. The kinds of
-spells are tried in a fixed order (`ai_strategy.ron` `ladder`), so a city buff never competes with a summon on what
-it brings. Once every spell carries a value (876, 879), every spell competes on one score, value over lifetime
-mana, and the ladder goes. What the AI wants done now does not become a tier of its own but a multiplier on the
-value of the spells that do it (the user, 4 December 2026), read by the need code that is there today
-(`wizardry.rs`: the targets of `aim_for` and the conditions of the cast loop): a spirit for a node being cleared
-(`meld::spirit_wanted`), walkers waiting on a shore for a ship (`cross_target`), a hurt stack (Cure) or a
-stranded one (Recall), an enemy stack by a city (the storms, Stasis, the defending spells; `calm_defence` is the
-first of these), a curse on an own city (Disenchant), a rival casting a dear spell (Spell Blast), an army too thin
-for the war plan (the summons). A spell whose need is not there keeps its plain value, or none when it does
-nothing without its target. Each multiplier is a lever of `ai_strategy.ron`. The objective's boost
-(`Traits::cast_boost`) becomes a multiplier the same way, on the kinds it likes. The limits that are not a
-ranking (the mana room, the upkeep share, saving up for a summon, the army cap) stay as they are. Check the change
-with an AI battle (`scripts/ai_battle.py`), not only the drift pins. *Needs:* 879 (a spell worth nothing on the
-score is never cast).
 
 **878. Research by value.** Step 4 of the plan of 875. Research picks by the turns a spell takes, times flat
 weights for a sort the wizard has or has not (`research_score`). Pick by the spell's value as of now (876) for

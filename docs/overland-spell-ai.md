@@ -80,6 +80,20 @@ nor valued (the summons are, for saving up). `rate` is `worth_at` at the aim wit
 values its candidates and the appraisal values the chosen one again, once. A test holds every overland
 spell to a kind `worth_at` names or to the rules below.
 
+## One score (task 877)
+
+The ladder of kinds is gone (`ai_strategy.ron` `ladder`). The cast loop ranks every known spell it may cast by
+one score: its worth for its lifetime mana at its aim (the appraisal, task 896), times `need_multiplier` (3,
+the user 4 December 2026: one for every need, to be tuned) where it answers what the wizard needs done now
+(`wizardry::in_need`: a spirit for a node being cleared; walkers waiting for a ship; a hurt or stranded stack;
+an enemy stack by a city, for the strikes on it, Stasis and the defending spells; a curse on a city; a rival's
+cast it sees; the summons while at war with an army under `army_cap`), times the objective's liking of the
+sort (`wizardry::liking`: 1 + `boost_step` × the objective's boost of the sort). The Spell of Mastery goes
+first; Time Stop is a rule outside the score. The limits that are no ranking (the mana room, the upkeep
+share, saving up for a summon, the army cap) stay. In 4 soak games of 150 turns the change cast the same 69
+spells as the ladder (few spells are known so early); an AI battle checks it (it needs a hand fork of the
+reference AI, CLAUDE.md).
+
 ## Sight, diplomacy and fame
 
 - **Nature's Eye**: a defending spell (the table of shares above), counted only at war and at a city with an
@@ -102,9 +116,9 @@ spell to a kind `worth_at` names or to the rules below.
 - **Time Stop** is outside the score, a rule: a wizard casts it when it can pay the cast and then keep it
   `time_stop_turns` turns (3, a lever) from its mana and income, unless it is going for the Spell of Mastery
   itself (researching or casting it). Every other wizard stands still while it lasts, which almost always
-  wins the game. Done (task 895): `wizardry::stop_time`, before the ladder: the pool pays the cast, and the pool
+  wins the game. Done (task 895): `wizardry::stop_time`, before the score: the pool pays the cast, and the pool
   less the cast plus `time_stop_turns` turns of the net income less Time Stop's upkeep stays at 0 or more;
-  not while it researches the Spell of Mastery (while casting anything it begins nothing). The ladder
+  not while it researches the Spell of Mastery (while casting anything it begins nothing). The score
   leaves Time Stop out.
 - **Ending a rival's spell**: Disjunction, Disjunction True and Disenchant (Area, True) are worth the value
   of what they end, priced by the rules above from our side (a rival's Meteor Storm its cost to us in full,
@@ -175,8 +189,8 @@ At `harm_weight`, on a rival at war only.
   `expected_unminding`, the averages of the rules' rolls; a rival's skill is guessed as the wizard's own),
   `cure_worth`, `stasis_worth` (`stasis_share`, the foe's units seen there), `lock_worth`
   (`spell_lock_share` of the guarded enchantments' cost), Chaos Channels as a unit buff, Dark Rituals by
-  the city preview, `resurrection_worth` (the fallen hero core would raise). Resurrection keeps its rule
-  of its own until the ladder goes (task 877); its value is in `worth_at` for the score and the reports.
+  the city preview, `resurrection_worth` (the fallen hero core would raise). Since task 877 Resurrection
+  is a kind of its own on the score (`Kind::Resurrection`, aimed at the hero core picks).
 
 ## Outside the score
 

@@ -575,6 +575,8 @@ levers!(
         spell_lock_share: f32,
         move_share: f32,
         time_stop_turns: u32,
+        need_multiplier: f32,
+        boost_step: f32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.
@@ -691,45 +693,6 @@ levers!(
 );
 
 levers!(
-    /// The order in which kinds of spells are tried: the lower first.
-    LadderLevers {
-        explore: u8,
-        blast: u8,
-        enchant_road: u8,
-        cure: u8,
-        disenchant: u8,
-        stasis: u8,
-        recall: u8,
-        plane_shift: u8,
-        gate: u8,
-        stack_strike: u8,
-        summon: u8,
-        summon_hero: u8,
-        cross: u8,
-        lycanthropy: u8,
-        unit_buff: u8,
-        mutate: u8,
-        earth_gate: u8,
-        city_buff: u8,
-        global_buff: u8,
-        land_boost: u8,
-        change_terrain: u8,
-        change_terrain_other: u8,
-        summoning_circle: u8,
-        transmute: u8,
-        dark_rituals: u8,
-        spell_lock: u8,
-        move_fortress: u8,
-        planar_seal: u8,
-        city_curse: u8,
-        land_curse: u8,
-        wizard_curse: u8,
-        disjunction: u8,
-        world_spell: u8,
-    }
-);
-
-levers!(
     /// What a wizard feels about the others (`opinion.rs`).
     OpinionLevers {
         wheel_kin: i32,
@@ -829,7 +792,6 @@ pub struct StrategyAiRules {
     pub objectives: ObjectiveTable,
     pub width: WidthLevers,
     pub research: ResearchLevers,
-    pub ladder: LadderLevers,
     pub opinion: OpinionLevers,
 }
 
@@ -942,7 +904,6 @@ impl StrategyAiRules {
         self.width.each(&mut |n, l| f("width", "WIDTH_", n, l));
         self.research
             .each(&mut |n, l| f("research", "RESEARCH_", n, l));
-        self.ladder.each(&mut |n, l| f("ladder", "LADDER_", n, l));
         self.opinion
             .each(&mut |n, l| f("opinion", "OPINION_", n, l));
         self.objectives

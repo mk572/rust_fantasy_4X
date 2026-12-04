@@ -714,6 +714,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 874 | Rules / AI | (done) One upkeep horizon: core's `lifetime_cost` (100 turns, a code constant) and the AI's spell rating (`upkeep_turns`, 50) read one lever of f4x-def |
 | 875 | Core | (done) Preview of a city with one more lasting spell: its economy as it would be with a city or global enchantment, for the AI to weigh |
 | 876 | AI | (done) City, global and curse spells rated by what they change, in spearmen, over their lifetime mana *Needs:* 875 |
+| 877 | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 884 to 896 (done) |
 | 879 | AI | (done) Every overland spell and how the AI values it, in a table like the battle spells' (`docs/battle-spell-ai.md`); the spells no preview shows get a value of their own |
 | 880 | AI / Rules | (done) A player's strength on two axes, tallied by the core: military (the army and ten turns of its cities' output) and turns to Mastery; the diplomacy reads them |
 | 881 | Client | (done) The Astrologer comes back as a subscreen of History: every wizard's military and turns to Mastery *Needs:* 880 |
@@ -838,6 +839,25 @@ its battlefield spells. A global enchantment: the sum of its city changes, and f
 city, times a lever for what harm to an enemy is worth against a gain of our own. Every share is a lever of
 `ai_strategy.ron`. Tests: two cities of different sizes give one spell two values; a spell with nothing to
 change is worth nothing. *Needs:* 875. Done on 4 December 2026 (`spellhelper.rs`: `best_city`, `global_worth`, `curse_worth`; levers `spell_value` in `ai_strategy.ron`; `ai-design.md` 6.5). The aim of a city spell follows its worth. Found on the way, for 877: in a starting game the defending spells are worth little (a share of a small garrison, not of what the city is worth), and the spells no preview shows (Nature's Eye, Altar of Battle, Aura of Majesty, Wind Mastery, the city strikes, Meteor Storm, Just Cause in a calm city) are worth nothing, so a single score would never cast them. The drift pins moved only in the content.
+
+**877. The cast ladder becomes one score with the needs as multipliers (done).** Step 3 of the plan of 875. The kinds of
+spells are tried in a fixed order (`ai_strategy.ron` `ladder`), so a city buff never competes with a summon on what
+it brings. Once every spell carries a value (876, 879), every spell competes on one score, value over lifetime
+mana, and the ladder goes. What the AI wants done now does not become a tier of its own but a multiplier on the
+value of the spells that do it (the user, 4 December 2026), read by the need code that is there today
+(`wizardry.rs`: the targets of `aim_for` and the conditions of the cast loop): a spirit for a node being cleared
+(`meld::spirit_wanted`), walkers waiting on a shore for a ship (`cross_target`), a hurt stack (Cure) or a
+stranded one (Recall), an enemy stack by a city (the storms, Stasis, the defending spells; `calm_defence` is the
+first of these), a curse on an own city (Disenchant), a rival casting a dear spell (Spell Blast), an army too thin
+for the war plan (the summons). A spell whose need is not there keeps its plain value, or none when it does
+nothing without its target. Each multiplier is a lever of `ai_strategy.ron`. The objective's boost
+(`Traits::cast_boost`) becomes a multiplier the same way, on the kinds it likes. The limits that are not a
+ranking (the mana room, the upkeep share, saving up for a summon, the army cap) stay as they are. Check the change
+with an AI battle (`scripts/ai_battle.py`), not only the drift pins. *Needs:* 879 (a spell worth nothing on the
+score is never cast). Done on 4 December 2026 (`docs/overland-spell-ai.md`, "One score"): one shared
+`need_multiplier` (3, the user's choice), the objective's boost as `boost_step` a point, Resurrection a kind on
+the score. The soak (4 games of 150 turns) cast the same 69 spells as before; the AI battle waits for a hand fork
+of the reference AI (the one task 882 needs too) and is still to run.
 
 **879. Every overland spell and its value (done).** Asked for by the user, 4 December 2026, after task 876: some spells
 need an evaluation of their own, and not all have been checked. As task 600 did for the battle spells

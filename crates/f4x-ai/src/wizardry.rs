@@ -4,7 +4,7 @@
 //! summoning spell, a buff for the strongest units, a buff for a city, a lasting spell on the
 //! whole wizard.
 
-use f4x_def::rules::ai_strategy::{LadderLevers, SplitLevers, StrategyAiRules};
+use f4x_def::rules::ai_strategy::{SplitLevers, StrategyAiRules};
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::Rules;
 
@@ -105,6 +105,8 @@ pub enum Kind {
     /// Planar Seal: keeps the planes apart while that pays, and is ended when it stops
     /// (`niche.rs`).
     PlanarSeal,
+    /// Resurrection: brings back the fallen hero core picks (`ai_resurrection_pick`).
+    Resurrection,
     /// Everything else: not cast by the AI.
     Other,
 }
@@ -210,6 +212,9 @@ pub fn kind(rules: &Rules, def: &SpellDef) -> Kind {
         )
     ) {
         return Kind::SummonHero;
+    }
+    if f4x_core::spell::hero::HeroSummon::Resurrection.is_in(def) {
+        return Kind::Resurrection;
     }
     if f4x_core::spell::terraform::TerrainEffect::EarthLore.is_in(def) {
         return Kind::Explore;
@@ -352,54 +357,15 @@ pub fn kind(rules: &Rules, def: &SpellDef) -> Kind {
     }
 }
 
-/// The order in which kinds are tried, from the `ladder` levers: the win first (it alone is not
-/// a lever), a kind that is never cast last.
-fn priority(l: &LadderLevers, k: Kind) -> u8 {
-    match k {
-        Kind::Mastery => 0,
-        Kind::Explore => l.explore,
-        Kind::EnchantRoad => l.enchant_road,
-        Kind::ChangeTerrain => l.change_terrain,
-        Kind::Cure => l.cure,
-        Kind::Summon => l.summon,
-        Kind::SummonHero => l.summon_hero,
-        Kind::UnitBuff => l.unit_buff,
-        Kind::Cross => l.cross,
-        Kind::CityBuff => l.city_buff,
-        Kind::GlobalBuff => l.global_buff,
-        Kind::CityCurse => l.city_curse,
-        Kind::WizardCurse => l.wizard_curse,
-        Kind::Disenchant => l.disenchant,
-        Kind::Disjunction => l.disjunction,
-        Kind::WorldSpell => l.world_spell,
-        Kind::Blast => l.blast,
-        Kind::Stasis => l.stasis,
-        Kind::Mutate => l.mutate,
-        Kind::Lycanthropy => l.lycanthropy,
-        Kind::Recall => l.recall,
-        Kind::PlaneShift => l.plane_shift,
-        Kind::Gate => l.gate,
-        Kind::EarthGate => l.earth_gate,
-        Kind::StackStrike => l.stack_strike,
-        Kind::LandCurse => l.land_curse,
-        Kind::LandBoost => l.land_boost,
-        Kind::MoveFortress => l.move_fortress,
-        Kind::SummoningCircle => l.summoning_circle,
-        Kind::Transmute => l.transmute,
-        Kind::DarkRituals => l.dark_rituals,
-        Kind::SpellLock => l.spell_lock,
-        Kind::PlanarSeal => l.planar_seal,
-        Kind::Other => u8::MAX,
-    }
-}
-
-/// Where a kind of spell stands in the order of casting for a wizard: the ladder of `priority`
-/// (four to a step), moved up by what its objective weights (`Traits::cast_boost`). The Spell of
-/// Mastery stays first, and nothing else is moved past it.
-fn cast_rank(ladder: &LadderLevers, k: Kind, traits: &crate::objective::Traits) -> i32 {
+/// How much more the wizard's objective likes a kind of spell, as a multiplier of its worth on
+/// the score (task 877): 1 and a `boost_step` for each point of `Traits::cast_boost` of its sort
+/// (`AIDUDES.c` weights the categories of overland spells by objective).
+fn liking(view: &PlayerView, k: Kind, traits: &crate::objective::Traits) -> f32 {
     use crate::objective::Like;
     let like = match k {
-        Kind::Summon | Kind::SummonHero | Kind::Lycanthropy => Some(Like::Summon),
+        Kind::Summon | Kind::SummonHero | Kind::Lycanthropy | Kind::Resurrection => {
+            Some(Like::Summon)
+        }
         Kind::UnitBuff => Some(Like::UnitBuff),
         Kind::CityBuff => Some(Like::CityBuff),
         Kind::GlobalBuff => Some(Like::GlobalBuff),
@@ -415,32 +381,50 @@ fn cast_rank(ladder: &LadderLevers, k: Kind, traits: &crate::objective::Traits) 
     let boost = like
         .and_then(|l| traits.cast_boost.iter().find(|&&(b, _)| b == l))
         .map_or(0, |&(_, by)| by);
-    let rank = i32::from(priority(ladder, k)) * 4 - boost;
-    if k == Kind::Mastery {
-        rank
-    } else {
-        rank.max(1)
-    }
+    1.0 + boost.max(0) as f32 * view.levers().spell_value.boost_step
 }
 
-/// [`cast_rank`] of a spell as things stand: Change Terrain with no volcano of another wizard, no
-/// desert and no swamp to change waits behind the other spells (`change_terrain_other`).
-fn spell_rank(
-    view: &PlayerView,
-    k: Kind,
-    spell: SpellId,
-    traits: &crate::objective::Traits,
-) -> i32 {
-    let ladder = &view.levers().ladder;
-    let other = k == Kind::ChangeTerrain
-        && matches!(
-            crate::change_terrain::choice(view, spell),
-            Some((crate::change_terrain::Tier::Other, _))
-        );
-    if other {
-        i32::from(ladder.change_terrain_other) * 4
-    } else {
-        cast_rank(ladder, k, traits)
+/// Whether a spell answers what the wizard needs done now (task 877): its worth then counts
+/// `need_multiplier` times on the score. A spirit for a node being cleared (`spirit`), walkers
+/// waiting on a shore for a ship, a hurt or stranded stack, an enemy stack by a city (the strikes
+/// on it, Stasis, a spell that defends the city), a curse on a city, a rival's dear cast (Spell
+/// Blast), an army too thin while at war (the summons). The kinds whose aim is found only in their
+/// need (Cure, Recall, Disenchant, Blast, Stasis, the strikes on a stack, the crossings) are in it
+/// whenever they have an aim.
+fn in_need(view: &PlayerView, a: &Appraised, spirit: bool, thin: bool) -> bool {
+    let def = view.spell(a.spell);
+    match a.kind {
+        Kind::Summon if spirit && summons_melder(view, def) => true,
+        Kind::Summon | Kind::SummonHero | Kind::Resurrection => thin,
+        Kind::Cross
+        | Kind::Cure
+        | Kind::Recall
+        | Kind::Disenchant
+        | Kind::Blast
+        | Kind::Stasis
+        | Kind::StackStrike => a.target.is_some(),
+        Kind::UnitBuff => {
+            aims_at_crossers(&view.content().rules, def, a.kind)
+                && cross_target(view, a.spell).is_some()
+        }
+        Kind::CityBuff => match a.target {
+            Some(Target::City(c)) => {
+                let num = def.num;
+                view.levers()
+                    .spell_value
+                    .defence_spells
+                    .iter()
+                    .any(|d| d.spell == num)
+                    && view.my_cities().into_iter().any(|(m, at)| {
+                        m == c
+                            && !view
+                                .enemies_near(at, view.levers().shared.near_city_radius)
+                                .is_empty()
+                    })
+            }
+            _ => false,
+        },
+        _ => false,
     }
 }
 
@@ -1036,6 +1020,7 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
         // With several summoning circles (`multiple_summoning_circles`) the city is chosen; with one,
         // no target is asked.
         Kind::Summon | Kind::SummonHero => summon_circle(view),
+        Kind::Resurrection => view.resurrection_pick().map(|k| raise_target(view, k)),
         _ => None,
     }
 }
@@ -1607,52 +1592,6 @@ fn upkeep_ok(view: &PlayerView, def: &SpellDef) -> bool {
     income.split.mana - income.mana_upkeep - def.upkeep as i32 >= 0
 }
 
-/// Resurrection: the original weighs it highest when the wizard has a free place for a hero and
-/// one lies dead. The last of the raisable heroes is raised (`ai_resurrection_pick`); a cast that
-/// is paid over turns picks its hero when it is done (`resolve_paid`). Returns whether it began: a
-/// cast the game refuses is not begun, and the wizard goes on to its other spells.
-fn resurrect(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) -> bool {
-    let me = ai.player;
-    let kind = {
-        let Some(spell) =
-            f4x_core::spell::hero::HeroSummon::Resurrection.spell_in(&game.content().rules)
-        else {
-            return false;
-        };
-        let knows = game
-            .wizard(me)
-            .is_some_and(|m| m.casting().is_none() && m.knows(spell));
-        if !knows || game.units().hero_spell_blocked(me, spell).is_some() {
-            return false;
-        }
-        let mana = game.player(me).map_or(0, |p| p.treasury().mana.floor());
-        let cost = game.casting_cost(me, spell, false);
-        // The same gate as the other spells: paid from the reserve, not too many turns.
-        let levers = game.levers();
-        let per_turn = mana / levers.magic.reserve_turns + game.income(me).split.mana.floor();
-        if mana_before(levers, cost) > mana || cost / levers.magic.most_paying_turns > per_turn {
-            return false;
-        }
-        game.units().ai_resurrection_pick()
-    };
-    let Some(kind) = kind else {
-        return false;
-    };
-    let Some(spell) =
-        f4x_core::spell::hero::HeroSummon::Resurrection.spell_in(&game.content().rules)
-    else {
-        return false;
-    };
-    let target = raise_target(&PlayerView::new(game, me), kind);
-    let command = Command::CastSpell {
-        extra: 0,
-        player: me,
-        spell,
-        target: Some(target),
-    };
-    ai.send(game, command, events).is_ok()
-}
-
 /// Whether the spell is Time Stop.
 fn time_stops(def: &SpellDef) -> bool {
     f4x_core::spell::global_enchantment::GlobalEffect::TimeStop.is_in(def)
@@ -1819,6 +1758,7 @@ fn situation(k: Kind) -> Option<&'static str> {
         Kind::PlanarSeal => "planar seal",
         // A creature, a hero, the win, a boon, or a better unit or city is always of use.
         Kind::Mastery
+        | Kind::Resurrection
         | Kind::Summon
         | Kind::SummonHero
         | Kind::UnitBuff
@@ -1863,7 +1803,7 @@ fn note_unmet(ai: &Ai, view: &PlayerView, round: u32, known: &[(Kind, i32, Spell
 
 fn cast(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
     let me = ai.player;
-    if resurrect(ai, game, events) || stop_time(ai, game, events) {
+    if stop_time(ai, game, events) {
         return;
     }
     let choice: Option<(SpellId, Option<Target>)> = {
@@ -1901,28 +1841,31 @@ fn cast(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
             .collect();
         note_unmet(ai, &view, game.round(), &options);
         let traits = crate::objective::traits(&view);
-        // The intents in the order the wizard's objective ranks them; within an intent the helper's
-        // rating puts the best spell first.
-        // A spirit for a node that is open or being cleared comes before everything else.
         let spirit = crate::meld::spirit_wanted(ai, &view, game.round());
         let priority_spirit = |s: SpellId| spirit && summons_melder(&view, view.spell(s));
-        // The turn's appraisal (task 896): each spell's aim found once and the spell valued there.
-        let mut keyed: Vec<_> = appraise(ai, &view, &options, mana)
+        let thin = !view.rivals_at_war().is_empty() && fighters < army_cap(&view);
+        // One score (task 877): the turn's appraisal (task 896) gives each spell's worth for its
+        // mana at its aim, times `need_multiplier` where it answers a need now and the objective's
+        // liking of its sort. The Spell of Mastery goes first.
+        let need = view.levers().spell_value.need_multiplier;
+        let mut keyed: Vec<(bool, f32, Appraised)> = appraise(ai, &view, &options, mana)
             .into_iter()
             .map(|a| {
-                let rank = (
-                    !priority_spirit(a.spell),
-                    spell_rank(&view, a.kind, a.spell, &traits),
-                );
-                (rank, a)
+                let needed = if in_need(&view, &a, spirit, thin) {
+                    need
+                } else {
+                    1.0
+                };
+                let score = a.worth * needed * liking(&view, a.kind, &traits);
+                (a.kind != Kind::Mastery, score, a)
             })
             .collect();
         keyed.sort_by(|a, b| {
             a.0.cmp(&b.0)
-                .then(b.1.worth.total_cmp(&a.1.worth))
-                .then(a.1.spell.cmp(&b.1.spell))
+                .then(b.1.total_cmp(&a.1))
+                .then(a.2.spell.cmp(&b.2.spell))
         });
-        let options: Vec<Appraised> = keyed.into_iter().map(|(_, a)| a).collect();
+        let options: Vec<Appraised> = keyed.into_iter().map(|(.., a)| a).collect();
         let mut found = None;
         // Saving up for a summon the pool cannot pay yet: the cheap lasting spells wait, or they
         // take the mana (and then the income, as upkeep) every turn and no summon is ever begun.
@@ -1991,6 +1934,9 @@ fn cast(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
                 Kind::SummonHero => {
                     now && room && view.hero_to_summon(spell) && view.can_aim(spell, target)
                 }
+                // A fallen hero to bring back, whatever the mana share (as the rule before the
+                // score had it).
+                Kind::Resurrection => now && target.is_some() && view.can_aim(spell, target),
                 Kind::UnitBuff => {
                     now && room
                         && fighters >= view.levers().magic.buff_army
@@ -2263,47 +2209,34 @@ mod tests {
         Ok(())
     }
 
+    /// An objective likes some sorts of spell more on the score (task 877): a militarist its
+    /// curses, a perfectionist its city spells; the pragmatist likes no sort more.
     #[test]
-    fn an_objective_moves_the_kinds_it_weights_up_the_order_of_casting() {
+    fn an_objective_likes_the_kinds_it_weights_more_on_the_score() -> TestResult {
         use crate::objective::traits_of;
-        let ladder = &crate::testworld::levers().ladder;
-        let pragmatist = traits_of(crate::testworld::levers(), Some(Objective::Pragmatist));
-        let militarist = traits_of(crate::testworld::levers(), Some(Objective::Militarist));
-        let perfectionist = traits_of(crate::testworld::levers(), Some(Objective::Perfectionist));
-        // The ladder: summons before buffs before curses.
-        assert!(
-            cast_rank(ladder, Kind::Summon, &pragmatist)
-                < cast_rank(ladder, Kind::GlobalBuff, &pragmatist)
-        );
-        assert!(
-            cast_rank(ladder, Kind::GlobalBuff, &pragmatist)
-                < cast_rank(ladder, Kind::CityCurse, &pragmatist)
-        );
-        // A militarist curses its enemies before it buffs its cities.
-        assert!(
-            cast_rank(ladder, Kind::CityCurse, &militarist)
-                < cast_rank(ladder, Kind::CityBuff, &militarist)
-        );
-        assert!(
-            cast_rank(ladder, Kind::CityBuff, &pragmatist)
-                < cast_rank(ladder, Kind::CityCurse, &pragmatist)
-        );
-        // A perfectionist buffs its cities before it summons.
-        assert!(
-            cast_rank(ladder, Kind::CityBuff, &perfectionist)
-                < cast_rank(ladder, Kind::Summon, &perfectionist)
-        );
-        // Nothing passes the Spell of Mastery.
-        for t in [&pragmatist, &militarist, &perfectionist] {
-            for k in [
-                Kind::Summon,
-                Kind::CityCurse,
-                Kind::GlobalBuff,
-                Kind::Explore,
-            ] {
-                assert!(cast_rank(ladder, Kind::Mastery, t) < cast_rank(ladder, k, t));
-            }
+        let w = game(COAST_CITY, 8 /* high_men */);
+        let view = PlayerView::new(&w, P0);
+        let levers = crate::testworld::levers();
+        let pragmatist = traits_of(levers, Some(Objective::Pragmatist));
+        let militarist = traits_of(levers, Some(Objective::Militarist));
+        let perfectionist = traits_of(levers, Some(Objective::Perfectionist));
+        for k in [
+            Kind::Summon,
+            Kind::CityBuff,
+            Kind::CityCurse,
+            Kind::GlobalBuff,
+        ] {
+            assert_eq!(liking(&view, k, &pragmatist), 1.0, "{k:?}");
         }
+        assert!(
+            liking(&view, Kind::CityCurse, &militarist)
+                > liking(&view, Kind::CityBuff, &militarist)
+        );
+        assert!(
+            liking(&view, Kind::CityBuff, &perfectionist)
+                > liking(&view, Kind::Summon, &perfectionist)
+        );
+        Ok(())
     }
 
     fn kind_of(id: u16) -> Result<Kind, String> {
@@ -2389,7 +2322,7 @@ mod tests {
     fn a_banished_wizard_does_not_begin_resurrection_and_so_goes_on_to_other_spells() -> TestResult
     {
         let mut w = fresh_game()?;
-        let ai = Ai::new(P1);
+        let mut ai = Ai::new(P1);
         let resurrection = f4x_def::rules::SpellId::new(133) /* resurrection */;
         treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
         let hero = w.hire_hero(P1, 1).map_err(|e| format!("{e:?}"))?;
@@ -2398,8 +2331,7 @@ mod tests {
         w.wizard_mut(P1)
             .ok_or("player 1 is a wizard")?
             .put(Some(f4x_core::wizard::fortress::Banishment { by: None }));
-        let mut events = Vec::new();
-        assert!(!resurrect(&ai, &mut w, &mut events), "{events:?}");
+        cast(&mut ai, &mut w, &mut Vec::new());
         assert!(w
             .wizard(P1)
             .ok_or("player 1 is a wizard")?
@@ -2454,7 +2386,7 @@ mod tests {
     #[test]
     fn a_wizard_that_knows_resurrection_raises_the_last_dead_hero() -> TestResult {
         let mut w = fresh_game()?;
-        let ai = Ai::new(P1);
+        let mut ai = Ai::new(P1);
         let resurrection = f4x_def::rules::SpellId::new(133) /* resurrection */;
         treasury(&mut w, P1)?.gold = f4x_def::half_int::HalfInt::from_int(50_000);
         treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
@@ -2464,16 +2396,38 @@ mod tests {
                 .map_err(|e| format!("hiring hero {k}: {e:?}"))?;
             w.cheat_slay_unit(hero);
         }
-        // Not known: nothing happens. Known: the spell is begun for the last dead hero.
+        // Known: the spell is begun for the last dead hero (the score's choice, task 877).
         let mut events = Vec::new();
-        assert!(!resurrect(&ai, &mut w, &mut events));
         w.cheat_learn_spell(P1, resurrection);
-        assert!(resurrect(&ai, &mut w, &mut events), "{events:?}");
+        let view = PlayerView::new(&w, P1);
+        assert!(
+            crate::spellhelper::worth_at(
+                &view,
+                resurrection,
+                Kind::Resurrection,
+                pick_target(&view, resurrection),
+                &[]
+            ) > 0.0,
+            "a fallen hero is worth bringing back"
+        );
+        // Only Resurrection is known, so the score has nothing else to choose.
+        let others: Vec<SpellId> = w
+            .wizard(P1)
+            .ok_or("player 1 is a wizard")?
+            .known()
+            .iter()
+            .copied()
+            .filter(|&s| s != resurrection)
+            .collect();
+        for s in others {
+            w.cheat_forget_spell(P1, s);
+        }
+        cast(&mut ai, &mut w, &mut events);
         let started = w
             .wizard(P1)
             .ok_or("player 1 is a wizard")?
             .casting()
-            .is_some()
+            .is_some_and(|c| c.spell == resurrection)
             || events.iter().any(|e| matches!(e, Event::HeroJoined { .. }));
         assert!(started, "{events:?}");
         Ok(())
@@ -3104,10 +3058,6 @@ mod tests {
     /// The overland spells the AI leaves alone, and why (task 509). Each is cast by something else
     /// or has no worth the AI can weigh yet.
     const LEFT_ALONE: &[(u16, &str)] = &[
-        (
-            133, /* resurrection */
-            "cast by `resurrect`, which picks the hero",
-        ),
         (207 /* enchant_item */, "cast by `craft.rs`"),
         (211 /* create_artifact */, "cast by `craft.rs`"),
         (
@@ -3136,7 +3086,7 @@ mod tests {
     }
 
     #[test]
-    fn change_terrain_is_cast_early_on_a_desert_and_last_on_other_land() -> TestResult {
+    fn change_terrain_is_cast_on_a_desert_by_a_city() -> TestResult {
         let change = spell(15 /* change_terrain */)?;
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
@@ -3152,11 +3102,6 @@ mod tests {
             w.scenario_set_terrain(square, terrain);
             Ok(())
         };
-        let rank = |w: &Game, k: Kind, id: SpellId| {
-            let view = PlayerView::new(w, P0);
-            spell_rank(&view, k, id, &crate::objective::traits(&view))
-        };
-        let last = spell(113 /* meteor_storm */)?;
         lay(&mut w, 1, TerrainClass::Forest)?;
         lay(&mut w, 2, TerrainClass::Forest)?;
         let view = PlayerView::new(&w, P0);
@@ -3165,9 +3110,7 @@ mod tests {
             .ok_or("the home city")?;
         let fed = view.city_economy(city).ok_or("an economy")?.max_size;
         w.scenario_set_citizens(city, fed);
-        assert!(rank(&w, Kind::ChangeTerrain, change) > rank(&w, Kind::WorldSpell, last));
         lay(&mut w, 2, TerrainClass::Desert)?;
-        assert!(rank(&w, Kind::ChangeTerrain, change) < rank(&w, Kind::WorldSpell, last));
 
         cast(&mut Ai::new(P0), &mut w, &mut Vec::new());
         let desert = at(COAST_CITY.0 - 2, COAST_CITY.1);
@@ -3532,11 +3475,10 @@ mod tests {
         assert!(rate < gain / cast);
         assert!(crate::spellhelper::rate(&view, lycanthropy, Kind::Lycanthropy) > 0.0);
         let traits = crate::objective::traits(&view);
-        let ladder = &view.levers().ladder;
         assert_eq!(
-            cast_rank(ladder, Kind::Lycanthropy, &traits),
-            cast_rank(ladder, Kind::Summon, &traits),
-            "rated against the summons"
+            liking(&view, Kind::Lycanthropy, &traits),
+            liking(&view, Kind::Summon, &traits),
+            "liked as the summons"
         );
         Ok(())
     }
