@@ -472,8 +472,12 @@ impl<'a> Economy<'a> {
     /// The squares of the cities `owner` holds.
     pub fn own_city_squares(&self, owner: PlayerId) -> crate::fast::FastSet<Position> {
         let mut squares = crate::fast::FastSet::default();
-        for (city, (_, pos)) in self.ecs.query::<(&City, &Position)>().iter() {
-            if self.city_owner(city) == Some(owner) {
+        // A player id is on one entity only: compare the owner entity, not each owner's id.
+        let Some(player) = crate::player::find_entity(self.ecs, owner) else {
+            return squares;
+        };
+        for (_, (_, pos, o)) in self.ecs.query::<(&City, &Position, &Owner)>().iter() {
+            if o.0 == player {
                 squares.insert(*pos);
             }
         }

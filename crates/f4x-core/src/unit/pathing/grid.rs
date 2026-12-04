@@ -114,10 +114,7 @@ impl World {
         let traits = self.economy().stack_traits(units);
         let economy = self.economy();
         let room = economy.ship_room_squares_for(owner, units);
-        let cities = economy.own_city_squares(owner);
-        let economy = economy
-            .with_ship_room(owner, &room)
-            .with_own_cities(owner, &cities);
+        let economy = economy.with_ship_room(owner, &room);
         let profiles = Economy::distinct_step_profiles(economy.step_profiles(units)?);
         let mut signatures: Vec<_> = profiles.iter().map(|p| p.signature()).collect();
         signatures.sort();
@@ -129,6 +126,9 @@ impl World {
             traits,
         };
         let make = || -> Option<PathGrid> {
+            // Only a grid made afresh needs the player's cities (task 902).
+            let cities = economy.own_city_squares(owner);
+            let economy = economy.with_own_cities(owner, &cities);
             let grids: Vec<PathGrid> = profiles
                 .iter()
                 .map(|p| economy.unit_grid(p, traits, plane).ok())
