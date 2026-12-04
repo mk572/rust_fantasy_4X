@@ -533,9 +533,16 @@ fn owners(sightings: Vec<crate::world::view::Sighting>) -> Vec<PlayerId> {
     met
 }
 
-/// The total cost of a wizard's units.
-pub fn army_strength(view: &World, player: PlayerId) -> i32 {
-    view.units_of(player).iter().map(|u| u.cost as i32).sum()
+/// What a wizard's units on the map are worth in a fight, together, in spearmen
+/// (`UnitView::unit_power`, the measured ratings).
+pub fn army_strength(view: &World, player: PlayerId) -> f32 {
+    let units = view.units();
+    units
+        .player_units(player)
+        .into_iter()
+        .filter(|&u| units.unit_position(u).is_some())
+        .map(|u| units.unit_power(u))
+        .sum()
 }
 
 /// What the rules of diplomacy need from the rest of the game, for one call: the read-only
@@ -1750,8 +1757,8 @@ impl World {
         city_allowance(self)
     }
 
-    /// The total cost of a wizard's units.
-    pub fn army_strength(&self, player: PlayerId) -> i32 {
+    /// What a wizard's units are worth in a fight, in spearmen ([`army_strength`]).
+    pub fn army_strength(&self, player: PlayerId) -> f32 {
         army_strength(self, player)
     }
 

@@ -537,8 +537,9 @@
         on_arms: true,
         // Whether the AI trades.
         on_trade: true,
-        // A city's worth in army points.
-        city_power: 100,
+        // A city's worth in army points: spearmen (about 100 gold of units, at the median price of
+        // a spearman's worth).
+        city_power: 8,
         // A neighbour that the AI's army is this percent of,
         dominant_army: 160,
         // and its cities this percent,

@@ -19,7 +19,8 @@ use crate::memory::Diplomats;
 use crate::Ai;
 use f4x_master::Game;
 
-/// Army and cities of one player, as the observer sees them.
+/// Army and cities of one player, as the observer sees them: the army in whole spearmen
+/// (`army_strength`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Power {
     pub army: i32,
@@ -71,7 +72,7 @@ impl Scene {
             self.known.iter().filter(|(o, _)| *o == who).count()
         };
         Power {
-            army: army_strength(world, who),
+            army: army_strength(world, who).round() as i32,
             cities: cities as i32,
         }
     }

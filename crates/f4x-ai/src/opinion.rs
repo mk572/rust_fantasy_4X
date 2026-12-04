@@ -340,7 +340,7 @@ impl Memory {
                     .map_or(0, |p| p.treasury().gold.floor() - gold)
                     .max(1);
                 let choice = ((gold * k.gift_steps + reserve - 1) / reserve).clamp(1, k.gift_steps);
-                let base = if world.army_strength(me) > 0 {
+                let base = if world.army_strength(me) > 0.0 {
                     choice * k.gift_per_step
                 } else {
                     k.gift_no_army
@@ -566,8 +566,8 @@ impl Memory {
             // An army much stronger than its own: `roll(100) >= strength * army_threshold_pct / its own`,
             // then one in twenty, -10, here the average.
             let theirs = world.army_strength(other);
-            if mine > 0 && theirs > mine {
-                let threshold = theirs * k.army_threshold_pct / mine;
+            if mine > 0.0 && theirs > mine {
+                let threshold = (theirs * k.army_threshold_pct as f32 / mine) as i32;
                 if threshold <= 100 {
                     self.drip(
                         world,
@@ -1223,9 +1223,11 @@ mod tests {
         assert!(warned(last) < warned(1), "the last costs most");
     }
 
-    /// P0's feeling for P1 after some turns with `unit` of P1 next to P0's city, without a treaty.
+    /// P0's feeling for P1 after the turns a point of trespass takes, with `unit` of P1 next to P0's
+    /// city, without a treaty. P0's army is the stronger, so that P1's is not feared and only the
+    /// trespass counts.
     fn beside_the_city(unit: u16) -> i32 {
-        let mut w = pair(8, 8, 101);
+        let mut w = pair(16, 8, 101);
         crate::testworld::spawn(&mut w, P1, crate::testworld::at(11, 10), unit, 2);
         w.explore(
             P0,
@@ -1234,7 +1236,14 @@ mod tests {
         );
         let mut m = mind(&w, 0);
         m.slot(&w, P0, P1).default = 0;
-        looks(&mut w, &mut m, 40);
+        // The turns that a whole point of trespass takes: until then the feeling is where it
+        // started and does not drift.
+        let per_turn = levers(&w).intruder_hundredths.max(1);
+        looks(
+            &mut w,
+            &mut m,
+            (100 + per_turn - 1).div_euclid(per_turn) as u32,
+        );
         m.friendship(&w, P0, P1)
     }
 

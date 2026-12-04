@@ -152,7 +152,7 @@ fn yields_to_threat(
                 .iter()
                 .any(|e| matches!(e, Event::Rejected(_)));
     }
-    if army_strength(game, judge) * k.far_stronger_pct > army_strength(game, asker) * 100 {
+    if army_strength(game, judge) * k.far_stronger_pct as f32 > army_strength(game, asker) * 100.0 {
         game.apply(
             judge,
             Command::Diplomacy(DiplomacyCommand::DeclareWar {

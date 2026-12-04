@@ -61,8 +61,9 @@ peace_wish = weariness
   below 0, and starting again when a new war begins) + `DRIFT_PER_TEN` (7) for every ten turns since the last clash
   or the start of the war: a war with nothing in it wears down at 0.7 a turn.
 * **Fear** = nearness (100 minus `NEAR_PER_SQUARE` (5) for each square between the nearest cities, from 0 to 100) times
-  their might (their power as a percent of ours, less 50, from 0 to 100), divided by 100. Power is the army plus a
-  city's worth (the `city_power` lever) for each city, as the observer sees it. Ruthlessness is added to it
+  their might (their power as a percent of ours, less 50, from 0 to 100), divided by 100. Power is the army (what its units
+  are worth in a fight, in whole spearmen, `army_strength`) plus a city's worth (the `city_power` lever, 8 spearmen)
+  for each city, as the observer sees it. Ruthlessness is added to it
   (times the nearness): the memory notes a razed city (`RUTH_RAZE` 15), a war declared (`RUTH_WAR` 6) and a treaty
   broken (`RUTH_BROKEN` 10), a fortress taken (`RUTH_FORTRESS` 10) or a wizard destroyed (`RUTH_DESTROYED` 20), the last two by every wizard that has met the winner, by a wizard it has met, fading by half every `RUTH_HALF` (150) turns, at most `RUTH_CAP`
   (60). The strategic term also has the Mastery caster (`MASTERY` -60) and the leader (`LEADER` -15 against the
