@@ -29,8 +29,9 @@ The outcome tables of the runs are archived in `duel-out/` (local, not committed
 - One row per unit that fights (180 of 196; settlers, ships and units with no attack have none).
   `Rules::combat_rating(unit_def, level)` returns the row's number for the experience level (from
   0, as `UnitView::unit_level`), a level past the last number taking the last, and a hero's times
-  `hero_factor`; `None` for a unit with no row. `Rules::unit_worth` is the same in the AI's scale and 0 for
-  a unit with no row (a settler; the ships until task 869).
+  `hero_factor`; a unit with no row of its own (a mod's; a row counts only for the unit with its `id`) has
+  the estimate below, and only a ship has neither (`None`). `Rules::unit_worth` is the same in the AI's scale and 0 for
+  a unit with neither (the ships until task 869).
 - `levels` holds levels 1 to 6 for a normal unit (Recruit to Champion) and 1 to 9 for a hero, one
   number for a creature, which does not level (the run of 20 November 2026, `duel-out/2026-11-20-ladder-2`,
   archived in `reference/ladder-2026-11-20.zip`; cross-level fights fit one scale over all levels).
@@ -57,7 +58,9 @@ The outcome tables of the runs are archived in `duel-out/` (local, not committed
   records the number it was made with) with gold, food and mana counting alike (the half-upkeep setting is
   not applied); `per_100` is rating per 100 resources and `relative` that over a High Men spearman's
   (1.71). Regenerate with `duel ladder --efficiency crates/f4x-def/content/unit_efficiency.ron` after the
-  ratings (without `--levels`, or it fights the ladder again into `--out`). **Garrison caveat:** only normal units and heroes calm unrest (half a rebel each, as in the
+  ratings (without `--levels`, or it fights the ladder again into `--out`). The garrison choice (`builder.rs`
+  `recruit_efficiency`) works the same cost out itself (`autobuild::lifetime_cost`), so a mod's unit with no row
+  is weighed too. **Garrison caveat:** only normal units and heroes calm unrest (half a rebel each, as in the
   original); fantastic units defend but do not police, so a garrison chosen for unrest cannot use them.
 
 What the numbers show that the old formula did not: the level jump. High Men spearmen are worth
@@ -66,6 +69,73 @@ staying power and four times the killing power"): the extra hit point and to-hit
 more than all the levels before. And the cost curve is nearly linear for the plain troops (about 0.1 to
 0.25 spearmen a gold piece) with outliers worth looking at (the engineers and the Klackon
 engineers, a fighter bought at 80 for a rating of 0.5).
+
+## The estimate (task 899)
+
+A unit the ladder has not measured, a mod's, still needs a worth, or the AI never builds, fears or
+values it. Such a unit is worth an **estimate from its stats and abilities** (`Rules::estimated_rating`,
+`rules/unit_estimate.rs`) when it has no row whose `id` is its own. The worth of every unit at every level, measured
+or estimated, is worked out **once when the content is loaded** (`Rules::resolve_worth`, into `Rules::worth` by unit
+number) and `Rules::combat_rating` only looks it up: nothing is estimated in play (a
+mod that renumbers or changes a unit and keeps the shipped `unit_ratings.ron` does not inherit a stale
+rating that way; a mod that keeps the id and changes the stats still does). Ships get none: the ladder
+measured nothing at sea (task 869).
+
+**The model.** The log of the rating is a weighted sum of inputs (`Term`), so a rating is a product of
+factors, and the inputs are worked out from the unit at its level as the battle sees it (its own stats,
+its level path, its abilities' passive effects, a hero's template abilities by level,
+`HeroAbilities::modifiers`, and its own share of the side bonuses, `rules/side_bonus.rs`, the function the
+battle uses too):
+
+- **Attack:** ln(1 + melee x hit odds x (figures + 1) / 2), the same for the ranged attack times its
+  shots (up to `shot_cap`). A unit loses attack as it loses figures; a single figure fights at full
+  strength until it dies, so over its life a unit of n figures attacks with (n + 1) / 2 of them.
+- **Toughness:** ln(figures x hit points), defence, resistance, moves.
+- **Curvature:** the squares and products of these six. Worth grows like a power of attack and toughness,
+  not in a straight line (a fit on the raw rating fails badly) and not exponentially in the stats (that
+  overrates the big creatures several times).
+- **Heroes:** a hero switch, the template's random picks times the level (what they give grows with it),
+  ln(1 + casting skill). The template's fixed abilities (Might, Constitution, ...) are in the stats.
+- **Abilities by the parts of their definition** (`abilities.ron`): ranged kind, the damage types of an
+  attack, armour piercing, a bodily (thrown) missile, passing magic immunity; immunity and seeing through
+  by type, defence and resistance bonuses, the defence a floor gains over the unit's own (weapon immunity).
+  A mod's ability made of these parts has a worth without any data on it. An ability whose working is in
+  the code has a 0/1 input of its own.
+- **Figure killers** (`figure_killers`: death and stoning gaze, stoning touch, death touch, destruction):
+  one input for them all, the chance that a figure of the median resistance of the rated units fails against
+  the unit's special level. Each is on too few units to be measured alone.
+- **Hand-kept parts** of the file: `ignored` (abilities that act only on the map, only against walls, or
+  for the other units of the side: the ladder fights one unit against one and cannot see them, task 900;
+  the bearer's own share of Holy Bonus, Resistance to All, Prayermaster and Leadership is in its stats), and
+  `fixed`, factors set by the project owner for abilities too rare to measure (doom gaze x4, invisibility
+  x2.5); the fit keeps them and fits the rest around them.
+
+**The fit.** `f4x-tools duel ladder --estimate crates/f4x-def/content/unit_estimate.ron` (after the ratings, like
+`--efficiency`, then `python3 scripts/ron_hashes.py --update`): every measured level of every rated unit is a
+row of its own (no level input: a level is its stats), a ridge regression (`f4x-tools/src/estimate.rs`)
+on inputs brought to a common size, so an ability few units have cannot take all of their error. It reports
+how far off a unit is when the fit has not seen it (all its levels held out), and the units furthest off.
+
+**How good (4 December 2026, 1049 rows of 194 units, held out by unit):** the estimate is within x1.15 of
+the rating for half the rows, x1.29 for three in four, x1.5 for nine in ten, at worst x2.7; normal units
+x1.12 at the median, heroes x1.22, creatures x1.23. Furthest off are the unusual creatures with no unit like
+them to learn from: shadow demons, hydra and great wyrm overrated about x2.2 to x2.5, the demon, the catapult
+and the cockatrices underrated about x0.5. A mod unit made of new abilities whose working is in the code
+gets the worth of its stats alone.
+
+**What the work found** (kept here for the next refit):
+
+- The figure count matters on its own: four figures of 5 hit points fight at half strength at 10 hit points
+  left, one figure of 20 at full strength to the end; the (n + 1) / 2 attack took the typical miss from x1.20
+  to x1.15.
+- A hero's own abilities are in `heroes.ron`, not `units.ron`; without them the heroes were off by x1.35, with
+  them x1.22. Hero x stat products did nothing.
+- An ability on one unit takes that unit's whole error as plain least squares fits it (doom bolt came out
+  x9); the ridge and the grouping by parts fix that.
+- Overlap of resistance with the immunities that do its job did not show in the data (the resistance-based
+  attacks are rare in the ladder's fights); the squared resistance already flattens a high one.
+- The ladder's numbers underrate what a unit does for others (the chosen, the healer, task 900); the estimate
+  leaves those abilities out rather than learn the bias.
 
 ## The combat forecast
 

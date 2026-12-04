@@ -93,6 +93,11 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
     let ratings = optional::<crate::rules::UnitRatings>(dir, "unit_ratings.ron", &mut issues);
     let efficiency =
         optional::<crate::rules::UnitEfficiencies>(dir, "unit_efficiency.ron", &mut issues);
+    let estimate = optional::<crate::rules::unit_estimate::UnitEstimate>(
+        dir,
+        "unit_estimate.ron",
+        &mut issues,
+    );
     let battle = parse_into::<crate::rules::BattleRules>(dir, "battle.ron", &mut issues);
     let lairs = parse_into::<crate::rules::lair::LairRules>(dir, "lairs.ron", &mut issues);
     let ai_strategy = parse_into::<crate::rules::ai_strategy::StrategyAiRules>(
@@ -169,6 +174,7 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
         hero_templates: hero_templates.unwrap_or_default(),
         ratings: ratings.unwrap_or_default(),
         efficiency: efficiency.unwrap_or_default(),
+        estimate: estimate.unwrap_or_default(),
         battle,
         lairs,
         ai_strategy,
@@ -194,6 +200,7 @@ struct Parts {
     hero_templates: Vec<HeroTemplate>,
     ratings: crate::rules::UnitRatings,
     efficiency: crate::rules::UnitEfficiencies,
+    estimate: crate::rules::unit_estimate::UnitEstimate,
     battle: crate::rules::BattleRules,
     lairs: crate::rules::lair::LairRules,
     ai_strategy: crate::rules::ai_strategy::StrategyAiRules,
@@ -371,7 +378,7 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
     efficiency
         .units
         .retain(|r| keep(Element::Efficiency, r.num));
-    Ok(Rules {
+    let mut rules = Rules {
         config: p.config.clone(),
         races,
         units,
@@ -387,12 +394,17 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
         hero_templates: p.hero_templates.clone(),
         ratings,
         efficiency,
+        estimate: p.estimate.clone(),
+        worth: Vec::new(),
         degraded: Vec::new(),
         battle: p.battle.clone(),
         lairs: p.lairs.clone(),
         ai_strategy: p.ai_strategy.clone(),
         ai_battle: p.ai_battle,
-    })
+    };
+    // What each unit is worth, worked out once here and only looked up in play.
+    rules.resolve_worth();
+    Ok(rules)
 }
 
 fn check_ids<T: Def>(kind: &str, reg: &Registry<T>, problems: &mut Issues) {
@@ -705,6 +717,44 @@ fn check_ratings(r: &Rules, p: &mut Issues) {
     p.row(None);
 }
 
+/// The unit estimate: abilities that exist, factors above 0, finite weights, and something to
+/// count shots with when there are weights.
+fn check_estimate(r: &Rules, p: &mut Issues) {
+    const F: &str = "unit_estimate.ron";
+    let e = &r.estimate;
+    let ability_exists = |a: crate::rules::Ability| r.abilities.try_get(a).is_some();
+    let lists = [
+        ("ignored", &e.ignored),
+        ("figure_killers", &e.figure_killers),
+    ];
+    for (field, list) in lists {
+        for &a in list.iter().filter(|&&a| !ability_exists(a)) {
+            p.dangling(F, field, field, "ability", a.num());
+        }
+    }
+    for f in &e.fixed {
+        if !ability_exists(f.ability) {
+            p.dangling(F, "fixed", "ability", "ability", f.ability.num());
+        }
+        if !(f.factor.is_finite() && f.factor > 0.0) {
+            p.out_of_range(F, "fixed", "factor", f.factor, "a number above 0");
+        }
+    }
+    for w in &e.weights {
+        if let crate::rules::unit_estimate::Term::Ability(a) = w.term {
+            if !ability_exists(a) {
+                p.dangling(F, "weights", "term", "ability", a.num());
+            }
+        }
+        if !w.weight.is_finite() {
+            p.out_of_range(F, "weights", "weight", w.weight, "a finite number");
+        }
+    }
+    if !e.weights.is_empty() && e.shot_cap == 0 {
+        p.out_of_range(F, "", "shot_cap", e.shot_cap, "at least 1");
+    }
+}
+
 /// The hero templates: one for each hero unit, no more, with real abilities and spells.
 fn check_hero_templates(r: &Rules, p: &mut Issues) {
     const F: &str = "heroes.ron";
@@ -854,6 +904,7 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     check_items(r, &mut p);
     check_hero_templates(r, &mut p);
     check_ratings(r, &mut p);
+    check_estimate(r, &mut p);
     check_config(r, &mut p);
 
     // Effect and condition references, for everything that carries effect rules.

@@ -224,6 +224,15 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
 - **A deck size lives in two places and a script**: `deck` in `units.ron`, the picture table of
   `f4x-client/src/ship_art.rs`, and a rerun of `scripts/make_ship_art.py`.
 
+## Fitting to the measured ratings (task 899)
+
+- A fit to `unit_ratings.ron` learns the ladder's blind spots with it: one unit against one never shows what
+  a unit does for its side (Leadership, Prayermaster, Holy Bonus beyond the bearer, Healing), so such an
+  ability gets no input rather than a learned near-zero weight. Same for walls (wall crusher).
+- A hero's fixed abilities, picks, casting skill and spells are in `heroes.ron`, not in its `units.ron` row;
+  anything that judges a hero from `units.ron` alone misses most of it.
+- Details and the numbers: `docs/combat-rating.md`, "The estimate".
+
 ## The original (ReMoM) did it this way
 
 - **An outpost becomes a city at 10 tens, not 100** (`Apply_City_Changes`: `Pop_10s >= 10`, keeps the

@@ -252,22 +252,26 @@ impl Battle {
         };
         // A hero's Prayermaster counts as Resistance to All; the better of the two applies.
         let resist_all = level(Ability::new(56 /* resist_all */)).max(best(|x| x.prayermaster));
-        if holy > 0 && u.own_melee > 0 {
-            b.melee += holy;
-        }
         // Leadership: the best hero's bonus to the melee (and a part of it to the ranged, but not
         // magic) attack of every normal unit, not the fantastic ones or the undead.
-        let lead = best(|x| x.leadership);
-        if lead > 0 && !u.is_fantastic() && !u.undead {
-            if u.own_melee > 0 {
-                b.melee += lead;
-            }
-            if u.own_ranged > 0 && u.ranged_kind != RangedKind::Magic {
-                b.ranged += lead * fields.leadership_ranged_percent / 100;
-            }
-        }
-        b.defense += holy;
-        b.resistance += holy + resist_all;
+        let side = f4x_def::rules::side_bonus::SideBonus {
+            holy,
+            resist_all,
+            leadership: best(|x| x.leadership),
+        };
+        let gain = side.gain(
+            f4x_def::rules::side_bonus::Receiver {
+                melee: u.own_melee > 0,
+                ranged: u.own_ranged > 0,
+                magic_ranged: u.ranged_kind == RangedKind::Magic,
+                led: !u.is_fantastic() && !u.undead,
+            },
+            fields.leadership_ranged_percent,
+        );
+        b.melee += gain.melee;
+        b.ranged += gain.ranged;
+        b.defense += gain.defense;
+        b.resistance += gain.resistance;
         // A node's aura: its own realm's creatures fight harder, on either side.
         if u.realm.is_some() && u.realm == self.node_aura {
             b.melee += self.rules().node_aura_bonus;

@@ -29,6 +29,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
+| 899 | Medium | AI / Rules | An estimate of the combat rating from a unit's stats and abilities, for the units of a mod that the ladder has not measured |
+| 900 | Medium | AI / Rules | Support abilities measured in group fights (Leadership, Prayermaster, Holy Bonus, Resistance to All, Healing, Summon Demon), the ratings and the estimate refitted |
 
 ## Descriptions
 
@@ -77,3 +79,20 @@ through `scripts/cool_run.sh`. *Needs:* 868.
 **882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
 and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of
 the reference AI) and retune them so that wars, peace and coalitions happen at sane rates. *Needs:* 880.
+
+**899. An estimate of the combat rating.** Asked for by the user, 4 December 2026. A unit with no row in
+`unit_ratings.ron` (a mod's) is worth nothing to the AI. `Rules::combat_rating` falls back to an estimate made
+from the unit's stats at its level and its abilities (`unit_estimate.ron`, fitted to the measured ratings by
+`f4x-tools duel ladder --estimate FILE`): log rating over attack (figures, hit odds, shots, the figures' worth
+over the unit's life), hit points, defence, resistance and moves with their squares and products; the hero
+abilities and the bearer's own share of the side bonuses as stats; abilities by the parts of their definition,
+the figure-killing ones as one group by their kill chance, a column for the rest; doom gaze and invisibility set
+by hand. A row counts only for the unit with its id; ships stay unrated (869). The garrison choice computes a
+unit's cost instead of reading `unit_efficiency.ron`. Prototype: half the units within x1.15 of their rating, 90%
+within x1.5 (`docs/combat-rating.md`, "The estimate").
+
+**900. Support abilities in group fights.** Asked for by the user, 4 December 2026. The ladder fights one unit
+against one, so what a unit gives the others of its side does not show: Leadership, Prayermaster, Holy Bonus
+and Resistance to All beyond the bearer, Healing, Summon Demon (the user thinks the chosen and the healer are
+rated too low for it). Measure each with `duel teams`: the same group with and without the bearer's bonus, then
+correct the ratings and refit the estimate (899).

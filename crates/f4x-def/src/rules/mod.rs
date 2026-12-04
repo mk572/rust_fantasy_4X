@@ -24,10 +24,12 @@ pub mod realm;
 pub mod registry;
 pub mod resource;
 pub mod retort_stat;
+pub mod side_bonus;
 pub mod stacking;
 pub mod stats;
 pub mod target_error;
 pub mod unit_effect;
+pub mod unit_estimate;
 pub mod unit_flag;
 
 pub use combat_die::CombatDie;

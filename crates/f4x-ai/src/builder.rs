@@ -166,13 +166,14 @@ fn best_soldier(view: &PlayerView, pool: &[UnitId], elite: bool, walks: bool) ->
 }
 
 /// What a recruit of this kind is worth in a fight for what it costs to keep (task 730): its
-/// combat rating at the first level over the cost in `unit_efficiency.ron` (the base cost and
-/// the upkeep of 100 turns, gold, food and mana counting alike). Not the file's `per_100`, which
-/// averages the levels: a garrison unit is built as a recruit and fights little. `None` for a
-/// unit with no rating or no row.
+/// combat rating at the first level (measured, or estimated for a mod's unit, task 899) over its
+/// lifetime cost (`autobuild::lifetime_cost`: the base cost and `upkeep_turns` turns of upkeep,
+/// gold, food and mana counting alike; the cost `unit_efficiency.ron` records, worked out here so
+/// that a unit with no row has one). Not the file's `per_100`, which averages the levels: a
+/// garrison unit is built as a recruit and fights little. `None` for a unit with no rating.
 fn recruit_efficiency(rules: &f4x_def::rules::Rules, d: &UnitDef) -> Option<f32> {
-    let cost = rules.efficiency.row(d.num)?.cost;
-    (cost > 0.0).then(|| rules.combat_rating(d, 0).map(|r| r / cost))?
+    let cost = f4x_core::city::autobuild::lifetime_cost(d, rules);
+    rules.combat_rating(d, 0).map(|r| r / cost)
 }
 
 /// The unit a garrison is built from: the most efficient of the normal units the city may build

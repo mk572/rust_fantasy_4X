@@ -1088,6 +1088,13 @@ pub struct BattleRules {
 }
 
 impl BattleRules {
+    /// The chance that a resistance check fails: a roll of the resistance die over `resistance`
+    /// and `modifier` (`f4x_battle::resistance::resistance_failure` makes the roll).
+    pub fn resistance_failure_chance(&self, resistance: i32, modifier: i32) -> f32 {
+        let die = self.resistance_die.max(1);
+        (die - (resistance + modifier).clamp(0, die)) as f32 / die as f32
+    }
+
     /// The defence left against an armour piercing attack.
     pub fn pierced(&self, defense: i32) -> i32 {
         defense.saturating_mul(self.armor_piercing_defense_percent) / 100
@@ -1729,20 +1736,51 @@ impl Rules {
     }
 
     /// The combat rating of a unit at an experience level (from 0; the level of
-    /// `UnitView::unit_level`): its worth in High Men spearmen (`UnitRatings`), a hero's times
-    /// the hero factor. `None` for a unit with no row (a settler; the ships until task 869).
+    /// `UnitView::unit_level`; a level past the last one known takes the last): its worth in High
+    /// Men spearmen, looked up in [`Self::worth`]. `None` for a unit with neither a measured rating
+    /// nor an estimate (the ships until task 869).
     pub fn combat_rating(&self, unit: &UnitDef, level: usize) -> Option<f32> {
-        let row = self.ratings.row(unit.num)?;
-        let value = *row.levels.get(level).or_else(|| row.levels.last())?;
-        Some(if unit.kind == UnitKind::Hero {
-            value * self.ratings.hero_factor
-        } else {
-            value
-        })
+        let levels = self.worth.get(usize::from(unit.num))?;
+        levels.get(level).or_else(|| levels.last()).copied()
+    }
+
+    /// Work out [`Self::worth`] for every unit, once, when the content is loaded (and again after
+    /// a change of the units, the ratings or the estimate): the levels of its row in
+    /// `unit_ratings.ron` if the row is its own (the same `id`; a mod's unit under a shipped
+    /// number does not inherit a rating that way), else its estimate at every level of its path
+    /// ([`Self::estimated_rating`], task 899); a hero's times the hero factor.
+    pub fn resolve_worth(&mut self) {
+        let mut worth: Vec<Vec<f32>> = Vec::new();
+        for (_, unit) in self.units.iter() {
+            let mut levels: Vec<f32> = match self.ratings.row(unit.num).filter(|r| r.id == unit.id)
+            {
+                Some(row) => row.levels.clone(),
+                None => {
+                    let count = unit
+                        .level_path
+                        .and_then(|p| self.level_paths.try_get(p))
+                        .map_or(1, |p| p.level_count().max(1));
+                    (0..count)
+                        .map_while(|l| self.estimated_rating(unit, l))
+                        .collect()
+                }
+            };
+            if unit.kind == UnitKind::Hero {
+                for v in &mut levels {
+                    *v *= self.ratings.hero_factor;
+                }
+            }
+            let at = usize::from(unit.num);
+            if worth.len() <= at {
+                worth.resize(at + 1, Vec::new());
+            }
+            worth[at] = levels;
+        }
+        self.worth = worth;
     }
 
     /// What a unit of this definition is worth in a fight at a level, in spearmen: its
-    /// [`Self::combat_rating`], and nothing for a unit with no row (a settler does not fight; the
+    /// [`Self::combat_rating`], and nothing for a unit with neither a row nor an estimate (the
     /// ships wait for task 869). What the AI and the game weigh a unit by.
     pub fn unit_worth(&self, unit: &UnitDef, level: usize) -> f32 {
         self.combat_rating(unit, level).unwrap_or(0.0)
@@ -1880,6 +1918,13 @@ pub struct Rules {
     pub ratings: UnitRatings,
     /// What the ratings buy per resource (`unit_efficiency.ron`, optional).
     pub efficiency: UnitEfficiencies,
+    /// The estimate of the rating of a unit with no row (`unit_estimate.ron`, optional; task 899).
+    pub estimate: super::unit_estimate::UnitEstimate,
+    /// What each unit is worth in a fight at each level (from 0), in spearmen, by unit number: its
+    /// measured rating or its estimate, a hero's times the hero factor; empty for a unit with
+    /// neither. Worked out once when the content is loaded ([`Self::resolve_worth`]), so that
+    /// [`Self::combat_rating`] only looks it up.
+    pub worth: Vec<Vec<f32>>,
     /// What the load left out so that the game can still play (`docs/content-policy.md`): one issue
     /// for each row dropped, each with a `Degrade` outcome. Empty for a game with nothing wrong.
     pub degraded: Vec<crate::issue::ContentIssue>,

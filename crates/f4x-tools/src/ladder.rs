@@ -23,7 +23,7 @@ use f4x_core::world::{Command, Event, World};
 use f4x_def::content::Content;
 use f4x_def::names::NameBundle;
 
-pub const USAGE: &str = "usage: f4x-tools duel ladder [--levels 1-9|N,N,..] [--units N,N,..] [--normal] [--cross LO-HI|A,B] [--prior DIR] [--combine LO-HI] [--ratings FILE] [--efficiency FILE] [--seeds N] [--jobs N] [--out DIR] [--report] [--content DIR]
+pub const USAGE: &str = "usage: f4x-tools duel ladder [--levels 1-9|N,N,..] [--units N,N,..] [--normal] [--cross LO-HI|A,B] [--prior DIR] [--combine LO-HI] [--ratings FILE] [--efficiency FILE] [--estimate FILE] [--seeds N] [--jobs N] [--out DIR] [--report] [--content DIR]
   Fights every unit against every other at each experience level (1 is a recruit or a plain hero,
   9 a Demi-God; a normal unit stops at 6, a fantastic unit has no levels) and writes, per level
   into DIR (default target/ladder): ladder_L.csv (every pair), ladder_L_rank.csv (the fitted strength
@@ -35,6 +35,8 @@ pub const USAGE: &str = "usage: f4x-tools duel ladder [--levels 1-9|N,N,..] [--u
   fights confirm a wipeout (or a stalemate) there; --combine 1-4 fits one worth for every unit at every level
   from ladder_L.csv and cross_A_B.csv into ladder_levels.csv; --efficiency FILE writes the rating
   per resource of every rated unit (unit_efficiency.ron, from the rating file and the unit rows);
+  --estimate FILE fits the estimate of a unit with no rating to the ratings (unit_estimate.ron, keeping
+  its hand-set parts) and reports how far off a unit is when the fit has not seen it;
   --report builds the other files from the ladder_L.csv of an earlier run
   without fighting. --seeds is the fights of a step (default 10, even), --jobs the threads (default 4).";
 
@@ -1453,6 +1455,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let (mut cross, mut combine) = (None::<Vec<usize>>, None::<Vec<usize>>);
     let (mut ratings, mut efficiency, mut prior_dir) =
         (None::<PathBuf>, None::<PathBuf>, None::<PathBuf>);
+    let mut estimate = None::<PathBuf>;
     let (mut levels, mut units, mut seeds, mut jobs) =
         (vec![1usize], Vec::<u16>::new(), 10u64, 4usize);
     let (mut out, mut dir) = (
@@ -1482,11 +1485,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "--prior" => prior_dir = Some(PathBuf::from(value("--prior")?)),
             "--ratings" => ratings = Some(PathBuf::from(value("--ratings")?)),
             "--efficiency" => efficiency = Some(PathBuf::from(value("--efficiency")?)),
+            "--estimate" => estimate = Some(PathBuf::from(value("--estimate")?)),
             "--content" => dir = value("--content")?.into(),
             other => return Err(format!("unknown option {other:?}\n{USAGE}")),
         }
     }
-    if (cross.is_some() || combine.is_some() || efficiency.is_some()) && !levels_given {
+    if (cross.is_some() || combine.is_some() || efficiency.is_some() || estimate.is_some())
+        && !levels_given
+    {
         levels.clear();
     }
     if seeds == 0 || seeds % 2 != 0 {
@@ -1629,6 +1635,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     if let Some(path) = &efficiency {
         write_efficiency(&content, path)?;
+    }
+    if let Some(path) = &estimate {
+        crate::estimate::write_estimate(&content, path)?;
     }
     if levels.len() > 1 {
         let mut text = String::from("unit,name,kind");

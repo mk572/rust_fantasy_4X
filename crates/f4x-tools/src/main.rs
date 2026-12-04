@@ -8,6 +8,7 @@ mod cache;
 mod console_cmd;
 mod contestant;
 mod duel;
+mod estimate;
 mod hero_duel;
 mod ladder;
 mod metrics;

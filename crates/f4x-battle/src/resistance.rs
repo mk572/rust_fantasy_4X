@@ -16,11 +16,10 @@ pub fn resistance_failure(
     (roll - (resistance + modifier)).max(0)
 }
 
-/// The chance that [`resistance_failure`] fails: a roll of the resistance die over `resistance`
-/// and `modifier`.
+/// The chance that [`resistance_failure`] fails (`BattleRules::resistance_failure_chance`, which
+/// the unit estimate of `f4x-def` reads too).
 pub fn failure_chance(rules: &BattleRules, resistance: i32, modifier: i32) -> f32 {
-    let die = rules.resistance_die.max(1);
-    (die - (resistance + modifier).clamp(0, die)) as f32 / die as f32
+    rules.resistance_failure_chance(resistance, modifier)
 }
 
 /// Whether a dispel of `strength` beats something of `difficulty`: a roll of 1 to `dispel_die` at or

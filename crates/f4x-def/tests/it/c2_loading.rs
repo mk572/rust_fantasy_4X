@@ -84,6 +84,7 @@ const OPTIONAL: &[&str] = &[
     "wizards.ron",
     "unit_ratings.ron",
     "unit_efficiency.ron",
+    "unit_estimate.ron",
 ];
 
 fn mentions_file(e: &ContentError, file: &str) -> bool {
