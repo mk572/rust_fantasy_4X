@@ -82,6 +82,7 @@ impl Occupancy {
 
 impl Occupancy {
     /// Whether the index has `entity` on `at` (for `check::world_problems`).
+    #[cfg(any(test, feature = "testutil"))]
     pub(crate) fn knows(&self, entity: hecs::Entity, at: Position) -> bool {
         self.squares.get(&at).is_some_and(|b| b.contains(&entity))
     }
