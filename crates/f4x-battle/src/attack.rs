@@ -230,7 +230,7 @@ impl Combatant {
             .filter(|(_, types)| immunities.stops(immunities.convert(*types)))
             .map(|(dice, _)| dice)
             .sum();
-        self.strength - lost.clamp(0, self.strength)
+        self.strength - lost.clamp(0, self.strength.max(0))
     }
 }
 

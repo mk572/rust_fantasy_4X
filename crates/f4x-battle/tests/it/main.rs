@@ -7,4 +7,6 @@ mod c3_event;
 mod c4_legal;
 mod c5_input;
 mod c6_persist;
+mod c7_dice;
+mod c8_coupling;
 mod support;
