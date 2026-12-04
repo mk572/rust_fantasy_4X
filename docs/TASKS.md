@@ -24,7 +24,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | # | Priority | Area | Summary |
 |---|---|---|---|
 | 865 | Low | Tools | Music: does song 111 (lose by magic) repeat its looped part, and does the game loop the song? |
-| 866 | Medium | Tests | The test suite of `f4x-battle`, rebuilt from `docs/f4x-battle-test-design.md` |
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
@@ -47,11 +46,6 @@ warning left of the 116 songs). Find out what the original plays:
 
 Then render it so (`render`, the loop events repeated, or a song the game loops as it does now) and drop
 the warning.
-
-**866. The test suite of `f4x-battle`.** Asked for by the user, 4 December 2026. Build the suite that
-`docs/f4x-battle-test-design.md` describes, in its order of work: the test helpers (stub world, the two
-drivers, the checker `battle_problems` with its negative tests), then the classes 1 to 13, the old tests
-mapped to their successors and removed, and a mutation pass. The findings go into the design document.
 
 **869. Ratings for the ships.** Asked for by the user, 4 December 2026. The trireme, the galley, the warship and the
 floating island have no row in `unit_ratings.ron`; since task 868 they are worth nothing in a fight. Measure them at
@@ -121,4 +115,3 @@ only the player's events; the host keeps the vision cache and the refused-order 
 drift pins (class 10 of that plan), so that a rerouting step shows it moves nothing; a step that narrows what
 the AI knows refreshes them and is measured by `soak-versus` against a reference forked before the work. At the
 end: `crates/f4x-ai/clippy.toml` disallows `World`, `Game` and `Game::apply`.
-

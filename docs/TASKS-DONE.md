@@ -708,6 +708,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 849 | AI | (done) Raids start from the site: closest first, soldiers from up to 30 squares away *Needs:* 848 |
 | 862 | AI | Aim land spells only at the squares a city works (done) |
 | 863 | AI | A sea scout's landing party is not released before it has left the ship (done) |
+| 866 | Tests | ~~The test suite of `f4x-battle`, rebuilt from `docs/f4x-battle-test-design.md`~~ (done) |
 | 867 | Client | Save during a battle: the player can save from the battle screen, and a game saved in a battle goes on exactly from there (done) |
 | 868 | AI / Rules | A unit's worth from the measured ratings alone: the stat formula of `battle::power` goes everywhere (done) |
 | 871 | AI | The battle AI weighs units by their rating and the health they have left, not by `battle::strength` (done) |
@@ -765,6 +766,11 @@ save slots do not list it.
 - Check whether anything in it is still wanted for modding support (task 788; compare `docs/archive/crate-layout-plan-c copy.md`). What is wanted goes into task 788 as text. Then tag the branch, so that its commits are kept, and delete it.
 *Needs:* nothing.
 - **Done (4 December 2026):** the user dropped the branch: it was deleted on GitHub without a tag and nothing was carried into task 788, as modding is to be rethought separately.
+
+**866. ~~The test suite of `f4x-battle`.~~ (done)** Asked for by the user, 4 December 2026. Build the suite that
+`docs/f4x-battle-test-design.md` describes, in its order of work: the test helpers (stub world, the two
+drivers, the checker `battle_problems` with its negative tests), then the classes 1 to 13, the old tests
+mapped to their successors and removed, and a mutation pass. The findings go into the design document. Done 5 December 2026: 244 tests in about 2 s, the old suite's successors mapped, the mutation pass and its findings in the design document (nine holes found while building it, each fixed; the open questions left there point to tasks 904 and 905).
 
 **867. Save during a battle (done).** Asked for by the user, 4 December 2026. A save made during a battle must bring
 the battle back as it stood: where each unit is, its health, the shots and mana it has spent, the wizards' skill
