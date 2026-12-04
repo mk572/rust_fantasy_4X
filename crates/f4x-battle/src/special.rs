@@ -105,18 +105,4 @@ impl SpecialAttacks {
     pub fn has_gaze(&self) -> bool {
         self.stoning_gaze || self.death_gaze
     }
-
-    /// Whether the unit has none of them.
-    pub fn is_none(&self) -> bool {
-        self.poison == 0
-            && !self.life_steal
-            && !self.stoning_touch
-            && !self.death_touch
-            && !self.destruction
-            && !self.dispel_evil
-            && !self.create_undead
-            && !self.power_drain
-            && !self.stoning_gaze
-            && !self.death_gaze
-    }
 }

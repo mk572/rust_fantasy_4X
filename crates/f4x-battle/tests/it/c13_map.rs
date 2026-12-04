@@ -410,13 +410,13 @@ fn a_walker_jumps_the_water_between_two_decks_at_the_jump_cost() -> TestResult {
     assert_eq!(m.enter_cost(gap, false), None);
     // With the jump's moves it is reachable; with the least move left it still is (any move
     // left lets a unit take a step); with none it is not.
-    let reach = m.reachable(from, movement().jump, false, &none);
+    let reach = m.reachable_as(from, movement().jump, Mover::default(), &none);
     assert_eq!(reach.get(&to).map(|c| c.0), Some(movement().jump));
     assert!(m
-        .reachable(from, HalfInt::from_raw(1), false, &none)
+        .reachable_as(from, HalfInt::from_raw(1), Mover::default(), &none)
         .contains_key(&to));
     assert!(!m
-        .reachable(from, HalfInt::from_int(0), false, &none)
+        .reachable_as(from, HalfInt::from_int(0), Mover::default(), &none)
         .contains_key(&to));
     // The gap itself cannot be stood in, and a ship cannot jump.
     assert!(!reach.contains_key(&gap));
@@ -429,7 +429,7 @@ fn a_walker_jumps_the_water_between_two_decks_at_the_jump_cost() -> TestResult {
         .contains_key(&to));
     // A unit that flies crosses the water, as it always does.
     assert!(m
-        .reachable(from, HalfInt::from_int(2), true, &none)
+        .reachable_as(from, HalfInt::from_int(2), flier(), &none)
         .contains_key(&gap));
     Ok(())
 }
@@ -483,5 +483,71 @@ fn a_field_gets_the_trees_and_rocks_its_terrain_asks_for() {
             "{class:?}: {t} trees of {trees}"
         );
         assert!((r - rocks).abs() < 0.8, "{class:?}: {r} rocks of {rocks}");
+    }
+}
+
+/// Water with a deck at `centre` and at two squares off in every direction, and the decks of `more`.
+fn decks_around(centre: Pos, more: &[Pos]) -> (BattleMap, Vec<Pos>) {
+    let around: Vec<Pos> = (-1..=1)
+        .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
+        .filter(|&d| d != (0, 0))
+        .map(|(dx, dy)| (centre.0 + 2 * dx, centre.1 + 2 * dy))
+        .collect();
+    let mut spec = Spec::open(Set::Water, movement());
+    // The layout counts columns from the other edge (as in `sea_with_two_decks`).
+    spec.ship_decks = std::iter::once(centre)
+        .chain(around.iter().copied())
+        .chain(more.iter().copied())
+        .map(|(x, y)| (20 - x, y))
+        .collect();
+    let mut rng = Pcg64Mcg::seed_from_u64(1);
+    (
+        BattleMap::from_layout(layout::generate(&spec, &mut rng)),
+        around,
+    )
+}
+
+#[test]
+fn a_walker_jumps_to_a_deck_two_squares_off_in_every_direction_and_back() {
+    let centre: Pos = (10, 10);
+    let (m, around) = decks_around(centre, &[]);
+    let jump = movement().jump;
+    let walker = Mover::default();
+    let out = m.reachable_as(centre, jump, walker, &none);
+    for &far in &around {
+        assert!(m.is_ship_deck(far), "{far:?} is a deck");
+        let gap = ((centre.0 + far.0) / 2, (centre.1 + far.1) / 2);
+        assert_eq!(m.enter_cost(gap, false), None, "{gap:?} is water");
+        assert_eq!(out.get(&far).map(|c| c.0), Some(jump), "out to {far:?}");
+        assert!(!out.contains_key(&gap));
+        let back = m.reachable_as(far, jump, walker, &none);
+        assert_eq!(
+            back.get(&centre).map(|c| c.0),
+            Some(jump),
+            "back from {far:?}"
+        );
+    }
+    // Where the square between is a deck too, there is nothing to jump: the walker walks over it,
+    // and every other jump stays as it was.
+    let between = (centre.0 + 1, centre.1 + 1);
+    let (m, around) = decks_around(centre, &[between]);
+    let plenty = HalfInt::from_int(10);
+    let out = m.reachable_as(centre, plenty, walker, &none);
+    let over = (centre.0 + 2, centre.1 + 2);
+    let walk = out
+        .get(&between)
+        .map(|c| c.0)
+        .expect("the deck between is reached");
+    let step = m.enter_cost(over, false).expect("a deck") + movement().diagonal_extra;
+    assert_eq!(
+        out.get(&over).map(|c| (c.0, c.1)),
+        Some((walk + step, between))
+    );
+    for &far in around.iter().filter(|&&p| p != over) {
+        assert_eq!(
+            out.get(&far).map(|c| (c.0, c.1)),
+            Some((jump, centre)),
+            "{far:?}"
+        );
     }
 }

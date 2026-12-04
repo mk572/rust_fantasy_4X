@@ -420,6 +420,53 @@ Found while building the suite (5 December 2026):
 Class 6's round trip also saves a battle with every setting changed: `#[serde(default)]` only fills in a value
 missing from the file, so the values are kept today, and the test keeps it so.
 
+### The mutation pass (5 December 2026)
+
+cargo-mutants 27.1.0 on the files of step 7 of the order of work (`attack.rs`, `resistance.rs`, `special.rs`,
+`battle.rs` `apply` and `check_winner`, `map.rs` `reachable_as`, `battle/spoils.rs`, `battlemagic/aim.rs`), with
+the normal run: 643 mutants in two hours. 450 were caught, 30 timed out (a battle that no longer ends, which the
+test run stops, so they count as caught), 37 did not build, and **126 were missed**. Each missed one was read and
+put in one of three groups below. The missed ones were then run again against the new tests, twice, until only
+those of the last group were left (22, then 21 once one more case was added).
+
+**Holes, closed by new tests:**
+
+| Where | What no test held | Test |
+|---|---|---|
+| `aim.rs` `check_aim`, `can_animate`, `can_raise`; `f4x-def` `unit_only_refusal` | 23 of the 25 reasons an aim is refused for were reached by no test (only `NotEnemyUnit` and `NotYourUnit`), and nothing checked that the aims beside a refusal are taken | `c1_refusal`: a case for each reason (side full for Raise and Animate Dead, Warp Wood with no arrows, a blessing on an undead raised overland or in the battle, ...); `every_reason_an_aim_is_refused_for_is_reached` (reads the reasons `aim.rs` and `stacking.rs` name); `the_aims_beside_the_refusals_are_taken`; `a_web_on_a_unit_held_by_one_is_refused_and_one_broken_may_be_cast_again` |
+| `attack.rs` `process_attack`, `Damage` sums | Power Drain (the range, a touchable target, a hurt one, a failed resistance, and over an exchange); the healing of life stolen over an exchange | `c7_dice::power_drain_takes_mana_in_the_rules_range_only_from_a_touchable_hurt_target_that_fails`, `the_mana_a_power_drain_takes_over_an_exchange_is_what_its_blows_took`, `life_stolen_over_a_hasted_exchange_heals_the_thief_by_what_the_exchange_reports` |
+| `attack.rs` immolation | that it is chaos fire (a fire-immune defender takes none) and a shot (a large shield counts) | `c7_dice::immolation_is_chaos_fire_that_a_fire_immune_defender_shrugs_off`, `a_large_shield_counts_against_immolation_as_against_any_shot` |
+| `attack.rs` gazes, fear | that a gaze's penalty lowers the resistance; that a figure no face frightens still strikes back | `c7_dice::a_gaze_penalty_makes_a_resistance_that_would_hold_fail`, `a_defender_no_face_can_frighten_strikes_back_with_every_figure` |
+| `attack.rs` Create Undead, `heal_by` | that what is drained is no more than what is dealt beside what the touches destroy; that healing stops at the figures the unit began with and only overflow adds hit points | `c7_dice::a_creator_of_undead_drains_...`, `healing_brings_figures_back_up_to_full_and_only_overflow_adds_hit_points` |
+| `attack.rs` `luck_against`, `spell_attack` | Lucky against spells; a bolt carrying the caster's touches; a spell of no strength rolling dice | `c7_dice::a_lucky_defender_makes_a_spell_need_the_face_its_rule_names`, `a_bolt_carries_no_touch_and_a_spell_of_no_strength_rolls_nothing` |
+| `attack.rs` `melee_exchange` | a defender killed by the thrown attack gazing back, or frightening the attacker, with or without first strike and haste | `c7_dice::a_defender_killed_by_the_thrown_attack_gazes_back_no_more_and_nothing_more_is_rolled` |
+| `spoils.rs` | the fame a fallen hero costs by its level; the revival of a slain regenerating unit | `c11_end::a_fallen_hero_costs_its_owner_fame_by_its_level_and_another_fallen_unit_nothing_more`, `a_slain_regenerating_unit_of_the_winner_comes_back_and_a_drained_or_lost_one_does_not` |
+| `battle.rs` `check_winner` | a side with only some units lent keeps them | `c11_end::a_side_with_only_some_units_lent_keeps_them_and_fights_on` |
+| `battle.rs` `apply`, `burn` | a walker that lives through a Wall of Fire walks on; one that dies is told walking up to it, and one that dies on its first step is told no walk; the wall burns every figure; a thrower has no shot at a wall | `c13_wall::a_walker_that_lives_through_a_wall_of_fire_walks_on_and_one_that_dies_stops_before_it`, `a_wall_of_fire_burns_every_figure_of_a_walker_not_one`; `c1_refusal` "a thrower's shot at a wall" |
+| `map.rs` | the jump between decks in any direction but one, and no jump where the square between is a deck | `c13_map::a_walker_jumps_to_a_deck_two_squares_off_in_every_direction_and_back` |
+| `resistance.rs` `failure_chance` | the function itself (the test asked the rules' own) | `c7_dice::a_resistance_check_fails_by_what_the_roll_beats_the_resistance` asks it |
+
+**Dead code, removed:** `SpecialAttacks::is_none` (nothing called it); `AimWorld::summon_point` and the default of
+`summon_circles` (both worlds give their own circles); `BattleMap::reachable` (only tests called it; they call
+`reachable_as`, as the battle does).
+
+**Missed and left: they change nothing a battle can show** (21):
+
+- guards on a side with no figures left (`figures > 0` made `>= 0`, `&&` made `||`) where what follows does
+  nothing to no figures and rolls no die (`process_attack` 339 and 454, `spell_attack` 535, `melee_exchange` 606,
+  635 three times, 651);
+- `heal_by`'s `balance > 0` and `figures_max > 0` made `>=` (the branch taken adds nothing either way);
+- `Damage::all_gone` and `all_drained` clearing a field that `kill_figure` and `unblockable` leave clear;
+- in `reachable_as`: a stale queue entry skipped or not (568), the neighbours walked in mirrored order (576),
+  and the jump's guard against fliers and non-decks (607: a flier crosses the water for the same moves; a walker
+  stands on no water square to jump from);
+- `aim.rs` line 98: a `Damage { all: true }` spell limited to some realms, refused when it has nothing to hit.
+  No shipped spell is one, so it is reachable only with a changed content.
+
+**Also fixed on the way:** core's restore of a saved battle checked the spells after binding the units; it now
+checks the spells and the save's shape first. Binding never failed on an unknown spell, so no test failed before.
+`f4x-core` `c9_battle::a_saved_battle_that_names_a_spell_the_content_lacks_is_refused_as_such` holds the refusal.
+
 ## Open questions
 
 - Which invariants of class 2 the rules really demand: the list is a start, to be checked against
@@ -431,7 +478,5 @@ missing from the file, so the values are kept today, and the test keeps it so.
   wraps to a negative pool and is refused with `TooLittle` instead of `TooExpensive` (the fuzz of class 5 found
   it). The stub driver checks a wizard's cast as core does, wrap included. Task 905.
 - `pay_for_spell` accepts a caster whose skill went negative; nothing gives one today. Task 905.
-- Core's restore binds the units before it checks the spells, so a save with an unknown spell can fail in the
-  binding rather than in `check_spells`; class 6 loads as core does and expects a refusal either way.
 - `power` and `strength` (the stat formula) are leaving the code (tasks 868, 871): no test is written for them
   here.

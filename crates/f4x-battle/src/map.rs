@@ -550,24 +550,8 @@ impl BattleMap {
             && !self.is_gate(at)
     }
 
-    /// Squares reachable from `from` with `points` moves, with the cheapest cost and the
+    /// Squares reachable from `from` with `points` moves by `mover`, with the cheapest cost and the
     /// square each was reached from. `occupied` squares cannot be entered.
-    pub fn reachable(
-        &self,
-        from: Pos,
-        points: HalfInt,
-        flying: bool,
-        occupied: &dyn Fn(Pos) -> bool,
-    ) -> HashMap<Pos, (HalfInt, Pos)> {
-        let mover = Mover {
-            flying,
-            through_walls: flying,
-            ..Mover::default()
-        };
-        self.reachable_as(from, points, mover, occupied)
-    }
-
-    /// Like [`BattleMap::reachable`], for a unit that also meets the city's walls.
     pub fn reachable_as(
         &self,
         from: Pos,

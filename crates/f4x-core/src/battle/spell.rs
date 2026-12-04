@@ -971,10 +971,6 @@ impl AimWorld for World {
         }
     }
 
-    fn summon_point(&self, player: PlayerId) -> Option<Position> {
-        World::summon_point(self, player)
-    }
-
     fn summon_circles(&self, player: PlayerId) -> Vec<Position> {
         World::summon_circles(self, player)
     }

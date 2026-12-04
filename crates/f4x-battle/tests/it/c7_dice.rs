@@ -7,6 +7,7 @@ use f4x_battle::attack::{
 };
 use f4x_battle::resistance::{dispel_chance, dispel_roll, resistance_failure};
 use f4x_battle::rng::GameRng;
+use f4x_battle::special::SpecialAttacks;
 use f4x_battle::testutil::dice::ScriptedRng;
 use f4x_battle::testutil::{content, every_unit, face_to_face};
 use f4x_def::rules::attack_nature::AttackNature;
@@ -109,7 +110,7 @@ fn a_resistance_check_fails_by_what_the_roll_beats_the_resistance() {
             }
             // The chance the content states is the share of faces that fail.
             let fails = (1..=die).filter(|&f| f > resistance + modifier).count() as f32;
-            let chance = r.resistance_failure_chance(resistance, modifier);
+            let chance = f4x_battle::resistance::failure_chance(&r, resistance, modifier);
             assert!(
                 (chance - fails / die as f32).abs() < 1e-6,
                 "{resistance} {modifier:+}"
@@ -403,4 +404,390 @@ fn blows_at_the_ends_of_their_numbers_keep_the_damage_in_bounds() {
             }
         }
     }
+}
+
+/// A generator for the properties over many rolls.
+fn seeded(seed: u64) -> Pcg64Mcg {
+    Pcg64Mcg::seed_from_u64(seed)
+}
+
+/// `def` with the ability `number` among its immunities.
+fn immune(mut def: DefenderState, number: u16) -> DefenderState {
+    def.immunities = Immunities::of(&[Ability::new(number)], &[], &content().rules);
+    def
+}
+
+#[test]
+fn power_drain_takes_mana_in_the_rules_range_only_from_a_touchable_hurt_target_that_fails() {
+    let r = rules();
+    let drainer = |strength: i32| Combatant {
+        special: SpecialAttacks {
+            power_drain: true,
+            ..Default::default()
+        },
+        ..blow(strength, 0)
+    };
+    let range = r.power_drain_min..=r.power_drain_max;
+    for seed in 0..40 {
+        // Resistance 0 always fails: a hurt target loses mana in the range.
+        let d = process_attack(
+            &r,
+            &drainer(30),
+            1,
+            &mut target(1, 1000, 0, 0),
+            &mut seeded(seed),
+        );
+        assert!(d.points > 0 && range.contains(&d.mana_lost), "{d:?}");
+        // Magic immunity: no touch reaches it.
+        let mut def = immune(target(1, 1000, 0, 0), 40 /* magic_immunity */);
+        let d = process_attack(&r, &drainer(30), 1, &mut def, &mut seeded(seed));
+        assert_eq!(d.mana_lost, 0, "magic immune");
+        // A resistance no face beats.
+        let mut def = target(1, 1000, 0, 0);
+        def.resistance = r.resistance_die + 1;
+        let d = process_attack(&r, &drainer(30), 1, &mut def, &mut seeded(seed));
+        assert_eq!(d.mana_lost, 0, "resisted");
+    }
+    // A blow that misses hurts nothing and rolls no resistance.
+    let mut rng = ScriptedRng::faces(r.combat_die.sides, &[1]);
+    let d = process_attack(&r, &drainer(1), 1, &mut target(1, 1000, 0, 0), &mut rng);
+    assert_eq!((d.points, d.mana_lost, rng.left()), (0, 0, 0));
+}
+
+#[test]
+fn life_stolen_over_a_hasted_exchange_heals_the_thief_by_what_the_exchange_reports() {
+    let r = rules();
+    for seed in 0..20 {
+        let mut thief_state = target(1, 10, 0, 0);
+        thief_state.figures_max = 6;
+        thief_state.front_damage = 9;
+        let mut thief = Fighter {
+            melee: Combatant {
+                special: SpecialAttacks {
+                    life_steal: true,
+                    ..Default::default()
+                },
+                ..blow(1, 0)
+            },
+            thrown: None,
+            first_strike: false,
+            negate_first_strike: false,
+            hasted: true,
+            state: thief_state,
+        };
+        let mut victim = Fighter {
+            melee: blow(0, 0),
+            thrown: None,
+            first_strike: false,
+            negate_first_strike: false,
+            hasted: false,
+            state: target(4, 100, 0, 0),
+        };
+        let was = hp(&thief.state);
+        let out = melee_exchange(&r, &mut thief, &mut victim, &mut seeded(seed));
+        assert!(out.dealt.healed > 0, "{out:?}");
+        assert_eq!(hp(&thief.state) - was, out.dealt.healed, "{out:?}");
+    }
+}
+
+#[test]
+fn immolation_is_chaos_fire_that_a_fire_immune_defender_shrugs_off() {
+    let r = rules();
+    let burner = Combatant {
+        immolation: true,
+        ..blow(0, 0)
+    };
+    let mut hurt = 0;
+    for seed in 0..40 {
+        let d = process_attack(&r, &burner, 1, &mut target(3, 10, 0, 0), &mut seeded(seed));
+        hurt += d.points;
+        let mut def = immune(target(3, 10, 0, 0), 21 /* fire_immunity */);
+        let d = process_attack(&r, &burner, 1, &mut def, &mut seeded(seed));
+        assert_eq!(d.points, 0, "fire immune");
+    }
+    assert!(hurt > 0, "immolation burns the others");
+}
+
+#[test]
+fn a_gaze_penalty_makes_a_resistance_that_would_hold_fail() {
+    let r = rules();
+    let die = r.resistance_die;
+    let penalty = 2;
+    let gaze = Combatant {
+        mode: Mode::ThrownOrBreath,
+        special: SpecialAttacks {
+            death_gaze: true,
+            penalty,
+            ..Default::default()
+        },
+        ..blow(0, 0)
+    };
+    // The face equal to the resistance holds without the penalty and fails with it.
+    let mut def = target(1, 10, 0, 0);
+    def.resistance = die - 1;
+    let mut rng = ScriptedRng::faces(die, &[die - 1]);
+    let d = process_attack(&r, &gaze, 1, &mut def, &mut rng);
+    assert_eq!((d.kills, def.figures), (1, 0), "{d:?}");
+    let mut def = target(1, 10, 0, 0);
+    def.resistance = die - 1;
+    let mut rng = ScriptedRng::faces(die, &[die - 1]);
+    let plain = Combatant {
+        special: SpecialAttacks {
+            penalty: 0,
+            ..gaze.special
+        },
+        ..gaze.clone()
+    };
+    let d = process_attack(&r, &plain, 1, &mut def, &mut rng);
+    assert_eq!(d.kills, 0, "no penalty, held: {d:?}");
+}
+
+#[test]
+fn a_defender_no_face_can_frighten_strikes_back_with_every_figure() {
+    let r = rules();
+    for seed in 0..20 {
+        let mut att = Fighter {
+            melee: Combatant {
+                fear: true,
+                ..blow(0, 0)
+            },
+            thrown: None,
+            first_strike: false,
+            negate_first_strike: false,
+            hasted: false,
+            state: target(1, 1000, 0, 0),
+        };
+        let mut brave = target(4, 10, 0, 0);
+        brave.resistance = r.resistance_die + 1;
+        let mut def = Fighter {
+            melee: blow(40, 0),
+            thrown: None,
+            first_strike: false,
+            negate_first_strike: false,
+            hasted: false,
+            state: brave,
+        };
+        let out = melee_exchange(&r, &mut att, &mut def, &mut seeded(seed));
+        assert!(out.taken.points > 0, "the brave strike back: {out:?}");
+    }
+}
+
+#[test]
+fn a_creator_of_undead_drains_no_more_than_it_deals_besides_what_its_touches_destroy() {
+    let r = rules();
+    let maker = Combatant {
+        special: SpecialAttacks {
+            create_undead: true,
+            stoning_touch: true,
+            ..Default::default()
+        },
+        ..blow(6, 0)
+    };
+    let mut gone = 0;
+    for seed in 0..40 {
+        let mut def = target(6, 3, 0, 0);
+        def.resistance = -r.resistance_die;
+        let d = process_attack(&r, &maker, 2, &mut def, &mut seeded(seed));
+        gone += d.gone;
+        assert!(d.drained >= 0 && d.drained + d.gone <= d.points, "{d:?}");
+    }
+    assert!(gone > 0, "the stoning touch destroys some");
+}
+
+#[test]
+fn healing_brings_figures_back_up_to_full_and_only_overflow_adds_hit_points() {
+    for figures in 1..=4u32 {
+        for front in 0..5 {
+            for amount in [0, 1, 4, 5, 6, 14, 15, 16, 60] {
+                let mut def = target(figures, 5, 0, 0);
+                def.figures_max = 4;
+                def.front_damage = front;
+                let was = hp(&def);
+                let full = 4 * 5;
+                let mut healed = def.clone();
+                healed.heal(amount);
+                assert!(
+                    healed.figures <= 4 && (0..5).contains(&healed.front_damage),
+                    "{figures} {front} {amount}: {healed:?}"
+                );
+                assert_eq!(
+                    hp(&healed),
+                    (was + amount).min(full),
+                    "{figures} {front} {amount}"
+                );
+                let mut over = def.clone();
+                over.heal_overflow(amount);
+                assert!(over.figures <= 4, "{over:?}");
+                let left = was + amount - full;
+                if left >= 4 {
+                    assert_eq!(over.hits, 5 + left / 4, "{figures} {front} {amount}");
+                } else {
+                    assert_eq!(over.hits, 5);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_lucky_defender_makes_a_spell_need_the_face_its_rule_names() {
+    let r = rules();
+    let shift = r.lucky.attacker_to_hit;
+    assert_ne!(shift, 0, "the content gives luck a weight");
+    let sides = r.combat_die.sides;
+    let spell = Combatant {
+        mode: Mode::Ranged,
+        nature: AttackNature::magical(Realm::Chaos, &[DamageType::Fire]),
+        ..blow(1, 0)
+    };
+    for face in 1..=sides {
+        for lucky in [false, true] {
+            let mut def = target(1, 10, 0, 0);
+            def.lucky = lucky;
+            let mut rng = ScriptedRng::faces(sides, &[face]);
+            let d = spell_attack(&r, &spell, Volley::Area, &mut def, &mut rng);
+            let pluses = if lucky { shift } else { 0 };
+            assert_eq!(
+                d.points > 0,
+                face >= needed(&r, pluses),
+                "face {face}, lucky {lucky}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_bolt_carries_no_touch_and_a_spell_of_no_strength_rolls_nothing() {
+    let r = rules();
+    let toucher = Combatant {
+        mode: Mode::Ranged,
+        nature: AttackNature::magical(Realm::Chaos, &[DamageType::Fire]),
+        special: SpecialAttacks {
+            stoning_touch: true,
+            ..Default::default()
+        },
+        ..blow(10, 0)
+    };
+    for seed in 0..20 {
+        let mut def = target(3, 5, 0, 0);
+        def.resistance = -r.resistance_die;
+        let d = spell_attack(&r, &toucher, Volley::Bolt, &mut def, &mut seeded(seed));
+        assert_eq!(d.gone, 0, "{d:?}");
+    }
+    let mut rng = ScriptedRng::default();
+    let nothing = Combatant {
+        strength: 0,
+        ..toucher.clone()
+    };
+    let d = spell_attack(
+        &r,
+        &nothing,
+        Volley::Area,
+        &mut target(2, 5, 3, 0),
+        &mut rng,
+    );
+    assert_eq!((d.points, rng.drawn()), (0, 0));
+}
+
+#[test]
+fn a_defender_killed_by_the_thrown_attack_gazes_back_no_more_and_nothing_more_is_rolled() {
+    let r = rules();
+    let sides = r.combat_die.sides;
+    let gazer = Combatant {
+        mode: Mode::ThrownOrBreath,
+        special: SpecialAttacks {
+            death_gaze: true,
+            ..Default::default()
+        },
+        ..blow(0, 0)
+    };
+    // With or without first strike and haste: a defender that frightens would roll for the
+    // attacker's figures if it were asked to strike back or to be struck again.
+    for (first_strike, hasted) in [(false, false), (true, false), (true, true), (false, true)] {
+        let mut att = Fighter {
+            melee: blow(3, 0),
+            thrown: Some(Combatant {
+                mode: Mode::ThrownOrBreath,
+                ..blow(1, 0)
+            }),
+            first_strike,
+            negate_first_strike: false,
+            hasted,
+            state: target(2, 10, 0, 0),
+        };
+        let mut def = Fighter {
+            melee: Combatant {
+                fear: true,
+                ..blow(3, 0)
+            },
+            thrown: Some(gazer.clone()),
+            first_strike: false,
+            negate_first_strike: false,
+            hasted: false,
+            state: target(1, 1, 0, 0),
+        };
+        // The one die of the thrown attack hits and kills; any further draw runs the dice out.
+        let mut rng = ScriptedRng::faces(sides, &[sides]);
+        let out = melee_exchange(&r, &mut att, &mut def, &mut rng);
+        assert_eq!(
+            (out.dealt.kills, out.taken.points),
+            (1, 0),
+            "first strike {first_strike}, haste {hasted}: {out:?}"
+        );
+    }
+}
+
+#[test]
+fn the_mana_a_power_drain_takes_over_an_exchange_is_what_its_blows_took() {
+    let r = rules();
+    let range = r.power_drain_min..=r.power_drain_max;
+    for seed in 0..20 {
+        let mut att = Fighter {
+            melee: Combatant {
+                special: SpecialAttacks {
+                    power_drain: true,
+                    ..Default::default()
+                },
+                ..blow(30, 0)
+            },
+            thrown: None,
+            first_strike: false,
+            negate_first_strike: false,
+            hasted: false,
+            state: target(1, 1000, 0, 0),
+        };
+        let mut def = Fighter {
+            melee: blow(0, 0),
+            thrown: None,
+            first_strike: false,
+            negate_first_strike: false,
+            hasted: false,
+            state: target(1, 1000, 0, 0),
+        };
+        let out = melee_exchange(&r, &mut att, &mut def, &mut seeded(seed));
+        assert!(range.contains(&out.dealt.mana_lost), "{out:?}");
+    }
+}
+
+#[test]
+fn a_large_shield_counts_against_immolation_as_against_any_shot() {
+    let r = &content().rules;
+    let burner = Combatant {
+        immolation: true,
+        ..blow(0, 0)
+    };
+    let (mut bare, mut shielded) = (0, 0);
+    for seed in 0..60 {
+        bare += process_attack(
+            &r.battle,
+            &burner,
+            1,
+            &mut target(4, 10, 1, 0),
+            &mut seeded(seed),
+        )
+        .points;
+        let mut def = immune(target(4, 10, 1, 0), 34 /* large_shield */);
+        shielded += process_attack(&r.battle, &burner, 1, &mut def, &mut seeded(seed)).points;
+    }
+    assert!(shielded < bare, "shielded {shielded}, bare {bare}");
 }

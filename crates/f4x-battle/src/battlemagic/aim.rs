@@ -31,12 +31,8 @@ pub trait AimWorld {
     fn source_kind(&self, unit: &BattleUnit) -> Option<(UnitKind, bool)>;
     /// Why the overland unit behind a battle unit cannot be mutated (Chaos Channels), if it cannot.
     fn mutation_refusal(&self, unit: &BattleUnit) -> Option<TargetError>;
-    /// The summoning circle of a player.
-    fn summon_point(&self, player: PlayerId) -> Option<Position>;
     /// Every summoning circle of a player (several with `multiple_summoning_circles`).
-    fn summon_circles(&self, player: PlayerId) -> Vec<Position> {
-        self.summon_point(player).into_iter().collect()
-    }
+    fn summon_circles(&self, player: PlayerId) -> Vec<Position>;
     /// Whether the player keeps the global enchantment.
     fn caster_has_global(&self, player: PlayerId, spell: SpellId) -> bool;
     /// Whether the caster has confirmed a cast that would do nothing.

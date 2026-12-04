@@ -1828,3 +1828,32 @@ fn everyone_who_can_be_at_sea_enters_the_battle() {
     }
     assert!(tried > 0, "no world had two sea squares by a shore");
 }
+
+#[test]
+fn a_saved_battle_that_names_a_spell_the_content_lacks_is_refused_as_such() {
+    let unknown = f4x_core::rules::SpellId::new(u16::MAX);
+    let mut f = faceoffs().remove(0);
+    start(&mut f);
+    assert!(f.w.battle().is_some(), "{}: the battle is open", f.name);
+    let saved = f.w.snapshot();
+    type Edit = fn(&mut f4x_battle::battle::Battle, f4x_core::rules::SpellId);
+    let edits: [(&str, Edit); 2] = [
+        ("an enchantment of a unit", |b, s| {
+            b.units[0].sheet_mut().enchantments.push(s)
+        }),
+        ("a spell a unit casts", |b, s| {
+            b.units[0].casting.innate.push(s)
+        }),
+    ];
+    for (what, edit) in edits {
+        let mut s = saved.clone();
+        let battle = &mut s.battle.as_mut().expect("the battle is saved").battle;
+        edit(battle, unknown);
+        match s.restore(crate::support::content()) {
+            Err(f4x_core::world::save::LoadError::UnknownId("spell", n)) => {
+                assert_eq!(n, u16::MAX.to_string(), "{what}")
+            }
+            other => panic!("{what}: {:?}", other.map(|_| "it loaded")),
+        }
+    }
+}

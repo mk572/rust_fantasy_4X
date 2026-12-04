@@ -64,10 +64,6 @@ impl AimWorld for StubWorld {
         self.mutation_refusals.get(&unit.id).copied()
     }
 
-    fn summon_point(&self, player: PlayerId) -> Option<Position> {
-        self.circles.get(&player).and_then(|c| c.first().copied())
-    }
-
     fn summon_circles(&self, player: PlayerId) -> Vec<Position> {
         self.circles.get(&player).cloned().unwrap_or_default()
     }

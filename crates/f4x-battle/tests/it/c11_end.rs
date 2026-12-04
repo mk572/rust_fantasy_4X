@@ -7,7 +7,7 @@
 
 use f4x_battle::battle::spoils::Spoils;
 use f4x_battle::battle::Battle;
-use f4x_battle::testutil::{content, random_play, StubWorld};
+use f4x_battle::testutil::{battle_of, content, random_play, unit_id, StubWorld};
 use f4x_battle::unit::{Fate, Status};
 use f4x_battle::Side;
 use f4x_def::id::MONSTERS;
@@ -345,4 +345,101 @@ fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
                 && u.bound_from.is_none()
         );
     }
+}
+
+/// The attacker's `ours` against the defender's `theirs`, every defender fallen and the attacker the
+/// winner.
+fn won_against(ours: &[u16], theirs: &[u16]) -> Battle {
+    let at = |side: i32, k: usize| (if side == 0 { 5 } else { 15 }, 6 + 2 * k as i32);
+    let ours: Vec<_> = ours
+        .iter()
+        .enumerate()
+        .map(|(k, &n)| (n, at(0, k)))
+        .collect();
+    let theirs: Vec<_> = theirs
+        .iter()
+        .enumerate()
+        .map(|(k, &n)| (n, at(1, k)))
+        .collect();
+    let mut b = battle_of(&ours, &theirs, 1);
+    for u in b.units.iter_mut().filter(|u| u.side == Side::Defender) {
+        u.kill();
+        u.status = Status::Dead;
+    }
+    b.check_winner();
+    assert_eq!(b.winner, Some(Side::Attacker));
+    b
+}
+
+#[test]
+fn a_fallen_hero_costs_its_owner_fame_by_its_level_and_another_fallen_unit_nothing_more() {
+    let rules = &content().rules;
+    let per = rules.config.renown.hero_levels_per_fame.max(1) as usize;
+    let def = rules.units.get(unit_id(0 /* dwarf */));
+    let path = rules
+        .level_paths
+        .get(def.level_path.expect("a hero has levels"));
+    let spearmen = 104; /* high_men_spearmen */
+    let base = won_against(&[spearmen], &[0 /* dwarf */, spearmen]);
+    let plain = base.spoils(rules);
+    // A fallen unit of the world that is no hero costs nothing more.
+    let mut sourced = base.clone();
+    sourced.units[2].source = Some(2);
+    let s = sourced.spoils(rules);
+    assert_eq!(
+        (s.loser_fame, s.winner_fame, s.experience),
+        (plain.loser_fame, plain.winner_fame, plain.experience)
+    );
+    for (level, step) in path.levels.iter().enumerate() {
+        let mut b = sourced.clone();
+        b.units[1].source = Some(1);
+        b.units[1].sheet_mut().xp = step.xp;
+        let s = b.spoils(rules);
+        assert_eq!(
+            plain.loser_fame - s.loser_fame,
+            level.div_ceil(per) as i32,
+            "a hero of level {level}"
+        );
+        assert_eq!(
+            (s.winner_fame, s.experience),
+            (plain.winner_fame, plain.experience)
+        );
+    }
+}
+
+#[test]
+fn a_slain_regenerating_unit_of_the_winner_comes_back_and_a_drained_or_lost_one_does_not() {
+    let demons = 171; /* shadow_demons */
+    let mut b = won_against(
+        &[demons, 104 /* high_men_spearmen */],
+        &[104 /* high_men_spearmen */],
+    );
+    b.units[0].kill();
+    b.units[0].status = Status::Dead;
+    assert!(b.units[0].regenerates());
+    assert_eq!(b.units[0].fate(), Fate::Slain);
+    assert!(b.revived(&b.units[0]), "slain on the winning side");
+    for kind in [1, 2] {
+        let mut lost = b.clone();
+        lost.units[0].damage_kinds[kind] = lost.units[0].damage_kinds[0] + 1;
+        assert!(!lost.revived(&lost.units[0]), "{:?}", lost.units[0].fate());
+    }
+    // The loser's does not come back.
+    let lost = won_against(&[104 /* high_men_spearmen */], &[demons]);
+    assert!(!lost.revived(&lost.units[1]));
+}
+
+#[test]
+fn a_side_with_only_some_units_lent_keeps_them_and_fights_on() {
+    let spearmen = 104; /* high_men_spearmen */
+    let mut b = battle_of(
+        &[(spearmen, (5, 10)), (spearmen, (5, 12))],
+        &[(spearmen, (15, 10))],
+        1,
+    );
+    b.units[1].turned_from = Some(Side::Attacker);
+    b.units[1].side = Side::Defender;
+    let events = b.check_winner();
+    assert_eq!(b.winner, None, "{events:?}");
+    assert!(b.units[1].is_active() && b.units[1].turned_from == Some(Side::Attacker));
 }

@@ -440,6 +440,32 @@ fn every_refusal() -> Vec<Refusal> {
         },
         E::OutOfAmmo,
     ));
+    // A unit that throws or breathes has no shot at a wall.
+    let thrower = f4x_battle::testutil::every_unit()
+        .into_iter()
+        .find(|&n| {
+            let u = f4x_battle::testutil::unit_as(n, Side::Attacker);
+            u.ranged_kind == f4x_def::rules::damage_type::RangedKind::Short && u.own_ranged > 0
+        })
+        .expect("a shipped unit throws or breathes");
+    let (mut throws, _) = Case::new(&[thrower], &[104 /* high_men_spearmen */], 1)
+        .on(walled)
+        .build();
+    // A crusher of walls, so that what it has to shoot with is the question.
+    throws.units[0]
+        .sheet_mut()
+        .abilities
+        .push(f4x_def::rules::Ability::new(70 /* wall_crusher */));
+    let wall = throws.map.standing_walls()[0];
+    out.push(refusal(
+        "a thrower's shot at a wall",
+        throws,
+        C::ShootWall {
+            unit: 0,
+            cell: wall,
+        },
+        E::NoRangedAttack,
+    ));
     let mut dark = Case::new(
         &[106 /* high_men_bowmen */],
         &[104 /* high_men_spearmen */],
@@ -641,6 +667,277 @@ fn every_refusal() -> Vec<Refusal> {
             mana: 0,
         },
         s(SpellError::NoRoom),
+    ));
+
+    // Every reason an aim is refused for (`battlemagic/aim.rs`), the attacker casting.
+    let t = |e: TargetError| s(SpellError::Target(e));
+    let cast = |n: u16, aim: SpellAim| C::Cast {
+        spell: spell(n),
+        aim,
+        mana: 0,
+    };
+    let duel = |ours: u16, theirs: u16| battle_of(&[(ours, (5, 10))], &[(theirs, (15, 10))], 1);
+    let mut gone = plain();
+    gone.units[1].kill();
+    gone.units[1].status = Status::Dead;
+    out.push(refusal(
+        "a healing on a fallen unit",
+        gone,
+        cast(125 /* healing */, SpellAim::Unit(1)),
+        t(TargetError::NotInBattle),
+    ));
+    out.push(refusal(
+        "a bolt at an unseen invisible enemy",
+        duel(
+            104, /* high_men_spearmen */
+            167, /* night_stalker */
+        ),
+        cast(83 /* fire_bolt */, SpellAim::Unit(1)),
+        t(TargetError::Unseen),
+    ));
+    out.push(refusal(
+        "a healing on a death creature",
+        duel(165 /* skeletons */, 104 /* high_men_spearmen */),
+        cast(125 /* healing */, SpellAim::Unit(0)),
+        t(TargetError::Deathly),
+    ));
+    out.push(refusal(
+        "a life drain on a death creature",
+        duel(104 /* high_men_spearmen */, 165 /* skeletons */),
+        cast(167 /* life_drain */, SpellAim::Unit(1)),
+        t(TargetError::Deathly),
+    ));
+    out.push(refusal(
+        "a creature binding on spearmen",
+        plain(),
+        cast(73 /* creature_binding */, SpellAim::Unit(2)),
+        t(TargetError::CannotBind),
+    ));
+    out.push(refusal(
+        "a possession on a creature",
+        duel(104 /* high_men_spearmen */, 189 /* great_wyrm */),
+        cast(172 /* possession */, SpellAim::Unit(1)),
+        t(TargetError::NotNormalUnit),
+    ));
+    let mut taken = plain();
+    taken.units[0].bound_from = Some(Side::Attacker);
+    taken.units[0].side = Side::Defender;
+    out.push(refusal(
+        "a possession on a unit taken already",
+        taken,
+        cast(172 /* possession */, SpellAim::Unit(0)),
+        t(TargetError::AlreadyBound),
+    ));
+    out.push(refusal(
+        "a recall of an enemy",
+        plain(),
+        cast(205 /* recall_hero */, SpellAim::Unit(2)),
+        t(TargetError::NotYourUnit),
+    ));
+    out.push(refusal(
+        "a recall of spearmen",
+        plain(),
+        cast(205 /* recall_hero */, SpellAim::Unit(0)),
+        t(TargetError::RecallOnlyHeroes),
+    ));
+    let hero = || duel(0 /* dwarf */, 104 /* high_men_spearmen */);
+    let circle = |x: u32| f4x_def::map::Position {
+        plane: f4x_def::map::Plane::Arcanus,
+        x,
+        y: 1,
+    };
+    let with_circles = |b: Battle, circles: &[u32]| {
+        let mut world = StubWorld::sourced(&b);
+        world.circles.insert(
+            b.player_of(Side::Attacker),
+            circles.iter().map(|&x| circle(x)).collect(),
+        );
+        world
+    };
+    out.push(refusal(
+        "a recall with no summoning circle",
+        hero(),
+        cast(205 /* recall_hero */, SpellAim::Unit(0)),
+        t(TargetError::NoCircle),
+    ));
+    out.push(Refusal {
+        world: with_circles(hero(), &[1]),
+        ..refusal(
+            "a recall to a square that is no circle",
+            hero(),
+            cast(205 /* recall_hero */, SpellAim::UnitTo(0, circle(2))),
+            t(TargetError::WrongCircle),
+        )
+    });
+    out.push(Refusal {
+        world: with_circles(hero(), &[1, 2]),
+        ..refusal(
+            "a recall that names no circle of two",
+            hero(),
+            cast(205 /* recall_hero */, SpellAim::Unit(0)),
+            t(TargetError::NeedsCircle),
+        )
+    });
+    let mut at_home = hero();
+    at_home.site = Some(circle(1));
+    out.push(Refusal {
+        world: with_circles(at_home.clone(), &[1]),
+        ..refusal(
+            "a recall in a fight at the circle",
+            at_home,
+            cast(205 /* recall_hero */, SpellAim::Unit(0)),
+            t(TargetError::CircleHere),
+        )
+    });
+    out.push(refusal(
+        "a circle named for a bolt",
+        plain(),
+        cast(83 /* fire_bolt */, SpellAim::UnitTo(2, circle(1))),
+        t(TargetError::WrongCircle),
+    ));
+    out.push(refusal(
+        "star fires at a unit of no realm it strikes",
+        plain(),
+        cast(122 /* star_fires */, SpellAim::Unit(2)),
+        t(TargetError::NotAffected),
+    ));
+    out.push(refusal(
+        "a black sleep on a unit immune to its save",
+        duel(104 /* high_men_spearmen */, 165 /* skeletons */),
+        cast(165 /* black_sleep */, SpellAim::Unit(1)),
+        t(TargetError::NotAffected),
+    ));
+    out.push(refusal(
+        "a web on a unit of no body",
+        duel(104 /* high_men_spearmen */, 170 /* wraiths */),
+        cast(5 /* web */, SpellAim::Unit(1)),
+        t(TargetError::NonCorporeal),
+    ));
+    out.push(refusal(
+        "warp wood on spearmen",
+        plain(),
+        cast(81 /* warp_wood */, SpellAim::Unit(2)),
+        t(TargetError::NeedsMissile),
+    ));
+    let mut warped = plain();
+    warped.units[2].warp = Some(f4x_battle::unit::WarpKind::Attack);
+    out.push(refusal(
+        "a warp on a unit warped already",
+        warped,
+        cast(89 /* warp_creature */, SpellAim::Unit(2)),
+        t(TargetError::AlreadyWarped),
+    ));
+    out.push(refusal(
+        "a disrupt where no wall stands",
+        plain(),
+        cast(82 /* disrupt */, SpellAim::Tile((10, 10))),
+        t(TargetError::NoWall),
+    ));
+    out.push(refusal(
+        "a vortex on a unit",
+        plain(),
+        cast(105 /* magic_vortex */, SpellAim::Tile((15, 10))),
+        t(TargetError::NoVortexRoom),
+    ));
+    out.push(refusal(
+        "earth to mud off the field",
+        plain(),
+        cast(1 /* earth_to_mud */, SpellAim::Tile((200, 200))),
+        t(TargetError::BadSquare),
+    ));
+    let fallen = |n: u16| {
+        let mut b = battle_of(
+            &[(104 /* high_men_spearmen */, (5, 10)), (n, (5, 12))],
+            &[(104 /* high_men_spearmen */, (15, 10))],
+            1,
+        );
+        b.units[1].kill();
+        b.units[1].status = Status::Dead;
+        b
+    };
+    out.push(refusal(
+        "a raise dead on a fallen creature",
+        fallen(189 /* great_wyrm */),
+        cast(137 /* raise_dead */, SpellAim::Unit(1)),
+        t(TargetError::NothingToRaise),
+    ));
+    let mut full_raise = fallen(104 /* high_men_spearmen */);
+    full_raise.max_side = 1;
+    out.push(refusal(
+        "a raise dead with the side full",
+        full_raise.clone(),
+        cast(137 /* raise_dead */, SpellAim::Unit(1)),
+        s(SpellError::NoRoom),
+    ));
+    out.push(refusal(
+        "an animate dead with the side full",
+        full_raise,
+        cast(195 /* animate_dead */, SpellAim::Unit(1)),
+        s(SpellError::NoRoom),
+    ));
+    out.push(refusal(
+        "an animate dead on a unit standing",
+        fallen(104 /* high_men_spearmen */),
+        cast(195 /* animate_dead */, SpellAim::Unit(0)),
+        t(TargetError::NothingToAnimate),
+    ));
+    let mut no_arrows = plain();
+    no_arrows.units[3].set_ammo(0);
+    out.push(refusal(
+        "warp wood on bowmen with no arrows left",
+        no_arrows,
+        cast(81 /* warp_wood */, SpellAim::Unit(3)),
+        t(TargetError::NeedsMissile),
+    ));
+    // A blessing for normal units and heroes: not a creature, not one undead overland or here.
+    out.push(refusal(
+        "heroism on a creature",
+        duel(189 /* great_wyrm */, 104 /* high_men_spearmen */),
+        cast(130 /* heroism */, SpellAim::Unit(0)),
+        t(TargetError::NotNormalOrHero),
+    ));
+    let raised = duel(
+        104, /* high_men_spearmen */
+        104, /* high_men_spearmen */
+    );
+    let mut undead_overland = StubWorld::sourced(&raised);
+    undead_overland
+        .source_kinds
+        .insert(0, (f4x_def::rules::UnitKind::Normal, true));
+    out.push(Refusal {
+        world: undead_overland,
+        ..refusal(
+            "heroism on spearmen raised as undead overland",
+            raised.clone(),
+            cast(130 /* heroism */, SpellAim::Unit(0)),
+            t(TargetError::NotNormalOrHero),
+        )
+    });
+    let mut undead_here = raised;
+    undead_here.units[0].undead = true;
+    out.push(refusal(
+        "heroism on spearmen risen in this battle",
+        undead_here,
+        cast(130 /* heroism */, SpellAim::Unit(0)),
+        t(TargetError::NotNormalOrHero),
+    ));
+    out.push(refusal(
+        "an animate dead on a fallen hero",
+        fallen(0 /* dwarf */),
+        cast(195 /* animate_dead */, SpellAim::Unit(1)),
+        t(TargetError::NothingToAnimate),
+    ));
+    out.push(refusal(
+        "a holy word with no creature of chaos or death to strike",
+        plain(),
+        cast(150 /* holy_word */, SpellAim::None),
+        t(TargetError::NothingToHit),
+    ));
+    out.push(refusal(
+        "a bolt at no unit",
+        plain(),
+        cast(83 /* fire_bolt */, SpellAim::None),
+        t(TargetError::WrongTarget),
     ));
 
     // A unit's own spells.
@@ -902,4 +1199,132 @@ fn a_spell_is_refused_by_kind_where_the_stacking_rules_say_and_the_wizard_may_co
     );
     // NotCumulative is no pointless cast: confirming does not let it through.
     assert!(!SpellError::NotCumulative.is_pointless());
+}
+
+/// The reasons `battlemagic/aim.rs` names, and those of `f4x-def`'s `stacking.rs` it asks for (a
+/// lasting spell that takes some kinds of unit only): the sources read as text.
+fn aim_reasons() -> BTreeSet<String> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let text = ["src/battlemagic/aim.rs", "../f4x-def/src/rules/stacking.rs"]
+        .iter()
+        .map(|p| std::fs::read_to_string(root.join(p)).expect("a source file"))
+        .collect::<String>();
+    text.split("TargetError::")
+        .skip(1)
+        .map(|rest| {
+            rest.chars()
+                .take_while(char::is_ascii_alphanumeric)
+                .collect::<String>()
+        })
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+#[test]
+fn every_reason_an_aim_is_refused_for_is_reached() {
+    let reached: BTreeSet<String> = every_refusal()
+        .into_iter()
+        .filter_map(|r| match r.want {
+            BattleError::Spell(SpellError::Target(t)) => Some(format!("{t:?}")),
+            _ => None,
+        })
+        .collect();
+    let named = aim_reasons();
+    assert!(named.len() > 10, "aim.rs read: {named:?}");
+    let missing: Vec<&String> = named.difference(&reached).collect();
+    assert!(missing.is_empty(), "no refusal reaches {missing:?}");
+}
+
+/// The aims right beside the refusals above, which the battle takes: a refusal that came too early
+/// would refuse these too.
+#[test]
+fn the_aims_beside_the_refusals_are_taken() {
+    use BattleCommand as C;
+    let cast = |n: u16, aim: SpellAim| C::Cast {
+        spell: spell(n),
+        aim,
+        mana: 0,
+    };
+    let fallen = || {
+        let mut b = battle_of(
+            &[
+                (104 /* high_men_spearmen */, (5, 10)),
+                (104 /* high_men_spearmen */, (5, 12)),
+            ],
+            &[(104 /* high_men_spearmen */, (15, 10))],
+            1,
+        );
+        b.units[1].kill();
+        b.units[1].status = Status::Dead;
+        b
+    };
+    let circle = |x: u32| f4x_def::map::Position {
+        plane: f4x_def::map::Plane::Arcanus,
+        x,
+        y: 1,
+    };
+    let hero = battle_of(
+        &[(0 /* dwarf */, (5, 10))],
+        &[(104 /* high_men_spearmen */, (15, 10))],
+        1,
+    );
+    let mut two_circles = StubWorld::sourced(&hero);
+    two_circles
+        .circles
+        .insert(hero.player_of(Side::Attacker), vec![circle(1), circle(2)]);
+    let cases: Vec<(&str, Battle, StubWorld, BattleCommand)> = vec![
+        (
+            "a raise dead on fallen spearmen",
+            fallen(),
+            StubWorld::sourced(&fallen()),
+            cast(137 /* raise_dead */, SpellAim::Unit(1)),
+        ),
+        (
+            "an animate dead on fallen spearmen",
+            fallen(),
+            StubWorld::sourced(&fallen()),
+            cast(195 /* animate_dead */, SpellAim::Unit(1)),
+        ),
+        (
+            "a recall to one of two circles, named",
+            hero.clone(),
+            two_circles,
+            cast(205 /* recall_hero */, SpellAim::UnitTo(0, circle(2))),
+        ),
+        (
+            "warp wood on bowmen with arrows",
+            plain(),
+            StubWorld::sourced(&plain()),
+            cast(81 /* warp_wood */, SpellAim::Unit(3)),
+        ),
+    ];
+    for (what, mut b, world, command) in cases {
+        let got = act(&mut b, &world, command);
+        assert!(got.is_ok(), "{what}: {got:?}");
+    }
+}
+
+#[test]
+fn a_web_on_a_unit_held_by_one_is_refused_and_one_broken_may_be_cast_again() {
+    use BattleCommand as C;
+    let web = C::Cast {
+        spell: spell(5 /* web */),
+        aim: SpellAim::Unit(2),
+        mana: 0,
+    };
+    let webbed = after(plain(), &[web.clone(), C::EndTurn, C::EndTurn]);
+    let world = StubWorld::sourced(&webbed);
+    assert!(
+        webbed.units[2].held_by_web(&webbed.content.rules),
+        "the web holds"
+    );
+    let mut again = webbed.clone();
+    let got = act(&mut again, &world, web.clone());
+    assert!(got.is_err(), "a second web on a held unit: {got:?}");
+    // Torn: the curse stays, the web holds nothing, and a new one may be cast.
+    let mut torn = webbed.clone();
+    torn.units[2].web_hits = 0;
+    assert!(!torn.units[2].held_by_web(&torn.content.rules));
+    let got = act(&mut torn, &world, web);
+    assert!(got.is_ok(), "a web on a torn one: {got:?}");
 }

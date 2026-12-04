@@ -59,7 +59,6 @@ impl World {
         let bad = |why: &str| LoadError::Inconsistent(format!("the saved battle {why}"));
         let mut battle = save.battle;
         battle.content = super::content_ref::ContentRef::new(self.content.clone());
-        battle.bind_units();
         let refused = |e: BattleLoadError| match e {
             BattleLoadError::UnknownSpell(n) => LoadError::UnknownId("spell", n.to_string()),
             BattleLoadError::OnePlayerOnBothSides => bad("has one player on both sides"),
@@ -67,6 +66,8 @@ impl World {
         };
         battle.check_spells(&self.content.rules).map_err(refused)?;
         battle.check_shape().map_err(refused)?;
+        // Bound once its spells are known to the content: binding reads them.
+        battle.bind_units();
         for (side, player) in [
             (Side::Attacker, battle.attacker),
             (Side::Defender, battle.defender),

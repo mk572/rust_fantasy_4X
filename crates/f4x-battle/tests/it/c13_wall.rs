@@ -545,3 +545,108 @@ fn a_flying_fortress_shuts_the_city_to_walkers_and_its_walkers_in() {
     assert!(ring(&fly_in));
     assert!(map.is_flying_fortress());
 }
+
+/// A walker sent from two squares out onto the wall section, through a Wall of Fire, with `left`
+/// hit points: where it stands after, the events, and whether it lived.
+fn walk_into_fire(left: Option<i32>, seed: u64) -> (Battle, Vec<BattleEvent>, WallSpot) {
+    let spot = wall_spot();
+    let mut b = city_battle(
+        &[(107 /* high_men_cavalry */, spot.two_out)],
+        &[(104 /* high_men_spearmen */, spot.distant)],
+    );
+    b = reseeded(&b, seed);
+    b.wall_of_fire = true;
+    if let Some(left) = left {
+        let all = b.units[0].hit_points();
+        b.units[0].set_lost(all - left);
+    }
+    let events = b
+        .apply(BattleCommand::Move {
+            unit: 0,
+            to: spot.wall,
+        })
+        .expect("the walk is allowed");
+    (b, events, spot)
+}
+
+#[test]
+fn a_walker_that_lives_through_a_wall_of_fire_walks_on_and_one_that_dies_stops_before_it() {
+    let mut lived = 0;
+    for seed in 0..20 {
+        let (b, _, spot) = walk_into_fire(None, seed);
+        if b.units[0].is_active() {
+            lived += 1;
+            assert_eq!(b.units[0].cell, spot.wall, "seed {seed}: it walks on");
+        }
+    }
+    assert!(lived > 0, "some cavalry live through the fire");
+    // One hit point left: it dies at the wall, and the walk it made up to there is told.
+    let mut died = 0;
+    for seed in 0..20 {
+        let (b, events, spot) = walk_into_fire(Some(1), seed);
+        if b.units[0].is_active() {
+            continue;
+        }
+        died += 1;
+        let moved: Vec<_> = events
+            .iter()
+            .filter_map(|e| match e {
+                BattleEvent::Moved { unit: 0, path } => Some(path.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(moved, vec![vec![spot.outside]], "seed {seed}: {events:?}");
+    } // Dying on its first step it has made no walk: nothing is told of one.
+    let spot = wall_spot();
+    for seed in 0..20 {
+        let mut b = city_battle(
+            &[(107 /* high_men_cavalry */, spot.outside)],
+            &[(104 /* high_men_spearmen */, spot.distant)],
+        );
+        b = reseeded(&b, seed);
+        b.wall_of_fire = true;
+        let all = b.units[0].hit_points();
+        b.units[0].set_lost(all - 1);
+        let events = b
+            .apply(BattleCommand::Move {
+                unit: 0,
+                to: spot.wall,
+            })
+            .expect("the walk is allowed");
+        if b.units[0].is_active() {
+            continue;
+        }
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, BattleEvent::Moved { .. })),
+            "seed {seed}: {events:?}"
+        );
+        assert_eq!(b.units[0].cell, spot.outside);
+    }
+    assert!(
+        died > 0,
+        "a walker with one hit point dies at its first step"
+    );
+}
+
+#[test]
+fn a_wall_of_fire_burns_every_figure_of_a_walker_not_one() {
+    let spot = wall_spot();
+    let strength = rules().wall_of_fire_strength;
+    let mut most = 0;
+    for seed in 0..40 {
+        let mut b = city_battle(
+            &[(107 /* high_men_cavalry */, spot.two_out)],
+            &[(104 /* high_men_spearmen */, spot.distant)],
+        );
+        b = reseeded(&b, seed);
+        let was = b.units[0].hit_points();
+        b.burn(0);
+        most = most.max(was - b.units[0].hit_points());
+    }
+    assert!(
+        most > strength,
+        "one burn took {most}, a single blow takes at most {strength}"
+    );
+}
