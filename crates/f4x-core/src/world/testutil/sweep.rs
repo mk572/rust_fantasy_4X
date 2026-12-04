@@ -188,14 +188,9 @@ pub fn commands(w: &World) -> Vec<Command> {
         for &c in &cities {
             out.push(Command::RazeCity { player: p, city: c });
         }
-        // The item screen: the vault, the award list and the slots of a unit (none is a hero, or
+        // The item screen: the vault and the slots of a unit (none is a hero, or
         // all are the wrong ones), a slot that is not there.
-        let mut spots = vec![
-            ItemSpot::Vault(0),
-            ItemSpot::Vault(1),
-            ItemSpot::Vault(40),
-            ItemSpot::Award(0),
-        ];
+        let mut spots = vec![ItemSpot::Vault(0), ItemSpot::Vault(1), ItemSpot::Vault(40)];
         for &u in units.iter().take(2) {
             for slot in [0, 2, 3] {
                 spots.push(ItemSpot::Hero(u, slot));
@@ -213,12 +208,7 @@ pub fn commands(w: &World) -> Vec<Command> {
                 }
             }
         }
-        for from in [
-            Spot::Vault(0),
-            Spot::Vault(1),
-            Spot::Vault(40),
-            Spot::Award(0),
-        ] {
+        for from in [Spot::Vault(0), Spot::Vault(1), Spot::Vault(40)] {
             out.push(Command::ScrapItem { player: p, from });
             out.push(Command::SellItem { player: p, from });
         }

@@ -1,4 +1,4 @@
-//! Class 9, items: the armory (the vault and the award list), the item screen's moves, the slots of a hero,
+//! Class 9, items: the armory (the vault), the item screen's moves, the slots of a hero,
 //! the price of carrying an item to a hero far away, the anvil and the sale.
 
 use crate::support::{around, state, worlds};
@@ -50,20 +50,15 @@ fn move_item(w: &mut Table, p: PlayerId, from: ItemSpot, to: ItemSpot, pay: bool
 }
 
 #[test]
-fn items_given_to_a_wizard_fill_the_vault_then_the_award_list_and_none_is_made_or_lost_on_the_way()
-{
+fn items_given_to_a_wizard_fill_the_vault_slot_by_slot_and_none_is_made_or_lost_on_the_way() {
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
         let all = items(&w);
-        let (mut vaulted, mut awaiting, mut lost) = (0usize, 0usize, 0usize);
+        let mut vaulted = 0usize;
         let mut last_vault = None;
         for item in all.iter().cycle().take(40) {
             match w.give_item(p, item.clone()) {
                 Placed::Vault(i) => {
-                    assert!(
-                        awaiting == 0 && lost == 0,
-                        "{name}: the vault after the awards"
-                    );
                     assert!(
                         last_vault.is_none_or(|l| i > l),
                         "{name}: slot {i} after {last_vault:?}"
@@ -71,20 +66,15 @@ fn items_given_to_a_wizard_fill_the_vault_then_the_award_list_and_none_is_made_o
                     last_vault = Some(i);
                     vaulted += 1;
                 }
-                Placed::Awards => {
-                    assert_eq!(lost, 0, "{name}: an award after a loss");
-                    awaiting += 1;
-                }
-                Placed::Lost => lost += 1,
+                Placed::Lost => panic!("{name}: an item given to a wizard is lost"),
             }
         }
-        assert_eq!(vaulted + awaiting + lost, 40, "{name}");
+        assert_eq!(vaulted, 40, "{name}");
         assert_eq!(
             armory_size(&w, p),
-            vaulted + awaiting,
+            vaulted,
             "{name}: an item was lost or made"
         );
-        assert!(vaulted > 0, "{name}");
     }
 }
 
@@ -118,17 +108,6 @@ fn an_item_moves_between_the_vault_slots_and_a_refusal_changes_nothing() {
             )),
             Some(ItemError::Empty),
             "{name}"
-        );
-        assert_eq!(
-            item_error(&move_item(
-                &mut w,
-                p,
-                ItemSpot::Vault(0),
-                ItemSpot::Award(0),
-                false
-            )),
-            Some(ItemError::WrongSlot),
-            "{name}: the award list takes nothing"
         );
         assert_eq!(
             item_error(&move_item(
@@ -198,7 +177,6 @@ fn a_heros_slot_takes_the_items_its_kind_fits_and_refuses_the_others() {
             for (i, slot) in slots.iter().enumerate() {
                 let from = match w.give_item(p, item.clone()) {
                     Placed::Vault(i) => ItemSpot::Vault(i),
-                    Placed::Awards => ItemSpot::Award(0),
                     Placed::Lost => continue,
                 };
                 let events = move_item(&mut w, p, from, ItemSpot::Hero(hero, i), false);
@@ -213,11 +191,7 @@ fn a_heros_slot_takes_the_items_its_kind_fits_and_refuses_the_others() {
                         false,
                     );
                 }
-                let spot = match from {
-                    ItemSpot::Vault(_) => Spot::Vault(0),
-                    _ => Spot::Award(0),
-                };
-                let _ = w.scrap_item(p, spot);
+                let _ = w.scrap_item(p, Spot::Vault(0));
                 match (slot.fits(item.kind), error) {
                     (true, None) => taken += 1,
                     (false, Some(ItemError::WrongSlot)) => refused += 1,
@@ -773,5 +747,34 @@ fn an_item_that_keeps_a_hero_afloat_cannot_be_taken_away_over_the_sea() {
     assert!(
         tried > 0,
         "no world had a hero at sea with an item that floats"
+    );
+}
+
+#[test]
+fn an_older_saves_award_list_loads_into_the_free_vault_slots_after_the_vault_items() {
+    use f4x_core::world::save::{HeldSave, Snapshot};
+    let (_, mut w) = worlds().remove(0);
+    let p = w.wizards()[0];
+    let all = items(&w);
+    for item in all.iter().take(3) {
+        w.give_item(p, item.clone());
+    }
+    // The oldest item waits on the award list, as an older save could have it, and the next one
+    // is in slot 0: the award item must not take slot 0 before that one is loaded.
+    let mut s = Snapshot::from_text(&crate::support::text(&w)).expect("reads");
+    s.items.sort_by_key(|i| i.serial);
+    s.items[0].held = HeldSave::Award(p.0);
+    s.items[1].held = HeldSave::Vault(p.0, 0);
+    let loaded = s.restore(crate::support::content()).expect("restores");
+    let vault = loaded.items().armory(p).vault;
+    let expected = vec![
+        Some(all[1].clone()),
+        Some(all[0].clone()),
+        Some(all[2].clone()),
+    ];
+    assert_eq!(vault, expected);
+    assert_eq!(
+        f4x_core::check::world_problems(&loaded),
+        Vec::<String>::new()
     );
 }

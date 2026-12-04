@@ -168,6 +168,8 @@ pub struct MagicItemSave {
 pub enum HeldSave {
     Hero(u64, u8),
     Vault(u8, u16),
+    /// Read only: the award list of older saves, whose items load into the first free vault
+    /// slots after every other item.
     Award(u8),
     Crafting(u8),
     Offered(u8),
@@ -831,7 +833,6 @@ impl World {
                         HeldSave::Hero(self.units().serial_of(unit).0, slot)
                     }
                     HeldBy::Vault(p, slot) => HeldSave::Vault(p.0, slot),
-                    HeldBy::Award(p) => HeldSave::Award(p.0),
                     HeldBy::Crafting(p) => HeldSave::Crafting(p.0),
                     HeldBy::Offered(p) => HeldSave::Offered(p.0),
                 },
@@ -1828,7 +1829,7 @@ impl Snapshot {
             }
         }
         let mut items = self.items;
-        items.sort_by_key(|i| i.serial);
+        items.sort_by_key(|i| (matches!(i.held, HeldSave::Award(_)), i.serial));
         for i in items {
             use crate::item::entity::HeldBy;
             let serial = take(i.serial, "an item")?;
@@ -1861,7 +1862,10 @@ impl Snapshot {
                     HeldBy::Hero(hero, slot)
                 }
                 HeldSave::Vault(p, slot) => HeldBy::Vault(player(p)?, slot),
-                HeldSave::Award(p) => HeldBy::Award(player(p)?),
+                HeldSave::Award(p) => {
+                    let p = player(p)?;
+                    HeldBy::Vault(p, world.free_vault_slot(p) as u16)
+                }
                 HeldSave::Crafting(p) => HeldBy::Crafting(player(p)?),
                 HeldSave::Offered(p) => HeldBy::Offered(player(p)?),
             };

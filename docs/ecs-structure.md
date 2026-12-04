@@ -287,10 +287,10 @@ that has identity and state is an entity.
 
 An item instance is an entity (`item/entity.rs`). Its data is one component, `Item` (name,
 kind, cost, icon, `ItemBonus`, power ids, charges, optional prefab id, and `made`, the parts of a default name), next to `Serial` and
-`HeldBy`: `Hero(entity, slot)`, `Vault(player, slot)`, `Award(player)`, `Crafting(player)` or
+`HeldBy`: `Hero(entity, slot)`, `Vault(player, slot)`, `Crafting(player)` or
 `Offered(player)`. Moving an item changes `HeldBy`; an item with no holder is despawned.
 The holders name their items too: a serving hero's body carries `ItemSlots`, the item entities in
-its three slots, and a player `PlayerItems` (the vault by slot, the award list and the offers oldest
+its three slots, and a player `PlayerItems` (the vault by slot, the offers oldest
 first, the item being crafted), so what a hero or a wizard holds is read off the holder and not
 found by a scan of the items. Both are derived, not saved: the item moves (`spawn_item_with`,
 `hold_item`, `despawn_item`, and `item::entity::forget` before a despawn outside `World`) keep
@@ -299,11 +299,10 @@ The prefabs already made stay a registry on `World` (`prefab_taken`).
 
 - **The vault has no limit** (the original's four slots are the size of the item screen, which shows
   four at a time and scrolls by page). `World::give_item` and `place_item` fill the first free slot;
-  `Placed::Awards` and `Lost` remain for the cases the vault cannot take (no such player). The award
-  list is kept for the item screen's hand; an item gets a new creation number when it joins the
-  list, so that the list keeps the order of arrival.
+  `Placed::Lost` remains for a player that does not exist. There is no award list (the original's
+  waiting list for a full vault); an older save's award items load into the first free vault slots.
 - **Reads** go through `ItemView` (`World::items()`): `item`, `held_by`, `held`, `carried` (a hero's
-  items with their slots), `hero_items`, `armory` (the vault and the award list as one value for
+  items with their slots), `hero_items`, `armory` (the vault as one value for
   `plan_move`), `crafting`. `Armory` and `HeroItems` are such values, not components.
 - **Loot** is not a holder: `claim_lair` makes the items from the hoard's values and hands them to
   the winner at once (`give_item`); `Event::SiteCleared` carries copies for the message box.

@@ -102,7 +102,7 @@ pub fn run(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
         // The slots still empty, less the items in the armory that wait for a hero.
         let waiting = {
             let armory = view.armory();
-            armory.vault.iter().flatten().count() + armory.awards.len()
+            armory.vault.iter().flatten().count()
         };
         let slots: Vec<SlotKind> = view
             .my_heroes()
@@ -154,7 +154,7 @@ mod tests {
         w.hire_hero(P1, 1).map_err(|e| format!("{e:?}"))?;
         let items = |w: &World| {
             let armory = PlayerView::new(w, P1).armory();
-            armory.vault.iter().flatten().count() + armory.awards.len()
+            armory.vault.iter().flatten().count()
         };
         // Not known: nothing.
         let mut events = Vec::new();

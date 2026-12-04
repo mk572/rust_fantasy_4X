@@ -1191,14 +1191,6 @@ fn items(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
             ));
         }
     }
-    lines.push("awards".into());
-    for (i, item) in armory.awards.iter().enumerate() {
-        lines.push(format!(
-            "  award:{} {}",
-            i + 1,
-            describe::magic_item(ctx.game, item)
-        ));
-    }
     for line in lines {
         ctx.say(line);
     }

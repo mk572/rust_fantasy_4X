@@ -471,7 +471,7 @@ has seen, the treaties and the proposals.
    under 80 turns old. (The stalled war is task 561.) The core keeps when a war began and the cities each side held
    (`Pair::war_age`, `Pair::war_cities`, `World::war_age`, `World::war_gain`).
 5. *Trades* (tasks 504 and 597, `f4x-ai/src/trade.rs`, `f4x-core/src/diplomacy/trade.rs`). A proposal `ProposalKind::Trade { give, get }`
-   is two bundles of `Goods`: gold, a spell, an item of the vault or award list, a unit that is not a hero and stands in a city,
+   is two bundles of `Goods`: gold, a spell, an item of the vault, a unit that is not a hero and stands in a city,
    each optional (a swap of two spells, a spell for gold and an item for a unit are all one kind). The core checks that each
    side can hand over its part (treasury; the receiver's books for a spell; a vault; a city and a square with room at the
    receiver's closest city with room for a unit) and moves it when the answer is yes. **The baseline:** one gold =

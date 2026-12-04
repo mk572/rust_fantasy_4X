@@ -651,7 +651,7 @@ fn armed(w: &mut Table, p: PlayerId, kind: usize) -> hecs::Entity {
 
 fn in_armory(w: &World, p: PlayerId) -> usize {
     let a = w.items().armory(p);
-    a.vault.iter().flatten().count() + a.awards.len()
+    a.vault.iter().flatten().count()
 }
 
 #[test]

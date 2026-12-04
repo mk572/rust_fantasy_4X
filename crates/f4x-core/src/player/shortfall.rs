@@ -165,9 +165,6 @@ impl World {
                 line(&mut lines, ItemSpot::Vault(i), item);
             }
         }
-        for (i, item) in armory.awards.iter().enumerate() {
-            line(&mut lines, ItemSpot::Award(i), item);
-        }
         for &hero in released {
             for (slot, item) in self.hero_slot_items(hero) {
                 line(&mut lines, ItemSpot::Hero(hero, slot), &item);
@@ -208,9 +205,7 @@ impl World {
         let mut spots: Vec<ItemSpot> = Vec::new();
         for &spot in scrap {
             let present = match spot {
-                ItemSpot::Vault(_) | ItemSpot::Award(_) => {
-                    self.item_entity_at(player, spot).is_some()
-                }
+                ItemSpot::Vault(_) => self.item_entity_at(player, spot).is_some(),
                 ItemSpot::Hero(h, slot) => {
                     self.units().unit_owner(h) == Some(player)
                         && self.hero_slot_items(h).iter().any(|(s, _)| *s == slot)
@@ -239,11 +234,10 @@ impl World {
                 what: Shortage::Gold,
             });
         }
-        // Items first, the armory's later awards before earlier ones so the numbers hold.
+        // The vault's items first, then the heroes'.
         spots.sort_by_key(|s| match s {
-            ItemSpot::Award(i) => (1, usize::MAX - i),
             ItemSpot::Vault(i) => (0, *i),
-            ItemSpot::Hero(..) => (2, 0),
+            ItemSpot::Hero(..) => (1, 0),
         });
         for spot in spots {
             if let Some(item) = self.remove_item_at(player, spot) {

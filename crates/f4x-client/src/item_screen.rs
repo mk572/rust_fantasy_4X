@@ -3,8 +3,7 @@
 //! gold and mana, and the Alchemy and OK buttons, over the Army list. A click on an item picks
 //! it up (it follows the mouse with its name), a click on another slot puts it there, swapping
 //! with what is in the slot; the anvil destroys the item in hand for mana, and S sells it for gold. A right-click on an
-//! item shows its card, on a hero's picture the hero's sheet. Items that wait on the award list
-//! come up in the hand one at a time. The rules are the core's (`armory`, `Command::MoveItem`,
+//! item shows its card, on a hero's picture the hero's sheet. The rules are the core's (`armory`, `Command::MoveItem`,
 //! `Command::ScrapItem`); a move to a hero somewhere else asks to pay its mana first.
 //! Positions are the original's.
 
@@ -95,9 +94,7 @@ pub(crate) fn refusal(error: ItemError) -> &'static str {
 
 impl App {
     pub(crate) fn open_item_screen(&mut self) {
-        let mut ui = ItemUi::default();
-        ui.pick_up_award(self);
-        self.open_page(Screen::Items, ui);
+        self.open_page(Screen::Items, ItemUi::default());
     }
 
     /// The item at a spot.
@@ -105,7 +102,6 @@ impl App {
         use f4x_core::item::armory::ItemWorld;
         match spot {
             ItemSpot::Vault(i) => self.game.items().armory(HUMAN).vault.get(i)?.clone(),
-            ItemSpot::Award(i) => self.game.items().armory(HUMAN).awards.get(i).cloned(),
             ItemSpot::Hero(unit, slot) => self.game.items().hero_item(unit, slot),
         }
     }
@@ -166,13 +162,6 @@ impl App {
     }
 }
 impl ItemUi {
-    /// The next item on the award list comes into the hand (`Process_Item_Pool`).
-    fn pick_up_award(&mut self, app: &mut App) {
-        if self.held.is_none() && !app.game.items().armory(HUMAN).awards.is_empty() {
-            self.held = Some(ItemSpot::Award(0));
-        }
-    }
-
     /// Whether `hero`'s square is the one the item in the hand comes from.
     fn same_location(&self, app: &App, hero: hecs::Entity) -> bool {
         let source = match self.held {
@@ -197,8 +186,7 @@ impl ItemUi {
     }
 
     fn try_move(&mut self, app: &mut App, from: ItemSpot, to: ItemSpot, pay: bool) {
-        // An item put in the vault that comes from the award list leaves the list shorter; an item
-        // in the hand stays there while the swapped one is picked up in its place, which the core
+        // An item in the hand stays there while the swapped one is picked up in its place, which the core
         // does as a swap.
         let before = app.item_at(to);
         let events = app.game.apply(
@@ -230,14 +218,12 @@ impl ItemUi {
                 app.note(events);
             }
         }
-        self.pick_up_award(app);
     }
 
-    /// The anvil: destroy the item in the hand if it is in the vault or on the award list.
+    /// The anvil: destroy the item in the hand if it is in the vault.
     fn scrap_held(&mut self, app: &mut App) {
         let spot = match self.held {
             Some(ItemSpot::Vault(i)) => Spot::Vault(i),
-            Some(ItemSpot::Award(i)) => Spot::Award(i),
             _ => return,
         };
         let events = app.game.apply(
@@ -249,15 +235,13 @@ impl ItemUi {
         );
         app.note(events);
         self.held = None;
-        self.pick_up_award(app);
     }
 
-    /// Sell the item in the hand if it is in the vault or on the award list: half its value in
+    /// Sell the item in the hand if it is in the vault: half its value in
     /// gold now, and the computer wizards are asked in turn whether they buy it.
     fn sell_held(&mut self, app: &mut App) {
         let spot = match self.held {
             Some(ItemSpot::Vault(i)) => Spot::Vault(i),
-            Some(ItemSpot::Award(i)) => Spot::Award(i),
             _ => return,
         };
         let mut events = app.game.apply(
@@ -270,7 +254,6 @@ impl ItemUi {
         events.extend(f4x_ai::answer_resales(&mut app.game));
         app.note(events);
         self.held = None;
-        self.pick_up_award(app);
     }
 
     /// The item card and the question about paying for a move.

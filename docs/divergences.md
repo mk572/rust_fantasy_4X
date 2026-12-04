@@ -229,9 +229,6 @@ Where the item rules differ from the original's code or are read from ReMoM with
   ...), which holds for both attacks; a hero with a sword and a bow gets a shot with it too.
   The attack and to-hit bonuses are kept apart by kind as in the original (`MeleeToHit`,
   `RangedToHit`).
-- **The award list is free to place from.** Items waiting after a reward are put on any hero at
-  no cost; the original remembers where the reward was won and charges 20 mana to move it to a
-  hero elsewhere (the vault is charged the same way for a hero away from the fortress, which we copy).
 - **The made item is the designed one.** ReMoM's `Cast_Spell_Overland_Do` calls `Make_Item` after
   the item screen, which reads as if the made item came out of the random generator; the help
   (207, 211) says the wizard designs it, so the design is what is made. Unresolved in ReMoM.
@@ -270,7 +267,7 @@ Where the item rules differ from the original's code or are read from ReMoM with
 - **A merchant's prefab item not bought goes back** to the pool (declined, lapsed or too dear); the
   original keeps it taken once drawn. Prefab items are otherwise given once a game, as in the
   original.
-- **The vault has no limit** (task 334). The original's fortress vault holds four items and six more wait on the award list, and items beyond that are lost. **Ours:** any number; the item screen shows four slots with an arrow on each side to scroll through them. Releasing heroes can therefore never leave items without a place.
+- **The vault has no limit** (task 334). The original's fortress vault holds four items and six more wait on the award list, and items beyond that are lost. **Ours:** any number; the item screen shows four slots with an arrow on each side to scroll through them. Releasing heroes can therefore never leave items without a place, and there is no award list: a new item goes straight to the first free vault slot.
 - **A lair's spell treasure is a spell the wizard can use** (task 305). `WIZ_RollSpellReward` marks a realm
   valid when the wizard has *no* books in it (inverted: it also looks for a spell the wizard "knows", which
   only a realm with books has, so it rarely finds one) and its index arithmetic is muddled. **Ours:** a

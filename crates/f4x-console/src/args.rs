@@ -312,7 +312,6 @@ pub fn parse_item_spot(
     let parts: Vec<&str> = text.split(':').collect();
     match parts.as_slice() {
         ["vault", n] => Ok(ItemSpot::Vault(number(n)?)),
-        ["award", n] => Ok(ItemSpot::Award(number(n)?)),
         ["hero", unit, slot] => {
             let serial: u64 = unit.parse().map_err(|_| bad())?;
             Ok(ItemSpot::Hero(

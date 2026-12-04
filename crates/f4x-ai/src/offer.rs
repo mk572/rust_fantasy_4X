@@ -71,14 +71,8 @@ pub fn equip(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
                     .iter()
                     .enumerate()
                     .filter_map(|(i, item)| Some((ItemSpot::Vault(i), item.as_ref()?)));
-                let awards = armory
-                    .awards
-                    .iter()
-                    .enumerate()
-                    .map(|(i, item)| (ItemSpot::Award(i), item));
                 // The fitting item of most use to this hero, if it beats what the slot holds.
                 vault
-                    .chain(awards)
                     .filter(|(_, item)| kind.fits(item.kind))
                     .map(|(spot, item)| (spot, use_value(game, hero, item)))
                     .max_by_key(|&(_, value)| value)
@@ -124,13 +118,7 @@ fn scrap(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
                 .iter()
                 .enumerate()
                 .filter_map(|(i, item)| Some((Spot::Vault(i), item.as_ref()?)));
-            let awards = armory
-                .awards
-                .iter()
-                .enumerate()
-                .map(|(i, item)| (Spot::Award(i), item));
             let mut unusable: Vec<(Spot, u32)> = vault
-                .chain(awards)
                 .filter(|(_, item)| !kinds.iter().any(|k| k.fits(item.kind)))
                 .map(|(spot, item)| (spot, item.cost))
                 .collect();

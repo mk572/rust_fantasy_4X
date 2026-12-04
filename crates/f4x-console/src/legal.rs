@@ -681,11 +681,8 @@ fn scrap(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     use f4x_core::item::armory::{ItemSpot, Spot};
     let from = match crate::args::parse_item_spot(ctx.game, a.need(0, "place")?)? {
         ItemSpot::Vault(i) => Spot::Vault(i),
-        ItemSpot::Award(i) => Spot::Award(i),
         ItemSpot::Hero(..) => {
-            return Err(ConsoleError::Parse(
-                "only the vault and the award list can be scrapped".into(),
-            ))
+            return Err(ConsoleError::Parse("only the vault can be scrapped".into()))
         }
     };
     let player = ctx.session.player;
@@ -696,12 +693,7 @@ fn sell_item(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     use f4x_core::item::armory::{ItemSpot, Spot};
     let from = match crate::args::parse_item_spot(ctx.game, a.need(0, "place")?)? {
         ItemSpot::Vault(i) => Spot::Vault(i),
-        ItemSpot::Award(i) => Spot::Award(i),
-        ItemSpot::Hero(..) => {
-            return Err(ConsoleError::Parse(
-                "only the vault and the award list can be sold".into(),
-            ))
-        }
+        ItemSpot::Hero(..) => return Err(ConsoleError::Parse("only the vault can be sold".into())),
     };
     let player = ctx.session.player;
     ctx.apply(Command::SellItem { player, from })?;

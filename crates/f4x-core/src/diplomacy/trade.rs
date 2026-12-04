@@ -260,7 +260,7 @@ pub fn spell_worth(view: &World, holder: PlayerId, spell: SpellId) -> i32 {
 fn armory_item_worth(view: &World, holder: PlayerId, serial: Serial) -> i32 {
     let found = view
         .items()
-        .held(|h| matches!(h, HeldBy::Vault(..) | HeldBy::Award(_)))
+        .held(|h| matches!(h, HeldBy::Vault(..)))
         .into_iter()
         .find(|(e, _)| view.units().serial_of(*e) == serial);
     found.map_or(0, |(_, item)| item_worth(view, holder, &item))

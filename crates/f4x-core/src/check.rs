@@ -106,7 +106,6 @@ pub fn world_problems(w: &World) -> Vec<String> {
                 let list = items.player_items(p);
                 let named = match *by {
                     HeldBy::Vault(_, slot) => list.vault.get(slot as usize) == Some(&Some(item)),
-                    HeldBy::Award(_) => list.awards.contains(&item),
                     HeldBy::Crafting(_) => list.crafting == Some(item),
                     HeldBy::Offered(_) => list.offered.contains(&item),
                     HeldBy::Hero(..) => true,
@@ -139,7 +138,6 @@ pub fn world_problems(w: &World) -> Vec<String> {
                 .iter()
                 .enumerate()
                 .filter_map(|(slot, e)| Some(((*e)?, HeldBy::Vault(player, slot as u16))))
-                .chain(list.awards.iter().map(|&e| (e, HeldBy::Award(player))))
                 .chain(list.crafting.map(|e| (e, HeldBy::Crafting(player))))
                 .chain(list.offered.iter().map(|&e| (e, HeldBy::Offered(player))));
             for (item, by) in named {

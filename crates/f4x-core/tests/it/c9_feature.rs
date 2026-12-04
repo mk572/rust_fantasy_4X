@@ -607,7 +607,7 @@ fn holdings(w: &World, p: PlayerId) -> Holdings {
     Holdings {
         gold: treasury.gold,
         mana: treasury.mana,
-        items: armory.vault.iter().flatten().count() + armory.awards.len(),
+        items: armory.vault.iter().flatten().count(),
         heroes: w.units().hero_units(p).len(),
         known: w
             .content()

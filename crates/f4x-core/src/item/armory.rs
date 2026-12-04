@@ -1,10 +1,11 @@
-//! Where a wizard's items are: the four slots of the fortress vault, the items waiting
-//! after a reward, and the three slots of each hero (the [`HeroItems`] component), with the rules
-//! of the item screen for moving one between them (`ItemScrn.c`, design in
-//! `docs/heroes-items-design.md` section 3.4).
+//! Where a wizard's items are: the fortress vault, which has no limit, and the three slots of each
+//! hero (the [`HeroItems`] component), with the rules of the item screen for moving one between
+//! them (`ItemScrn.c`, design in `docs/heroes-items-design.md` section 3.4). The original's award
+//! list, where an item waited while its four vault slots were full, has no use with a vault
+//! without a limit and is gone.
 //!
 //! The items are entities held by [`HeldBy`] (`item/entity.rs`); [`Armory`] is the
-//! vault and the award list read as one value (`ItemView::armory`), which the move rules look at,
+//! vault read as one value (`ItemView::armory`), which the move rules look at,
 //! and `World::move_item` and `World::give_item` are what the commands call.
 
 use serde::{Deserialize, Serialize};
@@ -21,39 +22,33 @@ use crate::world::World;
 pub struct Armory {
     /// The slots up to the last one with an item in it.
     pub vault: Vec<Option<Item>>,
-    /// Items won or made that wait for a place.
-    pub awards: Vec<Item>,
 }
 
 /// Where an item went when it was handed to the wizard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placed {
     Vault(usize),
-    /// Waiting on the award list.
-    Awards,
-    /// No room anywhere: the item is lost.
+    /// The wizard does not exist: the item is lost.
     Lost,
 }
 
 impl Armory {
     /// Every item the armory holds.
     pub fn items(&self) -> impl Iterator<Item = &Item> {
-        self.vault.iter().flatten().chain(self.awards.iter())
+        self.vault.iter().flatten()
     }
 }
 
-/// A place in the armory.
+/// A place in the armory: a vault slot (an enum, as commands carry it in recorded games).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Spot {
     Vault(usize),
-    Award(usize),
 }
 
 /// A place an item can be taken from or put in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ItemSpot {
     Vault(usize),
-    Award(usize),
     /// A slot (0 to 2) of a hero unit.
     Hero(
         #[serde(with = "crate::world::stable_ref::one")] hecs::Entity,
@@ -127,7 +122,6 @@ fn item_at(
 ) -> Result<Option<Item>, ItemError> {
     match spot {
         ItemSpot::Vault(i) => Ok(armory.vault.get(i).cloned().flatten()),
-        ItemSpot::Award(i) => Ok(armory.awards.get(i).cloned()),
         ItemSpot::Hero(unit, i) => {
             world
                 .hero_slots(player, unit)
@@ -140,12 +134,11 @@ fn item_at(
     }
 }
 
-/// Whether `item` may be put in the spot: the vault takes anything, the award list nothing, a
-/// hero's slot what [`SlotKind::fits`] says.
+/// Whether `item` may be put in the spot: the vault takes anything, a hero's slot what
+/// [`SlotKind::fits`] says.
 fn fits(world: &dyn ItemWorld, player: PlayerId, spot: ItemSpot, item: &Item) -> bool {
     match spot {
         ItemSpot::Vault(_) => true,
-        ItemSpot::Award(_) => false,
         ItemSpot::Hero(unit, i) => world
             .hero_slots(player, unit)
             .is_some_and(|kinds| kinds[i].fits(item.kind)),
@@ -153,8 +146,7 @@ fn fits(world: &dyn ItemWorld, player: PlayerId, spot: ItemSpot, item: &Item) ->
 }
 
 /// Whether moving an item between the two spots is free: into the vault always; from the
-/// vault to a hero standing in the fortress; between two heroes on one square. The award
-/// list is where the wizard is, which the game does not track, so it is free everywhere.
+/// vault to a hero standing in the fortress; between two heroes on one square.
 fn move_is_free(world: &dyn ItemWorld, player: PlayerId, from: ItemSpot, to: ItemSpot) -> bool {
     let place = |spot: ItemSpot| match spot {
         ItemSpot::Hero(unit, _) => world.hero_position(unit),
@@ -162,20 +154,18 @@ fn move_is_free(world: &dyn ItemWorld, player: PlayerId, from: ItemSpot, to: Ite
     };
     match (from, to) {
         (_, ItemSpot::Vault(_)) => true,
-        (ItemSpot::Award(_), _) => true,
         (ItemSpot::Vault(_), ItemSpot::Hero(..)) => {
             place(to).is_some() && place(to) == world.fortress(player)
         }
         (ItemSpot::Hero(..), ItemSpot::Hero(..)) => {
             place(from).is_some() && place(from) == place(to)
         }
-        _ => true,
     }
 }
 
 /// The item screen's rules for moving the item at `from` to `to`, swapping with what is there if
 /// it can go back (`Item_Screen`'s pick up and put down, in one step). A hero's slot takes what
-/// [`SlotKind::fits`] says; the award list takes nothing; an item that would be swapped back must
+/// [`SlotKind::fits`] says; an item that would be swapped back must
 /// fit the slot it comes from. Moving to a hero somewhere else costs `ItemRules::transfer_mana`, which
 /// `pay` agrees to and `mana` (the wizard's) must cover. Nothing is changed: the caller applies
 /// the plan, and checks what the plan cannot see (a hero left to drown at sea).
@@ -194,9 +184,8 @@ pub fn plan_move(
         return Err(ItemError::WrongSlot);
     }
     if let Some(other) = &other {
-        // What comes out goes back where the first item was (an award slot takes it back).
-        let back = matches!(from, ItemSpot::Award(_)) || fits(world, player, from, other);
-        if !back {
+        // What comes out goes back where the first item was.
+        if !fits(world, player, from, other) {
             return Err(ItemError::WrongSlot);
         }
     }
@@ -250,7 +239,6 @@ impl World {
     fn holder_of(player: PlayerId, spot: ItemSpot) -> HeldBy {
         match spot {
             ItemSpot::Vault(i) => HeldBy::Vault(player, i as u16),
-            ItemSpot::Award(_) => HeldBy::Award(player),
             ItemSpot::Hero(unit, i) => HeldBy::Hero(unit, i as u8),
         }
     }
@@ -260,7 +248,6 @@ impl World {
         let items = self.items();
         match spot {
             ItemSpot::Vault(i) => items.vault_item_entity(player, i),
-            ItemSpot::Award(i) => items.award_entities(player).get(i).copied(),
             ItemSpot::Hero(unit, i) => items.hero_item_entity(unit, i),
         }
     }
@@ -336,16 +323,17 @@ impl World {
         self.hold_item(moving, to_by);
     }
 
-    /// Hand a wizard an item (a reward, a made item): the vault, else the award list.
+    /// Hand a wizard an item (a reward, a made item): the first free vault slot.
     pub fn give_item(&mut self, player: PlayerId, item: Item) -> Placed {
         if self.player_entity(player).is_none() {
             return Placed::Lost;
         }
-        let entity = self.spawn_item(item, HeldBy::Award(player));
-        self.place_item(player, entity)
+        let slot = self.free_vault_slot(player);
+        self.spawn_item(item, HeldBy::Vault(player, slot as u16));
+        Placed::Vault(slot)
     }
 
-    /// Take an item out of a vault or award slot to be scrapped or sold. Everything that can
+    /// Take an item out of a vault slot to be scrapped or sold. Everything that can
     /// refuse is checked before anything is changed, so a refusal leaves the item where it is:
     /// [`ItemError::NoSuchPlace`] for a wizard that does not exist (it has no treasury to pay
     /// into), [`ItemError::Empty`] for a slot with no item.
@@ -354,17 +342,15 @@ impl World {
         player: PlayerId,
         from: Spot,
     ) -> Result<Item, ItemError> {
-        let spot = match from {
-            Spot::Vault(i) => ItemSpot::Vault(i),
-            Spot::Award(i) => ItemSpot::Award(i),
-        };
+        let Spot::Vault(i) = from;
+        let spot = ItemSpot::Vault(i);
         if self.treasury_mut(player).is_none() {
             return Err(ItemError::NoSuchPlace);
         }
         self.remove_item_at(player, spot).ok_or(ItemError::Empty)
     }
 
-    /// The anvil: destroy the item in a vault slot or on the award list for half its value in
+    /// The anvil: destroy the item in a vault slot for half its value in
     /// mana. Returns the mana gained, or why not (the item stays where it was).
     pub fn scrap_item(&mut self, player: PlayerId, from: Spot) -> Result<(Item, i32), ItemError> {
         let item = self.take_item_to_sell(player, from)?;
