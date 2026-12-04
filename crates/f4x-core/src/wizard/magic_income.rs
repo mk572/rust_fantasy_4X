@@ -230,6 +230,53 @@ impl World {
         mana_upkeep(&WorldIncome(self), player)
     }
 
+    /// What a supposed change (`economy::Supposed`, task 888) adds to `player`'s power each turn
+    /// outside the cities' own mana (which the city previews give): a volcano raised or put out,
+    /// a node warped, a corrupted square under Great Wasting, the fortress moved to or from
+    /// Myrror.
+    pub fn power_change(&self, player: PlayerId, supposed: crate::city::economy::Supposed) -> i32 {
+        use crate::city::economy::Supposed;
+        let view = WorldIncome(self);
+        match supposed {
+            Supposed::Square(change) => {
+                let mut power = 0;
+                if let Some(owner) = change.volcano {
+                    let was = self.economy().volcano_at(change.at);
+                    power += i32::from(owner == Some(player)) - i32::from(was == Some(player));
+                }
+                if change.warped {
+                    if let Some(node) = self
+                        .economy()
+                        .node_at(change.at)
+                        .filter(|n| n.owner == Some(player) && !n.warped)
+                    {
+                        let now = self.node_income(player);
+                        let warped = crate::feature::entity::NodeInfo {
+                            warped: true,
+                            ..node.clone()
+                        };
+                        let then = now - self.node_power(&node) + self.node_power(&warped);
+                        let percent = view.node_percent(player);
+                        power += crate::player::Bonus::of(percent, then)
+                            - crate::player::Bonus::of(percent, now);
+                    }
+                }
+                let economy = self.economy();
+                power += economy.with_supposed(supposed).blight_power(player)
+                    - economy.blight_power(player);
+                power
+            }
+            Supposed::Fortress {
+                player: p, plane, ..
+            } if p == player => {
+                let myrror = self.content.settings.myrror_fortress_power;
+                let on = |pl: Option<Plane>| if pl == Some(Plane::Myrror) { myrror } else { 0 };
+                on(Some(plane)) - on(view.fortress_plane(player))
+            }
+            _ => 0,
+        }
+    }
+
     /// What a wizard earns and owes (see [`Income`]).
     pub fn income(&self, player: PlayerId) -> Income {
         income(&WorldIncome(self), player)

@@ -329,11 +329,15 @@ impl World {
             .ok_or(TargetError::NoRoad)
     }
 
-    fn enchant_road_radius(&self) -> i32 {
+    pub(crate) fn enchant_road_radius(&self) -> i32 {
         self.content.rules.config.spell_effects.enchant_road_radius as i32
     }
 
-    fn roads_within(&self, at: Position, radius: i32) -> impl Iterator<Item = (u32, u32)> + '_ {
+    pub(crate) fn roads_within(
+        &self,
+        at: Position,
+        radius: i32,
+    ) -> impl Iterator<Item = (u32, u32)> + '_ {
         let map = self.map.as_ref();
         (-radius..=radius)
             .flat_map(move |dy| (-radius..=radius).map(move |dx| (dx, dy)))

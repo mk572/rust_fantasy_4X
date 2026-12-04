@@ -18,6 +18,7 @@ use f4x_def::quarter_int::QuarterInt;
 use std::collections::{HashSet, VecDeque};
 
 use crate::city::{City, CityInfo};
+use crate::map::ground::{Changed, Ground, SquareChange};
 use crate::map::terrain::TerrainClass;
 use crate::map::{Map, Plane, Position};
 use crate::player::{Owner, PlayerId};
@@ -261,6 +262,16 @@ pub enum Supposed {
     /// city, or the global enchantment the player keeps.
     LiftedCity(hecs::Entity, crate::rules::SpellId),
     LiftedGlobal(PlayerId, crate::rules::SpellId),
+    /// One square changed by a land spell (task 888: Change Terrain, Transmute, Raise Volcano,
+    /// Corruption, Warp Node), read through [`Changed`].
+    Square(SquareChange),
+    /// The player's fortress moved to a city of `plane` whose race (if it has one) becomes the
+    /// capital race (task 888: Move Fortress).
+    Fortress {
+        player: PlayerId,
+        race: Option<crate::rules::RaceId>,
+        plane: Plane,
+    },
 }
 
 impl<'a> Economy<'a> {
@@ -329,6 +340,33 @@ impl<'a> Economy<'a> {
             .is_some_and(|m| crate::spell::global_enchantment::magic_has_effect(&m, rules, effect))
             || matches!(self.supposed, Some(Supposed::Global(p, spell))
             if p == player && effect.is_in(rules.spells.get(spell)))
+    }
+
+    /// A plane of the map as the economy reads it: with the supposed square changed, if any.
+    pub(crate) fn ground<'m>(&self, map: &'m Map, plane: Plane) -> Changed<'m> {
+        let change = match self.supposed {
+            Some(Supposed::Square(c)) if c.at.plane == plane => Some(c),
+            _ => None,
+        };
+        Changed {
+            grid: map.plane(plane),
+            change,
+        }
+    }
+
+    /// The capital race of the player, the supposed one of a moved fortress first.
+    fn capital_race(&self, player: PlayerId) -> Option<crate::rules::RaceId> {
+        if let Some(Supposed::Fortress {
+            player: p,
+            race: Some(r),
+            ..
+        }) = self.supposed
+        {
+            if p == player {
+                return Some(r);
+            }
+        }
+        crate::wizard::entity::find(self.ecs, player).and_then(|w| w.capital_race())
     }
 
     /// The same view with the trade pacts of the game.
@@ -793,7 +831,7 @@ impl<'a> Economy<'a> {
     /// amount in halves): the terrain's own food (a magic node's square has its own terrain); a
     /// river square gives two food whatever it is laid on; water next to land (the shore) gives
     /// half a food, open sea none.
-    pub fn square_food(&self, grid: &crate::map::Grid, x: i32, y: i32) -> HalfInt {
+    pub fn square_food(&self, grid: &impl Ground, x: i32, y: i32) -> HalfInt {
         let Some(def) = grid.get(x, y).and_then(|t| self.content.terrains.get(t)) else {
             return HalfInt::ZERO;
         };
@@ -872,7 +910,7 @@ impl<'a> Economy<'a> {
     /// screen's map draws them, so the two cannot differ.
     pub fn square_yield(
         &self,
-        grid: &crate::map::Grid,
+        grid: &impl Ground,
         x: i32,
         y: i32,
         shared: bool,
@@ -939,7 +977,7 @@ impl<'a> Economy<'a> {
     /// original's `Square_Production_Bonus`): the terrain's own, a magic node's square having
     /// its own terrain. A river square adds nothing, being a river and not the land it crosses.
     /// Gaia's Blessing doubles forests and nature nodes.
-    pub fn square_production(&self, grid: &crate::map::Grid, x: i32, y: i32, gaia: bool) -> i32 {
+    pub fn square_production(&self, grid: &impl Ground, x: i32, y: i32, gaia: bool) -> i32 {
         let Some(def) = grid.get(x, y).and_then(|t| self.content.terrains.get(t)) else {
             return 0;
         };
@@ -961,7 +999,7 @@ impl<'a> Economy<'a> {
         let Some(map) = self.map else {
             return 0;
         };
-        let grid = map.plane(at.plane);
+        let grid = &self.ground(map, at.plane);
         let ctx = SquareCtx::SITE;
         let (mut food, mut wild_food) = (QuarterInt::ZERO, HalfInt::ZERO);
         for (p, shared) in self.city_area(at) {
@@ -1017,7 +1055,10 @@ impl<'a> Economy<'a> {
                 continue;
             }
             for (p, _) in self.city_area(at) {
-                if map.plane(p.plane).is_corrupted(p.x as i32, p.y as i32) && !squares.contains(&p)
+                if self
+                    .ground(map, p.plane)
+                    .is_corrupted(p.x as i32, p.y as i32)
+                    && !squares.contains(&p)
                 {
                     squares.push(p);
                 }
@@ -1030,7 +1071,7 @@ impl<'a> Economy<'a> {
     /// number of farmers.
     fn land_of(&self, city: hecs::Entity, at: Position, ctx: SquareCtx) -> Option<Land> {
         let map = self.map?;
-        let grid = map.plane(at.plane);
+        let grid = &self.ground(map, at.plane);
         let area = self.city_area(at);
         let mut blighted = 0i32;
         let (mut terrain_food, mut production_percent) = (QuarterInt::ZERO, 0i32);
@@ -1079,7 +1120,7 @@ impl<'a> Economy<'a> {
         let rules = &self.content.rules;
         let tax_rate = crate::player::component::<crate::player::Tax>(self.ecs, owner)
             .map_or(1, |t| t.0) as usize;
-        let capital = crate::wizard::entity::find(self.ecs, owner).and_then(|w| w.capital_race());
+        let capital = self.capital_race(owner);
         let racial = match (capital, race_id) {
             (Some(c), Some(r)) => {
                 rules

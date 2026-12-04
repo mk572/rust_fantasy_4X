@@ -938,14 +938,73 @@ impl<'a> PlayerView<'a> {
             .unwrap_or(false)
     }
 
-    /// The world as it would be with the player's `spell` cast at `target`
-    /// ([`World::supposing_cast`], task 888), read through a view of its own.
-    pub fn after_cast(
+    /// What a land spell cast by the player would do to an explored square
+    /// ([`World::square_change`], task 888).
+    pub fn square_change(
         &self,
         spell: SpellId,
-        target: Option<crate::rules::exec::Target>,
-    ) -> Option<crate::spell::suppose::SupposedWorld> {
-        self.world.supposing_cast(self.me, spell, target)
+        at: Position,
+    ) -> Option<crate::map::ground::SquareChange> {
+        self.explored(at)
+            .then(|| self.world.square_change(self.me, spell, at))
+            .flatten()
+    }
+
+    /// The player's fortress moved by `spell` to its `city` ([`World::fortress_change`], task 888).
+    pub fn fortress_change(
+        &self,
+        spell: SpellId,
+        city: hecs::Entity,
+    ) -> Option<crate::city::economy::Supposed> {
+        self.world.fortress_change(self.me, spell, city)
+    }
+
+    /// The figures of one of the player's cities with a supposed change (task 888: a square of
+    /// land, the fortress moved); `None` for another's city.
+    pub fn city_economy_supposing(
+        &self,
+        city: hecs::Entity,
+        supposed: crate::city::economy::Supposed,
+    ) -> Option<CityEconomy> {
+        if !self.is_my_city(city) {
+            return None;
+        }
+        self.world.city_economy_supposing(city, supposed)
+    }
+
+    /// What a supposed change adds to the player's power outside its cities' mana
+    /// ([`World::power_change`]).
+    pub fn power_change(&self, supposed: crate::city::economy::Supposed) -> i32 {
+        self.world.power_change(self.me, supposed)
+    }
+
+    /// The power an explored node would give its owner with a square changed: a warped node's.
+    pub fn node_power_after(
+        &self,
+        node: &crate::feature::entity::NodeInfo,
+        change: &crate::map::ground::SquareChange,
+    ) -> i32 {
+        if !self.explored(node.pos) {
+            return 0;
+        }
+        if change.warped && change.at == node.pos {
+            self.world.node_power(&crate::feature::entity::NodeInfo {
+                warped: true,
+                ..node.clone()
+            })
+        } else {
+            self.world.node_power(node)
+        }
+    }
+
+    /// The road squares Enchant Road would enchant at an explored square
+    /// ([`World::roads_to_enchant`]).
+    pub fn roads_to_enchant(&self, at: Position) -> usize {
+        if self.explored(at) {
+            self.world.roads_to_enchant(at)
+        } else {
+            0
+        }
     }
 
     /// What `spell` cast by the player at `target` is expected to cost those it hits

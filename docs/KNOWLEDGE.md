@@ -30,9 +30,9 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
   the old undo did not (found in task 822).
 - **A restored world gives the computer wizards their difficulty bonuses** (`apply_wizard_settings`, on
   load), and the AI's hand-built test world (`f4x-ai` `testworld::game`) never applies them. A copy of
-  such a world (`World::supposing_cast`, task 888) makes half as much again as the original, and a
-  preview compared with the original is off by that: a test of a copy-based preview calls
-  `apply_wizard_settings` first (found in task 889). The test world does not apply them everywhere: the
+  such a world (a snapshot restored) makes half as much again as the original, and a preview made on
+  a copy and compared with the original is off by that: such a test calls `apply_wizard_settings`
+  first (found in task 889, when the land previews were copies; task 888 made them copy-free). The test world does not apply them everywhere: the
   diplomacy tests are tuned to cities without them.
 
 ## The model

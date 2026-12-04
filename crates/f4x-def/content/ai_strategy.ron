@@ -397,9 +397,6 @@
         road_square: 0.2,
         // and a square Earth Lore shows that the wizard has not explored this (placeholder).
         explored_square: 0.05,
-        // How many squares a land spell's finder values on copies of the world (task 896), its
-        // best by its own measure first: each one is a copy, a cost to the turn.
-        land_candidates: 3,
         // The fallen Zombie Mastery raises for the wizard a turn while it is at war (a
         // placeholder, task 890), each worth a normal fighter of its own.
         zombies_at_war: 0.2,

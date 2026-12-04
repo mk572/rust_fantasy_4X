@@ -1668,8 +1668,7 @@ struct Appraised {
 /// The appraisal of the known spells (`options`: kind, cost, spell) for the turn's choice of a
 /// cast: each spell's aim found once, and its worth at that aim, so that nothing is worked out
 /// twice (task 896, `docs/overland-spell-ai.md`, "One appraisal a turn"). A spell the `mana` in
-/// the pool cannot pay is not begun, so it is neither aimed nor valued (the aims of the land
-/// spells cast the spell on copies of the world); the summons are, as the wizard saves up for
+/// the pool cannot pay is not begun, so it is neither aimed nor valued; the summons are, as the wizard saves up for
 /// them, and the Spell of Mastery goes on whatever the pool.
 fn appraise(
     ai: &Ai,

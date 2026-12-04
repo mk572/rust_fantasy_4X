@@ -84,8 +84,8 @@ instead of 69. A second or later battle spell is worth nothing to research, so t
 Done (task 896): `wizardry::appraise` finds each known spell's aim once (`aim_for`) and values it there
 (`spellhelper::worth_at`); the choice of a cast reads both. A spell the pool cannot pay is neither aimed
 nor valued (the summons are, for saving up). `rate` is `worth_at` at the aim without the wizard's plans
-(`plain_aim`), for the reports. The finders of Change Terrain and Raise Volcano value only their
-`land_candidates` (3) best squares by their own measure: each is a copy of the world. The aim's finder
+(`plain_aim`), for the reports. The finders of Change Terrain and Raise Volcano value each candidate
+square by core's one-square preview (task 888, no copy of the world). The aim's finder
 values its candidates and the appraisal values the chosen one again, once. A test holds every overland
 spell to a kind `worth_at` names or to the rules below.
 
@@ -149,10 +149,15 @@ reference AI, CLAUDE.md).
 ## The land
 
 - **Change Terrain, Transmute, Raise Volcano, Corruption, Warp Node**: the change of a city's output a turn,
-  priced by the output measure above; our own cities in full, an enemy's at `harm_weight`. Core casts the
-  spell on a copy of the world (`World::supposing_cast`, `PlayerView::after_cast`, `spell/suppose.rs`, task
-  888: the game's own rule, dice of the copy's own, read through the player's own view of the copy); the
-  target finders stay and pick by that value.
+  priced by the output measure above; our own cities in full, an enemy's at `harm_weight`. Core gives the
+  one square the spell changes (`World::square_change`, `spell/suppose.rs`, task 888, from the spell's own
+  rule) and the economy reads the land through it (`economy::Supposed::Square`, `map::ground::Changed`):
+  only the cities the change reaches are worked out again (`SquareChange::reaches`: those that work the
+  square, and for a new terrain those one square beyond, for the shore's food), with no copy of the
+  world. The power outside the cities (a volcano, a warped node, Great Wasting's blight, the fortress on
+  Myrror) is `World::power_change`. Move Fortress is `Supposed::Fortress` (the capital race sets the
+  racial unrest). Not previewed: Raise Volcano's new mineral (one time in five) and the buildings that
+  collapse in a city on the square. The target finders stay and pick by that value, every candidate.
 - **Enchant Road**: a lever value (`road_square`) for each road square it enchants on the route its target
   finder picks.
 - **Earth Lore**: a lever value (`explored_square`) times the unexplored squares it would show.

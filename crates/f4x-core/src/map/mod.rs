@@ -2,6 +2,7 @@
 
 pub mod corruption;
 pub mod fog;
+pub mod ground;
 pub mod road;
 pub mod start_road;
 pub mod survey;

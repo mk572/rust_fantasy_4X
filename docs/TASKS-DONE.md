@@ -733,6 +733,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 894 | AI | Word of Recall, Plane Shift, Earth Gate and Astral Gate join the logic that casts the crossing spells (done) |
 | 895 | AI | Time Stop as a rule: cast when it can be kept three turns, unless going for the Spell of Mastery (done) |
 | 896 | AI | One appraisal of the spells a turn, kept for the turn: value and best target of each spell, read by ranking and aim (done) |
+| 897 | Core / AI | The land previews of 888 as one supposed square, not a copy of the world (done) |
 
 ## Descriptions
 
@@ -936,3 +937,14 @@ Diplomat replaces the Astrologer). Every text a key in `crates/f4x-lang/content/
 **895. Time Stop as a rule (done).** `docs/overland-spell-ai.md`, "Magic contests". Outside the score: a wizard casts Time Stop when its mana and income pay the cast and keep it `time_stop_turns` (3, a lever) turns, unless it is going for the Spell of Mastery itself (researching or casting it). Done on 4 December 2026 (the doc's section; a new `World::scenario_set_research` for the test).
 
 **896. One appraisal of the spells a turn (done).** Asked for by the user, 4 December 2026 (`docs/overland-spell-ai.md`, "One appraisal a turn"). The AI works out the value and the best target of each spell it can cast once a turn, in one call, and keeps it for the turn; the ranking, the aim and the need multipliers (877) read it, nothing works a value out twice (today `rate` finds the best city or unit and the aim finds it again). A test keeps the table of `docs/overland-spell-ai.md` true: every overland spell has a value, or is one of the rules outside the score. Done on 4 December 2026 (see the doc's section): the soak of 4 games of 150 turns went from 69-102 s (after 889) to 43-63 s (35-51 s before 889); the skip of unpayable spells changed no game, the cap of the land candidates does.
+
+**897. The land previews without a copy of the world (done).** Task 888 asked for a preview of one changed
+square in the economy, as `economy::Supposed` does for a city spell (task 875); it was built as a cast on a copy of
+the whole world instead (`World::supposing_cast`), a copy for every candidate square, and the finders were capped at
+`land_candidates` squares for its cost. The user, 4 December 2026: one square, the cities that work it, a core
+helper. Done on 4 December 2026 (`docs/overland-spell-ai.md`, "The land"): `World::square_change` (the change a land
+spell makes to its square, from its own rule), `Supposed::Square` read through `map::ground::Changed`,
+`Supposed::Fortress` for Move Fortress, `World::power_change`, `World::roads_to_enchant`; the copy and
+`land_candidates` are gone. Tests: each preview equals the real cast (Change Terrain, Corruption, Raise Volcano,
+Transmute, Warp Node, Move Fortress), a city the change does not reach is unchanged, mutation-checked. Soak (4 games
+× 150 turns): the same play, 38.6–54.5 s a game against 43.3–62.5 s.
