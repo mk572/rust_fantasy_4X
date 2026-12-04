@@ -2,7 +2,7 @@
 
 How the general rules of [`rust_coding_rules.md`](rust_coding_rules.md) apply here. The test and
 lint commands are in `CLAUDE.md`; the design of the tests of single crates is in
-`f4x-core-test-design.md`, `f4x-def-test-design.md` and `f4x-newgame-test-design.md`.
+`f4x-core-test-design.md`, `f4x-def-test-design.md`, `f4x-newgame-test-design.md` and `f4x-battle-test-design.md`.
 
 ## The shipped content
 

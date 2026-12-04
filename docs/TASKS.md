@@ -24,6 +24,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | # | Priority | Area | Summary |
 |---|---|---|---|
 | 865 | Low | Tools | Music: does song 111 (lose by magic) repeat its looped part, and does the game loop the song? |
+| 866 | Medium | Tests | The test suite of `f4x-battle`, rebuilt from `docs/f4x-battle-test-design.md` |
 
 
 ## Descriptions
@@ -40,3 +41,7 @@ warning left of the 116 songs). Find out what the original plays:
 Then render it so (`render`, the loop events repeated, or a song the game loops as it does now) and drop
 the warning.
 
+**866. The test suite of `f4x-battle`.** Asked for by the user, 4 December 2026. Build the suite that
+`docs/f4x-battle-test-design.md` describes, in its order of work: the test helpers (stub world, the two
+drivers, the checker `battle_problems` with its negative tests), then the classes 1 to 13, the old tests
+mapped to their successors and removed, and a mutation pass. The findings go into the design document.
