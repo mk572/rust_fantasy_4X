@@ -1046,6 +1046,16 @@ impl<'a> PlayerView<'a> {
                 .is_some_and(|m| m.plane(at.plane).has_river(at.x as i32, at.y as i32))
     }
 
+    /// The power an explored node gives its owner this turn ([`World::node_power`]: its size,
+    /// the owner's retorts, a warp).
+    pub fn node_power(&self, node: &crate::feature::entity::NodeInfo) -> i32 {
+        if self.explored(node.pos) {
+            self.world.node_power(node)
+        } else {
+            0
+        }
+    }
+
     /// Is an explored square corrupted?
     pub fn is_corrupted(&self, at: Position) -> bool {
         self.explored(at) && self.world.is_corrupted(at)

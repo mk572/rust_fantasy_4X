@@ -79,7 +79,8 @@ fn spares_the_last(
 /// any own city, the fortress city first. Then the food, for a city that more of it would let
 /// grow: a poor square of any such city before any other square, and the other land only of a
 /// city whose population has reached what it is fed for. Among cities the one nearest that limit
-/// first; in a city the square that gains the most food, then the nearer. Left alone: a river
+/// first; in a city the square the spell does most for (`spellhelper::land_worth`), of equals the
+/// one that gains the most food, then the nearer. Left alone: a river
 /// square (it gives its food whatever the ground), corrupted land (it feeds no one after the cast
 /// either), the wizard's own volcano, and the last forest, hills or mountains of an own city.
 pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)> {
@@ -135,11 +136,16 @@ pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)
                     .collect();
                 // A stable sort: the nearer of two equal gains stays first.
                 squares.sort_by_key(|&(gain, _)| std::cmp::Reverse(gain));
-                squares
+                // Of the squares that feed the city more, the one the spell does most for
+                // (`spellhelper::land_worth`, task 889); of equals the one that gains more food.
+                let mut aimed: Vec<(f32, Target)> = squares
                     .into_iter()
                     .map(|(_, p)| Target::Tile(p))
-                    .find(|&t| view.can_aim(spell, Some(t)))
-                    .map(|t| (wanted, t))
+                    .filter(|&t| view.can_aim(spell, Some(t)))
+                    .map(|t| (crate::spellhelper::land_worth(view, spell, t), t))
+                    .collect();
+                aimed.sort_by(|a, b| b.0.total_cmp(&a.0));
+                aimed.first().map(|&(_, t)| (wanted, t))
             })
     })
 }

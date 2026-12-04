@@ -31,7 +31,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 884 to 896 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
-| 889 | Medium | AI | The terrain spells and Move Fortress valued by the change of output; Enchant Road and Earth Lore by levers *Needs:* 884, 888 |
 | 890 | Medium | AI | The spells on every unit: rivals' gains counted, negative shares, ships and fliers, Doom Mastery, Zombie Mastery *Needs:* 883 |
 | 891 | Medium | AI | Values for Detect Magic, Awareness, Nature Awareness, Aura of Majesty, Subversion, Planar Seal, Summoning Circle |
 | 892 | Medium | AI | The magic contests valued: what Disjunction, Spell Binding, Disenchant and Spell Blast end; the counter spells by the rivals' books |
@@ -107,8 +106,6 @@ each point of research, so that a spell the wizard can use well comes first. *Ne
 **882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
 and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of
 the reference AI) and retune them so that wars, peace and coalitions happen at sane rates. *Needs:* 880.
-
-**889. The land spells and Move Fortress valued.** `docs/overland-spell-ai.md`. The change of output of the cities (ours in full, an enemy's at `harm_weight`) by the output measure, from the previews of 888; the target finders pick by that value. Enchant Road: a lever value for each road square it enchants on its route; Earth Lore: a lever value times the unexplored squares it shows. *Needs:* 884, 888.
 
 **890. The spells on every unit.** `docs/overland-spell-ai.md`, "Spells on every unit". The `army_spells` table takes every such spell, with negative shares (Eternal Night) and a group of ships and fliers (Wind Mastery); a spell that changes every wizard's units counts the gains of a wizard at war against it at `harm_weight` (Chaos Surge, Eternal Night, Wind Mastery). Doom Mastery as Altar of Battle, each fighter worth the mean gain of a mutation. Zombie Mastery: nothing at peace, at war `zombies_at_war` (a lever) × a zombie's worth over the horizon. *Needs:* 883.
 

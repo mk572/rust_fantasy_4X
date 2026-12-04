@@ -104,8 +104,11 @@ a value out twice (today `rate` finds a spell's best city or unit and the aim fi
   spell on a copy of the world (`World::supposing_cast`, `PlayerView::after_cast`, `spell/suppose.rs`, task
   888: the game's own rule, dice of the copy's own, read through the player's own view of the copy); the
   target finders stay and pick by that value.
-- **Enchant Road**: a lever value for each road square it enchants on the route its target finder picks.
-- **Earth Lore**: a lever value times the unexplored squares it would show.
+- **Enchant Road**: a lever value (`road_square`) for each road square it enchants on the route its target
+  finder picks.
+- **Earth Lore**: a lever value (`explored_square`) times the unexplored squares it would show.
+- Done in `spellhelper::land_worth` (task 889). A foe's city figures are hidden: its spoiled square counts
+  its share of the city's output as the wizard guesses it (the citizens at what its own make).
 
 ## Curses on a wizard
 

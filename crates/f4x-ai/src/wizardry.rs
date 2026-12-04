@@ -1639,6 +1639,16 @@ fn resurrect(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) -> bool {
     ai.send(game, command, events).is_ok()
 }
 
+/// Where a spell on the land or the fortress would go (task 889): its finder's aim, Move
+/// Fortress's without a campaign to be near.
+pub(crate) fn land_aim(view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target> {
+    if k == Kind::MoveFortress {
+        crate::fortress::move_target(view, None, spell)
+    } else {
+        pick_target(view, spell)
+    }
+}
+
 /// Where the spell would go in the situation of the wizard, if anywhere.
 fn aim_for(ai: &Ai, view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target> {
     let def = view.spell(spell);

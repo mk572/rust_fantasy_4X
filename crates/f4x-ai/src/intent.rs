@@ -251,16 +251,23 @@ pub(crate) fn land_curse_target(view: &PlayerView, spell: SpellId) -> Option<Tar
     })
 }
 
-/// A free square that one of the wizard's cities works, for a volcano; the fortress city first.
+/// A free square that one of the wizard's cities works, for a volcano; the fortress city first,
+/// and of its squares the one the volcano does most for (`spellhelper::land_worth`, task 889:
+/// the power it gives less the land it takes), of equals the nearest.
 pub(crate) fn land_boost_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let fortress = view.fortress();
     let mut cities = view.my_cities();
     cities.sort_by_key(|&(c, p)| (Some(p) != fortress, view.serial_of(c)));
     cities.into_iter().find_map(|(_, city)| {
-        worked_land(view, city)
+        let mut aimed: Vec<(f32, Target)> = worked_land(view, city)
             .into_iter()
             .map(Target::Tile)
-            .find(|&t| view.can_aim(spell, Some(t)))
+            .filter(|&t| view.can_aim(spell, Some(t)))
+            .map(|t| (crate::spellhelper::land_worth(view, spell, t), t))
+            .collect();
+        // A stable sort: of equals the nearest stays first.
+        aimed.sort_by(|a, b| b.0.total_cmp(&a.0));
+        aimed.first().map(|&(_, t)| t)
     })
 }
 

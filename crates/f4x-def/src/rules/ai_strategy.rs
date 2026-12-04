@@ -555,6 +555,8 @@ levers!(
         resources_per_rating: f32,
         output_time_value: f32,
         wound_share: f32,
+        road_square: f32,
+        explored_square: f32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.

@@ -403,6 +403,117 @@ pub(crate) fn strike_worth(view: &PlayerView, spell: SpellId, target: Option<Tar
     }
 }
 
+// ---- the land and the fortress (task 889) ----------------------------------------------
+
+/// What a spell that changes the land or moves the fortress is worth at `target`, in spearmen
+/// (task 889, `docs/overland-spell-ai.md`, "The land"): from the spell cast on a copy of the world
+/// (`PlayerView::after_cast`, task 888), the change of what the wizard's own cities make over the
+/// horizon ([`city_worth`], their growth too) and of its power base by the output measure, in
+/// full; and, at `harm_weight`, what a wizard at war loses: a square of one of its cities spoiled
+/// (corrupted, or a volcano) its share of the city's output as the wizard guesses it (the
+/// citizens at what its own make), a node of its warped the power the node gave. Enchant Road
+/// (`road_square` for each road square it enchants) and Earth Lore (`explored_square` for each
+/// square of its block not explored) by levers. Nothing where it cannot be cast.
+pub(crate) fn land_worth(view: &PlayerView, spell: SpellId, target: Target) -> f32 {
+    use f4x_core::spell::terraform::TerrainEffect;
+    let def = view.spell(spell);
+    let levers = &view.levers().spell_value;
+    if TerrainEffect::EarthLore.is_in(def) {
+        let Target::Tile(at) = target else {
+            return 0.0;
+        };
+        let lore = &view.content().rules.config.spell_effects;
+        let fresh =
+            f4x_core::map::fog::block_offsets(lore.earth_lore_width, lore.earth_lore_height)
+                .filter(|&(dx, dy)| view.shift(at, dx, dy).is_some_and(|p| !view.explored(p)))
+                .count();
+        return fresh as f32 * levers.explored_square;
+    }
+    let Some(after) = view.after_cast(spell, Some(target)) else {
+        return 0.0;
+    };
+    let then = after.view();
+    if TerrainEffect::EnchantRoad.is_in(def) {
+        let Some((w, h)) = view.map_size() else {
+            return 0.0;
+        };
+        let plane = match target {
+            Target::Tile(p) => p.plane,
+            _ => return 0.0,
+        };
+        let enchanted = (0..h)
+            .flat_map(|y| (0..w).map(move |x| Position { plane, x, y }))
+            .filter(|&p| then.has_enchanted_road(p) && !view.has_enchanted_road(p))
+            .count();
+        return enchanted as f32 * levers.road_square;
+    }
+    let rules = &view.content().rules;
+    let per = per_output(rules);
+    let own: f32 = view
+        .my_cities()
+        .into_iter()
+        .map(|(c, at)| {
+            let (Some(now), Some(later)) = (
+                view.city_economy(c),
+                then.city_at(at).and_then(|c| then.city_economy(c)),
+            ) else {
+                return 0.0;
+            };
+            let per_figure = if now.figures > 0 {
+                made(&now) / now.figures as f32
+            } else {
+                0.0
+            };
+            city_worth(view, &later, per_figure) - city_worth(view, &now, per_figure)
+        })
+        .sum();
+    let power = (then.income().power_base - view.income().power_base).as_f32() * per;
+    own + power + levers.harm_weight * foe_land_loss(view, &then, target)
+}
+
+/// What the wizards at war with the wizard lose of their land at `target` once the spell is cast
+/// (`then`), in spearmen: a spoiled square of a city of theirs its share of the city's guessed
+/// output, a node of theirs the power it no longer gives.
+fn foe_land_loss(view: &PlayerView, then: &PlayerView, target: Target) -> f32 {
+    let Target::Tile(sq) = target else {
+        return 0.0;
+    };
+    let foes = view.rivals_at_war();
+    let per = per_output(&view.content().rules);
+    let nodes: f32 = view
+        .nodes()
+        .into_iter()
+        .filter(|n| n.pos == sq && n.owner.is_some_and(|o| foes.contains(&o)))
+        .map(|n| {
+            let after = then
+                .nodes()
+                .into_iter()
+                .find(|m| m.pos == sq)
+                .map_or(0, |m| then.node_power(&m));
+            (view.node_power(&n) - after).max(0) as f32 * per
+        })
+        .sum();
+    let spoiled = (then.is_corrupted(sq) && !view.is_corrupted(sq))
+        || (then.volcano_owner(sq).is_some() && view.volcano_owner(sq).is_none());
+    let Some((width, _)) = view.map_size().filter(|_| spoiled) else {
+        return nodes;
+    };
+    let squares = f4x_core::city::economy::area_offsets().count().max(1) as f32;
+    let per_citizen = citizen_output(view);
+    let land: f32 = view
+        .known_cities()
+        .into_iter()
+        .filter(|&(_, owner, at)| {
+            foes.contains(&owner)
+                && at.plane == sq.plane
+                && f4x_core::city::economy::works(width, at, sq)
+        })
+        .filter_map(|(c, _, _)| view.city_report(c))
+        .map(|r| r.figures as f32 * per_citizen / squares * per)
+        .sum();
+    nodes + land
+}
+
 /// What a curse or a strike on an enemy's city is worth: what it takes from the city's figures
 /// ([`curse_worth`]) and the losses it causes there ([`strike_worth`]).
 pub(crate) fn city_blow(view: &PlayerView, spell: SpellId, city: hecs::Entity) -> f32 {
@@ -417,7 +528,7 @@ pub(crate) fn city_blow(view: &PlayerView, spell: SpellId, city: hecs::Entity) -
 /// rates its casts (task 876): a city spell at the city it does most for ([`best_city`]), a global
 /// by the wizard's cities, army and enemies ([`global_worth`]), a curse by its harm
 /// ([`curse_worth`]); a strike by the losses it causes at its best target ([`strike_worth`],
-/// task 887). Every other spell by its cost, a dear spell being the stronger, less its upkeep
+/// task 887); a spell on the land or the fortress by what it changes ([`land_worth`], task 889). Every other spell by its cost, a dear spell being the stronger, less its upkeep
 /// (the spells that answer a need, task 877).
 pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
     let def = view.spell(spell);
@@ -448,6 +559,17 @@ pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
         }
         Kind::CityCurse => {
             crate::wizardry::curse_city(view, spell).map_or(0.0, |c| city_blow(view, spell, c))
+                / lifetime_mana(view, spell, 0.0)
+        }
+        // What it changes in the land, the cities and the power, at the aim its finder picks.
+        Kind::ChangeTerrain
+        | Kind::Transmute
+        | Kind::LandCurse
+        | Kind::LandBoost
+        | Kind::EnchantRoad
+        | Kind::Explore
+        | Kind::MoveFortress => {
+            crate::wizardry::land_aim(view, spell, kind).map_or(0.0, |t| land_worth(view, spell, t))
                 / lifetime_mana(view, spell, 0.0)
         }
         Kind::StackStrike => {
@@ -934,6 +1056,59 @@ mod tests {
             Some(small),
             "the garrison makes the small city the better blow"
         );
+        Ok(())
+    }
+
+    /// A spell on the land is worth what it changes there: Corruption costs the wizard on its own
+    /// land, is worth nothing on a rival's at peace and something at war; Change Terrain where it
+    /// feeds the city more is worth something.
+    #[test]
+    fn a_spell_on_the_land_is_worth_what_it_changes_for_whom() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        // The difficulty bonuses a loaded game gives, as the copy the preview casts on has them.
+        w.apply_wizard_settings();
+        w.cheat_reveal(P0);
+        let corruption = SpellId::new(85 /* corruption */);
+        let view = PlayerView::new(&w, P0);
+        let own = (1..=2)
+            .filter_map(|d| view.shift(at(INLAND_CITY.0, INLAND_CITY.1), d, 0))
+            .map(Target::Tile)
+            .find(|&t| view.can_aim(corruption, Some(t)))
+            .ok_or("a square of the wizard's land to corrupt")?;
+        assert!(land_worth(&view, corruption, own) < 0.0, "its own land");
+        let theirs = (1..=2)
+            .filter_map(|d| view.shift(at(28, 6), d, 0))
+            .map(Target::Tile)
+            .find(|&t| view.can_aim(corruption, Some(t)))
+            .ok_or("a square of the rival's land")?;
+        assert_eq!(
+            land_worth(&view, corruption, theirs),
+            0.0,
+            "a rival at peace"
+        );
+        w.declare_war(P0, P1);
+        let view = PlayerView::new(&w, P0);
+        assert!(
+            land_worth(&view, corruption, theirs) > 0.0,
+            "a rival at war"
+        );
+        let change = SpellId::new(15 /* change_terrain */);
+        if let Some((_, t)) = crate::change_terrain::choice(&view, change) {
+            assert!(land_worth(&view, change, t) > 0.0, "more food");
+        }
+        Ok(())
+    }
+
+    /// Earth Lore is worth the squares it shows that the wizard has not explored.
+    #[test]
+    fn earth_lore_is_worth_the_ground_it_shows() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let lore = SpellId::new(10 /* earth_lore */);
+        let far = Target::Tile(at(30, 6));
+        let unexplored = land_worth(&PlayerView::new(&w, P0), lore, far);
+        assert!(unexplored > 0.0);
+        w.cheat_reveal(P0);
+        assert_eq!(land_worth(&PlayerView::new(&w, P0), lore, far), 0.0);
         Ok(())
     }
 

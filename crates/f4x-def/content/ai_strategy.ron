@@ -396,6 +396,10 @@
         // A wound is worth this share of the unit's worth times the share of its hit points lost:
         // wounds heal (at most 1).
         wound_share: 0.25,
+        // A road square Enchant Road enchants is worth this (placeholder, task 889),
+        road_square: 0.2,
+        // and a square Earth Lore shows that the wizard has not explored this (placeholder).
+        explored_square: 0.05,
         // A loss to an enemy at war counts this much of a gain of our own.
         harm_weight: 0.5,
         // A spell that defends a city in its battles is worth its share (defence_spells) of
