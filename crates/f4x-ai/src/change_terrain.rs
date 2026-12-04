@@ -79,8 +79,8 @@ fn spares_the_last(
 /// any own city, the fortress city first. Then the food, for a city that more of it would let
 /// grow: a poor square of any such city before any other square, and the other land only of a
 /// city whose population has reached what it is fed for. Among cities the one nearest that limit
-/// first; in a city the square the spell does most for (`spellhelper::land_worth`), of equals the
-/// one that gains the most food, then the nearer. Left alone: a river
+/// first; in a city the square the spell does most for (`spellhelper::land_worth`) of the
+/// `land_candidates` that gain the most food, of equals the one that gains more, then the nearer. Left alone: a river
 /// square (it gives its food whatever the ground), corrupted land (it feeds no one after the cast
 /// either), the wizard's own volcano, and the last forest, hills or mountains of an own city.
 pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)> {
@@ -142,6 +142,11 @@ pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)
                     .into_iter()
                     .map(|(_, p)| Target::Tile(p))
                     .filter(|&t| view.can_aim(spell, Some(t)))
+                    .take(
+                        crate::lever::Levered::levers(view)
+                            .spell_value
+                            .land_candidates as usize,
+                    )
                     .map(|t| (crate::spellhelper::land_worth(view, spell, t), t))
                     .collect();
                 aimed.sort_by(|a, b| b.0.total_cmp(&a.0));

@@ -66,8 +66,15 @@ Zombie Mastery.
 
 The AI works out the value and the best target of each spell it can cast once a turn, in one call, and
 keeps it for the turn: the ranking, the aim and the need multipliers (task 877) read that, and nothing works
-a value out twice (today `rate` finds a spell's best city or unit and the aim finds it again). Research
-(task 878) values the spells it could research once, when it chooses.
+a value out twice. Research (task 878) values the spells it could research once, when it chooses.
+
+Done (task 896): `wizardry::appraise` finds each known spell's aim once (`aim_for`) and values it there
+(`spellhelper::worth_at`); the choice of a cast reads both. A spell the pool cannot pay is neither aimed
+nor valued (the summons are, for saving up). `rate` is `worth_at` at the aim without the wizard's plans
+(`plain_aim`), for the reports. The finders of Change Terrain and Raise Volcano value only their
+`land_candidates` (3) best squares by their own measure: each is a copy of the world. The aim's finder
+values its candidates and the appraisal values the chosen one again, once. A test holds every overland
+spell to a kind `worth_at` names or to the rules below.
 
 ## Sight, diplomacy and fame
 

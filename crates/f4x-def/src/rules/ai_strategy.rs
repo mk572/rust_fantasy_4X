@@ -557,6 +557,7 @@ levers!(
         wound_share: f32,
         road_square: f32,
         explored_square: f32,
+        land_candidates: u32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.
@@ -840,6 +841,7 @@ const SIGNED: &[&str] = &[
 
 /// The levers that must be more than 0: the AI divides by them, steps by them, or needs a range.
 const ABOVE_ZERO: &[&str] = &[
+    "land_candidates",
     "resources_per_rating",
     "immune_discount",
     "mana_per_soldier",

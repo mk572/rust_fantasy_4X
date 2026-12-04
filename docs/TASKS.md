@@ -37,7 +37,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 893 | Medium | AI | Drain Power, Cruel Unminding, Nature's Cures, Stasis, Spell Lock, Chaos Channels, Dark Rituals and Resurrection valued *Needs:* 884 |
 | 894 | Medium | AI | Word of Recall, Plane Shift, Earth Gate and Astral Gate join the logic that casts the crossing spells |
 | 895 | Medium | AI | Time Stop as a rule: cast when it can be kept three turns, unless going for the Spell of Mastery |
-| 896 | Medium | AI | One appraisal of the spells a turn, kept for the turn: value and best target of each spell, read by ranking and aim |
 
 ## Descriptions
 
@@ -118,5 +117,3 @@ the reference AI) and retune them so that wars, peace and coalitions happen at s
 **894. One logic to move units by magic.** `docs/overland-spell-ai.md`, "Moving". Word of Recall, Plane Shift, Earth Gate and Astral Gate join the logic that casts Water Walking, Wind Walking and Floating Island for walkers that cannot get where they go (`cross_target`): it chooses among the spells that would do it and values them alike.
 
 **895. Time Stop as a rule.** `docs/overland-spell-ai.md`, "Magic contests". Outside the score: a wizard casts Time Stop when its mana and income pay the cast and keep it `time_stop_turns` (3, a lever) turns, unless it is going for the Spell of Mastery itself (researching or casting it).
-
-**896. One appraisal of the spells a turn.** Asked for by the user, 4 December 2026 (`docs/overland-spell-ai.md`, "One appraisal a turn"). The AI works out the value and the best target of each spell it can cast once a turn, in one call, and keeps it for the turn; the ranking, the aim and the need multipliers (877) read it, nothing works a value out twice (today `rate` finds the best city or unit and the aim finds it again). A test keeps the table of `docs/overland-spell-ai.md` true: every overland spell has a value, or is one of the rules outside the score.

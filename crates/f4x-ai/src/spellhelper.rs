@@ -86,6 +86,11 @@ fn summoned_strength(view: &PlayerView, def: &SpellDef) -> f32 {
 /// cost and the upkeep weighed as for a summon. Only a fighter that does not carry the spell yet
 /// and that the game lets it be cast on counts, and a spell that adds nothing to any of them
 /// (an ability the units have, a stat it does not read) is worth nothing and has no unit.
+/// What `spell` adds to the strength of unit `u`.
+fn buff_gain(view: &PlayerView, spell: SpellId, u: hecs::Entity) -> f32 {
+    view.unit_power_with_spell(u, spell) - view.unit_power(u)
+}
+
 pub(crate) fn best_buff(view: &PlayerView, spell: SpellId) -> Option<(hecs::Entity, f32)> {
     let mana = lifetime_mana(view, spell, 0.0);
     let mut units: Vec<hecs::Entity> = view
@@ -96,7 +101,7 @@ pub(crate) fn best_buff(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
     view.sort_by_serial(&mut units);
     let mut rated: Vec<(f32, hecs::Entity)> = units
         .into_iter()
-        .map(|u| (view.unit_power_with_spell(u, spell) - view.unit_power(u), u))
+        .map(|u| (buff_gain(view, spell, u), u))
         .filter(|&(gain, _)| gain > 0.0)
         .collect();
     // The first of equals in serial order wins: the sort is stable.
@@ -219,6 +224,14 @@ fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
 /// the most of them) and, for a spell that defends the city, a share of the city and its
 /// garrison ([`defence_worth`]). Only a city with citizens that does not carry the spell yet and that the game lets it be cast on counts;
 /// a spell worth nothing anywhere has no city.
+/// What `spell` is worth on the wizard's own city `c` at `at`, in spearmen: what it changes in
+/// what the city makes, trains and holds.
+fn city_spell_worth(view: &PlayerView, c: hecs::Entity, at: Position, spell: SpellId) -> f32 {
+    let guard = defence_worth(view, c, at, spell);
+    let change = city_change(view, c, spell, view.me()) + trained_worth(view, c, spell);
+    change + guard
+}
+
 pub(crate) fn best_city(view: &PlayerView, spell: SpellId) -> Option<(hecs::Entity, f32)> {
     let mut cities = view.my_cities();
     cities.sort_by_key(|&(c, _)| view.serial_of(c));
@@ -228,11 +241,7 @@ pub(crate) fn best_city(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
             !view.city_enchantments(c).contains(&spell)
                 && view.city_economy(c).is_some_and(|e| e.figures > 0)
         })
-        .map(|(c, at)| {
-            let guard = defence_worth(view, c, at, spell);
-            let change = city_change(view, c, spell, view.me()) + trained_worth(view, c, spell);
-            (change + guard, c)
-        })
+        .map(|(c, at)| (city_spell_worth(view, c, at, spell), c))
         .filter(|&(worth, _)| worth > 0.0)
         .collect();
     // The first of equals in serial order wins: the sort is stable.
@@ -531,6 +540,23 @@ pub(crate) fn city_blow(view: &PlayerView, spell: SpellId, city: hecs::Entity) -
 /// task 887); a spell on the land or the fortress by what it changes ([`land_worth`], task 889). Every other spell by its cost, a dear spell being the stronger, less its upkeep
 /// (the spells that answer a need, task 877).
 pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
+    worth_at(
+        view,
+        spell,
+        kind,
+        crate::wizardry::plain_aim(view, spell, kind),
+    )
+}
+
+/// What `spell` (of `kind`) is worth for its mana aimed at `target`, the aim its finder picks
+/// (task 896: the turn's appraisal finds the aim once and values the spell there): see [`rate`].
+/// A spell that needs an aim is worth nothing without one.
+pub(crate) fn worth_at(
+    view: &PlayerView,
+    spell: SpellId,
+    kind: Kind,
+    target: Option<Target>,
+) -> f32 {
     let def = view.spell(spell);
     let cost = view.casting_cost(spell).max(1) as f32;
     let upkeep = def.upkeep as f32;
@@ -542,25 +568,42 @@ pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
         // The strength the werewolf adds over the unit it replaces for the spell's mana and the
         // unit given up, one for one: a summon of the same strength and cost is better, as it
         // costs no unit.
-        Kind::Lycanthropy => crate::wizardry::lycanthropy_target(view, spell).map_or(0.0, |t| t.2),
-        Kind::UnitBuff => best_buff(view, spell).map_or(0.0, |b| b.1),
+        Kind::Lycanthropy => match target {
+            Some(Target::Unit(u)) => {
+                crate::wizardry::lycanthropy_worth(view, spell, u).map_or(0.0, |(r, _)| r)
+            }
+            _ => 0.0,
+        },
+        Kind::UnitBuff => match target {
+            Some(Target::Unit(u)) => {
+                buff_gain(view, spell, u).max(0.0) / lifetime_mana(view, spell, 0.0)
+            }
+            _ => 0.0,
+        },
         // The cheapest spell that takes a walker over the sea (its cost and the upkeep as for a
         // summon): the one on the cheapest terms goes first.
         Kind::Cross => view.levers().magic.cross_rate / lifetime_mana(view, spell, 0.0),
         // What the spell changes in a city, the army or the enemy's cities over its mana.
-        Kind::CityBuff => {
-            best_city(view, spell).map_or(0.0, |b| b.1) / lifetime_mana(view, spell, 0.0)
-        }
+        Kind::CityBuff => match target {
+            Some(Target::City(c)) => {
+                view.my_cities()
+                    .into_iter()
+                    .find(|&(m, _)| m == c)
+                    .map_or(0.0, |(c, at)| city_spell_worth(view, c, at, spell).max(0.0))
+                    / lifetime_mana(view, spell, 0.0)
+            }
+            _ => 0.0,
+        },
         Kind::GlobalBuff => global_worth(view, spell) / lifetime_mana(view, spell, 0.0),
         // A world strike: what it changes in the cities and the army, and the losses it causes.
         Kind::WorldSpell => {
             (global_worth(view, spell) + strike_worth(view, spell, None))
                 / lifetime_mana(view, spell, 0.0)
         }
-        Kind::CityCurse => {
-            crate::wizardry::curse_city(view, spell).map_or(0.0, |c| city_blow(view, spell, c))
-                / lifetime_mana(view, spell, 0.0)
-        }
+        Kind::CityCurse => match target {
+            Some(Target::City(c)) => city_blow(view, spell, c) / lifetime_mana(view, spell, 0.0),
+            _ => 0.0,
+        },
         // What it changes in the land, the cities and the power, at the aim its finder picks.
         Kind::ChangeTerrain
         | Kind::Transmute
@@ -569,15 +612,32 @@ pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
         | Kind::EnchantRoad
         | Kind::Explore
         | Kind::MoveFortress => {
-            crate::wizardry::land_aim(view, spell, kind).map_or(0.0, |t| land_worth(view, spell, t))
-                / lifetime_mana(view, spell, 0.0)
+            target.map_or(0.0, |t| land_worth(view, spell, t)) / lifetime_mana(view, spell, 0.0)
         }
         Kind::StackStrike => {
-            crate::intent::strike_square(view, spell)
-                .map_or(0.0, |t| strike_worth(view, spell, Some(t)))
+            target.map_or(0.0, |t| strike_worth(view, spell, Some(t)))
                 / lifetime_mana(view, spell, 0.0)
         }
-        _ => cost / (1.0 + upkeep),
+        // Valued by the cost until their tasks (`docs/overland-spell-ai.md`): the spells of sight
+        // and standing 891, the magic contests 892, the curses on a wizard and the unit spells
+        // 893, moving by magic 894; the Spell of Mastery is a rule outside the score.
+        Kind::Mastery
+        | Kind::Cure
+        | Kind::WizardCurse
+        | Kind::Disenchant
+        | Kind::Disjunction
+        | Kind::Blast
+        | Kind::Stasis
+        | Kind::Mutate
+        | Kind::Recall
+        | Kind::PlaneShift
+        | Kind::Gate
+        | Kind::EarthGate
+        | Kind::SummoningCircle
+        | Kind::DarkRituals
+        | Kind::SpellLock
+        | Kind::PlanarSeal
+        | Kind::Other => cost / (1.0 + upkeep),
     };
     let affinity = view.wizard().map_or(1.0, |w| {
         let total = w.total_books().max(1) as f32;
@@ -1109,6 +1169,46 @@ mod tests {
         assert!(unexplored > 0.0);
         w.cheat_reveal(P0);
         assert_eq!(land_worth(&PlayerView::new(&w, P0), lore, far), 0.0);
+        Ok(())
+    }
+
+    /// The table of `docs/overland-spell-ai.md` holds (task 896): every overland spell is of a
+    /// kind the AI values (`worth_at` names every kind), or one of the rules outside the score
+    /// that the doc names, or waits for the task that values it.
+    #[test]
+    fn every_overland_spell_has_a_value_or_is_a_rule() -> TestResult {
+        let doc = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../docs/overland-spell-ai.md"
+        ))?;
+        let rules_part = doc
+            .split("## Outside the score")
+            .nth(1)
+            .ok_or("the doc's part on the rules outside the score")?
+            .split("\n## ")
+            .next()
+            .unwrap_or("")
+            .to_lowercase()
+            .replace('\n', " ");
+        // Cast by a rule of its own today; valued by task 893.
+        let waiting = [133 /* resurrection */];
+        let w = game(INLAND_CITY, 8 /* high_men */);
+        let rules = &w.content().rules;
+        for (_, def) in rules.spells.iter() {
+            if !def.contexts.contains(&CastContext::Overland)
+                || crate::wizardry::kind(rules, def) != Kind::Other
+                || waiting.contains(&def.num)
+            {
+                continue;
+            }
+            let name = def.id.replace('_', " ");
+            assert!(
+                rules_part.contains(&name),
+                "spell {} ({}) has no value and is no rule of the doc",
+                def.num,
+                def.id
+            );
+        }
         Ok(())
     }
 

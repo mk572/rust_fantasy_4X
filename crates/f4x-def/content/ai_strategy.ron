@@ -400,6 +400,9 @@
         road_square: 0.2,
         // and a square Earth Lore shows that the wizard has not explored this (placeholder).
         explored_square: 0.05,
+        // How many squares a land spell's finder values on copies of the world (task 896), its
+        // best by its own measure first: each one is a copy, a cost to the turn.
+        land_candidates: 3,
         // A loss to an enemy at war counts this much of a gain of our own.
         harm_weight: 0.5,
         // A spell that defends a city in its battles is worth its share (defence_spells) of

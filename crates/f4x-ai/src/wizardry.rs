@@ -131,16 +131,6 @@ pub(crate) fn lycanthropy_target(
     view: &PlayerView,
     spell: SpellId,
 ) -> Option<(hecs::Entity, i32, f32)> {
-    let wolf = view
-        .content()
-        .rules
-        .units
-        .id_numbered(view.content().rules.config.spell_effects.werewolves)?;
-    let wolf_power = view
-        .content()
-        .rules
-        .unit_worth(view.content().rules.units.get(wolf), 0);
-    let cast = crate::spellhelper::lifetime_mana(view, spell, 0.0);
     let mut units: Vec<hecs::Entity> = view
         .my_units()
         .into_iter()
@@ -149,15 +139,30 @@ pub(crate) fn lycanthropy_target(
     view.sort_by_serial(&mut units);
     units
         .into_iter()
-        .filter_map(|u| {
-            let power = unit_strength(view, u);
-            let extra = view.unit_def(u)?.cost as i32;
-            (wolf_power >= power * view.levers().magic.lycanthropy_edge
-                && view.can_aim(spell, Some(Target::Unit(u))))
-            .then(|| ((wolf_power - power) / (cast + extra as f32), u, extra))
-        })
+        .filter_map(|u| lycanthropy_worth(view, spell, u).map(|(rate, extra)| (rate, u, extra)))
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(rate, u, extra)| (u, extra, rate))
+}
+
+/// What Lycanthropy on unit `u` is worth: the strength the werewolf adds over the unit for the
+/// spell's mana and the unit's cost, with that cost; `None` when the werewolf is not enough
+/// stronger (`lycanthropy_edge`) or the spell may not be aimed at it.
+pub(crate) fn lycanthropy_worth(
+    view: &PlayerView,
+    spell: SpellId,
+    u: hecs::Entity,
+) -> Option<(f32, i32)> {
+    let rules = &view.content().rules;
+    let wolf = rules
+        .units
+        .id_numbered(rules.config.spell_effects.werewolves)?;
+    let wolf_power = rules.unit_worth(rules.units.get(wolf), 0);
+    let cast = crate::spellhelper::lifetime_mana(view, spell, 0.0);
+    let power = unit_strength(view, u);
+    let extra = view.unit_def(u)?.cost as i32;
+    (wolf_power >= power * view.levers().magic.lycanthropy_edge
+        && view.can_aim(spell, Some(Target::Unit(u))))
+    .then(|| ((wolf_power - power) / (cast + extra as f32), extra))
 }
 
 /// The flags of the abilities that take a unit over the sea without flying (the spells of
@@ -1639,9 +1644,54 @@ fn resurrect(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) -> bool {
     ai.send(game, command, events).is_ok()
 }
 
-/// Where a spell on the land or the fortress would go (task 889): its finder's aim, Move
-/// Fortress's without a campaign to be near.
-pub(crate) fn land_aim(view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target> {
+/// A known spell as the turn's appraisal sees it (task 896).
+#[derive(Debug, Clone, Copy)]
+struct Appraised {
+    kind: Kind,
+    cost: i32,
+    spell: SpellId,
+    /// Where it would go in the wizard's situation ([`aim_for`]).
+    target: Option<Target>,
+    /// What it is worth for its mana there (`spellhelper::worth_at`).
+    worth: f32,
+}
+
+/// The appraisal of the known spells (`options`: kind, cost, spell) for the turn's choice of a
+/// cast: each spell's aim found once, and its worth at that aim, so that nothing is worked out
+/// twice (task 896, `docs/overland-spell-ai.md`, "One appraisal a turn"). A spell the `mana` in
+/// the pool cannot pay is not begun, so it is neither aimed nor valued (the aims of the land
+/// spells cast the spell on copies of the world); the summons are, as the wizard saves up for
+/// them, and the Spell of Mastery goes on whatever the pool.
+fn appraise(
+    ai: &Ai,
+    view: &PlayerView,
+    options: &[(Kind, i32, SpellId)],
+    mana: i32,
+) -> Vec<Appraised> {
+    options
+        .iter()
+        .map(|&(kind, cost, spell)| {
+            let payable =
+                cost <= mana || matches!(kind, Kind::Mastery | Kind::Summon | Kind::SummonHero);
+            let target = payable.then(|| aim_for(ai, view, spell, kind)).flatten();
+            Appraised {
+                kind,
+                cost,
+                spell,
+                target,
+                worth: if payable {
+                    crate::spellhelper::worth_at(view, spell, kind, target)
+                } else {
+                    0.0
+                },
+            }
+        })
+        .collect()
+}
+
+/// Where a spell would go without the wizard's plans (`spellhelper::rate`): its finder's aim,
+/// Move Fortress's without a campaign to be near.
+pub(crate) fn plain_aim(view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target> {
     if k == Kind::MoveFortress {
         crate::fortress::move_target(view, None, spell)
     } else {
@@ -1788,25 +1838,36 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
         // A spirit for a node that is open or being cleared comes before everything else.
         let spirit = crate::meld::spirit_wanted(ai, &view, game.round());
         let priority_spirit = |s: SpellId| spirit && summons_melder(&view, view.spell(s));
-        let mut keyed: Vec<_> = options
+        // The turn's appraisal (task 896): each spell's aim found once and the spell valued there.
+        let mut keyed: Vec<_> = appraise(ai, &view, &options, mana)
             .into_iter()
-            .map(|(k, cost, s)| {
-                let rank = (!priority_spirit(s), spell_rank(&view, k, s, &traits));
-                (rank, crate::spellhelper::rate(&view, s, k), (k, cost, s))
+            .map(|a| {
+                let rank = (
+                    !priority_spirit(a.spell),
+                    spell_rank(&view, a.kind, a.spell, &traits),
+                );
+                (rank, a)
             })
             .collect();
         keyed.sort_by(|a, b| {
             a.0.cmp(&b.0)
-                .then(b.1.total_cmp(&a.1))
-                .then(a.2 .2.cmp(&b.2 .2))
+                .then(b.1.worth.total_cmp(&a.1.worth))
+                .then(a.1.spell.cmp(&b.1.spell))
         });
-        let options: Vec<(Kind, i32, SpellId)> = keyed.into_iter().map(|(.., o)| o).collect();
+        let options: Vec<Appraised> = keyed.into_iter().map(|(_, a)| a).collect();
         let mut found = None;
         // Saving up for a summon the pool cannot pay yet: the cheap lasting spells wait, or they
         // take the mana (and then the income, as upkeep) every turn and no summon is ever begun.
         let net = (income.split.mana - income.mana_upkeep).floor();
         let mut saving = false;
-        for (k, cost, spell) in options {
+        for Appraised {
+            kind: k,
+            cost,
+            spell,
+            target,
+            ..
+        } in options
+        {
             let def = view.spell(spell);
             if saving
                 && matches!(
@@ -1840,7 +1901,6 @@ fn cast(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
             // already takes more than half of what the power makes (the split then leaves research
             // starved).
             let room = magic.power_split().mana <= view.levers().magic.most_mana_share;
-            let target = aim_for(ai, &view, spell, k);
             let now = mana_before(view.levers(), cost) <= mana;
             let wanted = match k {
                 Kind::Mastery => true,
