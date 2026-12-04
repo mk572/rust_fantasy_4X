@@ -4,7 +4,7 @@
 //! and moves them; what it must tell the battle is the kind of the overland unit, whether the
 //! winner holds Zombie Mastery, and what the winner's units cost.
 //!
-//! Tests: in f4x-core's battle/tests.rs, fought on real battles.
+//! Tests: `tests/it/c11_end.rs`; `f4x-core`'s `c9_battle.rs`, fought on real battles.
 
 use f4x_def::rules::damage_type::DamageType;
 use f4x_def::rules::realm::Realm;

@@ -1,6 +1,6 @@
 //! One unit in a battle: its numbers, status and what it can do, and the rules that change them.
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs, on a whole battle.
+//! Tests: `tests/it/c2_invariant.rs` over the matrix, `c13_battle.rs`; `f4x-core`'s `c9_battle.rs`.
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::id::Serial;

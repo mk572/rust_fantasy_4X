@@ -1,7 +1,7 @@
 //! The lasting spells cast on a unit in a battle: the list of them is all that is added to what
 //! the unit started the battle with (`unit/stats.rs` works the numbers out from it).
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs, on a whole battle.
+//! Tests: `tests/it/c2_invariant.rs` over the matrix, `c13_fields.rs`; `f4x-core`'s `c9_battle.rs`.
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::id::PlayerId;

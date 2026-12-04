@@ -15,7 +15,7 @@
 //!   striker's blows, then the defender hits back with the figures it has left, and last the
 //!   attacker's ordinary blows with the figures it has left.
 //!
-//! Tests: in battle/attack/tests.rs.
+//! Tests: at the end of this file (the private steps), `tests/it/c7_dice.rs`, `c13_attack.rs`.
 
 pub use f4x_def::rules::attack_nature::Mode;
 use f4x_def::rules::attack_nature::{delivery, AttackNature};
@@ -713,4 +713,84 @@ pub fn ranged_attack(
     rng: &mut dyn RngCore,
 ) -> Damage {
     process_attack(rules, attacker, figures, def, rng)
+}
+
+/// The private steps of an attack no public call shows alone (`docs/f4x-battle-test-design.md`, "The
+/// suite"): the defence an attack meets, and fear rolled once for both blows. The rest:
+/// `tests/it/c7_dice.rs` and `c13_attack.rs`.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rand::SeedableRng;
+    use rand_pcg::Pcg64Mcg;
+
+    fn rules() -> BattleRules {
+        f4x_def::testdir::shipped().rules.battle.clone()
+    }
+
+    fn rng(seed: u64) -> Pcg64Mcg {
+        Pcg64Mcg::seed_from_u64(seed)
+    }
+
+    fn def(figures: u32, hits: i32, defense: i32) -> DefenderState {
+        DefenderState {
+            hits,
+            defense,
+            to_block: 0,
+            figures,
+            front_damage: 0,
+            ..DefenderState::default()
+        }
+    }
+
+    fn combatant(strength: i32, to_hit: i32) -> Combatant {
+        Combatant {
+            strength,
+            to_hit,
+            ..Combatant::default()
+        }
+    }
+
+    #[test]
+    fn righteousness_and_bonuses_change_the_defense_a_bolt_meets() {
+        let bolt = Combatant {
+            nature: AttackNature::magical(Realm::Chaos, &[]),
+            mode: Mode::Ranged,
+            ..combatant(5, 0)
+        };
+        let mut d = def(1, 10, 2);
+        assert_eq!(d.defense_versus(&bolt, &rules()), Some(2));
+        d.put_enchantment(SpellId::new(21 /* elemental_armor */));
+        assert_eq!(d.defense_versus(&bolt, &rules()), Some(12));
+        // Righteousness: a chaos bolt does nothing.
+        d.put_enchantment(SpellId::new(144 /* righteousness */));
+        assert_eq!(d.defense_versus(&bolt, &rules()), None);
+    }
+
+    #[test]
+    fn berserk_leaves_no_defense_whatever_the_bonuses() {
+        let bolt = Combatant {
+            nature: AttackNature::magical(Realm::Chaos, &[]),
+            mode: Mode::Ranged,
+            ..combatant(5, 0)
+        };
+        let mut d = def(1, 10, 4);
+        d.put_enchantment(SpellId::new(21 /* elemental_armor */));
+        d.put_enchantment(SpellId::new(179 /* berserk */));
+        assert_eq!(d.defense_versus(&bolt, &rules()), Some(0));
+    }
+
+    #[test]
+    fn fear_is_rolled_once_and_kept_for_the_second_blow() {
+        let mut scary = combatant(3, 0);
+        scary.fear = true;
+        let state = def(8, 3, 0);
+        for seed in 0..50 {
+            let mut r = rng(seed);
+            let mut cache = None;
+            let first = feared_once(&rules(), &mut cache, &scary, &state, &mut r);
+            let second = feared_once(&rules(), &mut cache, &scary, &state, &mut r);
+            assert_eq!(first, second);
+        }
+    }
 }

@@ -1,7 +1,7 @@
 //! The battlefield enchantments: spells that act on the whole field, each cast by one side. What they
 //! do to a battle is in `f4x-core`'s `battle/field.rs`.
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs, on a whole battle.
+//! Tests: `tests/it/c10_magic.rs`, `c13_fields.rs`.
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::attack_nature::AttackNature;

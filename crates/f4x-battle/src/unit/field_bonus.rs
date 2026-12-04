@@ -1,6 +1,6 @@
 //! What the battlefield enchantments ask of a unit's numbers, and how the unit takes it.
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs, on a whole battle.
+//! Tests: `tests/it/c13_fields.rs`; `f4x-core`'s `c9_battle.rs`.
 
 use f4x_def::rules::battle_number::StatBonus;
 use f4x_def::rules::unit_flag::UnitFlag;

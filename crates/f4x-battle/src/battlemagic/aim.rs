@@ -2,7 +2,8 @@
 //! check needs (what a unit was overland, the wizard's circle and enchantments) come from the game
 //! through [`AimWorld`]; everything about the units, squares and sides of the battle is decided here.
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs, on a whole battle.
+//! Tests: `tests/it/c1_refusal.rs` (every refusal), `c10_magic.rs` (every spell at the aims it
+//! takes).
 
 use f4x_def::id::PlayerId;
 use f4x_def::map::Position;

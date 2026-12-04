@@ -71,11 +71,16 @@ pub fn check_wizard_spell(
         return Err(err(SpellError::NotForBattle));
     }
     let kind = SpellType::of(spell, def).ok_or(err(SpellError::Unsupported))?;
-    let pool = if kind.takes_extra_mana() {
-        mana.max(def.cost).min(i32::MAX as u32) as i32
-    } else {
+    // As core's check: no mana named is the cost; less than the cost is refused (a mana past
+    // `i32::MAX` wraps below it there too: the design's open questions).
+    let pool = if !kind.takes_extra_mana() || mana == 0 {
         def.cost as i32
+    } else {
+        mana as i32
     };
+    if pool < def.cost as i32 {
+        return Err(err(SpellError::TooLittle));
+    }
     if pool > caster.affordable() {
         return Err(err(SpellError::TooExpensive));
     }

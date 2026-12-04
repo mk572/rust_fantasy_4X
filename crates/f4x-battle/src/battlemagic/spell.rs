@@ -4,7 +4,8 @@
 //! reach the overland units (Animate and Raise Dead, Chaos Channels, Dispel) are in `f4x-core`'s
 //! `battle/spell.rs`.
 //!
-//! Tests: at the end of this file, and in `f4x-core`'s battle/tests.rs on a whole battle.
+//! Tests: at the end of this file (the fissure), `tests/it/c10_magic.rs`; `f4x-core`'s
+//! `c9_battle.rs` on a whole battle.
 
 use f4x_def::id::PlayerId;
 use f4x_def::rules::attack_nature::AttackNature;
@@ -483,5 +484,37 @@ impl Battle {
             unit: target,
             spell,
         }]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::testutil::{battle_of, content, reseeded};
+
+    #[test]
+    fn a_walker_over_a_fissure_falls_in_as_often_as_the_rules_say() {
+        let content = content();
+        let spell = content
+            .rules
+            .spells
+            .id_numbered(11 /* cracks_call */)
+            .expect("a spell of the content");
+        let under = (10, 5);
+        let battle = battle_of(
+            &[(105 /* high_men_swordsmen */, (3, 5))],
+            &[(104 /* high_men_spearmen */, under)],
+            1,
+        );
+        let fights = 4_000;
+        let fallen = (0..fights)
+            .filter(|&seed| {
+                let mut fight = reseeded(&battle, seed);
+                fight.open_fissure(spell, under);
+                !fight.units[1].is_active()
+            })
+            .count();
+        let share = fallen as f32 / fights as f32;
+        let odds = content.rules.battle.fissure_odds();
+        assert!((share - odds).abs() < 0.03, "{share} against {odds}");
     }
 }

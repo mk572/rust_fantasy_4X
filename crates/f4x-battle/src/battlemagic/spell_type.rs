@@ -1,7 +1,7 @@
 //! What a spell does in a battle, read from its definition: the type of a spell, the hook of the
 //! battle effects, the menu and legality records. Casting itself is in `f4x-core`'s `battle/spell.rs`.
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs, on a whole battle.
+//! Tests: `tests/it/c10_magic.rs` (every battle spell by its kind), `c8_coupling.rs`.
 
 use f4x_def::rules::counter_effect::{CounterEffect, COUNTER_EFFECT};
 use f4x_def::rules::damage_type::{DamageType, DamageTypes};

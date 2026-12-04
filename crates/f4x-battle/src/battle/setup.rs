@@ -5,7 +5,8 @@
 //! The world builds the units, picks who fights and works out which ship carries whom and where
 //! the decks lie (`f4x-core`'s `battle/world.rs`); the squares are decided here.
 //!
-//! Tests: in f4x-core's battle/tests.rs, on real sea and land battles.
+//! Tests: `tests/it/c9_field.rs` (the deployment); `f4x-core`'s `c9_battle.rs`, on real sea and
+//! land battles.
 
 use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};
 use f4x_def::settings::RuleSettings;

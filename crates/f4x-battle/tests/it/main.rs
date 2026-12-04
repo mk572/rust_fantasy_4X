@@ -4,6 +4,12 @@
 mod c10_magic;
 mod c11_end;
 mod c12_drift;
+mod c13_attack;
+mod c13_battle;
+mod c13_casting;
+mod c13_fields;
+mod c13_map;
+mod c13_wall;
 mod c1_refusal;
 mod c2_invariant;
 mod c3_event;
@@ -13,4 +19,5 @@ mod c6_persist;
 mod c7_dice;
 mod c8_coupling;
 mod c9_field;
+mod old;
 mod support;

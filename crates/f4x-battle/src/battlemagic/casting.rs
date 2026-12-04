@@ -6,7 +6,7 @@
 //! the spells of the whole battle can cost; the mana comes out of the reserve, costing more the
 //! further the battle is from the wizard's fortress (`range_percent`).
 //!
-//! Tests: in battle/tests.rs.
+//! Tests: `tests/it/c10_magic.rs`, `c13_casting.rs`.
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::id::PlayerId;

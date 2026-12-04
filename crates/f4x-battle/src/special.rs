@@ -21,7 +21,7 @@
 //! level (`Stat::SpecialLevel`). Not here: power drain (it needs the mana of battle spells), and the extra penalty of
 //! touches that come from an item or spell rather than the unit itself.
 //!
-//! Tests: in battle/tests.rs.
+//! Tests: `tests/it/c7_dice.rs`, `c13_attack.rs`.
 
 use f4x_def::rules::{Ability, BattleRules};
 

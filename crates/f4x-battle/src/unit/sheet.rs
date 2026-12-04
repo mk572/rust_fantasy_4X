@@ -4,7 +4,7 @@
 //! retorts. No level, no global enchantment and no number worked out from them is in it: those are
 //! worked out from the sheet whenever they are asked for (`unit/stats.rs`).
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs, on a whole battle.
+//! Tests: `tests/it/c2_invariant.rs` over the matrix; `f4x-core`'s `c9_battle.rs`.
 
 use std::collections::BTreeMap;
 

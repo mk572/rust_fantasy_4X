@@ -1,6 +1,7 @@
 //! What a unit's abilities make of its weapon and its casting, from the rules.
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs, on a whole battle.
+//! Tests: `tests/it/c7_dice.rs` and `c13_attack.rs` through the blows of the shipped units;
+//! `f4x-core`'s `c9_battle.rs`.
 
 use f4x_def::rules::damage_type::{AbilityAttack, DamageType, RangedKind};
 use f4x_def::rules::{Ability, Rules};

@@ -16,8 +16,8 @@
 //! The layout lives here, with the battle; `f4x-core` gathers the facts from the game
 //! (`World::battle_info`) and hands them to [`build`].
 //!
-//! Tests: none here, because `build` only lays facts out; the facts are read from real battles
-//! in `f4x-core` (`battle/tests.rs`, `World::battle_info`).
+//! Tests: none of `build`, which only lays out the facts `f4x-core` gathers
+//! (`World::battle_info`); the sentences and help topics of its lines: `tests/it/c8_coupling.rs`.
 
 use f4x_def::rules::realm::Realm;
 

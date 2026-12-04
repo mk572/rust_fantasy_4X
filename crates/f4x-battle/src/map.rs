@@ -7,7 +7,7 @@
 //! everything but those. Ships sail the ocean and rivers and swimmers take the cheaper of the two
 //! ways. The ground comes from [`layout`], the port of the original's field generator.
 //!
-//! Tests: in battle/map/tests.rs.
+//! Tests: `tests/it/c9_field.rs`, `c13_map.rs`, `c13_wall.rs`.
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};

@@ -1,7 +1,7 @@
 //! A wizard casting in a battle: the skill and reserve it has, what casting costs at the range of
 //! the battle, and what a spell is aimed at.
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs, on a whole battle.
+//! Tests: `tests/it/c1_refusal.rs`, `c10_magic.rs`, `c13_casting.rs`.
 
 use f4x_def::half_int::HalfInt;
 

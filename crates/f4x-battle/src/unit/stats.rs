@@ -11,7 +11,7 @@
 //! its wizard's global enchantments' in one sum; then the lasting spells of the battle one after
 //! another; the life steal's extra hit points; the battlefield spells' request.
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs, on a whole battle.
+//! Tests: `tests/it/c2_invariant.rs` over the matrix, `c13_fields.rs`; `f4x-core`'s `c9_battle.rs`.
 
 use std::sync::{Arc, OnceLock};
 

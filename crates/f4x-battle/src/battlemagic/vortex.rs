@@ -10,7 +10,7 @@
 //! original the computer's vortices never get the controlled move; here the scripted side
 //! steers its own like a human (`brain::steer_choice`).
 //!
-//! Tests: in battle/tests.rs.
+//! Tests: `tests/it/c10_magic.rs`, `c13_battle.rs`.
 
 use f4x_def::rules::attack_nature::AttackNature;
 use f4x_def::rules::damage_type::{DamageType, DamageTypes};

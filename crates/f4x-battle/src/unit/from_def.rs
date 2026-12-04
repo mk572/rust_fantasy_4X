@@ -2,7 +2,8 @@
 //! made from its definition alone, with no overland unit behind it. What the wizards' global
 //! enchantments do to it is worked out from the ids the battle holds (`unit/stats.rs`).
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs (the same sheet as an overland unit of its kind).
+//! Tests: `f4x-core`'s `c9_battle.rs` (the same sheet as an overland unit of its kind); every unit
+//! of the content in the matrix of `tests/it/`.
 
 use f4x_def::rules::stats::{compute, passive_modifiers, Modifier, Source, Stat};
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};

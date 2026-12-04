@@ -15,8 +15,7 @@
 //! and the node, the wizard's retorts, and the effect of the spell on the world. Evil Omens is a
 //! fact of the world and comes in as an argument.
 //!
-//! Tests: in `f4x-core`'s battle/tests.rs (`a_hero_casts_an_innate_spell_...`,
-//! `the_legal_unit_casts_...` and the demon tests), on whole battles.
+//! Tests: `tests/it/c1_refusal.rs`, `c10_magic.rs` (a unit's cast pays and ends its turn).
 
 use f4x_def::rules::{Rules, SpellDef, SpellId, SpellTarget, UnitId};
 

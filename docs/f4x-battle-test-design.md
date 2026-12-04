@@ -3,12 +3,13 @@
 `f4x-battle` is the tactical battle: a self-contained record (`Battle`) built from the units that meet, played
 through `Battle::apply(BattleCommand)` (13 commands, refusals as `BattleError`) and, for spells, through
 `Battle::apply_spell(&Cast, &CastWorld)` after `check_aim` (refusals as `SpellError`, the world's facts handed in
-through the `AimWorld` and `CastWorld` traits). Around it: the dice and the attack resolution (`attack`,
+through the `AimWorld` trait and the `CastWorld` struct). Around it: the dice and the attack resolution (`attack`,
 `resistance`, `special`, `weapon`), the unit's numbers (`unit`, `unit/stats`, `field_bonus`, `lasting`), the
 field (`map`, `map/layout`: the original's generator, the walls, the ships, the deployment), the battle magic
 (`battlemagic`: aims, fields, vortices, unit casts, the demon), the end of a fight (`check_winner`, `spoils`,
 `undead`), the save checks (`load`), the list of legal commands (`legal_command`). It reads `f4x-def` and nothing else; `f4x-core` builds battles from the world and writes them
-back (`docs/design.md` section 2).
+back (`docs/design.md` section 2). Its tests also read `ron` (the save's format) and `hecs` (the entity an
+item charge names), as dev-dependencies.
 
 This document says what the crate's tests must guard, from the ways a battle can go wrong. It is written from the
 code and the rules (`docs/combat.md`), not from the tests there are today. The way of working is the one of
@@ -34,7 +35,7 @@ times, such a battle still ends and still looks right. So the tests guard four t
   built from the shipped content: `testutil::unit_as(number, side)` (the unit from its definition, as
   `BattleUnit::from_def` makes it), `open_map()`, the generated fields of `map/layout`, `Battle::new` and `Battle::start`. Core
   already checks that a unit and a battle it builds equal the ones built here; that test stays in core.
-- **A stub world for spells.** `apply_spell` and `check_aim` ask the world through `AimWorld` and `CastWorld`. The
+- **A stub world for spells.** `apply_spell` and `check_aim` ask the world through `AimWorld` (a trait) and `CastWorld` (a struct of what a cast needs). The
   tests use one stub in `testutil` (`StubWorld`) whose answers are fields a test sets (a unit's source kind, a
   summoning circle, a global the caster keeps, the illusion rule, a confirmation). It holds no rule of its own: it
   answers questions, the battle decides. What the real world answers is core's test. Whatever a spell does
@@ -313,12 +314,73 @@ and 10 for every unit and spell; a test here is for an order or an interaction t
 | `c10_magic.rs` | 10 | every battle spell, Counter Magic, ward, vortices, unit casts |
 | `c11_end.rs` | 11 | winner, spoils, revival, the end of merged, lent and bound units |
 | `c12_drift.rs` | 12 | the pinned digests |
-| `c13_*.rs` | 13 | one module per rule group (walls, merging, confusion, ...) as the need shows |
+| `c13_battle.rs`, `c13_attack.rs`, `c13_casting.rs`, `c13_fields.rs`, `c13_map.rs`, `c13_wall.rs` | 13 | the old suite's examples of one rule each, carried over as they were, less those classes 1 to 12 replace (the table below) |
+| `old.rs` | | the old suite's helpers, as they were, for the class 13 modules (battles whose wizards have no mana) |
 
 In `src`, inline tests stay only for private helpers no public call reaches (the layout's internals, the mud and
 the diagonal cost of one step), each a property. The checker, the drivers and the stub are in `src/testutil.rs`
 behind the `testutil` feature, so core and the duel harness use them: the duel's own checks (`docs/duel.md`, "What
 it checks") become part of the checker.
+
+The pinned digests use the pin check of `f4x_def::testdir::pin` (moved there from `f4x-core`'s testutil, unchanged,
+so that this crate, core and master share it); `scripts/refresh_records.sh` refreshes the battle's pins with the
+others.
+
+### The old tests and their successors
+
+The old suite (182 tests, kept in `reference/f4x-battle-before-test-rebuild/`) was removed first; what no class
+replaces came back as class 13 or inline, by the same names:
+
+| Old test | Successor |
+|---|---|
+| the 37 kept of `tests/it/battle.rs` | `tests/it/c13_battle.rs`, same names |
+| the 8 kept of `tests/it/casting.rs` | `tests/it/c13_casting.rs`, same names |
+| the 21 kept of `tests/it/fields.rs` | `tests/it/c13_fields.rs`, same names |
+| the 13 kept of `tests/it/wall.rs` | `tests/it/c13_wall.rs`, same names |
+| the 25 kept of `src/attack/tests.rs` | `tests/it/c13_attack.rs`, same names |
+| the 15 kept of `src/map/tests.rs` | `tests/it/c13_map.rs`, same names |
+| the 2 of `src/battle/content_ref.rs` | kept inline, same names (private internals) |
+| the 1 of `src/battlemagic/spell.rs` | kept inline, same names (private internals) |
+| the 21 of `src/map/layout.rs` | kept inline, same names (private internals) |
+| `tests/it/battle.rs` `the_start_of_the_first_turn_tells_what_it_did` | c3, same name |
+| `tests/it/battle.rs` `units_walk_within_their_moves_and_not_through_others` | c9 `every_unit_reaches_the_squares_its_moves_pay_for_...` |
+| `tests/it/battle.rs` `bad_orders_are_refused` | c1 (every refusal, before and after compared) |
+| `tests/it/battle.rs` `killing_the_last_enemy_wins_and_ends_the_battle` | c2 (winner) and c3 (ended) over the matrix |
+| `tests/it/battle.rs` `a_battle_replays_exactly_from_the_same_seed` | c6 (determinism) |
+| `tests/it/battle.rs` `obstacles_shape_where_units_can_go` | c9 `every_unit_reaches_the_squares_its_moves_pay_for_...` |
+| `tests/it/battle.rs` `a_side_with_only_merged_units_loses_and_they_get_away_whole` | c11 `merged_and_lent_units_at_an_end_made_by_hand_are_settled_too` |
+| `tests/it/battle.rs` `merged_units_of_the_winner_come_up_when_the_battle_is_won` | c11 `merged_and_lent_units_at_an_end_made_by_hand_are_settled_too` |
+| `tests/it/battle.rs` `teleporting_units_go_anywhere_free_for_one_move` | c9 (a teleporter's squares are every free one) |
+| `tests/it/battle.rs` `a_node_stops_spells_of_other_realms_but_not_its_own` | c10 `a_node_stops_the_spells_of_other_realms_...` |
+| `tests/it/battle.rs` `the_legal_commands_are_exactly_what_apply_accepts` | c4 |
+| `tests/it/battle.rs` `a_stalemate_ends_at_the_turn_limit_in_the_defenders_favour` | c3 (the turn limit: `Exhausted`, `Ended`) |
+| `tests/it/battle.rs` `scripted_battles_always_finish` | c5 `every_random_play_of_the_matrix_ends_by_the_turn_limit` |
+| `tests/it/battle.rs` `the_stronger_side_usually_wins` | none: an outcome of balance, not a rule (the duels report it, `docs/duel.md`) |
+| `tests/it/battle.rs` `counter_magic_resists_by_its_strength_and_loses_some_per_attempt` | c10 `counter_magic_stops_spells_as_often_as_its_dispel_says_and_drains_by_the_rule` |
+| `tests/it/battle.rs` `a_large_shield_turns_missiles_but_not_blows` | c7 `a_large_shield_counts_against_shots_and_not_against_blows` |
+| `tests/it/fields.rs` `a_bound_unit_fights_for_the_caster_and_goes_home_when_the_battle_ends` | c10 (a turned unit is on the caster's side) and c11 (lent units go home) |
+| `tests/it/fields.rs` `a_creature_still_bound_when_the_battle_ends_is_destroyed` | c3 (creature binding at the end) and c11 |
+| `tests/it/wall.rs` `the_legal_commands_cover_walls_crushers_and_darkness` | c4 (the matrix has walled, fortress, flying and darkened cities) |
+| `src/resistance.rs` `the_failure_is_the_margin_by_which_the_roll_beat_the_resistance` | c7 `a_resistance_check_fails_by_what_the_roll_beats_the_resistance` |
+| `src/rng.rs` `a_roll_stays_in_range_and_a_bad_n_rolls_one` | c5 and c7 (every roll of the random plays; the dice thresholds) |
+| `src/rng.rs` `the_same_seed_gives_the_same_stream` | c6 `the_generator_resumes_its_stream_from_its_seed_and_draws` |
+| `src/rng.rs` `draws_are_counted_and_a_resumed_stream_continues_where_it_stopped` | c6 `the_generator_resumes_...` and `bytes_drawn_...` (finding 6) |
+| `src/rng.rs` `a_roll_stays_in_range_and_a_clone_replays_the_same_values` | c6 (determinism, a save at any point) |
+| `src/side.rs` `the_other_side_is_the_opposite_and_the_indexes_differ` | none: every class plays both sides |
+| `src/attack/tests.rs` `the_dice_succeed_as_often_as_the_die_of_the_rules_says` | c7 `over_many_rolls_the_battle_dice_hit_at_the_rate_of_the_rule` |
+| `src/attack/tests.rs` `defense_blocks_hits` | c7 `a_shield_blocks_from_the_face_the_rule_names_for_every_plus` |
+| `src/attack/tests.rs` `damage_goes_to_the_front_figure_and_overflows_to_the_next` | c7 `every_blow_of_every_shipped_unit_spends_its_damage_front_figure_first_...` |
+| `src/attack/tests.rs` `damage_never_exceeds_what_the_defender_has` | c7 (conservation; the extremes) |
+| `src/attack/tests.rs` `the_same_seed_gives_the_same_battle` | c6 (determinism) |
+| `src/attack/tests.rs` `the_defender_strikes_back_before_an_ordinary_attacker_swings` | c7 `a_first_strike_that_kills_takes_no_reply_and_one_without_it_is_answered` |
+| `src/attack/tests.rs` `first_strike_lets_the_attacker_hit_before_the_reply` | c7 `a_first_strike_that_kills_takes_no_reply_...` |
+| `src/attack/tests.rs` `righteousness_and_bonuses_change_the_defense_a_bolt_meets` | inline in `src/attack.rs`, same name (a private step) |
+| `src/attack/tests.rs` `doom_damage_hits_with_every_die_and_meets_no_defence` | c7 `doom_damage_rolls_no_die_and_lands_in_full` |
+| `src/attack/tests.rs` `berserk_leaves_no_defense_whatever_the_bonuses` | inline in `src/attack.rs`, same name (a private step) |
+| `src/attack/tests.rs` `fear_is_rolled_once_and_kept_for_the_second_blow` | inline in `src/attack.rs`, same name (a private step) |
+| `src/map/tests.rs` `reach_follows_move_points_diagonals_and_obstacles` | c9 `every_unit_reaches_the_squares_its_moves_pay_for_...` |
+| `src/map/tests.rs` `rough_ground_costs_more_and_a_last_move_may_overrun` | c9 `every_unit_reaches_the_squares_its_moves_pay_for_...` |
+| `src/map/tests.rs` `the_original_battlefield_shuts_every_square_outside_the_original_band_and_nothing_else` | c9 `the_playable_squares_are_the_original_band_or_the_whole_field_...` |
 
 ## Order of work
 
@@ -341,9 +403,18 @@ Seen while writing this design, each confirmed by a test that failed and fixed w
 
 | # | Hole | Class | Test | Outcome |
 |---|------|-------|------|---------|
-| 1 | `apply`, `Attack` into a city behind a Wall of Fire: when the burn killed the attacker, the command returned before `check_winner`; if it was the side's last unit, the battle had no winner until the next command | 2, 3 | `wall::a_last_attacker_burned_to_death_at_a_wall_of_fire_ends_the_battle_at_once` | fixed: the command goes on to the winner check |
-| 2 | `Battle::new` began the first turn and dropped its events (`let _ =`): a wounded regenerating attacker healed at the start with nothing told; and it began the turn before the game had set up the wizards, settings and fields | 3 | `battle::the_start_of_the_first_turn_tells_what_it_did` | fixed: `Battle::new` only builds; `Battle::start` begins the first turn and returns its events; core calls it once the battle is set up and tells them after `BattleStarted` |
+| 1 | `apply`, `Attack` into a city behind a Wall of Fire: when the burn killed the attacker, the command returned before `check_winner`; if it was the side's last unit, the battle had no winner until the next command | 2, 3 | `c13_wall::a_last_attacker_burned_to_death_at_a_wall_of_fire_ends_the_battle_at_once` | fixed: the command goes on to the winner check |
+| 2 | `Battle::new` began the first turn and dropped its events (`let _ =`): a wounded regenerating attacker healed at the start with nothing told; and it began the turn before the game had set up the wizards, settings and fields | 3 | `c3_event::the_start_of_the_first_turn_tells_what_it_did` | fixed: `Battle::new` only builds; `Battle::start` begins the first turn and returns its events; core calls it once the battle is set up and tells them after `BattleStarted` |
 | 3 | Found with 2: a battle won as it begins (a side with no one to fight, such as a lone ship on land) was never written back after `BeginBattle`, so it stayed open and blocked every later fight | 11 | `f4x-core` `c9_battle::a_side_with_no_one_to_fight_loses_as_the_battle_begins_and_nothing_is_left_open` | fixed: `start_battle` writes back a battle that is over at the start |
+
+Found while building the suite (5 December 2026):
+
+| # | Hole | Class | Test | Outcome |
+|---|------|-------|------|---------|
+| 4 | `check_winner` destroys the units of a side that has only units lent by Confusion left, and creatures still bound at the end, without telling: no `UnitDied` for them | 3 | `c3_event::a_side_left_with_only_units_lent_to_the_enemy_loses_them_with_a_death_for_each`, `a_creature_still_bound_at_the_end_is_destroyed_with_a_death` | fixed: `check_winner` tells a `UnitDied` for each, before `Exhausted` and `Ended` |
+| 5 | The towers of a Flying Fortress could be entered: `shut_by_walls` asked about the fortress before the towers | 2, 9 | `c9_field::the_towers_of_a_wall_are_shut_to_every_unit_at_a_flying_fortress_too` | fixed: the towers are shut first, at every city |
+| 6 | `GameRng::fill_bytes` counted one draw however many values it used: a generator that had filled more than 8 bytes resumed elsewhere (nothing fills bytes today) | 6 | `c6_persist::bytes_drawn_from_the_generator_count_as_the_values_they_used` | fixed: the bytes are made of the generator's own counted values (the same bytes as before) |
+| 7 | `Combatant::strength_against` panicked on a negative strength (`clamp` with its upper end below the lower); play never gives one, as strengths floor at 0 | 7 | `c7_dice::blows_at_the_ends_of_their_numbers_keep_the_damage_in_bounds` | fixed: the dice lost are clamped to the strength, or to nothing |
 
 Class 6's round trip also saves a battle with every setting changed: `#[serde(default)]` only fills in a value
 missing from the file, so the values are kept today, and the test keeps it so.
@@ -353,5 +424,17 @@ missing from the file, so the values are kept today, and the test keeps it so.
 - Which invariants of class 2 the rules really demand: the list is a start, to be checked against
   `docs/combat.md` as the checker is written; a rule the docs do not state is asked, not made up. Decided: a
   square is open or closed as the battle answers (class 2); a merged unit's square blocks nobody.
+- Possession on the defender's last unit ends the battle at once (the possessed unit counts for the side it
+  fights on), and the unit then goes home to the loser still standing. Should the battle end so, and should the
+  unit stand? The checker accepts it today (`c10_magic`, `c11_end`).
+- A flier webbed over water is grounded where it hovers and stands on water. Is that meant, or should it fall
+  (the original), or should a web not ground a flier over water? The checker accepts it.
+- `BattleError::OutOfRange` is never raised (class 1 names it as not given): remove it, or raise it where meant.
+- A cast with mana of 2^31 or more (`mana as i32`, in `check_unit_cast` and in core's check of a wizard's cast)
+  wraps to a negative pool and is refused with `TooLittle` instead of `TooExpensive` (the fuzz of class 5 found
+  it). The stub driver checks a wizard's cast as core does, wrap included.
+- `pay_for_spell` accepts a caster whose skill went negative; nothing gives one today.
+- Core's restore binds the units before it checks the spells, so a save with an unknown spell can fail in the
+  binding rather than in `check_spells`; class 6 loads as core does and expects a refusal either way.
 - `power` and `strength` (the stat formula) are leaving the code (tasks 868, 871): no test is written for them
   here.

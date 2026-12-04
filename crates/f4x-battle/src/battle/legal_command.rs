@@ -3,7 +3,7 @@
 //! (`docs/learning-ai.md` section 4) use the same list; a test checks it against
 //! [`Battle::apply`] for every command that could be written.
 //!
-//! Tests: in battle/tests.rs.
+//! Tests: `tests/it/c4_legal.rs`.
 
 use f4x_def::rules::damage_type::RangedKind;
 

@@ -13,8 +13,7 @@
 //! A neutral winner (monsters) gets nothing. The world gives the spoils out (`f4x-core`'s
 //! `battle/spoils.rs`).
 //!
-//! Tests: in f4x-core's battle/tests.rs (`the_winners_survivors_gain_experience_and_fame_for_four_kills`
-//! and the tests after it), fought on real battles.
+//! Tests: `tests/it/c11_end.rs`.
 
 use f4x_def::id::MONSTERS;
 use f4x_def::rules::{Rules, UnitKind};

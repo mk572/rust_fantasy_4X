@@ -9,7 +9,8 @@
 //! Sides alternate: the attacker plays all its units, then the defender, and a new turn
 //! starts when the defender is done. A side loses when it has no active unit left.
 //!
-//! Tests: in battle/tests.rs.
+//! Tests: `tests/it/` c1 (refusals), c2 (what must hold), c3 (events), c11 (the end),
+//! `c13_battle.rs`.
 
 pub mod content_ref;
 pub mod info;

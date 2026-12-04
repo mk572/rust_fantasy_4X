@@ -1196,6 +1196,12 @@ fn shuts_structure(site: Site, structure: Structure) -> bool {
     site == Site::Outpost || structure == Structure::Fortress
 }
 
+/// Whether the cell is in the city area.
+#[cfg(test)]
+fn in_city_area(x: i32, y: i32) -> bool {
+    (MIN_CGX_CITY..=MAX_CGX_CITY).contains(&x) && (MIN_CGY_CITY..=MAX_CGY_CITY).contains(&y)
+}
+
 /// The cells a tree or a rock may not stand on, beside the ones every scatter refuses
 /// (`Scatter_Tree_Scenery`, `Scatter_Rock_Scenery`).
 fn forbidden(site: Site, x: i32, y: i32, rock: bool) -> bool {
@@ -1753,5 +1759,558 @@ fn expand(spec: &Spec, original: Layout, group: &[u8]) -> Layout {
         cost,
         sail,
         movement: spec.movement,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn movement() -> f4x_def::rules::battle_number::MovementRules {
+        crate::testutil::content().rules.battle.movement
+    }
+    use f4x_def::testdir::TestResult;
+    use rand::SeedableRng;
+    use rand_pcg::Pcg64Mcg;
+
+    fn rng(seed: u64) -> Pcg64Mcg {
+        Pcg64Mcg::seed_from_u64(seed)
+    }
+
+    #[test]
+    fn the_band_is_the_screens_diamond() {
+        let cells = (0..H)
+            .flat_map(|y| (0..W).map(move |x| (x, y)))
+            .filter(|&(x, y)| in_band(x, y))
+            .count();
+        assert_eq!(
+            cells, 200,
+            "ten cells on each of the twenty rows of the screen"
+        );
+        assert!(!in_band(0, 0) && !in_band(20, 0) && !in_band(0, 21) && !in_band(20, 21));
+        // The deployment squares and the city area are inside.
+        for (x, y) in [(6, 11), (8, 12), (14, 10), (16, 13), (5, 10), (8, 13)] {
+            assert!(in_band(x, y), "({x},{y})");
+        }
+        // The screen position of the band's cells stays on the 320 by 200 screen.
+        for y in 0..H {
+            for x in 0..W {
+                if in_band(x, y) {
+                    let (sx, sy) = screen_of(x, y, 0, 0);
+                    assert!(
+                        (-16..=320).contains(&sx) && (0..=170).contains(&sy),
+                        "({x},{y})"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_field_is_repeatable_and_has_no_shut_corners() {
+        let spec = Spec::open(Set::Hills, movement());
+        let a = generate(&spec, &mut rng(3));
+        let b = generate(&spec, &mut rng(3));
+        assert_eq!(a, b);
+        let c = generate(&spec, &mut rng(4));
+        assert_ne!(a.look.tiles, c.look.tiles);
+        for y in 0..GRID_H {
+            for x in -EXTRA_X..W {
+                assert!(a.cost_at(x, y).is_some(), "({x},{y})");
+            }
+        }
+        assert!(a.cost_at(W, 0).is_none() && a.cost_at(-EXTRA_X - 1, 0).is_none());
+        assert!(a.cost_at(0, -1).is_none() && a.cost_at(0, GRID_H).is_none());
+    }
+
+    #[test]
+    fn the_originals_cells_are_laid_as_the_original_lays_them_whatever_is_added_round_them() {
+        for set in [
+            Set::Plains,
+            Set::Forest,
+            Set::Mountains,
+            Set::Hills,
+            Set::Water,
+        ] {
+            for seed in 0..30 {
+                let mut spec = Spec::open(set, movement());
+                spec.rivers = [false, false, false, false, true, true, false, false, false];
+                spec.roads = [false, false, false, true, true, true, false, false, false];
+                let (original, _) = generate_original(&spec, &mut rng(seed));
+                let field = generate(&spec, &mut rng(seed));
+                for y in 0..H {
+                    for x in 0..W {
+                        assert_eq!(
+                            field.look.tiles[cell(x, y)],
+                            original.look.tiles[at(x, y)],
+                            "{set:?} seed {seed} tile ({x},{y})"
+                        );
+                        assert_eq!(field.look.roads[cell(x, y)], original.look.roads[at(x, y)]);
+                        if in_band(x, y) {
+                            assert_eq!(field.cost_at(x, y), original.cost[at(x, y)]);
+                            assert_eq!(field.sail_at(x, y), original.sail[at(x, y)]);
+                        }
+                    }
+                }
+                // Its trees and rocks are still there, in the same order.
+                assert_eq!(
+                    field.look.trees[..original.look.trees.len()],
+                    original.look.trees
+                );
+                assert_eq!(
+                    field.look.rocks[..original.look.rocks.len()],
+                    original.look.rocks
+                );
+                assert_eq!(field.look.houses, original.look.houses);
+            }
+        }
+    }
+
+    #[test]
+    fn the_new_cells_get_ground_and_scenery_of_their_own_and_a_denser_forest_or_mountain() {
+        let beyond = |x: i32, y: i32| !in_band(x, y);
+        let more = |set: Set, percent: u32| -> (usize, usize) {
+            let mut inside = 0;
+            let mut outside = 0;
+            for seed in 0..30 {
+                let mut spec = Spec::open(set, movement());
+                spec.scenery.forest_trees_percent = percent;
+                spec.scenery.mountain_rocks_percent = percent;
+                let l = generate(&spec, &mut rng(seed));
+                for p in l.look.trees.iter().chain(&l.look.rocks) {
+                    if beyond(p.cell.0, p.cell.1) {
+                        outside += 1;
+                    } else {
+                        inside += 1;
+                    }
+                }
+            }
+            (inside, outside)
+        };
+        let (inside, outside) = more(Set::Plains, 100);
+        assert!(outside > 0, "scenery lies on the new cells too");
+        // The cells outside the original's band are the bigger part of the field and get a share
+        // to match: about as thick as inside it.
+        assert!(outside > inside, "{outside} outside, {inside} inside");
+        // A higher percent for forest and mountain ground gives more; other ground ignores it.
+        for set in [Set::Forest, Set::Mountains] {
+            let (a_in, a_out) = more(set, 100);
+            let (b_in, b_out) = more(set, 300);
+            assert!(b_in + b_out > a_in + a_out, "{set:?}");
+        }
+        assert_eq!(more(Set::Plains, 100), more(Set::Plains, 500));
+    }
+
+    #[test]
+    fn every_square_costs_between_a_road_and_rough_ground_and_scenery_adds_to_open_ground() {
+        for seed in 0..40 {
+            let l = generate(&Spec::open(Set::Mountains, movement()), &mut rng(seed));
+            let costs: std::collections::HashSet<HalfInt> =
+                l.cost.iter().flatten().copied().collect();
+            assert!(
+                costs
+                    .iter()
+                    .all(|c| (movement().road..=movement().rough).contains(c)),
+                "{costs:?}"
+            );
+            for t in l.look.trees.iter().chain(&l.look.rocks) {
+                assert!(
+                    l.cost_at(t.cell.0, t.cell.1)
+                        .is_none_or(|c| c >= movement().open + movement().scenery_extra)
+                        || l.look.set == Set::Water
+                );
+                assert_eq!(
+                    l.look.roads[cell(t.cell.0, t.cell.1)],
+                    0,
+                    "no prop on a road"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn mountain_fields_have_more_rough_ground_than_plains() {
+        let rough = |set: Set| -> usize {
+            (0..30)
+                .map(|s| {
+                    let l = generate(&Spec::open(set, movement()), &mut rng(s));
+                    l.look.tiles.iter().filter(|&&t| t >= 32).count()
+                })
+                .sum()
+        };
+        assert!(rough(Set::Mountains) > 2 * rough(Set::Plains));
+    }
+
+    #[test]
+    fn tiles_are_pictures_the_set_has() {
+        for seed in 0..20 {
+            let l = generate(&Spec::open(Set::Plains, movement()), &mut rng(seed));
+            assert!(l.look.tiles.iter().all(|&t| t < 48));
+        }
+    }
+
+    #[test]
+    fn roads_run_from_the_sides_the_overland_roads_leave_by() {
+        let mut spec = Spec::open(Set::Plains, movement());
+        // A road on the square and to the east and the west.
+        spec.roads = [false, false, false, true, true, true, false, false, false];
+        let l = generate(&spec, &mut rng(2));
+        let road = |x: i32, y: i32| l.look.roads[cell(x, y)] != 0;
+        let count = l.look.roads.iter().filter(|&&r| r != 0).count();
+        assert!(count >= 15, "a road across the field, got {count}");
+        assert!(l.look.roads.iter().all(|&r| r & 0x80 == 0));
+        // No road leaves a field with no road on it.
+        let mut none = Spec::open(Set::Plains, movement());
+        none.roads = [false; 9];
+        let n = generate(&none, &mut rng(2));
+        assert!(n.look.roads.iter().all(|&r| r == 0));
+        let _ = road;
+    }
+
+    #[test]
+    fn a_citys_wall_ring_and_its_inside_have_no_trees_or_rocks_and_walk_at_the_ground_cost() {
+        for set in [Set::Plains, Set::Forest, Set::Mountains] {
+            for seed in 0..40 {
+                let mut spec = Spec::open(set, movement());
+                spec.site = Site::City;
+                spec.walled = true;
+                spec.population = 10;
+                let l = generate(&spec, &mut rng(seed));
+                assert!(
+                    l.look
+                        .trees
+                        .iter()
+                        .chain(&l.look.rocks)
+                        .all(|p| !in_wall_area(p.cell.0, p.cell.1)),
+                    "{set:?} seed {seed} {:?}",
+                    l.look
+                        .trees
+                        .iter()
+                        .chain(&l.look.rocks)
+                        .filter(|p| in_wall_area(p.cell.0, p.cell.1))
+                        .collect::<Vec<_>>()
+                );
+                for y in MIN_CGY_WALL..=MAX_CGY_WALL {
+                    for x in MIN_CGX_WALL..=MAX_CGX_WALL {
+                        let cost = l.cost_at(x, y).expect("the ring can be walked");
+                        assert!(cost <= movement().rough, "({x},{y})");
+                        // Without a tree or rock on it a square costs what its ground costs.
+                        assert!(
+                            cost == movement().open
+                                || cost == movement().rough
+                                || cost == movement().road,
+                            "({x},{y}) {cost:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_city_has_houses_and_keeps_its_inside_clear() {
+        let mut spec = Spec::open(Set::Plains, movement());
+        spec.site = Site::City;
+        spec.population = 14;
+        spec.walled = true;
+        let l = generate(&spec, &mut rng(1));
+        assert_eq!(
+            l.look.houses.len(),
+            12,
+            "sixteen squares less the four corners"
+        );
+        assert!(l
+            .look
+            .houses
+            .iter()
+            .all(|h| in_city_area(h.cell.0, h.cell.1)));
+        let small = Spec {
+            population: 3,
+            ..spec.clone()
+        };
+        assert_eq!(generate(&small, &mut rng(1)).look.houses.len(), 3);
+        for seed in 0..30 {
+            let l = generate(&spec, &mut rng(seed));
+            for t in l.look.trees.iter().chain(&l.look.rocks) {
+                assert!(
+                    !(in_city_area(t.cell.0, t.cell.1) && t.cell.0 < MAX_CGX_CITY),
+                    "{:?}",
+                    t.cell
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_fortress_city_keeps_its_structure_cell_clear_and_shut() {
+        let mut spec = Spec::open(Set::Plains, movement());
+        spec.site = Site::City;
+        spec.structure = Structure::Fortress;
+        spec.population = 11;
+        spec.walled = true;
+        let full = generate(&spec, &mut rng(1));
+        assert_eq!(
+            full.look.houses.len(),
+            11,
+            "sixteen squares less four corners and the fortress"
+        );
+        assert!(full.look.houses.iter().all(|h| h.cell != STRUCTURE));
+        assert_eq!(full.cost_at(STRUCTURE.0, STRUCTURE.1), None);
+        // Few citizens: as many houses as citizens, never on the fortress's cell.
+        for seed in 0..20 {
+            let small = Spec {
+                population: 7,
+                walled: false,
+                ..spec.clone()
+            };
+            let l = generate(&small, &mut rng(seed));
+            assert_eq!(l.look.houses.len(), 7);
+            assert!(l.look.houses.iter().all(|h| h.cell != STRUCTURE));
+        }
+        // A plain city leaves the square open.
+        spec.structure = Structure::Outpost;
+        assert!(generate(&spec, &mut rng(1))
+            .cost_at(STRUCTURE.0, STRUCTURE.1)
+            .is_some());
+    }
+
+    #[test]
+    fn an_outpost_shuts_its_structure_cell() {
+        let mut spec = Spec::open(Set::Plains, movement());
+        spec.site = Site::Outpost;
+        let l = generate(&spec, &mut rng(1));
+        assert_eq!(l.cost_at(STRUCTURE.0, STRUCTURE.1), None);
+        assert!(l.look.houses.is_empty());
+    }
+
+    #[test]
+    fn water_is_bare_ocean_for_ships_and_fliers_only() {
+        let l = generate(&Spec::open(Set::Water, movement()), &mut rng(1));
+        assert!(l.look.trees.is_empty() && l.look.rocks.is_empty());
+        assert_eq!(l.cost_at(10, 10), None, "nobody walks on the sea");
+        assert_eq!(l.sail_at(10, 10), Some(movement().sail));
+        assert_eq!(
+            l.sail_at(0, 0),
+            Some(movement().sail),
+            "the corners are open to ships too"
+        );
+        assert!(!l.is_void(10, 10) && !l.is_void(0, 0));
+        assert!(l.look.tiles.iter().all(|&t| (48..52).contains(&t)));
+    }
+
+    #[test]
+    fn a_floating_island_has_a_deck_to_walk_on_and_a_picture_square_that_stays_sea() {
+        let mut spec = Spec::open(Set::Water, movement());
+        spec.defender_island = true;
+        let l = generate(&spec, &mut rng(1));
+        let decks = island_decks(false, true);
+        assert_eq!(decks.defenders.len(), 9);
+        for &(x, y) in &decks.defenders {
+            assert_eq!(l.look.roads[cell(x, y)], DECK);
+            assert_eq!(
+                l.cost_at(x, y),
+                Some(movement().road),
+                "a deck walks like a road"
+            );
+            assert_eq!(l.sail_at(x, y), None);
+        }
+        let (px, py) = decks.pictures[0];
+        assert_eq!(l.look.roads[cell(px, py)], DECK_PICTURE);
+        assert_eq!(l.cost_at(px, py), None);
+        assert_eq!(l.sail_at(px, py), Some(movement().sail));
+        // Both sides: the attackers' island is in the middle, and nothing overlaps.
+        let both = island_decks(true, true);
+        assert!(both.attackers.len() == 10 && both.pictures.len() == 2);
+        assert!(both
+            .attackers
+            .iter()
+            .all(|c| !both.defenders.contains(c) && !both.pictures.contains(c)));
+        // The attackers alone have theirs on the far side.
+        let alone = island_decks(true, false);
+        assert!(alone.attackers.iter().all(|&(x, _)| x >= 16));
+    }
+
+    fn river_spec(rivers: [bool; 9]) -> Spec {
+        let mut spec = Spec::open(Set::Plains, movement());
+        spec.rivers = rivers;
+        spec
+    }
+
+    #[test]
+    fn a_river_square_has_a_river_across_the_field_and_others_have_none() {
+        let east_west = [false, false, false, true, true, true, false, false, false];
+        let north_south = [false, true, false, false, true, false, false, true, false];
+        let mut across = 0;
+        for seed in 0..20 {
+            for rivers in [east_west, north_south] {
+                let l = generate(&river_spec(rivers), &mut rng(seed));
+                let wet = (0..H)
+                    .flat_map(|y| (0..W).map(move |x| (x, y)))
+                    .filter(|&(x, y)| in_band(x, y) && l.look.tiles[cell(x, y)] >= RIVER_TILE)
+                    .count();
+                assert!(wet >= 8, "seed {seed}: {wet} river squares in view");
+                across += 1;
+                for y in 0..H {
+                    for x in 0..W {
+                        let i = cell(x, y);
+                        if l.look.tiles[i] >= RIVER_TILE && l.look.roads[i] == 0 {
+                            assert_eq!(l.cost_at(x, y), Some(movement().rough));
+                            assert_eq!(l.sail_at(x, y), Some(movement().sail));
+                        }
+                    }
+                }
+                for t in l.look.trees.iter().chain(&l.look.rocks) {
+                    assert!(l.look.tiles[cell(t.cell.0, t.cell.1)] < RIVER_TILE);
+                }
+            }
+        }
+        assert_eq!(across, 40);
+        // No river on the square, none on the field; and none on other ground.
+        for set in [Set::Plains, Set::Hills] {
+            let mut spec = Spec::open(set, movement());
+            spec.rivers = [false; 9];
+            let l = generate(&spec, &mut rng(3));
+            assert!(l.look.tiles.iter().all(|&t| t < RIVER_TILE));
+        }
+        let mut hills = Spec::open(Set::Hills, movement());
+        hills.rivers = east_west;
+        assert!(generate(&hills, &mut rng(3))
+            .look
+            .tiles
+            .iter()
+            .all(|&t| t < RIVER_TILE));
+    }
+
+    #[test]
+    fn a_river_keeps_out_of_a_citys_area_and_leaves_the_deployment_squares_reachable() {
+        let mut spec = river_spec([false, false, false, true, true, true, false, false, false]);
+        spec.site = Site::City;
+        spec.population = 8;
+        for seed in 0..20 {
+            let l = generate(&spec, &mut rng(seed));
+            for y in MIN_CGY_CITY..=MAX_CGY_CITY {
+                for x in MIN_CGX_CITY..=MAX_CGX_CITY {
+                    assert!(l.look.tiles[cell(x, y)] < RIVER_TILE);
+                }
+            }
+            // Every cell a unit may deploy on can be entered on foot.
+            for (x, y) in [(14, 12), (15, 11), (16, 13), (8, 12), (7, 11)] {
+                assert!(l.cost_at(x, y).is_some(), "seed {seed} ({x},{y})");
+            }
+        }
+    }
+
+    #[test]
+    fn a_ship_deck_is_pointed_at_both_ends() {
+        let shape = ship_shape(5, 9);
+        let width = |row: i32| shape.iter().filter(|p| p.1 == row).count();
+        assert_eq!(
+            (0..9).map(width).collect::<Vec<_>>(),
+            vec![1, 3, 5, 5, 5, 5, 5, 3, 1]
+        );
+        assert_eq!(ship_shape(4, 8).iter().filter(|p| p.1 == 0).count(), 2);
+    }
+
+    #[test]
+    fn every_pair_of_ships_faces_across_one_square_of_water() -> TestResult {
+        let sizes: Vec<(i32, i32)> = f4x_def::testdir::shipped()
+            .rules
+            .units
+            .defs()
+            .iter()
+            .filter_map(|d| d.deck)
+            .map(|(w, l)| (i32::from(w), i32::from(l)))
+            .collect();
+        assert!(!sizes.is_empty(), "no shipped unit has a deck");
+        for &a in &sizes {
+            for &d in &sizes {
+                let decks = ship_decks(&[a], &[d]);
+                let (Some(da), Some(dd)) = (&decks.attackers[0], &decks.defenders[0]) else {
+                    return Err(format!("{a:?} against {d:?} did not fit").into());
+                };
+                for &(x, y) in da.iter().chain(dd) {
+                    assert!(
+                        in_band(W - 1 - x, y),
+                        "{a:?} {d:?}: ({x}, {y}) is off the field"
+                    );
+                }
+                let gap = da
+                    .iter()
+                    .flat_map(|p| {
+                        dd.iter()
+                            .map(move |q| (p.0 - q.0).abs().max((p.1 - q.1).abs()))
+                    })
+                    .min()
+                    .ok_or("min is missing")?;
+                assert_eq!(gap, 2, "{a:?} against {d:?}: one square of water between");
+            }
+        }
+        Ok(())
+    }
+
+    /// A ship that finds no room beside the others laid out one by one still gets a deck when
+    /// moving them makes room: a warship, a galley and a Floating Island against a warship and a
+    /// trireme.
+    #[test]
+    fn the_others_move_to_make_room_for_a_ship() -> TestResult {
+        let units = &f4x_def::testdir::shipped().rules.units;
+        let deck = |num: u16| -> Result<(i32, i32), Box<dyn std::error::Error>> {
+            let (w, l) = units
+                .get(f4x_def::rules::UnitId::new(num))
+                .deck
+                .ok_or("no deck")?;
+            Ok((i32::from(w), i32::from(l)))
+        };
+        let warship = deck(38 /* warship */)?;
+        let attackers = [
+            warship,
+            deck(36 /* galley */)?,
+            deck(190 /* floating_island */)?,
+        ];
+        let defenders = [warship, deck(35 /* trireme */)?];
+        let decks = ship_decks(&attackers, &defenders);
+        let all: Vec<_> = decks.attackers.iter().chain(&decks.defenders).collect();
+        assert!(all.iter().all(|d| d.is_some()), "{decks:?}");
+        for (i, a) in all.iter().flat_map(|d| d.iter()).enumerate() {
+            for b in all.iter().flat_map(|d| d.iter()).skip(i + 1) {
+                assert!(a.iter().all(|p| b
+                    .iter()
+                    .all(|q| (p.0 - q.0).abs().max((p.1 - q.1).abs()) >= 2)));
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_fleet_too_large_for_the_field_gets_the_decks_there_is_room_for() {
+        let fleet = [(4, 9); 9];
+        let decks = ship_decks(&fleet, &fleet);
+        let laid = decks
+            .attackers
+            .iter()
+            .chain(&decks.defenders)
+            .flatten()
+            .count();
+        assert!(decks.attackers[0].is_some() && decks.defenders[0].is_some());
+        assert!(laid < 18, "{laid}");
+    }
+
+    #[test]
+    fn more_ships_lie_where_they_fit_with_water_between() {
+        let decks = ship_decks(&[(3, 7), (3, 7)], &[(3, 7), (3, 7), (3, 7)]);
+        let all: Vec<_> = decks
+            .attackers
+            .iter()
+            .chain(&decks.defenders)
+            .flatten()
+            .collect();
+        assert!(all.len() >= 3, "{} ships laid out", all.len());
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                assert!(a.iter().all(|p| b
+                    .iter()
+                    .all(|q| (p.0 - q.0).abs().max((p.1 - q.1).abs()) >= 2)));
+            }
+        }
     }
 }
