@@ -5,4 +5,6 @@ mod c1_refusal;
 mod c2_invariant;
 mod c3_event;
 mod c4_legal;
+mod c5_input;
+mod c6_persist;
 mod support;

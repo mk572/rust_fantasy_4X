@@ -72,7 +72,7 @@ pub fn check_wizard_spell(
     }
     let kind = SpellType::of(spell, def).ok_or(err(SpellError::Unsupported))?;
     let pool = if kind.takes_extra_mana() {
-        mana.max(def.cost) as i32
+        mana.max(def.cost).min(i32::MAX as u32) as i32
     } else {
         def.cost as i32
     };

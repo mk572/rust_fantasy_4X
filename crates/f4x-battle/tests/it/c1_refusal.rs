@@ -544,7 +544,7 @@ fn every_refusal() -> Vec<Refusal> {
     ));
     out.push(refusal(
         "a second cast in a turn",
-        after(plain(), &[bolt.clone()]),
+        after(plain(), std::slice::from_ref(&bolt)),
         bolt.clone(),
         s(SpellError::AlreadyCast),
     ));

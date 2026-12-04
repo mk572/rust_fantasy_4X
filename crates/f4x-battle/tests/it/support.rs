@@ -171,13 +171,19 @@ pub fn play_limit(b: &Battle) -> usize {
 /// Play a case at random and give every problem the checker finds, after every command, with the
 /// case to repeat it.
 pub fn play_and_check(case: &Case, play_seed: u64) -> Vec<String> {
-    let (mut b, _) = case.build();
+    let (b, _) = case.build();
+    play_battle_and_check(b, &case.describe(), play_seed)
+}
+
+/// Play a battle at random and give every problem the checker finds, after every command, each
+/// named by `label` and the play.
+pub fn play_battle_and_check(mut b: Battle, label: &str, play_seed: u64) -> Vec<String> {
     let world = StubWorld::sourced(&b);
     let mut found: Vec<String> = Vec::new();
     let mut note = |when: String, problems: Vec<Problem>| {
         for p in problems {
             if found.len() < 20 {
-                found.push(format!("{} [{when}] {}", case.describe(), p));
+                found.push(format!("{label} [{when}] {p}"));
             }
         }
     };

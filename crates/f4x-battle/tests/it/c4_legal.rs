@@ -116,7 +116,7 @@ fn the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix() {
         let limit = play_limit(&b);
         let mut check = |b: &Battle, step: usize, rng: &mut Pcg64Mcg| {
             let all = (step == 0 && (f4x_def::testdir::deep() || case.seed % 8 == 0))
-                || (f4x_def::testdir::deep() && step % 25 == 0);
+                || (f4x_def::testdir::deep() && step.is_multiple_of(25));
             for p in list_problems(b, rng, all) {
                 if found.len() < 40 {
                     found.push(format!("{} step {step}: {p}", case.describe()));
