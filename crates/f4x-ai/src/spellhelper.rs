@@ -12,6 +12,7 @@ use crate::view::{fighting_strength, is_fighter};
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
+use f4x_core::rules::exec::Target;
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{CastContext, SpellDef, SpellId};
@@ -322,6 +323,92 @@ pub(crate) fn curse_worth(view: &PlayerView, spell: SpellId, city: hecs::Entity)
     })
 }
 
+// ---- the strikes (task 887) ---------------------------------------------------------------
+
+/// What a citizen of the wizard makes a turn, the mean over its cities: what the wizard guesses
+/// of a citizen of another's city, whose figures it does not see.
+fn citizen_output(view: &PlayerView) -> f32 {
+    let (made_all, figures) = view
+        .my_cities()
+        .into_iter()
+        .filter_map(|(c, _)| view.city_economy(c))
+        .fold((0.0, 0u32), |(m, f), e| (m + made(&e), f + e.figures));
+    if figures == 0 {
+        0.0
+    } else {
+        made_all / figures as f32
+    }
+}
+
+/// What the losses of a strike are worth to the wizard, in spearmen (task 887,
+/// `docs/overland-spell-ai.md`, "Strikes"): core's preview of them at `target`
+/// (`PlayerView::strike_preview`), priced as a unit killed its worth, a wound its share of hit
+/// points of the worth at `wound_share`, a building its cost at `resources_per_rating`, the
+/// citizens and the land a city loses as the output they made by the output measure (a square
+/// its share of the city's output). The wizard's own losses count against the spell in full, a
+/// wizard at war with it at `harm_weight`, anyone else not at all; a lasting strike's one turn
+/// counts over `upkeep_turns` at `output_time_value`. Nothing for a spell that is no strike.
+pub(crate) fn strike_worth(view: &PlayerView, spell: SpellId, target: Option<Target>) -> f32 {
+    let preview = view.strike_preview(spell, target);
+    if preview == Default::default() {
+        return 0.0;
+    }
+    let rules = &view.content().rules;
+    let levers = &view.levers().spell_value;
+    let foes = view.rivals_at_war();
+    let side = |owner: PlayerId| {
+        if owner == view.me() {
+            -1.0
+        } else if foes.contains(&owner) {
+            levers.harm_weight
+        } else {
+            0.0
+        }
+    };
+    let units: f32 = preview
+        .units
+        .iter()
+        .map(|l| {
+            let worth = view.unit_power(l.unit);
+            side(l.owner) * worth * (l.death + l.wound * levers.wound_share)
+        })
+        .sum();
+    let buildings: f32 = preview
+        .buildings
+        .iter()
+        .map(|l| {
+            side(l.owner) * rules.buildings.get(l.building).cost as f32
+                / levers.resources_per_rating.max(f32::MIN_POSITIVE)
+        })
+        .sum();
+    let per_citizen = citizen_output(view);
+    let squares = f4x_core::city::economy::area_offsets().count().max(1) as f32;
+    let cities: f32 = preview
+        .cities
+        .iter()
+        .map(|l| {
+            let output = view.city_economy(l.city).map_or_else(
+                || view.city_report(l.city).map_or(0.0, |r| r.figures as f32) * per_citizen,
+                |e| made(&e),
+            );
+            let lost = l.citizens * per_citizen + l.squares * output / squares;
+            side(l.owner) * lost * per_output(rules)
+        })
+        .sum();
+    let turn = units + buildings + cities;
+    if view.spell(spell).duration == f4x_def::rules::Duration::Instant {
+        turn
+    } else {
+        turn * rules.config.upkeep_turns as f32 * levers.output_time_value
+    }
+}
+
+/// What a curse or a strike on an enemy's city is worth: what it takes from the city's figures
+/// ([`curse_worth`]) and the losses it causes there ([`strike_worth`]).
+pub(crate) fn city_blow(view: &PlayerView, spell: SpellId, city: hecs::Entity) -> f32 {
+    curse_worth(view, spell, city) + strike_worth(view, spell, Some(Target::City(city)))
+}
+
 /// How good the spell is for its intent: higher is better. A spell that adds to the army is rated
 /// by the strength it adds for each point of mana it costs over its life ([`lifetime_mana`]): a
 /// summon by the creatures it brings, a hero summoning by the hero ([`summoned_hero`]), a lasting
@@ -329,8 +416,9 @@ pub(crate) fn curse_worth(view: &PlayerView, spell: SpellId, city: hecs::Entity)
 /// a global enchantment and a curse on a city by what they change in spearmen, as the battle AI
 /// rates its casts (task 876): a city spell at the city it does most for ([`best_city`]), a global
 /// by the wizard's cities, army and enemies ([`global_worth`]), a curse by its harm
-/// ([`curse_worth`]). Every other spell by its cost, a dear spell being the stronger, less its
-/// upkeep (the spells that answer a need, task 877).
+/// ([`curse_worth`]); a strike by the losses it causes at its best target ([`strike_worth`],
+/// task 887). Every other spell by its cost, a dear spell being the stronger, less its upkeep
+/// (the spells that answer a need, task 877).
 pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
     let def = view.spell(spell);
     let cost = view.casting_cost(spell).max(1) as f32;
@@ -352,11 +440,19 @@ pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
         Kind::CityBuff => {
             best_city(view, spell).map_or(0.0, |b| b.1) / lifetime_mana(view, spell, 0.0)
         }
-        Kind::GlobalBuff | Kind::WorldSpell => {
-            global_worth(view, spell) / lifetime_mana(view, spell, 0.0)
+        Kind::GlobalBuff => global_worth(view, spell) / lifetime_mana(view, spell, 0.0),
+        // A world strike: what it changes in the cities and the army, and the losses it causes.
+        Kind::WorldSpell => {
+            (global_worth(view, spell) + strike_worth(view, spell, None))
+                / lifetime_mana(view, spell, 0.0)
         }
         Kind::CityCurse => {
-            crate::wizardry::curse_city(view, spell).map_or(0.0, |c| curse_worth(view, spell, c))
+            crate::wizardry::curse_city(view, spell).map_or(0.0, |c| city_blow(view, spell, c))
+                / lifetime_mana(view, spell, 0.0)
+        }
+        Kind::StackStrike => {
+            crate::intent::strike_square(view, spell)
+                .map_or(0.0, |t| strike_worth(view, spell, Some(t)))
                 / lifetime_mana(view, spell, 0.0)
         }
         _ => cost / (1.0 + upkeep),
@@ -775,6 +871,69 @@ mod tests {
             hurt += usize::from(on_big > on_small);
         }
         assert!(hurt > 0, "no curse takes anything from a city");
+        Ok(())
+    }
+
+    /// A strike is worth the losses it causes to a wizard at war, nothing to one at peace, and
+    /// the caster's own count against it (Great Unsummoning takes every fantastic creature).
+    #[test]
+    fn a_strike_counts_a_foes_losses_for_it_and_its_own_against_it() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let unsummoning = SpellId::new(75 /* great_unsummoning */);
+        // The rival's creatures by the wizard's city, where it sees them.
+        spawn(
+            &mut w,
+            P1,
+            at(INLAND_CITY.0 + 1, INLAND_CITY.1),
+            179, /* war_bears */
+            3,
+        );
+        let worth =
+            |w: &f4x_core::world::World| strike_worth(&PlayerView::new(w, P0), unsummoning, None);
+        assert_eq!(worth(&w), 0.0, "a rival at peace loses nothing that counts");
+        w.declare_war(P0, P1);
+        let foe = worth(&w);
+        assert!(foe > 0.0, "{foe}");
+        spawn(
+            &mut w,
+            P0,
+            at(INLAND_CITY.0, INLAND_CITY.1),
+            179, /* war_bears */
+            3,
+        );
+        let both = worth(&w);
+        assert!(
+            both < foe,
+            "the caster's creatures count against it: {both} {foe}"
+        );
+        Ok(())
+    }
+
+    /// A blow on a city goes where it does most: Earthquake to the smaller city once a garrison
+    /// stands in it.
+    #[test]
+    fn a_strike_on_a_city_goes_where_it_causes_the_most_loss() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let quake = SpellId::new(26 /* earthquake */);
+        let small = second_city(&mut w, P1, 9, 2);
+        // A scout of the wizard's by the small city sees what stands in it.
+        spawn(&mut w, P0, at(9, 9), 104 /* high_men_spearmen */, 1);
+        w.cheat_reveal(P0);
+        w.declare_war(P0, P1);
+        let aim = |w: &f4x_core::world::World| {
+            crate::wizardry::curse_city(&PlayerView::new(w, P0), quake)
+        };
+        let first = aim(&w);
+        assert!(
+            first.is_some_and(|c| c != small),
+            "the capital has more to lose"
+        );
+        spawn(&mut w, P1, at(9, 10), 105 /* high_men_swordsmen */, 8);
+        assert_eq!(
+            aim(&w),
+            Some(small),
+            "the garrison makes the small city the better blow"
+        );
         Ok(())
     }
 

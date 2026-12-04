@@ -393,6 +393,9 @@
         // What output counts at against a unit that fights now: the army it builds comes later
         // than a summon that fights the turn it is cast (at most 1).
         output_time_value: 0.5,
+        // A wound is worth this share of the unit's worth times the share of its hit points lost:
+        // wounds heal (at most 1).
+        wound_share: 0.25,
         // A loss to an enemy at war counts this much of a gain of our own.
         harm_weight: 0.5,
         // A spell that defends a city in its battles is worth its share (defence_spells) of

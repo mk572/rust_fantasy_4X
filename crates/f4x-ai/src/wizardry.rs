@@ -1436,20 +1436,24 @@ fn quick_enough(levers: &StrategyAiRules, cost: i32, power: i32) -> bool {
     cost <= magic.dear_spell || cost <= magic.max_casting_turns * power
 }
 
-/// The most populous city of a wizard at war with the AI that the spell can be aimed at and
-/// does not already lie on.
+/// The city of a wizard at war with the AI that the spell does most to
+/// (`spellhelper::city_blow`: what a curse takes, the losses a strike causes, task 887), that it
+/// can be aimed at and does not already lie on; of equals the first in serial order.
 pub(crate) fn curse_city(view: &PlayerView, spell: SpellId) -> Option<hecs::Entity> {
-    let mut cities: Vec<(u32, hecs::Entity)> = view
+    let mut cities: Vec<(f32, hecs::Entity)> = view
         .known_cities()
         .into_iter()
         .filter(|&(c, owner, _)| {
             view.is_rival_wizard(owner)
                 && view.treaty_with(owner) == Treaty::War
                 && !view.city_enchantments(c).contains(&spell)
+                && view.city_report(c).is_some()
         })
-        .filter_map(|(c, _, _)| view.city_report(c).map(|r| (r.figures, c)))
+        .map(|(c, _, _)| (crate::spellhelper::city_blow(view, spell, c), c))
         .collect();
-    cities.sort_by_key(|&(n, c)| (std::cmp::Reverse(n), view.serial_of(c)));
+    cities.sort_by_key(|&(_, c)| view.serial_of(c));
+    // A stable sort: of equals the first in serial order stays first.
+    cities.sort_by(|a, b| b.0.total_cmp(&a.0));
     cities
         .into_iter()
         .map(|(_, c)| c)

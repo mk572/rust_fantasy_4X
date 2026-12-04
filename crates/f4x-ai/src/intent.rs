@@ -178,8 +178,9 @@ pub(crate) fn is_earth_gate(def: &SpellDef) -> bool {
     def.has_hook_arg(GATE, EARTH_GATE)
 }
 
-/// The square of the strongest enemy stack near one of the wizard's cities that is at least half
-/// as strong as what holds the city, when the spell can be aimed at it.
+/// The square of the enemy stack near one of the wizard's cities, at least `strike_share` as
+/// strong as what holds the city, that the spell does most to (`spellhelper::strike_worth`, task
+/// 887), when the spell can be aimed at it.
 pub(crate) fn strike_square(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let mut best: Option<(f32, Position)> = None;
     for (_, city) in view.my_cities() {
@@ -191,12 +192,16 @@ pub(crate) fn strike_square(view: &PlayerView, spell: SpellId) -> Option<Target>
         let held = fighting_strength(view, &held);
         for (square, units) in view.enemies_near(city, view.levers().shared.near_city_radius) {
             let strength = fighting_strength(view, &units);
-            if strength >= held * view.levers().attack.strike_share
-                && strength > 0.0
-                && best.is_none_or(|(b, _)| strength > b)
-                && view.can_aim(spell, Some(Target::Tile(square)))
+            if strength < held * view.levers().attack.strike_share || strength <= 0.0 {
+                continue;
+            }
+            let target = Target::Tile(square);
+            let worth = crate::spellhelper::strike_worth(view, spell, Some(target));
+            if worth > 0.0
+                && best.is_none_or(|(b, _)| worth > b)
+                && view.can_aim(spell, Some(target))
             {
-                best = Some((strength, square));
+                best = Some((worth, square));
             }
         }
     }
