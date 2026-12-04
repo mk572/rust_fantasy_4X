@@ -333,13 +333,23 @@ impl<'a> Economy<'a> {
     /// Whether the player keeps a global enchantment with this effect, the supposed one too, not
     /// the one supposed lifted.
     pub(crate) fn keeps_global(&self, player: PlayerId, effect: GlobalEffect) -> bool {
+        self.keeps_global_as(player, self.wizard(player), effect)
+    }
+
+    /// [`Economy::keeps_global`] for a player whose wizard is found already (task 902).
+    fn keeps_global_as(
+        &self,
+        player: PlayerId,
+        wizard: Option<crate::wizard::entity::Wizard<'_>>,
+        effect: GlobalEffect,
+    ) -> bool {
         let rules = &self.content.rules;
         if matches!(self.supposed, Some(Supposed::LiftedGlobal(p, spell))
             if p == player && effect.is_in(rules.spells.get(spell)))
         {
             return false;
         }
-        self.wizard(player)
+        wizard
             .is_some_and(|m| crate::spell::global_enchantment::magic_has_effect(&m, rules, effect))
             || matches!(self.supposed, Some(Supposed::Global(p, spell))
             if p == player && effect.is_in(rules.spells.get(spell)))
@@ -655,11 +665,14 @@ impl<'a> Economy<'a> {
     /// of them made or sorted: the answer does not depend on the order.
     fn others_keep_curses(&self, owner: Option<PlayerId>) -> (bool, bool) {
         let (mut armageddon, mut wasting) = (false, false);
-        for (_, &id) in self.ecs.query::<&PlayerId>().iter() {
+        for (player, &id) in self.ecs.query::<&PlayerId>().iter() {
             if id == crate::player::MONSTERS || Some(id) == owner {
                 continue;
             }
-            let keeps = |effect| self.keeps_global(id, effect);
+            // The player's own entity: no lookup of it by id for each spell.
+            let wizard = crate::wizard::entity::of_player(self.ecs, player)
+                .map(|w| crate::wizard::entity::Wizard::new(self.ecs, w));
+            let keeps = |effect| self.keeps_global_as(id, wizard, effect);
             armageddon = armageddon || keeps(GlobalEffect::Armageddon);
             wasting = wasting || keeps(GlobalEffect::GreatWasting);
         }
