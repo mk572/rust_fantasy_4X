@@ -489,6 +489,12 @@ pub struct BuildingDef {
     /// Only a coastal city (one next to the sea) can build it.
     #[serde(default)]
     pub coastal: bool,
+    /// Only a city whose area holds a square of one of these terrains, not corrupted, can start
+    /// it (Sawmill: forest or a nature node). A volcano is mountains; a node is its own class,
+    /// so the list names it. Empty: any city. One in the making stays when the land changes
+    /// (`docs/game-flow.md`, "Allowed").
+    #[serde(default)]
+    pub terrain: Vec<crate::map::TerrainClass>,
 }
 
 /// A school of magic. Data, so the set of realms is not hard-coded.

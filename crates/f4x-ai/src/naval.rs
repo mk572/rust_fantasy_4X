@@ -72,7 +72,9 @@ pub fn port_item(view: &PlayerView, city: hecs::Entity, big: bool) -> Option<Pro
     let yard_possible = yard.is_some_and(|y| {
         !matches!(
             view.can_build(city, ProductionItem::Building(y)),
-            Err(ProductionError::WrongRace | ProductionError::NotCoastal)
+            Err(ProductionError::WrongRace
+                | ProductionError::NotCoastal
+                | ProductionError::WrongTerrain)
         )
     });
     if yard_possible {
@@ -404,7 +406,7 @@ pub(crate) fn release_scouts(ai: &mut Ai, game: &mut Game, events: &mut Vec<Even
 mod tests {
     use super::*;
     use crate::testworld::{
-        at, build, game, spawn, spawn_tower, COAST_CITY, ENEMY_CITY, INLAND_CITY, P0,
+        at, build, game, plant_forest, spawn, spawn_tower, COAST_CITY, ENEMY_CITY, INLAND_CITY, P0,
     };
     use f4x_core::map::terrain::TerrainClass;
     use f4x_core::world::World;
@@ -435,6 +437,8 @@ mod tests {
     #[test]
     fn a_race_with_a_ship_yard_works_up_to_a_galley() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
+        // A forest, so the Sawmill the Ship Yard needs is open to the port.
+        plant_forest(&mut w, at(COAST_CITY.0 - 1, COAST_CITY.1 - 1));
         assert_eq!(port_builds(&w).as_deref(), Some("ship_wrights_guild"));
         build(&mut w, port(), &[12 /* ship_wrights_guild */]);
         assert_eq!(port_builds(&w).as_deref(), Some("sawmill"));

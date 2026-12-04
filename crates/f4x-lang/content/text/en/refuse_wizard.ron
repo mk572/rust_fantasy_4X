@@ -32,6 +32,7 @@
     "refuse_wizard.production_error_nothing_to_buy": "The city has nothing to buy.",
     "refuse_wizard.production_error_not_enough_gold": "You do not have enough gold.",
     "refuse_wizard.production_error_not_coastal": "Only a coastal city can build ships.",
+    "refuse_wizard.production_error_wrong_terrain": "The city's land lacks the terrain that building needs.",
     "refuse_wizard.production_error_too_small": "A city needs two citizens to build Settlers.",
     "refuse_wizard.production_error_endless_not_last": "Nothing can come after Trade Goods or Housing in the build queue.",
     "refuse_wizard.production_error_not_built": "The city has no such building.",

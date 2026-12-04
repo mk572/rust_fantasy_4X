@@ -11,6 +11,7 @@ use f4x_def::half_int::HalfInt;
 
 use crate::city::economy::{Buildings, CityRace, Economy};
 use crate::city::City;
+use crate::map::terrain::TerrainClass;
 use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::{BuildingId, Stat, UnitId, UnitKind};
@@ -59,6 +60,8 @@ pub enum ProductionError {
     NotEnoughGold,
     /// Coastal cities only (ships).
     NotCoastal,
+    /// The city's area holds none of the terrains the building needs (`BuildingDef::terrain`).
+    WrongTerrain,
     NotBuilt,
     /// The city has sold a building this turn already.
     AlreadySold,
@@ -79,6 +82,7 @@ impl ProductionError {
             Self::NothingToBuy => "refuse_wizard.production_error_nothing_to_buy",
             Self::NotEnoughGold => "refuse_wizard.production_error_not_enough_gold",
             Self::NotCoastal => "refuse_wizard.production_error_not_coastal",
+            Self::WrongTerrain => "refuse_wizard.production_error_wrong_terrain",
             Self::NotBuilt => "refuse_wizard.production_error_not_built",
             Self::AlreadySold => "refuse_wizard.production_error_already_sold",
             Self::TooSmall => "refuse_wizard.production_error_too_small",
@@ -199,6 +203,9 @@ impl Economy<'_> {
                 if def.coastal && !self.city_is_coastal(city) {
                     return Err(ProductionError::NotCoastal);
                 }
+                if !self.city_has_terrain(city, &def.terrain) {
+                    return Err(ProductionError::WrongTerrain);
+                }
                 self.requirements_met(&built, &def.requires)
             }
             ProductionItem::Unit(u) => {
@@ -307,7 +314,13 @@ impl Economy<'_> {
             return Err(ProductionError::EndlessNotLast);
         }
         match self.can_build_after(city, item, earlier) {
-            Err(ProductionError::TooSmall) if held.contains(&item) => Ok(()),
+            // What the city holds already may stay: settlers in a city that has become too
+            // small, a building whose land has changed since (`docs/game-flow.md`, "Allowed").
+            Err(ProductionError::TooSmall | ProductionError::WrongTerrain)
+                if held.contains(&item) =>
+            {
+                Ok(())
+            }
             other => other,
         }
     }
@@ -324,6 +337,27 @@ impl Economy<'_> {
         }
     }
 
+    /// Whether the city's area holds a square, not corrupted, of one of `classes`; true for none
+    /// (`BuildingDef::terrain`, `Get_Useable_City_Area` and `City_Check_Terrain_Requisite` in
+    /// ReMoM).
+    pub fn city_has_terrain(&self, city: hecs::Entity, classes: &[TerrainClass]) -> bool {
+        if classes.is_empty() {
+            return true;
+        }
+        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+            return false;
+        };
+        let grid = map.plane(at.plane);
+        self.city_area(at).into_iter().any(|(p, _)| {
+            let (x, y) = (p.x as i32, p.y as i32);
+            !grid.is_corrupted(x, y)
+                && grid
+                    .get(x, y)
+                    .and_then(|t| self.content.terrains.get(t))
+                    .is_some_and(|d| classes.contains(&d.class))
+        })
+    }
+
     pub fn city_is_coastal(&self, city: hecs::Entity) -> bool {
         let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
             return false;
@@ -333,7 +367,7 @@ impl Economy<'_> {
             (-1i32..=1).any(|dx| {
                 grid.get(at.x as i32 + dx, at.y as i32 + dy)
                     .and_then(|t| self.content.terrains.get(t))
-                    .is_some_and(|d| d.class == crate::map::terrain::TerrainClass::Ocean)
+                    .is_some_and(|d| d.class == TerrainClass::Ocean)
             })
         })
     }

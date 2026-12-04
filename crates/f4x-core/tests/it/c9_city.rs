@@ -12,6 +12,7 @@ use f4x_core::world::{Command, Event, Rejection, World};
 
 use crate::support::{content, worlds};
 use f4x_def::half_int::HalfInt;
+use f4x_def::map::TerrainClass;
 use f4x_def::rules::UnitKind;
 
 /// The wizards of a game.
@@ -40,7 +41,7 @@ fn refusal(events: &[Event]) -> Option<Rejection> {
 
 // ---- what a city may build ----
 
-/// Whether `item` may be built in `city`, from the content: the race, the buildings it needs, the shore,
+/// Whether `item` may be built in `city`, from the content: the race, the buildings it needs, the shore, the land,
 /// the citizens a settler takes with it.
 fn may_build(w: &World, city: hecs::Entity, item: ProductionItem) -> Result<(), ProductionError> {
     let rules = &w.content().rules;
@@ -57,6 +58,8 @@ fn may_build(w: &World, city: hecs::Entity, item: ProductionItem) -> Result<(), 
                 Err(ProductionError::WrongRace)
             } else if def.coastal && !eco.city_is_coastal(city) {
                 Err(ProductionError::NotCoastal)
+            } else if !land_has(w, city, &def.terrain) {
+                Err(ProductionError::WrongTerrain)
             } else if !def.requires.iter().all(have) {
                 Err(ProductionError::MissingBuilding)
             } else {
@@ -85,6 +88,22 @@ fn may_build(w: &World, city: hecs::Entity, item: ProductionItem) -> Result<(), 
             }
         }
     }
+}
+
+/// Whether a square of the city's area, not corrupted, is of one of `classes` (none: any land).
+fn land_has(w: &World, city: hecs::Entity, classes: &[TerrainClass]) -> bool {
+    let map = w.map().expect("a map");
+    let at = w.city_position(city).expect("a city");
+    classes.is_empty()
+        || w.economy().city_area(at).into_iter().any(|(p, _)| {
+            let grid = map.plane(p.plane);
+            let (x, y) = (p.x as i32, p.y as i32);
+            !grid.is_corrupted(x, y)
+                && grid
+                    .get(x, y)
+                    .and_then(|t| w.content().terrains.get(t))
+                    .is_some_and(|d| classes.contains(&d.class))
+        })
 }
 
 fn every_item(w: &World) -> Vec<ProductionItem> {
@@ -145,6 +164,92 @@ fn a_city_takes_what_the_content_lets_it_build_and_refuses_the_rest_with_the_rea
             "{kind} was never given: {reasons:?}"
         );
     }
+}
+
+/// Make every square of the city's area grassland (a class no building asks for), or one of them
+/// `class`.
+fn reland(w: &mut World, city: hecs::Entity, class: Option<TerrainClass>) {
+    let at = w.city_position(city).expect("a city");
+    let area: Vec<_> = w
+        .economy()
+        .city_area(at)
+        .into_iter()
+        .map(|(p, _)| p)
+        .collect();
+    let terrain = |w: &World, c| {
+        w.content()
+            .terrains
+            .first_of_class(c, at.plane)
+            .expect("the class on the city's plane")
+    };
+    let grass = terrain(w, TerrainClass::Grassland);
+    for &p in &area {
+        assert!(w.cheat_set_terrain(p, grass));
+    }
+    if let Some(c) = class {
+        // The last square: not the city's own.
+        let p = *area.last().expect("an area");
+        assert_ne!(p, at);
+        assert!(w.cheat_set_terrain(p, terrain(w, c)));
+    }
+}
+
+#[test]
+fn a_building_that_asks_for_land_starts_only_where_the_area_holds_it_and_stays_when_the_land_changes(
+) {
+    let mut checked = 0;
+    for (name, mut w) in worlds().into_iter().step_by(2) {
+        let p = wizards(&w)[0];
+        let city = cities_of(&w, p)[0];
+        let race = w.economy().city_race(city).expect("a race");
+        let picky: Vec<(BuildingId, Vec<TerrainClass>)> = w
+            .content()
+            .rules
+            .buildings
+            .iter()
+            .filter(|(_, d)| !d.terrain.is_empty() && d.buildable_by(race))
+            .map(|(b, d)| (b, d.terrain.clone()))
+            .collect();
+        for (b, classes) in picky {
+            let item = ProductionItem::Building(b);
+            reland(&mut w, city, None);
+            assert_eq!(
+                w.economy().can_build(city, item),
+                Err(ProductionError::WrongTerrain),
+                "{name}: {b:?} on grassland"
+            );
+            for &class in &classes {
+                reland(&mut w, city, Some(class));
+                assert_ne!(
+                    w.economy().can_build(city, item),
+                    Err(ProductionError::WrongTerrain),
+                    "{name}: {b:?} with one square of {class:?}"
+                );
+            }
+            // One the city starts stays when the land goes, and the city may keep it in its list.
+            if w.economy().can_build(city, item).is_err() {
+                continue;
+            }
+            assert!(refusal(&w.apply(Command::SetProduction { city, item })).is_none());
+            reland(&mut w, city, None);
+            assert!(
+                refusal(&w.apply(Command::SetBuildQueue {
+                    city,
+                    items: vec![item],
+                }))
+                .is_none(),
+                "{name}: {b:?} held"
+            );
+            w.end_player_turn(p);
+            let now = w.economy().city_production(city).item;
+            assert!(
+                now == Some(item) || w.economy().has_building(city, b),
+                "{name}: {b:?} was dropped for {now:?}"
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked >= 1, "no building that asks for land was started");
 }
 
 // ---- building ----

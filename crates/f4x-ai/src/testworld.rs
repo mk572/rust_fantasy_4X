@@ -286,6 +286,16 @@ pub fn build(world: &mut World, pos: Position, buildings: &[u16]) {
     }
 }
 
+/// Make the square forest (the map is grassland and sea): what a Sawmill asks of a city's area.
+pub fn plant_forest(world: &mut World, pos: Position) {
+    let forest = world
+        .content()
+        .terrains
+        .first_of_class(f4x_def::map::TerrainClass::Forest, pos.plane)
+        .expect("forest");
+    assert!(world.cheat_set_terrain(pos, forest));
+}
+
 /// A battle of the real game between shipped units: `ours` of player 0 and `theirs` of player 1,
 /// each a unit number of the content and the square it stands on. The game sets it up
 /// (`BeginBattle`), so the units have their real numbers, rules and owners; only the squares are

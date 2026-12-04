@@ -330,8 +330,12 @@ units heal.
 - **Allowed** (`can_build`): a building must not already be built, must allow the city's
   race, and needs all its required buildings. A normal unit must be in the race's list; a
   fantastic unit (boats, siege) is open to all; both need their required buildings. Ships, and
-  buildings marked coastal, need a coastal city; a unit that costs a citizen (settlers, unless
-  the setting says otherwise) needs two. Heroes and summoned units cannot be built.
+  buildings marked coastal, need a coastal city; a building with a `terrain` list (Sawmill:
+  forest or a nature node; Miners' Guild: hills, mountains or a chaos node) needs a square of one
+  of them, not corrupted, in the city's area (shared squares count). Only the start asks for the
+  land: a building in the making, or queued, stays when the land changes (the Sawmill wiki
+  article). A unit that costs a citizen (settlers, unless the setting says otherwise) needs two.
+  Heroes and summoned units cannot be built.
 - **Cost:** a building's cost; a unit's cost reduced by the city's mines (never below half).
 - **Buying:** four times what remains if nothing is done yet; three times if less than half of
   the remaining amount is done; otherwise twice. Gold is paid at once; the item completes at

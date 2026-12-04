@@ -1076,3 +1076,9 @@ keeps a changed square's old movement cost (a bug the wiki describes); ours read
 new terrain. As in the original, a mineral or a site on the square stays, whatever the new terrain,
 and a volcano becomes mountains.
 
+## 57. The Miners' Guild's land
+
+The original's Miners' Guild needs a hills square in the city's area and nothing else counts
+(`BUILDDAT.LBX`: `btp_BREQ_Hill`; ReMoM `Building_Terrain_Type_Prerequisite`). **Ours follows the
+wiki** (decided by the user, 4 December 2026): hills, mountains (a volcano included) or a chaos
+node (`terrain` in `buildings.ron`). The Sawmill is as in the original: forest or a nature node.

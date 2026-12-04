@@ -13,7 +13,7 @@ use f4x_core::player::view::PlayerView;
 use f4x_core::unit::movement::{Entry, MoveError};
 use f4x_core::world::{Command, Event, World};
 use f4x_def::rules::{MovementType, Stat};
-use testworld::{at, build, game, spawn, COAST_CITY, ENEMY_CITY, INLAND_CITY, P0};
+use testworld::{at, build, game, plant_forest, spawn, COAST_CITY, ENEMY_CITY, INLAND_CITY, P0};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -336,8 +336,10 @@ fn the_ship_buildings_can_only_be_built_in_a_coastal_city() -> TestResult {
 
 #[test]
 fn other_buildings_do_not_need_the_coast() -> TestResult {
-    let w = game(INLAND_CITY, 8 /* high_men */);
+    let mut w = game(INLAND_CITY, 8 /* high_men */);
     let inland = at(INLAND_CITY.0, INLAND_CITY.1);
+    // The Sawmill asks for a forest, not the coast.
+    plant_forest(&mut w, at(INLAND_CITY.0 + 1, INLAND_CITY.1));
     assert_eq!(can_build_building(&w, inland, 15 /* sawmill */)?, Ok(()));
     Ok(())
 }

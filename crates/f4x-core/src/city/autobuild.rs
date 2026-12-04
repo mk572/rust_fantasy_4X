@@ -823,6 +823,7 @@ impl World {
                 !built.contains(id)
                     && race.is_some_and(|r| d.buildable_by(r))
                     && (!d.coastal || coastal)
+                    && eco.city_has_terrain(city, &d.terrain)
             })
             .map(|(id, _)| id)
             .collect();

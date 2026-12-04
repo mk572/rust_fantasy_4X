@@ -470,7 +470,7 @@ fn best_adding_unrest(view: &PlayerView, city: hecs::Entity, need: Need) -> Opti
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testworld::{at, game, spawn, COAST_CITY, P0};
+    use crate::testworld::{at, game, plant_forest, spawn, COAST_CITY, P0};
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -580,6 +580,8 @@ mod tests {
     #[test]
     fn a_garrisoned_city_builds_a_basic_building_before_the_rest_of_the_list() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
+        // A forest, so the Sawmill is open to the city.
+        plant_forest(&mut w, at(COAST_CITY.0 - 1, COAST_CITY.1 - 1));
         let city = w
             .economy()
             .city_at(at(COAST_CITY.0, COAST_CITY.1))

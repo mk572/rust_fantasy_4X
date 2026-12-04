@@ -54,7 +54,7 @@ free of other defaults):
 
 | Kind of field | Absent means |
 |---|---|
-| a list (`Vec`, a map), a name, a description | empty |
+| a list (`Vec`, a map, a building's `terrain`), a name, a description | empty |
 | an `Option` (a help topic, a race, a level path, a node count) | none: the game decides by its own rule (`towers`, `nodes_arcanus`, `farmer_food` of a race follows the setting) |
 | a flag (`holy`, `coastal`, `double_mining`, the immunity exceptions of a spell, `flag` of an item) | off |
 | an amount that adds (`upkeep`, `help`-less `bonus`, `production_percent`, `trade_percent`, `melee_bonus`, `gold_per_rating`) | 0 |

@@ -12,7 +12,7 @@
     (num: 12, id: "ship_wrights_guild", help: Some(2312), cost: 100, shape: 2, upkeep_gold: 1, coastal: true, races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13]),
     (num: 13, id: "ship_yard", help: Some(2313), cost: 200, shape: 2, upkeep_gold: 2, coastal: true, requires: [15, 12], races: [0, 2, 3, 5, 7, 8, 11, 12], replaces: Some(12)),
     (num: 14, id: "maritime_guild", help: Some(2314), cost: 400, shape: 2, upkeep_gold: 4, coastal: true, requires: [4, 13], races: [0, 8, 12], replaces: Some(13)),
-    (num: 15, id: "sawmill", help: Some(2315), cost: 100, upkeep_gold: 2, races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13], effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 25))]),
+    (num: 15, id: "sawmill", help: Some(2315), cost: 100, upkeep_gold: 2, terrain: [Forest, NatureNode], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13], effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 25))]),
     (num: 16, id: "library", help: Some(2316), cost: 60, shape: 1, upkeep_gold: 1, requires: [32], effects: [(effect: Modify(stat: CityResearch, op: Add, value: 2))], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]),
     (num: 17, id: "sages_guild", help: Some(2317), cost: 120, upkeep_gold: 2, requires: [16], races: [0, 1, 2, 3, 4, 6, 7, 8, 11, 12], effects: [(effect: Modify(stat: CityResearch, op: Add, value: 3))]),
     (num: 18, id: "oracle", help: Some(2318), cost: 500, upkeep_gold: 4, requires: [24, 20], effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -2)), (effect: Modify(stat: CitySight, op: Min, value: 4.5))], races: [1, 2, 3, 8, 11, 12]),
@@ -31,6 +31,6 @@
     (num: 31, id: "foresters_guild", help: Some(2331), cost: 200, upkeep_gold: 2, requires: [15], effects: [(effect: Modify(stat: CityFood, op: Add, value: 2)), (effect: Modify(stat: CityProduction, op: Percent, value: 25))], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13]),
     (num: 32, id: "builders_hall", help: Some(2332), cost: 60, shape: 2, upkeep_gold: 1, races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]),
     (num: 33, id: "mechanicians_guild", help: Some(2333), cost: 600, upkeep_gold: 5, requires: [34, 20], races: [1, 2, 7, 8, 11, 12], effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 50))]),
-    (num: 34, id: "miners_guild", help: Some(2334), cost: 300, upkeep_gold: 3, requires: [32], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12], effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 50))]),
+    (num: 34, id: "miners_guild", help: Some(2334), cost: 300, upkeep_gold: 3, requires: [32], terrain: [Hills, Mountains, ChaosNode], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12], effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 50))]),
     (num: 35, id: "city_walls", help: Some(2335), cost: 150, upkeep_gold: 2, requires: [32], effects: [(effect: Modify(stat: CitySight, op: Min, value: 3.5))], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]),
 ]
