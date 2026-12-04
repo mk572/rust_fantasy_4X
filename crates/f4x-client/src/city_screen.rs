@@ -6,13 +6,13 @@ use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
 use crate::ui;
-use f4x_core::city::economy::Resource;
 use f4x_core::city::production::ProductionItem;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::rules::{BuildingId, RaceId, SpellId};
 use f4x_core::world::Command;
 use f4x_def::half_int::HalfInt;
+use f4x_def::rules::Resource;
 use macroquad::prelude::*;
 
 use crate::art::{TILE_H, TILE_W};
@@ -228,14 +228,7 @@ impl App {
         }
         // A left-click on a row of the resources opens the window that says what makes it up.
         if input.mouse_pressed(MouseButton::Left) && !choosing {
-            let rows = [
-                Resource::Food,
-                Resource::Production,
-                Resource::Gold,
-                Resource::Power,
-                Resource::Research,
-            ];
-            let over = rows.into_iter().enumerate().find(|(i, _)| {
+            let over = Resource::CITY_ROWS.into_iter().enumerate().find(|(i, _)| {
                 ui::hit(
                     lay.rect(6.0, 53.5 + *i as f32 * 8.6, 130.0, 8.6),
                     true,
@@ -605,18 +598,13 @@ impl App {
     fn icon_row(
         &mut self,
         lay: Layout,
-        (one, ten, half_pic): (&str, &str, usize),
+        (one, ten, half_pic): (char, char, usize),
         count: i32,
         half: bool,
         x: f32,
         y: f32,
     ) -> f32 {
         let view = Self::view(lay);
-        let symbol = |name: &str| {
-            f4x_lang::symbol::symbol(name)
-                .map(String::from)
-                .unwrap_or_default()
-        };
         let (tens, ones) = (count.max(0) / 10, count.max(0) % 10);
         let mut at = x;
         if tens > 0 {
@@ -624,7 +612,7 @@ impl App {
             while tens * space > 79 && space >= 4 {
                 space -= 1;
             }
-            let glyph = symbol(ten);
+            let glyph = ten.to_string();
             for i in 0..tens {
                 self.draw_symbols(view, &glyph, (at + (i * space) as f32, y), None);
             }
@@ -636,7 +624,7 @@ impl App {
             while ones as f32 * space as f32 >= 125.0 - used && space >= 3 {
                 space -= 1;
             }
-            let glyph = symbol(one);
+            let glyph = one.to_string();
             for i in 0..ones {
                 self.draw_symbols(view, &glyph, (at + (i * space) as f32, y), None);
             }
@@ -663,34 +651,36 @@ impl App {
         let view = Self::view(lay);
         let figures = eco.figures as i32;
         let net_gold = eco.gold - eco.gold_upkeep;
-        // Food, production, gold (income, then upkeep), magic power, research.
+        // Food, production, gold (income, then upkeep), magic power, research: `Resource::CITY_ROWS`,
+        // each with its `backgrnd` picture, which a half is cut from.
+        let symbols = |r: Resource, picture: usize| (r.symbol(), r.symbol_ten(), picture);
         let rows = [
             (
-                ("food", "food10", 40usize),
+                symbols(Resource::Food, 40),
                 eco.food.floor(),
                 !eco.food.is_whole(),
                 self.signed_amount(eco.food - f4x_def::half_int::HalfInt::from_int(figures)),
             ),
             (
-                ("production", "production10", 41),
+                symbols(Resource::Production, 41),
                 eco.production.floor(),
                 !eco.production.is_whole(),
                 String::new(),
             ),
             (
-                ("gold", "gold10", 42),
+                symbols(Resource::Gold, 42),
                 eco.gold.floor(),
                 false,
                 self.signed_amount(net_gold),
             ),
             (
-                ("mana", "mana10", 43),
+                symbols(Resource::Power, 43),
                 eco.mana.floor(),
                 !eco.mana.is_whole(),
                 String::new(),
             ),
             (
-                ("research", "research10", 44),
+                symbols(Resource::Research, 44),
                 eco.research,
                 false,
                 String::new(),
@@ -701,7 +691,11 @@ impl App {
             let y = 54.0 + i as f32 * 8.6;
             let mut end = self.icon_row(lay, symbols, count, half, 8.0, y);
             if i == 2 && eco.gold_upkeep > f4x_def::half_int::HalfInt::ZERO {
-                let upkeep = ("gold_upkeep", "gold_upkeep10", 73);
+                let upkeep = (
+                    Resource::GOLD_UPKEEP_SYMBOL,
+                    Resource::GOLD_UPKEEP_SYMBOL_TEN,
+                    73,
+                );
                 end = self.icon_row(lay, upkeep, eco.gold_upkeep.ceil(), false, end + 6.0, y);
             }
             let _ = end;

@@ -22,6 +22,7 @@ pub mod lair;
 pub mod lever;
 pub mod realm;
 pub mod registry;
+pub mod resource;
 pub mod retort_stat;
 pub mod stacking;
 pub mod stats;
@@ -33,6 +34,7 @@ pub use combat_die::CombatDie;
 pub use defs::*;
 pub use ids::Id;
 pub use realm::{read_realms_by_number, Realm};
+pub use resource::Resource;
 
 /// A unit ability: the number of its row in `abilities.ron` (the numbers are frozen; the
 /// alias in the file is for people, and `Registry::id_of` turns it into the number).

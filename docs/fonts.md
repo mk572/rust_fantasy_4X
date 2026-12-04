@@ -95,7 +95,8 @@ The game's small symbols are the glyphs of one more font, `crates/f4x-client/ass
   food 🍞 U+1F35E, production ⛏ U+26CF, gold 🪙 U+1FA99, mana ✨ U+2728, research 📕 U+1F4D5; worth ten 🥖 U+1F956,
   🏭 U+1F3ED, 💰 U+1F4B0, 💥 U+1F4A5, 📖 U+1F4D6; gold upkeep ⚫ U+26AB and its ten 💸 U+1F4B8; the realms nature 🌳
   U+1F333, sorcery 💧 U+1F4A7, chaos 🔥 U+1F525, life ☥ U+2625, death 💀 U+1F480, arcane ◉ U+25C9 (a realm's
-  character is `Realm::symbol` of `f4x-def`, which the table takes). So the game's text
+  character is `Realm::symbol` of `f4x-def` and a resource's `Resource::symbol` and `symbol_ten`, with the gold
+  upkeep's beside them; the table takes them from there). So the game's text
   reads sensibly outside the client too, and a message may hold the character itself or `{@gold}`, `{@chaos}`...,
   which the loader turns into it (`docs/text.md`; an unknown name stops the load, and an emoji presentation
   selector U+FE0F after a symbol is dropped). These characters are always drawn as the game's pictures: text that

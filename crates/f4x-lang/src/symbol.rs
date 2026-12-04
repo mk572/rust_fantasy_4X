@@ -4,23 +4,24 @@
 //! (`docs/fonts.md`, "The symbol font"). The pictures of the characters are the client's
 //! (`f4x_extract::symbol_font`); this table only names them.
 
-use f4x_def::rules::Realm;
+use f4x_def::rules::{Realm, Resource};
 
-/// A symbol's name in the markup and its character (a realm's is [`Realm::symbol`], named by its
-/// alias).
+/// A symbol's name in the markup and its character: a resource's is [`Resource::symbol`] (power
+/// has none of its own, it is drawn with mana's), a realm's [`Realm::symbol`], each named by its
+/// alias.
 pub const SYMBOLS: &[(&str, char)] = &[
-    ("food", '\u{1F35E}'),
-    ("production", '\u{26CF}'),
-    ("gold", '\u{1FA99}'),
-    ("mana", '\u{2728}'),
-    ("research", '\u{1F4D5}'),
-    ("food10", '\u{1F956}'),
-    ("production10", '\u{1F3ED}'),
-    ("gold10", '\u{1F4B0}'),
-    ("mana10", '\u{1F4A5}'),
-    ("research10", '\u{1F4D6}'),
-    ("gold_upkeep", '\u{26AB}'),
-    ("gold_upkeep10", '\u{1F4B8}'),
+    ("food", Resource::Food.symbol()),
+    ("production", Resource::Production.symbol()),
+    ("gold", Resource::Gold.symbol()),
+    ("mana", Resource::Mana.symbol()),
+    ("research", Resource::Research.symbol()),
+    ("food10", Resource::Food.symbol_ten()),
+    ("production10", Resource::Production.symbol_ten()),
+    ("gold10", Resource::Gold.symbol_ten()),
+    ("mana10", Resource::Mana.symbol_ten()),
+    ("research10", Resource::Research.symbol_ten()),
+    ("gold_upkeep", Resource::GOLD_UPKEEP_SYMBOL),
+    ("gold_upkeep10", Resource::GOLD_UPKEEP_SYMBOL_TEN),
     ("nature", Realm::Nature.symbol()),
     ("sorcery", Realm::Sorcery.symbol()),
     ("chaos", Realm::Chaos.symbol()),
@@ -123,6 +124,19 @@ mod tests {
         }
         for realm in Realm::ALL {
             assert_eq!(symbol(realm.alias()), Some(realm.symbol()), "{realm:?}");
+        }
+        for resource in Resource::ALL {
+            assert!(is_symbol(resource.symbol()), "{resource:?}");
+            assert!(is_symbol(resource.symbol_ten()), "{resource:?}");
+            if resource != Resource::Power {
+                assert_eq!(
+                    symbol(resource.alias()),
+                    Some(resource.symbol()),
+                    "{resource:?}"
+                );
+                let ten = format!("{}10", resource.alias());
+                assert_eq!(symbol(&ten), Some(resource.symbol_ten()), "{resource:?}");
+            }
         }
     }
 }

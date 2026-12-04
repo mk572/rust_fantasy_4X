@@ -10,16 +10,7 @@
 
 use super::*;
 use crate::rules::{BuildingId, RaceId, SpellId};
-
-/// The resources a city makes that the screen shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Resource {
-    Food,
-    Production,
-    Gold,
-    Power,
-    Research,
-}
+pub use f4x_def::rules::Resource;
 
 /// What a line of the breakdown stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,8 +122,12 @@ fn put(lines: &mut Vec<Line>, item: Item, amount: HalfInt) {
 }
 
 impl Economy<'_> {
-    /// Where `resource` of `city` comes from, with `farmers` farming as the city has them.
+    /// Where `resource` of `city` comes from, with `farmers` farming as the city has them. None
+    /// for mana, which a city does not make (its power is the row).
     pub fn city_breakdown(&self, city: hecs::Entity, resource: Resource) -> Option<Breakdown> {
+        if resource == Resource::Mana {
+            return None;
+        }
         let farmers = self.ecs.get::<&Farmers>(city).map_or(0, |f| f.0);
         let eco = self.city_economy_with(city, farmers)?;
         let at = *self.ecs.get::<&Position>(city).ok()?;
@@ -250,12 +245,14 @@ impl Economy<'_> {
                     HalfInt::from_int(compute(Stat::CityResearch, 0, m))
                 });
             }
+            Resource::Mana => return None,
         }
         let total = match resource {
             Resource::Food => eco.food,
             Resource::Production => eco.production,
             Resource::Gold => eco.gold,
             Resource::Power => eco.mana,
+            Resource::Mana => return None,
             Resource::Research => HalfInt::from_int(eco.research),
         };
         let sum: HalfInt = lines.iter().map(|l| l.amount).sum();

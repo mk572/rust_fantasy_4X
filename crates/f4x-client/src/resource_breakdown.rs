@@ -13,8 +13,9 @@ use crate::frame::{Align, Layout};
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::view::App;
-use f4x_core::city::economy::{Breakdown, Item, Resource};
+use f4x_core::city::economy::{Breakdown, Item};
 use f4x_def::half_int::HalfInt;
+use f4x_def::rules::Resource;
 use macroquad::prelude::*;
 
 /// The left of the scroll, and its width.
@@ -56,19 +57,16 @@ impl Modal for ResourceWindow {
 }
 
 impl App {
-    /// For screenshots: the window of the first city's `resource` (food, production, gold, power
-    /// or research).
+    /// For screenshots: the window of the first city's `resource`, by its alias (food,
+    /// production, gold, power or research; anything else is food).
     pub fn open_test_breakdown(&mut self, resource: &str) {
         let Some(city) = self.game.economy().cities().first().map(|c| c.0) else {
             return;
         };
-        let resource = match resource {
-            "production" => Resource::Production,
-            "gold" => Resource::Gold,
-            "power" => Resource::Power,
-            "research" => Resource::Research,
-            _ => Resource::Food,
-        };
+        let resource = Resource::CITY_ROWS
+            .into_iter()
+            .find(|r| r.alias() == resource)
+            .unwrap_or(Resource::Food);
         self.modals.open(ResourceWindow::new(city, resource));
     }
 
@@ -101,7 +99,7 @@ impl App {
             Resource::Food => self.text("breakdown.food"),
             Resource::Production => self.text("breakdown.production"),
             Resource::Gold => self.text("breakdown.gold"),
-            Resource::Power => self.text("breakdown.power"),
+            Resource::Power | Resource::Mana => self.text("breakdown.power"),
             Resource::Research => self.text("breakdown.research"),
         }
     }
