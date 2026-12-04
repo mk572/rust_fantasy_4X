@@ -672,6 +672,21 @@ impl<'a> PlayerView<'a> {
         self.city_economy_under(city, spell, self.me)
     }
 
+    /// The experience a unit built in one of the player's cities starts with, now and with `spell`
+    /// cast on the city by the player; `None` for another's city.
+    pub fn city_starting_xp(&self, city: hecs::Entity, spell: Option<SpellId>) -> Option<u32> {
+        if !self.is_my_city(city) {
+            return None;
+        }
+        Some(match spell {
+            Some(spell) => self.world.city_starting_xp_supposing(
+                city,
+                crate::city::economy::Supposed::City(city, spell, self.me),
+            ),
+            None => self.world.economy().city_starting_xp(city),
+        })
+    }
+
     /// [`PlayerView::city_economy_with_spell`] with the spell cast by `caster`: what another
     /// wizard's curse on the city, or its global enchantment, would do to one of the player's own
     /// cities (what the player can see of a spell's harm; another's city has no figures to see).

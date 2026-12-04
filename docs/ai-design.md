@@ -431,13 +431,16 @@ a spell is rated by a worth in spearmen over its mana over its life (`spellhelpe
 what it changes in the city's figures (`PlayerView::city_economy_with_spell`, core's preview of
 task 875: every resource alike over the horizon, the people it grows at what a citizen of the city
 makes, a resource being one `gold_per_rating`th of a spearman), at the city it does most for; one
-that defends the city in battle (`spell::city::defends_in_battle`) adds `defence_share` of the
+that trains the recruits (Altar of Battle: the starting experience, previewed as the figures are)
+is worth the rating it adds to the strongest fighter the city can build, for as many as
+`military_share` of its production makes over the horizon, so it goes to the main military city;
+one that defends the city in battle (`spell::city::defends_in_battle`) adds `defence_share` of the
 garrison, `calm_defence` of that with no enemy near. A global enchantment is worth what it changes
 in the wizard's cities, the share of the units it strengthens (`spell_value.army_spells`, read from
 the descriptions) and, at `harm_weight`, what it takes from the cities of the wizards at war. The
 harm to another's city, whose figures a human does not see, is what the spell would take from the
 wizard's own cities for each citizen, times the citizens of the target (`city_report`). What no
-preview shows (Nature's Eye, Aura of Majesty, a city strike) is worth nothing yet: it comes last in
+preview shows (Nature's Eye, Aura of Majesty, a city strike) is worth nothing yet (task 879): it comes last in
 its kind.
 
 ### 6.6 The learned agent

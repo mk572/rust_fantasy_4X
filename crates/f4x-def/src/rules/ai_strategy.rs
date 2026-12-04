@@ -552,6 +552,7 @@ levers!(
         harm_weight: f32,
         defence_share: f32,
         calm_defence: f32,
+        military_share: f32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.
@@ -792,6 +793,7 @@ pub struct StrategyAiRules {
 /// The levers that are a share, so at most 1.
 const AT_MOST_ONE: &[&str] = &[
     "calm_defence",
+    "military_share",
     "shared_share",
     "neutral_share",
     "tall_below",

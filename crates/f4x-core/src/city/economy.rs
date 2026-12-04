@@ -1492,6 +1492,14 @@ impl World {
         self.economy().with_supposed(supposed).city_economy(city)
     }
 
+    /// The experience a unit built in the city would start with, with a lasting spell it does not
+    /// have counted as cast (task 875; Altar of Battle).
+    pub fn city_starting_xp_supposing(&self, city: hecs::Entity, supposed: Supposed) -> u32 {
+        self.economy()
+            .with_supposed(supposed)
+            .city_starting_xp(city)
+    }
+
     /// Most units that may stand on one square in this game (the `max_tile` setting).
     pub fn max_tile(&self) -> usize {
         self.settings.rules.max_tile

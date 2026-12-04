@@ -163,9 +163,59 @@ fn defence_worth(view: &PlayerView, at: Position) -> f32 {
     levers.defence_share * garrison * if near { 1.0 } else { levers.calm_defence }
 }
 
+/// What a spell that trains the units a city builds (Altar of Battle: they start with more
+/// experience) is worth there, in spearmen, as a lasting spell on each of them would be: the
+/// strongest fighter the city can build (as a forge city does, `forge.rs`), as many of them as
+/// `military_share` of its production makes over the horizon, each worth its rating at the level
+/// it would start at over the level it starts at now. Nothing for a spell that trains no one.
+fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
+    let (Some(now), Some(then), Some(economy)) = (
+        view.city_starting_xp(city, None),
+        view.city_starting_xp(city, Some(spell)),
+        view.city_economy(city),
+    ) else {
+        return 0.0;
+    };
+    if then <= now {
+        return 0.0;
+    }
+    let rules = &view.content().rules;
+    let strongest = rules
+        .units
+        .iter()
+        .filter(|(_, d)| d.kind == f4x_def::rules::UnitKind::Normal && d.level_path.is_some())
+        .filter(|&(id, _)| {
+            view.can_build(city, f4x_core::city::production::ProductionItem::Unit(id))
+                .is_ok()
+        })
+        .map(|(_, d)| d)
+        .max_by(|a, b| {
+            rules
+                .unit_worth(a, 0)
+                .total_cmp(&rules.unit_worth(b, 0))
+                .then(b.num.cmp(&a.num))
+        });
+    let Some(unit) = strongest else {
+        return 0.0;
+    };
+    let rating = |xp| {
+        rules
+            .combat_rating(unit, rules.xp_level(unit, xp))
+            .unwrap_or(0.0)
+    };
+    let gain = rating(then) - rating(now);
+    let price = unit.cost.max(1) as f32 * economy.unit_cost_percent.max(1) as f32 / 100.0;
+    let made = economy.production.as_f32()
+        * rules.config.upkeep_turns as f32
+        * view.levers().spell_value.military_share;
+    made / price * gain
+}
+
 /// The city a lasting spell on one of the wizard's cities does most for, with what it is worth
-/// there in spearmen: what it changes in the city's figures ([`city_change`]) and, for a spell
-/// that defends the city in battle, a share of its garrison ([`defence_worth`]). Only a city
+/// there in spearmen: what it changes in the city's figures ([`city_change`]), what it adds to
+/// the fighters the city trains ([`trained_worth`]: Altar of Battle goes to the city that makes
+/// the most of them) and, for a spell that defends the city in battle, a share of its garrison
+/// ([`defence_worth`]). Only a city
 /// with citizens that does not carry the spell yet and that the game lets it be cast on counts;
 /// a spell worth nothing anywhere has no city.
 pub(crate) fn best_city(view: &PlayerView, spell: SpellId) -> Option<(hecs::Entity, f32)> {
@@ -184,7 +234,8 @@ pub(crate) fn best_city(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
             } else {
                 0.0
             };
-            (city_change(view, c, spell, view.me()) + guard, c)
+            let change = city_change(view, c, spell, view.me()) + trained_worth(view, c, spell);
+            (change + guard, c)
         })
         .filter(|&(worth, _)| worth > 0.0)
         .collect();
@@ -724,6 +775,31 @@ mod tests {
         );
         let after = global_worth(&PlayerView::new(&w, P0), spell);
         assert!(after > before, "{after} {before}");
+        Ok(())
+    }
+
+    /// A spell that trains the units a city builds (Altar of Battle) is worth more in the city
+    /// that makes more of them, and goes there.
+    #[test]
+    fn a_spell_that_trains_recruits_goes_to_the_city_that_makes_the_most_fighters() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let small = second_city(&mut w, P0, 6, 2);
+        let view = PlayerView::new(&w, P0);
+        let big = view
+            .city_at(at(INLAND_CITY.0, INLAND_CITY.1))
+            .ok_or("the first city")?;
+        let altar = SpellId::new(146 /* altar_of_battle */);
+        let (on_big, on_small) = (
+            trained_worth(&view, big, altar),
+            trained_worth(&view, small, altar),
+        );
+        assert!(on_big > on_small && on_small > 0.0, "{on_big} {on_small}");
+        assert_eq!(best_city(&view, altar).map(|b| b.0), Some(big));
+        // A spell that trains no one adds nothing to the fighters.
+        assert_eq!(
+            trained_worth(&view, big, SpellId::new(145 /* prosperity */)),
+            0.0
+        );
         Ok(())
     }
 }

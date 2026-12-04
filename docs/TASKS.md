@@ -29,8 +29,9 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
 | 873 | Medium | AI | Rework the city part of a wizard's power in statecraft: a city weighs what it is (size, production), not a flat `city_power` |
-| 877 | Medium | AI | The cast ladder becomes tiers: the spells that carry a value compete on one score, the ladder keeps only the spells that answer a need *Needs:* 876 |
+| 877 | Medium | AI | The cast ladder becomes tiers: the spells that carry a value compete on one score, the ladder keeps only the spells that answer a need *Needs:* 879 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
+| 879 | Medium | AI | Every overland spell and how the AI values it, in a table like the battle spells' (`docs/battle-spell-ai.md`); the spells no preview shows get a value of their own |
 
 ## Descriptions
 
@@ -93,8 +94,21 @@ adds to the army, a city or the wizard carries a value (876), those kinds compet
 lifetime mana; the ladder keeps only the spells that answer a need as it comes (a cure, a recall, Stasis, Spell
 Blast, a crossing, Plane Shift, a disenchant, exploring), as the battle AI's tiers do. The objective's boost
 (`Traits::cast_boost`) multiplies the value of the kinds it likes instead of moving their step. Check the change
-with an AI battle (`scripts/ai_battle.py`), not only the drift pins. *Needs:* 876.
+with an AI battle (`scripts/ai_battle.py`), not only the drift pins. *Needs:* 879 (a spell worth nothing on the
+score is never cast).
 
 **878. Research by value.** Step 4 of the plan of 875. Research picks by the turns a spell takes, times flat
 weights for a sort the wizard has or has not (`research_score`). Pick by the spell's value as of now (876) for
 each point of research, so that a spell the wizard can use well comes first. *Needs:* 877.
+
+**879. Every overland spell and its value.** Asked for by the user, 4 December 2026, after task 876: some spells
+need an evaluation of their own, and not all have been checked. As task 600 did for the battle spells
+(`docs/battle-spell-ai.md`), list every spell with an Overland context: its kind for the AI (`wizardry::kind`),
+how `spellhelper::rate` values it, and whether that value says what the spell does. Then give a value of its own
+to each spell that no preview shows, or that a preview shows only in part, in the same measure (spearmen over
+lifetime mana): Nature's Eye, Aura of Majesty, Wind Mastery, Just Cause (fame), Nature Awareness, Detect Magic,
+Awareness, Eternal Night, Zombie Mastery, Doom Mastery, Suppress Magic, Time Stop, Meteor Storm, the city
+strikes (Earthquake, Call the Void), Chaos Rift, Evil Presence, the gates, Spell Ward, and the defending spells,
+which are a share of the garrison and not of what the city is worth (see 873). Done already: Altar of Battle, as
+a buff on every fighter the main military city makes (4 December 2026). A test keeps the table true, as
+`every_battle_spell_has_a_value_or_waits_for_what_it_needs` does. *Needs:* nothing.

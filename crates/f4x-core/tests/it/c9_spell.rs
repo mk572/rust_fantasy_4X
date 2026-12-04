@@ -1418,3 +1418,33 @@ fn a_wizard_previews_only_its_own_cities() {
         }
     }
 }
+
+#[test]
+fn the_preview_of_a_city_spell_gives_the_experience_its_recruits_start_with_once_cast() {
+    use f4x_core::city::economy::Supposed;
+    let content = content();
+    for (name, base) in worlds() {
+        let snapshot = base.snapshot();
+        let owner = base.wizards()[0];
+        let city = base.economy().cities_of(owner)[0].0;
+        let now = base.economy().city_starting_xp(city);
+        let mut raised = 0;
+        for (spell, _) in lasting_city_and_global_spells()
+            .into_iter()
+            .filter(|&(_, on_city)| on_city)
+        {
+            let preview = base.city_starting_xp_supposing(city, Supposed::City(city, spell, owner));
+            let mut cast = restored(&snapshot, &base);
+            let there = cast.economy().cities_of(owner)[0].0;
+            cast.scenario_enchant_city(there, spell, owner);
+            let id = &content.rules.spells.get(spell).id;
+            assert_eq!(
+                preview,
+                cast.economy().city_starting_xp(there),
+                "{name}: {id}"
+            );
+            raised += usize::from(preview > now);
+        }
+        assert!(raised > 0, "{name}: no city spell trains recruits");
+    }
+}

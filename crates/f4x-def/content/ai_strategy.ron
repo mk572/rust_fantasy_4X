@@ -393,6 +393,9 @@
         defence_share: 0.25,
         // and this part of that while no enemy is near the city.
         calm_defence: 0.25,
+        // A spell that trains the units a city builds (Altar of Battle) is worth what it adds to the
+        // fighters the city makes over the horizon, with this share of its production going to them.
+        military_share: 0.5,
         // The global enchantments that strengthen units in every fight: the share of the worth of
         // the units they strengthen (placeholders until measured, task 705).
         army_spells: [
