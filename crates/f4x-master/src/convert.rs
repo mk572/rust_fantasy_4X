@@ -160,7 +160,7 @@ pub(crate) fn from_old(text: &str, game_version: &str) -> Result<SaveFile, LoadE
         events: old.events,
         threat: old.threat,
         // An old save has none: it is worked out at the load.
-        city_outputs: None,
+        tally: None,
         locations: old.locations,
         override_log: old.override_log,
         prefab_taken: old.prefab_taken,

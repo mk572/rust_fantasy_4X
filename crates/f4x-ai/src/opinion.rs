@@ -340,7 +340,7 @@ impl Memory {
                     .map_or(0, |p| p.treasury().gold.floor() - gold)
                     .max(1);
                 let choice = ((gold * k.gift_steps + reserve - 1) / reserve).clamp(1, k.gift_steps);
-                let base = if world.army_strength(me) > 0.0 {
+                let base = if world.tally().strength(me).army() > 0.0 {
                     choice * k.gift_per_step
                 } else {
                     k.gift_no_army
@@ -528,7 +528,7 @@ impl Memory {
         }
         self.looked = Some(round);
         let turn = round;
-        let mine = world.army_strength(me);
+        let mine = world.tally().strength(me).army();
         let treaties = world.levers().diplomacy_b;
         let k = &world.levers().opinion;
         let intruders = world.trespassers(me);
@@ -565,7 +565,7 @@ impl Memory {
             }
             // An army much stronger than its own: `roll(100) >= strength * army_threshold_pct / its own`,
             // then one in twenty, -10, here the average.
-            let theirs = world.army_strength(other);
+            let theirs = world.tally().strength(other).army();
             if mine > 0.0 && theirs > mine {
                 let threshold = (theirs * k.army_threshold_pct as f32 / mine) as i32;
                 if threshold <= 100 {

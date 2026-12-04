@@ -696,23 +696,23 @@ fn an_order_ends_when_the_unit_is_moved_by_hand_or_told_to_patrol() {
     }
 }
 
-/// The start of a round works out what every city makes (`city/output.rs`), once for all
-/// players: a city founded within the round is not in it until the next round starts, a save
-/// keeps the round's figures, and a player reads its own cities' outputs and the citizens of the
-/// cities it has explored only.
+/// The start of a round takes the tally (`world/tally.rs`), once for all players: what every city
+/// makes and each player's strength, its army, its cities and what they make together, the same
+/// whoever asks. A city founded within the round is not in it until the next round starts, a save
+/// keeps the round's tally, and a player reads the output of its own cities only.
 #[test]
-fn the_start_of_a_round_works_out_what_every_city_makes_and_it_holds_for_the_round() {
+fn the_start_of_a_round_takes_the_tally_and_it_holds_for_the_round() {
     use f4x_core::player::view::PlayerView;
     for (name, mut w) in worlds() {
         w.start_round(2);
-        let outputs = w.city_outputs().clone();
-        assert_eq!(outputs.round, 2, "{name}");
+        let tally = w.tally().clone();
+        assert_eq!(tally.round, 2, "{name}");
         let cities = w.economy().cities();
         assert!(!cities.is_empty(), "{name}: no city");
         for (city, info, at) in &cities {
             let e = w.economy().city_economy(*city).expect("a city's economy");
-            let o = outputs
-                .at(*at)
+            let o = tally
+                .city_at(*at)
                 .unwrap_or_else(|| panic!("{name}: {at:?} missing"));
             assert_eq!(
                 (o.owner, o.figures),
@@ -721,6 +721,26 @@ fn the_start_of_a_round_works_out_what_every_city_makes_and_it_holds_for_the_rou
             );
             assert!(o.made() > 0.0, "{name}: {at:?} makes nothing");
         }
+        for p in w.player_ids() {
+            let own: Vec<_> = cities.iter().filter(|(_, i, _)| i.owner == p).collect();
+            let strength = tally.strength(p);
+            assert_eq!(strength.cities as usize, own.len(), "{name}: {p:?}");
+            let made: f32 = own
+                .iter()
+                .filter_map(|(_, _, at)| tally.city_at(*at))
+                .map(|o| o.made())
+                .sum();
+            assert_eq!(strength.made(), made, "{name}: {p:?}");
+            let army = f4x_core::diplomacy::army_strength(&w, p);
+            assert!((strength.army() - army).abs() <= 0.05, "{name}: {p:?}");
+            for q in w.player_ids() {
+                assert_eq!(
+                    PlayerView::new(&w, q).strength(p),
+                    strength,
+                    "{name}: {q:?} of {p:?}"
+                );
+            }
+        }
         let p = cities[0].1.owner;
         {
             let view = PlayerView::new(&w, p);
@@ -728,38 +748,32 @@ fn the_start_of_a_round_works_out_what_every_city_makes_and_it_holds_for_the_rou
                 view.my_city_output(cities[0].0).is_some(),
                 "{name}: own city"
             );
-            assert!(view.made_per_citizen() > 0.0, "{name}");
-            for (city, _, at) in cities.iter().filter(|(_, i, _)| i.owner != p) {
+            for (city, _, _) in cities.iter().filter(|(_, i, _)| i.owner != p) {
                 assert_eq!(view.my_city_output(*city), None, "{name}: another's output");
-                let explored = view.explored(*at);
-                assert_eq!(
-                    view.round_citizens(*city).is_some(),
-                    explored,
-                    "{name}: {at:?}"
-                );
             }
         }
 
         let founded = another_city(&mut w, p, 4).expect("room for a city");
         let at = w.city_position(founded).expect("placed");
-        assert_eq!(
-            w.city_outputs(),
-            &outputs,
-            "{name}: changed within the round"
-        );
+        assert_eq!(w.tally(), &tally, "{name}: changed within the round");
         let again = Snapshot::from_text(&w.snapshot().to_text().expect("writes"))
             .expect("reads")
             .restore(content())
             .expect("restores");
         assert_eq!(
-            again.city_outputs(),
-            &outputs,
-            "{name}: the save lost the round's figures"
+            again.tally(),
+            &tally,
+            "{name}: the save lost the round's tally"
         );
         w.start_round(3);
         assert!(
-            w.city_outputs().at(at).is_some(),
+            w.tally().city_at(at).is_some(),
             "{name}: the next round has the new city"
+        );
+        assert_eq!(
+            w.tally().strength(p).cities,
+            tally.strength(p).cities + 1,
+            "{name}"
         );
     }
 }

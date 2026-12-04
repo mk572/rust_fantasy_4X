@@ -7,7 +7,6 @@ pub mod gate;
 pub(crate) mod growth;
 pub mod neutral;
 pub mod nightshade;
-pub mod output;
 pub mod production;
 
 use crate::feature::def::FeatureKind;

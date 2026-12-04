@@ -314,7 +314,7 @@ pub(crate) fn court(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, other: Pl
 pub(crate) mod tests {
     use super::*;
     use crate::testworld::levers;
-    use crate::testworld::{at, game, spawn, COAST_CITY, ENEMY_CITY, P0, P1};
+    use crate::testworld::{at, game, spawn, COAST_CITY, P0, P1};
     use f4x_core::diplomacy::DiplomacyEvent;
     use f4x_core::rules::Realm;
     use f4x_def::half_int::HalfInt;
@@ -334,8 +334,7 @@ pub(crate) mod tests {
     }
 
     /// P0 and P1 have met, no treaty, armies of these sizes, a city each on the west island (P1's
-    /// at `RIVAL`) and one more for each (P1's on the east island), all seen by both, so that the
-    /// cities weigh the same; turn `turn`.
+    /// at `RIVAL`) and one more for each (P1's on the east island); turn `turn`.
     pub(crate) fn pair(army0: usize, army1: usize, turn: u32) -> Game {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         found(&mut w, P0, 10, 10);
@@ -355,8 +354,6 @@ pub(crate) mod tests {
         w.make_contact(P0, P1);
         w.explore(P0, at(RIVAL.0, RIVAL.1), HalfInt::from_raw(3));
         w.explore(P1, at(COAST_CITY.0, COAST_CITY.1), HalfInt::from_raw(3));
-        w.explore(P0, at(ENEMY_CITY.0, ENEMY_CITY.1), HalfInt::from_raw(3));
-        w.explore(P1, at(10, 10), HalfInt::from_raw(3));
         w.set_round(turn);
         w
     }
@@ -440,6 +437,7 @@ pub(crate) mod tests {
         w.make_contact(P0, id);
         w.make_contact(P1, id);
         spawn(w, id, at(32, 8), 95 /* high_elf_spearmen */, army);
+        crate::testworld::tally(w);
         id
     }
 
@@ -538,15 +536,15 @@ pub(crate) mod tests {
         let memory = feeling(&w, 0);
         assert_eq!(leader_of(&w, P0), Some(P1), "the strong one leads");
         let (leading, with_leader) = (seen(&w, P1, &memory), seen(&w, other, &memory));
-        // The third catches up (its army makes up for the cities `P0` has not seen), so nobody
-        // leads; what stands between `P0` and `P1` is unchanged.
+        // The third catches up, so nobody leads; what stands between `P0` and `P1` is unchanged.
         spawn(
             &mut w,
             other,
             at(32, 8),
             95, /* high_elf_spearmen */
-            90,
+            60,
         );
+        crate::testworld::tally(&mut w);
         assert_eq!(leader_of(&w, P0), None, "nobody leads");
         let (level, without_leader) = (seen(&w, P1, &memory), seen(&w, other, &memory));
         assert_eq!(leading.enemy - level.enemy, k.leader_enemy);
@@ -684,7 +682,8 @@ pub(crate) mod tests {
     #[test]
     fn the_others_are_looked_at_only_now_and_then() {
         let k = &levers().diplomacy_b;
-        let mut w = pair(30, 1, 100);
+        // Far the stronger army: the cities, alike, narrow the gap.
+        let mut w = pair(60, 1, 100);
         let mut ai = Ai::new(P0);
         let looked = w.round();
         ai.memory.put().reviewed = looked;
@@ -728,7 +727,8 @@ pub(crate) mod tests {
     #[test]
     fn a_friend_is_asked_for_a_pact_and_not_before() {
         let k = &levers().diplomacy_b;
-        let mut w = pair(8, 8, 100);
+        // `P0` a little the stronger, so that it fears nobody.
+        let mut w = pair(16, 8, 100);
         let ai = Ai::new(P0);
         let short = friendship_worth(k.pact_min) - 100 / k.stance_friend_pct - 1;
         ai.memory.put().set_friendship(&w, P0, P1, short);
@@ -792,6 +792,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_wizard_on_b_declares_war_on_the_prey_it_can_reach() {
+        // Far the stronger army: the cities, alike, narrow the gap.
         let mut w = pair(60, 1, 100);
         let mut ai = Ai::new(P0);
         let scene = Scene::new(&w, P0);

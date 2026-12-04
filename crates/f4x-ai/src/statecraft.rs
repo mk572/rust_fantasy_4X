@@ -9,7 +9,7 @@
 use f4x_def::rules::ai_strategy::DiplomacyLevers;
 
 use crate::lever::Levered;
-use f4x_core::diplomacy::{army_strength, DiplomacyCommand, ProposalKind, Remark, Treaty};
+use f4x_core::diplomacy::{DiplomacyCommand, ProposalKind, Remark, Treaty};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::{RaceId, Realm, Stat};
@@ -19,9 +19,9 @@ use crate::memory::Diplomats;
 use crate::Ai;
 use f4x_master::Game;
 
-/// Army and cities of one player, as the observer sees them: the army in whole spearmen
-/// (`army_strength`), the cities by count and by worth, in whole spearmen
-/// (`city_value::seen_worth`).
+/// Army and cities of one player as the round's tally has them (the all-seeing aggregate, the
+/// same for every observer): the army in whole spearmen, the cities by count and by worth, in
+/// whole spearmen (`city_value::output_worth`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Power {
     pub army: i32,
@@ -37,13 +37,11 @@ impl Power {
 }
 
 /// What the observer sees of the players: its own cities and the cities of the others it has
-/// seen, and every army (the Astrologer shows the scores).
+/// seen (how near they are), and the diplomats it has met. Their strength is the round's tally,
+/// the same for every observer ([`Scene::power`]).
 pub(crate) struct Scene {
-    pub(crate) me: PlayerId,
     known: Vec<(PlayerId, f4x_core::map::Position)>,
     pub(crate) mine: Vec<f4x_core::map::Position>,
-    /// The worth of each city the observer knows, its own included, by owner.
-    worth: Vec<(PlayerId, f32)>,
     /// The living diplomats the observer has met.
     pub(crate) others: Vec<PlayerId>,
 }
@@ -58,21 +56,7 @@ impl Scene {
             .filter(|&p| world.have_met(me, p))
             .filter(|&p| world.player(p).is_some_and(|q| !q.is_defeated()))
             .collect();
-        let per_citizen = view.made_per_citizen();
-        let seen = |citizens: u32| crate::city_value::seen_worth(&view, citizens, per_citizen);
-        let worth = view
-            .my_cities()
-            .into_iter()
-            .map(|(c, _)| (me, seen(view.round_citizens(c).unwrap_or(0))))
-            .chain(
-                view.known_cities()
-                    .into_iter()
-                    .map(|(c, owner, _)| (owner, seen(view.round_citizens(c).unwrap_or(0)))),
-            )
-            .collect();
         Self {
-            me,
-            worth,
             known: view
                 .known_cities()
                 .into_iter()
@@ -84,21 +68,12 @@ impl Scene {
     }
 
     pub(crate) fn power(&self, world: &World, who: PlayerId) -> Power {
-        let cities = if who == self.me {
-            self.mine.len()
-        } else {
-            self.known.iter().filter(|(o, _)| *o == who).count()
-        };
-        let city_worth: f32 = self
-            .worth
-            .iter()
-            .filter(|(o, _)| *o == who)
-            .map(|&(_, w)| w)
-            .sum();
+        let s = world.tally().strength(who);
         Power {
-            army: army_strength(world, who).round() as i32,
-            cities: cities as i32,
-            city_worth: city_worth.round() as i32,
+            army: s.army().round() as i32,
+            cities: s.cities as i32,
+            city_worth: crate::city_value::output_worth(&world.content().rules, s.made()).round()
+                as i32,
         }
     }
 

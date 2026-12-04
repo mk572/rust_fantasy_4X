@@ -154,35 +154,35 @@ fn neutral_races_take_part_too() -> TestResult {
     Ok(())
 }
 
-/// A wizard's power counts its cities by what they are worth, not by their number: one city of
-/// the east wizard weighs more when it is larger, and nothing while the west wizard has not seen
-/// it (task 873). The worth is that of the round's start: a city founded since counts from the
-/// next round.
+/// A wizard's power counts its cities by what they make, not by their number, and is the same
+/// whatever the observer has explored: one city of the east wizard weighs more when it is larger,
+/// seen or not (task 873). The power is that of the round's start: a city founded since counts
+/// from the next round.
 #[test]
-fn a_larger_city_weighs_more_in_a_wizards_power_and_an_unseen_one_nothing() {
+fn a_larger_city_weighs_more_in_a_wizards_power_seen_or_not() {
     let power_with = |figures: u32, seen: bool| {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let race = w.content().rules.races.id_numbered(8 /* high_men */);
         let at_rival = at(WEST_RIVAL.0, WEST_RIVAL.1);
+        let before = Scene::new(&w, P0).power(&w, P1);
         w.scenario_found_city(P1, at_rival, "Rival", race, figures);
         w.make_contact(P0, P1);
         if seen {
             w.explore(P0, at_rival, HalfInt::from_raw(3));
         }
-        let founded = Scene::new(&w, P0).power(&w, P1);
+        assert_eq!(
+            Scene::new(&w, P0).power(&w, P1),
+            before,
+            "founded within the round"
+        );
         let next = w.round() + 1;
         w.set_round(next);
-        (founded, Scene::new(&w, P0).power(&w, P1))
+        Scene::new(&w, P0).power(&w, P1)
     };
-    let (founded, small) = power_with(2, true);
-    let (_, large) = power_with(8, true);
-    assert_eq!(
-        founded.city_worth, 0,
-        "founded within the round: {founded:?}"
-    );
-    assert_eq!(small.cities, large.cities, "one city each");
+    let (small, large) = (power_with(2, true), power_with(8, true));
+    assert_eq!(small.cities, large.cities, "as many cities");
     assert!(small.city_worth > 0, "{small:?}");
     assert!(large.city_worth > small.city_worth, "{small:?} {large:?}");
     assert!(large.score() > small.score(), "{small:?} {large:?}");
-    assert_eq!(power_with(8, false).1.city_worth, 0, "unseen");
+    assert_eq!(power_with(8, false), large, "unseen");
 }

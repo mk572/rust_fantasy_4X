@@ -789,10 +789,11 @@ resources a spearman, at the shared lever `output_weight` (0.2, the user's choic
 more than one ready later, and a city should rate high). `Power::score` is the army plus the cities as the observer
 sees them (citizens times what a citizen makes in its own cities, its own cities measured the same way); the city
 count stays for the dominance check, `city_power` is gone. The city and global spell values of 876 use the same
-measure and the same weight. The figures a city's worth is made of are worked out by the core once a
-round for every city and player (`f4x-core/src/city/output.rs`, at `start_round`, kept in the save; the user's
-wish), and every player reads them through `PlayerView` (its own cities' outputs, the citizens of the cities it
-has explored).
+measure and the same weight. The figures are the round's tally, worked out by the core once a round for every city and player
+(`f4x-core/src/world/tally.rs`, at `start_round`, kept in the save; the user's wish), and the diplomacy weighs
+every player by its whole strength there, army and what all its cities make, whatever the observer has explored
+(the user: a strength judged by what one has seen leads to wars on an empire of which only an outpost was seen;
+`design.md` section 8).
 
 **874. One upkeep horizon (done).** Found on 4 December 2026 while planning 875 to 878. What a unit costs over its life
 (`city/autobuild.rs` `lifetime_cost`, used by the builders of core and the AI) counts 100 turns of upkeep, a

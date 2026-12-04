@@ -127,6 +127,7 @@ mod tests {
         }
         w.start_treaty(P0, P1, Treaty::Alliance);
         w.declare_war(caller, P2);
+        crate::testworld::tally(&mut w);
         w
     }
 

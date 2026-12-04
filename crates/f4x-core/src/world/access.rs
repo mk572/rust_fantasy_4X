@@ -405,10 +405,10 @@ impl World {
         self.events.start(event, None, None);
     }
 
-    /// Work out what every city makes, as the start of the round `round` does
-    /// (`city/output.rs`), for a scenario that set up its cities by hand.
-    pub fn scenario_reckon_city_outputs(&mut self, round: u32) {
-        self.reckon_city_outputs(round);
+    /// Work out the round's tally, as the start of the round `round` does (`world/tally.rs`),
+    /// for a scenario that set up its cities and armies by hand.
+    pub fn scenario_reckon_tally(&mut self, round: u32) {
+        self.reckon_tally(round);
     }
 
     /// Found a city (or an outpost, with no figures) with no checks and no cost, as a scenario

@@ -168,11 +168,11 @@ impl std::ops::Deref for Game {
 #[cfg(feature = "testutil")]
 impl Game {
     /// Skip to `round` without playing the rounds between: the clock moves, the wars are as
-    /// much older or younger, and what the cities make is worked out as a round's start does.
+    /// much older or younger, and the round's tally is worked out as a round's start does.
     pub fn set_round(&mut self, round: u32) {
         let skipped = i64::from(round) - i64::from(self.state.round);
         self.world.scenario_age_wars(skipped);
-        self.world.scenario_reckon_city_outputs(round);
+        self.world.scenario_reckon_tally(round);
         self.state.round = round;
     }
 }

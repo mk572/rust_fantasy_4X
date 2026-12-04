@@ -387,3 +387,10 @@ pub fn fill_west(w: &mut Game) {
         }
     }
 }
+
+/// Take the round's tally again (`f4x_core::world::tally`), as the start of a round would, after
+/// a test has set up armies or cities: the strength the diplomacy weighs is the round's.
+pub fn tally(w: &mut Game) {
+    let round = w.round();
+    w.set_round(round);
+}

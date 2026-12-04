@@ -17,9 +17,7 @@
 //! Tests: below.
 
 use crate::lever::Levered;
-use f4x_core::diplomacy::{
-    army_strength, Deal, DiplomacyCommand, Proposal, ProposalKind, Remark, Treaty,
-};
+use f4x_core::diplomacy::{Deal, DiplomacyCommand, Proposal, ProposalKind, Remark, Treaty};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Command, Event, World};
@@ -151,7 +149,9 @@ fn yields_to_threat(
                 .iter()
                 .any(|e| matches!(e, Event::Rejected(_)));
     }
-    if army_strength(game, judge) * k.far_stronger_pct as f32 > army_strength(game, asker) * 100.0 {
+    if game.tally().strength(judge).army() * k.far_stronger_pct as f32
+        > game.tally().strength(asker).army() * 100.0
+    {
         game.apply(
             judge,
             Command::Diplomacy(DiplomacyCommand::DeclareWar {
@@ -330,7 +330,7 @@ fn demand(
         || treaty == Treaty::Alliance
         || friendship >= k.warn_below
         || gold < k.demand_least_gold
-        || army_strength(game, me) <= army_strength(game, other)
+        || game.tally().strength(me).army() <= game.tally().strength(other).army()
     {
         return false;
     }
@@ -437,7 +437,8 @@ mod tests {
     #[test]
     fn a_friendly_wizard_accepts_a_pact_and_a_hostile_one_does_not() {
         let ai = Ai::new(P0);
-        let mut w = pair(8, 8, 100);
+        // `P0` a little the stronger, so that it fears nobody.
+        let mut w = pair(16, 8, 100);
         assert_eq!(
             verdict(&mut w, &ai, ProposalKind::Pact),
             Verdict::Refused,

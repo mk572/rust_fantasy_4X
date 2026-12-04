@@ -660,29 +660,20 @@ impl<'a> PlayerView<'a> {
         self.world.economy().city_economy(city)
     }
 
-    /// What one of the player's cities made as the round began (`city/output.rs`); `None` for
+    /// What one of the player's cities made as the round began (`world/tally.rs`); `None` for
     /// another's or a city founded since.
-    pub fn my_city_output(&self, city: hecs::Entity) -> Option<crate::city::output::CityOutput> {
+    pub fn my_city_output(&self, city: hecs::Entity) -> Option<crate::world::tally::CityOutput> {
         if !self.is_my_city(city) {
             return None;
         }
         let at = self.world.city_position(city)?;
-        self.world.city_outputs().at(at).copied()
+        self.world.tally().city_at(at).copied()
     }
 
-    /// What a citizen of the player made in a turn as the round began, over all its cities.
-    pub fn made_per_citizen(&self) -> f32 {
-        self.world.city_outputs().made_per_citizen(self.me)
-    }
-
-    /// The citizens of a city as the round began: one of the player's or one it has explored;
-    /// `None` for a city founded since.
-    pub fn round_citizens(&self, city: hecs::Entity) -> Option<u32> {
-        let at = self.world.city_position(city)?;
-        if !self.is_my_city(city) && !self.explored(at) {
-            return None;
-        }
-        self.world.city_outputs().at(at).map(|o| o.figures)
+    /// How strong a player was as the round began: the all-seeing aggregate the diplomacy weighs
+    /// a wizard by, the same whatever this player has explored (`world/tally.rs`).
+    pub fn strength(&self, player: PlayerId) -> crate::world::tally::Strength {
+        self.world.tally().strength(player)
     }
 
     /// The figures of one of the player's cities as they would be with `spell` cast by the player
