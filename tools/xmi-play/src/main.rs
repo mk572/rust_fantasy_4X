@@ -1,10 +1,11 @@
 //! `xmi-play`: play one of the original's XMI songs on an emulated Roland MT-32.
 //!
 //! The song is read (`xmi`), the timbres its `TIMB` chunk names are looked up in the DOS sound
-//! system's library (`fat.mt`, a Miles "GTL" file) and uploaded to the emulated unit by SysEx, as the
-//! DOS driver did, then the song is rendered to a WAV file and handed to `afplay` (macOS).
+//! system's library (`fat.mt`, a Miles "GTL" file) and its messages go through a model of the game's
+//! MT-32 driver (`driver`), after the game's startup setup (`startup`), then the song is rendered to a WAV file
+//! and handed to `afplay` (macOS).
 //!
-//! Each song prints what it uploaded, and every warning (something dropped or replaced by the unit's
+//! Each song prints what it installed, and every warning (something dropped or replaced by the unit's
 //! own sound) goes to the standard error; `--strict` makes a warning an error.
 //!
 //! Tests: in the library (`wav_bytes`, the OGG writer); this renders with the MT-32 ROMs (not in the
@@ -38,11 +39,13 @@ options:
                       not show the menu (`f4x-music` does this several songs at once)
   -s, --sequence N    which song of the file (default 0)
       --strict        stop at the first warning (a timbre not found, a controller ignored...)
+      --no-driver-init  do not apply the game's startup setup before each song: no drum
+                      timbres, factory reverb and volume; only to compare
       --tempo-events  apply the songs' tempo events, as this player once did (the Miles driver
                       plays at a fixed 120 ticks a second); only to compare
   -v, --verbose       list the timbres and the events
 
-Every song prints what it uploaded and its warnings: whatever was dropped or replaced by the
+Every song prints what it installed and its warnings: whatever was dropped or replaced by the
 unit's own sound.
   -h, --help          print this help";
 
@@ -77,6 +80,7 @@ fn run(args: &[String]) -> Result<(), Error> {
     let mut play = true;
     let mut options = Options::default();
     let mut strict = false;
+    let mut startup = true;
     let mut render_all = None;
     let mut song = None;
     let mut it = args.iter();
@@ -99,13 +103,24 @@ fn run(args: &[String]) -> Result<(), Error> {
             "-n" | "--no-play" => play = false,
             "-v" | "--verbose" => options.verbose = true,
             "--strict" => strict = true,
+            "--no-driver-init" => startup = false,
             "--tempo-events" => options.timing = Timing::TempoEvents,
             s if s.starts_with('-') => return Err(Error::Usage(format!("unknown option {s}"))),
             s => song = Some(PathBuf::from(s)),
         }
     }
     let song = song.ok_or_else(|| Error::Usage("no song or folder given".into()))?;
-    let unit = Unit::read(&roms, &timbres).map_err(Error::Failed)?;
+    let unit = Unit::read(&roms, &timbres, startup).map_err(Error::Failed)?;
+    println!("{}", unit.startup_summary());
+    for w in &unit.startup_warnings {
+        eprintln!("the startup setup: warning: {w}");
+    }
+    if strict && !unit.startup_warnings.is_empty() {
+        return Err(Error::Failed(format!(
+            "the startup setup: {} warnings (--strict)",
+            unit.startup_warnings.len()
+        )));
+    }
     let wav = out.unwrap_or_else(|| std::env::temp_dir().join("xmi-play.wav"));
     let how = How { options, strict };
     if let Some(dir) = render_all {

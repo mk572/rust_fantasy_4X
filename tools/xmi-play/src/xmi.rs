@@ -11,8 +11,8 @@
 //! tempo events are ignored ([`Timing::Fixed`]); [`Timing::TempoEvents`] applies them, only to compare.
 //!
 //! **Problems.** What breaks the file's structure is an error that says where. What is legal but
-//! dropped or replaced by a default (an unknown chunk or controller, a timbre the library lacks) is a
-//! warning in [`Song::warnings`] or [`Setup::warnings`], which the programs always print.
+//! dropped (an unknown chunk or controller) is a warning in [`Song::warnings`], which the programs
+//! always print. What the original's driver does with the messages is `driver`.
 //!
 //! Tests: below, on small songs built byte by byte.
 
@@ -37,8 +37,6 @@ pub struct Song {
     /// The `TIMB` pairs: (patch, bank).
     pub timbres: Vec<(u8, u8)>,
     pub events: Vec<Event>,
-    /// Every program change: (channel, patch, the bank the channel had selected with controller 114).
-    pub programs: BTreeSet<(u8, u8, u8)>,
     /// How many tempo events the song has (ignored with [`Timing::Fixed`]).
     pub tempo_events: usize,
     /// What the reader dropped or could not use.
@@ -48,9 +46,9 @@ pub struct Song {
 const TICKS_PER_QUARTER: f64 = 60.0;
 const TICKS_PER_SECOND: f64 = 120.0;
 /// The XMI controller that selects a channel's timbre bank for its next program change.
-const BANK_SELECT: u8 = 114;
-/// The MIDI channel of the rhythm part (channel 10), counted from 0.
-const RHYTHM_CHANNEL: u8 = 9;
+pub const BANK_SELECT: u8 = 114;
+/// The XMI controller that protects the channel's timbre from being replaced in the cache.
+pub const TIMBRE_PROTECT: u8 = 113;
 /// The timbre bank AIL uses for rhythm keys: the `TIMB` pair's patch is the key.
 pub const RHYTHM_BANK: u8 = 127;
 
@@ -187,7 +185,6 @@ pub fn parse(file: &[u8], sequence: usize, timing: Timing) -> Result<Song, Strin
     Ok(Song {
         timbres,
         events: read.events,
-        programs: read.programs,
         tempo_events: read.tempo_events,
         warnings,
     })
@@ -231,7 +228,6 @@ fn variable(b: &[u8], at: &mut usize) -> Result<u32, String> {
 /// What [`events`] read besides the events.
 struct Read {
     events: Vec<Event>,
-    programs: BTreeSet<(u8, u8, u8)>,
     tempo_events: usize,
 }
 
@@ -262,8 +258,6 @@ fn events(b: &[u8], timing: Timing, warnings: &mut Vec<String>) -> Result<Read, 
     // (tick, order, bytes): note-offs are made from the durations, then everything is sorted by tick.
     let mut raw: Vec<(u64, usize, Vec<u8>)> = Vec::new();
     let mut tempos: Vec<(u64, f64)> = vec![(0, 500_000.0)];
-    let mut programs = BTreeSet::new();
-    let mut bank = [0u8; 16];
     // Ignored XMI controllers and unknown meta events, counted, for one warning each.
     let mut ignored_controllers: BTreeMap<(u8, u8), usize> = BTreeMap::new();
     let mut unknown_meta: BTreeMap<u8, usize> = BTreeMap::new();
@@ -340,13 +334,14 @@ fn events(b: &[u8], timing: Timing, warnings: &mut Vec<String>) -> Result<Read, 
                     let length = u64::from(variable(b, &mut at)?);
                     raw.push((tick + length, order, vec![0x80 | channel, data[0], 0]));
                 }
-                if status & 0xf0 == 0xc0 {
-                    programs.insert((channel, data[0], bank[usize::from(channel)]));
-                }
-                // The XMI controllers (110 to 120) are the driver's, not the unit's: never sent.
-                if status & 0xf0 == 0xb0 && (110..=120).contains(&data[0]) {
+                // The XMI controllers (110 to 120) are the sequencer's and the driver's, never the
+                // unit's: bank select and timbre protect go on to the driver (`driver`), the loops
+                // are the sequencer's, the rest is not done here.
+                if status & 0xf0 == 0xb0
+                    && (110..=120).contains(&data[0])
+                    && !matches!(data[0], BANK_SELECT | TIMBRE_PROTECT)
+                {
                     match data[0] {
-                        BANK_SELECT => bank[usize::from(channel)] = data[1],
                         // A for loop of 0 rounds is endless: the song is rendered once and the game
                         // loops the recording. Any other count would repeat a part in the original.
                         116 if data[1] == 0 => {}
@@ -411,20 +406,41 @@ fn events(b: &[u8], timing: Timing, warnings: &mut Vec<String>) -> Result<Read, 
                 bytes,
             })
             .collect(),
-        programs,
         tempo_events,
     })
 }
 
 /// The flat address of an address printed the MT-32 manual's way (`08 00 00`): each printed byte
 /// holds 7 bits. Addresses are added to and sent flat, so a printed one must go through here.
-const fn flat(printed: usize) -> usize {
+pub const fn flat(printed: usize) -> usize {
     ((printed & 0x7f_0000) >> 2) | ((printed & 0x7f00) >> 1) | (printed & 0x7f)
+}
+
+/// The three printed address bytes of a flat address.
+pub fn printed(flat: usize) -> [u8; 3] {
+    [
+        ((flat >> 14) & 0x7f) as u8,
+        ((flat >> 7) & 0x7f) as u8,
+        (flat & 0x7f) as u8,
+    ]
+}
+
+/// The flat address and the data of a DT1 message to the unit ([`dt1`]); `None` for any other SysEx.
+pub fn dt1_parts(message: &[u8]) -> Option<(usize, &[u8])> {
+    if message.len() < 11
+        || message[..5] != [0xf0, 0x41, 0x10, 0x16, 0x12]
+        || message.last() != Some(&0xf7)
+    {
+        return None;
+    }
+    let a = &message[5..8];
+    let flat = (usize::from(a[0]) << 14) | (usize::from(a[1]) << 7) | usize::from(a[2]);
+    Some((flat, &message[8..message.len() - 2]))
 }
 
 /// A Roland SysEx data-set message (DT1) for the MT-32 (device 0x10, model 0x16) at the **flat**
 /// `address` ([`flat`]).
-fn dt1(address: usize, data: &[u8]) -> Vec<u8> {
+pub fn dt1(address: usize, data: &[u8]) -> Vec<u8> {
     let addr = [
         ((address >> 14) & 0x7f) as u8,
         ((address >> 7) & 0x7f) as u8,
@@ -562,123 +578,13 @@ pub fn timbre_name(timbre: &[u8]) -> String {
         .to_string()
 }
 
-/// One timbre put into the unit.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Uploaded {
-    pub patch: u8,
-    pub bank: u8,
-    pub slot: usize,
-    pub name: String,
-    pub timbre: Vec<u8>,
-}
-
-/// The messages that set the unit up for a song, and what they do.
-#[derive(Debug, Default)]
-pub struct Setup {
-    pub messages: Vec<Vec<u8>>,
-    pub uploaded: Vec<Uploaded>,
-    /// Rhythm keys (bank 127) the library has no timbre for: the unit's own rhythm sounds play, as
-    /// with the original driver.
-    pub rhythm_own: Vec<u8>,
-    pub warnings: Vec<String>,
-}
-
-/// The 8 bytes of patch memory that point a patch at timbre memory `slot`: group 2 = memory, slot,
-/// key shift 24, fine tune 50, bender range 12, assign mode 0, reverb 1, dummy.
-pub fn patch_entry(slot: usize) -> [u8; 8] {
-    [2, slot as u8, 24, 50, 12, 0, 1, 0]
-}
-
-/// What the DOS driver did before a song: put each timbre of the `TIMB` chunk into the unit's timbre
-/// memory (64 slots of 256 address units, printed 08 00 00) and point the patch of that number at it
-/// (patch memory printed 05 00 00, 8 bytes per patch, [`patch_entry`]).
-pub fn timbre_setup(timbres: &[(u8, u8)], library: &Library) -> Setup {
-    let mut setup = Setup::default();
-    let mut bank_of_patch: BTreeMap<u8, u8> = BTreeMap::new();
-    for &(patch, bank) in timbres {
-        let found = library.get(patch, bank);
-        if bank == RHYTHM_BANK {
-            if found.is_some() {
-                setup.warnings.push(format!(
-                    "rhythm key {patch} has a timbre of its own in the library, which is not uploaded (rhythm timbres are not supported)"
-                ));
-            } else {
-                setup.rhythm_own.push(patch);
-            }
-            continue;
-        }
-        let Some(timbre) = found else {
-            if library.is_empty_record(patch, bank) {
-                setup.warnings.push(format!(
-                    "timbre patch {patch} bank {bank} is an empty record of the library: the unit's own patch {patch} sounds instead"
-                ));
-                continue;
-            }
-            setup.warnings.push(format!(
-                "timbre patch {patch} bank {bank} is not in the library: the unit's own patch {patch} sounds instead"
-            ));
-            continue;
-        };
-        let slot = setup.uploaded.len();
-        if slot >= SLOTS {
-            setup.warnings.push(format!(
-                "timbre patch {patch} bank {bank} ({}): timbre memory is full ({SLOTS} slots), the unit's own patch {patch} sounds instead",
-                timbre_name(timbre)
-            ));
-            continue;
-        }
-        if let Some(earlier) = bank_of_patch.insert(patch, bank) {
-            setup.warnings.push(format!(
-                "patch {patch} is wanted from bank {earlier} and bank {bank}: patch memory holds one, bank {bank} wins"
-            ));
-        }
-        setup.messages.push(dt1(timbre_address(slot), timbre));
-        setup
-            .messages
-            .push(dt1(patch_address(patch), &patch_entry(slot)));
-        setup.uploaded.push(Uploaded {
-            patch,
-            bank,
-            slot,
-            name: timbre_name(timbre),
-            timbre: timbre.to_vec(),
-        });
-    }
-    setup
-}
-
-/// The song's program changes that do not get the timbre they ask for: a custom bank whose timbre was
-/// not uploaded (the unit's own patch plays), or bank 0 on a patch an upload repointed.
-pub fn program_warnings(song: &Song, setup: &Setup) -> Vec<String> {
-    let uploaded: BTreeMap<u8, u8> = setup.uploaded.iter().map(|u| (u.patch, u.bank)).collect();
-    let mut out = Vec::new();
-    for &(channel, patch, bank) in &song.programs {
-        if channel == RHYTHM_CHANNEL {
-            continue;
-        }
-        match (bank, uploaded.get(&patch)) {
-            (0, None) => {}
-            (0, Some(&b)) => out.push(format!(
-                "channel {} plays the unit's own patch {patch}, but patch {patch} now holds the timbre of bank {b}",
-                channel + 1
-            )),
-            (bank, Some(&b)) if b == bank => {}
-            (bank, _) => out.push(format!(
-                "channel {} plays patch {patch} of bank {bank}, which was not uploaded: the unit's own patch {patch} sounds instead",
-                channel + 1
-            )),
-        }
-    }
-    out
-}
-
 /// Timbre memory slot n, flat: printed 08 (2n) 00, 256 flat units a slot.
-fn timbre_address(slot: usize) -> usize {
+pub fn timbre_address(slot: usize) -> usize {
     flat(0x08_0000) + slot * 256
 }
 
 /// Patch memory entry n, flat: printed 05 00 00 plus 8n.
-fn patch_address(patch: u8) -> usize {
+pub fn patch_address(patch: u8) -> usize {
     flat(0x05_0000) + usize::from(patch) * 8
 }
 
@@ -770,14 +676,10 @@ mod tests {
     }
 
     #[test]
-    fn a_program_change_records_the_bank_its_channel_selected() -> Result<(), String> {
-        // Channel 2: program 3 in bank 0, then bank 55 selected and program 3 again.
-        let song = fixed(&file(&[], &[0xc1, 3, 0xb1, 114, 55, 0xc1, 3]))?;
-        assert_eq!(song.programs, BTreeSet::from([(1, 3, 0), (1, 3, 55)]));
-        assert!(
-            song.events.iter().all(|e| e.bytes[0] & 0xf0 != 0xb0),
-            "the bank select is the driver's, not sent"
-        );
+    fn bank_select_and_timbre_protect_go_on_to_the_driver() -> Result<(), String> {
+        let song = fixed(&file(&[], &[0xb1, 114, 55, 0xc1, 3, 0xb1, 113, 127]))?;
+        let bytes: Vec<&[u8]> = song.events.iter().map(|e| e.bytes.as_slice()).collect();
+        assert_eq!(bytes, [&[0xb1, 114, 55][..], &[0xc1, 3], &[0xb1, 113, 127]]);
         Ok(())
     }
 
@@ -836,6 +738,14 @@ mod tests {
         assert_eq!(at, 2);
         assert!(variable(&[0x81], &mut 0).is_err());
         Ok(())
+    }
+
+    #[test]
+    fn a_dt1_message_is_read_back_into_its_address_and_data() {
+        let m = dt1(flat(0x03_0110) + 5, &[7, 8]);
+        assert_eq!(dt1_parts(&m), Some((flat(0x03_0115), &[7u8, 8][..])));
+        assert_eq!(printed(flat(0x03_0115)), [3, 1, 0x15]);
+        assert_eq!(dt1_parts(&[0xf0, 0x7e, 0xf7]), None);
     }
 
     #[test]
@@ -947,42 +857,5 @@ mod tests {
         );
         let twice = gtl_library(&[(1, 2, timbre("A", 1)), (1, 2, timbre("B", 2))]);
         assert!(Library::read(&twice).is_err(), "an entry twice");
-    }
-
-    #[test]
-    fn the_setup_uploads_the_timbre_and_points_its_patch_at_the_slot() -> Result<(), String> {
-        let data = timbre("Horn", 0x2a);
-        let library = Library::read(&gtl_library(&[(37, 60, data)]))?;
-        let setup = timbre_setup(&[(37, 60)], &library);
-        assert_eq!(setup.messages.len(), 2);
-        assert_eq!(setup.messages[0], dt1(timbre_address(0), &data));
-        assert_eq!(setup.messages[1], dt1(patch_address(37), &patch_entry(0)));
-        assert_eq!(setup.uploaded[0].name, "Horn");
-        assert!(setup.warnings.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn a_missing_timbre_warns_and_a_rhythm_key_keeps_the_units_own_sound() -> Result<(), String> {
-        let library = Library::read(&gtl_library(&[(5, 55, timbre("Horn", 9))]))?;
-        let setup = timbre_setup(&[(5, 55), (6, 55), (38, RHYTHM_BANK)], &library);
-        assert_eq!(setup.uploaded.len(), 1);
-        assert_eq!(setup.rhythm_own, [38]);
-        assert_eq!(setup.warnings.len(), 1, "patch 6: {:?}", setup.warnings);
-        Ok(())
-    }
-
-    #[test]
-    fn a_program_change_without_its_timbre_warns() -> Result<(), String> {
-        let library = Library::read(&gtl_library(&[(5, 55, timbre("Horn", 9))]))?;
-        let setup = timbre_setup(&[(5, 55)], &library);
-        // Bank 55 patch 5 (uploaded), bank 55 patch 6 (not), bank 0 patch 5 (repointed), and the
-        // rhythm channel, which is never checked.
-        let song = fixed(&file(
-            &[(5, 55)],
-            &[0xb0, 114, 55, 0xc0, 5, 0xc0, 6, 0xc1, 5, 0xc9, 6],
-        ))?;
-        assert_eq!(program_warnings(&song, &setup).len(), 2);
-        Ok(())
     }
 }

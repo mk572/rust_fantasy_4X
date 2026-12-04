@@ -23,7 +23,20 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 
 | # | Priority | Area | Summary |
 |---|---|---|---|
+| 865 | Low | Tools | Music: does song 111 (lose by magic) repeat its looped part, and does the game loop the song? |
 
 
 ## Descriptions
+
+**865. Song 111's loop.** Asked for by the user, 4 December 2026. `111_lose_by_magic.xmi` has a for loop
+(XMI controller 116) of 127 rounds; `tools/xmi-play` renders its part once and warns (`xmi.rs`, the only
+warning left of the 116 songs). Find out what the original plays:
+- the MT-32 driver (`SNDDRV.LBX` entry 16, disassembled with capstone, `docs/KNOWLEDGE.md` "The MT-32
+  music"): the for loop is at `0x19b9`, the next/break (117) at `0x19de`, which ignores a value below 64
+  and counts the rounds down; read whether 127 means 127 rounds, 126, or endless as 0 does;
+- how the game plays this song (ReMoM `MoX/src/SOUND.c` and the screen that plays it): once, or again
+  and again as the other songs.
+
+Then render it so (`render`, the loop events repeated, or a song the game loops as it does now) and drop
+the warning.
 

@@ -2,65 +2,125 @@
 
 use std::path::{Path, PathBuf};
 
+use std::collections::BTreeMap;
+
 use mt32_rs::analog::AnalogMode;
 use mt32_rs::engine::Engine;
+use mt32_rs::memory::Memory;
 use mt32_rs::midi::{Parser, Sink};
 
-use crate::xmi::{self, Library, Timing};
+use crate::driver::Driver;
+use crate::xmi::{self, Event, Library, Timing};
 
 /// The two ROM files the renderer reads (the new revision).
 pub const CONTROL_ROM: &str = "mt32_ctrl_2_07.rom";
 pub const PCM_ROM: &str = "mt32_pcm.rom";
-
-/// The ROMs and the timbre library, read once; the library is checked whole when read.
+/// The ROMs and the timbre library, read once; the library is checked whole when read, and the
+/// game's startup setup (`startup`) applied once to check it.
 pub struct Unit {
     pub control: Vec<u8>,
     pub pcm: Vec<u8>,
     pub library: Library,
+    /// Whether the game's startup setup is applied before every song; without it the songs play on
+    /// the unit as it comes out of reset.
+    pub startup: bool,
+    /// The timbres the startup setup puts into the unit: (slot, patch, bank, name).
+    pub startup_timbres: Vec<(usize, u8, u8, String)>,
+    /// What the startup setup could not do as asked. The same before every song, so kept here once.
+    pub startup_warnings: Vec<String>,
 }
 
 impl Unit {
-    /// Read the ROMs from `roms` and the timbre library from `timbres`.
-    pub fn read(roms: &Path, timbres: &Path) -> Result<Unit, String> {
+    /// Read the ROMs from `roms` and the timbre library from `timbres`; `startup` applies the game's
+    /// startup setup before every song.
+    pub fn read(roms: &Path, timbres: &Path, startup: bool) -> Result<Unit, String> {
         let read =
             |p: PathBuf| std::fs::read(&p).map_err(|e| format!("cannot read {}: {e}", p.display()));
         let library = Library::read(&read(timbres.to_path_buf())?)
             .map_err(|e| format!("{}: {e}", timbres.display()))?;
-        Ok(Unit {
+        let mut unit = Unit {
             control: read(roms.join(CONTROL_ROM))?,
             pcm: read(roms.join(PCM_ROM))?,
             library,
-        })
+            startup,
+            startup_timbres: Vec::new(),
+            startup_warnings: Vec::new(),
+        };
+        if unit.startup {
+            let mut engine = unit.engine()?;
+            let mut play = Play::default();
+            play.start(&unit, &mut engine, false);
+            let mut warnings = std::mem::take(&mut play.driver.warnings);
+            warnings.extend(play.check(engine.memory())?);
+            unit.startup_timbres = play
+                .driver
+                .slots
+                .iter()
+                .enumerate()
+                .map(|(i, s)| (i, s.patch, s.bank, s.name.clone()))
+                .collect();
+            unit.startup_warnings = warnings;
+        }
+        Ok(unit)
+    }
+
+    /// One line for the console: what the startup song sets up.
+    pub fn startup_summary(&self) -> String {
+        if !self.startup {
+            return "no startup setup: the songs play on the unit as it comes out of reset".into();
+        }
+        let names: Vec<&str> = self.startup_timbres.iter().map(|t| t.3.as_str()).collect();
+        format!(
+            "the startup setup: {} timbres in slots 0 to {} ({}), {} warnings",
+            names.len(),
+            names.len().saturating_sub(1),
+            names.join(", "),
+            self.startup_warnings.len()
+        )
+    }
+
+    fn engine(&self) -> Result<Engine, String> {
+        Engine::open_with_analog(&self.control, &self.pcm, AnalogMode::Accurate)
+            .map_err(|e| format!("the ROMs are not usable: {e}"))
     }
 }
 
 /// What the rendering of one song used and what it had to leave out.
 #[derive(Debug, Default)]
 pub struct Report {
-    /// The timbres put into the unit: (patch, bank, slot, name).
-    pub uploaded: Vec<(u8, u8, usize, String)>,
-    /// Rhythm keys that keep the unit's own sound (the library has no timbre for them).
-    pub rhythm_own: Vec<u8>,
+    /// The slots the startup setup filled before the song's timbres.
+    pub startup_slots: usize,
+    /// The song's timbres put into the unit: (patch, bank, slot, name).
+    pub installed: Vec<(u8, u8, usize, String)>,
+    /// The rhythm keys the song names (bank 127): they sound as the rhythm setup has them.
+    pub rhythm_keys: Vec<u8>,
     pub tempo_events: usize,
-    /// Everything dropped or replaced by a default: the reader's, the setup's and the program
-    /// changes'.
+    /// Everything dropped or replaced by a default: the reader's, the driver's and the unit's.
     pub warnings: Vec<String>,
 }
 
 impl Report {
-    /// One line for the console: what was uploaded and what the unit's own sounds stand in for.
+    /// One line for the console: what was installed and what the unit's own sounds stand in for.
     pub fn summary(&self, timing: Timing) -> String {
-        let names: Vec<&str> = self.uploaded.iter().map(|u| u.3.as_str()).collect();
+        let names: Vec<&str> = self.installed.iter().map(|u| u.3.as_str()).collect();
         let tempo = match (timing, self.tempo_events) {
             (_, 0) => String::new(),
             (Timing::Fixed, n) => format!(", {n} tempo events ignored (fixed 120 Hz)"),
             (Timing::TempoEvents, n) => format!(", {n} tempo events applied"),
         };
+        let setup = if self.startup_slots == 0 {
+            "the unit's factory rhythm setup".to_string()
+        } else {
+            format!(
+                "the startup rhythm setup, after its {} timbres",
+                self.startup_slots
+            )
+        };
         format!(
-            "{} timbres uploaded ({}), {} rhythm keys with the unit's own sound{tempo}, {} warnings",
-            self.uploaded.len(),
+            "{} timbres installed ({}), {} rhythm keys from {setup}{tempo}, {} warnings",
+            self.installed.len(),
             names.join(", "),
-            self.rhythm_own.len(),
+            self.rhythm_keys.len(),
             self.warnings.len()
         )
     }
@@ -112,51 +172,164 @@ impl Sink for Checked<'_> {
     }
 }
 
-/// Where timbre memory starts in the emulation's table of timbres (banks A and B come first).
-const MEMORY_TIMBRES: usize = 128;
+/// The songs played on one unit through the driver, and every SysEx the unit got, to read back.
+#[derive(Default)]
+struct Play {
+    driver: Driver,
+    parser: Parser,
+    sent: Vec<Vec<u8>>,
+}
 
-/// Apply the setup at once and read the unit's memory back: every uploaded timbre must be in its
-/// slot and its patch must point at it, or the song would play other sounds. The unit clamps each
-/// parameter to its range, as the real one does: a parameter byte that reads back lower than it was
-/// sent is a value out of range in the library, returned as a warning; a name that differs, or any
-/// other difference, means the message did not land and is an error.
-fn upload(engine: &mut Engine, setup: &xmi::Setup) -> Result<Vec<String>, String> {
-    for message in &setup.messages {
-        engine.play_sysex_now(message);
+impl Play {
+    /// Install a song's timbres at once (the game does it before the song starts).
+    fn install(&mut self, unit: &Unit, engine: &mut Engine, timbres: &[(u8, u8)], verbose: bool) {
+        for message in self.driver.install(timbres, &unit.library) {
+            if verbose {
+                println!("install {:02x?}", &message[..8]);
+            }
+            engine.play_sysex_now(&message);
+            self.sent.push(message);
+        }
     }
-    let memory = engine.memory();
-    let mut warnings = Vec::new();
-    for u in &setup.uploaded {
-        let landed = memory.bank_timbre(MEMORY_TIMBRES + u.slot);
-        for (at, (&got, &sent)) in landed.iter().zip(&u.timbre).enumerate() {
+
+    /// Play the events of a song into `samples`, from where it is.
+    fn events(
+        &mut self,
+        engine: &mut Engine,
+        events: &[Event],
+        samples: &mut Vec<(i16, i16)>,
+        verbose: bool,
+    ) -> Result<(), String> {
+        let rate = engine.output_sample_rate();
+        let start = samples.len();
+        for event in events {
+            let due = start + (event.seconds * f64::from(rate)) as usize;
+            if due > samples.len() {
+                render_frames(engine, due - samples.len(), samples);
+            }
+            for message in self.driver.message(&event.bytes) {
+                if verbose {
+                    let by = if message == event.bytes {
+                        ""
+                    } else {
+                        " (driver)"
+                    };
+                    println!("{:8.3}s {message:02x?}{by}", event.seconds);
+                }
+                let mut sink = Checked {
+                    engine,
+                    dropped: Vec::new(),
+                };
+                self.parser.parse(&message, &mut sink);
+                if !sink.dropped.is_empty() {
+                    return Err(format!(
+                        "the MIDI parser dropped the message {message:02x?} at {:.3} s: {}",
+                        event.seconds,
+                        sink.dropped.join(", ")
+                    ));
+                }
+                if message.first() == Some(&0xf0) {
+                    self.sent.push(message);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Apply the game's startup setup, if the unit has it, and render a second after it, into
+    /// nothing: the game does it long before any music.
+    fn start(&mut self, unit: &Unit, engine: &mut Engine, verbose: bool) {
+        if !unit.startup {
+            return;
+        }
+        for message in self.driver.start(&unit.library) {
+            if verbose {
+                println!("startup {:02x?}", &message[..message.len().min(12)]);
+            }
+            engine.play_sysex_now(&message);
+            self.sent.push(message);
+        }
+        // A second of silence, into nothing, before the song: the unit settles after the setup.
+        let second = engine.output_sample_rate() as usize;
+        render_frames(engine, second, &mut Vec::new());
+    }
+
+    /// Read back every byte of every SysEx the unit got, as the last message left it. A byte that
+    /// reads back lower than it was sent is a value the unit clamps to its range, as the real one
+    /// does: a warning. A byte outside the unit's memory is dropped by the unit: a warning. Anything
+    /// else means a message did not land: an error.
+    fn check(&self, memory: &mut Memory) -> Result<Vec<String>, String> {
+        let mut expected = BTreeMap::new();
+        let mut warnings = Vec::new();
+        for message in &self.sent {
+            match xmi::dt1_parts(message) {
+                Some((at, data)) => {
+                    for (i, &b) in data.iter().enumerate() {
+                        expected.insert(at + i, b);
+                    }
+                }
+                None => warnings.push(format!(
+                    "the SysEx message {:02x?} is not a DT1 to the unit: not read back",
+                    &message[..message.len().min(8)]
+                )),
+            }
+        }
+        let mut outside = Vec::new();
+        for (&at, &sent) in &expected {
+            let mut got = [0u8];
+            if memory.read(at as u32, &mut got) == 0 {
+                outside.push(at);
+                continue;
+            }
+            let got = got[0];
             if got == sent {
                 continue;
             }
-            let what = format!(
-                "timbre patch {} bank {} ({}), byte {at} ({})",
-                u.patch,
-                u.bank,
-                u.name,
-                timbre_byte(at)
-            );
-            if got < sent && at >= 10 {
+            let what = self.describe(at);
+            if got < sent && !what.contains("(name)") {
                 warnings.push(format!("{what}: the unit clamps {sent} to {got}"));
             } else {
                 return Err(format!(
-                    "{what} did not land in slot {}: it reads {got:#04x}, {sent:#04x} was sent",
-                    u.slot
+                    "{what} did not land: it reads {got:#04x}, {sent:#04x} was sent"
                 ));
             }
         }
-        let patch = memory.patch(usize::from(u.patch));
-        if patch != xmi::patch_entry(u.slot) {
-            return Err(format!(
-                "patch {} does not point at slot {}: patch memory reads {patch:02x?}",
-                u.patch, u.slot
+        if let Some(&first) = outside.first() {
+            warnings.push(format!(
+                "{} bytes were sent past the unit's memory (the first to printed {:02x?}), which the unit drops",
+                outside.len(),
+                xmi::printed(first)
             ));
         }
+        Ok(warnings)
     }
-    Ok(warnings)
+
+    /// What a flat address of the unit's memory holds.
+    fn describe(&self, at: usize) -> String {
+        let timbres = xmi::timbre_address(0)..xmi::timbre_address(xmi::SLOTS);
+        let patches = xmi::patch_address(0)..xmi::patch_address(127) + 8;
+        if timbres.contains(&at) {
+            let (slot, byte) = ((at - timbres.start) / 256, (at - timbres.start) % 256);
+            let name = self
+                .driver
+                .slots
+                .get(slot)
+                .map(|s| format!("timbre patch {} bank {} ({})", s.patch, s.bank, s.name))
+                .unwrap_or_else(|| "a timbre".into());
+            format!("{name} in slot {slot}, byte {byte} ({})", timbre_byte(byte))
+        } else if patches.contains(&at) {
+            let n = at - patches.start;
+            format!("patch {}, byte {}", n / 8, n % 8)
+        } else {
+            format!("the byte at printed {:02x?}", xmi::printed(at))
+        }
+    }
+}
+
+fn render_frames(engine: &mut Engine, frames: usize, samples: &mut Vec<(i16, i16)>) {
+    let at = samples.len();
+    samples.resize(at + frames, (0, 0));
+    engine.render(&mut samples[at..]);
 }
 
 /// Which part of an MT-32 timbre byte `at` belongs to: the common part (name, structures, partial
@@ -179,73 +352,45 @@ fn timbre_byte(at: usize) -> String {
     }
 }
 
-/// Render a song of the song file `song` on a fresh unit.
+/// Render a song of the song file `song` on a fresh unit, after the startup setup.
 pub fn render(unit: &Unit, song: &Path, options: Options) -> Result<Rendered, String> {
     let bytes = std::fs::read(song).map_err(|e| format!("cannot read {}: {e}", song.display()))?;
     let file = xmi::parse(&bytes, options.sequence, options.timing)?;
-    let setup = xmi::timbre_setup(&file.timbres, &unit.library);
-    let mut warnings = file.warnings.clone();
-    warnings.extend(setup.warnings.iter().cloned());
-    warnings.extend(xmi::program_warnings(&file, &setup));
+    let mut engine = unit.engine()?;
+    let mut play = Play::default();
+    play.start(unit, &mut engine, options.verbose);
+    // The startup setup's warnings are the unit's, reported once.
+    play.driver.warnings.clear();
+    let startup_slots = play.driver.slots.len();
     if options.verbose {
-        for u in &setup.uploaded {
-            println!(
-                "timbre patch {} bank {}: {:?} in slot {}",
-                u.patch, u.bank, u.name, u.slot
-            );
-        }
-        if !setup.rhythm_own.is_empty() {
-            println!(
-                "rhythm keys with the unit's own sound: {:?}",
-                setup.rhythm_own
-            );
-        }
+        println!("the song:");
     }
-    let mut engine = Engine::open_with_analog(&unit.control, &unit.pcm, AnalogMode::Accurate)
-        .map_err(|e| format!("the ROMs are not usable: {e}"))?;
-    warnings.extend(upload(&mut engine, &setup)?);
-    let mut parser = Parser::new();
-    let rate = engine.output_sample_rate();
+    play.install(unit, &mut engine, &file.timbres, options.verbose);
     let mut samples: Vec<(i16, i16)> = Vec::new();
-    let render = |engine: &mut Engine, frames: usize, samples: &mut Vec<(i16, i16)>| {
-        let at = samples.len();
-        samples.resize(at + frames, (0, 0));
-        engine.render(&mut samples[at..]);
-    };
-    for event in &file.events {
-        let due = (event.seconds * f64::from(rate)) as usize;
-        if due > samples.len() {
-            render(&mut engine, due - samples.len(), &mut samples);
-        }
-        if options.verbose {
-            println!("{:8.3}s {:02x?}", event.seconds, event.bytes);
-        }
-        let mut sink = Checked {
-            engine: &mut engine,
-            dropped: Vec::new(),
-        };
-        parser.parse(&event.bytes, &mut sink);
-        if !sink.dropped.is_empty() {
-            return Err(format!(
-                "the MIDI parser dropped the message {:02x?} at {:.3} s: {}",
-                event.bytes,
-                event.seconds,
-                sink.dropped.join(", ")
-            ));
-        }
-    }
-    render(&mut engine, 3 * rate as usize, &mut samples); // the release and the reverb
+    play.events(&mut engine, &file.events, &mut samples, options.verbose)?;
+    let rate = engine.output_sample_rate();
+    render_frames(&mut engine, 3 * rate as usize, &mut samples); // the release and the reverb
+    let mut warnings = file.warnings.clone();
+    warnings.append(&mut play.driver.warnings);
+    let checked = play.check(engine.memory())?;
+    // The startup setup's own clamps are in the unit's warnings already.
+    warnings.extend(
+        checked
+            .into_iter()
+            .filter(|w| !unit.startup_warnings.contains(w)),
+    );
     Ok(Rendered {
         samples,
         rate,
         events: file.events.len(),
         report: Report {
-            uploaded: setup
-                .uploaded
+            startup_slots,
+            installed: play.driver.slots[startup_slots..]
                 .iter()
-                .map(|u| (u.patch, u.bank, u.slot, u.name.clone()))
+                .enumerate()
+                .map(|(i, s)| (s.patch, s.bank, startup_slots + i, s.name.clone()))
                 .collect(),
-            rhythm_own: setup.rhythm_own.clone(),
+            rhythm_keys: play.driver.rhythm_keys.iter().copied().collect(),
             tempo_events: file.tempo_events,
             warnings,
         },

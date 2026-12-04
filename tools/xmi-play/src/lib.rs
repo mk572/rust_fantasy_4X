@@ -8,6 +8,8 @@
 //! Tests: `wav_bytes` and the OGG round trip below, `xmi` on songs built byte by byte; the rendering
 //! itself needs the MT-32 ROMs (not in the repository) and is tried by hand.
 
+pub mod driver;
 pub mod ogg;
 pub mod render;
+pub mod startup;
 pub mod xmi;

@@ -304,4 +304,20 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
 - **`fat.mt` (GTL):** 256 directory entries of (patch, bank, 4-byte offset), ended by `ff ff` (2 bytes,
   not a 6-byte entry); records are a size of 248 that counts itself, then 246 bytes of timbre. Ten records
   of bank 60 are all zero (unused). The songs use bank 55 and, for the rhythm keys, bank 127, which the
-  library does not have: the unit's own drum sounds play.
+  driver never installs: a song's rhythm keys sound as the startup song set them up.
+- **The game sets the unit up before any music** (`tools/xmi-play/src/driver.rs`, read from the MT-32
+  driver, `SNDDRV.LBX` entry 16, with capstone). Entry 20 (`Roland_Timbre_Init` in ReMoM's
+  `MoX/src/SOUND.c`) is an XMI song with no notes: it installs the 28 drum timbres of bank 60 into timbre slots 0 to 27 and protects them,
+  points rhythm keys at them (a SysEx to `03 01 10` and the driver's controller 58), sets reverb mode 1,
+  time 3, level 2 (controllers 61 to 63) and master volume 50 (the SysEx queue of controllers 32 to 36,
+  which also sends one byte past the system area). A song's own timbres then take the next free slots,
+  and a program change points its patch at the cached slot only when the channel's bank (controller
+  114) differs from what the patch points at; bank 0 points it back at the unit's own sound. Without
+  this init the songs played the factory drums, reverb and volume. No file of the original is in the
+  repository: `tools/xmi-play/src/startup.rs` holds what the song sets, as numbers. Also the channels'
+  banks: bank 55 stays selected on channels 2 to 9, so a song's program change without a bank select
+  of its own still gets bank 55.
+- **The emulated unit's output depends a little on the time between the setup and the song**: the
+  same settings, applied 32 000 frames or 48 000 frames before the song, give a render that differs
+  by about 3 percent RMS (peaks of 2500). Only an equal lead-in gives equal renders; "the setup is
+  the same" is shown by a bit-identical render at the matching lead-in, not by comparing at any lead-in.

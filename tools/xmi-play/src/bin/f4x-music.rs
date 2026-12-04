@@ -4,7 +4,9 @@
 //! to the standard error and the exit status is not zero. Warnings (a timbre the library lacks, a
 //! controller ignored: something replaced by the unit's own sound or dropped) go to the standard
 //! error as `NAME: warning: ...` lines, with a count at the end; `--report FILE` also writes every
-//! song's summary and warnings there, and `--strict` makes a warning an error.
+//! song's summary and warnings there, and `--strict` makes a warning an error. Every song is played
+//! after the game's startup setup (`startup`); what it sets up is printed once, its warnings as
+//! `startup: warning: ...`.
 //!
 //! LGPL-2.1-or-later, like `mt32-rs` which it links (this folder is its own workspace, apart from
 //! the game's: `docs/installer-design.md` 3.3).
@@ -96,7 +98,17 @@ fn render_one(unit: &Unit, song: &Path, out: &Path) -> Result<SongReport, String
 
 fn run(args: &[String]) -> Result<(), String> {
     let options = parse(args)?;
-    let unit = Unit::read(&options.roms, &options.timbres)?;
+    let unit = Unit::read(&options.roms, &options.timbres, true)?;
+    println!("{}", unit.startup_summary());
+    for w in &unit.startup_warnings {
+        eprintln!("startup: warning: {w}");
+    }
+    if options.strict && !unit.startup_warnings.is_empty() {
+        return Err(format!(
+            "the startup setup: {} warnings (--strict)",
+            unit.startup_warnings.len()
+        ));
+    }
     let songs = render::xmi_files(&options.songs)?;
     std::fs::create_dir_all(&options.out)
         .map_err(|e| format!("cannot create {}: {e}", options.out.display()))?;
@@ -149,9 +161,17 @@ fn run(args: &[String]) -> Result<(), String> {
         return Err(why);
     }
     let reports = reports.into_inner().map_err(|e| e.to_string())?;
-    let warned: usize = reports.iter().flatten().map(|(_, w)| w.len()).sum();
+    let warned: usize = unit.startup_warnings.len()
+        + reports
+            .iter()
+            .flatten()
+            .map(|(_, w)| w.len())
+            .sum::<usize>();
     if let Some(path) = &options.report {
-        let mut text = String::new();
+        let mut text = format!("{}\n", unit.startup_summary());
+        for w in &unit.startup_warnings {
+            text += &format!("  warning: {w}\n");
+        }
         for (song, report) in songs.iter().zip(&reports) {
             let name = song.file_stem().unwrap_or_default().to_string_lossy();
             if let Some((summary, warnings)) = report {
