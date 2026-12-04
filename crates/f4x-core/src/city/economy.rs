@@ -24,7 +24,7 @@ use crate::player::{Owner, PlayerId};
 use f4x_def::content::Content;
 
 use crate::rules::stats::{compute, compute_half, passive_modifiers, Modifier, Source};
-use crate::rules::{RaceDef, RealmId, Stat};
+use crate::rules::{RaceDef, Realm, Stat};
 use crate::unit::UnitView;
 
 use crate::world::World;
@@ -633,11 +633,9 @@ impl<'a> Economy<'a> {
                     .and_then(|o| self.wizard(o))
                     .is_some_and(|m| m.books_in(realm) > 0)
             };
-            let moon = self.events.moon_mana(
-                religious,
-                books(RealmId::new(3) /* life */),
-                books(RealmId::new(4) /* death */),
-            );
+            let moon = self
+                .events
+                .moon_mana(religious, books(Realm::Life), books(Realm::Death));
             if moon != 0 {
                 mods.push(Modifier::new(
                     Stat::CityMana,

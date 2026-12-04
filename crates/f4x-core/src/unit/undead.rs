@@ -30,7 +30,7 @@ use crate::world::World;
 pub struct Undead;
 
 /// The realm of the death creatures.
-pub const DEATH: crate::rules::RealmId = crate::rules::RealmId::new(4) /* death */;
+pub const DEATH: crate::rules::Realm = crate::rules::Realm::Death;
 
 impl UnitView<'_> {
     /// Whether the unit was made undead (not merely black channeled).
@@ -52,12 +52,12 @@ impl UnitView<'_> {
 
     /// The realm of the unit's creature: Death for an undead or black channeled unit, else its
     /// own.
-    pub fn unit_realm(&self, unit: hecs::Entity) -> Option<crate::rules::RealmId> {
+    pub fn unit_realm(&self, unit: hecs::Entity) -> Option<crate::rules::Realm> {
         if self.unit_counts_as_undead(unit) {
             return Some(DEATH);
         }
         if self.unit_is_mutated(unit) {
-            return Some(crate::rules::RealmId::new(2) /* chaos */);
+            return Some(crate::rules::Realm::Chaos);
         }
         self.unit_def(unit).and_then(|d| d.realm)
     }

@@ -511,7 +511,7 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
                     let n = n
                         .parse()
                         .map_err(|_| ConsoleError::Parse(format!("{n:?} is not a count")))?;
-                    let realm = crate::args::alias_id(&ctx.game.content().rules.realms, realm)
+                    let realm = f4x_core::rules::Realm::from_alias(realm)
                         .ok_or_else(|| ConsoleError::NoSuch(format!("realm {realm:?}")))?;
                     spec.books.insert(realm, n);
                 }

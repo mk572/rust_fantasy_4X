@@ -23,7 +23,7 @@ use crate::world::rng::GameRng;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::player::PlayerId;
-use crate::rules::{Rarity, RealmId, Rules, SpellId};
+use crate::rules::{Rarity, Realm, Rules, SpellId};
 use crate::wizard::magic::{MagicError, Retort};
 use crate::world::setting::SpellLibraryDef;
 use crate::world::World;
@@ -41,7 +41,7 @@ pub struct WizardBuild {
     /// For the messages that name the wizard (`docs/text.md`).
     pub gender: f4x_def::text::Gender,
     /// Books by realm id.
-    pub books: BTreeMap<RealmId, u8>,
+    pub books: BTreeMap<Realm, u8>,
     pub retorts: BTreeSet<Retort>,
     /// Chosen starting spells; realms with fewer than `books - 1` choices are filled from
     /// the realm's defaults.
@@ -68,8 +68,8 @@ pub enum BuildError {
     TooManyRetorts,
     /// The retort's prerequisites are not met.
     RetortNotAvailable(Retort),
-    UnknownRealm(RealmId),
-    TooManyBooks(RealmId),
+    UnknownRealm(Realm),
+    TooManyBooks(Realm),
     /// More books in all realms than the game allows (`max_books_total`).
     TooManyBooksInAll,
     /// A chosen spell is not a common spell of one of the wizard's realms, or too many.
@@ -95,13 +95,13 @@ pub fn retort_in_game(rules: &Rules, retort: Retort, heroes: bool) -> bool {
 
 /// The books a retort needs before it may be picked (its `requires` in `retorts.ron`: the
 /// original's `wsa_picklist_start` and the unlocks in its pick screen).
-pub fn retort_available(rules: &Rules, retort: Retort, books: &BTreeMap<RealmId, u8>) -> bool {
+pub fn retort_available(rules: &Rules, retort: Retort, books: &BTreeMap<Realm, u8>) -> bool {
     rules.retorts.get(retort).available(books)
 }
 
 impl WizardBuild {
     /// The books in a realm (0 for a realm with none).
-    pub fn books_in(&self, realm: RealmId) -> u8 {
+    pub fn books_in(&self, realm: Realm) -> u8 {
         self.books.get(&realm).copied().unwrap_or(0)
     }
 
@@ -141,7 +141,7 @@ impl WizardBuild {
     pub fn spell_choices_of(
         &self,
         library: &SpellLibraryDef,
-        realm: RealmId,
+        realm: Realm,
         rarity: Rarity,
     ) -> usize {
         let row = SpellLibraryDef::row(&library.chosen, self.books_in(realm));
@@ -159,7 +159,7 @@ impl World {
     pub fn check_wizard_build(&self, build: &WizardBuild) -> Result<(), BuildError> {
         let most = self.settings.wizards.max_books_per_realm;
         for (&realm, &n) in &build.books {
-            if n > 0 && self.content.rules.realms.id_numbered(realm.num()).is_none() {
+            if n > 0 && self.content.rules.realms.try_get(realm).is_none() {
                 return Err(BuildError::UnknownRealm(realm));
             }
             if n > most {
@@ -207,7 +207,7 @@ impl World {
         self.check_wizard_build(build)?;
         // Chosen spells must be of a realm the wizard has books in, and of a rarity and number
         // the books allow.
-        let mut per_realm: BTreeMap<(Option<RealmId>, Rarity), Vec<SpellId>> = BTreeMap::new();
+        let mut per_realm: BTreeMap<(Option<Realm>, Rarity), Vec<SpellId>> = BTreeMap::new();
         for &s in &build.spells {
             let def = self.content.rules.spells.get(s);
             let realm = Some(def.realm);
@@ -221,7 +221,7 @@ impl World {
             }
             list.push(s);
         }
-        let books: Vec<(RealmId, u8)> = build.books.iter().map(|(&r, &n)| (r, n)).collect();
+        let books: Vec<(Realm, u8)> = build.books.iter().map(|(&r, &n)| (r, n)).collect();
         let retorts: Vec<Retort> = build.retorts.iter().copied().collect();
         self.init_wizard(player, &books, &retorts, Some(&build.spells), rng)
             .map_err(BuildError::Magic)?;

@@ -12,7 +12,7 @@ use crate::text::{Args, Term, Texts};
 use f4x_core::feature::lair::Loot;
 use f4x_core::map::Position;
 use f4x_core::world::Command;
-use f4x_def::rules::RealmId;
+use f4x_def::rules::Realm;
 use macroquad::prelude::*;
 
 use crate::audio::{music, Track};
@@ -244,7 +244,7 @@ impl App {
         let books: Vec<Term> = loot
             .books
             .iter()
-            .map(|&r| self.names.realm_term(r.num()))
+            .map(|&r| self.names.realm_term(r))
             .collect();
         let kinds: Vec<_> = loot.items.iter().map(|i| i.kind).collect();
         let text = treasure_text(&self.texts, loot, spell, &books, &retorts, &kinds);
@@ -291,7 +291,7 @@ impl App {
                     gold: 120,
                     mana: 30,
                     prisoner: true,
-                    books: vec![RealmId::new(0) /* nature */],
+                    books: vec![Realm::Nature],
                     ..Loot::default()
                 };
                 self.site_cleared(lair.site, true, &loot);

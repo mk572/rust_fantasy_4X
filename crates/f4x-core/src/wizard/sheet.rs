@@ -12,7 +12,7 @@
 use f4x_def::half_int::HalfInt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::rules::{Rarity, RealmId, Rules, SpellDef, SpellId, Stat};
+use crate::rules::{Rarity, Realm, Rules, SpellDef, SpellId, Stat};
 use crate::spell::instance::{Owed, Spells};
 use crate::wizard::entity::Wizard;
 use crate::wizard::magic::{
@@ -26,7 +26,7 @@ use f4x_def::content::Content;
 
 /// Spell books per realm id.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Books(pub BTreeMap<RealmId, u8>);
+pub struct Books(pub BTreeMap<Realm, u8>);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Retorts(pub BTreeSet<Retort>);
@@ -118,7 +118,7 @@ impl<'a> Wizard<'a> {
             .is_some_and(|r| r.0.contains(&retort))
     }
 
-    pub fn books_in(&self, realm: RealmId) -> i32 {
+    pub fn books_in(&self, realm: Realm) -> i32 {
         self.component::<Books>()
             .and_then(|b| b.0.get(&realm).copied())
             .map_or(0, i32::from)
@@ -130,7 +130,7 @@ impl<'a> Wizard<'a> {
     }
 
     /// Books per realm id.
-    pub fn books(&self) -> BTreeMap<RealmId, u8> {
+    pub fn books(&self) -> BTreeMap<Realm, u8> {
         self.component::<Books>()
             .map(|b| b.0.clone())
             .unwrap_or_default()
@@ -267,9 +267,7 @@ impl<'a> Wizard<'a> {
 
     /// Books beyond the seventh in the realm of `def` (none for the arcane spells).
     fn extra_books(&self, rules: &Rules, def: &SpellDef) -> i32 {
-        if def.realm == RealmId::new(5)
-        /* arcane */
-        {
+        if def.realm == Realm::Arcane {
             0
         } else {
             (self.books_in(def.realm) - rules.config.wizard.book_steps_from).max(0)
@@ -352,9 +350,7 @@ impl<'a> Wizard<'a> {
     /// with two up to rare ones (`Calc_Spell_Value`); arcane spells need none. Conquest and
     /// the exchange between wizards give only such spells.
     pub fn books_allow(&self, def: &SpellDef) -> bool {
-        if def.realm == RealmId::new(5)
-        /* arcane */
-        {
+        if def.realm == Realm::Arcane {
             return true;
         }
         match self.books_in(def.realm) {
@@ -379,7 +375,7 @@ impl<'a> Wizard<'a> {
         let realms = crate::rules::BOOK_REALMS
             .iter()
             .copied()
-            .chain([RealmId::new(5) /* arcane */]);
+            .chain([Realm::Arcane]);
         for realm in realms {
             let mut of: Vec<(Rarity, SpellId)> = rules
                 .spells
@@ -393,7 +389,7 @@ impl<'a> Wizard<'a> {
                 .iter()
                 .filter(|&&c| rules.spells.get(c).realm == realm)
                 .count();
-            if cap > 0 && realm == RealmId::new(5) && arcane_on_offer >= cap && !pool.is_empty() {
+            if cap > 0 && realm == Realm::Arcane && arcane_on_offer >= cap && !pool.is_empty() {
                 continue;
             }
             if let Some(lowest) = of.iter().map(|&(r, _)| r).min() {
@@ -464,7 +460,7 @@ pub fn casting_cost(
         cost -= cost * w.cost_reduction(rules, def) / 100;
     }
     let omened = &rules.config.spell_effects.evil_omens_realms;
-    if evil_omens && omened.contains(&def.realm.num()) {
+    if evil_omens && omened.contains(&def.realm) {
         cost += cost * rules.config.wizard.evil_omens_percent / 100;
     }
     cost
@@ -515,7 +511,7 @@ impl<'a> WizardMut<'a> {
     pub fn found(
         &mut self,
         rules: &crate::rules::Rules,
-        books: &[(RealmId, u8)],
+        books: &[(Realm, u8)],
         retorts: &[Retort],
     ) {
         let mut sheet = Books::default();
@@ -547,7 +543,7 @@ impl<'a> WizardMut<'a> {
     pub fn set_sheet(
         &mut self,
         rules: &crate::rules::Rules,
-        books: BTreeMap<RealmId, u8>,
+        books: BTreeMap<Realm, u8>,
         retorts: BTreeSet<Retort>,
     ) {
         let books = Books(books.into_iter().filter(|&(_, n)| n > 0).collect());
@@ -636,7 +632,7 @@ impl<'a> WizardMut<'a> {
             .spells
             .iter()
             .filter(|&(id, d)| {
-                d.realm == (RealmId::new(5)/* arcane */)
+                d.realm == (Realm::Arcane)
                     && !library.arcane_closed.contains(&id)
                     && library.is_open(d)
             })
@@ -663,7 +659,7 @@ impl<'a> WizardMut<'a> {
     /// A book of `realm` was found: the realm's table row for its new number of books
     /// (`spell_library.researchable`) lets more of its spells be researched, picked at random
     /// from those not yet known or open. The wizard's offer is refilled by the caller.
-    pub fn open_book_spells(&mut self, content: &Content, rng: &mut GameRng, realm: RealmId) {
+    pub fn open_book_spells(&mut self, content: &Content, rng: &mut GameRng, realm: Realm) {
         let open = SpellLibraryDef::row(
             &content.settings.spell_library.researchable,
             self.view().books_in(realm).clamp(0, 255) as u8,

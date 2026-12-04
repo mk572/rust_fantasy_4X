@@ -152,22 +152,8 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
             }
         }
         if s.rules.ban_life_and_death {
-            let has = |name: &str| {
-                rules
-                    .realms
-                    .defs()
-                    .iter()
-                    .find(|d| d.id == name)
-                    .map(|d| {
-                        books
-                            .get(&f4x_core::rules::RealmId::new(d.num))
-                            .copied()
-                            .unwrap_or(0)
-                    })
-                    .unwrap_or(0)
-                    > 0
-            };
-            if has("life") && has("death") {
+            let has = |realm| books.get(&realm).copied().unwrap_or(0) > 0;
+            if has(f4x_core::rules::Realm::Life) && has(f4x_core::rules::Realm::Death) {
                 say("life-and-death", format!("{id:?} has both"));
             }
         }

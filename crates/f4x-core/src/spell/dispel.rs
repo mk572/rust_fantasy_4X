@@ -88,7 +88,7 @@ impl World {
     /// caster's mastery of its realm and one for Archmage (`DispelMultiplier`).
     pub fn dispel_multiplier(
         &self,
-        realm: Option<crate::rules::RealmId>,
+        realm: Option<crate::rules::Realm>,
         caster: Option<PlayerId>,
     ) -> u32 {
         let Some(m) = caster.and_then(|c| self.wizard(c)) else {
@@ -181,10 +181,7 @@ impl World {
                     .config
                     .spell_effects
                     .spell_lock_difficulty
-                    * self.dispel_multiplier(
-                        Some(crate::rules::RealmId::new(1) /* sorcery */),
-                        Some(caster),
-                    );
+                    * self.dispel_multiplier(Some(crate::rules::Realm::Sorcery), Some(caster));
                 if dispel_roll(&self.content.rules.battle, strength, difficulty, rng) {
                     let (gone, kept) = list.into_iter().partition(|&(s, _)| Some(s) == lock);
                     return (kept, gone);
@@ -421,7 +418,7 @@ impl World {
         if self.settings.rules.suppress_spares_return && spell == SpellId::new(214) {
             return None; // spell_of_return (patch IW114)
         }
-        let realm = self.content.rules.spells.get(spell).realm.num();
+        let realm = self.content.rules.spells.get(spell).realm;
         let guards: Vec<SpellId> = [
             SpellId::new(79),  /* suppress_magic */
             SpellId::new(156), /* life_force */

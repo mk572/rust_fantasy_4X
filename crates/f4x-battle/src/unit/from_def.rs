@@ -4,7 +4,6 @@
 //!
 //! Tests: in `f4x-core`'s battle/tests.rs (the same sheet as an overland unit of its kind).
 
-use f4x_def::rules::realm::Realm;
 use f4x_def::rules::stats::{compute, passive_modifiers, Modifier, Source, Stat};
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
 use f4x_def::rules::{MovementType, Rules, UnitId};
@@ -54,7 +53,7 @@ impl BattleUnit {
         built.casting = casting;
         built.sails = def.movement == MovementType::Sailing;
         built.swims = def.movement == MovementType::Swimming;
-        built.realm = def.realm.and_then(Realm::of);
+        built.realm = def.realm;
         built
     }
 }

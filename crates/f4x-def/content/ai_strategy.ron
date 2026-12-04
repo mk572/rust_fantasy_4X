@@ -911,9 +911,9 @@
         // Retorts that favour building up (research, mana, gold, items).
         tall_retorts: [7 /* sage_master */, 0 /* alchemy */, 8 /* channeler */, 11 /* mana_focusing */, 10 /* archmage */, 12 /* node_mastery */, 14 /* runemaster */, 17 /* artificer */],
         // The realms of the fighter.
-        wide_realms: [2 /* chaos */, 4 /* death */],
+        wide_realms: [Chaos, Death],
         // The realms of the builder.
-        tall_realms: [0 /* nature */, 1 /* sorcery */, 3 /* life */],
+        tall_realms: [Nature, Sorcery, Life],
         // The lean every wizard starts from.
         start: 0.5,
         // A race of wide_races adds this, one of tall_races takes it off.
@@ -1035,23 +1035,23 @@
     ),
     // What a wizard feels about the others, -100 to 100 (opinion.rs, docs/diplomacy.md section 5). Overrides: AIS_OPINION_<NAME>; none reaches the lists.
     opinion: (
-        // What an overland enchantment does to the feeling for its caster (realms: 0 nature, 2 chaos, 3 life, 4 death). A spell not listed does nothing.
+        // What an overland enchantment does to the feeling for its caster. A spell not listed does nothing.
         enchantments: [
             (spell: 213 /* spell_of_mastery */, value: -50),
             (spell: 197 /* eternal_night */, value: -12),
-            (spell: 198 /* evil_omens */, value: -20, with_books: [3, 0]),
+            (spell: 198 /* evil_omens */, value: -20, with_books: [Life, Nature]),
             (spell: 188 /* zombie_mastery */, value: -14),
             (spell: 59 /* aura_of_majesty */, value: 10),
             (spell: 57 /* wind_mastery */, value: -4),
             (spell: 79 /* suppress_magic */, value: -4),
-            (spell: 40 /* natures_wrath */, value: -20, with_books: [2, 4]),
-            (spell: 116 /* chaos_surge */, value: -10, without_books: [2]),
+            (spell: 40 /* natures_wrath */, value: -20, with_books: [Chaos, Death]),
+            (spell: 116 /* chaos_surge */, value: -10, without_books: [Chaos]),
             (spell: 117 /* doom_mastery */, value: -8),
             (spell: 114 /* great_wasting */, value: -20),
             (spell: 113 /* meteor_storm */, value: -15),
             (spell: 120 /* armageddon */, value: -25),
-            (spell: 157 /* tranquility */, value: -20, with_books: [2]),
-            (spell: 156 /* life_force */, value: -20, with_books: [4]),
+            (spell: 157 /* tranquility */, value: -20, with_books: [Chaos]),
+            (spell: 156 /* life_force */, value: -20, with_books: [Death]),
             (spell: 158 /* crusade */, value: -10),
             (spell: 154 /* holy_arms */, value: -5),
         ],

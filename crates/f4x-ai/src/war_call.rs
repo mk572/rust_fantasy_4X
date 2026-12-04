@@ -105,7 +105,7 @@ mod tests {
     use crate::diplomacy::Verdict;
     use crate::testworld::{at, levers, spawn, P0, P1};
     use f4x_core::diplomacy::{DiplomacyCommand, DiplomacyEvent};
-    use f4x_core::rules::RealmId;
+    use f4x_core::rules::Realm;
     use f4x_core::world::Command;
     use f4x_def::half_int::HalfInt;
 
@@ -118,7 +118,7 @@ mod tests {
         let mut w = pair(8, 8, 100);
         w.set_human(Some(P1));
         w.add_player(P2, "North");
-        w.init_wizard(P2, &[(RealmId::new(3 /* life */), 3)], &[], None)
+        w.init_wizard(P2, &[(Realm::Life, 3)], &[], None)
             .expect("a wizard");
         spawn(&mut w, P2, at(14, 4), 95 /* high_elf_spearmen */, army);
         for p in [P0, P1] {

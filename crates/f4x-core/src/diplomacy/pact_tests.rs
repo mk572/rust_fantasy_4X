@@ -10,7 +10,7 @@ use crate::world::testutil::{fresh, Table};
 use crate::world::Command;
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::stats::{ModOp, Stat};
-use f4x_def::rules::RealmId;
+use f4x_def::rules::Realm;
 
 const PACTS: [ProposalKind; 2] = [ProposalKind::TradePact, ProposalKind::ResearchPact];
 
@@ -297,7 +297,7 @@ fn study(w: &mut Table, owner: PlayerId, towns: &[Position]) -> Result<(), Strin
 fn a_research_pact_gives_both_a_share_of_what_the_two_research_more_for_shared_books(
 ) -> Result<(), String> {
     let (mut w, a, b) = partners()?;
-    let [life, death, chaos] = [3, 4, 2].map(RealmId::new);
+    let [life, death, chaos] = [Realm::Life, Realm::Death, Realm::Chaos];
     for (who, books) in [
         (a, vec![(life, 4), (chaos, 2)]),
         (b, vec![(life, 2), (death, 3), (chaos, 5)]),

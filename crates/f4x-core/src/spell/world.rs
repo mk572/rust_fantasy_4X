@@ -287,7 +287,7 @@ impl World {
         spell: crate::rules::SpellId,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        let realm = self.content.rules.spells.get(spell).realm.num();
+        let realm = self.content.rules.spells.get(spell).realm;
         let shaking = &self.content.rules.config.spell_effects.natures_wrath_realms;
         if !shaking.contains(&realm) {
             return Vec::new();

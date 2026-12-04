@@ -215,11 +215,15 @@ Reusable, named bundles of abilities and passive effects: flying, poison touch, 
 ```
 
 ### Realm (magic school)
-Data, not hard-coded, so the number and names of realms can change: `(id: "nature", name: "Nature", colour: ..)`. Spells, nodes, wizards and some units carry a realm.
+A closed enum, `Realm` (`f4x-def`, `rules/realm.rs`): `Nature`, `Sorcery`, `Chaos`, `Life`, `Death`, `Arcane`, in the
+original's order. The code and the content name a realm by it (`realm: Chaos`, `books: [(Life, 5)]`), never by a
+number; `Realm::num` gives the original's number where a table or the save needs one. `realms.ron` holds what is data
+about each realm, one row for each in that order: `(realm: Nature, help: Some(780), color: (60, 160, 60),
+default_spells: [..])`. Spells, nodes, wizards and some units carry a realm.
 
 ### Spell
 ```
-(id: "fireball", name: "Fireball", realm: "chaos", rarity: Common,
+(id: "fireball", name: "Fireball", realm: Chaos, rarity: Common,
  cost: 30, research_cost: 120, contexts: [Battle], target: EnemyUnit,
  duration: Instant, resist: Some(Resistance),
  effects: [ Damage(amount: 15, kind: Fire, resist: true) ])
@@ -271,7 +275,7 @@ Each step ships with tests and validator checks before the next starts.
 ## 8. Decisions (confirmed)
 
 1. **Number scale: as in Master of Magic.** Small numbers, units of roughly 1 to 10 per stat with a figure count per unit.
-2. **Magic structure: as in Master of Magic.** Five realms, spell books built from picks, per-realm research. Realms stay data so this is easy to change later.
+2. **Magic structure: as in Master of Magic.** Five realms with books and arcane, spell books built from picks, per-realm research. The realms are a closed enum (`Realm`); what is known about each is data (`realms.ron`).
 3. **Stats: fixed in code.** A closed `Stat` enum; content cannot invent stats.
 4. **Heroes and items: from day one.** Hero units, item slots and item effects are part of the base schema and of steps 4 to 7 below, not a later layer.
 5. **Deviation from MoM follows the priorities of `design.md` section 1** (play, logic, balance, the original's help text, then its code). Where those rank above the original's behaviour we depart; when in doubt, follow MoM. Each departure is recorded in `divergences.md`.

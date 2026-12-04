@@ -40,7 +40,7 @@ pub enum HoardKind {
 
 /// The realms that guard a kind of site, by the realm's number, with their weights (a roll over
 /// the total).
-pub type RealmWeights = Vec<(u16, u32)>;
+pub type RealmWeights = Vec<(super::Realm, u32)>;
 
 /// Which of patch 1.50's changes a new world's lairs follow (the settings `stronger_lairs` and
 /// `treasure_patch_150`).
@@ -115,8 +115,8 @@ pub struct LairRules {
     pub holy_realms: RealmWeights,
     pub wild_realms: RealmWeights,
     /// A node's guards come from its own realm if it is one of these, else from `node_other`.
-    pub node_own_realms: Vec<u16>,
-    pub node_other: u16,
+    pub node_own_realms: Vec<super::Realm>,
+    pub node_other: super::Realm,
     /// The budget of a tower.
     pub tower_budget: Roll,
     /// A node's budget is `power * power * (node_base + Random(node_rolls)) * (magic + 1) / 2`,
@@ -173,7 +173,7 @@ pub struct LairRules {
 
 impl LairRules {
     /// The realm a roll of `weights` picks, given `roll` in `1..=total`.
-    pub fn realm_for(weights: &RealmWeights, roll: u32) -> u16 {
+    pub fn realm_for(weights: &RealmWeights, roll: u32) -> super::Realm {
         let mut left = roll;
         for (realm, weight) in weights {
             if left <= *weight {
@@ -181,7 +181,7 @@ impl LairRules {
             }
             left -= weight;
         }
-        weights.last().map_or(0, |&(r, _)| r)
+        weights.last().map_or_else(Default::default, |&(r, _)| r)
     }
 
     /// The sum of a realm table's weights.

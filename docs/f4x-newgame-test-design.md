@@ -36,8 +36,8 @@ Weak:
   "a_myrran_wizard_starts_on_myrror_and_the_others_on_arcanus" look at one game. The rule is "for every wizard in
   every game", which is a loop over a matrix of games.
 - **The numbers in the code are not checked against the content.** `Retort::new(9) /* myrran */`,
-  `RealmId::new(1) /* sorcery */`, `Retort::new(15) /* conjurer */` and the `OPPOSED` table of realms are numbers
-  the content must agree with. If a row is renumbered, the world is built with the wrong retort and no test fails.
+  `Retort::new(15) /* conjurer */` and the `OPPOSED` table of realms are numbers the content must agree with (the
+  realms themselves are the `Realm` enum since December 2026, with no number to get wrong). If a row is renumbered, the world is built with the wrong retort and no test fails.
 - **The seed is used as a number.** A seed is added to a count in the race and preset choice without care for the
   end of the range (found when this design was written: see Findings).
 - **Hard-coded rules inside tests** (`the_counts_follow_the_area_with_the_originals_for_60_by_40` and a few more)
@@ -144,7 +144,7 @@ The crate names rows of the content by number: `Retort::new(9) /* myrran */`, `R
 Guard: one generic test per coupling point (the way `f4x-def`'s `c5_coupling.rs` does it): every number the crate
 names resolves to the row whose alias is the one in the comment; `OPPOSED` equals the opposed pairs of the realm
 rows; every `TerrainClass` the generator asks for exists on both planes; every node realm has a terrain class; the
-`Retort` and `RealmId` constants of `computer_wizard` and `setup` come from one place. Where a coupling can be
+`Retort` constants of `computer_wizard` and `setup` come from one place. Where a coupling can be
 removed (the number replaced by a lookup of the alias) that is the better fix and the test then pins the lookup;
 the memory rule "units by number" applies in the meantime.
 

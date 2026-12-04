@@ -7,7 +7,7 @@ use f4x_core::feature::def::FeatureKind;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::{PlayerId, MONSTERS};
-use f4x_core::rules::{BuildingId, RealmId, UnitId};
+use f4x_core::rules::{BuildingId, Realm, UnitId};
 use f4x_core::wizard::magic::Retort;
 use f4x_core::world::save::Snapshot;
 use f4x_core::world::testutil::Table;
@@ -396,25 +396,12 @@ fn spells_books_and_retorts_are_given_and_taken_from_a_wizard() {
         assert!(!w.cheat_forget_spell(neutral, spell), "{name}");
 
         let most = w.settings().wizards.max_books_per_realm;
-        assert!(
-            w.cheat_set_books(p, RealmId::new(3 /* life */), u8::MAX),
-            "{name}"
-        );
-        let books = |w: &World| {
-            w.wizard(p)
-                .expect("a wizard")
-                .books_in(RealmId::new(3 /* life */))
-        };
+        assert!(w.cheat_set_books(p, Realm::Life, u8::MAX), "{name}");
+        let books = |w: &World| w.wizard(p).expect("a wizard").books_in(Realm::Life);
         assert_eq!(books(&w), i32::from(most), "{name}");
-        assert!(
-            w.cheat_set_books(p, RealmId::new(3 /* life */), 1),
-            "{name}"
-        );
+        assert!(w.cheat_set_books(p, Realm::Life, 1), "{name}");
         assert_eq!(books(&w), 1, "{name}");
-        assert!(
-            !w.cheat_set_books(neutral, RealmId::new(3 /* life */), 1),
-            "{name}"
-        );
+        assert!(!w.cheat_set_books(neutral, Realm::Life, 1), "{name}");
 
         let retort = Retort::new(16); // charismatic
         w.cheat_set_retort(p, retort, false);

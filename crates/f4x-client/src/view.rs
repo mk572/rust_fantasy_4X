@@ -1,7 +1,7 @@
 //! The overworld: map, units, fog, selection and orders. The city screen is in
 //! `city_screen.rs`.
 
-use f4x_def::rules::RealmId;
+use f4x_def::rules::Realm;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -1187,7 +1187,7 @@ impl App {
             parts.push(self.text_with("log.loot_spell", &none));
         }
         for book in &loot.books {
-            let realm = self.names.realm_term(book.num());
+            let realm = self.names.realm_term(*book);
             parts.push(self.text_with("log.loot_book", &Args::new().term("realm", realm)));
         }
         for _ in &loot.retorts {
@@ -1201,11 +1201,8 @@ impl App {
     }
 
     /// The alias the content gives a realm (what the art and the loot texts are named by).
-    pub(crate) fn realm_alias(&self, realm: RealmId) -> String {
-        let realms = &self.game.content().rules.realms;
-        realms
-            .id_numbered(realm.num())
-            .map_or_else(String::new, |id| realms.get(id).id.clone())
+    pub(crate) fn realm_alias(&self, realm: Realm) -> String {
+        realm.alias().to_string()
     }
 
     pub(crate) fn city_name(&self, city: hecs::Entity) -> String {
@@ -1958,14 +1955,14 @@ impl App {
             city,
             resolve,
         } = ward;
-        const KEYS: &[(KeyCode, RealmId)] = &[
-            (KeyCode::N, RealmId::new(0) /* nature */),
-            (KeyCode::S, RealmId::new(1) /* sorcery */),
-            (KeyCode::C, RealmId::new(2) /* chaos */),
-            (KeyCode::L, RealmId::new(3) /* life */),
-            (KeyCode::D, RealmId::new(4) /* death */),
+        const KEYS: &[(KeyCode, Realm)] = &[
+            (KeyCode::N, Realm::Nature),
+            (KeyCode::S, Realm::Sorcery),
+            (KeyCode::C, Realm::Chaos),
+            (KeyCode::L, Realm::Life),
+            (KeyCode::D, Realm::Death),
         ];
-        let open: Vec<(KeyCode, RealmId)> = KEYS
+        let open: Vec<(KeyCode, Realm)> = KEYS
             .iter()
             .copied()
             .filter(|&(_, r)| !self.game.economy().city_warded_against(city, r))

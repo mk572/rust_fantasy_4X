@@ -13,7 +13,7 @@ use crate::ui;
 use f4x_core::wizard::magic::Retort;
 use f4x_core::wizard::{all_retorts, retort_available, retort_cost, retort_in_game};
 use f4x_def::content::Content;
-use f4x_def::rules::{Rarity, RealmId};
+use f4x_def::rules::{Rarity, Realm};
 use macroquad::prelude::*;
 
 use crate::create_screen::Step;
@@ -22,20 +22,20 @@ use crate::newgame_flow::{book_base, ng_ink, ng_title};
 use crate::view::App;
 
 /// The realms in the order of the rows and of `TBL_Realm_Order`.
-pub(crate) const REALM_ORDER: &[RealmId] = &[
-    RealmId::new(3), /* life */
-    RealmId::new(4), /* death */
-    RealmId::new(2), /* chaos */
-    RealmId::new(0), /* nature */
-    RealmId::new(1), /* sorcery */
+pub(crate) const REALM_ORDER: &[Realm] = &[
+    Realm::Life,
+    Realm::Death,
+    Realm::Chaos,
+    Realm::Nature,
+    Realm::Sorcery,
 ];
 /// The realms' colour on the spells step (`LIFE_WHITE` and the others of `MOX_DEF.h`), a palette index.
-fn realm_colour(realm: RealmId) -> u8 {
-    match realm.num() {
-        3 /* life */ => 13,
-        4 /* death */ => 114,
-        2 /* chaos */ => 201,
-        0 /* nature */ => 216,
+fn realm_colour(realm: Realm) -> u8 {
+    match realm {
+        Realm::Life => 13,
+        Realm::Death => 114,
+        Realm::Chaos => 201,
+        Realm::Nature => 216,
         _ => 172,
     }
 }
@@ -56,7 +56,7 @@ pub(crate) fn prerequisite_text(
         .iter()
         .map(|need| match need {
             RetortNeed::Books(realm, n) => {
-                let name = names.realm_term(realm.num());
+                let name = names.realm_term(*realm);
                 texts.get(
                     "picks.in_realm",
                     &Args::new().count("n", *n).term("realm", name),
@@ -171,7 +171,7 @@ impl App {
 }
 impl CreateState {
     /// Set the number of books of a realm, within the picks left and the Life and Death rule.
-    fn set_books(&mut self, app: &mut App, realm: RealmId, wanted: u8) {
+    fn set_books(&mut self, app: &mut App, realm: Realm, wanted: u8) {
         let current = i32::from(self.build.books_in(realm));
         let left = i32::from(self.picks_left(app));
         let chosen = app
@@ -183,9 +183,9 @@ impl CreateState {
             return;
         }
         let ban = chosen.rules.ban_life_and_death;
-        let rival = match realm.num() {
-            3 /* life */ if ban => Some(RealmId::new(4) /* death */),
-            4 /* death */ if ban => Some(RealmId::new(3) /* life */),
+        let rival = match realm {
+            Realm::Life if ban => Some(Realm::Death),
+            Realm::Death if ban => Some(Realm::Life),
             _ => None,
         };
         if n > 0 && rival.is_some_and(|r| self.build.books_in(r) > 0) {
@@ -358,7 +358,7 @@ impl CreateState {
         for (i, &realm) in REALM_ORDER.iter().enumerate() {
             let y = SHELF_TOP + SHELF_STEP * i as f32;
             // The realm's name, which its books cover as they are added (as in the original).
-            let name = app.names.realm(realm.num()).to_string();
+            let name = app.names.realm(realm).to_string();
             app.draw_styled(
                 view,
                 &ng_ink(4, realm_colour(realm))
@@ -457,7 +457,7 @@ impl CreateState {
     }
 
     /// The sections of a realm's spell step: `(rarity, choices)` for each that is shown.
-    pub(crate) fn spell_sections(&self, app: &App, realm: RealmId) -> Vec<(Rarity, usize)> {
+    pub(crate) fn spell_sections(&self, app: &App, realm: Realm) -> Vec<(Rarity, usize)> {
         let build = &self.build;
         let mut out = Vec::new();
         let common = build.spell_choices_of(
@@ -519,17 +519,7 @@ impl CreateState {
             let entry = app.art.wizard(p).portrait;
             app.draw_pic(lay, "wizards", entry, 0, 24.0, 10.0);
         }
-        let realm_name = app
-            .game
-            .content()
-            .as_loaded()
-            .rules
-            .realms
-            .id_numbered(realm.num())
-            .map_or_else(Default::default, |r| {
-                app.names
-                    .realm_term(app.game.content().as_loaded().rules.realms.get(r).num)
-            });
+        let realm_name = app.names.realm_term(realm);
         let ink = realm_colour(realm);
         let title = app.text_with(
             "picks.select_spells",
@@ -709,7 +699,7 @@ mod tests {
 
     #[test]
     fn life_and_death_books_are_kept_apart_unless_the_setting_is_off() {
-        let (life, death) = (RealmId::new(3), RealmId::new(4));
+        let (life, death) = (Realm::Life, Realm::Death);
         for ban in [true, false] {
             let mut app = crate::App::for_test();
             let mut settings = app.options.settings(&app.game.content().settings);

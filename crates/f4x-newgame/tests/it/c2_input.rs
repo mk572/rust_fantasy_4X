@@ -253,9 +253,7 @@ fn choices_for_a_player_who_is_not_there_are_refused_and_not_half_taken() {
             ..NewGame::default()
         },
         NewGame {
-            books: [(f4x_core::rules::RealmId::new(0), 3)]
-                .into_iter()
-                .collect(),
+            books: [(f4x_core::rules::Realm::Nature, 3)].into_iter().collect(),
             ..NewGame::default()
         },
     ];
@@ -275,9 +273,7 @@ fn choices_for_a_player_who_is_not_there_are_refused_and_not_half_taken() {
 fn a_build_over_the_limits_is_refused() {
     let mut build = f4x_core::wizard::WizardBuild::default();
     let most = standard().settings().wizards.max_books_per_realm;
-    build
-        .books
-        .insert(f4x_core::rules::RealmId::new(0), most + 1);
+    build.books.insert(f4x_core::rules::Realm::Nature, most + 1);
     let spec = NewGame {
         build: Some(build),
         ..human_spec()

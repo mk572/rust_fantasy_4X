@@ -265,11 +265,6 @@ fn check_feature_references(
     let mut problems = Issues::new();
     for f in features.defs() {
         let at = format!("feature {:?}", f.id);
-        for realm in f.realm.iter().chain(&f.reward) {
-            if rules.realms.try_get(*realm).is_none() {
-                problems.dangling("features.ron", &at, "realm or reward", "realm", realm.num());
-            }
-        }
         if let Some(n) = f.transmute.filter(|n| !has_feature(*n)) {
             problems.dangling("features.ron", &at, "transmute", "feature", n);
         }
@@ -301,15 +296,6 @@ fn check_spell_library(
     for retort in library.retort_known.keys() {
         if rules.retorts.try_get(*retort).is_none() {
             problems.dangling(F, "spell_library", "retort_known", "retort", retort.num());
-        }
-    }
-    for realm in library
-        .ai_main_realm_known
-        .keys()
-        .chain(library.ai_main_realm_researchable.keys())
-    {
-        if rules.realms.try_get(*realm).is_none() {
-            problems.dangling(F, "spell_library", "ai_main_realm", "realm", realm.num());
         }
     }
     problems.into_result(())

@@ -321,7 +321,7 @@ impl World {
         built.in_stasis = self.unit_in_stasis(unit);
         // A unit held in Stasis cannot act: it is as if asleep.
         built.attacked = built.in_stasis;
-        built.realm = view.unit_realm(unit).and_then(Realm::of);
+        built.realm = view.unit_realm(unit);
         built.undead = view.unit_counts_as_undead(unit);
         built.bind(&self.content);
         Some(built)
@@ -382,7 +382,7 @@ impl World {
             immunities: f4x_def::rules::immunity::Immunities::of(&abilities, &enchantments, rules),
             resistance: view.unit_stat(unit, Stat::Resistance),
             effects: view.unit_effects(unit),
-            realm: view.unit_realm(unit).and_then(Realm::of),
+            realm: view.unit_realm(unit),
             undead: view.unit_counts_as_undead(unit),
             figures_max: figures,
             to_block: if lucky {
@@ -865,14 +865,11 @@ impl World {
     /// and (when `open_ground`, no city) the one that stands on it (`Combat_Node_Type` and the
     /// centre structure of `Build_Battlefield`).
     fn node_realms_at(&self, site: Position, open_ground: bool) -> (Option<Realm>, Option<Realm>) {
-        let aura = self
-            .economy()
-            .node_covering(site)
-            .and_then(|n| Realm::of(n.realm));
+        let aura = self.economy().node_covering(site).map(|n| n.realm);
         let on = open_ground
             .then(|| self.economy().node_at(site))
             .flatten()
-            .and_then(|n| Realm::of(n.realm));
+            .map(|n| n.realm);
         (aura, on)
     }
 

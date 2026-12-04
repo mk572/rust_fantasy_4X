@@ -16,7 +16,7 @@ use crate::error::NewGameError;
 use crate::mapgen::{generate, GenParams, PlaneParams};
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::PlayerId;
-use f4x_core::rules::RealmId;
+use f4x_core::rules::Realm;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::setting::GameSettings;
 use f4x_core::world::FIRST_ROUND;
@@ -60,7 +60,7 @@ pub struct NewGame {
     /// A custom wizard for player 0 (used when no preset is given).
     pub name: Option<String>,
     pub gender: f4x_def::text::Gender,
-    pub books: BTreeMap<RealmId, u8>,
+    pub books: BTreeMap<Realm, u8>,
     pub retorts: BTreeSet<Retort>,
     /// Player 0's race number; the default is the first race.
     pub race: Option<u16>,
@@ -449,20 +449,14 @@ fn init_heroes(world: &mut World, rng: &mut GameRng) {
 }
 
 fn plain_computer_build(names: &f4x_def::names::NameBundle, seed: u64, k: usize) -> WizardBuild {
-    let (books, retort): (&[(RealmId, u8)], Retort) = if k % 2 == 1 {
+    let (books, retort): (&[(Realm, u8)], Retort) = if k % 2 == 1 {
         (
-            &[
-                (RealmId::new(2) /* chaos */, 3),
-                (RealmId::new(4) /* death */, 2),
-            ],
+            &[(Realm::Chaos, 3), (Realm::Death, 2)],
             Retort::new(1), /* warlord */
         )
     } else {
         (
-            &[
-                (RealmId::new(3) /* life */, 3),
-                (RealmId::new(0) /* nature */, 2),
-            ],
+            &[(Realm::Life, 3), (Realm::Nature, 2)],
             Retort::new(16), /* charismatic */
         )
     };
@@ -992,11 +986,11 @@ mod tests {
         let one = plain_computer_build(&Default::default(), 4, 1);
         let two = plain_computer_build(&Default::default(), 4, 2);
         assert!(
-            one.books.contains_key(&RealmId::new(2) /* chaos */)
+            one.books.contains_key(&Realm::Chaos)
                 && one.retorts.contains(&Retort::new(1) /* warlord */)
         );
         assert!(
-            two.books.contains_key(&RealmId::new(3) /* life */)
+            two.books.contains_key(&Realm::Life)
                 && two.retorts.contains(&Retort::new(16) /* charismatic */)
         );
         assert!(one.preset && two.preset);
@@ -1160,7 +1154,7 @@ mod tests {
         s.retorts.insert(Retort::new(9) /* myrran */);
         // Player 0 is the human who chose Myrran; the computer's wizards are not rolled into it.
         s.all_ai = false;
-        s.books.insert(RealmId::new(0 /* nature */), 8);
+        s.books.insert(Realm::Nature, 8);
         s.settings.ai.wizards.randomise = false;
         let w = new_game(shipped(), &s)?.0;
         let plane = |k| {

@@ -26,7 +26,7 @@ use f4x_def::content::Content;
 
 use crate::player::finance::Budget;
 
-use crate::rules::{RealmId, SpellDef, SpellId, Stat, UnitDef, UnitId};
+use crate::rules::{Realm, SpellDef, SpellId, Stat, UnitDef, UnitId};
 use crate::world::World;
 
 /// What the player may read of another wizard's city: the enemy city screen of the original
@@ -195,7 +195,7 @@ impl<'a> PlayerView<'a> {
 
     /// Whether a wizard the player is at war with has a book in one of `realms` (the books of a
     /// wizard are on show in the diplomacy screen).
-    pub fn rival_at_war_has_books(&self, realms: &[RealmId]) -> bool {
+    pub fn rival_at_war_has_books(&self, realms: &[Realm]) -> bool {
         self.rivals_at_war().into_iter().any(|p| {
             self.world
                 .wizard(p)

@@ -207,7 +207,7 @@ pub fn parse_target(world: &World, text: &str) -> Result<Target, ConsoleError> {
                 city.parse::<u64>()
                     .map_err(|_| ConsoleError::Parse(format!("{city:?} is not a number")))?,
             )?;
-            let realm = resolve(&world.content().rules.realms, name, |d| &d.id, "realm")?;
+            let realm = resolve_realm(&world.content().rules.realms, name)?;
             Target::CityRealm(city, realm)
         }
         "tile" => Target::Tile(parse_pos(rest, Plane::Arcanus)?),
@@ -246,6 +246,16 @@ pub fn alias_id<T: Def>(reg: &Registry<T>, text: &str) -> Option<Id<T>> {
 
 /// Find a definition by its id, its display name (spaces, case and punctuation ignored) or a
 /// unique prefix of its id.
+/// The realm `text` names, as [`resolve`] finds it in `realms.ron`.
+pub fn resolve_realm(
+    reg: &Registry<f4x_core::rules::RealmDef>,
+    text: &str,
+) -> Result<f4x_core::rules::Realm, ConsoleError> {
+    let id = resolve(reg, text, |d| d.id(), "realm")?;
+    f4x_core::rules::Realm::from_num(id.num())
+        .ok_or_else(|| ConsoleError::NoSuch(format!("realm {text:?}")))
+}
+
 pub fn resolve<T: Def>(
     reg: &Registry<T>,
     text: &str,

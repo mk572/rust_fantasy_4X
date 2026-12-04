@@ -1,7 +1,7 @@
 use super::*;
 use crate::testworld::levers;
 use crate::testworld::{at, game, spawn, COAST_CITY, P0, P1};
-use f4x_core::rules::RealmId;
+use f4x_core::rules::Realm;
 use f4x_core::wizard::magic::Retort;
 use f4x_core::world::Event;
 use f4x_def::half_int::HalfInt;
@@ -13,7 +13,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn wizard(
     w: &mut Game,
     p: PlayerId,
-    books: &[(RealmId, u8)],
+    books: &[(Realm, u8)],
     retorts: &[Retort],
     spells: Option<&[f4x_def::rules::SpellId]>,
 ) {
@@ -56,7 +56,7 @@ fn lopsided_at(rival: Option<(u32, u32)>) -> Result<Game, Box<dyn std::error::Er
         found(&mut w, P1, x, y);
     }
     for p in [P0, P1] {
-        wizard(&mut w, p, &[(RealmId::new(3 /* life */), 3)], &[], None);
+        wizard(&mut w, p, &[(Realm::Life, 3)], &[], None);
     }
     spawn(
         &mut w,
@@ -82,16 +82,16 @@ fn the_factors_ease_a_treaty_a_little_and_a_broken_one_is_remembered() -> TestRe
     wizard(
         &mut w,
         P1,
-        &[(RealmId::new(3 /* life */), 3)],
+        &[(Realm::Life, 3)],
         &[Retort::new(16) /* charismatic */],
         None,
     );
     let charismatic = affinity(&w, &ai.minds(), P0, P1);
     assert_eq!(charismatic, plain + levers().diplomacy.charismatic);
     // Life against Death do not get on.
-    wizard(&mut w, P1, &[(RealmId::new(4 /* death */), 3)], &[], None);
+    wizard(&mut w, P1, &[(Realm::Death, 3)], &[], None);
     assert!(affinity(&w, &ai.minds(), P0, P1) < plain);
-    wizard(&mut w, P1, &[(RealmId::new(3 /* life */), 3)], &[], None);
+    wizard(&mut w, P1, &[(Realm::Life, 3)], &[], None);
     // A treaty the other broke with it counts against it.
     w.command(Command::Diplomacy(DiplomacyCommand::Propose {
         from: P0,
@@ -120,7 +120,7 @@ fn the_factors_ease_a_treaty_a_little_and_a_broken_one_is_remembered() -> TestRe
 #[test]
 fn no_trade_arms_an_enemy() -> TestResult {
     let mut w = lopsided()?;
-    wizard(&mut w, P0, &[(RealmId::new(3 /* life */), 5)], &[], None);
+    wizard(&mut w, P0, &[(Realm::Life, 5)], &[], None);
     // At war with it: nothing is traded.
     w.command(Command::Diplomacy(DiplomacyCommand::DeclareWar {
         player: P0,

@@ -171,7 +171,7 @@ mod tests {
             at: pos,
             feature,
             node: Some(f4x_core::feature::node::Node {
-                realm: f4x_def::rules::RealmId::new(1),
+                realm: f4x_def::rules::Realm::Sorcery,
                 power: 5,
                 aura: vec![(pos.x, pos.y)],
                 guardian: false,

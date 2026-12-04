@@ -12,7 +12,7 @@ use crate::lever::Levered;
 use f4x_core::diplomacy::{army_strength, DiplomacyCommand, ProposalKind, Remark, Treaty};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
-use f4x_core::rules::{RaceId, Stat};
+use f4x_core::rules::{RaceId, Realm, Stat};
 use f4x_core::world::{Command, Event, World};
 
 use crate::memory::Diplomats;
@@ -153,14 +153,13 @@ pub(crate) fn affinity(world: &World, minds: &Diplomats, me: PlayerId, other: Pl
             .count() as i32;
         a += (shared * k.shared_realm).min(k.shared_cap);
         // Life and Death do not get on.
-        let opposed = |a: u16, b: u16| {
-            let has = |m: &std::collections::BTreeMap<f4x_core::rules::RealmId, u8>, r: u16| {
-                m.get(&f4x_core::rules::RealmId::new(r))
-                    .is_some_and(|n| *n >= k.shared_books)
+        let opposed = |a: Realm, b: Realm| {
+            let has = |m: &std::collections::BTreeMap<Realm, u8>, r: Realm| {
+                m.get(&r).is_some_and(|n| *n >= k.shared_books)
             };
             (has(&mine, a) && has(&theirs, b)) || (has(&mine, b) && has(&theirs, a))
         };
-        if opposed(3 /* life */, 4 /* death */) {
+        if opposed(Realm::Life, Realm::Death) {
             a -= k.opposed_realm;
         }
     }

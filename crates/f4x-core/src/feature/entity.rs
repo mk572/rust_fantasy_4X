@@ -20,7 +20,7 @@ use crate::feature::lair::Lair;
 use crate::feature::node::Node;
 use crate::map::{FeatureId, Position};
 use crate::player::{self, Owner, PlayerId};
-use crate::rules::{RealmId, UnitId};
+use crate::rules::{Realm, UnitId};
 use crate::world::serial::Serial;
 use crate::world::World;
 
@@ -73,7 +73,7 @@ pub struct Placement {
 pub struct NodeInfo {
     pub entity: Entity,
     pub pos: Position,
-    pub realm: RealmId,
+    pub realm: Realm,
     pub power: u8,
     pub aura: Vec<(u32, u32)>,
     pub owner: Option<PlayerId>,
@@ -89,7 +89,7 @@ pub struct LairInfo {
     /// The site's feature: a tower, a node, or an encounter site.
     pub site: FeatureId,
     /// The realm of the book the site gives when cleared (its row's `reward`).
-    pub reward: Option<RealmId>,
+    pub reward: Option<Realm>,
     pub intact: bool,
     pub guards: Vec<(UnitId, u32)>,
     pub gold: u32,

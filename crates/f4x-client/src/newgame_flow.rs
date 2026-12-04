@@ -12,7 +12,7 @@ use crate::newgame_button_art::Board;
 use crate::page::Page;
 use crate::text::Args;
 use crate::ui;
-use f4x_def::rules::RealmId;
+use f4x_def::rules::Realm;
 use macroquad::prelude::*;
 
 use crate::create_screen::{CreateState, Step};
@@ -49,21 +49,21 @@ const MYRRAN: &[&str] = &["beastmen", "dark_elf", "draconian", "dwarven", "troll
 const FLAG_BANNERS: &[u8] = &[1, 0, 3, 2, 4, 5, 6, 7, 8, 9];
 
 /// The realms in the order of the shelf on the build screens: life, sorcery, nature, death, chaos.
-const SHELF_ORDER: &[RealmId] = &[
-    RealmId::new(3), /* life */
-    RealmId::new(1), /* sorcery */
-    RealmId::new(0), /* nature */
-    RealmId::new(4), /* death */
-    RealmId::new(2), /* chaos */
+const SHELF_ORDER: &[Realm] = &[
+    Realm::Life,
+    Realm::Sorcery,
+    Realm::Nature,
+    Realm::Death,
+    Realm::Chaos,
 ];
 
 /// The book picture (of `newgame.lbx` 24 to 38) of a realm: white, blue, green, black, red.
-pub(crate) fn book_base(realm: RealmId) -> usize {
-    match realm.num() {
-        3 /* life */ => 0,
-        1 /* sorcery */ => 3,
-        0 /* nature */ => 6,
-        4 /* death */ => 9,
+pub(crate) fn book_base(realm: Realm) -> usize {
+    match realm {
+        Realm::Life => 0,
+        Realm::Sorcery => 3,
+        Realm::Nature => 6,
+        Realm::Death => 9,
         _ => 12,
     }
 }
@@ -204,8 +204,8 @@ impl CreateState {
         &mut self,
         app: &mut App,
         lay: &Layout,
-        order: &[RealmId],
-        books: &dyn Fn(RealmId) -> u8,
+        order: &[Realm],
+        books: &dyn Fn(Realm) -> u8,
     ) {
         let mut x = 36.0;
         for &realm in order {
@@ -457,7 +457,7 @@ impl CreateState {
             app.ng_name(lay, &defs[shown].1);
             if !picture {
                 if let Some(build) = app.game.preset_build(defs[shown].0) {
-                    let shelf: Vec<RealmId> = SHELF_ORDER
+                    let shelf: Vec<Realm> = SHELF_ORDER
                         .iter()
                         .copied()
                         .filter(|&r| build.books_in(r) > 0)
@@ -763,9 +763,9 @@ impl CreateState {
             self.custom = true;
             self.build.name = "Zed".into();
             self.build.portrait = Some(3);
-            self.build.books.insert(RealmId::new(1) /* sorcery */, 4);
-            self.build.books.insert(RealmId::new(2) /* chaos */, 3);
-            self.build.books.insert(RealmId::new(0) /* nature */, 1);
+            self.build.books.insert(Realm::Sorcery, 4);
+            self.build.books.insert(Realm::Chaos, 3);
+            self.build.books.insert(Realm::Nature, 1);
             self.build
                 .retorts
                 .insert(f4x_core::wizard::magic::Retort::new(0) /* alchemy */);
@@ -829,11 +829,11 @@ mod tests {
 
     #[test]
     fn each_realm_has_its_own_colour_of_book() {
-        assert_eq!(book_base(RealmId::new(3) /* life */), 0);
-        assert_eq!(book_base(RealmId::new(1) /* sorcery */), 3);
-        assert_eq!(book_base(RealmId::new(0) /* nature */), 6);
-        assert_eq!(book_base(RealmId::new(4) /* death */), 9);
-        assert_eq!(book_base(RealmId::new(2) /* chaos */), 12);
+        assert_eq!(book_base(Realm::Life), 0);
+        assert_eq!(book_base(Realm::Sorcery), 3);
+        assert_eq!(book_base(Realm::Nature), 6);
+        assert_eq!(book_base(Realm::Death), 9);
+        assert_eq!(book_base(Realm::Chaos), 12);
     }
 
     #[test]

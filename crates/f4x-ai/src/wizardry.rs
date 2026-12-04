@@ -18,7 +18,7 @@ use f4x_core::spell::unit_effect::UnitEffect;
 use f4x_core::unit::travel::mirror;
 use f4x_core::world::{Command, Event};
 use f4x_def::rules::effects::Effect;
-use f4x_def::rules::{CastContext, Duration, SpellDef, SpellId, SpellTarget};
+use f4x_def::rules::{CastContext, Duration, Realm, SpellDef, SpellId, SpellTarget};
 
 use crate::view::{fighting_strength, is_fighter, unit_strength};
 use crate::Ai;
@@ -776,7 +776,7 @@ fn liked(def: &SpellDef, kind: Kind, traits: &crate::objective::Traits) -> bool 
         Like::CityBuff => kind == Kind::CityBuff,
         Like::GlobalBuff => kind == Kind::GlobalBuff,
         Like::Explore => kind == Kind::Explore,
-        Like::Holy => matches!(Some(def.realm.num()), Some(3 /* life */ | 5 /* arcane */)),
+        Like::Holy => matches!(def.realm, Realm::Life | Realm::Arcane),
         Like::Curse => matches!(
             kind,
             Kind::CityCurse
@@ -1974,7 +1974,7 @@ mod tests {
     use f4x_core::wizard::objective::Objective;
     use f4x_core::world::World;
     use f4x_def::half_int::HalfInt;
-    use f4x_def::rules::RealmId;
+    use f4x_def::rules::Realm;
     use f4x_master::Game;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -2088,7 +2088,7 @@ mod tests {
             at: spot,
             feature,
             node: Some(f4x_core::feature::node::Node {
-                realm: f4x_def::rules::RealmId::new(1),
+                realm: f4x_def::rules::Realm::Sorcery,
                 power: 5,
                 aura: vec![(spot.x, spot.y)],
                 guardian: false,
@@ -2619,11 +2619,7 @@ mod tests {
         let mut wizard = w.wizard_mut(P0).ok_or("player 0 is a wizard")?;
         wizard.found(
             &f4x_def::testdir::shipped().rules,
-            &[
-                (RealmId::new(2) /* chaos */, 11),
-                (RealmId::new(4) /* death */, 11),
-                (RealmId::new(0) /* nature */, 11),
-            ],
+            &[(Realm::Chaos, 11), (Realm::Death, 11), (Realm::Nature, 11)],
             &[],
         );
         wizard.put(Some(f4x_core::wizard::fortress::Fortress(at(
@@ -2661,11 +2657,7 @@ mod tests {
         let mut wizard = w.wizard_mut(P0).ok_or("player 0 is a wizard")?;
         wizard.found(
             &f4x_def::testdir::shipped().rules,
-            &[
-                (RealmId::new(2) /* chaos */, 11),
-                (RealmId::new(4) /* death */, 11),
-                (RealmId::new(0) /* nature */, 11),
-            ],
+            &[(Realm::Chaos, 11), (Realm::Death, 11), (Realm::Nature, 11)],
             &[],
         );
         wizard.put(Some(f4x_core::wizard::fortress::Fortress(at(
@@ -3028,7 +3020,7 @@ mod tests {
         let storm = spell(113 /* meteor_storm */)?;
         w.wizard_mut(P1).ok_or("player 1 is a wizard")?.found(
             &f4x_def::testdir::shipped().rules,
-            &[(RealmId::new(3) /* life */, 5)],
+            &[(Realm::Life, 5)],
             &[],
         );
         let victim = |w: &World, id| {
@@ -3044,7 +3036,7 @@ mod tests {
         assert!(!victim(&w, wrath), "only Life: no Wrath");
         w.wizard_mut(P1).ok_or("player 1 is a wizard")?.found(
             &f4x_def::testdir::shipped().rules,
-            &[(RealmId::new(2) /* chaos */, 5)],
+            &[(Realm::Chaos, 5)],
             &[],
         );
         assert!(victim(&w, wrath), "Chaos books: Wrath");

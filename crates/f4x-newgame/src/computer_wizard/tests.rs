@@ -1,5 +1,5 @@
 use super::*;
-use f4x_core::rules::RealmId;
+use f4x_core::rules::Realm;
 use f4x_core::rules::Rules;
 use f4x_core::rules::WizardDef;
 use f4x_core::wizard::MAX_BOOKS;
@@ -14,7 +14,7 @@ fn shipped() -> f4x_def::content::Content {
 const SEEDS: std::ops::Range<u64> = 1..60;
 const PICKS: u8 = 11;
 
-fn build(books: &[(RealmId, u8)], retorts: &[Retort]) -> WizardBuild {
+fn build(books: &[(Realm, u8)], retorts: &[Retort]) -> WizardBuild {
     WizardBuild {
         name: "W".into(),
         gender: Default::default(),
@@ -65,7 +65,7 @@ fn assert_sound(b: &WizardBuild, picks: u8) {
     }
 }
 
-fn wizard_def(num: u16, id: &str, books: &[(RealmId, u8)], retorts: &[Retort]) -> WizardDef {
+fn wizard_def(num: u16, id: &str, books: &[(Realm, u8)], retorts: &[Retort]) -> WizardDef {
     WizardDef {
         num,
         id: id.into(),
@@ -94,13 +94,7 @@ fn settings(opponents: u8, picks: u8) -> GameSettings {
 }
 
 fn plain(_: usize) -> WizardBuild {
-    build(
-        &[
-            (RealmId::new(3 /* life */), 3),
-            (RealmId::new(0 /* nature */), 2),
-        ],
-        &[],
-    )
+    build(&[(Realm::Life, 3), (Realm::Nature, 2)], &[])
 }
 
 #[test]
@@ -117,11 +111,7 @@ fn too_few_myrran_wizards_are_made_by_giving_up_three_books() {
     for seed in SEEDS {
         let mut w = new_game(seed);
         let before = build(
-            &[
-                (RealmId::new(3 /* life */), 2),
-                (RealmId::new(0 /* nature */), 2),
-                (RealmId::new(1 /* sorcery */), 2),
-            ],
+            &[(Realm::Life, 2), (Realm::Nature, 2), (Realm::Sorcery, 2)],
             &[],
         );
         let mut builds = vec![before.clone(); 6];
@@ -143,7 +133,7 @@ fn too_few_myrran_wizards_are_made_by_giving_up_three_books() {
 fn a_wizard_with_one_book_left_gives_up_no_more() {
     for seed in SEEDS {
         let mut w = new_game(seed);
-        let mut builds = vec![build(&[(RealmId::new(3 /* life */), 2)], &[]); 2];
+        let mut builds = vec![build(&[(Realm::Life, 2)], &[]); 2];
         balance_planes(&mut w.world, &mut builds, false, 4, PICKS, true, &mut w.rng);
         assert!(
             builds.iter().filter(|b| myrran(b)).count() >= 1,
@@ -157,7 +147,7 @@ fn a_wizard_with_one_book_left_gives_up_no_more() {
 fn the_human_myrran_wizard_counts_toward_the_share() {
     for seed in SEEDS {
         let mut w = new_game(seed);
-        let mut builds = vec![build(&[(RealmId::new(3 /* life */), 5)], &[]); 3];
+        let mut builds = vec![build(&[(Realm::Life, 5)], &[]); 3];
         balance_planes(&mut w.world, &mut builds, true, 4, PICKS, true, &mut w.rng);
         // One of four is already the human: nothing is lacking.
         assert!(builds.iter().all(|b| !myrran(b)), "seed {seed}");
@@ -169,13 +159,7 @@ fn the_human_myrran_wizard_counts_toward_the_share() {
 fn too_many_myrran_wizards_are_made_ordinary_and_refilled() {
     for seed in SEEDS {
         let mut w = new_game(seed);
-        let mut builds = vec![
-            build(
-                &[(RealmId::new(0 /* nature */), 1)],
-                &[Retort::new(9) /* myrran */]
-            );
-            4
-        ];
+        let mut builds = vec![build(&[(Realm::Nature, 1)], &[Retort::new(9) /* myrran */]); 4];
         balance_planes(&mut w.world, &mut builds, false, 4, PICKS, true, &mut w.rng);
         let (_, most) = myrran_range(4);
         assert_eq!(
@@ -203,8 +187,7 @@ fn the_refill_spends_the_picks_without_breaking_a_rule() {
         assert_sound(&b, PICKS);
         assert!(!myrran(&b), "seed {seed}: the refill picked Myrran");
         assert!(
-            b.books_in(RealmId::new(3 /* life */)) == 0
-                || b.books_in(RealmId::new(4 /* death */)) == 0,
+            b.books_in(Realm::Life) == 0 || b.books_in(Realm::Death) == 0,
             "seed {seed}: opposed realms in {b:?}"
         );
         spent.insert(b.picks_spent(&rules()));
@@ -219,13 +202,7 @@ fn the_refill_spends_the_picks_without_breaking_a_rule() {
 #[test]
 fn the_refill_leaves_a_full_build_alone() {
     let mut w = new_game(3);
-    let mut b = build(
-        &[
-            (RealmId::new(3 /* life */), 5),
-            (RealmId::new(0 /* nature */), 6),
-        ],
-        &[],
-    );
+    let mut b = build(&[(Realm::Life, 5), (Realm::Nature, 6)], &[]);
     let before = b.clone();
     refill(&mut w.world, &mut b, PICKS, true, &mut w.rng);
     assert_eq!(b, before);
@@ -254,8 +231,7 @@ fn without_the_ban_the_refill_gives_life_and_death_to_one_wizard() {
             let mut w = new_game(seed);
             let mut b = build(&[], &[]);
             refill(&mut w.world, &mut b, PICKS, ban, &mut w.rng);
-            b.books_in(RealmId::new(3 /* life */)) > 0
-                && b.books_in(RealmId::new(4 /* death */)) > 0
+            b.books_in(Realm::Life) > 0 && b.books_in(Realm::Death) > 0
         })
     };
     assert!(!both(true), "the ban lets both realms through");
@@ -264,35 +240,17 @@ fn without_the_ban_the_refill_gives_life_and_death_to_one_wizard() {
 
 #[test]
 fn books_stop_at_the_limit_and_at_an_opposed_realm() {
-    let mut b = build(&[(RealmId::new(3 /* life */), 9)], &[]);
-    add_books(
-        &mut b,
-        RealmId::new(3 /* life */),
-        4,
-        Some(RealmId::new(4 /* death */)),
-        MAX_BOOKS,
-    );
-    assert_eq!(b.books_in(RealmId::new(3 /* life */)), MAX_BOOKS);
-    add_books(
-        &mut b,
-        RealmId::new(3 /* life */),
-        1,
-        Some(RealmId::new(4 /* death */)),
-        MAX_BOOKS,
-    );
-    assert_eq!(b.books_in(RealmId::new(3 /* life */)), MAX_BOOKS);
+    let mut b = build(&[(Realm::Life, 9)], &[]);
+    add_books(&mut b, Realm::Life, 4, Some(Realm::Death), MAX_BOOKS);
+    assert_eq!(b.books_in(Realm::Life), MAX_BOOKS);
+    add_books(&mut b, Realm::Life, 1, Some(Realm::Death), MAX_BOOKS);
+    assert_eq!(b.books_in(Realm::Life), MAX_BOOKS);
 
-    let mut b = build(&[(RealmId::new(3 /* life */), 2)], &[]);
-    add_books(
-        &mut b,
-        RealmId::new(4 /* death */),
-        3,
-        Some(RealmId::new(3 /* life */)),
-        MAX_BOOKS,
-    );
-    assert_eq!(b.books_in(RealmId::new(4 /* death */)), 0);
-    add_books(&mut b, RealmId::new(0 /* nature */), 3, None, MAX_BOOKS);
-    assert_eq!(b.books_in(RealmId::new(0 /* nature */)), 3);
+    let mut b = build(&[(Realm::Life, 2)], &[]);
+    add_books(&mut b, Realm::Death, 3, Some(Realm::Life), MAX_BOOKS);
+    assert_eq!(b.books_in(Realm::Death), 0);
+    add_books(&mut b, Realm::Nature, 3, None, MAX_BOOKS);
+    assert_eq!(b.books_in(Realm::Nature), 3);
 }
 
 #[test]
@@ -300,7 +258,7 @@ fn a_retort_needs_its_books_and_its_picks() {
     for seed in SEEDS {
         let mut w = new_game(seed);
         // No books: no mastery can come, and only picks for a one-pick retort remain.
-        let mut b = build(&[(RealmId::new(3 /* life */), 1)], &[]);
+        let mut b = build(&[(Realm::Life, 1)], &[]);
         for _ in 0..200 {
             add_retort(&mut w.world, &mut b, 3, &mut w.rng);
         }
@@ -320,13 +278,7 @@ fn a_mastery_comes_from_a_realm_of_four_books() {
     let mut got: BTreeSet<Retort> = BTreeSet::new();
     for seed in SEEDS {
         let mut w = new_game(seed);
-        let mut b = build(
-            &[
-                (RealmId::new(0 /* nature */), 4),
-                (RealmId::new(2 /* chaos */), 1),
-            ],
-            &[],
-        );
+        let mut b = build(&[(Realm::Nature, 4), (Realm::Chaos, 1)], &[]);
         for _ in 0..300 {
             add_retort(&mut w.world, &mut b, PICKS, &mut w.rng);
         }
@@ -348,9 +300,9 @@ fn a_mastery_comes_from_a_realm_of_four_books() {
 #[test]
 fn the_ready_made_wizards_are_drawn_once_each() {
     let defs = vec![
-        wizard_def(1, "a", &[(RealmId::new(3 /* life */), 5)], &[]),
-        wizard_def(2, "b", &[(RealmId::new(0 /* nature */), 5)], &[]),
-        wizard_def(3, "c", &[(RealmId::new(2 /* chaos */), 5)], &[]),
+        wizard_def(1, "a", &[(Realm::Life, 5)], &[]),
+        wizard_def(2, "b", &[(Realm::Nature, 5)], &[]),
+        wizard_def(3, "c", &[(Realm::Chaos, 5)], &[]),
     ];
     for seed in SEEDS {
         let mut w = new_game(seed);
@@ -394,8 +346,8 @@ fn without_ready_made_wizards_the_fallback_builds_them() {
     assert_eq!(builds.len(), 2);
     assert!(taken.is_empty());
     for b in &builds {
-        assert_eq!(b.books_in(RealmId::new(3 /* life */)), 3);
-        assert_eq!(b.books_in(RealmId::new(0 /* nature */)), 2);
+        assert_eq!(b.books_in(Realm::Life), 3);
+        assert_eq!(b.books_in(Realm::Nature), 2);
         assert!(b.preset, "they are marked as made by the same path");
     }
 }
@@ -407,7 +359,7 @@ fn the_same_seed_draws_the_same_wizards() {
             wizard_def(
                 n,
                 &format!("w{n}"),
-                &[(RealmId::new(3 /* life */), 2)],
+                &[(Realm::Life, 2)],
                 &[Retort::new(0) /* alchemy */],
             )
         })
@@ -439,10 +391,7 @@ fn opposed_realms_are_merged_into_one() {
         let defs = vec![wizard_def(
             1,
             "a",
-            &[
-                (RealmId::new(3 /* life */), 3),
-                (RealmId::new(2 /* chaos */), 2),
-            ],
+            &[(Realm::Life, 3), (Realm::Chaos, 2)],
             &[],
         )];
         let mut s = settings(1, 5);
@@ -472,10 +421,7 @@ fn realms_the_content_does_not_pair_are_never_merged() {
         let defs = vec![wizard_def(
             1,
             "a",
-            &[
-                (RealmId::new(0 /* nature */), 3),
-                (RealmId::new(2 /* chaos */), 2),
-            ],
+            &[(Realm::Nature, 3), (Realm::Chaos, 2)],
             &[],
         )];
         let mut s = settings(1, 5);
@@ -502,10 +448,7 @@ fn no_merge_happens_at_zero_percent() {
         let defs = vec![wizard_def(
             1,
             "a",
-            &[
-                (RealmId::new(3 /* life */), 3),
-                (RealmId::new(2 /* chaos */), 2),
-            ],
+            &[(Realm::Life, 3), (Realm::Chaos, 2)],
             &[],
         )];
         let builds = make(
@@ -527,10 +470,7 @@ fn the_erasure_dice_take_books_but_never_the_last_of_a_realm() {
     let def = wizard_def(
         1,
         "a",
-        &[
-            (RealmId::new(3 /* life */), 4),
-            (RealmId::new(0 /* nature */), 4),
-        ],
+        &[(Realm::Life, 4), (Realm::Nature, 4)],
         &[
             Retort::new(0), /* alchemy */
             Retort::new(1), /* warlord */
@@ -556,13 +496,11 @@ fn the_erasure_dice_take_books_but_never_the_last_of_a_realm() {
         );
         let b = &builds[0];
         assert!(
-            b.books_in(RealmId::new(3 /* life */)) >= 1
-                && b.books_in(RealmId::new(3 /* life */)) <= 4,
+            b.books_in(Realm::Life) >= 1 && b.books_in(Realm::Life) <= 4,
             "seed {seed}: {b:?}"
         );
         assert!(
-            b.books_in(RealmId::new(0 /* nature */)) >= 1
-                && b.books_in(RealmId::new(0 /* nature */)) <= 4,
+            b.books_in(Realm::Nature) >= 1 && b.books_in(Realm::Nature) <= 4,
             "seed {seed}: {b:?}"
         );
         assert!(
@@ -583,17 +521,12 @@ fn the_myrran_rule_keeps_the_share_within_the_planes() {
         defs.push(wizard_def(
             n,
             &format!("m{n}"),
-            &[(RealmId::new(3 /* life */), 3)],
+            &[(Realm::Life, 3)],
             &[Retort::new(9) /* myrran */],
         ));
     }
     for n in 4..=6 {
-        defs.push(wizard_def(
-            n,
-            &format!("o{n}"),
-            &[(RealmId::new(3 /* life */), 3)],
-            &[],
-        ));
+        defs.push(wizard_def(n, &format!("o{n}"), &[(Realm::Life, 3)], &[]));
     }
     for seed in SEEDS {
         let mut w = new_game(seed);

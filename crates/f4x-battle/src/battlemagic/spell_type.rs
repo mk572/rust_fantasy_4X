@@ -212,7 +212,7 @@ impl SpellType {
                 all: rule.target == TargetSel::AllOwnUnits,
                 except: match &rule.condition {
                     Condition::Not(c) => match &**c {
-                        Condition::RealmIs(r) => Realm::of(*r),
+                        Condition::RealmIs(r) => Some(*r),
                         _ => None,
                     },
                     _ => None,
@@ -235,7 +235,7 @@ impl SpellType {
                 mana_per_step,
                 undead_modifier,
             } => Some(SpellType::Slay {
-                realm: Realm::of(*realm)?,
+                realm: *realm,
                 modifier: *modifier,
                 types: types.clone(),
                 only: *only,
@@ -365,10 +365,7 @@ impl BattleEffect {
 /// Whether the spell may be thrown at the unit: `only_against` of its definition names the realms
 /// of the creatures it may, none for any unit.
 pub fn may_be_thrown_at(def: &SpellDef, unit: &crate::unit::BattleUnit) -> bool {
-    def.only_against.is_empty()
-        || unit
-            .realm
-            .is_some_and(|r| def.only_against.iter().any(|&id| Realm::of(id) == Some(r)))
+    def.only_against.is_empty() || unit.realm.is_some_and(|r| def.only_against.contains(&r))
 }
 
 /// Whether a slaying spell of this kind can destroy the unit.

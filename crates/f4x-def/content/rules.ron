@@ -16,7 +16,7 @@
         trade_cap_percent: 3, trade_pact_cap_percent: 1, trade_pact_percent: 2, research_pact_percent: 3, research_pact_book_percent: 1),
     offer: (first_turn: 30, ai_first_turn: 50, max_chance: 10, ai_bonus: 10, item_price_markup: 3),
     outpost: (start_tens: 3, city_tens: 10),
-    threat: (raider_limit: 30, rampage_damage: 40, cheapest_monster: 25, big_events_from_turn: 150, spared_realms: [3 /* life */],
+    threat: (raider_limit: 30, rampage_damage: 40, cheapest_monster: 25, big_events_from_turn: 150, spared_realms: [Life],
         // The raid from the sea (setting `sea_raids`): the ship by turn, the party's size and strength by turn.
         sea_raid: (chance_percent: 25, ships: [(0, 35 /* trireme */), (120, 36 /* galley */)], parties: [(0, 0, 2, 2), (121, 1, 2, 4), (251, 2, 3, 0)] /* (from turn, base, dice sides, pool of cheapest units; 0 = all): 1d2 of the 2 cheapest, 1d2+1 of the 4 cheapest, 1d3+2 of all */, coast_rolls: 4)),
     // (from this many figures, at least this many defenders)
@@ -31,7 +31,7 @@
     // The pairs of realms a computer wizard's books may be merged in, in the order they are tried, as the original's
     // Consolidate_Spell_Book_Realms (ReMoM INITGAME.c) has them: death with chaos, nature, sorcery; life with chaos,
     // nature, sorcery; sorcery with chaos, nature. Life and death, and chaos and nature, are not merged.
-    mergeable_realms: [(4 /* death */, 2 /* chaos */), (4 /* death */, 0 /* nature */), (4 /* death */, 1 /* sorcery */), (3 /* life */, 2 /* chaos */), (3 /* life */, 0 /* nature */), (3 /* life */, 1 /* sorcery */), (1 /* sorcery */, 2 /* chaos */), (1 /* sorcery */, 0 /* nature */)],
+    mergeable_realms: [(Death, Chaos), (Death, Nature), (Death, Sorcery), (Life, Chaos), (Life, Nature), (Life, Sorcery), (Sorcery, Chaos), (Sorcery, Nature)],
     // iron ore, coal, silver ore, gold ore, gem, mithril ore, adamantium ore, quork crystal, crysx crystal
     event_ores: [11, 5, 19, 10, 9, 12, 2, 17, 6],
     // The capital starts with 4 citizens (3 farm) and a smithy, barracks and builders hall; a spell cast
@@ -83,16 +83,16 @@
         wind_mastery_own_percent: 150, wind_mastery_other_percent: 50,
         // Charm of Life adds this percent of a figure's hits (at least 1); Crusade this many levels.
         charm_of_life_percent: 25, crusade_levels: 1,
-        consecration_realms: [4 /* death */, 2 /* chaos */],
+        consecration_realms: [Death, Chaos],
         religious_buildings: [22 /* shrine */, 23 /* temple */, 24 /* parthenon */, 25 /* cathedral */],
         city_walls: 35,
         nightshade_buildings: [22 /* shrine */, 10 /* animists_guild */, 23 /* temple */, 24 /* parthenon */, 25 /* cathedral */, 17 /* sages_guild */, 18 /* oracle */, 19 /* alchemists_guild */, 21 /* wizards_guild */],
         nightshade_strength: 100,
         earth_lore_width: 12, earth_lore_height: 10, enchant_road_radius: 2, floating_island: 190 /* floating_island */,
-        evil_omens_realms: [3 /* life */, 0 /* nature */],
-        natures_wrath_realms: [4 /* death */, 2 /* chaos */],
-        life_force_realms: [4 /* death */],
-        tranquility_realms: [2 /* chaos */],
+        evil_omens_realms: [Life, Nature],
+        natures_wrath_realms: [Death, Chaos],
+        life_force_realms: [Death],
+        tranquility_realms: [Chaos],
     ),
     // The retorts that cost two picks under the Adamant Alchemy and 2-Pick Myrran settings, and the
     // ships whose capacity the player sets.

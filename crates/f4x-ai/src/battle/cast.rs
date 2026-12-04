@@ -802,9 +802,9 @@ fn rule_value(
                     && !u.effects(&world.content().rules).contains(UnitEffect::SpellLock)
             })
             .map(|u| {
-                let chance = world.battle().map_or(1.0, |b| {
-                    b.failure_chance(u.id, Realm::of(*realm), *modifier)
-                });
+                let chance = world
+                    .battle()
+                    .map_or(1.0, |b| b.failure_chance(u.id, Some(*realm), *modifier));
                 spells.slay_share * worth(battle, u) * chance
             })
             .sum(),
@@ -1052,9 +1052,9 @@ mod tests {
         w.init_wizard(
             P0,
             &[
-                (f4x_core::rules::RealmId::new(0 /* nature */), 5),
-                (f4x_core::rules::RealmId::new(3 /* life */), 5),
-                (f4x_core::rules::RealmId::new(4 /* death */), 5),
+                (f4x_core::rules::Realm::Nature, 5),
+                (f4x_core::rules::Realm::Life, 5),
+                (f4x_core::rules::Realm::Death, 5),
             ],
             &[],
             None,
@@ -1820,8 +1820,9 @@ mod tests {
                 w.next_u64();
             }
             for p in [P0, P1] {
-                let books: Vec<_> = (0..5)
-                    .map(|r| (f4x_core::rules::RealmId::new(r), 6))
+                let books: Vec<_> = f4x_core::rules::Realm::BOOKS
+                    .into_iter()
+                    .map(|r| (r, 6))
                     .collect();
                 w.init_wizard(p, &books, &[], None)
                     .map_err(|e| format!("{e:?}"))?;

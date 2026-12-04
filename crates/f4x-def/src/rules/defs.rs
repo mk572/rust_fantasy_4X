@@ -15,7 +15,7 @@ use super::effects::{Condition, Effect, EffectRule, Trigger};
 use super::ids::Id;
 use super::registry::{Def, Registry};
 use super::stats::{ModOp, Modifier, Source, Stat};
-use super::{Ability, BuildingId, RealmId, SpellId};
+use super::{Ability, BuildingId, Realm, SpellId};
 use crate::half_int::HalfInt;
 use crate::map::TerrainClass;
 
@@ -328,7 +328,7 @@ pub struct UnitDef {
     pub race: Option<Id<RaceDef>>,
     /// Required for `Summoned` units.
     #[serde(default)]
-    pub realm: Option<Id<RealmDef>>,
+    pub realm: Option<Realm>,
     /// Production cost (gold-equivalent) or summoning mana cost.
     pub cost: u32,
     #[serde(default)]
@@ -497,14 +497,11 @@ pub struct BuildingDef {
     pub terrain: Vec<crate::map::TerrainClass>,
 }
 
-/// A school of magic. Data, so the set of realms is not hard-coded.
+/// What is data about a realm ([`Realm`]): one row of `realms.ron` for each, in order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RealmDef {
-    /// The realm number, the id the game passes around.
-    pub num: u16,
-    /// The alias for human editing.
-    pub id: String,
+    pub realm: Realm,
     /// The realm's spells topic in `help.ron` (an index).
     #[serde(default)]
     pub help: Option<u16>,
@@ -517,19 +514,13 @@ pub struct RealmDef {
 
 /// The five realms that have spell books, in the original's order (`sbr_Nature` to `sbr_Death`);
 /// arcane has none.
-pub const BOOK_REALMS: &[RealmId] = &[
-    RealmId::new(0), // nature
-    RealmId::new(1), // sorcery
-    RealmId::new(2), // chaos
-    RealmId::new(3), // life
-    RealmId::new(4), // death
-];
+pub const BOOK_REALMS: &[Realm] = &Realm::BOOKS;
 
 /// What the books must be before a retort may be picked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RetortNeed {
     /// At least this many books in the realm (by alias).
-    Books(Id<RealmDef>, u8),
+    Books(Realm, u8),
     /// At least `count` realms with this many books or more each.
     Realms(u8, u8),
 }
@@ -563,7 +554,7 @@ pub struct RetortDef {
 
 impl RetortDef {
     /// Do these books (per realm) meet every need?
-    pub fn available(&self, books: &std::collections::BTreeMap<RealmId, u8>) -> bool {
+    pub fn available(&self, books: &std::collections::BTreeMap<Realm, u8>) -> bool {
         self.requires.iter().all(|need| match need {
             RetortNeed::Books(realm, min) => books.get(realm).copied().unwrap_or(0) >= *min,
             RetortNeed::Realms(count, min) => {
@@ -587,7 +578,7 @@ pub struct WizardDef {
     #[serde(default)]
     pub gender: crate::text::Gender,
     /// Spell books as `(realm id, count)`.
-    pub books: Vec<(Id<RealmDef>, u8)>,
+    pub books: Vec<(Realm, u8)>,
     /// The retorts the wizard starts with.
     pub retorts: Vec<Id<RetortDef>>,
     /// What the wizard has instead in a game without heroes and items; none: the same.
@@ -596,13 +587,13 @@ pub struct WizardDef {
 }
 
 /// Spell books as `(realm id, count)`.
-pub type Books = [(Id<RealmDef>, u8)];
+pub type Books = [(Realm, u8)];
 
 /// The books and retorts of a ready-made wizard.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WizardLoadout {
-    pub books: Vec<(Id<RealmDef>, u8)>,
+    pub books: Vec<(Realm, u8)>,
     pub retorts: Vec<Id<RetortDef>>,
 }
 
@@ -678,7 +669,7 @@ pub struct SpellDef {
     /// The spell's topic in `help.ron` (an index).
     #[serde(default)]
     pub help: Option<u16>,
-    pub realm: Id<RealmDef>,
+    pub realm: Realm,
     pub rarity: Rarity,
     /// Mana to cast.
     pub cost: u32,
@@ -715,7 +706,7 @@ pub struct SpellDef {
     pub magic_immunity_exception: bool,
     /// The realms of the creatures the spell may be thrown at; none listed means any unit.
     #[serde(default)]
-    pub only_against: Vec<Id<RealmDef>>,
+    pub only_against: Vec<Realm>,
     /// Spells this one is not cumulative with. It cannot be cast on a unit that has one of them
     /// (or, for a global enchantment, on a wizard who keeps it), and while the unit has one its
     /// own bonuses do not count: Stone Skin gives way to Iron Skin.
@@ -840,7 +831,7 @@ pub struct ItemPowerDef {
     pub kinds: Vec<ItemKind>,
     /// Special powers: the realm and the number of books a wizard needs to add it.
     #[serde(default)]
-    pub realm: Option<Id<RealmDef>>,
+    pub realm: Option<Realm>,
     #[serde(default)]
     pub books: u32,
     /// Plain bonuses: what it adds (movement in whole moves; spell save is the size of the penalty).
@@ -972,7 +963,7 @@ pub struct RulesConfig {
     /// setting `ai.wizards.consolidate_percent` asks for it, in the order they are tried (ReMoM
     /// `Consolidate_Spell_Book_Realms`, `INITGAME.c`). A coin flip says which of a pair takes the
     /// books of the other: heads, the first. A pair is listed once.
-    pub mergeable_realms: Vec<(u16, u16)>,
+    pub mergeable_realms: Vec<(Realm, Realm)>,
     /// The minerals (feature numbers) a world event can put on the map.
     pub event_ores: Vec<u16>,
     /// The wizard: the start, the costs of spells, the limits.
@@ -1315,7 +1306,7 @@ pub struct SpellEffectRules {
     pub spell_lock_difficulty: u32,
     pub suppress_magic_strength: u32,
     /// The realms whose spells Consecration keeps off the city and the units in it.
-    pub consecration_realms: Vec<u16>,
+    pub consecration_realms: Vec<Realm>,
     /// The buildings whose magic power Evil Presence destroys.
     pub religious_buildings: Vec<u16>,
     /// The City Walls building.
@@ -1331,12 +1322,12 @@ pub struct SpellEffectRules {
     /// The unit Floating Island raises.
     pub floating_island: u16,
     /// The realms whose spells Evil Omens makes dearer.
-    pub evil_omens_realms: Vec<u16>,
+    pub evil_omens_realms: Vec<Realm>,
     /// The realms whose casting shakes the caster's cities under another wizard's Nature's Wrath.
-    pub natures_wrath_realms: Vec<u16>,
+    pub natures_wrath_realms: Vec<Realm>,
     /// The realms whose spells Life Force and Tranquility stand against.
-    pub life_force_realms: Vec<u16>,
-    pub tranquility_realms: Vec<u16>,
+    pub life_force_realms: Vec<Realm>,
+    pub tranquility_realms: Vec<Realm>,
 }
 
 /// The rows a setting of the game changes: the retorts that cost two picks under Adamant Alchemy
@@ -1603,7 +1594,7 @@ pub struct ThreatRules {
     /// Marriage and the Great Meteor wait for this turn.
     pub big_events_from_turn: u32,
     /// Lairs guarded by creatures of these realms (realm numbers) do not send out monsters.
-    pub spared_realms: Vec<u16>,
+    pub spared_realms: Vec<Realm>,
     /// The alternative raid from the sea (`threat/sea_raid.rs`, setting `sea_raids`).
     #[serde(default)]
     pub sea_raid: SeaRaidRules,
@@ -1654,14 +1645,17 @@ macro_rules! impl_numbered_def {
     };
 }
 
-impl_numbered_def!(
-    RealmDef,
-    ItemDef,
-    ItemPowerDef,
-    LevelPathDef,
-    WizardDef,
-    RetortDef
-);
+impl Def for RealmDef {
+    fn id(&self) -> &str {
+        self.realm.alias()
+    }
+
+    fn num(&self) -> u16 {
+        self.realm.num()
+    }
+}
+
+impl_numbered_def!(ItemDef, ItemPowerDef, LevelPathDef, WizardDef, RetortDef);
 
 impl Def for UnitDef {
     fn id(&self) -> &str {

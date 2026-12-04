@@ -52,11 +52,11 @@ pub enum TerrainClass {
 
 impl TerrainClass {
     /// The base terrain class under a node of this realm (sorcery, nature or chaos).
-    pub fn of_node_realm(realm: crate::rules::RealmId) -> Option<Self> {
-        match realm.num() {
-            1 /* sorcery */ => Some(Self::SorceryNode),
-            0 /* nature */ => Some(Self::NatureNode),
-            2 /* chaos */ => Some(Self::ChaosNode),
+    pub fn of_node_realm(realm: crate::rules::Realm) -> Option<Self> {
+        match realm {
+            crate::rules::Realm::Sorcery => Some(Self::SorceryNode),
+            crate::rules::Realm::Nature => Some(Self::NatureNode),
+            crate::rules::Realm::Chaos => Some(Self::ChaosNode),
             _ => None,
         }
     }

@@ -309,7 +309,7 @@ impl World {
         &mut self,
         side: Side,
         player: PlayerId,
-        realm: Option<crate::rules::RealmId>,
+        realm: Option<crate::rules::Realm>,
         difficulty: u32,
     ) -> bool {
         let mastery = self
@@ -318,11 +318,7 @@ impl World {
         let Some(active) = self.battle.as_mut() else {
             return false;
         };
-        if !mastery
-            && active
-                .battle
-                .node_stops(realm.and_then(Realm::of), difficulty)
-        {
+        if !mastery && active.battle.node_stops(realm, difficulty) {
             return true;
         }
         active.battle.counter_magic_stops(side, difficulty)

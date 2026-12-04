@@ -25,7 +25,7 @@ use f4x_core::spell::unit_effect::UnitEffect;
 use f4x_core::spell::wizard::WorldKill;
 use f4x_def::rules::effects::{Effect, TargetSel};
 use f4x_def::rules::Rules;
-use f4x_def::rules::{RealmId, SpellDef, SpellId, SpellTarget, Stat, UnitKind};
+use f4x_def::rules::{Realm, SpellDef, SpellId, SpellTarget, Stat, UnitKind};
 
 use crate::view::{fighting_strength, is_fighter};
 
@@ -40,7 +40,7 @@ pub(crate) enum GlobalUse<'r> {
     War,
     /// It strikes the wizards at war that have a book in one of the realms (the first list); a
     /// caster with a book in one of the second list would be hurt by it too and leaves it.
-    Against(&'r [u16], &'r [u16]),
+    Against(&'r [Realm], &'r [Realm]),
     /// It hurts its caster as much as the others, or traps it: never cast.
     Never,
 }
@@ -102,7 +102,7 @@ pub(crate) fn global_use_of<'r>(rules: &'r Rules, def: &SpellDef) -> Option<Glob
 }
 
 /// Whether the wizard's books lean to the realm: `lean_share_pct` of them or more.
-fn leans_to(view: &PlayerView, realm: RealmId) -> bool {
+fn leans_to(view: &PlayerView, realm: Realm) -> bool {
     view.wizard().is_some_and(|w| {
         let share = view.levers().magic.lean_share_pct;
         w.books_in(realm) * 100 >= w.total_books().max(1) * share && w.books_in(realm) > 0
@@ -120,11 +120,10 @@ pub(crate) fn global_wanted(view: &PlayerView, def: &SpellDef) -> bool {
         GlobalUse::Realm => leans_to(view, def.realm),
         GlobalUse::War => !view.rivals_at_war().is_empty() && !hurts_own_creatures(view, def),
         GlobalUse::Against(victims, spare) => {
-            let realms = |n: &[u16]| n.iter().map(|&r| RealmId::new(r)).collect::<Vec<_>>();
-            view.rival_at_war_has_books(&realms(victims))
+            view.rival_at_war_has_books(victims)
                 && !view
                     .wizard()
-                    .is_some_and(|w| realms(spare).iter().any(|&r| w.books_in(r) > 0))
+                    .is_some_and(|w| spare.iter().any(|&r| w.books_in(r) > 0))
         }
         GlobalUse::Never => false,
     }
@@ -290,10 +289,9 @@ mod tests {
         }));
     }
 
-    fn books(w: &mut Game, player: f4x_core::player::PlayerId, books: &[(u16, u8)]) {
-        let realms: Vec<_> = books.iter().map(|&(r, n)| (RealmId::new(r), n)).collect();
+    fn books(w: &mut Game, player: f4x_core::player::PlayerId, books: &[(Realm, u8)]) {
         if let Some(mut wizard) = w.wizard_mut(player) {
-            wizard.found(&shipped().rules, &realms, &[]);
+            wizard.found(&shipped().rules, books, &[]);
         }
     }
 
@@ -352,12 +350,12 @@ mod tests {
         w.make_contact(P0, P1);
         assert!(wanted(&w, 34 /* nature_awareness */)?, "a boon, at peace");
         assert!(!wanted(&w, 199 /* death_wish */)?, "a strike needs a war");
-        books(&mut w, P0, &[(3 /* life */, 5)]);
+        books(&mut w, P0, &[(Realm::Life, 5)]);
         assert!(
             !wanted(&w, 116 /* chaos_surge */)?,
             "a life wizard has no use for it"
         );
-        books(&mut w, P0, &[(2 /* chaos */, 5)]);
+        books(&mut w, P0, &[(Realm::Chaos, 5)]);
         assert!(wanted(&w, 116 /* chaos_surge */)?, "a chaos wizard does");
         war(&mut w);
         assert!(wanted(&w, 199 /* death_wish */)?, "at war");
@@ -370,7 +368,7 @@ mod tests {
     ) -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         war(&mut w);
-        books(&mut w, P1, &[(3 /* life */, 5)]);
+        books(&mut w, P1, &[(Realm::Life, 5)]);
         assert!(
             !wanted(&w, 156 /* life_force */)?,
             "no death books on the other side"
@@ -379,12 +377,12 @@ mod tests {
             wanted(&w, 198 /* evil_omens */)?,
             "life books on the other side"
         );
-        books(&mut w, P0, &[(0 /* nature */, 3)]);
+        books(&mut w, P0, &[(Realm::Nature, 3)]);
         assert!(
             !wanted(&w, 198 /* evil_omens */)?,
             "it would cost the caster's own nature spells as well"
         );
-        books(&mut w, P1, &[(4 /* death */, 5)]);
+        books(&mut w, P1, &[(Realm::Death, 5)]);
         assert!(
             wanted(&w, 156 /* life_force */)?,
             "death books on the other side"

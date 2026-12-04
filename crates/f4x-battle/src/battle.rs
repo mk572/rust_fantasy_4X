@@ -404,7 +404,7 @@ pub struct Battle {
     pub wall_of_darkness: bool,
     /// The realms (ids) a Spell Ward guards the city against: the attackers cannot cast spells of
     /// them.
-    pub warded_realms: Vec<f4x_def::rules::RealmId>,
+    pub warded_realms: Vec<f4x_def::rules::Realm>,
     /// The realm of the magic node whose aura the battle is fought in: its creatures fight with
     /// +2 to attack, defence and resistance (`Battle_Unit_Special_Stats`).
     pub node_aura: Option<Realm>,
@@ -906,7 +906,7 @@ impl Battle {
 
     /// Whether a Spell Ward keeps `side` from casting spells of `realm`: it guards the city
     /// against that realm and the side is attacking the city.
-    pub fn ward_stops(&self, side: Side, realm: Option<f4x_def::rules::RealmId>) -> bool {
+    pub fn ward_stops(&self, side: Side, realm: Option<f4x_def::rules::Realm>) -> bool {
         side == Side::Attacker && realm.is_some_and(|r| self.warded_realms.contains(&r))
     }
 

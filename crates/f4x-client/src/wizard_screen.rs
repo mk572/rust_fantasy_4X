@@ -14,12 +14,12 @@ use macroquad::prelude::*;
 
 use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
-use f4x_def::rules::RealmId;
+use f4x_def::rules::Realm;
 
 /// Where the panel's top-left sits on the 320 by 200 screen, and its size.
 const PANEL: (f32, f32, f32, f32) = (75.0, 2.0, 180.0, 196.0);
 /// The realms in the order of the book pictures (`magic` 33 to 50: three variants each).
-const BOOK_REALMS: &[RealmId] = f4x_def::rules::BOOK_REALMS;
+const BOOK_REALMS: &[Realm] = f4x_def::rules::BOOK_REALMS;
 const FIRST_BOOK: usize = 33;
 /// A book icon is eight pixels wide on the shelf.
 const BOOK_STEP: f32 = 8.0;
@@ -71,7 +71,7 @@ pub(crate) fn retort_pieces(
 /// pictures (the first, second, third, first...). ReMoM's code for the original steps with
 /// `(n + 1) / 3`, which stays on the first picture; this is a departure (`docs/divergences.md`
 /// section 7).
-pub(crate) fn book_entries(books: impl Fn(RealmId) -> i32) -> Vec<usize> {
+pub(crate) fn book_entries(books: impl Fn(Realm) -> i32) -> Vec<usize> {
     BOOK_REALMS
         .iter()
         .enumerate()
@@ -329,9 +329,9 @@ mod tests {
 
     #[test]
     fn books_are_listed_realm_by_realm() {
-        let books = |r: RealmId| match r.num() {
-            1 /* sorcery */ => 4,
-            4 /* death */ => 1,
+        let books = |r: Realm| match r {
+            Realm::Sorcery => 4,
+            Realm::Death => 1,
             _ => 0,
         };
         // Sorcery's three pictures in turn, then the first again; then death's first.

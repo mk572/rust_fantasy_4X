@@ -304,10 +304,8 @@ fn the_shipped_messages_choose_a_or_an_for_the_name_they_name() -> TestResult {
     let texts = load_texts(&dirs, "en")?;
     let names = crate::names::Names::load(&dirs, "en")?;
     let rules = f4x_def::testdir::shipped();
-    let realm = |id: &str| {
-        let def = rules.rules.realms.defs().iter().find(|d| d.id == id);
-        names.realm_term(def.map_or(0, |d| d.num))
-    };
+    let realm =
+        |id: &str| names.realm_term(f4x_def::rules::Realm::from_alias(id).expect("a realm"));
     let book = |id: &str| texts.get("log.loot_book", &Args::new().term("realm", realm(id)));
     assert_eq!(book("nature"), "a Nature book");
     assert_eq!(book("arcane"), "an Arcane book");

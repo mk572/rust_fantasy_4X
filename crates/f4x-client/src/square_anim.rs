@@ -73,15 +73,12 @@ impl App {
             .art
             .spell_picture(&def.id, &Role::Cast)
             .or_else(|| {
-                self.art.spell_picture(
-                    &def.id,
-                    &Role::Realm(self.game.content().rules.realms.get(def.realm).id.clone()),
-                )
+                self.art
+                    .spell_picture(&def.id, &Role::Realm(def.realm.alias().to_string()))
             })
             .or_else(|| {
-                self.art.shared_picture(&Role::Realm(
-                    self.game.content().rules.realms.get(def.realm).id.clone(),
-                ))
+                self.art
+                    .shared_picture(&Role::Realm(def.realm.alias().to_string()))
             })?;
         Some(SquareAnim {
             at,

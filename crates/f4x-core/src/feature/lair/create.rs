@@ -10,7 +10,7 @@ use super::Lair;
 use crate::feature::def::FeatureKind;
 use crate::map::Plane;
 use crate::rules::lair::{HoardKind, LairRules, LairStyle, Roll};
-use crate::rules::{RealmId, UnitId};
+use crate::rules::{Realm, UnitId};
 use crate::world::rng::random;
 use f4x_def::content::Content;
 
@@ -18,7 +18,7 @@ use f4x_def::content::Content;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SiteType {
     Tower,
-    Node(RealmId),
+    Node(Realm),
     /// Temples and ruins draw on death and life.
     Holy,
     /// Caves, lairs, dungeons and keeps draw on death, chaos and nature.
@@ -35,18 +35,17 @@ pub fn site_type(def: &crate::feature::def::FeatureDef) -> SiteType {
 }
 
 /// The realm of a site's guards.
-fn guard_realm(rng: &mut Pcg64Mcg, site: SiteType, content: &Content) -> Option<RealmId> {
+fn guard_realm(rng: &mut Pcg64Mcg, site: SiteType, content: &Content) -> Option<Realm> {
     let rules = &content.rules.lairs;
-    let realms = &content.rules.realms;
     let table = |rng: &mut Pcg64Mcg, weights| {
         LairRules::realm_for(
             weights,
             random(rng, LairRules::total(weights) as i32) as u32,
         )
     };
-    let num = match site {
-        SiteType::Node(realm) => Some(realm.num())
-            .filter(|n| rules.node_own_realms.contains(n))
+    let realm = match site {
+        SiteType::Node(realm) => Some(realm)
+            .filter(|r| rules.node_own_realms.contains(r))
             .unwrap_or(rules.node_other),
         SiteType::Tower => table(rng, &rules.tower_realms),
         SiteType::Holy => table(rng, &rules.holy_realms),
@@ -54,7 +53,7 @@ fn guard_realm(rng: &mut Pcg64Mcg, site: SiteType, content: &Content) -> Option<
         // (ReMoM marks it a bug) is two parts death, two chaos, one nature.
         SiteType::Wild => table(rng, &rules.wild_realms),
     };
-    realms.id_numbered(num)
+    Some(realm)
 }
 
 /// The dearest candidate costing less than `limit` (the first of equals), skipping `not`.

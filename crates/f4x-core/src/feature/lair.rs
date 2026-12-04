@@ -24,7 +24,7 @@ use crate::player::{PlayerId, MONSTERS};
 use crate::rules::lair::LairStyle;
 use f4x_def::content::Content;
 
-use crate::rules::{Rarity, RealmId, SpellId, Stat, UnitId, UnitKind};
+use crate::rules::{Rarity, Realm, SpellId, Stat, UnitId, UnitKind};
 use crate::unit::movement::MoveError;
 
 use crate::wizard::{all_retorts, retort_available, retort_cost, retort_in_game};
@@ -32,7 +32,7 @@ use crate::world::{Event, World};
 
 /// Units that can guard a site of `realm`: summoned creatures of that realm that are not
 /// transports, with their costs, in the data's order.
-pub fn candidates(content: &Content, realm: RealmId) -> Vec<(UnitId, i32)> {
+pub fn candidates(content: &Content, realm: Realm) -> Vec<(UnitId, i32)> {
     content
         .rules
         .units
@@ -163,7 +163,7 @@ pub struct Loot {
     pub prisoner: bool,
     pub spell: Option<SpellId>,
     /// Spell books gained, by realm.
-    pub books: Vec<RealmId>,
+    pub books: Vec<Realm>,
     pub retorts: Vec<crate::wizard::magic::Retort>,
 }
 
@@ -200,17 +200,17 @@ pub(crate) fn award_spell(
     rng: &mut crate::world::rng::GameRng,
     rarity: i32,
 ) -> Option<SpellId> {
-    let mut realms: Vec<RealmId> = crate::rules::BOOK_REALMS
+    let mut realms: Vec<Realm> = crate::rules::BOOK_REALMS
         .iter()
         .copied()
         .filter(|&r| wizard.view().books_in(r) > 0)
         .collect();
-    realms.push(RealmId::new(5) /* arcane */);
+    realms.push(Realm::Arcane);
     while !realms.is_empty() {
         let r = rng.roll(realms.len() as u32) as usize - 1;
         let realm = realms.remove(r);
-        let cap = match (realm.num(), wizard.view().books_in(realm)) {
-            (5 /* arcane */, _) => 3,
+        let cap = match (realm, wizard.view().books_in(realm)) {
+            (Realm::Arcane, _) => 3,
             (_, 1) => 2,
             (_, 2) => 3,
             _ => 4,
@@ -261,10 +261,7 @@ pub(crate) fn award_special(
     heroes: bool,
     loot: &mut Loot,
 ) -> u8 {
-    let (life, death) = (
-        RealmId::new(3), /* life */
-        RealmId::new(4), /* death */
-    );
+    let (life, death) = (Realm::Life, Realm::Death);
     let realm = match lair.reward {
         Some(realm) => realm,
         None => crate::rules::BOOK_REALMS[rng.roll(5) as usize - 1],

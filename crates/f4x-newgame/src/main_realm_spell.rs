@@ -3,7 +3,7 @@
 //! Tests: below.
 
 use f4x_core::player::PlayerId;
-use f4x_core::rules::RealmId;
+use f4x_core::rules::Realm;
 use f4x_core::wizard::sheet::KnownSpells;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::World;
@@ -20,17 +20,10 @@ pub fn give_main_realm_spell(world: &mut World, player: PlayerId, rng: &mut Game
         return;
     };
     let books = w.books();
-    let main = world
-        .content()
-        .rules
-        .realms
-        .defs()
-        .iter()
-        .filter_map(|r| {
-            let id = RealmId::new(r.num);
-            Some((id, *books.get(&id)?))
-        })
-        .fold(None, |best: Option<(RealmId, u8)>, (id, n)| match best {
+    let main = Realm::ALL
+        .into_iter()
+        .filter_map(|id| Some((id, *books.get(&id)?)))
+        .fold(None, |best: Option<(Realm, u8)>, (id, n)| match best {
             Some((_, b)) if b >= n => best,
             _ => Some((id, n)),
         });
@@ -90,7 +83,7 @@ mod tests {
         w
     }
 
-    fn preset(books: &[(RealmId, u8)], retorts: &[Retort]) -> WizardBuild {
+    fn preset(books: &[(Realm, u8)], retorts: &[Retort]) -> WizardBuild {
         WizardBuild {
             name: "Test".into(),
             preset: true,
@@ -113,38 +106,23 @@ mod tests {
         // Most books wins; on a tie the first realm in the order nature, sorcery, chaos, life, death.
         for (books, spell) in [
             (
-                vec![
-                    (RealmId::new(0 /* nature */), 4),
-                    (RealmId::new(3 /* life */), 2),
-                ],
+                vec![(Realm::Nature, 4), (Realm::Life, 2)],
                 9, /* sprites */
             ),
             (
-                vec![
-                    (RealmId::new(1 /* sorcery */), 3),
-                    (RealmId::new(2 /* chaos */), 3),
-                ],
+                vec![(Realm::Sorcery, 3), (Realm::Chaos, 3)],
                 49, /* nagas */
             ),
             (
-                vec![
-                    (RealmId::new(2 /* chaos */), 1),
-                    (RealmId::new(3 /* life */), 5),
-                ],
+                vec![(Realm::Chaos, 1), (Realm::Life, 5)],
                 129, /* guardian_spirit */
             ),
             (
-                vec![
-                    (RealmId::new(4 /* death */), 2),
-                    (RealmId::new(3 /* life */), 2),
-                ],
+                vec![(Realm::Death, 2), (Realm::Life, 2)],
                 129, /* guardian_spirit */
             ),
             (
-                vec![
-                    (RealmId::new(4 /* death */), 3),
-                    (RealmId::new(3 /* life */), 2),
-                ],
+                vec![(Realm::Death, 3), (Realm::Life, 2)],
                 166, /* ghouls */
             ),
         ] {
@@ -161,7 +139,7 @@ mod tests {
             );
         }
         let mut w = game(|_| {});
-        w.create_wizard(P0, &preset(&[(RealmId::new(0 /* nature */), 1)], &[]))
+        w.create_wizard(P0, &preset(&[(Realm::Nature, 1)], &[]))
             .map_err(|e| format!("{e:?}"))?;
         w.set_human(Some(P0));
         give_main_realm_spell(&mut w.world, P0, &mut w.rng);
@@ -177,7 +155,7 @@ mod tests {
     fn from_hard_on_a_computer_wizard_may_research_an_uncommon_summoning_spell() -> TestResult {
         for (difficulty, open) in [(2, false), (3, true), (4, true)] {
             let mut w = game(|s| s.basic.difficulty = difficulty);
-            w.create_wizard(P0, &preset(&[(RealmId::new(0 /* nature */), 1)], &[]))
+            w.create_wizard(P0, &preset(&[(Realm::Nature, 1)], &[]))
                 .map_err(|e| format!("{e:?}"))?;
             give_main_realm_spell(&mut w.world, P0, &mut w.rng);
             let m = w.wizard(P0).ok_or("wizard is missing")?;

@@ -90,11 +90,7 @@ fn a_custom_wizard_cannot_pick_a_retort_that_needs_heroes_without_them() -> Test
     for heroes in [true, false] {
         let made = game(1, |s| {
             s.all_ai = false;
-            s.books = [(
-                f4x_core::rules::RealmId::new(1 /* sorcery */),
-                picks - def.cost,
-            )]
-            .into();
+            s.books = [(f4x_core::rules::Realm::Sorcery, picks - def.cost)].into();
             s.retorts = [retort].into();
             s.settings.world.heroes_enabled = heroes;
         });

@@ -59,13 +59,13 @@ pub struct FeatureDef {
     pub kind: FeatureKind,
     /// The realm of a magic node.
     #[serde(default)]
-    pub realm: Option<crate::rules::RealmId>,
+    pub realm: Option<crate::rules::Realm>,
     /// A temple or ruin: the guards of the site draw on life and death.
     #[serde(default)]
     pub holy: bool,
     /// The realm of the book a cleared site gives (a random one where there is none).
     #[serde(default)]
-    pub reward: Option<crate::rules::RealmId>,
+    pub reward: Option<crate::rules::Realm>,
     /// The mineral Transmute makes of this one (its number).
     #[serde(default)]
     pub transmute: Option<u16>,

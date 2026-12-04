@@ -73,7 +73,7 @@ pub fn check_spell_art(art: &SpellArt, rules: &Rules) -> Vec<String> {
     }
     for p in &art.shared {
         if let Role::Realm(realm) = &p.role {
-            if crate::alias::id_of(&rules.realms, realm).is_none() {
+            if f4x_core::rules::Realm::from_alias(realm).is_none() {
                 problems.push(format!("spell_art: unknown realm \"{realm}\""));
             }
         }

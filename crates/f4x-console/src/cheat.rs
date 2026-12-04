@@ -160,12 +160,8 @@ fn remove(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
 fn set(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     match a.need(0, "books")? {
         "books" => {
-            let realm = resolve(
-                &ctx.game.content().rules.realms,
-                a.need(1, "realm")?,
-                |d| &d.id,
-                "realm",
-            )?;
+            let realm =
+                crate::args::resolve_realm(&ctx.game.content().rules.realms, a.need(1, "realm")?)?;
             let books = u8::try_from(a.int(2, "books")?)
                 .map_err(|_| ConsoleError::Parse("books are 0 to 255".into()))?;
             let id = player_arg(ctx, a, 3)?;

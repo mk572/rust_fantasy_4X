@@ -14,7 +14,7 @@ use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::stacking::{stacking_refusal, Carrier, Stacking};
 use f4x_def::rules::stats::{passive_modifiers, ModOp, Source, Stat};
 use f4x_def::rules::unit_effect::UnitEffects;
-use f4x_def::rules::{Ability, Id, RealmId, SpellId, UnitKind};
+use f4x_def::rules::{Ability, Id, Realm, SpellId, UnitKind};
 use f4x_def::settings::{MeleeVsFliers, Rarities, SpellLibraryDef};
 use f4x_def::testdir::shipped;
 use strum::IntoEnumIterator;
@@ -75,29 +75,7 @@ fn a_feature_spawns_where_a_rule_of_it_says_and_weights_add_up() {
 
 #[test]
 fn a_node_realm_has_its_own_node_terrain_and_no_other_realm_has_one() {
-    let classes: Vec<(u16, Option<TerrainClass>)> = shipped()
-        .rules
-        .realms
-        .defs()
-        .iter()
-        .map(|r| (r.num, TerrainClass::of_node_realm(RealmId::new(r.num))))
-        .collect();
-    let node = |alias: &str| {
-        shipped()
-            .rules
-            .realms
-            .defs()
-            .iter()
-            .find(|r| r.id == alias)
-            .map(|r| r.num)
-            .expect("a realm")
-    };
-    let of = |alias: &str| {
-        classes
-            .iter()
-            .find(|(n, _)| *n == node(alias))
-            .and_then(|(_, c)| *c)
-    };
+    let of = |alias: &str| TerrainClass::of_node_realm(Realm::from_alias(alias).expect("a realm"));
     assert_eq!(of("nature"), Some(TerrainClass::NatureNode));
     assert_eq!(of("sorcery"), Some(TerrainClass::SorceryNode));
     assert_eq!(of("chaos"), Some(TerrainClass::ChaosNode));
@@ -140,8 +118,8 @@ fn a_node_realm_has_its_own_node_terrain_and_no_other_realm_has_one() {
 
 #[test]
 fn a_condition_is_true_of_the_facts_it_names() {
-    let realm = RealmId::new(shipped().rules.realms.defs()[0].num);
-    let other = RealmId::new(shipped().rules.realms.defs()[1].num);
+    let realm = shipped().rules.realms.defs()[0].realm;
+    let other = shipped().rules.realms.defs()[1].realm;
     let facts = Facts {
         realm: Some(realm),
         kind: Some(UnitKind::Hero),
@@ -200,7 +178,7 @@ fn only_a_passive_unconditional_modify_rule_is_a_modifier_and_it_keeps_its_amoun
             types: DamageTypes::of(&[DamageType::Fire]),
         },
     };
-    let realm = RealmId::new(shipped().rules.realms.defs()[0].num);
+    let realm = shipped().rules.realms.defs()[0].realm;
     let rules = vec![
         modify(Trigger::Passive, Condition::Always, 1),
         modify(Trigger::OnCast, Condition::Always, 2),
@@ -262,9 +240,9 @@ fn a_retort_is_available_when_the_books_meet_every_need() {
     use f4x_def::rules::RetortNeed;
     use std::collections::BTreeMap;
     let rules = &shipped().rules;
-    let realms: Vec<RealmId> = f4x_def::rules::BOOK_REALMS.to_vec();
+    let realms: Vec<Realm> = f4x_def::rules::BOOK_REALMS.to_vec();
     for retort in rules.retorts.defs() {
-        let none: BTreeMap<RealmId, u8> = BTreeMap::new();
+        let none: BTreeMap<Realm, u8> = BTreeMap::new();
         assert_eq!(
             retort.available(&none),
             retort.requires.is_empty(),
@@ -274,8 +252,8 @@ fn a_retort_is_available_when_the_books_meet_every_need() {
         for need in &retort.requires {
             match need {
                 RetortNeed::Books(realm, min) => {
-                    let exactly: BTreeMap<RealmId, u8> = [(*realm, *min)].into();
-                    let one_short: BTreeMap<RealmId, u8> = [(*realm, min.saturating_sub(1))].into();
+                    let exactly: BTreeMap<Realm, u8> = [(*realm, *min)].into();
+                    let one_short: BTreeMap<Realm, u8> = [(*realm, min.saturating_sub(1))].into();
                     if retort.requires.len() == 1 {
                         assert!(
                             retort.available(&exactly),
@@ -291,12 +269,12 @@ fn a_retort_is_available_when_the_books_meet_every_need() {
                     }
                 }
                 RetortNeed::Realms(count, min) => {
-                    let enough: BTreeMap<RealmId, u8> = realms
+                    let enough: BTreeMap<Realm, u8> = realms
                         .iter()
                         .take(usize::from(*count))
                         .map(|r| (*r, *min))
                         .collect();
-                    let short: BTreeMap<RealmId, u8> = realms
+                    let short: BTreeMap<Realm, u8> = realms
                         .iter()
                         .take(usize::from(*count).saturating_sub(1))
                         .map(|r| (*r, *min))

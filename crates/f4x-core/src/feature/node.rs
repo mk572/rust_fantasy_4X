@@ -5,7 +5,7 @@
 //! owner's mastery of its realm and again by Node Mastery; a warped node costs five instead.
 //! `strength` is the game's node setting: 0 weak, 1 normal, 2 powerful.
 
-use crate::rules::{Ability, RealmId};
+use crate::rules::{Ability, Realm};
 use crate::world::rng::GameRng;
 use serde::{Deserialize, Serialize};
 
@@ -20,7 +20,7 @@ use crate::world::{Event, World};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Node {
     /// The realm of the node's magic: "sorcery", "nature" or "chaos".
-    pub realm: RealmId,
+    pub realm: Realm,
     /// Strength: how many squares the aura covers, and so the power the node yields.
     pub power: u8,
     /// The squares of the aura, the node's own tile first.

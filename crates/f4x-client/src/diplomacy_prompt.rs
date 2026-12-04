@@ -246,7 +246,7 @@ mod tests {
     use crate::test_app::shipped;
     use f4x_core::diplomacy::Treaty;
     use f4x_core::player::PlayerId;
-    use f4x_core::rules::RealmId;
+    use f4x_core::rules::Realm;
     use f4x_def::testdir::TestResult;
 
     #[test]
@@ -362,7 +362,7 @@ mod tests {
             .ok_or("no free seat")?;
         app.game.add_player(third, "North");
         app.game
-            .init_wizard(third, &[(RealmId::new(3 /* life */), 3)], &[], None)
+            .init_wizard(third, &[(Realm::Life, 3)], &[], None)
             .map_err(|e| format!("{e:?}"))?;
         for (a, b) in [(HUMAN, rival), (HUMAN, third), (rival, third)] {
             app.game.make_contact(a, b);

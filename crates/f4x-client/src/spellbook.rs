@@ -14,7 +14,7 @@ use crate::text::Args;
 use crate::ui;
 use f4x_core::rules::exec::Target;
 use f4x_core::world::Command;
-use f4x_def::rules::{CastContext, RealmId, SpellId, SpellTarget};
+use f4x_def::rules::{CastContext, Realm, SpellId, SpellTarget};
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -146,21 +146,20 @@ pub(crate) struct CombatEntry {
 }
 
 /// The symbol of a realm as text for the symbol font (no realm: arcane's).
-fn realm_symbol(realm: Option<RealmId>) -> String {
-    let num = realm.map_or(5 /* arcane */, |r| r.num());
-    f4x_lang::symbol::realm_symbol(num)
+fn realm_symbol(realm: Option<Realm>) -> String {
+    f4x_lang::symbol::realm_symbol(realm.unwrap_or(Realm::Arcane))
         .map(String::from)
         .unwrap_or_default()
 }
 
 /// The realms in the order of the book's pages.
-const BOOK_REALMS: &[RealmId] = &[
-    RealmId::new(5), /* arcane */
-    RealmId::new(2), /* chaos */
-    RealmId::new(4), /* death */
-    RealmId::new(3), /* life */
-    RealmId::new(0), /* nature */
-    RealmId::new(1), /* sorcery */
+const BOOK_REALMS: &[Realm] = &[
+    Realm::Arcane,
+    Realm::Chaos,
+    Realm::Death,
+    Realm::Life,
+    Realm::Nature,
+    Realm::Sorcery,
 ];
 
 /// Spells per page of the small book and of the big one.
@@ -200,10 +199,7 @@ impl App {
                     )
                 }),
             }
-            let title = rules
-                .realms
-                .id_numbered(realm.num())
-                .map_or("", |r| self.names.realm(rules.realms.get(r).num));
+            let title = self.names.realm(realm);
             for chunk in of.chunks(per_page) {
                 pages.push(BookPage {
                     title: title.to_string(),
@@ -390,7 +386,7 @@ impl App {
         &mut self,
         view: (f32, f32, f32),
         name: &str,
-        realm: Option<RealmId>,
+        realm: Option<Realm>,
         entry: CombatEntry,
         x: f32,
         y: f32,

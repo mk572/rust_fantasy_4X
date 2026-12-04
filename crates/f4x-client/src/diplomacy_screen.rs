@@ -19,7 +19,7 @@ use f4x_ai::relation_level;
 use f4x_core::diplomacy::{Deal, Goods, Proposal, ProposalKind, Stage, Treaty};
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Command, Event};
-use f4x_def::rules::{RealmId, SpellId};
+use f4x_def::rules::{Realm, SpellId};
 use macroquad::prelude::*;
 
 use crate::diplomacy_text as say;
@@ -83,8 +83,8 @@ pub(crate) enum Menu {
     ExchangeRealm,
     /// What to exchange: spells or world maps (the expanded diplomacy options).
     Exchange,
-    /// The spell wanted, of this realm (an index into the realms).
-    ExchangeGet(usize),
+    /// The spell wanted, of this realm.
+    ExchangeGet(Realm),
     /// What is offered for the spell wanted.
     ExchangeGive(SpellId),
     /// The trade being put together: what is given and what is asked.
@@ -411,21 +411,13 @@ impl App {
         out
     }
 
-    /// The realms (indexes into the rules' realm list) with a spell `with` could give.
-    fn exchange_realms(&self, with: PlayerId) -> Vec<usize> {
+    /// The realms with a spell `with` could give.
+    fn exchange_realms(&self, with: PlayerId) -> Vec<Realm> {
         let rules = &self.game.content().rules;
         let spells = self.spells_to_give(with, HUMAN);
-        rules
-            .realms
-            .defs()
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| {
-                spells
-                    .iter()
-                    .any(|&s| rules.spells.get(s).realm == RealmId::new(r.num))
-            })
-            .map(|(i, _)| i)
+        Realm::ALL
+            .into_iter()
+            .filter(|&r| spells.iter().any(|&s| rules.spells.get(s).realm == r))
             .collect()
     }
 
@@ -817,12 +809,9 @@ impl DiploUi {
                 }
                 let mut rows: Vec<Row> = realms
                     .into_iter()
-                    .map(|i| {
-                        let name = app
-                            .names
-                            .realm(app.game.content().rules.realms.defs()[i].num)
-                            .to_string();
-                        row(name, true, Act::Go(Menu::ExchangeGet(i)))
+                    .map(|r| {
+                        let name = app.names.realm(r).to_string();
+                        row(name, true, Act::Go(Menu::ExchangeGet(r)))
                     })
                     .collect();
                 rows.push(forget());
@@ -830,11 +819,10 @@ impl DiploUi {
             }
             Menu::ExchangeGet(realm) => {
                 let rules = &app.game.content().rules;
-                let id = RealmId::new(rules.realms.defs()[realm].num);
                 let mut rows: Vec<Row> = app
                     .spells_to_give(with, HUMAN)
                     .into_iter()
-                    .filter(|&s| rules.spells.get(s).realm == id)
+                    .filter(|&s| rules.spells.get(s).realm == realm)
                     .take(5)
                     .map(|s| {
                         row(
@@ -1649,11 +1637,9 @@ mod tests {
         let spells = app.spells_to_give(RIVAL, HUMAN);
         let realms = app.exchange_realms(RIVAL);
         assert!(!realms.is_empty());
-        for (i, realm) in rules.realms.defs().iter().enumerate() {
-            let has = spells
-                .iter()
-                .any(|&s| rules.spells.get(s).realm.num() == realm.num);
-            assert_eq!(realms.contains(&i), has, "{}", realm.id);
+        for realm in Realm::ALL {
+            let has = spells.iter().any(|&s| rules.spells.get(s).realm == realm);
+            assert_eq!(realms.contains(&realm), has, "{realm:?}");
         }
     }
 

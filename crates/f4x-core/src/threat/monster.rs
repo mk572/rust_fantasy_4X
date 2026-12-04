@@ -13,7 +13,7 @@ use crate::feature::entity::Placement;
 use crate::feature::lair::{candidates, create, Lair};
 use crate::map::Position;
 use crate::player::MONSTERS;
-use crate::rules::{RealmId, UnitId};
+use crate::rules::{Realm, UnitId};
 use crate::unit::Unit;
 use crate::world::rng::{GameRng, RngCore};
 use crate::world::{Event, World};
@@ -26,7 +26,7 @@ use rand_pcg::Pcg64Mcg;
 
 impl World {
     /// The realm of the creatures that guard a site, `None` for a site without guards.
-    fn guard_realm_of(&self, guards: &[(UnitId, u32)]) -> Option<RealmId> {
+    fn guard_realm_of(&self, guards: &[(UnitId, u32)]) -> Option<Realm> {
         let rules = &self.content.rules;
         rules.units.get(guards.first()?.0).realm
     }
@@ -52,7 +52,7 @@ impl World {
             .filter(|l| l.intact && !l.guards.is_empty())
             .filter(|l| {
                 self.guard_realm_of(&l.guards)
-                    .is_some_and(|r| !spared.contains(&r.num()))
+                    .is_some_and(|r| !spared.contains(&r))
             })
             .collect();
         if zones.is_empty() {
@@ -124,7 +124,7 @@ impl World {
 
     /// The monsters a budget buys (`Make_Monster_List`): random creatures of the realm that cost
     /// no more than what is left, as long as 25 is left, nine at most.
-    fn monster_list(&mut self, budget: i32, realm: RealmId, rng: &mut GameRng) -> Vec<UnitId> {
+    fn monster_list(&mut self, budget: i32, realm: Realm, rng: &mut GameRng) -> Vec<UnitId> {
         let pool = candidates(&self.content, realm);
         let mut left = budget.max(0);
         let mut list = Vec::new();

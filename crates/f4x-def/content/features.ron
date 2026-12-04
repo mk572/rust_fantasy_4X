@@ -63,25 +63,25 @@
     // ---- Encounter sites -------------------------------------------------------
     (id: "monster_lair", num: 13,    kind: Encounter, spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
     (id: "mysterious_cave", num: 14, kind: Encounter, spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
-    (id: "ancient_temple", num: 3,  kind: Encounter, reward: Some(3), holy: true, spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
-    (id: "fallen_temple", num: 8,   kind: Encounter, reward: Some(3), holy: true, spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
-    (id: "ruins", num: 18,           kind: Encounter, reward: Some(4), holy: true, spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
-    (id: "abandoned_keep", num: 1,  kind: Encounter, reward: Some(4), spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
-    (id: "dungeon", num: 7,         kind: Encounter, reward: Some(4), spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
+    (id: "ancient_temple", num: 3,  kind: Encounter, reward: Some(Life), holy: true, spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
+    (id: "fallen_temple", num: 8,   kind: Encounter, reward: Some(Life), holy: true, spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
+    (id: "ruins", num: 18,           kind: Encounter, reward: Some(Death), holy: true, spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
+    (id: "abandoned_keep", num: 1,  kind: Encounter, reward: Some(Death), spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
+    (id: "dungeon", num: 7,         kind: Encounter, reward: Some(Death), spawn: [(terrain: [Grassland, Forest, Hills, Mountains, Swamp, Desert, Tundra], planes: [Arcanus, Myrror], weight: 10)]),
 
     // ---- Tower: one per site, same coordinates on every plane ------------------
     (id: "tower", num: 21, kind: Tower),
 
     // ---- Magic nodes: type follows the surrounding terrain ---------------------
-    (id: "nature_node", num: 15, kind: Node, reward: Some(0), realm: Some(0), spawn: [
+    (id: "nature_node", num: 15, kind: Node, reward: Some(Nature), realm: Some(Nature), spawn: [
         (terrain: [Forest, Swamp],  planes: [Arcanus, Myrror], weight: 4),
         (terrain: [Grassland],      planes: [Arcanus, Myrror], weight: 1),
     ]),
-    (id: "sorcery_node", num: 20, kind: Node, reward: Some(1), realm: Some(1), spawn: [
+    (id: "sorcery_node", num: 20, kind: Node, reward: Some(Sorcery), realm: Some(Sorcery), spawn: [
         (terrain: [Grassland, Tundra, Desert], planes: [Arcanus, Myrror], weight: 4),
         (terrain: [Forest, Swamp, Hills],      planes: [Arcanus, Myrror], weight: 1),
     ]),
-    (id: "chaos_node", num: 4, kind: Node, reward: Some(2), realm: Some(2), spawn: [
+    (id: "chaos_node", num: 4, kind: Node, reward: Some(Chaos), realm: Some(Chaos), spawn: [
         (terrain: [Mountains, Hills], planes: [Arcanus, Myrror], weight: 4),
         (terrain: [Desert, Swamp],    planes: [Arcanus, Myrror], weight: 2),
     ]),

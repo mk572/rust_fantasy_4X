@@ -268,7 +268,7 @@ fn a_rule_row_with_a_bad_or_repeated_id_is_refused() {
     refused::<Vec<AbilityDef>>("abilities.ron", "", |u| u[1].id = u[0].id.clone());
     refused::<Vec<BuildingDef>>("buildings.ron", "", |u| u[1].id = u[0].id.clone());
     refused::<Vec<RaceDef>>("races.ron", "", |u| u[1].id = u[0].id.clone());
-    refused::<Vec<RealmDef>>("realms.ron", "", |u| u[1].id = u[0].id.clone());
+    refused::<Vec<RealmDef>>("realms.ron", "", |u| u[1].realm = u[0].realm);
     refused::<Vec<ItemPowerDef>>("item_powers.ron", "", |u| u[1].id = u[0].id.clone());
     refused::<Vec<LevelPathDef>>("level_paths.ron", "", |u| u[1].id = u[0].id.clone());
     refused::<Vec<RetortDef>>("retorts.ron", "", |u| u[1].id = u[0].id.clone());
@@ -380,7 +380,6 @@ fn a_unit_that_names_something_that_does_not_exist_is_refused() {
     let u = normal_unit();
     let at = unit_at(&u.id);
     refused::<Vec<UnitDef>>("units.ron", &u.id, |v| v[at].race = Some(Id::new(NOWHERE)));
-    refused::<Vec<UnitDef>>("units.ron", &u.id, |v| v[at].realm = Some(Id::new(NOWHERE)));
     refused::<Vec<UnitDef>>("units.ron", &u.id, |v| {
         v[at].abilities.push(Id::new(NOWHERE))
     });
@@ -546,7 +545,6 @@ fn spell_at(id: &str) -> usize {
 fn a_spell_that_makes_no_sense_is_refused() {
     let s = instant_spell();
     let at = spell_at(&s.id);
-    refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].realm = Id::new(NOWHERE));
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].cost = 0);
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].research_cost = 0);
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].contexts.clear());
@@ -583,7 +581,6 @@ fn rule(effect: Effect) -> EffectRule {
 fn an_effect_that_names_something_that_does_not_exist_or_makes_no_sense_is_refused() {
     let s = instant_spell();
     let at = spell_at(&s.id);
-    let realm = shipped().rules.realms.defs()[0].num;
     let with = |e: Effect| {
         refused::<Vec<SpellDef>>("spells.ron", &s.id, move |v| v[at].effects.push(rule(e)));
     };
@@ -627,30 +624,8 @@ fn an_effect_that_names_something_that_does_not_exist_or_makes_no_sense_is_refus
         resist_modifier: 0,
         traits: Default::default(),
     });
-    with(Effect::Slay {
-        undead_modifier: 0,
-        realm: Id::new(NOWHERE),
-        modifier: 0,
-        types: vec![],
-        only: Default::default(),
-        below: None,
-        mana_per_step: 0,
-    });
     with(Effect::Heal(0));
     with(Effect::Heal(-4));
-    let _ = realm;
-    refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| {
-        v[at].effects.push(EffectRule {
-            condition: Condition::RealmIs(Id::new(NOWHERE)),
-            ..rule(Effect::Heal(1))
-        })
-    });
-    refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| {
-        v[at].effects.push(EffectRule {
-            condition: Condition::Not(Box::new(Condition::RealmIs(Id::new(NOWHERE)))),
-            ..rule(Effect::Heal(1))
-        })
-    });
 }
 
 #[test]
@@ -680,29 +655,19 @@ fn a_bad_effect_is_found_on_every_kind_of_carrier() {
 // ---- wizards, retorts, realms ----
 
 #[test]
-fn a_retort_or_realm_that_names_something_unknown_is_refused() {
-    let r = shipped()
-        .rules
-        .retorts
-        .defs()
-        .iter()
-        .find(|r| !r.requires.is_empty())
-        .expect("a retort")
-        .clone();
-    let at = shipped()
-        .rules
-        .retorts
-        .defs()
-        .iter()
-        .position(|x| x.id == r.id)
-        .expect("row");
-    refused::<Vec<RetortDef>>("retorts.ron", &r.id, |v| {
-        v[at].requires = vec![RetortNeed::Books(Id::new(NOWHERE), 2)]
-    });
+fn a_realm_that_names_an_unknown_spell_is_refused() {
     let realm = shipped().rules.realms.defs()[0].clone();
-    refused::<Vec<RealmDef>>("realms.ron", &realm.id, |v| {
+    refused::<Vec<RealmDef>>("realms.ron", realm.realm.alias(), |v| {
         v[0].default_spells.push(Id::new(NOWHERE))
     });
+}
+
+#[test]
+fn realm_rows_that_are_not_one_for_each_realm_in_order_are_refused() {
+    refused::<Vec<RealmDef>>("realms.ron", "", |v| {
+        v.pop();
+    });
+    refused::<Vec<RealmDef>>("realms.ron", "", |v| v.swap(0, 1));
 }
 
 #[test]
@@ -741,9 +706,6 @@ fn a_level_path_with_no_levels_or_bad_thresholds_is_refused() {
 #[test]
 fn an_item_power_that_makes_no_sense_is_refused() {
     let power = shipped().rules.item_powers.defs()[0].clone();
-    refused::<Vec<ItemPowerDef>>("item_powers.ron", &power.id, |v| {
-        v[0].realm = Some(Id::new(NOWHERE))
-    });
     refused::<Vec<ItemPowerDef>>("item_powers.ron", &power.id, |v| {
         v[0].spell = Some(Id::new(NOWHERE))
     });
@@ -803,8 +765,6 @@ fn lair_rules_that_cannot_be_rolled_are_refused() {
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| {
         l.tower_realms.iter_mut().for_each(|r| r.1 = 0)
     });
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.tower_realms[0].0 = NOWHERE);
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.node_other = NOWHERE);
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.hoard.clear());
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.coin_rolls = 0);
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.item_rolls = -1);
@@ -861,14 +821,6 @@ fn the_numbers_the_strategic_ai_keeps_for_rows_of_other_files_must_name_rows() {
     refuse("race", |s| s.width.tall_races.push(NOWHERE));
     refuse("retort", |s| s.width.wide_retorts.push(NOWHERE));
     refuse("retort", |s| s.width.tall_retorts.push(NOWHERE));
-    refuse("realm", |s| s.width.wide_realms.push(NOWHERE));
-    refuse("realm", |s| s.width.tall_realms.push(NOWHERE));
-    refuse("realm", |s| {
-        s.opinion.enchantments[0].with_books.push(NOWHERE)
-    });
-    refuse("realm", |s| {
-        s.opinion.enchantments[0].without_books.push(NOWHERE)
-    });
     refuse("spell", |s| s.opinion.enchantments[0].spell = NOWHERE);
     refuse("spell", |s| s.opinion.city_spells[0].0 = NOWHERE);
 }
@@ -1028,13 +980,6 @@ fn a_spell_library_that_names_an_unknown_spell_realm_or_retort_is_refused() {
             .insert(Id::new(NOWHERE), vec![]);
     });
     assert!(p.iter().any(|l| l.contains(&NOWHERE.to_string())), "{p:?}");
-    let p = broken::<SettingsDef>("rules_settings.ron", |d| {
-        d.spell_library.ai_main_realm_known.insert(
-            Id::new(NOWHERE),
-            Id::new(shipped().rules.spells.defs()[0].num),
-        );
-    });
-    assert!(p.iter().any(|l| l.contains(&NOWHERE.to_string())), "{p:?}");
 }
 
 #[test]
@@ -1105,12 +1050,9 @@ fn the_numbers_rules_ron_keeps_for_rows_of_other_files_must_name_rows() {
     refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("feature"), |c| {
         c.event_ores.push(NOWHERE)
     });
-    refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("realm"), |c| {
-        c.mergeable_realms.push((NOWHERE, 0))
-    });
     // A realm with itself, and the same pair twice (in either order), are not pairs.
     refused_as::<RulesConfig>("rules.ron", IssueKind::Conflict, None, |c| {
-        c.mergeable_realms.push((0, 0))
+        c.mergeable_realms.push((Realm::Nature, Realm::Nature))
     });
     refused_as::<RulesConfig>("rules.ron", IssueKind::Duplicate, None, |c| {
         let (a, b) = c.mergeable_realms[0];
@@ -1119,7 +1061,7 @@ fn the_numbers_rules_ron_keeps_for_rows_of_other_files_must_name_rows() {
 }
 
 #[test]
-fn a_feature_that_names_a_realm_or_a_feature_that_is_not_there_is_refused() {
+fn a_feature_that_names_a_feature_that_is_not_there_is_refused() {
     let f = shipped()
         .features
         .defs()
@@ -1134,8 +1076,6 @@ fn a_feature_that_names_a_realm_or_a_feature_that_is_not_there_is_refused() {
         });
     };
     on(&|d| d.transmute = Some(NOWHERE));
-    on(&|d| d.realm = Some(Id::new(NOWHERE)));
-    on(&|d| d.reward = Some(Id::new(NOWHERE)));
 }
 
 #[test]

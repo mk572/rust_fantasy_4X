@@ -17,7 +17,7 @@ use crate::city::economy::{Buildings, Economy};
 use crate::city::production::ProductionItem;
 use crate::player::PlayerId;
 use crate::rules::damage_type::DamageType;
-use crate::rules::RealmId;
+use crate::rules::Realm;
 use crate::rules::SpellId;
 use crate::spell::target_error::TargetError;
 use crate::world::rng::GameRng;
@@ -48,13 +48,13 @@ crate::hook::effect_enum! {
 }
 
 /// The realms a Spell Ward can be set against.
-pub const WARD_REALMS: &[RealmId] = crate::rules::BOOK_REALMS;
+pub const WARD_REALMS: &[Realm] = crate::rules::BOOK_REALMS;
 
 /// The realms a city has Spell Wards against (the ward spell itself, with its caster and its
 /// upkeep, is in the city's enchantments; this says which realms it was set to). Read through
 /// [`World::city_wards`], which ignores it once the spell is gone.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SpellWards(pub Vec<RealmId>);
+pub struct SpellWards(pub Vec<Realm>);
 
 impl World {
     /// Whether the city may be given walls by Wall of Stone: it has none (a city with walls
@@ -172,7 +172,7 @@ impl World {
     pub fn check_ward(
         &self,
         city: hecs::Entity,
-        realm: crate::rules::RealmId,
+        realm: crate::rules::Realm,
     ) -> Result<(), TargetError> {
         if !WARD_REALMS.contains(&realm) {
             return Err(TargetError::NotWardRealm);
@@ -192,7 +192,7 @@ impl World {
 
     /// Set a Spell Ward against `realm` on the city. The first ward of a city starts its list
     /// afresh, so wards left over from a spell that was dispelled or lost with the city are gone.
-    pub fn add_spell_ward(&mut self, city: hecs::Entity, realm: crate::rules::RealmId) {
+    pub fn add_spell_ward(&mut self, city: hecs::Entity, realm: crate::rules::Realm) {
         let mut wards = self.economy().city_wards(city);
         if !wards.contains(&realm) {
             wards.push(realm);
@@ -232,8 +232,7 @@ impl World {
         };
         self.economy()
             .city_shielded_realms(city)
-            .iter()
-            .any(|&r| Some(r) == Some(def.realm))
+            .contains(&def.realm)
             .then_some(city)
     }
 
@@ -298,7 +297,7 @@ impl Economy<'_> {
     pub fn evil_presence_is_wasted_on(&self, city: hecs::Entity) -> bool {
         self.city_owner(city)
             .and_then(|o| self.wizard(o))
-            .is_some_and(|m| m.books_in(RealmId::new(4) /* death */) > 0)
+            .is_some_and(|m| m.books_in(Realm::Death) > 0)
     }
 
     /// Whether Evil Presence is destroying the city's religious buildings' power: the spell is
@@ -311,7 +310,7 @@ impl Economy<'_> {
 
 impl Economy<'_> {
     /// The realms the city is warded against.
-    pub fn city_wards(&self, city: hecs::Entity) -> Vec<RealmId> {
+    pub fn city_wards(&self, city: hecs::Entity) -> Vec<Realm> {
         if !self.city_has_effect(city, CityEffect::SpellWard) {
             return Vec::new();
         }
@@ -322,17 +321,16 @@ impl Economy<'_> {
     }
 
     /// Whether the city is warded against spells of `realm`.
-    pub fn city_warded_against(&self, city: hecs::Entity, realm: RealmId) -> bool {
+    pub fn city_warded_against(&self, city: hecs::Entity, realm: Realm) -> bool {
         self.city_wards(city).contains(&realm)
     }
 
     /// The realms whose spells cannot be cast on the city or the units in it: the Spell Ward's,
     /// and death and chaos under Consecration.
-    pub fn city_shielded_realms(&self, city: hecs::Entity) -> Vec<RealmId> {
+    pub fn city_shielded_realms(&self, city: hecs::Entity) -> Vec<Realm> {
         let mut realms = self.city_wards(city);
         if self.city_has_effect(city, CityEffect::Consecration) {
-            for &n in &self.content.rules.config.spell_effects.consecration_realms {
-                let realm = RealmId::new(n);
+            for &realm in &self.content.rules.config.spell_effects.consecration_realms {
                 if !realms.contains(&realm) {
                     realms.push(realm);
                 }

@@ -8,7 +8,7 @@ use f4x_def::half_int::HalfInt;
 use std::collections::BTreeMap;
 
 use crate::player::PlayerId;
-use crate::rules::RealmId;
+use crate::rules::Realm;
 use crate::world::World;
 
 /// Turns the history keeps; the oldest drop off after that.
@@ -38,7 +38,7 @@ impl World {
             })
             .sum();
         let rules = &self.content.rules;
-        let mut seen: BTreeMap<RealmId, i32> = BTreeMap::new();
+        let mut seen: BTreeMap<Realm, i32> = BTreeMap::new();
         let mut rank = BTreeMap::new();
         for (id, def) in rules.spells.iter() {
             let n = seen.entry(def.realm).or_insert(0);

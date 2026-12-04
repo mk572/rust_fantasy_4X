@@ -533,7 +533,7 @@ fn monsters_take_over_a_lair_near_a_players_city_and_drive_out_its_guards() {
             let realm = |u: UnitId| rules.units.get(u).realm;
             let was = realm(old.guards[0].0).expect("a realm");
             assert!(
-                !rules.config.threat.spared_realms.contains(&was.num()),
+                !rules.config.threat.spared_realms.contains(&was),
                 "{what}: its monsters stay home"
             );
             assert_eq!(new.guard_count(), count, "{what}");

@@ -503,9 +503,7 @@ impl WizardSave {
         }));
         let mut books = std::collections::BTreeMap::new();
         for (num, n) in self.books {
-            let realm = rules
-                .realms
-                .id_numbered(num)
+            let realm = crate::rules::Realm::from_num(num)
                 .ok_or_else(|| LoadError::UnknownId("realm", num.to_string()))?;
             books.insert(realm, n);
         }
@@ -1606,9 +1604,7 @@ impl Snapshot {
             let node = f
                 .node
                 .map(|n| {
-                    let realm = rules
-                        .realms
-                        .id_numbered(n.realm)
+                    let realm = crate::rules::Realm::from_num(n.realm)
                         .ok_or_else(|| LoadError::UnknownId("realm", n.realm.to_string()))?;
                     Ok(crate::feature::node::Node {
                         realm,
@@ -1953,9 +1949,7 @@ impl Snapshot {
                     .wards
                     .iter()
                     .map(|&n| {
-                        rules
-                            .realms
-                            .id_numbered(n)
+                        crate::rules::Realm::from_num(n)
                             .ok_or(LoadError::UnknownId("realm", n.to_string()))
                     })
                     .collect::<Result<Vec<_>, _>>()?;

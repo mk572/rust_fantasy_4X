@@ -5,14 +5,14 @@
 //!
 //! Tests: below.
 
-use f4x_core::rules::RealmId;
+use f4x_core::rules::Realm;
 use f4x_core::wizard::magic::Retort;
 use f4x_core::wizard::objective::{Objective, Personality};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::World;
 
 /// The original's realm order, which its weight table is indexed by (`sbr_Nature` to `sbr_Death`).
-const REALMS: &[RealmId] = f4x_core::rules::BOOK_REALMS;
+const REALMS: &[Realm] = f4x_core::rules::BOOK_REALMS;
 
 /// `TBL_AI_Realm_OBJ`: the base weight of each objective by primary realm
 /// (Pragmatist, Militarist, Theurgist, Perfectionist, Expansionist).
@@ -25,7 +25,7 @@ const REALM_WEIGHTS: &[[i32; 5]] = &[
 ];
 
 /// The index (in `REALMS`) of the realm with most books; the earlier one on a tie.
-fn primary_realm(books: &impl Fn(RealmId) -> i32) -> usize {
+fn primary_realm(books: &impl Fn(Realm) -> i32) -> usize {
     let mut primary = 0;
     for (i, realm) in REALMS.iter().enumerate().skip(1) {
         if books(*realm) > books(REALMS[primary]) {
@@ -56,10 +56,7 @@ const PERSONALITIES: &[Personality] = &[
 
 /// The weight of each personality: the primary realm's row plus the retorts' bonuses; a Life
 /// wizard is never Maniacal and a Death wizard never Peaceful.
-pub fn personality_weights(
-    books: impl Fn(RealmId) -> i32,
-    has: impl Fn(Retort) -> bool,
-) -> [i32; 6] {
+pub fn personality_weights(books: impl Fn(Realm) -> i32, has: impl Fn(Retort) -> bool) -> [i32; 6] {
     let primary = primary_realm(&books);
     let mut w = PERSONALITY_WEIGHTS[primary];
     let [maniacal, ruthless, aggressive, chaotic, lawful, peaceful] = &mut w;
@@ -82,9 +79,9 @@ pub fn personality_weights(
     if has(Retort::new(8) /* channeler */) {
         *aggressive += 2;
     }
-    match REALMS[primary].num() {
-        3 /* life */ => *maniacal = 0,
-        4 /* death */ => *peaceful = 0,
+    match REALMS[primary] {
+        Realm::Life => *maniacal = 0,
+        Realm::Death => *peaceful = 0,
         _ => {}
     }
     w
@@ -103,7 +100,7 @@ pub fn pick_personality(weights: &[i32; 6], roll: i32) -> Personality {
 
 /// The weight of each objective for a wizard with these books and retorts: the table row of the
 /// primary realm (the realm with most books, the earlier one on a tie) plus the retorts' bonuses.
-pub fn objective_weights(books: impl Fn(RealmId) -> i32, has: impl Fn(Retort) -> bool) -> [i32; 5] {
+pub fn objective_weights(books: impl Fn(Realm) -> i32, has: impl Fn(Retort) -> bool) -> [i32; 5] {
     let primary = primary_realm(&books);
     let mut w = REALM_WEIGHTS[primary];
     let [_, militarist, theurgist, perfectionist, expansionist] = &mut w;
@@ -174,7 +171,7 @@ pub fn assign_temperaments(world: &mut World, rng: &mut GameRng) {
 mod tests {
     use super::*;
 
-    fn weights(books: &[(RealmId, i32)], retorts: &[Retort]) -> [i32; 5] {
+    fn weights(books: &[(Realm, i32)], retorts: &[Retort]) -> [i32; 5] {
         objective_weights(
             |r| books.iter().find(|b| b.0 == r).map_or(0, |b| b.1),
             |r| retorts.contains(&r),
@@ -183,18 +180,9 @@ mod tests {
 
     #[test]
     fn the_primary_realm_picks_the_table_row() {
+        assert_eq!(weights(&[(Realm::Life, 4)], &[]), [0, 2, 3, 4, 1]);
         assert_eq!(
-            weights(&[(RealmId::new(3 /* life */), 4)], &[]),
-            [0, 2, 3, 4, 1]
-        );
-        assert_eq!(
-            weights(
-                &[
-                    (RealmId::new(4 /* death */), 3),
-                    (RealmId::new(2 /* chaos */), 2)
-                ],
-                &[]
-            ),
+            weights(&[(Realm::Death, 3), (Realm::Chaos, 2)], &[]),
             [0, 4, 1, 1, 4]
         );
     }
@@ -202,13 +190,7 @@ mod tests {
     #[test]
     fn a_tie_goes_to_the_earlier_realm() {
         assert_eq!(
-            weights(
-                &[
-                    (RealmId::new(1 /* sorcery */), 2),
-                    (RealmId::new(2 /* chaos */), 2)
-                ],
-                &[]
-            ),
+            weights(&[(Realm::Sorcery, 2), (Realm::Chaos, 2)], &[]),
             [0, 1, 4, 2, 3]
         );
     }
@@ -216,7 +198,7 @@ mod tests {
     #[test]
     fn retorts_add_their_bonuses() {
         let w = weights(
-            &[(RealmId::new(0 /* nature */), 3)],
+            &[(Realm::Nature, 3)],
             &[
                 Retort::new(1),  /* warlord */
                 Retort::new(10), /* archmage */
@@ -224,7 +206,7 @@ mod tests {
         );
         assert_eq!(w, [0, 2 + 2, 2 + 4, 4, 2 + 3]);
         let w = weights(
-            &[(RealmId::new(0 /* nature */), 3)],
+            &[(Realm::Nature, 3)],
             &[
                 Retort::new(0),  /* alchemy */
                 Retort::new(9),  /* myrran */
@@ -258,29 +240,23 @@ mod tests {
 
     #[test]
     fn personalities_follow_the_realm_and_retorts() {
-        let w = |b: &[(RealmId, i32)], r: &[Retort]| {
+        let w = |b: &[(Realm, i32)], r: &[Retort]| {
             personality_weights(
                 |x| b.iter().find(|p| p.0 == x).map_or(0, |p| p.1),
                 |x| r.contains(&x),
             )
         };
         assert_eq!(
-            w(
-                &[(RealmId::new(3 /* life */), 3)],
-                &[Retort::new(5) /* infernal_power */]
-            ),
+            w(&[(Realm::Life, 3)], &[Retort::new(5) /* infernal_power */]),
             [0, 1, 2, 0, 2, 5]
         );
         assert_eq!(
-            w(
-                &[(RealmId::new(4 /* death */), 3)],
-                &[Retort::new(6) /* divine_power */]
-            ),
+            w(&[(Realm::Death, 3)], &[Retort::new(6) /* divine_power */]),
             [3, 3, 2, 1, 1, 0]
         );
         assert_eq!(
             w(
-                &[(RealmId::new(2 /* chaos */), 3)],
+                &[(Realm::Chaos, 3)],
                 &[
                     Retort::new(1), /* warlord */
                     Retort::new(8)  /* channeler */

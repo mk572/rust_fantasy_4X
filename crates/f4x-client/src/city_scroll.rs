@@ -15,7 +15,7 @@ use crate::text::Args;
 use crate::view::{App, HUMAN};
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
-use f4x_def::rules::{RealmId, SpellId, SpellTarget};
+use f4x_def::rules::{Realm, SpellId, SpellTarget};
 use macroquad::prelude::*;
 
 /// Where the scroll goes, and the cityscape inside it.
@@ -72,13 +72,13 @@ impl Modal for CityScroll {
     }
 }
 
-fn realm_slot(realm: Option<RealmId>) -> usize {
-    match realm.map(RealmId::num) {
-        Some(2 /* chaos */) => 1,
-        Some(4 /* death */) => 2,
-        Some(3 /* life */) => 3,
-        Some(0 /* nature */) => 4,
-        Some(1 /* sorcery */) => 5,
+fn realm_slot(realm: Option<Realm>) -> usize {
+    match realm {
+        Some(Realm::Chaos) => 1,
+        Some(Realm::Death) => 2,
+        Some(Realm::Life) => 3,
+        Some(Realm::Nature) => 4,
+        Some(Realm::Sorcery) => 5,
         _ => 0,
     }
 }

@@ -5,7 +5,7 @@
 use crate::support::*;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Grid, Map, Plane, Position};
-use f4x_core::rules::RealmId;
+use f4x_core::rules::Realm;
 use f4x_core::wizard::magic::Retort;
 use f4x_newgame::island::{growth, land_mass, land_near, MIN_LAND, MIN_NEAR};
 use f4x_newgame::neutral::{neutral_city_count, range};
@@ -86,7 +86,7 @@ fn every_retort_is_found_by_its_name_whatever_the_case_and_punctuation() {
 
 // ---- the temperament rolls ----
 
-fn realms() -> Vec<RealmId> {
+fn realms() -> Vec<Realm> {
     f4x_def::rules::BOOK_REALMS.to_vec()
 }
 
@@ -99,14 +99,14 @@ fn retorts() -> Vec<Retort> {
 
 /// Every wizard shape of a small kind: a realm with the most books, and any subset of the retorts
 /// the temperament reads (all of them, a few at a time).
-type Shape = (Vec<(RealmId, i32)>, Vec<Retort>);
+type Shape = (Vec<(Realm, i32)>, Vec<Retort>);
 
 fn shapes() -> Vec<Shape> {
     let mut out = Vec::new();
     let all = retorts();
     for (i, _) in realms().iter().enumerate() {
         for second in [None, Some((i + 1) % 5)] {
-            let mut books: Vec<(RealmId, i32)> = realms().into_iter().map(|r| (r, 0)).collect();
+            let mut books: Vec<(Realm, i32)> = realms().into_iter().map(|r| (r, 0)).collect();
             books[i].1 = 5;
             if let Some(j) = second {
                 books[j].1 = 5; // a tie: the earlier realm is the primary
@@ -128,7 +128,7 @@ fn shapes() -> Vec<Shape> {
 #[test]
 fn the_weights_are_never_negative_and_always_leave_somewhere_for_a_roll_to_land() {
     for (books, held) in shapes() {
-        let b = |r: RealmId| books.iter().find(|x| x.0 == r).map_or(0, |x| x.1);
+        let b = |r: Realm| books.iter().find(|x| x.0 == r).map_or(0, |x| x.1);
         let h = |r: Retort| held.contains(&r);
         let (p, o) = (personality_weights(b, h), objective_weights(b, h));
         assert!(
@@ -145,7 +145,7 @@ fn the_weights_are_never_negative_and_always_leave_somewhere_for_a_roll_to_land(
 #[test]
 fn a_roll_lands_on_each_kind_as_often_as_its_weight_and_never_on_a_weight_of_nothing() {
     for (books, held) in shapes().into_iter().step_by(37) {
-        let b = |r: RealmId| books.iter().find(|x| x.0 == r).map_or(0, |x| x.1);
+        let b = |r: Realm| books.iter().find(|x| x.0 == r).map_or(0, |x| x.1);
         let h = |r: Retort| held.contains(&r);
         let p = personality_weights(b, h);
         let mut hits = vec![0; p.len()];
@@ -182,26 +182,13 @@ fn a_roll_outside_the_weights_still_gives_a_kind() {
 #[test]
 fn a_life_wizard_is_never_maniacal_and_a_death_wizard_never_peaceful() {
     use f4x_core::wizard::objective::Personality;
-    let life = RealmId::new(
-        f4x_newgame::coupling::REALMS
-            .iter()
-            .find(|e| e.1 == "life")
-            .expect("life")
-            .0,
-    );
-    let death = RealmId::new(
-        f4x_newgame::coupling::REALMS
-            .iter()
-            .find(|e| e.1 == "death")
-            .expect("death")
-            .0,
-    );
+    let (life, death) = (Realm::Life, Realm::Death);
     for (primary, never) in [
         (life, Personality::Maniacal),
         (death, Personality::Peaceful),
     ] {
         for (_, held) in shapes().into_iter().step_by(13) {
-            let b = |r: RealmId| if r == primary { 9 } else { 0 };
+            let b = |r: Realm| if r == primary { 9 } else { 0 };
             let h = |r: Retort| held.contains(&r);
             let w = personality_weights(b, h);
             for roll in 1..=w.iter().sum::<i32>() {
@@ -214,7 +201,7 @@ fn a_life_wizard_is_never_maniacal_and_a_death_wizard_never_peaceful() {
 #[test]
 fn a_retort_never_lowers_a_weight_it_does_not_zero() {
     for (books, held) in shapes().into_iter().step_by(11) {
-        let b = |r: RealmId| books.iter().find(|x| x.0 == r).map_or(0, |x| x.1);
+        let b = |r: Realm| books.iter().find(|x| x.0 == r).map_or(0, |x| x.1);
         let without = |r: Retort| held.contains(&r);
         let base = (
             personality_weights(b, without),

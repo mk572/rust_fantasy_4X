@@ -9,7 +9,7 @@
 use crate::half_int::HalfInt;
 use serde::{Deserialize, Serialize};
 
-use crate::rules::{Id, RealmId, RetortDef, SpellId};
+use crate::rules::{Id, Realm, RetortDef, SpellId};
 
 pub mod row;
 pub mod set;
@@ -1172,10 +1172,10 @@ pub struct SpellLibraryDef {
     /// the first of the realms in file order on a tie), by realm number. The original's table is
     /// off by one spell from what its code names (`INITGAME.c`, `OGBUG`); these are the spells
     /// it really gives, and the ones the wiki lists.
-    pub ai_main_realm_known: std::collections::BTreeMap<RealmId, SpellId>,
+    pub ai_main_realm_known: std::collections::BTreeMap<Realm, SpellId>,
     /// From this difficulty on (3 is Hard) a computer wizard may also research this spell of its
     /// main realm, by realm number.
-    pub ai_main_realm_researchable: std::collections::BTreeMap<RealmId, SpellId>,
+    pub ai_main_realm_researchable: std::collections::BTreeMap<Realm, SpellId>,
     pub ai_main_realm_researchable_from: u8,
     /// Patch 1.40 of the original: while another realm has spells to research, at most this many
     /// arcane spells are on offer at once (4 in the patch). 0 is off, as in the original game.

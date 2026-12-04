@@ -9,7 +9,7 @@ use f4x_def::rules::damage_type::DamageType;
 use f4x_def::rules::global_effect::{GlobalEffect, GLOBAL_EFFECT};
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_effect::{UnitEffect, UNIT_EFFECT};
-use f4x_def::rules::{Ability, AbilityId, Id, RealmId, SpellDef, UnitKind};
+use f4x_def::rules::{Ability, AbilityId, Id, SpellDef, UnitKind};
 use f4x_def::settings::{GameSettings, DEFAULT_DIFFICULTY, LEVELS, MAX_DIFFICULTY};
 use f4x_def::testdir::shipped;
 use strum::IntoEnumIterator;
@@ -108,29 +108,25 @@ fn every_counter_effect_is_given_by_a_spell_and_every_spell_has_a_known_one() {
 // ---- the realms ----
 
 #[test]
-fn the_realm_enum_is_the_realm_rows_in_order_and_by_name() {
-    let rows = shipped().rules.realms.defs();
-    for row in rows {
-        let realm =
-            Realm::from_num(row.num).unwrap_or_else(|| panic!("realm row {} has no Realm", row.id));
-        assert_eq!(
-            format!("{realm:?}").to_lowercase(),
-            row.id,
-            "the alias of realm {}",
-            row.num
-        );
-        assert_eq!(realm.num(), row.num);
-        assert_eq!(realm.id(), RealmId::new(row.num));
-        assert_eq!(Realm::of(realm.id()), Some(realm));
-        assert_eq!(realm.damage_type().realm_num(), Some(row.num));
+fn the_realm_rows_are_the_realms_in_order_with_their_numbers_and_names() {
+    let rows: Vec<Realm> = shipped()
+        .rules
+        .realms
+        .defs()
+        .iter()
+        .map(|d| d.realm)
+        .collect();
+    assert_eq!(rows, Realm::ALL);
+    for (i, realm) in Realm::ALL.into_iter().enumerate() {
+        assert_eq!(usize::from(realm.num()), i);
+        assert_eq!(realm.index(), i);
+        assert_eq!(Realm::from_num(realm.num()), Some(realm));
+        assert_eq!(format!("{realm:?}").to_lowercase(), realm.alias());
+        assert_eq!(Realm::from_alias(realm.alias()), Some(realm));
+        assert_eq!(realm.damage_type().realm_num(), Some(realm.num()));
     }
-    // And no Realm without a row.
-    let with_realm = (0..=u16::MAX).filter_map(Realm::from_num).count();
-    assert_eq!(
-        with_realm,
-        rows.len(),
-        "the Realm enum and realms.ron have different counts"
-    );
+    let numbered = (0..=u16::MAX).filter_map(Realm::from_num).count();
+    assert_eq!(numbered, Realm::ALL.len());
 }
 
 #[test]
@@ -142,9 +138,9 @@ fn the_damage_types_of_the_realms_are_the_realm_rows() {
     assert_eq!(realm_types, rows.len());
     for row in rows {
         assert!(
-            DamageType::of_realm(row.num).is_some(),
-            "realm {} has no damage type",
-            row.id
+            DamageType::of_realm(row.realm.num()).is_some(),
+            "realm {:?} has no damage type",
+            row.realm
         );
     }
 }
@@ -159,21 +155,21 @@ fn the_realms_with_books_are_realms_of_the_content_and_arcane_has_none() {
             realm.num()
         );
     }
-    assert!(!f4x_def::rules::BOOK_REALMS.contains(&Realm::Arcane.id()));
+    assert!(!f4x_def::rules::BOOK_REALMS.contains(&Realm::Arcane));
 }
 
 #[test]
 fn the_node_realms_have_a_node_terrain_in_the_content_on_both_planes() {
     let terrains = &shipped().terrains;
     for row in shipped().rules.realms.defs() {
-        let class = TerrainClass::of_node_realm(RealmId::new(row.num));
+        let class = TerrainClass::of_node_realm(row.realm);
         if let Some(class) = class {
             assert!(class.is_node());
             for plane in Plane::all() {
                 assert!(
                     terrains.first_of_class(class, plane).is_some(),
-                    "{} node has no terrain on {plane:?}",
-                    row.id
+                    "{:?} node has no terrain on {plane:?}",
+                    row.realm
                 );
             }
         }

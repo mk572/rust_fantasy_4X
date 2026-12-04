@@ -6,7 +6,7 @@
 //! Tests: in wizard/magic_world/tests.rs.
 
 use crate::player::PlayerId;
-use crate::rules::{CastContext, RealmId, SpellId};
+use crate::rules::{CastContext, Realm, SpellId};
 use crate::wizard::magic::{upkeep_plan, CastStart, MagicError, PowerShares, Retort};
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
@@ -22,7 +22,7 @@ impl World {
     pub fn init_wizard(
         &mut self,
         player: PlayerId,
-        books: &[(RealmId, u8)],
+        books: &[(Realm, u8)],
         retorts: &[Retort],
         start_spells: Option<&[SpellId]>,
         rng: &mut GameRng,
@@ -30,7 +30,7 @@ impl World {
         let content = &self.content;
         // No realm holds more books than the game's setting allows.
         let most = self.settings.wizards.max_books_per_realm;
-        let books: Vec<(RealmId, u8)> = books.iter().map(|&(r, n)| (r, n.min(most))).collect();
+        let books: Vec<(Realm, u8)> = books.iter().map(|&(r, n)| (r, n.min(most))).collect();
         let entity = self
             .player_index
             .get(&player)
@@ -308,10 +308,8 @@ impl World {
             return true;
         }
         let cities = self.economy().cities();
-        let realms = &self.content.rules.realms;
-        let realms: Vec<_> = realms.iter().map(|(id, _)| id).collect();
         if cities.iter().any(|&(c, ..)| {
-            ok(Target::City(c)) || realms.iter().any(|&r| ok(Target::CityRealm(c, r)))
+            ok(Target::City(c)) || Realm::ALL.iter().any(|&r| ok(Target::CityRealm(c, r)))
         }) {
             return true;
         }

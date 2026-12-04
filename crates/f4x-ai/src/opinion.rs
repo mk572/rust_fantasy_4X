@@ -10,7 +10,7 @@
 use f4x_core::diplomacy::Treaty;
 use f4x_core::diplomacy::{DiplomacyEvent, ProposalKind};
 use f4x_core::player::PlayerId;
-use f4x_core::rules::{RealmId, Stat};
+use f4x_core::rules::{Realm, Stat};
 use f4x_core::spell::global_enchantment::GlobalEffect;
 use f4x_core::spell::special::SPELL_OF_MASTERY;
 use f4x_core::wizard::magic::Casting;
@@ -99,10 +99,10 @@ pub(crate) struct Opinion {
 }
 
 /// How a book of realm `x` stands to a book of realm `y` on the colour wheel (kin, next to it, opposed).
-fn wheel_affinity(x: RealmId, y: RealmId, k: &OpinionLevers) -> i32 {
+fn wheel_affinity(x: Realm, y: Realm, k: &OpinionLevers) -> i32 {
     // The realms' numbers in wheel order: chaos, nature, life, sorcery, death.
     const WHEEL: [u16; 5] = [2, 0, 3, 1, 4];
-    let place = |r: RealmId| WHEEL.iter().position(|&n| n == r.num());
+    let place = |r: Realm| WHEEL.iter().position(|&n| n == r.num());
     let (Some(i), Some(j)) = (place(x), place(y)) else {
         return 0;
     };
@@ -116,10 +116,16 @@ fn wheel_affinity(x: RealmId, y: RealmId, k: &OpinionLevers) -> i32 {
 /// The feeling two wizards start with, from their books (`Init_Diplomatic_Relations`), or from the
 /// colour wheel when the setting `color_wheel_relations` is on.
 pub(crate) fn start_feeling(world: &World, a: PlayerId, b: PlayerId) -> i32 {
-    let books = |p: PlayerId, r: RealmId| -> i32 { world.wizard(p).map_or(0, |m| m.books_in(r)) };
+    let books = |p: PlayerId, r: Realm| -> i32 { world.wizard(p).map_or(0, |m| m.books_in(r)) };
     let k = &world.levers().opinion;
     if world.settings().rules.color_wheel_relations {
-        let realms = [2u16, 0, 3, 1, 4].map(RealmId::new);
+        let realms = [
+            Realm::Chaos,
+            Realm::Nature,
+            Realm::Life,
+            Realm::Sorcery,
+            Realm::Death,
+        ];
         let score: i32 = realms
             .iter()
             .flat_map(|&x| realms.iter().map(move |&y| (x, y)))
@@ -127,7 +133,7 @@ pub(crate) fn start_feeling(world: &World, a: PlayerId, b: PlayerId) -> i32 {
             .sum();
         return score.max(-k.start_floor);
     }
-    let (death, life, chaos) = (RealmId::new(4), RealmId::new(3), RealmId::new(2));
+    let (death, life, chaos) = (Realm::Death, Realm::Life, Realm::Chaos);
     let max_death = books(a, death).max(books(b, death));
     let sum_life = books(a, life) + books(b, life);
     let max_chaos = books(a, chaos).max(books(b, chaos));
@@ -137,7 +143,7 @@ pub(crate) fn start_feeling(world: &World, a: PlayerId, b: PlayerId) -> i32 {
         sum_life * k.life_book - max_death * k.death_book
     };
     score -= max_chaos * k.chaos_book;
-    for realm in [RealmId::new(1), chaos, RealmId::new(0), life] {
+    for realm in [Realm::Sorcery, chaos, Realm::Nature, life] {
         score += books(a, realm).min(books(b, realm)) * k.shared_book;
     }
     score.max(-k.start_floor)
@@ -652,12 +658,10 @@ impl Memory {
 /// (`Change_Relations_For_Enchantments`; the table is `opinion.enchantments`): some are disliked
 /// only by wizards of certain books.
 fn enchantment_reaction(world: &World, spell: u16, me: PlayerId) -> Option<(i32, Action)> {
-    let has_books = |realms: &[u16]| {
-        realms.iter().any(|&r| {
-            world
-                .wizard(me)
-                .is_some_and(|m| m.books_in(RealmId::new(r)) > 0)
-        })
+    let has_books = |realms: &[Realm]| {
+        realms
+            .iter()
+            .any(|&r| world.wizard(me).is_some_and(|m| m.books_in(r) > 0))
     };
     let found = world.levers().opinion.enchantments.iter().find(|e| {
         e.spell == spell

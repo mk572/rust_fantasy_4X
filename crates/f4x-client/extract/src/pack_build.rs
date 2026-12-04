@@ -237,8 +237,8 @@ pub fn unit_folders(rules_dir: &Path) -> Result<BTreeMap<String, String>, String
 }
 
 /// The realm folder of each spell, keyed `spell:<id>` (so it shares a map with the units): the
-/// spell's realm in `spells.ron` by the id in `realms.ron`. `art/spells/_shared` and `_book` stay
-/// where they are.
+/// spell's realm in `spells.ron` (`realm: Nature`) in lower case. `art/spells/_shared` and `_book`
+/// stay where they are.
 pub fn spell_folders(rules_dir: &Path) -> Result<BTreeMap<String, String>, String> {
     let read = |file: &str| {
         let path = rules_dir.join(file);
@@ -249,18 +249,10 @@ pub fn spell_folders(rules_dir: &Path) -> Result<BTreeMap<String, String>, Strin
         let rest = &line[at..];
         Some(rest[..rest.find([',', ')', '"'])?].to_string())
     };
-    let mut realms = BTreeMap::new();
-    for line in read("realms.ron")?.lines() {
-        if let (Some(num), Some(id)) = (field(line, "num: "), field(line, "id: \"")) {
-            realms.insert(num, id);
-        }
-    }
     let mut out = BTreeMap::new();
     for line in read("spells.ron")?.lines() {
         if let (Some(id), Some(realm)) = (field(line, "id: \""), field(line, "realm: ")) {
-            if let Some(name) = realms.get(&realm) {
-                out.insert(format!("spell:{id}"), name.clone());
-            }
+            out.insert(format!("spell:{id}"), realm.to_lowercase());
         }
     }
     if out.is_empty() {

@@ -97,8 +97,8 @@ mod tests {
         }
         for r in content.rules.realms.defs() {
             // The arcane realm has no spells of its own to explain.
-            if r.id != "arcane" {
-                assert!(help.topic_of(r.help).is_some(), "realm {}", r.id);
+            if r.realm != f4x_core::rules::Realm::Arcane {
+                assert!(help.topic_of(r.help).is_some(), "realm {:?}", r.realm);
             }
         }
         Ok(())

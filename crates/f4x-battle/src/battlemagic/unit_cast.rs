@@ -18,7 +18,6 @@
 //! Tests: in `f4x-core`'s battle/tests.rs (`a_hero_casts_an_innate_spell_...`,
 //! `the_legal_unit_casts_...` and the demon tests), on whole battles.
 
-use f4x_def::rules::realm::Realm;
 use f4x_def::rules::{Rules, SpellDef, SpellId, SpellTarget, UnitId};
 
 use super::aim::AimWorld;
@@ -85,7 +84,7 @@ impl Battle {
             if let Some(realm) = unit.realm {
                 let spells = &self.content.rules.spells;
                 for def in spells.defs() {
-                    if Realm::of(def.realm) == Some(realm) {
+                    if def.realm == realm {
                         add(SpellId::new(def.num), SpellSource::Mana);
                     }
                 }
@@ -324,11 +323,13 @@ impl Battle {
     }
 }
 
-/// The mana a unit pays for a spell: its plain cost, and with Evil Omens in play more for a life
-/// or nature spell (`evil_omens_percent` of `rules.ron`; 1.50 note 720: caster units pay it too).
+/// The mana a unit pays for a spell: its plain cost, and with Evil Omens in play more for a spell
+/// of `evil_omens_realms` (`evil_omens_percent` of `rules.ron`; 1.50 note 720: caster units pay it
+/// too).
 pub fn unit_cast_cost(def: &SpellDef, rules: &Rules, evil_omens: bool) -> i32 {
     let cost = def.cost as i32;
-    if matches!(def.realm.num(), 0 | 3) && evil_omens {
+    let omened = &rules.config.spell_effects.evil_omens_realms;
+    if evil_omens && omened.contains(&def.realm) {
         cost + cost * rules.config.wizard.evil_omens_percent / 100
     } else {
         cost

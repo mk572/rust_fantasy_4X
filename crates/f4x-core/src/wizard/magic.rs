@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use crate::spell::cast::UpkeepItem;
 
 use crate::rules::effects::Effect;
-use crate::rules::{Id, Rarity, RealmId, RetortDef, SpellDef, SpellId};
+use crate::rules::{Id, Rarity, Realm, RetortDef, SpellDef, SpellId};
 use crate::world::rng::GameRng;
 use f4x_def::content::Content;
 
@@ -132,7 +132,7 @@ pub(crate) fn is_crafting(def: &SpellDef) -> bool {
 }
 
 /// Spells of one realm and rarity in file order (the order the data lists them in).
-pub fn spells_of(content: &Content, realm: RealmId, rarity: Rarity) -> Vec<SpellId> {
+pub fn spells_of(content: &Content, realm: Realm, rarity: Rarity) -> Vec<SpellId> {
     content
         .rules
         .spells
@@ -143,7 +143,7 @@ pub fn spells_of(content: &Content, realm: RealmId, rarity: Rarity) -> Vec<Spell
 }
 
 /// [`spells_of`] that are in this game (`SpellLibraryDef::is_open`).
-pub(crate) fn open_spells_of(content: &Content, realm: RealmId, rarity: Rarity) -> Vec<SpellId> {
+pub(crate) fn open_spells_of(content: &Content, realm: Realm, rarity: Rarity) -> Vec<SpellId> {
     let library = &content.settings.spell_library;
     spells_of(content, realm, rarity)
         .into_iter()
@@ -153,11 +153,10 @@ pub(crate) fn open_spells_of(content: &Content, realm: RealmId, rarity: Rarity) 
 
 /// The realm's default starting spells of one rarity, in the order of the realm's default list
 /// (`realms.ron`).
-pub fn default_spells(content: &Content, realm: RealmId, rarity: Rarity) -> Vec<SpellId> {
-    let Some(def) = content.rules.realms.id_numbered(realm.num()) else {
+pub fn default_spells(content: &Content, realm: Realm, rarity: Rarity) -> Vec<SpellId> {
+    let Some(def) = content.rules.realms.try_get(realm) else {
         return Vec::new();
     };
-    let def = content.rules.realms.get(def);
     let pool = spells_of(content, realm, rarity);
     def.default_spells
         .iter()

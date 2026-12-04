@@ -82,14 +82,7 @@ impl App {
             return Vec::new();
         };
         let def = self.game.content().rules.spells.get(spell);
-        let realm = {
-            let rules = &self.game.content().rules;
-            rules
-                .realms
-                .id_numbered(facts.realm.num())
-                .map(|r| self.names.realm_term(rules.realms.get(r).num))
-                .unwrap_or_default()
-        };
+        let realm = self.names.realm_term(facts.realm);
         let realm_args = Args::new().term("realm", realm);
         let rarity = self.text(rarity_key(facts.rarity));
         let mut lines = vec![
@@ -107,11 +100,10 @@ impl App {
             );
         }
         if !def.only_against.is_empty() {
-            let rules = &self.game.content().rules;
             let realms = def
                 .only_against
                 .iter()
-                .map(|&r| self.names.realm(rules.realms.get(r).num).to_string())
+                .map(|&r| self.names.realm(r).to_string())
                 .collect::<Vec<_>>();
             target = self.text_with(
                 "spellhelp.only_against",

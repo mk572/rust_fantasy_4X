@@ -1,4 +1,4 @@
-//! The rows of the content that this crate names by number, with the alias each number stands for.
+//! The retorts of the content that this crate names by number, with the alias each number stands for.
 //!
 //! The wizard rules, the temperaments and the setup say "the Myrran retort" as `Retort::new(9)`
 //! (the memory rule is the number with its alias as a comment: the number is what a save and the
@@ -25,16 +25,7 @@ pub const RETORTS: &[(u16, &str)] = &[
     (16, "charismatic"),
 ];
 
-/// The realms the crate names: number and alias.
-pub const REALMS: &[(u16, &str)] = &[
-    (0, "nature"),
-    (1, "sorcery"),
-    (2, "chaos"),
-    (3, "life"),
-    (4, "death"),
-];
-
-/// Every number of [`RETORTS`] and [`REALMS`] that does not lead to the row of its alias, in words
+/// Every number of [`RETORTS`] that does not lead to the row of its alias, in words
 /// that name the number, the alias and what is there.
 pub fn problems(rules: &Rules) -> Vec<String> {
     let mut bad = Vec::new();
@@ -44,15 +35,6 @@ pub fn problems(rules: &Rules) -> Vec<String> {
             bad.push(format!(
                 "the code uses retort {num} as {alias}; the content has {}",
                 found.map_or("no such retort", |d| d.id.as_str())
-            ));
-        }
-    }
-    for &(num, alias) in REALMS {
-        let found = rules.realms.defs().iter().find(|d| d.num == num);
-        if found.map(|d| d.id.as_str()) != Some(alias) {
-            bad.push(format!(
-                "the code uses realm {num} as {alias}; the content has {}",
-                found.map_or("no such realm", |d| d.id.as_str())
             ));
         }
     }

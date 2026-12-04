@@ -108,12 +108,8 @@ pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
             Some(Objective::Pragmatist) | None => 0.0,
         };
         // The books of some realms favour the fighter, the others the builder.
-        let books = |realms: &[u16]| {
-            realms
-                .iter()
-                .map(|&n| m.books_in(f4x_def::rules::RealmId::new(n)))
-                .sum::<i32>()
-        };
+        let books =
+            |realms: &[f4x_def::rules::Realm]| realms.iter().map(|&r| m.books_in(r)).sum::<i32>();
         w += k.wide_book * books(&k.wide_realms) as f32;
         w -= k.tall_book * books(&k.tall_realms) as f32;
     }

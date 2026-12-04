@@ -229,7 +229,7 @@ impl BattleUnit {
         }
         let facts = Facts {
             abilities: self.sheet.abilities.clone(),
-            realm: self.realm.map(|r| f4x_def::rules::RealmId::new(r.num())),
+            realm: self.realm,
             // The undead are not normal units: Holy Arms and Crusade pass them by.
             kind: def.map(|d| {
                 if self.undead {

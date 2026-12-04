@@ -3,7 +3,7 @@
 //! spells); a ready-made wizard skips the picture, picks and spells.
 
 use f4x_core::wizard::WizardBuild;
-use f4x_def::rules::{Rarity, RealmId, SpellId};
+use f4x_def::rules::{Rarity, Realm, SpellId};
 
 use crate::view::App;
 
@@ -48,7 +48,7 @@ pub(crate) struct CreateState {
 
 impl App {
     /// Realm ids that hold spell books, in the rules' order (arcane has none).
-    pub(crate) fn book_realms(&self) -> Vec<RealmId> {
+    pub(crate) fn book_realms(&self) -> Vec<Realm> {
         f4x_def::rules::BOOK_REALMS.to_vec()
     }
 }

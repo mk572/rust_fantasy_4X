@@ -186,7 +186,7 @@ mod tests {
     use crate::testworld::levers;
     use crate::testworld::{at, game, spawn, COAST_CITY, P0, P1};
     use f4x_core::diplomacy::{Deal, DiplomacyCommand, ProposalKind};
-    use f4x_core::rules::RealmId;
+    use f4x_core::rules::Realm;
     use f4x_core::world::{Command, Event};
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
@@ -212,7 +212,7 @@ mod tests {
         found(&mut w, P0, 10, 10);
         found(&mut w, P1, RIVAL.0, RIVAL.1);
         for p in [P0, P1] {
-            w.init_wizard(p, &[(RealmId::new(3 /* life */), 3)], &[], None)
+            w.init_wizard(p, &[(Realm::Life, 3)], &[], None)
                 .expect("a wizard");
         }
         spawn(

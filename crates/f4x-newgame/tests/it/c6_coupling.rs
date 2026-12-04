@@ -5,7 +5,7 @@
 use crate::support::*;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_def::feature::FeatureKind;
-use f4x_newgame::coupling::{problems, REALMS, RETORTS};
+use f4x_newgame::coupling::{problems, RETORTS};
 
 #[test]
 fn the_shipped_content_agrees_with_every_number_the_crate_names() {
@@ -13,18 +13,16 @@ fn the_shipped_content_agrees_with_every_number_the_crate_names() {
 }
 
 #[test]
-fn the_lists_name_each_number_and_each_alias_once() {
-    for (name, list) in [("retorts", RETORTS), ("realms", REALMS)] {
-        let nums: std::collections::BTreeSet<_> = list.iter().map(|e| e.0).collect();
-        let aliases: std::collections::BTreeSet<_> = list.iter().map(|e| e.1).collect();
-        assert_eq!(nums.len(), list.len(), "{name}: a number twice");
-        assert_eq!(aliases.len(), list.len(), "{name}: an alias twice");
-    }
+fn the_list_names_each_number_and_each_alias_once() {
+    let nums: std::collections::BTreeSet<_> = RETORTS.iter().map(|e| e.0).collect();
+    let aliases: std::collections::BTreeSet<_> = RETORTS.iter().map(|e| e.1).collect();
+    assert_eq!(nums.len(), RETORTS.len(), "a number twice");
+    assert_eq!(aliases.len(), RETORTS.len(), "an alias twice");
 }
 
 #[test]
 fn a_renumbered_or_renamed_row_is_found_by_the_check() {
-    // The check can fail: the shipped rules with the Myrran retort renamed, a realm renumbered.
+    // The check can fail: the shipped rules with the Myrran retort renamed.
     let mut rules = content().rules.clone();
     let myrran = rules
         .retorts
@@ -37,16 +35,6 @@ fn a_renumbered_or_renamed_row_is_found_by_the_check() {
     rules.retorts = f4x_def::rules::Registry::try_new(defs).expect("a registry");
     let found = problems(&rules);
     assert!(found.iter().any(|p| p.contains("myrran")), "{found:?}");
-}
-
-#[test]
-fn every_realm_with_books_in_the_content_is_one_the_crate_names() {
-    // A sixth book realm in the content would be left out of the wizards the crate makes.
-    let named: Vec<u16> = REALMS.iter().map(|e| e.0).collect();
-    for realm in f4x_def::rules::BOOK_REALMS {
-        assert!(named.contains(&realm.num()), "realm {}", realm.num());
-    }
-    assert_eq!(f4x_def::rules::BOOK_REALMS.len(), REALMS.len());
 }
 
 #[test]
@@ -76,7 +64,7 @@ fn every_node_of_the_content_has_a_realm_with_a_ground_of_its_own_on_both_planes
     assert!(nodes > 0);
 }
 
-/// Every `Retort::new(N)` and `RealmId::new(N)` of the crate's source (outside its inline tests):
+/// Every `Retort::new(N)` of the crate's source (outside its inline tests):
 /// the number, and the alias written beside it.
 fn numbers_in_source() -> Vec<(String, &'static str, u16, Option<String>)> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -102,7 +90,7 @@ fn numbers_in_source() -> Vec<(String, &'static str, u16, Option<String>)> {
             .collect::<Vec<_>>()
             .join("\n");
         let code = code.as_str();
-        for (kind, needle) in [("retort", "Retort::new("), ("realm", "RealmId::new(")] {
+        for (kind, needle) in [("retort", "Retort::new(")] {
             let mut rest = code;
             while let Some(at) = rest.find(needle) {
                 rest = &rest[at + needle.len()..];
@@ -137,8 +125,7 @@ fn every_number_in_the_source_is_on_the_list_with_the_alias_written_beside_it() 
     let uses = numbers_in_source();
     assert!(uses.len() > 20, "the scan found {} numbers", uses.len());
     for (file, kind, num, alias) in uses {
-        let list = if kind == "retort" { RETORTS } else { REALMS };
-        let Some(&(_, listed)) = list.iter().find(|e| e.0 == num) else {
+        let Some(&(_, listed)) = RETORTS.iter().find(|e| e.0 == num) else {
             panic!("{file}: {kind} {num} is not on the list of numbers the check covers");
         };
         assert_eq!(
@@ -155,7 +142,7 @@ fn every_number_in_the_source_is_on_the_list_with_the_alias_written_beside_it() 
 fn every_error() -> Vec<f4x_newgame::error::NewGameError> {
     use f4x_core::wizard::BuildError as B;
     use f4x_newgame::error::NewGameError as E;
-    let realm = f4x_core::rules::RealmId::new(0);
+    let realm = f4x_core::rules::Realm::Nature;
     let issue = f4x_def::issue::ContentIssue::new(
         "rules_settings.ron",
         "basic",

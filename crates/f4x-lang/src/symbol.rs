@@ -31,10 +31,9 @@ pub fn symbol(name: &str) -> Option<char> {
     SYMBOLS.iter().find(|(n, _)| *n == name).map(|&(_, c)| c)
 }
 
-/// The realm symbol of the realm numbered `num` in `realms.ron` (nature 0 to arcane 5).
-pub fn realm_symbol(num: u16) -> Option<char> {
-    const REALMS: [&str; 6] = ["nature", "sorcery", "chaos", "life", "death", "arcane"];
-    REALMS.get(usize::from(num)).and_then(|name| symbol(name))
+/// The symbol of `realm` (named by its alias).
+pub fn realm_symbol(realm: f4x_def::rules::Realm) -> Option<char> {
+    symbol(realm.alias())
 }
 
 /// Whether `c` is one of the symbols.
@@ -124,7 +123,12 @@ mod tests {
                 "{name} twice"
             );
         }
-        assert_eq!(realm_symbol(5), symbol("arcane"));
-        assert_eq!(realm_symbol(6), None);
+        for realm in f4x_def::rules::Realm::ALL {
+            assert!(realm_symbol(realm).is_some(), "{realm:?}");
+        }
+        assert_eq!(
+            realm_symbol(f4x_def::rules::Realm::Arcane),
+            symbol("arcane")
+        );
     }
 }

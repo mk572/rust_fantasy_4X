@@ -174,11 +174,11 @@ impl Names {
     pub fn building(&self, num: u16) -> &str {
         get_term(&self.building, num)
     }
-    pub fn realm(&self, num: u16) -> &str {
-        get_term(&self.realm, num)
+    pub fn realm(&self, realm: f4x_def::rules::Realm) -> &str {
+        get_term(&self.realm, realm.num())
     }
-    pub fn realm_term(&self, num: u16) -> Term {
-        term(&self.realm, num)
+    pub fn realm_term(&self, realm: f4x_def::rules::Realm) -> Term {
+        term(&self.realm, realm.num())
     }
     pub fn retort(&self, num: u16) -> &str {
         get_term(&self.retort, num)
@@ -343,7 +343,7 @@ impl Names {
         check(
             "realm",
             "realm",
-            rules.realms.defs().iter().map(|d| d.num).collect(),
+            rules.realms.defs().iter().map(|d| d.realm.num()).collect(),
             term_nums(&self.realm),
         );
         check(

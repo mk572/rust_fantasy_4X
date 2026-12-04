@@ -27,7 +27,6 @@ KINDS = {
     r"BuildingId::new": "buildings.ron",
     r"Ability::new": "abilities.ron",
     r"UnitId::new": "units.ron",
-    r"RealmId::new": "realms.ron",
     r"units\.id_numbered": "units.ron",
     r"SpellId::new": "spells.ron",
     r"spells\.id_numbered": "spells.ron",

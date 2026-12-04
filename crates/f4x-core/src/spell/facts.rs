@@ -9,7 +9,7 @@ use f4x_def::rules::effects::Effect;
 
 use crate::item::crafting::Craft;
 use crate::player::PlayerId;
-use crate::rules::{CastContext, Rarity, RealmId, SpellDef, SpellId, SpellTarget};
+use crate::rules::{CastContext, Rarity, Realm, SpellDef, SpellId, SpellTarget};
 use crate::world::World;
 
 /// The sort of spell, by the first of these that fits.
@@ -75,7 +75,7 @@ pub enum SpellLearn {
 /// A spell as one wizard sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpellFacts {
-    pub realm: RealmId,
+    pub realm: Realm,
     pub rarity: Rarity,
     pub kind: SpellKind,
     pub aimed_at: SpellAimedAt,

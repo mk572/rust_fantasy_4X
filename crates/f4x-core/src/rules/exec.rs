@@ -27,7 +27,7 @@ pub enum Target {
     /// A city and a realm: what a Spell Ward is aimed at.
     CityRealm(
         #[serde(with = "crate::world::stable_ref::one")] hecs::Entity,
-        crate::rules::RealmId,
+        crate::rules::Realm,
     ),
     Tile(Position),
     Player(PlayerId),

@@ -54,10 +54,7 @@ fn a_bad_wizard_is_dropped_the_others_stay_and_no_number_changes() {
         .collect();
     assert!(all.len() >= 3, "the content has several wizards");
     let victim = all[1];
-    let bad: [Breaker<WizardDef>; 4] = [
-        ("an unknown book realm", |w| {
-            w.books.push((Id::new(NOWHERE), 1))
-        }),
+    let bad: [Breaker<WizardDef>; 3] = [
         ("an unknown retort", |w| w.retorts.push(Id::new(NOWHERE))),
         ("too many picks", |w| {
             let realm = w.books[0].0;

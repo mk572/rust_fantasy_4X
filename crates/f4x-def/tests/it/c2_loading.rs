@@ -753,7 +753,7 @@ fn a_key_no_type_has_is_refused_wherever_it_is_put() {
 
 #[test]
 fn rows_out_of_the_order_of_their_numbers_or_with_a_number_twice_are_an_error_and_not_a_panic() {
-    use f4x_def::rules::{AbilityDef, BuildingDef, RealmDef, SpellDef, UnitDef};
+    use f4x_def::rules::{AbilityDef, BuildingDef, SpellDef, UnitDef};
     fn swap_and_repeat<T: serde::de::DeserializeOwned + serde::Serialize>(
         file: &str,
         num_of: fn(&mut T) -> &mut u16,
@@ -777,19 +777,18 @@ fn rows_out_of_the_order_of_their_numbers_or_with_a_number_twice_are_an_error_an
     swap_and_repeat::<UnitDef>("units.ron", |d| &mut d.num);
     swap_and_repeat::<AbilityDef>("abilities.ron", |d| &mut d.num);
     swap_and_repeat::<BuildingDef>("buildings.ron", |d| &mut d.num);
-    swap_and_repeat::<RealmDef>("realms.ron", |d| &mut d.num);
     swap_and_repeat::<SpellDef>("spells.ron", |d| &mut d.num);
 }
 
 #[test]
 fn a_file_with_more_rows_than_a_table_holds_is_an_error_and_not_a_panic() {
-    use f4x_def::rules::RealmDef;
+    use f4x_def::rules::RetortDef;
     let dir = copy_of_shipped("c2-many");
-    edit::<Vec<RealmDef>>(&dir, "realms.ron", |v| {
+    edit::<Vec<RetortDef>>(&dir, "retorts.ron", |v| {
         let row = v[0].clone();
         v.clear();
         for n in 0..=u16::MAX {
-            v.push(RealmDef {
+            v.push(RetortDef {
                 num: n,
                 id: format!("r{n}"),
                 ..row.clone()
@@ -797,7 +796,7 @@ fn a_file_with_more_rows_than_a_table_holds_is_an_error_and_not_a_panic() {
         }
     });
     match attempt(&dir) {
-        Outcome::Refused(e) => assert!(e.mentions("realms.ron"), "{e}"),
+        Outcome::Refused(e) => assert!(e.mentions("retorts.ron"), "{e}"),
         other => panic!("{other:?}"),
     }
 }
@@ -894,32 +893,34 @@ fn each_way_a_file_can_be_wrong_gives_its_own_kind_and_names_file_and_place() {
         "{i:?}"
     );
     // A number where a name goes: the wrong type.
-    let i = case("realms.ron", &|t| t.replacen("id: \"", "id: 5, was: \"", 1));
+    let i = case("retorts.ron", &|t| {
+        t.replacen("id: \"", "id: 5, was: \"", 1)
+    });
     assert!(
-        i.iter().any(|i| i.file == "realms.ron"
+        i.iter().any(|i| i.file == "retorts.ron"
             && matches!(i.kind, IssueKind::UnknownKey | IssueKind::WrongType)),
         "{i:?}"
     );
-    let i = case("realms.ron", &|t| t.replacen("num: 0", "num: \"zero\"", 1));
+    let i = case("retorts.ron", &|t| t.replacen("num: 0", "num: \"zero\"", 1));
     assert!(
         i.iter()
-            .any(|i| i.kind == IssueKind::WrongType && i.file == "realms.ron"),
+            .any(|i| i.kind == IssueKind::WrongType && i.file == "retorts.ron"),
         "{i:?}"
     );
     // A key no type has.
-    let i = case("realms.ron", &|t| {
+    let i = case("retorts.ron", &|t| {
         t.replacen("(num: 0", "(nmu: 7, num: 0", 1)
     });
     assert!(
         i.iter()
-            .any(|i| i.kind == IssueKind::UnknownKey && i.file == "realms.ron"),
+            .any(|i| i.kind == IssueKind::UnknownKey && i.file == "retorts.ron"),
         "{i:?}"
     );
     // A field that must be there, left out.
-    let i = case("realms.ron", &|t| t.replacen("num: 0, ", "", 1));
+    let i = case("retorts.ron", &|t| t.replacen("num: 0, ", "", 1));
     assert!(
         i.iter()
-            .any(|i| i.kind == IssueKind::Missing && i.file == "realms.ron"),
+            .any(|i| i.kind == IssueKind::Missing && i.file == "retorts.ron"),
         "{i:?}"
     );
     // A file that is not there.

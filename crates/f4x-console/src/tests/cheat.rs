@@ -791,7 +791,7 @@ fn spell_text(w: &World, num: u16) -> (f4x_core::rules::SpellId, String) {
 
 #[test]
 fn set_books_changes_the_books_and_the_casting_skill() {
-    use f4x_core::rules::RealmId;
+    use f4x_core::rules::Realm;
     let (mut w, mut c) = (game(), console());
     assert!(
         !c.execute(&mut w, "set books nature 4").ok,
@@ -802,9 +802,7 @@ fn set_books_changes_the_books_and_the_casting_skill() {
     let before = skill(&w);
     assert!(c.execute(&mut w, "set books nature 4").ok);
     assert_eq!(
-        w.wizard(HUMAN)
-            .expect("a wizard")
-            .books_in(RealmId::new(0 /* nature */)),
+        w.wizard(HUMAN).expect("a wizard").books_in(Realm::Nature),
         4
     );
     assert!(skill(&w) > before, "{} after {before}", skill(&w));
@@ -813,29 +811,23 @@ fn set_books_changes_the_books_and_the_casting_skill() {
     assert_eq!(
         w.wizard(PlayerId(1))
             .expect("a wizard")
-            .books_in(RealmId::new(0 /* nature */)),
+            .books_in(Realm::Nature),
         3
     );
     assert_eq!(
-        w.wizard(HUMAN)
-            .expect("a wizard")
-            .books_in(RealmId::new(0 /* nature */)),
+        w.wizard(HUMAN).expect("a wizard").books_in(Realm::Nature),
         4
     );
     assert!(c.execute(&mut w, "set books nature 0").ok);
     assert_eq!(
-        w.wizard(HUMAN)
-            .expect("a wizard")
-            .books_in(RealmId::new(0 /* nature */)),
+        w.wizard(HUMAN).expect("a wizard").books_in(Realm::Nature),
         0
     );
     assert_eq!(skill(&w), before);
     // More than the game allows is cut to the most.
     assert!(c.execute(&mut w, "set books nature 200").ok);
     assert_eq!(
-        w.wizard(HUMAN)
-            .expect("a wizard")
-            .books_in(RealmId::new(0 /* nature */)),
+        w.wizard(HUMAN).expect("a wizard").books_in(Realm::Nature),
         i32::from(w.settings().wizards.max_books_per_realm)
     );
     for bad in [

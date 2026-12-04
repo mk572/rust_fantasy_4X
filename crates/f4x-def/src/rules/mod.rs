@@ -32,6 +32,7 @@ pub mod unit_flag;
 pub use combat_die::CombatDie;
 pub use defs::*;
 pub use ids::Id;
+pub use realm::Realm;
 
 /// A unit ability: the number of its row in `abilities.ron` (the numbers are frozen; the
 /// alias in the file is for people, and `Registry::id_of` turns it into the number).
@@ -43,7 +44,6 @@ pub type RaceId = Id<RaceDef>;
 pub type UnitId = Id<UnitDef>;
 pub type AbilityId = Id<AbilityDef>;
 pub type BuildingId = Id<BuildingDef>;
-pub type RealmId = Id<RealmDef>;
 pub type SpellId = Id<SpellDef>;
 pub type ItemId = Id<ItemDef>;
 pub type ItemPowerId = Id<ItemPowerDef>;

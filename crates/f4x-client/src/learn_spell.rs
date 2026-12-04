@@ -8,7 +8,7 @@
 
 use crate::input::Input;
 use crate::text::Args;
-use f4x_def::rules::{RealmId, SpellId};
+use f4x_def::rules::{Realm, SpellId};
 use f4x_extract::spell_art::Role;
 use macroquad::prelude::*;
 
@@ -142,7 +142,7 @@ impl App {
     /// The realm of the wizard's strongest books, the first of nature, sorcery, chaos, life and
     /// death on a tie (`Prim_Realm`): it colours the familiar.
     pub(crate) fn primary_realm(&self) -> usize {
-        let books = |r: RealmId| self.game.wizard(HUMAN).map_or(0, |m| m.books_in(r));
+        let books = |r: Realm| self.game.wizard(HUMAN).map_or(0, |m| m.books_in(r));
         strongest(
             &f4x_def::rules::BOOK_REALMS
                 .iter()

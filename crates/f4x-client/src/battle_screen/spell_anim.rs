@@ -30,7 +30,7 @@ impl App {
             (
                 def.id.clone(),
                 // The realm's art folder is named by its alias.
-                self.game.content().rules.realms.get(def.realm).id.clone(),
+                def.realm.alias().to_string(),
                 summons,
                 self.names.spell_term(def.num),
                 f4x_battle::battlemagic::field::Field::of(def).is_some(),

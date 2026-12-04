@@ -19,7 +19,7 @@ use f4x_core::player::PlayerId;
 use f4x_core::spell::hero::{HeroSummon, SUMMON_HERO};
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::SpellDef;
-use f4x_def::rules::{Rarity, SpellId, UnitId};
+use f4x_def::rules::{Rarity, Realm, SpellId, UnitId};
 use f4x_def::text::Gender;
 use macroquad::prelude::*;
 
@@ -117,12 +117,12 @@ fn hero_figure(gender: Gender) -> usize {
     }
 }
 
-/// The `SPELLSCR.LBX` palette of a creature of the realm numbered `realm` (`Summon_Animation_Load`
-/// adds the creature's race type to 46: nature to death are 16 to 20, arcane 15).
-fn palette_entry(realm: Option<u16>) -> usize {
+/// The `SPELLSCR.LBX` palette of a creature of `realm` (`Summon_Animation_Load` adds the
+/// creature's race type to 46: nature to death are 16 to 20, arcane 15).
+fn palette_entry(realm: Option<Realm>) -> usize {
     match realm {
-        Some(num @ 0..=4) => PALETTE_NATURE + usize::from(num),
-        _ => PALETTE_GREY,
+        Some(Realm::Arcane) | None => PALETTE_GREY,
+        Some(realm) => PALETTE_NATURE + realm.index(),
     }
 }
 
@@ -197,13 +197,7 @@ impl App {
         let def = rules.spells.get(spell);
         let what = summoned_by(def)?;
         let palette = match &what {
-            Summoned::Creature(unit) => palette_entry(
-                rules
-                    .units
-                    .get(*unit)
-                    .realm
-                    .map(|realm| rules.realms.get(realm).num),
-            ),
+            Summoned::Creature(unit) => palette_entry(rules.units.get(*unit).realm),
             Summoned::Hero | Summoned::Champion | Summoned::Item => PALETTE_GREY,
         };
         let (figure, label) = match &what {
@@ -401,12 +395,12 @@ mod tests {
 
     #[test]
     fn a_summon_takes_the_palette_of_its_realm() {
-        assert_eq!(palette_entry(Some(0)), 62); // nature, green
-        assert_eq!(palette_entry(Some(1)), 63); // sorcery, blue
-        assert_eq!(palette_entry(Some(2)), 64); // chaos, red
-        assert_eq!(palette_entry(Some(3)), 65); // life, white
-        assert_eq!(palette_entry(Some(4)), 66); // death, purple
-        assert_eq!(palette_entry(Some(5)), 61); // arcane, grey
+        assert_eq!(palette_entry(Some(Realm::Nature)), 62); // green
+        assert_eq!(palette_entry(Some(Realm::Sorcery)), 63); // blue
+        assert_eq!(palette_entry(Some(Realm::Chaos)), 64); // red
+        assert_eq!(palette_entry(Some(Realm::Life)), 65); // white
+        assert_eq!(palette_entry(Some(Realm::Death)), 66); // purple
+        assert_eq!(palette_entry(Some(Realm::Arcane)), 61); // grey
         assert_eq!(palette_entry(None), 61);
     }
 
@@ -414,13 +408,13 @@ mod tests {
     fn the_shipped_creatures_get_the_palette_of_their_realm() {
         let app = App::for_test();
         let rules = &app.game.content().rules;
-        // Each creature summon, with the realm number of its unit and the palette it gets.
-        let summons: Vec<(Option<u16>, usize)> = rules
+        // Each creature summon, with the realm of its unit and the palette it gets.
+        let summons: Vec<(Option<Realm>, usize)> = rules
             .spells
             .iter()
             .filter_map(|(_, def)| match summoned_by(def) {
                 Some(Summoned::Creature(unit)) => {
-                    let realm = rules.units.get(unit).realm.map(|r| rules.realms.get(r).num);
+                    let realm = rules.units.get(unit).realm;
                     Some((realm, palette_entry(realm)))
                 }
                 _ => None,
@@ -432,7 +426,8 @@ mod tests {
             .iter()
             .all(|(_, p)| (PALETTE_GREY..=PALETTE_NATURE + 4).contains(p)));
         // Creatures of two book realms get two palettes.
-        let book_realm = |(realm, _): &&(Option<u16>, usize)| matches!(realm, Some(0..=4));
+        let book_realm =
+            |(realm, _): &&(Option<Realm>, usize)| realm.is_some_and(|r| r != Realm::Arcane);
         let books: Vec<_> = summons.iter().filter(book_realm).collect();
         let first = books.first().expect("a creature of a book realm");
         let other = books.iter().find(|(realm, _)| *realm != first.0);

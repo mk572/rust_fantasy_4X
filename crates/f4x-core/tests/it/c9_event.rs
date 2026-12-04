@@ -6,7 +6,7 @@ use crate::support::{another_city, around, content, text, worlds};
 use f4x_core::check::world_problems;
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
-use f4x_core::rules::{RealmId, SpellId, UnitId};
+use f4x_core::rules::{Realm, SpellId, UnitId};
 use f4x_core::world::save::Snapshot;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, World};
@@ -596,9 +596,9 @@ fn only_one_world_event_goes_on_at_a_time_and_each_ends_with_a_message() {
 #[test]
 fn a_conjunction_doubles_its_own_nodes_and_halves_the_others() {
     let conjunctions = [
-        (EventKind::ConjunctionNature, 0),
-        (EventKind::ConjunctionSorcery, 1),
-        (EventKind::ConjunctionChaos, 2),
+        (EventKind::ConjunctionNature, Realm::Nature),
+        (EventKind::ConjunctionSorcery, Realm::Sorcery),
+        (EventKind::ConjunctionChaos, Realm::Chaos),
     ];
     for (kind, realm) in conjunctions {
         for mut g in games() {
@@ -612,7 +612,7 @@ fn a_conjunction_doubles_its_own_nodes_and_halves_the_others() {
                     });
                 }
             }
-            let power = |w: &World| -> Vec<(RealmId, i32)> {
+            let power = |w: &World| -> Vec<(Realm, i32)> {
                 w.economy()
                     .nodes()
                     .iter()
@@ -624,11 +624,7 @@ fn a_conjunction_doubles_its_own_nodes_and_halves_the_others() {
             assert!(!before.is_empty(), "{}: no node melded", g.name);
             happen(&mut g.w, kind, g.p);
             for (&(r, was), (_, now)) in before.iter().zip(power(&g.w)) {
-                let wanted = if r == RealmId::new(realm) {
-                    was * 2
-                } else {
-                    was / 2
-                };
+                let wanted = if r == realm { was * 2 } else { was / 2 };
                 assert_eq!(now, wanted, "{}: {kind:?}, realm {r:?}", g.name);
             }
         }

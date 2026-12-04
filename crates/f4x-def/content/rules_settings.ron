@@ -473,11 +473,11 @@
         // A computer wizard also knows this spell of its main realm (the realm with most books;
         // the first of the realms on a tie). Leave it empty for no such spell.
         ai_main_realm_known: {
-            0: 9,
-            1: 49,
-            2: 84,
-            3: 129,
-            4: 166,
+            Nature: 9,
+            Sorcery: 49,
+            Chaos: 84,
+            Life: 129,
+            Death: 166,
         },
         // From the difficulty `ai_main_realm_researchable_from` on (3 is Hard), a computer
         // wizard may also research this spell of its main realm. The original's code checks the
@@ -485,11 +485,11 @@
         // wiki lists these as the spells it means.
         ai_main_realm_researchable_from: 3,
         ai_main_realm_researchable: {
-            0: 20,
-            1: 60,
-            2: 100,
-            3: 136,
-            4: 180,
+            Nature: 20,
+            Sorcery: 60,
+            Chaos: 100,
+            Life: 136,
+            Death: 180,
         },
         // Patch 1.40 of the original: while another realm has spells to research, at most this
         // many arcane spells are on offer at once (the patch uses 4). 0 is off, as in the

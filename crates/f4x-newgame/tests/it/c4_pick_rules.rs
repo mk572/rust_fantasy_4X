@@ -101,7 +101,7 @@ fn the_settings_cap_the_neutral_cities_of_each_plane() -> TestResult {
 
 #[test]
 fn a_myrran_wizard_that_fits_only_at_the_option_s_cost_needs_the_option_to_be_made() -> TestResult {
-    use f4x_core::rules::RealmId as Realm;
+    use f4x_core::rules::Realm;
     use f4x_core::wizard::magic::Retort;
     let picks = NewGame::default().settings.wizards.picks.human;
     // The cost the option gives Myrran, read from a game made with it.
@@ -124,7 +124,7 @@ fn a_myrran_wizard_that_fits_only_at_the_option_s_cost_needs_the_option_to_be_ma
     let make = |two_pick: bool| {
         let mut spec = NewGame {
             seed: 5,
-            books: [(Realm::new(3 /* life */), books)].into(),
+            books: [(Realm::Life, books)].into(),
             retorts: [Retort::new(9 /* myrran */)].into(),
             ..Default::default()
         };

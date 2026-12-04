@@ -92,13 +92,15 @@ impl<T: Def> Registry<T> {
 
     /// The definition numbered `id`. Panics for a number the table does not hold; an id made
     /// by another registry is the only way to get one.
-    pub fn get(&self, id: Id<T>) -> &T {
+    pub fn get(&self, id: impl Into<Id<T>>) -> &T {
+        let id = id.into();
         &self.defs[self.row(id).expect("a number this table holds")]
     }
 
     /// The definition numbered `id`, if the table holds one: for a number that came from a
     /// command or a save rather than from this table.
-    pub fn try_get(&self, id: Id<T>) -> Option<&T> {
+    pub fn try_get(&self, id: impl Into<Id<T>>) -> Option<&T> {
+        let id = id.into();
         self.row(id).map(|row| &self.defs[row])
     }
 

@@ -403,7 +403,7 @@ impl App {
             } else if let Some(id) = token.strip_prefix("built:") {
                 built = crate::alias::id_of(&rules.buildings, id);
             } else if let Some(realm) = token.strip_prefix("ward:") {
-                match crate::alias::id_of(&rules.realms, realm) {
+                match f4x_core::rules::Realm::from_alias(realm) {
                     Some(r) => wards.push(r),
                     None => eprintln!("unknown realm {realm}"),
                 }

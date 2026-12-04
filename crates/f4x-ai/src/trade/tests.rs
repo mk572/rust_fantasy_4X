@@ -1,7 +1,7 @@
 use super::*;
 use crate::testworld::{game, COAST_CITY, P0, P1};
 use f4x_core::diplomacy::DiplomacyCommand;
-use f4x_core::rules::{RealmId, SpellId};
+use f4x_core::rules::{Realm, SpellId};
 use f4x_core::world::Command;
 use f4x_def::half_int::HalfInt;
 use f4x_master::Game;
@@ -17,18 +17,18 @@ fn world() -> Result<(Game, SpellId), Box<dyn std::error::Error>> {
         .rules
         .spells
         .iter()
-        .filter(|(_, d)| d.realm == RealmId::new(3 /* life */) && d.research_cost <= 600)
+        .filter(|(_, d)| d.realm == Realm::Life && d.research_cost <= 600)
         .max_by_key(|(_, d)| (d.research_cost, std::cmp::Reverse(d.num)))
         .map(|(id, _)| id)
         .ok_or("a life spell")?;
-    w.init_wizard(P0, &[(RealmId::new(3 /* life */), 5)], &[], Some(&[]))
+    w.init_wizard(P0, &[(Realm::Life, 5)], &[], Some(&[]))
         .map_err(|e| format!("{e:?}"))?;
     w.wizard_mut(P0)
         .ok_or("a wizard")?
         .get_mut::<f4x_core::wizard::sheet::KnownSpells>()
         .known
         .insert(dear);
-    w.init_wizard(P1, &[(RealmId::new(3 /* life */), 5)], &[], Some(&[]))
+    w.init_wizard(P1, &[(Realm::Life, 5)], &[], Some(&[]))
         .map_err(|e| format!("{e:?}"))?;
     w.make_contact(P0, P1);
     w.treasury_mut(P1).ok_or("treasury")?.gold = HalfInt::from_int(1000);

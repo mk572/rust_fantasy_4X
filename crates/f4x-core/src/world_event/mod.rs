@@ -12,7 +12,7 @@
 pub(crate) mod world;
 
 use crate::player::PlayerId;
-use crate::rules::RealmId;
+use crate::rules::Realm;
 use crate::world::serial::Serial;
 use crate::world::setting::EventFrequency;
 
@@ -302,21 +302,12 @@ impl Events {
 
     /// The power of a node of `realm` after the conjunctions: a conjunction doubles the nodes of
     /// its own colour and halves the others (`CITYCALC.c`, phase 3e).
-    pub fn node_power(&self, realm: RealmId, power: i32) -> i32 {
+    pub fn node_power(&self, realm: Realm, power: i32) -> i32 {
         let mut power = power;
         for (kind, colour) in [
-            (
-                EventKind::ConjunctionChaos,
-                RealmId::new(2), /* chaos */
-            ),
-            (
-                EventKind::ConjunctionSorcery,
-                RealmId::new(1), /* sorcery */
-            ),
-            (
-                EventKind::ConjunctionNature,
-                RealmId::new(0), /* nature */
-            ),
+            (EventKind::ConjunctionChaos, Realm::Chaos),
+            (EventKind::ConjunctionSorcery, Realm::Sorcery),
+            (EventKind::ConjunctionNature, Realm::Nature),
         ] {
             if self.is_ongoing(kind) {
                 power = if realm == colour {

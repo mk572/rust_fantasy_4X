@@ -19,7 +19,7 @@ use f4x_core::map::{FeatureId, Plane, Position};
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::rules::exec::Target;
 use f4x_core::rules::lair::LairStyle;
-use f4x_core::rules::{Rarity, RealmId, SpellId, UnitId, UnitKind};
+use f4x_core::rules::{Rarity, Realm, SpellId, UnitId, UnitKind};
 use f4x_core::wizard::magic::Retort;
 use f4x_core::world::testutil::{fresh, Table};
 use f4x_core::world::{Command, Event, Rejection, World};
@@ -203,7 +203,7 @@ fn a_new_site_is_guarded_by_creatures_of_one_realm_its_kind_allows() {
             rules.max_first_guards
         };
         // The realms seen, by the list of realms the site's kind allows.
-        let mut seen: HashMap<&str, BTreeSet<u16>> = HashMap::new();
+        let mut seen: HashMap<&str, BTreeSet<Realm>> = HashMap::new();
         for &(feature, holy) in &features {
             let is_tower =
                 s.w.content().features.get(feature).map(|d| d.kind) == Some(FeatureKind::Tower);
@@ -232,7 +232,7 @@ fn a_new_site_is_guarded_by_creatures_of_one_realm_its_kind_allows() {
                     );
                 }
                 let units = &s.w.content().rules.units;
-                let realms: BTreeSet<u16> = lair
+                let realms: BTreeSet<Realm> = lair
                     .guards
                     .iter()
                     .map(|&(u, n)| {
@@ -241,14 +241,14 @@ fn a_new_site_is_guarded_by_creatures_of_one_realm_its_kind_allows() {
                         assert_eq!(d.kind, UnitKind::Summoned, "{what}");
                         let carries = d.stats.get(&Stat::Transport).map_or(0, |v| v.floor());
                         assert_eq!(carries, 0, "{what}: a transport on guard");
-                        d.realm.expect("a summoned creature has a realm").num()
+                        d.realm.expect("a summoned creature has a realm")
                     })
                     .collect();
                 assert!(realms.len() <= 1, "{what}: of more than one realm");
                 for r in realms {
                     assert!(
                         weights.iter().any(|&(n, w)| n == r && w > 0),
-                        "{what}: realm {r} does not guard such a site"
+                        "{what}: realm {r:?} does not guard such a site"
                     );
                     seen.entry(list).or_default().insert(r);
                 }
@@ -259,7 +259,8 @@ fn a_new_site_is_guarded_by_creatures_of_one_realm_its_kind_allows() {
             ("holy", &rules.holy_realms),
             ("wild", &rules.wild_realms),
         ] {
-            let allowed: BTreeSet<u16> = weights.iter().filter(|w| w.1 > 0).map(|w| w.0).collect();
+            let allowed: BTreeSet<Realm> =
+                weights.iter().filter(|w| w.1 > 0).map(|w| w.0).collect();
             assert_eq!(
                 seen.get(list),
                 Some(&allowed),
@@ -302,7 +303,7 @@ fn a_node_is_guarded_by_its_own_realm_or_the_one_that_stands_in() {
         treasure: false,
         no_heroes: false,
     };
-    let nodes: Vec<RealmId> = content
+    let nodes: Vec<Realm> = content
         .features
         .defs()
         .iter()
@@ -311,8 +312,8 @@ fn a_node_is_guarded_by_its_own_realm_or_the_one_that_stands_in() {
         .collect();
     assert!(!nodes.is_empty());
     for realm in nodes {
-        let wanted = if rules.node_own_realms.contains(&realm.num()) {
-            realm.num()
+        let wanted = if rules.node_own_realms.contains(&realm) {
+            realm
         } else {
             rules.node_other
         };
@@ -332,8 +333,8 @@ fn a_node_is_guarded_by_its_own_realm_or_the_one_that_stands_in() {
             );
             for &(u, _) in &lair.guards {
                 guarded += 1;
-                let of = content.rules.units.get(u).realm.map(RealmId::num);
-                assert_eq!(of, Some(wanted), "node of realm {}", realm.num());
+                let of = content.rules.units.get(u).realm;
+                assert_eq!(of, Some(wanted), "node of realm {realm:?}");
             }
         }
         assert!(guarded > 0, "no node of realm {} had a guard", realm.num());
@@ -594,7 +595,7 @@ struct Holdings {
     items: usize,
     heroes: usize,
     known: BTreeSet<SpellId>,
-    books: HashMap<RealmId, i32>,
+    books: HashMap<Realm, i32>,
     retorts: usize,
 }
 
@@ -616,12 +617,9 @@ fn holdings(w: &World, p: PlayerId) -> Holdings {
             .map(|(s, _)| s)
             .filter(|&s| wizard.knows(s))
             .collect(),
-        books: w
-            .content()
-            .rules
-            .realms
-            .iter()
-            .map(|(r, _)| (r, wizard.books_in(r)))
+        books: Realm::ALL
+            .into_iter()
+            .map(|r| (r, wizard.books_in(r)))
             .collect(),
         retorts: wizard.retorts().len(),
     }
@@ -709,7 +707,7 @@ fn winning_pays_the_winner_what_the_event_tells_and_clears_the_site() {
             );
             let realm = s.w.content().rules.spells.get(spell).realm;
             assert!(
-                realm.num() == 5 /* arcane */ || before.books[&realm] > 0,
+                realm == Realm::Arcane || before.books[&realm] > 0,
                 "{name}: a spell of a realm without books"
             );
         }
@@ -728,9 +726,9 @@ fn winning_pays_the_winner_what_the_event_tells_and_clears_the_site() {
         } else {
             let over = i32::from(lair.special) - spells_up_to;
             assert!(picks_paid(&s.w, &loot) <= over, "{name}: {loot:?}");
-            let has = |num: u16| after.books[&RealmId::new(num)] > 0;
+            let has = |r: Realm| after.books[&r] > 0;
             assert!(
-                !(has(3 /* life */) && has(4 /* death */)),
+                !(has(Realm::Life) && has(Realm::Death)),
                 "{name}: life beside death"
             );
         }
@@ -832,7 +830,7 @@ fn a_second_book_over_the_limit_pays_other_treasure() {
         let per_realm = s.w.settings().wizards.max_books_per_realm;
         let mut left = s.w.settings().wizards.max_books_total;
         for &realm in f4x_core::rules::BOOK_REALMS.iter() {
-            let opposed = [3 /* life */, 4 /* death */].contains(&realm.num());
+            let opposed = [Realm::Life, Realm::Death].contains(&realm);
             let books = if opposed { 0 } else { per_realm.min(left) };
             left -= books;
             s.w.cheat_set_books(s.p, realm, books);

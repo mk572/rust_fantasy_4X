@@ -23,7 +23,7 @@ use crate::unit::{Experience, Hurt, MovesLeft, Unit, UnitView};
 use crate::world::rng::GameRng;
 use crate::world::serial::Serial;
 
-use crate::rules::RealmId;
+use crate::rules::Realm;
 use crate::world::{Event, World};
 
 impl UnitView<'_> {
@@ -134,12 +134,8 @@ impl UnitView<'_> {
         let magic = self.wizard(player);
         Standing {
             fame: self.fame(player),
-            life_books: magic
-                .as_ref()
-                .map_or(0, |m| m.books_in(RealmId::new(3) /* life */)),
-            death_books: magic
-                .as_ref()
-                .map_or(0, |m| m.books_in(RealmId::new(4) /* death */)),
+            life_books: magic.as_ref().map_or(0, |m| m.books_in(Realm::Life)),
+            death_books: magic.as_ref().map_or(0, |m| m.books_in(Realm::Death)),
         }
     }
 

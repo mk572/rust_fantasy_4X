@@ -216,7 +216,7 @@ macro_rules! drawing_ops {
             capture_city(city: $crate::world::testutil::Entity, winner: $crate::player::PlayerId) -> Vec<$crate::world::Event>;
             resign(player: $crate::player::PlayerId) -> Result<Vec<$crate::world::Event>, $crate::wizard::fortress::FortressError>;
             destroy_city(city: $crate::world::testutil::Entity) -> Result<Vec<$crate::world::Event>, $crate::wizard::fortress::FortressError>;
-            init_wizard(player: $crate::player::PlayerId, books: &[($crate::rules::RealmId, u8)], retorts: &[$crate::wizard::magic::Retort], start_spells: Option<&[$crate::rules::SpellId]>) -> Result<(), $crate::wizard::magic::MagicError>;
+            init_wizard(player: $crate::player::PlayerId, books: &[($crate::rules::Realm, u8)], retorts: &[$crate::wizard::magic::Retort], start_spells: Option<&[$crate::rules::SpellId]>) -> Result<(), $crate::wizard::magic::MagicError>;
             refill_research(player: $crate::player::PlayerId) -> ();
             start_cast(player: $crate::player::PlayerId, spell: $crate::rules::SpellId, target: Option<$crate::rules::exec::Target>) -> Result<Vec<$crate::world::Event>, $crate::wizard::magic::MagicError>;
             start_cast_with(player: $crate::player::PlayerId, spell: $crate::rules::SpellId, target: Option<$crate::rules::exec::Target>, extra: i32) -> Result<Vec<$crate::world::Event>, $crate::wizard::magic::MagicError>;

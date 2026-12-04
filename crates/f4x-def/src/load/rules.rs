@@ -4,11 +4,11 @@ use crate::half_int::HalfInt;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
-use crate::rules::effects::{Condition, Effect, EffectRule, Trigger};
+use crate::rules::effects::{Effect, EffectRule, Trigger};
 use crate::rules::{
     AbilityDef, AbilityId, BuildingDef, Def, Duration, HeroTemplate, ItemDef, ItemPowerDef,
-    LevelPathDef, RaceDef, RealmDef, Registry, RetortDef, Rules, RulesConfig, SpellDef, Stat,
-    UnitDef, UnitKind, WizardDef,
+    LevelPathDef, RaceDef, Realm, RealmDef, Registry, RetortDef, Rules, RulesConfig, SpellDef,
+    Stat, UnitDef, UnitKind, WizardDef,
 };
 
 use super::{id_problem, ContentError};
@@ -449,22 +449,6 @@ fn check_ai_strategy(r: &Rules, p: &mut Issues) {
         }
     }
     let o = &r.ai_strategy.opinion;
-    let realm_lists = [
-        ("width", "wide_realms", &w.wide_realms),
-        ("width", "tall_realms", &w.tall_realms),
-    ]
-    .into_iter()
-    .chain(o.enchantments.iter().flat_map(|e| {
-        [
-            ("opinion", "with_books", &e.with_books),
-            ("opinion", "without_books", &e.without_books),
-        ]
-    }));
-    for (group, what, list) in realm_lists {
-        for &n in list.iter().filter(|&&n| r.realms.id_numbered(n).is_none()) {
-            p.dangling(F, group, what, "realm", n);
-        }
-    }
     let spells = o
         .enchantments
         .iter()
@@ -477,15 +461,25 @@ fn check_ai_strategy(r: &Rules, p: &mut Issues) {
     }
 }
 
-/// The lair rules: real realms, rolls that can be made and a table that is not empty.
+/// `realms.ron`: one row for each realm, in order, so every realm has its row.
+fn check_realms(r: &Rules, p: &mut Issues) {
+    let rows: Vec<Realm> = r.realms.defs().iter().map(|d| d.realm).collect();
+    if rows != Realm::ALL {
+        p.conflict(
+            "realms.ron",
+            "",
+            format!(
+                "the rows must be {:?}, one for each realm in order, not {rows:?}",
+                Realm::ALL
+            ),
+        );
+    }
+}
+
+/// The lair rules: rolls that can be made and a table that is not empty.
 fn check_lairs(r: &Rules, p: &mut Issues) {
     const F: &str = "lairs.ron";
     let l = &r.lairs;
-    let realm = |what: &str, num: u16, p: &mut Issues| {
-        if r.realms.id_numbered(num).is_none() {
-            p.dangling(F, "", what, "realm", num);
-        }
-    };
     for (what, list) in [
         ("tower_realms", &l.tower_realms),
         ("holy_realms", &l.holy_realms),
@@ -494,12 +488,6 @@ fn check_lairs(r: &Rules, p: &mut Issues) {
         if list.iter().map(|(_, w)| u64::from(*w)).sum::<u64>() == 0 {
             p.out_of_range(F, "", what, "all weights 0", "at least one weight above 0");
         }
-        for &(num, _) in list {
-            realm(what, num, p);
-        }
-    }
-    for &num in l.node_own_realms.iter().chain([&l.node_other]) {
-        realm("the node realms", num, p);
     }
     if l.hoard.iter().map(|(_, w)| u64::from(*w)).sum::<u64>() == 0 {
         p.out_of_range(
@@ -604,34 +592,17 @@ fn check_config(r: &Rules, p: &mut Issues) {
     if r.buildings.try_get(guild).is_none() {
         p.dangling(F, "", "miners_guild", "building", guild.num());
     }
-    for (what, realms) in [
-        ("evil_omens_realms", &effects.evil_omens_realms),
-        ("natures_wrath_realms", &effects.natures_wrath_realms),
-        ("life_force_realms", &effects.life_force_realms),
-        ("tranquility_realms", &effects.tranquility_realms),
-    ] {
-        for &n in realms {
-            if r.realms.id_numbered(n).is_none() {
-                p.dangling(F, "", what, "realm", n);
-            }
-        }
-    }
     for &n in &c.limited_ai_races {
         if r.races.by_num(n).is_none() {
             p.dangling(F, "", "limited_ai_races", "race", n);
         }
     }
     for (i, &(a, b)) in c.mergeable_realms.iter().enumerate() {
-        for n in [a, b] {
-            if r.realms.id_numbered(n).is_none() {
-                p.dangling(F, "", "mergeable_realms", "realm", n);
-            }
-        }
         if a == b {
             p.conflict(
                 F,
                 "mergeable_realms",
-                format!("realm {a} cannot be merged with itself"),
+                format!("realm {a:?} cannot be merged with itself"),
             );
         }
         if c.mergeable_realms[..i]
@@ -642,7 +613,7 @@ fn check_config(r: &Rules, p: &mut Issues) {
                 F,
                 "mergeable_realms",
                 "the pair of realms",
-                format!("{a} and {b}"),
+                format!("{a:?} and {b:?}"),
             );
         }
     }
@@ -781,11 +752,6 @@ fn check_items(r: &Rules, p: &mut Issues) {
     const I: &str = "items.ron";
     for power in r.item_powers.defs() {
         let who = format!("item power {:?}", power.id);
-        if let Some(realm) = power.realm {
-            if r.realms.try_get(realm).is_none() {
-                p.dangling(P, &who, "realm", "realm", realm.num());
-            }
-        }
         if let Some(spell) = power.spell {
             if r.spells.try_get(spell).is_none() {
                 p.dangling(P, &who, "spell", "spell", spell.num());
@@ -839,6 +805,7 @@ fn check_items(r: &Rules, p: &mut Issues) {
 pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     let mut p = Issues::new();
     check_lairs(r, &mut p);
+    check_realms(r, &mut p);
     for i in r.ai_strategy.problems() {
         p.push(i);
     }
@@ -1061,11 +1028,6 @@ fn check_units(r: &Rules, p: &mut Issues) {
                 p.dangling(F, &who, "race", "race", race.num());
             }
         }
-        if let Some(realm) = u.realm {
-            if r.realms.try_get(realm).is_none() {
-                p.dangling(F, &who, "realm", "realm", realm.num());
-            }
-        }
         for &a in &u.abilities {
             if r.abilities.try_get(a).is_none() {
                 p.dangling(F, &who, "abilities", "ability", a.num());
@@ -1241,9 +1203,6 @@ fn check_spells(r: &Rules, p: &mut Issues) {
     const F: &str = "spells.ron";
     for s in r.spells.defs() {
         let who = format!("spell {:?}", s.id);
-        if r.realms.try_get(s.realm).is_none() {
-            p.dangling(F, &who, "realm", "realm", s.realm.num());
-        }
         if s.cost == 0 {
             p.out_of_range(F, &who, "cost", 0, "above 0");
         }
@@ -1257,11 +1216,6 @@ fn check_spells(r: &Rules, p: &mut Issues) {
         // (Resist Elements adds to resistance against some realms only).
         if s.effects.is_empty() && s.duration == Duration::Instant {
             p.missing(F, &who, "effects (it does nothing)");
-        }
-        for realm in &s.only_against {
-            if r.realms.try_get(*realm).is_none() {
-                p.dangling(F, &who, "only_against", "realm", realm.num());
-            }
         }
         for other in &s.not_with {
             if r.spells.try_get(*other).is_none() {
@@ -1287,27 +1241,12 @@ fn check_spells(r: &Rules, p: &mut Issues) {
 }
 
 fn check_wizards(r: &Rules, p: &mut Issues) {
-    for retort in r.retorts.defs() {
-        for need in &retort.requires {
-            if let crate::rules::RetortNeed::Books(realm, _) = need {
-                if r.realms.try_get(*realm).is_none() {
-                    p.dangling(
-                        "retorts.ron",
-                        format!("retort {:?}", retort.id),
-                        "requires",
-                        "realm",
-                        realm.num(),
-                    );
-                }
-            }
-        }
-    }
     for realm in r.realms.defs() {
         for s in &realm.default_spells {
             if r.spells.try_get(*s).is_none() {
                 p.dangling(
                     "realms.ron",
-                    format!("realm {:?}", realm.id),
+                    format!("realm {:?}", realm.realm.alias()),
                     "default_spells",
                     "spell",
                     s.num(),
@@ -1334,10 +1273,7 @@ fn check_wizards(r: &Rules, p: &mut Issues) {
             };
             let (books, retorts) = w.loadout(heroes);
             let mut picks: u32 = 0;
-            for (realm, n) in books {
-                if r.realms.try_get(*realm).is_none() {
-                    p.dangling(F, &at, "books", "realm", realm.num());
-                }
+            for (_, n) in books {
                 picks += u32::from(*n);
             }
             for &retort in retorts {
@@ -1401,15 +1337,9 @@ fn file_of_owner(owner: &str) -> &'static str {
 
 fn check_rule(r: &Rules, owner: &str, rule: &EffectRule, p: &mut Issues) {
     let file = file_of_owner(owner);
-    check_condition(r, owner, &rule.condition, p);
     let ability = |a: &AbilityId, p: &mut Issues| {
         if r.abilities.try_get(*a).is_none() {
             p.dangling(file, owner, "effects", "ability", a.num());
-        }
-    };
-    let realm = |m: &crate::rules::RealmId, p: &mut Issues| {
-        if r.realms.try_get(*m).is_none() {
-            p.dangling(file, owner, "effects", "realm", m.num());
         }
     };
     match &rule.effect {
@@ -1433,20 +1363,7 @@ fn check_rule(r: &Rules, owner: &str, rule: &EffectRule, p: &mut Issues) {
                 p.out_of_range(file, owner, "the damage", amount, "above 0");
             }
         }
-        Effect::Slay { realm: m, .. } => {
-            realm(m, p);
-        }
         Effect::Heal(n) if *n <= 0 => p.out_of_range(file, owner, "the heal", n, "above 0"),
-        _ => {}
-    }
-}
-
-fn check_condition(r: &Rules, owner: &str, c: &Condition, p: &mut Issues) {
-    match c {
-        Condition::RealmIs(x) if r.realms.try_get(*x).is_none() => {
-            p.dangling(file_of_owner(owner), owner, "condition", "realm", x.num());
-        }
-        Condition::Not(c) => check_condition(r, owner, c, p),
         _ => {}
     }
 }

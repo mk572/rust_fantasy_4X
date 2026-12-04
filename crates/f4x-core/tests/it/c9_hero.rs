@@ -11,7 +11,7 @@ use f4x_core::item::Item;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
 use f4x_core::player::{PlayerId, MONSTERS};
-use f4x_core::rules::{Ability, PickType, RealmId, UnitId};
+use f4x_core::rules::{Ability, PickType, Realm, UnitId};
 use f4x_core::wizard::magic::Retort;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::save::Snapshot;
@@ -229,8 +229,8 @@ fn a_cheat_rolls_a_heros_abilities_anew_and_keeps_its_name() {
 fn fame_books_and_state_decide_who_can_be_offered() {
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
-        w.cheat_set_books(p, RealmId::new(3 /* life */), 0);
-        w.cheat_set_books(p, RealmId::new(4 /* death */), 0);
+        w.cheat_set_books(p, Realm::Life, 0);
+        w.cheat_set_books(p, Realm::Death, 0);
         let picks = |w: &mut Table, fame: i32, free: bool, class: Class| {
             w.set_fame(p, fame);
             let mut seen = BTreeSet::new();
@@ -270,14 +270,14 @@ fn fame_books_and_state_decide_who_can_be_offered() {
         }
         // A summoning asks for no fame.
         assert_eq!(picks(&mut w, 0, true, Class::Any), famous, "{name}");
-        w.cheat_set_books(p, RealmId::new(3 /* life */), 1);
+        w.cheat_set_books(p, Realm::Life, 1);
         let life = picks(&mut w, 200, true, Class::Any);
         assert!(
             life.contains(&27 /* priestess */) && life.contains(&28 /* paladin */),
             "{name}"
         );
         assert!(!life.contains(&32 /* necromancer */), "{name}");
-        w.cheat_set_books(p, RealmId::new(4 /* death */), 1);
+        w.cheat_set_books(p, Realm::Death, 1);
         let both = picks(&mut w, 200, true, Class::Any);
         assert!(
             both.contains(&29 /* black_knight */) && both.contains(&32 /* necromancer */),

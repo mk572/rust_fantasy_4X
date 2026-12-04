@@ -10,7 +10,7 @@ use f4x_core::item::crafting::Craft;
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
-use f4x_core::rules::{RealmId, SpellId};
+use f4x_core::rules::{Realm, SpellId};
 use f4x_core::spell::dispel::CounterEffect;
 use f4x_core::spell::facts::{SpellAimedAt, SpellKind, SpellLearn};
 use f4x_core::spell::target_error::TargetError;
@@ -1220,7 +1220,7 @@ fn the_upkeep_in_the_facts_is_what_the_wizard_pays_a_turn() {
 #[test]
 fn the_facts_say_how_the_wizard_can_come_by_a_spell() {
     for (name, mut w, p, _) in rivals() {
-        let realm = RealmId::new(0 /* nature */);
+        let realm = Realm::Nature;
         let most = w.settings().wizards.max_books_per_realm;
         let mut seen = std::collections::BTreeMap::new();
         for books in 0..=most {

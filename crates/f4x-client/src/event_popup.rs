@@ -14,7 +14,7 @@ use crate::input::Input;
 use crate::text::{Args, Term};
 use f4x_core::world::DispelSite;
 use f4x_core::world_event::EventKind;
-use f4x_def::rules::RealmId;
+use f4x_def::rules::Realm;
 use f4x_extract::spell_art::Role;
 use macroquad::prelude::*;
 
@@ -33,12 +33,12 @@ const MASCOT: &[(f32, f32)] = &[
     (2.0, -3.0),
 ];
 const TEXT_X: &[f32] = &[70.0, 73.0, 62.0, 68.0, 70.0];
-const REALMS: &[RealmId] = &[
-    RealmId::new(2), /* chaos */
-    RealmId::new(4), /* death */
-    RealmId::new(3), /* life */
-    RealmId::new(0), /* nature */
-    RealmId::new(1), /* sorcery */
+const REALMS: &[Realm] = &[
+    Realm::Chaos,
+    Realm::Death,
+    Realm::Life,
+    Realm::Nature,
+    Realm::Sorcery,
 ];
 /// The widest a line of the message goes.
 const WIDTH: f32 = 175.0;

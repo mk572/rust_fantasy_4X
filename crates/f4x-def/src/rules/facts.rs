@@ -4,14 +4,14 @@
 //! Tests: in `f4x-core`'s rules/exec/tests.rs.
 
 use super::effects::{Condition, SpellTag};
-use super::{Ability, RealmId, UnitKind};
+use super::{Ability, Realm, UnitKind};
 
 /// What the rules need to know about a target to evaluate a [`Condition`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Facts {
     /// The target's abilities, which the executor reads for the immunities of a damage effect.
     pub abilities: Vec<Ability>,
-    pub realm: Option<RealmId>,
+    pub realm: Option<Realm>,
     pub kind: Option<UnitKind>,
     /// The kinds the spell in question is (for a wizard's retorts).
     pub spell_tags: Vec<SpellTag>,

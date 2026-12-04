@@ -4,7 +4,7 @@
 //!
 //! Tests: in computer_wizard/tests.rs.
 
-use f4x_core::rules::{RealmId, Rules};
+use f4x_core::rules::{Realm, Rules};
 use f4x_core::wizard::magic::Retort;
 use f4x_core::wizard::{
     all_retorts, preset_build_of, retort_available, retort_cost, retort_in_game, WizardBuild,
@@ -13,13 +13,13 @@ use f4x_core::world::rng::GameRng;
 use f4x_core::world::setting::GameSettings;
 use f4x_core::world::World;
 
-const NATURE: RealmId = RealmId::new(0) /* nature */;
-const SORCERY: RealmId = RealmId::new(1) /* sorcery */;
-const CHAOS: RealmId = RealmId::new(2) /* chaos */;
-const LIFE: RealmId = RealmId::new(3) /* life */;
-const DEATH: RealmId = RealmId::new(4) /* death */;
+const NATURE: Realm = Realm::Nature;
+const SORCERY: Realm = Realm::Sorcery;
+const CHAOS: Realm = Realm::Chaos;
+const LIFE: Realm = Realm::Life;
+const DEATH: Realm = Realm::Death;
 
-const REALMS: &[RealmId] = &[LIFE, DEATH, CHAOS, NATURE, SORCERY];
+const REALMS: &[Realm] = &[LIFE, DEATH, CHAOS, NATURE, SORCERY];
 
 /// The most books a wizard may have in one realm in this game (`max_books_per_realm`).
 fn book_cap(world: &World) -> u8 {
@@ -157,22 +157,12 @@ pub(crate) fn make(
     // Opposed realms merged, one time in a hundred by the setting.
     if rules.consolidate_percent > 0 {
         // The pairs the content allows to be merged (`rules.ron`, `mergeable_realms`).
-        let pairs: Vec<(RealmId, RealmId)> = {
-            let realms = &world.content().rules.realms;
-            world
-                .content()
-                .rules
-                .config
-                .mergeable_realms
-                .iter()
-                .filter_map(|&(a, b)| Some((realms.id_numbered(a)?, realms.id_numbered(b)?)))
-                .collect()
-        };
+        let pairs: &[(Realm, Realm)] = &world.content().rules.config.mergeable_realms;
         for b in &mut builds {
             if rng.roll(100) > u32::from(rules.consolidate_percent) {
                 continue;
             }
-            for &(first, second) in &pairs {
+            for &(first, second) in pairs {
                 let (x, y) = (b.books_in(first), b.books_in(second));
                 if x == 0 || y == 0 {
                     continue;
@@ -282,7 +272,7 @@ fn refill(world: &mut World, b: &mut WizardBuild, picks: u8, ban: bool, rng: &mu
 }
 
 /// Add books to `realm` (up to the limit), unless the wizard has books in the realm opposed to it.
-fn add_books(b: &mut WizardBuild, realm: RealmId, value: u8, opposed: Option<RealmId>, cap: u8) {
+fn add_books(b: &mut WizardBuild, realm: Realm, value: u8, opposed: Option<Realm>, cap: u8) {
     if b.books_in(realm) >= cap || opposed.is_some_and(|o| b.books_in(o) > 0) {
         return;
     }

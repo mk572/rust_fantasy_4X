@@ -140,7 +140,7 @@ impl Battle {
     /// check is the one `resist_fails` rolls, the resistance die over the resistance.
     pub fn save_failure_chance(&self, spell: &SpellDef, target: usize) -> f32 {
         match &spell.save {
-            Some(save) => self.failure_chance(target, Realm::of(spell.realm), save.modifier),
+            Some(save) => self.failure_chance(target, Some(spell.realm), save.modifier),
             None => 1.0,
         }
     }
@@ -450,7 +450,7 @@ impl Battle {
                 by: unit.immune_type(&immune_types, &self.content.rules),
             }]);
         }
-        if !self.resist_fails(target, Realm::of(def.realm), save.modifier) {
+        if !self.resist_fails(target, Some(def.realm), save.modifier) {
             return Some(vec![BattleEvent::SpellResisted { unit: target }]);
         }
         None

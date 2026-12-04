@@ -687,8 +687,8 @@ fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult
         &NewGame {
             seed: 7,
             books: [
-                (f4x_core::rules::RealmId::new(0 /* nature */), 6),
-                (f4x_core::rules::RealmId::new(1 /* sorcery */), 5),
+                (f4x_core::rules::Realm::Nature, 6),
+                (f4x_core::rules::Realm::Sorcery, 5),
             ]
             .into(),
             ..NewGame::default()
@@ -1121,8 +1121,8 @@ fn a_myrran_wizard_starts_on_myrror_with_a_myrror_race() -> TestResult {
     let wizard = |race: Option<u16>| NewGame {
         seed: 2,
         books: [
-            (content.rules.realms.id_numbered(1).unwrap(), 5),
-            (content.rules.realms.id_numbered(0).unwrap(), 3),
+            (f4x_core::rules::Realm::Sorcery, 5),
+            (f4x_core::rules::Realm::Nature, 3),
         ]
         .into_iter()
         .collect(),
@@ -3750,13 +3750,8 @@ fn an_allys_call_to_war_is_answered_with_a_price_or_ends_the_alliance() {
             .find(|&p| w.player(p).is_none())
             .expect("a free seat");
         w.add_player(third, "North");
-        w.init_wizard(
-            third,
-            &[(f4x_core::rules::RealmId::new(3 /* life */), 3)],
-            &[],
-            None,
-        )
-        .expect("a wizard");
+        w.init_wizard(third, &[(f4x_core::rules::Realm::Life, 3)], &[], None)
+            .expect("a wizard");
         let ally = meet_all(&mut w)
             .into_iter()
             .find(|&p| p != third)

@@ -9,13 +9,13 @@ use serde::{Deserialize, Serialize};
 use super::damage_type::{DamageType, DamageTypes};
 use super::ids::Id;
 use super::stats::{ModOp, Stat};
-use super::{AbilityDef, RealmDef};
+use super::{AbilityDef, Realm};
 use crate::half_int::HalfInt;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Condition {
     Always,
-    RealmIs(Id<RealmDef>),
+    RealmIs(Realm),
     /// The subject is a unit of this kind (normal units, heroes, creatures).
     KindIs(crate::rules::UnitKind),
     /// The spell in question is of this kind (for a wizard's retorts: what a spell costs and how
@@ -114,7 +114,7 @@ pub enum Effect {
     /// plus `modifier` is under this (Disintegrate) instead. `mana_per_step`: each this much
     /// mana beyond the cost lowers the resistance by one more (Banish).
     Slay {
-        realm: Id<RealmDef>,
+        realm: Realm,
         modifier: i32,
         #[serde(default)]
         types: Vec<DamageType>,

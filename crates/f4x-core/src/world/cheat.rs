@@ -9,7 +9,7 @@ use crate::player::PlayerId;
 use crate::world::rng::GameRng;
 
 use crate::city::economy::Buildings;
-use crate::rules::{BuildingId, RealmId, SpellId};
+use crate::rules::{BuildingId, Realm, SpellId};
 use crate::wizard::magic::Retort;
 use crate::world::{Event, World};
 use std::collections::{BTreeMap, BTreeSet};
@@ -266,7 +266,7 @@ impl World {
     fn cheat_change_sheet(
         &mut self,
         player: PlayerId,
-        change: impl FnOnce(&mut BTreeMap<RealmId, u8>, &mut BTreeSet<Retort>) -> bool,
+        change: impl FnOnce(&mut BTreeMap<Realm, u8>, &mut BTreeSet<Retort>) -> bool,
     ) -> bool {
         let rules = &self.content.rules;
         let Some(entity) = self
@@ -287,7 +287,7 @@ impl World {
 
     /// Set the books a wizard has in a realm (at most the game's most for a realm; none removes
     /// them); the casting skill follows.
-    pub fn cheat_set_books(&mut self, player: PlayerId, realm: RealmId, books: u8) -> bool {
+    pub fn cheat_set_books(&mut self, player: PlayerId, realm: Realm, books: u8) -> bool {
         let books = books.min(self.settings.wizards.max_books_per_realm);
         self.cheat_change_sheet(player, |all, _| {
             all.insert(realm, books);

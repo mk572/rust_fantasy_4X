@@ -553,10 +553,10 @@ pub struct EnchantmentFeeling {
     pub value: i32,
     /// Only a wizard with a book of one of these realms minds (any wizard when empty).
     #[serde(default)]
-    pub with_books: Vec<u16>,
+    pub with_books: Vec<super::Realm>,
     /// A wizard with a book of one of these realms does not mind.
     #[serde(default)]
-    pub without_books: Vec<u16>,
+    pub without_books: Vec<super::Realm>,
 }
 
 levers!(
@@ -589,9 +589,9 @@ levers!(
         /// Retorts that favour building up (research, mana, gold, items).
         tall_retorts: Vec<u16>,
         /// The realms of the fighter.
-        wide_realms: Vec<u16>,
+        wide_realms: Vec<super::Realm>,
         /// The realms of the builder.
-        tall_realms: Vec<u16>,
+        tall_realms: Vec<super::Realm>,
     }
 );
 

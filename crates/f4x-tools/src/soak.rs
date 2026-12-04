@@ -1308,7 +1308,7 @@ pub(crate) fn profile_lines(world: &World) -> Vec<String> {
                 .books()
                 .iter()
                 .filter(|(_, &n)| n > 0)
-                .map(|(&r, n)| format!("{} {n}", rules.realms.get(r).id))
+                .map(|(&r, n)| format!("{} {n}", r.alias()))
                 .collect::<Vec<_>>()
                 .join(", ");
             let retorts = w

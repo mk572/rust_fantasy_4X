@@ -149,7 +149,7 @@ pub fn generate_lairs(
 mod tests {
     use super::*;
     use f4x_core::map::{Grid, Map};
-    use f4x_core::rules::RealmId;
+    use f4x_core::rules::Realm;
     use f4x_def::testdir::{shipped, TestResult};
 
     fn grass_map(c: &Content, w: u32, h: u32) -> Map {
@@ -203,34 +203,30 @@ mod tests {
         placed.set(Plane::Myrror, 3, 9, id(21 /* tower */));
         placed.set(Plane::Arcanus, 20, 9, id(21 /* tower */));
         placed.set(Plane::Myrror, 20, 9, id(21 /* tower */));
-        let nodes: Vec<(Position, Node)> = [
-            1, /* sorcery */
-            0, /* nature */
-            2, /* chaos */
-        ]
-        .iter()
-        .enumerate()
-        .map(|(i, realm)| {
-            (
-                Position {
-                    plane: if i % 2 == 0 {
-                        Plane::Arcanus
-                    } else {
-                        Plane::Myrror
+        let nodes: Vec<(Position, Node)> = [Realm::Sorcery, Realm::Nature, Realm::Chaos]
+            .iter()
+            .enumerate()
+            .map(|(i, realm)| {
+                (
+                    Position {
+                        plane: if i % 2 == 0 {
+                            Plane::Arcanus
+                        } else {
+                            Plane::Myrror
+                        },
+                        x: 10 + i as u32,
+                        y: 12,
                     },
-                    x: 10 + i as u32,
-                    y: 12,
-                },
-                Node {
-                    realm: RealmId::new(*realm),
-                    power: 5 + i as u8,
-                    aura: Vec::new(),
-                    guardian: false,
-                    warped: false,
-                },
-            )
-        })
-        .collect();
+                    Node {
+                        realm: *realm,
+                        power: 5 + i as u8,
+                        aura: Vec::new(),
+                        guardian: false,
+                        warped: false,
+                    },
+                )
+            })
+            .collect();
         let mut hash = 0xcbf2_9ce4_8422_2325u64;
         for seed in 1..6 {
             let params = GenParams {
