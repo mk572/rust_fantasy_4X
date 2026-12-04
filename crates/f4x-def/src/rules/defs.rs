@@ -953,6 +953,9 @@ pub struct RulesConfig {
     /// serves (a unit, a lasting spell, the creatures a spell brings): gold, food and mana alike.
     /// Read by the builders and by the AI's rating of spells (task 874).
     pub upkeep_turns: u32,
+    /// The turns of a player's city output that count in its military strength beside its army,
+    /// at `trade.gold_per_rating` a spearman: what it can raise while a war lasts (task 880).
+    pub war_turns: u32,
     /// How the combat forecast words how the sides compare.
     pub forecast: ForecastRules,
     /// Relations, treaties and negotiations.

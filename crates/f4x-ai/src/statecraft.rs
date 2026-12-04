@@ -19,20 +19,22 @@ use crate::memory::Diplomats;
 use crate::Ai;
 use f4x_master::Game;
 
-/// Army and cities of one player as the round's tally has them (the all-seeing aggregate, the
-/// same for every observer): the army in whole spearmen, the cities by count and by worth, in
-/// whole spearmen (`city_value::output_worth`).
+/// The strength of one player as the round's tally has them (all-seeing, the same for every
+/// observer; `docs/ai-diplomacy-b.md` "Strength"): its military (the army and what its cities
+/// raise in `war_turns`), its army alone and its cities, in whole spearmen, and its turns to the
+/// Spell of Mastery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Power {
+    pub military: i32,
     pub army: i32,
     pub cities: i32,
-    pub city_worth: i32,
+    pub mastery_turns: Option<u32>,
 }
 
 impl Power {
-    /// The army and what the cities are worth, in spearmen (task 873).
+    /// What the war questions weigh: the military.
     pub(crate) fn score(self) -> i32 {
-        self.army + self.city_worth
+        self.military
     }
 }
 
@@ -70,10 +72,10 @@ impl Scene {
     pub(crate) fn power(&self, world: &World, who: PlayerId) -> Power {
         let s = world.tally().strength(who);
         Power {
+            military: s.military().round() as i32,
             army: s.army().round() as i32,
             cities: s.cities as i32,
-            city_worth: crate::city_value::output_worth(&world.content().rules, s.made()).round()
-                as i32,
+            mastery_turns: s.mastery_turns,
         }
     }
 
@@ -86,8 +88,10 @@ impl Scene {
     }
 }
 
-/// The wizard that leads the game as `observer` sees it: casting the Spell of Mastery, or far
-/// ahead of the next best in army and cities. `None` when the observer leads or nobody does.
+/// The wizard that leads the game as `observer` sees it (`docs/ai-diplomacy-b.md` "Strength"):
+/// casting the Spell of Mastery; or within `mastery_near` turns of it and the next best needing
+/// `mastery_margin` percent of that; or `leader_margin` percent of the next best's military.
+/// `None` when the observer leads or nobody does.
 pub(crate) fn leader_of(world: &World, observer: PlayerId) -> Option<PlayerId> {
     let k = world.levers().diplomacy;
     let view = PlayerView::new(world, observer);
@@ -99,17 +103,39 @@ pub(crate) fn leader_of(world: &World, observer: PlayerId) -> Option<PlayerId> {
         return Some(caster);
     }
     let scene = Scene::new(world, observer);
-    let mut scores: Vec<(i32, PlayerId)> = scene
+    let powers: Vec<(Power, PlayerId)> = scene
         .others
         .iter()
         .copied()
         .chain(std::iter::once(observer))
-        .map(|p| (scene.power(world, p).score(), p))
+        .map(|p| (scene.power(world, p), p))
         .collect();
+    let leader = mastery_leader(&powers, &k).or_else(|| military_leader(&powers, &k))?;
+    (leader != observer).then_some(leader)
+}
+
+/// The one far closest to the Spell of Mastery, once it is near.
+fn mastery_leader(powers: &[(Power, PlayerId)], k: &DiplomacyLevers) -> Option<PlayerId> {
+    let mut turns: Vec<(u32, PlayerId)> = powers
+        .iter()
+        .filter_map(|&(p, who)| p.mastery_turns.map(|t| (t, who)))
+        .collect();
+    turns.sort_by_key(|&(t, p)| (t, p.0));
+    let &(best, leader) = turns.first()?;
+    let far = turns.get(1).is_none_or(|&(second, _)| {
+        i64::from(second) * 100 >= i64::from(k.mastery_margin) * i64::from(best.max(1))
+    });
+    (best <= k.mastery_near && far).then_some(leader)
+}
+
+/// The one far the strongest in military.
+fn military_leader(powers: &[(Power, PlayerId)], k: &DiplomacyLevers) -> Option<PlayerId> {
+    let mut scores: Vec<(i32, PlayerId)> =
+        powers.iter().map(|&(p, who)| (p.score(), who)).collect();
     scores.sort_by_key(|&(s, p)| (std::cmp::Reverse(s), p.0));
-    let (best, leader) = *scores.first()?;
+    let &(best, leader) = scores.first()?;
     let second = scores.get(1).map_or(0, |&(s, _)| s);
-    (leader != observer && best * 100 >= k.leader_margin * second.max(1)).then_some(leader)
+    (best * 100 >= k.leader_margin * second.max(1)).then_some(leader)
 }
 
 /// The race of a player: a neutral player's own, a wizard's the race of its first city.
@@ -209,14 +235,13 @@ pub(crate) fn goodwill(
     g
 }
 
-/// Whether `me` is far ahead of `other` in army and cities.
+/// Whether `me` is far ahead of `other` in military, with cities enough of its own.
 fn dominates(world: &World, me: PlayerId, other: PlayerId, k: &DiplomacyLevers) -> bool {
     let scene = Scene::new(world, me);
     let (mine, theirs) = (scene.power(world, me), scene.power(world, other));
     theirs.cities > 0
         && mine.cities as usize >= k.dominant_min_cities
-        && mine.army * 100 >= k.dominant_army * theirs.army.max(1)
-        && mine.cities * 100 >= k.dominant_cities * theirs.cities
+        && mine.military * 100 >= k.dominant_military * theirs.military.max(1)
 }
 
 /// Whether a trade with `asker` would arm an enemy of `judge`: the asker is at war with it or

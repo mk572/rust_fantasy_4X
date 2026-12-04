@@ -566,14 +566,16 @@
         on_arms: true,
         // Whether the AI trades.
         on_trade: true,
-        // A neighbour that the AI's army is this percent of,
-        dominant_army: 160,
-        // and its cities this percent,
-        dominant_cities: 150,
-        // and that has this many cities of its own, is one the AI means to attack.
+        // A neighbour that the AI's military is this percent of, the AI having
+        dominant_military: 160,
+        // this many cities of its own, is one the AI means to attack.
         dominant_min_cities: 3,
-        // The leader holds this percent of the next best's power.
+        // The leader holds this percent of the next best's military,
         leader_margin: 130,
+        // or the next best needs this percent of its turns to the Spell of Mastery,
+        mastery_margin: 150,
+        // once it is this many turns from it at most (task 880).
+        mastery_near: 100,
         // Two wizards that fear the same leader get on better by this.
         coalition_bonus: 30,
         // Fame for each point of willingness (above 0),

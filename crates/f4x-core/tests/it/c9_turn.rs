@@ -733,6 +733,14 @@ fn the_start_of_a_round_takes_the_tally_and_it_holds_for_the_round() {
             assert_eq!(strength.made(), made, "{name}: {p:?}");
             let army = f4x_core::diplomacy::army_strength(&w, p);
             assert!((strength.army() - army).abs() <= 0.05, "{name}: {p:?}");
+            // The military is the army and what the cities raise in a war's turns.
+            let config = &w.content().rules.config;
+            let raised = made * config.war_turns as f32 / config.trade.gold_per_rating as f32;
+            assert!(
+                (strength.military() - army - raised).abs() <= 0.1,
+                "{name}: {p:?} {strength:?}"
+            );
+            assert_eq!(strength.mastery_turns, w.mastery_turns(p), "{name}: {p:?}");
             for q in w.player_ids() {
                 assert_eq!(
                     PlayerView::new(&w, q).strength(p),
@@ -775,5 +783,39 @@ fn the_start_of_a_round_takes_the_tally_and_it_holds_for_the_round() {
             tally.strength(p).cities + 1,
             "{name}"
         );
+    }
+}
+
+/// A wizard's turns to the Spell of Mastery (task 880) fall as it gains a spell: the spell need not
+/// be researched any more, and it takes half its cost off the Spell of Mastery. Every wizard of a
+/// fresh game is on its way (research, skill and mana all move).
+#[test]
+fn a_wizard_that_gains_a_spell_is_nearer_the_spell_of_mastery() {
+    for (name, mut w) in worlds() {
+        for p in wizards(&w) {
+            let before = w
+                .mastery_turns(p)
+                .unwrap_or_else(|| panic!("{name}: {p:?} never reaches Mastery"));
+            let dearest = {
+                let wizard = w.wizard(p).expect("a wizard");
+                let researching = wizard.researching();
+                wizard
+                    .researchable()
+                    .into_iter()
+                    .filter(|&s| Some(s) != researching)
+                    .filter(|&s| {
+                        !w.content()
+                            .rules
+                            .spells
+                            .get(s)
+                            .has_hook(f4x_core::spell::special::SPELL_OF_MASTERY)
+                    })
+                    .max_by_key(|&s| w.content().rules.spells.get(s).research_cost)
+                    .expect("a spell to research")
+            };
+            assert!(w.cheat_learn_spell(p, dearest), "{name}");
+            let after = w.mastery_turns(p).expect("still on its way");
+            assert!(after < before, "{name}: {p:?} {before} -> {after}");
+        }
     }
 }

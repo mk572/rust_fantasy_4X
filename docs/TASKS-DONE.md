@@ -714,6 +714,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 874 | Rules / AI | (done) One upkeep horizon: core's `lifetime_cost` (100 turns, a code constant) and the AI's spell rating (`upkeep_turns`, 50) read one lever of f4x-def |
 | 875 | Core | (done) Preview of a city with one more lasting spell: its economy as it would be with a city or global enchantment, for the AI to weigh |
 | 876 | AI | (done) City, global and curse spells rated by what they change, in spearmen, over their lifetime mana *Needs:* 875 |
+| 880 | AI / Rules | (done) A player's strength on two axes, tallied by the core: military (the army and ten turns of its cities' output) and turns to Mastery; the diplomacy reads them |
 
 ## Descriptions
 
@@ -821,3 +822,28 @@ its battlefield spells. A global enchantment: the sum of its city changes, and f
 city, times a lever for what harm to an enemy is worth against a gain of our own. Every share is a lever of
 `ai_strategy.ron`. Tests: two cities of different sizes give one spell two values; a spell with nothing to
 change is worth nothing. *Needs:* 875. Done on 4 December 2026 (`spellhelper.rs`: `best_city`, `global_worth`, `curse_worth`; levers `spell_value` in `ai_strategy.ron`; `ai-design.md` 6.5). The aim of a city spell follows its worth. Found on the way, for 877: in a starting game the defending spells are worth little (a share of a small garrison, not of what the city is worth), and the spells no preview shows (Nature's Eye, Altar of Battle, Aura of Majesty, Wind Mastery, the city strikes, Meteor Storm, Just Cause in a calm city) are worth nothing, so a single score would never cast them. The drift pins moved only in the content.
+
+**880. A player's strength on two axes (done).** Decided with the user, 4 December 2026 (`docs/ai-diplomacy-b.md`,
+"Strength"). The diplomacy weighs a player by one number, `Power::score`: the army and 50 turns of city output at
+`output_weight` 0.2, a guess that answers neither "who wins a war" nor "who is winning the game". There are two ways
+to win, so two measures, and the AI chooses which it heeds:
+- **Military** (conquest): the army now (`army_strength`) and what its cities make in `war_turns` (10, a game
+  setting in `rules.ron`, the human sees the figure) at `gold_per_rating` resources a spearman, with no discount.
+- **Turns to Mastery** (the Spell of Mastery): the research left on it (`Sheet::research_cost`: 60,000 less half of
+  every spell gained) at the wizard's research a turn, then its casting cost at its casting skill and power;
+  capped when nothing moves it.
+
+Both are worked out by the core in the round's tally (`world/tally.rs`), all-seeing (`design.md` section 8). The
+AI: fear, prey, the peace gap, two fronts, `too_strong_pct`, the call of an ally, the busy army and the demands
+of a far stronger asker read military; dominance is one ratio of military with the least number of cities
+(`dominant_cities` goes); the leader is ahead on either measure (`leader_margin` on military, a new
+`mastery_margin` on the turns to Mastery; the caster of the Spell of Mastery stays the leader); the opinion's
+drip for a much stronger army stays on the army, as in the original. The diplomacy stops reading
+`city_value::output_worth` and `output_weight` (whether the spell values keep them is a question of its own).
+Tests on shipped content, mutation-checked. *Needs:* nothing. *Done 4 December 2026:* `war_turns` in `rules.ron`,
+`World::mastery_turns` (`wizard/astrology.rs`), both measures in the tally's `Strength`; `statecraft.rs` `Power`
+is the military, `leader_of` tries the Mastery leader (`mastery_margin` 150, only within `mastery_near` 100
+turns: early projections are thousands of turns and say little) before the military one, `dominates` reads
+`dominant_military`. In a fresh game the military is mostly the cities' ten turns (18 to 40 spearmen against
+armies of 3 to 9) and the turns to Mastery are 16,000 to 31,000. The diplomacy's tests passed unchanged; the
+pinned plays did not move.

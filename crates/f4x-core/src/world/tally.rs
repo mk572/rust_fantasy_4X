@@ -2,8 +2,8 @@
 //! out once at the start of the round for all players at once ([`World::start_round`]) and kept
 //! in the save, so that a game loaded within a round goes on with the same figures.
 //!
-//! A player's strength (its army, its cities and what they make) is the all-seeing aggregate the
-//! diplomacy weighs a wizard by, the same for every observer whatever it has explored (the user,
+//! A player's strength (its army, its cities and what they make, its military and its turns to
+//! the Spell of Mastery, task 880) is the all-seeing aggregate the diplomacy weighs a wizard by, the same for every observer whatever it has explored (the user,
 //! 4 December 2026; as the Astrologer shows it, `design.md` section 8). A city's own output is
 //! read by its owner only (`PlayerView::my_city_output`).
 //!
@@ -44,6 +44,12 @@ pub struct Strength {
     pub cities: u32,
     /// What its cities make in a turn, every resource alike, in halves.
     made_halves: i32,
+    /// Its military strength, in tenths of spearmen: the army and what its cities make in
+    /// `war_turns` at `gold_per_rating` a spearman (task 880).
+    military_tenths: i32,
+    /// How many turns it would take to complete the Spell of Mastery
+    /// (`World::mastery_turns`); `None` when it never would.
+    pub mastery_turns: Option<u32>,
 }
 
 impl Strength {
@@ -55,6 +61,12 @@ impl Strength {
     /// What its cities make in a turn, every resource alike.
     pub fn made(&self) -> f32 {
         self.made_halves as f32 / 2.0
+    }
+
+    /// Its military strength, in spearmen: the army and what its cities can raise while a war
+    /// lasts (`war_turns`).
+    pub fn military(&self) -> f32 {
+        self.military_tenths as f32 / 10.0
     }
 }
 
@@ -111,17 +123,23 @@ impl World {
             .collect();
         let mut ids = self.player_ids();
         ids.sort();
+        let config = &self.content.rules.config;
+        let raised = config.war_turns as f32 / config.trade.gold_per_rating.max(1) as f32;
         let players = ids
             .into_iter()
             .map(|p| {
                 let own = cities.iter().filter(|(_, o)| o.owner == p);
                 let army = crate::diplomacy::army_strength(self, p);
+                let made_halves: i32 = own.clone().map(|(_, o)| o.made_halves).sum();
+                let military = army + made_halves as f32 / 2.0 * raised;
                 (
                     p,
                     Strength {
                         army_tenths: (army * 10.0).round() as i32,
-                        cities: own.clone().count() as u32,
-                        made_halves: own.map(|(_, o)| o.made_halves).sum(),
+                        cities: own.count() as u32,
+                        made_halves,
+                        military_tenths: (military * 10.0).round() as i32,
+                        mastery_turns: self.mastery_turns(p),
                     },
                 )
             })

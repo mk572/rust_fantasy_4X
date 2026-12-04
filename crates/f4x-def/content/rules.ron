@@ -8,6 +8,9 @@
     // What a thing costs over the time it serves: its price plus this many turns of its upkeep
     // (gold, food and mana alike), for a unit and for a lasting spell.
     upkeep_turns: 50,
+    // A player's military strength is its army plus what its cities make in this many turns (every
+    // resource alike, `gold_per_rating` a spearman): what it can raise while a war lasts.
+    war_turns: 10,
     trade: (spell_book_pct: 5, spell_book_cap: 8, item_free_slot_pct: 150, item_taken_slot_pct: 100, item_no_user_pct: 50, unit_at_war_pct: 125, gold_per_rating: 10),
     // The combat forecast: the shares (percent) of the other side's worth below which a side is completely
     // outmatched, much weaker, slightly weaker; turned over they mark the other way.

@@ -149,8 +149,8 @@ fn yields_to_threat(
                 .iter()
                 .any(|e| matches!(e, Event::Rejected(_)));
     }
-    if game.tally().strength(judge).army() * k.far_stronger_pct as f32
-        > game.tally().strength(asker).army() * 100.0
+    if game.tally().strength(judge).military() * k.far_stronger_pct as f32
+        > game.tally().strength(asker).military() * 100.0
     {
         game.apply(
             judge,
@@ -330,7 +330,7 @@ fn demand(
         || treaty == Treaty::Alliance
         || friendship >= k.warn_below
         || gold < k.demand_least_gold
-        || game.tally().strength(me).army() <= game.tally().strength(other).army()
+        || game.tally().strength(me).military() <= game.tally().strength(other).military()
     {
         return false;
     }

@@ -29,8 +29,11 @@ of which only an outpost was seen look like prey. The human sees the same figure
   and dominance read it.
 * **Turns to Mastery** (the Spell of Mastery): how soon the wizard could complete it: the research left on it
   (60,000 less half of every spell gained, `Sheet::research_cost`) at its research a turn, then its casting cost
-  at its casting skill and power. The leader is the one ahead on either measure (`LEADER_MARGIN` on military,
-  `MASTERY_MARGIN` on the turns), and the caster of the Spell of Mastery.
+  at its casting skill and power. The leader is the caster of the Spell of Mastery; else the one within
+  `MASTERY_NEAR` (100) turns of it whose next best needs `MASTERY_MARGIN` (150) percent of its turns (early on
+  every wizard is thousands of turns away, and the projection says little); else the one with `LEADER_MARGIN`
+  (130) percent of the next best's military. Dominance (the AI means to attack) is `DOMINANT_MILITARY` (160)
+  percent of the other's military with `DOMINANT_MIN_CITIES` (3) of its own.
 * The opinion's drip for a much stronger army stays on the army alone, as in the original.
 
 ## War weariness (one number for each war)

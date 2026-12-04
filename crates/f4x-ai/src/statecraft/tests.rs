@@ -154,12 +154,12 @@ fn neutral_races_take_part_too() -> TestResult {
     Ok(())
 }
 
-/// A wizard's power counts its cities by what they make, not by their number, and is the same
-/// whatever the observer has explored: one city of the east wizard weighs more when it is larger,
-/// seen or not (task 873). The power is that of the round's start: a city founded since counts
+/// A wizard's military counts what its cities make, not their number, and is the same whatever
+/// the observer has explored: one city of the east wizard weighs more when it is larger, seen or
+/// not (tasks 873, 880). The strength is that of the round's start: a city founded since counts
 /// from the next round.
 #[test]
-fn a_larger_city_weighs_more_in_a_wizards_power_seen_or_not() {
+fn a_larger_city_adds_more_to_a_wizards_military_seen_or_not() {
     let power_with = |figures: u32, seen: bool| {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let race = w.content().rules.races.id_numbered(8 /* high_men */);
@@ -181,8 +181,62 @@ fn a_larger_city_weighs_more_in_a_wizards_power_seen_or_not() {
     };
     let (small, large) = (power_with(2, true), power_with(8, true));
     assert_eq!(small.cities, large.cities, "as many cities");
-    assert!(small.city_worth > 0, "{small:?}");
-    assert!(large.city_worth > small.city_worth, "{small:?} {large:?}");
+    assert_eq!(small.army, large.army, "the same army");
+    assert!(large.military > small.military, "{small:?} {large:?}");
     assert!(large.score() > small.score(), "{small:?} {large:?}");
     assert_eq!(power_with(8, false), large, "unseen");
+}
+
+/// The strength of a player with this military and these turns to the Spell of Mastery.
+fn power(military: i32, mastery_turns: Option<u32>) -> Power {
+    Power {
+        military,
+        army: military,
+        cities: 1,
+        mastery_turns,
+    }
+}
+
+/// The leader is far ahead on either measure: in military by `leader_margin`, or nearer the
+/// Spell of Mastery by `mastery_margin` once within `mastery_near` turns of it (task 880).
+#[test]
+fn the_leader_is_far_ahead_in_military_or_near_the_spell_of_mastery() {
+    let k = levers().diplomacy;
+    let near = k.mastery_near;
+    // Turns a next best needs to be far behind `near`, and to be close to it.
+    let far = near * k.mastery_margin as u32 / 100 + 1;
+    let close = near + 1;
+    let strong = 10 * k.leader_margin;
+    let level = [power(1000, None), power(1000, None)];
+    let with = |a: Power, b: Power| [(a, P0), (b, P1)];
+    assert_eq!(
+        military_leader(&with(level[0], level[1]), &k),
+        None,
+        "level"
+    );
+    assert_eq!(
+        military_leader(&with(power(strong, None), power(1000, None)), &k),
+        Some(P0),
+        "far ahead in military"
+    );
+    assert_eq!(
+        mastery_leader(&with(power(1000, Some(near)), power(1000, Some(far))), &k),
+        Some(P0),
+        "far nearer Mastery"
+    );
+    assert_eq!(
+        mastery_leader(&with(power(1000, Some(near)), power(1000, Some(close))), &k),
+        None,
+        "as near as the next"
+    );
+    assert_eq!(
+        mastery_leader(&with(power(1000, Some(near + 1)), power(1000, None)), &k),
+        None,
+        "not near enough yet"
+    );
+    assert_eq!(
+        mastery_leader(&with(power(1000, Some(near)), power(1000, None)), &k),
+        Some(P0),
+        "the only one on its way"
+    );
 }

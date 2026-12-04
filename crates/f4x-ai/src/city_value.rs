@@ -37,9 +37,3 @@ pub(crate) fn city_worth(view: &PlayerView, e: &CityEconomy, per_figure: f32) ->
     let grown = per_figure * e.growth_tens as f32 * (turns + 1.0) / (2.0 * tens);
     (made(e) + grown) * per_output(&view.content().rules)
 }
-
-/// What `made` a turn (every resource alike) is worth over the horizon, in spearmen: a
-/// player's cities as the diplomacy weighs them (`Strength::made`, the round's tally).
-pub(crate) fn output_worth(rules: &Rules, made: f32) -> f32 {
-    made * per_output(rules)
-}

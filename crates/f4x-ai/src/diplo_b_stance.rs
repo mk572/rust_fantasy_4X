@@ -217,7 +217,7 @@ pub(crate) fn open_to_war(
     }
     let busy = scene.others.iter().any(|&p| {
         game.treaty(me, p) == Treaty::War
-            && scene.power(game, me).army < k.busy_army_x * scene.power(game, p).army.max(1)
+            && scene.power(game, me).military < k.busy_army_x * scene.power(game, p).military.max(1)
     });
     let wars = scene
         .others
@@ -671,8 +671,8 @@ pub(crate) mod tests {
             let scene = Scene::new(&w, P0);
             let value = values(&w, P0, P1, &scene, &ai.memory.get(), true, w.round()).enemy;
             assert!(value - k.war_damp >= k.declare, "{value}");
-            let busy =
-                scene.power(&w, P0).army < k.busy_army_x * scene.power(&w, other).army.max(1);
+            let busy = scene.power(&w, P0).military
+                < k.busy_army_x * scene.power(&w, other).military.max(1);
             (busy, open_to_war(&ai, &w, &scene, P1, true))
         };
         assert_eq!(open(1), (false, true), "a straggler does not hold it back");
