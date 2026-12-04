@@ -246,10 +246,13 @@ impl Economy<'_> {
     /// How many cities (outposts too) `player` has: as many as [`Economy::cities`] lists of
     /// its, counted without the names and the order (task 902).
     pub(crate) fn city_count(&self, player: PlayerId) -> usize {
-        self.ecs
-            .query::<(&crate::city::City, &Position, &crate::player::Owner)>()
+        // A player id is on one entity only: compare the owner entity.
+        let Some(entity) = crate::player::find_entity(self.ecs, player) else {
+            return 0;
+        };
+        self.city_rows()
             .iter()
-            .filter(|(_, (_, _, o))| crate::player::id_of(self.ecs, o.0) == Some(player))
+            .filter(|row| row.owner == entity)
             .count()
     }
 }

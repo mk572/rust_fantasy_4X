@@ -282,12 +282,9 @@ impl World {
         // The cities are read only when the ground and the features allow a city: the AI asks
         // about many squares, most of them water or blocked, and a query costs more than the
         // check.
-        city::check_site(&self.economy(), pos, || {
-            self.ecs
-                .query::<(&city::City, &map::Position)>()
-                .iter()
-                .map(|(_, (_, at))| *at)
-                .collect()
+        let economy = self.economy();
+        city::check_site(&economy, pos, || {
+            economy.city_rows().iter().map(|row| row.at).collect()
         })
     }
 

@@ -16,6 +16,7 @@ use crate::spell::global_enchantment::GlobalEffect;
 use f4x_def::half_int::HalfInt;
 use f4x_def::quarter_int::QuarterInt;
 use std::collections::HashSet;
+use std::rc::Rc;
 
 use crate::city::{City, CityInfo};
 use crate::map::ground::{Changed, Ground, SquareChange};
@@ -486,9 +487,9 @@ impl<'a> Economy<'a> {
         let Some(player) = crate::player::find_entity(self.ecs, owner) else {
             return squares;
         };
-        for (_, (_, pos, o)) in self.ecs.query::<(&City, &Position, &Owner)>().iter() {
-            if o.0 == player {
-                squares.insert(*pos);
+        for row in self.city_rows().iter() {
+            if row.owner == player {
+                squares.insert(row.at);
             }
         }
         squares
@@ -542,6 +543,29 @@ impl<'a> Economy<'a> {
 
     pub(crate) fn wizard(&self, id: PlayerId) -> Option<crate::wizard::entity::Wizard<'a>> {
         crate::wizard::entity::find(self.ecs, id)
+    }
+
+    /// Every city with its square and owner, in no order: kept between two changes of the world
+    /// in a computer wizard's turn (`unit::kept`, task 902), else listed afresh.
+    pub(crate) fn city_rows(&self) -> Rc<Vec<crate::unit::kept::CityRow>> {
+        let scan = || {
+            self.ecs
+                .query::<(&City, &Position, &Owner)>()
+                .iter()
+                .map(|(city, (_, at, o))| crate::unit::kept::CityRow {
+                    city,
+                    at: *at,
+                    owner: o.0,
+                })
+                .collect::<Vec<_>>()
+        };
+        let Some(rows) = crate::unit::kept::city_rows(self.ecs, scan) else {
+            return Rc::new(scan());
+        };
+        if crate::unit::kept::checking_cities() {
+            assert_eq!(*rows, scan(), "the kept list of cities is stale");
+        }
+        rows
     }
 
     /// All cities with their positions, oldest first.
@@ -631,10 +655,9 @@ impl<'a> Economy<'a> {
         // Only a city within twice the radius each way can work a square of this area.
         let reach = 2 * AREA_RADIUS as u32;
         let others: Vec<Position> = self
-            .ecs
-            .query::<(&City, &Position)>()
+            .city_rows()
             .iter()
-            .map(|(_, (_, p))| *p)
+            .map(|row| row.at)
             .filter(|p| {
                 p.plane == at.plane
                     && *p != at
@@ -832,14 +855,15 @@ impl<'a> Economy<'a> {
         let pact_percent = self.content.rules.config.diplomacy.trade_pact_percent;
         let mut total = 0;
         // A sum: the cities in any order (task 902).
-        for (e, (_, p, o)) in self.ecs.query::<(&City, &Position, &Owner)>().iter() {
+        for row in self.city_rows().iter() {
+            let (e, p) = (row.city, row.at);
             if e == city
                 || p.plane != at.plane
                 || grid.road_net(p.x as i32, p.y as i32) != Some(net)
             {
                 continue;
             }
-            let Some(c_owner) = crate::player::id_of(self.ecs, o.0) else {
+            let Some(c_owner) = crate::player::id_of(self.ecs, row.owner) else {
                 continue;
             };
             let pop = self.ecs.get::<&Population>(e).map_or(0, |p| p.figures) as i32;

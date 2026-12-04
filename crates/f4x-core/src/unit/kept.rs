@@ -19,7 +19,7 @@
 //!
 //! The figures of the player's cities are kept too (task 902), but only until the next change of
 //! the world, a walk included: they are dropped when one begins. `Command::Task` is no change
-//! here (it writes the unit tasks only, and skips the pause). So is the city on each square. Dev and test builds, and
+//! here (it writes the unit tasks only, and skips the pause). So are the city on each square and the list of the cities. Dev and test builds, and
 //! `F4X_CHECK_CITIES=1`, work every hit out again and panic when the kept one differs.
 
 use crate::city::economy::CityEconomy;
@@ -59,6 +59,16 @@ struct Kept {
     /// `Economy::city_at`: the city on each square, made when first asked and dropped with the
     /// economies.
     city_squares: Option<Rc<FastMap<Position, hecs::Entity>>>,
+    /// `Economy::city_rows`: every city with its square and owner, dropped with the economies.
+    city_rows: Option<Rc<Vec<CityRow>>>,
+}
+
+/// A city, its square and the entity of its owner (`Economy::city_rows`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CityRow {
+    pub city: hecs::Entity,
+    pub at: Position,
+    pub owner: hecs::Entity,
 }
 
 impl Kept {
@@ -97,6 +107,7 @@ pub(crate) fn pause() -> Paused {
             kept.paused += 1;
             kept.economies.clear();
             kept.city_squares = None;
+            kept.city_rows = None;
         }
     });
     Paused
@@ -128,6 +139,7 @@ pub(crate) fn clear() {
             kept.grids.clear();
             kept.economies.clear();
             kept.city_squares = None;
+            kept.city_rows = None;
         }
     });
 }
@@ -291,6 +303,33 @@ pub(crate) fn city_squares(
             .filter(|kept| kept.serves_units(ecs))
         {
             kept.city_squares = Some(made.clone());
+        }
+    });
+    Some(made)
+}
+
+/// Every city with its square and owner, made by `make` when not kept yet; `None` when nothing
+/// is kept for this world now.
+pub(crate) fn city_rows(
+    ecs: &hecs::World,
+    make: impl FnOnce() -> Vec<CityRow>,
+) -> Option<Rc<Vec<CityRow>>> {
+    let kept = KEPT.with(|k| {
+        let k = k.borrow();
+        let kept = k.as_ref().filter(|kept| kept.serves_units(ecs))?;
+        Some(kept.city_rows.clone())
+    })?;
+    if kept.is_some() {
+        return kept;
+    }
+    let made = Rc::new(make());
+    KEPT.with(|k| {
+        if let Some(kept) = k
+            .borrow_mut()
+            .as_mut()
+            .filter(|kept| kept.serves_units(ecs))
+        {
+            kept.city_rows = Some(made.clone());
         }
     });
     Some(made)
