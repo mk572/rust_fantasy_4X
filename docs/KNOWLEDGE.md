@@ -256,6 +256,15 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   anything that judges a hero from `units.ron` alone misses most of it.
 - Details and the numbers: `docs/combat-rating.md`, "The estimate".
 
+## Who a unit fights for at the end of a battle (task 866)
+
+- `check_winner` counts a unit **lent by Confusion** (`turned_from`) for its owner, but a unit taken by
+  **Possession or Creature Binding** (`bound_from`) for the side it fights on. So possessing the enemy's last
+  unit ends the battle at once, and the unit then goes home to the loser still standing (an open question in
+  `docs/f4x-battle-test-design.md`); a side left with only lent units loses them on the spot.
+- A battle test that wants a wizard's casts must check the mana as core does (`mana as i32`, `TooLittle` below
+  the cost): `testutil::drive::check_wizard_spell` is that check; the random plays and the drift pins depend on it.
+
 ## The original (ReMoM) did it this way
 
 - **An outpost becomes a city at 10 tens, not 100** (`Apply_City_Changes`: `Pop_10s >= 10`, keeps the
