@@ -96,6 +96,32 @@ pub fn world_problems(w: &World) -> Vec<String> {
         }
     }
 
+    // Hero items: an item held in a hero's slot is in that slot of the hero's `ItemSlots`, and
+    // every slot names an item held there.
+    {
+        use crate::item::entity::{slots_of, HeldBy, ItemSlots};
+        for (item, by) in w.ecs.query::<&HeldBy>().iter() {
+            if let HeldBy::Hero(hero, slot) = *by {
+                if slots_of(&w.ecs, hero).0.get(slot as usize) != Some(&Some(item)) {
+                    say(
+                        "item-slot",
+                        format!("{item:?} is held in slot {slot} of {hero:?}, which has it not"),
+                    );
+                }
+            }
+        }
+        for (hero, slots) in w.ecs.query::<&ItemSlots>().iter() {
+            for (slot, item) in slots.items() {
+                if w.ecs.get::<&HeldBy>(item).map(|h| *h).ok() != Some(HeldBy::Hero(hero, slot)) {
+                    say(
+                        "item-slot",
+                        format!("slot {slot} of {hero:?} names {item:?}, held elsewhere"),
+                    );
+                }
+            }
+        }
+    }
+
     // Cities: an owner that exists, one to a square, on land, within the size limit, a number of their own.
     let economy = w.economy();
     let mut city_squares = HashSet::new();
@@ -250,6 +276,20 @@ mod tests {
     #[test]
     fn a_world_that_holds_has_no_problem() {
         assert_eq!(world_problems(&world()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_hero_slot_that_names_an_item_held_elsewhere_is_found() {
+        use crate::item::entity::ItemSlots;
+        let mut w = world();
+        let p = w.wizards()[0];
+        let def = &w.content().rules.items.defs()[0];
+        let item = crate::item::Item::from_def(def);
+        w.give_item(p, item);
+        let in_vault = w.items().vault_item_entity(p, 0).expect("the vault item");
+        let u = some_unit(&w);
+        w.put(u, ItemSlots([Some(in_vault), None, None]));
+        only(&w, "item-slot");
     }
 
     #[test]

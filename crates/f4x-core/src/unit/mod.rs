@@ -947,6 +947,7 @@ pub(crate) fn strip_body(ecs: &mut hecs::World, entity: hecs::Entity) {
     strip_in::<Owner>(ecs, entity);
     strip_in::<Position>(ecs, entity);
     strip_in::<Hurt>(ecs, entity);
+    strip_in::<crate::item::entity::ItemSlots>(ecs, entity);
     strip_in::<MovesLeft>(ecs, entity);
     strip_in::<Unpaid>(ecs, entity);
     strip_in::<WeaponQuality>(ecs, entity);

@@ -314,50 +314,20 @@ impl<'a> ItemView<'a> {
         UnitView::new(self.ecs, self.content)
     }
 
-    /// Is the unit of a kind that carries items?
-    fn is_hero(&self, unit: hecs::Entity) -> bool {
-        self.ecs
-            .get::<&crate::unit::Unit>(unit)
-            .ok()
-            .is_some_and(|u| self.content.rules.units.get(u.0).hero.is_some())
-    }
-
     /// The items a unit carries with the slot each is in (only heroes carry any).
     pub fn carried(&self, unit: hecs::Entity) -> Vec<(u8, Item)> {
-        // Only heroes carry items: skip the scan of every item for the other units.
-        if !self.is_hero(unit) {
-            return Vec::new();
-        }
-        let mut out: Vec<(u8, Item)> = self
-            .ecs
-            .query::<(&Item, &entity::HeldBy)>()
-            .iter()
-            .filter_map(|(_, (item, by))| match by {
-                entity::HeldBy::Hero(u, slot) if *u == unit => Some((*slot, item.clone())),
-                _ => None,
-            })
-            .collect();
-        out.sort_by_key(|(slot, _)| *slot);
-        out
+        self.slots(unit)
+            .items()
+            .filter_map(|(slot, e)| Some((slot, self.item(e)?)))
+            .collect()
     }
 
     /// The items a unit carries as entities, in slot order (only heroes carry any).
     pub fn carried_entities(&self, unit: hecs::Entity) -> Vec<(hecs::Entity, Item)> {
-        // Only heroes carry items: skip the scan of every item for the other units.
-        if !self.is_hero(unit) {
-            return Vec::new();
-        }
-        let mut out: Vec<(u8, hecs::Entity, Item)> = self
-            .ecs
-            .query::<(&Item, &entity::HeldBy)>()
-            .iter()
-            .filter_map(|(e, (item, by))| match by {
-                entity::HeldBy::Hero(u, slot) if *u == unit => Some((*slot, e, item.clone())),
-                _ => None,
-            })
-            .collect();
-        out.sort_by_key(|(slot, ..)| *slot);
-        out.into_iter().map(|(_, e, item)| (e, item)).collect()
+        self.slots(unit)
+            .items()
+            .filter_map(|(_, e)| Some((e, self.item(e)?)))
+            .collect()
     }
 
     /// The lasting spells the unit's items put on it (see [`Item::granted_spells`]).

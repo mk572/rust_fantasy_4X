@@ -1,7 +1,10 @@
 //! Items as entities: one entity for each item that exists, with its data ([`Item`]),
 //! a creation number and who holds it ([`HeldBy`]). Moving an item changes its `HeldBy`; an item
 //! that nobody holds is despawned. The holders are a hero's three slots, the fortress vault, the
-//! award list, an item being crafted and an item on offer.
+//! award list, an item being crafted and an item on offer. A serving hero's body also carries
+//! [`ItemSlots`], the entities in its three slots, so that what a hero carries is read off the
+//! hero; [`World::spawn_item_with`], [`World::hold_item`] and [`World::despawn_item`] keep the
+//! two sides equal (`check::world_problems` compares them).
 //!
 //! Tests: in item/armory.rs and hero/world.rs.
 
@@ -12,6 +15,26 @@ use super::{HeroItems, Item, ItemView};
 use crate::player::PlayerId;
 use crate::world::serial::Serial;
 use crate::world::World;
+
+/// The items in a hero's three slots: a part of the hero's body, put on when the hero serves
+/// and taken off when it leaves. Each entry's item has `HeldBy::Hero(hero, slot)`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ItemSlots(pub [Option<Entity>; 3]);
+
+impl ItemSlots {
+    /// The items in slot order.
+    pub fn items(self) -> impl Iterator<Item = (u8, Entity)> {
+        (0u8..)
+            .zip(self.0)
+            .filter_map(|(slot, e)| e.map(|e| (slot, e)))
+    }
+}
+
+/// The slots of a unit: empty for a unit that has none (only heroes carry items).
+pub(crate) fn slots_of(ecs: &hecs::World, unit: Entity) -> ItemSlots {
+    ecs.get::<&ItemSlots>(unit)
+        .map_or_else(|_| ItemSlots::default(), |s| *s)
+}
 
 /// Who holds an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,11 +98,14 @@ impl<'a> ItemView<'a> {
         found.into_iter().map(|(_, e, i)| (e, i)).collect()
     }
 
+    /// The items in a hero's slots (none for a unit that has no slots).
+    pub fn slots(&self, unit: Entity) -> ItemSlots {
+        slots_of(self.ecs, unit)
+    }
+
     /// The item in a slot of a hero.
     pub fn hero_item_entity(&self, unit: Entity, slot: usize) -> Option<Entity> {
-        self.held(|h| h == HeldBy::Hero(unit, slot as u8))
-            .first()
-            .map(|(e, _)| *e)
+        self.slots(unit).0.get(slot).copied().flatten()
     }
 
     /// The item in a slot of the player's vault.
@@ -99,22 +125,11 @@ impl<'a> ItemView<'a> {
 
     /// The items of a hero by slot.
     pub fn hero_items(&self, unit: Entity) -> HeroItems {
-        let mut slots = HeroItems::default();
-        for (_, item, by) in self.all_held_by_hero(unit) {
-            if let HeldBy::Hero(_, slot) = by {
-                slots.0[slot as usize] = Some(item);
-            }
+        let mut out = HeroItems::default();
+        for (slot, e) in self.slots(unit).items() {
+            out.0[slot as usize] = self.item(e);
         }
-        slots
-    }
-
-    fn all_held_by_hero(&self, unit: Entity) -> Vec<(Entity, Item, HeldBy)> {
-        self.ecs
-            .query::<(&Item, &HeldBy)>()
-            .iter()
-            .filter(|(_, (_, h))| matches!(h, HeldBy::Hero(u, _) if *u == unit))
-            .map(|(e, (i, h))| (e, i.clone(), *h))
-            .collect()
+        out
     }
 
     /// The vault and the award list of a player, as one value.
@@ -158,7 +173,33 @@ impl World {
 
     /// [`World::spawn_item`] with a creation number already taken (a load).
     pub(crate) fn spawn_item_with(&mut self, serial: Serial, item: Item, by: HeldBy) -> Entity {
-        self.ecs.spawn((item, by, serial))
+        let e = self.ecs.spawn((item, by, serial));
+        self.fill_slot(e, by);
+        e
+    }
+
+    /// A hero's slot gets the item when `by` is one.
+    fn fill_slot(&mut self, item: Entity, by: HeldBy) {
+        if let HeldBy::Hero(hero, slot) = by {
+            let mut slots = slots_of(&self.ecs, hero);
+            if let Some(s) = slots.0.get_mut(slot as usize) {
+                *s = Some(item);
+                self.put(hero, slots);
+            }
+        }
+    }
+
+    /// A hero's slot that holds the item lets go of it (another item may be in it already, in
+    /// the middle of a swap).
+    fn empty_slot(&mut self, item: Entity) {
+        let by = self.ecs.get::<&HeldBy>(item).map(|h| *h);
+        if let Ok(HeldBy::Hero(hero, slot)) = by {
+            if let Ok(mut slots) = self.ecs.get::<&mut ItemSlots>(hero) {
+                if let Some(s) = slots.0.get_mut(slot as usize).filter(|s| **s == Some(item)) {
+                    *s = None;
+                }
+            }
+        }
     }
 
     /// Hand an item to another holder.
@@ -172,24 +213,20 @@ impl World {
             let serial = self.take_serial();
             self.put(item, serial);
         }
+        self.empty_slot(item);
         self.put(item, by);
+        self.fill_slot(item, by);
     }
 
     /// The item is gone from the game.
     pub(crate) fn despawn_item(&mut self, item: Entity) {
+        self.empty_slot(item);
         let _ = self.ecs.despawn(item);
     }
 
     /// Despawn every item a hero still holds (the hero is gone, or the items were lost).
     pub(crate) fn despawn_items_of(&mut self, unit: Entity) {
-        let held: Vec<Entity> = self
-            .ecs
-            .query::<&HeldBy>()
-            .iter()
-            .filter(|(_, h)| matches!(h, HeldBy::Hero(u, _) if *u == unit))
-            .map(|(e, _)| e)
-            .collect();
-        for e in held {
+        for (_, e) in slots_of(&self.ecs, unit).items() {
             self.despawn_item(e);
         }
     }

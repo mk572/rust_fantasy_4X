@@ -1744,6 +1744,7 @@ impl Snapshot {
                             Hurt(u.hurt),
                             Experience(u.xp),
                             MovesLeft(u.moves),
+                            crate::item::entity::ItemSlots::default(),
                         ),
                     );
                     hero

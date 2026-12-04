@@ -285,7 +285,16 @@ impl World {
             .kind;
         let unit = kind::unit_of(&self.content.rules, kind).ok_or(HeroError::Unknown)?;
         let owner = self.player_entity(player).ok_or(HeroError::Unknown)?;
-        self.put_bundle(entity, (Owner(owner), Unit(unit), pos, Hurt(0)));
+        self.put_bundle(
+            entity,
+            (
+                Owner(owner),
+                Unit(unit),
+                pos,
+                Hurt(0),
+                crate::item::entity::ItemSlots::default(),
+            ),
+        );
         let moves = self.units().unit_max_moves(entity);
         self.put(entity, MovesLeft(moves));
         self.put(entity, HeroState::Serving);
@@ -367,9 +376,9 @@ impl World {
     /// The items a hero holds go to the armory of `to` (the vault first); what does not fit is
     /// lost. Each is reported as an award, so the client can show the item screen.
     pub(crate) fn pass_items(&mut self, unit: hecs::Entity, to: PlayerId) {
-        let items = self
-            .items()
-            .held(|h| matches!(h, crate::item::entity::HeldBy::Hero(u, _) if u == unit));
+        // Oldest first, the order in which they take the vault's free slots.
+        let mut items = self.items().carried_entities(unit);
+        items.sort_by_key(|(e, _)| (self.ecs.get::<&Serial>(*e).map(|s| *s).ok(), e.id()));
         let winner = self.player_entity(to);
         for (item, data) in items {
             let placed = self.place_item(to, item);
