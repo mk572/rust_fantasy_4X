@@ -35,6 +35,8 @@ gives the values; it holds no sentence. This is what makes a second language pos
 ```
 
 - `{name}` puts in a value; `{{` and `}}` print a brace.
+- `{@name}` puts in a symbol of the symbol font (`{@gold}`, `{@food10}`, `{@chaos}`; the names are
+  `f4x_lang::symbol::SYMBOLS`, `docs/fonts.md` "The symbol font"), in messages and in the help.
 - `count` picks a form by the plural rule of the language (`text::plural`: zero, one, few, many,
   other; `other` is required, `zero` wins for 0 when given).
 - `gender` picks a form by the gender of the named argument (`Args::named`). A hero's gender is

@@ -86,7 +86,8 @@ impl App {
             return Err(problems.join("; "));
         }
         let help = f4x_def::load::load_help(&[lang_layers[0], layers[0]], code)
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())
+            .and_then(f4x_lang::symbol::expand_help)?;
         let event_texts = crate::event_message::load(message_dir).unwrap_or_default();
         self.texts = texts;
         self.names = names;

@@ -145,6 +145,14 @@ pub(crate) struct CombatEntry {
     pub icons: usize,
 }
 
+/// The symbol of a realm as text for the symbol font (no realm: arcane's).
+fn realm_symbol(realm: Option<RealmId>) -> String {
+    let num = realm.map_or(5 /* arcane */, |r| r.num());
+    f4x_lang::symbol::realm_symbol(num)
+        .map(String::from)
+        .unwrap_or_default()
+}
+
 /// The realms in the order of the book's pages.
 const BOOK_REALMS: &[RealmId] = &[
     RealmId::new(5), /* arcane */
@@ -380,7 +388,6 @@ impl App {
     #[allow(clippy::too_many_arguments)]
     fn draw_combat_entry(
         &mut self,
-        lay: &Layout,
         view: (f32, f32, f32),
         name: &str,
         realm: Option<RealmId>,
@@ -398,17 +405,11 @@ impl App {
             format!("{}{} MP", entry.cost, if entry.extra { "+" } else { "" })
         };
         self.draw_styled(view, &Style::nearest(1, color).right(), &cost, x + 121.0, y);
-        let symbol = realm.map_or(9, |r| 4 + usize::from(r.num()));
+        let symbol = realm_symbol(realm);
         for t in 0..entry.icons.min(40) {
             let (col, row) = (t % 20, t / 20);
-            self.draw_pic(
-                lay,
-                "spells",
-                symbol,
-                0,
-                x + 1.0 + 6.0 * col as f32,
-                y + 7.0 + 6.0 * row as f32,
-            );
+            let at = (x + 1.0 + 6.0 * col as f32, y + 5.0 + 6.0 * row as f32);
+            self.draw_symbols(view, &symbol, at, None);
         }
     }
 
@@ -752,16 +753,7 @@ impl BookUi {
         }
         for (side, page_i) in [(0usize, left_i), (1, right_i)] {
             let x0 = if side == 0 { 32.0 } else { 164.0 };
-            self.draw_book_page(
-                app,
-                lay,
-                view,
-                page_i,
-                side == 1,
-                x0,
-                (x0 + 54.0, 16.0),
-                0.0,
-            );
+            self.draw_book_page(app, view, page_i, side == 1, x0, (x0 + 54.0, 16.0), 0.0);
         }
         if self.combat.is_none() {
             let line = app.text(self.filter.text_key());
@@ -790,7 +782,6 @@ impl BookUi {
     pub(crate) fn draw_book_page(
         &mut self,
         app: &mut App,
-        lay: &Layout,
         view: (f32, f32, f32),
         page_i: usize,
         right: bool,
@@ -816,7 +807,7 @@ impl BookUi {
             );
         }
         for (i, &spell) in page.spells.iter().enumerate() {
-            self.draw_book_entry(app, lay, view, spell, x0, 31.0 + 22.0 * i as f32 + dy);
+            self.draw_book_entry(app, view, spell, x0, 31.0 + 22.0 * i as f32 + dy);
         }
     }
 
@@ -824,7 +815,6 @@ impl BookUi {
     fn draw_book_entry(
         &mut self,
         app: &mut App,
-        lay: &Layout,
         view: (f32, f32, f32),
         spell: SpellId,
         x: f32,
@@ -833,7 +823,7 @@ impl BookUi {
         let def = app.game.content().rules.spells.get(spell).clone();
         let shown = app.names.spell(def.num).to_string();
         if let Some(entry) = self.combat.as_ref().and_then(|m| m.get(&spell)).copied() {
-            app.draw_combat_entry(lay, view, &shown, Some(def.realm), entry, x, y);
+            app.draw_combat_entry(view, &shown, Some(def.realm), entry, x, y);
             return;
         }
         let casting = app
@@ -894,7 +884,7 @@ impl BookUi {
         } else {
             (cost / limit).min(40)
         };
-        let realm_symbol = Some(def.realm).map_or(9, |r| 4 + usize::from(r.num()));
+        let realm_symbol = realm_symbol(Some(def.realm));
         if turns < 1 {
             let instant = app
                 .game
@@ -913,28 +903,13 @@ impl BookUi {
                 let word = app.text("spell.special");
                 app.draw_styled(view, &Style::nearest(1, ink), &word, x + 9.0, y + 7.0);
             } else {
-                app.draw_pic_tinted(
-                    lay,
-                    "spells",
-                    realm_symbol,
-                    0,
-                    x + 1.0,
-                    y + 7.0,
-                    symbol_tint,
-                );
+                app.draw_symbols(view, &realm_symbol, (x + 1.0, y + 5.0), Some(symbol_tint));
             }
         } else {
             for t in 0..turns {
                 let (col, row) = (t % 20, t / 20);
-                app.draw_pic_tinted(
-                    lay,
-                    "spells",
-                    realm_symbol,
-                    0,
-                    x + 1.0 + 6.0 * col as f32,
-                    y + 7.0 + 6.0 * row as f32,
-                    symbol_tint,
-                );
+                let at = (x + 1.0 + 6.0 * col as f32, y + 5.0 + 6.0 * row as f32);
+                app.draw_symbols(view, &realm_symbol, at, Some(symbol_tint));
             }
         }
     }
@@ -993,20 +968,11 @@ impl Book for BookUi {
     fn draw_turn_leaf(
         &mut self,
         app: &mut App,
-        lay: &Layout,
+        _lay: &Layout,
         view: (f32, f32, f32),
         page_i: usize,
     ) {
-        self.draw_book_page(
-            app,
-            lay,
-            view,
-            page_i,
-            page_i % 2 == 1,
-            0.0,
-            (62.0, 30.0),
-            17.0,
-        );
+        self.draw_book_page(app, view, page_i, page_i % 2 == 1, 0.0, (62.0, 30.0), 17.0);
     }
 }
 

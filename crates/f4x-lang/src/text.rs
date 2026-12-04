@@ -737,6 +737,8 @@ fn load_language(dirs: &[&Path], lang: &str) -> Result<HashMap<String, Entry>, S
         for path in paths {
             let src =
                 std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let src =
+                crate::symbol::expand(&src).map_err(|e| format!("{}: {e}", path.display()))?;
             let entries: HashMap<String, Entry> =
                 ron::from_str(&src).map_err(|e| format!("{}: {e}", path.display()))?;
             for (key, entry) in entries {

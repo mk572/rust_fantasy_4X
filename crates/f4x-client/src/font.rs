@@ -227,6 +227,15 @@ pub(crate) fn shared_font(style: usize) -> Rc<bm::BmFont> {
     })
 }
 
+thread_local! {
+    static SYMBOLS: Rc<bm::BmFont> = Rc::new(crate::art::load_symbol_font());
+}
+
+/// The symbol font (`f4x_extract::symbol_font`), made on first use.
+pub(crate) fn symbol_font() -> Rc<bm::BmFont> {
+    SYMBOLS.with(Rc::clone)
+}
+
 const PLAIN_STYLE: usize = 5;
 
 /// The scale of the plain font that comes closest to a text `size` in window pixels.
@@ -353,6 +362,26 @@ impl App {
         draw_line_in(font, view, style, style.ink, text, (x, y))
     }
 
+    /// A row of symbols (`f4x_lang::symbol`) in their own colours, or tinted with `tint` (a symbol
+    /// that cannot be paid for is greyed), with the top of the line at `(x, y)` in the original's
+    /// pixels. Returns the width.
+    pub(crate) fn draw_symbols(
+        &mut self,
+        (ox, oy, s): (f32, f32, f32),
+        text: &str,
+        (x, y): (f32, f32),
+        tint: Option<Color>,
+    ) -> f32 {
+        let font = symbol_font();
+        let params = bm::TextParams {
+            scale: s,
+            ink: tint.map_or(bm::Ink::Set(0), bm::Ink::Tint),
+            ..Default::default()
+        };
+        font.draw_text_ex(text, ox + x * s, oy + (y + font.base) * s, &params);
+        font.measure_text(text, 1.0).width
+    }
+
     /// Words wrapped to `width` pixels in one of the original's bitmap fonts.
     pub(crate) fn bm_wrap(&self, font: usize, text: &str, width: f32) -> Vec<String> {
         bm::wrap_lines(text, width, |line| self.art.text_width(font, line))
@@ -369,6 +398,10 @@ fn draw_line_in(
     text: &str,
     (x, y): (f32, f32),
 ) -> f32 {
+    let runs = crate::art::symbol_runs(text);
+    if runs.iter().any(|&(symbol, _)| symbol) {
+        return draw_runs(font, (ox, oy, s), style, ink, &runs, (x, y));
+    }
     let w = font.measure_text(text, 1.0).width;
     let engine_ink = match ink {
         // A font of one colour set (a free font) cannot pick one: it is tinted instead.
@@ -388,6 +421,46 @@ fn draw_line_in(
     };
     let left = ox + engine_align(style.align).anchor(x, w) * s;
     font.draw_text_ex(text, left, oy + (y + font.base) * s, &params);
+    w
+}
+
+/// A line that holds symbols: the letters as [`draw_line_in`] draws them, the symbols in the symbol
+/// font in their own colours and with no shadow or outline, standing on the letters' base line.
+fn draw_runs(
+    font: &bm::BmFont,
+    (ox, oy, s): (f32, f32, f32),
+    style: &Style,
+    ink: Ink,
+    runs: &[(bool, &str)],
+    (x, y): (f32, f32),
+) -> f32 {
+    let symbols = symbol_font();
+    let width_of = |symbol: bool, run: &str| {
+        if symbol {
+            symbols.measure_text(run, 1.0).width
+        } else {
+            font.measure_text(run, 1.0).width
+        }
+    };
+    let w: f32 = runs
+        .iter()
+        .map(|&(symbol, run)| width_of(symbol, run))
+        .sum();
+    let mut at = engine_align(style.align).anchor(x, w);
+    let letters = style.align(Align::Left);
+    for &(symbol, run) in runs {
+        if symbol {
+            let params = bm::TextParams {
+                scale: s,
+                ink: bm::Ink::Set(0),
+                ..Default::default()
+            };
+            symbols.draw_text_ex(run, ox + at * s, oy + (y + font.base) * s, &params);
+        } else {
+            draw_line_in(font, (ox, oy, s), &letters, ink, run, (at, y));
+        }
+        at += width_of(symbol, run);
+    }
     w
 }
 

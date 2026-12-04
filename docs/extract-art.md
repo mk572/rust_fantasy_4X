@@ -241,6 +241,8 @@ pick the same palette the game had loaded when it showed a picture, or the colou
   and `Set_Outline_Color`. Outline colours from palette index 224 up belong to a screen's own palette: read
   them from that screen's palette in ReMoM, or approximate and say so in a comment. The atlas must stay under
   16384 pixels (`docs/KNOWLEDGE.md`).
+- `fonts/bmfont/symbols.fnt` and `.png`: the symbol font, cut from the extracted pictures at the end of the run
+  (`docs/fonts.md`, "The symbol font").
 - Not done: `Print_Paragraph` word wrap and justification (task 118), and the outline, shadow and
   colour-table variants of the font calls (only `Style::outlined` and `.shadow()`).
 

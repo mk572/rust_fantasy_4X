@@ -283,3 +283,8 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   `new_game` take the loaded content back out of such a copy, so a new or loaded game starts clean.
   Code that reads the content for a game that does not exist yet (the new-game screens, console
   `new`) must call `content().as_loaded()` itself.
+
+- **The city screen's "worth ten" icons are `backgrnd` 88 to 92 (14 by 7), not 34 to 38.** 34 to 38 are 12 by 13
+  pictures of the outpost screen; the city screen drew them for each ten until the symbol font (ReMoM `LOADER.c`
+  `city_big_resource_icon_seg`, 93 the black gold of upkeep). Read the entry in ReMoM's loader before taking an
+  icon number from a neighbour.

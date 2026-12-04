@@ -134,6 +134,36 @@ pub(crate) fn load_font(style: usize) -> BmFont {
     BmFont::from_bytes(fnt, png).expect("an embedded font loads")
 }
 
+/// The symbol font (`f4x_extract::symbol_font`): the game's symbols in their own colours, one set.
+const SYMBOL_FONT: (&str, &[u8]) = (
+    include_str!("../assets/fonts/symbols.fnt"),
+    include_bytes!("../assets/fonts/symbols.png"),
+);
+
+/// Make the symbol font's BMFont from the embedded files (needs the window).
+pub(crate) fn load_symbol_font() -> BmFont {
+    BmFont::from_bytes(SYMBOL_FONT.0, SYMBOL_FONT.1).expect("the embedded symbol font loads")
+}
+
+/// The parts of `text` in turn, each with whether it is symbols (`f4x_lang::symbol`) or letters.
+pub(crate) fn symbol_runs(text: &str) -> Vec<(bool, &str)> {
+    let mut runs = Vec::new();
+    let mut start = 0;
+    let mut kind = None;
+    for (at, c) in text.char_indices() {
+        let symbol = f4x_lang::symbol::is_symbol(c);
+        if kind.is_some_and(|k| k != symbol) {
+            runs.push((kind == Some(true), &text[start..at]));
+            start = at;
+        }
+        kind = Some(symbol);
+    }
+    if let Some(k) = kind {
+        runs.push((k, &text[start..]));
+    }
+    runs
+}
+
 /// A combat figure: unit type, direction, animation frame and banner.
 pub type FigureKey = (usize, u8, u8, u8);
 
@@ -152,6 +182,8 @@ pub struct Art {
     dir: PathBuf,
     /// The parsed metrics of the fonts (no window needed): widths and heights.
     font_data: Vec<FontData>,
+    /// The parsed metrics of the symbol font.
+    symbol_data: FontData,
     /// Terrain type -> first tile, from `map/tiles/types.tsv`.
     type_tiles: Vec<usize>,
     /// Terrain type -> the folder under `map/tiles/` its tiles are in (`arcanus/shore`).
@@ -331,6 +363,7 @@ impl Art {
                 .iter()
                 .map(|(fnt, _)| FontData::parse(fnt).expect("an embedded font parses"))
                 .collect(),
+            symbol_data: FontData::parse(SYMBOL_FONT.0).expect("the embedded symbol font parses"),
             type_tiles,
             type_dirs,
             textures: HashMap::new(),
@@ -448,9 +481,19 @@ impl Art {
         font.measure_text(text, scale).width
     }
 
-    /// Width in the original's pixels of `text` in a font style.
+    /// Width in the original's pixels of `text` in a font style; its symbols in the symbol font.
     pub fn text_width(&self, style: usize, text: &str) -> f32 {
-        self.font_data[style].layout(text).width()
+        symbol_runs(text)
+            .into_iter()
+            .map(|(symbol, run)| {
+                let font = if symbol {
+                    &self.symbol_data
+                } else {
+                    &self.font_data[style]
+                };
+                font.layout(run).width()
+            })
+            .sum()
     }
 
     pub fn text_height(&self, style: usize) -> f32 {
@@ -1226,6 +1269,44 @@ mod figure_tests {
 
     /// The embedded BMFonts parse, each page names its own file, and every style has the ASCII
     /// glyphs.
+    #[test]
+    fn the_symbol_font_has_a_glyph_for_every_symbol_of_the_text() {
+        let font = FontData::parse(SYMBOL_FONT.0).expect("parses");
+        let made: Vec<char> = f4x_extract::symbol_font::SYMBOL_GLYPHS
+            .iter()
+            .map(|g| g.ch)
+            .collect();
+        for &(name, c) in f4x_lang::symbol::SYMBOLS {
+            assert!(font.glyph(c).is_some(), "the symbol font lacks {name}");
+            assert!(made.contains(&c), "the extractor's table lacks {name}");
+        }
+        assert_eq!(made.len(), f4x_lang::symbol::SYMBOLS.len());
+    }
+
+    #[test]
+    fn text_with_symbols_splits_into_runs_and_measures_as_their_sum() {
+        let gold = f4x_lang::symbol::symbol("gold").expect("gold");
+        let text = format!("+3 {gold}{gold} a turn");
+        let runs = symbol_runs(&text);
+        let both = format!("{gold}{gold}");
+        assert_eq!(
+            runs,
+            vec![(false, "+3 "), (true, both.as_str()), (false, " a turn")]
+        );
+        let art = Art::load(
+            PathBuf::new(),
+            SpellArt::default(),
+            Vec::new(),
+            Vec::new(),
+            IconArt::default(),
+        );
+        let symbols = FontData::parse(SYMBOL_FONT.0).expect("parses");
+        let sum =
+            art.text_width(1, "+3 ") + symbols.layout(&both).width() + art.text_width(1, " a turn");
+        assert_eq!(art.text_width(1, &text), sum);
+        assert!(symbol_runs("").is_empty());
+    }
+
     #[test]
     fn the_embedded_fonts_parse_and_cover_ascii() {
         let art = Art::load(

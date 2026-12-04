@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use f4x_extract::{
-    art, audio, font_tool, pack_build, paths, refile, screens, spell_art, unit_art, wizard_art,
+    art, audio, font_tool, pack_build, paths, refile, screens, spell_art, symbol_font, unit_art,
+    wizard_art,
 };
 
 /// The units', spells' and wizards' pictures.
@@ -29,6 +30,9 @@ const USAGE: &str = "usage:
                                           --keep leaves the loose files
   f4x-extract unpack [root]               the reverse: every pack back to loose PNG files, for the scripts
                                           that make or change pictures (pack again afterwards)
+  f4x-extract symbol-font [root]          the symbol font (city resources, realms) from the extracted
+                                          pictures, as art/fonts/bmfont/symbols.fnt and .png (default
+                                          root: assets-local; docs/fonts.md)
   f4x-extract refile [out-dir]            move already extracted pictures to where `art` would put them
                                           now (default: assets-local/art)
   f4x-extract font-chars | font-coverage | font-bmfont
@@ -57,10 +61,16 @@ fn main() -> ExitCode {
                     false,
                 )?;
                 println!("{} sprite packs ({} pictures)", r.packs, r.pictures);
+                let fnt = symbol_font::write_symbol_font(root)?;
+                println!("symbol font: {}", fnt.display());
                 Ok(())
             }),
             None => Err(USAGE.to_string()),
         },
+        Some("symbol-font") => {
+            let root = dir(1, "assets-local");
+            symbol_font::write_symbol_font(&root).map(|fnt| println!("{}", fnt.display()))
+        }
         Some("audio") => match args.get(1) {
             Some(game) => audio::extract(&PathBuf::from(game), &dir(2, "assets-local/audio")),
             None => Err(USAGE.to_string()),

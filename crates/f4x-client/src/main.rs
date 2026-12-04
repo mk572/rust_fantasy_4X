@@ -814,6 +814,13 @@ async fn main() {
                 .await
             }
         };
+    let help = match f4x_lang::symbol::expand_help(help) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("could not load the help: {e}");
+            std::process::exit(1);
+        }
+    };
     let left_out: Vec<_> = content
         .rules
         .degraded

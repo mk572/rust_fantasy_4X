@@ -82,3 +82,30 @@ is tinted: the colour asked for, or for `Style::set(n)` the average colour of th
 5) the title in Jacquard looks right; the narrow boxes overflow or clip because the free fonts' widths differ (Silkscreen
 is capitals only and wide), so the layout would need the widths measured and the text fitted, as the localization task
 plans.
+
+## The symbol font
+
+The game's small symbols are the glyphs of one more font, `crates/f4x-client/assets/fonts/symbols.fnt` and `.png`
+(committed and compiled into the client, like the text fonts): the city's food, production, gold, mana and research
+(`backgrnd` 40 to 44), the same worth ten (88 to 92), the gold upkeep coin and its ten (73, 93), and the realm symbols
+(`spells` 4 to 9). Each glyph keeps the picture's own colours: the font has one colour set, drawn as it is
+(`Ink::Set(0)`) or tinted (a greyed spell's symbols).
+
+- **Characters.** Each symbol is the Unicode character closest in meaning, named in `f4x_lang::symbol::SYMBOLS`:
+  food 🍞 U+1F35E, production ⛏ U+26CF, gold 🪙 U+1FA99, mana ✨ U+2728, research 📕 U+1F4D5; worth ten 🥖 U+1F956,
+  🏭 U+1F3ED, 💰 U+1F4B0, 💥 U+1F4A5, 📖 U+1F4D6; gold upkeep ⚫ U+26AB and its ten 💸 U+1F4B8; the realms nature 🌳
+  U+1F333, sorcery 💧 U+1F4A7, chaos 🔥 U+1F525, life ☥ U+2625, death 💀 U+1F480, arcane ◉ U+25C9. So the game's text
+  reads sensibly outside the client too, and a message may hold the character itself or `{@gold}`, `{@chaos}`...,
+  which the loader turns into it (`docs/text.md`; an unknown name stops the load, and an emoji presentation
+  selector U+FE0F after a symbol is dropped). These characters are always drawn as the game's pictures: text that
+  means a fire or a skull in words writes the words.
+- **Pictures.** `f4x_extract::symbol_font::SYMBOL_GLYPHS` says which picture each character is cut from, where it
+  stands on the line (`yoffset`) and how far it steps (`xadvance`: 8 for the small city symbols, 14 for those worth
+  ten, 6 for the realms). `f4x-extract symbol-font [root]` writes `art/fonts/bmfont/symbols.fnt` and `.png` from the
+  extracted pictures (loose or packed; `f4x-extract art` runs it at the end). That output is the starting point:
+  copy it over the committed files only on purpose, as they may be fixed by hand. A test checks that the two tables
+  and the committed font agree.
+- **Drawing.** `App::draw_styled` draws a line that holds symbols in runs: the letters in the style's font and ink,
+  the symbols in the symbol font on the same base line, with no shadow or outline; `Art::text_width` and
+  `App::bm_wrap` measure them the same way. `App::draw_symbols` draws a row of symbols alone (the city screen's
+  resource rows, `Draw_Resource_Icons`, and the realm symbols of the spell book).

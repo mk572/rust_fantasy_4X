@@ -598,33 +598,53 @@ impl App {
         }
     }
 
+    /// A row of a resource's symbols (`f4x_lang::symbol`): one worth ten for each ten of
+    /// `count`, then one for each unit left and half a small one (`backgrnd` picture `half_pic`)
+    /// for a half. A long row is squeezed: the tens into 79 pixels, the rest into what is left of
+    /// 125 (`Draw_Resource_Icons`). Returns the x after the row.
     fn icon_row(
         &mut self,
         lay: Layout,
-        (small, big): (usize, usize),
+        (one, ten, half_pic): (&str, &str, usize),
         count: i32,
         half: bool,
         x: f32,
         y: f32,
     ) -> f32 {
+        let view = Self::view(lay);
+        let symbol = |name: &str| {
+            f4x_lang::symbol::symbol(name)
+                .map(String::from)
+                .unwrap_or_default()
+        };
+        let (tens, ones) = (count.max(0) / 10, count.max(0) % 10);
         let mut at = x;
-        if count <= 0 && !half {
-            return at;
-        }
-        let (tens, ones) = (count / 10, count % 10);
-        for _ in 0..tens {
-            if !self.city_pic(lay, "backgrnd", big, 0, at, y - 4.0) {
-                at += 0.0;
+        if tens > 0 {
+            let mut space = 14;
+            while tens * space > 79 && space >= 4 {
+                space -= 1;
             }
-            at += 9.0;
+            let glyph = symbol(ten);
+            for i in 0..tens {
+                self.draw_symbols(view, &glyph, (at + (i * space) as f32, y), None);
+            }
+            at += (tens * space + 1) as f32;
         }
-        for _ in 0..ones {
-            self.city_pic(lay, "backgrnd", small, 0, at, y);
-            at += 8.0;
+        let used = at - x;
+        if ones > 0 {
+            let mut space = 8;
+            while ones as f32 * space as f32 >= 125.0 - used && space >= 3 {
+                space -= 1;
+            }
+            let glyph = symbol(one);
+            for i in 0..ones {
+                self.draw_symbols(view, &glyph, (at + (i * space) as f32, y), None);
+            }
+            at += (ones * space + 8 - space) as f32;
         }
         if half {
             let screen = lay.rect(at, y, 0.0, 0.0);
-            self.draw_half_icon(small, (screen.x, screen.y), lay.scale);
+            self.draw_half_icon(half_pic, (screen.x, screen.y), lay.scale);
             at += 8.0;
         }
         at
@@ -646,41 +666,43 @@ impl App {
         // Food, production, gold (income, then upkeep), magic power, research.
         let rows = [
             (
-                40usize,
-                34usize,
+                ("food", "food10", 40usize),
                 eco.food.floor(),
                 !eco.food.is_whole(),
                 self.signed_amount(eco.food - f4x_def::half_int::HalfInt::from_int(figures)),
             ),
             (
-                41,
-                35,
+                ("production", "production10", 41),
                 eco.production.floor(),
                 !eco.production.is_whole(),
                 String::new(),
             ),
             (
-                42,
-                36,
+                ("gold", "gold10", 42),
                 eco.gold.floor(),
                 false,
                 self.signed_amount(net_gold),
             ),
             (
-                43,
-                37,
+                ("mana", "mana10", 43),
                 eco.mana.floor(),
                 !eco.mana.is_whole(),
                 String::new(),
             ),
-            (44, 38, eco.research, false, String::new()),
+            (
+                ("research", "research10", 44),
+                eco.research,
+                false,
+                String::new(),
+            ),
         ];
         let ink = Color::new(0.12, 0.1, 0.08, 1.0);
-        for (i, (small, big, count, half, note)) in rows.into_iter().enumerate() {
+        for (i, (symbols, count, half, note)) in rows.into_iter().enumerate() {
             let y = 54.0 + i as f32 * 8.6;
-            let mut end = self.icon_row(lay, (small, big), count, half, 8.0, y);
+            let mut end = self.icon_row(lay, symbols, count, half, 8.0, y);
             if i == 2 && eco.gold_upkeep > f4x_def::half_int::HalfInt::ZERO {
-                end = self.icon_row(lay, (73, 73), eco.gold_upkeep.ceil(), false, end + 6.0, y);
+                let upkeep = ("gold_upkeep", "gold_upkeep10", 73);
+                end = self.icon_row(lay, upkeep, eco.gold_upkeep.ceil(), false, end + 6.0, y);
             }
             let _ = end;
             if !note.is_empty() {

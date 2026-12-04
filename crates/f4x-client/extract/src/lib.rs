@@ -38,6 +38,7 @@ pub mod refile;
 pub mod screens;
 pub mod sound;
 pub mod spell_art;
+pub mod symbol_font;
 #[cfg(test)]
 mod testutil;
 pub mod unit_art;

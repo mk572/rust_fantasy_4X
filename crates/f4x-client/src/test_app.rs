@@ -70,6 +70,8 @@ pub(crate) mod shipped {
         static CELL: OnceLock<f4x_def::help::Help> = OnceLock::new();
         CELL.get_or_init(|| {
             f4x_def::load::load_help(&[Path::new(LANG_CONTENT), Path::new(CLIENT_CONTENT)], "en")
+                .map_err(|e| e.to_string())
+                .and_then(f4x_lang::symbol::expand_help)
                 .expect("the shipped help loads")
         })
     }
