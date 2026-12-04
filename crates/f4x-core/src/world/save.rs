@@ -124,6 +124,10 @@ pub struct Snapshot {
     /// The map locations the players saved (`World::locations`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locations: Vec<(crate::player::PlayerId, u8, crate::map::Position)>,
+    /// What every city made as the round began (`city/output.rs`). A save without it has it
+    /// worked out at the load (with round 0: the world does not know the round).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub city_outputs: Option<crate::city::output::CityOutputs>,
     /// Override (cheat) commands used in this game.
     pub override_log: Vec<String>,
     /// The prefab items already given out (`Make_Item` gives each once a game).
@@ -958,6 +962,7 @@ impl World {
             diplomacy: _,
             events: _,
             threat: _,
+            city_outputs: _,
             locations: _,
             override_log: _,
             prefab_taken: _,
@@ -1218,6 +1223,7 @@ impl World {
             diplomacy: self.diplomacy_to_save(),
             events: self.events.to_save(|e| crate::player::id_of(&self.ecs, e)),
             threat: self.threat,
+            city_outputs: Some(self.city_outputs.clone()),
             locations: self.locations.clone(),
             override_log: self.override_log.clone(),
             prefab_taken: self.prefab_taken.clone(),
@@ -2082,6 +2088,10 @@ impl Snapshot {
         }
         // A save that holds a crowded square (edited by hand) has it dealt with by the next command.
         world.tile_watch = world.crowded_anywhere();
+        match self.city_outputs {
+            Some(outputs) => world.city_outputs = outputs,
+            None => world.reckon_city_outputs(0),
+        }
         Ok(world)
     }
 }

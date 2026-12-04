@@ -189,6 +189,7 @@ Phases (core operations, orchestrated by `f4x-master`): `start_round`, `start_pl
 | `heal_units` | player | `start_player_turn(p)` | `p`'s units |
 | `process_chaos_rifts` | player | `start_player_turn(p)` | `p`'s cities hit what stands on them |
 | `process_threats` (raiders, monsters) | round | `start_round` | the clocks tick once |
+| `reckon_city_outputs` (`city/output.rs`) | round | `start_round` | what every city makes, once for all players (task 873); kept in the save |
 | `determine_offers` | player | `start_player_turn(p)` | offers lapse and are rolled for `p` |
 | `record_history` | round | `end_round` | |
 | `process_diplomacy` | round | `end_round` | timers once; proposals are answered in the AI turns |

@@ -79,6 +79,8 @@ pub struct World {
     /// The figures the budget is made of while a player's cities build, patched after each
     /// completed item instead of worked out afresh (`World::kept_budget`).
     pub(crate) budget_parts: std::cell::RefCell<Option<player::finance::BudgetParts>>,
+    /// What every city made as the round began (`city/output.rs`), for every player to read.
+    pub(crate) city_outputs: city::output::CityOutputs,
     pub(crate) next_serial: u64,
     /// What the game is played with (difficulty, node strength, ...). Chosen when the game is
     /// made and fixed after that; read through [`World::settings`].
@@ -197,6 +199,7 @@ impl World {
             net_gold_memo: Default::default(),
             tile_watch: Vec::new(),
             budget_parts: Default::default(),
+            city_outputs: Default::default(),
             next_serial: 1,
             // The Average level of the shipped rules; a game made for play gets its level from
             // `f4x_newgame::setup::new_game`.

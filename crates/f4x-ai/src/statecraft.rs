@@ -58,17 +58,16 @@ impl Scene {
             .filter(|&p| world.have_met(me, p))
             .filter(|&p| world.player(p).is_some_and(|q| !q.is_defeated()))
             .collect();
-        let per_citizen = crate::city_value::made_per_citizen(&view);
+        let per_citizen = view.made_per_citizen();
         let seen = |citizens: u32| crate::city_value::seen_worth(&view, citizens, per_citizen);
         let worth = view
             .my_cities()
             .into_iter()
-            .map(|(c, _)| (me, seen(view.city_economy(c).map_or(0, |e| e.figures))))
+            .map(|(c, _)| (me, seen(view.round_citizens(c).unwrap_or(0))))
             .chain(
                 view.known_cities()
                     .into_iter()
-                    .filter_map(|(c, _, _)| view.city_report(c))
-                    .map(|r| (r.owner, seen(r.figures))),
+                    .map(|(c, owner, _)| (owner, seen(view.round_citizens(c).unwrap_or(0)))),
             )
             .collect();
         Self {

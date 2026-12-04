@@ -660,6 +660,31 @@ impl<'a> PlayerView<'a> {
         self.world.economy().city_economy(city)
     }
 
+    /// What one of the player's cities made as the round began (`city/output.rs`); `None` for
+    /// another's or a city founded since.
+    pub fn my_city_output(&self, city: hecs::Entity) -> Option<crate::city::output::CityOutput> {
+        if !self.is_my_city(city) {
+            return None;
+        }
+        let at = self.world.city_position(city)?;
+        self.world.city_outputs().at(at).copied()
+    }
+
+    /// What a citizen of the player made in a turn as the round began, over all its cities.
+    pub fn made_per_citizen(&self) -> f32 {
+        self.world.city_outputs().made_per_citizen(self.me)
+    }
+
+    /// The citizens of a city as the round began: one of the player's or one it has explored;
+    /// `None` for a city founded since.
+    pub fn round_citizens(&self, city: hecs::Entity) -> Option<u32> {
+        let at = self.world.city_position(city)?;
+        if !self.is_my_city(city) && !self.explored(at) {
+            return None;
+        }
+        self.world.city_outputs().at(at).map(|o| o.figures)
+    }
+
     /// The figures of one of the player's cities as they would be with `spell` cast by the player
     /// and lasting: on the city for a spell on a city, kept by the wizard for any other (a global
     /// enchantment). The same as [`PlayerView::city_economy`] for a spell that changes nothing

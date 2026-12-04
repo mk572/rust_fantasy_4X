@@ -1,4 +1,4 @@
-// f4x save, version 6, game 0.0.8, checksum e24dfe89be9e640d
+// f4x save, version 6, game 0.0.8, checksum 135fb807c036b404
 (
     version: 6,
     game_version: "0.0.8",
@@ -32,6 +32,10 @@
         raider_clock: 0,
         monster_clock: 0,
     ),
+    city_outputs: Some((
+        round: 0,
+        cities: [],
+)),
     override_log: [],
     prefab_taken: [],
     map: Some((

@@ -3,7 +3,7 @@
 //! a treasury that cannot pay. The order of the operations and the round counter are the game's
 //! (`f4x-master/tests/it`).
 
-use crate::support::{around, content, state, worlds};
+use crate::support::{another_city, around, content, state, worlds};
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Position, TerrainId};
 use f4x_core::player::{PlayerId, MONSTERS};
@@ -693,5 +693,73 @@ fn an_order_ends_when_the_unit_is_moved_by_hand_or_told_to_patrol() {
         });
         assert_eq!(w.units().unit_position(walker), Some(beside), "{name}");
         assert!(!w.unit_has_order(walker), "{name}: moved by hand");
+    }
+}
+
+/// The start of a round works out what every city makes (`city/output.rs`), once for all
+/// players: a city founded within the round is not in it until the next round starts, a save
+/// keeps the round's figures, and a player reads its own cities' outputs and the citizens of the
+/// cities it has explored only.
+#[test]
+fn the_start_of_a_round_works_out_what_every_city_makes_and_it_holds_for_the_round() {
+    use f4x_core::player::view::PlayerView;
+    for (name, mut w) in worlds() {
+        w.start_round(2);
+        let outputs = w.city_outputs().clone();
+        assert_eq!(outputs.round, 2, "{name}");
+        let cities = w.economy().cities();
+        assert!(!cities.is_empty(), "{name}: no city");
+        for (city, info, at) in &cities {
+            let e = w.economy().city_economy(*city).expect("a city's economy");
+            let o = outputs
+                .at(*at)
+                .unwrap_or_else(|| panic!("{name}: {at:?} missing"));
+            assert_eq!(
+                (o.owner, o.figures),
+                (info.owner, e.figures),
+                "{name}: {at:?}"
+            );
+            assert!(o.made() > 0.0, "{name}: {at:?} makes nothing");
+        }
+        let p = cities[0].1.owner;
+        {
+            let view = PlayerView::new(&w, p);
+            assert!(
+                view.my_city_output(cities[0].0).is_some(),
+                "{name}: own city"
+            );
+            assert!(view.made_per_citizen() > 0.0, "{name}");
+            for (city, _, at) in cities.iter().filter(|(_, i, _)| i.owner != p) {
+                assert_eq!(view.my_city_output(*city), None, "{name}: another's output");
+                let explored = view.explored(*at);
+                assert_eq!(
+                    view.round_citizens(*city).is_some(),
+                    explored,
+                    "{name}: {at:?}"
+                );
+            }
+        }
+
+        let founded = another_city(&mut w, p, 4).expect("room for a city");
+        let at = w.city_position(founded).expect("placed");
+        assert_eq!(
+            w.city_outputs(),
+            &outputs,
+            "{name}: changed within the round"
+        );
+        let again = Snapshot::from_text(&w.snapshot().to_text().expect("writes"))
+            .expect("reads")
+            .restore(content())
+            .expect("restores");
+        assert_eq!(
+            again.city_outputs(),
+            &outputs,
+            "{name}: the save lost the round's figures"
+        );
+        w.start_round(3);
+        assert!(
+            w.city_outputs().at(at).is_some(),
+            "{name}: the next round has the new city"
+        );
     }
 }

@@ -1,4 +1,4 @@
-// f4x save, version 6, game 0.0.8, checksum fb9bcbcd7b2a7b16
+// f4x save, version 6, game 0.0.8, checksum d8363ed10068c968
 (
     version: 6,
     game_version: "0.0.8",
@@ -47,6 +47,10 @@
             raider_clock: 5,
             monster_clock: 4,
         ),
+        city_outputs: Some((
+            round: 3,
+            cities: [((plane: Arcanus, x: 51, y: 13), (owner: (0), figures: 4, made_halves: 56, growth_tens: 7)), ((plane: Arcanus, x: 46, y: 31), (owner: (1), figures: 4, made_halves: 43, growth_tens: 3)), ((plane: Arcanus, x: 5, y: 16), (owner: (112), figures: 6, made_halves: 46, growth_tens: 0)), ((plane: Arcanus, x: 31, y: 19), (owner: (110), figures: 4, made_halves: 20, growth_tens: 4)), ((plane: Arcanus, x: 6, y: 27), (owner: (107), figures: 4, made_halves: 35, growth_tens: 7)), ((plane: Arcanus, x: 53, y: 33), (owner: (100), figures: 5, made_halves: 28, growth_tens: 5)), ((plane: Arcanus, x: 37, y: 6), (owner: (105), figures: 4, made_halves: 24, growth_tens: 2)), ((plane: Arcanus, x: 9, y: 15), (owner: (109), figures: 4, made_halves: 24, growth_tens: 3)), ((plane: Arcanus, x: 53, y: 28), (owner: (106), figures: 4, made_halves: 30, growth_tens: 5)), ((plane: Arcanus, x: 35, y: 28), (owner: (108), figures: 5, made_halves: 19, growth_tens: 5)), ((plane: Arcanus, x: 20, y: 4), (owner: (106), figures: 5, made_halves: 29, growth_tens: 3)), ((plane: Arcanus, x: 8, y: 5), (owner: (100), figures: 6, made_halves: 32, growth_tens: 4)), ((plane: Arcanus, x: 52, y: 21), (owner: (110), figures: 5, made_halves: 38, growth_tens: 0)), ((plane: Arcanus, x: 29, y: 7), (owner: (109), figures: 4, made_halves: 27, growth_tens: 1)), ((plane: Arcanus, x: 40, y: 10), (owner: (105), figures: 5, made_halves: 26, growth_tens: 4)), ((plane: Myrror, x: 10, y: 32), (owner: (102), figures: 4, made_halves: 36, growth_tens: 1)), ((plane: Myrror, x: 45, y: 15), (owner: (101), figures: 4, made_halves: 33, growth_tens: 5)), ((plane: Myrror, x: 4, y: 29), (owner: (101), figures: 3, made_halves: 43, growth_tens: 12)), ((plane: Myrror, x: 36, y: 15), (owner: (101), figures: 4, made_halves: 30, growth_tens: 8)), ((plane: Myrror, x: 20, y: 18), (owner: (113), figures: 5, made_halves: 40, growth_tens: 4)), ((plane: Myrror, x: 10, y: 28), (owner: (101), figures: 3, made_halves: 22, growth_tens: 7)), ((plane: Myrror, x: 22, y: 9), (owner: (113), figures: 5, made_halves: 33, growth_tens: 4)), ((plane: Myrror, x: 28, y: 26), (owner: (104), figures: 4, made_halves: 34, growth_tens: 3)), ((plane: Myrror, x: 27, y: 10), (owner: (101), figures: 4, made_halves: 29, growth_tens: 6)), ((plane: Myrror, x: 44, y: 22), (owner: (103), figures: 3, made_halves: 25, growth_tens: 9)), ((plane: Myrror, x: 10, y: 17), (owner: (104), figures: 4, made_halves: 41, growth_tens: 3)), ((plane: Myrror, x: 43, y: 6), (owner: (101), figures: 4, made_halves: 34, growth_tens: 5)), ((plane: Myrror, x: 13, y: 9), (owner: (103), figures: 6, made_halves: 48, growth_tens: 0))],
+        )),
         override_log: [],
         prefab_taken: [],
         map: Some((

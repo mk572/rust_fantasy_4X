@@ -23,6 +23,7 @@ impl World {
         let mut events = vec![Event::TurnStarted { turn: round }];
         events.extend(self.process_events(round, rng));
         events.extend(self.process_threats(round, rng));
+        self.reckon_city_outputs(round);
         events
     }
 
