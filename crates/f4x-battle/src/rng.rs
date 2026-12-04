@@ -95,11 +95,10 @@ impl RngCore for GameRng {
     /// Bytes are made of whole values, each counted (the inner generator fills them the same way,
     /// so the bytes are the ones it would give).
     fn fill_bytes(&mut self, dest: &mut [u8]) {
-        let mut chunks = dest.chunks_exact_mut(8);
-        for chunk in &mut chunks {
-            chunk.copy_from_slice(&self.next_u64().to_le_bytes());
+        let (whole, rest) = dest.as_chunks_mut::<8>();
+        for chunk in whole {
+            *chunk = self.next_u64().to_le_bytes();
         }
-        let rest = chunks.into_remainder();
         if rest.len() > 4 {
             let n = rest.len();
             rest.copy_from_slice(&self.next_u64().to_le_bytes()[..n]);

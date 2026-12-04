@@ -300,6 +300,7 @@ dependencies = [
  "hecs",
  "rand",
  "rand_pcg",
+ "ron",
  "serde",
  "strum",
 ]
