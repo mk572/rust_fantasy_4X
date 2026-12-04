@@ -614,10 +614,19 @@ impl<'a> Economy<'a> {
             return Vec::new();
         };
         let (w, h) = (map.width() as i32, map.height() as i32);
+        // Only a city within twice the radius each way can work a square of this area.
+        let reach = 2 * AREA_RADIUS as u32;
         let others: Vec<Position> = self
-            .city_positions()
-            .into_iter()
-            .filter(|p| p.plane == at.plane && *p != at)
+            .ecs
+            .query::<(&City, &Position)>()
+            .iter()
+            .map(|(_, (_, p))| *p)
+            .filter(|p| {
+                p.plane == at.plane
+                    && *p != at
+                    && wrap_distance(map.width(), p.x, at.x) <= reach
+                    && p.y.abs_diff(at.y) <= reach
+            })
             .collect();
         let mut out = Vec::new();
         for (dx, dy) in area_offsets() {

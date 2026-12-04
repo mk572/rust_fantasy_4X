@@ -809,3 +809,24 @@ fn a_city_works_the_squares_of_its_area_round_the_edge_of_the_map_and_no_corner(
     let corner = at(AREA_RADIUS, y + AREA_RADIUS);
     assert!(!works(width as u32, city, corner), "a corner");
 }
+
+#[test]
+fn a_square_of_a_city_area_is_shared_when_another_city_works_it_too() {
+    // Task 902: city_area looks at the nearby cities only; the answer is the same as asking
+    // every city of the world.
+    let mut shared = 0;
+    for (name, w) in worlds() {
+        let width = w.map().expect("a map").width();
+        let all = w.economy().city_positions();
+        for &at in &all {
+            for (p, flag) in w.economy().city_area(at) {
+                let others = all
+                    .iter()
+                    .any(|&o| o != at && f4x_core::city::economy::works(width, o, p));
+                assert_eq!(flag, others, "{name}: {p:?} of the city on {at:?}");
+                shared += usize::from(flag);
+            }
+        }
+    }
+    assert!(shared > 0, "no test world has a shared square");
+}
