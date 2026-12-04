@@ -745,11 +745,29 @@ pub(crate) fn global_worth(view: &PlayerView, spell: SpellId) -> f32 {
 
 /// What a curse on an enemy's city is worth, in spearmen: what it would take from the city
 /// (its citizens at [`loss_per_citizen`]), at `harm_weight`.
+#[cfg(test)]
 pub(crate) fn curse_worth(view: &PlayerView, spell: SpellId, city: hecs::Entity) -> f32 {
+    curse_worth_kept(view, spell, city, &mut Vec::new())
+}
+
+/// [`curse_worth`], with the loss per citizen of each owner kept in `losses` for the next city of
+/// the same owner: it is the same for all of them (task 902).
+fn curse_worth_kept(
+    view: &PlayerView,
+    spell: SpellId,
+    city: hecs::Entity,
+    losses: &mut Vec<(PlayerId, f32)>,
+) -> f32 {
     view.city_report(city).map_or(0.0, |r| {
-        view.levers().spell_value.harm_weight
-            * loss_per_citizen(view, spell, r.owner)
-            * r.figures as f32
+        let loss = match losses.iter().find(|&&(p, _)| p == r.owner) {
+            Some(&(_, loss)) => loss,
+            None => {
+                let loss = loss_per_citizen(view, spell, r.owner);
+                losses.push((r.owner, loss));
+                loss
+            }
+        };
+        view.levers().spell_value.harm_weight * loss * r.figures as f32
     })
 }
 
@@ -955,7 +973,19 @@ fn foe_land_loss(view: &PlayerView, change: &f4x_core::map::ground::SquareChange
 /// What a curse or a strike on an enemy's city is worth: what it takes from the city's figures
 /// ([`curse_worth`]) and the losses it causes there ([`strike_worth`]).
 pub(crate) fn city_blow(view: &PlayerView, spell: SpellId, city: hecs::Entity) -> f32 {
-    curse_worth(view, spell, city) + strike_worth(view, spell, Some(Target::City(city)))
+    city_blow_kept(view, spell, city, &mut Vec::new())
+}
+
+/// [`city_blow`] for one city of several weighed in a row: `losses` keeps what the curse takes
+/// per citizen of each owner ([`curse_worth_kept`]); start it empty for each spell.
+pub(crate) fn city_blow_kept(
+    view: &PlayerView,
+    spell: SpellId,
+    city: hecs::Entity,
+    losses: &mut Vec<(PlayerId, f32)>,
+) -> f32 {
+    curse_worth_kept(view, spell, city, losses)
+        + strike_worth(view, spell, Some(Target::City(city)))
 }
 
 /// How good the spell is for its intent: higher is better. A spell that adds to the army is rated

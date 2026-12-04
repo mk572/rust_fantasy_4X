@@ -1443,6 +1443,7 @@ fn quick_enough(levers: &StrategyAiRules, cost: i32, power: i32) -> bool {
 /// (`spellhelper::city_blow`: what a curse takes, the losses a strike causes, task 887), that it
 /// can be aimed at and does not already lie on; of equals the first in serial order.
 pub(crate) fn curse_city(view: &PlayerView, spell: SpellId) -> Option<hecs::Entity> {
+    let mut losses = Vec::new();
     let mut cities: Vec<(f32, hecs::Entity)> = view
         .known_cities()
         .into_iter()
@@ -1452,7 +1453,10 @@ pub(crate) fn curse_city(view: &PlayerView, spell: SpellId) -> Option<hecs::Enti
                 && !view.city_enchantments(c).contains(&spell)
                 && view.city_report(c).is_some()
         })
-        .map(|(c, _, _)| (crate::spellhelper::city_blow(view, spell, c), c))
+        .map(|(c, _, _)| {
+            let blow = crate::spellhelper::city_blow_kept(view, spell, c, &mut losses);
+            (blow, c)
+        })
         .collect();
     cities.sort_by_key(|&(_, c)| view.serial_of(c));
     // A stable sort: of equals the first in serial order stays first.
