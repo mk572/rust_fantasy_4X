@@ -102,7 +102,10 @@ spell to a kind `worth_at` names or to the rules below.
 - **Time Stop** is outside the score, a rule: a wizard casts it when it can pay the cast and then keep it
   `time_stop_turns` turns (3, a lever) from its mana and income, unless it is going for the Spell of Mastery
   itself (researching or casting it). Every other wizard stands still while it lasts, which almost always
-  wins the game.
+  wins the game. Done (task 895): `wizardry::stop_time`, before the ladder: the pool pays the cast, and the pool
+  less the cast plus `time_stop_turns` turns of the net income less Time Stop's upkeep stays at 0 or more;
+  not while it researches the Spell of Mastery (while casting anything it begins nothing). The ladder
+  leaves Time Stop out.
 - **Ending a rival's spell**: Disjunction, Disjunction True and Disenchant (Area, True) are worth the value
   of what they end, priced by the rules above from our side (a rival's Meteor Storm its cost to us in full,
   a rival's Crusade what it gives the rival at `harm_weight`; a curse on our city its cost to us), times the

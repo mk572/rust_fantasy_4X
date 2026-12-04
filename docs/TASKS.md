@@ -31,7 +31,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 877 | Medium | AI | The cast ladder goes: every spell competes on one score, and what the AI wants done now multiplies the value of the spells that do it *Needs:* 884 to 896 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
 | 882 | Medium | AI | Retune the diplomacy levers (fear, prey, declaration, leader margins) to the two measures, by AI battle *Needs:* 877 (the spell work first, so it does not move the result) |
-| 895 | Medium | AI | Time Stop as a rule: cast when it can be kept three turns, unless going for the Spell of Mastery |
 
 ## Descriptions
 
@@ -100,5 +99,3 @@ each point of research, so that a spell the wizard can use well comes first. *Ne
 **882. The diplomacy levers on the two measures.** After 880 the fear, prey value, `declare`, `leader_margin`
 and `mastery_margin` were set for the old score. Run an AI battle (`scripts/ai_battle.py`, after a hand fork of
 the reference AI) and retune them so that wars, peace and coalitions happen at sane rates. *Needs:* 880.
-
-**895. Time Stop as a rule.** `docs/overland-spell-ai.md`, "Magic contests". Outside the score: a wizard casts Time Stop when its mana and income pay the cast and keep it `time_stop_turns` (3, a lever) turns, unless it is going for the Spell of Mastery itself (researching or casting it).

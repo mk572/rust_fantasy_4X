@@ -1653,6 +1653,63 @@ fn resurrect(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) -> bool {
     ai.send(game, command, events).is_ok()
 }
 
+/// Whether the spell is Time Stop.
+fn time_stops(def: &SpellDef) -> bool {
+    f4x_core::spell::global_enchantment::GlobalEffect::TimeStop.is_in(def)
+}
+
+/// Time Stop, a rule outside the score (task 895, `docs/overland-spell-ai.md`, "Magic contests"):
+/// the wizard begins it when the pool pays the cast and, with the income less the upkeep it pays
+/// now, keeps it going `time_stop_turns` turns, unless it is going for the Spell of Mastery itself
+/// (researching it). Every other wizard stands still while it lasts.
+fn stop_time(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) -> bool {
+    let me = ai.player;
+    let spell = {
+        let view = PlayerView::new(game, me);
+        let Some(magic) = view.wizard() else {
+            return false;
+        };
+        if magic.casting().is_some() {
+            return false;
+        }
+        let rules = &view.content().rules;
+        let mastery = magic
+            .researching()
+            .is_some_and(|r| kind(rules, rules.spells.get(r)) == Kind::Mastery);
+        let Some(spell) = magic
+            .known()
+            .iter()
+            .copied()
+            .find(|&s| time_stops(view.spell(s)) && !magic.has_global(s))
+        else {
+            return false;
+        };
+        if mastery {
+            return false;
+        }
+        let cost = view.casting_cost(spell);
+        let upkeep = view
+            .spell_facts(spell)
+            .and_then(|f| f.upkeep)
+            .map_or(0.0, |u| u.as_f32());
+        let income = view.income();
+        let net = (income.split.mana - income.mana_upkeep).as_f32();
+        let mana = view.treasury().mana.as_f32();
+        let turns = view.levers().spell_value.time_stop_turns as f32;
+        if (cost as f32) > mana || mana - cost as f32 + turns * (net - upkeep) < 0.0 {
+            return false;
+        }
+        spell
+    };
+    let command = Command::CastSpell {
+        extra: 0,
+        player: me,
+        spell,
+        target: None,
+    };
+    ai.send(game, command, events).is_ok()
+}
+
 /// A known spell as the turn's appraisal sees it (task 896).
 #[derive(Debug, Clone, Copy)]
 struct Appraised {
@@ -1806,7 +1863,7 @@ fn note_unmet(ai: &Ai, view: &PlayerView, round: u32, known: &[(Kind, i32, Spell
 
 fn cast(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
     let me = ai.player;
-    if resurrect(ai, game, events) {
+    if resurrect(ai, game, events) || stop_time(ai, game, events) {
         return;
     }
     let choice: Option<(SpellId, Option<Target>)> = {
@@ -1839,6 +1896,8 @@ fn cast(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
                 )
             })
             .filter(|&(k, cost, _)| k != Kind::Other && cost > 0)
+            // Time Stop is a rule of its own ([`stop_time`]), outside the score.
+            .filter(|&(_, _, s)| !time_stops(view.spell(s)))
             .collect();
         note_unmet(ai, &view, game.round(), &options);
         let traits = crate::objective::traits(&view);
@@ -2346,6 +2405,49 @@ mod tests {
             .ok_or("player 1 is a wizard")?
             .casting()
             .is_none());
+        Ok(())
+    }
+
+    /// Time Stop is begun when the pool pays the cast and keeps it going `time_stop_turns`
+    /// turns, and not while the wizard researches the Spell of Mastery (task 895).
+    #[test]
+    fn a_wizard_stops_time_when_it_can_keep_it_going() -> TestResult {
+        let mut w = fresh_game()?;
+        let ai = Ai::new(P1);
+        let time_stop = spell(80 /* time_stop */)?;
+        w.cheat_learn_spell(P1, time_stop);
+        let cost = w.casting_cost(P1, time_stop, false);
+        let upkeep = PlayerView::new(&w, P1)
+            .spell_facts(time_stop)
+            .and_then(|f| f.upkeep)
+            .ok_or("Time Stop's upkeep")?
+            .as_f32();
+        let turns = levers().spell_value.time_stop_turns as f32;
+        let mut events = Vec::new();
+        // The cast and no more: its upkeep is not paid for the turns.
+        treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(cost);
+        assert!(!stop_time(&ai, &mut w, &mut events), "{events:?}");
+        // The cast and its upkeep for the turns.
+        let enough = cost + (upkeep * turns).ceil() as i32;
+        treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(enough);
+        let mastery = w
+            .content()
+            .rules
+            .spells
+            .iter()
+            .find(|(_, d)| kind(&w.content().rules, d) == Kind::Mastery)
+            .map(|(id, _)| id)
+            .ok_or("the Spell of Mastery")?;
+        w.scenario_set_research(P1, mastery);
+        assert_eq!(
+            w.wizard(P1).and_then(|m| m.researching()),
+            Some(mastery),
+            "researching the Spell of Mastery"
+        );
+        assert!(!stop_time(&ai, &mut w, &mut events), "going for Mastery");
+        w.scenario_set_research(P1, spell(1 /* earth_to_mud */)?);
+        assert!(stop_time(&ai, &mut w, &mut events), "{events:?}");
+        assert!(w.wizard(P1).and_then(|m| m.casting()).is_some());
         Ok(())
     }
 

@@ -574,6 +574,7 @@ levers!(
         stasis_share: f32,
         spell_lock_share: f32,
         move_share: f32,
+        time_stop_turns: u32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.
@@ -868,6 +869,7 @@ const SIGNED: &[&str] = &[
 
 /// The levers that must be more than 0: the AI divides by them, steps by them, or needs a range.
 const ABOVE_ZERO: &[&str] = &[
+    "time_stop_turns",
     "land_candidates",
     "resources_per_rating",
     "immune_discount",

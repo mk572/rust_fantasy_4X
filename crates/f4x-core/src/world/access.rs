@@ -356,6 +356,19 @@ impl World {
         self.add_global(player, spell);
     }
 
+    /// Set the spell a wizard researches, its whole cost still to pay, as a scenario sets it up
+    /// (whatever the offer).
+    pub fn scenario_set_research(&mut self, player: PlayerId, spell: SpellId) {
+        let content = self.content_arc();
+        if let Some(mut w) = self.wizard_mut(player) {
+            let remaining = w.view().research_cost(&content, spell);
+            *w.get_mut::<crate::wizard::sheet::Research>() = crate::wizard::sheet::Research {
+                spell: Some(spell),
+                remaining,
+            };
+        }
+    }
+
     /// Make every war this many rounds older (younger, if negative), as a scenario that skips
     /// rounds sets it up.
     pub fn scenario_age_wars(&mut self, rounds: i64) {

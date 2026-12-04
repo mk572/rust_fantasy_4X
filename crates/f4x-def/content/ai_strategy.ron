@@ -433,6 +433,9 @@
         // Shift, the gates): this share of the worth of the units it carries (task 894, a
         // placeholder), the same for every one of them.
         move_share: 0.1,
+        // Time Stop is cast, outside the score, when the pool and the income pay the cast and
+        // keep it this many turns (task 895).
+        time_stop_turns: 3,
         // A loss to an enemy at war counts this much of a gain of our own.
         harm_weight: 0.5,
         // A spell that defends a city in its battles is worth its share (defence_spells) of
