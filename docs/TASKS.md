@@ -31,6 +31,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 900 | Medium | AI / Rules | Support abilities measured in group fights (Leadership, Prayermaster, Holy Bonus, Resistance to All, Healing, Summon Demon), the ratings and the estimate refitted |
 | 903 | Low | Core / AI | A late soak after 902: path searches, orders ending on sight, unit modifiers, the battle AI's casts |
 | 904 | Low | Rules | Flying split from floating: a flier that cannot use its wings (a web, sleep) over water crashes, a floater does not |
+| 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
 
 ## Descriptions
 
@@ -92,3 +93,19 @@ kinds in the content (`units.ron`, the abilities and spells that give flight) an
 grounding does to each, over land and over water, in `f4x-battle`; (3) the AI's and the screen's reading of
 the flag; (4) tests: class 2's checker (`may_stand` in `testutil/check.rs`) refuses a grounded flier on a
 square it cannot enter, and class 13 shows the crash and the floater held aloft.
+
+**905. Signs and bounds.** Asked for by the user, 5 December 2026 (task 866 found the cases: open questions of
+`docs/f4x-battle-test-design.md`). A spell command's mana (`u32`) becomes `mana as i32` in `check_unit_cast` and in
+core's check of a wizard's cast, so 2^31 or more wraps negative and is refused as too little instead of too
+expensive; `pay_for_spell` subtracts from `BattleCaster::skill_left` (`i32`) without a check, safe only because
+every caller asks `affordable()` first. Work, one crate at a time, `f4x-battle` first:
+(1) amounts and counts the rules keep at 0 or above (a wizard's skill and reserve, ammunition, charges, figures)
+become unsigned, spent with `checked_sub` (a failed spend is a refusal, never a wrap or a panic); differences
+(modifiers, damage less blocks, pluses to hit) stay signed;
+(2) `clippy::cast_sign_loss` and `clippy::cast_possible_wrap` on for the crate (135 casts in `f4x-battle`, about
+1100 in the workspace, 5 December 2026), each cast that crosses a sign or a width made `try_from` with a stated
+outcome, or kept with a comment saying why it cannot wrap;
+(3) the save checks (`check_shape`) refuse a negative amount where one is still signed;
+(4) tests: class 1 refuses the out-of-range spend with the right reason, class 5's fuzz keeps the extremes, and
+the crate's normal run stays as fast. Behaviour must not move otherwise: equal drift pins and soak saves.
+

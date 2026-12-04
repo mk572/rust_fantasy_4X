@@ -429,8 +429,8 @@ missing from the file, so the values are kept today, and the test keeps it so.
   floating). The checker accepts it until then.
 - A cast with mana of 2^31 or more (`mana as i32`, in `check_unit_cast` and in core's check of a wizard's cast)
   wraps to a negative pool and is refused with `TooLittle` instead of `TooExpensive` (the fuzz of class 5 found
-  it). The stub driver checks a wizard's cast as core does, wrap included.
-- `pay_for_spell` accepts a caster whose skill went negative; nothing gives one today.
+  it). The stub driver checks a wizard's cast as core does, wrap included. Task 905.
+- `pay_for_spell` accepts a caster whose skill went negative; nothing gives one today. Task 905.
 - Core's restore binds the units before it checks the spells, so a save with an unknown spell can fail in the
   binding rather than in `check_spells`; class 6 loads as core does and expects a refusal either way.
 - `power` and `strength` (the stat formula) are leaving the code (tasks 868, 871): no test is written for them
