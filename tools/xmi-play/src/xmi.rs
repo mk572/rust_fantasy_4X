@@ -448,9 +448,10 @@ mod tests {
     #[test]
     fn a_timbre_found_in_the_library_is_uploaded_and_one_missing_is_skipped() {
         // A directory of one entry (patch 5, bank 1) at offset 12, ended by 0xff; the timbre is a
-        // 2-byte size then 246 bytes.
+        // 2-byte size that counts itself (248, as every record of the shipped FAT.MT has) then 246
+        // bytes.
         let mut library = vec![5, 1, 12, 0, 0, 0, 0xff, 0, 0, 0, 0, 0];
-        library.extend([0xf6, 0]);
+        library.extend(248u16.to_le_bytes());
         library.extend(std::iter::repeat_n(9u8, 246));
         let out = timbre_setup(&[(5, 1), (6, 1)], &library, false);
         assert_eq!(out.len(), 2, "one timbre, one patch pointer");
