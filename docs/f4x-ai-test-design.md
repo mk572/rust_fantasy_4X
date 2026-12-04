@@ -93,7 +93,7 @@ uses only `PlayerView` and `send`, that change is behind the interface and does 
   `clippy.toml` in this workspace is to be confirmed when it is set up. Test support that builds a world says so
   with an `allow` on its module, and only there: a test builds the world, then hands the AI a `Seat` over it.
 - **What is left to test.** Whether `PlayerView` itself answers only what the player may know is core's
-  question (`docs/f4x-core-test-design.md`): a metamorphic test that changes only hidden things and asks for
+  question (`docs/f4x-core-test-design.md`, class 10): a metamorphic test that changes only hidden things and asks for
   the same answers. Whether `send` is the only way in is the types' and the lint's.
 
 ## Why an AI needs its own kind of testing

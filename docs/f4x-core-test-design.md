@@ -180,6 +180,25 @@ The subsystems, with the old suite's size (tests), as the order to work in once 
 | diplomacy | 71 | hero, rules, path_grid, hook | 43 |
 | city | 62 | | |
 
+
+### 10. A player's view answers what the player may not know
+
+Every computer player reads the game only through `PlayerView` (`design.md` section 8, "The AI is a client"; task
+906), and a client of a future game server would have nothing else. So `PlayerView` is where the rule "no
+information advantage" is kept, and tested.
+
+Guard, metamorphic: two worlds that differ only in what one player cannot see give that player's view the same
+answers to every query it offers. The hidden changes include:
+
+- an enemy stack added, moved or removed under the fog;
+- an unseen city's production, garrison or buildings changed;
+- an unseen lair's guards changed;
+- another wizard's mana, research or spells changed.
+
+Each change is checked to be unseen first. The exceptions decided by the user are named in the test: a player's
+whole strength from the tally (4 December 2026), and an unseen lair's stored apparent strength (until task 851).
+A query added to `PlayerView` is added to the test's list of queries, or the test fails, naming it.
+
 ## Structure
 
 `crates/f4x-core/tests/it/`, one binary: `main.rs` lists a module per class and subsystem (`c1_refusal`,
