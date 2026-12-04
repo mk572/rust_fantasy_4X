@@ -139,7 +139,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 827 | Low | Core / Options | Optional setting: refugees of a razed city move to cities of their race or settle nearby |
 | 829 | Medium | Core / AI / Lairs | The monster player: played like any computer player, its lair monsters lasting units, and cities it can conquer |
 | 833 | Medium | Core / Def | Check the rules outside the battle for numbers that stand in the code, and move them into the content |
-| 834 | Low | Housekeeping | Decide what becomes of the old branch `claude/content-packs-units-buildings` |
 | 840 | Low | Core / Lairs | Special events in the cities monsters hold (zombies make more zombies, dragons pile up gold) |
 | 845 | Medium | Core | Diplomacy offer: demand surrender |
 | 846 | Medium | Core | Diplomacy offer: protection pact *Needs:* 777 |
@@ -877,13 +876,6 @@ Docs: `docs/lairs.md`, `docs/ecs-structure.md`, `docs/design.md` section 8 (the 
 - A rule number moves into the content (the row it belongs to, or `rules.ron`), where the engine and the AI read the same entry; a copy of it in the AI goes.
 - No change of value: the pinned scripted plays move only in the content fingerprint of their files. Tests read the values from the content.
 - What stays in the code is listed with the reason in `docs/archive/constants-review.md`.
-*Needs:* nothing.
-
-**834. The old content-packs branch.** Asked for by the user, 27 November 2026, who did not remember what the branch `claude/content-packs-units-buildings` on GitHub was for or where it came from.
-- **Origin:** three commits by Claude in a cloud session on 10 October 2026 (https://claude.ai/code/session_01WpyE9qiej5kV5RvKuAHhvX).
-- **Content:** content packs (a base pack in `content/base/`; further packs that add, override or remove definitions by id; art data apart from the rules; pack checks in `f4x-tools`), a first runtime for units and buildings, `docs/modding.md`, and a `CLAUDE.md` of that time. None of these paths or documents is in `main` under those names.
-- **State:** built on a far older code base. A trial merge had 26 conflicts, and `main` had about 1700 commits since the branch forked: it cannot be merged as it is.
-- Check whether anything in it is still wanted for modding support (task 788; compare `docs/archive/crate-layout-plan-c copy.md`). What is wanted goes into task 788 as text. Then tag the branch, so that its commits are kept, and delete it.
 *Needs:* nothing.
 
 **840. Special events in monster-held cities.** Asked for by the user, 27 November 2026. A city the monster player holds does something by the monsters that hold it, for example: zombies make more zombies; dragons amass a pile of gold. Which monsters do what, how often, and what becomes of the result (such as the gold when the city is taken back) is decided with the user first. The events and their numbers are content; their messages are text keys. *Needs:* 829.

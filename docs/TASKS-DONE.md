@@ -693,6 +693,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 830 | Core / AI | The computer player's unit tasks are kept in its army ledger and core does their movement (done) |
 | 831 | AI | A settings file for the strategic AI's levers (`ai_strategy.ron`) (done) |
 | 832 | AI | (done) A settings file for the battle AI's levers (`ai_battle.ron`), with no change of behaviour |
+| 834 | Housekeeping | Decide what becomes of the old branch `claude/content-packs-units-buildings` (done) |
 | 835 | AI | Move the tuning numbers written inside the strategic AI's functions into `ai_strategy.ron` (done) |
 | 836 | AI | Strike forces, step 1: one attack module decides and carries out every AI attack, at one threshold (done) |
 | 837 | AI | Strike forces, step 2: a force gathers at a rally point and moves to one square beside its target (done) |
@@ -709,3 +710,10 @@ original task numbers. Newest work is merged in ascending order by number.
 
 ## Descriptions
 
+**834. The old content-packs branch (done).** Asked for by the user, 27 November 2026, who did not remember what the branch `claude/content-packs-units-buildings` on GitHub was for or where it came from.
+- **Origin:** three commits by Claude in a cloud session on 10 October 2026 (https://claude.ai/code/session_01WpyE9qiej5kV5RvKuAHhvX).
+- **Content:** content packs (a base pack in `content/base/`; further packs that add, override or remove definitions by id; art data apart from the rules; pack checks in `f4x-tools`), a first runtime for units and buildings, `docs/modding.md`, and a `CLAUDE.md` of that time. None of these paths or documents is in `main` under those names.
+- **State:** built on a far older code base. A trial merge had 26 conflicts, and `main` had about 1700 commits since the branch forked: it cannot be merged as it is.
+- Check whether anything in it is still wanted for modding support (task 788; compare `docs/archive/crate-layout-plan-c copy.md`). What is wanted goes into task 788 as text. Then tag the branch, so that its commits are kept, and delete it.
+*Needs:* nothing.
+- **Done (4 December 2026):** the user dropped the branch: it was deleted on GitHub without a tag and nothing was carried into task 788, as modding is to be rethought separately.
