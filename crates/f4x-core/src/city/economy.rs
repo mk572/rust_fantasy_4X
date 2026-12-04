@@ -1489,11 +1489,27 @@ impl<'a> Economy<'a> {
     /// The city standing at `pos`.
     pub fn city_at(&self, pos: Position) -> Option<hecs::Entity> {
         // One city per square: no need to build and sort the list of all of them.
-        self.ecs
-            .query::<(&City, &Position)>()
-            .iter()
-            .find(|(_, (_, p))| **p == pos)
-            .map(|(e, _)| e)
+        let scan = || {
+            self.ecs
+                .query::<(&City, &Position)>()
+                .iter()
+                .find(|(_, (_, p))| **p == pos)
+                .map(|(e, _)| e)
+        };
+        let Some(squares) = crate::unit::kept::city_squares(self.ecs, || {
+            let mut squares = crate::fast::FastMap::default();
+            for (e, (_, p)) in self.ecs.query::<(&City, &Position)>().iter() {
+                squares.insert(*p, e);
+            }
+            squares
+        }) else {
+            return scan();
+        };
+        let city = squares.get(&pos).copied();
+        if crate::unit::kept::checking_cities() {
+            assert_eq!(city, scan(), "the kept city on {pos:?} is stale");
+        }
+        city
     }
 
     /// The race of a city.
