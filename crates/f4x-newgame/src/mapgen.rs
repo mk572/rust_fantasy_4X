@@ -148,7 +148,7 @@ impl std::fmt::Display for GenError {
 impl std::error::Error for GenError {}
 
 /// A generated map: the terrain layers, with the minerals, and the features to spawn as entities.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Generated {
     pub map: Map,
     pub placements: Vec<Placement>,

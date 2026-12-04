@@ -121,8 +121,8 @@ the combat factor in these combinations and leaves the others where they are.
   every worth is in spearmen (`Rules::unit_worth`, the rating). The few numbers that were not a ratio of
   two worths were divided by 105: `march_margin` 0.01, `no_fighter_strength` 0.19 and `cross_rate` 9.5
   (`ai_strategy.ron`), the floor of an average strength that is divided by (`military::LEAST_STRENGTH`,
-  0.01). A lair's apparent strength is a float now (in whole spearmen it would lose its precision), and
-  the two orderings that rounded a worth to an integer key (the defenders' preset, the overland spell
+  0.01). A lair's apparent strength stays a whole number, now of spearmen (it is a random guess
+  anyway), and the two orderings that rounded a worth to an integer key (the defenders' preset, the overland spell
   ranking) compare the floats. The drift pins moved only in the content fingerprint and the lairs'
   apparent strength: the play itself did not move, so no AI comparison was run.
 

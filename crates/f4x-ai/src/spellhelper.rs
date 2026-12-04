@@ -263,7 +263,7 @@ mod tests {
         w.set_round(400); // the end of the game: not a build-up
         let one = spawn(&mut w, P0, at(10, 6), 113 /* high_men_paladins */, 1);
         // Guards that look two and a half soldiers strong.
-        let looks = 2.5 * crate::view::stack_strength(&PlayerView::new(&w, P0), &one);
+        let looks = (2.5 * crate::view::stack_strength(&PlayerView::new(&w, P0), &one)) as u32;
         crate::testworld::spawn_tower_looking(&mut w, at(33, 9), true, Some(looks))?;
         w.reveal_map(P0);
         assert_eq!(
@@ -289,7 +289,7 @@ mod tests {
         let mut w = game_rival_across(COAST_CITY, 8 /* high_men */);
         let paladins = spawn(&mut w, P0, at(10, 6), 113 /* high_men_paladins */, 1);
         // Guards that look twice as strong as the soldier.
-        let looks = 2.0 * crate::view::stack_strength(&PlayerView::new(&w, P0), &paladins);
+        let looks = (2.0 * crate::view::stack_strength(&PlayerView::new(&w, P0), &paladins)) as u32;
         crate::testworld::spawn_tower_looking(&mut w, at(33, 9), true, Some(looks))?;
         w.reveal_map(P0);
         learn_a_battle_spell(&mut w)?;

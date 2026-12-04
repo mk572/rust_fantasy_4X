@@ -60,7 +60,7 @@ impl FeatureIndex {
 }
 
 /// A feature the map generator or a test puts on the map, for the game to spawn.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Placement {
     pub at: Position,
     pub feature: FeatureId,
@@ -82,7 +82,7 @@ pub struct NodeInfo {
 }
 
 /// A guarded site as the rules read it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LairInfo {
     pub entity: Entity,
     pub pos: Position,
@@ -102,7 +102,7 @@ pub struct LairInfo {
     /// Hit points each guard has lost (see `Lair::hurt`).
     pub hurt: Vec<u32>,
     /// See `Lair::apparent`.
-    pub apparent: Option<f32>,
+    pub apparent: Option<u32>,
 }
 
 impl LairInfo {

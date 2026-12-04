@@ -12,7 +12,7 @@ use crate::view::unit_strength;
 
 /// What a site whose guards the wizard has not seen looks to be worth (0 where there is none).
 fn apparent(view: &PlayerView, site: Position) -> f32 {
-    view.lair_apparent(site).unwrap_or(0.0)
+    view.lair_apparent(site).map_or(0.0, |s| s as f32)
 }
 
 /// What the AI expects the site's guards to be worth.
@@ -123,8 +123,8 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let guards = vec![(f4x_def::rules::UnitId::new(164) /* great_drake */, 2)];
         let (unseen, fought) = (at(12, 6), at(14, 6));
-        spawn_site_looking(&mut w, unseen, guards.clone(), Vec::new(), Some(7.0))?;
-        spawn_site_looking(&mut w, fought, guards, vec![P0], Some(7.0))?;
+        spawn_site_looking(&mut w, unseen, guards.clone(), Vec::new(), Some(7))?;
+        spawn_site_looking(&mut w, fought, guards, vec![P0], Some(7))?;
         w.reveal_map(P0);
         let view = PlayerView::new(&w, P0);
         assert_eq!(expected(&view, unseen), 7.0);

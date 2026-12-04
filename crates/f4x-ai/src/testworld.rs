@@ -206,7 +206,7 @@ pub fn spawn_site_looking(
     pos: Position,
     guards: Vec<(f4x_def::rules::UnitId, u32)>,
     fought_by: Vec<PlayerId>,
-    apparent: Option<f32>,
+    apparent: Option<u32>,
 ) -> Result<hecs::Entity, &'static str> {
     let feature = world
         .content()
@@ -246,7 +246,7 @@ pub fn spawn_tower_looking(
     world: &mut World,
     pos: Position,
     intact: bool,
-    apparent: Option<f32>,
+    apparent: Option<u32>,
 ) -> Result<hecs::Entity, &'static str> {
     let feature = world
         .content()

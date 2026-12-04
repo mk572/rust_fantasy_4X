@@ -763,8 +763,8 @@ old formula) multiplies the ratings so that the AI's thresholds, tuned to the fo
 behaviour stays the same; then `combat_power` goes and `combat_rating` is the measure. Check with an AI comparison
 that nothing moved beyond rounding. *Needs:* 868, 871. Done 4 December 2026: `power_scale` and `combat_power` are gone, `unit_worth` is
 the rating. Not a ratio and so divided by 105: `march_margin` (0.01), `no_fighter_strength` (0.19), `cross_rate`
-(9.5) and the floor of a divided average (`military::LEAST_STRENGTH`, 0.01). A lair's apparent strength is an
-`f32` (whole spearmen were too coarse; the save types lost `Eq`), and the defenders' preset and the overland
+(9.5) and the floor of a divided average (`military::LEAST_STRENGTH`, 0.01). A lair's apparent strength stays a
+whole number, of spearmen now (the user: it is randomized anyway), and the defenders' preset and the overland
 spell ranking compare floats instead of rounded integer keys. Core's `army_strength` is the cost of the units, not
 a worth, and the forecast already used the ratings: neither changed. No AI comparison: the drift pins (4 worlds,
 40 turns) moved only in the content fingerprint and the lairs' apparent strength, so the play is the same
