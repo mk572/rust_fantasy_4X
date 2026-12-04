@@ -29,7 +29,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 869 | Low | AI / Rules | Ratings for the ships (trireme, galley, warship, floating island), measured at sea *Needs:* more work on sea battles |
 | 870 | Medium | AI / Rules | A measured table of what each unit buff is worth (`duel spells`), read by `unit_power_with_spell` *Needs:* 868 |
 | 873 | Medium | AI | Rework the city part of a wizard's power in statecraft: a city weighs what it is (size, production), not a flat `city_power` |
-| 875 | Medium | Core | Preview of a city with one more lasting spell: its economy as it would be with a city or global enchantment, for the AI to weigh |
 | 876 | Medium | AI | City, global and curse spells rated by what they change, in spearmen, over their lifetime mana *Needs:* 875 |
 | 877 | Medium | AI | The cast ladder becomes tiers: the spells that carry a value compete on one score, the ladder keeps only the spells that answer a need *Needs:* 876 |
 | 878 | Low | AI | Research by value: a spell's value to the wizard as it stands for each point of research *Needs:* 877 |
@@ -88,15 +87,6 @@ the wish for peace and the calls to war (`war_call.rs`). `city_power` was a numb
 (its size and production as the observer can see them, what it adds to the army it can build, or the garrison the
 AI wants there times its average soldier) and make the score follow it, still reading only what a human could see
 (`design.md` section 8). Needs planning before any code.
-
-**875. Preview of a city with one more lasting spell.** Step 1 of the plan of 4 December 2026 (the overland AI
-rates spells as the battle AI does: one value in spearmen, scored against the mana, `battle/cast.rs`). The battle
-AI judges a cast with the game's own previews (`preview_spell_damage`, the save odds) and the overland AI a unit
-buff with `unit_power_with_spell`; a city or global enchantment has none. Add to core the economy of a city as it
-would be with a given city enchantment on it, or with a given global enchantment kept by its owner
-(`Economy` reads its spells in one place that the preview adds the spell to), and expose it in `PlayerView`. Tests:
-a spell that adds a yield (Gaia's Blessing: food and production) shows it in the preview and not in the city; a
-curse (Famine) shows its loss; a spell already on the city changes nothing.
 
 **876. City, global and curse spells rated by what they change.** Step 2 of the plan of 875. `spellhelper::rate`
 gives the spells that do not add to the army their cost over their upkeep, which says nothing of what they do.

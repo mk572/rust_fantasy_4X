@@ -241,6 +241,19 @@ pub struct Economy<'a> {
     /// For a grid: the squares of this player's cities, worked out once (a ship may stand in
     /// them), so the grid need not scan the cities for each square of land.
     pub(crate) own_cities: Option<(PlayerId, &'a crate::fast::FastSet<Position>)>,
+    /// A lasting spell counted as if it were cast, for a preview (task 875); none in play.
+    pub(crate) supposed: Option<Supposed>,
+}
+
+/// A lasting spell the economy counts as cast though it is not: what a city would make with it
+/// (`World::city_economy_supposing`), for the AI to weigh the spell as the battle AI weighs a
+/// cast with the game's own previews.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Supposed {
+    /// A city enchantment on the city, cast by the player.
+    City(hecs::Entity, crate::rules::SpellId, PlayerId),
+    /// A global enchantment kept by the player.
+    Global(PlayerId, crate::rules::SpellId),
 }
 
 impl<'a> Economy<'a> {
@@ -268,7 +281,35 @@ impl<'a> Economy<'a> {
             base_worker_production: f4x_def::settings::DEFAULT_WORKER_PRODUCTION,
             ship_room: None,
             own_cities: None,
+            supposed: None,
         }
+    }
+
+    /// The same view counting a lasting spell as cast (a preview, task 875).
+    pub fn with_supposed(mut self, supposed: Supposed) -> Self {
+        self.supposed = Some(supposed);
+        self
+    }
+
+    /// The enchantments on a city with the player who cast each, oldest first, with the supposed
+    /// one last (once).
+    pub(crate) fn city_spells(&self, city: hecs::Entity) -> Vec<(crate::rules::SpellId, PlayerId)> {
+        let mut spells = crate::spell::instance::Spells::new(self.ecs).city_enchantments(city);
+        if let Some(Supposed::City(c, spell, caster)) = self.supposed {
+            if c == city && !spells.iter().any(|&(s, _)| s == spell) {
+                spells.push((spell, caster));
+            }
+        }
+        spells
+    }
+
+    /// Whether the player keeps a global enchantment with this effect, the supposed one too.
+    pub(crate) fn keeps_global(&self, player: PlayerId, effect: GlobalEffect) -> bool {
+        let rules = &self.content.rules;
+        self.wizard(player)
+            .is_some_and(|m| crate::spell::global_enchantment::magic_has_effect(&m, rules, effect))
+            || matches!(self.supposed, Some(Supposed::Global(p, spell))
+            if p == player && effect.is_in(rules.spells.get(spell)))
     }
 
     /// The same view with the trade pacts of the game.
@@ -527,17 +568,12 @@ impl<'a> Economy<'a> {
     /// (`city_modifiers`: the unrest it brings to the city). One pass over the players, no list
     /// of them made or sorted: the answer does not depend on the order.
     fn others_keep_curses(&self, owner: Option<PlayerId>) -> (bool, bool) {
-        let rules = &self.content.rules;
         let (mut armageddon, mut wasting) = (false, false);
         for (_, &id) in self.ecs.query::<&PlayerId>().iter() {
             if id == crate::player::MONSTERS || Some(id) == owner {
                 continue;
             }
-            let Some(w) = self.wizard(id) else {
-                continue;
-            };
-            let keeps =
-                |effect| crate::spell::global_enchantment::magic_has_effect(&w, rules, effect);
+            let keeps = |effect| self.keeps_global(id, effect);
             armageddon = armageddon || keeps(GlobalEffect::Armageddon);
             wasting = wasting || keeps(GlobalEffect::GreatWasting);
         }
@@ -645,7 +681,7 @@ impl<'a> Economy<'a> {
                 ));
             }
         }
-        for (spell, _) in crate::spell::instance::Spells::new(self.ecs).city_enchantments(city) {
+        for (spell, _) in self.city_spells(city) {
             mods.extend(passive_modifiers(
                 &rules.spells.get(spell).effects,
                 Source::Spell(spell),
@@ -799,13 +835,7 @@ impl<'a> Economy<'a> {
             .map(|r| self.content.rules.races.get(r.0));
         // A wizard who keeps Great Wasting going is proof against the blight: their corrupted
         // squares still yield and add no unrest (and add power, see `blight_power`).
-        let blight_proof = self.wizard(owner).is_some_and(|m| {
-            crate::spell::global_enchantment::magic_has_effect(
-                &m,
-                &self.content.rules,
-                GlobalEffect::GreatWasting,
-            )
-        });
+        let blight_proof = self.keeps_global(owner, GlobalEffect::GreatWasting);
         Some(SquareCtx {
             gaia: self.city_has_effect(city, CityEffect::GaiasBlessing),
             blight_proof,
@@ -958,13 +988,7 @@ impl<'a> Economy<'a> {
     /// its wizard. Nothing for anyone not keeping the spell. It joins the power base like a
     /// volcano's, outside the cities' own mana.
     pub fn blight_power(&self, owner: PlayerId) -> i32 {
-        let kept = self.wizard(owner).is_some_and(|m| {
-            crate::spell::global_enchantment::magic_has_effect(
-                &m,
-                &self.content.rules,
-                GlobalEffect::GreatWasting,
-            )
-        });
+        let kept = self.keeps_global(owner, GlobalEffect::GreatWasting);
         let Some(map) = self.map.filter(|_| kept) else {
             return 0;
         };
@@ -1068,13 +1092,7 @@ impl<'a> Economy<'a> {
             pacify += 2;
         }
         // Just Cause calms every city of its wizard by one.
-        if self.wizard(owner).is_some_and(|m| {
-            crate::spell::global_enchantment::magic_has_effect(
-                &m,
-                &self.content.rules,
-                GlobalEffect::JustCause,
-            )
-        }) {
+        if self.keeps_global(owner, GlobalEffect::JustCause) {
             pacify += 1;
         }
         if pacify < raw_rebels {
@@ -1458,6 +1476,17 @@ impl World {
                 self.settings.rules.farmer_food,
                 self.settings.rules.worker_production,
             )
+    }
+
+    /// What the city would make with a lasting spell it does not have counted as cast (task 875):
+    /// the AI's preview of a city or global enchantment, as `preview_spell_damage` is the battle
+    /// AI's of a blow. The farmers stay as they are.
+    pub fn city_economy_supposing(
+        &self,
+        city: hecs::Entity,
+        supposed: Supposed,
+    ) -> Option<CityEconomy> {
+        self.economy().with_supposed(supposed).city_economy(city)
     }
 
     /// Most units that may stand on one square in this game (the `max_tile` setting).

@@ -1291,3 +1291,130 @@ fn the_facts_say_how_the_wizard_can_come_by_a_spell() {
         );
     }
 }
+
+/// The lasting spells a city's economy may read (task 875): on a city, or kept by a wizard.
+fn lasting_city_and_global_spells() -> Vec<(SpellId, bool)> {
+    content()
+        .rules
+        .spells
+        .iter()
+        .filter(|(_, d)| {
+            d.contexts.contains(&CastContext::Overland)
+                && d.duration == f4x_def::rules::Duration::Permanent
+        })
+        .filter_map(|(s, d)| match d.target {
+            SpellTarget::OwnCity | SpellTarget::EnemyCity => Some((s, true)),
+            SpellTarget::None | SpellTarget::Wizard => Some((s, false)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_preview_of_a_lasting_spell_is_the_city_as_it_is_once_the_spell_is_cast() {
+    use f4x_core::city::economy::Supposed;
+    let spells = lasting_city_and_global_spells();
+    assert!(!spells.is_empty());
+    let content = content();
+    for (name, base) in worlds() {
+        let snapshot = base.snapshot();
+        let wizards = base.wizards();
+        let (owner, other) = (wizards[0], wizards[1]);
+        let city = base.economy().cities_of(owner)[0].0;
+        let now = base.economy().city_economy(city);
+        // How many spells change the city, on it and kept by a wizard.
+        let (mut by_city, mut by_global) = (0, 0);
+        for &(spell, on_city) in &spells {
+            let def = content.rules.spells.get(spell);
+            // A curse on a city is cast by another; a global by either (Armageddon falls on the
+            // cities of the others).
+            let casters = if !on_city {
+                vec![owner, other]
+            } else if def.target == SpellTarget::EnemyCity {
+                vec![other]
+            } else {
+                vec![owner]
+            };
+            for caster in casters {
+                let supposed = if on_city {
+                    Supposed::City(city, spell, caster)
+                } else {
+                    Supposed::Global(caster, spell)
+                };
+                let preview = base.city_economy_supposing(city, supposed);
+                // The preview leaves the world as it was.
+                assert_eq!(base.economy().city_economy(city), now, "{name}: {}", def.id);
+                let mut cast = restored(&snapshot, &base);
+                let there = cast.economy().cities_of(owner)[0].0;
+                if on_city {
+                    cast.scenario_enchant_city(there, spell, caster);
+                } else {
+                    cast.scenario_add_global(caster, spell);
+                }
+                assert_eq!(
+                    preview,
+                    cast.economy().city_economy(there),
+                    "{name}: {} by {caster:?}",
+                    def.id
+                );
+                if preview != now {
+                    *(if on_city {
+                        &mut by_city
+                    } else {
+                        &mut by_global
+                    }) += 1;
+                }
+            }
+        }
+        // Not a test of nothing: spells of both sorts change what the city makes.
+        assert!(
+            by_city > 0 && by_global > 0,
+            "{name}: {by_city} {by_global}"
+        );
+    }
+}
+
+#[test]
+fn a_spell_already_on_the_city_changes_nothing_in_its_preview() {
+    use f4x_core::city::economy::Supposed;
+    for (name, mut w) in worlds() {
+        let owner = w.wizards()[0];
+        let city = w.economy().cities_of(owner)[0].0;
+        for (spell, _) in lasting_city_and_global_spells()
+            .into_iter()
+            .filter(|&(_, on_city)| on_city)
+        {
+            w.scenario_enchant_city(city, spell, owner);
+            let now = w.economy().city_economy(city);
+            let again = w.city_economy_supposing(city, Supposed::City(city, spell, owner));
+            assert_eq!(
+                again,
+                now,
+                "{name}: {}",
+                content().rules.spells.get(spell).id
+            );
+        }
+    }
+}
+
+#[test]
+fn a_wizard_previews_only_its_own_cities() {
+    use f4x_core::player::view::PlayerView;
+    for (name, w) in worlds() {
+        let wizards = w.wizards();
+        let (me, other) = (wizards[0], wizards[1]);
+        let mine = w.economy().cities_of(me)[0].0;
+        let theirs = w.economy().cities_of(other)[0].0;
+        let view = PlayerView::new(&w, me);
+        for (spell, _) in lasting_city_and_global_spells() {
+            assert!(
+                view.city_economy_with_spell(mine, spell).is_some(),
+                "{name}"
+            );
+            assert!(
+                view.city_economy_with_spell(theirs, spell).is_none(),
+                "{name}"
+            );
+        }
+    }
+}

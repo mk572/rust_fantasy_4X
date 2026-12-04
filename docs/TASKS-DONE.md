@@ -711,6 +711,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 871 | AI | The battle AI weighs units by their rating and the health they have left, not by `battle::strength` (done) |
 | 872 | AI | (done) Worth in spearmen everywhere: `power_scale` goes and every threshold compared with a worth is rewritten *Needs:* 868, 871 |
 | 874 | Rules / AI | (done) One upkeep horizon: core's `lifetime_cost` (100 turns, a code constant) and the AI's spell rating (`upkeep_turns`, 50) read one lever of f4x-def |
+| 875 | Core | (done) Preview of a city with one more lasting spell: its economy as it would be with a city or global enchantment, for the AI to weigh |
 
 ## Descriptions
 
@@ -776,3 +777,12 @@ a worth, and the forecast already used the ratings: neither changed. No AI compa
 constant in code; the AI's rating of spells counts 50 (`ai_strategy.ron` `magic.upkeep_turns`, 4 December 2026).
 Both answer one question, what a thing costs over the time it serves: make it one lever in f4x-def (the game rules
 memory: numbers that engine and AI both read live in content), read by both, and pick its value. Done on 4 December 2026: `RulesConfig::upkeep_turns` (`rules.ron`, 50), read by `lifetime_cost` (now with the rules), the AI's `lifetime_mana` and the efficiency writer of `duel ladder`; `unit_efficiency.ron` keeps the 100 it was made with until it is made again. The drift pins moved only in the content.
+
+**875. Preview of a city with one more lasting spell (done).** Step 1 of the plan of 4 December 2026 (the overland AI
+rates spells as the battle AI does: one value in spearmen, scored against the mana, `battle/cast.rs`). The battle
+AI judges a cast with the game's own previews (`preview_spell_damage`, the save odds) and the overland AI a unit
+buff with `unit_power_with_spell`; a city or global enchantment has none. Add to core the economy of a city as it
+would be with a given city enchantment on it, or with a given global enchantment kept by its owner
+(`Economy` reads its spells in one place that the preview adds the spell to), and expose it in `PlayerView`. Tests:
+a spell that adds a yield (Gaia's Blessing: food and production) shows it in the preview and not in the city; a
+curse (Famine) shows its loss; a spell already on the city changes nothing. Done on 4 December 2026: `economy::Supposed` (a city or a global enchantment counted as cast), read where the `Economy` reads the spells of a city (`city_spells`) and the globals of a wizard (`keeps_global`); `World::city_economy_supposing` and `PlayerView::city_economy_with_spell` (own cities only; the farmers stay). Tests (`c9_spell.rs`): for every lasting city and global spell, by the owner and by another wizard, the preview equals the city once the spell is cast; a spell already there changes nothing; another's city has no preview.

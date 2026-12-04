@@ -250,16 +250,12 @@ impl World {
 impl Economy<'_> {
     /// Whether the city carries the lasting spell, whoever cast it.
     pub fn city_has_enchantment(&self, city: hecs::Entity, spell: SpellId) -> bool {
-        crate::spell::instance::Spells::new(self.ecs)
-            .city_enchantments(city)
-            .iter()
-            .any(|&(s, _)| s == spell)
+        self.city_spells(city).iter().any(|&(s, _)| s == spell)
     }
 
     /// Whether the city carries an enchantment with this effect, whoever cast it.
     pub fn city_has_effect(&self, city: hecs::Entity, effect: CityEffect) -> bool {
-        crate::spell::instance::Spells::new(self.ecs)
-            .city_enchantments(city)
+        self.city_spells(city)
             .iter()
             .any(|&(s, _)| effect.is_in(self.content.rules.spells.get(s)))
     }
@@ -270,8 +266,7 @@ impl Economy<'_> {
         city: Option<hecs::Entity>,
         effect: CityEffect,
     ) -> Option<SpellId> {
-        crate::spell::instance::Spells::new(self.ecs)
-            .city_enchantments(city?)
+        self.city_spells(city?)
             .iter()
             .map(|&(s, _)| s)
             .find(|&s| effect.is_in(self.content.rules.spells.get(s)))
@@ -280,17 +275,14 @@ impl Economy<'_> {
     /// Whether the city carries a city wall spell (the `wall` hook) of this kind (`"fire"`,
     /// `"darkness"`), whoever cast it.
     pub fn city_has_wall(&self, city: hecs::Entity, kind: &str) -> bool {
-        crate::spell::instance::Spells::new(self.ecs)
-            .city_enchantments(city)
-            .iter()
-            .any(|&(s, _)| {
-                self.content
-                    .rules
-                    .spells
-                    .get(s)
-                    .hook_args(crate::hook::WALL)
-                    .is_some_and(|a| a.iter().any(|x| x == kind))
-            })
+        self.city_spells(city).iter().any(|&(s, _)| {
+            self.content
+                .rules
+                .spells
+                .get(s)
+                .hook_args(crate::hook::WALL)
+                .is_some_and(|a| a.iter().any(|x| x == kind))
+        })
     }
 
     /// Evil Presence does nothing to a city whose owner can use death magic.

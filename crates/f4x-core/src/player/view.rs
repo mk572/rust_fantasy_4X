@@ -660,6 +660,28 @@ impl<'a> PlayerView<'a> {
         self.world.economy().city_economy(city)
     }
 
+    /// The figures of one of the player's cities as they would be with `spell` cast by the player
+    /// and lasting: on the city for a spell on a city, kept by the wizard for any other (a global
+    /// enchantment). The same as [`PlayerView::city_economy`] for a spell that changes nothing
+    /// there, or is on the city already; `None` for another's city (task 875).
+    pub fn city_economy_with_spell(
+        &self,
+        city: hecs::Entity,
+        spell: SpellId,
+    ) -> Option<CityEconomy> {
+        if !self.is_my_city(city) {
+            return None;
+        }
+        use crate::city::economy::Supposed;
+        let supposed = match self.spell(spell).target {
+            f4x_def::rules::SpellTarget::OwnCity | f4x_def::rules::SpellTarget::EnemyCity => {
+                Supposed::City(city, spell, self.me)
+            }
+            _ => Supposed::Global(self.me, spell),
+        };
+        self.world.city_economy_supposing(city, supposed)
+    }
+
     /// The food the player's cities would add if half of their workers went to the fields: what
     /// an army that eats more can still be fed with, at the cost of production (the balance of
     /// farmers puts people there as the food is needed).
