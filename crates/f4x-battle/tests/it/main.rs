@@ -1,6 +1,7 @@
 //! The tests of the battle on its own (`docs/f4x-battle-test-design.md`): one module per failure
 //! class, and the matrix of battles they play in `support`.
 
+mod c10_magic;
 mod c1_refusal;
 mod c2_invariant;
 mod c3_event;
