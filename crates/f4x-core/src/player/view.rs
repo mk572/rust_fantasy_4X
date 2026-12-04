@@ -870,7 +870,7 @@ impl<'a> PlayerView<'a> {
         self.my_cities()
             .into_iter()
             .filter_map(|(city, _)| {
-                let now = economy.city_economy(city)?;
+                let now = self.world.kept_city_economy(city)?;
                 let more = economy.city_economy_with(city, now.farmers + now.workers / 2)?;
                 Some((more.food - now.food).max(f4x_def::half_int::HalfInt::ZERO))
             })
@@ -1089,7 +1089,7 @@ impl<'a> PlayerView<'a> {
         if owner == self.me || !self.explored(position) {
             return None;
         }
-        let figures = economy.city_economy(city).unwrap_or_default();
+        let figures = self.world.kept_city_economy(city).unwrap_or_default();
         let units = self.world.units();
         let mut garrison: Vec<hecs::Entity> = units
             .units_at(position)

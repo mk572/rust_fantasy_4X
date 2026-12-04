@@ -318,7 +318,7 @@ impl World {
 
     /// What one city adds to the treasury (none for a city that has no economy).
     fn city_yield_of(&self, city: hecs::Entity) -> Option<CityYield> {
-        let eco = self.economy().city_economy(city)?;
+        let eco = self.kept_city_economy(city)?;
         Some(CityYield {
             gold: eco.gold,
             gold_upkeep: eco.gold_upkeep,

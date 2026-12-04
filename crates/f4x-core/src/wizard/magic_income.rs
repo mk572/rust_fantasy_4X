@@ -186,7 +186,7 @@ impl IncomeView for WorldIncome<'_> {
             .cities()
             .into_iter()
             .filter(|(_, c, _)| c.owner == player)
-            .filter_map(|(e, ..)| self.0.economy().city_economy(e))
+            .filter_map(|(e, ..)| self.0.kept_city_economy(e))
             .fold((HalfInt::ZERO, 0), |(mana, research), eco| {
                 (mana + eco.mana, research + eco.research)
             });
