@@ -147,6 +147,12 @@ At `harm_weight`, on a rival at war only.
 - **Word of Recall, Plane Shift, Earth Gate, Astral Gate** join the logic that casts the crossing spells
   (Water Walking, Wind Walking, Floating Island, `cross_target`): one logic that helps units get where they
   are going, choosing among the spells that do it, and valuing them alike.
+  Done (task 894) as one value: `spellhelper::move_worth`, `move_share` (0.1, a placeholder, in place of the
+  old `cross_rate`) of the worth of the wizard's units the spell carries (the unit alone for Water Walking
+  and Flight, its stack for Wind Walking, Word of Recall and Plane Shift, the units waiting for a ship for
+  Floating Island, the fighters in the city for the gates), so the cheapest way for the same units ranks
+  first. Each spell still finds its own aim (`cross_target`, `stranded_unit`, `shift_target`,
+  `gate_target`, `earth_gate_target`).
 - **Move Fortress**: the change of output of all the wizard's cities with the fortress in the target city
   (its race is the capital race, which sets each city's racial unrest, `racial_unrest`), priced by the output
   measure; core previews the economy with the fortress moved.

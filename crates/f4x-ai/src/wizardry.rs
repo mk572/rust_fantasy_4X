@@ -170,7 +170,7 @@ pub(crate) fn lycanthropy_worth(
 const SEA_WALKS: [UnitFlag; 2] = [UnitFlag::WaterWalking, UnitFlag::WindWalking];
 
 /// Whether a spell grants an ability that sets one of the flags.
-fn grants_any(rules: &Rules, def: &SpellDef, flags: &[UnitFlag]) -> bool {
+pub(crate) fn grants_any(rules: &Rules, def: &SpellDef, flags: &[UnitFlag]) -> bool {
     def.effects.iter().any(|r| {
         matches!(&r.effect, Effect::GrantAbility(a)
             if rules.abilities.get(*a).flags.iter().any(|f| flags.contains(f)))

@@ -483,6 +483,59 @@ fn blast_worth(view: &PlayerView, rival: PlayerId) -> f32 {
         / levers.resources_per_rating.max(f32::MIN_POSITIVE)
 }
 
+// ---- moving by magic (task 894) -----------------------------------------------------------
+
+/// What a spell that moves units is worth at `target`, in spearmen (task 894,
+/// `docs/overland-spell-ai.md`, "Moving"): `move_share` of the worth of the wizard's units it
+/// carries. A unit's stack where the spell takes the stack (Wind Walking, Word of Recall, Plane
+/// Shift), the unit alone where it takes one (Water Walking, Flight), the units waiting for a
+/// ship where it raises an island, the fighters in the city where it raises a gate.
+fn move_worth(view: &PlayerView, spell: SpellId, kind: Kind, target: Option<Target>) -> f32 {
+    let stack = |at: Option<Position>| -> Vec<hecs::Entity> {
+        view.my_units()
+            .into_iter()
+            .filter(|&m| at.is_some() && view.unit_position(m) == at)
+            .collect()
+    };
+    let def = view.spell(spell);
+    let carried: Vec<hecs::Entity> = match target {
+        Some(Target::Unit(u) | Target::UnitAt(u, _)) => {
+            let alone = kind == Kind::Cross
+                && !crate::wizardry::grants_any(
+                    &view.content().rules,
+                    def,
+                    &[UnitFlag::WindWalking],
+                );
+            if alone {
+                vec![u]
+            } else {
+                stack(view.unit_position(u))
+            }
+        }
+        Some(Target::City(c)) => view
+            .my_cities()
+            .into_iter()
+            .find(|&(m, _)| m == c)
+            .map(|(_, at)| {
+                view.garrison(at)
+                    .into_iter()
+                    .filter(|&u| is_fighter(view, u))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        Some(Target::Tile(_)) => {
+            let waiting = view.tasks().roles.waiting_for_ship();
+            view.my_units()
+                .into_iter()
+                .filter(|&u| waiting.iter().any(|&(s, _)| s == view.serial_of(u)))
+                .collect()
+        }
+        _ => Vec::new(),
+    };
+    let worth: f32 = carried.iter().map(|&u| view.unit_power(u)).sum();
+    view.levers().spell_value.move_share * worth
+}
+
 // ---- the curses on a wizard, the unit spells, Resurrection (task 893) --------------------
 
 /// What a curse on a wizard at war is worth, in spearmen, at `harm_weight`: Drain Power the mana
@@ -961,9 +1014,11 @@ pub(crate) fn worth_at(
             }
             _ => 0.0,
         },
-        // The cheapest spell that takes a walker over the sea (its cost and the upkeep as for a
-        // summon): the one on the cheapest terms goes first.
-        Kind::Cross => view.levers().magic.cross_rate / lifetime_mana(view, spell, 0.0),
+        // The spells that move units where they are going, valued alike (task 894): the share of
+        // the worth of what they carry, so the cheapest way for the units goes first.
+        Kind::Cross | Kind::Recall | Kind::PlaneShift | Kind::Gate | Kind::EarthGate => {
+            move_worth(view, spell, kind, target) / lifetime_mana(view, spell, 0.0)
+        }
         // What the spell changes in a city, the army or the enemy's cities over its mana.
         Kind::CityBuff => match target {
             Some(Target::City(c)) => {
@@ -1080,14 +1135,8 @@ pub(crate) fn worth_at(
         {
             resurrection_worth(view, spell)
         }
-        // Valued by the cost until their task (`docs/overland-spell-ai.md`): moving by magic
-        // 894; the Spell of Mastery is a rule outside the score.
-        Kind::Mastery
-        | Kind::Recall
-        | Kind::PlaneShift
-        | Kind::Gate
-        | Kind::EarthGate
-        | Kind::Other => cost / (1.0 + upkeep),
+        // The Spell of Mastery is a rule outside the score, as is a spell the AI does not cast.
+        Kind::Mastery | Kind::Other => cost / (1.0 + upkeep),
     };
     let affinity = view.wizard().map_or(1.0, |w| {
         let total = w.total_books().max(1) as f32;
@@ -1868,6 +1917,46 @@ mod tests {
         assert_eq!(
             resurrection_worth(&view, SpellId::new(133 /* resurrection */)),
             0.0
+        );
+        Ok(())
+    }
+
+    /// The spells that move units are valued alike, by what they carry (task 894): Water Walking
+    /// the unit alone, Wind Walking, Word of Recall and Plane Shift its stack, Astral Gate the
+    /// fighters in the city.
+    #[test]
+    fn a_spell_that_moves_units_is_worth_what_it_carries() -> TestResult {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let field = at(INLAND_CITY.0 + 2, INLAND_CITY.1);
+        let stack = spawn(&mut w, P0, field, 104 /* high_men_spearmen */, 3);
+        let one = *stack.first().ok_or("a unit")?;
+        let view = PlayerView::new(&w, P0);
+        let worth = |num: u16, t| {
+            let s = SpellId::new(num);
+            let k = crate::wizardry::kind(&view.content().rules, view.spell(s));
+            move_worth(&view, s, k, Some(t))
+        };
+        let alone = worth(8 /* water_walking */, Target::Unit(one));
+        assert!(alone > 0.0);
+        for num in [
+            63,  /* wind_walking */
+            47,  /* word_of_recall */
+            132, /* plane_shift */
+        ] {
+            let carried = worth(num, Target::Unit(one));
+            assert!(
+                (carried - 3.0 * alone).abs() < 1e-3,
+                "{num}: {carried} {alone}"
+            );
+        }
+        let city = w
+            .economy()
+            .city_at(at(INLAND_CITY.0, INLAND_CITY.1))
+            .ok_or("a city")?;
+        assert_eq!(
+            worth(153 /* astral_gate */, Target::City(city)),
+            0.0,
+            "no fighters in it"
         );
         Ok(())
     }

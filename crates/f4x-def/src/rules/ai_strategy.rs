@@ -236,7 +236,6 @@ levers!(
         gold_kept: i32,
         race_lead: f32,
         usable_skill: f32,
-        cross_rate: f32,
         dispel_margin: u32,
         buff_army: usize,
         most_mana_share: u8,
@@ -574,6 +573,7 @@ levers!(
         counter_spell: f32,
         stasis_share: f32,
         spell_lock_share: f32,
+        move_share: f32,
     }
     lists {
         /// The global enchantments that strengthen units of the wizard in every fight.
@@ -834,6 +834,7 @@ pub struct StrategyAiRules {
 
 /// The levers that are a share, so at most 1.
 const AT_MOST_ONE: &[&str] = &[
+    "move_share",
     "stasis_share",
     "spell_lock_share",
     "output_time_value",

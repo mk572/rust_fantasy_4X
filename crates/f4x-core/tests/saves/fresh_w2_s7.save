@@ -1,4 +1,4 @@
-// f4x save, version 6, game 0.0.8, checksum d05f4765238e0378
+// f4x save, version 6, game 0.0.8, checksum caffa149f9a95142
 (
     version: 6,
     game_version: "0.0.8",
@@ -14,7 +14,7 @@
         starting_units: (settler: false, magic_spirit: false, trireme: false),
         console_cheats: true,
     ),
-    content: "e954162bddc3faeb234fa0033d340c616700532ef60b2869c97970e039d91a0e",
+    content: "d593867d31fede33f4a311c8298db29c92017349263061762ffd7967d3fcfeec",
     human: None,
     diplomacy: (
         pairs: [],

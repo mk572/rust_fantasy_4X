@@ -367,9 +367,6 @@
         race_lead: 1.25,
         // The mana a fight can use: the pool, up to this many times the casting skill.
         usable_skill: 3.0,
-        // The weight of a spell that takes walkers over the sea against a summon of the same step
-        // (a summon weighs the spearmen it brings for each point of mana).
-        cross_rate: 9.5,
         // A global enchantment is dispelled when its cost is at most this many times the strength of the dispel.
         dispel_margin: 4,
         // The fewest fighters before a spell on a unit is cast.
@@ -432,6 +429,10 @@
         stasis_share: 0.5,
         // Spell Lock: the share of the enchantments it guards on the unit, at war (a placeholder).
         spell_lock_share: 0.25,
+        // A spell that moves units where they are going (the crossings, Word of Recall, Plane
+        // Shift, the gates): this share of the worth of the units it carries (task 894, a
+        // placeholder), the same for every one of them.
+        move_share: 0.1,
         // A loss to an enemy at war counts this much of a gain of our own.
         harm_weight: 0.5,
         // A spell that defends a city in its battles is worth its share (defence_spells) of
