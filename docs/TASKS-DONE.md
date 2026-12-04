@@ -686,6 +686,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 810 | Magic | ~~Neutral cities: their own mana and spells~~ (skipped) |
 | 812 | AI | Record the battle AI's orders for replays (done) |
 | 816 | Map | ~~Mines, lumber camps and hunter's lodges on the map~~ (skipped) |
+| 818 | Client | (done) Start a game from a map seed chosen in the UI |
 | 822 | Architecture | (done) Split the game (time, turn order, players: `f4x-master`) from the world (map, units, items, cities: `f4x-core`) |
 | 824 | AI | (done) Decide whether to raze a captured city by whether the wizard wants to keep it, without a random roll |
 | 825 | Options | (done) Setting: console cheats off, so that a game started with it can never unlock them |
@@ -737,6 +738,21 @@ original task numbers. Newest work is merged in ascending order by number.
 | 898 | AI / Core | (done) Scouting never stops while ground is unexplored: no "frontier closed"; a scout with nothing in walking reach goes by ship or through a cleared tower, which every walk may use as a door |
 
 ## Descriptions
+
+**818. Start games from a seed in the UI (done).** The map seed is a command-line option today (`--seed N`); the Game settings
+screen only shows it (task 148). Let the player type or paste a seed on the new-game settings, so a map can be shared and
+replayed without the command line:
+- the Game settings screen (`options_screen.rs`, from the start menu) gets a number field for the seed, with a "random"
+  choice that draws a fresh one, and the field is part of the options that start the next game;
+- the same seed with the same settings must give the same map (check `GenParams` and the settings that feed the generator,
+  and say on the screen which settings the map depends on);
+- a running game keeps showing its seed read-only, and the hall of fame and the save slots may list it;
+- the console's `new` command takes `seed=N` as well, if it does not yet.
+Related: task 148 (the seed display), the new-game flow (`newgame_flow.rs`), `docs/game-settings.md`.
+Done on 4 December 2026, on the Version tab of the Custom screen (beside the setting sets), not the
+start menu's settings screen: a field to type or paste the seed and a Random Seed button
+(`docs/game-settings.md` 5.2). The console's `new` already took a seed. The hall of fame and the
+save slots do not list it.
 
 **834. The old content-packs branch (done).** Asked for by the user, 27 November 2026, who did not remember what the branch `claude/content-packs-units-buildings` on GitHub was for or where it came from.
 - **Origin:** three commits by Claude in a cloud session on 10 October 2026 (https://claude.ai/code/session_01WpyE9qiej5kV5RvKuAHhvX).

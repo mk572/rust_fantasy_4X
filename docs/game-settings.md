@@ -599,7 +599,7 @@ record has no row, and another when a tab no longer fits.
 
 | Tab | Settings |
 |---|---|
-| Version | the setting sets (5.3) and console cheats |
+| Version | the setting sets (5.3), the map seed and console cheats |
 | Difficulty | the level, starting gold, mana and picks, the computer wizards' cities' bonuses, neutral city size, raider size, score |
 | Wizards | book limits, Life with Death, Myrran and Alchemy variants, starting units, how the computer wizards are made |
 | Races | which races the computer wizards and the neutral cities get, food of a farmer, production of a worker |
@@ -612,6 +612,15 @@ record has no row, and another when a tab no longer fits.
 
 The same screen serves three uses (`custom_screen::Mode`): the settings of the next game, the
 default game settings (below), and a running game's, which is read-only and has no sets.
+
+**The map seed** (task 818). On the Version tab of the next game's settings a field takes the
+seed: a click opens it, digits typed or pasted (Ctrl+V or Cmd+V; anything but digits is dropped,
+at most 18 digits) go on it, Backspace takes one off, Escape or a click elsewhere closes it, and
+**Random Seed** empties it. Empty means a fresh seed. OK keeps it (`App::choose_seed`): the next new
+game starts from it, the game after gets a fresh one again; `--seed` fixes the seed of every game
+until Random Seed is pressed. The same seed, settings and human wizard give the same game (a test
+starts two). A running game shows its seed read-only on the same tab; the console's `new` takes
+the seed as its first word.
 
 ### 5.3 Setting sets
 

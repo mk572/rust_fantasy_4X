@@ -130,7 +130,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 814 | Low | Rules | Life and death nodes |
 | 815 | Low | Content | Free sounds: effects for events that have none, and replacements for the original's sound and music |
 | 817 | Low | Client | Proper windowing support: boxes and screens as windowed layers instead of one shared pane |
-| 818 | Low | Client | Start a game from a map seed chosen in the UI |
 | 819 | Low | Tools | Find the use of the unused art files `combat`, `desert`, `tundra`, `cmbtwall` |
 | 820 | Medium | AI | Review the overnight spell table and analyze spells with few or no casts |
 | 821 | Medium | Battle | Review ship combat (sea battles): decks, land units aboard, Wind Walking, the Floating Island, ships against fliers and swimmers, the AI's play at sea |
@@ -777,17 +776,6 @@ Related: items 789, 792, 793 and 39 (graphics, fonts and resolution), task 289 (
 of `end_scene.rs`. The request that opened this item had more detail after "windowed layers"; add it here.
 
 Note: use macroquad window <https://docs.rs/macroquad/latest/macroquad/window/index.html>
-
-**818. Start games from a seed in the UI.** The map seed is a command-line option today (`--seed N`); the Game settings
-screen only shows it (task 148). Let the player type or paste a seed on the new-game settings, so a map can be shared and
-replayed without the command line:
-- the Game settings screen (`options_screen.rs`, from the start menu) gets a number field for the seed, with a "random"
-  choice that draws a fresh one, and the field is part of the options that start the next game;
-- the same seed with the same settings must give the same map (check `GenParams` and the settings that feed the generator,
-  and say on the screen which settings the map depends on);
-- a running game keeps showing its seed read-only, and the hall of fame and the save slots may list it;
-- the console's `new` command takes `seed=N` as well, if it does not yet.
-Related: task 148 (the seed display), the new-game flow (`newgame_flow.rs`), `docs/game-settings.md`.
 
 **819. Find the use of the unused art files.** (Moved here from the task list, formerly task 147: not needed for functional parity.) ReMoM's loader has no reference to four LBX files that `f4x-extract art` extracts fine: `combat`, `desert`, `tundra` and `cmbtwall`. All four are listed in `crates/f4x-client/extract/unused.tsv` and extracted to `assets-unused/` (`art/combat/`, `art/battle/tiles/desert/` and `tundra/`, `screens/combat/cmbtwall_unknown/`), so the game draws none of them. Known so far (29 November 2026): the battlefields of desert and tundra come from `cmbdesrt`/`cmbdesrc` and `cmbtundr`/`cmbtundc`; `desert` holds 48 `DESTGRID` and 48 `MONTGRID` diamonds and 10 small pictures, `tundra` 48 diamonds and 5 small pictures, and neither shares a byte-identical entry with those files or the grass and mountain ones. Left: find out what the four are for: compare the pictures (frame counts, sizes, pixels, which terrain or battle element they resemble), search the original's disassembly and the other reverse-engineering sources in `reference/` for their names or for the loader slots they would occupy, and compare with the battlefield terrain and wall code (`cmbtwall` may be wall pieces beside `citywall`; `desert` and `tundra` may be earlier versions of the ground sets). Record the result in section 9 of `docs/extract-art.md` and, if one is a real gap in the client, add a task for it. If nothing can be found, say so in the doc and leave the files unused.
 

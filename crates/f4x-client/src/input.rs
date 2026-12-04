@@ -17,6 +17,8 @@ pub(crate) struct Input {
     pub(crate) keys_pressed: HashSet<KeyCode>,
     pub(crate) keys_down: HashSet<KeyCode>,
     pub(crate) chars: Vec<char>,
+    /// The clipboard's text, read only in the frame Ctrl+V or Cmd+V goes down.
+    pub(crate) pasted: Option<String>,
 }
 
 const BUTTONS: &[MouseButton] = &[MouseButton::Left, MouseButton::Right, MouseButton::Middle];
@@ -29,6 +31,19 @@ impl Input {
         while let Some(c) = mq::get_char_pressed() {
             chars.push(c);
         }
+        let keys_pressed = mq::get_keys_pressed();
+        let keys_down = mq::get_keys_down();
+        let command = [
+            mq::KeyCode::LeftControl,
+            mq::KeyCode::RightControl,
+            mq::KeyCode::LeftSuper,
+            mq::KeyCode::RightSuper,
+        ]
+        .iter()
+        .any(|k| keys_down.contains(k));
+        let pasted = (command && keys_pressed.contains(&mq::KeyCode::V))
+            .then(macroquad::miniquad::window::clipboard_get)
+            .flatten();
         Input {
             mouse: mq::mouse_position(),
             wheel: mq::mouse_wheel(),
@@ -42,9 +57,10 @@ impl Input {
                 .copied()
                 .filter(|&b| mq::is_mouse_button_down(b))
                 .collect(),
-            keys_pressed: mq::get_keys_pressed(),
-            keys_down: mq::get_keys_down(),
+            keys_pressed,
+            keys_down,
             chars,
+            pasted,
         }
     }
 
@@ -89,6 +105,11 @@ impl Input {
     /// The characters typed this frame, in order.
     pub(crate) fn typed(&self) -> impl Iterator<Item = char> + '_ {
         self.chars.iter().copied()
+    }
+
+    /// The text pasted this frame, if any.
+    pub(crate) fn pasted(&self) -> Option<&str> {
+        self.pasted.as_deref()
     }
 }
 

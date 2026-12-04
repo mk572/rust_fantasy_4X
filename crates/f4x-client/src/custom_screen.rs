@@ -191,7 +191,14 @@ pub(crate) struct CustomPage {
     mode: Mode,
     /// Where the player's own sets are.
     pub(crate) dir: PathBuf,
+    /// The digits of the next game's map seed (task 818); empty: a fresh seed.
+    pub(crate) seed: String,
+    /// Whether typing goes into the seed field.
+    seed_focus: bool,
 }
+
+/// The most digits a seed takes: every number this long fits a `u64`.
+const SEED_DIGITS: usize = 18;
 
 /// The rows whose values differ between two records.
 fn differing(a: &GameSettings, b: &GameSettings) -> Vec<&'static str> {
@@ -220,6 +227,8 @@ impl CustomPage {
             boxed: None,
             mode,
             dir: PathBuf::from(SETS_DIR),
+            seed: String::new(),
+            seed_focus: false,
         };
         page.select(def, &page.active.clone());
         page
@@ -307,6 +316,30 @@ impl CustomPage {
         Ok(())
     }
 
+    /// The seed asked for, or `None` for a fresh one.
+    pub(crate) fn chosen_seed(&self) -> Option<u64> {
+        self.seed.parse().ok()
+    }
+
+    /// Ask for a seed, or (`None`) for a fresh one.
+    pub(crate) fn show_seed(&mut self, seed: Option<u64>) {
+        self.seed = seed.map(|s| s.to_string()).unwrap_or_default();
+    }
+
+    /// The digits typed or pasted go on the seed, Backspace takes one off; anything else is
+    /// dropped, so a pasted "seed 1234" gives 1234.
+    pub(crate) fn type_seed(&mut self, input: &Input) {
+        let pasted = input.pasted().unwrap_or_default().chars();
+        for c in input.typed().chain(pasted) {
+            if c.is_ascii_digit() && self.seed.len() < SEED_DIGITS {
+                self.seed.push(c);
+            }
+        }
+        if input.key_pressed(KeyCode::Backspace) {
+            self.seed.pop();
+        }
+    }
+
     fn mark(&self, id: &str, own: &[&'static str]) -> Mark {
         if self.green.contains(&id) {
             Mark::Green
@@ -326,7 +359,8 @@ impl App {
             .options
             .custom
             .unwrap_or_else(|| self.options.settings(def));
-        let page = CustomPage::new(Mode::NewGame, work, self.options.set.clone(), def);
+        let mut page = CustomPage::new(Mode::NewGame, work, self.options.set.clone(), def);
+        page.show_seed(self.chosen_seed());
         self.open_page(Screen::Options, page);
     }
 
@@ -360,7 +394,9 @@ impl App {
             )
         } else {
             let work = self.options.settings(&def);
-            CustomPage::new(Mode::NewGame, work, self.options.set.clone(), &def)
+            let mut page = CustomPage::new(Mode::NewGame, work, self.options.set.clone(), &def);
+            page.show_seed(self.chosen_seed());
+            page
         };
         match what {
             "load" => page.boxed = Some(SetBox::load(&page.dir)),
@@ -694,6 +730,7 @@ impl CustomPage {
             };
             let y = at.y + TOP + 9.0 * ROW;
             app.stone_text(view, 1, ink, &count, at.x + 9.0, y, Align::Left);
+            self.draw_seed(app, at, input);
         }
         let live = self.mode != Mode::Running;
         let mut clicked = None;
@@ -708,6 +745,41 @@ impl CustomPage {
         if let Some((row, back)) = clicked {
             self.change(&row, back);
         }
+    }
+
+    /// The next game's map seed: a field to type or paste it in, and a button for a fresh one.
+    fn draw_seed(&mut self, app: &mut App, at: &Place, input: &Input) {
+        let gold = Ink::Set(font_ramp::NOTIFY_TEXT);
+        let light = Ink::Set(font_ramp::DIALOG_TEXT);
+        let view = at.view();
+        let half = at.width / 2.0;
+        let y = at.y + TOP + 10.5 * ROW;
+        let label = app.text("custom.seed");
+        app.stone_text(view, 1, gold, &label, at.x + 9.0, y, Align::Left);
+        let (fx, fw) = (at.x + 70.0, half - 73.0);
+        let shown = match (self.seed.is_empty(), self.seed_focus) {
+            (_, true) => format!("{}_", self.seed),
+            (true, false) => app.text("custom.seed_random"),
+            (false, false) => self.seed.clone(),
+        };
+        let clicked = app.list_entry(at, (fx, y - 2.0, fw), &shown, self.seed_focus, input);
+        if clicked {
+            self.seed_focus = true;
+        } else if input.mouse_pressed(MouseButton::Left) {
+            self.seed_focus = false;
+        }
+        let fresh = app.text("custom.seed_fresh");
+        let (bx, bw) = (at.x + half + 18.0, half - 36.0);
+        if app.red_button_sized(&at.lay, &fresh, bx, y - 3.0, bw, input) {
+            self.seed.clear();
+            self.seed_focus = false;
+        }
+        if self.seed_focus {
+            self.type_seed(input);
+        }
+        let hint = app.text("custom.seed_hint");
+        let y = at.y + TOP + 12.0 * ROW;
+        app.stone_text(view, 1, light, &hint, at.x + 9.0, y, Align::Left);
     }
 
     /// Up or Left to the tab before, Down or Right to the one after.
@@ -743,6 +815,7 @@ impl CustomPage {
             let def = app.game.content().as_loaded().settings.clone();
             app.options
                 .keep_custom(self.work, self.active.clone(), &def);
+            app.choose_seed(self.chosen_seed());
         }
     }
 
@@ -884,6 +957,8 @@ impl Page for CustomPage {
         let escape = input.key_pressed(KeyCode::Escape);
         if escape && was_open {
             self.open = false;
+        } else if escape && self.seed_focus {
+            self.seed_focus = false;
         } else if ok || (self.mode != Mode::Running && input.key_pressed(KeyCode::Enter)) {
             self.keep(app);
             self.leave(app);
@@ -920,6 +995,52 @@ mod tests {
 
     fn mark_of(page: &CustomPage, id: &str) -> Mark {
         page.mark(id, &page.own_changes(def()))
+    }
+
+    #[test]
+    fn the_seed_field_takes_digits_only_and_no_more_than_fit() {
+        let frame = |chars: &str, pasted: Option<&str>| Input {
+            chars: chars.chars().collect(),
+            pasted: pasted.map(str::to_string),
+            ..Input::default()
+        };
+        let mut p = page();
+        assert_eq!(p.chosen_seed(), None, "empty: a fresh seed");
+        p.type_seed(&frame("1a2", Some("seed 34\n")));
+        assert_eq!(p.chosen_seed(), Some(1234));
+        p.type_seed(&Input::key(KeyCode::Backspace));
+        assert_eq!(p.chosen_seed(), Some(123));
+        p.type_seed(&frame(&"9".repeat(40), None));
+        assert_eq!(p.seed.len(), SEED_DIGITS);
+        assert!(
+            p.chosen_seed().is_some(),
+            "every number the field takes is a seed"
+        );
+        p.show_seed(None);
+        assert_eq!(p.chosen_seed(), None);
+    }
+
+    #[test]
+    fn a_chosen_seed_starts_the_next_game_once_and_gives_the_same_map() -> Result<(), String> {
+        let mut app = App::for_test();
+        let mut maps = Vec::new();
+        for _ in 0..2 {
+            app.choose_seed(Some(4242));
+            assert_eq!(app.chosen_seed(), Some(4242));
+            app.new_map(app.seed)?;
+            assert_eq!(app.game.seed(), 4242);
+            maps.push(f4x_core::check::digest(app.game.world()));
+            assert_eq!(app.chosen_seed(), None, "the game after gets a fresh seed");
+        }
+        assert_eq!(
+            maps[0], maps[1],
+            "the same seed and settings make the same game"
+        );
+        // A fresh seed asked for on the screen also ends one fixed by `--seed`.
+        app.seed_fixed = true;
+        app.choose_seed(None);
+        assert_eq!(app.chosen_seed(), None);
+        Ok(())
     }
 
     #[test]

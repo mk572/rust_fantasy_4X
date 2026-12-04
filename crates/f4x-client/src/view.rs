@@ -117,6 +117,8 @@ pub struct App {
     pub(crate) seed: u64,
     /// The seed was chosen with `--seed`: every new game starts from it.
     pub(crate) seed_fixed: bool,
+    /// The seed was typed on the Custom screen: the next new game starts from it (task 818).
+    pub(crate) seed_chosen: bool,
     /// The list of problems or notes about a load that waits for the player's answer
     /// (`issue_screen`); while it is there it is all the player sees.
     pub(crate) issue_dialog: Option<crate::issue_screen::Dialog>,
@@ -379,6 +381,7 @@ impl App {
             last_news: Vec::new(),
             seed,
             seed_fixed: false,
+            seed_chosen: false,
             issue_dialog: None,
             plane: Plane::Arcanus,
             cam: Vec2::ZERO,
@@ -1679,6 +1682,29 @@ impl App {
         self.cam.x = self.cam.x.rem_euclid(self.params.width as f32);
     }
 
+    /// The seed the next new game starts from, when one was asked for (`--seed` or the Custom
+    /// screen); `None`: a fresh one.
+    pub(crate) fn chosen_seed(&self) -> Option<u64> {
+        (self.seed_fixed || self.seed_chosen).then_some(self.seed)
+    }
+
+    /// Ask for the next new game's seed, or (`None`) for a fresh one; a fresh one also ends
+    /// `--seed`.
+    pub(crate) fn choose_seed(&mut self, seed: Option<u64>) {
+        match seed {
+            Some(seed) => {
+                self.seed = seed;
+                self.seed_chosen = true;
+            }
+            None if self.chosen_seed().is_some() => {
+                self.seed = fresh_seed();
+                self.seed_fixed = false;
+                self.seed_chosen = false;
+            }
+            None => {}
+        }
+    }
+
     /// Start a new game on `seed`. A refused one leaves the game as it was and answers with the
     /// reason in the player's language.
     pub(crate) fn new_map(&mut self, seed: u64) -> Result<(), String> {
@@ -1694,8 +1720,10 @@ impl App {
         ) {
             Ok(world) => {
                 self.game = crate::revised::Revised::new(Self::played(world));
-                // The next game gets another seed, unless `--seed` fixed it.
+                // The next game gets another seed, unless `--seed` fixed it; a seed typed on the
+                // Custom screen is for one game.
                 self.seed = if self.seed_fixed { seed } else { fresh_seed() };
+                self.seed_chosen = false;
                 self.game_over_seen = false;
                 self.end_scenes.clear();
                 self.end_scene_queued = false;
