@@ -47,11 +47,17 @@ const MONTHS: &[&str] = &[
 impl App {
     /// The wizards the player knows of, and the player: the ones the two screens list.
     pub(crate) fn known_wizards(&self) -> Vec<f4x_core::player::PlayerId> {
+        let view = self.human_view();
         self.game
             .player_ids()
             .into_iter()
-            .filter(|&id| self.game.is_wizard(id) && (id == HUMAN || self.game.have_met(HUMAN, id)))
+            .filter(|&id| self.game.is_wizard(id) && view.knows(id))
             .collect()
+    }
+
+    /// What the human knows (`docs/player-knowledge.md`): the screens of the others draw from it.
+    pub(crate) fn human_view(&self) -> f4x_core::player::view::PlayerView<'_> {
+        f4x_core::player::view::PlayerView::new(&self.game, HUMAN)
     }
 
     fn leave_on_click_or_escape(&mut self, input: &Input) {
@@ -138,12 +144,7 @@ impl Page for HistoryPage {
         let kept = app
             .known_wizards()
             .iter()
-            .map(|&id| {
-                app.game
-                    .player(id)
-                    .map_or_else(Vec::new, |p| p.history())
-                    .len()
-            })
+            .map(|&id| app.human_view().power_history(id).unwrap_or_default().len())
             .max()
             .unwrap_or(0)
             .min(HISTORY_TURNS);
@@ -169,15 +170,11 @@ impl Page for HistoryPage {
         // Each wizard's power, a point a turn, from the left edge.
         let wizards = app.known_wizards();
         for (row, &id) in wizards.iter().enumerate() {
-            let Some((banner, history, name)) = app.game.wizard(id).map(|w| {
-                (
-                    w.banner(),
-                    app.game.player(id).map_or_else(Vec::new, |p| p.history()),
-                    w.name(),
-                )
-            }) else {
+            let known = app.human_view();
+            let (Some(sheet), Some(history)) = (known.mirror(id), known.power_history(id)) else {
                 continue;
             };
+            let (banner, name) = (sheet.banner, sheet.name);
             let colour = app.art.banner_color(banner);
             let height = |v: u8| (181.0 - f32::from(v)).max(22.0);
             let mut last: Option<(f32, f32)> = None;
@@ -277,8 +274,9 @@ impl Page for AstrologerPage {
         let rows: Vec<_> = wizards
             .iter()
             .filter_map(|&id| {
-                let w = app.game.wizard(id)?;
-                Some((w.name(), w.banner(), app.game.tally().strength(id)))
+                let view = app.human_view();
+                let sheet = view.mirror(id)?;
+                Some((sheet.name, sheet.banner, view.strength_of(id)?))
             })
             .collect();
         let most = |f: &dyn Fn(&f4x_core::world::tally::Strength) -> f32| {

@@ -9,7 +9,7 @@ use f4x_core::diplomacy::trade::{self, Goods};
 use f4x_core::diplomacy::{Deal, Proposal, ProposalKind};
 use f4x_core::player::PlayerId;
 
-use crate::view::App;
+use crate::view::{App, HUMAN};
 
 /// A side of the draft: what the human gives or what it asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,64 +181,56 @@ impl App {
         to: PlayerId,
         cat: Cat,
     ) -> Vec<(String, Goods)> {
+        use f4x_core::player::view::GoodsKind;
+        let kind = match cat {
+            Cat::Gold => return Vec::new(),
+            Cat::Spell => GoodsKind::Spell,
+            Cat::Item => GoodsKind::Item,
+            Cat::Unit => GoodsKind::Unit,
+            Cat::Hero => GoodsKind::Hero,
+        };
+        // What the human knows it could trade (`docs/player-knowledge.md`).
+        let listed =
+            f4x_core::player::view::PlayerView::new(&self.game, HUMAN).trade_goods(owner, to, kind);
         let rules = &self.game.content().rules;
+        let units = self.game.units();
         let mut out: Vec<(i32, String, Goods)> = Vec::new();
-        let mut put = |goods: Goods, label: String| {
-            let worth = trade::worth(&self.game, to, goods);
+        let mut put = |goods: Goods, worth: i32, label: String| {
             let label = self.text_with(
                 "diplomacy.pick_label",
                 &Args::new().text("name", &label).count("worth", worth),
             );
             out.push((worth, label, goods));
         };
-        match cat {
-            Cat::Gold => {}
-            Cat::Spell => {
-                if let (Some(mine), Some(theirs)) = (self.game.wizard(owner), self.game.wizard(to))
-                {
-                    for (id, def) in rules.spells.iter() {
-                        if mine.knows(id) && !theirs.knows(id) && theirs.books_allow(def) {
-                            put(Goods::spell(id), self.names.spell(def.num).to_string());
-                        }
-                    }
+        for (goods, worth) in listed {
+            if let Some(id) = goods.spell {
+                put(
+                    goods,
+                    worth,
+                    self.names.spell(rules.spells.get(id).num).to_string(),
+                );
+            } else if let Some(serial) = goods.item {
+                if let Some((_, item)) = trade::armory_item(&self.game, owner, serial) {
+                    put(goods, worth, self.names.item_name(&item, &self.texts));
                 }
-            }
-            Cat::Item => {
-                for (entity, item) in self.game.items().armory_items(owner) {
+            } else if let Some(serial) = goods.unit {
+                let unit = trade::giveable_unit(&self.game, owner, serial);
+                if let Some((unit, def)) = unit.and_then(|u| Some((u, units.unit_def(u)?))) {
+                    let level = units.unit_level(unit) + 1;
                     put(
-                        Goods::item(self.game.units().serial_of(entity)),
-                        self.names.item_name(&item, &self.texts),
+                        goods,
+                        worth,
+                        format!("{} {level}", self.names.unit(def.num)),
                     );
                 }
-            }
-            Cat::Unit => {
-                for unit in self.game.units().player_units(owner) {
-                    let serial = self.game.units().serial_of(unit);
-                    if trade::giveable_unit(&self.game, owner, serial).is_none() {
-                        continue;
-                    }
-                    if let Some(def) = self.game.units().unit_def(unit) {
-                        let level = self.game.units().unit_level(unit) + 1;
-                        put(
-                            Goods::unit(serial),
-                            format!("{} {level}", self.names.unit(def.num)),
-                        );
-                    }
-                }
-            }
-            Cat::Hero => {
-                for hero in self.game.units().hero_units(owner) {
-                    let serial = self.game.units().serial_of(hero);
-                    if trade::giveable_hero(&self.game, owner, serial).is_none() {
-                        continue;
-                    }
-                    let name = self.game.units().hero_name(hero).unwrap_or_default();
-                    let level = self.game.units().unit_level(hero) + 1;
-                    put(Goods::hero(serial), format!("{name} {level}"));
+            } else if let Some(serial) = goods.hero {
+                if let Some(hero) = trade::giveable_hero(&self.game, owner, serial) {
+                    let name = units.hero_name(hero).unwrap_or_default();
+                    let level = units.unit_level(hero) + 1;
+                    put(goods, worth, format!("{name} {level}"));
                 }
             }
         }
-        out.retain(|(_, _, g)| trade::can_hand_over(&self.game, owner, to, *g));
         out.sort_by_key(|(worth, label, _)| (std::cmp::Reverse(*worth), label.clone()));
         out.into_iter()
             .take(SHOWN)

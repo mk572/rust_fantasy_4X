@@ -149,11 +149,9 @@ impl App {
     pub(crate) fn contacts(&self) -> Vec<Contact> {
         let ranks = self.wizard_ranks();
         let mut found: Vec<Contact> = self
-            .game
-            .player_ids()
+            .human_view()
+            .contacts()
             .into_iter()
-            .filter(|&id| id != HUMAN && self.game.takes_part_in_diplomacy(id))
-            .filter(|&id| self.game.have_met(HUMAN, id) && !self.game.is_dormant(id))
             .map(|id| {
                 let relation = self.feeling(id);
                 let treaty = self.game.treaty(HUMAN, id);
@@ -200,7 +198,7 @@ impl App {
     /// Where each wizard known stands by army strength, magic power and spell research, the
     /// scores of the Astrologer screen: 1 for the highest, a tie shares the better place.
     pub(crate) fn wizard_ranks(&self) -> std::collections::HashMap<PlayerId, [usize; 3]> {
-        let table = self.game.astrology_table();
+        let table = self.human_view().astrology();
         let known = self.known_wizards();
         let scores: Vec<(PlayerId, [i32; 3])> = known
             .iter()
@@ -270,7 +268,7 @@ impl App {
         let held: Vec<(Treaty, &Contact)> = others
             .iter()
             .filter(|o| o.id != c.id)
-            .map(|o| (self.game.treaty(c.id, o.id), o))
+            .filter_map(|o| Some((self.human_view().treaty_between(c.id, o.id)?, o)))
             .filter(|(t, _)| *t != Treaty::None)
             .collect();
         let room = TREATIES_PER_COLUMN * 2;

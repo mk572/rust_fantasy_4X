@@ -121,7 +121,9 @@ caches (`kept_turn`, `kept_budget`), and the lint refuses `Seat::game_mut` too, 
 `gateway.rs` (the pins did not move). Done: the tax and power-split probes are questions of the view
 (`PlayerView::budget_at_tax`, `income_at_split`; the pins did not move). Done: one AI, one player: each AI keeps
 its own memory and answers only for its own player, when the master asks it (`answer_proposals`, `settle` and
-the shared `Diplomats` table are gone). At the end the same file disallows `World` and `Game` too. The battle AI is task 907; until then
+the shared `Diplomats` table are gone). Done: what a player knows of the others is defined, with the user
+(`docs/player-knowledge.md`): the methods of `PlayerView` the Astrologer, History, Mirror, Diplomat list and Trade
+lists of the client draw from; the AI moves onto them next. At the end the same file disallows `World` and `Game` too. The battle AI is task 907; until then
 its module (`src/battle/`) and `assault.rs`'s battle loop are left out of the lint.
 
 **907. The battle AI behind a side.** Asked for by the user, 5 December 2026, split out of task 906. Today

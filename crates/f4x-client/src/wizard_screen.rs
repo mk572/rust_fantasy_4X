@@ -9,7 +9,8 @@ use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
 use f4x_ai::relation_key;
-use f4x_core::player::{PlayerId, NEUTRAL_BANNER};
+use f4x_core::player::view::PlayerView;
+use f4x_core::player::PlayerId;
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -124,21 +125,13 @@ impl Page for WizardUi {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.18, 0.2, 0.3, 1.0));
             let _ = (pw, ph);
         }
-        let Some(wallet) = app.game.player(ui.who).map(|p| p.treasury()) else {
+        // What the human knows of the wizard (`docs/player-knowledge.md`).
+        let Some(sheet) = PlayerView::new(&app.game, HUMAN).mirror(ui.who) else {
             return;
         };
-        let Some((owned_books, owned_retorts)) =
-            app.game.wizard(ui.who).map(|w| (w.books(), w.retorts()))
-        else {
-            return;
-        };
-        let me = app.game.player(ui.who);
-        let (portrait, banner) = (
-            me.map_or(0, |p| p.portrait()),
-            me.map_or(NEUTRAL_BANNER, |p| p.banner()),
-        );
-        let name = me.map_or_else(String::new, |p| p.name());
-        app.draw_gem(&lay, portrait, banner, px + 11.0, py + 11.0);
+        let (wallet, owned_books, owned_retorts) = (sheet.treasury, &sheet.books, &sheet.retorts);
+        let name = sheet.name.clone();
+        app.draw_gem(&lay, sheet.portrait, sheet.banner, px + 11.0, py + 11.0);
         app.draw_styled(
             view,
             &Style::gold_shadowed(4).center(),
@@ -149,17 +142,10 @@ impl Page for WizardUi {
 
         if ui.who != HUMAN {
             let relation = app.text(relation_key(app.feeling(ui.who)));
-            let treaty = app.text(app.game.treaty(HUMAN, ui.who).key());
-            let personality = app.text(
-                app.game
-                    .wizard(ui.who)
-                    .map_or_else(Default::default, |w| w.personality())
-                    .key(),
-            );
-            let objective = app
-                .game
-                .wizard(ui.who)
-                .and_then(|w| w.objective())
+            let treaty = app.text(sheet.treaty.key());
+            let personality = app.text(sheet.personality.key());
+            let objective = sheet
+                .objective
                 .map_or_else(String::new, |o| app.text(o.key()));
             for (i, (label, value)) in [
                 (app.text("wizard.relations"), relation),
@@ -227,7 +213,7 @@ impl Page for WizardUi {
                 py + 66.0,
             );
         }
-        let fame = app.game.fame(ui.who);
+        let fame = sheet.fame;
         if fame > 0 {
             app.draw_styled(
                 view,
@@ -271,7 +257,7 @@ impl Page for WizardUi {
             px + 74.0,
             py + 131.0,
         );
-        for (i, hero) in app.game.wizard_heroes(ui.who).iter().enumerate() {
+        for (i, hero) in sheet.heroes.iter().enumerate() {
             let hero = app.names.unit(hero.num()).to_string();
             app.draw_styled(
                 view,

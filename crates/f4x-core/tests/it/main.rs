@@ -16,6 +16,7 @@ mod c9_feature;
 mod c9_hero;
 mod c9_hook;
 mod c9_item;
+mod c9_knowledge;
 mod c9_ledger;
 mod c9_magic;
 mod c9_map;

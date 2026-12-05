@@ -12,7 +12,10 @@
 //! or a city) may then be asked about freely, as a player may look at a unit it sees.
 
 use crate::rules::Ability;
+
+mod knowledge;
 use f4x_def::half_int::HalfInt;
+pub use knowledge::{GoodsKind, Mirror};
 use std::cell::OnceCell;
 
 use crate::city::economy::CityEconomy;
