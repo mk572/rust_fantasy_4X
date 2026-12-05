@@ -545,8 +545,9 @@ To measure a change to the scripted strategic AI: freeze the AI before editing i
 `python3 scripts/ai_battle.py soak-versus --seeds 1..8 --turns 400`. The reference is a local copy, ignored
 by git and outside the workspace (`ai_battle.py` builds it with `f4x-tools --features reference`;
 `scripts/ai_snapshot.py begin` / `end` make and drop one around an experiment), so a change to the core never
-breaks the workspace's build or tests through it. When a change breaks it, do not repair it: mark
-it with `python3 scripts/fork_ai.py --mark-stale`. `ai_battle.py` never forks it: when the reference is
+breaks the workspace's build or tests through it. When a change breaks it, mark it stale
+(`python3 scripts/fork_ai.py --mark-stale`) and go on; when a measurement needs it, repair it (as below) and
+delete `crates/f4x-ai-ref/STALE`, or fork a new one. `ai_battle.py` never forks it: when the reference is
 missing, stale or no longer builds it stops and says so, and the reference is forked by hand
 (`python3 scripts/fork_ai.py --from REF`, with `--replace` over an existing one, which `fork_ai.py` refuses
 otherwise: the reference is the baseline of the measurement, and a fork from the working tree is the live
@@ -567,8 +568,8 @@ one reference at a time; fork again to replace it.
 second), for a long run of many seeds (`soak-versus --seeds 1001..1004 --turns 1200 --players 4 --rules 1.31
 --mixed-only`; the reference-only and new-only games are left out). `ai_battle.py` passes it on.
 
-*One exception to "do not repair" (19 November 2026, by the project owner's order).* The reference of the
-14 November AI (tag `ai-2026-11-14`) no longer built against the core, so it was repaired once by hand: the
+*A repair (19 November 2026).* The reference of the
+14 November AI (tag `ai-2026-11-14`) no longer built against the core, so it was repaired by hand: the
 constants it took from the core are frozen in a `frozen` module of the copy, the renamed calls follow the
 new names, and its `military.rs` `march` sends the `MarchLaunched` event the soak counts (a stack sent at a
 city, no effect on play). The 14 November AI has no unit roles, no war plan and no marches called off (all
@@ -577,9 +578,9 @@ later), so those counters (`units adrift`, `missions over`, `war plan ... change
 happened, and its `marches launched` counts every stack sent (many times the new AI's count for a
 campaign): leave all of these out when comparing the two.
 
-*A second exception (4 December 2026, by the project owner's order).* To measure the day's spell and strength
+*A second repair (4 December 2026).* To measure the day's spell and strength
 work (tasks 868–897) against the AI before it, the reference was forked from `5e453d9c` (the last commit before
-task 868) and repaired once: it read levers and battle functions that work had removed (29 errors). Its
+task 868) and repaired: it read levers and battle functions that work had removed (29 errors). Its
 `frozen.rs` keeps the old values of the removed levers (the cast `ladder`, the `research` weights,
 `rate_upkeep`, `cross_rate`, `city_power`, `dominant_army`, `dominant_cities`, `army_threshold_pct`,
 `army_fear_divisor`) and the old battle AI's `strength` formula. Since task 872 core and the content measure

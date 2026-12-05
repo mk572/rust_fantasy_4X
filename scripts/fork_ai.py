@@ -14,10 +14,10 @@ monsters in every versus game.
 `--from REF` freezes the AI as it was at a git ref (a commit or tag) instead of the working tree.
 
 The reference is outside the workspace (`exclude` in the root `Cargo.toml`), so a change to the
-core never breaks `cargo build/test --workspace`. When a change does break it, do not repair it:
-`--mark-stale` writes `crates/f4x-ai-ref/STALE`, its `build.rs` then refuses to build it, and
-`scripts/ai_battle.py` then stops and asks for a fork by hand (it never forks itself). A fork
-removes the marker. The copy is a standalone package (no workspace inheritance) with that `build.rs`.
+core never breaks `cargo build/test --workspace`. When a change does break it, mark it stale and
+repair it when needed: `--mark-stale` writes `crates/f4x-ai-ref/STALE`, its `build.rs` then refuses
+to build it, and `scripts/ai_battle.py` then stops (it never forks itself). Repair the copy and
+delete `STALE`, or fork again; a fork removes the marker. The copy is a standalone package (no workspace inheritance) with that `build.rs`.
 """
 import argparse
 import io

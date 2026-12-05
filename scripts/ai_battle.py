@@ -4,7 +4,8 @@
     python3 scripts/ai_battle.py soak-versus --seeds 1..8 --turns 400
 
 Everything after the script name goes to `f4x-tools`. The reference (`crates/f4x-ai-ref`) is
-outside the workspace and is never repaired when a change breaks it. Before the battle this
+outside the workspace; when a change breaks it, it is marked stale and repaired (or forked again)
+when a battle needs it. Before the battle this
 script never forks it: if it is missing, marked stale (`crates/f4x-ai-ref/STALE`) or no longer
 builds, the script stops and says so, and the reference is forked by hand
 (`python3 scripts/fork_ai.py --from REF`, with `--replace` over an existing one). A reference is the
@@ -91,7 +92,7 @@ def main() -> int:
     built = build()
     if built.returncode and "f4x-ai-ref" in built.stderr:
         sys.stderr.write(built.stderr)
-        return refuse("no longer builds (it is not repaired)")
+        return refuse("no longer builds (repair it or fork again)")
     sys.stderr.write(built.stderr)
     if built.returncode:
         return built.returncode
