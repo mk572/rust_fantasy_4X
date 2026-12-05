@@ -3282,7 +3282,8 @@ mod tests {
             .iter_mut()
             .filter(|ai| independent.contains(&ai.player))
         {
-            ai.play_turn(&mut app.game);
+            let player = ai.player;
+            ai.play_turn(&mut f4x_master::Seat::new(&mut app.game, player));
         }
         let path = std::env::temp_dir().join(format!("f4x-plans-{}.save", std::process::id()));
         let content = app.game.content().clone();

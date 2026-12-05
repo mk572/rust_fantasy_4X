@@ -5,14 +5,14 @@ use f4x_core::world::{Command, Event};
 
 use crate::city_site::Free;
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// A settler has the settle role only while a site is assigned to it. Where the site stops being
 /// one (a city stands on it, it cannot be founded, no way leads to it: the helper's check,
 /// called by `dispatch::revalidate`), the role and the site go together and the settler awaits orders again. The
 /// site check (`city_site.rs`, the book is rebuilt every few turns) gives a site to each settler
 /// that has none, and at once to one that has just come into being.
-pub fn settlers(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     use crate::roles::Role;
     let me = ai.player;
     let (mine, plan) = {
@@ -130,7 +130,7 @@ pub fn settlers(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// awaits orders until the next site check.
 fn give_up(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     unit: hecs::Entity,
     serial: crate::Serial,
     events: &mut Vec<Event>,
@@ -203,7 +203,7 @@ mod tests {
         let mut events = Vec::new();
         let capital = at(COAST_CITY.0, COAST_CITY.1);
         for _ in 0..40 {
-            settlers(&mut ai, &mut w, &mut events);
+            settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             if cities_of(&w, P0).len() == 2 {
                 break;
             }
@@ -240,7 +240,7 @@ mod tests {
     fn two_settlers_choose_sites_that_keep_apart() -> TestResult {
         let (mut w, _) = island_with_settlers(2);
         let mut ai = Ai::new(P0);
-        settlers(&mut ai, &mut w, &mut Vec::new());
+        settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let sites: Vec<Position> = ai.tasks(&w).roles.targets(crate::roles::Role::Settle);
         assert_eq!(sites.len(), 2, "each settler has a site");
         let view = PlayerView::new(&w, P0);
@@ -257,8 +257,8 @@ mod tests {
         use crate::roles::Role;
         let (mut w, units) = island_with_settlers(1);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        settlers(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let serial = PlayerView::new(&w, P0).serial_of(units[0]);
         ai.tasks(&w)
             .roles
@@ -268,8 +268,9 @@ mod tests {
         let here = PlayerView::new(&w, P0)
             .unit_position(units[0])
             .ok_or("the settler is on the map")?;
-        ai.write(&mut w).track(serial, here, false);
-        settlers(&mut ai, &mut w, &mut Vec::new());
+        ai.write(&mut Seat::new(&mut w, P0))
+            .track(serial, here, false);
+        settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             ai.settler_failures()
                 .contains(&("way to the site blocked", 1)),
@@ -296,8 +297,8 @@ mod tests {
         );
         let serial = PlayerView::new(&w, P0).serial_of(units[0]);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        settlers(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             !ai.tasks(&w).roles.has_role(serial),
             "no site, no settle role"
@@ -358,10 +359,10 @@ mod tests {
         let before = PlayerView::new(&w, P0).my_cities().len();
         for _ in 0..40 {
             let mut events = Vec::new();
-            crate::roles::register(&mut ai, &mut w);
-            crate::dispatch::revalidate(&mut ai, &mut w, &mut events);
-            settlers(&mut ai, &mut w, &mut events);
-            crate::pickup::run(&mut ai, &mut w, &mut events);
+            crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+            crate::dispatch::revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+            settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+            crate::pickup::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             w.play_round();
         }
         let cities = PlayerView::new(&w, P0).my_cities();
@@ -388,7 +389,7 @@ mod tests {
         let settler = spawn(&mut w, P0, port, 111 /* high_men_settlers */, 1)[0];
         let serial = PlayerView::new(&w, P0).serial_of(settler);
         let mut ai = Ai::new(P0);
-        settlers(&mut ai, &mut w, &mut Vec::new());
+        settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let site = ai
             .tasks(&w)
             .roles

@@ -16,10 +16,10 @@ use crate::military::{engage, expected_defence};
 use crate::scout::best_target;
 use crate::view::{distance, stack_strength};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// Play the monsters' turn.
-pub fn roam(game: &mut Game) -> Vec<Event> {
+pub fn roam(game: &mut Seat) -> Vec<Event> {
     let mut ai = Ai::new(MONSTERS);
     let mut events = Vec::new();
     let stacks: Vec<(Position, Vec<hecs::Entity>)> = {
@@ -47,7 +47,7 @@ pub fn roam(game: &mut Game) -> Vec<Event> {
 /// nearest city or stand it knows, or look for new ground.
 fn act(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     pos: Position,
     units: Vec<hecs::Entity>,
     events: &mut Vec<Event>,
@@ -222,7 +222,7 @@ enum MarchError {
 /// it; the error says why it could not be sent.
 fn march(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     units: &[hecs::Entity],
     site: Position,
     events: &mut Vec<Event>,
@@ -321,7 +321,7 @@ mod tests {
         );
         know(&mut w, city);
         end_turn(&mut w);
-        let events = roam(&mut w);
+        let events = roam(&mut Seat::new(&mut w, MONSTERS));
         assert!(
             events
                 .iter()
@@ -354,7 +354,7 @@ mod tests {
         know(&mut w, city);
         end_turn(&mut w);
         w.set_human(None);
-        let events = roam(&mut w);
+        let events = roam(&mut Seat::new(&mut w, MONSTERS));
         assert!(
             events.iter().any(|e| matches!(
                 e,
@@ -394,7 +394,7 @@ mod tests {
         know(&mut w, city);
         end_turn(&mut w);
         w.set_human(Some(P0));
-        roam(&mut w);
+        roam(&mut Seat::new(&mut w, MONSTERS));
         assert!(w.waiting_attack().is_some_and(|a| a.defender == P0));
         assert!(!w.in_battle());
     }
@@ -428,7 +428,7 @@ mod tests {
         spawn(&mut w, MONSTERS, at(5, 8), 174 /* zombies */, 2);
         know(&mut w, node_at);
         end_turn(&mut w);
-        let events = roam(&mut w);
+        let events = roam(&mut Seat::new(&mut w, MONSTERS));
         assert!(
             events
                 .iter()
@@ -451,7 +451,7 @@ mod tests {
         let units = spawn(&mut w, MONSTERS, at(5, 5), 174 /* zombies */, 2);
         w.explore(MONSTERS, at(5, 5), HalfInt::from_raw(3));
         end_turn(&mut w);
-        let events = roam(&mut w);
+        let events = roam(&mut Seat::new(&mut w, MONSTERS));
         assert!(
             events.iter().any(|e| matches!(e, Event::UnitsMoved { .. })),
             "{events:?}"
@@ -468,7 +468,7 @@ mod tests {
         spawn(&mut w, MONSTERS, at(9, 9), 174 /* zombies */, 1);
         know(&mut w, city);
         end_turn(&mut w);
-        let events = roam(&mut w);
+        let events = roam(&mut Seat::new(&mut w, MONSTERS));
         assert!(!events
             .iter()
             .any(|e| matches!(e, Event::CityRampaged { .. })));

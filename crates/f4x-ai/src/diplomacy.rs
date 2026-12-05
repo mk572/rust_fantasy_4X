@@ -7,11 +7,11 @@ use f4x_core::world::{Command, Event};
 
 use crate::trade::Reply;
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// Answer every proposal other wizards have made to this one. A proposal nobody answers lapses
 /// as refused when the turn ends.
-pub(crate) fn answer(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let pending = PlayerView::new(game, ai.player).proposals_to_me();
     for proposal in pending {
         let reply = match (proposal.kind, Deal::of(proposal.kind)) {

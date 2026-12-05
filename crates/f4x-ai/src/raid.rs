@@ -19,9 +19,9 @@ use crate::site::{expected_vs, lost_before, unarmed_share};
 use crate::view::{distance, party, stack_strength, unit_strength};
 use crate::Ai;
 use f4x_core::unit::travel::Travel;
-use f4x_master::Game;
+use f4x_master::Seat;
 
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     // The parties out already, by the site each is set on: it keeps the site while it can get
     // there and is still strong enough, and else its soldiers are free again.
@@ -105,7 +105,7 @@ fn worth(ai: &Ai, view: &PlayerView, units: &[hecs::Entity], site: Position) -> 
 /// set on it. Whether the party is set on the site now.
 fn set_off(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     units: &[hecs::Entity],
     site: Position,
     events: &mut Vec<Event>,
@@ -155,7 +155,7 @@ fn by_strength(view: &PlayerView, units: &mut [hecs::Entity]) {
 /// they gather first (`muster`). The war job has taken its soldiers before this runs, and the
 /// garrisons are not in the pool, so nothing caps the parties. Returns whether any party left or
 /// began to gather.
-pub fn form(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) -> bool {
+pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
     let me = ai.player;
     release(ai, game, events);
     let mut free = crate::dispatch::soldiers(ai, game, |roles, s| roles.is_free(s));
@@ -260,7 +260,7 @@ pub fn form(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) -> bool {
 /// End a muster whose soldiers have come (or waited long enough): those on its square set off
 /// against its site if they are enough, and else are free again, as are those still on the way.
 /// A soldier of a muster that stands is sent on when it has no order.
-pub(crate) fn release(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if !ai.tasks(game).roles.any_muster(MusterKind::Raid) {
         return;
     }
@@ -318,7 +318,7 @@ pub(crate) fn release(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// empire is being built. Returns the soldiers that set out, if they are enough for the site.
 fn muster(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     travel: &mut Travel,
     able: &[hecs::Entity],
     site: Position,
@@ -428,9 +428,9 @@ mod tests {
         w.balance_farmers(P0);
         for _ in 0..n {
             // As the dispatcher does it: the attacks before the jobs and after them.
-            crate::attack::run(ai, w, &mut events);
-            run(ai, w, &mut events);
-            crate::attack::run(ai, w, &mut events);
+            crate::attack::run(ai, &mut Seat::new(w, P0), &mut events);
+            run(ai, &mut Seat::new(w, P0), &mut events);
+            crate::attack::run(ai, &mut Seat::new(w, P0), &mut events);
             w.play_round();
             w.balance_farmers(P0);
         }
@@ -471,15 +471,19 @@ mod tests {
             let view = PlayerView::new(&w, P0);
             party.iter().map(|&u| view.serial_of(u)).collect()
         };
-        ai.write(&mut w).assign(crate::roles::Role::Raid, members);
+        ai.write(&mut Seat::new(&mut w, P0))
+            .assign(crate::roles::Role::Raid, members);
         // The party is set on the far site (4, 4) though (4, 9) is nearer to where it stands.
         let raiders = ai.tasks(&w).roles.members(crate::roles::Role::Raid);
         for s in raiders {
-            ai.write(&mut w)
-                .set_target(s, crate::roles::Role::Raid, Some(at(4, 4)));
+            ai.write(&mut Seat::new(&mut w, P0)).set_target(
+                s,
+                crate::roles::Role::Raid,
+                Some(at(4, 4)),
+            );
         }
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         let here = w
             .units()
             .unit_position(party[0])
@@ -506,10 +510,11 @@ mod tests {
             let view = PlayerView::new(&w, P0);
             party.iter().map(|&u| view.serial_of(u)).collect()
         };
-        ai.write(&mut w).assign(crate::roles::Role::Raid, members);
+        ai.write(&mut Seat::new(&mut w, P0))
+            .assign(crate::roles::Role::Raid, members);
         let mut events = Vec::new();
         for _ in 0..4 {
-            run(&mut ai, &mut w, &mut events);
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             w.play_round();
         }
         assert!(
@@ -541,9 +546,10 @@ mod tests {
                 let view = PlayerView::new(&w, P0);
                 party.iter().map(|&u| view.serial_of(u)).collect()
             };
-            ai.write(&mut w).assign(crate::roles::Role::Raid, members);
+            ai.write(&mut Seat::new(&mut w, P0))
+                .assign(crate::roles::Role::Raid, members);
             let mut events = Vec::new();
-            run(&mut ai, &mut w, &mut events);
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             assert!(
                 !ai.tasks(&w).roles.any(crate::roles::Role::Raid),
                 "{plane:?}"
@@ -571,7 +577,7 @@ mod tests {
         assert_eq!(
             march(
                 &mut ai,
-                &mut w,
+                &mut Seat::new(&mut w, P0),
                 crate::roles::Role::Raid,
                 &party,
                 at(30, 9),
@@ -583,7 +589,7 @@ mod tests {
         assert_eq!(
             march(
                 &mut ai,
-                &mut w,
+                &mut Seat::new(&mut w, P0),
                 crate::roles::Role::Raid,
                 &[],
                 at(30, 9),
@@ -597,7 +603,7 @@ mod tests {
         assert_eq!(
             march(
                 &mut ai,
-                &mut w,
+                &mut Seat::new(&mut w, P0),
                 crate::roles::Role::Raid,
                 &party,
                 site,
@@ -767,8 +773,8 @@ mod tests {
         // Control: free, they raid.
         let mut w = world(6, guards.clone(), false)?;
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             ai.tasks(&w).roles.any(crate::roles::Role::Raid),
             "free soldiers raid"
@@ -776,10 +782,10 @@ mod tests {
         // Mustering for the campaign, they stay out of it.
         let mut w = world(6, guards, false)?;
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let members = serials(&w);
         assert!(ai
-            .write(&mut w)
+            .write(&mut Seat::new(&mut w, P0))
             .begin_muster(
                 crate::roles::MusterKind::Campaign,
                 city,
@@ -787,7 +793,7 @@ mod tests {
                 &members,
             )
             .is_some());
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             !ai.tasks(&w).roles.any(crate::roles::Role::Raid),
             "{:?}",
@@ -832,7 +838,10 @@ mod tests {
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        assert!(form(&mut ai, &mut w, &mut events), "{events:?}");
+        assert!(
+            form(&mut ai, &mut Seat::new(&mut w, P0), &mut events),
+            "{events:?}"
+        );
         assert_eq!(ai.tasks(&w).roles.count(crate::roles::Role::Raid), 6);
         Ok(())
     }
@@ -877,7 +886,7 @@ mod tests {
         let (near, far) = (at(4, 6), at(2, 3));
         let (mut w, _) = field(&[(7, 6, 5)], &[(near, 2.0), (far, 0.5)])?;
         let mut ai = Ai::new(P0);
-        assert!(form(&mut ai, &mut w, &mut Vec::new()));
+        assert!(form(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new()));
         let bound = ai.tasks(&w).roles.objectives(Role::Raid);
         assert!(
             !bound.is_empty() && bound.iter().all(|&t| t == near),
@@ -893,7 +902,10 @@ mod tests {
         let (mut w, units) = field(&[(8, 4, 2), (8, 9, 2)], &[(site, 3.0)])?;
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        assert!(form(&mut ai, &mut w, &mut events), "{events:?}");
+        assert!(
+            form(&mut ai, &mut Seat::new(&mut w, P0), &mut events),
+            "{events:?}"
+        );
         let musters = ai.tasks(&w).roles.musters();
         assert_eq!(musters.len(), 1, "{:?}", ai.tasks(&w).roles);
         assert_eq!(musters[0].1.objective, Some(site));
@@ -904,7 +916,7 @@ mod tests {
         for _ in 0..12 {
             w.play_round();
             w.balance_farmers(P0);
-            run(&mut ai, &mut w, &mut events);
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             set_off |= ai.tasks(&w).roles.count(Role::Raid) >= 3;
             if set_off {
                 break;
@@ -920,7 +932,7 @@ mod tests {
     fn no_party_forms_that_would_not_be_enough_for_the_site() -> TestResult {
         let (mut w, units) = field(&[(8, 4, 2), (8, 9, 2)], &[(at(3, 6), 40.0)])?;
         let mut ai = Ai::new(P0);
-        assert!(!form(&mut ai, &mut w, &mut Vec::new()));
+        assert!(!form(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new()));
         assert!(ai.tasks(&w).roles.musters().is_empty());
         let view = PlayerView::new(&w, P0);
         assert!(units
@@ -934,15 +946,15 @@ mod tests {
         let site = at(3, 6);
         let (mut w, units) = field(&[(8, 4, 2), (8, 9, 2)], &[(site, 3.0)])?;
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let two: Vec<Serial> = {
             let view = PlayerView::new(&w, P0);
             units[..2].iter().map(|&u| view.serial_of(u)).collect()
         };
-        ai.write(&mut w)
+        ai.write(&mut Seat::new(&mut w, P0))
             .begin_muster(MusterKind::Raid, at(8, 4), Some(site), &two)
             .ok_or("no muster")?;
-        release(&mut ai, &mut w, &mut Vec::new());
+        release(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             ai.tasks(&w).roles.musters().is_empty(),
             "all of it is there"

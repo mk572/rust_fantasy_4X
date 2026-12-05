@@ -116,7 +116,9 @@ player knows; each AI keeps its own memory; `notice` gets only the player's even
 drift pins (class 10 of that plan, `tests/it/c10_drift.rs`), so that a rerouting step shows it moves nothing; a step that narrows what
 the AI knows refreshes them and is measured by `soak-versus` against a reference forked before the work. Done: every
 command of the AI goes through `gateway::send`, and `crates/f4x-ai/clippy.toml` refuses `Game::apply` elsewhere (the
-drift pins did not move). At the end the same file disallows `World` and `Game` too. The battle AI is task 907; until then
+drift pins did not move). Done: the AI's functions take `&mut Seat`, the seat keeps the vision and budget
+caches (`kept_turn`, `kept_budget`), and the lint refuses `Seat::game_mut` too, with the exceptions listed in
+`gateway.rs` (the pins did not move). At the end the same file disallows `World` and `Game` too. The battle AI is task 907; until then
 its module (`src/battle/`) and `assault.rs`'s battle loop are left out of the lint.
 
 **907. The battle AI behind a side.** Asked for by the user, 5 December 2026, split out of task 906. Today

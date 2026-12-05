@@ -17,7 +17,7 @@ use f4x_core::world::{Command, Event, World};
 
 use crate::memory::Diplomats;
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// The strength of one player as the round's tally has them (all-seeing, the same for every
 /// observer; `docs/ai-diplomacy-b.md` "Strength"): its military (the army and what its cities
@@ -261,7 +261,7 @@ pub(crate) fn arms_enemy(world: &World, judge: PlayerId, asker: PlayerId) -> boo
 /// A proposal `me` makes to `to`, which `to` answers at once when it is an AI. Whether it was made.
 pub(crate) fn propose(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     to: PlayerId,
     kind: ProposalKind,
@@ -283,12 +283,15 @@ pub(crate) fn propose(
         )
         .is_ok();
     if made && game.human() != Some(to) {
-        events.extend(crate::settle(game, me, to, &ai.minds()));
+        // The other AI answers at once, at its own seat: the host's job once each AI answers only
+        // for its own player (task 906, step 4).
+        #[allow(clippy::disallowed_methods)]
+        events.extend(crate::settle(game.game_mut(), me, to, &ai.minds()));
     }
     made
 }
 
-pub(crate) fn remark(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, to: PlayerId, why: Remark) {
+pub(crate) fn remark(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, to: PlayerId, why: Remark) {
     ai.order(
         game,
         Command::Diplomacy(DiplomacyCommand::Remark {
@@ -301,7 +304,7 @@ pub(crate) fn remark(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, to: Play
 }
 
 /// Once a turn, after the answers to what the others have proposed.
-pub(crate) fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     {
         let view = PlayerView::new(game, me);
@@ -318,14 +321,14 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// A gift of gold to `to`, once in `gift_cool` turns, from a treasury that has the gold to spare.
 pub(crate) fn gift_gold(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     to: PlayerId,
     why: Remark,
 ) -> bool {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
-    let gold = game.player(me).map_or(0, |p| p.treasury().gold.floor());
+    let gold = PlayerView::new(game, me).treasury().gold.floor();
     if !ai
         .memory
         .get()

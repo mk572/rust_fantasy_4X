@@ -860,6 +860,7 @@ mod tests {
     use f4x_core::world::Command;
     use f4x_def::testdir::TestResult;
     use f4x_master::Game;
+    use f4x_master::Seat;
 
     /// A battle of player 0's cavalry against `foes` more, in which player 0's wizard knows
     /// `spell`, has `mana` in the battle and `reserve` overland.
@@ -1100,7 +1101,13 @@ mod tests {
         let budget = crate::budget::for_attack(&PlayerView::new(&w, P0), &ours, &theirs)
             .map(|(_, mana)| mana);
         let mut ai = crate::Ai::new(P0);
-        crate::military::engage(&mut ai, &mut w, ours, theirs, &mut Vec::new());
+        crate::military::engage(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            ours,
+            theirs,
+            &mut Vec::new(),
+        );
         Ok((budget, spent(&mut w, mana)?))
     }
 

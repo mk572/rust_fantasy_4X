@@ -188,6 +188,7 @@ mod tests {
     use f4x_core::world::{Command, Event};
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
+    use f4x_master::Seat;
 
     /// Where the east wizard has a city on the west island.
     const RIVAL: (u32, u32) = (3, 8);
@@ -366,7 +367,7 @@ mod tests {
         }
         assert!(offer_due(&ai, &w, P1, w.round()));
         let mut events = Vec::new();
-        crate::diplo_b_talk::approach(&ai, &mut w, &mut events);
+        crate::diplo_b_talk::approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.memory.get().with(P1).map(|d| d.offered), Some(turn));
         // It does not ask again at once, and asks again when the cool-down is over.
         w.set_round(turn + 1);
@@ -499,7 +500,7 @@ mod tests {
         );
         assert!(peace_wish(&w, P0, P1, &ai.memory.get(), w.round()) >= k.offer);
         let mut events = Vec::new();
-        crate::diplo_b_talk::approach(&ai, &mut w, &mut events);
+        crate::diplo_b_talk::approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(
             ai.memory.get().with(P1).map(|d| d.offered),
             Some(200),

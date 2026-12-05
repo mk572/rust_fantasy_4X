@@ -43,6 +43,25 @@ impl<'g> Seat<'g> {
         self.game.apply(self.player, command)
     }
 
+    /// Run `turn` with what the player sees, and what its units' stats are made of, kept from
+    /// one command to the next (`World::keep_for_turn`): for a controller that changes the game
+    /// only by [`Seat::send`], so that every change patches or drops what is kept.
+    pub fn kept_turn<R>(&mut self, turn: impl FnOnce(&mut Self) -> R) -> R {
+        self.game.keep_for_turn(self.player);
+        let out = turn(self);
+        self.game.drop_kept();
+        out
+    }
+
+    /// Run `plan` with the player's budget kept (`World::begin_kept_budget`): while it sets what
+    /// its cities build, and sends nothing else.
+    pub fn kept_budget<R>(&mut self, plan: impl FnOnce(&mut Self) -> R) -> R {
+        self.game.begin_kept_budget();
+        let out = plan(self);
+        self.game.end_kept_budget();
+        out
+    }
+
     /// The game to change by hand: for a host that plays a player itself (a test, a cheat) and
     /// for the reference AI, which is kept as it was before task 906. Not for the AI.
     pub fn game_mut(&mut self) -> &mut Game {

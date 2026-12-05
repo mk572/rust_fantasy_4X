@@ -14,11 +14,11 @@ use f4x_def::half_int::HalfInt;
 use crate::builder;
 use crate::view::is_fighter;
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// The lowest tax rate (up to a limit) that leaves the treasury a small surplus, else the
 /// rate that earns the most. Rebels from high taxes are counted by the treasury forecast.
-pub fn taxes(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn taxes(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let wanted_net = game.levers().economy.net;
     let max_rate = game.levers().economy.max_tax_rate;
     let me = ai.player;
@@ -172,7 +172,7 @@ fn more_settlers(levers: &EconomyLevers, wide: f32) -> usize {
 /// build by themselves each time they finish something. The AI's own part is the plan: what
 /// matters (war, expansion or both), how much of the production goes to the army, and which
 /// cities may build settlers. It keeps the port that builds the ship, and buys what it can.
-pub fn cities(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let (mine, mut settlers_planned) = {
         let view = PlayerView::new(game, me);
@@ -242,175 +242,177 @@ pub fn cities(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
     };
     // Each city's auto-builder reads the net gold: kept and patched for the cities whose item
     // changes, not worked out for the whole empire in every city.
-    game.begin_kept_budget();
-    // The food of the units the cities have in production: they are not in `empire.spare_food`
-    // yet, and each unit chosen below joins them.
-    let mut queued_food = {
-        let view = PlayerView::new(game, me);
-        mine.iter()
-            .filter_map(|&(c, _)| match view.city_production(c).item {
-                Some(ProductionItem::Unit(u)) => {
-                    Some(view.content().rules.units.get(u).upkeep.food)
-                }
-                _ => None,
-            })
-            .sum::<HalfInt>()
-    };
-    for (city, pos) in mine {
-        let port_item = {
+    game.kept_budget(|game| {
+        // The food of the units the cities have in production: they are not in `empire.spare_food`
+        // yet, and each unit chosen below joins them.
+        let mut queued_food = {
             let view = PlayerView::new(game, me);
-            let current = view.city_production(city).item;
-            if matches!(current, Some(ProductionItem::Unit(u)) if is_settler_def(&view, u)) {
-                settlers_planned = settlers_planned.saturating_sub(1);
-            }
-            let size = view.city_economy(city).map_or(0, |e| e.figures);
-            // An outpost builds nothing: housing is what makes it grow into a city.
-            if size == 0 {
-                if current != Some(ProductionItem::Housing) {
-                    ai.order(
-                        game,
-                        Command::SetProduction {
-                            city,
-                            item: ProductionItem::Housing,
-                        },
-                        events,
-                    );
-                }
-                continue;
-            }
-            // Units awaiting transport and no ship free to take them: the nearest port builds one.
-            let rescue_port = (roster.waiting > 0
-                && roster.short_of_ships(false, view.levers().transport.min_load))
-            .then(|| rescue_port(&view))
-            .flatten();
-            let port = ai.naval.map(|p| p.port).or(ai.sea_port).or(rescue_port);
-            let broke = empire.broke();
-            // The port of a landing builds the ship (and what the ship needs) when there is none.
-            let port_item = (port == Some(pos)
-                && !broke
-                && !matches!(current, Some(ProductionItem::Building(_))))
-            .then(|| crate::naval::port_item(&view, city, ai.naval.is_some()))
-            .flatten()
-            // Ships that stand idle (`TransportFree`) are the fleet while they can carry what waits
-            // and the landing party: when their places fall short, more are built.
-            .filter(|_| roster.short_of_ships(ai.naval.is_some(), view.levers().transport.min_load))
-            // Without a ship yard the best the port can build is a trireme, which takes two:
-            // enough for a settler and a guard, so it counts as the ship; otherwise a landing
-            // wants a ship that carries a landing party.
-            .filter(|&item| {
-                let needed = if crate::naval::is_trireme(&view, item) {
-                    1
-                } else {
-                    view.levers().transport.min_load as i32
-                };
-                view.my_units()
-                    .iter()
-                    .filter(|&&u| crate::view::is_ship(&view, u))
-                    .filter(|&&u| view.unit_stat(u, f4x_def::rules::Stat::Transport) >= needed)
-                    .count()
-                    < ships_wanted(ai, &view)
-            });
-            let threatened = ai.threatened.contains(&pos);
-            // Only a city with nothing in hand (or Housing, or Trade Goods) gets a new goal; a
-            // standing order is left alone, and counts no plan.
-            let mut plan = builder::is_open(current).then(|| {
-                plan_for(
-                    &view,
-                    &empire,
-                    city,
-                    pos,
-                    Pressure {
-                        threatened,
-                        war_force,
-                        roster,
-                    },
-                    &mut settlers_planned,
-                    Growth { free_sites, wide },
-                )
-            });
-            let mut port_item = port_item;
-            if port_item.is_none() && scout_city == Some(city) && !broke {
-                port_item = scout_item(&view, city, empire.spare_food - queued_food);
-            }
-            // Past the build-up the army is a few strong units: every city prefers the dear
-            // ones, and the forge cities build out toward the race's top unit and make it.
-            if let Some(plan) = plan.as_mut() {
-                plan.elite_units |= elite;
-            }
-            if forges.contains(&city)
-                && !threatened
-                && !broke
-                && port_item.is_none()
-                && view.garrison(pos).len() < view.max_tile()
-            {
-                match crate::forge::step(&view, city) {
-                    crate::forge::Step::Ready(_) => {
-                        if let Some(plan) = plan.as_mut() {
-                            plan.mix = Mix::Units;
-                            plan.primary = Focus::Offense;
-                        }
+            mine.iter()
+                .filter_map(|&(c, _)| match view.city_production(c).item {
+                    Some(ProductionItem::Unit(u)) => {
+                        Some(view.content().rules.units.get(u).upkeep.food)
                     }
-                    crate::forge::Step::Build(b) => {
-                        // Only between items: a building started is not thrown away.
-                        if !matches!(current, Some(ProductionItem::Building(_))) {
-                            port_item = Some(ProductionItem::Building(b));
-                        }
-                    }
-                    crate::forge::Step::Wait => {}
-                }
-            }
-            // A city that has run out of what its focus values and sits on Trade Goods looks at
-            // every building it can build (task 540): a focus of Offense gives a library or a
-            // temple no weight at all, so the city idled for hundreds of turns.
-            if current == Some(ProductionItem::TradeGoods) {
-                if let Some(plan) = plan.as_mut().filter(|p| p.mix != Mix::Units) {
-                    plan.primary = Focus::Balanced;
-                    plan.secondary = None;
-                }
-            }
-            // Emergencies and the ports' ships go first; otherwise the chooser picks.
-            let item = port_item.or_else(|| {
-                plan.map(|plan| {
-                    let rival_near = empire.known.iter().any(|&(_, o, p)| {
-                        view.is_rival_wizard(o)
-                            && view
-                                .distance(pos, p)
-                                .is_some_and(|d| d <= view.levers().shared.rival_range)
-                    });
-                    let defenders = view
-                        .garrison(pos)
-                        .into_iter()
-                        .filter(|&u| is_fighter(&view, u))
-                        .count() as u32;
-                    builder::next_item(
-                        &view,
-                        city,
-                        &plan,
-                        builder::Need {
-                            net_gold: empire.net,
-                            rival_near,
-                            garrison_cap: quiet_cap(&view, pos, game.round()),
-                            settler_first: empire.cities <= 1,
-                            spare_food: empire.spare_food - queued_food,
-                        },
-                        defenders,
-                    )
+                    _ => None,
                 })
-            });
-            item
+                .sum::<HalfInt>()
         };
-        if let Some(ProductionItem::Unit(u)) = port_item {
-            if game.economy().city_production(city).item != port_item {
-                queued_food += game.content().rules.units.get(u).upkeep.food;
+        for (city, pos) in mine {
+            let port_item = {
+                let view = PlayerView::new(game, me);
+                let current = view.city_production(city).item;
+                if matches!(current, Some(ProductionItem::Unit(u)) if is_settler_def(&view, u)) {
+                    settlers_planned = settlers_planned.saturating_sub(1);
+                }
+                let size = view.city_economy(city).map_or(0, |e| e.figures);
+                // An outpost builds nothing: housing is what makes it grow into a city.
+                if size == 0 {
+                    if current != Some(ProductionItem::Housing) {
+                        ai.order(
+                            game,
+                            Command::SetProduction {
+                                city,
+                                item: ProductionItem::Housing,
+                            },
+                            events,
+                        );
+                    }
+                    continue;
+                }
+                // Units awaiting transport and no ship free to take them: the nearest port builds one.
+                let rescue_port = (roster.waiting > 0
+                    && roster.short_of_ships(false, view.levers().transport.min_load))
+                .then(|| rescue_port(&view))
+                .flatten();
+                let port = ai.naval.map(|p| p.port).or(ai.sea_port).or(rescue_port);
+                let broke = empire.broke();
+                // The port of a landing builds the ship (and what the ship needs) when there is none.
+                let port_item = (port == Some(pos)
+                    && !broke
+                    && !matches!(current, Some(ProductionItem::Building(_))))
+                .then(|| crate::naval::port_item(&view, city, ai.naval.is_some()))
+                .flatten()
+                // Ships that stand idle (`TransportFree`) are the fleet while they can carry what waits
+                // and the landing party: when their places fall short, more are built.
+                .filter(|_| {
+                    roster.short_of_ships(ai.naval.is_some(), view.levers().transport.min_load)
+                })
+                // Without a ship yard the best the port can build is a trireme, which takes two:
+                // enough for a settler and a guard, so it counts as the ship; otherwise a landing
+                // wants a ship that carries a landing party.
+                .filter(|&item| {
+                    let needed = if crate::naval::is_trireme(&view, item) {
+                        1
+                    } else {
+                        view.levers().transport.min_load as i32
+                    };
+                    view.my_units()
+                        .iter()
+                        .filter(|&&u| crate::view::is_ship(&view, u))
+                        .filter(|&&u| view.unit_stat(u, f4x_def::rules::Stat::Transport) >= needed)
+                        .count()
+                        < ships_wanted(ai, &view)
+                });
+                let threatened = ai.threatened.contains(&pos);
+                // Only a city with nothing in hand (or Housing, or Trade Goods) gets a new goal; a
+                // standing order is left alone, and counts no plan.
+                let mut plan = builder::is_open(current).then(|| {
+                    plan_for(
+                        &view,
+                        &empire,
+                        city,
+                        pos,
+                        Pressure {
+                            threatened,
+                            war_force,
+                            roster,
+                        },
+                        &mut settlers_planned,
+                        Growth { free_sites, wide },
+                    )
+                });
+                let mut port_item = port_item;
+                if port_item.is_none() && scout_city == Some(city) && !broke {
+                    port_item = scout_item(&view, city, empire.spare_food - queued_food);
+                }
+                // Past the build-up the army is a few strong units: every city prefers the dear
+                // ones, and the forge cities build out toward the race's top unit and make it.
+                if let Some(plan) = plan.as_mut() {
+                    plan.elite_units |= elite;
+                }
+                if forges.contains(&city)
+                    && !threatened
+                    && !broke
+                    && port_item.is_none()
+                    && view.garrison(pos).len() < view.max_tile()
+                {
+                    match crate::forge::step(&view, city) {
+                        crate::forge::Step::Ready(_) => {
+                            if let Some(plan) = plan.as_mut() {
+                                plan.mix = Mix::Units;
+                                plan.primary = Focus::Offense;
+                            }
+                        }
+                        crate::forge::Step::Build(b) => {
+                            // Only between items: a building started is not thrown away.
+                            if !matches!(current, Some(ProductionItem::Building(_))) {
+                                port_item = Some(ProductionItem::Building(b));
+                            }
+                        }
+                        crate::forge::Step::Wait => {}
+                    }
+                }
+                // A city that has run out of what its focus values and sits on Trade Goods looks at
+                // every building it can build (task 540): a focus of Offense gives a library or a
+                // temple no weight at all, so the city idled for hundreds of turns.
+                if current == Some(ProductionItem::TradeGoods) {
+                    if let Some(plan) = plan.as_mut().filter(|p| p.mix != Mix::Units) {
+                        plan.primary = Focus::Balanced;
+                        plan.secondary = None;
+                    }
+                }
+                // Emergencies and the ports' ships go first; otherwise the chooser picks.
+                let item = port_item.or_else(|| {
+                    plan.map(|plan| {
+                        let rival_near = empire.known.iter().any(|&(_, o, p)| {
+                            view.is_rival_wizard(o)
+                                && view
+                                    .distance(pos, p)
+                                    .is_some_and(|d| d <= view.levers().shared.rival_range)
+                        });
+                        let defenders = view
+                            .garrison(pos)
+                            .into_iter()
+                            .filter(|&u| is_fighter(&view, u))
+                            .count() as u32;
+                        builder::next_item(
+                            &view,
+                            city,
+                            &plan,
+                            builder::Need {
+                                net_gold: empire.net,
+                                rival_near,
+                                garrison_cap: quiet_cap(&view, pos, game.round()),
+                                settler_first: empire.cities <= 1,
+                                spare_food: empire.spare_food - queued_food,
+                            },
+                            defenders,
+                        )
+                    })
+                });
+                item
+            };
+            if let Some(ProductionItem::Unit(u)) = port_item {
+                if game.economy().city_production(city).item != port_item {
+                    queued_food += game.content().rules.units.get(u).upkeep.food;
+                }
+            }
+            if let Some(item) = port_item {
+                if game.economy().city_production(city).item != Some(item) {
+                    ai.order(game, Command::SetProduction { city, item }, events);
+                }
             }
         }
-        if let Some(item) = port_item {
-            if game.economy().city_production(city).item != Some(item) {
-                ai.order(game, Command::SetProduction { city, item }, events);
-            }
-        }
-    }
-    game.end_kept_budget();
+    });
     spend_gold(ai, game, events);
 }
 
@@ -663,7 +665,7 @@ pub(crate) fn gold_reserve(world: &World, me: PlayerId) -> i32 {
 
 /// Buy what is being built when the treasury has gold to spare, settlers and the first
 /// guard of each city before the rest.
-fn spend_gold(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn spend_gold(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let reserve = gold_reserve(game, me);
     let wanted = {
@@ -720,6 +722,7 @@ fn settler_item(view: &PlayerView, city: hecs::Entity) -> Option<ProductionItem>
 mod tests {
     use super::*;
     use crate::testworld::{game, COAST_CITY, P0};
+    use f4x_master::Game;
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
     /// The capital of player 0.
@@ -773,10 +776,10 @@ mod tests {
         assert_eq!(plan.min_settler_pop, w.levers().economy.settler_size);
         // The city is building something now (the chooser took over from housing), and a second
         // look leaves a standing order alone.
-        cities(&mut ai, &mut w, &mut events);
+        cities(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         let item = w.economy().city_production(city).item;
         assert!(!builder::is_open(item), "{item:?}");
-        cities(&mut ai, &mut w, &mut events);
+        cities(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(w.economy().city_production(city).item, item);
         assert!(
             w.autobuild_of(city).is_none(),
@@ -805,9 +808,9 @@ mod tests {
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
         ai.unreachable.push(enemy);
-        crate::naval::run(&mut ai, &mut w, &mut Vec::new());
+        crate::naval::run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(ai.naval.is_some(), "a landing is planned");
-        cities(&mut ai, &mut w, &mut Vec::new());
+        cities(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             builds_trireme(&w)?,
             "no ship yet: the port builds the trireme"
@@ -822,7 +825,7 @@ mod tests {
         );
         let city = capital(&w)?;
         let _ = w.set_production(city, ProductionItem::Housing);
-        cities(&mut ai, &mut w, &mut Vec::new());
+        cities(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!builds_trireme(&w)?, "one trireme is the ship");
         Ok(())
     }
@@ -831,7 +834,7 @@ mod tests {
     fn a_wizard_with_nobody_scouting_builds_a_unit_that_can() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let mut ai = Ai::new(P0);
-        cities(&mut ai, &mut w, &mut Vec::new());
+        cities(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let item = w.economy().city_production(capital(&w)?).item;
         assert!(
             matches!(item, Some(ProductionItem::Unit(_))),
@@ -841,7 +844,7 @@ mod tests {
         w.reveal_map(P0);
         let city = capital(&w)?;
         let _ = w.set_production(city, ProductionItem::Housing);
-        cities(&mut ai, &mut w, &mut Vec::new());
+        cities(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!matches!(
             w.economy().city_production(city).item,
             Some(ProductionItem::Unit(u)) if w.content().rules.units.get(u).id == "high_men_cavalry"
@@ -871,13 +874,15 @@ mod tests {
             stranded.iter().map(|&u| view.serial_of(u)).collect()
         };
         for s in &serials {
-            let _ = ai
-                .write(&mut w)
-                .claim(*s, crate::roles::Role::Reinforce, Some(port));
-            ai.write(&mut w)
+            let _ = ai.write(&mut Seat::new(&mut w, P0)).claim(
+                *s,
+                crate::roles::Role::Reinforce,
+                Some(port),
+            );
+            ai.write(&mut Seat::new(&mut w, P0))
                 .set_crossing(*s, Some(crate::roles::Crossing::Sea));
         }
-        cities(&mut ai, &mut w, &mut Vec::new());
+        cities(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let item = w.economy().city_production(capital(&w)?).item;
         let rules = &w.content().rules;
         assert!(
@@ -914,19 +919,21 @@ mod tests {
             );
             let mut ai = Ai::new(P0);
             w.reveal_map(P0);
-            crate::roles::register(&mut ai, &mut w);
+            crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
             let serials: Vec<_> = {
                 let view = PlayerView::new(&w, P0);
                 stranded.iter().map(|&u| view.serial_of(u)).collect()
             };
             for s in &serials {
-                let _ = ai
-                    .write(&mut w)
-                    .claim(*s, crate::roles::Role::Reinforce, Some(port));
-                ai.write(&mut w)
+                let _ = ai.write(&mut Seat::new(&mut w, P0)).claim(
+                    *s,
+                    crate::roles::Role::Reinforce,
+                    Some(port),
+                );
+                ai.write(&mut Seat::new(&mut w, P0))
                     .set_crossing(*s, Some(crate::roles::Crossing::Sea));
             }
-            cities(&mut ai, &mut w, &mut Vec::new());
+            cities(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
             let item = w.economy().city_production(capital(&w)?).item;
             let rules = &w.content().rules;
             let galley =
@@ -943,7 +950,7 @@ mod tests {
         spawn(&mut w, P0, at(9, 9), 104 /* high_men_spearmen */, 6);
         let mut ai = Ai::new(P0);
         w.reveal_map(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let roster = Roster::of(&PlayerView::new(&w, P0));
         assert!(
             roster.idle_army(w.levers().economy.idle_surplus),
@@ -1117,8 +1124,8 @@ mod tests {
         });
         let mut ai = Ai::new(P0);
         w.reveal_map(P0);
-        crate::roles::register(&mut ai, &mut w);
-        cities(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        cities(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         // It looks at every building it can build: a library or a temple is chosen over trade goods.
         let item = w.economy().city_production(city).item;
         assert!(

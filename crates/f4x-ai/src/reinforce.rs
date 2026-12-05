@@ -16,11 +16,11 @@ use f4x_core::world::Event;
 use crate::roles::Role;
 use crate::view::{fighting_strength, is_fighter, unit_strength, ReachCache};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// One turn: the soldiers that are no longer needed are released, the free ones in a threatened
 /// city stay, and each city that wants more is sent some.
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let threatened: Vec<(Position, f32)> = crate::military::threats(&PlayerView::new(game, me));
     release(ai, game, &threatened);
@@ -151,7 +151,7 @@ pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 
 /// A soldier that stands in a city no enemy threatens, or whose city is no longer ours, has done
 /// its task.
-fn release(ai: &mut Ai, game: &mut Game, threatened: &[(Position, f32)]) {
+fn release(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
     let done: Vec<_> = {
         let view = PlayerView::new(game, ai.player);
         let tasks = view.tasks();
@@ -173,7 +173,7 @@ fn release(ai: &mut Ai, game: &mut Game, threatened: &[(Position, f32)]) {
 }
 
 /// The free soldiers standing in a threatened city stay in it.
-fn keep_home(ai: &mut Ai, game: &mut Game, threatened: &[(Position, f32)]) {
+fn keep_home(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
     let free = crate::dispatch::soldiers(ai, game, |roles, s| roles.is_free(s));
     let staying: Vec<_> = {
         let view = PlayerView::new(game, ai.player);
@@ -220,7 +220,7 @@ mod tests {
             n,
         );
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         Ok((w, ai))
     }
 
@@ -228,11 +228,11 @@ mod tests {
     fn an_empty_city_is_sent_a_soldier_from_the_pool_and_only_one() -> TestResult {
         let (mut w, mut ai) = two_cities(4)?;
         let inland = at(INLAND_CITY.0, INLAND_CITY.1);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(ai.tasks(&w).roles.targets(Role::Reinforce), vec![inland]);
         // The one on its way is counted as held: the next turn sends no more.
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(ai.tasks(&w).roles.count(Role::Reinforce), 1);
         Ok(())
     }
@@ -244,9 +244,9 @@ mod tests {
         let unit = spawn(&mut w, P0, inland, 104, 1)[0];
         let serial = PlayerView::new(&w, P0).serial_of(unit);
         let _ = ai
-            .write(&mut w)
+            .write(&mut Seat::new(&mut w, P0))
             .claim(serial, Role::Reinforce, Some(inland));
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!ai.tasks(&w).roles.is(serial, Role::Reinforce));
         Ok(())
     }
@@ -268,8 +268,8 @@ mod tests {
     fn a_stronger_enemy_near_a_city_brings_the_spare_soldiers_into_it() {
         let (mut w, spare) = besieged();
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         for &u in &spare {
             assert!(view.unit_has_order(u));
@@ -288,8 +288,8 @@ mod tests {
         let (mut w, _) = besieged();
         let extra = spawn(&mut w, P0, at(10, 6), 105, 2);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         let held = extra
             .iter()
@@ -326,8 +326,8 @@ mod tests {
         let (mut w, overseas) = overseas()?;
         let city = at(COAST_CITY.0, COAST_CITY.1);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         let tagged: Vec<_> = overseas
             .iter()
@@ -352,8 +352,8 @@ mod tests {
         let (mut w, overseas) = overseas()?;
         let walker = spawn(&mut w, P0, at(8, 6), 104, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         assert_eq!(
             ai.tasks(&w)

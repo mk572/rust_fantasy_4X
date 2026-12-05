@@ -9,7 +9,7 @@ use f4x_core::unit::ledger::TasksRef;
 use f4x_core::unit::task::{Assembly, Change, Crossing, MusterKind, Role, Tasks};
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event, World};
-use f4x_master::Game;
+use f4x_master::Seat;
 
 use crate::Ai;
 
@@ -20,19 +20,19 @@ impl Ai {
     }
 
     /// The same tasks, to change them.
-    pub fn write<'a>(&'a self, game: &'a mut Game) -> Writer<'a> {
+    pub fn write<'a, 'g>(&'a self, game: &'a mut Seat<'g>) -> Writer<'a, 'g> {
         Writer { ai: self, game }
     }
 }
 
 /// Changes of the unit tasks, one command each. Each method does what the method of
 /// `f4x_core::unit::task::Registry` of its name does, in the round of the game.
-pub struct Writer<'a> {
+pub struct Writer<'a, 'g> {
     ai: &'a Ai,
-    game: &'a mut Game,
+    game: &'a mut Seat<'g>,
 }
 
-impl Writer<'_> {
+impl Writer<'_, '_> {
     #[track_caller]
     fn send(&mut self, change: Change) {
         // The other wizard's turn may have ended the game: nothing more is written.

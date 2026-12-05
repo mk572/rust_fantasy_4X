@@ -16,10 +16,10 @@ use f4x_core::player::PlayerId;
 use f4x_core::unit::travel::{mirror, Travel};
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event};
-use f4x_master::Game;
+use f4x_master::{Game, Seat};
 use std::collections::HashMap;
 
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let own_cities: Vec<Position> = PlayerView::new(game, me)
         .my_cities()
@@ -67,7 +67,7 @@ pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// plane, or the landing in preparation. What is seen of enemy cities is remembered.
 fn choose_target(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     capital: Position,
     free: &[hecs::Entity],
@@ -207,7 +207,7 @@ fn choose_target(
 /// when they are enough: over land, or to a landing for the ships (`land_on`).
 fn march_on(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     free: &[hecs::Entity],
     capital: Position,
@@ -331,7 +331,7 @@ fn by_arrival(view: &PlayerView, mut timed: Vec<(u32, hecs::Entity)>) -> Vec<hec
 /// point, and march on the square beside the target when what is there and on the march is enough.
 fn gather(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     free: &[hecs::Entity],
     target: Position,
@@ -445,7 +445,7 @@ fn gather(
 /// The units march on the square beside the target.
 fn set_out(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     units: &[hecs::Entity],
     target: Position,
@@ -474,7 +474,7 @@ fn set_out(
 /// Returns why it did not.
 fn muster_and_walk(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     unit: hecs::Entity,
     (target, rally, rallies): (Position, Position, &[Position]),
@@ -513,7 +513,7 @@ fn give_up(ai: &mut Ai, game: &Game, target: Position) {
 /// crossed among them.
 fn cross(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     candidates: &[hecs::Entity],
     target: Position,
@@ -609,7 +609,7 @@ fn cross(
 /// tagged for a ship (`pickup.rs`). What has landed marches when it is enough.
 fn land_on(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     free: &[hecs::Entity],
     target: Position,
@@ -936,8 +936,8 @@ mod tests {
             let troops = spawn(&mut w, P0, at(5, 9), 113 /* high_men_paladins */, 9);
             w.reveal_map(P0);
             let mut ai = Ai::new(P0);
-            crate::roles::register(&mut ai, &mut w);
-            run(&mut ai, &mut w, &mut Vec::new());
+            crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
             Ok(taken(&ai, &w, &troops))
         };
         let (early, late) = (sent(1)?, sent(400)?);
@@ -958,8 +958,8 @@ mod tests {
         }
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(ai.campaign, Some(target));
         let musters = ai.tasks(&w).roles.musters();
         assert_eq!(musters.len(), 1, "one muster");
@@ -988,8 +988,8 @@ mod tests {
         for &u in &sent {
             w.cheat_move_unit(u, rally);
         }
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             ai.tasks(&w).roles.musters().is_empty(),
             "the muster ended: {:?} {:?}",
@@ -1008,9 +1008,9 @@ mod tests {
         let troops = spawn(&mut w, P0, at(8, 9), 113 /* high_men_paladins */, 3);
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         let view = PlayerView::new(&w, P0);
         assert!(
             troops.iter().all(|&u| ai
@@ -1034,16 +1034,18 @@ mod tests {
         let weak = spawn(&mut w, P0, front, 104 /* high_men_spearmen */, 1);
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let marching = PlayerView::new(&w, P0).serial_of(weak[0]);
-        let _ = ai.write(&mut w).claim(marching, Role::March, Some(target));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(marching, Role::March, Some(target));
         ai.march_target = Some(target);
         ai.march_started = w.round();
-        crate::assembly::set_beside(&ai, &mut w, target, front);
+        crate::assembly::set_beside(&ai, &mut Seat::new(&mut w, P0), target, front);
         let more = spawn(&mut w, P0, at(8, 9), 113 /* high_men_paladins */, 8);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         let view = PlayerView::new(&w, P0);
         let sent = more
             .iter()
@@ -1073,8 +1075,8 @@ mod tests {
         }
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         for &u in hurt {
             assert!(crate::recover::needs_rest(&view, u));
@@ -1122,8 +1124,8 @@ mod tests {
         let tile = w.max_tile();
         let troops = spawn(&mut w, P0, capital, 113 /* high_men_paladins */, tile);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(ai.campaign, Some(town));
         assert!(ai.tasks(&w).roles.any(Role::March), "the march left");
         let city = w
@@ -1139,8 +1141,8 @@ mod tests {
             let view = PlayerView::new(&w, P0);
             troops.iter().map(|&u| view.unit_position(u)).collect()
         };
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_ne!(ai.campaign, Some(town), "the taken town is no target");
         assert!(!ai.tasks(&w).roles.any(Role::March), "the march is over");
         assert!(ai.tasks(&w).roles.musters().is_empty());
@@ -1178,7 +1180,7 @@ mod tests {
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
         // The dispatcher's job 0 calls the troops in; the army follows.
-        crate::dispatch::run(&mut ai, &mut w, &mut events);
+        crate::dispatch::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.threatened, vec![at(10, 6)], "{events:?}");
         let view = PlayerView::new(&w, P0);
         assert!(
@@ -1192,7 +1194,7 @@ mod tests {
         let (mut w, spare) = besieged(false);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(ai.threatened.is_empty());
         // No relief is called in: the spare troops are no part of a march or a raid. (Idle
         // soldiers outside a city go home, which is no relief either.)
@@ -1248,9 +1250,9 @@ mod tests {
         let beside = spawn(&mut w, P0, at(COAST_CITY.0 - 1, COAST_CITY.1), 113, 2);
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let view = PlayerView::new(&w, P0);
         let marching: Vec<_> = stack
             .iter()
@@ -1319,7 +1321,7 @@ mod tests {
         );
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.crossing, Some(tower), "{events:?}");
         assert_eq!(ai.campaign, Some(far_city));
         assert!(
@@ -1330,7 +1332,7 @@ mod tests {
         );
         // Standing on the tower they cross.
         let party = spawn(&mut w, P0, tower, 104 /* spearmen */, 4);
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(
             party
                 .iter()
@@ -1369,7 +1371,7 @@ mod tests {
         assert_ne!(w.treaty(P0, P1), f4x_core::diplomacy::Treaty::War);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.crossing, Some(tower), "{events:?}");
         assert_eq!(w.treaty(P0, P1), f4x_core::diplomacy::Treaty::War);
         Ok(())
@@ -1406,8 +1408,8 @@ mod tests {
         let troops = spawn(&mut w, P0, at(COAST_CITY.0, COAST_CITY.1), 104, 6);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut events);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(
             ai.crossing,
             Some(near),
@@ -1459,7 +1461,7 @@ mod tests {
         );
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         let shifted = demons
             .iter()
             .filter(|&&u| w.units().unit_position(u).map(|p| p.plane) == Some(Plane::Myrror))
@@ -1506,7 +1508,7 @@ mod tests {
         );
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.campaign, Some(far_city), "{events:?}");
         let square = ai.crossing.ok_or("a square to cross by")?;
         assert!(
@@ -1516,8 +1518,8 @@ mod tests {
         assert_eq!(square.plane, Plane::Arcanus);
         // The army walks to the square and the spell is paid for over some turns.
         for _ in 0..30 {
-            run(&mut ai, &mut w, &mut events);
-            crate::wizardry::run(&mut ai, &mut w, &mut events);
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+            crate::wizardry::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             if events
                 .iter()
                 .any(|e| matches!(e, f4x_core::world::Event::PlaneShifted { .. }))
@@ -1545,8 +1547,8 @@ mod tests {
         spawn(&mut w, P0, capital, 113 /* high_men_paladins */, tile);
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(ai.tasks(&w).roles.any(Role::March), "the march left");
         let target = ai.campaign.ok_or("a campaign")?;
         let trip = distance(&PlayerView::new(&w, P0), capital, target).ok_or("a way")?;
@@ -1559,7 +1561,7 @@ mod tests {
         let mut events = Vec::new();
         ai.march_started = w.round() - (march_turns() + 1);
         let before = events.len();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(
             !events[before..]
                 .iter()
@@ -1647,9 +1649,9 @@ mod tests {
         let (mut w, mut ai) = landing_world(6)?;
         assert_ne!(w.treaty(P0, P1), f4x_core::diplomacy::Treaty::War);
         for _ in 0..3 {
-            crate::roles::register(&mut ai, &mut w);
-            crate::naval::run(&mut ai, &mut w, &mut Vec::new());
-            run(&mut ai, &mut w, &mut Vec::new());
+            crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+            crate::naval::run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         }
         assert_eq!(w.treaty(P0, P1), f4x_core::diplomacy::Treaty::War);
         let tagged = ai.tasks(&w).roles.needing(Crossing::Sea);
@@ -1669,9 +1671,9 @@ mod tests {
         let (mut w, mut ai) = landing_world(6)?;
         w.start_treaty(P0, P1, f4x_core::diplomacy::Treaty::Pact);
         for _ in 0..3 {
-            crate::roles::register(&mut ai, &mut w);
-            crate::naval::run(&mut ai, &mut w, &mut Vec::new());
-            run(&mut ai, &mut w, &mut Vec::new());
+            crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+            crate::naval::run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         }
         assert!(ai.tasks(&w).roles.needing(Crossing::Sea).is_empty());
         assert_eq!(w.treaty(P0, P1), f4x_core::diplomacy::Treaty::Pact);
@@ -1695,11 +1697,11 @@ mod tests {
         for _ in 0..60 {
             let mut events = Vec::new();
             w.balance_farmers(P0);
-            crate::roles::register(&mut ai, &mut w);
-            crate::dispatch::revalidate(&mut ai, &mut w, &mut events);
-            crate::naval::run(&mut ai, &mut w, &mut events);
-            run(&mut ai, &mut w, &mut events);
-            crate::pickup::run(&mut ai, &mut w, &mut events);
+            crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+            crate::dispatch::revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+            crate::naval::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+            crate::pickup::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             w.play_round();
             let view = PlayerView::new(&w, P0);
             landed = view.my_units().into_iter().any(|u| {
@@ -1723,7 +1725,7 @@ mod tests {
             }
             let mut events = Vec::new();
             w.balance_farmers(P0);
-            crate::dispatch::run(&mut ai, &mut w, &mut events);
+            crate::dispatch::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             w.play_round();
         }
         assert_ne!(
@@ -1763,11 +1765,11 @@ mod tests {
         for _ in 0..60 {
             let mut events = Vec::new();
             w.balance_farmers(P0);
-            crate::roles::register(&mut ai, &mut w);
-            crate::dispatch::revalidate(&mut ai, &mut w, &mut events);
-            crate::naval::run(&mut ai, &mut w, &mut events);
-            run(&mut ai, &mut w, &mut events);
-            crate::pickup::run(&mut ai, &mut w, &mut events);
+            crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+            crate::dispatch::revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+            crate::naval::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+            crate::pickup::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             w.play_round();
             let view = PlayerView::new(&w, P0);
             landed = view.my_units().into_iter().any(|u| {

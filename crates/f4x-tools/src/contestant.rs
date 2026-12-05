@@ -30,7 +30,7 @@ pub struct Refused {
 /// What the soak needs from an AI player, whichever crate it comes from.
 pub trait Contestant {
     fn player(&self) -> PlayerId;
-    fn play_turn(&mut self, game: &mut Game) -> Vec<Event>;
+    fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event>;
     fn record_refusals(&mut self, on: bool);
     fn take_refusals(&self) -> Vec<Refused>;
     /// The AI's own state for the soak's detail lines: the tail of the player's line.
@@ -67,19 +67,21 @@ pub trait Contestant {
     /// none of these.
     fn join(&mut self, _diplomats: &f4x_ai::Diplomats) {}
     fn notice(&mut self, _game: &Game, _events: &[Event]) {}
-    fn react(&mut self, _game: &mut Game) -> Vec<Event> {
+    fn react(&mut self, _seat: &mut Seat) -> Vec<Event> {
         Vec::new()
     }
 }
 
 macro_rules! contestant {
-    ($krate:ident $(, memory $memory:ident)? $(, plans $plans:ident)? $(, dropped $dropped:ident)? $(, settlers $settlers:ident)? $(, unmet $unmet:ident)?) => {
+    ($krate:ident $(, game $game:ident)? $(, memory $memory:ident)? $(, plans $plans:ident)? $(, dropped $dropped:ident)? $(, settlers $settlers:ident)? $(, unmet $unmet:ident)?) => {
         impl Contestant for $krate::Ai {
             fn player(&self) -> PlayerId {
                 self.player
             }
-            fn play_turn(&mut self, game: &mut Game) -> Vec<Event> {
-                $krate::Ai::play_turn(self, game)
+            fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event> {
+                // An AI that still takes the whole game (`game game_mut`) gets it from the seat.
+                $(let seat = seat.$game();)?
+                $krate::Ai::play_turn(self, seat)
             }
             fn record_refusals(&mut self, on: bool) {
                 $krate::Ai::record_refusals(self, on);
@@ -130,8 +132,8 @@ macro_rules! contestant {
                 fn notice(&mut self, game: &Game, events: &[Event]) {
                     $krate::Ai::notice(self, game, events);
                 }
-                fn react(&mut self, game: &mut Game) -> Vec<Event> {
-                    $krate::Ai::react(self, game)
+                fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
+                    $krate::Ai::react(self, seat)
                 }
                 fn diplomacy_note(&self, world: &World, round: u32) -> String {
                     $krate::Ai::diplomacy_note(self, world, round)
@@ -151,7 +153,7 @@ macro_rules! contestant {
 
 contestant!(f4x_ai, memory join, plans to_text, dropped plans_dropped, settlers settler_failures, unmet unmet_spell_wants);
 #[cfg(feature = "reference")]
-contestant!(f4x_ai_ref, plans to_text);
+contestant!(f4x_ai_ref, game game_mut, plans to_text);
 
 /// The reference AI is not built in: say how to get it, rather than play something else.
 #[cfg(not(feature = "reference"))]
@@ -249,17 +251,16 @@ struct ContestantSeat<'a> {
 
 impl Controller for ContestantSeat<'_> {
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        let game = seat.game_mut();
         let started = std::time::Instant::now();
         PLAYING.with(|p| {
             *p.borrow_mut() = format!(
                 "seed {} turn {} player {}",
-                game.seed(),
-                game.round(),
+                seat.seed(),
+                seat.round(),
                 self.contestant.player().0
             );
         });
-        let played = self.contestant.play_turn(game);
+        let played = self.contestant.play_turn(seat);
         let took = started.elapsed();
         match self.turns {
             Some(turns) => {
@@ -276,8 +277,7 @@ impl Controller for ContestantSeat<'_> {
     }
 
     fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        let game = seat.game_mut();
-        events.extend(self.contestant.react(game));
+        events.extend(self.contestant.react(seat));
         Status::Done
     }
 

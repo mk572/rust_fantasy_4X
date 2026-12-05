@@ -19,7 +19,7 @@ use f4x_def::rules::BuildingId;
 
 use crate::view::{is_fighter, stack_strength};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// What speaks for razing a city, by reason; a negative part speaks for keeping it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,7 +178,7 @@ fn case(
 }
 
 /// Decide for every city of a wizard taken in the events so far this turn.
-pub(crate) fn run(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let k = game.levers().raze;
     let taken: Vec<(hecs::Entity, PlayerId)> = events
@@ -218,6 +218,7 @@ mod tests {
     use f4x_core::map::terrain::TerrainClass;
     use f4x_core::map::Plane;
     use f4x_core::wizard::entity::CapitalRace;
+    use f4x_master::Game;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -287,7 +288,7 @@ mod tests {
         /// Let the AI decide; whether the city is gone.
         fn decide(&mut self) -> bool {
             let ai = Ai::new(P0);
-            run(&ai, &mut self.w, &mut self.events);
+            run(&ai, &mut Seat::new(&mut self.w, P0), &mut self.events);
             self.w.economy().city_at(self.at).is_none()
         }
     }

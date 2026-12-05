@@ -42,7 +42,7 @@ use crate::site::{expected_vs, lost_before, unarmed_share};
 use crate::statecraft::Scene;
 use crate::view::{fighting_strength, party, stack_strength};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::{Game, Seat};
 
 /// What lets a unit attack a square.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -225,7 +225,7 @@ fn city_safe_without(view: &PlayerView, pos: Position, target: Position) -> bool
 }
 
 /// One round of attacks: every stack with something beside it that it is strong enough for.
-pub(crate) fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let own_cities: Vec<Position> = PlayerView::new(game, me)
         .my_cities()
@@ -309,7 +309,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 }
 
 /// Declare war on `owner` where that is still to be done. Whether the two are at war now.
-fn go_to_war(ai: &mut Ai, game: &mut Game, owner: PlayerId, events: &mut Vec<Event>) -> bool {
+fn go_to_war(ai: &mut Ai, game: &mut Seat, owner: PlayerId, events: &mut Vec<Event>) -> bool {
     let me = ai.player;
     if owner == MONSTERS || game.treaty(me, owner) == Treaty::War {
         return true;
@@ -328,7 +328,7 @@ fn go_to_war(ai: &mut Ai, game: &mut Game, owner: PlayerId, events: &mut Vec<Eve
 /// wizard's spells. A force with a unit that has no moves left waits for it.
 fn assault_site(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     units: &[hecs::Entity],
     site: Position,
     events: &mut Vec<Event>,
@@ -377,7 +377,7 @@ fn assault_site(
 /// Walk into a city with nobody in it, with the units that can still move. A garrison stays home.
 fn walk_in(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     units: &[hecs::Entity],
     target: &Target,
     events: &mut Vec<Event>,
@@ -427,7 +427,7 @@ struct Force<'a> {
 /// Fight the defenders, when the best nine of the force are enough.
 fn fight(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     force: Force,
     target: &Target,
     (defenders, theirs): (&[hecs::Entity], f32),
@@ -512,7 +512,7 @@ mod tests {
 
     fn strike(w: &mut Game, ai: &mut Ai) -> Vec<Event> {
         let mut events = Vec::new();
-        run(ai, w, &mut events);
+        run(ai, &mut Seat::new(w, P0), &mut events);
         events
     }
 
@@ -520,7 +520,10 @@ mod tests {
     fn tag(ai: &mut Ai, w: &mut Game, units: &[hecs::Entity], role: Role, to: Position) {
         for &u in units {
             let serial = PlayerView::new(w, ai.player).serial_of(u);
-            assert!(ai.write(w).claim(serial, role, Some(to)).is_ok());
+            assert!(ai
+                .write(&mut Seat::new(w, P0))
+                .claim(serial, role, Some(to))
+                .is_ok());
         }
     }
 
@@ -670,10 +673,10 @@ mod tests {
         tag(&mut ai, &mut w, &party, Role::Raid, site);
         // The party has been out for 90 turns when it clears the site.
         let planning = w.levers().planning;
-        ai.drop_stale_plans(&mut w, &planning);
+        ai.drop_stale_plans(&mut Seat::new(&mut w, P0), &planning);
         w.set_round(w.round() + 90);
         let planning = w.levers().planning;
-        ai.drop_stale_plans(&mut w, &planning);
+        ai.drop_stale_plans(&mut Seat::new(&mut w, P0), &planning);
         let events = strike(&mut w, &mut ai);
         assert!(events
             .iter()
@@ -681,10 +684,10 @@ mod tests {
         // Twenty turns later it would be 110 turns out, but the clear started the time again.
         w.set_round(w.round() + 20);
         let planning = w.levers().planning;
-        ai.drop_stale_plans(&mut w, &planning);
+        ai.drop_stale_plans(&mut Seat::new(&mut w, P0), &planning);
         w.set_round(w.round() + 20);
         let planning = w.levers().planning;
-        ai.drop_stale_plans(&mut w, &planning);
+        ai.drop_stale_plans(&mut Seat::new(&mut w, P0), &planning);
         assert!(ai.tasks(&w).roles.any(Role::Raid), "not dropped");
         assert_eq!(ai.plans_dropped().iter().map(|(_, n)| n).sum::<u32>(), 0);
         Ok(())
@@ -885,7 +888,8 @@ mod tests {
         let mut ai = Ai::new(P0);
         tag(&mut ai, &mut w, &soldier, Role::Reinforce, beside);
         let serial = PlayerView::new(&w, P0).serial_of(soldier[0]);
-        ai.write(&mut w).board_at(serial, serial, beside);
+        ai.write(&mut Seat::new(&mut w, P0))
+            .board_at(serial, serial, beside);
         assert!(ai.tasks(&w).roles.boarding_of(serial).is_some());
         strike(&mut w, &mut ai);
         assert_eq!(

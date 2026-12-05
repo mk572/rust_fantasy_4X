@@ -10,7 +10,7 @@ use f4x_core::map::Position;
 use f4x_def::rules::ai_strategy::PlanningLevers;
 
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::{Game, Seat};
 
 /// Turns a dropped target stays on the AI's list of failures before it may be tried again:
 /// `forgive_plans` times the time of a plan.
@@ -159,7 +159,7 @@ pub(crate) struct Dropped {
 impl Ai {
     /// Drop every plan that has stood for its time (`plan_timeout_turns`, or less for a scout); its target goes on the list of failures, to be tried again later, and the AI
     /// chooses anew. Called at the start of a turn.
-    pub(crate) fn drop_stale_plans(&mut self, game: &mut Game, levers: &PlanningLevers) -> Dropped {
+    pub(crate) fn drop_stale_plans(&mut self, game: &mut Seat, levers: &PlanningLevers) -> Dropped {
         let turn = game.round();
         let mut out = Dropped::default();
         let mut clock = std::mem::take(&mut self.clock);
@@ -290,7 +290,7 @@ mod tests {
     /// The clock run in the round `round`.
     fn run_in(ai: &mut Ai, w: &mut Game, round: u32) -> Dropped {
         w.set_round(round);
-        ai.drop_stale_plans(w, &planning())
+        ai.drop_stale_plans(&mut Seat::new(w, P0), &planning())
     }
 
     /// The numbers of `count` new units.
@@ -356,11 +356,15 @@ mod tests {
         let (mut w, mut ai, turn) = ai_at(10);
         let units = soldiers(&mut w, 2);
         let (old, fresh) = (units[0], units[1]);
-        let _ = ai.write(&mut w).claim(old, Role::Raid, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(old, Role::Raid, None);
         run_in(&mut ai, &mut w, turn);
         let late = turn + planning().plan_timeout_turns - 1;
         w.set_round(late);
-        let _ = ai.write(&mut w).claim(fresh, Role::Raid, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(fresh, Role::Raid, None);
         run_in(&mut ai, &mut w, late);
         assert_eq!(ai.tasks(&w).roles.members(Role::Raid), vec![old, fresh]);
         run_in(&mut ai, &mut w, late + 1);
@@ -374,7 +378,9 @@ mod tests {
         let marcher = soldiers(&mut w, 1)[0];
         ai.campaign = Some(at(9, 9));
         ai.march_target = Some(at(9, 9));
-        let _ = ai.write(&mut w).claim(marcher, Role::March, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(marcher, Role::March, None);
         run_in(&mut ai, &mut w, turn);
         run_in(&mut ai, &mut w, turn + planning().plan_timeout_turns);
         assert!(!ai.tasks(&w).roles.any(Role::March) && ai.march_target.is_none());
@@ -385,13 +391,20 @@ mod tests {
         let (mut w, mut ai, turn) = ai_at(10);
         let units = soldiers(&mut w, 2);
         let (walker, finder) = (units[0], units[1]);
-        let _ = ai.write(&mut w).claim(walker, Role::Scout, Some(at(9, 9)));
-        let _ = ai.write(&mut w).claim(finder, Role::Scout, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(walker, Role::Scout, Some(at(9, 9)));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(finder, Role::Scout, None);
         let mut released = Vec::new();
         for t in 0..=planning().scout_timeout_turns {
             w.set_round(turn + t);
-            ai.write(&mut w)
-                .set_target(finder, Role::Scout, Some(at(2 + t / 10, 3)));
+            ai.write(&mut Seat::new(&mut w, P0)).set_target(
+                finder,
+                Role::Scout,
+                Some(at(2 + t / 10, 3)),
+            );
             released.extend(run_in(&mut ai, &mut w, turn + t).release);
         }
         assert_eq!(released, vec![walker]);
@@ -406,7 +419,9 @@ mod tests {
         let rider = soldiers(&mut w, 1)[0];
         ai.sea_scouting = true;
         ai.sea_port = Some(at(1, 1));
-        let _ = ai.write(&mut w).claim(rider, Role::SeaParty, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(rider, Role::SeaParty, None);
         run_in(&mut ai, &mut w, turn);
         assert!(!run_in(&mut ai, &mut w, turn + planning().plan_timeout_turns - 1).sea);
         assert!(run_in(&mut ai, &mut w, turn + planning().plan_timeout_turns).sea);
@@ -439,7 +454,9 @@ mod tests {
     fn a_planar_scout_that_never_reaches_the_tower_is_let_go_and_the_tower_set_aside() {
         let (mut w, mut ai, turn) = ai_at(10);
         let s = soldiers(&mut w, 1)[0];
-        let _ = ai.write(&mut w).claim(s, Role::PlanarScout, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(s, Role::PlanarScout, None);
         ai.planar_tower = Some(at(5, 5));
         run_in(&mut ai, &mut w, turn);
         let out = run_in(&mut ai, &mut w, turn + planning().plan_timeout_turns);

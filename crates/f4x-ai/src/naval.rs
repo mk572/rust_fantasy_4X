@@ -13,7 +13,7 @@ use f4x_def::rules::{BuildingId, Rules};
 
 use crate::view::{is_coastal, is_fighter, is_ship};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// Where a landing goes, and where it starts from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -246,7 +246,7 @@ fn choose_plan(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
 
 /// Keep the landing plan (the war job gathers the army at its port and tags it for the ships,
 /// `pickup.rs` carries it) and the sea scout.
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     // Forget a plan whose target is no longer an enemy's or whose port is gone.
     {
@@ -299,7 +299,7 @@ pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// crossing by a tower (the war comes first, so that what stands in the way can be attacked).
 pub(crate) fn declare_war_on_city(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     target: Position,
     events: &mut Vec<Event>,
 ) -> bool {
@@ -341,7 +341,7 @@ pub(crate) fn declare_war_on_city(
 
 /// With no new ground in walking reach of any scout and no enemy city known, a ship looks for the
 /// rest of the world: the first coastal city builds one, and it scouts like any scout.
-fn sea_scout(ai: &mut Ai, game: &mut Game) {
+fn sea_scout(ai: &mut Ai, game: &mut Seat) {
     let me = ai.player;
     let view = PlayerView::new(game, me);
     let nothing_known = !view
@@ -377,7 +377,7 @@ fn sea_scout(ai: &mut Ai, game: &mut Game) {
 }
 
 /// The sea scout is called off: the ship has a settler to carry.
-pub(crate) fn release_scouts(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn release_scouts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let ships: Vec<hecs::Entity> = {
         let view = PlayerView::new(game, me);
@@ -564,7 +564,7 @@ mod tests {
         let serial = PlayerView::new(&w, P0).serial_of(ship);
         let mut ai = Ai::new(P0);
         ai.nothing_on_foot = true;
-        sea_scout(&mut ai, &mut w);
+        sea_scout(&mut ai, &mut Seat::new(&mut w, P0));
         assert!(ai.sea_scouting);
         assert!(ai.tasks(&w).roles.is_scouting(serial));
     }
@@ -576,12 +576,12 @@ mod tests {
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
         ai.nothing_on_foot = true;
-        sea_scout(&mut ai, &mut w);
+        sea_scout(&mut ai, &mut Seat::new(&mut w, P0));
         assert!(!ai.sea_scouting, "the enemy city is known");
         let mut fresh = game(COAST_CITY, 8 /* high_men */);
         spawn(&mut fresh, P0, port(), 36 /* galley */, 1);
         let mut ai = Ai::new(P0);
-        sea_scout(&mut ai, &mut fresh);
+        sea_scout(&mut ai, &mut Seat::new(&mut fresh, P0));
         assert!(!ai.sea_scouting, "land scouting is not over");
     }
 
@@ -593,10 +593,10 @@ mod tests {
         let serial = PlayerView::new(&w, P0).serial_of(ship);
         let mut ai = Ai::new(P0);
         let _ = ai
-            .write(&mut w)
+            .write(&mut Seat::new(&mut w, P0))
             .claim(serial, crate::roles::Role::Scout, None);
         ai.unreachable.push(enemy());
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(ai.naval.is_some());
         assert!(
             !ai.tasks(&w).roles.is_scouting(serial),

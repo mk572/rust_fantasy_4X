@@ -12,7 +12,7 @@ use crate::Ai;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::{Command, Event};
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// Whether the unit is a spirit that can meld.
 pub fn is_melder(view: &PlayerView, unit: hecs::Entity) -> bool {
@@ -55,7 +55,7 @@ pub(crate) fn spirit_wanted(ai: &Ai, view: &PlayerView, round: u32) -> bool {
 }
 
 /// One turn of the spirits.
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let spirits: Vec<hecs::Entity> = {
         let view = PlayerView::new(game, me);
@@ -200,7 +200,7 @@ mod tests {
     fn a_spirit_walks_to_the_open_node_and_melds_with_it() -> TestResult {
         let (mut w, spirit) = world()?;
         let mut ai = Ai::new(P0);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let serial = PlayerView::new(&w, P0).serial_of(spirit);
         assert_eq!(ai.tasks(&w).roles.role_of(serial), Some(Role::Meld));
         assert_eq!(
@@ -211,7 +211,7 @@ mod tests {
         // Once on the node it melds and is used up (the spirit is put there: the test wizard has
         // no mana to keep it through a turn).
         w.cheat_move_unit(spirit, at(6, 6));
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let node = w.economy().node_at(at(6, 6)).ok_or("the node")?;
         assert_eq!(node.owner, Some(P0), "the node is the wizard's");
         assert!(!ai.tasks(&w).roles.any(Role::Meld));
@@ -225,7 +225,7 @@ mod tests {
         node(&mut w, at(5, 6))?;
         let mut ai = Ai::new(P0);
         ai.record_refusals(true);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let serial = PlayerView::new(&w, P0).serial_of(spirit);
         let first = ai
             .tasks(&w)
@@ -234,7 +234,7 @@ mod tests {
             .ok_or("it has a node")?;
         // The turns pass and the spirit does not move.
         for _ in 0..=w.levers().care.meld_patience {
-            run(&mut ai, &mut w, &mut Vec::new());
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         }
         let now = ai
             .tasks(&w)
@@ -257,7 +257,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let spirit = spawn(&mut w, P0, at(COAST_CITY.0, COAST_CITY.1), 154, 1)[0];
         let mut ai = Ai::new(P0);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let serial = PlayerView::new(&w, P0).serial_of(spirit);
         assert!(!ai.tasks(&w).roles.has_role(serial));
         Ok(())

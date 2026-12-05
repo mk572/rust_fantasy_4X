@@ -23,7 +23,7 @@ use crate::diplo_b::regard;
 use crate::memory::Memory;
 use crate::statecraft::{can_attack, leader_of, propose, remark, Power, Scene};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::{Game, Seat};
 
 /// What `me` makes of `other`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -157,7 +157,7 @@ fn choose_enemy(
 
 /// Once a turn (`statecraft::run`): look at the others now and then, choose the enemy and declare
 /// the war. The friends are courted at the end of the turn (`diplo_b_talk::approach`).
-pub(crate) fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>, scene: &Scene) {
+pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>, scene: &Scene) {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
     if game.round() < ai.memory.get().reviewed + k.review {
@@ -182,7 +182,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>, scene: 
 }
 
 /// War on `enemy` now, without the choice of `run` (the friendship has fallen too far).
-pub(crate) fn declare_on(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, enemy: PlayerId) {
+pub(crate) fn declare_on(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, enemy: PlayerId) {
     let me = ai.player;
     if ai
         .send(
@@ -241,7 +241,7 @@ pub(crate) fn open_to_war(
 /// War on the chosen enemy, when it is time ([`open_to_war`]).
 fn declare(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     scene: &Scene,
     enemy: PlayerId,
@@ -268,7 +268,7 @@ fn declare(
 
 /// Court a wizard that is no enemy by its friend value: a pact, then an alliance, or a gift where the
 /// relation is too low for a pact; once in `court_cool` turns. Whether something was done.
-pub(crate) fn court(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, other: PlayerId) -> bool {
+pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) -> bool {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
     let (friend, due) = {
@@ -689,10 +689,10 @@ pub(crate) mod tests {
         ai.memory.put().reviewed = looked;
         w.set_round(looked + k.review - 1);
         let scene = Scene::new(&w, P0);
-        run(&mut ai, &mut w, &mut Vec::new(), &scene);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new(), &scene);
         assert_eq!(ai.memory.get().enemy, None, "too soon to look again");
         w.set_round(looked + k.review);
-        run(&mut ai, &mut w, &mut Vec::new(), &scene);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new(), &scene);
         assert_eq!(ai.memory.get().enemy.map(|e| e.0), Some(P1));
     }
 
@@ -707,7 +707,7 @@ pub(crate) mod tests {
         let rich = w.levers().diplomacy.gift_least_gold;
         w.treasury_mut(P0).expect("a treasury").gold = HalfInt::from_int(2 * rich);
         let mut events = Vec::new();
-        let done = court(ai, w, &mut events, P1);
+        let done = court(ai, &mut Seat::new(w, P0), &mut events, P1);
         let asked = events
             .iter()
             .filter_map(|e| match e {
@@ -796,7 +796,7 @@ pub(crate) mod tests {
         let mut w = pair(60, 1, 100);
         let mut ai = Ai::new(P0);
         let scene = Scene::new(&w, P0);
-        run(&mut ai, &mut w, &mut Vec::new(), &scene);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new(), &scene);
         assert_eq!(w.treaty(P0, P1), Treaty::War, "the prey is declared war on");
         assert_eq!(ai.memory.get().enemy.map(|e| e.0), Some(P1));
     }

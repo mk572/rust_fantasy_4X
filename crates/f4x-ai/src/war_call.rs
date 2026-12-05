@@ -15,7 +15,7 @@ use crate::memory::{Did, Diplomats};
 use crate::statecraft::{propose, Scene};
 use crate::trade::{arms, payment, spendable, will_give, Reply};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::{Game, Seat};
 
 /// The reply of the ally to `call`, the call to join the war on `third`. It joins when the war
 /// is worth it to it (`war_accept`); a little short of that it names its price; else, and when its
@@ -63,7 +63,7 @@ pub(crate) fn pays(world: &World, caller: PlayerId, ally: PlayerId, price: Goods
 
 /// Call `ally` to a war the wizard is in and the ally is not, if one is due: against the strongest
 /// such enemy that is a match for the wizard (`call_enemy_pct` of its power). Whether it did.
-pub(crate) fn ask(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, ally: PlayerId) -> bool {
+pub(crate) fn ask(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, ally: PlayerId) -> bool {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
     if !ai
@@ -216,7 +216,7 @@ mod tests {
                 third: P2,
                 price: Goods::gold(gold),
             };
-            rate(&mut w, P1, P0, price, &ai.minds())
+            rate(&mut Seat::new(&mut w, P0), P1, P0, price, &ai.minds())
         };
         assert_eq!(asked(1), Verdict::Accepted);
         assert_eq!(asked(most + 1), Verdict::Refused);
@@ -225,7 +225,7 @@ mod tests {
     /// The calls to arms `P0` sends `P1` when it looks at the others, and its turn ends.
     fn calls(ai: &Ai, w: &mut Game) -> usize {
         let mut events = Vec::new();
-        approach(ai, w, &mut events);
+        approach(ai, &mut Seat::new(w, P0), &mut events);
         w.end_player_turn(P0);
         events
             .iter()

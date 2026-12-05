@@ -15,7 +15,7 @@ use f4x_core::world::{Command, Event};
 use crate::roles::Role;
 use crate::view::{distance, is_fighter};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// Is the unit hurt enough to rest?
 pub(crate) fn needs_rest(view: &PlayerView, unit: hecs::Entity) -> bool {
@@ -35,7 +35,7 @@ struct Choice {
 /// Give each wounded unit out in the field the task to rest, with what it does decided
 /// ([`choose`]), and let go of the raid or march it was on; end the rest of those that have
 /// mended.
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let (mended, wounded): (Vec<hecs::Entity>, Vec<hecs::Entity>) = {
         let view = PlayerView::new(game, me);
@@ -80,7 +80,7 @@ pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 }
 
 /// Record the choice and walk the unit, when it has somewhere to go.
-fn rest(ai: &mut Ai, game: &mut Game, unit: hecs::Entity, choice: Choice, events: &mut Vec<Event>) {
+fn rest(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, choice: Choice, events: &mut Vec<Event>) {
     let (serial, at, ordered) = {
         let view = PlayerView::new(game, ai.player);
         (
@@ -241,9 +241,9 @@ mod tests {
         let serial = PlayerView::new(&w, P0).serial_of(u);
         let mut ai = Ai::new(P0);
         let _ = ai
-            .write(&mut w)
+            .write(&mut Seat::new(&mut w, P0))
             .claim(serial, crate::roles::Role::Raid, None);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             !ai.tasks(&w).roles.any(crate::roles::Role::Raid),
             "the raid is dropped"
@@ -264,7 +264,11 @@ mod tests {
         let u = spawn(&mut w, P0, spot, 113 /* high_men_paladins */, 1)[0];
         let (_, max) = PlayerView::new(&w, P0).unit_hits(u);
         w.scenario_set_hurt(u, max * 3 / 4);
-        run(&mut Ai::new(P0), &mut w, &mut Vec::new());
+        run(
+            &mut Ai::new(P0),
+            &mut Seat::new(&mut w, P0),
+            &mut Vec::new(),
+        );
         assert!(
             !PlayerView::new(&w, P0).unit_has_order(u),
             "no retreat that needs a ship or is further than {} squares",
@@ -280,7 +284,11 @@ mod tests {
         let u = spawn(&mut w, P0, city, 113 /* high_men_paladins */, 1)[0];
         let (_, max) = PlayerView::new(&w, P0).unit_hits(u);
         w.scenario_set_hurt(u, max * 3 / 4);
-        run(&mut Ai::new(P0), &mut w, &mut Vec::new());
+        run(
+            &mut Ai::new(P0),
+            &mut Seat::new(&mut w, P0),
+            &mut Vec::new(),
+        );
         assert!(!PlayerView::new(&w, P0).unit_has_order(u));
         Ok(())
     }
@@ -295,7 +303,11 @@ mod tests {
         // The only city has no room for one more.
         let room = PlayerView::new(&w, P0).max_tile();
         spawn(&mut w, P0, city, 104 /* high_men_spearmen */, room);
-        run(&mut Ai::new(P0), &mut w, &mut Vec::new());
+        run(
+            &mut Ai::new(P0),
+            &mut Seat::new(&mut w, P0),
+            &mut Vec::new(),
+        );
         assert!(
             !PlayerView::new(&w, P0).unit_has_order(u),
             "no room: it stays"
@@ -307,10 +319,10 @@ mod tests {
         }
         let mut events = Vec::new();
         let mut ai = Ai::new(P0);
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(PlayerView::new(&w, P0).unit_has_order(u));
         let before = events.len();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(events.len(), before, "the order is not given again");
         Ok(())
     }
@@ -338,11 +350,11 @@ mod tests {
         let spot = at(ENEMY_CITY.0 + 1, ENEMY_CITY.1 + 2);
         let (u, serial) = wounded(&mut w, spot);
         let mut ai = Ai::new(P0);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(resting(&ai, &w, serial), Some((spot, None)));
         assert!(!PlayerView::new(&w, P0).unit_has_order(u));
         w.scenario_set_hurt(u, 0);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!ai.tasks(&w).roles.any(Role::Rest));
     }
 
@@ -355,11 +367,11 @@ mod tests {
         let healer = spawn(&mut w, P0, at(5, 6), 7 /* healer */, 1)[0];
         let tied = PlayerView::new(&w, P0).serial_of(healer);
         let mut ai = Ai::new(P0);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(resting(&ai, &w, serial), Some((at(5, 6), Some(tied))));
         // The healer is somewhere else the next time.
         w.cheat_move_unit(healer, at(5, 8));
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(resting(&ai, &w, serial), Some((at(5, 8), Some(tied))));
         let view = PlayerView::new(&w, P0);
         assert!(
@@ -380,7 +392,7 @@ mod tests {
         w.declare_war(P0, P1);
         let (_, serial) = wounded(&mut w, spot);
         let mut ai = Ai::new(P0);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let range = w.levers().care.rest_enemy_near;
         let (to, healer) = resting(&ai, &w, serial).ok_or("it rests")?;
         assert_eq!(healer, None);
@@ -401,7 +413,7 @@ mod tests {
         w.declare_war(P0, P1);
         let (_, serial) = wounded(&mut w, spot);
         let mut ai = Ai::new(P0);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let city = at(COAST_CITY.0, COAST_CITY.1);
         assert_eq!(resting(&ai, &w, serial), Some((city, None)));
     }

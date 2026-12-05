@@ -11,7 +11,7 @@ use f4x_core::world::{Command, Event};
 
 use crate::view::{base_garrison, garrison_wanted, is_fighter, unit_strength};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// How many units the AI lets stand on `at`: what a square lets in (the game's `tile_limit`).
 pub fn city_cap(view: &PlayerView, at: Position) -> usize {
@@ -127,7 +127,7 @@ pub fn post(
 /// room in the city's stack and fight no tower or city. A city keeps at least what it wants and the
 /// stronger units; the weakest low-tier ones beyond that are dismissed. Not in a threatened city, and
 /// not a unit with a task.
-pub fn thin_out(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn thin_out(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let dismissed: Vec<hecs::Entity> = {
         let view = PlayerView::new(game, me);
@@ -183,6 +183,7 @@ mod tests {
     use crate::testworld::{at, game, spawn, COAST_CITY, INLAND_CITY, P0};
     use f4x_core::wizard::fortress::{Fortress, SummonAt};
     use f4x_core::world::World;
+    use f4x_master::Game;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -217,7 +218,7 @@ mod tests {
         let paladins = spawn(&mut w, P0, coast, 113 /* high_men_paladins */, 2);
         w.set_round(400);
         let mut ai = Ai::new(P0);
-        thin_out(&mut ai, &mut w, &mut Vec::new());
+        thin_out(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         let left = view.garrison(coast);
         // Wanted is one at peace and a spare: two stay, and they are the better of the cheap.
@@ -234,11 +235,11 @@ mod tests {
         spawn(&mut w, P0, coast, 104 /* high_men_spearmen */, 6);
         w.set_round(20);
         let mut ai = Ai::new(P0);
-        thin_out(&mut ai, &mut w, &mut Vec::new());
+        thin_out(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(held(&w, coast), 6);
         w.set_round(400);
         ai.threatened = vec![coast];
-        thin_out(&mut ai, &mut w, &mut Vec::new());
+        thin_out(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(held(&w, coast), 6);
         Ok(())
     }

@@ -10,7 +10,7 @@ use f4x_core::world::{Command, Event};
 use f4x_def::rules::SpellId;
 
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// What the AI has seen of one rival's casting: the turn and the mana left to pay.
 pub(crate) type Sighting = (u32, i32);
@@ -52,7 +52,7 @@ fn rival_turns(left: i32, seen: Option<Sighting>, now: u32, own_rate: f32) -> f3
 }
 
 /// Weigh the race and answer it, once a turn before the wizard's own casting.
-pub(crate) fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let now = game.round();
     let casters = PlayerView::new(game, me).rival_mastery_casters();
@@ -182,7 +182,7 @@ mod tests {
         casts(&mut w, P1, mastery, 5000);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(!ai.racing);
         assert_eq!(war_target(&ai), Some(P1));
         assert_eq!(w.treaty(P0, P1), Treaty::War);
@@ -214,7 +214,7 @@ mod tests {
         casts(&mut w, P1, mastery, 40_000);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(ai.racing);
         assert_eq!(war_target(&ai), None);
         assert_ne!(w.treaty(P0, P1), Treaty::War);
@@ -233,7 +233,7 @@ mod tests {
         let (mut w, _) = world()?;
         let mut ai = Ai::new(P0);
         ai.war_on = Some(P1);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(war_target(&ai), None);
         assert!(!ai.racing);
         Ok(())

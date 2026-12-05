@@ -10,7 +10,7 @@ use f4x_core::world::{Command, Event, World};
 
 use crate::view::{fighting_strength, is_fighter, unit_strength};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// The eight squares round a square, as steps.
 pub(crate) const NEIGHBOURS: [(i32, i32); 8] = [
@@ -65,7 +65,7 @@ pub(crate) fn held_by_treaty(ai: &Ai, world: &World, defenders: &[hecs::Entity])
 /// human waits for its answer instead (`f4x-master`, `Game::waiting_attack`).
 pub(crate) fn engage(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     attackers: Vec<hecs::Entity>,
     defenders: Vec<hecs::Entity>,
     events: &mut Vec<Event>,
@@ -191,7 +191,7 @@ mod tests {
             let mut events = Vec::new();
             engage(
                 &mut ai,
-                &mut w,
+                &mut Seat::new(&mut w, P0),
                 attackers.clone(),
                 defenders.clone(),
                 &mut events,
@@ -201,7 +201,13 @@ mod tests {
         w.declare_war(P0, P1);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        engage(&mut ai, &mut w, attackers, defenders, &mut events);
+        engage(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            attackers,
+            defenders,
+            &mut events,
+        );
         assert!(!events.is_empty(), "at war the attack is sent");
     }
 }

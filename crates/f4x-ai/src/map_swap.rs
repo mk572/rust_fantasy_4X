@@ -11,7 +11,7 @@ use crate::lever::Levered;
 use crate::memory::Did;
 use crate::statecraft::propose;
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// Whether `judge` swaps maps with `other`: the other's map shows it something new, and it has not
 /// explored `map_refuse_pct` percent of what the other has, or more.
@@ -23,7 +23,7 @@ pub(crate) fn wanted(world: &World, judge: PlayerId, other: PlayerId) -> bool {
 }
 
 /// Offer `other` a swap of maps, if one is due and worth it. Whether it did.
-pub(crate) fn offer(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, other: PlayerId) -> bool {
+pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) -> bool {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
     let kind = ProposalKind::MapExchange;
@@ -55,6 +55,7 @@ mod tests {
     use f4x_core::map::{Plane, Position};
     use f4x_core::world::Command;
     use f4x_def::half_int::HalfInt;
+    use f4x_master::Game;
 
     /// `P0` and `P1`, bound by a pact, under the expanded diplomacy options; `P1` is the human.
     fn partners() -> Game {
@@ -132,7 +133,7 @@ mod tests {
     /// The offers of a swap `P0` makes when it looks at the others, and its turn ends.
     fn offers(ai: &Ai, w: &mut Game) -> usize {
         let mut events = Vec::new();
-        approach(ai, w, &mut events);
+        approach(ai, &mut Seat::new(w, P0), &mut events);
         w.end_player_turn(P0);
         events
             .iter()

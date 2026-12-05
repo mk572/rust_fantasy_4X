@@ -22,7 +22,7 @@ use f4x_def::rules::{CastContext, Duration, Realm, SpellDef, SpellId, SpellTarge
 
 use crate::view::{fighting_strength, is_fighter, unit_strength};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// The kinds of overland spell the AI knows what to do with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -429,7 +429,7 @@ fn in_need(view: &PlayerView, a: &Appraised, spirit: bool, thin: bool) -> bool {
 }
 
 /// Everything the wizard does with its magic in a turn.
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     fund_return(ai, game, events);
     alchemy(ai, game, events);
     stop_aimless(ai, game, events);
@@ -480,7 +480,7 @@ fn mana_wanted(view: &PlayerView, blocked: &[f4x_core::map::Plane], round: u32) 
 /// A wizard rich in gold and short of the mana for a summon it could cast turns just enough of the
 /// surplus gold into mana for it (Alchemy returns a percent of what is put in). Mana it has no use
 /// for is not bought.
-fn alchemy(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn alchemy(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let gold = {
         let view = PlayerView::new(game, ai.player);
         if view.wizard().is_none() {
@@ -508,7 +508,7 @@ fn alchemy(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// A banished wizard pays the Spell of Return from its mana reserve and has no income. When the
 /// reserve does not cover this turn's payment it turns as much gold as it needs into mana, and no
 /// more (a choice of the script, not a rule).
-fn fund_return(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn fund_return(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let gold = {
         let view = PlayerView::new(game, me);
@@ -548,7 +548,7 @@ fn fund_return(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
 
 /// The game asks a wizard whose spell has nothing to aim at whether to stop casting it; the AI
 /// answers yes, as a human would.
-fn stop_aimless(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn stop_aimless(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let Some(spell) = game
         .wizard(ai.player)
         .and_then(|m| m.casting())
@@ -609,7 +609,7 @@ fn split_target(view: &PlayerView, traits: &crate::objective::Traits, round: u32
     t
 }
 
-fn split(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn split(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let (casting_mastery, racing) = {
         let view = PlayerView::new(game, me);
@@ -773,7 +773,7 @@ fn liked(def: &SpellDef, kind: Kind, traits: &crate::objective::Traits) -> bool 
     })
 }
 
-fn research(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn research(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let spell = {
         let view = PlayerView::new(game, ai.player);
         let Some(m) = view.wizard() else {
@@ -820,7 +820,7 @@ fn research(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
 // ---- casting --------------------------------------------------------------------
 
 /// A spell that has been paid for over turns and waits for its target.
-fn resolve_paid(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     // Resurrection: the last of the dead heroes, chosen now that the cost is paid.
     let paid = PlayerView::new(game, ai.player).paid_spell();
     if paid.is_some_and(|s| {
@@ -895,7 +895,7 @@ fn resolve_paid(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
 }
 
 /// Planar Seal is ended when keeping the planes apart no longer pays (`niche::seal_pays`).
-fn end_seal(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn end_seal(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let spell = {
         let view = PlayerView::new(game, ai.player);
         let Some(m) = view.wizard() else {
@@ -1609,7 +1609,7 @@ fn time_stops(def: &SpellDef) -> bool {
 /// the wizard begins it when the pool pays the cast and, with the income less the upkeep it pays
 /// now, keeps it going `time_stop_turns` turns, unless it is going for the Spell of Mastery itself
 /// (researching it). Every other wizard stands still while it lasts.
-fn stop_time(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) -> bool {
+fn stop_time(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
     let me = ai.player;
     let spell = {
         let view = PlayerView::new(game, me);
@@ -1808,7 +1808,7 @@ fn note_unmet(ai: &Ai, view: &PlayerView, round: u32, known: &[(Kind, i32, Spell
     }
 }
 
-fn cast(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     if stop_time(ai, game, events) {
         return;
@@ -2109,7 +2109,7 @@ mod tests {
     fn a_wizard_with_much_gold_buys_the_mana_for_its_summon_and_no_more() -> TestResult {
         let (mut w, wanted) = summoner(50_000, 0)?;
         assert!(wanted > 0, "the summon can be aimed");
-        alchemy(&Ai::new(P1), &mut w, &mut Vec::new());
+        alchemy(&Ai::new(P1), &mut Seat::new(&mut w, P1), &mut Vec::new());
         let t = w.treasury_mut(P1).ok_or("a treasury")?;
         assert!(
             t.mana.floor() >= wanted,
@@ -2125,7 +2125,7 @@ mod tests {
     fn a_wizard_with_enough_mana_buys_none() -> TestResult {
         let (mut w, wanted) = summoner(50_000, 5_000)?;
         assert!(wanted < 5_000);
-        alchemy(&Ai::new(P1), &mut w, &mut Vec::new());
+        alchemy(&Ai::new(P1), &mut Seat::new(&mut w, P1), &mut Vec::new());
         let t = w.treasury_mut(P1).ok_or("a treasury")?;
         assert_eq!(t.gold.floor(), 50_000);
         assert_eq!(t.mana.floor(), 5_000);
@@ -2137,7 +2137,7 @@ mod tests {
         let mut w = fresh_game()?;
         let ai = Ai::new(P1);
         w.treasury_mut(P1).ok_or("a treasury")?.gold = HalfInt::from_int(900);
-        alchemy(&ai, &mut w, &mut Vec::new());
+        alchemy(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         assert_eq!(w.treasury_mut(P1).ok_or("a treasury")?.gold.floor(), 900);
         Ok(())
     }
@@ -2156,7 +2156,8 @@ mod tests {
 
     /// One of the wizard's units out scouting, so that no other unit is wanted for it.
     fn one_scout(ai: &mut Ai, w: &mut Game) -> TestResult {
-        crate::roles::register(ai, w);
+        let me = ai.player;
+        crate::roles::register(ai, &mut Seat::new(w, me));
         let serial = {
             let view = PlayerView::new(w, ai.player);
             let unit = view
@@ -2166,7 +2167,7 @@ mod tests {
                 .ok_or("a unit to scout")?;
             view.serial_of(unit)
         };
-        ai.write(w)
+        ai.write(&mut Seat::new(w, me))
             .claim(serial, crate::roles::Role::Scout, None)
             .map_err(|e| format!("{e:?}"))?;
         Ok(())
@@ -2225,7 +2226,7 @@ mod tests {
             &PlayerView::new(&w, P1),
             w.round()
         ));
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         let view = PlayerView::new(&w, P1);
         let casting = view
             .wizard()
@@ -2357,7 +2358,7 @@ mod tests {
         w.wizard_mut(P1)
             .ok_or("player 1 is a wizard")?
             .put(Some(f4x_core::wizard::fortress::Banishment { by: None }));
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         assert!(w
             .wizard(P1)
             .ok_or("player 1 is a wizard")?
@@ -2417,7 +2418,10 @@ mod tests {
         let mut events = Vec::new();
         // The cast and no more: its upkeep is not paid for the turns.
         treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(cost);
-        assert!(!stop_time(&ai, &mut w, &mut events), "{events:?}");
+        assert!(
+            !stop_time(&ai, &mut Seat::new(&mut w, P1), &mut events),
+            "{events:?}"
+        );
         // The cast and its upkeep for the turns.
         let enough = cost + (upkeep * turns).ceil() as i32;
         treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(enough);
@@ -2435,9 +2439,15 @@ mod tests {
             Some(mastery),
             "researching the Spell of Mastery"
         );
-        assert!(!stop_time(&ai, &mut w, &mut events), "going for Mastery");
+        assert!(
+            !stop_time(&ai, &mut Seat::new(&mut w, P1), &mut events),
+            "going for Mastery"
+        );
         w.scenario_set_research(P1, spell(1 /* earth_to_mud */)?);
-        assert!(stop_time(&ai, &mut w, &mut events), "{events:?}");
+        assert!(
+            stop_time(&ai, &mut Seat::new(&mut w, P1), &mut events),
+            "{events:?}"
+        );
         assert!(w.wizard(P1).and_then(|m| m.casting()).is_some());
         Ok(())
     }
@@ -2481,7 +2491,7 @@ mod tests {
         for s in others {
             w.cheat_forget_spell(P1, s);
         }
-        cast(&mut ai, &mut w, &mut events);
+        cast(&mut ai, &mut Seat::new(&mut w, P1), &mut events);
         let started = w
             .wizard(P1)
             .ok_or("player 1 is a wizard")?
@@ -2529,7 +2539,7 @@ mod tests {
             let heroes = |w: &World| PlayerView::new(w, P1).my_heroes().len();
             let before = heroes(&w);
             let mut events = Vec::new();
-            cast(&mut ai, &mut w, &mut events);
+            cast(&mut ai, &mut Seat::new(&mut w, P1), &mut events);
             let begun = w
                 .wizard(P1)
                 .ok_or("player 1 is a wizard")?
@@ -2552,7 +2562,7 @@ mod tests {
                 .put(Some(objective));
             // A big reserve needs no spare mana income: the first candidate that pays is taken.
             treasury(&mut w, P0)?.mana = f4x_def::half_int::HalfInt::from_int(1_000);
-            split(&Ai::new(P0), &mut w, &mut Vec::new());
+            split(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
             Ok(w.wizard(P0)
                 .ok_or("player 0 is a wizard")?
                 .power_split()
@@ -2597,7 +2607,7 @@ mod tests {
             let mut w = game(COAST_CITY, 8 /* high_men */);
             overburdened(&mut w, P0)?;
             treasury(&mut w, P0)?.mana = HalfInt::from_int(mana);
-            split(&Ai::new(P0), &mut w, &mut Vec::new());
+            split(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
             Ok(w.wizard(P0)
                 .ok_or("player 0 is a wizard")?
                 .power_split()
@@ -2619,7 +2629,7 @@ mod tests {
             w.cheat_learn_spell(P0, id);
         }
         assert!(PlayerView::new(&w, P0).research_choices().is_empty());
-        split(&Ai::new(P0), &mut w, &mut Vec::new());
+        split(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
         let share = w.wizard(P0).ok_or("player 0 is a wizard")?.power_split();
         assert_eq!(share.research, 0);
         assert!(share.mana >= 60, "mana {}", share.mana);
@@ -2640,7 +2650,7 @@ mod tests {
                 .push(ids[1]);
             assert!(!PlayerView::new(&w, P0).research_choices().is_empty());
             w.set_round(turn);
-            split(&Ai::new(P0), &mut w, &mut Vec::new());
+            split(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
             let s = w.wizard(P0).ok_or("player 0 is a wizard")?.power_split();
             Ok((s.mana, s.research, s.skill))
         };
@@ -2698,13 +2708,13 @@ mod tests {
             t.gold = f4x_def::half_int::HalfInt::from_int(10_000);
         }
         let ai = Ai::new(P0);
-        fund_return(&ai, &mut w, &mut Vec::new());
+        fund_return(&ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let t = w.player(P0).ok_or("player 0 exists")?.treasury();
         assert_eq!(t.mana, due, "mana now covers the payment");
         assert!(t.gold < 10_000 && t.gold >= 10_000 - 2 * due - 2);
         // Covered already: nothing more is converted.
         let gold = t.gold;
-        fund_return(&ai, &mut w, &mut Vec::new());
+        fund_return(&ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(w.player(P0).ok_or("player 0 exists")?.treasury().gold, gold);
         Ok(())
     }
@@ -2717,7 +2727,7 @@ mod tests {
         ));
         w.scenario_casting(P0, spell(214 /* spell_of_return */)?, 0);
         assert!(w.wizard(P0).ok_or("a wizard")?.is_banished());
-        resolve_paid(&Ai::new(P0), &mut w, &mut Vec::new());
+        resolve_paid(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
         let wizard = w.wizard(P0).ok_or("a wizard")?;
         assert!(!wizard.is_banished(), "the wizard is home again");
         assert!(wizard.casting().is_none());
@@ -2731,7 +2741,7 @@ mod tests {
         let rituals = spell(163 /* dark_rituals */)?;
         w.cheat_learn_spell(P0, rituals);
         w.scenario_casting(P0, rituals, 0);
-        resolve_paid(&Ai::new(P0), &mut w, &mut Vec::new());
+        resolve_paid(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(w.wizard(P0).ok_or("a wizard")?.casting().is_none());
         Ok(())
     }
@@ -2764,7 +2774,7 @@ mod tests {
                 .is_some_and(|m| m.global_instances().iter().any(|&(s, _)| s == seal))
         };
         assert!(sealed(&w));
-        end_seal(&Ai::new(P0), &mut w, &mut Vec::new());
+        end_seal(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!sealed(&w), "no rival to keep out");
         Ok(())
     }
@@ -2775,7 +2785,7 @@ mod tests {
         w.scenario_casting(P0, spell(214 /* spell_of_return */)?, 500);
         treasury(&mut w, P0)?.mana = f4x_def::half_int::HalfInt::from_int(0);
         let gold = w.player(P0).ok_or("player 0 exists")?.treasury().gold;
-        fund_return(&Ai::new(P0), &mut w, &mut Vec::new());
+        fund_return(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(w.player(P0).ok_or("player 0 exists")?.treasury().gold, gold);
         Ok(())
     }
@@ -2806,7 +2816,7 @@ mod tests {
                 .any(|c| c.0 == enemy)
         };
         assert!(aimed(&w), "the test world shows the enemy city");
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             w.wizard(P0)
                 .ok_or("player 0 is a wizard")?
@@ -2818,7 +2828,7 @@ mod tests {
             player: P0,
             on: P1,
         }));
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let began = w
             .wizard(P0)
             .ok_or("player 0 is a wizard")?
@@ -2856,13 +2866,13 @@ mod tests {
             let magic = w.wizard(P0).ok_or("player 0 is a wizard")?;
             Ok(magic.casting().is_some() || magic.has_global(storm))
         };
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!began(&w)?, "at peace: nothing on the world");
         w.command(Command::Diplomacy(DiplomacyCommand::DeclareWar {
             player: P0,
             on: P1,
         }));
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(began(&w)?, "at war: Meteor Storm begun or cast");
         Ok(())
     }
@@ -2895,7 +2905,7 @@ mod tests {
         }
         wizard.set_split(55, 0, 45).map_err(|e| format!("{e:?}"))?;
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let _ = (Crossing::Sea, Role::Reinforce);
         Ok((w, ai))
     }
@@ -2905,8 +2915,11 @@ mod tests {
         use crate::roles::{Crossing, Role};
         for &u in units {
             let s = PlayerView::new(w, P0).serial_of(u);
-            let _ = ai.write(w).claim(s, Role::Reinforce, Some(at(30, 6)));
-            ai.write(w).set_crossing(s, Some(Crossing::Sea));
+            let mut seat = Seat::new(w, P0);
+            let _ = ai
+                .write(&mut seat)
+                .claim(s, Role::Reinforce, Some(at(30, 6)));
+            ai.write(&mut seat).set_crossing(s, Some(Crossing::Sea));
         }
     }
 
@@ -2924,15 +2937,16 @@ mod tests {
         let (mut w, mut ai) = strait_wizard(&[8 /* water_walking */])?;
         let ship = spawn(&mut w, P0, at(25, 1), 36 /* galley */, 1)[0];
         let walkers = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 3);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         wait_for_a_ship(&mut ai, &mut w, &walkers);
         // One has a ship coming: it is not the one.
         let (rider, carrier) = {
             let view = PlayerView::new(&w, P0);
             (view.serial_of(walkers[0]), view.serial_of(ship))
         };
-        ai.write(&mut w).board_at(rider, carrier, at(9, 6));
-        cast(&mut ai, &mut w, &mut Vec::new());
+        ai.write(&mut Seat::new(&mut w, P0))
+            .board_at(rider, carrier, at(9, 6));
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!has(&w, walkers[0], 8)?, "its ship is coming");
         assert!(has(&w, walkers[1], 8)?, "the first that waits with no ship");
         assert!(!has(&w, walkers[2], 8)?, "one spell, one unit");
@@ -2948,15 +2962,15 @@ mod tests {
             strait_wizard(&[8 /* water_walking */, 63 /* wind_walking */])?;
         let walkers = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 2);
         let flier = spawn(&mut w, P0, at(9, 6), 164 /* great_drake */, 1)[0];
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         // Nobody waits for a ship.
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         for &u in &walkers {
             assert!(!has(&w, u, 8)? && !has(&w, u, 63)?);
         }
         // A flier that carries the sea tag is no walker: it is not aimed at.
         wait_for_a_ship(&mut ai, &mut w, &[flier]);
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!has(&w, flier, 8)? && !has(&w, flier, 63)?);
         Ok(())
     }
@@ -2969,16 +2983,16 @@ mod tests {
         let (mut w, mut ai) = strait_wizard(&[63 /* wind_walking */])?;
         let lone = spawn(&mut w, P0, at(8, 6), 104 /* spearmen */, 1);
         let stack = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 3);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         wait_for_a_ship(&mut ai, &mut w, &[lone[0], stack[0], stack[1], stack[2]]);
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let carriers: Vec<_> = stack
             .iter()
             .filter(|&&u| has(&w, u, 63) == Ok(true))
             .collect();
         assert_eq!(carriers.len(), 1, "one Wind Walker in the big stack");
         assert!(!has(&w, lone[0], 63)?);
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let again = stack
             .iter()
             .filter(|&&u| has(&w, u, 63) == Ok(true))
@@ -2994,9 +3008,9 @@ mod tests {
         let (mut w, mut ai) =
             strait_wizard(&[63 /* wind_walking */, 8 /* water_walking */])?;
         let units = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 2);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         wait_for_a_ship(&mut ai, &mut w, &units);
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(units.iter().any(|&u| has(&w, u, 8) == Ok(true)));
         assert!(units.iter().all(|&u| has(&w, u, 63) == Ok(false)));
         Ok(())
@@ -3008,10 +3022,10 @@ mod tests {
     fn flight_goes_to_the_walker_that_waits_for_a_ship() -> TestResult {
         let (mut w, mut ai) = strait_wizard(&[56 /* flight */])?;
         let units = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 3);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         // The last one waits: by serial order the buff would go to the first.
         wait_for_a_ship(&mut ai, &mut w, &units[2..]);
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(has(&w, units[2], 56)?);
         assert!(!has(&w, units[0], 56)? && !has(&w, units[1], 56)?);
         Ok(())
@@ -3023,7 +3037,7 @@ mod tests {
     fn a_floating_island_is_raised_in_the_strait_for_units_that_wait_for_a_ship() -> TestResult {
         let (mut w, mut ai) = strait_wizard(&[43 /* floating_island */])?;
         let units = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 2);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let islands = |w: &World| {
             let view = PlayerView::new(w, P0);
             view.my_units()
@@ -3032,15 +3046,15 @@ mod tests {
                 .count()
         };
         // Nobody waits: no island.
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(islands(&w), 0, "nobody waits for a ship");
         wait_for_a_ship(&mut ai, &mut w, &units);
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(islands(&w), 1, "an island for the waiting units");
         // It has no work yet: no second one is raised.
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         wait_for_a_ship(&mut ai, &mut w, &units);
-        cast(&mut ai, &mut w, &mut Vec::new());
+        cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(islands(&w), 1, "one island at a time");
         Ok(())
     }
@@ -3103,7 +3117,7 @@ mod tests {
         assert_eq!(aim(&w, &ai), Some(Target::City(rally_city)));
         // A gate paid over several turns is aimed when it is done.
         w.scenario_casting(P0, gate, 0);
-        resolve_paid(&ai, &mut w, &mut Vec::new());
+        resolve_paid(&ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(w.wizard(P0).ok_or("a wizard")?.casting().is_none());
         assert!(PlayerView::new(&w, P0)
             .city_enchantments(rally_city)
@@ -3171,7 +3185,11 @@ mod tests {
         w.scenario_set_citizens(city, fed);
         lay(&mut w, 2, TerrainClass::Desert)?;
 
-        cast(&mut Ai::new(P0), &mut w, &mut Vec::new());
+        cast(
+            &mut Ai::new(P0),
+            &mut Seat::new(&mut w, P0),
+            &mut Vec::new(),
+        );
         let desert = at(COAST_CITY.0 - 2, COAST_CITY.1);
         let begun = w
             .wizard(P0)
@@ -3671,8 +3689,8 @@ mod tests {
             for p in &land {
                 spawn(&mut w, P1, *p, 104, 3);
             }
-            resolve_paid(&ai, &mut w, &mut Vec::new());
-            cast(&mut ai, &mut w, &mut Vec::new());
+            resolve_paid(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
+            cast(&mut ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
             if werewolves(&w) > 0 {
                 break;
             }

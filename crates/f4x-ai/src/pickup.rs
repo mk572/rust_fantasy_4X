@@ -30,7 +30,7 @@ use f4x_core::unit::voyage::Pickup;
 use f4x_core::unit::voyage::{self, can_walk_onto, plan_group, Plan};
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event, World};
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// The ships on their way to fetch units, with the units each came for.
 pub fn voyages(ai: &Ai, world: &World) -> Vec<Pickup> {
@@ -74,7 +74,7 @@ fn same_landmass(view: &PlayerView, a: Position, b: Position) -> bool {
 }
 
 /// One turn of the waiting units and the ships that fetch them.
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     tidy_unit_registry(ai, game);
     if ai.tasks(game).roles.waiting_for_ship().is_empty() && voyages(ai, game).is_empty() {
         return;
@@ -90,7 +90,7 @@ pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// Carrying units comes before scouting: when units wait for a ship and every ship is scouting
 /// (none is free and none is already on its way to them), the first scouting ship with nobody
 /// aboard is called off and takes the job. The search by sea goes on when a ship is free again.
-fn call_off_a_scout_ship(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn call_off_a_scout_ship(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if ai.tasks(game).roles.waiting_for_ship().is_empty() || !voyages(ai, game).is_empty() {
         return;
     }
@@ -126,13 +126,13 @@ fn call_off_a_scout_ship(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) 
 /// The sweep of the ship ties in the unit registry, at the start of the turn (before any job has
 /// moved a unit) and again before the pickups: the movement helper looks the passengers over
 /// (`Check::Passengers`, `unit/voyage_walk.rs`).
-pub(crate) fn tidy_unit_registry(ai: &mut Ai, game: &mut Game) {
+pub(crate) fn tidy_unit_registry(ai: &mut Ai, game: &mut Seat) {
     ai.look_over_passengers(game);
 }
 
 /// The units tied to a ship that stand elsewhere and have no order walk to their boarding tile
 /// (`Check::Boarding`).
-fn walk_to_shore(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn walk_to_shore(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     ai.walk_to_boarding(game, events);
 }
 
@@ -142,7 +142,7 @@ fn walk_to_shore(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// booked the units on another ship, far away, for hundreds of turns. The ship takes them where
 /// they want to go: a voyage whose units are all aboard already, with the shore beside the ship
 /// as its boarding tile.
-fn adopt_passengers(ai: &mut Ai, game: &mut Game) {
+fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
     let me = ai.player;
     let mut plans: Vec<(Serial, Position, Position, Vec<Serial>)> = Vec::new();
     {
@@ -190,7 +190,7 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Game) {
 }
 
 /// Each group of waiting units with no ship coming gets a boarding plan and a free ship.
-fn assign_ships(ai: &mut Ai, game: &mut Game) {
+fn assign_ships(ai: &mut Ai, game: &mut Seat) {
     let me = ai.player;
     let mut plans: Vec<(Plan, Position)> = Vec::new();
     {
@@ -297,7 +297,7 @@ fn assign_ships(ai: &mut Ai, game: &mut Game) {
 /// Nothing is booked when the ship has a task that comes first.
 fn book(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     ship: Serial,
     units: &[Serial],
     capacity: usize,
@@ -338,8 +338,11 @@ mod tests {
     fn strand(ai: &mut Ai, w: &mut Game, units: &[hecs::Entity], dest: Position) {
         for &u in units {
             let s = PlayerView::new(w, P0).serial_of(u);
-            let _ = ai.write(w).claim(s, Role::Reinforce, Some(dest));
-            ai.write(w).set_crossing(s, Some(Crossing::Sea));
+            let _ = ai
+                .write(&mut Seat::new(w, P0))
+                .claim(s, Role::Reinforce, Some(dest));
+            ai.write(&mut Seat::new(w, P0))
+                .set_crossing(s, Some(Crossing::Sea));
         }
     }
 
@@ -397,16 +400,18 @@ mod tests {
             let group = units.iter().map(|&u| view.serial_of(u)).collect();
             (view.serial_of(ship.expect("a ship")), group)
         };
-        assert!(ai.write(w).plan_ship(ship, group.len(), group.len(), sea));
+        assert!(ai
+            .write(&mut Seat::new(w, P0))
+            .plan_ship(ship, group.len(), group.len(), sea));
         for &s in &group {
-            ai.write(w).board_at(s, ship, land);
+            ai.write(&mut Seat::new(w, P0)).board_at(s, ship, land);
         }
         group
     }
 
     fn run_turns(ai: &mut Ai, w: &mut Game, n: usize) {
         for _ in 0..n {
-            run(ai, w, &mut Vec::new());
+            run(ai, &mut Seat::new(w, P0), &mut Vec::new());
             w.play_round();
             w.balance_farmers(P0);
         }
@@ -472,7 +477,7 @@ mod tests {
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
         strand(&mut ai, &mut w, &soldiers, port());
-        assign_ships(&mut ai, &mut w);
+        assign_ships(&mut ai, &mut Seat::new(&mut w, P0));
         let view = PlayerView::new(&w, P0);
         let tiles: Vec<Position> = soldiers
             .iter()
@@ -569,7 +574,7 @@ mod tests {
         let mut ai = Ai::new(P0);
         strand(&mut ai, &mut w, &soldiers, port());
         // The plan holds more units than the ship has room for.
-        assign_ships(&mut ai, &mut w);
+        assign_ships(&mut ai, &mut Seat::new(&mut w, P0));
         let (ship_serial, tile) = {
             let view = PlayerView::new(&w, P0);
             let first = view.serial_of(soldiers[0]);
@@ -583,7 +588,8 @@ mod tests {
         };
         for &u in &soldiers {
             let serial = PlayerView::new(&w, P0).serial_of(u);
-            ai.write(&mut w).board_at(serial, ship_serial, tile);
+            ai.write(&mut Seat::new(&mut w, P0))
+                .board_at(serial, ship_serial, tile);
         }
         // The turn the ship has put what it holds ashore in the port (it is free again then and
         // fetches the one left behind on a later voyage).
@@ -639,7 +645,7 @@ mod tests {
         let mut ai = Ai::new(P0);
         let all: Vec<hecs::Entity> = near.iter().chain(&laggard).copied().collect();
         strand(&mut ai, &mut w, &all, port());
-        assign_ships(&mut ai, &mut w);
+        assign_ships(&mut ai, &mut Seat::new(&mut w, P0));
         let view = PlayerView::new(&w, P0);
         let tile = all
             .iter()
@@ -673,7 +679,9 @@ mod tests {
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
         let ship = PlayerView::new(&w, P0).serial_of(boat);
-        let _ = ai.write(&mut w).claim(ship, Role::Scout, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(ship, Role::Scout, None);
         strand(&mut ai, &mut w, &soldiers, port());
         for _ in 0..60 {
             run_turns(&mut ai, &mut w, 1);
@@ -825,8 +833,11 @@ mod tests {
         let mut ai = Ai::new(P0);
         strand(&mut ai, &mut w, &soldiers, a);
         let s = PlayerView::new(&w, P0).serial_of(settler[0]);
-        let _ = ai.write(&mut w).claim(s, Role::Settle, Some(b));
-        ai.write(&mut w).set_crossing(s, Some(Crossing::Sea));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(s, Role::Settle, Some(b));
+        ai.write(&mut Seat::new(&mut w, P0))
+            .set_crossing(s, Some(Crossing::Sea));
         run_turns(&mut ai, &mut w, 1);
         let trips = voyages(&ai, &w);
         assert_eq!(trips.len(), 1, "{:?}", ai.tasks(&w).roles);
@@ -893,10 +904,13 @@ mod tests {
                 .collect()
         };
         for &(_, s, to) in &serials {
-            let _ = ai.write(&mut w).claim(s, Role::Settle, Some(to));
-            ai.write(&mut w).set_crossing(s, Some(Crossing::Sea));
+            let _ = ai
+                .write(&mut Seat::new(&mut w, P0))
+                .claim(s, Role::Settle, Some(to));
+            ai.write(&mut Seat::new(&mut w, P0))
+                .set_crossing(s, Some(Crossing::Sea));
         }
-        crate::pickup::run(&mut ai, &mut w, &mut Vec::new());
+        crate::pickup::run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let boards = |u: hecs::Entity| {
             serials
                 .iter()
@@ -914,9 +928,13 @@ mod tests {
         let ship = spawn(w, P0, port(), 36 /* galley */, 1)[0];
         let view = PlayerView::new(w, P0);
         let (s, ship_serial) = (view.serial_of(soldier), view.serial_of(ship));
-        let _ = ai.write(w).claim(s, Role::Reinforce, Some(port()));
-        ai.write(w).set_crossing(s, Some(Crossing::Sea));
-        ai.write(w).board_at(s, ship_serial, tile);
+        let _ = ai
+            .write(&mut Seat::new(w, P0))
+            .claim(s, Role::Reinforce, Some(port()));
+        ai.write(&mut Seat::new(w, P0))
+            .set_crossing(s, Some(Crossing::Sea));
+        ai.write(&mut Seat::new(w, P0))
+            .board_at(s, ship_serial, tile);
         soldier
     }
 
@@ -932,7 +950,7 @@ mod tests {
         let mut ai = Ai::new(P0);
         ai.record_refusals(true);
         let soldier = booked(&mut w, &mut ai, land, land);
-        tidy_unit_registry(&mut ai, &mut w);
+        tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         let s = PlayerView::new(&w, P0).serial_of(soldier);
         assert!(said(&ai).is_empty());
         assert!(ai.tasks(&w).roles.boarding_of(s).is_some(), "still booked");
@@ -957,8 +975,9 @@ mod tests {
             .last()
             .ok_or("another square on the island")?;
         let ship = ai.tasks(&w).roles.with_of(s).ok_or("a ship")?;
-        ai.write(&mut w).board_at(s, ship, elsewhere);
-        tidy_unit_registry(&mut ai, &mut w);
+        ai.write(&mut Seat::new(&mut w, P0))
+            .board_at(s, ship, elsewhere);
+        tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         let said = said(&ai);
         assert!(
             said.iter().any(|r| r.contains("not aboard ship")),
@@ -996,8 +1015,9 @@ mod tests {
             .into_iter()
             .last()
             .ok_or("another square on the island")?;
-        ai.write(&mut w).set_target(s, Role::Reinforce, Some(near));
-        tidy_unit_registry(&mut ai, &mut w);
+        ai.write(&mut Seat::new(&mut w, P0))
+            .set_target(s, Role::Reinforce, Some(near));
+        tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         assert!(said(&ai).is_empty());
         assert_eq!(ai.tasks(&w).roles.boarding_of(s), None);
         assert_eq!(ai.tasks(&w).roles.crossing_of(s), None, "no tag");
@@ -1018,17 +1038,23 @@ mod tests {
             .into_iter()
             .last()
             .ok_or("another square on the island")?;
-        let _ = ai.write(&mut w).claim(s, Role::Reinforce, Some(near));
-        ai.write(&mut w).set_crossing(s, Some(Crossing::Sea));
-        tidy_unit_registry(&mut ai, &mut w);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(s, Role::Reinforce, Some(near));
+        ai.write(&mut Seat::new(&mut w, P0))
+            .set_crossing(s, Some(Crossing::Sea));
+        tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         assert!(said(&ai).is_empty());
         assert_eq!(ai.tasks(&w).roles.crossing_of(s), None);
         // One whose target is over the sea keeps it.
         let far = spawn(&mut w, P0, land, 104 /* spearmen */, 1)[0];
         let f = PlayerView::new(&w, P0).serial_of(far);
-        let _ = ai.write(&mut w).claim(f, Role::Reinforce, Some(port()));
-        ai.write(&mut w).set_crossing(f, Some(Crossing::Sea));
-        tidy_unit_registry(&mut ai, &mut w);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(f, Role::Reinforce, Some(port()));
+        ai.write(&mut Seat::new(&mut w, P0))
+            .set_crossing(f, Some(Crossing::Sea));
+        tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         assert_eq!(ai.tasks(&w).roles.crossing_of(f), Some(Crossing::Sea));
         Ok(())
     }
@@ -1044,10 +1070,13 @@ mod tests {
         ai.record_refusals(true);
         let soldier = booked(&mut w, &mut ai, land, land);
         let s = PlayerView::new(&w, P0).serial_of(soldier);
-        ai.write(&mut w).set_crossing(s, None);
-        let _ = ai.write(&mut w).claim(s, Role::Reinforce, None);
-        ai.write(&mut w).set_target(s, Role::Reinforce, None);
-        tidy_unit_registry(&mut ai, &mut w);
+        ai.write(&mut Seat::new(&mut w, P0)).set_crossing(s, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(s, Role::Reinforce, None);
+        ai.write(&mut Seat::new(&mut w, P0))
+            .set_target(s, Role::Reinforce, None);
+        tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         assert!(said(&ai).is_empty());
         assert_eq!(ai.tasks(&w).roles.boarding_of(s), None);
         assert_eq!(ai.tasks(&w).roles.crossing_of(s), None);
@@ -1063,7 +1092,7 @@ mod tests {
         ai.record_refusals(true);
         let flier = booked(&mut w, &mut ai, land, land);
         w.scenario_enchant_unit(flier, f4x_def::rules::SpellId::new(56 /* flight */), P0);
-        tidy_unit_registry(&mut ai, &mut w);
+        tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         let said_flier = said(&ai);
         assert!(
             said_flier.iter().any(|r| r.contains("no walker")),
@@ -1099,7 +1128,7 @@ mod tests {
                 .ok_or("the ship")?
         };
         w.apply(P0, Command::DismissUnit { unit: ship });
-        tidy_unit_registry(&mut ai, &mut w);
+        tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         assert!(said(&ai).is_empty());
         assert_eq!(ai.tasks(&w).roles.boarding_of(s), None);
         assert_eq!(
@@ -1132,8 +1161,8 @@ mod tests {
             Vec::new(),
         )?;
         let ship = ai.tasks(&w).roles.with_of(s).ok_or("a ship")?;
-        ai.write(&mut w).board_at(s, ship, tile);
-        tidy_unit_registry(&mut ai, &mut w);
+        ai.write(&mut Seat::new(&mut w, P0)).board_at(s, ship, tile);
+        tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         assert!(said(&ai).is_empty());
         assert_eq!(ai.tasks(&w).roles.boarding_of(s), None);
         assert_eq!(
@@ -1164,7 +1193,7 @@ mod tests {
         let best = {
             let mut ai = Ai::new(P0);
             strand(&mut ai, &mut w, &soldiers, port());
-            assign_ships(&mut ai, &mut w);
+            assign_ships(&mut ai, &mut Seat::new(&mut w, P0));
             let s = PlayerView::new(&w, P0).serial_of(soldiers[0]);
             ai.tasks(&w)
                 .roles
@@ -1226,7 +1255,7 @@ mod tests {
         voyage_with_all_aboard(&mut ai, &mut w, &soldiers, sea, land);
         // They used their moves going aboard.
         for _ in 0..3 {
-            ai.sail_voyages(&mut w, &mut Vec::new());
+            ai.sail_voyages(&mut Seat::new(&mut w, P0), &mut Vec::new());
             w.play_round();
         }
         let view = PlayerView::new(&w, P0);
@@ -1263,14 +1292,14 @@ mod tests {
                 .filter(|&&u| view.unit_position(u) == Some(sea))
                 .count()
         };
-        ai.sail_voyages(&mut w, &mut Vec::new());
+        ai.sail_voyages(&mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(aboard(&w), soldiers.len(), "no moves");
         for &s in &group {
             assert_eq!(ai.tasks(&w).roles.boarding_of(s), Some(land), "booked");
             assert_eq!(ai.tasks(&w).roles.crossing_of(s), Some(Crossing::Sea));
         }
         w.play_round();
-        ai.sail_voyages(&mut w, &mut Vec::new());
+        ai.sail_voyages(&mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(aboard(&w), 0, "ashore");
         for &s in &group {
             assert_eq!(ai.tasks(&w).roles.boarding_of(s), None);
@@ -1305,16 +1334,16 @@ mod tests {
         };
         let ship = PlayerView::new(&w, P0).serial_of(ship);
         for &s in &serials {
-            ai.write(&mut w).board_at(s, ship, land);
+            ai.write(&mut Seat::new(&mut w, P0)).board_at(s, ship, land);
         }
-        walk_to_shore(&mut ai, &mut w, &mut Vec::new());
+        walk_to_shore(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         let sent = soldiers
             .iter()
             .filter(|&&u| view.unit_position(u) == Some(land) || view.unit_has_order(u))
             .count();
         assert_eq!(sent, 1, "the one place is taken");
-        tidy_unit_registry(&mut ai, &mut w);
+        tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         assert!(said(&ai).is_empty());
         for &s in &serials {
             assert_eq!(

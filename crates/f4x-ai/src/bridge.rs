@@ -22,7 +22,7 @@ use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event, World};
-use f4x_master::Game;
+use f4x_master::Seat;
 use std::collections::{HashMap, HashSet, VecDeque};
 
 /// The explored land squares joined to `from` by land (not the sea), on its plane.
@@ -89,7 +89,7 @@ pub(crate) fn strait_between(
 
 /// One turn of the bridges: the ships on post, the units that wait for one, the ships still to
 /// be sent.
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     keep_posts(ai, game, events);
     serve(ai, game, events);
 }
@@ -97,7 +97,7 @@ pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// The bridge ships: one that nobody has asked for in a while goes back to the fleet; the
 /// movement helper sails the others to their squares, parks them there and takes a ship that
 /// holds the role no more off its post (`Check::Bridges`).
-fn keep_posts(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn keep_posts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let turn = game.round();
     let keep = game.levers().engineers.bridge_keep_turns;
     let stale: Vec<Serial> = {
@@ -129,7 +129,7 @@ fn keep_posts(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// strait (or the one already there is asked for again) and the units wait for it as
 /// `Crossing::Bridge`. The units waiting for a bridge that now leads to their target are let
 /// walk (their tag is cleared); those whose strait is gone go back to waiting for a ferry.
-fn serve(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let units: HashMap<Serial, hecs::Entity> = {
         let view = PlayerView::new(game, me);
@@ -192,7 +192,7 @@ fn posted_at(ai: &Ai, world: &World, square: Position) -> bool {
 }
 
 /// Somebody asked for the bridge at `square` again: it is kept for another `bridge_keep_turns` turns.
-fn renew(ai: &Ai, game: &mut Game, square: Position) {
+fn renew(ai: &Ai, game: &mut Seat, square: Position) {
     let ships = ai.tasks(game).roles.members(Role::Bridge);
     for s in ships {
         if ai.tasks(game).roles.target_of(s, Role::Bridge) == Some(square) {
@@ -202,7 +202,7 @@ fn renew(ai: &Ai, game: &mut Game, square: Position) {
 }
 
 /// Send the free ship that is nearest to `square` there as its bridge. Whether one was sent.
-fn send_a_ship(ai: &mut Ai, game: &mut Game, square: Position, events: &mut Vec<Event>) -> bool {
+fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<Event>) -> bool {
     let me = ai.player;
     let ship = {
         let view = PlayerView::new(game, me);
@@ -273,10 +273,13 @@ mod tests {
         let walker = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 1)[0];
         let ship = spawn(&mut w, P0, at(25, 1), 36 /* galley */, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let s = PlayerView::new(&w, P0).serial_of(walker);
-        let _ = ai.write(&mut w).claim(s, Role::Reinforce, Some(at(30, 6)));
-        ai.write(&mut w).set_crossing(s, Some(Crossing::Sea));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(s, Role::Reinforce, Some(at(30, 6)));
+        ai.write(&mut Seat::new(&mut w, P0))
+            .set_crossing(s, Some(Crossing::Sea));
         Ok((w, ai, walker, ship))
     }
 
@@ -307,7 +310,7 @@ mod tests {
     fn a_free_ship_is_sent_to_the_strait_and_parks_there_as_a_bridge() -> TestResult {
         let (mut w, mut ai, walker, ship) = waiting()?;
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         let view = PlayerView::new(&w, P0);
         let (s, ship_serial) = (view.serial_of(walker), view.serial_of(ship));
         assert!(ai.tasks(&w).roles.is(ship_serial, Role::Bridge));
@@ -324,11 +327,11 @@ mod tests {
         assert_eq!(post.x, STRAIT_X);
         // The ship arrives; the next turn parks it, and the walker has a way over.
         sail(&mut w, ship, post)?;
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(w.economy().is_bridge(ship));
         assert!(w.find_path(&[walker], at(30, 6)).is_some());
         // Next turn the tag is cleared: its job walks it on.
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.tasks(&w).roles.crossing_of(s), None);
         Ok(())
     }
@@ -339,8 +342,8 @@ mod tests {
     fn the_audit_counts_the_bridge_ship_and_the_unit_waiting_for_it() -> TestResult {
         let (mut w, mut ai, _, _) = waiting()?;
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
-        crate::roles::audit(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+        crate::roles::audit(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(
             events.iter().any(|e| matches!(
                 e,
@@ -359,8 +362,10 @@ mod tests {
     fn with_no_free_ship_the_unit_keeps_waiting_for_a_ferry() -> TestResult {
         let (mut w, mut ai, walker, ship) = waiting()?;
         let ship_serial = PlayerView::new(&w, P0).serial_of(ship);
-        let _ = ai.write(&mut w).claim(ship_serial, Role::Scout, None);
-        run(&mut ai, &mut w, &mut Vec::new());
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(ship_serial, Role::Scout, None);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let s = PlayerView::new(&w, P0).serial_of(walker);
         assert_eq!(ai.tasks(&w).roles.crossing_of(s), Some(Crossing::Sea));
         assert!(!ai.tasks(&w).roles.any(Role::Bridge));
@@ -371,7 +376,7 @@ mod tests {
     fn a_bridge_nobody_asks_for_goes_back_to_the_fleet() -> TestResult {
         let (mut w, mut ai, walker, ship) = waiting()?;
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         let ship_serial = PlayerView::new(&w, P0).serial_of(ship);
         let post = ai
             .tasks(&w)
@@ -379,14 +384,14 @@ mod tests {
             .target_of(ship_serial, Role::Bridge)
             .ok_or("a post")?;
         sail(&mut w, ship, post)?;
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(w.economy().is_bridge(ship));
         // The unit is gone: nobody asks any more.
         w.command(Command::DismissUnit { unit: walker });
         w.set_round(w.round() + w.levers().engineers.bridge_keep_turns + 2);
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(!ai.tasks(&w).roles.is(ship_serial, Role::Bridge));
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(!w.economy().is_bridge(ship));
         Ok(())
     }

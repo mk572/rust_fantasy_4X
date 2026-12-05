@@ -23,7 +23,7 @@ use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::rules::Stat;
 use f4x_core::world::{Command, Event, World};
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// The engineers: units that build roads.
 fn is_engineer(view: &PlayerView, unit: hecs::Entity) -> bool {
@@ -42,7 +42,7 @@ pub(crate) fn engineers_possible(view: &PlayerView) -> bool {
 }
 
 /// One turn of the engineers: each that is idle gets a road to build, or a place to walk to.
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let (count, engineers) = {
         let view = PlayerView::new(game, me);
@@ -93,7 +93,7 @@ pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// Give one idle engineer its work: the square it works toward, when it found some.
 fn work(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     engineer: hecs::Entity,
     events: &mut Vec<Event>,
 ) -> Option<Position> {
@@ -172,7 +172,7 @@ fn work(
 /// Record where the engineer's work takes it and walk it there: the square, when it set out.
 fn walk_to(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     engineer: hecs::Entity,
     to: Position,
     events: &mut Vec<Event>,
@@ -205,7 +205,7 @@ fn nearest_unchecked(
 /// Build a road along `path`: whether the game took the order.
 fn build(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     engineer: hecs::Entity,
     path: Vec<Position>,
     events: &mut Vec<Event>,
@@ -250,7 +250,7 @@ fn frontier_way(ai: &Ai, world: &World, engineer: hecs::Entity) -> Option<(Vec<P
 /// one. Near a rival's cities it works only with an escort.
 fn frontier(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     engineer: hecs::Entity,
     events: &mut Vec<Event>,
 ) -> Option<Position> {
@@ -304,7 +304,7 @@ fn engineers_wanted(levers: &EngineerLevers, cities: usize) -> usize {
 
 /// The engineers' production: while there is road to build and fewer engineers than
 /// [`engineers_wanted`], the city of most people that can make them builds one.
-pub fn build_engineer(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn build_engineer(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let city = {
         let view = PlayerView::new(game, me);
@@ -450,7 +450,7 @@ mod tests {
     fn an_engineer_builds_the_road_to_the_next_city() -> TestResult {
         let (mut w, engineer) = world()?;
         let mut ai = Ai::new(P0);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         let serial = view.serial_of(engineer);
         assert!(view.unit_builds_road(engineer));
@@ -499,7 +499,7 @@ mod tests {
     fn an_engineer_with_nothing_to_build_gives_the_role_back() -> TestResult {
         let (mut w, engineer) = world()?;
         let mut ai = Ai::new(P0);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         // Let the work finish.
         for _ in 0..30 {
             if !PlayerView::new(&w, P0).unit_builds_road(engineer) {
@@ -510,7 +510,7 @@ mod tests {
         // It looks at the other city, finds the link done and has nothing left.
         let serial = PlayerView::new(&w, P0).serial_of(engineer);
         for _ in 0..10 {
-            run(&mut ai, &mut w, &mut Vec::new());
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
             if !ai.tasks(&w).roles.has_role(serial) {
                 break;
             }
@@ -534,7 +534,7 @@ mod tests {
         let (mut w, engineer) = world()?;
         w.cheat_remove_unit(engineer);
         let mut ai = Ai::new(P0);
-        build_engineer(&mut ai, &mut w, &mut Vec::new());
+        build_engineer(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let city = w
             .economy()
             .city_at(at(COAST_CITY.0, COAST_CITY.1))
@@ -587,7 +587,7 @@ mod tests {
         w.balance_farmers(P0);
         let second = spawn(&mut w, P0, at(COAST_CITY.0, COAST_CITY.1), 110, 1)[0];
         let mut ai = Ai::new(P0);
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         let (a, b) = (view.serial_of(first), view.serial_of(second));
         let (ta, tb) = (
@@ -615,7 +615,7 @@ mod tests {
                 .map(|&(c, _)| view.serial_of(c))
                 .collect();
         }
-        run(&mut ai, &mut w, &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         let serial = view.serial_of(engineer);
         assert_eq!(ai.tasks(&w).roles.role_of(serial), Some(Role::Road));

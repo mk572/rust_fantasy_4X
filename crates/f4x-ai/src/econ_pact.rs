@@ -11,7 +11,7 @@ use crate::lever::Levered;
 use crate::memory::Did;
 use crate::statecraft::propose;
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// The pact `me` would offer `other` next: research before trade.
 fn lacking(world: &World, me: PlayerId, other: PlayerId) -> Option<ProposalKind> {
@@ -21,7 +21,7 @@ fn lacking(world: &World, me: PlayerId, other: PlayerId) -> Option<ProposalKind>
 }
 
 /// Offer `other` a pact the two lack, if one is due. Whether it did.
-pub(crate) fn offer(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, other: PlayerId) -> bool {
+pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) -> bool {
     let cool = game.levers().diplomacy_b.pact_cool;
     let due = ai.memory.get().due(other, Did::Pacts, game.round(), cool);
     let Some(kind) = lacking(game, ai.player, other).filter(|_| due) else {
@@ -45,6 +45,7 @@ mod tests {
     use f4x_core::map::{Plane, Position};
     use f4x_core::world::Command;
     use f4x_def::half_int::HalfInt;
+    use f4x_master::Game;
 
     /// `P0` and `P1`, bound by a pact, under the expanded diplomacy options; `P1` is the human.
     /// Both know the whole world, so neither has a map to offer.
@@ -87,7 +88,7 @@ mod tests {
     /// The pacts `P0` offers when it looks at the others, each accepted before its turn ends.
     fn offered(ai: &Ai, w: &mut Game) -> Vec<ProposalKind> {
         let mut events = Vec::new();
-        approach(ai, w, &mut events);
+        approach(ai, &mut Seat::new(w, P0), &mut events);
         let made: Vec<ProposalKind> = w
             .diplomacy
             .proposals()

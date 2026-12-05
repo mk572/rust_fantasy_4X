@@ -23,7 +23,7 @@ use f4x_core::city::economy::area_offsets;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::Event;
-use f4x_master::Game;
+use f4x_master::{Game, Seat};
 
 /// A stack of the enemy in the zone of one of our cities.
 struct Threat {
@@ -81,7 +81,7 @@ fn threats(ai: &Ai, game: &Game) -> Vec<Threat> {
 /// already hold the role deal with the threats. Returns the free soldiers left.
 pub fn run(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     mut free: Vec<hecs::Entity>,
     events: &mut Vec<Event>,
 ) -> Vec<hecs::Entity> {
@@ -180,7 +180,7 @@ pub fn run(
 /// shares a square beside the enemy stays where it is when it is enough, for the attack.
 fn gather(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     idle: &[hecs::Entity],
     threat: &Threat,
     needed: f32,
@@ -271,7 +271,12 @@ mod tests {
     fn a_weak_stack_in_the_zone_is_gone_for_by_the_spare_soldiers() {
         let (mut w, spare) = besieged(1);
         let mut ai = Ai::new(P0);
-        let _ = run(&mut ai, &mut w, spare.clone(), &mut Vec::new());
+        let _ = run(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            spare.clone(),
+            &mut Vec::new(),
+        );
         let view = PlayerView::new(&w, P0);
         for &u in &spare {
             assert!(view.unit_has_order(u));
@@ -290,11 +295,21 @@ mod tests {
     fn the_role_ends_when_the_enemy_is_gone() {
         let (mut w, spare) = besieged(1);
         let mut ai = Ai::new(P0);
-        let _ = run(&mut ai, &mut w, spare.clone(), &mut Vec::new());
+        let _ = run(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            spare.clone(),
+            &mut Vec::new(),
+        );
         for u in w.units().player_units(P1) {
             w.cheat_remove_unit(u);
         }
-        let _ = run(&mut ai, &mut w, Vec::new(), &mut Vec::new());
+        let _ = run(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            Vec::new(),
+            &mut Vec::new(),
+        );
         assert!(!ai.tasks(&w).roles.any(Role::Perimeter));
     }
 
@@ -306,8 +321,8 @@ mod tests {
         let mut ai = Ai::new(P0);
         let before = w.units().player_units(P1).len();
         let mut events = Vec::new();
-        let _ = run(&mut ai, &mut w, beside, &mut events);
-        crate::attack::run(&mut ai, &mut w, &mut events);
+        let _ = run(&mut ai, &mut Seat::new(&mut w, P0), beside, &mut events);
+        crate::attack::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(
             w.units().player_units(P1).len() < before,
             "the raider fell: {events:?}"
@@ -331,8 +346,8 @@ mod tests {
         ai.record_refusals = true;
         let before = w.units().player_units(P1).len();
         let mut events = Vec::new();
-        let _ = run(&mut ai, &mut w, beside, &mut events);
-        crate::attack::run(&mut ai, &mut w, &mut events);
+        let _ = run(&mut ai, &mut Seat::new(&mut w, P0), beside, &mut events);
+        crate::attack::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(
             ai.refusals.borrow().is_empty(),
             "{:?}",

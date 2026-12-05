@@ -11,7 +11,7 @@ use f4x_core::world::{Command, Event, World};
 use f4x_def::rules::{ItemKind, PowerBonus, SlotKind};
 
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// The kind of item the slot takes that suits the hero's trade.
 fn kind_for(slot: SlotKind) -> ItemKind {
@@ -75,7 +75,7 @@ fn design(
 }
 
 /// Start an item for a hero that has an empty slot, if the armory has nothing for it.
-pub fn run(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let choice = {
         let view = PlayerView::new(game, me);
@@ -158,10 +158,10 @@ mod tests {
         };
         // Not known: nothing.
         let mut events = Vec::new();
-        run(&ai, &mut w, &mut events);
+        run(&ai, &mut Seat::new(&mut w, P1), &mut events);
         assert_eq!(items(&w), 0, "{events:?}");
         w.cheat_learn_spell(P1, Craft::CreateArtifact.spell());
-        run(&ai, &mut w, &mut events);
+        run(&ai, &mut Seat::new(&mut w, P1), &mut events);
         let begun = w
             .wizard(P1)
             .ok_or("a wizard")?

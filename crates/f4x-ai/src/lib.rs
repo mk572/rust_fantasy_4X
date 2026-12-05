@@ -90,7 +90,7 @@ use f4x_core::unit::task_walk::Check;
 use f4x_core::unit::voyage_walk::PassengerFault;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event, World};
-use f4x_master::{Game, Plans};
+use f4x_master::{Game, Plans, Seat};
 
 use crate::lever::Levered;
 
@@ -613,24 +613,22 @@ impl Ai {
     }
 
     /// Answer what other players have proposed to this one, on a turn of theirs.
-    pub fn react(&mut self, game: &mut Game) -> Vec<Event> {
+    pub fn react(&mut self, game: &mut Seat) -> Vec<Event> {
         let mut events = Vec::new();
         diplomacy::answer(self, game, &mut events);
         events
     }
 
     /// Play this wizard's turn; returns the events the AI's own commands caused.
-    pub fn play_turn(&mut self, game: &mut Game) -> Vec<Event> {
+    pub fn play_turn(&mut self, game: &mut Seat) -> Vec<Event> {
         // Every change in the game during the turn is a command this wizard sends, so what it
-        // sees is counted once and patched (`World::keep_for_turn`).
-        game.keep_for_turn(self.player);
-        let mut events = self.play_kept(game);
+        // sees is counted once and patched (`Seat::kept_turn`).
+        let mut events = game.kept_turn(|game| self.play_kept(game));
         events.append(&mut self.task_events.borrow_mut());
-        game.drop_kept();
         events
     }
 
-    fn play_kept(&mut self, game: &mut Game) -> Vec<Event> {
+    fn play_kept(&mut self, game: &mut Seat) -> Vec<Event> {
         let mut events = Vec::new();
         {
             let view = PlayerView::new(game, self.player);
@@ -702,7 +700,7 @@ impl Ai {
 
     /// A save from before the unit tasks were kept in the army ledger has them in the plans:
     /// they go into the ledger.
-    fn import_old_tasks(&mut self, game: &mut Game) {
+    fn import_old_tasks(&mut self, game: &mut Seat) {
         let old = Tasks {
             roles: std::mem::take(&mut self.old_roles),
             assemblies: std::mem::take(&mut self.old_assemblies),
@@ -751,7 +749,7 @@ impl Ai {
     #[track_caller]
     fn walk(
         &self,
-        game: &mut Game,
+        game: &mut Seat,
         units: Vec<hecs::Entity>,
         events: &mut Vec<Event>,
     ) -> Result<(), SendError> {
@@ -766,7 +764,7 @@ impl Ai {
     /// Have the movement helper look the passengers over; a fault it finds goes into the
     /// refused-order log (`BadPassenger`).
     #[track_caller]
-    pub(crate) fn look_over_passengers(&self, game: &mut Game) {
+    pub(crate) fn look_over_passengers(&self, game: &mut Seat) {
         let command = self.check_command(Check::Passengers);
         let mut events = Vec::new();
         // The check itself is never refused for a reason the plan should hear of.
@@ -785,21 +783,21 @@ impl Ai {
 
     /// Have the movement helper walk the units booked on a ship to their boarding tiles.
     #[track_caller]
-    pub(crate) fn walk_to_boarding(&self, game: &mut Game, events: &mut Vec<Event>) {
+    pub(crate) fn walk_to_boarding(&self, game: &mut Seat, events: &mut Vec<Event>) {
         let command = self.check_command(Check::Boarding);
         let _ = self.submit(game, command, events, Keep::All);
     }
 
     /// Have the movement helper take every voyage a step on.
     #[track_caller]
-    pub(crate) fn sail_voyages(&self, game: &mut Game, events: &mut Vec<Event>) {
+    pub(crate) fn sail_voyages(&self, game: &mut Seat, events: &mut Vec<Event>) {
         let command = self.check_command(Check::Voyages);
         let _ = self.submit(game, command, events, Keep::All);
     }
 
     /// Have the movement helper sail and park the bridge ships.
     #[track_caller]
-    pub(crate) fn keep_bridges(&self, game: &mut Game, events: &mut Vec<Event>) {
+    pub(crate) fn keep_bridges(&self, game: &mut Seat, events: &mut Vec<Event>) {
         let command = self.check_command(Check::Bridges);
         let _ = self.submit(game, command, events, Keep::All);
     }
@@ -819,7 +817,7 @@ impl Ai {
     #[track_caller]
     fn try_walk(
         &self,
-        game: &mut Game,
+        game: &mut Seat,
         units: Vec<hecs::Entity>,
         events: &mut Vec<Event>,
     ) -> Result<(), SendError> {
@@ -835,7 +833,7 @@ impl Ai {
     #[track_caller]
     fn send(
         &self,
-        game: &mut Game,
+        game: &mut Seat,
         command: Command,
         events: &mut Vec<Event>,
     ) -> Result<(), SendError> {
@@ -846,7 +844,7 @@ impl Ai {
     /// log (as for [`Ai::send`]), and the next turn's plan starts from where the units really
     /// are. For a command whose success the caller needs to know, use `send`.
     #[track_caller]
-    fn order(&self, game: &mut Game, command: Command, events: &mut Vec<Event>) {
+    fn order(&self, game: &mut Seat, command: Command, events: &mut Vec<Event>) {
         let _ = self.submit(game, command, events, Keep::All);
     }
 
@@ -856,7 +854,7 @@ impl Ai {
     #[track_caller]
     fn probe(
         &self,
-        game: &mut Game,
+        game: &mut Seat,
         command: Command,
         events: &mut Vec<Event>,
     ) -> Result<(), SendError> {
@@ -866,7 +864,7 @@ impl Ai {
     #[track_caller]
     fn submit(
         &self,
-        game: &mut Game,
+        game: &mut Seat,
         command: Command,
         events: &mut Vec<Event>,
         keep: Keep,
@@ -1046,7 +1044,7 @@ impl Ai {
     /// have moved their units: the units that could move did, and a square they left has room for
     /// those that waited. Unblocked first, then the blocked, as long as one more gets through, so a
     /// column of big stacks walking one way clears from its head.
-    pub(crate) fn retry_blocked(&self, game: &mut Game, events: &mut Vec<Event>) {
+    pub(crate) fn retry_blocked(&self, game: &mut Seat, events: &mut Vec<Event>) {
         let mut waiting = std::mem::take(&mut *self.blocked.borrow_mut());
         while !waiting.is_empty() {
             let mut still = Vec::new();
@@ -1136,7 +1134,8 @@ impl SendError {
 /// a wizard that is not in it answers with an empty memory.
 pub fn answer_proposals(game: &mut Game, player: PlayerId, diplomats: &Diplomats) -> Vec<Event> {
     let mut events = Vec::new();
-    diplomacy::answer(&Ai::answering(player, diplomats), game, &mut events);
+    let mut seat = Seat::new(game, player);
+    diplomacy::answer(&Ai::answering(player, diplomats), &mut seat, &mut events);
     events
 }
 
@@ -1254,9 +1253,12 @@ mod send_tests {
             units: units.clone(),
             to: at(5, 9),
         };
-        assert_eq!(Ai::new(P0).send(&mut w, go.clone(), &mut events), Ok(()));
+        assert_eq!(
+            Ai::new(P0).send(&mut Seat::new(&mut w, P0), go.clone(), &mut events),
+            Ok(())
+        );
         // Another wizard's units are not ours to order.
-        let refused = Ai::new(P1).send(&mut w, go, &mut events);
+        let refused = Ai::new(P1).send(&mut Seat::new(&mut w, P1), go, &mut events);
         assert!(
             matches!(refused, Err(SendError::Rejected(_))),
             "{refused:?}"
@@ -1285,13 +1287,13 @@ mod send_tests {
         };
 
         let mut loaded = Ai::from_text(&older.to_text()?)?;
-        loaded.import_old_tasks(&mut w);
+        loaded.import_old_tasks(&mut Seat::new(&mut w, P0));
         assert!(loaded.task_events.borrow().is_empty());
         assert_eq!(*w.player_tasks(P0), expected);
         // From then on the ledger is their home: the plans no longer carry them.
         let mut next = Ai::from_text(&loaded.to_text()?)?;
         assert!(next.old_roles == roles::Registry::default() && next.old_assemblies.is_empty());
-        next.import_old_tasks(&mut w);
+        next.import_old_tasks(&mut Seat::new(&mut w, P0));
         assert_eq!(*w.player_tasks(P0), expected);
         Ok(())
     }
@@ -1305,7 +1307,7 @@ mod send_tests {
         spawn(&mut w, P0, at(5, 9), 113, limit);
         let mut events = Vec::new();
         let sent = Ai::new(P0).send(
-            &mut w,
+            &mut Seat::new(&mut w, P0),
             Command::GoTo {
                 units,
                 to: at(5, 9),
@@ -1323,7 +1325,13 @@ mod send_tests {
         crate::testworld::spawn_site(&mut w, at(5, 9), Vec::new(), Vec::new())?;
         let mut ai = Ai::new(P0);
         ai.record_refusals(true);
-        crate::assault::assault(&ai, &mut w, &units, at(5, 9), &mut Vec::new());
+        crate::assault::assault(
+            &ai,
+            &mut Seat::new(&mut w, P0),
+            &units,
+            at(5, 9),
+            &mut Vec::new(),
+        );
         let refused = ai.take_refusals();
         assert!(
             refused
@@ -1345,15 +1353,18 @@ mod send_tests {
         let serial = PlayerView::new(&w, P0).serial_of(units[0]);
         let mut ai = Ai::new(P0);
         ai.record_refusals(true);
-        ai.write(&mut w)
+        ai.write(&mut Seat::new(&mut w, P0))
             .claim(serial, roles::Role::Meld, Some(at(5, 9)))
             .expect("a free unit");
         let mut events = Vec::new();
-        assert!(ai.walk(&mut w, units, &mut events).is_err());
+        assert!(ai
+            .walk(&mut Seat::new(&mut w, P0), units, &mut events)
+            .is_err());
         let first = ai.take_refusals();
         // The task ends before the walk is sent again.
-        ai.write(&mut w).release_many(&[serial], roles::Role::Meld);
-        ai.retry_blocked(&mut w, &mut events);
+        ai.write(&mut Seat::new(&mut w, P0))
+            .release_many(&[serial], roles::Role::Meld);
+        ai.retry_blocked(&mut Seat::new(&mut w, P0), &mut events);
         let again = ai.take_refusals();
         assert!(
             matches!(&again[..], [r] if r.reason.starts_with("Move(BadSelection)")
@@ -1372,9 +1383,13 @@ mod send_tests {
         ai.record_refusals(true);
         let mut events = Vec::new();
         let to = at(5, 9);
-        ai.order(&mut w, Command::GoTo { units: rear, to }, &mut events);
+        ai.order(
+            &mut Seat::new(&mut w, P0),
+            Command::GoTo { units: rear, to },
+            &mut events,
+        );
         assert_eq!(ai.take_refusals().len(), 1);
-        ai.retry_blocked(&mut w, &mut events);
+        ai.retry_blocked(&mut Seat::new(&mut w, P0), &mut events);
         let again = ai.take_refusals();
         assert!(again.is_empty(), "{again:?}");
     }
@@ -1389,7 +1404,7 @@ mod send_tests {
         let mut events = Vec::new();
         // The rear stack is sent first and finds the square full; the head stack then moves on.
         let first = ai.send(
-            &mut w,
+            &mut Seat::new(&mut w, P0),
             Command::GoTo {
                 units: rear.clone(),
                 to: at(5, 9),
@@ -1399,7 +1414,7 @@ mod send_tests {
         assert_eq!(first, Err(SendError::Stopped(MoveError::StackFull)));
         assert_eq!(w.units().unit_position(rear[0]), Some(at(5, 8)));
         ai.order(
-            &mut w,
+            &mut Seat::new(&mut w, P0),
             Command::GoTo {
                 units: head.clone(),
                 to: at(5, 10),
@@ -1407,11 +1422,11 @@ mod send_tests {
             &mut events,
         );
         assert_eq!(w.units().unit_position(head[0]), Some(at(5, 10)));
-        ai.retry_blocked(&mut w, &mut events);
+        ai.retry_blocked(&mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(w.units().unit_position(rear[0]), Some(at(5, 9)));
         // What went through is not kept to be sent again.
         let before = w.units().unit_position(rear[0]);
-        ai.retry_blocked(&mut w, &mut events);
+        ai.retry_blocked(&mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(w.units().unit_position(rear[0]), before);
     }
 
@@ -1427,7 +1442,7 @@ mod send_tests {
         while w.units().unit_moves_left(units[0]) != 0 {
             y += 1;
             ai.order(
-                &mut w,
+                &mut Seat::new(&mut w, P0),
                 Command::MoveStack {
                     units: units.clone(),
                     to: at(5, y),
@@ -1438,7 +1453,7 @@ mod send_tests {
         }
         ai.take_refusals();
         let sent = ai.send(
-            &mut w,
+            &mut Seat::new(&mut w, P0),
             Command::MoveStack {
                 units,
                 to: at(5, y + 1),
@@ -1470,7 +1485,7 @@ mod send_tests {
         let mut events = Vec::new();
         // The defenders are nobody at all.
         let _ = ai.send(
-            &mut w,
+            &mut Seat::new(&mut w, P0),
             Command::AutoResolve {
                 attackers: ours,
                 defenders: Vec::new(),
@@ -1513,7 +1528,7 @@ mod send_tests {
         let mut events = Vec::new();
         // A full square on the way: the order is taken and stops at its step.
         let _ = ai.send(
-            &mut w,
+            &mut Seat::new(&mut w, P0),
             Command::GoTo {
                 units: units.clone(),
                 to: at(5, 9),
@@ -1522,7 +1537,7 @@ mod send_tests {
         );
         // The other island: no walk, and the log says where the walk stopped.
         let _ = ai.send(
-            &mut w,
+            &mut Seat::new(&mut w, P0),
             Command::GoTo {
                 units,
                 to: at(ENEMY_CITY.0, ENEMY_CITY.1),
@@ -1565,7 +1580,11 @@ mod send_tests {
         w.check_end();
         let mut events = Vec::new();
         assert_eq!(
-            Ai::new(P0).send(&mut w, Command::BalanceFarmers { player: P0 }, &mut events),
+            Ai::new(P0).send(
+                &mut Seat::new(&mut w, P0),
+                Command::BalanceFarmers { player: P0 },
+                &mut events
+            ),
             Err(SendError::GameOver)
         );
     }

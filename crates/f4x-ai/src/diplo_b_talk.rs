@@ -30,7 +30,7 @@ use crate::memory::{Did, Diplomats};
 use crate::statecraft::{can_attack, propose, remark, Scene};
 use crate::trade::Reply;
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::{Game, Seat};
 
 /// The personality's mood, in friendship points.
 fn mood(world: &World, me: PlayerId, k: &DiplomacyBLevers) -> i32 {
@@ -68,7 +68,7 @@ pub(crate) fn war_support(
 
 /// How `judge` rates a proposal that `asker` makes to it.
 pub(crate) fn rate(
-    game: &mut Game,
+    game: &mut Seat,
     asker: PlayerId,
     judge: PlayerId,
     kind: ProposalKind,
@@ -126,14 +126,14 @@ pub(crate) fn rate(
 /// `gold_step`, more the more it fears) and yields; one far stronger than the asker declares war;
 /// else it refuses.
 fn yields_to_threat(
-    game: &mut Game,
+    game: &mut Seat,
     judge: PlayerId,
     asker: PlayerId,
     r: &Regard,
     k: &DiplomacyBLevers,
 ) -> bool {
     if r.fear >= k.yield_fear {
-        let gold = game.player(judge).map_or(0, |p| p.treasury().gold.floor());
+        let gold = PlayerView::new(game, judge).treasury().gold.floor();
         let steps = k.tribute_least_steps + r.fear / k.tribute_fear_per_step;
         let pay = (k.gold_step * steps).min(gold / k.gold_step * k.gold_step);
         return pay <= 0
@@ -194,7 +194,7 @@ pub(crate) fn shortfall(
 
 /// At a treaty partner's last warning for trespass the wizard chooses by its friendship: war, a
 /// broken treaty, or letting it pass.
-pub(crate) fn judge_trespass(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
     for other in game.trespass_choices(me) {
@@ -228,7 +228,7 @@ pub(crate) fn judge_trespass(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) 
 /// The human and a computer player are dealt with alike; only the answer to a proposal comes from
 /// elsewhere (the turn waits for the human's, `f4x-master`; a computer player answers at once,
 /// `statecraft::propose`).
-pub(crate) fn approach(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn approach(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     if PlayerView::new(game, me)
         .wizard()
@@ -244,7 +244,7 @@ pub(crate) fn approach(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
 }
 
 /// [`approach`] to one other player: war and peace first, then at most one proposal or gift.
-fn approach_one(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, other: PlayerId) {
+fn approach_one(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
     let treaty = game.treaty(me, other);
@@ -314,7 +314,7 @@ fn approach_one(ai: &Ai, game: &mut Game, events: &mut Vec<Event>, other: Player
 /// Whether it was made.
 fn demand(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     other: PlayerId,
     friendship: i32,
@@ -322,7 +322,10 @@ fn demand(
     k: &DiplomacyBLevers,
 ) -> bool {
     let me = ai.player;
-    let gold = game.player(other).map_or(0, |p| p.treasury().gold.floor());
+    // Another player's treasury, which its player does not see: task 906 step 2.
+    let gold = (**game)
+        .player(other)
+        .map_or(0, |p| p.treasury().gold.floor());
     let due = ai
         .memory
         .get()
@@ -354,7 +357,7 @@ fn demand(
 /// treasury. Whether one was given.
 fn gift(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     other: PlayerId,
     friendship: i32,
@@ -374,7 +377,7 @@ fn gift(
         .is_multiple_of(k.spell_gift_every)
         .then(|| crate::trade::spell_to_give(game, me, other))
         .flatten();
-    let gold = game.player(me).map_or(0, |p| p.treasury().gold.floor());
+    let gold = PlayerView::new(game, me).treasury().gold.floor();
     let levers = game.levers().diplomacy;
     let command = match spell {
         Some(spell) => DiplomacyCommand::GiveSpell {
@@ -399,7 +402,7 @@ fn gift(
 /// A trade offered now and then.
 fn trade_offer(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     events: &mut Vec<Event>,
     other: PlayerId,
     k: &DiplomacyBLevers,
@@ -432,7 +435,7 @@ mod tests {
     }
 
     fn verdict(w: &mut Game, ai: &Ai, kind: ProposalKind) -> Verdict {
-        rate(w, P1, P0, kind, &ai.minds())
+        rate(&mut Seat::new(w, P0), P1, P0, kind, &ai.minds())
     }
 
     #[test]
@@ -532,10 +535,10 @@ mod tests {
             let ai = Ai::new(P0);
             let mut w = seated(pair(8, 8, 100), human);
             let mut events = Vec::new();
-            approach(&ai, &mut w, &mut events);
+            approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
             assert_ne!(w.treaty(P0, P1), Treaty::War, "{human:?}: a stranger");
             feel(&mut w, &ai, -200);
-            approach(&ai, &mut w, &mut events);
+            approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
             assert_eq!(w.treaty(P0, P1), Treaty::War, "{human:?}");
         }
     }
@@ -562,9 +565,9 @@ mod tests {
                     .count()
             };
             let mut events = Vec::new();
-            approach(&ai, &mut w, &mut events);
+            approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
             assert_eq!(gifts(&events), 1, "{human:?}: no gift");
-            approach(&ai, &mut w, &mut events);
+            approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
             assert_eq!(gifts(&events), 1, "{human:?}: a second gift at once");
         }
     }
@@ -576,7 +579,7 @@ mod tests {
             let mut w = seated(pair(8, 8, 100), human);
             w.start_treaty(P0, P1, Treaty::Pact);
             feel(&mut w, &ai, -150);
-            approach(&ai, &mut w, &mut Vec::new());
+            approach(&ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
             assert_eq!(w.treaty(P0, P1), Treaty::None, "{human:?}: the pact stands");
         }
     }
@@ -605,12 +608,12 @@ mod tests {
                     .filter(|e| matches!(e, Event::Diplomacy(DiplomacyEvent::Warned { .. })))
                     .count()
             };
-            approach(&ai, &mut w, &mut events);
+            approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
             assert_eq!(warnings(&events), 1, "{human:?}: no warning");
-            approach(&ai, &mut w, &mut events);
+            approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
             assert_eq!(warnings(&events), 1, "{human:?}: warned twice in a turn");
             w.set_round(w.round() + k.warn_cool);
-            approach(&ai, &mut w, &mut events);
+            approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
             assert_eq!(
                 warnings(&events),
                 2,
@@ -629,7 +632,7 @@ mod tests {
             // them.
             let k = levers().diplomacy_b;
             feel(&mut w, &ai, (k.warn_below + k.break_below) / 2);
-            let events = ai.play_turn(&mut w);
+            let events = ai.play_turn(&mut Seat::new(&mut w, P0));
             let warned = events
                 .iter()
                 .any(|e| matches!(e, Event::Diplomacy(DiplomacyEvent::Warned { .. })));
@@ -646,7 +649,7 @@ mod tests {
                 let mut w = seated(pair(8, 8, 100), human);
                 feel(&mut w, &ai, 100);
                 let mut events = Vec::new();
-                approach(&ai, &mut w, &mut events);
+                approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
                 let waits = w.diplomacy.proposals().iter().any(|p| p.to == P1);
                 assert_eq!(waits, human.is_some(), "{human:?}");
                 events
@@ -676,7 +679,7 @@ mod tests {
         }
         assert_eq!(w.trespass_choices(P0), [P1], "no choice to make");
         feel(&mut w, &ai, friendship);
-        judge_trespass(&ai, &mut w, &mut Vec::new());
+        judge_trespass(&ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(w.trespass_choices(P0), [], "the choice is made");
         w
     }
@@ -782,11 +785,23 @@ mod tests {
         };
         let enough = short * k.gold_per_point;
         assert_eq!(
-            rate(&mut w, P1, P0, offer(enough), &ai.minds()),
+            rate(
+                &mut Seat::new(&mut w, P0),
+                P1,
+                P0,
+                offer(enough),
+                &ai.minds()
+            ),
             Verdict::Accepted
         );
         assert_eq!(
-            rate(&mut w, P1, P0, offer(enough - 1), &ai.minds()),
+            rate(
+                &mut Seat::new(&mut w, P0),
+                P1,
+                P0,
+                offer(enough - 1),
+                &ai.minds()
+            ),
             Verdict::Refused
         );
     }

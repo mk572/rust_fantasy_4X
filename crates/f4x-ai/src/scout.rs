@@ -18,7 +18,7 @@ use f4x_def::rules::Stat;
 
 use crate::view::{distance, is_fighter, is_ship};
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::{Game, Seat};
 
 /// How many scouts the wizard wants. While it builds up (`phase::Phase::Build`) it looks harder
 /// for places to settle and for its neighbours: more scouts while it has few cities. No settler is
@@ -73,7 +73,7 @@ fn blind_across(view: &PlayerView, tower: Position, round: u32) -> bool {
 }
 
 /// Make sure the wizard has enough scouts and send them out.
-pub fn scout(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     planar_scout(ai, game, events);
     ai.write(game).tidy_musters();
@@ -286,7 +286,7 @@ fn far_target(
 
 /// One turn of one scout: it is left to its walk, gives up a target it makes no way to, or is
 /// sent to new ground. Whether it is still at work; one with nothing new in reach is released.
-fn send_on(ai: &mut Ai, game: &mut Game, unit: hecs::Entity, events: &mut Vec<Event>) -> bool {
+fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Event>) -> bool {
     let me = ai.player;
     let (serial, pos, idle) = {
         let view = PlayerView::new(game, me);
@@ -353,7 +353,7 @@ fn send_on(ai: &mut Ai, game: &mut Game, unit: hecs::Entity, events: &mut Vec<Ev
 /// Carrying comes before a spare ship's scouting: while a unit waits for a ship, every spare
 /// ship with nobody aboard stops. Called before the roles are looked over, so the ship is free
 /// for the ship jobs of the same turn.
-pub(crate) fn recall_spare_ships(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn recall_spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if ai.sea_scouting || ai.tasks(game).roles.waiting_for_ship().is_empty() {
         return;
     }
@@ -382,7 +382,7 @@ pub(crate) fn recall_spare_ships(ai: &mut Ai, game: &mut Game, events: &mut Vec<
 /// that a ship still free has nothing else to do: while no unit waits for a ship and no landing
 /// is planned, a free ship with nobody aboard and new ground in reach is made a scout. The
 /// spare ships already out are sent on; while the search by sea is on, `scout` does that.
-pub(crate) fn spare_ships(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     if !ai.sea_scouting {
         let out: Vec<hecs::Entity> = {
@@ -444,7 +444,7 @@ pub(crate) fn spare_ships(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>)
 /// land nobody holds. The party sails with the ship (the order names them) and is left alone by
 /// the rest of the scouting meanwhile; each of them is recorded as carried by the ship. Returns the
 /// fighters taken aboard now, with the ones already aboard.
-fn board(ai: &mut Ai, game: &mut Game, ship: hecs::Entity, at: Position) -> Vec<hecs::Entity> {
+fn board(ai: &mut Ai, game: &mut Seat, ship: hecs::Entity, at: Position) -> Vec<hecs::Entity> {
     let (party, taken, carried, ship_serial, in_city) = {
         let view = PlayerView::new(game, ai.player);
         let tasks = view.tasks();
@@ -535,7 +535,7 @@ fn land_unclaimed(view: &PlayerView, start: Position) -> bool {
 
 /// A sea scout beside land nobody holds puts one of its party ashore to explore it. Returns
 /// whether the ship's turn went on it: the rider went ashore, or has yet to and the ship waits.
-fn put_ashore(ai: &mut Ai, game: &mut Game, ship_at: Position, events: &mut Vec<Event>) -> bool {
+fn put_ashore(ai: &mut Ai, game: &mut Seat, ship_at: Position, events: &mut Vec<Event>) -> bool {
     use f4x_core::map::terrain::TerrainClass;
     let me = ai.player;
     let (rider, shore) = {
@@ -595,7 +595,7 @@ fn put_ashore(ai: &mut Ai, game: &mut Game, ship_at: Position, events: &mut Vec<
 
 /// A scout walks to a tower nobody guards any more and changes plane there, when the ground
 /// across it is unexplored; the search for the rest of the world then goes on over there.
-fn planar_scout(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     ai.write(game).tidy_musters();
     let tower = {
@@ -815,7 +815,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let ship = spawn(&mut w, P0, city(), 36 /* galley */, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let serial = PlayerView::new(&w, P0).serial_of(ship);
         (w, ai, ship, serial)
     }
@@ -824,10 +824,12 @@ mod tests {
     fn waiting_walker(w: &mut Game, ai: &mut Ai) {
         let walker = spawn(w, P0, at(5, 5), 111 /* high_men_settlers */, 1)[0];
         let serial = PlayerView::new(w, P0).serial_of(walker);
-        let _ = ai
-            .write(w)
-            .claim(serial, crate::roles::Role::Settle, Some(at(30, 9)));
-        ai.write(w)
+        let _ = ai.write(&mut Seat::new(w, P0)).claim(
+            serial,
+            crate::roles::Role::Settle,
+            Some(at(30, 9)),
+        );
+        ai.write(&mut Seat::new(w, P0))
             .set_crossing(serial, Some(crate::roles::Crossing::Sea));
         assert!(!ai.tasks(w).roles.waiting_for_ship().is_empty());
     }
@@ -836,8 +838,8 @@ mod tests {
     fn a_ship_with_nothing_to_carry_scouts_and_takes_nobody_along() {
         let (mut w, mut ai, ship, serial) = idle_ship();
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 3);
-        crate::roles::register(&mut ai, &mut w);
-        spare_ships(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        spare_ships(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
         assert_ne!(w.units().unit_position(ship), Some(city()));
         assert!(w.economy().passengers_of(ship).is_empty());
@@ -853,9 +855,9 @@ mod tests {
     fn a_spare_ship_takes_no_scouts_place_in_the_search_by_land() {
         let (mut w, mut ai, _, serial) = idle_ship();
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 3);
-        spare_ships(&mut ai, &mut w, &mut Vec::new());
+        spare_ships(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(search_scouts(&ai, &PlayerView::new(&w, P0)).is_empty());
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let by_land = search_scouts(&ai, &PlayerView::new(&w, P0));
         assert!(!by_land.is_empty(), "a scout is recruited on land");
         assert!(ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
@@ -865,19 +867,19 @@ mod tests {
     fn a_ship_stays_free_while_a_unit_waits_for_one() {
         let (mut w, mut ai, _, serial) = idle_ship();
         waiting_walker(&mut w, &mut ai);
-        spare_ships(&mut ai, &mut w, &mut Vec::new());
+        spare_ships(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
     }
 
     #[test]
     fn a_spare_ship_stops_scouting_when_a_unit_waits_for_a_ship() {
         let (mut w, mut ai, ship, serial) = idle_ship();
-        spare_ships(&mut ai, &mut w, &mut Vec::new());
+        spare_ships(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         // Nothing waits: it goes on.
-        recall_spare_ships(&mut ai, &mut w, &mut Vec::new());
+        recall_spare_ships(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
         waiting_walker(&mut w, &mut ai);
-        recall_spare_ships(&mut ai, &mut w, &mut Vec::new());
+        recall_spare_ships(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
         assert!(!PlayerView::new(&w, P0).unit_has_order(ship));
     }
@@ -886,7 +888,7 @@ mod tests {
     fn a_ship_with_nothing_new_in_reach_is_left_free() {
         let (mut w, mut ai, ship, serial) = idle_ship();
         w.reveal_map(P0);
-        spare_ships(&mut ai, &mut w, &mut Vec::new());
+        spare_ships(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
         assert_eq!(w.units().unit_position(ship), Some(city()));
     }
@@ -908,7 +910,7 @@ mod tests {
         use crate::roles::Role;
         let mut w = crate::testworld::fresh_game()?;
         let mut ai = Ai::new(crate::testworld::P0);
-        ai.play_turn(&mut w);
+        ai.play_turn(&mut Seat::new(&mut w, crate::testworld::P0));
         let view = PlayerView::new(&w, crate::testworld::P0);
         let roles: Vec<Option<Role>> = view
             .my_units()
@@ -988,11 +990,11 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 1);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         assert_eq!(recruit(&ai, &w, None), None);
         // A lone fighter outside any city is free to go.
         let outside = spawn(&mut w, P0, at(5, 5), 104 /* high_men_spearmen */, 1)[0];
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         assert_eq!(recruit(&ai, &w, None), Some(outside));
     }
 
@@ -1001,7 +1003,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
         let mut ai = Ai::new(P0);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(ai.tasks(&w).roles.scouting().len(), 1);
         assert_eq!(ai.scout_targets(&w).len(), 1);
         assert!(!ai.nothing_on_foot, "the scout walks to its ground");
@@ -1012,7 +1014,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let spirit = spawn(&mut w, P0, city(), 154 /* magic_spirit */, 1)[0];
         let mut ai = Ai::new(P0);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let serial = PlayerView::new(&w, P0).serial_of(spirit);
         assert!(ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
         assert_eq!(ai.scout_targets(&w).len(), 1);
@@ -1023,8 +1025,8 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 1);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(ai.tasks(&w).roles.scouting().is_empty());
         assert!(!ai.nothing_on_foot, "no scout, no search by sea");
     }
@@ -1049,7 +1051,7 @@ mod tests {
         // The west shore of the east island is seen, the rest of it is not.
         explore_columns(&mut w, Plane::Arcanus, 28..=28);
         let mut ai = Ai::new(P0);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let &(serial, to) = ai
             .tasks(&w)
             .roles
@@ -1057,7 +1059,7 @@ mod tests {
             .first()
             .ok_or("a scout bound for new ground")?;
         // The sweep over the missions finds that no walk leads there.
-        crate::dispatch::revalidate(&mut ai, &mut w, &mut Vec::new());
+        crate::dispatch::revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(to.plane, Plane::Arcanus);
         assert!(to.x >= 28, "on the east island: {to:?}");
         assert_eq!(
@@ -1080,7 +1082,7 @@ mod tests {
         explore_columns(&mut w, Plane::Arcanus, 0..=39);
         explore_columns(&mut w, Plane::Myrror, 0..=5);
         let mut ai = Ai::new(P0);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let &(serial, to) = ai
             .tasks(&w)
             .roles
@@ -1124,7 +1126,7 @@ mod tests {
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(ai.tasks(&w).roles.scouting().is_empty());
         assert!(ai.scout_targets(&w).is_empty());
     }
@@ -1145,10 +1147,10 @@ mod tests {
             let mut ai = Ai::new(P0);
             ai.sea_scouting = true;
             let serial = PlayerView::new(&w, P0).serial_of(scout_unit);
-            let _ = ai
-                .write(&mut w)
-                .claim(serial, crate::roles::Role::Scout, None);
-            scout(&mut ai, &mut w, &mut Vec::new());
+            let _ =
+                ai.write(&mut Seat::new(&mut w, P0))
+                    .claim(serial, crate::roles::Role::Scout, None);
+            scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
             assert!(!ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
             assert!(!ai.sea_scouting);
             assert_eq!(ai.sea_done, done);
@@ -1162,7 +1164,7 @@ mod tests {
         let mut ai = Ai::new(P0);
         // The ship that was out is lost: no ship is among the scouts.
         ai.sea_scouting = true;
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             !ai.tasks(&w).roles.scouting().is_empty(),
             "a scout is recruited on land"
@@ -1180,10 +1182,10 @@ mod tests {
         let mut ai = Ai::new(P0);
         let serial = PlayerView::new(&w, P0).serial_of(ship);
         let _ = ai
-            .write(&mut w)
+            .write(&mut Seat::new(&mut w, P0))
             .claim(serial, crate::roles::Role::Scout, None);
         ai.sea_scouting = true;
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(
             ai.tasks(&w).roles.count(crate::roles::Role::SeaParty),
             levers().scouting.sea_party
@@ -1216,13 +1218,13 @@ mod tests {
         };
         let mut ai = Ai::new(P0);
         let _ = ai
-            .write(&mut w)
+            .write(&mut Seat::new(&mut w, P0))
             .claim(ship, crate::roles::Role::Scout, None);
-        let _ = ai
-            .write(&mut w)
-            .claim(rider, crate::roles::Role::SeaParty, None);
+        let _ =
+            ai.write(&mut Seat::new(&mut w, P0))
+                .claim(rider, crate::roles::Role::SeaParty, None);
         ai.sea_scouting = true;
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             !ai.tasks(&w).roles.any(crate::roles::Role::SeaParty),
             "the rider went ashore"
@@ -1247,13 +1249,13 @@ mod tests {
         };
         let mut ai = Ai::new(P0);
         let _ = ai
-            .write(&mut w)
+            .write(&mut Seat::new(&mut w, P0))
             .claim(ship, crate::roles::Role::Scout, None);
-        let _ = ai
-            .write(&mut w)
-            .claim(rider, crate::roles::Role::SeaParty, None);
+        let _ =
+            ai.write(&mut Seat::new(&mut w, P0))
+                .claim(rider, crate::roles::Role::SeaParty, None);
         ai.sea_scouting = true;
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(w.units().unit_position(walker), Some(sea), "no moves");
         assert!(
             ai.tasks(&w).roles.is(rider, crate::roles::Role::SeaParty),
@@ -1263,7 +1265,7 @@ mod tests {
         // Its owner's next turn: it has moves again.
         w.balance_farmers(P0);
         w.play_round();
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(w.units().unit_position(boat), Some(sea), "the ship waited");
         let landed = w.units().unit_position(walker);
         assert!(landed.is_some_and(|p| p.x == 28), "{landed:?}");
@@ -1280,11 +1282,11 @@ mod tests {
         let (ship, rider) = (view.serial_of(boat), view.serial_of(walker));
         let mut ai = Ai::new(P0);
         // The ship has no role; the rider still waits to be put ashore.
-        let _ = ai
-            .write(&mut w)
-            .claim(rider, crate::roles::Role::SeaParty, None);
+        let _ =
+            ai.write(&mut Seat::new(&mut w, P0))
+                .claim(rider, crate::roles::Role::SeaParty, None);
         assert!(!ai.tasks(&w).roles.is_scouting(ship));
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             !ai.tasks(&w).roles.is(rider, crate::roles::Role::SeaParty),
             "no ship scouts, so nobody waits for one"
@@ -1304,13 +1306,13 @@ mod tests {
         };
         let mut ai = Ai::new(P0);
         let _ = ai
-            .write(&mut w)
+            .write(&mut Seat::new(&mut w, P0))
             .claim(ship, crate::roles::Role::Scout, None);
-        let _ = ai
-            .write(&mut w)
-            .claim(rider, crate::roles::Role::SeaParty, None);
+        let _ =
+            ai.write(&mut Seat::new(&mut w, P0))
+                .claim(rider, crate::roles::Role::SeaParty, None);
         ai.sea_scouting = true;
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(ai.tasks(&w).roles.count(crate::roles::Role::SeaParty), 1);
     }
 
@@ -1322,7 +1324,7 @@ mod tests {
         w.explore(P0, tower, HalfInt::from_raw(3));
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
         let mut ai = Ai::new(P0);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let serial = ai
             .tasks(&w)
             .roles
@@ -1337,13 +1339,15 @@ mod tests {
         // Standing on the tower, it goes across.
         let spare = spawn(&mut w, P0, tower, 104 /* high_men_spearmen */, 1)[0];
         // The one on its way is replaced by the one standing on the tower.
-        ai.write(&mut w)
+        ai.write(&mut Seat::new(&mut w, P0))
             .release_role(crate::roles::Role::PlanarScout);
         let serial = PlayerView::new(&w, P0).serial_of(spare);
-        let _ = ai
-            .write(&mut w)
-            .claim(serial, crate::roles::Role::PlanarScout, None);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        let _ = ai.write(&mut Seat::new(&mut w, P0)).claim(
+            serial,
+            crate::roles::Role::PlanarScout,
+            None,
+        );
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(
             w.units().unit_position(spare).map(|p| p.plane),
             Some(Plane::Myrror)
@@ -1361,7 +1365,7 @@ mod tests {
         w.explore(P0, tower, HalfInt::from_raw(3));
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
         let mut ai = Ai::new(P0);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             ai.tasks(&w).roles.planar().is_some(),
             "the open tower is chosen"
@@ -1378,12 +1382,12 @@ mod tests {
             PlayerView::new(&w, P0).hostile_at(tower).is_some(),
             "the unit on the tower is hostile to the scout"
         );
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(ai.tasks(&w).roles.planar(), None);
         assert_eq!(ai.planar_tower, None);
         assert!(ai.tasks(&w).roles.planar().is_none());
         // And it is not chosen again while the enemy stands there.
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(ai.tasks(&w).roles.planar(), None);
         Ok(())
     }
@@ -1395,7 +1399,7 @@ mod tests {
         w.explore(P0, at(8, 6), HalfInt::from_raw(3));
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
         let mut ai = Ai::new(P0);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(ai.tasks(&w).roles.planar(), None);
         Ok(())
     }
@@ -1406,7 +1410,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
         let mut ai = Ai::new(P0);
-        scout(&mut ai, &mut w, &mut Vec::new());
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let (serial, first) = *ai
             .tasks(&w)
             .roles
@@ -1415,7 +1419,7 @@ mod tests {
             .ok_or("the scout has a target")?;
         // No turn passes, so the scout has no moves left: each look finds it where it was.
         for _ in 0..=levers().scouting.stuck_turns {
-            scout(&mut ai, &mut w, &mut Vec::new());
+            scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         }
         assert!(
             ai.bad_scout_targets.contains(&first),

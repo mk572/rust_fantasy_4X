@@ -12,7 +12,7 @@ use f4x_core::world::{Command, Event, World};
 use f4x_def::half_int::HalfInt;
 
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::{Game, Seat};
 
 /// What an item is worth to this hero, in gold: its value, half as much again when it suits the
 /// hero's trade (a caster likes spell skill and charges, a fighter attack and defence) and half
@@ -36,7 +36,7 @@ pub(crate) fn use_value(world: &World, hero: hecs::Entity, item: &Item) -> i32 {
 /// up for one worth at least `better_percent` percent of it (the old one goes back to the vault).
 /// Moving an item to a hero away from the fortress costs mana (the item screen's 20), which the
 /// wizard pays when it has `mana_reserve` to spare.
-pub fn equip(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     use f4x_core::item::armory::ItemWorld;
     let (heroes, fortress) = {
         let view = PlayerView::new(game, ai.player);
@@ -99,7 +99,7 @@ pub fn equip(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
 /// Break up the items that no hero of the wizard could carry, the cheapest first, once more than
 /// `keep_unusable` of them lie in the armory (a hero hired later might use them, and a
 /// neighbour might buy them: `crate::trade`), for mana.
-fn scrap(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn scrap(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     use f4x_core::item::armory::{ItemWorld, Spot};
     loop {
         let doomed = {
@@ -157,7 +157,7 @@ fn item_wanted(world: &World, player: PlayerId, item: &Item, price: i32, gold: H
 
 /// Answer every offer waiting: hire or decline. The last offer goes first, so that an answer
 /// does not move the ones still to be given.
-pub fn answer(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let count = PlayerView::new(game, ai.player).offers().len();
     for index in (0..count).rev() {
         let (offer, gold, turn) = {
@@ -207,7 +207,8 @@ pub fn answer(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
 }
 
 /// The computer wizards answer the items resold to them now, one after the other
-/// round the cycle until the item is taken or nobody is left. Returns the events.
+/// round the cycle until the item is taken or nobody is left. Returns the events. A host's
+/// function, which answers at each player's seat in turn (task 906, step 4).
 pub fn answer_resales(game: &mut Game) -> Vec<Event> {
     let mut events = Vec::new();
     // Every refusal passes the item on, so the cycle is as long as the number of wizards.
@@ -252,7 +253,7 @@ pub fn answer_resales(game: &mut Game) -> Vec<Event> {
             } else {
                 Command::RejectOffer { player, index }
             };
-            ai.order(game, command, &mut events);
+            ai.order(&mut Seat::new(game, player), command, &mut events);
         }
     }
     events
@@ -300,7 +301,7 @@ mod tests {
         set_gold(&mut w, P1, 5000)?;
         offer_hero(&mut w);
         let mut events = Vec::new();
-        answer(&ai, &mut w, &mut events);
+        answer(&ai, &mut Seat::new(&mut w, P1), &mut events);
         assert!(
             events.iter().any(|e| matches!(e, Event::HeroJoined { .. })),
             "{events:?}"
@@ -310,7 +311,7 @@ mod tests {
         set_gold(&mut w, P1, 0)?;
         offer_hero(&mut w);
         let mut events = Vec::new();
-        answer(&ai, &mut w, &mut events);
+        answer(&ai, &mut Seat::new(&mut w, P1), &mut events);
         assert!(!events.iter().any(|e| matches!(e, Event::HeroJoined { .. })));
         assert!(w.offers(P1).is_empty());
         Ok(())
@@ -335,7 +336,7 @@ mod tests {
             "the wizard needs a unit on a plane to be offered any"
         );
         let mut events = Vec::new();
-        answer(&ai, &mut w, &mut events);
+        answer(&ai, &mut Seat::new(&mut w, P1), &mut events);
         assert!(!events
             .iter()
             .any(|e| matches!(e, Event::MercenariesHired { .. })));
@@ -344,7 +345,7 @@ mod tests {
         let round = w.round();
         w.cheat_offer(P1, OfferKind::Mercenaries, round);
         let mut events = Vec::new();
-        answer(&ai, &mut w, &mut events);
+        answer(&ai, &mut Seat::new(&mut w, P1), &mut events);
         assert!(events
             .iter()
             .any(|e| matches!(e, Event::MercenariesHired { .. })));
@@ -362,12 +363,12 @@ mod tests {
         w.cheat_offer(P1, OfferKind::Item, round)
             .ok_or("an item is offered")?;
         let mut events = Vec::new();
-        answer(&ai, &mut w, &mut events);
+        answer(&ai, &mut Seat::new(&mut w, P1), &mut events);
         assert!(w.offers(P1).is_empty());
         assert!(w.items().armory(P1).items().next().is_none());
         // With one, it is bought and the hero at the fortress takes what fits its slots.
         offer_hero(&mut w);
-        answer(&ai, &mut w, &mut events);
+        answer(&ai, &mut Seat::new(&mut w, P1), &mut events);
         let hero = *PlayerView::new(&w, P1)
             .my_heroes()
             .first()
@@ -378,8 +379,8 @@ mod tests {
             if w.cheat_offer(P1, OfferKind::Item, round).is_none() {
                 continue;
             }
-            answer(&ai, &mut w, &mut events);
-            equip(&ai, &mut w, &mut events);
+            answer(&ai, &mut Seat::new(&mut w, P1), &mut events);
+            equip(&ai, &mut Seat::new(&mut w, P1), &mut events);
             if !w.items().carried(hero).is_empty() {
                 equipped = true;
                 break;
@@ -405,13 +406,13 @@ mod tests {
             Ok(())
         };
         mana(&mut w, levers().shared.mana_reserve - 1)?;
-        equip(&ai, &mut w, &mut Vec::new());
+        equip(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         assert!(
             w.items().carried(hero).is_empty(),
             "too little mana: it waits"
         );
         mana(&mut w, levers().shared.mana_reserve + 100)?;
-        equip(&ai, &mut w, &mut Vec::new());
+        equip(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         assert!(
             !w.items().carried(hero).is_empty(),
             "the far hero takes the item"
@@ -456,7 +457,7 @@ mod tests {
         // With a hero and gold it buys at the price the seller was paid.
         offer_hero(&mut w);
         let mut hired = Vec::new();
-        answer(&Ai::new(P1), &mut w, &mut hired);
+        answer(&Ai::new(P1), &mut Seat::new(&mut w, P1), &mut hired);
         assert!(!w.units().hero_units(P1).is_empty(), "{hired:?}");
         let gold = |w: &mut Game, player| w.treasury_mut(player).map(|t| t.gold);
         let (buyer_before, seller_before) = (gold(&mut w, P1), gold(&mut w, seller));
@@ -502,7 +503,7 @@ mod tests {
             set_gold(&mut w, P1, 100_000)?;
             offer_hero(&mut w);
             let ai = Ai::new(P1);
-            answer(&ai, &mut w, &mut Vec::new());
+            answer(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
             let Some(&hero) = PlayerView::new(&w, P1).my_heroes().first() else {
                 continue;
             };
@@ -529,15 +530,15 @@ mod tests {
         );
         let (base_cost, much_cost) = (base.cost, much.cost);
         w.give_item(P1, base);
-        equip(&ai, &mut w, &mut Vec::new());
+        equip(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         assert_eq!(w.items().carried(hero).len(), 1);
         // An equal sword is no reason to change.
         w.give_item(P1, little);
-        equip(&ai, &mut w, &mut Vec::new());
+        equip(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         assert_eq!(w.items().carried(hero)[0].1.cost, base_cost);
         // A good deal better is, and the old one goes back to the vault.
         w.give_item(P1, much);
-        equip(&ai, &mut w, &mut Vec::new());
+        equip(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         assert_eq!(w.items().carried(hero)[0].1.cost, much_cost);
         assert!(w.items().armory(P1).items().any(|i| i.cost == base_cost));
         Ok(())
@@ -554,7 +555,7 @@ mod tests {
             w.give_item(P1, staff);
         }
         let mana = w.player(P1).ok_or("a player")?.treasury().mana;
-        equip(&ai, &mut w, &mut Vec::new());
+        equip(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         let left: Vec<u32> = w.items().armory(P1).items().map(|i| i.cost).collect();
         assert_eq!(left.len(), 2, "{left:?}");
         assert!(

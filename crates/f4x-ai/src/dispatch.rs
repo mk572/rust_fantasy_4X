@@ -30,7 +30,7 @@ use f4x_core::player::view::PlayerView;
 use f4x_core::unit::task_walk::Check;
 use f4x_core::unit::travel::Travel;
 use f4x_core::world::{Event, World};
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// What waits for a job: the units of the pool, by kind (read by the jobs of task 646; for now
 /// only the tests count it).
@@ -74,7 +74,7 @@ pub fn pool(ai: &Ai, world: &World) -> Pool {
 /// soldier with no walk is given the square to attack its objective from again (the one chosen
 /// before while it is open), and one of a save from before the objective was recorded apart is
 /// given both. The helper walks to what the task says.
-fn restage(ai: &mut Ai, game: &mut Game) {
+fn restage(ai: &mut Ai, game: &mut Seat) {
     use crate::assembly::MarchError;
     use crate::roles::Role;
     let lost: Vec<_> = {
@@ -115,12 +115,12 @@ fn restage(ai: &mut Ai, game: &mut Game) {
 /// The escorts that fell behind their charges (the stack was split by a fight, or the charge was
 /// ordered on by another job) go to where the charges stand now. Run after the jobs that move the
 /// charges, so they follow to the new squares.
-pub fn repair_escorts(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn repair_escorts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     check(ai, game, Check::Escorts, events);
 }
 
 /// Have the movement helper look the tasks over.
-fn check(ai: &Ai, game: &mut Game, check: Check, events: &mut Vec<Event>) {
+fn check(ai: &Ai, game: &mut Seat, check: Check, events: &mut Vec<Event>) {
     let command = f4x_core::world::Command::CheckTasks {
         player: ai.player,
         check,
@@ -134,7 +134,7 @@ fn check(ai: &Ai, game: &mut Game, check: Check, events: &mut Vec<Event>) {
 /// fulfilled (a rival cleared the lair first, the ground was explored by another) and sends on the
 /// units that lost their walk; those it gives up await orders where they stand, so the jobs below
 /// see them in the pool. Returns how many were reset.
-pub fn revalidate(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) -> u32 {
+pub fn revalidate(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> u32 {
     use crate::roles::Role;
     restage(ai, game);
     // The settlers' sites: one with a city on it, or that takes none, or that no way leads to
@@ -207,7 +207,7 @@ fn free_soldiers(ai: &Ai, world: &World) -> Vec<hecs::Entity> {
 }
 
 /// One turn of the jobs, in the order of the checklist.
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     // A spare ship a unit waits for stops scouting first, so it counts as free below.
     crate::scout::recall_spare_ships(ai, game, events);
     crate::roles::register(ai, game);
@@ -272,7 +272,7 @@ mod tests {
         spawn(&mut w, P0, at(8, 6), 104, 1);
         spawn(&mut w, P0, at(9, 6), 111 /* high_men_settlers */, 1);
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let wanted =
             crate::view::garrison_wanted(&f4x_core::player::view::PlayerView::new(&w, P0), city);
         let counted = pool(&ai, &w);
@@ -291,7 +291,7 @@ mod tests {
         let lone = spawn(&mut w, P0, at(8, 6), 104, 1)[0];
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        run(&mut ai, &mut w, &mut events);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         // The map is fully known, so there is nothing to scout; nobody is at war.
         assert!(!view.unit_has_order(lone), "{events:?}");
@@ -344,7 +344,7 @@ mod tests {
             let (mut raided, mut campaigned) = (false, false);
             for _ in 0..turns_run {
                 w.balance_farmers(P0);
-                run(ai, w, &mut Vec::new());
+                run(ai, &mut Seat::new(w, P0), &mut Vec::new());
                 raided |= ai.tasks(w).roles.any(Role::Raid);
                 campaigned |= ai.tasks(w).roles.any_muster(MusterKind::Campaign)
                     || ai.tasks(w).roles.any(Role::March);
@@ -378,16 +378,18 @@ mod tests {
         let walker = spawn(&mut w, P0, at(9, 6), 104, 1)[0];
         let stopped = spawn(&mut w, P0, at(9, 7), 104, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         let (a, b) = (view.serial_of(walker), view.serial_of(stopped));
         assert!(!view.explored(target), "unexplored ground to scout");
         for s in [a, b] {
-            let _ = ai.write(&mut w).claim(s, Role::Scout, Some(target));
+            let _ = ai
+                .write(&mut Seat::new(&mut w, P0))
+                .claim(s, Role::Scout, Some(target));
         }
         let mut events = Vec::new();
         ai.send(
-            &mut w,
+            &mut Seat::new(&mut w, P0),
             f4x_core::world::Command::GoTo {
                 units: vec![walker],
                 to: at(5, 9),
@@ -397,7 +399,10 @@ mod tests {
         .expect("the walker can walk");
         // `walker` has an order and valid ground; `stopped` has no order and no walk leads to
         // its target (across the sea): it keeps its mission and waits for a ship.
-        assert_eq!(revalidate(&mut ai, &mut w, &mut events), 0);
+        assert_eq!(
+            revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events),
+            0
+        );
         assert!(ai.tasks(&w).roles.is(a, Role::Scout));
         assert!(ai.tasks(&w).roles.is(b, Role::Scout));
         assert_eq!(
@@ -407,7 +412,10 @@ mod tests {
         assert_eq!(ai.tasks(&w).roles.crossing_of(a), None);
         // The ground becomes known: both missions are over, the flag goes with the role.
         w.reveal_map(P0);
-        assert_eq!(revalidate(&mut ai, &mut w, &mut events), 2);
+        assert_eq!(
+            revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events),
+            2
+        );
         assert!(!ai.tasks(&w).roles.is(a, Role::Scout));
         assert!(!ai.tasks(&w).roles.is(b, Role::Scout));
         assert_eq!(ai.tasks(&w).roles.crossing_of(b), None);
@@ -425,17 +433,23 @@ mod tests {
         let target = at(5, 9);
         let scout = spawn(&mut w, P0, at(9, 7), 104, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let serial = f4x_core::player::view::PlayerView::new(&w, P0).serial_of(scout);
         assert!(
             !f4x_core::player::view::PlayerView::new(&w, P0).explored(target),
             "unexplored ground to scout"
         );
-        let _ = ai.write(&mut w).claim(serial, Role::Scout, Some(target));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(serial, Role::Scout, Some(target));
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         assert!(!view.unit_has_order(scout), "no walk");
         let mut events = Vec::new();
-        assert_eq!(revalidate(&mut ai, &mut w, &mut events), 0, "not given up");
+        assert_eq!(
+            revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events),
+            0,
+            "not given up"
+        );
         assert!(ai.tasks(&w).roles.is(serial, Role::Scout));
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         assert!(
@@ -458,19 +472,26 @@ mod tests {
         let walker = spawn(&mut w, P0, sea, 104 /* high_men_spearmen */, 1)[0];
         w.explore(P0, sea, HalfInt::from_raw(3));
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         let (ship, rider) = (view.serial_of(boat), view.serial_of(walker));
         assert!(view.explored(sea), "arriving explored the target");
-        let _ = ai.write(&mut w).claim(ship, Role::Scout, Some(sea));
-        let _ = ai.write(&mut w).claim(rider, Role::SeaParty, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(ship, Role::Scout, Some(sea));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(rider, Role::SeaParty, None);
         ai.sea_scouting = true;
-        assert_eq!(revalidate(&mut ai, &mut w, &mut Vec::new()), 0);
+        assert_eq!(
+            revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new()),
+            0
+        );
         assert!(
             ai.tasks(&w).roles.is(ship, Role::Scout),
             "the ship goes on scouting"
         );
-        crate::scout::scout(&mut ai, &mut w, &mut Vec::new());
+        crate::scout::scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(
             !ai.tasks(&w).roles.is(rider, Role::SeaParty),
             "the rider went ashore"
@@ -488,13 +509,18 @@ mod tests {
         target.plane = f4x_core::map::Plane::Myrror;
         let scout = spawn(&mut w, P0, at(9, 7), 104, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         let serial = view.serial_of(scout);
         assert!(!view.explored(target));
-        let _ = ai.write(&mut w).claim(serial, Role::Scout, Some(target));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(serial, Role::Scout, Some(target));
         let mut events = Vec::new();
-        assert_eq!(revalidate(&mut ai, &mut w, &mut events), 0);
+        assert_eq!(
+            revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events),
+            0
+        );
         assert_eq!(
             ai.tasks(&w).roles.crossing_of(serial),
             Some(Crossing::Plane)
@@ -504,7 +530,7 @@ mod tests {
             vec![(serial, target)]
         );
         // A new target clears the tag.
-        ai.write(&mut w)
+        ai.write(&mut Seat::new(&mut w, P0))
             .set_target(serial, Role::Scout, Some(at(5, 9)));
         assert_eq!(ai.tasks(&w).roles.crossing_of(serial), None);
     }
@@ -518,11 +544,13 @@ mod tests {
         target.plane = f4x_core::map::Plane::Myrror;
         let demon = spawn(&mut w, P0, at(9, 7), 171 /* shadow_demons */, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let serial = f4x_core::player::view::PlayerView::new(&w, P0).serial_of(demon);
-        let _ = ai.write(&mut w).claim(serial, Role::Scout, Some(target));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(serial, Role::Scout, Some(target));
         let mut events = Vec::new();
-        revalidate(&mut ai, &mut w, &mut events);
+        revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(
             ai.tasks(&w).roles.crossing_of(serial),
             None,
@@ -550,13 +578,18 @@ mod tests {
             .at;
         let settler = spawn(&mut w, P0, at(9, 7), 111 /* high_men_settlers */, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let serial = f4x_core::player::view::PlayerView::new(&w, P0).serial_of(settler);
-        let _ = ai.write(&mut w).claim(serial, Role::Settle, Some(site));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(serial, Role::Settle, Some(site));
         let mut events = Vec::new();
-        assert_eq!(revalidate(&mut ai, &mut w, &mut events), 0);
+        assert_eq!(
+            revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events),
+            0
+        );
         assert_eq!(ai.tasks(&w).roles.crossing_of(serial), Some(Crossing::Sea));
-        crate::expand::settlers(&mut ai, &mut w, &mut events);
+        crate::expand::settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(
             ai.tasks(&w).roles.target_of(serial, Role::Settle),
             Some(site),
@@ -578,10 +611,15 @@ mod tests {
         let site = at(ENEMY_CITY.0, ENEMY_CITY.1);
         let settler = spawn(&mut w, P0, at(9, 7), 111 /* high_men_settlers */, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let serial = f4x_core::player::view::PlayerView::new(&w, P0).serial_of(settler);
-        let _ = ai.write(&mut w).claim(serial, Role::Settle, Some(site));
-        assert_eq!(revalidate(&mut ai, &mut w, &mut Vec::new()), 1);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(serial, Role::Settle, Some(site));
+        assert_eq!(
+            revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new()),
+            1
+        );
         let said: Vec<_> = ai
             .settler_failures()
             .into_iter()
@@ -600,10 +638,15 @@ mod tests {
         let site = at(COAST_CITY.0 + 1, COAST_CITY.1);
         let settler = spawn(&mut w, P0, at(9, 7), 111 /* high_men_settlers */, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let serial = f4x_core::player::view::PlayerView::new(&w, P0).serial_of(settler);
-        let _ = ai.write(&mut w).claim(serial, Role::Settle, Some(site));
-        assert_eq!(revalidate(&mut ai, &mut w, &mut Vec::new()), 1);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(serial, Role::Settle, Some(site));
+        assert_eq!(
+            revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new()),
+            1
+        );
         assert_eq!(
             ai.tasks(&w).roles.role_of(serial),
             Some(Role::AwaitingOrders)
@@ -626,24 +669,34 @@ mod tests {
         let charge = spawn(&mut w, P0, at(9, 6), 104, 1)[0];
         let escort = spawn(&mut w, P0, at(7, 6), 104, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         let (e, c, s) = (
             view.serial_of(engineer),
             view.serial_of(charge),
             view.serial_of(escort),
         );
-        let _ = ai.write(&mut w).claim(e, Role::Road, Some(at(5, 9)));
-        let _ = ai.write(&mut w).claim(c, Role::Settle, Some(site));
-        let _ = ai.write(&mut w).claim(s, Role::Escort, None);
-        ai.write(&mut w).group(&[s], Role::Escort, 1, Some(c));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(e, Role::Road, Some(at(5, 9)));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(c, Role::Settle, Some(site));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(s, Role::Escort, None);
+        ai.write(&mut Seat::new(&mut w, P0))
+            .group(&[s], Role::Escort, 1, Some(c));
         let mut events = Vec::new();
-        assert_eq!(revalidate(&mut ai, &mut w, &mut events), 0);
+        assert_eq!(
+            revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events),
+            0
+        );
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         let moved = |u| view.unit_has_order(u) || view.unit_position(u) != Some(at(9, 7));
         assert!(moved(engineer), "the engineer walks again");
         assert_eq!(view.unit_position(escort), Some(at(7, 6)));
-        repair_escorts(&mut ai, &mut w, &mut events);
+        repair_escorts(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         assert!(
             view.unit_has_order(escort) || view.unit_position(escort) != Some(at(7, 6)),
@@ -663,8 +716,10 @@ mod tests {
         let unit = spawn(&mut w, P0, at(8, 9), 113 /* high_men_paladins */, 1)[0];
         let mut ai = Ai::new(P0);
         let serial = f4x_core::player::view::PlayerView::new(&w, P0).serial_of(unit);
-        let _ = ai.write(&mut w).claim(serial, Role::March, Some(target));
-        revalidate(&mut ai, &mut w, &mut Vec::new());
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(serial, Role::March, Some(target));
+        revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         let tasks = ai.tasks(&w);
         assert_eq!(tasks.roles.objective_of(serial, Role::March), Some(target));

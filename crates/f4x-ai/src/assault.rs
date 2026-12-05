@@ -7,7 +7,7 @@ use f4x_core::player::view::PlayerView;
 use f4x_core::world::{Command, Event};
 
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// How strong the guards of a site are, as `unit_strength` measures units, when the player has
 /// fought for the site once; `None` when it does not know them.
@@ -37,7 +37,7 @@ pub(crate) fn guard_parts(view: &PlayerView, site: Position) -> Option<(f32, f32
 /// Assault the site with the units that still have moves, and fight the battle out.
 pub(crate) fn assault(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     units: &[hecs::Entity],
     site: Position,
     events: &mut Vec<Event>,
@@ -79,8 +79,10 @@ pub(crate) fn assault(
         return;
     }
     // The battle AI plays both sides; a battle that stalls ends with the active side fleeing.
+    // It runs the battle brains on the game itself until task 907.
     for _ in 0..20_000 {
-        let Some(command) = game.next_battle_command() else {
+        #[allow(clippy::disallowed_methods)]
+        let Some(command) = game.game_mut().next_battle_command() else {
             break;
         };
         if !ai.send(game, Command::Battle(command), events).is_ok() {

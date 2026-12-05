@@ -14,8 +14,7 @@ pub struct AiController<'a>(pub &'a mut Ai);
 
 impl Controller for AiController<'_> {
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        let game = seat.game_mut();
-        events.extend(self.0.play_turn(game));
+        events.extend(self.0.play_turn(seat));
         Status::Done
     }
 
@@ -29,8 +28,7 @@ impl Controller for AiController<'_> {
     }
 
     fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        let game = seat.game_mut();
-        events.extend(self.0.react(game));
+        events.extend(self.0.react(seat));
         Status::Done
     }
 
@@ -46,7 +44,7 @@ pub struct MonsterController;
 impl Controller for MonsterController {
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
         crate::battle::install();
-        events.extend(crate::monster::roam(seat.game_mut()));
+        events.extend(crate::monster::roam(seat));
         Status::Done
     }
 }

@@ -73,6 +73,10 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    `Seat::game_mut` serves the hosts that play a player by hand and the reference AI; the AI's
    controllers still take the game from it until its functions take the `Seat`. The host
    (master) runs the vision cache around a seat's turn, and keeps the refused-order log with its details.
+   *Since then:* the AI's functions take `&mut Seat` (tests make one with `Seat::new(&mut w, P0)`), the seat
+   keeps the caches around a turn and a round of city builds (`Seat::kept_turn`, `Seat::kept_budget`), and
+   `clippy.toml` refuses `Seat::game_mut` in the AI; `gateway.rs` lists where it still reaches past the seat.
+   The refused-order log is still the AI's.
 2. **The queries.** Each query above that a player may ask moves into `PlayerView` and answers from what the
    player knows: a path over the squares it has seen, the treaties it is party to, the battle as its side sees
    it. A query a player may not ask goes away, and the AI does without it.

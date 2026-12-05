@@ -13,7 +13,7 @@ use f4x_core::unit::movement::MoveError;
 use f4x_core::unit::travel::{Travel, Trip};
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Event, Rejection, World};
-use f4x_master::Game;
+use f4x_master::Seat;
 
 use crate::roles::{MusterKind, Role};
 use crate::view::distance;
@@ -37,7 +37,7 @@ pub(crate) enum MarchError {
 /// finds the way, and refuses the walk when there is none or the next square has no room.
 pub(crate) fn send(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     units: &[hecs::Entity],
     square: Position,
     events: &mut Vec<Event>,
@@ -116,7 +116,7 @@ fn open(world: &World, view: &PlayerView, square: Position, force: &[hecs::Entit
 }
 
 /// Change the gathering kept against the target, which is made when there is none.
-fn record(ai: &Ai, game: &mut Game, target: Position, change: impl FnOnce(&mut Assembly)) {
+fn record(ai: &Ai, game: &mut Seat, target: Position, change: impl FnOnce(&mut Assembly)) {
     let mut assembly = ai
         .tasks(game)
         .assemblies
@@ -142,12 +142,12 @@ pub(crate) fn rally_of(tasks: &Tasks, target: Position) -> Option<Position> {
 }
 
 /// Make `square` the one the force against `target` attacks from (a landing).
-pub(crate) fn set_beside(ai: &Ai, game: &mut Game, target: Position, square: Position) {
+pub(crate) fn set_beside(ai: &Ai, game: &mut Seat, target: Position, square: Position) {
     record(ai, game, target, |a| a.beside = Some(square));
 }
 
 /// Forget the targets nothing is bound for any more.
-pub(crate) fn tidy(ai: &Ai, game: &mut Game) {
+pub(crate) fn tidy(ai: &Ai, game: &mut Seat) {
     let gone: Vec<Position> = {
         let tasks = ai.tasks(game);
         let mut live: Vec<Position> = ai.campaign.into_iter().collect();
@@ -176,7 +176,7 @@ pub(crate) fn tidy(ai: &Ai, game: &mut Game) {
 /// arrives last, or the open square nearest to that (to the one chosen before).
 pub(crate) fn beside(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     travel: &mut Travel,
     target: Position,
     units: &[hecs::Entity],
@@ -258,7 +258,7 @@ pub(crate) fn beside(
 /// serves: the force then goes straight to `beside`.
 pub(crate) fn rally(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     travel: &mut Travel,
     target: Position,
     beside: Position,
@@ -301,7 +301,7 @@ pub(crate) fn rally(
 /// unit is there or on its way; else those that took the role for this give it back.
 pub(crate) fn march(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     role: Role,
     units: &[hecs::Entity],
     target: Position,
@@ -336,7 +336,7 @@ pub(crate) fn march(
 /// the ones that did not hold the role before, and the units that hold it now.
 pub(crate) fn take(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     role: Role,
     units: &[hecs::Entity],
     square: Position,
@@ -400,7 +400,7 @@ pub(crate) fn march_detail(
 /// for other targets, or on squares not in `rallies`, end.
 pub(crate) fn campaign_muster(
     ai: &Ai,
-    game: &mut Game,
+    game: &mut Seat,
     target: Position,
     rally: Position,
     rallies: &[Position],
@@ -479,10 +479,23 @@ mod tests {
         units.push(far);
         let mut ai = Ai::new(P0);
         let mut travel = Travel::new(&w, ai.player, ai.crossing);
-        let square =
-            beside(&mut ai, &mut w, &mut travel, target(), &units).map_err(|e| format!("{e:?}"))?;
-        let point =
-            rally(&mut ai, &mut w, &mut travel, target(), square, &units).ok_or("a point")?;
+        let square = beside(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            &mut travel,
+            target(),
+            &units,
+        )
+        .map_err(|e| format!("{e:?}"))?;
+        let point = rally(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            &mut travel,
+            target(),
+            square,
+            &units,
+        )
+        .ok_or("a point")?;
         let view = PlayerView::new(&w, P0);
         let slowest = units
             .iter()
@@ -508,7 +521,14 @@ mod tests {
         let more = spawn(&mut w, P0, at(3, 9), 113 /* high_men_paladins */, 1);
         let mut travel = Travel::new(&w, ai.player, ai.crossing);
         assert_eq!(
-            rally(&mut ai, &mut w, &mut travel, target(), square, &more),
+            rally(
+                &mut ai,
+                &mut Seat::new(&mut w, P0),
+                &mut travel,
+                target(),
+                square,
+                &more
+            ),
             Some(point)
         );
         // No room on it: another is chosen.
@@ -516,7 +536,14 @@ mod tests {
         spawn(&mut w, P0, point, 104 /* high_men_spearmen */, full);
         let mut travel = Travel::new(&w, ai.player, ai.crossing);
         assert_ne!(
-            rally(&mut ai, &mut w, &mut travel, target(), square, &units),
+            rally(
+                &mut ai,
+                &mut Seat::new(&mut w, P0),
+                &mut travel,
+                target(),
+                square,
+                &units
+            ),
             Some(point)
         );
         Ok(())
@@ -531,21 +558,46 @@ mod tests {
         let east = spawn(&mut w, P0, at(9, 3), 113 /* high_men_paladins */, 2);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        march(&mut ai, &mut w, Role::March, &south, target(), &mut events)
-            .map_err(|e| format!("{e:?}"))?;
+        march(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            Role::March,
+            &south,
+            target(),
+            &mut events,
+        )
+        .map_err(|e| format!("{e:?}"))?;
         let mut travel = Travel::new(&w, ai.player, ai.crossing);
-        let first =
-            beside(&mut ai, &mut w, &mut travel, target(), &south).map_err(|e| format!("{e:?}"))?;
+        let first = beside(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            &mut travel,
+            target(),
+            &south,
+        )
+        .map_err(|e| format!("{e:?}"))?;
         assert_eq!(PlayerView::new(&w, P0).distance(first, target()), Some(1));
         assert_eq!(
-            beside(&mut ai, &mut w, &mut travel, target(), &east),
+            beside(
+                &mut ai,
+                &mut Seat::new(&mut w, P0),
+                &mut travel,
+                target(),
+                &east
+            ),
             Ok(first)
         );
         let full = w.max_tile();
         spawn(&mut w, P0, first, 104 /* high_men_spearmen */, full);
         let mut travel = Travel::new(&w, ai.player, ai.crossing);
-        let next =
-            beside(&mut ai, &mut w, &mut travel, target(), &east).map_err(|e| format!("{e:?}"))?;
+        let next = beside(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            &mut travel,
+            target(),
+            &east,
+        )
+        .map_err(|e| format!("{e:?}"))?;
         let view = PlayerView::new(&w, P0);
         assert_ne!(next, first);
         assert_eq!(view.distance(next, target()), Some(1));
@@ -596,8 +648,22 @@ mod tests {
             "walked from the exit"
         );
         // Sent there, it steps through the gate.
-        take(&ai, &mut w, Role::March, &[by_gate], square, target());
-        send(&ai, &mut w, &[by_gate], square, &mut Vec::new()).map_err(|e| format!("{e:?}"))?;
+        take(
+            &ai,
+            &mut Seat::new(&mut w, P0),
+            Role::March,
+            &[by_gate],
+            square,
+            target(),
+        );
+        send(
+            &ai,
+            &mut Seat::new(&mut w, P0),
+            &[by_gate],
+            square,
+            &mut Vec::new(),
+        )
+        .map_err(|e| format!("{e:?}"))?;
         assert_eq!(w.units().unit_position(by_gate), Some(seat));
         Ok(())
     }
@@ -641,10 +707,23 @@ mod tests {
         let units = spawn(&mut w, P0, at(5, 5), 113 /* high_men_paladins */, 3);
         let mut ai = Ai::new(P0);
         let mut travel = Travel::new(&w, ai.player, ai.crossing);
-        let square =
-            beside(&mut ai, &mut w, &mut travel, target(), &units).map_err(|e| format!("{e:?}"))?;
+        let square = beside(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            &mut travel,
+            target(),
+            &units,
+        )
+        .map_err(|e| format!("{e:?}"))?;
         assert_eq!(
-            rally(&mut ai, &mut w, &mut travel, target(), square, &units),
+            rally(
+                &mut ai,
+                &mut Seat::new(&mut w, P0),
+                &mut travel,
+                target(),
+                square,
+                &units
+            ),
             None
         );
         Ok(())

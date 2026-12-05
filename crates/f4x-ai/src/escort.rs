@@ -16,14 +16,14 @@ use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event, World};
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// Send a settler (or a spirit), whose task names `to`, on its way, with an escort when it leaves a city that has a soldier to spare:
 /// the two walk as one stack. Whether the order was accepted. (`expand.rs` calls this where it
 /// would send the settler alone.)
 pub fn walk(
     ai: &mut Ai,
-    game: &mut Game,
+    game: &mut Seat,
     settler: hecs::Entity,
     to: Position,
     events: &mut Vec<Event>,
@@ -70,7 +70,7 @@ pub fn walk(
 }
 
 /// Make the unit `escort` the guard of `charge`, if it may take the job.
-fn join(ai: &Ai, game: &mut Game, escort: Serial, charge: Serial) {
+fn join(ai: &Ai, game: &mut Seat, escort: Serial, charge: Serial) {
     if ai.write(game).claim(escort, Role::Escort, None).is_ok() {
         let party = ai.tasks(game).roles.new_party();
         ai.write(game)
@@ -179,7 +179,7 @@ fn stragglers(ai: &Ai, world: &World) -> Vec<hecs::Entity> {
 /// Make sure a unit that works away from any city (an engineer on a road toward the enemy) has an
 /// escort standing with it: one is taken from the nearest own city that can spare a soldier and
 /// sent to it. Whether the escort is with its charge now.
-pub fn guard(ai: &mut Ai, game: &mut Game, charge: hecs::Entity, events: &mut Vec<Event>) -> bool {
+pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Vec<Event>) -> bool {
     let me = ai.player;
     let (serial, at) = {
         let view = PlayerView::new(game, me);
@@ -249,7 +249,7 @@ fn spare_soldier(ai: &Ai, world: &World, at: Position) -> Option<hecs::Entity> {
 /// One turn of the escorts after the settlers have moved: end the ones whose charge is gone, give
 /// a charge an escort, stop a charge with no escort when an enemy is near. (An escort that fell
 /// behind is sent after its charge by `dispatch::repair_escorts`.)
-pub fn run(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     // A charge that no longer settles (founded its city, died, was taken over by a voyage) frees
     // its escort.
@@ -322,8 +322,8 @@ mod tests {
         let (mut w, settler, _) = world();
         let mut ai = Ai::new(P0);
         w.balance_farmers(P0);
-        crate::expand::settlers(&mut ai, &mut w, &mut Vec::new());
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::expand::settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         let charge = view.serial_of(settler);
         let escort = ai
@@ -360,8 +360,8 @@ mod tests {
         let settler = spawn(&mut w, P0, city, 111 /* high_men_settlers */, 1)[0];
         let mut ai = Ai::new(P0);
         w.balance_farmers(P0);
-        crate::expand::settlers(&mut ai, &mut w, &mut Vec::new());
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::expand::settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let charge = PlayerView::new(&w, P0).serial_of(settler);
         assert_eq!(ai.tasks(&w).roles.escort_of(charge), None);
         Ok(())
@@ -385,8 +385,16 @@ mod tests {
             .filter(|p| p.x >= 28 && !walks.contains(p))
             .min_by_key(|p| (p.y, p.x))
             .ok_or("the swimmer reaches the east island")?;
-        let _ = ai.write(&mut w).claim(charge, Role::Settle, Some(far));
-        assert!(walk(&mut ai, &mut w, settler, far, &mut Vec::new()));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(charge, Role::Settle, Some(far));
+        assert!(walk(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            settler,
+            far,
+            &mut Vec::new()
+        ));
         assert_eq!(
             ai.tasks(&w).roles.escort_of(charge),
             None,
@@ -405,17 +413,22 @@ mod tests {
             let view = PlayerView::new(&w, P0);
             (view.serial_of(settler), view.serial_of(soldiers[0]))
         };
-        let _ = ai.write(&mut w).claim(charge, Role::Settle, Some(at(9, 9)));
-        let _ = ai.write(&mut w).claim(escort, Role::Escort, None);
-        ai.write(&mut w)
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(charge, Role::Settle, Some(at(9, 9)));
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(escort, Role::Escort, None);
+        ai.write(&mut Seat::new(&mut w, P0))
             .group(&[escort], Role::Escort, 1, Some(charge));
         // The charge steps away: the escort is sent after it.
         w.cheat_move_unit(settler, at(7, 6));
-        crate::dispatch::repair_escorts(&mut ai, &mut w, &mut Vec::new());
+        crate::dispatch::repair_escorts(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(PlayerView::new(&w, P0).unit_has_order(soldiers[0]));
         // The charge founds its city (is gone): the escort is a free soldier again.
-        ai.write(&mut w).release(charge, Role::Settle);
-        run(&mut ai, &mut w, &mut Vec::new());
+        ai.write(&mut Seat::new(&mut w, P0))
+            .release(charge, Role::Settle);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(
             ai.tasks(&w).roles.role_of(escort),
             Some(Role::AwaitingOrders)
@@ -430,7 +443,12 @@ mod tests {
         let (mut w, _, soldiers) = world();
         let engineer = spawn(&mut w, P0, at(7, 6), 110 /* high_men_engineers */, 1)[0];
         let mut ai = Ai::new(P0);
-        let with_it = guard(&mut ai, &mut w, engineer, &mut Vec::new());
+        let with_it = guard(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            engineer,
+            &mut Vec::new(),
+        );
         assert!(!with_it, "the escort is still on its way");
         let view = PlayerView::new(&w, P0);
         let charge = view.serial_of(engineer);
@@ -447,7 +465,12 @@ mod tests {
             .find(|&s| view.serial_of(s) == escort)
             .ok_or("the escort lives")?;
         w.cheat_move_unit(escort_unit, at(7, 6));
-        assert!(guard(&mut ai, &mut w, engineer, &mut Vec::new()));
+        assert!(guard(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            engineer,
+            &mut Vec::new()
+        ));
         Ok(())
     }
 
@@ -458,8 +481,8 @@ mod tests {
         let (mut w, _, soldiers) = world();
         let healer = spawn(&mut w, P0, at(7, 6), 7 /* healer */, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         let charge = view.serial_of(healer);
         let escort = ai
@@ -472,8 +495,8 @@ mod tests {
         let mut w = world().0;
         let in_city = spawn(&mut w, P0, at(COAST_CITY.0, COAST_CITY.1), 7, 1)[0];
         let mut ai = Ai::new(P0);
-        crate::roles::register(&mut ai, &mut w);
-        run(&mut ai, &mut w, &mut Vec::new());
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let charge = PlayerView::new(&w, P0).serial_of(in_city);
         assert_eq!(ai.tasks(&w).roles.escort_of(charge), None);
         Ok(())
@@ -493,7 +516,7 @@ mod tests {
         spawn(&mut w, P1, at(COAST_CITY.0 - 2, COAST_CITY.1), 104, 1);
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
-        crate::expand::settlers(&mut ai, &mut w, &mut Vec::new());
+        crate::expand::settlers(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let serial = PlayerView::new(&w, P0).serial_of(settler);
         assert!(ai.tasks(&w).roles.is(serial, Role::Settle));
         assert!(

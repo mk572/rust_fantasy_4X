@@ -12,7 +12,7 @@ use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::Event;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 pub use f4x_core::unit::task::{Assignment, Crossing, Muster, MusterKind, Registry, Role};
 
@@ -45,7 +45,7 @@ pub struct Held {
 /// - a ship with no mission and no order: `TransportFree` (with a mission it holds
 ///   `TransportSpace`, `TransportReady` or `Transporting`, which `naval.rs` and `pickup.rs` set);
 /// - anything else: `AwaitingOrders`.
-pub fn sync(ai: &mut Ai, game: &mut Game) -> Vec<Held> {
+pub fn sync(ai: &mut Ai, game: &mut Seat) -> Vec<Held> {
     let bases = bases(&PlayerView::new(game, ai.player), game.round());
     ai.write(game).set_bases(
         bases
@@ -141,7 +141,7 @@ pub fn tally(held: &[Held]) -> Tally {
 
 /// The start of the turn: units that appeared since the last audit (built, summoned, hired, come
 /// off a ship) get their role at once, and the musters with nobody left go.
-pub fn register(ai: &mut Ai, game: &mut Game) {
+pub fn register(ai: &mut Ai, game: &mut Seat) {
     ai.write(game).tidy_musters();
     sync(ai, game);
 }
@@ -150,7 +150,7 @@ pub fn register(ai: &mut Ai, game: &mut Game) {
 /// unit with nothing to do awaits orders and stays where it stands: the soldiers among them are
 /// counted (adrift), as are the ships and the other units (unassigned). The audit is counted in an
 /// [`Event::RolesAudited`].
-pub fn audit(ai: &mut Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn audit(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     // The musters with nobody left go; the units each get their role.
     ai.write(game).tidy_musters();
@@ -214,7 +214,7 @@ mod tests {
         let mut ai = Ai::new(P0);
         let writes = |w: &mut Game, ai: &mut Ai| -> Result<usize, &'static str> {
             w.start_recording();
-            sync(ai, w);
+            sync(ai, &mut Seat::new(w, P0));
             let replay = w.stop_recording().ok_or("a recording")?;
             Ok(replay.entries.len())
         };
@@ -236,7 +236,7 @@ mod tests {
         let lone = spawn(&mut w, P0, tower, 104 /* spearmen */, 1);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        audit(&mut ai, &mut w, &mut events);
+        audit(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(
             events
                 .iter()
@@ -246,7 +246,7 @@ mod tests {
         let view = PlayerView::new(&w, P0);
         assert!(lone.iter().all(|&u| !view.unit_has_order(u)));
         assert!(events.iter().all(|e| !matches!(e, Event::Rejected(_))));
-        let held = sync(&mut ai, &mut w);
+        let held = sync(&mut ai, &mut Seat::new(&mut w, P0));
         let roles = held.iter().find(|h| h.unit == lone[0]).map(|h| h.role);
         assert_eq!(roles, Some(Role::AwaitingOrders));
         Ok(())
@@ -261,8 +261,10 @@ mod tests {
         let scout = spawn(&mut w, P0, at(8, 6), 104, 1);
         let mut ai = Ai::new(P0);
         let serial = PlayerView::new(&w, P0).serial_of(scout[0]);
-        let _ = ai.write(&mut w).claim(serial, Role::Scout, None);
-        let held = sync(&mut ai, &mut w);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(serial, Role::Scout, None);
+        let held = sync(&mut ai, &mut Seat::new(&mut w, P0));
         let counted = tally(&held);
         assert!(counted.adrift.is_empty(), "{held:?}");
         let roles_of = |u: hecs::Entity| held.iter().find(|h| h.unit == u).map(|h| h.role);
@@ -287,9 +289,9 @@ mod tests {
         let stranded = spawn(&mut w, P0, far, 104 /* spearmen */, 2);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        audit(&mut ai, &mut w, &mut events);
+        audit(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(ai.tasks(&w).roles.members(Role::Reinforce).is_empty());
-        let held = sync(&mut ai, &mut w);
+        let held = sync(&mut ai, &mut Seat::new(&mut w, P0));
         let view = PlayerView::new(&w, P0);
         for &u in &stranded {
             let roles = held.iter().find(|h| h.unit == u).map(|h| h.role);
@@ -309,7 +311,7 @@ mod tests {
         let ship = spawn(&mut w, P0, port, 36 /* galley */, 1)[0];
         let other = spawn(&mut w, P0, at(8, 6), 111 /* high_men_settlers */, 1)[0];
         let mut ai = Ai::new(P0);
-        let held = sync(&mut ai, &mut w);
+        let held = sync(&mut ai, &mut Seat::new(&mut w, P0));
         let of = |u: hecs::Entity| held.iter().find(|h| h.unit == u).cloned();
         let ship_held = of(ship).ok_or("the ship is in the table")?;
         assert_eq!(
@@ -393,14 +395,23 @@ mod tests {
             let view = PlayerView::new(&w, P0);
             (view.serial_of(units[0]), view.serial_of(units[1]))
         };
-        let _ = ai.write(&mut w).claim(raider, Role::Raid, None);
-        let _ = ai.write(&mut w).claim(scout, Role::Scout, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(raider, Role::Raid, None);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(scout, Role::Scout, None);
         assert_eq!(
-            ai.write(&mut w).claim(raider, Role::Road, None),
+            ai.write(&mut Seat::new(&mut w, P0))
+                .claim(raider, Role::Road, None),
             Err(Role::Raid),
             "a raider is not sent to build a road by the lower claim"
         );
-        assert_eq!(ai.write(&mut w).claim(scout, Role::Reinforce, None), Ok(()));
+        assert_eq!(
+            ai.write(&mut Seat::new(&mut w, P0))
+                .claim(scout, Role::Reinforce, None),
+            Ok(())
+        );
         assert_eq!(ai.tasks(&w).roles.role_of(scout), Some(Role::Reinforce));
         assert_eq!(ai.tasks(&w).roles.role_of(raider), Some(Role::Raid));
     }
@@ -442,7 +453,7 @@ mod tests {
         );
         spawn(&mut w, P0, at(9, 6), 111 /* high_men_settlers */, 1);
         let mut ai = Ai::new(P0);
-        let held = sync(&mut ai, &mut w);
+        let held = sync(&mut ai, &mut Seat::new(&mut w, P0));
         let view = PlayerView::new(&w, P0);
         assert_eq!(
             held.len(),
@@ -466,7 +477,7 @@ mod tests {
         let mut events = Vec::new();
         let mut ai = Ai::new(P0);
         ai.send(
-            &mut w,
+            &mut Seat::new(&mut w, P0),
             Command::GoTo {
                 units: vec![walker],
                 to: at(8, 6),
@@ -474,7 +485,7 @@ mod tests {
             &mut events,
         )
         .map_err(|e| format!("{e:?}"))?;
-        sync(&mut ai, &mut w);
+        sync(&mut ai, &mut Seat::new(&mut w, P0));
         let view = PlayerView::new(&w, P0);
         let get = |u: hecs::Entity| ai.tasks(&w).roles.get(view.serial_of(u)).cloned();
         let of = |u: hecs::Entity| get(u).map(|a| (a.role, a.to));
@@ -488,8 +499,10 @@ mod tests {
         }
         // A task released goes back to a role at once, not to none.
         let s = view.serial_of(home);
-        let _ = ai.write(&mut w).claim(s, Role::Raid, None);
-        ai.write(&mut w).release(s, Role::Raid);
+        let _ = ai
+            .write(&mut Seat::new(&mut w, P0))
+            .claim(s, Role::Raid, None);
+        ai.write(&mut Seat::new(&mut w, P0)).release(s, Role::Raid);
         assert_eq!(ai.tasks(&w).roles.role_of(s), Some(Role::AwaitingOrders));
         Ok(())
     }
@@ -520,14 +533,17 @@ mod tests {
         let home = at(COAST_CITY.0, COAST_CITY.1);
         let soldiers = spawn(&mut w, P0, home, 104 /* spearmen */, 2);
         let mut ai = Ai::new(P0);
-        register(&mut ai, &mut w);
+        register(&mut ai, &mut Seat::new(&mut w, P0));
         for &u in &soldiers {
             let s = PlayerView::new(&w, P0).serial_of(u);
-            let _ = ai.write(&mut w).claim(s, Role::March, Some(at(30, 6)));
-            ai.write(&mut w).set_crossing(s, Some(Crossing::Sea));
+            let _ = ai
+                .write(&mut Seat::new(&mut w, P0))
+                .claim(s, Role::March, Some(at(30, 6)));
+            ai.write(&mut Seat::new(&mut w, P0))
+                .set_crossing(s, Some(Crossing::Sea));
         }
         let mut events = Vec::new();
-        audit(&mut ai, &mut w, &mut events);
+        audit(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(
             events
                 .iter()

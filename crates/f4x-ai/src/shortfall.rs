@@ -14,7 +14,7 @@ use f4x_def::half_int::HalfInt;
 use std::cmp::Reverse;
 
 use crate::Ai;
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// Buildings the AI sells first when the gold runs out, most dispensable first.
 const SELL_ORDER: &[&str] = &[
@@ -29,7 +29,7 @@ const SELL_ORDER: &[&str] = &[
     "bank",
 ];
 
-pub fn run(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     if let Some(short) = game.upkeep_shortfall(me) {
         let items = choose_upkeep(&short);
@@ -56,7 +56,7 @@ pub fn run(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
 }
 
 /// Sell dispensable buildings while the gold is short, one at a time.
-fn sell_for_gold(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+fn sell_for_gold(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     loop {
         let missing = game
@@ -195,7 +195,7 @@ mod tests {
         assert!(t.food_upkeep > t.food_surplus, "the town cannot feed eight");
         assert!(w.treasury_shortfall(P0).is_some());
         let mut events = Vec::new();
-        run(&Ai::new(P0), &mut w, &mut events);
+        run(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut events);
         assert!(w.treasury_shortfall(P0).is_none(), "the books balance");
         let left = army
             .iter()

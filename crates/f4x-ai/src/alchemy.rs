@@ -7,10 +7,10 @@
 use crate::Ai;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::{Command, Event};
-use f4x_master::Game;
+use f4x_master::Seat;
 
 /// Turn the whole mana of a player without a wizard into gold.
-pub(crate) fn run(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
+pub(crate) fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let mana = {
         let view = PlayerView::new(game, ai.player);
         if view.wizard().is_some() {
@@ -64,7 +64,7 @@ mod tests {
         let gold = |w: &World, p| w.player(p).map(|p| p.treasury().gold);
         let (race_gold, wizard_gold) = (gold(&w, id), gold(&w, wizard));
         for p in [id, wizard] {
-            run(&Ai::new(p), &mut w, &mut Vec::new());
+            run(&Ai::new(p), &mut Seat::new(&mut w, p), &mut Vec::new());
         }
         let mana = |w: &World, p| w.player(p).map(|p| p.treasury().mana);
         assert_eq!(mana(&w, id), Some(HalfInt::ZERO));
