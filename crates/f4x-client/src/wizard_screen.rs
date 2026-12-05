@@ -129,9 +129,13 @@ impl Page for WizardUi {
         let Some(sheet) = PlayerView::new(&app.game, HUMAN).mirror(ui.who) else {
             return;
         };
-        let (wallet, owned_books, owned_retorts) = (sheet.treasury, &sheet.books, &sheet.retorts);
-        let name = sheet.name.clone();
-        app.draw_gem(&lay, sheet.portrait, sheet.banner, px + 11.0, py + 11.0);
+        let (wallet, owned_books, owned_retorts) =
+            (sheet.treasury(), sheet.books(), sheet.retorts());
+        let (name, portrait, banner) = (sheet.name(), sheet.portrait(), sheet.banner());
+        let (treaty, personality, objective) =
+            (sheet.treaty(), sheet.personality(), sheet.objective());
+        let (fame, hero_kinds) = (sheet.fame(), sheet.heroes());
+        app.draw_gem(&lay, portrait, banner, px + 11.0, py + 11.0);
         app.draw_styled(
             view,
             &Style::gold_shadowed(4).center(),
@@ -142,11 +146,9 @@ impl Page for WizardUi {
 
         if ui.who != HUMAN {
             let relation = app.text(relation_key(app.feeling(ui.who)));
-            let treaty = app.text(sheet.treaty.key());
-            let personality = app.text(sheet.personality.key());
-            let objective = sheet
-                .objective
-                .map_or_else(String::new, |o| app.text(o.key()));
+            let treaty = app.text(treaty.key());
+            let personality = app.text(personality.key());
+            let objective = objective.map_or_else(String::new, |o| app.text(o.key()));
             for (i, (label, value)) in [
                 (app.text("wizard.relations"), relation),
                 (app.text("wizard.treaties"), treaty),
@@ -213,7 +215,6 @@ impl Page for WizardUi {
                 py + 66.0,
             );
         }
-        let fame = sheet.fame;
         if fame > 0 {
             app.draw_styled(
                 view,
@@ -257,7 +258,7 @@ impl Page for WizardUi {
             px + 74.0,
             py + 131.0,
         );
-        for (i, hero) in sheet.heroes.iter().enumerate() {
+        for (i, hero) in hero_kinds.iter().enumerate() {
             let hero = app.names.unit(hero.num()).to_string();
             app.draw_styled(
                 view,

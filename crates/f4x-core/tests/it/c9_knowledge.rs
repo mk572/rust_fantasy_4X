@@ -37,7 +37,7 @@ fn a_player_knows_another_only_once_it_has_met_it_and_then_as_its_screens_show_i
             assert!(!view.contacts().contains(&other), "{name}");
             assert_eq!(view.strength_of(other), None, "{name}");
             assert_eq!(view.power_history(other), None, "{name}");
-            assert_eq!(view.mirror(other), None, "{name}");
+            assert!(view.mirror(other).is_none(), "{name}");
             assert_eq!(view.treaty_between(me, other), None, "{name}");
             assert!(view.mirror(me).is_some(), "{name}: its own sheet");
             assert!(
@@ -68,9 +68,9 @@ fn a_player_knows_another_only_once_it_has_met_it_and_then_as_its_screens_show_i
             world.player(other).expect("a player"),
             world.wizard(other).expect("a wizard"),
         );
-        assert_eq!(mirror.treasury, player.treasury(), "{name}");
-        assert_eq!(mirror.books, wizard.books(), "{name}");
-        assert_eq!(mirror.treaty, world.treaty(me, other), "{name}");
+        assert_eq!(mirror.treasury(), player.treasury(), "{name}");
+        assert_eq!(mirror.books(), wizard.books(), "{name}");
+        assert_eq!(mirror.treaty(), world.treaty(me, other), "{name}");
         assert_eq!(
             view.treaty_between(me, other),
             Some(world.treaty(me, other)),

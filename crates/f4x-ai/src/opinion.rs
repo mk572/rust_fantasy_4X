@@ -9,16 +9,17 @@
 
 use f4x_core::diplomacy::Treaty;
 use f4x_core::diplomacy::{DiplomacyEvent, ProposalKind};
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::{Realm, Stat};
 use f4x_core::spell::global_enchantment::GlobalEffect;
 use f4x_core::spell::special::SPELL_OF_MASTERY;
-use f4x_core::wizard::magic::Casting;
 use f4x_core::wizard::objective::Personality;
-use f4x_core::world::{Event, World};
+use f4x_core::world::Event;
 use f4x_def::rules::ai_strategy::OpinionLevers;
 use serde::{Deserialize, Serialize};
 
+use crate::known;
 use crate::lever::Levered;
 use crate::memory::Memory;
 
@@ -115,10 +116,10 @@ fn wheel_affinity(x: Realm, y: Realm, k: &OpinionLevers) -> i32 {
 
 /// The feeling two wizards start with, from their books (`Init_Diplomatic_Relations`), or from the
 /// colour wheel when the setting `color_wheel_relations` is on.
-pub(crate) fn start_feeling(world: &World, a: PlayerId, b: PlayerId) -> i32 {
-    let books = |p: PlayerId, r: Realm| -> i32 { world.wizard(p).map_or(0, |m| m.books_in(r)) };
-    let k = &world.levers().opinion;
-    if world.settings().rules.color_wheel_relations {
+pub(crate) fn start_feeling(view: &PlayerView, a: PlayerId, b: PlayerId) -> i32 {
+    let books = |p: PlayerId, r: Realm| -> i32 { view.mirror(p).map_or(0, |m| m.books_in(r)) };
+    let k = &view.levers().opinion;
+    if view.settings().rules.color_wheel_relations {
         let realms = [
             Realm::Chaos,
             Realm::Nature,
@@ -151,24 +152,24 @@ pub(crate) fn start_feeling(world: &World, a: PlayerId, b: PlayerId) -> i32 {
 
 impl Memory {
     /// What `me` feels about `other`: the opinion it has kept, or the one it would start with.
-    pub(crate) fn opinion(&self, world: &World, me: PlayerId, other: PlayerId) -> Opinion {
+    pub(crate) fn opinion(&self, view: &PlayerView, me: PlayerId, other: PlayerId) -> Opinion {
         self.opinions
             .iter()
             .find(|o| o.with == other)
             .copied()
-            .unwrap_or_else(|| first_opinion(world, me, other))
+            .unwrap_or_else(|| first_opinion(view, me, other))
     }
 
     /// How friendly `me` feels about `other`, -100..=100.
-    pub(crate) fn friendship(&self, world: &World, me: PlayerId, other: PlayerId) -> i32 {
-        self.opinion(world, me, other).friendship
+    pub(crate) fn friendship(&self, view: &PlayerView, me: PlayerId, other: PlayerId) -> i32 {
+        self.opinion(view, me, other).friendship
     }
 
-    fn slot(&mut self, world: &World, me: PlayerId, other: PlayerId) -> &mut Opinion {
+    fn slot(&mut self, view: &PlayerView, me: PlayerId, other: PlayerId) -> &mut Opinion {
         let i = match self.opinions.iter().position(|o| o.with == other) {
             Some(i) => i,
             None => {
-                self.opinions.push(first_opinion(world, me, other));
+                self.opinions.push(first_opinion(view, me, other));
                 self.opinions.len() - 1
             }
         };
@@ -176,28 +177,34 @@ impl Memory {
     }
 
     /// Set the friendship outright (the tests; the client's demo helpers, task 784).
-    pub(crate) fn set_friendship(&mut self, world: &World, me: PlayerId, other: PlayerId, to: i32) {
-        self.slot(world, me, other).friendship = to.clamp(-100, 100);
+    pub(crate) fn set_friendship(
+        &mut self,
+        view: &PlayerView,
+        me: PlayerId,
+        other: PlayerId,
+        to: i32,
+    ) {
+        self.slot(view, me, other).friendship = to.clamp(-100, 100);
     }
 
     /// What `from` did moves `me`'s feeling about it (`Change_Relations`): worse after a better one
     /// (diminishing returns), doubled for a Lawful wizard, and so on. `from` and `me` must have met.
     pub(crate) fn change(
         &mut self,
-        world: &World,
+        view: &PlayerView,
         me: PlayerId,
         from: PlayerId,
         value: i32,
         action: Action,
         round: u32,
     ) {
-        if value == 0 || from == me || !world.have_met(me, from) {
+        if value == 0 || from == me || !known::met(view, me, from) {
             return;
         }
-        let v = self.weighed(world, me, from, value, 1);
-        let k = &world.levers().opinion;
-        let treaty = world.treaty(me, from);
-        let o = self.slot(world, me, from);
+        let v = self.weighed(view, me, from, value, 1);
+        let k = &view.levers().opinion;
+        let treaty = known::treaty(view, me, from);
+        let o = self.slot(view, me, from);
         if action != Action::AuraOfMajesty {
             o.moved = round;
         }
@@ -215,9 +222,16 @@ impl Memory {
 
     /// `value`, counted in `point`ths of a point, as `me` takes it from `from`: diminishing
     /// returns, its temper and the other's gift for diplomacy.
-    fn weighed(&self, world: &World, me: PlayerId, from: PlayerId, value: i32, point: i32) -> i32 {
-        let rel = self.friendship(world, me, from);
-        let k = &world.levers().opinion;
+    fn weighed(
+        &self,
+        view: &PlayerView,
+        me: PlayerId,
+        from: PlayerId,
+        value: i32,
+        point: i32,
+    ) -> i32 {
+        let rel = self.friendship(view, me, from);
+        let k = &view.levers().opinion;
         let mut v = value;
         if v > 0 {
             if rel < 0 {
@@ -231,18 +245,18 @@ impl Memory {
         } else {
             v /= -rel / k.diminish_step + 1;
         }
-        match world.personality(me) {
+        match known::personality(view, me) {
             Personality::Lawful if v < 0 => v = v * k.lawful_bad_pct / 100,
             Personality::Maniacal if v < 0 => v = v * k.maniacal_bad_pct / 100,
             Personality::Maniacal if v > 0 => v = v * k.maniacal_good_pct / 100,
             _ => {}
         }
-        if let Some(m) = world.wizard(from) {
-            let rules = &world.content().rules;
+        // The other's gift for diplomacy follows from its retorts, which the Mirror shows.
+        if let Some(m) = view.mirror(from) {
             if v > 0 {
-                v = v * m.stat(rules, Stat::DiplomacyGainPercent, 100) / 100;
+                v = v * m.retort_stat(Stat::DiplomacyGainPercent, 100) / 100;
             } else if v < 0 {
-                v = v * m.stat(rules, Stat::DiplomacyLossPercent, 100) / 100;
+                v = v * m.retort_stat(Stat::DiplomacyLossPercent, 100) / 100;
             }
         }
         v
@@ -251,42 +265,42 @@ impl Memory {
     /// A pact or an alliance warms the feeling by `hundredths` of a point a turn, with the same
     /// diminishing returns as anything else that pleases. The parts of a point add up, so that it
     /// goes on growing when a turn's share is less than one.
-    fn grow(&mut self, world: &World, me: PlayerId, other: PlayerId, hundredths: i32) {
-        if hundredths <= 0 || !world.have_met(me, other) {
+    fn grow(&mut self, view: &PlayerView, me: PlayerId, other: PlayerId, hundredths: i32) {
+        if hundredths <= 0 || !known::met(view, me, other) {
             return;
         }
-        let v = self.weighed(world, me, other, hundredths, 100);
-        let alliance = world.treaty(me, other) == Treaty::Alliance;
-        let o = self.slot(world, me, other);
+        let v = self.weighed(view, me, other, hundredths, 100);
+        let alliance = known::treaty(view, me, other) == Treaty::Alliance;
+        let o = self.slot(view, me, other);
         o.growth += v;
         let whole = o.growth / 100;
         o.growth -= whole * 100;
         o.friendship = (o.friendship + whole).clamp(-100, 100);
         if !alliance {
-            o.friendship = o.friendship.min(world.levers().opinion.no_alliance_most);
+            o.friendship = o.friendship.min(view.levers().opinion.no_alliance_most);
         }
     }
 
     /// What an event does to `me`'s feelings (task 780): the facts the core reports, which the AI weighs by
     /// the table of `docs/diplomacy.md` section 5. (The rest of the table comes with 782 and 783.)
-    pub(crate) fn feel(&mut self, world: &World, me: PlayerId, event: &Event, round: u32) {
-        let k = &world.levers().opinion;
+    pub(crate) fn feel(&mut self, view: &PlayerView, me: PlayerId, event: &Event, round: u32) {
+        let k = &view.levers().opinion;
         match *event {
             Event::CityCaptured { from, to, .. } if from == me => {
-                self.change(world, me, to, -k.city_taken, Action::AttackedCity, round);
+                self.change(view, me, to, -k.city_taken, Action::AttackedCity, round);
             }
             Event::Diplomacy(DiplomacyEvent::WarDeclared { attacker, defender }) => {
                 if me == attacker {
-                    self.war_began(world, me, defender);
+                    self.war_began(view, me, defender);
                 } else if me == defender {
-                    self.war_began(world, me, attacker);
+                    self.war_began(view, me, attacker);
                 }
             }
             Event::Diplomacy(DiplomacyEvent::TreatyChanged { a, b, treaty })
                 if treaty != Treaty::War =>
             {
                 if treaty == Treaty::None && (me == a || me == b) {
-                    self.war_ended(world, me, if me == a { b } else { a });
+                    self.war_ended(view, me, if me == a { b } else { a });
                 }
             }
             // A partner's units next to a city of `me`: the first warning costs a little, the
@@ -296,13 +310,13 @@ impl Memory {
                 intruder,
                 warning,
             }) if owner == me => {
-                let last = world.content().rules.config.diplomacy.trespass_warnings;
+                let last = view.content().rules.config.diplomacy.trespass_warnings;
                 let value = match warning {
                     1 => -k.trespass_first,
                     w if w >= last => -k.trespass_last,
                     _ => 0,
                 };
-                self.change(world, me, intruder, value, Action::Trespass, round);
+                self.change(view, me, intruder, value, Action::Trespass, round);
             }
             Event::Diplomacy(DiplomacyEvent::TreatyBroken {
                 breaker,
@@ -314,11 +328,11 @@ impl Memory {
                     Treaty::Alliance => k.broken_alliance,
                     _ => return,
                 };
-                if world.personality(breaker) == Personality::Lawful {
+                if known::personality(view, breaker) == Personality::Lawful {
                     penalty *= k.lawful_breaker_times;
                 }
                 if me == victim {
-                    let o = self.slot(world, me, breaker);
+                    let o = self.slot(view, me, breaker);
                     o.hidden = (o.hidden - penalty).max(-100);
                     // The original takes `Random(20)` off the relation: its average.
                     o.friendship = (o.friendship - k.broken_victim).max(-100);
@@ -328,29 +342,26 @@ impl Memory {
                     o.broken = true;
                 } else {
                     // Every other wizard thinks less of the oath-breaker.
-                    let o = self.slot(world, me, breaker);
+                    let o = self.slot(view, me, breaker);
                     o.hidden = (o.hidden - k.broken_bystander).max(-100);
                 }
             }
             Event::Diplomacy(DiplomacyEvent::GoldGiven { from, to, gold }) if to == me => {
                 // A larger share of what it holds, the warmer the thanks; the original rolls
                 // `Random(3)` (0..2) over ten: one tenth, rounded.
-                let reserve = world
-                    .player(me)
-                    .map_or(0, |p| p.treasury().gold.floor() - gold)
-                    .max(1);
+                let reserve = (view.treasury().gold.floor() - gold).max(1);
                 let choice = ((gold * k.gift_steps + reserve - 1) / reserve).clamp(1, k.gift_steps);
-                let base = if world.tally().strength(me).army() > 0.0 {
+                let base = if view.strength_of(me).unwrap_or_default().army() > 0.0 {
                     choice * k.gift_per_step
                 } else {
                     k.gift_no_army
                 };
-                let o = self.slot(world, me, from);
+                let o = self.slot(view, me, from);
                 let thanks = (base + k.gift_divisor / 2) / k.gift_divisor;
                 o.friendship = (o.friendship + thanks).min(100);
             }
             Event::Diplomacy(DiplomacyEvent::SpellGiven { from, to, .. }) if to == me => {
-                let rel = self.friendship(world, me, from);
+                let rel = self.friendship(view, me, from);
                 let base = if rel < 0 {
                     k.spell_low
                 } else {
@@ -358,7 +369,7 @@ impl Memory {
                 };
                 // `base * (Random(8) + Random(8)) / 10`, the two rolls at their average of 3.5; and
                 // the hidden regard `2 + Random(8)`.
-                let o = self.slot(world, me, from);
+                let o = self.slot(view, me, from);
                 o.friendship = (o.friendship + base * k.spell_pct / 100).min(100);
                 o.hidden = (o.hidden + k.spell_regard).min(k.spell_regard_most);
             }
@@ -366,8 +377,8 @@ impl Memory {
             Event::Diplomacy(DiplomacyEvent::ProposalCountered { new, .. })
                 if new.to == me && matches!(new.kind, ProposalKind::WarPrice { .. }) =>
             {
-                let penalty = world.levers().diplomacy_b.call_price_penalty;
-                self.change(world, me, new.from, -penalty, Action::Threat, round);
+                let penalty = view.levers().diplomacy_b.call_price_penalty;
+                self.change(view, me, new.from, -penalty, Action::Threat, round);
             }
             Event::Diplomacy(DiplomacyEvent::ProposalAnswered {
                 proposal,
@@ -377,7 +388,7 @@ impl Memory {
                 // Turning a demand down sours the one who made it (`Random(10) + 1`).
                 ProposalKind::Demand { .. } if !accepted && proposal.from == me => {
                     self.change(
-                        world,
+                        view,
                         me,
                         proposal.to,
                         -k.demand_refused,
@@ -388,7 +399,7 @@ impl Memory {
                 // A threat costs the threatener the goodwill of the one threatened (`Random(15)`).
                 ProposalKind::Threat if proposal.to == me => {
                     self.change(
-                        world,
+                        view,
                         me,
                         proposal.from,
                         -k.threatened,
@@ -405,7 +416,7 @@ impl Memory {
                     } else {
                         proposal.to
                     };
-                    self.change(world, me, other, k.trade_agreed, Action::Friendship, round);
+                    self.change(view, me, other, k.trade_agreed, Action::Friendship, round);
                 }
                 _ => {}
             },
@@ -421,7 +432,7 @@ impl Memory {
                 let lost = k.loss_hero * heroes
                     + (k.loss_unit_halves * others + k.loss_settler_halves * settlers) / 2;
                 self.change(
-                    world,
+                    view,
                     me,
                     attacker,
                     -(lost as i32),
@@ -439,21 +450,21 @@ impl Memory {
                 } else {
                     -k.assault_city
                 };
-                self.change(world, me, attacker, value, Action::AttackedCity, round);
+                self.change(view, me, attacker, value, Action::AttackedCity, round);
             }
             Event::Diplomacy(DiplomacyEvent::FortressTaken { winner, loser })
                 if me != winner && me != loser =>
             {
-                self.conquest(world, me, winner, loser, k.fortress_taken, round);
+                self.conquest(view, me, winner, loser, k.fortress_taken, round);
             }
             Event::Diplomacy(DiplomacyEvent::WizardDestroyed { winner, loser })
                 if me != winner && me != loser =>
             {
-                self.conquest(world, me, winner, loser, k.wizard_destroyed, round);
+                self.conquest(view, me, winner, loser, k.wizard_destroyed, round);
             }
             Event::Diplomacy(DiplomacyEvent::EnchantmentCast { caster, spell }) if caster != me => {
-                if let Some((value, action)) = enchantment_reaction(world, spell.num(), me) {
-                    self.change(world, me, caster, value, action, round);
+                if let Some((value, action)) = enchantment_reaction(view, spell.num(), me) {
+                    self.change(view, me, caster, value, action, round);
                 }
             }
             Event::Diplomacy(DiplomacyEvent::CitySpellCast {
@@ -461,16 +472,16 @@ impl Memory {
                 owner,
                 spell,
             }) if owner == me => {
-                if let Some(value) = bad_city_spell(world, spell.num()) {
-                    self.change(world, me, caster, value, Action::BadCitySpell, round);
+                if let Some(value) = bad_city_spell(view, spell.num()) {
+                    self.change(view, me, caster, value, Action::BadCitySpell, round);
                 }
             }
             Event::Diplomacy(DiplomacyEvent::Subverted { target, .. })
-                if me != target && world.have_met(me, target) =>
+                if me != target && known::met(view, me, target) =>
             {
                 // Not through `change`: the original takes the penalty off the relation outright.
-                let penalty = world.content().rules.config.diplomacy.subversion_penalty;
-                let o = self.slot(world, me, target);
+                let penalty = view.content().rules.config.diplomacy.subversion_penalty;
+                let o = self.slot(view, me, target);
                 o.friendship = (o.friendship - penalty).max(-100);
             }
             _ => {}
@@ -483,37 +494,37 @@ impl Memory {
     /// neither feels nothing. (The fear of the winner grows either way: `Memory::notice`.)
     fn conquest(
         &mut self,
-        world: &World,
+        view: &PlayerView,
         me: PlayerId,
         winner: PlayerId,
         loser: PlayerId,
         base: i32,
         round: u32,
     ) {
-        let gap = self.friendship(world, me, loser) - self.friendship(world, me, winner);
+        let gap = self.friendship(view, me, loser) - self.friendship(view, me, winner);
         let value = (-base * gap / 100).clamp(-base, base);
-        self.change(world, me, winner, value, Action::Threat, round);
+        self.change(view, me, winner, value, Action::Threat, round);
     }
 
     /// A part of a point, in hundredths, that adds up until it is a whole one and then moves the feeling.
     fn drip(
         &mut self,
-        world: &World,
+        view: &PlayerView,
         me: PlayerId,
         other: PlayerId,
         hundredths: i32,
         action: Action,
         round: u32,
     ) {
-        if hundredths == 0 || !world.have_met(me, other) {
+        if hundredths == 0 || !known::met(view, me, other) {
             return;
         }
-        let o = self.slot(world, me, other);
+        let o = self.slot(view, me, other);
         o.carry += hundredths;
         let whole = o.carry / 100;
         if whole != 0 {
             o.carry -= whole * 100;
-            self.change(world, me, other, whole, action, round);
+            self.change(view, me, other, whole, action, round);
         }
     }
 
@@ -522,20 +533,20 @@ impl Memory {
     /// grown too large, units next to its cities, and the drift back to where the feeling started. The
     /// original rolls a die for most of it; here each rule gives its average, with parts of a point added
     /// up from turn to turn (`Opinion::carry`). Called once a turn.
-    pub(crate) fn look(&mut self, world: &World, me: PlayerId, round: u32) {
-        if self.looked == Some(round) || !world.is_wizard(me) {
+    pub(crate) fn look(&mut self, view: &PlayerView, me: PlayerId, round: u32) {
+        if self.looked == Some(round) || !view.is_wizard(me) {
             return;
         }
         self.looked = Some(round);
         let turn = round;
-        let treaties = world.levers().diplomacy_b;
-        let k = &world.levers().opinion;
-        let intruders = world.trespassers(me);
-        for other in world.wizards() {
-            if other == me || !world.have_met(me, other) {
+        let treaties = view.levers().diplomacy_b;
+        let k = &view.levers().opinion;
+        let intruders = view.trespassers();
+        for other in view.wizards_known() {
+            if other == me || !known::met(view, me, other) {
                 continue;
             }
-            let treaty = world.treaty(me, other);
+            let treaty = known::treaty(view, me, other);
             // A treaty grows the feeling: `Random(3)` on half the turns for a pact, `Random(6)` for an
             // alliance, here their averages.
             let growth = match treaty {
@@ -543,64 +554,83 @@ impl Memory {
                 Treaty::Alliance => treaties.alliance_growth,
                 _ => 0,
             };
-            self.grow(world, me, other, growth);
+            self.grow(view, me, other, growth);
             // The enchantments it keeps going, a tenth of the value of the cast each turn; the Spell of
             // Mastery while it is cast, a half.
-            if let Some(w) = world.wizard(other) {
-                let mut active: Vec<(u16, i32)> = w
-                    .global()
+            // Both are announced: an enchantment when it is cast, the Spell of Mastery when it is begun.
+            if view.mirror(other).is_some() {
+                let mut active: Vec<(u16, i32)> = view
+                    .globals_of(other)
                     .iter()
                     .map(|s| (s.num(), k.ongoing_divisor))
                     .collect();
-                let mastery = |c: &Casting| world.spell_has_hook(c.spell, SPELL_OF_MASTERY);
-                if let Some(c) = w.casting().filter(mastery) {
-                    active.push((c.spell.num(), k.mastery_ongoing_divisor));
+                if view
+                    .rival_mastery_casters()
+                    .iter()
+                    .any(|&(p, _)| p == other)
+                {
+                    let rules = &view.content().rules;
+                    let mastery = rules
+                        .spells
+                        .iter()
+                        .find(|(_, d)| d.has_hook(SPELL_OF_MASTERY));
+                    if let Some((id, _)) = mastery {
+                        active.push((id.num(), k.mastery_ongoing_divisor));
+                    }
                 }
                 for (spell, divisor) in active {
-                    if let Some((value, action)) = enchantment_reaction(world, spell, me) {
-                        self.change(world, me, other, value / divisor, action, round);
+                    if let Some((value, action)) = enchantment_reaction(view, spell, me) {
+                        self.change(view, me, other, value / divisor, action, round);
                     }
                 }
             }
-            // Too many cities, looked at every few turns: the surplus over the allowance.
-            let cities = world.city_count(other) as i32;
-            let allowance = world.city_allowance();
+            // Too many cities, looked at every few turns: the surplus over the allowance, of the
+            // cities it has found.
+            let cities = view.cities_found_of(other) as i32;
+            let allowance = view.city_allowance();
             if turn.is_multiple_of(k.overcrowd_every)
                 && allowance < cities
                 && treaty != Treaty::Alliance
             {
                 let divisor =
-                    (world.land_size() + k.overcrowd_base - i32::from(world.difficulty())).max(1);
+                    (view.land_size() + k.overcrowd_base - i32::from(view.difficulty())).max(1);
                 let value =
                     (-(cities - allowance) / divisor * k.overcrowd_per).min(-k.overcrowd_least);
                 let hundredths = value * k.overcrowd_hundredths;
-                self.drip(world, me, other, hundredths, Action::Overextension, round);
+                self.drip(view, me, other, hundredths, Action::Overextension, round);
             }
             // Units next to its cities without a treaty, where there are no warnings
             // (`DIPL_GetOffMyLawn`): a turn in sixteen costs `Random(5)`, here the average.
             if treaty == Treaty::None && intruders.contains(&other) {
                 let hundredths = -k.intruder_hundredths;
-                self.drip(world, me, other, hundredths, Action::Trespass, round);
+                self.drip(view, me, other, hundredths, Action::Trespass, round);
             }
             // Drift back to where the feeling started, unless the other has just changed it.
-            let o = self.opinion(world, me, other);
+            let o = self.opinion(view, me, other);
             if o.moved.saturating_add(k.drift_wait) < turn {
                 // `Random(drift_range) > |feeling|` then `Random(2)`, at its average.
                 let want =
                     (k.drift_range - o.friendship.abs()).max(0) * k.drift_most / k.drift_range;
                 if o.friendship < o.default {
-                    self.drift(world, me, other, want, o.default);
+                    self.drift(view, me, other, want, o.default);
                 } else if turn.is_multiple_of(k.drift_down_every) && o.friendship > o.default {
                     let far = want * k.drift_down_every as i32;
-                    self.drift(world, me, other, far, o.default);
+                    self.drift(view, me, other, far, o.default);
                 }
             }
         }
     }
 
     /// Move the feeling towards `to` by `hundredths` (a whole point at a time, without passing it).
-    fn drift(&mut self, world: &World, me: PlayerId, other: PlayerId, hundredths: i32, to: i32) {
-        let o = self.slot(world, me, other);
+    fn drift(
+        &mut self,
+        view: &PlayerView,
+        me: PlayerId,
+        other: PlayerId,
+        hundredths: i32,
+        to: i32,
+    ) {
+        let o = self.slot(view, me, other);
         o.carry += if o.friendship < to {
             hundredths
         } else {
@@ -619,19 +649,19 @@ impl Memory {
 
     /// A war with `other` began: the feeling falls to `war_start` below 0 (the middle of the
     /// original's `-75 - Random(25)`).
-    pub(crate) fn war_began(&mut self, world: &World, me: PlayerId, other: PlayerId) {
-        let k = &world.levers().opinion;
-        let o = self.slot(world, me, other);
+    pub(crate) fn war_began(&mut self, view: &PlayerView, me: PlayerId, other: PlayerId) {
+        let k = &view.levers().opinion;
+        let o = self.slot(view, me, other);
         o.friendship = -k.war_start;
         o.default = (o.default - k.war_default_penalty).max(-100);
         o.war = true;
     }
 
     /// The war with `other` ended in peace: the feeling is `peace_gain` better.
-    pub(crate) fn war_ended(&mut self, world: &World, me: PlayerId, other: PlayerId) {
-        let o = self.slot(world, me, other);
+    pub(crate) fn war_ended(&mut self, view: &PlayerView, me: PlayerId, other: PlayerId) {
+        let o = self.slot(view, me, other);
         if o.war {
-            o.friendship = (o.friendship + world.levers().opinion.peace_gain).min(100);
+            o.friendship = (o.friendship + view.levers().opinion.peace_gain).min(100);
             o.war = false;
         }
     }
@@ -640,19 +670,19 @@ impl Memory {
 /// What the overland enchantment `spell` (by number) does to `me`'s feeling for its caster
 /// (`Change_Relations_For_Enchantments`; the table is `opinion.enchantments`): some are disliked
 /// only by wizards of certain books.
-fn enchantment_reaction(world: &World, spell: u16, me: PlayerId) -> Option<(i32, Action)> {
+fn enchantment_reaction(view: &PlayerView, spell: u16, me: PlayerId) -> Option<(i32, Action)> {
     let has_books = |realms: &[Realm]| {
         realms
             .iter()
-            .any(|&r| world.wizard(me).is_some_and(|m| m.books_in(r) > 0))
+            .any(|&r| view.mirror(me).is_some_and(|m| m.books_in(r) > 0))
     };
-    let found = world.levers().opinion.enchantments.iter().find(|e| {
+    let found = view.levers().opinion.enchantments.iter().find(|e| {
         e.spell == spell
             && (e.with_books.is_empty() || has_books(&e.with_books))
             && !has_books(&e.without_books)
     })?;
-    let def = world.content().rules.spells.id_numbered(spell);
-    let def = def.map(|s| world.content().rules.spells.get(s))?;
+    let def = view.content().rules.spells.id_numbered(spell);
+    let def = def.map(|s| view.content().rules.spells.get(s))?;
     let action = if def.has_hook(SPELL_OF_MASTERY) {
         Action::SpellOfMastery
     } else if GlobalEffect::AuraOfMajesty.is_in(def) {
@@ -665,9 +695,8 @@ fn enchantment_reaction(world: &World, spell: u16, me: PlayerId) -> Option<(i32,
 
 /// What a curse on a city costs its owner's feeling for the caster
 /// (`Change_Relations_For_Bad_City_Spell`; the table is `opinion.city_spells`).
-fn bad_city_spell(world: &World, spell: u16) -> Option<i32> {
-    world
-        .levers()
+fn bad_city_spell(view: &PlayerView, spell: u16) -> Option<i32> {
+    view.levers()
         .opinion
         .city_spells
         .iter()
@@ -676,15 +705,15 @@ fn bad_city_spell(world: &World, spell: u16) -> Option<i32> {
 }
 
 /// The first opinion of `other`: what the two start with, from their books.
-fn first_opinion(world: &World, me: PlayerId, other: PlayerId) -> Opinion {
-    let start = start_feeling(world, me, other);
+fn first_opinion(view: &PlayerView, me: PlayerId, other: PlayerId) -> Opinion {
+    let start = start_feeling(view, me, other);
     Opinion {
         with: other,
         friendship: start,
         default: start,
         hidden: 0,
         broken: false,
-        war: world.treaty(me, other) == Treaty::War,
+        war: known::treaty(view, me, other) == Treaty::War,
         carry: 0,
         growth: 0,
         moved: 0,
@@ -697,7 +726,7 @@ mod tests {
     use crate::diplo_b_stance::tests::pair;
     use crate::testworld::{P0, P1};
     use f4x_core::diplomacy::{Goods, Proposal};
-    use f4x_core::world::Command;
+    use f4x_core::world::{Command, World};
     use f4x_master::Game;
 
     fn levers(w: &World) -> &OpinionLevers {
@@ -706,7 +735,7 @@ mod tests {
 
     fn mind(w: &World, friendship: i32) -> Memory {
         let mut m = Memory::default();
-        m.set_friendship(w, P0, P1, friendship);
+        m.set_friendship(&PlayerView::new(w, P0), P0, P1, friendship);
         m
     }
 
@@ -714,10 +743,13 @@ mod tests {
     fn a_first_opinion_is_the_start_from_the_books() {
         let w = pair(8, 8, 100);
         let m = Memory::default();
-        let o = m.opinion(&w, P0, P1);
+        let o = m.opinion(&PlayerView::new(&w, P0), P0, P1);
         assert_eq!(
             (o.friendship, o.default),
-            (start_feeling(&w, P0, P1), start_feeling(&w, P0, P1))
+            (
+                start_feeling(&PlayerView::new(&w, P0), P0, P1),
+                start_feeling(&PlayerView::new(&w, P0), P0, P1)
+            )
         );
         assert_eq!((o.hidden, o.broken, o.war), (0, false, false));
     }
@@ -727,21 +759,42 @@ mod tests {
         let w = pair(8, 8, 100);
         let times = levers(&w).contrast_factor;
         let mut low = mind(&w, -40);
-        low.change(&w, P0, P1, 5, Action::Friendship, w.round());
+        low.change(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            5,
+            Action::Friendship,
+            w.round(),
+        );
         assert!(
-            low.friendship(&w, P0, P1) >= -40 + 5 * times,
+            low.friendship(&PlayerView::new(&w, P0), P0, P1) >= -40 + 5 * times,
             "counted more when it is negative"
         );
         let mut high = mind(&w, 60);
-        high.change(&w, P0, P1, -5, Action::AttackedCity, w.round());
+        high.change(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            -5,
+            Action::AttackedCity,
+            w.round(),
+        );
         assert!(
-            high.friendship(&w, P0, P1) <= 60 - 5 * times,
+            high.friendship(&PlayerView::new(&w, P0), P0, P1) <= 60 - 5 * times,
             "counted more when it is positive"
         );
         let mut warm = mind(&w, 60);
-        warm.change(&w, P0, P1, 10, Action::Friendship, w.round());
+        warm.change(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            10,
+            Action::Friendship,
+            w.round(),
+        );
         assert!(
-            warm.friendship(&w, P0, P1) < 60 + 10,
+            warm.friendship(&PlayerView::new(&w, P0), P0, P1) < 60 + 10,
             "less when it is already good"
         );
     }
@@ -750,22 +803,43 @@ mod tests {
     fn the_feeling_is_capped_and_a_war_is_not_made_worse() {
         let mut w = pair(8, 8, 100);
         let mut m = mind(&w, 60);
-        m.change(&w, P0, P1, 100, Action::Friendship, w.round());
+        m.change(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            100,
+            Action::Friendship,
+            w.round(),
+        );
         assert!(
-            m.friendship(&w, P0, P1) <= levers(&w).no_alliance_most,
+            m.friendship(&PlayerView::new(&w, P0), P0, P1) <= levers(&w).no_alliance_most,
             "no treaty: no higher"
         );
         w.declare_war(P1, P0);
         let mut m = mind(&w, -50);
-        m.change(&w, P0, P1, -20, Action::AttackedCity, w.round());
+        m.change(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            -20,
+            Action::AttackedCity,
+            w.round(),
+        );
         assert_eq!(
-            m.friendship(&w, P0, P1),
+            m.friendship(&PlayerView::new(&w, P0), P0, P1),
             -50,
             "a war is not made worse by what is done in it"
         );
-        m.change(&w, P0, P1, 30, Action::Friendship, w.round());
+        m.change(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            30,
+            Action::Friendship,
+            w.round(),
+        );
         assert!(
-            m.friendship(&w, P0, P1) <= -levers(&w).war_hostility,
+            m.friendship(&PlayerView::new(&w, P0), P0, P1) <= -levers(&w).war_hostility,
             "in a war it stays hostile"
         );
     }
@@ -780,15 +854,15 @@ mod tests {
             to: P1,
         };
         let mut loser = mind(&w, 0);
-        loser.feel(&w, P0, &event, w.round());
+        loser.feel(&PlayerView::new(&w, P0), P0, &event, w.round());
         assert!(
-            loser.friendship(&w, P0, P1) <= -levers(&w).city_taken,
+            loser.friendship(&PlayerView::new(&w, P0), P0, P1) <= -levers(&w).city_taken,
             "{}",
-            loser.friendship(&w, P0, P1)
+            loser.friendship(&PlayerView::new(&w, P0), P0, P1)
         );
         let mut taker = mind(&w, 0);
-        taker.feel(&w, P1, &event, w.round());
-        assert_eq!(taker.friendship(&w, P0, P1), 0);
+        taker.feel(&PlayerView::new(&w, P1), P1, &event, w.round());
+        assert_eq!(taker.friendship(&PlayerView::new(&w, P0), P0, P1), 0);
     }
 
     #[test]
@@ -799,21 +873,21 @@ mod tests {
             f4x_core::diplomacy::DiplomacyCommand::DeclareWar { player: P1, on: P0 },
         ));
         for e in &events {
-            m.feel(&w, P0, e, w.round());
+            m.feel(&PlayerView::new(&w, P0), P0, e, w.round());
         }
         let (start, gain) = (levers(&w).war_start, levers(&w).peace_gain);
-        assert_eq!(m.friendship(&w, P0, P1), -start);
-        assert!(m.opinion(&w, P0, P1).war);
+        assert_eq!(m.friendship(&PlayerView::new(&w, P0), P0, P1), -start);
+        assert!(m.opinion(&PlayerView::new(&w, P0), P0, P1).war);
         let peace = Event::Diplomacy(DiplomacyEvent::TreatyChanged {
             a: P0,
             b: P1,
             treaty: Treaty::None,
         });
-        m.feel(&w, P0, &peace, w.round());
-        assert_eq!(m.friendship(&w, P0, P1), gain - start);
-        m.feel(&w, P0, &peace, w.round());
+        m.feel(&PlayerView::new(&w, P0), P0, &peace, w.round());
+        assert_eq!(m.friendship(&PlayerView::new(&w, P0), P0, P1), gain - start);
+        m.feel(&PlayerView::new(&w, P0), P0, &peace, w.round());
         assert_eq!(
-            m.friendship(&w, P0, P1),
+            m.friendship(&PlayerView::new(&w, P0), P0, P1),
             gain - start,
             "a second peace changes nothing"
         );
@@ -828,23 +902,30 @@ mod tests {
             treaty: Treaty::Alliance,
         });
         let mut victim = mind(&w, 30);
-        victim.feel(&w, P0, &broke, w.round());
-        let o = victim.opinion(&w, P0, P1);
+        victim.feel(&PlayerView::new(&w, P0), P0, &broke, w.round());
+        let o = victim.opinion(&PlayerView::new(&w, P0), P0, P1);
         let k = levers(&w);
         assert!(
             o.broken && o.hidden <= -k.broken_alliance && o.friendship < 30,
             "{o:?}"
         );
         let mut other = Memory::default();
-        other.feel(&w, PlayerId(2), &broke, w.round());
+        other.feel(
+            &PlayerView::new(&w, PlayerId(2)),
+            PlayerId(2),
+            &broke,
+            w.round(),
+        );
         assert_eq!(
-            other.opinion(&w, PlayerId(2), P1).hidden,
+            other
+                .opinion(&PlayerView::new(&w, PlayerId(2)), PlayerId(2), P1)
+                .hidden,
             -k.broken_bystander
         );
         let mut breaker = mind(&w, 30);
-        breaker.feel(&w, P1, &broke, w.round());
+        breaker.feel(&PlayerView::new(&w, P1), P1, &broke, w.round());
         assert_eq!(
-            breaker.friendship(&w, P0, P1),
+            breaker.friendship(&PlayerView::new(&w, P0), P0, P1),
             30,
             "the breaker does not feel it"
         );
@@ -872,12 +953,12 @@ mod tests {
             ),
         });
         let mut caller = mind(&w, 30);
-        caller.feel(&w, P0, &countered, w.round());
-        let after = caller.friendship(&w, P0, P1);
+        caller.feel(&PlayerView::new(&w, P0), P0, &countered, w.round());
+        let after = caller.friendship(&PlayerView::new(&w, P0), P0, P1);
         assert!(after < 30 && after > 30 - 20, "a small penalty: {after}");
         let mut ally = mind(&w, 30);
-        ally.feel(&w, P1, &countered, w.round());
-        assert_eq!(ally.friendship(&w, P0, P1), 30);
+        ally.feel(&PlayerView::new(&w, P1), P1, &countered, w.round());
+        assert_eq!(ally.friendship(&PlayerView::new(&w, P0), P0, P1), 30);
     }
 
     #[test]
@@ -886,7 +967,7 @@ mod tests {
         let spell = f4x_core::rules::SpellId::new(w.content().rules.spells.defs()[0].num);
         let mut m = mind(&w, 0);
         m.feel(
-            &w,
+            &PlayerView::new(&w, P0),
             P0,
             &Event::Diplomacy(DiplomacyEvent::SpellGiven {
                 from: P1,
@@ -895,14 +976,14 @@ mod tests {
             }),
             w.round(),
         );
-        let o = m.opinion(&w, P0, P1);
+        let o = m.opinion(&PlayerView::new(&w, P0), P0, P1);
         assert!(
             o.friendship > 0 && o.hidden == levers(&w).spell_regard,
             "{o:?}"
         );
         let mut other = mind(&w, 0);
         other.feel(
-            &w,
+            &PlayerView::new(&w, P1),
             P1,
             &Event::Diplomacy(DiplomacyEvent::SpellGiven {
                 from: P1,
@@ -912,7 +993,7 @@ mod tests {
             w.round(),
         );
         assert_eq!(
-            other.friendship(&w, P0, P1),
+            other.friendship(&PlayerView::new(&w, P0), P0, P1),
             0,
             "only the receiver is moved"
         );
@@ -934,16 +1015,21 @@ mod tests {
             })
         };
         let mut m = mind(&w, 0);
-        m.feel(&w, P0, &demand(true), w.round());
-        assert_eq!(m.friendship(&w, P0, P1), 0);
-        m.feel(&w, P0, &demand(false), w.round());
-        assert!(m.friendship(&w, P0, P1) < 0);
+        m.feel(&PlayerView::new(&w, P0), P0, &demand(true), w.round());
+        assert_eq!(m.friendship(&PlayerView::new(&w, P0), P0, P1), 0);
+        m.feel(&PlayerView::new(&w, P0), P0, &demand(false), w.round());
+        assert!(m.friendship(&PlayerView::new(&w, P0), P0, P1) < 0);
     }
 
     fn felt(w: &Game, event: DiplomacyEvent) -> i32 {
         let mut m = mind(w, 0);
-        m.feel(w, P0, &Event::Diplomacy(event), w.round());
-        m.friendship(w, P0, P1)
+        m.feel(
+            &PlayerView::new(w, P0),
+            P0,
+            &Event::Diplomacy(event),
+            w.round(),
+        );
+        m.friendship(&PlayerView::new(w, P0), P0, P1)
     }
 
     #[test]
@@ -985,9 +1071,14 @@ mod tests {
         let third = PlayerId(7);
         let judged = |event: DiplomacyEvent, winner: i32, loser: i32| {
             let mut m = mind(&w, winner);
-            m.set_friendship(&w, P0, third, loser);
-            m.feel(&w, P0, &Event::Diplomacy(event), w.round());
-            m.friendship(&w, P0, P1) - winner
+            m.set_friendship(&PlayerView::new(&w, P0), P0, third, loser);
+            m.feel(
+                &PlayerView::new(&w, P0),
+                P0,
+                &Event::Diplomacy(event),
+                w.round(),
+            );
+            m.friendship(&PlayerView::new(&w, P0), P0, P1) - winner
         };
         let taken = DiplomacyEvent::FortressTaken {
             winner: P1,
@@ -1101,7 +1192,7 @@ mod tests {
     fn looks(w: &mut Game, m: &mut Memory, turns: u32) {
         for _ in 0..turns {
             w.set_round(w.round() + 1);
-            m.look(w, P0, w.round());
+            m.look(&PlayerView::new(w, P0), P0, w.round());
         }
     }
 
@@ -1112,16 +1203,20 @@ mod tests {
             w.start_treaty(P0, P1, treaty);
             let mut m = mind(&w, 0);
             looks(&mut w, &mut m, 8);
-            m.friendship(&w, P0, P1)
+            m.friendship(&PlayerView::new(&w, P0), P0, P1)
         };
         let (pact, alliance) = (grown(Treaty::Pact), grown(Treaty::Alliance));
         assert!(pact > 0, "{pact}");
         assert!(alliance > pact, "{alliance} against {pact}");
         let mut w = pair(8, 8, 100);
         let mut m = mind(&w, 0);
-        m.slot(&w, P0, P1).default = 0;
+        m.slot(&PlayerView::new(&w, P0), P0, P1).default = 0;
         looks(&mut w, &mut m, 8);
-        assert_eq!(m.friendship(&w, P0, P1), 0, "no treaty, no growth");
+        assert_eq!(
+            m.friendship(&PlayerView::new(&w, P0), P0, P1),
+            0,
+            "no treaty, no growth"
+        );
     }
 
     #[test]
@@ -1130,9 +1225,9 @@ mod tests {
             let mut w = pair(8, 8, 100);
             w.start_treaty(P0, P1, treaty);
             let mut m = mind(&w, 0);
-            m.slot(&w, P0, P1).default = 0;
+            m.slot(&PlayerView::new(&w, P0), P0, P1).default = 0;
             looks(&mut w, &mut m, 400);
-            m.friendship(&w, P0, P1)
+            m.friendship(&PlayerView::new(&w, P0), P0, P1)
         };
         let floor = pair(8, 8, 100)
             .content()
@@ -1152,37 +1247,40 @@ mod tests {
         let mut m = mind(&w, 0);
         looks(&mut w, &mut m, 3);
         assert!(
-            m.friendship(&w, P0, P1) <= -4,
+            m.friendship(&PlayerView::new(&w, P0), P0, P1) <= -4,
             "{}",
-            m.friendship(&w, P0, P1)
+            m.friendship(&PlayerView::new(&w, P0), P0, P1)
         );
         // A second look in the same turn changes nothing.
-        let before = m.friendship(&w, P0, P1);
-        m.look(&w, P0, w.round());
-        assert_eq!(m.friendship(&w, P0, P1), before);
+        let before = m.friendship(&PlayerView::new(&w, P0), P0, P1);
+        m.look(&PlayerView::new(&w, P0), P0, w.round());
+        assert_eq!(m.friendship(&PlayerView::new(&w, P0), P0, P1), before);
     }
 
     #[test]
     fn the_feeling_drifts_back_to_where_it_started_up_quickly_and_down_slowly() {
         let mut w = pair(8, 8, 100);
         let mut low = mind(&w, -30);
-        low.slot(&w, P0, P1).default = 0;
+        low.slot(&PlayerView::new(&w, P0), P0, P1).default = 0;
         looks(&mut w, &mut low, 20);
-        assert!(low.friendship(&w, P0, P1) > -30, "it climbs back");
+        assert!(
+            low.friendship(&PlayerView::new(&w, P0), P0, P1) > -30,
+            "it climbs back"
+        );
         let mut w = pair(8, 8, 100);
         let mut high = mind(&w, 30);
-        high.slot(&w, P0, P1).default = 0;
+        high.slot(&PlayerView::new(&w, P0), P0, P1).default = 0;
         let every = levers(&w).drift_down_every;
         // To the turn before the next on which it may come down.
         let short = every - 1 - w.round() % every;
         looks(&mut w, &mut high, short);
         assert_eq!(
-            high.friendship(&w, P0, P1),
+            high.friendship(&PlayerView::new(&w, P0), P0, P1),
             30,
             "it comes down only now and then"
         );
         looks(&mut w, &mut high, every + 2);
-        assert!(high.friendship(&w, P0, P1) < 30);
+        assert!(high.friendship(&PlayerView::new(&w, P0), P0, P1) < 30);
     }
 
     #[test]
@@ -1218,7 +1316,7 @@ mod tests {
             f4x_def::half_int::HalfInt::from_raw(3),
         );
         let mut m = mind(&w, 0);
-        m.slot(&w, P0, P1).default = 0;
+        m.slot(&PlayerView::new(&w, P0), P0, P1).default = 0;
         // The turns that a whole point of trespass takes: until then the feeling is where it
         // started and does not drift.
         let per_turn = levers(&w).intruder_hundredths.max(1);
@@ -1227,7 +1325,7 @@ mod tests {
             &mut m,
             (100 + per_turn - 1).div_euclid(per_turn) as u32,
         );
-        m.friendship(&w, P0, P1)
+        m.friendship(&PlayerView::new(&w, P0), P0, P1)
     }
 
     #[test]

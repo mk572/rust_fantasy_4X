@@ -919,6 +919,27 @@ impl<'a> PlayerView<'a> {
         self.world.difficulty()
     }
 
+    /// The settings the game was set up with.
+    pub fn settings(&self) -> &'a crate::world::setting::GameSettings {
+        self.world.settings()
+    }
+
+    /// The land the wizards share and the cities it allows each before it is crowded
+    /// (`diplomacy`): figures of the map and the settings.
+    pub fn land_size(&self) -> i32 {
+        self.world.land_size()
+    }
+
+    /// See [`PlayerView::land_size`].
+    pub fn city_allowance(&self) -> i32 {
+        self.world.city_allowance()
+    }
+
+    /// The players whose units stand near the player's cities without a treaty (`trespass.rs`).
+    pub fn trespassers(&self) -> Vec<PlayerId> {
+        self.world.trespassers(self.me)
+    }
+
     // ---- what it knows of the world ------------------------------------------------
 
     /// Does a diagonal step cost more than a straight one, in movement and in sight (the setting

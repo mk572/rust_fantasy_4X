@@ -63,7 +63,7 @@ pub(crate) fn regard(
     round: u32,
 ) -> Regard {
     let k = world.levers().diplomacy_b;
-    let opinion = memory.opinion(world, me, other);
+    let opinion = memory.opinion(&PlayerView::new(world, me), me, other);
     let friendship = opinion.hidden + opinion.friendship;
     let (mine, theirs) = (scene.power(world, me), scene.power(world, other));
     let (m, t) = (mine.score().max(1), theirs.score());

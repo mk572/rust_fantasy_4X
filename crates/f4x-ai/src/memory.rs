@@ -248,7 +248,12 @@ impl Memory {
             |p: PlayerId| p != me && (world.is_wizard(p) || world.race_of_player(p).is_some());
         let k = world.levers().diplomacy_b;
         for event in events {
-            self.feel(world, me, event, round);
+            self.feel(
+                &f4x_core::player::view::PlayerView::new(world, me),
+                me,
+                event,
+                round,
+            );
             // What the others do that is ruthless, seen when they are known to it.
             let act = match *event {
                 Event::CityRazed { player, .. } => Some((player, Ruth::Razed)),
@@ -357,13 +362,30 @@ pub(crate) mod shared {
 }
 
 /// The memories a dealing is judged by (`Ai::minds`): the AI's own, and a memory that has just
-/// begun for any other player (task 906).
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Diplomats(Rc<RefCell<BTreeMap<PlayerId, Rc<RefCell<Memory>>>>>);
+/// begun for any other player (task 906). It belongs to the AI of `owner`, which weighs a dealing by
+/// what that player knows (`docs/player-knowledge.md`), also where it guesses another's answer.
+#[derive(Debug, Clone)]
+pub(crate) struct Diplomats {
+    owner: PlayerId,
+    table: Rc<RefCell<BTreeMap<PlayerId, Rc<RefCell<Memory>>>>>,
+}
 
 impl Diplomats {
+    /// An empty table of the AI of `owner`.
+    pub(crate) fn new(owner: PlayerId) -> Self {
+        Self {
+            owner,
+            table: Rc::default(),
+        }
+    }
+
+    /// What the owner knows: the view every judgement through the table is made by.
+    fn view<'w>(&self, world: &'w World) -> f4x_core::player::view::PlayerView<'w> {
+        f4x_core::player::view::PlayerView::new(world, self.owner)
+    }
+
     pub(crate) fn add(&self, player: PlayerId, memory: &Shared) {
-        self.0.borrow_mut().insert(player, Rc::clone(&memory.0));
+        self.table.borrow_mut().insert(player, Rc::clone(&memory.0));
     }
 
     /// What `me` feels about `other` (`Memory::opinion`); the start when it has no memory in the table.
@@ -373,9 +395,9 @@ impl Diplomats {
         me: PlayerId,
         other: PlayerId,
     ) -> crate::opinion::Opinion {
-        match self.0.borrow().get(&me) {
-            Some(m) => m.borrow().opinion(world, me, other),
-            None => Memory::default().opinion(world, me, other),
+        match self.table.borrow().get(&me) {
+            Some(m) => m.borrow().opinion(&self.view(world), me, other),
+            None => Memory::default().opinion(&self.view(world), me, other),
         }
     }
 
@@ -394,12 +416,14 @@ impl Diplomats {
     /// A wizard that has no memory in the table gets one.
     pub(crate) fn set_feeling(&self, world: &World, me: PlayerId, other: PlayerId, to: i32) {
         let memory = Rc::clone(
-            self.0
+            self.table
                 .borrow_mut()
                 .entry(me)
                 .or_insert_with(|| Rc::new(RefCell::new(Memory::default()))),
         );
-        memory.borrow_mut().set_friendship(world, me, other, to);
+        memory
+            .borrow_mut()
+            .set_friendship(&self.view(world), me, other, to);
     }
 
     /// Whether `me` will not see `other` to talk (the human's "will not see you"): it hates the other
@@ -411,7 +435,7 @@ impl Diplomats {
 
     /// What `player` remembers; an empty memory when it has none in the table.
     pub(crate) fn of(&self, player: PlayerId) -> Memory {
-        self.0
+        self.table
             .borrow()
             .get(&player)
             .map(|m| m.borrow().clone())
@@ -507,7 +531,7 @@ mod tests {
 
     #[test]
     fn the_table_gives_the_memory_of_the_wizard_and_an_empty_one_for_a_stranger() {
-        let table = Diplomats::default();
+        let table = Diplomats::new(ME);
         let mine = Shared::default();
         table.add(ME, &mine);
         mine.put().notice(

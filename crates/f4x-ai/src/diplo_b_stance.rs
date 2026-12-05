@@ -286,7 +286,7 @@ pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
     if !due || friend < k.gift_min {
         return false;
     }
-    let relation = ai.memory.get().friendship(game, me, other);
+    let relation = ai.memory.get().friendship(&game.view(), me, other);
     let rules = &game.content().rules.config.diplomacy;
     let (pact_floor, ally_floor) = (rules.pact_relation, rules.alliance_relation);
     let kind = match game.treaty(me, other) {
@@ -445,7 +445,7 @@ pub(crate) mod tests {
     /// changes the world.
     fn feeling(w: &Game, friendship: i32) -> Memory {
         let mut m = Memory::default();
-        m.set_friendship(w, P0, P1, friendship);
+        m.set_friendship(&PlayerView::new(w, P0), P0, P1, friendship);
         m
     }
 
@@ -652,7 +652,9 @@ pub(crate) mod tests {
         let other = third(&mut w, 1);
         let ai = Ai::new(P0);
         let willing = ill_will_for(&w, k.declare..k.declare + k.war_damp);
-        ai.memory.put().set_friendship(&w, P0, P1, willing);
+        ai.memory
+            .put()
+            .set_friendship(&PlayerView::new(&w, P0), P0, P1, willing);
         let open = |w: &Game, ai: &Ai| open_to_war(ai, w, &Scene::new(w, P0), P1, true);
         assert!(open(&w, &ai), "enough for a first war");
         w.declare_war(P0, other);
@@ -667,7 +669,9 @@ pub(crate) mod tests {
             let other = third(&mut w, others_army);
             w.declare_war(P0, other);
             let ai = Ai::new(P0);
-            ai.memory.put().set_friendship(&w, P0, P1, -100);
+            ai.memory
+                .put()
+                .set_friendship(&PlayerView::new(&w, P0), P0, P1, -100);
             let scene = Scene::new(&w, P0);
             let value = values(&w, P0, P1, &scene, &ai.memory.get(), true, w.round()).enemy;
             assert!(value - k.war_damp >= k.declare, "{value}");
@@ -731,11 +735,15 @@ pub(crate) mod tests {
         let mut w = pair(16, 8, 100);
         let ai = Ai::new(P0);
         let short = friendship_worth(k.pact_min) - 100 / k.stance_friend_pct - 1;
-        ai.memory.put().set_friendship(&w, P0, P1, short);
+        ai.memory
+            .put()
+            .set_friendship(&PlayerView::new(&w, P0), P0, P1, short);
         let (done, asked, gave) = courting(&mut w, &ai);
         assert_eq!((done, asked, gave), (false, vec![], false), "not yet");
         let enough = friendship_worth(k.pact_min);
-        ai.memory.put().set_friendship(&w, P0, P1, enough);
+        ai.memory
+            .put()
+            .set_friendship(&PlayerView::new(&w, P0), P0, P1, enough);
         let (done, asked, gave) = courting(&mut w, &ai);
         assert_eq!((done, asked, gave), (true, vec![ProposalKind::Pact], false));
     }
@@ -750,7 +758,9 @@ pub(crate) mod tests {
         w.declare_war(P1, other);
         let ai = Ai::new(P0);
         let enough = friendship_worth(k.ally_min - k.common_enemy);
-        ai.memory.put().set_friendship(&w, P0, P1, enough);
+        ai.memory
+            .put()
+            .set_friendship(&PlayerView::new(&w, P0), P0, P1, enough);
         let (done, asked, gave) = courting(&mut w, &ai);
         assert_eq!(
             (done, asked, gave),
@@ -767,7 +777,9 @@ pub(crate) mod tests {
         w.declare_war(P1, other);
         let ai = Ai::new(P0);
         let floor = w.content().rules.config.diplomacy.pact_relation;
-        ai.memory.put().set_friendship(&w, P0, P1, floor);
+        ai.memory
+            .put()
+            .set_friendship(&PlayerView::new(&w, P0), P0, P1, floor);
         let friend = seen(&w, P1, &ai.memory.get()).friend;
         assert!(friend >= k.gift_min, "{friend}");
         let (done, asked, gave) = courting(&mut w, &ai);
@@ -779,9 +791,12 @@ pub(crate) mod tests {
         let k = &levers().diplomacy_b;
         let mut w = pair(8, 8, 100);
         let ai = Ai::new(P0);
-        ai.memory
-            .put()
-            .set_friendship(&w, P0, P1, friendship_worth(k.pact_min));
+        ai.memory.put().set_friendship(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            friendship_worth(k.pact_min),
+        );
         let last = w.round();
         ai.memory.put().courted(P1, last);
         w.set_round(last + k.court_cool - 1);

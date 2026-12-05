@@ -16,23 +16,88 @@ use crate::wizard::magic::Retort;
 use crate::wizard::objective::{Objective, Personality};
 use crate::world::tally::Strength;
 
-/// A wizard's sheet as the Mirror shows it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Mirror {
-    pub name: String,
-    pub portrait: u8,
-    pub banner: u8,
-    pub books: BTreeMap<Realm, u8>,
-    pub retorts: BTreeSet<Retort>,
-    pub fame: i32,
-    pub personality: Personality,
-    pub objective: Option<Objective>,
+/// A known wizard's sheet as the Mirror shows it ([`PlayerView::mirror`]): each method reads one
+/// line of it.
+#[derive(Clone, Copy)]
+pub struct Mirror<'a> {
+    world: &'a crate::world::World,
+    viewer: PlayerId,
+    of: PlayerId,
+}
+
+impl Mirror<'_> {
+    fn wizard(&self) -> Option<crate::wizard::entity::Wizard<'_>> {
+        self.world.wizard(self.of)
+    }
+
+    pub fn name(&self) -> String {
+        self.world
+            .player(self.of)
+            .map_or_else(String::new, |p| p.name())
+    }
+
+    pub fn portrait(&self) -> u8 {
+        self.world.player(self.of).map_or(0, |p| p.portrait())
+    }
+
+    pub fn banner(&self) -> u8 {
+        self.world
+            .player(self.of)
+            .map_or(crate::player::NEUTRAL_BANNER, |p| p.banner())
+    }
+
+    pub fn books(&self) -> BTreeMap<Realm, u8> {
+        self.wizard().map_or_else(BTreeMap::new, |w| w.books())
+    }
+
+    /// Its books of one realm.
+    pub fn books_in(&self, realm: Realm) -> i32 {
+        self.wizard().map_or(0, |w| w.books_in(realm))
+    }
+
+    pub fn retorts(&self) -> BTreeSet<Retort> {
+        self.wizard().map_or_else(BTreeSet::new, |w| w.retorts())
+    }
+
+    /// A figure its retorts set (`wizard/retort.rs`), from `base`.
+    pub fn retort_stat(&self, stat: crate::rules::Stat, base: i32) -> i32 {
+        self.wizard()
+            .map_or(base, |w| w.stat(&self.world.content().rules, stat, base))
+    }
+
+    pub fn fame(&self) -> i32 {
+        self.world.fame(self.of)
+    }
+
+    pub fn personality(&self) -> Personality {
+        self.wizard()
+            .map_or_else(Default::default, |w| w.personality())
+    }
+
+    pub fn objective(&self) -> Option<Objective> {
+        self.wizard().and_then(|w| w.objective())
+    }
+
     /// Its gold and mana.
-    pub treasury: Treasury,
+    pub fn treasury(&self) -> Treasury {
+        self.world
+            .player(self.of)
+            .map_or_else(Treasury::default, |p| p.treasury())
+    }
+
     /// The kinds of its heroes.
-    pub heroes: Vec<UnitId>,
+    pub fn heroes(&self) -> Vec<UnitId> {
+        self.world.wizard_heroes(self.of)
+    }
+
     /// The treaty it has with the viewer (none with itself).
-    pub treaty: Treaty,
+    pub fn treaty(&self) -> Treaty {
+        if self.of == self.viewer {
+            Treaty::None
+        } else {
+            self.world.treaty(self.viewer, self.of)
+        }
+    }
 }
 
 /// A kind of goods a trade list holds (gold is an amount, not a list).
@@ -44,10 +109,25 @@ pub enum GoodsKind {
     Hero,
 }
 
-impl PlayerView<'_> {
+impl<'a> PlayerView<'a> {
     /// Whether the player knows `other`: itself, or a player it has met.
     pub fn knows(&self, other: PlayerId) -> bool {
         other == self.me || self.world.have_met(self.me, other)
+    }
+
+    /// The wizards still in the game that the player knows, itself among them, in the order of
+    /// their numbers.
+    pub fn wizards_known(&self) -> Vec<PlayerId> {
+        let mut out = self.world.living_wizards();
+        out.sort();
+        out.retain(|&p| self.knows(p));
+        out
+    }
+
+    /// Whether `player` is a wizard (not the player of a race or the monsters): the Diplomat list
+    /// shows the wizards apart from the races.
+    pub fn is_wizard(&self, player: PlayerId) -> bool {
+        self.world.is_wizard(player)
     }
 
     /// The players met that take part in diplomacy and are not dormant, in the order of their
@@ -84,29 +164,44 @@ impl PlayerView<'_> {
     }
 
     /// The sheet of a known wizard, as the Mirror shows it.
-    pub fn mirror(&self, other: PlayerId) -> Option<Mirror> {
+    pub fn mirror(&self, other: PlayerId) -> Option<Mirror<'a>> {
         if !self.knows(other) {
             return None;
         }
-        let wizard = self.world.wizard(other)?;
-        let player = self.world.player(other)?;
+        self.world.wizard(other)?;
         Some(Mirror {
-            name: player.name(),
-            portrait: player.portrait(),
-            banner: player.banner(),
-            books: wizard.books(),
-            retorts: wizard.retorts(),
-            fame: self.world.fame(other),
-            personality: wizard.personality(),
-            objective: wizard.objective(),
-            treasury: player.treasury(),
-            heroes: self.world.wizard_heroes(other),
-            treaty: if other == self.me {
-                Treaty::None
-            } else {
-                self.world.treaty(self.me, other)
-            },
+            world: self.world,
+            viewer: self.me,
+            of: other,
         })
+    }
+
+    /// The global enchantments a known wizard keeps: each is announced when it is cast, and the
+    /// whole world lives under it.
+    pub fn globals_of(&self, other: PlayerId) -> Vec<crate::rules::SpellId> {
+        if !self.knows(other) {
+            return Vec::new();
+        }
+        self.world
+            .wizard(other)
+            .map_or_else(Vec::new, |w| w.global())
+    }
+
+    /// How many cities of `other` the player has found (its own, for itself): what it could count
+    /// on its map.
+    pub fn cities_found_of(&self, other: PlayerId) -> usize {
+        if other == self.me {
+            return self.world.city_count(self.me);
+        }
+        self.known_cities()
+            .into_iter()
+            .filter(|&(_, owner, _)| owner == other)
+            .count()
+    }
+
+    /// Whether a known wizard has been banished (it is announced).
+    pub fn is_banished(&self, other: PlayerId) -> bool {
+        self.knows(other) && self.world.wizard(other).is_some_and(|w| w.is_banished())
     }
 
     /// The treaty between two known players: the Diplomat list shows a contact's treaties with

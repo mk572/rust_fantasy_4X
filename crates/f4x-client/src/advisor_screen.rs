@@ -174,7 +174,7 @@ impl Page for HistoryPage {
             let (Some(sheet), Some(history)) = (known.mirror(id), known.power_history(id)) else {
                 continue;
             };
-            let (banner, name) = (sheet.banner, sheet.name);
+            let (banner, name) = (sheet.banner(), sheet.name());
             let colour = app.art.banner_color(banner);
             let height = |v: u8| (181.0 - f32::from(v)).max(22.0);
             let mut last: Option<(f32, f32)> = None;
@@ -276,7 +276,7 @@ impl Page for AstrologerPage {
             .filter_map(|&id| {
                 let view = app.human_view();
                 let sheet = view.mirror(id)?;
-                Some((sheet.name, sheet.banner, view.strength_of(id)?))
+                Some((sheet.name(), sheet.banner(), view.strength_of(id)?))
             })
             .collect();
         let most = |f: &dyn Fn(&f4x_core::world::tally::Strength) -> f32| {

@@ -104,6 +104,7 @@ mod tests {
     use crate::diplomacy::Verdict;
     use crate::testworld::{at, levers, spawn, P0, P1};
     use f4x_core::diplomacy::{DiplomacyCommand, DiplomacyEvent};
+    use f4x_core::player::view::PlayerView;
     use f4x_core::rules::Realm;
     use f4x_core::world::Command;
     use f4x_def::half_int::HalfInt;
@@ -143,7 +144,9 @@ mod tests {
     fn called(friendship: i32, army: usize) -> (Game, Ai, Answered) {
         let ai = Ai::new(P0);
         let mut w = war(P1, army);
-        ai.memory.put().set_friendship(&w, P0, P1, friendship);
+        ai.memory
+            .put()
+            .set_friendship(&PlayerView::new(&w, P0), P0, P1, friendship);
         w.command(Command::Diplomacy(DiplomacyCommand::Propose {
             from: P1,
             to: P0,

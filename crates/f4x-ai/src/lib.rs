@@ -39,6 +39,7 @@ mod fortress;
 mod garrison;
 mod gateway;
 mod intent;
+mod known;
 mod lever;
 mod map_swap;
 mod meld;
@@ -422,7 +423,7 @@ impl Ai {
     /// The memories the AI weighs a dealing with: its own, and no other's (task 906). What another
     /// will answer it weighs with a memory that has just begun, as a human must guess it.
     pub(crate) fn minds(&self) -> Diplomats {
-        let table = Diplomats::default();
+        let table = Diplomats::new(self.player);
         table.add(self.player, &self.memory);
         table
     }
@@ -478,7 +479,7 @@ impl Ai {
             .into_iter()
             .filter(|&w| w != self.player && world.have_met(self.player, w))
             .map(|w| {
-                let o = m.opinion(world, self.player, w);
+                let o = m.opinion(&PlayerView::new(world, self.player), self.player, w);
                 let r = diplo_b::regard(world, self.player, w, &scene, &m, round);
                 format!(
                     "p{} friendship {} (feeling {}, regard {}) fear {} strategic {}",
@@ -662,7 +663,8 @@ impl Ai {
                 self.order(game, Command::ClearOrders { units }, &mut events);
             }
         }
-        self.memory.put().look(game, self.player, game.round());
+        let round = game.round();
+        self.memory.put().look(&game.view(), self.player, round);
         diplomacy::answer(self, game, &mut events);
         diplo_b_talk::judge_trespass(self, game, &mut events);
         statecraft::run(self, game, &mut events);

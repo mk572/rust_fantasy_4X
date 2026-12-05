@@ -421,12 +421,15 @@ mod tests {
     use crate::diplo_b_stance::tests::pair;
     use crate::testworld::{at, levers, spawn, P0, P1};
     use f4x_core::diplomacy::{DiplomacyEvent, Goods};
+    use f4x_core::player::view::PlayerView;
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
 
     /// What `P0` feels about `P1`, set outright in the memory of the `Ai` the test holds for P0.
     fn feel(w: &mut Game, ai: &Ai, value: i32) {
-        ai.memory.put().set_friendship(w, P0, P1, value);
+        ai.memory
+            .put()
+            .set_friendship(&PlayerView::new(w, P0), P0, P1, value);
     }
 
     fn verdict(w: &mut Game, ai: &Ai, kind: ProposalKind) -> Verdict {
