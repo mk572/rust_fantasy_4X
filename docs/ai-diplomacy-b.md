@@ -47,11 +47,10 @@ with time.
 
 ## Where the memory lives
 
-Not in the core (it holds facts, never a decision, and has no room for a wizard's grudges), and not in a throwaway
-`Ai`: a proposal is answered by `diplomacy::rate(game, ..)`, which `answer_proposals` and `settle` call with a new
-empty `Ai`. A shared `Diplomats` table (task 760), made once for each game by the host and handed to every `Ai`
-and to those two functions, holds each wizard's memory, so the judge answers with what it
-remembers. The memory is saved with the AI's plans. The master tells every seat the events of the turns
+Not in the core (it holds facts, never a decision, and has no room for a wizard's grudges): in the wizard's own
+`Ai`, which answers a proposal made to its player when the master asks it (`Controller::react`), with what it
+remembers. No AI reads another's memory (task 906): what another wizard will answer it weighs with a memory that has
+just begun, as a human must guess it. The memory is saved with the AI's plans. The master tells every seat the events of the turns
 (`Controller::notice`), the same ones a human's client is shown, so a wizard hears of a battle it is dragged into on
 another wizard's turn.
 

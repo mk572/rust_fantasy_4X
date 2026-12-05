@@ -251,7 +251,7 @@ impl ItemUi {
                 from: spot,
             },
         );
-        events.extend(f4x_ai::answer_resales(&mut app.game));
+        events.extend(app.answer_resales());
         app.note(events);
         self.held = None;
     }

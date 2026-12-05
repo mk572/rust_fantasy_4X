@@ -55,7 +55,7 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
   cache itself (`keep_for_turn`, `drop_kept`, `begin_kept_budget`, `end_kept_budget`).
 - **The battle AI.** Core calls `next_command(&World)` as its scripted battle player (`set_battle_ai`).
 - **Shared memory.** The AIs share their memories through the game's `Diplomats` table, so that one AI can
-  answer a proposal made to another.
+  answer a proposal made to another. *Done, step 4:* each AI keeps its own.
 - **Events.** `notice` hands every AI every event of every step, not only those its player is told.
 - **Diagnostics.** The refused-order log reads the world to explain a refusal (`rejection_detail`,
   `side_detail`, `step_detail`). That is the host's job, not the player's.
@@ -93,6 +93,13 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    taking the battle as its side sees it, and the host driving each side's battle commands, is task 907.
 4. **One AI, one player.** Each AI keeps its own memory and answers only for its own player. The `Diplomats`
    table stops being a shared channel between AIs.
+   *Done 5 December 2026.* A proposal waits for the player asked until the master asks it (`Controller::react`),
+   counter-offers included, so two AIs negotiate over the end of the proposer's turn and not inside it
+   (`statecraft::propose` no longer settles at once). `answer_proposals` and `settle` are gone; the client asks
+   the AI of the player it proposed to (`App::answer_proposals`), and `answer_resales` takes the host's AIs.
+   Measured with `soak-versus` (16 seeds, 300 turns, 4 wizards): mixed games 2 won by each side, 28 without a
+   winner; the diplomacy counts of the new AI within those of the reference (accepted proposals 3.9 to 4.1 a
+   wizard and game, trades done 2.2 to 2.5).
 
 **Steps that move nothing and steps that do.** A step that only reroutes (a `game.apply` through `send`, a
 query moved unchanged into `PlayerView`) must leave the play the same: the drift pins of class 10 stay equal.
@@ -219,7 +226,7 @@ the AI is a finding, not an entry.
 
 ### 3. A turn panics, does not end, or grows without bound
 
-`play_turn`, `react`, `answer_proposals`, `settle` and `MonsterController` are called by every host at every turn.
+`play_turn`, `react`, `answer_resales` and `MonsterController` are called by every host at every turn.
 
 **Guard:**
 
@@ -321,8 +328,8 @@ The AI reads the levers, and it values every spell, building and unit of the con
 
 ### 8. Diplomacy answers
 
-`answer_proposals` and `settle` answer a human's proposal while the human waits. The AI's memory is shared
-through the game's `Diplomats` table.
+`Ai::react` answers a proposal made to its player: when the master asks it at the end of a turn, or at once when
+a human waits on the diplomacy screen. Each AI answers with its own memory.
 
 **Guard:**
 
@@ -357,7 +364,7 @@ runs them.
 
 **Guard:** pinned digests of a few played games of the matrix, in `tests/pins/ai_drift.txt` (`tests/it/c10_drift.rs`).
 The games are played as the soak plays them: one `Ai` for each wizard and each race player (`computer_ais`) under
-the master, kept across the rounds, the memories shared through one `Diplomats` table. Today: 2 wizards (seed 5) and 4 wizards (seed 9),
+the master, kept across the rounds, each with its own memory. Today: 2 wizards (seed 5) and 4 wizards (seed 9),
 digested at rounds 10, 40 and 80 (about 5 s). A line is the world's save cut at its fields and hashed, plus the
 hash of each AI's plan text (`plan_N`, wizards and race players), using `f4x_def::testdir::pin`.
 A failure names the games and the fields that moved. Refreshing is

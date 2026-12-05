@@ -206,17 +206,17 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// The computer wizards answer the items resold to them now, one after the other
-/// round the cycle until the item is taken or nobody is left. Returns the events. A host's
-/// function, which answers at each player's seat in turn (task 906, step 4).
-pub fn answer_resales(game: &mut Game) -> Vec<Event> {
+/// The computer players answer the items resold to them now, one after the other round the
+/// cycle until the item is taken or nobody is left: each by its own AI of `ais`, at its own seat
+/// (a player without one there leaves its offer). Returns the events. A host's function.
+pub fn answer_resales(game: &mut Game, ais: &[Ai]) -> Vec<Event> {
     let mut events = Vec::new();
     // Every refusal passes the item on, so the cycle is as long as the number of wizards.
     for _ in 0..game.player_ids().len() {
         let waiting: Vec<_> = game
             .player_ids()
             .into_iter()
-            .filter(|&p| Some(p) != game.human())
+            .filter(|&p| ais.iter().any(|ai| ai.player == p))
             .filter(|&p| {
                 PlayerView::new(game, p)
                     .offers()
@@ -228,7 +228,9 @@ pub fn answer_resales(game: &mut Game) -> Vec<Event> {
             break;
         }
         for player in waiting {
-            let ai = Ai::new(player);
+            let Some(ai) = ais.iter().find(|ai| ai.player == player) else {
+                continue;
+            };
             let (index, price, item, gold) = {
                 let view = PlayerView::new(game, player);
                 let Some(index) = view
@@ -445,7 +447,7 @@ mod tests {
                 player: seller,
                 from: Spot::Vault(0),
             });
-            events.extend(answer_resales(w));
+            events.extend(answer_resales(w, &crate::computer_ais(w)));
             Ok(events)
         };
         // No hero to carry it: turned down, and the item is gone.

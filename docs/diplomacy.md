@@ -17,7 +17,7 @@ the stage of the talk, the turns of a truce `peace_duration`, the pending propos
 player (`f4x-ai/src/opinion.rs`: friendship, lasting regard, a broken-treaty flag; its numbers are the `opinion`
 group of `ai_strategy.ron`), changes it by the table of section 5
 from those events and by its own look at the game each turn (section 7, `Memory::look`), with no dice
-(`divergences.md` section 52). The human sees the AI's friendliness for the human as the relation (`Diplomats::feeling`).
+(`divergences.md` section 52). The human sees the AI's friendliness for the human as the relation (`Ai::feeling`).
 The patience counters, the hostility and the last action of the original are not kept (`docs/ai-diplomacy-b.md`).
 
 ## 1. Overview
@@ -499,7 +499,7 @@ has seen, the treaties and the proposals.
    or by asking less of itself; an open question is answered by naming a price (gold, or a thing and the gold that makes it up) or by naming
    the thing it would give; anything else is refused. A counter is only made when the proposer could take it, by what the things are worth to it and the least margin
    anyone asks (`trade::asker_could_take`), whoever the proposer is. Two AIs run the
-   rounds in one turn (`f4x_ai::settle`), a human answers on the diplomacy screen, which lists what the wizard has put (`Their Offer`: agree, change it, no deal).
+   rounds at the end of the proposer's turn, each answering when the master asks it (`Controller::react`), a human answers on the diplomacy screen, which lists what the wizard has put (`Their Offer`: agree, change it, no deal).
    The AI also opens with an open question for the thing of the other's that is worth the most more to it than to the other, when no
    full offer clears both margins (`trade::open_ask`). The human puts a trade together on the `Trade` menu by adding gold, a spell, an item,
    a unit or a hero to each side.

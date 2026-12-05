@@ -452,41 +452,32 @@ mod tests {
         assert!(ruthless.fear > calm.fear, "{ruthless:?} against {calm:?}");
     }
 
-    use crate::{answer_proposals, Diplomats};
-
-    /// `asker` proposes peace to `judge`, who answers through the game's table; whether the war is over.
-    fn asked_for_peace(w: &mut Game, asker: PlayerId, judge: PlayerId, table: &Diplomats) -> bool {
+    /// `asker` proposes peace to the player of `judge`, which answers by its own AI; whether the
+    /// war is over.
+    fn asked_for_peace(w: &mut Game, asker: PlayerId, judge: &Ai) -> bool {
         w.command(Command::Diplomacy(DiplomacyCommand::Propose {
             from: asker,
-            to: judge,
+            to: judge.player,
             kind: ProposalKind::Peace,
         }));
-        answer_proposals(w, judge, table);
-        w.treaty(asker, judge) != Treaty::War
+        judge.answer_in(w);
+        w.treaty(asker, judge.player) != Treaty::War
     }
 
     #[test]
-    fn a_peace_is_answered_by_the_judges_system_and_memory_through_the_table() {
+    fn a_peace_is_answered_by_the_judges_system_and_memory() {
         // P0 is far behind, P1 far ahead.
         // A judge on system B that is winning answers by the score and says no.
         let mut b = war(1, 30, 160);
-        let table = Diplomats::new();
-        let mut p1 = Ai::new(P1);
-        p1.join(&table);
-        assert!(!asked_for_peace(&mut b, P0, P1, &table), "B says no");
+        assert!(!asked_for_peace(&mut b, P0, &Ai::new(P1)), "B says no");
         // And P1 asking P0, which has lost a lot and is on B, is taken.
         let mut c = war(1, 30, 160);
-        let table = Diplomats::new();
         let mut p0 = Ai::new(P0);
-        p0.join(&table);
         p0.notice(
             &c,
             &[battle_lost(), city_lost(), city_lost(), battle_lost()],
         );
-        assert!(
-            asked_for_peace(&mut c, P1, P0, &table),
-            "the loser on B says yes"
-        );
+        assert!(asked_for_peace(&mut c, P1, &p0), "the loser on B says yes");
     }
 
     #[test]

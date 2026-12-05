@@ -706,8 +706,9 @@ fn sell_item(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     };
     let player = ctx.session.player;
     ctx.apply(Command::SellItem { player, from })?;
-    // The computer wizards answer at once, round the cycle.
-    let events = f4x_ai::answer_resales(ctx.game);
+    // The computer players answer at once, round the cycle.
+    let ais = f4x_ai::computer_ais(ctx.game);
+    let events = f4x_ai::answer_resales(ctx.game, &ais);
     for e in &events {
         let text = crate::describe::event(ctx.game, e);
         ctx.say(text);

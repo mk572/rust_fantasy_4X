@@ -134,11 +134,7 @@ impl App {
         );
         let proposals = self.game.diplomacy.proposals();
         if proposals.iter().any(|p| p.from == HUMAN && p.to == from) {
-            events.extend(f4x_ai::answer_proposals(
-                &mut self.game,
-                from,
-                &self.diplomats,
-            ));
+            events.extend(self.answer_proposals(from));
         }
         events
     }

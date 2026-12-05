@@ -5,7 +5,7 @@
 //!
 //! The menu is the original's: propose a treaty (pact, alliance, peace, war on another wizard,
 //! breaking an alliance with one), threaten or break a treaty, offer tribute, exchange spells.
-//! A proposal is put to the core and the wizard answers at once (`f4x_ai::answer_proposals`),
+//! A proposal is put to the core and the wizard answers at once by its own AI (`App::answer_proposals`),
 //! as it does on this screen in the original.
 
 use crate::audio::{diplomacy_entry, Track};
@@ -323,8 +323,7 @@ impl App {
             return;
         };
         self.game.world_mut().make_contact(HUMAN, with);
-        self.diplomats
-            .set_feeling(&self.game, with, HUMAN, relation);
+        self.ai_of(with).set_feeling(&self.game, HUMAN, relation);
         self.game.world_mut().drain_diplomacy_events();
         let Some(mut ui) = self.start_talk(with) else {
             return;
@@ -353,9 +352,9 @@ impl App {
         self.open_page(Screen::Diplomacy, ui);
     }
 
-    /// A wizard that hates you beyond reason will not see you (`Diplomats::refuses_audience`).
+    /// A wizard that hates you beyond reason will not see you (`Ai::refuses_audience`).
     fn audience_refused(&self, with: PlayerId) -> bool {
-        self.diplomats.refuses_audience(&self.game, with, HUMAN)
+        self.ai_of(with).refuses_audience(&self.game, HUMAN)
     }
 
     pub(crate) fn diplo_name(&self, p: PlayerId) -> String {
@@ -1075,11 +1074,7 @@ impl DiploUi {
             self.diplo_say(said, Mood::Neutral, false);
             return;
         }
-        events.extend(f4x_ai::answer_proposals(
-            &mut app.game,
-            with,
-            &app.diplomats,
-        ));
+        events.extend(app.answer_proposals(with));
         let answer = events.iter().find_map(|e| match e {
             Event::Diplomacy(f4x_core::diplomacy::DiplomacyEvent::ProposalAnswered {
                 accepted,

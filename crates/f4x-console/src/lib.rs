@@ -175,9 +175,6 @@ pub struct Session {
     /// The folder `save`, `load`, `record` and `replay` use (`saves` in the game's folder; the
     /// tests of a crate use its `tests/saves`).
     pub saves_dir: PathBuf,
-    /// What the wizards feel about the player (`talk` shows it). The console's rivals do not play, so
-    /// nothing moves it: a wizard shows the feeling it starts with.
-    pub diplomats: f4x_ai::Diplomats,
     /// The computer players' plans a loaded game carried: saved with it again, since no computer
     /// player of the console's own replaces them.
     pub plans: f4x_master::Plans,
@@ -224,7 +221,6 @@ impl Console {
                 access,
                 quit: false,
                 saves_dir: PathBuf::from("saves"),
-                diplomats: f4x_ai::Diplomats::new(),
                 plans: Vec::new(),
             },
             history: Vec::new(),

@@ -384,3 +384,8 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   same settings, applied 32 000 frames or 48 000 frames before the song, give a render that differs
   by about 3 percent RMS (peaks of 2500). Only an equal lead-in gives equal renders; "the setup is
   the same" is shown by a bit-identical render at the matching lead-in, not by comparing at any lead-in.
+
+- **A `Contestant` method in an optional macro group vanishes with the group** (`f4x-tools/src/contestant.rs`).
+  The trait's defaults do nothing, so a version whose macro call drops the group still builds and plays, only
+  without `react` or `notice`: every proposal to it lapses. Methods every version has stay outside the `$( )?`
+  groups; `the_live_ai_answers_a_proposal_made_to_its_player` checks the live one.

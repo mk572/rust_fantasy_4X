@@ -175,7 +175,6 @@ pub struct App {
     /// AI: they play their turns when the human ends theirs.
     pub(crate) ais: Vec<f4x_ai::Ai>,
     /// The memories of the rivals and the neutral players, for answering a proposal made to one.
-    pub(crate) diplomats: f4x_ai::Diplomats,
     /// Budget and income, made again only when the game changed (`frame_cache.rs`).
     pub(crate) cache: crate::frame_cache::FrameCache,
     /// The borders of the cities' land, kept until a plane's cities change.
@@ -419,7 +418,6 @@ impl App {
             hero_summon_due: None,
             offer_ui: Default::default(),
             ais: Vec::new(),
-            diplomats: f4x_ai::Diplomats::new(),
             cache: Default::default(),
             borders: Default::default(),
             turn_events: None,
@@ -535,20 +533,36 @@ impl App {
 
     /// How friendly the wizard `with` feels about the human: what the screens show as the relation.
     pub(crate) fn feeling(&self, with: PlayerId) -> i32 {
-        self.diplomats.feeling(&self.game, with, HUMAN)
+        self.ai_of(with).feeling(&self.game, HUMAN)
+    }
+
+    /// The AI of the computer player `player`; one that has just begun when it has none (a test
+    /// screen before the game is played).
+    pub(crate) fn ai_of(&self, player: PlayerId) -> std::borrow::Cow<'_, f4x_ai::Ai> {
+        match self.ais.iter().find(|ai| ai.player == player) {
+            Some(ai) => std::borrow::Cow::Borrowed(ai),
+            None => std::borrow::Cow::Owned(f4x_ai::Ai::new(player)),
+        }
+    }
+
+    /// The computer player `player` answers the proposals made to it now, by its own AI (a human
+    /// who has put a proposal waits for the answer on the diplomacy screen). Returns the events.
+    pub(crate) fn answer_proposals(&mut self, player: PlayerId) -> Vec<Event> {
+        match self.ais.iter_mut().find(|ai| ai.player == player) {
+            Some(ai) => ai.react(&mut f4x_master::Seat::new(&mut self.game, player)),
+            None => Vec::new(),
+        }
+    }
+
+    /// The computer players answer the items resold to them now (`f4x_ai::answer_resales`).
+    pub(crate) fn answer_resales(&mut self) -> Vec<Event> {
+        f4x_ai::answer_resales(&mut self.game, &self.ais)
     }
 
     /// One AI for each computer player, a rival wizard or the player of a race; the human fights
     /// battles against them in person.
     fn computer_ais(&self) -> Vec<f4x_ai::Ai> {
-        f4x_ai::computer_players(&self.game)
-            .into_iter()
-            .map(|id| {
-                let mut ai = f4x_ai::Ai::new(id);
-                ai.join(&self.diplomats);
-                ai
-            })
-            .collect()
+        f4x_ai::computer_ais(&self.game)
     }
 
     pub(crate) fn center_on(&mut self, pos: Position) {

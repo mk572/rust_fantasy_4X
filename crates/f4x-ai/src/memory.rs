@@ -1,11 +1,9 @@
 //! What a wizard remembers of its dealings with the others (task 760, `docs/ai-diplomacy-b.md`).
 //!
-//! The wizard's own [`Ai`](crate::Ai) keeps its [`Memory`] and writes it into the save with its plans. The
-//! memory is behind a shared handle ([`Shared`]) so that a [`Diplomats`] table, one for each game and made
-//! by the host, can hold the same memory of every wizard: a proposal is answered by
-//! `diplomacy::rate(game, ..)` through `answer_proposals` and `settle`, which have no `Ai` of the judge, and
-//! the table gives them the memory of the real wizard. A host that makes no table loses nothing but this: the
-//! judge then answers with an empty memory.
+//! The wizard's own [`Ai`](crate::Ai) keeps its [`Memory`] and writes it into the save with its plans. No
+//! other AI reads it (task 906): a proposal is answered by the AI of the player asked, and an AI that weighs
+//! what another will answer does so with a memory that has just begun. A [`Diplomats`] table holds the AI's
+//! own memory for the functions that judge a dealing (`Ai::minds`).
 //!
 //! The memory is fed by the events a human would be told of (`Controller::notice` in `f4x-master`,
 //! [`Memory::notice`]): the battles the wizard fought and the cities it won and lost.
@@ -343,11 +341,6 @@ impl Shared {
     pub(crate) fn put(&self) -> std::cell::RefMut<'_, Memory> {
         self.0.borrow_mut()
     }
-
-    /// Put `memory` in place of what the handle holds, keeping the handle (and so the table's).
-    pub(crate) fn replace(&self, memory: Memory) {
-        *self.0.borrow_mut() = memory;
-    }
 }
 
 /// Writes the memory a handle holds, reads it into a new handle.
@@ -363,26 +356,14 @@ pub(crate) mod shared {
     }
 }
 
-/// The memory of every wizard of a game, for the code that answers for a wizard without its `Ai`.
-/// One for each game, made by the host and handed to every `Ai` with [`crate::Ai::join`]; cloning
-/// it shares the table.
+/// The memories a dealing is judged by (`Ai::minds`): the AI's own, and a memory that has just
+/// begun for any other player (task 906).
 #[derive(Debug, Clone, Default)]
-pub struct Diplomats(Rc<RefCell<BTreeMap<PlayerId, Rc<RefCell<Memory>>>>>);
+pub(crate) struct Diplomats(Rc<RefCell<BTreeMap<PlayerId, Rc<RefCell<Memory>>>>>);
 
 impl Diplomats {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     pub(crate) fn add(&self, player: PlayerId, memory: &Shared) {
         self.0.borrow_mut().insert(player, Rc::clone(&memory.0));
-    }
-
-    pub(crate) fn add_if_absent(&self, player: PlayerId, memory: &Shared) {
-        self.0
-            .borrow_mut()
-            .entry(player)
-            .or_insert_with(|| Rc::clone(&memory.0));
     }
 
     /// What `me` feels about `other` (`Memory::opinion`); the start when it has no memory in the table.
@@ -405,13 +386,13 @@ impl Diplomats {
 
     /// How friendly `me` feels about `other`, -100..=100: what the human is shown of a wizard's regard
     /// (task 784; 781 refines it with the fear and the strategic regard).
-    pub fn feeling(&self, world: &World, me: PlayerId, other: PlayerId) -> i32 {
+    pub(crate) fn feeling(&self, world: &World, me: PlayerId, other: PlayerId) -> i32 {
         self.friendship(world, me, other)
     }
 
     /// Set what `me` feels about `other` outright: the demo screens and tests that need a wizard in a mood.
     /// A wizard that has no memory in the table gets one.
-    pub fn set_feeling(&self, world: &World, me: PlayerId, other: PlayerId, to: i32) {
+    pub(crate) fn set_feeling(&self, world: &World, me: PlayerId, other: PlayerId, to: i32) {
         let memory = Rc::clone(
             self.0
                 .borrow_mut()
@@ -423,7 +404,7 @@ impl Diplomats {
 
     /// Whether `me` will not see `other` to talk (the human's "will not see you"): it hates the other
     /// beyond reason and is not at war with them (at war a wizard always hears an offer of peace).
-    pub fn refuses_audience(&self, world: &World, me: PlayerId, other: PlayerId) -> bool {
+    pub(crate) fn refuses_audience(&self, world: &World, me: PlayerId, other: PlayerId) -> bool {
         self.friendship(world, me, other) <= world.levers().diplomacy.audience_refused_below
             && world.treaty(me, other) != f4x_core::diplomacy::Treaty::War
     }
@@ -526,7 +507,7 @@ mod tests {
 
     #[test]
     fn the_table_gives_the_memory_of_the_wizard_and_an_empty_one_for_a_stranger() {
-        let table = Diplomats::new();
+        let table = Diplomats::default();
         let mine = Shared::default();
         table.add(ME, &mine);
         mine.put().notice(

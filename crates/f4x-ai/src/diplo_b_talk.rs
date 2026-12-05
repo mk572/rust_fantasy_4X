@@ -225,9 +225,8 @@ pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) 
 
 /// What a computer player does about each of the others at the end of its own turn, as commands a
 /// human could send: peace, war, a treaty broken, a warning, courting, demands, gifts and trades.
-/// The human and a computer player are dealt with alike; only the answer to a proposal comes from
-/// elsewhere (the turn waits for the human's, `f4x-master`; a computer player answers at once,
-/// `statecraft::propose`).
+/// The human and a computer player are dealt with alike: the player asked answers when the master
+/// asks it (`f4x-master`).
 pub(crate) fn approach(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     if PlayerView::new(game, me)
@@ -641,7 +640,7 @@ mod tests {
     }
 
     #[test]
-    fn a_courted_player_is_asked_alike_and_only_the_human_is_waited_for() {
+    fn a_courted_player_is_asked_alike_and_answers_when_the_master_asks_it() {
         let kinds: Vec<Vec<ProposalKind>> = seats()
             .into_iter()
             .map(|human| {
@@ -650,8 +649,10 @@ mod tests {
                 feel(&mut w, &ai, 100);
                 let mut events = Vec::new();
                 approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
+                // Human or computer, the player asked answers by itself (task 906): the
+                // proposal waits for it.
                 let waits = w.diplomacy.proposals().iter().any(|p| p.to == P1);
-                assert_eq!(waits, human.is_some(), "{human:?}");
+                assert!(waits, "{human:?}");
                 events
                     .iter()
                     .filter_map(|e| match e {
@@ -711,7 +712,7 @@ mod tests {
             to: P0,
             kind: ProposalKind::Pact,
         }));
-        let events = crate::answer_proposals(&mut w, P0, &ai.minds());
+        let events = ai.answer_in(&mut w);
         (w, events)
     }
 

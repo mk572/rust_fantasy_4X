@@ -149,7 +149,7 @@ mod tests {
             to: P0,
             kind: ProposalKind::WarOn(P2),
         }));
-        crate::answer_proposals(&mut w, P0, &ai.minds());
+        ai.answer_in(&mut w);
         let answered = if !w.diplomacy.proposals().is_empty() {
             Answered::Priced
         } else if w.treaty(P0, P2) == Treaty::War {
@@ -189,7 +189,7 @@ mod tests {
                     from: P0,
                     accept: pay,
                 }));
-                crate::answer_proposals(&mut w, P0, &ai.minds());
+                ai.answer_in(&mut w);
                 assert_eq!(w.diplomacy.proposals(), [], "{friendship} {pay}");
                 let joined = w.treaty(P0, P2) == Treaty::War;
                 let allied = w.treaty(P0, P1) == Treaty::Alliance;

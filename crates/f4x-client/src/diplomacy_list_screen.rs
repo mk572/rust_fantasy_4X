@@ -329,7 +329,7 @@ impl App {
         for (i, &id) in others.iter().enumerate() {
             self.game.world_mut().make_contact(HUMAN, id);
             let feeling = [-90, -50, -25, -5, 0, 15, 40, 70, 95][i % 9];
-            self.diplomats.set_feeling(&self.game, id, HUMAN, feeling);
+            self.ai_of(id).set_feeling(&self.game, HUMAN, feeling);
         }
         for (i, pair) in others.windows(2).enumerate() {
             let treaty = [Treaty::War, Treaty::Alliance, Treaty::Pact][i % 3];

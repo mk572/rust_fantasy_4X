@@ -129,16 +129,16 @@ macro_rules! contestant {
                 fn join(&mut self, memories: &Memories) {
                     $krate::Ai::$memory(self, &memories.$table);
                 }
-                fn notice(&mut self, game: &Game, events: &[Event]) {
-                    $krate::Ai::notice(self, game, events);
-                }
-                fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
-                    $krate::Ai::react(self, seat)
-                }
-                fn diplomacy_note(&self, world: &World, round: u32) -> String {
-                    $krate::Ai::diplomacy_note(self, world, round)
-                }
             )?
+            fn notice(&mut self, game: &Game, events: &[Event]) {
+                $krate::Ai::notice(self, game, events);
+            }
+            fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
+                $krate::Ai::react(self, seat)
+            }
+            fn diplomacy_note(&self, world: &World, round: u32) -> String {
+                $krate::Ai::diplomacy_note(self, world, round)
+            }
             $(
                 fn plans(&self) -> Option<String> {
                     self.$plans().ok()
@@ -151,14 +151,13 @@ macro_rules! contestant {
     };
 }
 
-contestant!(f4x_ai, memory join live, plans to_text, dropped plans_dropped, settlers settler_failures, unmet unmet_spell_wants);
+contestant!(f4x_ai, plans to_text, dropped plans_dropped, settlers settler_failures, unmet unmet_spell_wants);
 #[cfg(feature = "reference")]
 contestant!(f4x_ai_ref, memory join reference, plans to_text, dropped plans_dropped, settlers settler_failures, unmet unmet_spell_wants);
 
-/// The tables of memories of a game (task 760), one for each version of the AI: the AIs of one
-/// version share theirs, as the live AIs do in a game of their own.
+/// The table of memories of a game (task 760) for the reference AI, whose AIs share theirs; the
+/// live AI keeps each memory to its own player (task 906).
 pub struct Memories {
-    pub live: f4x_ai::Diplomats,
     #[cfg(feature = "reference")]
     pub reference: f4x_ai_ref::Diplomats,
 }
@@ -166,7 +165,6 @@ pub struct Memories {
 impl Memories {
     pub fn new() -> Self {
         Self {
-            live: f4x_ai::Diplomats::new(),
             #[cfg(feature = "reference")]
             reference: f4x_ai_ref::Diplomats::new(),
         }
@@ -413,4 +411,37 @@ pub fn play_round_timed(
     let mut times = times.into_inner();
     times.total = started.elapsed();
     (turns.into_inner(), rest, times)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use f4x_core::diplomacy::{DiplomacyCommand, ProposalKind};
+    use f4x_core::player::view::PlayerView;
+    use f4x_core::world::Command;
+    use f4x_newgame::setup::{new_game, NewGame};
+
+    /// The trait's defaults do nothing: a contestant that lost its `react` or `notice` would play on
+    /// without a word, leaving every proposal made to it to lapse.
+    #[test]
+    fn the_live_ai_answers_a_proposal_made_to_its_player() {
+        let spec = NewGame {
+            seed: 3,
+            all_ai: true,
+            ..NewGame::default()
+        };
+        let mut game =
+            Game::from(new_game(f4x_def::testdir::shipped(), &spec).expect("a new game"));
+        let (asker, asked) = (PlayerId(0), PlayerId(1));
+        game.make_contact(asker, asked);
+        game.command(Command::Diplomacy(DiplomacyCommand::Propose {
+            from: asker,
+            to: asked,
+            kind: ProposalKind::Pact,
+        }));
+        assert!(!PlayerView::new(&game, asked).proposals_to_me().is_empty());
+        let mut ai = make(Version::New, asked);
+        ai.react(&mut Seat::new(&mut game, asked));
+        assert!(PlayerView::new(&game, asked).proposals_to_me().is_empty());
+    }
 }

@@ -285,7 +285,7 @@ impl App {
                     },
                 );
                 // A resold item goes on to the next wizard, who may be a computer one.
-                events.extend(f4x_ai::answer_resales(&mut self.game));
+                events.extend(self.answer_resales());
                 self.note(events);
             }
         }

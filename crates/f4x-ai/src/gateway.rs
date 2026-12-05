@@ -5,10 +5,11 @@
 //! Where the AI still reaches past its seat, until their own steps:
 //! - here, the battle AI, which gives both sides' orders, the defender's under its name
 //!   (`Ai::submit`, task 907);
-//! - `assault.rs`, which runs the battle brains on the game (`next_battle_command`, task 907);
-//! - `statecraft::propose`, which has the AI asked answer at once (`settle`), and the host
-//!   functions `answer_proposals`, `settle` and `answer_resales`, which answer at each asked
-//!   player's seat: task 906, step 4.
+//! - `assault.rs`, which runs the battle brains on the game (`next_battle_command`, task 907).
+//!
+//! A proposal is answered by the AI of the player asked, when the master asks it
+//! (`Controller::react`); a resold item by the host's AI of each player in turn
+//! (`answer_resales`), at that player's seat.
 //!
 //! Tests: through every test that plays a turn.
 

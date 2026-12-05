@@ -80,7 +80,7 @@ mod tests {
                 to: P0,
                 kind,
             }));
-            crate::answer_proposals(&mut w, P0, &ai.minds());
+            ai.answer_in(&mut w);
             assert!(held(&w, kind), "{kind:?}");
         }
     }

@@ -84,7 +84,7 @@ mod tests {
             kind: ProposalKind::MapExchange,
         }));
         assert_eq!(w.diplomacy.proposals().len(), 1, "the offer is made");
-        crate::answer_proposals(&mut w, P0, &ai.minds());
+        ai.answer_in(&mut w);
         w.map_news(P1, P0) == 0
     }
 

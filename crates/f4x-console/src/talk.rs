@@ -139,7 +139,9 @@ fn diplomacy(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
             ctx.say(format!("{} {name}: not met", w.0));
             continue;
         }
-        let rel = ctx.session.diplomats.feeling(ctx.game, w, me);
+        // The console's rivals do not play, so nothing moves what they feel: a wizard shows the
+        // feeling it starts with.
+        let rel = f4x_ai::Ai::new(w).feeling(ctx.game, me);
         ctx.say(format!(
             "{} {name}: {} ({rel}), {}",
             w.0,

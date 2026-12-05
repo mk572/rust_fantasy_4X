@@ -4,7 +4,7 @@
 //!
 //! Tests: in tests/it.
 
-use crate::{Ai, Diplomats};
+use crate::Ai;
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::world::Event;
 use f4x_master::{Controller, Game, Master, Pass, PlayerSeat, Seat, Status, Until};
@@ -59,18 +59,9 @@ pub fn computer_players(game: &Game) -> Vec<PlayerId> {
         .collect()
 }
 
-/// One [`Ai`] for each player a computer plays ([`computer_players`]), sharing one table of
-/// memories.
+/// One [`Ai`] for each player a computer plays ([`computer_players`]), each with its own memory.
 pub fn computer_ais(game: &Game) -> Vec<Ai> {
-    let diplomats = Diplomats::new();
-    computer_players(game)
-        .into_iter()
-        .map(|p| {
-            let mut ai = Ai::new(p);
-            ai.join(&diplomats);
-            ai
-        })
-        .collect()
+    computer_players(game).into_iter().map(Ai::new).collect()
 }
 
 /// The seats of `game` for these AIs, one for each player that takes turns

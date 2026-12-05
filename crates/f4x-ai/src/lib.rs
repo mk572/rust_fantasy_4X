@@ -349,13 +349,10 @@ pub struct Ai {
     /// it cannot beat to it.
     racing: bool,
     war_on: Option<PlayerId>,
-    /// What it remembers of its dealings with the others (`memory.rs`, task 760); shared with the
-    /// game's [`Diplomats`] table when the host joined it.
+    /// What it remembers of its dealings with the others (`memory.rs`, task 760): its own, which
+    /// no other AI reads (task 906).
     #[serde(default, with = "memory::shared")]
     memory: memory::Shared,
-    /// The game's table of memories, for answering a proposal made to another wizard.
-    #[serde(skip)]
-    diplomats: Diplomats,
     /// Units whose mission the dispatcher found over this turn (`dispatch::revalidate`); counted
     /// in the audit.
     #[serde(skip)]
@@ -416,38 +413,35 @@ impl Ai {
                 .iter()
                 .find(|(player, _)| *player == ai.player)
                 .and_then(|(_, text)| Ai::from_text(text).ok());
-            if let Some(mut saved) = saved {
-                // The table keeps the handle it has; the memory goes into it.
-                let memory = saved.memory.get().clone();
-                ai.memory.replace(memory);
-                saved.memory = std::mem::take(&mut ai.memory);
-                saved.diplomats = std::mem::take(&mut ai.diplomats);
+            if let Some(saved) = saved {
                 *ai = saved;
             }
         }
     }
 
-    /// The wizard as it answers a proposal made to it: a new one with the memory the table holds
-    /// of the real wizard.
-    fn answering(player: PlayerId, diplomats: &Diplomats) -> Self {
-        let mut ai = Ai::new(player);
-        ai.memory.replace(diplomats.of(player));
-        ai.diplomats = diplomats.clone();
-        ai
-    }
-
-    /// The memories of every wizard of the game, this one's among them (a host that did not join a table
-    /// has only this one's): what a trade needs to weigh the other side's answer too.
+    /// The memories the AI weighs a dealing with: its own, and no other's (task 906). What another
+    /// will answer it weighs with a memory that has just begun, as a human must guess it.
     pub(crate) fn minds(&self) -> Diplomats {
-        self.diplomats.add_if_absent(self.player, &self.memory);
-        self.diplomats.clone()
+        let table = Diplomats::default();
+        table.add(self.player, &self.memory);
+        table
     }
 
-    /// Join the game's table of memories: the wizard's memory is shared with it, so a proposal made to
-    /// the wizard is answered by what it remembers (`memory.rs`).
-    pub fn join(&mut self, diplomats: &Diplomats) {
-        diplomats.add(self.player, &self.memory);
-        self.diplomats = diplomats.clone();
+    /// How friendly the wizard feels about `other`, -100..=100: what the human is shown of its
+    /// regard (task 784).
+    pub fn feeling(&self, world: &World, other: PlayerId) -> i32 {
+        self.minds().feeling(world, self.player, other)
+    }
+
+    /// Set what the wizard feels about `other` outright: the demo screens and tests that need a
+    /// wizard in a mood.
+    pub fn set_feeling(&self, world: &World, other: PlayerId, to: i32) {
+        self.minds().set_feeling(world, self.player, other, to);
+    }
+
+    /// Whether the wizard will not see `other` to talk (the human's "will not see you").
+    pub fn refuses_audience(&self, world: &World, other: PlayerId) -> bool {
+        self.minds().refuses_audience(world, self.player, other)
     }
 
     /// The main enemy, the weariness, what it has seen of the others and how it regards them, for the
@@ -543,7 +537,6 @@ impl Ai {
             racing: false,
             war_on: None,
             memory: Default::default(),
-            diplomats: Diplomats::default(),
             missions_reset: 0,
             record_refusals: false,
             refusals: RefCell::new(Vec::new()),
@@ -614,9 +607,20 @@ impl Ai {
 
     /// Answer what other players have proposed to this one, on a turn of theirs.
     pub fn react(&mut self, game: &mut Seat) -> Vec<Event> {
+        self.answer_now(game)
+    }
+
+    /// Answer what other players have proposed to this one now, at its own seat.
+    fn answer_now(&self, game: &mut Seat) -> Vec<Event> {
         let mut events = Vec::new();
         diplomacy::answer(self, game, &mut events);
         events
+    }
+
+    /// The tests' way to have the AI answer at once in `game`, at its own seat.
+    #[cfg(test)]
+    pub(crate) fn answer_in(&self, game: &mut f4x_master::Game) -> Vec<Event> {
+        self.answer_now(&mut Seat::new(game, self.player))
     }
 
     /// Play this wizard's turn; returns the events the AI's own commands caused.
@@ -1127,49 +1131,12 @@ impl SendError {
     }
 }
 
-/// The wizard answers the proposals made to it now (a human who has put a proposal waits for
-/// the answer on the diplomacy screen instead of until the turn ends). Returns the events.
-///
-/// The wizard answers with what it remembers: `diplomats` is the game's table of memories (`memory.rs`);
-/// a wizard that is not in it answers with an empty memory.
-pub fn answer_proposals(game: &mut Game, player: PlayerId, diplomats: &Diplomats) -> Vec<Event> {
-    let mut events = Vec::new();
-    let mut seat = Seat::new(game, player);
-    diplomacy::answer(&Ai::answering(player, diplomats), &mut seat, &mut events);
-    events
-}
-
-/// Two AI wizards answer each other's proposals and counters until nothing is pending between
-/// them (a negotiation has at most `max_rounds` messages). `from` made the proposal to `to`.
-pub fn settle(game: &mut Game, from: PlayerId, to: PlayerId, diplomats: &Diplomats) -> Vec<Event> {
-    let mut events = Vec::new();
-    for _ in 0..=game.content().rules.config.diplomacy.max_rounds {
-        let mut answered = false;
-        for who in [to, from] {
-            let waiting = game.human() != Some(who)
-                && game
-                    .diplomacy
-                    .proposals()
-                    .iter()
-                    .any(|p| p.to == who && (p.from == from || p.from == to));
-            if waiting {
-                events.extend(answer_proposals(game, who, diplomats));
-                answered = true;
-            }
-        }
-        if !answered {
-            break;
-        }
-    }
-    events
-}
-
 pub use offer::answer_resales;
 
 pub use controller::{
     computer_ais, computer_players, play_round, seats, AiController, MonsterController,
 };
-pub use memory::Diplomats;
+pub(crate) use memory::Diplomats;
 pub use opinion::{relation_key, relation_level, RELATION_KEYS};
 
 #[cfg(test)]
@@ -1196,34 +1163,24 @@ mod memory_tests {
     }
 
     #[test]
-    fn a_wizard_hears_of_a_battle_it_lost_and_the_table_shares_what_it_remembers() {
-        let table = Diplomats::new();
+    fn a_wizard_hears_of_a_battle_it_lost_and_weighs_a_dealing_by_what_it_remembers() {
         let mut ai = Ai::new(ME);
-        ai.join(&table);
         lost_a_battle(&mut ai, 4);
-        assert_eq!(battles_lost(&table.of(ME)), Some(1));
-        // A proposal made to it is answered by the memory of the real wizard, not an empty one.
-        let judge = Ai::answering(ME, &table);
-        assert_eq!(battles_lost(&judge.memory.get()), Some(1));
-        // Without the table the answer is made with an empty memory.
-        let stranger = Ai::answering(ME, &Diplomats::new());
-        assert_eq!(battles_lost(&stranger.memory.get()), None);
+        assert_eq!(battles_lost(&ai.minds().of(ME)), Some(1));
+        // What another wizard remembers it does not know: it weighs that with a memory just begun.
+        assert_eq!(ai.minds().of(FOE), memory::Memory::default());
     }
 
     #[test]
-    fn the_memory_is_saved_with_the_plans_and_comes_back_into_the_table(
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        let table = Diplomats::new();
+    fn the_memory_is_saved_with_the_plans_and_comes_back() -> Result<(), Box<dyn std::error::Error>>
+    {
         let mut ai = Ai::new(ME);
-        ai.join(&table);
         lost_a_battle(&mut ai, 9);
         let text = ai.to_text()?;
-        // A game is loaded: a new AI for the wizard recalls the plans; the table keeps its handle.
+        // A game is loaded: a new AI for the wizard recalls the plans.
         let mut fresh = vec![Ai::new(ME)];
-        fresh[0].join(&table);
         Ai::recall(&[(ME, text)], &mut fresh);
         assert_eq!(battles_lost(&fresh[0].memory.get()), Some(1));
-        assert_eq!(battles_lost(&table.of(ME)), Some(1));
         Ok(())
     }
 

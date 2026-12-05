@@ -2,8 +2,8 @@
 //! For each seed it plays four games: reference only, the new AI in the first half of the seats,
 //! the new AI in the second half (so the start positions weigh the same for both), and new only.
 //! The race players play the reference, except in the new-only game, where they play the new AI:
-//! a game of one version is that version's alone, memories included (each version keeps its own
-//! table, `contestant::Memories`), so new-only against reference-only compares like with like. It prints the counts of
+//! a game of one version is that version's alone, so new-only against reference-only compares like
+//! with like. It prints the counts of
 //! `metrics.rs` per wizard for each side, and where the games stop being the same game.
 //! `f4x-tools soak-diff A B` compares two saved snapshots.
 

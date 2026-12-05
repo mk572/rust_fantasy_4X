@@ -258,7 +258,7 @@ pub(crate) fn arms_enemy(world: &World, judge: PlayerId, asker: PlayerId) -> boo
             || leader_of(world, judge) == Some(asker))
 }
 
-/// A proposal `me` makes to `to`, which `to` answers at once when it is an AI. Whether it was made.
+/// A proposal `me` makes to `to`, which `to` answers when the turn ends. Whether it was made.
 pub(crate) fn propose(
     ai: &Ai,
     game: &mut Seat,
@@ -282,12 +282,8 @@ pub(crate) fn propose(
             events,
         )
         .is_ok();
-    if made && game.human() != Some(to) {
-        // The other AI answers at once, at its own seat: the host's job once each AI answers only
-        // for its own player (task 906, step 4).
-        #[allow(clippy::disallowed_methods)]
-        events.extend(crate::settle(game.game_mut(), me, to, &ai.minds()));
-    }
+    // The player asked answers by its own AI or by its human, when the master asks it at the end
+    // of the turn (`Controller::react`), counter-offers included (task 906).
     made
 }
 
