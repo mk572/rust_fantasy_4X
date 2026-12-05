@@ -9,9 +9,8 @@
 use crate::lever::Levered;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
-use f4x_core::player::PlayerId;
 use f4x_core::world::serial::Serial;
-use f4x_core::world::{Event, World};
+use f4x_core::world::Event;
 
 use crate::assembly;
 use crate::roles::{MusterKind, Role};
@@ -78,8 +77,8 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 /// Does a party on `pos` stand beside the site?
-fn beside(world: &World, me: PlayerId, pos: Position, site: Position) -> bool {
-    distance(&PlayerView::new(world, me), pos, site) == Some(1)
+fn beside(view: &PlayerView, pos: Position, site: Position) -> bool {
+    distance(view, pos, site) == Some(1)
 }
 
 /// Whether `units` are enough to go against the site: a party at least, strong enough with the
@@ -119,7 +118,7 @@ fn set_off(
                 units
                     .iter()
                     .filter_map(|&u| Some((u, view.unit_position(u)?)))
-                    .filter(|&(_, p)| beside(game, me, p, site))
+                    .filter(|&(_, p)| beside(&view, p, site))
                     .collect()
             };
             for &(u, p) in &near {
@@ -385,6 +384,7 @@ mod tests {
         at, game, spawn, spawn_site, spawn_site_looking, spawn_tower, COAST_CITY, P0,
     };
     use crate::view::is_fighter;
+    use f4x_core::world::World;
     use f4x_master::Game;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;

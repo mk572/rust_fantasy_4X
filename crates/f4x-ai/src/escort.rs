@@ -15,7 +15,7 @@ use crate::Ai;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
 
 /// Send a settler (or a spirit), whose task names `to`, on its way, with an escort when it leaves a city that has a soldier to spare:
@@ -36,7 +36,7 @@ pub fn walk(
     let mut units = vec![settler];
     if let Some(at) = at {
         if ai.tasks(game).roles.escort_of(charge).is_none() {
-            if let Some(escort) = spare_soldier(ai, game, at) {
+            if let Some(escort) = spare_soldier(&game.view(), at) {
                 let serial = PlayerView::new(game, me).serial_of(escort);
                 join(ai, game, serial, charge);
             }
@@ -147,13 +147,12 @@ fn needs_escort(view: &PlayerView, unit: hecs::Entity) -> bool {
 }
 
 /// The healers and weak heroes that stand alone outside a city.
-fn stragglers(ai: &Ai, world: &World) -> Vec<hecs::Entity> {
-    let view = PlayerView::new(world, ai.player);
+fn stragglers(view: &PlayerView) -> Vec<hecs::Entity> {
     let tasks = view.tasks();
     let mut out: Vec<hecs::Entity> = view
         .my_units()
         .into_iter()
-        .filter(|&u| needs_escort(&view, u))
+        .filter(|&u| needs_escort(view, u))
         .filter(|&u| {
             let s = view.serial_of(u);
             // A unit with a task of its own travels with the party of that task.
@@ -168,7 +167,7 @@ fn stragglers(ai: &Ai, world: &World) -> Vec<hecs::Entity> {
                     && !view
                         .garrison(p)
                         .into_iter()
-                        .any(|o| o != u && is_fighter(&view, o) && !needs_escort(&view, o))
+                        .any(|o| o != u && is_fighter(view, o) && !needs_escort(view, o))
             })
         })
         .collect();
@@ -194,7 +193,7 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
             let mut cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
             cities.sort_by_key(|&p| (view.distance(p, at).unwrap_or(u32::MAX), p.y, p.x));
             cities.into_iter().find_map(|city| {
-                let soldier = spare_soldier(ai, game, city)?;
+                let soldier = spare_soldier(&game.view(), city)?;
                 view.can_reach(&[soldier], at).then_some(soldier)
             })
         };
@@ -229,18 +228,17 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
 }
 
 /// The soldier a city can spare for an escort: the strongest free one above what the city wants.
-fn spare_soldier(ai: &Ai, world: &World, at: Position) -> Option<hecs::Entity> {
-    let view = PlayerView::new(world, ai.player);
+fn spare_soldier(view: &PlayerView, at: Position) -> Option<hecs::Entity> {
     view.city_at(at)?;
     let tasks = view.tasks();
     let mut free: Vec<hecs::Entity> = view
         .garrison(at)
         .into_iter()
-        .filter(|&u| is_fighter(&view, u) && tasks.roles.is_free(view.serial_of(u)))
+        .filter(|&u| is_fighter(view, u) && tasks.roles.is_free(view.serial_of(u)))
         .collect();
     free.sort_by(|&a, &b| {
-        unit_strength(&view, b)
-            .total_cmp(&unit_strength(&view, a))
+        unit_strength(view, b)
+            .total_cmp(&unit_strength(view, a))
             .then(view.serial_of(a).cmp(&view.serial_of(b)))
     });
     free.first().copied()
@@ -293,7 +291,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         ai.order(game, Command::ClearOrders { units: stop }, events);
     }
     // A healer or a weak hero alone in the field is given a soldier.
-    for unit in stragglers(ai, game) {
+    for unit in stragglers(&game.view()) {
         guard(ai, game, unit, events);
     }
 }

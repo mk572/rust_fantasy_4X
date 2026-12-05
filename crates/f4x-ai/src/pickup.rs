@@ -29,12 +29,12 @@ use f4x_core::player::view::PlayerView;
 use f4x_core::unit::voyage::Pickup;
 use f4x_core::unit::voyage::{self, can_walk_onto, plan_group, Plan};
 use f4x_core::world::serial::Serial;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
 
 /// The ships on their way to fetch units, with the units each came for.
-pub fn voyages(ai: &Ai, world: &World) -> Vec<Pickup> {
-    voyage::voyages(&ai.tasks(world).roles)
+pub fn voyages(ai: &Ai, from: &(impl crate::task_writer::Tasked + ?Sized)) -> Vec<Pickup> {
+    voyage::voyages(&ai.tasks(from).roles)
 }
 
 /// Whether units bound for `b` may share a ship with units bound for `a`: the squares lie on one
@@ -328,6 +328,7 @@ mod tests {
     use crate::testworld::{at, game, spawn, spawn_site, COAST_CITY, ENEMY_CITY, P0};
     use f4x_core::map::terrain::TerrainClass;
     use f4x_core::unit::voyage::{candidates, sea_beside, turns};
+    use f4x_core::world::World;
     use f4x_def::rules::UnitId;
     use f4x_master::Game;
 

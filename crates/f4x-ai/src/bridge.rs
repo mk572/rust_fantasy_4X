@@ -21,7 +21,7 @@ use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -154,7 +154,7 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         };
         if walks {
             ai.write(game).set_crossing(s, None);
-        } else if !strait.is_some_and(|p| posted_at(ai, game, p)) {
+        } else if !strait.is_some_and(|p| posted_at(ai, &game.view(), p)) {
             ai.write(game).set_crossing(s, Some(Crossing::Sea));
         } else if let Some(p) = strait {
             renew(ai, game, p);
@@ -174,7 +174,7 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let Some(strait) = strait else {
             continue;
         };
-        if posted_at(ai, game, strait) || send_a_ship(ai, game, strait, events) {
+        if posted_at(ai, &game.view(), strait) || send_a_ship(ai, game, strait, events) {
             renew(ai, game, strait);
             ai.write(game).set_crossing(s, Some(Crossing::Bridge));
         }
@@ -182,8 +182,8 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 /// Whether a ship holds the post of a bridge at `square`.
-fn posted_at(ai: &Ai, world: &World, square: Position) -> bool {
-    let tasks = ai.tasks(world);
+fn posted_at(ai: &Ai, view: &PlayerView, square: Position) -> bool {
+    let tasks = ai.tasks(view);
     tasks
         .roles
         .members(Role::Bridge)

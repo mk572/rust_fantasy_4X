@@ -12,7 +12,7 @@ use crate::lever::Levered;
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::Stat;
 
@@ -88,7 +88,7 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if scouts.len() < wanted {
         // Only a unit with new ground to go to becomes a scout: with none anywhere it stays where
         // it is, and the next turn asks again.
-        let recruit = recruit(ai, game, None).filter(|&u| {
+        let recruit = recruit(&game.view(), None).filter(|&u| {
             PlayerView::new(game, me)
                 .unit_position(u)
                 .is_some_and(|at| next_target(ai, game, u, at).is_some())
@@ -640,7 +640,7 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let unit = match unit {
         Some(u) => u,
         None => {
-            let Some(u) = recruit(ai, game, Some(tower)) else {
+            let Some(u) = recruit(&game.view(), Some(tower)) else {
                 return;
             };
             let serial = PlayerView::new(game, me).serial_of(u);
@@ -694,22 +694,21 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 
 /// Take the unit that can walk furthest in a turn among those a city can spare, from the
 /// fighters that are not settlers.
-fn recruit(ai: &Ai, world: &World, reach: Option<Position>) -> Option<hecs::Entity> {
-    let view = PlayerView::new(world, ai.player);
+fn recruit(view: &PlayerView, reach: Option<Position>) -> Option<hecs::Entity> {
     let tasks = view.tasks();
     let mut best: Option<(i32, std::cmp::Reverse<Serial>, hecs::Entity)> = None;
     let mut reached = crate::view::ReachCache::default();
     for u in view.my_units() {
         // A spirit scouts too (it flies, and a city does not need it); a node it could meld
         // with takes it from the scouting (`meld.rs`).
-        let spirit = crate::meld::is_melder(&view, u);
-        if !(is_fighter(&view, u) || spirit) || !tasks.roles.is_free(view.serial_of(u)) {
+        let spirit = crate::meld::is_melder(view, u);
+        if !(is_fighter(view, u) || spirit) || !tasks.roles.is_free(view.serial_of(u)) {
             continue;
         }
         if view.unit_position(u).is_none() {
             continue;
         }
-        if reach.is_some_and(|to| !reached.can_reach(&view, &[u], to)) {
+        if reach.is_some_and(|to| !reached.can_reach(view, &[u], to)) {
             continue;
         }
         let key = (
@@ -982,7 +981,7 @@ mod tests {
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
         let rider = spawn(&mut w, P0, city(), 107 /* high_men_cavalry */, 1)[0];
         let ai = Ai::new(P0);
-        assert_eq!(recruit(&ai, &w, None), Some(rider));
+        assert_eq!(recruit(&PlayerView::new(&w, ai.player), None), Some(rider));
     }
 
     #[test]
@@ -991,11 +990,14 @@ mod tests {
         spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 1);
         let mut ai = Ai::new(P0);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
-        assert_eq!(recruit(&ai, &w, None), None);
+        assert_eq!(recruit(&PlayerView::new(&w, ai.player), None), None);
         // A lone fighter outside any city is free to go.
         let outside = spawn(&mut w, P0, at(5, 5), 104 /* high_men_spearmen */, 1)[0];
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
-        assert_eq!(recruit(&ai, &w, None), Some(outside));
+        assert_eq!(
+            recruit(&PlayerView::new(&w, ai.player), None),
+            Some(outside)
+        );
     }
 
     #[test]

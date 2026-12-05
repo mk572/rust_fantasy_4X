@@ -224,8 +224,11 @@ fn build(
 /// The way a road is built toward: the campaign target, else the nearest tower, whichever has a
 /// way to it that lacks a road. The squares of that way, the last (the city or tower itself) left
 /// out, and the first without a road.
-fn frontier_way(ai: &Ai, world: &World, engineer: hecs::Entity) -> Option<(Vec<Position>, usize)> {
-    let view = PlayerView::new(world, ai.player);
+fn frontier_way(
+    ai: &Ai,
+    view: &PlayerView,
+    engineer: hecs::Entity,
+) -> Option<(Vec<Position>, usize)> {
     let here = view.unit_position(engineer)?;
     let mut towers: Vec<Position> = view
         .towers()
@@ -255,7 +258,7 @@ fn frontier(
     events: &mut Vec<Event>,
 ) -> Option<Position> {
     let me = ai.player;
-    let (path, first) = frontier_way(ai, game, engineer)?;
+    let (path, first) = frontier_way(ai, &game.view(), engineer)?;
     // The stretch another engineer is on is left to it.
     {
         let serial = PlayerView::new(game, me).serial_of(engineer);

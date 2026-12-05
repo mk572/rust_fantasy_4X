@@ -5,6 +5,8 @@
 //! Tests: those of the routines that give tasks, and `f4x-core`, `tests/it/c9_task.rs`.
 
 use f4x_core::map::Position;
+use f4x_core::player::view::PlayerView;
+use f4x_core::player::PlayerId;
 use f4x_core::unit::ledger::TasksRef;
 use f4x_core::unit::task::{Assembly, Change, Crossing, MusterKind, Role, Tasks};
 use f4x_core::world::serial::Serial;
@@ -13,10 +15,43 @@ use f4x_master::Seat;
 
 use crate::Ai;
 
+/// Where the AI reads its unit tasks: its seat or its view (and a test's world, until task 906 ends
+/// with the world shut out of the crate).
+pub trait Tasked {
+    /// The unit tasks of `player`, who is the seat's or the view's own.
+    fn tasks_of(&self, player: PlayerId) -> TasksRef<'_>;
+}
+
+impl Tasked for World {
+    fn tasks_of(&self, player: PlayerId) -> TasksRef<'_> {
+        self.player_tasks(player)
+    }
+}
+
+impl Tasked for f4x_master::Game {
+    fn tasks_of(&self, player: PlayerId) -> TasksRef<'_> {
+        self.player_tasks(player)
+    }
+}
+
+impl Tasked for PlayerView<'_> {
+    fn tasks_of(&self, player: PlayerId) -> TasksRef<'_> {
+        debug_assert_eq!(player, self.me(), "a view answers for its own player");
+        self.tasks()
+    }
+}
+
+impl Tasked for Seat<'_> {
+    fn tasks_of(&self, player: PlayerId) -> TasksRef<'_> {
+        debug_assert_eq!(player, self.player(), "a seat answers for its own player");
+        self.view().tasks()
+    }
+}
+
 impl Ai {
     /// The unit tasks of this player. Nothing in the game changes while they are held.
-    pub fn tasks<'w>(&self, world: &'w World) -> TasksRef<'w> {
-        world.player_tasks(self.player)
+    pub fn tasks<'w, T: Tasked + ?Sized>(&self, from: &'w T) -> TasksRef<'w> {
+        from.tasks_of(self.player)
     }
 
     /// The same tasks, to change them.
