@@ -11,12 +11,10 @@
 
 use std::collections::BTreeMap;
 
-use f4x_ai::{Ai, AiSeat, Diplomats, NeutralAi};
+use f4x_ai::{computer_ais, play_round, Ai};
 use f4x_core::check::digest;
-use f4x_core::player::PlayerId;
-use f4x_core::world::Event;
 use f4x_def::testdir::pin;
-use f4x_master::{Controller, Game, Master, PlayerSeat, Seat, Status, Until};
+use f4x_master::Game;
 use f4x_newgame::setup::{new_game, NewGame};
 
 const PINS: &str = "tests/pins/ai_drift.txt";
@@ -26,35 +24,6 @@ const GAMES: [(&str, u64, u8, &[u32]); 2] = [
     ("2wizards", 5, 2, &[10, 40, 80]),
     ("4wizards", 9, 4, &[10, 40, 80]),
 ];
-
-/// The neutral players, kept across the rounds as the soak keeps them (`NeutralAi` owns the
-/// race players' AIs, and a `PlayerSeat` takes its controller by value).
-struct Neutrals<'a>(&'a mut NeutralAi);
-
-impl Controller for Neutrals<'_> {
-    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        self.0.play(seat, events)
-    }
-
-    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        Controller::react(self.0, seat, events)
-    }
-
-    fn notice(&mut self, game: &Game, events: &[Event]) {
-        Controller::notice(self.0, game, events);
-    }
-}
-
-/// One round as the soak plays it: a seat for each wizard's AI, one for the players without a
-/// wizard, under the master.
-fn play_round(game: &mut Game, ais: &mut [Ai], neutrals: &mut NeutralAi) {
-    let mut seats: Vec<PlayerSeat> = ais
-        .iter_mut()
-        .map(|ai| PlayerSeat::new(ai.player, Box::new(AiSeat(ai))))
-        .collect();
-    seats.push(PlayerSeat::non_wizards(Box::new(Neutrals(neutrals))));
-    Master::new(seats).run(game, Until::Rounds(1));
-}
 
 /// The hash of a text (FNV-1a), as the digest hashes the fields of the world.
 fn hash(text: &str) -> String {
@@ -66,7 +35,7 @@ fn hash(text: &str) -> String {
 
 /// The line of a game at a checkpoint: its round, its end and its generator, `field=hash` for each
 /// field of the digest of its world, then `plan_N=hash` for the plans of each AI, wizard or race.
-fn line(game: &Game, ais: &[Ai], neutrals: &NeutralAi) -> String {
+fn line(game: &Game, ais: &[Ai]) -> String {
     let over = game.game_over().map_or_else(
         || "none".to_string(),
         |o| format!("{}:{:?}:{}", o.winner.0, o.kind, o.turn),
@@ -78,17 +47,10 @@ fn line(game: &Game, ais: &[Ai], neutrals: &NeutralAi) -> String {
         format!("draws={}", game.draws()),
     ];
     parts.extend(digest(game).into_iter().map(|(k, v)| format!("{k}={v}")));
-    let mut plans: Vec<(PlayerId, String)> = ais
-        .iter()
-        .map(|ai| (ai.player, ai.to_text().expect("the plans write as text")))
-        .collect();
-    plans.extend(neutrals.plans());
-    plans.sort();
-    parts.extend(
-        plans
-            .iter()
-            .map(|(p, text)| format!("plan_{}={}", p.0, hash(text))),
-    );
+    parts.extend(ais.iter().map(|ai| {
+        let text = ai.to_text().expect("the plans write as text");
+        format!("plan_{}={}", ai.player.0, hash(&text))
+    }));
     parts.join(" ")
 }
 
@@ -101,22 +63,13 @@ fn today() -> BTreeMap<String, String> {
         spec.all_ai = true;
         let mut game =
             Game::from(new_game(f4x_def::testdir::shipped(), &spec).expect("a new game"));
-        let mut ais: Vec<Ai> = (0..wizards).map(|k| Ai::new(PlayerId(k))).collect();
-        let mut neutrals = NeutralAi::default();
-        // The wizards' memories of their dealings, shared as the soak shares them.
-        let diplomats = Diplomats::new();
-        for ai in &mut ais {
-            ai.join(&diplomats);
-        }
-        neutrals.share(&diplomats);
+        // An AI for every wizard and race player, as the soak has them.
+        let mut ais = computer_ais(&game);
         let last = *checkpoints.last().expect("a checkpoint");
         for round in 1..=last {
-            play_round(&mut game, &mut ais, &mut neutrals);
+            play_round(&mut game, &mut ais);
             if checkpoints.contains(&round) {
-                out.insert(
-                    format!("{name} seed{seed}@{round}"),
-                    line(&game, &ais, &neutrals),
-                );
+                out.insert(format!("{name} seed{seed}@{round}"), line(&game, &ais));
             }
         }
     }

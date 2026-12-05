@@ -43,7 +43,7 @@ pub use seat::Seat;
 use f4x_battle::side::Side;
 use f4x_core::diplomacy::Proposal;
 use f4x_core::player::{PlayerId, MONSTERS};
-use f4x_core::world::{Event, World};
+use f4x_core::world::Event;
 use serde::{Deserialize, Serialize};
 
 /// What a controller reports after it was asked to play.
@@ -95,33 +95,21 @@ impl Controller for Pass {
     }
 }
 
-/// A seat at the table: the controller, and whose turns it plays.
+/// A seat at the table: one player, and the controller that plays it. Every player has a seat
+/// of its own, a wizard, the player of a race and the monsters' alike (task 908).
 pub struct PlayerSeat<'a> {
-    /// The wizard's player, or `None` for the seat of the players without a wizard.
-    player: Option<PlayerId>,
+    player: PlayerId,
     controller: Box<dyn Controller + 'a>,
 }
 
 impl<'a> PlayerSeat<'a> {
-    /// The seat of one wizard.
+    /// The seat of `player`.
     pub fn new(player: PlayerId, controller: Box<dyn Controller + 'a>) -> Self {
-        Self {
-            player: Some(player),
-            controller,
-        }
+        Self { player, controller }
     }
 
-    /// The seat that plays for every player without a wizard (the independent race players and
-    /// the monsters'), as they come and go during a game: it is asked once in the turn of each.
-    pub fn non_wizards(controller: Box<dyn Controller + 'a>) -> Self {
-        Self {
-            player: None,
-            controller,
-        }
-    }
-
-    /// The wizard whose seat this is; `None` for the seat of the players without one.
-    pub fn player(&self) -> Option<PlayerId> {
+    /// The player whose seat this is.
+    pub fn player(&self) -> PlayerId {
         self.player
     }
 }
@@ -214,11 +202,12 @@ fn requests(game: &Game, active: PlayerId) -> Vec<Proposal> {
         .collect()
 }
 
-/// The wizard that plays first of those seated; the monsters' player at a table without one.
+/// The player that plays first of those seated (a wizard, when one is); the monsters' player at
+/// a table without a seat.
 fn first_wizard(seats: &[PlayerSeat]) -> PlayerId {
     seats
         .iter()
-        .filter_map(PlayerSeat::player)
+        .map(PlayerSeat::player)
         .min_by_key(|&p| turn_order(p))
         .unwrap_or(MONSTERS)
 }
@@ -257,7 +246,7 @@ impl<'a> Master<'a> {
             .unwrap_or_else(|| Phase::Acting(first_wizard(&seats)));
         let master = Self::resume(seats, State { phase });
         if let Phase::TurnStart(player) | Phase::Acting(player) | Phase::TurnEnd(player) = phase {
-            if master.seat_of(game, player).is_none() {
+            if master.seat_of(player).is_none() {
                 return Err(FlowError::NoSeat { player });
             }
         }
@@ -302,20 +291,15 @@ impl<'a> Master<'a> {
         self.state.phase == Phase::Over
     }
 
-    /// The index of the seat that plays `player`'s turns: the wizard's own, or for a player
-    /// without a wizard the seat of those.
-    fn seat_of(&self, world: &World, player: PlayerId) -> Option<usize> {
-        let own = self.seats.iter().position(|s| s.player == Some(player));
-        own.or_else(|| {
-            let shared = || self.seats.iter().position(|s| s.player.is_none());
-            (!world.is_wizard(player)).then(shared).flatten()
-        })
+    /// The index of the seat that plays `player`'s turns.
+    fn seat_of(&self, player: PlayerId) -> Option<usize> {
+        self.seats.iter().position(|s| s.player == player)
     }
 
     /// Whether `player` plays when its place comes: it takes its turn ([`Game::takes_turn`]) and
     /// is seated.
     fn eligible(&self, game: &Game, player: PlayerId) -> bool {
-        game.takes_turn(player) && self.seat_of(game, player).is_some()
+        game.takes_turn(player) && self.seat_of(player).is_some()
     }
 
     /// What comes after the turn of `last` (`None`: at the start of the round): the start of the
@@ -336,7 +320,7 @@ impl<'a> Master<'a> {
     /// Ask the controller that plays `player` to answer what waits for it
     /// ([`Controller::react`]). A player without a seat leaves it.
     fn ask(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
-        let seat = self.seat_of(game, player);
+        let seat = self.seat_of(player);
         seat.map_or(Status::Done, |seat| {
             self.seats[seat]
                 .controller
@@ -412,7 +396,7 @@ impl<'a> Master<'a> {
                 }
             }
             Phase::Acting(player) => {
-                let seat = self.seat_of(game, player);
+                let seat = self.seat_of(player);
                 let status = seat.map_or(Status::Done, |i| {
                     self.seats[i]
                         .controller

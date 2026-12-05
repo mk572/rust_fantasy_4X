@@ -43,16 +43,12 @@ fn noting<'a>(log: &Log, wait_at: Option<PlayerId>) -> Box<dyn Controller + 'a> 
     }))
 }
 
-/// A seat for each wizard and one for the others.
+/// A seat for every player that takes turns, the monsters' too.
 fn table<'a>(game: &Game, log: &Log, wait_at: Option<PlayerId>) -> Vec<PlayerSeat<'a>> {
-    let mut seats: Vec<PlayerSeat> = game
-        .player_ids()
-        .into_iter()
-        .filter(|&p| game.is_wizard(p))
-        .map(|p| PlayerSeat::new(p, noting(log, wait_at)))
-        .collect();
-    seats.push(PlayerSeat::non_wizards(noting(log, wait_at)));
-    seats
+    game.turn_players()
+        .iter()
+        .map(|&p| PlayerSeat::new(p, noting(log, wait_at)))
+        .collect()
 }
 
 /// A fresh game, with the race players that have something to play with.
@@ -170,7 +166,7 @@ fn a_race_plays_in_its_place_once_it_has_a_city() {
     let site = free_site(&game);
     let log = Log::default();
     let mut seats = table(&game, &log, None);
-    let first = seats[0].player().expect("a wizard's seat");
+    let first = seats[0].player();
     let heard = log.clone();
     seats[0] = PlayerSeat::new(
         first,
@@ -229,7 +225,7 @@ fn a_game_saved_in_a_race_players_turn_needs_a_seat_for_it() {
     let log = Log::default();
     Master::new(table(&game, &log, Some(races[0]))).run(&mut game, Until::Waiting);
     let mut wizards_only = table(&game, &log, None);
-    wizards_only.retain(|s| s.player().is_some());
+    wizards_only.retain(|s| game.is_wizard(s.player()));
     assert_eq!(
         Master::from_game(wizards_only, &game).err(),
         Some(FlowError::NoSeat { player: races[0] })

@@ -14,7 +14,7 @@ parts:
   - the plan clock (`plan_clock`).
 - **the battle AI** (`battle/order.rs`, `battle/cast.rs`): `next_command(&World)` gives the next `BattleCommand`
   of the side to move, and `install` names it the game's scripted battle player.
-- **the controllers** (`AiSeat`, `NeutralAi`, `play_round`), which `f4x-master` calls in each seat's turn.
+- **the controllers** (`AiController`, `MonsterController`, `play_round`), which `f4x-master` calls in each seat's turn.
 - **the plans in a save**: `to_text` and `from_text`, `Ai::recall`, the import of older saves.
 - **the levers**: `ai_strategy.ron` and `ai_battle.ron` in `f4x-def`, which the environment can override
   (`AIS_<NAME>`, `AIK_<NAME>`).
@@ -203,7 +203,7 @@ the AI is a finding, not an entry.
 
 ### 3. A turn panics, does not end, or grows without bound
 
-`play_turn`, `react`, `answer_proposals`, `settle` and `NeutralAi` are called by every host at every turn.
+`play_turn`, `react`, `answer_proposals`, `settle` and `MonsterController` are called by every host at every turn.
 
 **Guard:**
 
@@ -340,8 +340,8 @@ of its own, a change to the core, the content or the AI moves the soaks, and the
 runs them.
 
 **Guard:** pinned digests of a few played games of the matrix, in `tests/pins/ai_drift.txt` (`tests/it/c10_drift.rs`).
-The games are played as the soak plays them: one `Ai` for each wizard under the master, one `NeutralAi` kept across
-the rounds, the memories shared through one `Diplomats` table. Today: 2 wizards (seed 5) and 4 wizards (seed 9),
+The games are played as the soak plays them: one `Ai` for each wizard and each race player (`computer_ais`) under
+the master, kept across the rounds, the memories shared through one `Diplomats` table. Today: 2 wizards (seed 5) and 4 wizards (seed 9),
 digested at rounds 10, 40 and 80 (about 5 s). A line is the world's save cut at its fields and hashed, plus the
 hash of each AI's plan text (`plan_N`, wizards and race players), using `f4x_def::testdir::pin`.
 A failure names the games and the fields that moved. Refreshing is

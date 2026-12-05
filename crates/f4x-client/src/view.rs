@@ -171,7 +171,8 @@ pub struct App {
     pub(crate) hero_summon_due: Option<(PlayerId, f4x_def::rules::SpellId)>,
     /// The box that shows the offers made at the turn change.
     pub(crate) offer_ui: crate::offer_prompt::OfferUi,
-    /// The rival wizards, who play their turns when the human ends theirs.
+    /// The computer players, the rival wizards and the players of the races, each with its own
+    /// AI: they play their turns when the human ends theirs.
     pub(crate) ais: Vec<f4x_ai::Ai>,
     /// The memories of the rivals and the neutral players, for answering a proposal made to one.
     pub(crate) diplomats: f4x_ai::Diplomats,
@@ -188,9 +189,6 @@ pub struct App {
     pub(crate) master_state: f4x_master::State,
     /// What the seats remember between calls into the master.
     pub(crate) seating: crate::turn_seats::Seating,
-    /// The play of the independent cities and the monsters: attacks on the human are fought in
-    /// person.
-    pub(crate) neutral_ai: f4x_ai::NeutralAi,
     /// What the small spell book keeps between openings.
     pub(crate) book_prefs: crate::spellbook::BookPrefs,
     /// A spell to research once the research under way is done (set from the spell book).
@@ -430,7 +428,6 @@ impl App {
                 phase: f4x_master::Phase::Acting(HUMAN),
             },
             seating: Default::default(),
-            neutral_ai: f4x_ai::NeutralAi::default(),
             book_prefs: Default::default(),
             queued_research: None,
             help: Default::default(),
@@ -522,7 +519,7 @@ impl App {
 
     /// Look at the human wizard's fortress, where the game starts.
     fn start_game(&mut self) {
-        self.ais = self.rival_wizards();
+        self.ais = self.computer_ais();
         self.reset_master();
         let fortress = self
             .game
@@ -536,18 +533,16 @@ impl App {
         }
     }
 
-    /// One computer player for each rival wizard; the human fights battles against them in
-    /// person.
     /// How friendly the wizard `with` feels about the human: what the screens show as the relation.
     pub(crate) fn feeling(&self, with: PlayerId) -> i32 {
         self.diplomats.feeling(&self.game, with, HUMAN)
     }
 
-    fn rival_wizards(&self) -> Vec<f4x_ai::Ai> {
-        self.game
-            .player_ids()
+    /// One AI for each computer player, a rival wizard or the player of a race; the human fights
+    /// battles against them in person.
+    fn computer_ais(&self) -> Vec<f4x_ai::Ai> {
+        f4x_ai::computer_players(&self.game)
             .into_iter()
-            .filter(|id| *id != HUMAN && !self.game.is_neutral_player(*id))
             .map(|id| {
                 let mut ai = f4x_ai::Ai::new(id);
                 ai.join(&self.diplomats);
@@ -594,7 +589,6 @@ impl App {
         for ai in &mut self.ais {
             ai.notice(&self.game, &events);
         }
-        f4x_master::Controller::notice(&mut self.neutral_ai, &self.game, &events);
         self.note_shown(events)
     }
 
@@ -1297,9 +1291,8 @@ impl App {
 
     /// Write the game to `path`, reporting the outcome in the message log.
     pub fn save_to(&mut self, path: &Path) {
-        // What the autosave collects from the seats: the rivals', then the independent players'.
-        let mut plans = f4x_ai::Ai::plans_of(&self.ais);
-        plans.extend(self.neutral_ai.plans());
+        // What the autosave collects from the seats: every computer player's.
+        let plans = f4x_ai::Ai::plans_of(&self.ais);
         match f4x_master::save_game(path, &self.game, plans) {
             Ok(()) => {
                 let args = Args::new()
@@ -1360,10 +1353,9 @@ impl App {
         self.game = crate::revised::Revised::new(game);
         self.game.world_mut().set_names(self.names.bundle());
         self.game.world_mut().ensure_human(HUMAN);
-        self.ais = self.rival_wizards();
+        self.ais = self.computer_ais();
         f4x_ai::Ai::recall(&plans, &mut self.ais);
         self.reset_master();
-        self.neutral_ai.recall(&self.game, &plans);
         // A game saved in a battle comes back in it: the frame loop opens the battle screen.
         self.close_page(&Screen::Battle);
         self.game_over_seen = false;
@@ -1431,7 +1423,9 @@ impl App {
         };
         // A turn that no seat of `run_master` would play cannot be gone on with.
         let seated = |p: PlayerId| {
-            p == HUMAN || self.ais.iter().any(|ai| ai.player == p) || !self.game.is_wizard(p)
+            p == HUMAN
+                || p == f4x_core::player::MONSTERS
+                || self.ais.iter().any(|ai| ai.player == p)
         };
         self.master_state = self
             .game
@@ -1444,8 +1438,6 @@ impl App {
             })
             .unwrap_or(human);
         self.seating = Default::default();
-        self.neutral_ai = f4x_ai::NeutralAi::default();
-        self.neutral_ai.share(&self.diplomats);
     }
 
     /// End the turn. First put more citizens on farms if the army would otherwise go hungry
@@ -1500,7 +1492,6 @@ impl App {
         for ai in &mut self.ais {
             ai.notice(&self.game, &helped);
         }
-        f4x_master::Controller::notice(&mut self.neutral_ai, &self.game, &helped);
         events.extend(helped);
         if waits && !own_turn {
             // A turn waits for the human: to answer an attack, which is asked at once, or a
@@ -1525,10 +1516,9 @@ impl App {
     }
 
     /// Run the master until it waits: for the human's next turn, or for an attack on the human
-    /// to be fought. The seats are the human, the rivals, and one for the players without a
-    /// wizard. Two rounds at most, so that a game without a human seat cannot loop for ever.
+    /// to be fought. The seats are the human, each computer player and the monsters. Two rounds at most, so that a game without a human seat cannot loop for ever.
     fn run_master(&mut self) -> f4x_master::Progress {
-        use crate::turn_seats::{HumanSeat, NeutralTurns, RivalSeat};
+        use crate::turn_seats::HumanSeat;
         use f4x_master::{Master, PlayerSeat, Until};
         // The seats share the small `seating` memory; one acts at a time.
         let seating = std::cell::RefCell::new(std::mem::take(&mut self.seating));
@@ -1539,11 +1529,15 @@ impl App {
                 Box::new(HumanSeat { seating: &seating }),
             )];
             for ai in self.ais.iter_mut() {
-                seats.push(PlayerSeat::new(ai.player, Box::new(RivalSeat { ai })));
+                seats.push(PlayerSeat::new(
+                    ai.player,
+                    Box::new(f4x_ai::AiController(ai)),
+                ));
             }
-            seats.push(PlayerSeat::non_wizards(Box::new(NeutralTurns(
-                &mut self.neutral_ai,
-            ))));
+            seats.push(PlayerSeat::new(
+                f4x_core::player::MONSTERS,
+                Box::new(f4x_ai::MonsterController),
+            ));
             // The master stops at the start of every round, and the game is saved there: the one
             // moment when no seat is half way through its turn.
             let mut master = Master::resume(seats, self.master_state).checkpoints();
@@ -3283,8 +3277,12 @@ mod tests {
             !independent.is_empty(),
             "the test game has no independent player"
         );
-        for &p in &independent {
-            app.neutral_ai.play_turn(&mut app.game, p, &mut Vec::new());
+        for ai in app
+            .ais
+            .iter_mut()
+            .filter(|ai| independent.contains(&ai.player))
+        {
+            ai.play_turn(&mut app.game);
         }
         let path = std::env::temp_dir().join(format!("f4x-plans-{}.save", std::process::id()));
         let content = app.game.content().clone();

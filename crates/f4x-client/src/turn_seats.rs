@@ -1,13 +1,11 @@
-//! The client's seats for `f4x-master`: the human's seat waits until the player ends the turn,
+//! The client's seat for `f4x-master`: the human's seat waits until the player ends the turn,
 //! and holds another player's turn while an attack or a proposal waits for the human's answer, or
-//! the battle of an attack is fought; a computer player's turn is played at once.
+//! the battle of an attack is fought. The computer players play at the AI's own seats
+//! (`f4x_ai::AiController`, `f4x_ai::MonsterController`).
 //!
 //! Tests: none of its own; `tests/` plays turns through the client's `end_turns`.
 
-use f4x_ai::Ai;
-use f4x_core::player::PlayerId;
 use f4x_core::world::Event;
-use f4x_master::Game;
 use f4x_master::{Controller, Seat, Status};
 use std::cell::RefCell;
 
@@ -41,58 +39,5 @@ impl Controller for HumanSeat<'_> {
         } else {
             Status::Waiting
         }
-    }
-}
-
-/// A rival wizard.
-pub(crate) struct RivalSeat<'a> {
-    pub ai: &'a mut Ai,
-}
-
-impl Controller for RivalSeat<'_> {
-    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        let game = seat.game_mut();
-        events.extend(self.ai.play_turn(game));
-        Status::Done
-    }
-
-    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        let game = seat.game_mut();
-        events.extend(self.ai.react(game));
-        Status::Done
-    }
-
-    fn plans(&self) -> Vec<(PlayerId, String)> {
-        self.ai
-            .to_text()
-            .ok()
-            .map(|t| (self.ai.player, t))
-            .into_iter()
-            .collect()
-    }
-
-    fn notice(&mut self, game: &Game, events: &[Event]) {
-        self.ai.notice(game, events);
-    }
-}
-
-/// The players without a wizard: the independent race players and the monsters.
-pub(crate) struct NeutralTurns<'a>(pub &'a mut f4x_ai::NeutralAi);
-
-impl Controller for NeutralTurns<'_> {
-    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        self.0.play(seat, events)
-    }
-
-    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        Controller::react(&mut *self.0, seat, events)
-    }
-
-    fn plans(&self) -> Vec<(PlayerId, String)> {
-        self.0.plans()
-    }
-
-    fn notice(&mut self, game: &Game, events: &[Event]) {
-        Controller::notice(&mut *self.0, game, events);
     }
 }

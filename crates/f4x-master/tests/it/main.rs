@@ -117,7 +117,7 @@ fn each_round_every_seat_plays_once_in_order() {
     let mut m = Master::new(seats(&w, &log));
     let start = w.round();
     m.run(&mut w, Until::Rounds(3));
-    let ids: Vec<PlayerId> = m.seats().iter().filter_map(PlayerSeat::player).collect();
+    let ids: Vec<PlayerId> = m.seats().iter().map(PlayerSeat::player).collect();
     let played = log.borrow().clone();
     let expect: Vec<(u32, PlayerId)> = (0..3)
         .flat_map(|r| ids.iter().map(move |&p| (start + r, p)))
@@ -152,10 +152,7 @@ fn a_waiting_controller_pauses_the_master_and_play_resumes() {
 fn a_defeated_player_gets_no_further_turn() {
     let mut w = game(3);
     let log: Log = Log::default();
-    let ids: Vec<PlayerId> = seats(&w, &log)
-        .iter()
-        .filter_map(PlayerSeat::player)
-        .collect();
+    let ids: Vec<PlayerId> = seats(&w, &log).iter().map(PlayerSeat::player).collect();
     let mut seats = seats(&w, &log);
     // The second wizard is beaten on its first turn.
     seats[1] = PlayerSeat::new(
@@ -295,7 +292,7 @@ fn a_game_saved_at_another_table_is_refused() {
     let mut w = game(3);
     let mut three = seats(&w, &log);
     // The third wizard waits, so the game stops on its turn.
-    let last = three[2].player().expect("a wizard's seat");
+    let last = three[2].player();
     three[2] = Recorder::seat(&log, last, 1);
     assert_eq!(
         Master::new(three).run(&mut w, Until::Waiting).stopped,

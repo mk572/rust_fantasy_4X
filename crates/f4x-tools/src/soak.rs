@@ -531,14 +531,14 @@ pub fn game(
         .enumerate()
         .map(|(k, &v)| contestant::make(v, PlayerId(k as u8)))
         .collect();
-    let mut neutrals = contestant::Neutrals::new(roster.neutrals);
+    let mut neutrals = contestant::Neutrals::new(roster.neutrals, &game);
     // The wizards' memories of their dealings, shared for answering a proposal (task 760).
     let diplomats = f4x_ai::Diplomats::new();
     for ai in &mut ais {
         ai.join(&diplomats);
     }
     neutrals.share(&diplomats);
-    neutrals.recall(&game, &saved_plans);
+    neutrals.recall(&saved_plans);
     neutrals.record_refusals(
         refused_out
             .lock()

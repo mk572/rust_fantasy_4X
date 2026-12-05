@@ -2,7 +2,7 @@
 //! win with the Spell of Mastery (`docs/ai-design.md`). Slow, so ignored by default: run them with
 //! `cargo test -p f4x-ai --test it behaviour -- --ignored` when the AI changes.
 
-use f4x_ai::{play_round, Ai};
+use f4x_ai::{computer_ais, play_round};
 use f4x_core::player::PlayerId;
 use f4x_core::world::endgame::EndKind;
 use f4x_def::content::Content;
@@ -12,7 +12,6 @@ use f4x_newgame::setup::{new_game, NewGame};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const P0: PlayerId = PlayerId(0);
-const P1: PlayerId = PlayerId(1);
 
 fn content() -> Result<Content, Box<dyn std::error::Error>> {
     Ok(f4x_def::testdir::shipped().clone())
@@ -30,7 +29,7 @@ fn game(seed: u64) -> Result<Game, Box<dyn std::error::Error>> {
 }
 
 fn play(game: &mut Game, turns: u32) {
-    let mut ais = vec![Ai::new(P0), Ai::new(P1)];
+    let mut ais = computer_ais(game);
     for _ in 0..turns {
         if game.game_over().is_some() {
             break;

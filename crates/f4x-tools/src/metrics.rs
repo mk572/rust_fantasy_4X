@@ -1800,7 +1800,7 @@ mod tests {
             .iter()
             .map(|&p| contestant::make(Version::New, p))
             .collect();
-        let mut neutrals = contestant::Neutrals::new(Version::New);
+        let mut neutrals = contestant::Neutrals::new(Version::New, &world);
         let mut tally = Tally::new(&world);
         for _ in 0..40 {
             let (turns, rest, _) =

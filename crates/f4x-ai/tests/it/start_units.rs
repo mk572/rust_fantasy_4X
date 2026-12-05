@@ -1,7 +1,7 @@
 //! The AI with the extra starting units (settings `starting_units`): it founds a city with the
 //! settlers and sends the Magic Spirit and the Trireme away from home.
 
-use f4x_ai::{play_round, Ai};
+use f4x_ai::{computer_ais, play_round};
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use f4x_core::world::setting::StartingUnits;
@@ -49,7 +49,7 @@ fn the_ai_uses_its_starting_units() -> TestResult {
             .collect()
     };
     let before: Vec<_> = players.iter().map(|&p| tracked(&game, p)).collect();
-    let mut ais: Vec<_> = players.iter().map(|&p| Ai::new(p)).collect();
+    let mut ais = computer_ais(&game);
     let mut moved = std::collections::BTreeSet::new();
     for _ in 0..TURNS {
         play_round(&mut game, &mut ais);

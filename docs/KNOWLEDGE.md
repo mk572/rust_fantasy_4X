@@ -44,7 +44,9 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
 
 - **A player is not always a wizard.** The neutral players of the races (100 plus the race number) and the monsters' player
   (`MONSTERS`, 255) have `Neutral` and no `WizardLink`; the monsters' player is in no player list
-  (`World::has_player` is false). Handles answer for a missing wizard (`banner` is `NEUTRAL_BANNER`,
+  (`World::has_player` is false; `World::player_ids` leaves it out). Whatever goes over every player who plays
+  (seats, a round's turns) takes `Game::turn_players`, which has it; task 908 first seated from `player_ids`, and
+  the monsters silently stopped roaming. Handles answer for a missing wizard (`banner` is `NEUTRAL_BANNER`,
   `portrait` 0, `treasury` 0/0). Keep a fallback wherever an id might be unknown (console input, a
   defeated neutral player).
 - **A handle borrows the `World`.** A `Player<'_>` or `Wizard<'_>` held across a `&mut self` call does

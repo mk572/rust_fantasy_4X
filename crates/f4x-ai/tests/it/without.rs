@@ -1,7 +1,7 @@
 //! The AIs in games without heroes and items and without lairs (settings `heroes_enabled` and
 //! `lairs_enabled`): whole turns are played and neither turns up.
 
-use f4x_ai::{play_round, Ai};
+use f4x_ai::{computer_ais, play_round};
 use f4x_core::world::Event;
 use f4x_def::testdir::{sample, shipped, TestResult};
 use f4x_master::Game;
@@ -24,7 +24,7 @@ fn without_heroes_and_lairs_the_ais_play_on_and_neither_turns_up() -> TestResult
         .into_iter()
         .filter(|&p| game.is_wizard(p))
         .collect();
-    let mut ais: Vec<_> = wizards.iter().map(|&p| Ai::new(p)).collect();
+    let mut ais = computer_ais(&game);
     for _ in 0..sample(200, 60) {
         let events = play_round(&mut game, &mut ais);
         assert!(

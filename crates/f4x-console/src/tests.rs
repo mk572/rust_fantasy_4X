@@ -913,8 +913,9 @@ fn neutral_cities_play_by_the_ordinary_rules() {
         .iter()
         .map(|id| w.player(*id).expect("the player exists").treasury().gold)
         .collect();
+    let mut races = crate::legal::race_ais(&w);
     for _ in 0..40 {
-        f4x_ai::play_round(&mut w, &mut []);
+        f4x_ai::play_round(&mut w, &mut races);
     }
     // (The neutral players play like any AI now: they may take or found a city.)
     assert!(
@@ -3465,8 +3466,9 @@ fn a_neutral_city_whose_garrison_is_gone_trains_a_new_one() {
         }
         assert!(w.units().units_at(pos).is_empty());
     }
+    let mut races = crate::legal::race_ais(&w);
     for _ in 0..80 {
-        f4x_ai::play_round(&mut w, &mut []);
+        f4x_ai::play_round(&mut w, &mut races);
     }
     assert!(
         cities

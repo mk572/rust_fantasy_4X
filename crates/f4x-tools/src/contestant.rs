@@ -173,114 +173,56 @@ pub fn make(version: Version, player: PlayerId) -> Box<dyn Contestant> {
     }
 }
 
-/// The neutral players and the roaming monsters, played by one version of the AI. Each version's
-/// `NeutralAi` keeps one `Ai` for each neutral race player across the rounds, so a game keeps one
-/// of these for as long as it runs. Only the chosen version plays.
+/// The players of the races, each played by its own AI of one version, as the wizards are
+/// (task 908). A game keeps one of these for as long as it runs. The roaming monsters have a
+/// controller of their own ([`f4x_ai::MonsterController`]).
 pub struct Neutrals {
-    version: Version,
-    new: f4x_ai::NeutralAi,
-    #[cfg(feature = "reference")]
-    reference: f4x_ai_ref::NeutralAi,
+    ais: Vec<Box<dyn Contestant>>,
 }
 
 impl Neutrals {
-    pub fn new(version: Version) -> Self {
-        Self {
-            version,
-            new: f4x_ai::NeutralAi::default(),
-            #[cfg(feature = "reference")]
-            reference: f4x_ai_ref::NeutralAi::default(),
-        }
+    /// An AI of `version` for each race player of `game`.
+    pub fn new(version: Version, game: &Game) -> Self {
+        let ais = game
+            .player_ids()
+            .into_iter()
+            .filter(|&p| game.race_of_player(p).is_some())
+            .map(|p| make(version, p))
+            .collect();
+        Self { ais }
     }
 
     /// Keep the commands the game refuses, as the wizards' AIs do.
     pub fn record_refusals(&mut self, on: bool) {
-        match self.version {
-            Version::New => self.new.record_refusals(on),
-            #[cfg(feature = "reference")]
-            Version::Reference => self.reference.record_refusals(on),
-            #[cfg(not(feature = "reference"))]
-            Version::Reference => without_reference(),
+        for ai in &mut self.ais {
+            ai.record_refusals(on);
         }
     }
 
     /// The refused commands since the last call.
     pub fn take_refusals(&self) -> Vec<Refused> {
-        match self.version {
-            Version::New => self
-                .new
-                .take_refusals()
-                .into_iter()
-                .map(|r| Refused {
-                    turn: r.turn,
-                    player: r.player,
-                    source: r.source,
-                    command: r.command,
-                    reason: r.reason,
-                })
-                .collect(),
-            #[cfg(feature = "reference")]
-            Version::Reference => self
-                .reference
-                .take_refusals()
-                .into_iter()
-                .map(|r| Refused {
-                    turn: r.turn,
-                    player: r.player,
-                    source: r.source,
-                    command: r.command,
-                    reason: r.reason,
-                })
-                .collect(),
-            #[cfg(not(feature = "reference"))]
-            Version::Reference => without_reference(),
-        }
+        self.ais.iter().flat_map(|ai| ai.take_refusals()).collect()
     }
 
-    /// What the neutral players have in mind, as text for a save.
+    /// What the race players have in mind, as text for a save.
     pub fn plans(&self) -> Vec<(PlayerId, String)> {
-        match self.version {
-            Version::New => self.new.plans(),
-            #[cfg(feature = "reference")]
-            Version::Reference => self.reference.plans(),
-            #[cfg(not(feature = "reference"))]
-            Version::Reference => without_reference(),
-        }
+        self.ais
+            .iter()
+            .filter_map(|ai| Some((ai.player(), ai.plans()?)))
+            .collect()
     }
 
-    /// Give the neutral players the plans a loaded game carries.
-    pub fn recall(&mut self, game: &Game, plans: &[(PlayerId, String)]) {
-        if self.version == Version::New {
-            self.new.recall(game, plans);
+    /// Give the race players the plans a loaded game carries.
+    pub fn recall(&mut self, plans: &[(PlayerId, String)]) {
+        for ai in &mut self.ais {
+            ai.recall(plans);
         }
     }
 
     /// The race players join the game's table of memories.
     pub fn share(&mut self, diplomats: &f4x_ai::Diplomats) {
-        if self.version == Version::New {
-            self.new.share(diplomats);
-        }
-    }
-
-    fn notice(&mut self, game: &Game, events: &[Event]) {
-        if self.version == Version::New {
-            Controller::notice(&mut self.new, game, events);
-        }
-    }
-
-    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) {
-        if self.version == Version::New {
-            Controller::react(&mut self.new, seat, events);
-        }
-    }
-
-    fn play(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) {
-        match self.version {
-            Version::New => self.new.play_turn(game, player, events),
-            #[cfg(feature = "reference")]
-            Version::Reference => self.reference.play_turn(game, player, events),
-            #[cfg(not(feature = "reference"))]
-            Version::Reference => without_reference(),
+        for ai in &mut self.ais {
+            ai.join(diplomats);
         }
     }
 }
@@ -295,16 +237,18 @@ pub fn playing() -> String {
     PLAYING.with(|p| p.borrow().clone())
 }
 
-/// A contestant at its seat: it plays when the master calls, and its events are kept apart
-/// from the master's (the soak reports each contestant's turn on its own).
+/// A contestant at its seat: it plays when the master calls. A wizard's events are kept apart
+/// from the master's (the soak reports each contestant's turn on its own), and its time is its
+/// own; a race player's time is the neutrals'.
 struct ContestantSeat<'a> {
     contestant: &'a mut dyn Contestant,
-    turns: &'a RefCell<Vec<(PlayerId, Vec<Event>)>>,
+    /// The wizards' turns; `None` for a race player.
+    turns: Option<&'a RefCell<PlayerTurns>>,
     times: &'a RefCell<RoundTimes>,
 }
 
 impl Controller for ContestantSeat<'_> {
-    fn play(&mut self, seat: &mut Seat, _: &mut Vec<Event>) -> Status {
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
         let game = seat.game_mut();
         let started = std::time::Instant::now();
         PLAYING.with(|p| {
@@ -315,14 +259,19 @@ impl Controller for ContestantSeat<'_> {
                 self.contestant.player().0
             );
         });
-        let events = self.contestant.play_turn(game);
-        self.times
-            .borrow_mut()
-            .players
-            .push((self.contestant.player(), started.elapsed()));
-        self.turns
-            .borrow_mut()
-            .push((self.contestant.player(), events));
+        let played = self.contestant.play_turn(game);
+        let took = started.elapsed();
+        match self.turns {
+            Some(turns) => {
+                let player = self.contestant.player();
+                self.times.borrow_mut().players.push((player, took));
+                turns.borrow_mut().push((player, played));
+            }
+            None => {
+                self.times.borrow_mut().neutrals += took;
+                events.extend(played);
+            }
+        }
         Status::Done
     }
 
@@ -332,31 +281,29 @@ impl Controller for ContestantSeat<'_> {
         Status::Done
     }
 
+    fn plans(&self) -> Vec<(PlayerId, String)> {
+        let player = self.contestant.player();
+        self.contestant
+            .plans()
+            .map(|p| (player, p))
+            .into_iter()
+            .collect()
+    }
+
     fn notice(&mut self, game: &Game, events: &[Event]) {
         self.contestant.notice(game, events);
     }
 }
 
-/// The players without a wizard, played by one version of the AI.
-struct NeutralTurns<'a>(&'a mut Neutrals, &'a RefCell<RoundTimes>);
+/// The monsters' turn, timed as the neutrals'.
+struct MonsterTurns<'a>(&'a RefCell<RoundTimes>);
 
-impl Controller for NeutralTurns<'_> {
+impl Controller for MonsterTurns<'_> {
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        let player = seat.player();
-        let game = seat.game_mut();
         let started = std::time::Instant::now();
-        self.0.play(game, player, events);
-        self.1.borrow_mut().neutrals += started.elapsed();
-        Status::Done
-    }
-
-    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        self.0.react(seat, events);
-        Status::Done
-    }
-
-    fn notice(&mut self, game: &Game, events: &[Event]) {
-        self.0.notice(game, events);
+        let status = f4x_ai::MonsterController.play(seat, events);
+        self.0.borrow_mut().neutrals += started.elapsed();
+        status
     }
 }
 
@@ -408,14 +355,28 @@ pub fn play_round_timed(
             player,
             Box::new(ContestantSeat {
                 contestant: p.as_mut(),
-                turns: &turns,
+                turns: Some(&turns),
                 times: &times,
             }),
         ));
     }
-    seats.push(PlayerSeat::non_wizards(Box::new(NeutralTurns(
-        neutrals, &times,
-    ))));
+    for ai in &mut neutrals.ais {
+        let player = ai.player();
+        seats.push(PlayerSeat::new(
+            player,
+            Box::new(ContestantSeat {
+                contestant: ai.as_mut(),
+                turns: None,
+                times: &times,
+            }),
+        ));
+    }
+    if game.turn_players().contains(&f4x_core::player::MONSTERS) {
+        seats.push(PlayerSeat::new(
+            f4x_core::player::MONSTERS,
+            Box::new(MonsterTurns(&times)),
+        ));
+    }
     let rest = Master::new(seats).run(game, Until::Rounds(1)).events;
     let mut times = times.into_inner();
     times.total = started.elapsed();

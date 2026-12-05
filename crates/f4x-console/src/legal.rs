@@ -122,15 +122,24 @@ impl Ctx<'_> {
     }
 }
 
+/// An AI for each race player of `game`: the computer players the console lets play (its rival
+/// wizards pass).
+pub(crate) fn race_ais(game: &f4x_master::Game) -> Vec<f4x_ai::Ai> {
+    f4x_ai::computer_ais(game)
+        .into_iter()
+        .filter(|ai| game.race_of_player(ai.player).is_some())
+        .collect()
+}
+
 fn end(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
     // The master runs the rest of the round: the other wizards pass (the console plays one
-    // wizard), the independent cities are run by their AI, then the round ends and the next
-    // begins.
+    // wizard), each race player is played by an AI of its own (made for this round: the console
+    // keeps no computer player), the monsters roam, then the round ends and the next begins.
     if ctx.game.game_over().is_some() {
         // The game refuses every command once it is over; say so the usual way.
         return Err(ConsoleError::Refused(format!("{:?}", Rejection::GameOver)));
     }
-    let events = f4x_ai::play_round(ctx.game, &mut []);
+    let events = f4x_ai::play_round(ctx.game, &mut race_ais(ctx.game));
     for e in &events {
         let text = crate::describe::event(ctx.game, e);
         ctx.say(text);
