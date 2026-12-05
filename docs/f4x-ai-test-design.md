@@ -536,7 +536,7 @@ From class 1's deep run, 5 December 2026: the largest map's game does not play a
 (`Unresolved`, task 919, done). The normal run's 30 rounds do not reach it. The cause: a compound command
 (`CheckTasks`) that moved a ship and had another of its orders refused was dropped from the record, its move kept.
 
-From class 3's measure, 5 December 2026 (no task yet): a turn sends about 25 bookkeeping commands whatever the
+From class 3's measure, 5 December 2026 (task 929): a turn sends about 25 bookkeeping commands whatever the
 player holds, many of them changing nothing.
 
 ## Successors

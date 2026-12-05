@@ -43,6 +43,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 925 | Low | AI | AI tests, class 9: the five whole-game capabilities moved from `behaviour.rs` to `c9_capability.rs`, still ignored, listed in `docs/testing.md` |
 | 926 | Medium | AI | AI tests, class 11: the decision tests reviewed against the design's rules; those a class replaces removed, with a table of successors |
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
+| 928 | High | AI | The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
+| 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 
 ## Descriptions
 
@@ -213,3 +215,19 @@ and 923, which replace the most.
 `scripts/test_deep.sh --mutants` on the guards (`lib.rs` `order`, `send`, `retry_blocked`; `plan_clock.rs`;
 `roles.rs`; `dispatch.rs` `revalidate`) and on `battle/order.rs` and `battle/cast.rs`. A survivor in a weight or
 a score is expected; survivors in the guards are findings, listed in the design. Best after 921 and 922.
+
+**928. The deep run and a soak after the AI test findings.** Status, 6 December 2026: tasks 912, 913, 916 to 919
+and 924 were each confirmed by a test that fails without its fix (and 919 by the deep game of the task 912 commit
+replaying to the same end), but not by a finished deep run (`F4X_DEEP=1`, about 25 minutes for class 2) after the
+last of them, nor by `soak-versus`. The deep class 2 runs stopped before the last two fixes of 916 still met
+`Move(StackFull)` and `Move(BadSelection)` from `scout.rs` in "no heroes, no lairs, no Mastery" (a scout sent
+twice to a full square, rounds 297 and 298); the fixes were meant for them and are not checked there. Run the deep
+cut (classes 1 to 4 and 8, `scripts/test_deep.sh` or `F4X_DEEP=1 cargo nextest run -p f4x-ai --test it`, through
+`scripts/cool_run.sh`), make each new refusal or loop a task, and measure the AI against the reference with
+`scripts/ai_battle.py` (`soak-versus`): its strength must not have dropped. The local reference AI
+(`crates/f4x-ai-ref`, outside git) was changed only to build against `Event::HelperOrderFailed::why` (task 919).
+
+**929. Bookkeeping commands every turn.** Found by the AI tests' class 3 (`c3_robust.rs`), 5 December 2026: a turn
+sends about 25 commands whatever the player holds, many of them changing nothing (`ReleaseMany` of no unit,
+`TidyMusters` several times). Each costs a refusal check, a record entry and a settle of the world. Send each only
+when it has something to do, keep the ceiling of class 3 at twice what is measured after, and refresh the pins.
