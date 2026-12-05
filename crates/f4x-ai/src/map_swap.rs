@@ -4,8 +4,9 @@
 //! Tests: below.
 
 use f4x_core::diplomacy::ProposalKind;
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
-use f4x_core::world::{Event, World};
+use f4x_core::world::Event;
 
 use crate::lever::Levered;
 use crate::memory::Did;
@@ -13,13 +14,14 @@ use crate::statecraft::propose;
 use crate::Ai;
 use f4x_master::Seat;
 
-/// Whether `judge` swaps maps with `other`: the other's map shows it something new, and it has not
-/// explored `map_refuse_pct` percent of what the other has, or more.
-pub(crate) fn wanted(world: &World, judge: PlayerId, other: PlayerId) -> bool {
-    let k = world.levers().diplomacy_b;
+/// Whether the viewer swaps maps with `other`: the other's map shows it something new, and it has
+/// not explored `map_refuse_pct` percent of what the other has, or more (both figures the
+/// Diplomacy screen shows by the swap, `PlayerView::map_news`).
+pub(crate) fn wanted(view: &PlayerView, other: PlayerId) -> bool {
+    let k = view.levers().diplomacy_b;
     let percent = usize::try_from(k.map_refuse_pct).unwrap_or(0);
-    world.map_news(other, judge) > 0
-        && world.explored_squares(judge) * 100 < world.explored_squares(other) * percent
+    view.map_news(other)
+        .is_some_and(|news| news.new > 0 && view.explored_squares() * 100 < news.squares * percent)
 }
 
 /// Offer `other` a swap of maps, if one is due and worth it. Whether it did.
@@ -33,8 +35,8 @@ pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
         .due(other, Did::Maps, game.round(), k.map_cool);
     if !due
         || game.view().proposal_allowed(me, other, kind).is_err()
-        || game.map_news(other, me) < k.map_least_news
-        || !wanted(game, me, other)
+        || game.view().map_news(other).map_or(0, |n| n.new) < k.map_least_news
+        || !wanted(&game.view(), other)
     {
         return false;
     }
@@ -46,6 +48,7 @@ pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::diplo_b_stance::tests::pair;
@@ -127,7 +130,7 @@ mod tests {
             w.command(Command::Diplomacy(command));
         }
         assert_eq!(w.map_news(P1, P0), 0);
-        assert!(!wanted(&w, P0, P1));
+        assert!(!wanted(&PlayerView::new(&w, P0), P1));
     }
 
     /// The offers of a swap `P0` makes when it looks at the others, and its turn ends.

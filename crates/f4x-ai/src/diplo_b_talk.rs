@@ -114,7 +114,7 @@ pub(crate) fn rate(
         ProposalKind::WarPrice { price, .. } => {
             yes(crate::war_call::pays(&game.view(), judge, asker, price))
         }
-        ProposalKind::MapExchange => yes(crate::map_swap::wanted(game, judge, asker)),
+        ProposalKind::MapExchange => yes(crate::map_swap::wanted(&game.view(), asker)),
         // Both sides gain.
         ProposalKind::TradePact | ProposalKind::ResearchPact => Verdict::Accepted,
         ProposalKind::BreakAllianceWith(third) => {
@@ -423,6 +423,7 @@ fn trade_offer(
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::diplo_b_stance::tests::pair;

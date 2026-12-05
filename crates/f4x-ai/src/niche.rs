@@ -191,6 +191,7 @@ pub(crate) fn seal_wanted(view: &PlayerView, campaign: Option<Position>, round: 
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::{

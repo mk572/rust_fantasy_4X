@@ -317,7 +317,7 @@ fn book(
 
 #[cfg(test)]
 // The tests set up their world with commands of the game itself (gateway.rs, clippy.toml).
-#[allow(clippy::disallowed_methods)]
+#[allow(clippy::disallowed_methods, clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::roles::Crossing;

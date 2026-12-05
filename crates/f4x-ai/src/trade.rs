@@ -607,4 +607,5 @@ pub(crate) fn spell_to_give(
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests;

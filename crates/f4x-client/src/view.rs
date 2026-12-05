@@ -7,6 +7,7 @@ use std::path::Path;
 
 use crate::text::Args;
 use f4x_core::map::{Plane, Position};
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::unit::task::Role;
 use f4x_core::unit::Standby;
@@ -533,7 +534,8 @@ impl App {
 
     /// How friendly the wizard `with` feels about the human: what the screens show as the relation.
     pub(crate) fn feeling(&self, with: PlayerId) -> i32 {
-        self.ai_of(with).feeling(&self.game, HUMAN)
+        self.ai_of(with)
+            .feeling(&PlayerView::new(&self.game, with), HUMAN)
     }
 
     /// The AI of the computer player `player`; one that has just begun when it has none (a test
@@ -601,7 +603,11 @@ impl App {
         // The rivals hear what the human's commands did (a battle, a city taken), as they hear what
         // the other wizards' turns did through the master.
         for ai in &mut self.ais {
-            ai.notice(&self.game, &events);
+            ai.notice(
+                &PlayerView::new(&self.game, ai.player),
+                self.game.round(),
+                &events,
+            );
         }
         self.note_shown(events)
     }
@@ -1504,7 +1510,11 @@ impl App {
         self.game.set_undo(undo);
         // The rivals hear what the helper did, as they hear the rest of the human's turn.
         for ai in &mut self.ais {
-            ai.notice(&self.game, &helped);
+            ai.notice(
+                &PlayerView::new(&self.game, ai.player),
+                self.game.round(),
+                &helped,
+            );
         }
         events.extend(helped);
         if waits && !own_turn {

@@ -43,6 +43,7 @@ only through its units and lairs on the map.
 | `can_hand_over(owner, to, goods)`, `giveable_unit`, `giveable_hero` | whether known players could hand the goods over now | Trade (what it offers) |
 | `proposal_allowed(from, to, kind)` | whether a proposal of the viewer's, or to it, may be put now | Diplomacy (the entries it greys out) |
 | `my_lot_units(lot)`, `lot_of(unit)` | the viewer's own units of a lot (the one that goes unchosen first), the lot of one of its units | Trade (which of its units goes) |
+| `map_news(other)` | how many squares a known player's world map holds and how many of them the viewer has not explored (the user, 5 December 2026, task 906) | Diplomacy (the swap of maps: the Exchange menu and the offer of a swap) |
 
 Of another's units a trade partner sees the kind and the level, not where they stand (the user, 5 December 2026,
 task 910): the list shows each kind and level once (a `UnitLot`), however many units of it the owner has. The giver

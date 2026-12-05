@@ -18,6 +18,7 @@ pub(super) fn levers(rules: &Rules) -> BattleAiRules {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::overrides::{overridden, sort_out, Sorted};

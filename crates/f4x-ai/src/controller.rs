@@ -5,6 +5,7 @@
 //! Tests: in tests/it.
 
 use crate::Ai;
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::world::Event;
 use f4x_master::{Controller, Game, Master, Pass, PlayerSeat, Seat, Status, Until};
@@ -33,7 +34,8 @@ impl Controller for AiController<'_> {
     }
 
     fn notice(&mut self, game: &Game, events: &[Event]) {
-        self.0.notice(game, events);
+        let view = PlayerView::new(game, self.0.player);
+        self.0.notice(&view, game.round(), events);
     }
 }
 

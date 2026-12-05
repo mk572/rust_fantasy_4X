@@ -1,7 +1,13 @@
-# The AI changes the game only through its seat: `gateway::send` (task 906, docs/f4x-ai-test-design.md,
-# "The guard against regressions"). Test code that builds a world allows it on its module; the few
-# places that still reach past the seat (gateway.rs lists them) allow it where they do.
+# The AI reads only its player's view and changes the game only through its seat: `gateway::send`
+# (task 906, docs/f4x-ai-test-design.md, "The guard against regressions"). Test code that builds a
+# world allows it on its module; the host's side (`controller.rs`, `offer::answer_resales`), the
+# battle AI (`battle/cast.rs`, task 907) and the places that still reach past the seat (gateway.rs
+# lists them) allow it where they do.
 disallowed-methods = [
     { path = "f4x_master::Game::apply", reason = "the AI sends commands through gateway::send (task 906)" },
     { path = "f4x_master::Seat::game_mut", reason = "the AI plays through its seat (task 906)" },
+]
+disallowed-types = [
+    { path = "f4x_core::world::World", reason = "the AI reads only its player's view (task 906)" },
+    { path = "f4x_master::Game", reason = "the AI reads only its player's view (task 906)" },
 ]

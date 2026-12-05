@@ -36,6 +36,7 @@ pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::diplo_b_stance::tests::pair;

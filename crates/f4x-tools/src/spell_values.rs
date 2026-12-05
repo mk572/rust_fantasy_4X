@@ -39,7 +39,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             .filter(|&p| world.is_wizard(p) && world.player(p).is_some_and(|x| !x.is_defeated()))
             .collect();
         for p in players {
-            for w in f4x_ai::spell_weights(&world, p) {
+            for w in f4x_ai::spell_weights(&f4x_core::player::view::PlayerView::new(&world, p)) {
                 let def = world.content().rules.spells.get(w.spell);
                 println!(
                     "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{:.0}\t{:.3}",

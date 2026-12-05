@@ -8,7 +8,6 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use f4x_core::player::view::PlayerView;
 use f4x_core::rules::Rules;
-use f4x_core::world::World;
 use f4x_def::rules::ai_strategy::StrategyAiRules;
 
 use crate::overrides::{self, Override, STRATEGIC};
@@ -32,7 +31,10 @@ impl Levered for Rules {
     }
 }
 
-impl Levered for World {
+/// Test support: a test reads the levers of the world it built.
+#[cfg(test)]
+#[allow(clippy::disallowed_types)]
+impl Levered for f4x_core::world::World {
     fn levers(&self) -> &StrategyAiRules {
         self.content().rules.levers()
     }
@@ -66,6 +68,7 @@ fn overridden(content: &StrategyAiRules, found: &[Override]) -> &'static Strateg
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::shipped;

@@ -119,8 +119,18 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    *The turn's own questions (5 December 2026):* the shortfalls, the trespass answers, the own units' attacks, ways,
    ships and items, the sales, the room on a square and the refused-order log's details are questions of the view
    (`player/view/turn.rs`); `Travel::of` builds the doors from the view; the battle AI's sender is a `gateway.rs`
-   exception (task 907). The drift pins did not move. With `Seat`'s `Deref` taken out, 3 places remain, all the swap
-   of maps (`map_swap.rs`), which reads how much of the world the other has explored.
+   exception (task 907). The drift pins did not move. With `Seat`'s `Deref` taken out, 3 places remained, all the swap
+   of maps (`map_swap.rs`), which read how much of the world the other has explored.
+   *The boundary closed (5 December 2026):* the user chose that the Diplomacy screen shows, by the swap of maps, how
+   many squares the other's map holds and how many of them are new (`PlayerView::map_news`); the AI reads the same.
+   `Seat`'s `Deref` is gone; the reference AI, kept as it was, wraps the game in a seat of its own (`src/seat.rs` of
+   the local copy). The AI's notice, feelings and soak notes take its view; the host's side (`controller.rs`,
+   `offer::answer_resales`) holds the game. The drift pins did not move. What the view still answers beyond the
+   player's knowledge (paths over unexplored squares, the positions of unseen units, every event to `notice`) is
+   task 911.
+   soak-versus (16 seeds, 300 turns, 4 players): mixed games 0 won by the new AI, 2 by the reference, 30 without a
+   winner, as in the run before; trades done 2.2 (reference 2.4), proposals accepted 3.6 (3.8), refused or lapsed
+   11.3 (7.3).
 
 **Steps that move nothing and steps that do.** A step that only reroutes (a `game.apply` through `send`, a
 query moved unchanged into `PlayerView`) must leave the play the same: the drift pins of class 10 stay equal.
@@ -139,7 +149,9 @@ uses only `PlayerView` and `send`, that change is behind the interface and does 
 - **A lint.** `crates/f4x-ai/clippy.toml` lists `World`, `Game` and `Game::apply` as disallowed types and
   methods, so `cargo clippy --workspace --tests` fails where one comes back. Test support that builds a world says so
   with an `allow` on its module, and only there: a test builds the world, then hands the AI a `Seat` over it.
-  *Confirmed:* clippy reads `crates/f4x-ai/clippy.toml` (it refuses `Game::apply` today).
+  *Built (task 906):* the types are refused; the allowances are the test modules (`testworld.rs`, each `mod tests`,
+  the integration tests' root), the host's side (`controller.rs`, `offer::answer_resales`) and the battle AI
+  (`battle/cast.rs`, until task 907).
 - **What is left to test.** Whether `PlayerView` itself answers only what the player may know is core's
   question (`docs/f4x-core-test-design.md`, class 10): a metamorphic test that changes only hidden things and asks for
   the same answers. Whether `send` is the only way in is the types' and the lint's.

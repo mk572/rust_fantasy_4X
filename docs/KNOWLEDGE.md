@@ -397,3 +397,8 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   it was not). A git worktree of the commit before, with an ignored test that loads `soak-out/.../tNNNN.f4x`
   and prints the decision (`trade::offer` for every pair), diffed against the same test in the live tree, named
   the cause in one go: `will_give`'s last-defender check, which saw no one in another's city.
+- **When the live AI and the frozen reference take different arguments, a small trait in `contestant.rs` bridges
+  them, not the macro.** The `contestant!` macro is the same for both crates, so a call whose arguments differ (the
+  AI's `notice` takes its view and the round, the reference's the game) cannot sit in it. `Reads` has one impl per
+  crate, and the macro calls `Reads::notice`. Likewise an interface taken away from the AI (task 906: `Seat`'s
+  `Deref`) is given back to the reference in its own copy (`src/seat.rs`), not left open in the master for it.

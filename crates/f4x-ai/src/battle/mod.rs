@@ -5,6 +5,8 @@
 //!
 //! Tests: in the modules.
 
+// The battle AI reads the battle off the world until it plays behind a side (task 907).
+#[allow(clippy::disallowed_types)]
 pub mod cast;
 mod lever;
 pub mod order;

@@ -47,6 +47,7 @@ pub struct Pool {
 
 /// Count the pool as the registry holds it (`roles::register` has run).
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 pub fn pool(ai: &Ai, world: &f4x_core::world::World) -> Pool {
     use crate::view::{is_fighter, is_ship};
     let view = f4x_core::player::view::PlayerView::new(world, ai.player);
@@ -255,6 +256,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, ENEMY_CITY, P0, P1};

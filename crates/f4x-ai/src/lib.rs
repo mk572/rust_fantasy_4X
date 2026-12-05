@@ -22,6 +22,8 @@ mod builder;
 mod change_terrain;
 mod city_site;
 mod city_value;
+// The host's side: it holds the game and seats each AI at it (`Master`).
+#[allow(clippy::disallowed_types)]
 mod controller;
 mod craft;
 mod diplo_b;
@@ -72,6 +74,7 @@ mod spellhelper;
 mod statecraft;
 mod task_writer;
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod testworld;
 mod trade;
 mod view;
@@ -90,8 +93,8 @@ use f4x_core::unit::task::{Assembly, Tasks};
 use f4x_core::unit::task_walk::Check;
 use f4x_core::unit::voyage_walk::PassengerFault;
 use f4x_core::world::serial::Serial;
-use f4x_core::world::{Command, Event, World};
-use f4x_master::{Game, Plans, Seat};
+use f4x_core::world::{Command, Event};
+use f4x_master::{Plans, Seat};
 
 use crate::lever::Levered;
 
@@ -423,24 +426,27 @@ impl Ai {
 
     /// How friendly the wizard feels about `other`, -100..=100: what the human is shown of its
     /// regard (task 784).
-    pub fn feeling(&self, world: &World, other: PlayerId) -> i32 {
-        self.minds().feeling(world, self.player, other)
+    /// `view` is the wizard's own.
+    pub fn feeling(&self, view: &PlayerView, other: PlayerId) -> i32 {
+        self.minds().feeling(view, self.player, other)
     }
 
     /// Set what the wizard feels about `other` outright: the demo screens and tests that need a
     /// wizard in a mood.
-    pub fn set_feeling(&self, world: &World, other: PlayerId, to: i32) {
-        self.minds().set_feeling(world, self.player, other, to);
+    /// `view` is the wizard's own.
+    pub fn set_feeling(&self, view: &PlayerView, other: PlayerId, to: i32) {
+        self.minds().set_feeling(view, self.player, other, to);
     }
 
     /// Whether the wizard will not see `other` to talk (the human's "will not see you").
-    pub fn refuses_audience(&self, world: &World, other: PlayerId) -> bool {
-        self.minds().refuses_audience(world, self.player, other)
+    /// `view` is the wizard's own.
+    pub fn refuses_audience(&self, view: &PlayerView, other: PlayerId) -> bool {
+        self.minds().refuses_audience(view, self.player, other)
     }
 
     /// The main enemy, the weariness, what it has seen of the others and how it regards them, for the
-    /// soak's detail lines.
-    pub fn diplomacy_note(&self, world: &World, round: u32) -> String {
+    /// soak's detail lines. `view` is the wizard's own.
+    pub fn diplomacy_note(&self, view: &PlayerView, round: u32) -> String {
         let m = self.memory.get();
         let enemy = m.enemy.map_or("-".to_string(), |(p, since)| {
             format!("p{} since {since}", p.0)
@@ -455,32 +461,25 @@ impl Ai {
                     a.razed,
                     a.wars,
                     a.broken,
-                    m.ruthlessness(a.who, round, world.levers().diplomacy_b.ruth_half)
+                    m.ruthlessness(a.who, round, view.levers().diplomacy_b.ruth_half)
                 )
             })
             .collect();
         let weary: Vec<String> = m
             .dealings
             .iter()
-            .filter(|d| world.treaty(self.player, d.with) == f4x_core::diplomacy::Treaty::War)
+            .filter(|d| view.treaty_with(d.with) == f4x_core::diplomacy::Treaty::War)
             .map(|d| format!("p{} {}", d.with.0, d.weary))
             .collect();
         // The three numbers its proposals and answers go by.
-        let scene = statecraft::Scene::new(&PlayerView::new(world, self.player));
-        let regard: Vec<String> = world
-            .wizards()
+        let scene = statecraft::Scene::new(view);
+        let regard: Vec<String> = view
+            .wizards_known()
             .into_iter()
-            .filter(|&w| w != self.player && world.have_met(self.player, w))
+            .filter(|&w| w != self.player)
             .map(|w| {
-                let o = m.opinion(&PlayerView::new(world, self.player), self.player, w);
-                let r = diplo_b::regard(
-                    &PlayerView::new(world, self.player),
-                    self.player,
-                    w,
-                    &scene,
-                    &m,
-                    round,
-                );
+                let o = m.opinion(view, self.player, w);
+                let r = diplo_b::regard(view, self.player, w, &scene, &m, round);
                 format!(
                     "p{} friendship {} (feeling {}, regard {}) fear {} strategic {}",
                     w.0, r.friendship, o.friendship, o.hidden, r.fear, r.strategic
@@ -497,10 +496,9 @@ impl Ai {
 
     /// Tell the wizard what has happened (the events of a turn): the battles it fought and the
     /// cities it won or lost go into its memory. What a human would be told of, and no more.
-    pub fn notice(&mut self, game: &Game, events: &[Event]) {
-        self.memory
-            .put()
-            .notice(self.player, game, game.round(), events);
+    /// `view` is the wizard's own.
+    pub fn notice(&mut self, view: &PlayerView, round: u32, events: &[Event]) {
+        self.memory.put().notice(self.player, view, round, events);
     }
 
     pub fn new(player: PlayerId) -> Self {
@@ -581,8 +579,9 @@ impl Ai {
     }
 
     /// How many units are out scouting and where each is heading.
-    pub fn scout_targets(&self, world: &World) -> Vec<(u64, Position)> {
-        self.tasks(world)
+    /// `view` is the wizard's own.
+    pub fn scout_targets(&self, view: &PlayerView) -> Vec<(u64, Position)> {
+        self.tasks(view)
             .roles
             .targeted(roles::Role::Scout)
             .into_iter()
@@ -592,9 +591,10 @@ impl Ai {
 
     /// The landing the AI is preparing against a city on another land mass, as (target, port),
     /// and whether a ship is on a voyage.
-    pub fn landing(&self, world: &World) -> Option<(Position, Position, bool)> {
+    /// `view` is the wizard's own.
+    pub fn landing(&self, view: &PlayerView) -> Option<(Position, Position, bool)> {
         self.naval.map(|p| {
-            let sailing = !pickup::voyages(self, world).is_empty();
+            let sailing = !pickup::voyages(self, view).is_empty();
             (p.target, p.port, sailing)
         })
     }
@@ -620,6 +620,7 @@ impl Ai {
 
     /// The tests' way to have the AI answer at once in `game`, at its own seat.
     #[cfg(test)]
+    #[allow(clippy::disallowed_types)]
     pub(crate) fn answer_in(&self, game: &mut f4x_master::Game) -> Vec<Event> {
         self.answer_now(&mut Seat::new(game, self.player))
     }
@@ -1143,7 +1144,8 @@ mod memory_tests {
         let mut w = crate::testworld::game(crate::testworld::COAST_CITY, 8 /* high_men */);
         w.set_round(turn);
         ai.notice(
-            &w,
+            &PlayerView::new(&w, ai.player),
+            w.round(),
             &[Event::BattleEnded {
                 winner: FOE,
                 loser: ME,
@@ -1554,9 +1556,8 @@ pub struct SpellWeight {
     pub lifetime_mana: f32,
 }
 
-/// Every overland spell as `player` weighs it now (task 879).
-pub fn spell_weights(world: &World, player: PlayerId) -> Vec<SpellWeight> {
-    let view = PlayerView::new(world, player);
+/// Every overland spell as the viewer weighs it now (task 879).
+pub fn spell_weights(view: &PlayerView) -> Vec<SpellWeight> {
     let rules = &view.content().rules;
     rules
         .spells
@@ -1568,8 +1569,8 @@ pub fn spell_weights(world: &World, player: PlayerId) -> Vec<SpellWeight> {
                 spell: id,
                 kind: format!("{kind:?}"),
                 known: view.wizard().is_some_and(|w| w.knows(id)),
-                score: spellhelper::rate(&view, id, kind),
-                lifetime_mana: spellhelper::lifetime_mana(&view, id, 0.0),
+                score: spellhelper::rate(view, id, kind),
+                lifetime_mana: spellhelper::lifetime_mana(view, id, 0.0),
             }
         })
         .collect()

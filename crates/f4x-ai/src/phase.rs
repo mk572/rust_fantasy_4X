@@ -144,6 +144,7 @@ pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::{fresh_game, P1};

@@ -16,6 +16,15 @@ use crate::wizard::magic::Retort;
 use crate::wizard::objective::{Objective, Personality};
 use crate::world::tally::Strength;
 
+/// What another's world map would show the viewer ([`PlayerView::map_news`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MapNews {
+    /// The squares the other has explored.
+    pub squares: usize,
+    /// Those of them the viewer has not.
+    pub new: usize,
+}
+
 /// A known wizard's sheet as the Mirror shows it ([`PlayerView::mirror`]): each method reads one
 /// line of it.
 #[derive(Clone, Copy)]
@@ -213,6 +222,21 @@ impl<'a> PlayerView<'a> {
     /// the other contacts.
     pub fn treaty_between(&self, a: PlayerId, b: PlayerId) -> Option<Treaty> {
         (self.knows(a) && self.knows(b)).then(|| self.world.treaty(a, b))
+    }
+
+    /// How many squares the viewer has explored (its own map).
+    pub fn explored_squares(&self) -> usize {
+        self.world.explored_squares(self.me)
+    }
+
+    /// What a known player's world map would show the viewer in a swap: how many squares it holds
+    /// and how many of them the viewer has not explored. The Diplomacy screen shows both by the
+    /// swap of maps (the user, 5 December 2026, task 906). Nothing for itself or a stranger.
+    pub fn map_news(&self, other: PlayerId) -> Option<MapNews> {
+        (other != self.me && self.knows(other)).then(|| MapNews {
+            squares: self.world.explored_squares(other),
+            new: self.world.map_news(other, self.me),
+        })
     }
 
     /// What `goods` are worth in gold to a known `holder` (`trade::worth`): the worth the Trade

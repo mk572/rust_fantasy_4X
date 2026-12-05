@@ -16,7 +16,7 @@ use crate::rules::Ability;
 mod knowledge;
 mod turn;
 use f4x_def::half_int::HalfInt;
-pub use knowledge::{GoodsKind, Mirror};
+pub use knowledge::{GoodsKind, MapNews, Mirror};
 use std::cell::OnceCell;
 
 use crate::city::economy::CityEconomy;
@@ -376,6 +376,12 @@ impl<'a> PlayerView<'a> {
     /// if any.
     pub fn resurrection_pick(&self) -> Option<usize> {
         self.world.units().ai_resurrection_pick()
+    }
+
+    /// What Cruel Unminding takes on average, cast with the player's casting power
+    /// (`World::expected_unminding`).
+    pub fn expected_unminding(&self) -> f32 {
+        World::expected_unminding(self.casting_power())
     }
 
     /// The mana Drain Power takes on average (`World::expected_drain`).

@@ -31,9 +31,9 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 903 | Low | Core / AI | A late soak after 902: path searches, orders ending on sight, unit modifiers, the battle AI's casts |
 | 904 | Low | Rules | Flying split from floating: a flier that cannot use its wings (a web, sleep) over water crashes, a floater does not |
 | 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
-| 906 | High | AI / Core | The strategic AI behind a seat: it reads only `PlayerView` and acts only by `send`, no `World` or `Game` (`docs/f4x-ai-test-design.md`, "The boundary comes first") |
 | 907 | Medium | AI / Battle | The battle AI behind a side: the host asks each side's controller for its battle commands, the AI sees the battle as its side does and sends only as its own player |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
+| 911 | High | Core / AI | `PlayerView` answers only what its player knows: paths over the squares it has explored, the positions of units it sees, the events it is told (`notice`) |
 
 ## Descriptions
 
@@ -106,26 +106,6 @@ outcome, or kept with a comment saying why it cannot wrap;
 (4) tests: class 1 refuses the out-of-range spend with the right reason, class 5's fuzz keeps the extremes, and
 the crate's normal run stays as fast. Behaviour must not move otherwise: equal drift pins and soak saves.
 
-**906. The AI behind a seat.** Asked for by the user, 5 December 2026: the game may one day run as a server with
-the computer players as clients, so the AI must use only a client's interface now, and regressions are shut off
-by the types and a lint rather than tested for. The plan, the inventory of what the AI reaches today and the
-guard are in `docs/f4x-ai-test-design.md`, "The boundary comes first". In short: a `Seat` in `f4x-master` (the
-player's `PlayerView`, `send(Command)`, what the player's screen shows of the turn) that `Controller` hands the
-AI instead of `&mut Game`; the queries the AI asks the game move into `PlayerView` and answer from what the
-player knows; each AI keeps its own memory; `notice` gets only the player's events; the host keeps the vision cache and the refused-order log. Before the work (done): the AI
-drift pins (class 10 of that plan, `tests/it/c10_drift.rs`), so that a rerouting step shows it moves nothing; a step that narrows what
-the AI knows refreshes them and is measured by `soak-versus` against a reference forked before the work. Done: every
-command of the AI goes through `gateway::send`, and `crates/f4x-ai/clippy.toml` refuses `Game::apply` elsewhere (the
-drift pins did not move). Done: the AI's functions take `&mut Seat`, the seat keeps the vision and budget
-caches (`kept_turn`, `kept_budget`), and the lint refuses `Seat::game_mut` too, with the exceptions listed in
-`gateway.rs` (the pins did not move). Done: the tax and power-split probes are questions of the view
-(`PlayerView::budget_at_tax`, `income_at_split`; the pins did not move). Done: one AI, one player: each AI keeps
-its own memory and answers only for its own player, when the master asks it (`answer_proposals`, `settle` and
-the shared `Diplomats` table are gone). Done: what a player knows of the others is defined, with the user
-(`docs/player-knowledge.md`): the methods of `PlayerView` the Astrologer, History, Mirror, Diplomat list and Trade
-lists of the client draw from. Done: the AI's opinions, trade, statecraft, stance, talk, bargains and calls to war read through its view (`crates/f4x-ai/src/known.rs`); judging another's answer, it judges by what it knows itself. Done: the turn's own questions (shortfalls, trespass, the own units' ways, ships and items, sales, room on a square, the refused-order log) read through the view (`player/view/turn.rs`); the pins did not move. Still to move: the swap of maps (it reads how much the other has explored), then `Seat`'s `Deref`, then the paths over seen squares only. At the end the same file disallows `World` and `Game` too. The battle AI is task 907; until then
-its module (`src/battle/`) and `assault.rs`'s battle loop are left out of the lint.
-
 **907. The battle AI behind a side.** Asked for by the user, 5 December 2026, split out of task 906. Today
 the AI plays battles for both sides: core calls `battle::cast::next_command(&World)` as the scripted player of
 every side without a brain (`set_battle_ai`); `assault.rs` asks `Game::next_battle_command` (which takes the
@@ -159,3 +139,12 @@ The work:
    player commands order another player's units goes (`bypassed`): playing another wizard is `as`, changing its
    things is a cheat.
 3. **The console's tests** run their games through the shared host.
+
+**911. A view that knows only what its player knows.** Split out of task 906, 5 December 2026. The AI now reads
+only `PlayerView` (task 906), but some of the view's answers still reach past what the player knows: the paths
+(`path`, `way`, `reachable`, `reaches_any`, `can_reach`) are searched over the whole map, unexplored squares
+too; `unit_position` answers for any unit, seen or not; and the AI's `notice` is handed every event of a step, not
+only those its player is told. Each is narrowed to what the player knows (a path over explored squares, a
+position only of a unit in sight, the events of the player's own log), tested in core by a metamorphic test that
+changes only hidden things (`docs/f4x-core-test-design.md`, class 10), and measured by `soak-versus`, since it
+changes how the AI plays.

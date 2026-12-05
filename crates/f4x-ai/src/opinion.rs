@@ -721,6 +721,7 @@ fn first_opinion(view: &PlayerView, me: PlayerId, other: PlayerId) -> Opinion {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::diplo_b_stance::tests::pair;
@@ -1134,7 +1135,12 @@ mod tests {
             ),
         ] {
             let mut m = mind(&w, 50);
-            m.notice(P0, &w, w.round(), &[Event::Diplomacy(event)]);
+            m.notice(
+                P0,
+                &PlayerView::new(&w, P0),
+                w.round(),
+                &[Event::Diplomacy(event)],
+            );
             assert_eq!(m.ruthlessness(P1, w.round(), k.ruth_half), points);
         }
     }

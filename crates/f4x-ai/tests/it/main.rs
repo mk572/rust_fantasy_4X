@@ -1,3 +1,5 @@
+// The tests build worlds and play them through seats (task 906): the AI's type lint is not theirs.
+#![allow(clippy::disallowed_types)]
 mod behaviour;
 mod c10_drift;
 mod neutral_race;

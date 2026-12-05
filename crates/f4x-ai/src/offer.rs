@@ -11,7 +11,7 @@ use f4x_core::world::{Command, Event};
 use f4x_def::half_int::HalfInt;
 
 use crate::Ai;
-use f4x_master::{Game, Seat};
+use f4x_master::Seat;
 
 /// What an item is worth to this hero, in gold: its value, half as much again when it suits the
 /// hero's trade (a caster likes spell skill and charges, a fighter attack and defence) and half
@@ -206,8 +206,10 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 
 /// The computer players answer the items resold to them now, one after the other round the
 /// cycle until the item is taken or nobody is left: each by its own AI of `ais`, at its own seat
-/// (a player without one there leaves its offer). Returns the events. A host's function.
-pub fn answer_resales(game: &mut Game, ais: &[Ai]) -> Vec<Event> {
+/// (a player without one there leaves its offer). Returns the events. A host's function: it holds
+/// the game and seats each AI in turn.
+#[allow(clippy::disallowed_types)]
+pub fn answer_resales(game: &mut f4x_master::Game, ais: &[Ai]) -> Vec<Event> {
     let mut events = Vec::new();
     // Every refusal passes the item on, so the cycle is as long as the number of wizards.
     for _ in 0..game.player_ids().len() {
@@ -260,6 +262,7 @@ pub fn answer_resales(game: &mut Game, ais: &[Ai]) -> Vec<Event> {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::levers;

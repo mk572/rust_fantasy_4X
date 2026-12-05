@@ -315,6 +315,7 @@ pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 pub(crate) mod tests {
     use super::*;
     use crate::testworld::levers;
@@ -687,7 +688,7 @@ pub(crate) mod tests {
             fame_lost: 0,
         };
         let enough = vec![razed; (k.ruth_cap / k.ruth_raze + 1) as usize];
-        afraid.notice(P0, &w, w.round(), &enough);
+        afraid.notice(P0, &PlayerView::new(&w, P0), w.round(), &enough);
         // Only the memory of what it did differs, not the feeling.
         afraid.opinions = calm.opinions.clone();
         let scene = Scene::new(&PlayerView::new(&w, P0));

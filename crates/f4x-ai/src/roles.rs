@@ -198,6 +198,7 @@ pub fn audit(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, spawn_tower, COAST_CITY, P0};

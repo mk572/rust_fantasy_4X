@@ -399,4 +399,5 @@ pub(crate) fn can_attack(view: &PlayerView, me: PlayerId, scene: &Scene, target:
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests;

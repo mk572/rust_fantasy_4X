@@ -4,6 +4,7 @@
 //!
 //! Tests: none of its own, because it only picks between the two AI crates; `metrics` plays it in a test.
 
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Event, World};
 use f4x_master::{Controller, Game, Master, PlayerSeat, Seat, Status, Until};
@@ -72,6 +73,73 @@ pub trait Contestant {
     }
 }
 
+/// How the host hands each AI what it reads: the AI its player's view and its seat (task 906), the
+/// reference the world and a seat of its own, as it took them when it was frozen.
+trait Reads {
+    fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event>;
+    fn react(&mut self, seat: &mut Seat) -> Vec<Event>;
+    fn notice(&mut self, game: &Game, events: &[Event]);
+    fn diplomacy_note(&self, world: &World, round: u32) -> String;
+    fn scout_targets(&self, world: &World) -> Vec<(u64, f4x_core::map::Position)>;
+    #[allow(clippy::type_complexity)]
+    fn landing(
+        &self,
+        world: &World,
+    ) -> Option<(f4x_core::map::Position, f4x_core::map::Position, bool)>;
+}
+
+impl Reads for f4x_ai::Ai {
+    fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event> {
+        f4x_ai::Ai::play_turn(self, seat)
+    }
+    fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
+        f4x_ai::Ai::react(self, seat)
+    }
+    fn notice(&mut self, game: &Game, events: &[Event]) {
+        let view = PlayerView::new(game, self.player);
+        f4x_ai::Ai::notice(self, &view, game.round(), events);
+    }
+    fn diplomacy_note(&self, world: &World, round: u32) -> String {
+        f4x_ai::Ai::diplomacy_note(self, &PlayerView::new(world, self.player), round)
+    }
+    fn scout_targets(&self, world: &World) -> Vec<(u64, f4x_core::map::Position)> {
+        f4x_ai::Ai::scout_targets(self, &PlayerView::new(world, self.player))
+    }
+    fn landing(
+        &self,
+        world: &World,
+    ) -> Option<(f4x_core::map::Position, f4x_core::map::Position, bool)> {
+        f4x_ai::Ai::landing(self, &PlayerView::new(world, self.player))
+    }
+}
+
+#[cfg(feature = "reference")]
+impl Reads for f4x_ai_ref::Ai {
+    fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event> {
+        let player = seat.player();
+        f4x_ai_ref::Ai::play_turn(self, &mut f4x_ai_ref::seat::Seat::new(seat.game_mut(), player))
+    }
+    fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
+        let player = seat.player();
+        f4x_ai_ref::Ai::react(self, &mut f4x_ai_ref::seat::Seat::new(seat.game_mut(), player))
+    }
+    fn notice(&mut self, game: &Game, events: &[Event]) {
+        f4x_ai_ref::Ai::notice(self, game, events);
+    }
+    fn diplomacy_note(&self, world: &World, round: u32) -> String {
+        f4x_ai_ref::Ai::diplomacy_note(self, world, round)
+    }
+    fn scout_targets(&self, world: &World) -> Vec<(u64, f4x_core::map::Position)> {
+        f4x_ai_ref::Ai::scout_targets(self, world)
+    }
+    fn landing(
+        &self,
+        world: &World,
+    ) -> Option<(f4x_core::map::Position, f4x_core::map::Position, bool)> {
+        f4x_ai_ref::Ai::landing(self, world)
+    }
+}
+
 macro_rules! contestant {
     ($krate:ident $(, game $game:ident)? $(, memory $memory:ident $table:ident)? $(, plans $plans:ident)? $(, dropped $dropped:ident)? $(, settlers $settlers:ident)? $(, unmet $unmet:ident)?) => {
         impl Contestant for $krate::Ai {
@@ -81,7 +149,7 @@ macro_rules! contestant {
             fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event> {
                 // An AI that still takes the whole game (`game game_mut`) gets it from the seat.
                 $(let seat = seat.$game();)?
-                $krate::Ai::play_turn(self, seat)
+                Reads::play_turn(self, seat)
             }
             fn record_refusals(&mut self, on: bool) {
                 $krate::Ai::record_refusals(self, on);
@@ -101,12 +169,12 @@ macro_rules! contestant {
             fn describe(&self, world: &World) -> String {
                 format!(
                     ", scouts {:?}, campaign {:?}, landing {:?}",
-                    self.scout_targets(world)
+                    Reads::scout_targets(self, world)
                         .into_iter()
                         .map(|(_, p)| (p.x, p.y))
                         .collect::<Vec<_>>(),
                     self.campaign().map(|c| (c.x, c.y)),
-                    self.landing(world)
+                    Reads::landing(self, world)
                         .map(|(t, port, f)| ((t.x, t.y), (port.x, port.y), f))
                 )
             }
@@ -131,13 +199,13 @@ macro_rules! contestant {
                 }
             )?
             fn notice(&mut self, game: &Game, events: &[Event]) {
-                $krate::Ai::notice(self, game, events);
+                Reads::notice(self, game, events);
             }
             fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
-                $krate::Ai::react(self, seat)
+                Reads::react(self, seat)
             }
             fn diplomacy_note(&self, world: &World, round: u32) -> String {
-                $krate::Ai::diplomacy_note(self, world, round)
+                Reads::diplomacy_note(self, world, round)
             }
             $(
                 fn plans(&self) -> Option<String> {
@@ -278,7 +346,7 @@ impl Controller for ContestantSeat<'_> {
         PLAYING.with(|p| {
             *p.borrow_mut() = format!(
                 "seed {} turn {} player {}",
-                seat.seed(),
+                seat.game_mut().seed(),
                 seat.round(),
                 self.contestant.player().0
             );

@@ -191,6 +191,7 @@ fn keep_home(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, INLAND_CITY, P0, P1};

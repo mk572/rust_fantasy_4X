@@ -741,6 +741,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 899 | AI / Rules | An estimate of the combat rating from a unit's stats and abilities, for the units of a mod that the ladder has not measured (done) |
 | 901 | Core | An index of the units on each square, so that `units_at` does not look at every unit (done) |
 | 902 | Core | The city economy is 55% of a late soak: `Economy::cities()` in the road-trade sum, and the work of `PlayerView::city_economy` (done) |
+| 906 | AI / Core | (done) The strategic AI behind a seat: it reads only `PlayerView` and acts only by `send`, no `World` or `Game` (`docs/f4x-ai-test-design.md`, "The boundary comes first") |
 | 908 | Core / Master / AI | One kind of player seat: a kind on each player (wizard, race, monsters), every player seated on its own, wizards and race players played by the same AI controller (done) |
 | 910 | Rules / Core / Client / AI | Units are traded by kind and level: the partner sees each once, the giver picks which unit goes, and it arrives in the receiver's summoning circle (done) |
 
@@ -1050,6 +1051,26 @@ next change of the world (`docs/ecs-structure.md` 3.14, checked on every hit in 
 when made afresh; the global curses on a city are looked up by the players' entities. Each step was proven by
 identical saves of both bench games (turns 401 to 480) and six new games. `perf_guard.py`: 2 wizards 163 to
 77 ms a turn, 5 wizards 216 to 88; the city economy is 13% of the soak now, and the limits were reset.
+
+**906. The AI behind a seat. (done)** Asked for by the user, 5 December 2026: the game may one day run as a server with
+the computer players as clients, so the AI must use only a client's interface now, and regressions are shut off
+by the types and a lint rather than tested for. The plan, the inventory of what the AI reaches today and the
+guard are in `docs/f4x-ai-test-design.md`, "The boundary comes first". In short: a `Seat` in `f4x-master` (the
+player's `PlayerView`, `send(Command)`, what the player's screen shows of the turn) that `Controller` hands the
+AI instead of `&mut Game`; the queries the AI asks the game move into `PlayerView` and answer from what the
+player knows; each AI keeps its own memory; `notice` gets only the player's events; the host keeps the vision cache and the refused-order log. Before the work (done): the AI
+drift pins (class 10 of that plan, `tests/it/c10_drift.rs`), so that a rerouting step shows it moves nothing; a step that narrows what
+the AI knows refreshes them and is measured by `soak-versus` against a reference forked before the work. Done: every
+command of the AI goes through `gateway::send`, and `crates/f4x-ai/clippy.toml` refuses `Game::apply` elsewhere (the
+drift pins did not move). Done: the AI's functions take `&mut Seat`, the seat keeps the vision and budget
+caches (`kept_turn`, `kept_budget`), and the lint refuses `Seat::game_mut` too, with the exceptions listed in
+`gateway.rs` (the pins did not move). Done: the tax and power-split probes are questions of the view
+(`PlayerView::budget_at_tax`, `income_at_split`; the pins did not move). Done: one AI, one player: each AI keeps
+its own memory and answers only for its own player, when the master asks it (`answer_proposals`, `settle` and
+the shared `Diplomats` table are gone). Done: what a player knows of the others is defined, with the user
+(`docs/player-knowledge.md`): the methods of `PlayerView` the Astrologer, History, Mirror, Diplomat list and Trade
+lists of the client draw from. Done: the AI's opinions, trade, statecraft, stance, talk, bargains and calls to war read through its view (`crates/f4x-ai/src/known.rs`); judging another's answer, it judges by what it knows itself. Done: the turn's own questions (shortfalls, trespass, the own units' ways, ships and items, sales, room on a square, the refused-order log) read through the view (`player/view/turn.rs`); the pins did not move. Done: the swap of maps reads what the Diplomacy screen now shows by it (`PlayerView::map_news`, the user's choice); `Seat`'s `Deref` is gone (the reference AI wraps the game in a seat of its own); `clippy.toml` refuses `World` and `Game` in the AI, allowed only in test modules, the host's side and the battle AI. Built: the AI reads only its view and sends only through its seat. What the view itself still answers beyond the player's knowledge is task 911. At the end the same file disallows `World` and `Game` too. The battle AI is task 907; until then
+its module (`src/battle/`) and `assault.rs`'s battle loop are left out of the lint.
 
 **908. One kind of player seat (done).** Asked for by the user, 5 December 2026: the independent race players and
 the wizards play through the same mechanics, structures and access; what tells them apart is a kind on the

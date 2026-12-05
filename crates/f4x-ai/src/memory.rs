@@ -16,8 +16,9 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use f4x_core::diplomacy::DiplomacyEvent;
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
-use f4x_core::world::{Event, World};
+use f4x_core::world::Event;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// What a wizard does to another now and then, with a cool-down between two (`Memory::did`).
@@ -243,17 +244,13 @@ impl Memory {
     /// Take in what `me` has been told: the battles it fought and the cities it won or lost against
     /// another wizard or neutral race. What happened to others, and its fights with monsters, are not
     /// its business.
-    pub(crate) fn notice(&mut self, me: PlayerId, world: &World, round: u32, events: &[Event]) {
+    /// `view` is `me`'s own.
+    pub(crate) fn notice(&mut self, me: PlayerId, view: &PlayerView, round: u32, events: &[Event]) {
         let known =
-            |p: PlayerId| p != me && (world.is_wizard(p) || world.race_of_player(p).is_some());
-        let k = world.levers().diplomacy_b;
+            |p: PlayerId| p != me && (view.is_wizard(p) || view.race_of_player(p).is_some());
+        let k = view.levers().diplomacy_b;
         for event in events {
-            self.feel(
-                &f4x_core::player::view::PlayerView::new(world, me),
-                me,
-                event,
-                round,
-            );
+            self.feel(view, me, event, round);
             // What the others do that is ruthless, seen when they are known to it.
             let act = match *event {
                 Event::CityRazed { player, .. } => Some((player, Ruth::Razed)),
@@ -277,7 +274,7 @@ impl Memory {
                 _ => None,
             };
             if let Some((who, kind)) = act {
-                if known(who) && world.have_met(me, who) {
+                if known(who) && view.knows(who) {
                     self.ruthless(&k, who, round, kind);
                 }
                 continue;
@@ -293,7 +290,7 @@ impl Memory {
                 continue;
             }
             // A war that began since the last clash is another war: its weariness starts at 0.
-            let since = world
+            let since = view
                 .war_age(me, with)
                 .map_or(0, |age| round.saturating_sub(age));
             let d = self.dealing(with);
@@ -379,11 +376,6 @@ impl Diplomats {
         }
     }
 
-    /// What the owner knows: the view every judgement through the table is made by.
-    fn view<'w>(&self, world: &'w World) -> f4x_core::player::view::PlayerView<'w> {
-        f4x_core::player::view::PlayerView::new(world, self.owner)
-    }
-
     pub(crate) fn add(&self, player: PlayerId, memory: &Shared) {
         self.table.borrow_mut().insert(player, Rc::clone(&memory.0));
     }
@@ -415,30 +407,32 @@ impl Diplomats {
 
     /// How friendly `me` feels about `other`, -100..=100: what the human is shown of a wizard's regard
     /// (task 784; 781 refines it with the fear and the strategic regard).
-    pub(crate) fn feeling(&self, world: &World, me: PlayerId, other: PlayerId) -> i32 {
-        self.friendship(&self.view(world), me, other)
+    pub(crate) fn feeling(&self, view: &PlayerView, me: PlayerId, other: PlayerId) -> i32 {
+        self.friendship(view, me, other)
     }
 
     /// Set what `me` feels about `other` outright: the demo screens and tests that need a wizard in a mood.
     /// A wizard that has no memory in the table gets one.
-    pub(crate) fn set_feeling(&self, world: &World, me: PlayerId, other: PlayerId, to: i32) {
+    pub(crate) fn set_feeling(&self, view: &PlayerView, me: PlayerId, other: PlayerId, to: i32) {
         let memory = Rc::clone(
             self.table
                 .borrow_mut()
                 .entry(me)
                 .or_insert_with(|| Rc::new(RefCell::new(Memory::default()))),
         );
-        memory
-            .borrow_mut()
-            .set_friendship(&self.view(world), me, other, to);
+        memory.borrow_mut().set_friendship(view, me, other, to);
     }
 
     /// Whether `me` will not see `other` to talk (the human's "will not see you"): it hates the other
     /// beyond reason and is not at war with them (at war a wizard always hears an offer of peace).
-    pub(crate) fn refuses_audience(&self, world: &World, me: PlayerId, other: PlayerId) -> bool {
-        self.friendship(&self.view(world), me, other)
-            <= world.levers().diplomacy.audience_refused_below
-            && world.treaty(me, other) != f4x_core::diplomacy::Treaty::War
+    pub(crate) fn refuses_audience(
+        &self,
+        view: &PlayerView,
+        me: PlayerId,
+        other: PlayerId,
+    ) -> bool {
+        self.friendship(view, me, other) <= view.levers().diplomacy.audience_refused_below
+            && crate::known::treaty(view, me, other) != f4x_core::diplomacy::Treaty::War
     }
 
     /// What `player` remembers; an empty memory when it has none in the table.
@@ -452,6 +446,7 @@ impl Diplomats {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use f4x_master::Game;
@@ -477,7 +472,7 @@ mod tests {
         let city = hecs::Entity::DANGLING;
         m.notice(
             ME,
-            &at_turn(10),
+            &PlayerView::new(&at_turn(10), ME),
             10,
             &[
                 Event::BattleEnded {
@@ -527,7 +522,7 @@ mod tests {
         let mut m = Memory::default();
         m.notice(
             ME,
-            &at_turn(3),
+            &PlayerView::new(&at_turn(3), ME),
             3,
             &[Event::BattleEnded {
                 winner: FOE,
@@ -544,7 +539,7 @@ mod tests {
         table.add(ME, &mine);
         mine.put().notice(
             ME,
-            &at_turn(5),
+            &PlayerView::new(&at_turn(5), ME),
             5,
             &[Event::BattleEnded {
                 winner: ME,
@@ -562,7 +557,7 @@ mod tests {
         let mut m = Memory::default();
         m.notice(
             ME,
-            &at_turn(7),
+            &PlayerView::new(&at_turn(7), ME),
             7,
             &[Event::BattleEnded {
                 winner: FOE,

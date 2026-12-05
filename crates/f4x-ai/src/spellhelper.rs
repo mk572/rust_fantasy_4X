@@ -549,8 +549,7 @@ fn wizard_curse_worth(view: &PlayerView, spell: SpellId) -> f32 {
     let taken = if WizardEffect::DrainPower.is_in(def) {
         view.expected_drain() / levers.resources_per_rating.max(f32::MIN_POSITIVE)
     } else if WizardEffect::CruelUnminding.is_in(def) {
-        f4x_core::world::World::expected_unminding(view.casting_power())
-            * per_output(&view.content().rules)
+        view.expected_unminding() * per_output(&view.content().rules)
     } else {
         0.0
     };
@@ -1287,6 +1286,7 @@ pub(crate) fn mana_goal(view: &PlayerView, blocked: &[Plane], round: u32) -> i32
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     type TestResult = Result<(), Box<dyn std::error::Error>>;

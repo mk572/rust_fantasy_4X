@@ -141,7 +141,8 @@ fn diplomacy(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         }
         // The console's rivals do not play, so nothing moves what they feel: a wizard shows the
         // feeling it starts with.
-        let rel = f4x_ai::Ai::new(w).feeling(ctx.game, me);
+        let rel =
+            f4x_ai::Ai::new(w).feeling(&f4x_core::player::view::PlayerView::new(ctx.game, w), me);
         ctx.say(format!(
             "{} {name}: {} ({rel}), {}",
             w.0,

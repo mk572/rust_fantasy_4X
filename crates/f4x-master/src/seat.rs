@@ -3,9 +3,9 @@
 //! player knows ([`Seat::view`]) and changes the game only by the commands the player sends
 //! ([`Seat::send`]), as a client of a game server would.
 //!
-//! Until the AI reads only [`PlayerView`], a seat also reads the whole game (`Deref` to [`Game`],
-//! never `DerefMut`). [`Seat::game_mut`] is for hosts that play a player by hand and for the
-//! reference AI; `crates/f4x-ai/clippy.toml` keeps it out of the AI.
+//! A seat does not read the whole game: the AI reads only [`PlayerView`] (task 906).
+//! [`Seat::game_mut`] is for hosts that play a player by hand and for the reference AI, which
+//! wraps the game in a seat of its own; `crates/f4x-ai/clippy.toml` keeps it out of the AI.
 //!
 //! Tests: through the master's tests (`tests/it`), which play every turn through a seat.
 
@@ -77,18 +77,10 @@ impl<'g> Seat<'g> {
         out
     }
 
-    /// The game to change by hand: for a host that plays a player itself (a test, a cheat) and
-    /// for the reference AI, which is kept as it was before task 906. Not for the AI.
+    /// The game to change by hand: for a host that plays a player itself (a test, a cheat, a
+    /// tool's report) and for the reference AI, which is kept as it was before task 906. Not for
+    /// the AI.
     pub fn game_mut(&mut self) -> &mut Game {
-        self.game
-    }
-}
-
-/// Reading the whole game, until the AI reads only what its player knows (task 906).
-impl std::ops::Deref for Seat<'_> {
-    type Target = Game;
-
-    fn deref(&self) -> &Game {
         self.game
     }
 }

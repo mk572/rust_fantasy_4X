@@ -151,6 +151,7 @@ pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::{at, game, COAST_CITY, P0, P1};

@@ -469,6 +469,7 @@ fn best_adding_unrest(view: &PlayerView, city: hecs::Entity, need: Need) -> Opti
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::{at, game, plant_forest, spawn, COAST_CITY, P0};

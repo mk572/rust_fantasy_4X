@@ -778,6 +778,7 @@ pub(crate) fn best_target_with(
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::levers;
@@ -1002,7 +1003,7 @@ mod tests {
         let mut ai = Ai::new(P0);
         scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(ai.tasks(&w).roles.scouting().len(), 1);
-        assert_eq!(ai.scout_targets(&w).len(), 1);
+        assert_eq!(ai.scout_targets(&PlayerView::new(&w, P0)).len(), 1);
         assert!(!ai.nothing_on_foot, "the scout walks to its ground");
     }
 
@@ -1014,7 +1015,7 @@ mod tests {
         scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let serial = PlayerView::new(&w, P0).serial_of(spirit);
         assert!(ai.tasks(&w).roles.is(serial, crate::roles::Role::Scout));
-        assert_eq!(ai.scout_targets(&w).len(), 1);
+        assert_eq!(ai.scout_targets(&PlayerView::new(&w, P0)).len(), 1);
     }
 
     #[test]
@@ -1125,7 +1126,7 @@ mod tests {
         let mut ai = Ai::new(P0);
         scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(ai.tasks(&w).roles.scouting().is_empty());
-        assert!(ai.scout_targets(&w).is_empty());
+        assert!(ai.scout_targets(&PlayerView::new(&w, P0)).is_empty());
     }
 
     #[test]

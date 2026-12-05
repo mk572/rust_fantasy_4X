@@ -253,6 +253,7 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::{at, game_with_strait, spawn, COAST_CITY, P0};

@@ -109,7 +109,7 @@ fn the_factors_ease_a_treaty_a_little_and_a_broken_one_is_remembered() -> TestRe
         player: P1,
         with: P0,
     }));
-    ai.notice(&w, &events);
+    ai.notice(&PlayerView::new(&w, P0), w.round(), &events);
     assert_eq!(
         affinity(&PlayerView::new(&w, P0), &ai.minds(), P0, P1),
         before - levers().diplomacy.broken_memory

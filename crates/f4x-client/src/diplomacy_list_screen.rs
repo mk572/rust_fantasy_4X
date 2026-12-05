@@ -21,6 +21,7 @@ use crate::text::Args;
 use crate::ui;
 use f4x_ai::{relation_key, relation_level};
 use f4x_core::diplomacy::Treaty;
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use macroquad::prelude::*;
 
@@ -327,7 +328,8 @@ impl App {
         for (i, &id) in others.iter().enumerate() {
             self.game.world_mut().make_contact(HUMAN, id);
             let feeling = [-90, -50, -25, -5, 0, 15, 40, 70, 95][i % 9];
-            self.ai_of(id).set_feeling(&self.game, HUMAN, feeling);
+            self.ai_of(id)
+                .set_feeling(&PlayerView::new(&self.game, id), HUMAN, feeling);
         }
         for (i, pair) in others.windows(2).enumerate() {
             let treaty = [Treaty::War, Treaty::Alliance, Treaty::Pact][i % 3];

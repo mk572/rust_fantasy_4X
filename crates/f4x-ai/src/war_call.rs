@@ -104,6 +104,7 @@ pub(crate) fn ask(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, ally: Playe
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::diplo_b_stance::tests::pair;

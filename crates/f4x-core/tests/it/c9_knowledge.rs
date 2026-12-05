@@ -50,6 +50,7 @@ fn a_player_knows_another_only_once_it_has_met_it_and_then_as_its_screens_show_i
             assert!(view.globals_of(other).is_empty(), "{name}");
             assert_eq!(view.cities_found_of(other), 0, "{name}");
             assert_eq!(view.war_age(me, other), None, "{name}");
+            assert_eq!(view.map_news(other), None, "{name}");
             assert_eq!(view.worth(other, Goods::gold(1)), 0, "{name}");
             assert!(
                 !view.can_hand_over(me, other, Goods::gold(1)),
@@ -74,6 +75,15 @@ fn a_player_knows_another_only_once_it_has_met_it_and_then_as_its_screens_show_i
             Some(world.tally().strength(other)),
             "{name}"
         );
+        assert_eq!(
+            view.map_news(other),
+            Some(f4x_core::player::view::MapNews {
+                squares: world.explored_squares(other),
+                new: world.map_news(other, me),
+            }),
+            "{name}: the swap of maps shows the other's map"
+        );
+        assert_eq!(view.map_news(me), None, "{name}: no swap with itself");
         assert_eq!(
             view.power_history(other),
             world.player(other).map(|p| p.history()),

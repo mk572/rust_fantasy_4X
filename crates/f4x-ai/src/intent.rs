@@ -273,6 +273,7 @@ pub(crate) fn land_boost_target(view: &PlayerView, spell: SpellId) -> Option<Tar
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::testworld::{

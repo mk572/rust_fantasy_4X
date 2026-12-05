@@ -100,6 +100,11 @@ impl App {
                     .text("get", self.goods_text(get));
             }
             ProposalKind::Demand { gold } => args = args.count("gold", gold),
+            ProposalKind::MapExchange => {
+                let news = PlayerView::new(&self.game, HUMAN).map_news(proposal.from);
+                let news = news.unwrap_or(f4x_core::player::view::MapNews { squares: 0, new: 0 });
+                args = args.count("squares", news.squares).count("new", news.new);
+            }
             ProposalKind::WarPrice { third, price } => {
                 args = args
                     .text("third", self.diplo_name(third))

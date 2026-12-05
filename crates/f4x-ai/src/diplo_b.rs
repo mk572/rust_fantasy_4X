@@ -175,6 +175,7 @@ pub(crate) fn offer_due(ai: &Ai, view: &PlayerView, other: PlayerId, round: u32)
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use crate::diplo_b_talk::shortfall;
@@ -264,7 +265,7 @@ mod tests {
 
     fn told(w: &Game, events: &[Event]) -> Memory {
         let mut m = Memory::default();
-        m.notice(P0, w, w.round(), events);
+        m.notice(P0, &PlayerView::new(w, P0), w.round(), events);
         m
     }
 
@@ -467,7 +468,7 @@ mod tests {
         let mut m = Memory::default();
         m.notice(
             P0,
-            &w,
+            &PlayerView::new(&w, P0),
             w.round(),
             &[
                 razed(),
@@ -490,7 +491,12 @@ mod tests {
         // The acts of a wizard that has not been met are not its business.
         let stranger = game(COAST_CITY, 8 /* high_men */);
         let mut m = Memory::default();
-        m.notice(P0, &stranger, stranger.round(), &[razed()]);
+        m.notice(
+            P0,
+            &PlayerView::new(&stranger, P0),
+            stranger.round(),
+            &[razed()],
+        );
         assert_eq!(m.ruthlessness(P1, stranger.round(), k.ruth_half), 0);
     }
 
@@ -507,7 +513,7 @@ mod tests {
             w.round(),
         );
         let mut m = Memory::default();
-        m.notice(P0, &w, w.round(), &[razed(), razed()]);
+        m.notice(P0, &PlayerView::new(&w, P0), w.round(), &[razed(), razed()]);
         let ruthless = regard(&PlayerView::new(&w, P0), P0, P1, &scene, &m, w.round());
         assert!(ruthless.fear > calm.fear, "{ruthless:?} against {calm:?}");
     }
@@ -534,7 +540,8 @@ mod tests {
         let mut c = war(1, 30, 160);
         let mut p0 = Ai::new(P0);
         p0.notice(
-            &c,
+            &PlayerView::new(&c, P0),
+            c.round(),
             &[battle_lost(), city_lost(), city_lost(), battle_lost()],
         );
         assert!(asked_for_peace(&mut c, P1, &p0), "the loser on B says yes");
@@ -546,7 +553,8 @@ mod tests {
         let mut w = war(1, 30, 200);
         let mut ai = Ai::new(P0);
         ai.notice(
-            &w,
+            &PlayerView::new(&w, P0),
+            w.round(),
             &[battle_lost(), city_lost(), city_lost(), battle_lost()],
         );
         assert!(
@@ -571,7 +579,7 @@ mod tests {
     fn the_detail_note_names_the_system_the_enemy_and_what_was_seen() {
         let w = war(8, 8, 110);
         let mut ai = Ai::new(P0);
-        let first = ai.diplomacy_note(&w, w.round());
+        let first = ai.diplomacy_note(&PlayerView::new(&w, P0), w.round());
         assert!(
             first.starts_with("diplomacy B, enemy -, weary [], seen [], regard ["),
             "{first}"
@@ -582,9 +590,9 @@ mod tests {
                 && first.contains("strategic"),
             "the regard names the three values: {first}"
         );
-        ai.notice(&w, &[razed()]);
+        ai.notice(&PlayerView::new(&w, P0), w.round(), &[razed()]);
         ai.memory.put().enemy = Some((P1, 100));
-        let note = ai.diplomacy_note(&w, w.round());
+        let note = ai.diplomacy_note(&PlayerView::new(&w, P0), w.round());
         assert!(
             note.starts_with("diplomacy B, enemy p1 since 100"),
             "{note}"

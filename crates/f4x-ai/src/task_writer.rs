@@ -10,24 +10,28 @@ use f4x_core::player::PlayerId;
 use f4x_core::unit::ledger::TasksRef;
 use f4x_core::unit::task::{Assembly, Change, Crossing, MusterKind, Role, Tasks};
 use f4x_core::world::serial::Serial;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
 
 use crate::Ai;
 
-/// Where the AI reads its unit tasks: its seat or its view (and a test's world, until task 906 ends
-/// with the world shut out of the crate).
+/// Where the AI reads its unit tasks: its seat or its view (and, in tests, the world a test built).
 pub trait Tasked {
     /// The unit tasks of `player`, who is the seat's or the view's own.
     fn tasks_of(&self, player: PlayerId) -> TasksRef<'_>;
 }
 
-impl Tasked for World {
+/// Test support: a test reads the tasks in the world it built.
+#[cfg(test)]
+#[allow(clippy::disallowed_types)]
+impl Tasked for f4x_core::world::World {
     fn tasks_of(&self, player: PlayerId) -> TasksRef<'_> {
         self.player_tasks(player)
     }
 }
 
+#[cfg(test)]
+#[allow(clippy::disallowed_types)]
 impl Tasked for f4x_master::Game {
     fn tasks_of(&self, player: PlayerId) -> TasksRef<'_> {
         self.player_tasks(player)

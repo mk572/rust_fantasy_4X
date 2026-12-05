@@ -31,6 +31,7 @@ pub(crate) fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
     use f4x_core::world::World;

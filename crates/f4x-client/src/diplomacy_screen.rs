@@ -17,6 +17,7 @@ use crate::text::Args;
 use crate::ui;
 use f4x_ai::relation_level;
 use f4x_core::diplomacy::{Deal, Goods, Proposal, ProposalKind, Stage, Treaty};
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Command, Event};
 use f4x_def::rules::{Realm, SpellId};
@@ -351,7 +352,8 @@ impl App {
             return;
         };
         self.game.world_mut().make_contact(HUMAN, with);
-        self.ai_of(with).set_feeling(&self.game, HUMAN, relation);
+        self.ai_of(with)
+            .set_feeling(&PlayerView::new(&self.game, with), HUMAN, relation);
         self.game.world_mut().drain_diplomacy_events();
         let Some(mut ui) = self.start_talk(with) else {
             return;
@@ -382,7 +384,8 @@ impl App {
 
     /// A wizard that hates you beyond reason will not see you (`Ai::refuses_audience`).
     fn audience_refused(&self, with: PlayerId) -> bool {
-        self.ai_of(with).refuses_audience(&self.game, HUMAN)
+        self.ai_of(with)
+            .refuses_audience(&PlayerView::new(&self.game, with), HUMAN)
     }
 
     pub(crate) fn diplo_name(&self, p: PlayerId) -> String {
@@ -664,7 +667,17 @@ impl DiploUi {
                 if app.game.race_of_player(with).is_some() {
                     rows.retain(|r| !matches!(r.act, Act::Go(Menu::ExchangeRealm)));
                 }
-                (app.text("diplomacy.exchange_what_prompt"), rows)
+                // What the other's map would show, by the swap of maps (task 906).
+                let prompt = match PlayerView::new(&app.game, HUMAN).map_news(with) {
+                    Some(news) => app.text_with(
+                        "diplomacy.exchange_what_prompt_maps",
+                        &Args::new()
+                            .count("squares", news.squares)
+                            .count("new", news.new),
+                    ),
+                    None => app.text("diplomacy.exchange_what_prompt"),
+                };
+                (prompt, rows)
             }
             Menu::Pacts => {
                 let pacts = &app.game.diplomacy;
