@@ -104,6 +104,13 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    knows. soak-versus: mixed games 2 won by each side, 28 without a winner; diplomacy counts as the reference's.
    In the new-only games the wizards were at war 33 turns of 300 against 47 in the run before (an empire is now
    judged too large by the cities found of it, fewer of them); one set of 16 seeds, so noted, not acted on.
+   *The diplomacy narrowed (5 December 2026):* trade, statecraft, stance, talks, bargains and calls to war read
+   through the view. First measured, trades fell to 0.6 a wizard and game against 2.4 (proposals accepted 1.9 against
+   3.9): the AI asked for another's unit only when it saw that unit was not the last defender of its city, and it
+   rarely sees inside another's city (found by asking the old and the new code for their offers on the same saves).
+   The user decided the asker does not know where another's units stand, so it no longer guesses that; the owner
+   weighs it when it answers. Measured again: mixed games 1 won by each side, 30 without a winner; trades done 2.2
+   (reference 2.4), proposals accepted 3.5 (3.9), refused or lapsed 12.7 (9.0: more asks the owner turns down).
 
 **Steps that move nothing and steps that do.** A step that only reroutes (a `game.apply` through `send`, a
 query moved unchanged into `PlayerView`) must leave the play the same: the drift pins of class 10 stay equal.

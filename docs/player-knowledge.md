@@ -43,6 +43,10 @@ only through its units and lairs on the map.
 | `can_hand_over(owner, to, goods)`, `giveable_unit`, `giveable_hero` | whether known players could hand the goods over now | Trade (what it offers) |
 | `proposal_allowed(from, to, kind)` | whether a proposal of the viewer's, or to it, may be put now | Diplomacy (the entries it greys out) |
 
+Of another's units a trade partner sees the kind and the level, not where they stand (the user, 5 December 2026;
+task 910 makes the list show each kind and level once): whether a unit is the last defender of its city is for
+its owner to weigh when it answers, not for the asker to guess.
+
 The AI words these in `crates/f4x-ai/src/known.rs` (`treaty`, `personality`, `players`, `at_war`, `gold`,
 `spells_to_hand`, `race`), so that an unknown player reads as a stranger: no treaty, the default temper, no gold.
 

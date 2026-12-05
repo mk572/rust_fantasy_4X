@@ -34,6 +34,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 906 | High | AI / Core | The strategic AI behind a seat: it reads only `PlayerView` and acts only by `send`, no `World` or `Game` (`docs/f4x-ai-test-design.md`, "The boundary comes first") |
 | 907 | Medium | AI / Battle | The battle AI behind a side: the host asks each side's controller for its battle commands, the AI sees the battle as its side does and sends only as its own player |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
+| 910 | Medium | Rules / Core / Client / AI | Units are traded by kind and level: the partner sees each once, the giver picks which unit goes, and it arrives in the receiver's summoning circle |
 
 ## Descriptions
 
@@ -159,3 +160,18 @@ The work:
    player commands order another player's units goes (`bypassed`): playing another wizard is `as`, changing its
    things is a cheat.
 3. **The console's tests** run their games through the shared host.
+
+**910. Units are traded by kind and level.** Decided by the user, 5 December 2026 (found in task 906, while
+settling what the AI may know of another's units). Today a trade names a unit by its creation number
+(`Goods::unit`, a `Serial`): the Trade list shows each of the giver's units in its cities, and the unit
+appears in the receiver's city closest to where it stood (`trade::delivery_square`, `docs/diplomacy.md` section 9).
+The rule instead:
+1. **What the partner sees:** each kind and level of unit once ("level 1 spearmen", however many the giver
+   has), never where they stand. A deal names a kind and a level, not a unit.
+2. **Who picks the unit:** when the trade goes through, the giver chooses which of its units of that kind and
+   level goes. It may send the last defender of a city if it wants to. The human picks in a dialog; the AI picks
+   by its own rules (`will_give` and the choice of the unit, `docs/diplomacy.md` section 9.2).
+3. **Where it arrives:** the receiver's summoning circle, so the receiver does not learn where it came from.
+Heroes are not covered by this decision and stay as they are. Update `docs/diplomacy.md`, `docs/player-knowledge.md`
+(the Trade list) and the client's Trade screen; the AI asks for a kind and level, and guesses no
+last-defender check of the other's units (already so since task 906).

@@ -115,9 +115,9 @@ pub(crate) fn regard(
     }
 }
 
-/// The squares between the nearest cities of the two, as `me` knows them.
-fn nearest(view: &PlayerView, scene: &Scene, me: PlayerId, other: PlayerId) -> Option<u32> {
-    debug_assert_eq!(me, view.me(), "its own cities");
+/// The squares between the nearest cities of the two, as the viewer knows them (`scene` is
+/// `me`'s, `Scene::of`).
+fn nearest(view: &PlayerView, scene: &Scene, _me: PlayerId, other: PlayerId) -> Option<u32> {
     scene
         .mine
         .iter()
@@ -137,7 +137,7 @@ pub(crate) fn peace_wish(
     round: u32,
 ) -> i32 {
     let k = view.levers().diplomacy_b;
-    let scene = Scene::new(view);
+    let scene = Scene::of(view, me);
     let r = regard(view, me, other, &scene, memory, round);
     let (m, t) = (scene.power(me).score().max(1), scene.power(other).score());
     // Losing is a wish for peace, far ahead is not.

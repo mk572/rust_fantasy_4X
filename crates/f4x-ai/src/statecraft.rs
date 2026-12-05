@@ -77,6 +77,24 @@ impl Scene {
         }
     }
 
+    /// The scene of `who` as the viewer knows it, to guess its answer: its cities the viewer has
+    /// found, the viewer's own cities among the others' and the players the viewer knows. The
+    /// viewer's own scene for itself.
+    pub(crate) fn of(view: &PlayerView, who: PlayerId) -> Self {
+        let mut scene = Self::new(view);
+        let me = view.me();
+        if who == me {
+            return scene;
+        }
+        let mine = scene.cities_of(who);
+        scene.known.retain(|(owner, _)| *owner != who);
+        scene.known.extend(scene.mine.iter().map(|&pos| (me, pos)));
+        scene.mine = mine;
+        scene.others.retain(|&p| p != who);
+        scene.others.push(me);
+        scene
+    }
+
     /// The strength of `who`; nothing for a player the observer does not know.
     pub(crate) fn power(&self, who: PlayerId) -> Power {
         let s = self

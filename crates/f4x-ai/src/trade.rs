@@ -82,12 +82,16 @@ pub(crate) fn verdict(
 /// war, not its last defender of a city and not its last hero.
 pub(crate) fn will_give(view: &PlayerView, judge: PlayerId, goods: Goods) -> bool {
     let at_war = known::at_war(view, judge);
-    // The units the viewer knows to stand there (`PlayerView::garrison`).
+    // Whether the unit is not the last in its city: the owner knows; of another's unit the
+    // Trade list shows the kind and level, not where it stands (`docs/player-knowledge.md`), so
+    // the AI asks and the owner decides when it answers.
     let defended = |serial| {
-        view.giveable_unit(judge, serial)
-            .or_else(|| view.giveable_hero(judge, serial))
-            .and_then(|u| view.unit_position(u))
-            .is_some_and(|at| view.garrison(at).len() > 1)
+        judge != view.me()
+            || view
+                .giveable_unit(judge, serial)
+                .or_else(|| view.giveable_hero(judge, serial))
+                .and_then(|u| view.unit_position(u))
+                .is_some_and(|at| view.garrison(at).len() > 1)
     };
     let heroes = if judge == view.me() {
         view.my_heroes().len()

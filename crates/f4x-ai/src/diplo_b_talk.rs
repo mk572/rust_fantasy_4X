@@ -55,7 +55,7 @@ pub(crate) fn war_support(
         return Some(k.war_accept);
     }
     let memory = &minds.of(judge);
-    let scene = Scene::new(view);
+    let scene = Scene::of(view, judge);
     let (m, t) = (
         scene.power(judge).score().max(1),
         scene.power(third).score(),
@@ -79,7 +79,7 @@ pub(crate) fn rate(
 ) -> Verdict {
     let memory = &minds.of(judge);
     let k = game.levers().diplomacy_b;
-    let scene = Scene::new(&game.view());
+    let scene = Scene::of(&game.view(), judge);
     let r = regard(&game.view(), judge, asker, &scene, memory, game.round());
     let yes = |b: bool| {
         if b {
@@ -193,7 +193,7 @@ pub(crate) fn shortfall(
             return k.accept - crate::diplo_b::peace_wish(view, judge, asker, memory, round)
         }
     };
-    let scene = Scene::new(view);
+    let scene = Scene::of(view, judge);
     let friendship = regard(view, judge, asker, &scene, memory, round).friendship;
     let friend =
         values(view, judge, asker, &scene, memory, false, round).friend + mood(view, judge, &k);

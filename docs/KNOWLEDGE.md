@@ -389,3 +389,8 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   The trait's defaults do nothing, so a version whose macro call drops the group still builds and plays, only
   without `react` or `notice`: every proposal to it lapses. Methods every version has stay outside the `$( )?`
   groups; `the_live_ai_answers_a_proposal_made_to_its_player` checks the live one.
+- **When a narrowing step drops a soak-versus count, ask the old and the new code the same question on the same
+  saves.** Guessing from the totals cost two runs (task 906: trades fell from 2.4 to 0.6; race gold was blamed, and
+  it was not). A git worktree of the commit before, with an ignored test that loads `soak-out/.../tNNNN.f4x`
+  and prints the decision (`trade::offer` for every pair), diffed against the same test in the live tree, named
+  the cause in one go: `will_give`'s last-defender check, which saw no one in another's city.

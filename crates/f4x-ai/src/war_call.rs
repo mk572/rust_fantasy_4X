@@ -47,7 +47,7 @@ pub(crate) fn respond(
             return Reply::Counter(price);
         }
     }
-    let scene = Scene::new(view);
+    let scene = Scene::of(view, judge);
     let memory = minds.of(judge);
     let friendship = regard(view, judge, caller, &scene, &memory, round).friendship;
     if friendship >= view.content().rules.config.diplomacy.alliance_relation {
