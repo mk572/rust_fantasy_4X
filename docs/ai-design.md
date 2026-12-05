@@ -552,10 +552,15 @@ missing, stale or no longer builds it stops and says so, and the reference is fo
 (`python3 scripts/fork_ai.py --from REF`, with `--replace` over an existing one, which `fork_ai.py` refuses
 otherwise: the reference is the baseline of the measurement, and a fork from the working tree is the live
 AI, so a battle right after it compares the AI with itself; changed 18 November 2026 after the 14 November
-baseline was replaced by an automatic fork twice). Per seed it plays four games with the reference's
-neutral cities and monsters (so the neutrals stay the same whatever the live AI does; fork again
-after a change to `assault.rs` to test it): reference only, new in the first half of the seats,
-new in the second half, new only. The report gives per wizard and game the counts of
+baseline was replaced by an automatic fork twice). Per seed it plays four games: reference only, new in the
+first half of the seats, new in the second half, new only. The race players play the reference,
+except in the new-only game, where they play the new AI (changed 5 December 2026, task 906: since task 908
+a race player is an AI player like a wizard, with its memories in its version's table, so a new-only
+game with reference race players was no game of one version, and it differed from the reference-only
+game even when the two versions were the same code). The monsters play by the `MonsterController` of
+the race players' version, which installs that version's battle AI: before, the live one took over every
+battle of the reference-only game at the first monster turn, and its kept result went stale when the live
+monster code changed. The report gives per wizard and game the counts of
 `crates/f4x-tools/src/metrics.rs` for the reference, for the new AI and for both in the mixed
 games, who won the mixed games, and the first snapshot (every 50 turns, `soak-out/`) that differs
 from the reference-only game. `f4x-tools soak-diff A B` compares two snapshots. A snapshot is an ordinary game save (`f4x_master::SaveFile`), with the plans of the AIs that can write them in it (not the frozen reference), so the client can load it. `soak --from SAVE` (also `soak-versus`) goes on from such a save instead of a new game: the game is loaded by the game's own `load_game`, the AIs take their plans back with `Ai::recall`, and the rounds run in the same master as ever; one game, played to `--turns`. The snapshots of a run that went on from a save equal the straight run's (a test pins it). The learned battle

@@ -200,10 +200,11 @@ pub fn make(version: Version, player: PlayerId) -> Box<dyn Contestant> {
 }
 
 /// The players of the races, each played by its own AI of one version, as the wizards are
-/// (task 908). A game keeps one of these for as long as it runs. The roaming monsters have a
-/// controller of their own ([`f4x_ai::MonsterController`]).
+/// (task 908), and the roaming monsters, played by the `MonsterController` of the same version.
+/// A game keeps one of these for as long as it runs.
 pub struct Neutrals {
     ais: Vec<Box<dyn Contestant>>,
+    version: Version,
 }
 
 impl Neutrals {
@@ -215,7 +216,7 @@ impl Neutrals {
             .filter(|&p| game.race_of_player(p).is_some())
             .map(|p| make(version, p))
             .collect();
-        Self { ais }
+        Self { ais, version }
     }
 
     /// Keep the commands the game refuses, as the wizards' AIs do.
@@ -319,13 +320,20 @@ impl Controller for ContestantSeat<'_> {
     }
 }
 
-/// The monsters' turn, timed as the neutrals'.
-struct MonsterTurns<'a>(&'a RefCell<RoundTimes>);
+/// The monsters' turn, played by the `MonsterController` of the race players' version (which also
+/// installs its battle AI) and timed as theirs.
+struct MonsterTurns<'a>(&'a RefCell<RoundTimes>, Version);
 
 impl Controller for MonsterTurns<'_> {
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
         let started = std::time::Instant::now();
-        let status = f4x_ai::MonsterController.play(seat, events);
+        let status = match self.1 {
+            Version::New => f4x_ai::MonsterController.play(seat, events),
+            #[cfg(feature = "reference")]
+            Version::Reference => f4x_ai_ref::MonsterController.play(seat, events),
+            #[cfg(not(feature = "reference"))]
+            Version::Reference => without_reference(),
+        };
         self.0.borrow_mut().neutrals += started.elapsed();
         status
     }
@@ -398,7 +406,7 @@ pub fn play_round_timed(
     if game.turn_players().contains(&f4x_core::player::MONSTERS) {
         seats.push(PlayerSeat::new(
             f4x_core::player::MONSTERS,
-            Box::new(MonsterTurns(&times)),
+            Box::new(MonsterTurns(&times, neutrals.version)),
         ));
     }
     let rest = Master::new(seats).run(game, Until::Rounds(1)).events;
