@@ -7,18 +7,15 @@ use f4x_core::world::save::ContentCheck;
 use f4x_def::testdir::shipped;
 use f4x_master::SaveFile;
 
-use crate::support::{cut, play, played, Played};
+use crate::support::{cut, play, play_all, played, Played};
 
-/// The games of the cut played in another way, each in a thread of its own, beside the shared
-/// play (which another process may be playing, or this one).
+/// The games of the cut played in another way, beside the shared play (which another process may
+/// be playing, or this one).
 fn beside(other: impl Fn(&crate::support::Spec) -> Played + Sync) -> Vec<Played> {
-    let specs = cut();
     std::thread::scope(|s| {
-        let mine: Vec<_> = specs.iter().map(|spec| s.spawn(|| other(spec))).collect();
+        let mine = s.spawn(|| play_all(&other));
         played();
-        mine.into_iter()
-            .map(|h| h.join().expect("the other play"))
-            .collect()
+        mine.join().expect("the other play")
     })
 }
 

@@ -22,13 +22,18 @@ fn the_world_stays_whole_after_every_turn() {
     }
 }
 
-/// The turn ends: every round played moves the round on by one.
+/// The turn ends: every round played moves the round on by one, but the one in which the game
+/// ends.
 #[test]
 fn every_round_moves_the_round_on() {
     for game in played() {
         assert!(!game.rounds.is_empty(), "{}: no round played", game.name);
-        for &(before, after) in &game.rounds {
-            assert_eq!(after, before + 1, "{}: round {before}", game.name);
+        for &(before, after, over) in &game.rounds {
+            assert!(
+                after == before + 1 || over,
+                "{}: round {before} went on to {after}",
+                game.name
+            );
         }
     }
 }

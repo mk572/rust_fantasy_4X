@@ -140,6 +140,29 @@ pub struct Call {
     pub problems: Vec<String>,
 }
 
+/// A command the game refused one of the AIs, or a failure the AI logged as one (its refused-order
+/// log, `Ai::take_refusals`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Refused {
+    pub round: u32,
+    pub player: PlayerId,
+    /// `file:line` of the AI's line that sent it.
+    pub source: String,
+    pub command: String,
+    /// The refusal's variant, then its detail after `f4x_ai::DETAIL_SEPARATOR`.
+    pub reason: String,
+}
+
+impl Refused {
+    /// The reason without its detail.
+    pub fn why(&self) -> &str {
+        self.reason
+            .split(f4x_ai::DETAIL_SEPARATOR)
+            .next()
+            .unwrap_or_default()
+    }
+}
+
 /// A game of the cut, played.
 #[derive(Serialize, Deserialize)]
 pub struct Played {
@@ -152,8 +175,10 @@ pub struct Played {
     pub plans: Vec<(PlayerId, String)>,
     /// Every call of a computer player's controller.
     pub calls: Vec<Call>,
-    /// The round before and after each round played.
-    pub rounds: Vec<(u32, u32)>,
+    /// What the AIs' refused-order logs kept.
+    pub refused: Vec<Refused>,
+    /// The round before and after each round played, and whether the game was over after it.
+    pub rounds: Vec<(u32, u32, bool)>,
 }
 
 /// The world as a save writes it, and how many numbers the game has drawn: what the players'
@@ -257,6 +282,7 @@ pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Pl
     let mut game = start(spec);
     let mut ais = computer_ais(&game);
     game.start_recording();
+    let mut refused = Vec::new();
     let calls = Rc::new(RefCell::new(Vec::new()));
     let mut played = Vec::new();
     for _ in 0..rounds() {
@@ -264,8 +290,21 @@ pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Pl
             break;
         }
         let before = game.round();
+        // Every round: an AI made anew from a save keeps no log until told.
+        for ai in &mut ais {
+            ai.record_refusals(true);
+        }
         watched_round(&mut game, &mut ais, &calls);
-        played.push((before, game.round()));
+        played.push((before, game.round(), game.game_over().is_some()));
+        for ai in &mut ais {
+            refused.extend(ai.take_refusals().into_iter().map(|r| Refused {
+                round: r.turn,
+                player: r.player,
+                source: r.source,
+                command: r.command,
+                reason: r.reason,
+            }));
+        }
         between(&mut game, &mut ais);
     }
     let calls = calls.borrow().clone();
@@ -275,8 +314,21 @@ pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Pl
         end: end_text(&game),
         plans: Ai::plans_of(&ais),
         calls,
+        refused,
         rounds: played,
     }
+}
+
+/// Each game of the cut played by `how`, each in a thread of its own.
+pub fn play_all(how: impl Fn(&Spec) -> Played + Sync) -> Vec<Played> {
+    let specs = cut();
+    std::thread::scope(|s| {
+        let threads: Vec<_> = specs.iter().map(|spec| s.spawn(|| how(spec))).collect();
+        threads
+            .into_iter()
+            .map(|t| t.join().expect("a game of the cut played"))
+            .collect()
+    })
 }
 
 /// The games of the cut, played once for this test binary and its content (see the top).
@@ -304,7 +356,7 @@ fn shared() -> Vec<Played> {
             .open(&lock)
         {
             Ok(_) => {
-                let games: Vec<Played> = cut().iter().map(|spec| play(spec, |_, _| {})).collect();
+                let games = play_all(|spec| play(spec, |_, _| {}));
                 write(&dir, &record, &games);
                 let _ = std::fs::remove_file(&lock);
                 return games;

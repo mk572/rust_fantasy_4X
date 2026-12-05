@@ -264,6 +264,15 @@ them, and the soaks count them, but no test bounds them.
 The list starts from what the soaks show today (the refused-order log). Each entry that comes from a mistake of
 the AI is a finding, not an entry.
 
+*Built (5 December 2026, `c2_refusal.rs`):* the shared play keeps each AI's refused-order log (`record_refusals`;
+the log leaves out the refusals the AI asks for on purpose, `Keep`). The reasons are matched without their detail.
+The list was started from the cut played deep (300 rounds, 7 games): `NoPath(CutOff)` (a way over unexplored
+squares), `NoPath(OnlyThroughFullSquares)` and `OrderFailed StackFull` (stacks that moved in since), and
+`Site(NoSite)` (the probe of a site whose guards cannot be seen). Four more were mistakes: findings 912 to 915
+below, which `FINDINGS` in the test lets through until their tasks are done. The loops found are findings 913 and 916 to 918
+(`LOOP_FINDINGS`). The normal run's 30 rounds meet only
+`NoPath(CutOff)`; the deep run is where this class finds things.
+
 ### 3. A turn panics, does not end, or grows without bound
 
 `play_turn`, `react`, `answer_resales` and `MonsterController` are called by every host at every turn.
@@ -476,6 +485,7 @@ play matrix's games and `testworld` itself move to `src/testutil.rs` behind a `t
 3. Class 1 on the seat; then classes 3 and 4 (robustness, determinism and saves) over the played games.
    *Built 5 December 2026,* but for the made situations, the finite scores and the older saves (see each class).
 4. Class 2, starting the list of refusals from a soak's refused-order log. Each mistake found is a finding.
+   *Built 5 December 2026,* from the cut played deep; findings 912 to 918.
 5. Classes 5 and 6 (`plan_problems` with its negative tests); then 7 and 8.
 6. Class 9, moved from `behaviour.rs`.
 7. Class 11: the existing tests reviewed against the rules above. Those replaced are removed, with a table of
@@ -493,7 +503,26 @@ deep run and the long games are for a failure, a release or the night.
 
 ## Findings
 
-None yet.
+From class 2's deep run, 5 December 2026 (each a task, and an entry of `FINDINGS` in `c2_refusal.rs` until done):
+
+| Task | Refusal | Sent from | Count (7 games, 300 rounds) |
+|---|---|---|---|
+| 912 | a race declares war on a race, `Diplomacy(NotWizards)` | `diplo_b_stance.rs` `declare_on` | 2 |
+| 913 | a scout sent to the other plane, `NoPath(OtherPlane)` | `scout.rs` | 22 |
+| 914 | a raid party refused `StackFull` where it fits | `raid.rs` | 12 |
+| 915 | passengers walk elsewhere, `BadPassenger` | `pickup.rs` | 99 |
+
+The loops (the same command, line and reason in two rounds running; `LOOP_FINDINGS`):
+
+| Task | Loop | Sent from | Count |
+|---|---|---|---|
+| 913 | a scout sent to the other plane again | `scout.rs` | 15 |
+| 916 | a scout sent again on a cut-off way | `scout.rs` | 1473 |
+| 917 | a voyage cut off again | `pickup.rs` | 131 |
+| 918 | the same empty site probed again | `assault.rs` | 25 |
+
+From class 3's measure, 5 December 2026 (no task yet): a turn sends about 25 bookkeeping commands whatever the
+player holds, many of them changing nothing.
 
 ## Successors
 
