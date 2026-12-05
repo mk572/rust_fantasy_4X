@@ -83,6 +83,12 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    *Begun:* the tax and power-split probes, which set a rate or a split to read the forecast, are questions of
    the view now: `PlayerView::budget_at_tax` and `income_at_split`, which change nothing (core tests them
    against the rate or split really set).
+   *Measured 5 December 2026,* with `Seat`'s `Deref` taken out for a build: 557 places in the AI still reach
+   the game. 347 pass it to one of 99 functions that take `&World` or `&Game`; 66 of those are the diplomacy
+   AI (`trade`, `opinion`, `statecraft`, `memory`, `diplo_b*`), which judges as the player asked (`rate(game,
+   judge, asker, ..)`) and so moves with step 4. About 120 are the turn's public facts, which the seat now
+   answers itself (`Seat::round`, `game_over`, `content`; the levers through `Levered for Seat`). The rest
+   are some 30 kinds of question (treaties, paths, the battle, the shortfalls) for the view.
 3. **The AI's functions** take `&PlayerView` (or the `Seat`) in place of `&World` and `&Game`. The battle AI
    taking the battle as its side sees it, and the host driving each side's battle commands, is task 907.
 4. **One AI, one player.** Each AI keeps its own memory and answers only for its own player. The `Diplomats`

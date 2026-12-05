@@ -32,6 +32,21 @@ impl<'g> Seat<'g> {
         self.player
     }
 
+    /// The round being played, as the player's screen shows it.
+    pub fn round(&self) -> u32 {
+        self.game.round()
+    }
+
+    /// How the game ended, if it has.
+    pub fn game_over(&self) -> Option<crate::GameOver> {
+        self.game.game_over()
+    }
+
+    /// The rules and the content the game is played with.
+    pub fn content(&self) -> &f4x_def::content::Content {
+        self.game.content()
+    }
+
     /// What the player knows of the game.
     pub fn view(&self) -> PlayerView<'_> {
         PlayerView::new(self.game, self.player)

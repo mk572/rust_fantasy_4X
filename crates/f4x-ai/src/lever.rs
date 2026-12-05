@@ -38,6 +38,12 @@ impl Levered for World {
     }
 }
 
+impl Levered for f4x_master::Seat<'_> {
+    fn levers(&self) -> &StrategyAiRules {
+        self.content().rules.levers()
+    }
+}
+
 impl Levered for PlayerView<'_> {
     fn levers(&self) -> &StrategyAiRules {
         self.content().rules.levers()
