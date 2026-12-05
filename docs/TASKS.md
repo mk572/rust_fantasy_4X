@@ -34,6 +34,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 906 | High | AI / Core | The strategic AI behind a seat: it reads only `PlayerView` and acts only by `send`, no `World` or `Game` (`docs/f4x-ai-test-design.md`, "The boundary comes first") |
 | 907 | Medium | AI / Battle | The battle AI behind a side: the host asks each side's controller for its battle commands, the AI sees the battle as its side does and sends only as its own player |
 | 908 | High | Core / Master / AI | One kind of player seat: a kind on each player (wizard, race, monsters), every player seated on its own, wizards and race players played by the same AI controller |
+| 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
 
 ## Descriptions
 
@@ -155,3 +156,27 @@ The work:
    the kind from them.
 
 Task 906 goes on after this one, so that the AI's controllers move to `Seat` once.
+
+**909. The console as the human's UI and a cheat sheet.** Asked for by the user, 5 December 2026. The console
+(`crates/f4x-console`, `docs/console.md`) has two purposes, and nothing else:
+- **The human player's UI.** Its player commands (`legal`) are the human's, sent as the client's own buttons send
+  them: through the human's `Seat` (task 906), in the host's turn flow. `end` is the End Turn button.
+- **Cheats.** They write the game directly; they are no player's action.
+
+Today the console is a host of its own: `end` runs the rest of the round with `f4x_ai::play_round`, the other
+wizards pass (although `end`'s help says they play), and the race players get AIs made for that one round, so they
+forget their memory and plans every round. In the client, the backquote console's `end` bypasses the client's
+master state, its AIs and the human's answers to attacks.
+
+The work:
+1. **One host.** What the client does around its game (the human's seat, an `Ai` for every other computer player
+   kept across the rounds, the master and its saved state, the plans saved and recalled, the attacks held for the
+   human) moves into a host that the client and `f4x-tools console` (headless) share. The console sends its player
+   commands through it and never runs a round itself; `end` asks the host to end the human's turn. The headless
+   console's games then play as the client's do, rival wizards included.
+2. **Cheats.** A cheat that affects a player names it; without one, it is the game's human (`World::human`), not
+   a setting of the console. `as <player>` moves the human's seat to that player (`World::set_human` and the
+   host's seats): from then on the host's AI plays the player left behind. The override mode's bypass that lets
+   player commands order another player's units goes (`bypassed`): playing another wizard is `as`, changing its
+   things is a cheat.
+3. **The console's tests** run their games through the shared host.
