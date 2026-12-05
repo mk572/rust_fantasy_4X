@@ -533,11 +533,11 @@ pub fn game(
         .collect();
     let mut neutrals = contestant::Neutrals::new(roster.neutrals, &game);
     // The wizards' memories of their dealings, shared for answering a proposal (task 760).
-    let diplomats = f4x_ai::Diplomats::new();
+    let memories = contestant::Memories::new();
     for ai in &mut ais {
-        ai.join(&diplomats);
+        ai.join(&memories);
     }
-    neutrals.share(&diplomats);
+    neutrals.share(&memories);
     neutrals.recall(&saved_plans);
     neutrals.record_refusals(
         refused_out

@@ -62,10 +62,10 @@ pub trait Contestant {
     /// Take back the plans a loaded game carries for this player; a version that cannot read them
     /// starts afresh.
     fn recall(&mut self, _plans: &[(PlayerId, String)]) {}
-    /// Join the game's table of memories (`f4x_ai::Diplomats`), hear the events of the turns and
-    /// answer proposals on another player's turn, as the live AI does; the reference copy does
-    /// none of these.
-    fn join(&mut self, _diplomats: &f4x_ai::Diplomats) {}
+    /// Join its version's table of the game's memories ([`Memories`]), hear the events of the
+    /// turns and answer proposals on another player's turn, as the live AI does; a version forked
+    /// before these existed does none of them.
+    fn join(&mut self, _memories: &Memories) {}
     fn notice(&mut self, _game: &Game, _events: &[Event]) {}
     fn react(&mut self, _seat: &mut Seat) -> Vec<Event> {
         Vec::new()
@@ -73,7 +73,7 @@ pub trait Contestant {
 }
 
 macro_rules! contestant {
-    ($krate:ident $(, game $game:ident)? $(, memory $memory:ident)? $(, plans $plans:ident)? $(, dropped $dropped:ident)? $(, settlers $settlers:ident)? $(, unmet $unmet:ident)?) => {
+    ($krate:ident $(, game $game:ident)? $(, memory $memory:ident $table:ident)? $(, plans $plans:ident)? $(, dropped $dropped:ident)? $(, settlers $settlers:ident)? $(, unmet $unmet:ident)?) => {
         impl Contestant for $krate::Ai {
             fn player(&self) -> PlayerId {
                 self.player
@@ -126,8 +126,8 @@ macro_rules! contestant {
                 }
             )?
             $(
-                fn join(&mut self, diplomats: &f4x_ai::Diplomats) {
-                    $krate::Ai::$memory(self, diplomats);
+                fn join(&mut self, memories: &Memories) {
+                    $krate::Ai::$memory(self, &memories.$table);
                 }
                 fn notice(&mut self, game: &Game, events: &[Event]) {
                     $krate::Ai::notice(self, game, events);
@@ -151,9 +151,33 @@ macro_rules! contestant {
     };
 }
 
-contestant!(f4x_ai, memory join, plans to_text, dropped plans_dropped, settlers settler_failures, unmet unmet_spell_wants);
+contestant!(f4x_ai, memory join live, plans to_text, dropped plans_dropped, settlers settler_failures, unmet unmet_spell_wants);
 #[cfg(feature = "reference")]
-contestant!(f4x_ai_ref, game game_mut, plans to_text);
+contestant!(f4x_ai_ref, memory join reference, plans to_text, dropped plans_dropped, settlers settler_failures, unmet unmet_spell_wants);
+
+/// The tables of memories of a game (task 760), one for each version of the AI: the AIs of one
+/// version share theirs, as the live AIs do in a game of their own.
+pub struct Memories {
+    pub live: f4x_ai::Diplomats,
+    #[cfg(feature = "reference")]
+    pub reference: f4x_ai_ref::Diplomats,
+}
+
+impl Memories {
+    pub fn new() -> Self {
+        Self {
+            live: f4x_ai::Diplomats::new(),
+            #[cfg(feature = "reference")]
+            reference: f4x_ai_ref::Diplomats::new(),
+        }
+    }
+}
+
+impl Default for Memories {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 /// The reference AI is not built in: say how to get it, rather than play something else.
 #[cfg(not(feature = "reference"))]
@@ -222,9 +246,9 @@ impl Neutrals {
     }
 
     /// The race players join the game's table of memories.
-    pub fn share(&mut self, diplomats: &f4x_ai::Diplomats) {
+    pub fn share(&mut self, memories: &Memories) {
         for ai in &mut self.ais {
-            ai.join(diplomats);
+            ai.join(memories);
         }
     }
 }
