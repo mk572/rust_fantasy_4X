@@ -20,8 +20,8 @@ use f4x_master::{Game, Seat};
 use std::collections::HashMap;
 
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
-    let own_cities: Vec<Position> = PlayerView::new(game, me)
+    let own_cities: Vec<Position> = game
+        .view()
         .my_cities()
         .into_iter()
         .map(|(_, p)| p)
@@ -35,7 +35,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 
     // The pool is free to campaign.
     let (free, capital) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let free: Vec<hecs::Entity> = stacks(&view, pool)
             .into_iter()
             .flat_map(|(_, units)| units)
@@ -75,7 +75,7 @@ fn choose_target(
     let me = ai.player;
     let mut new_crossing: Option<Position> = None;
     {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         for (_, owner, pos) in view.known_cities() {
             if owner != me && view.sees(pos) {
                 let strength = fighting_strength(&view, &view.hostile_at(pos).unwrap_or_default());
@@ -222,7 +222,7 @@ fn march_on(
     // target gets the walk to it on top of the usual time (the slowest unit covers a square
     // a turn), or the stack would turn back before it arrived.
     let trip = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let from = assembly::rally_of(&view.tasks(), target).unwrap_or(capital);
         distance(&view, from, target).unwrap_or(0)
     };
@@ -336,10 +336,9 @@ fn gather(
     free: &[hecs::Entity],
     target: Position,
 ) {
-    let me = ai.player;
     // The units on the march that came beside the target on another square join the others.
     let stragglers: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         view.my_units()
             .into_iter()
@@ -356,7 +355,7 @@ fn gather(
         let _ = assembly::march(ai, game, Role::March, &stragglers, target, events);
     }
     let mut candidates: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         free.iter()
             .copied()
@@ -369,7 +368,7 @@ fn gather(
     }
     let mut travel = Travel::new(game, ai.player, ai.crossing);
     let (need, force, none_gets_there) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let need = Need::of(ai, &view, game.round(), target);
         let timed: Vec<(u32, hecs::Entity)> = candidates
             .iter()
@@ -398,7 +397,7 @@ fn gather(
     // Those beside the target are there; the others gather on the rally point, or go straight
     // to the square beside the target when no square serves as one.
     let (near, away): (Vec<hecs::Entity>, Vec<hecs::Entity>) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         force.iter().copied().partition(|&u| {
             view.unit_position(u)
                 .is_some_and(|p| distance(&view, p, target) == Some(1))
@@ -413,7 +412,7 @@ fn gather(
     let (_, staged) = assembly::take(ai, game, Role::March, &near, beside, target);
     for u in staged {
         let (at, ordered) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             (view.unit_position(u), view.unit_has_order(u))
         };
         if at != Some(beside) && !ordered {
@@ -426,7 +425,7 @@ fn gather(
     }
     assembly::campaign_muster(ai, game, target, point, &crossing_and_point, &[]);
     let ready: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let mut ready: Vec<hecs::Entity> = force
             .iter()
             .copied()
@@ -480,7 +479,7 @@ fn muster_and_walk(
     (target, rally, rallies): (Position, Position, &[Position]),
 ) -> Option<assembly::MarchError> {
     let (serial, at, ordered) = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         (
             view.serial_of(unit),
             view.unit_position(unit),
@@ -519,9 +518,8 @@ fn cross(
     target: Position,
     square: Position,
 ) -> Vec<hecs::Entity> {
-    let me = ai.player;
     let near: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         candidates
             .iter()
             .copied()
@@ -539,7 +537,7 @@ fn cross(
     let mut full = false;
     for &u in &near {
         let (serial, at, ordered, by_itself) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             (
                 view.serial_of(u),
                 view.unit_position(u),
@@ -581,7 +579,7 @@ fn cross(
     // The troops cross in stacks of what a battle holds.
     let min = game.levers().attack.min_crossing.min(near.len());
     for chunk in there.chunks(side) {
-        if chunk.len() < min || !PlayerView::new(game, me).can_shift_plane(chunk) {
+        if chunk.len() < min || !game.view().can_shift_plane(chunk) {
             continue;
         }
         ai.order(
@@ -592,7 +590,7 @@ fn cross(
             events,
         );
     }
-    let view = PlayerView::new(game, me);
+    let view = game.view();
     candidates
         .iter()
         .copied()
@@ -617,7 +615,7 @@ fn land_on(
 ) {
     let me = ai.player;
     let (need, force, begun) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let need = Need::of(ai, &view, game.round(), target);
         let tasks = view.tasks();
         let timed: Vec<(u32, hecs::Entity)> = free
@@ -646,12 +644,12 @@ fn land_on(
         ai.campaign = None;
         return;
     }
-    let beside_target = distance(&PlayerView::new(game, me), land, target) == Some(1);
+    let beside_target = distance(&game.view(), land, target) == Some(1);
     if beside_target {
         assembly::set_beside(ai, game, target, land);
     }
     let members: Vec<Serial> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         force.iter().map(|&u| view.serial_of(u)).collect()
     };
     assembly::campaign_muster(ai, game, target, land, &[land], &members);
@@ -665,7 +663,7 @@ fn land_on(
     let mut travel = Travel::new(game, ai.player, ai.crossing);
     for (&u, &serial) in force.iter().zip(&members) {
         let (at, ordered, walker, walks) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             (
                 view.unit_position(u),
                 view.unit_has_order(u),
@@ -689,7 +687,7 @@ fn land_on(
     // What has landed marches when it is enough: from the landing site, or on to the square
     // beside the target.
     let ashore: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let ashore: Vec<hecs::Entity> = force
             .iter()
             .copied()

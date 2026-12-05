@@ -250,7 +250,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     // Forget a plan whose target is no longer an enemy's or whose port is gone.
     {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         if let Some(plan) = ai.naval {
             let enemy = if is_tower(&view, plan.target) {
                 view.towers()
@@ -276,7 +276,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
     // The sea scout has found its enemy: the ship now carries the landing.
     let scouting: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         my_ships(&view)
             .into_iter()
@@ -285,7 +285,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     };
     if !scouting.is_empty() {
         let serials: Vec<Serial> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             scouting.iter().map(|&s| view.serial_of(s)).collect()
         };
         ai.write(game)
@@ -305,7 +305,7 @@ pub(crate) fn declare_war_on_city(
 ) -> bool {
     let me = ai.player;
     let owner = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         view.city_at(target)
             .and_then(|c| view.city_owner(c))
             .filter(|&o| view.is_diplomat(o))
@@ -318,7 +318,7 @@ pub(crate) fn declare_war_on_city(
         // A player it has not met cannot be declared war on: the landing goes on.
         Treaty::None if !game.have_met(me, owner) => true,
         // No war in a peace period.
-        Treaty::None if !crate::attack::may_declare(&PlayerView::new(game, me), owner) => false,
+        Treaty::None if !crate::attack::may_declare(&game.view(), owner) => false,
         Treaty::None => {
             if ai
                 .send(
@@ -342,8 +342,7 @@ pub(crate) fn declare_war_on_city(
 /// With no new ground in walking reach of any scout and no enemy city known, a ship looks for the
 /// rest of the world: the first coastal city builds one, and it scouts like any scout.
 fn sea_scout(ai: &mut Ai, game: &mut Seat) {
-    let me = ai.player;
-    let view = PlayerView::new(game, me);
+    let view = game.view();
     let nothing_known = !view
         .known_cities()
         .iter()
@@ -378,9 +377,8 @@ fn sea_scout(ai: &mut Ai, game: &mut Seat) {
 
 /// The sea scout is called off: the ship has a settler to carry.
 pub(crate) fn release_scouts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     let ships: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         view.my_units()
             .into_iter()
@@ -391,7 +389,7 @@ pub(crate) fn release_scouts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Even
         return;
     }
     let serials: Vec<Serial> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         ships.iter().map(|&s| view.serial_of(s)).collect()
     };
     ai.write(game)

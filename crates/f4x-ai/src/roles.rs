@@ -46,7 +46,7 @@ pub struct Held {
 ///   `TransportSpace`, `TransportReady` or `Transporting`, which `naval.rs` and `pickup.rs` set);
 /// - anything else: `AwaitingOrders`.
 pub fn sync(ai: &mut Ai, game: &mut Seat) -> Vec<Held> {
-    let bases = bases(&PlayerView::new(game, ai.player), game.round());
+    let bases = bases(&game.view(), game.round());
     ai.write(game).set_bases(
         bases
             .iter()
@@ -156,7 +156,7 @@ pub fn audit(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     ai.write(game).tidy_musters();
     // Units with no entry yet came into being since the start of the turn.
     let unregistered = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         view.my_units()
             .into_iter()

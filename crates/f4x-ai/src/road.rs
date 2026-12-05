@@ -43,9 +43,8 @@ pub(crate) fn engineers_possible(view: &PlayerView) -> bool {
 
 /// One turn of the engineers: each that is idle gets a road to build, or a place to walk to.
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     let (count, engineers) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let mut engineers: Vec<hecs::Entity> = view
             .my_units()
             .into_iter()
@@ -60,7 +59,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
     for engineer in engineers {
         let (serial, busy) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             (
                 view.serial_of(engineer),
                 view.unit_builds_road(engineer) || view.unit_has_order(engineer),
@@ -72,7 +71,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         }
         // An engineer aboard a ship at sea has no road to build.
         let afloat = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             view.unit_position(engineer)
                 .is_some_and(|p| !view.road_possible(p))
         };
@@ -97,9 +96,8 @@ fn work(
     engineer: hecs::Entity,
     events: &mut Vec<Event>,
 ) -> Option<Position> {
-    let me = ai.player;
     let (here, cities) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let mut cities: Vec<(hecs::Entity, Position)> = view.my_cities();
         cities.sort_by_key(|&(c, _)| view.serial_of(c));
         (view.unit_position(engineer)?, cities)
@@ -107,7 +105,7 @@ fn work(
     // In a city: build the first link that lacks a road.
     if let Some(&(city, _)) = cities.iter().find(|&&(_, p)| p == here) {
         let mut near: Vec<(u32, Position)> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             cities
                 .iter()
                 .filter(|&&(_, p)| p != here)
@@ -118,7 +116,7 @@ fn work(
         near.sort_by_key(|&(d, p)| (d, p.plane as u8, p.y, p.x));
         // A link another engineer is on its way to or building is left to it.
         let others: Vec<Position> = {
-            let serial = PlayerView::new(game, me).serial_of(engineer);
+            let serial = game.view().serial_of(engineer);
             ai.tasks(game)
                 .roles
                 .targeted(Role::Road)
@@ -132,33 +130,30 @@ fn work(
                 continue;
             }
             let path = {
-                let view = PlayerView::new(game, me);
+                let view = game.view();
                 view.path(&[engineer], to)
             };
             let Some(path) = path else { continue };
-            if !path
-                .iter()
-                .all(|&p| PlayerView::new(game, me).road_possible(p))
-            {
+            if !path.iter().all(|&p| game.view().road_possible(p)) {
                 continue;
             }
-            if path.iter().all(|&p| PlayerView::new(game, me).has_road(p)) {
+            if path.iter().all(|&p| game.view().has_road(p)) {
                 continue;
             }
             if build(ai, game, engineer, path, events) {
                 return Some(to);
             }
         }
-        let serial = PlayerView::new(game, me).serial_of(city);
+        let serial = game.view().serial_of(city);
         if !ai.road_checked.contains(&serial) {
             ai.road_checked.push(serial);
         }
     }
     // Every city looked at: toward the campaign target.
-    if cities.iter().all(|&(c, _)| {
-        ai.road_checked
-            .contains(&PlayerView::new(game, me).serial_of(c))
-    }) {
+    if cities
+        .iter()
+        .all(|&(c, _)| ai.road_checked.contains(&game.view().serial_of(c)))
+    {
         return frontier(ai, game, engineer, events);
     }
     // Else to the nearest city not looked at, that has room for the engineer (a full city
@@ -177,7 +172,7 @@ fn walk_to(
     to: Position,
     events: &mut Vec<Event>,
 ) -> Option<Position> {
-    let serial = PlayerView::new(game, ai.player).serial_of(engineer);
+    let serial = game.view().serial_of(engineer);
     ai.write(game).set_target(serial, Role::Road, Some(to));
     ai.walk(game, vec![engineer], events).ok().map(|()| to)
 }
@@ -261,7 +256,7 @@ fn frontier(
     let (path, first) = frontier_way(ai, &game.view(), engineer)?;
     // The stretch another engineer is on is left to it.
     {
-        let serial = PlayerView::new(game, me).serial_of(engineer);
+        let serial = game.view().serial_of(engineer);
         if ai
             .tasks(game)
             .roles
@@ -279,7 +274,7 @@ fn frontier(
             .collect();
         let end = *stretch.last()?;
         let near_enemy = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             view.known_cities().into_iter().any(|(_, owner, city)| {
                 owner != me
                     && view.is_rival_wizard(owner)
@@ -291,7 +286,7 @@ fn frontier(
         };
         if near_enemy && !crate::escort::guard(ai, game, engineer, events) {
             // It waits where it stands for the escort to come.
-            return PlayerView::new(game, me).unit_position(engineer);
+            return game.view().unit_position(engineer);
         }
         return build(ai, game, engineer, stretch, events).then_some(end);
     }
@@ -308,16 +303,15 @@ fn engineers_wanted(levers: &EngineerLevers, cities: usize) -> usize {
 /// The engineers' production: while there is road to build and fewer engineers than
 /// [`engineers_wanted`], the city of most people that can make them builds one.
 pub fn build_engineer(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     let city = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         if !engineers_possible(&view) {
             return;
         }
         let cities = view.my_cities();
         let work = cities.len() >= 2 && ai.road_checked.len() < cities.len()
             || ai.campaign.is_some()
-            || !PlayerView::new(game, me).towers().is_empty();
+            || !game.view().towers().is_empty();
         let engineers = view
             .my_units()
             .iter()

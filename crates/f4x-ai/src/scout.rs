@@ -74,11 +74,10 @@ fn blind_across(view: &PlayerView, tower: Position, round: u32) -> bool {
 
 /// Make sure the wizard has enough scouts and send them out.
 pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     planar_scout(ai, game, events);
     ai.write(game).tidy_musters();
     let (scouts, wanted) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let building = crate::phase::phase(&view, game.round()) == crate::phase::Phase::Build;
         (
             search_scouts(ai, &view),
@@ -89,20 +88,20 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         // Only a unit with new ground to go to becomes a scout: with none anywhere it stays where
         // it is, and the next turn asks again.
         let recruit = recruit(&game.view(), None).filter(|&u| {
-            PlayerView::new(game, me)
+            game.view()
                 .unit_position(u)
                 .is_some_and(|at| next_target(ai, game, u, at).is_some())
         });
         if let Some(unit) = recruit {
-            let serial = PlayerView::new(game, me).serial_of(unit);
+            let serial = game.view().serial_of(unit);
             let _ = ai
                 .write(game)
                 .claim(serial, crate::roles::Role::Scout, None);
         }
     }
-    let scouts = search_scouts(ai, &PlayerView::new(game, me));
+    let scouts = search_scouts(ai, &game.view());
     let ship_out = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         scouts.iter().any(|&u| is_ship(&view, u))
     };
     // A rider whose ship no longer scouts (sunk, or given another task) waits for nothing: it is
@@ -111,7 +110,7 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         scouts
     } else {
         ai.write(game).release_role(crate::roles::Role::SeaParty);
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         scouts
             .into_iter()
@@ -129,7 +128,7 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
     // Whether any scout still has new ground in walking reach, for the search by sea.
     ai.nothing_on_foot = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let left = search_scouts(ai, &view);
         !left.is_empty()
@@ -145,7 +144,7 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         // let go, and a unit is taken again once there is some (task 898).
         // Listed before the search by sea is ended: its ships stop with it.
         let over: Vec<Serial> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             search_scouts(ai, &view)
                 .into_iter()
                 .map(|u| view.serial_of(u))
@@ -287,9 +286,8 @@ fn far_target(
 /// One turn of one scout: it is left to its walk, gives up a target it makes no way to, or is
 /// sent to new ground. Whether it is still at work; one with nothing new in reach is released.
 fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Event>) -> bool {
-    let me = ai.player;
     let (serial, pos, idle) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let Some(pos) = view.unit_position(unit) else {
             return false;
         };
@@ -323,7 +321,7 @@ fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Ev
     } else if !idle {
         return true;
     }
-    let is_sea_scout = is_ship(&PlayerView::new(game, me), unit);
+    let is_sea_scout = is_ship(&game.view(), unit);
     if is_sea_scout && put_ashore(ai, game, pos, events) {
         return true;
     }
@@ -358,7 +356,7 @@ pub(crate) fn recall_spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<
         return;
     }
     let (ships, serials): (Vec<hecs::Entity>, Vec<Serial>) = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         let tasks = view.tasks();
         view.my_units()
             .into_iter()
@@ -383,10 +381,9 @@ pub(crate) fn recall_spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<
 /// is planned, a free ship with nobody aboard and new ground in reach is made a scout. The
 /// spare ships already out are sent on; while the search by sea is on, `scout` does that.
 pub(crate) fn spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     if !ai.sea_scouting {
         let out: Vec<hecs::Entity> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let tasks = view.tasks();
             let mut out: Vec<hecs::Entity> = view
                 .my_units()
@@ -407,7 +404,7 @@ pub(crate) fn spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>)
         return;
     }
     let free: Vec<(hecs::Entity, Position)> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let mut free: Vec<hecs::Entity> = view
             .my_units()
@@ -429,7 +426,7 @@ pub(crate) fn spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>)
         if next_target(ai, game, ship, pos).is_none() {
             continue;
         }
-        let serial = PlayerView::new(game, me).serial_of(ship);
+        let serial = game.view().serial_of(ship);
         if ai
             .write(game)
             .claim(serial, crate::roles::Role::Scout, None)
@@ -446,7 +443,7 @@ pub(crate) fn spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>)
 /// fighters taken aboard now, with the ones already aboard.
 fn board(ai: &mut Ai, game: &mut Seat, ship: hecs::Entity, at: Position) -> Vec<hecs::Entity> {
     let (party, taken, carried, ship_serial, in_city) = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         let tasks = view.tasks();
         let mut party: Vec<hecs::Entity> = view
             .my_units()
@@ -537,9 +534,8 @@ fn land_unclaimed(view: &PlayerView, start: Position) -> bool {
 /// whether the ship's turn went on it: the rider went ashore, or has yet to and the ship waits.
 fn put_ashore(ai: &mut Ai, game: &mut Seat, ship_at: Position, events: &mut Vec<Event>) -> bool {
     use f4x_core::map::terrain::TerrainClass;
-    let me = ai.player;
     let (rider, shore) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let Some(rider) = view.my_units().into_iter().find(|&u| {
             tasks
@@ -566,7 +562,7 @@ fn put_ashore(ai: &mut Ai, game: &mut Seat, ship_at: Position, events: &mut Vec<
     let Some(shore) = shore else {
         return false;
     };
-    let serial = PlayerView::new(game, me).serial_of(rider);
+    let serial = game.view().serial_of(rider);
     if !ai
         .send(
             game,
@@ -582,7 +578,7 @@ fn put_ashore(ai: &mut Ai, game: &mut Seat, ship_at: Position, events: &mut Vec<
     }
     // A rider with no moves left walks later: it keeps its place in the party and the ship waits,
     // since sailing it would carry the rider off.
-    if PlayerView::new(game, me).unit_position(rider) == Some(ship_at) {
+    if game.view().unit_position(rider) == Some(ship_at) {
         return true;
     }
     // Ashore, the rider is an ordinary scout.
@@ -596,10 +592,9 @@ fn put_ashore(ai: &mut Ai, game: &mut Seat, ship_at: Position, events: &mut Vec<
 /// A scout walks to a tower nobody guards any more and changes plane there, when the ground
 /// across it is unexplored; the search for the rest of the world then goes on over there.
 fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     ai.write(game).tidy_musters();
     let tower = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         view.towers()
             .into_iter()
             .filter(|&(p, intact)| {
@@ -615,7 +610,7 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     };
     // The unit sent to cross, if one is.
     let (gone, unit) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let serial = view.tasks().roles.planar();
         let unit = serial.and_then(|s| {
             view.my_units()
@@ -643,7 +638,7 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             let Some(u) = recruit(&game.view(), Some(tower)) else {
                 return;
             };
-            let serial = PlayerView::new(game, me).serial_of(u);
+            let serial = game.view().serial_of(u);
             let _ = ai
                 .write(game)
                 .claim(serial, crate::roles::Role::PlanarScout, Some(tower));
@@ -652,7 +647,7 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         }
     };
     let (at, idle, shifts) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         (
             view.unit_position(unit),
             !view.unit_has_order(unit),
@@ -666,7 +661,7 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 .is_ok()
         {
             // Across, the scout is an ordinary one again.
-            let serial = PlayerView::new(game, me).serial_of(unit);
+            let serial = game.view().serial_of(unit);
             ai.write(game)
                 .release(serial, crate::roles::Role::PlanarScout);
             let _ = ai
@@ -678,13 +673,13 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         // A unit that has since ended up where it cannot walk to the tower (another plane, an
         // island) is let go, so that another is recruited; ordered each turn, the walk would
         // be refused each turn.
-        if !PlayerView::new(game, me).can_reach(&[unit], tower) {
-            let serial = PlayerView::new(game, me).serial_of(unit);
+        if !game.view().can_reach(&[unit], tower) {
+            let serial = game.view().serial_of(unit);
             ai.write(game)
                 .release(serial, crate::roles::Role::PlanarScout);
             return;
         }
-        let serial = PlayerView::new(game, me).serial_of(unit);
+        let serial = game.view().serial_of(unit);
         ai.write(game)
             .set_target(serial, crate::roles::Role::PlanarScout, Some(tower));
         // A refused walk is in the refused-order log; the scout tries again later.

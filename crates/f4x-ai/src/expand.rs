@@ -14,9 +14,8 @@ use f4x_master::Seat;
 /// that has none, and at once to one that has just come into being.
 pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     use crate::roles::Role;
-    let me = ai.player;
     let (mine, plan) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let mut mine: Vec<hecs::Entity> = view
             .my_units()
             .into_iter()
@@ -57,7 +56,7 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     };
     // The sites go to the free settlers; the role comes with the site.
     for &(unit, site, ship) in &plan {
-        let serial = PlayerView::new(game, me).serial_of(unit);
+        let serial = game.view().serial_of(unit);
         if ai
             .write(game)
             .claim(serial, Role::Settle, Some(site))
@@ -75,7 +74,7 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 
     for unit in mine {
         let (pos, serial) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let Some(pos) = view.unit_position(unit) else {
                 continue;
             };
@@ -96,7 +95,7 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         }
         if target == pos {
             let (can_found, name) = {
-                let view = PlayerView::new(game, me);
+                let view = game.view();
                 (view.can_found_city(pos), city_name(&view, unit))
             };
             if can_found
@@ -113,7 +112,7 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             give_up(ai, game, unit, serial, events);
             continue;
         }
-        let walking = PlayerView::new(game, me).unit_has_order(unit);
+        let walking = game.view().unit_has_order(unit);
         if walking && ai.write(game).track(serial, pos, true) < 1 {
             continue; // still walking
         }

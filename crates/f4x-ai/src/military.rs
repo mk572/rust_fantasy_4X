@@ -73,8 +73,7 @@ pub(crate) fn engage(
     if held_by_treaty(ai, game, &defenders) {
         return;
     }
-    let mana_budget =
-        crate::budget::for_attack(&PlayerView::new(game, ai.player), &attackers, &defenders);
+    let mana_budget = crate::budget::for_attack(&game.view(), &attackers, &defenders);
     ai.order(
         game,
         Command::AutoResolve {

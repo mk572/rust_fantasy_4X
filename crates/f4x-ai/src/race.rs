@@ -55,7 +55,7 @@ fn rival_turns(left: i32, seen: Option<Sighting>, now: u32, own_rate: f32) -> f3
 pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let now = game.round();
-    let casters = PlayerView::new(game, me).rival_mastery_casters();
+    let casters = game.view().rival_mastery_casters();
     // Forget wizards that stopped (or finished) casting.
     ai.mastery_seen
         .retain(|p, _| casters.iter().any(|&(c, _)| c == *p));
@@ -73,7 +73,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         return;
     };
     let (mine, own_rate, casting_other) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let rate = view.wizard().map_or(1.0, |m| {
             m.casting_skill(&view.content().rules).max(1) as f32
         });
@@ -105,9 +105,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if ai.racing {
         ai.war_on = None;
         // Drop whatever else is being cast: the next step casts the Spell of Mastery.
-        let knows = PlayerView::new(game, me)
-            .wizard()
-            .is_some_and(|m| m.knows(mastery));
+        let knows = game.view().wizard().is_some_and(|m| m.knows(mastery));
         if casting_other && knows {
             ai.order(game, Command::CancelCast { player: me }, events);
         }

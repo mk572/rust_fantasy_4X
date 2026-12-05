@@ -28,21 +28,20 @@ pub fn walk(
     to: Position,
     events: &mut Vec<Event>,
 ) -> bool {
-    let me = ai.player;
     let (charge, at) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         (view.serial_of(settler), view.unit_position(settler))
     };
     let mut units = vec![settler];
     if let Some(at) = at {
         if ai.tasks(game).roles.escort_of(charge).is_none() {
             if let Some(escort) = spare_soldier(&game.view(), at) {
-                let serial = PlayerView::new(game, me).serial_of(escort);
+                let serial = game.view().serial_of(escort);
                 join(ai, game, serial, charge);
             }
         }
         // The escort goes along when it stands with its charge.
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let guard = ai.tasks(game).roles.escort_of(charge);
         if let Some(escort) = guard.and_then(|e| {
             view.my_units()
@@ -63,7 +62,7 @@ pub fn walk(
     }
     // With no escort at its side and an enemy near, the charge waits where it stands (the order
     // is asked again next turn, when a soldier may be spare).
-    if units.len() == 1 && at.is_some_and(|at| enemy_near(&PlayerView::new(game, me), at)) {
+    if units.len() == 1 && at.is_some_and(|at| enemy_near(&game.view(), at)) {
         return true;
     }
     ai.walk(game, units, events).is_ok()
@@ -179,9 +178,8 @@ fn stragglers(view: &PlayerView) -> Vec<hecs::Entity> {
 /// escort standing with it: one is taken from the nearest own city that can spare a soldier and
 /// sent to it. Whether the escort is with its charge now.
 pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Vec<Event>) -> bool {
-    let me = ai.player;
     let (serial, at) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let Some(at) = view.unit_position(charge) else {
             return false;
         };
@@ -189,7 +187,7 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
     };
     if ai.tasks(game).roles.escort_of(serial).is_none() {
         let spare = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let mut cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
             cities.sort_by_key(|&p| (view.distance(p, at).unwrap_or(u32::MAX), p.y, p.x));
             cities.into_iter().find_map(|city| {
@@ -198,7 +196,7 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
             })
         };
         if let Some(soldier) = spare {
-            let escort = PlayerView::new(game, me).serial_of(soldier);
+            let escort = game.view().serial_of(soldier);
             join(ai, game, escort, serial);
         }
     }
@@ -206,7 +204,7 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
         return false;
     };
     let (unit, there) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let unit = view
             .my_units()
             .into_iter()
@@ -217,7 +215,7 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
         (Some(_), Some(p)) if p == at => true,
         (Some(u), _) => {
             // A square with no room for it is not asked: the escort waits till one leaves.
-            if !PlayerView::new(game, me).unit_has_order(u) && Ai::room_at(game, at, 1) {
+            if !game.view().unit_has_order(u) && Ai::room_at(game, at, 1) {
                 // A refused walk is in the refused-order log; the escort tries again later.
                 let _ = ai.walk(game, vec![u], events);
             }
@@ -248,11 +246,10 @@ fn spare_soldier(view: &PlayerView, at: Position) -> Option<hecs::Entity> {
 /// a charge an escort, stop a charge with no escort when an enemy is near. (An escort that fell
 /// behind is sent after its charge by `dispatch::repair_escorts`.)
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     // A charge that no longer settles (founded its city, died, was taken over by a voyage) frees
     // its escort.
     let gone: Vec<Serial> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let live: Vec<Serial> = view
             .my_units()
@@ -274,7 +271,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     ai.write(game).release_many(&gone, Role::Escort);
     // A settler or a spirit walking with no escort stops when an enemy comes near.
     let stop: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         view.my_units()
             .into_iter()

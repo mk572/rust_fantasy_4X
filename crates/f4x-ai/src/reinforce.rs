@@ -10,7 +10,6 @@
 //! that cannot be saved is helped all the same: the AI has no better judgement of a lost cause.
 
 use f4x_core::map::Position;
-use f4x_core::player::view::PlayerView;
 use f4x_core::world::Event;
 
 use crate::roles::Role;
@@ -21,13 +20,12 @@ use f4x_master::Seat;
 /// One turn: the soldiers that are no longer needed are released, the free ones in a threatened
 /// city stay, and each city that wants more is sent some.
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
-    let threatened: Vec<(Position, f32)> = crate::military::threats(&PlayerView::new(game, me));
+    let threatened: Vec<(Position, f32)> = crate::military::threats(&game.view());
     release(ai, game, &threatened);
     keep_home(ai, game, &threatened);
     let mut pool = crate::dispatch::soldiers(ai, game, |roles, s| roles.is_free(s));
     let needs: Vec<(Position, f32)> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let mut cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
         cities.sort_by_key(|p| (p.plane as u8, p.y, p.x));
@@ -68,7 +66,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     for (city, mut need) in needs {
         // The pool by distance from the city, the nearest first.
         let order: Vec<hecs::Entity> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let mut near: Vec<(u32, f4x_core::world::serial::Serial, hecs::Entity)> = pool
                 .iter()
                 .copied()
@@ -84,13 +82,13 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         // Soldiers that can walk to the city go first; the ones that cannot, on this plane, are
         // tagged for a ship (`pickup.rs`) only when walkers are not enough.
         let (walkers, sailors): (Vec<hecs::Entity>, Vec<hecs::Entity>) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             order
                 .into_iter()
                 .partition(|&u| reached.can_reach(&view, &[u], city))
         };
         let by_sea: Vec<hecs::Entity> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             sailors
                 .into_iter()
                 .filter(|&u| {
@@ -108,7 +106,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             if need <= 0.0 {
                 break;
             }
-            let cap = crate::garrison::city_cap(&PlayerView::new(game, me), city);
+            let cap = crate::garrison::city_cap(&game.view(), city);
             let on_the_way = sent_to
                 .iter()
                 .find(|(p, _)| *p == city)
@@ -116,8 +114,8 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             if game.units().units_at(city).len() + on_the_way >= cap {
                 break;
             }
-            let strength = unit_strength(&PlayerView::new(game, me), unit);
-            let serial = PlayerView::new(game, me).serial_of(unit);
+            let strength = unit_strength(&game.view(), unit);
+            let serial = game.view().serial_of(unit);
             if ai
                 .write(game)
                 .claim(serial, Role::Reinforce, Some(city))
@@ -153,7 +151,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// its task.
 fn release(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
     let done: Vec<_> = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         let tasks = view.tasks();
         let cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
         view.my_units()
@@ -176,7 +174,7 @@ fn release(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
 fn keep_home(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
     let free = crate::dispatch::soldiers(ai, game, |roles, s| roles.is_free(s));
     let staying: Vec<_> = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         free.into_iter()
             .filter_map(|u| {
                 let at = view.unit_position(u)?;
@@ -196,6 +194,7 @@ fn keep_home(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, INLAND_CITY, P0, P1};
+    use f4x_core::player::view::PlayerView;
     use f4x_core::world::Command;
     use f4x_master::Game;
 

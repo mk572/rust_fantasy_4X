@@ -24,7 +24,7 @@ pub fn taxes(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let mut best: Option<(HalfInt, u8)> = None;
     let mut chosen = None;
-    let view = PlayerView::new(game, me);
+    let view = game.view();
     for rate in 0..=max_rate {
         let net = view.budget_at_tax(rate).net_gold();
         if best.is_none_or(|(n, _)| net > n) {
@@ -173,9 +173,8 @@ fn more_settlers(levers: &EconomyLevers, wide: f32) -> usize {
 /// matters (war, expansion or both), how much of the production goes to the army, and which
 /// cities may build settlers. It keeps the port that builds the ship, and buys what it can.
 pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     let (mine, mut settlers_planned) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let mut mine = view.my_cities();
         mine.sort_by_key(|(e, _)| view.serial_of(*e));
         let in_production = mine
@@ -192,7 +191,7 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     };
     // The list of sites: its length is the room for more cities (`phase::width` leans wide with it).
     let (free_sites, room) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let taken = view.tasks().roles.targets(crate::roles::Role::Settle);
         let list = ai.sites.refreshed(&view, game.round());
         (
@@ -200,29 +199,27 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             !list.is_empty(),
         )
     };
-    let wide = crate::phase::width(&PlayerView::new(game, me), room, game.round());
+    let wide = crate::phase::width(&game.view(), room, game.round());
     let war_force = ai.campaign.map(|target| {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let strength =
             crate::war_plan::strength_wanted(&view, &ai.city_memory, game.round(), target);
         crate::war_plan::units_for(&view, strength)
     });
-    let empire = Empire::of(&PlayerView::new(game, me), game.round());
-    let roster = Roster::of(&PlayerView::new(game, me));
+    let empire = Empire::of(&game.view(), game.round());
+    let roster = Roster::of(&game.view());
     // Fewer scouts than a wizard that builds up wants (`scout::wanted`) and no soldier spare: one
     // city builds the unit that scouts (the first that is not full, so that the others go on with
     // their plans).
     let scouts = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         crate::scout::search_scouts(ai, &view).len()
     };
-    let scout_city = (scouts
-        < crate::scout::wanted_now(&PlayerView::new(game, me), mine.len(), true)
+    let scout_city = (scouts < crate::scout::wanted_now(&game.view(), mine.len(), true)
         && roster.idle_fighters == 0
-        && crate::phase::phase(&PlayerView::new(game, me), game.round())
-            == crate::phase::Phase::Build)
+        && crate::phase::phase(&game.view(), game.round()) == crate::phase::Phase::Build)
         .then(|| {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             mine.iter()
                 .map(|&(c, p)| (c, p))
                 .find(|&(c, p)| {
@@ -234,7 +231,7 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         })
         .flatten();
     let (elite, forges) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         (
             crate::forge::active(&view, game.round()),
             crate::forge::forges(&view, game.round()),
@@ -246,7 +243,7 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         // The food of the units the cities have in production: they are not in `empire.spare_food`
         // yet, and each unit chosen below joins them.
         let mut queued_food = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             mine.iter()
                 .filter_map(|&(c, _)| match view.city_production(c).item {
                     Some(ProductionItem::Unit(u)) => {
@@ -258,7 +255,7 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         };
         for (city, pos) in mine {
             let port_item = {
-                let view = PlayerView::new(game, me);
+                let view = game.view();
                 let current = view.city_production(city).item;
                 if matches!(current, Some(ProductionItem::Unit(u)) if is_settler_def(&view, u)) {
                     settlers_planned = settlers_planned.saturating_sub(1);
@@ -669,7 +666,7 @@ fn spend_gold(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let reserve = gold_reserve(game, me);
     let wanted = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let mut wanted: Vec<(u32, HalfInt, hecs::Entity)> = Vec::new();
         for (city, pos) in view.my_cities() {
             let Some(item) = view.city_production(city).item else {
@@ -690,7 +687,7 @@ fn spend_gold(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         wanted
     };
     for (_, cost, city) in wanted {
-        let gold = PlayerView::new(game, me).treasury().gold;
+        let gold = game.view().treasury().gold;
         if gold - cost >= HalfInt::from_int(reserve) {
             ai.order(game, Command::BuyProduction { city }, events);
         }

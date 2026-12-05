@@ -39,14 +39,14 @@ pub(crate) fn use_value(world: &World, hero: hecs::Entity, item: &Item) -> i32 {
 pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     use f4x_core::item::armory::ItemWorld;
     let (heroes, fortress) = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         (view.my_heroes(), view.fortress())
     };
     let better_percent = game.levers().items.better_percent;
     for hero in heroes {
         let mut far = false;
         let slots = {
-            let view = PlayerView::new(game, ai.player);
+            let view = game.view();
             if view.unit_position(hero) != fortress {
                 far = true;
                 if view.treasury().mana.floor() < view.levers().shared.mana_reserve {
@@ -103,7 +103,7 @@ fn scrap(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     use f4x_core::item::armory::{ItemWorld, Spot};
     loop {
         let doomed = {
-            let heroes = PlayerView::new(game, ai.player).my_heroes();
+            let heroes = game.view().my_heroes();
             if heroes.is_empty() {
                 return;
             }
@@ -158,10 +158,10 @@ fn item_wanted(world: &World, player: PlayerId, item: &Item, price: i32, gold: H
 /// Answer every offer waiting: hire or decline. The last offer goes first, so that an answer
 /// does not move the ones still to be given.
 pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let count = PlayerView::new(game, ai.player).offers().len();
+    let count = game.view().offers().len();
     for index in (0..count).rev() {
         let (offer, gold, turn) = {
-            let view = PlayerView::new(game, ai.player);
+            let view = game.view();
             let Some(offer) = view.offers().get(index).cloned() else {
                 continue;
             };
@@ -183,7 +183,7 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 player: ai.player,
                 index,
                 name: None,
-                at: crate::wizardry::best_circle(&PlayerView::new(game, ai.player)),
+                at: crate::wizardry::best_circle(&game.view()),
             }
         } else {
             Command::RejectOffer {

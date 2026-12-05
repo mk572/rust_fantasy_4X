@@ -482,7 +482,7 @@ fn mana_wanted(view: &PlayerView, blocked: &[f4x_core::map::Plane], round: u32) 
 /// for is not bought.
 fn alchemy(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let gold = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         if view.wizard().is_none() {
             return;
         }
@@ -511,7 +511,7 @@ fn alchemy(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 fn fund_return(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let gold = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let Some(w) = view.wizard() else {
             return;
         };
@@ -612,7 +612,7 @@ fn split_target(view: &PlayerView, traits: &crate::objective::Traits, round: u32
 fn split(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let (casting_mastery, racing) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let Some(m) = view.wizard() else {
             return;
         };
@@ -636,7 +636,7 @@ fn split(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     // casting skill that spends it (a wizard that knows every spell, seen in the soaks, put 70% of
     // 378 power into research and had 38 mana a turn).
     let nothing_to_research = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         view.wizard()
             .is_some_and(|m| m.researching().is_none() && !m.known().is_empty())
             && view.research_choices().is_empty()
@@ -656,13 +656,13 @@ fn split(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         return;
     }
     let mut target = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         split_target(&view, &crate::objective::traits(&view), game.round())
     };
     // The income must cover the upkeep of the lasting spells and creatures (a reserve pays for a
     // small deficit for a long while): mana takes from research first, then from skill.
     let mut chosen = target;
-    let view = PlayerView::new(game, me);
+    let view = game.view();
     for _ in 0..40 {
         chosen = target;
         let (mana, research, skill) = as_split(chosen);
@@ -777,7 +777,7 @@ fn liked(def: &SpellDef, kind: Kind, traits: &crate::objective::Traits) -> bool 
 
 fn research(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let spell = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         let Some(m) = view.wizard() else {
             return;
         };
@@ -824,12 +824,12 @@ fn research(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// A spell that has been paid for over turns and waits for its target.
 fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     // Resurrection: the last of the dead heroes, chosen now that the cost is paid.
-    let paid = PlayerView::new(game, ai.player).paid_spell();
+    let paid = game.view().paid_spell();
     if paid.is_some_and(|s| {
         f4x_core::spell::hero::HeroSummon::Resurrection.is_in(game.content().rules.spells.get(s))
     }) {
         if let Some(kind) = game.units().ai_resurrection_pick() {
-            let target = raise_target(&PlayerView::new(game, ai.player), kind);
+            let target = raise_target(&game.view(), kind);
             let command = Command::ResolveCast {
                 player: ai.player,
                 target,
@@ -842,7 +842,7 @@ fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     // is not the wizard's). Left unaimed it waited for ever, with no income all the while.
     if paid.is_some_and(|s| game.spell_has_hook(s, f4x_core::spell::special::SPELL_OF_RETURN)) {
         let city = {
-            let view = PlayerView::new(game, ai.player);
+            let view = game.view();
             let mut cities = view.my_cities();
             cities.sort_by_key(|&(c, _)| {
                 (
@@ -862,7 +862,7 @@ fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         return;
     }
     let target = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         let Some(spell) = view.paid_spell() else {
             return;
         };
@@ -899,7 +899,7 @@ fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// Planar Seal is ended when keeping the planes apart no longer pays (`niche::seal_pays`).
 fn end_seal(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let spell = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         let Some(m) = view.wizard() else {
             return;
         };
@@ -1614,7 +1614,7 @@ fn time_stops(def: &SpellDef) -> bool {
 fn stop_time(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
     let me = ai.player;
     let spell = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let Some(magic) = view.wizard() else {
             return false;
         };
@@ -1816,7 +1816,7 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         return;
     }
     let choice: Option<(SpellId, Option<Target>)> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let Some(magic) = view.wizard() else {
             return;
         };

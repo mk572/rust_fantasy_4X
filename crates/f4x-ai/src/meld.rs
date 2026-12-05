@@ -56,9 +56,8 @@ pub(crate) fn spirit_wanted(ai: &Ai, view: &PlayerView, round: u32) -> bool {
 
 /// One turn of the spirits.
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     let spirits: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let mut spirits: Vec<hecs::Entity> = view
             .my_units()
             .into_iter()
@@ -69,7 +68,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     };
     for spirit in spirits {
         let (serial, here, ordered, nodes) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             (
                 view.serial_of(spirit),
                 view.unit_position(spirit),
@@ -129,7 +128,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let taken = ai.tasks(game).roles.targets(Role::Meld);
         // The nodes it can walk to, nearest first; the first one the walk planner takes an order for.
         let candidates: Vec<Position> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let mut list: Vec<Position> = nodes
                 .iter()
                 .copied()

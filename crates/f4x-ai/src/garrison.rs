@@ -128,9 +128,8 @@ pub fn post(
 /// stronger units; the weakest low-tier ones beyond that are dismissed. Not in a threatened city, and
 /// not a unit with a task.
 pub fn thin_out(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     let dismissed: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         if crate::phase::phase(&view, game.round()) != crate::phase::Phase::Win {
             return;
         }

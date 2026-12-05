@@ -635,7 +635,7 @@ impl Ai {
     fn play_kept(&mut self, game: &mut Seat) -> Vec<Event> {
         let mut events = Vec::new();
         {
-            let view = PlayerView::new(game, self.player);
+            let view = game.view();
             // A player plays when it has a wizard or is the neutral player of a race (task 522).
             let plays = view.wizard().is_some() || game.race_of_player(self.player).is_some();
             if game.game_over().is_some() || !plays || view.is_defeated() {
@@ -652,7 +652,7 @@ impl Ai {
         }
         if !dropped.release.is_empty() {
             let units: Vec<hecs::Entity> = {
-                let view = PlayerView::new(game, self.player);
+                let view = game.view();
                 view.my_units()
                     .into_iter()
                     .filter(|&u| dropped.release.contains(&view.serial_of(u)))
@@ -679,7 +679,7 @@ impl Ai {
         alchemy::run(self, game, &mut events);
         race::run(self, game, &mut events);
         self.tower_blocked = site::blocked_planes(
-            &PlayerView::new(game, self.player),
+            &game.view(),
             &self.unreachable,
             self.naval.map(|p| p.target),
         );

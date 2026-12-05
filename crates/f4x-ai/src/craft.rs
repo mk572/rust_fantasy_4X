@@ -6,7 +6,6 @@
 
 use crate::lever::Levered;
 use f4x_core::item::crafting::{self, Craft, ItemDesign};
-use f4x_core::player::view::PlayerView;
 use f4x_core::world::{Command, Event, World};
 use f4x_def::rules::{ItemKind, PowerBonus, SlotKind};
 
@@ -78,7 +77,7 @@ fn design(
 pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let choice = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let Some(magic) = view.wizard() else {
             return;
         };

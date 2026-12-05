@@ -8,7 +8,6 @@ use crate::lever::Levered;
 use std::collections::HashMap;
 
 use f4x_core::map::Position;
-use f4x_core::player::view::PlayerView;
 use f4x_core::player::MONSTERS;
 use f4x_core::world::{Command, Event};
 
@@ -23,7 +22,7 @@ pub fn roam(game: &mut Seat) -> Vec<Event> {
     let mut ai = Ai::new(MONSTERS);
     let mut events = Vec::new();
     let stacks: Vec<(Position, Vec<hecs::Entity>)> = {
-        let view = PlayerView::new(game, MONSTERS);
+        let view = game.view();
         let mut by_square: HashMap<Position, Vec<hecs::Entity>> = HashMap::new();
         for u in view.my_units() {
             if let Some(p) = view.unit_position(u) {
@@ -54,7 +53,7 @@ fn act(
 ) {
     // Units lost in an earlier fight this turn are gone.
     let units: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, MONSTERS);
+        let view = game.view();
         units
             .into_iter()
             .filter(|&u| view.unit_position(u) == Some(pos) && view.unit_moves_left(u) > 0)
@@ -65,7 +64,7 @@ fn act(
     }
     // 1. A city next to us.
     let (neighbours, zones, mine, turn) = {
-        let view = PlayerView::new(game, MONSTERS);
+        let view = game.view();
         (
             crate::military::neighbours(&view, pos),
             view.vacant_zones(),
@@ -75,7 +74,7 @@ fn act(
     };
     for &n in &neighbours {
         let defence = {
-            let view = PlayerView::new(game, MONSTERS);
+            let view = game.view();
             match (view.city_at(n), view.hostile_at(n)) {
                 (Some(_), Some(defenders)) => {
                     Some((defenders, expected_defence(&view, &HashMap::new(), turn, n)))
@@ -102,7 +101,7 @@ fn act(
             Some((defenders, theirs)) => {
                 // Only those that can go there attack: land monsters not onto the sea.
                 let (band, strength) = {
-                    let view = PlayerView::new(game, MONSTERS);
+                    let view = game.view();
                     let band = crate::view::party(&view, &game.attackers_reaching(&units, n));
                     let strength = stack_strength(&view, &band);
                     (band, strength)
@@ -136,7 +135,7 @@ fn act(
     }
     // 3. On the way already.
     {
-        let view = PlayerView::new(game, MONSTERS);
+        let view = game.view();
         if units.iter().any(|&u| view.unit_has_order(u)) {
             return;
         }
@@ -147,7 +146,7 @@ fn act(
         City(Position),
     }
     let goal = {
-        let view = PlayerView::new(game, MONSTERS);
+        let view = game.view();
         let mut best: Option<(u32, u8, Position, bool)> = None;
         for &z in &zones {
             if z == pos {
@@ -194,7 +193,7 @@ fn act(
         }
         None => {
             let target = {
-                let view = PlayerView::new(game, MONSTERS);
+                let view = game.view();
                 best_target(&view, units[0], pos, &[])
             };
             if let Some(to) = target {
@@ -231,7 +230,7 @@ fn march(
         return Err(MarchError::NoUnits);
     };
     let spots = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         let from = view.unit_position(first).unwrap_or(site);
         let open: Vec<Position> = crate::military::neighbours(&view, site)
             .into_iter()
@@ -254,7 +253,7 @@ fn march(
     // the party is sent to, so the others need no search.
     let mut refused = None;
     for spot in spots {
-        if !PlayerView::new(game, ai.player).can_reach(units, spot) {
+        if !game.view().can_reach(units, spot) {
             continue;
         }
         // A square with no room for the party is left alone (a way exists: it may be free later).
@@ -292,6 +291,7 @@ mod tests {
     use crate::testworld::{at, game, spawn, COAST_CITY, INLAND_CITY, P0};
     use f4x_core::feature::entity::Placement;
     use f4x_core::feature::lair::Lair;
+    use f4x_core::player::view::PlayerView;
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
 

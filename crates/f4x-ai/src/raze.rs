@@ -190,7 +190,7 @@ pub(crate) fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         .collect();
     for (city, from) in taken {
         let unwanted = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             if !view.is_rival_wizard(from) {
                 continue;
             }

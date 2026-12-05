@@ -94,9 +94,8 @@ fn call_off_a_scout_ship(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) 
     if ai.tasks(game).roles.waiting_for_ship().is_empty() || !voyages(ai, game).is_empty() {
         return;
     }
-    let me = ai.player;
     let ship = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let mut ships: Vec<hecs::Entity> = view
             .my_units()
@@ -118,7 +117,7 @@ fn call_off_a_scout_ship(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) 
     let Some(ship) = ship else {
         return;
     };
-    let serial = PlayerView::new(game, me).serial_of(ship);
+    let serial = game.view().serial_of(ship);
     ai.write(game).release(serial, Role::Scout);
     ai.order(game, Command::ClearOrders { units: vec![ship] }, events);
 }
@@ -143,10 +142,9 @@ fn walk_to_shore(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// they want to go: a voyage whose units are all aboard already, with the shore beside the ship
 /// as its boarding tile.
 fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
-    let me = ai.player;
     let mut plans: Vec<(Serial, Position, Position, Vec<Serial>)> = Vec::new();
     {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let waiting = tasks.roles.waiting_for_ship();
         let mut ships: Vec<hecs::Entity> = view
@@ -179,7 +177,7 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
     }
     for (ship, at, shore, serials) in plans {
         let capacity = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             view.my_units()
                 .into_iter()
                 .find(|&u| view.serial_of(u) == ship)
@@ -191,10 +189,9 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
 
 /// Each group of waiting units with no ship coming gets a boarding plan and a free ship.
 fn assign_ships(ai: &mut Ai, game: &mut Seat) {
-    let me = ai.player;
     let mut plans: Vec<(Plan, Position)> = Vec::new();
     {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let mut free: Vec<(hecs::Entity, usize)> = view
             .my_units()
@@ -279,7 +276,7 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
     }
     for (plan, _) in plans {
         let (ship, units) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             (
                 view.serial_of(plan.ship),
                 plan.units

@@ -44,7 +44,7 @@ pub(crate) fn send(
 ) -> Result<(), MarchError> {
     let from = units
         .first()
-        .and_then(|&u| PlayerView::new(game, ai.player).unit_position(u))
+        .and_then(|&u| game.view().unit_position(u))
         .ok_or(MarchError::NoUnits)?;
     if from == square {
         return Ok(());
@@ -310,7 +310,7 @@ pub(crate) fn march(
     let mut travel = Travel::new(game, ai.player, ai.crossing);
     let square = beside(ai, game, &mut travel, target, units)?;
     let (newly, holders) = take(ai, game, role, units, square, target);
-    let groups = by_square(&PlayerView::new(game, ai.player), &holders);
+    let groups = by_square(&game.view(), &holders);
     let mut sent = false;
     let mut refused = None;
     for (at, group) in groups {
@@ -343,7 +343,7 @@ pub(crate) fn take(
     target: Position,
 ) -> (Vec<Serial>, Vec<hecs::Entity>) {
     let serials: Vec<(hecs::Entity, Serial)> = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         units.iter().map(|&u| (u, view.serial_of(u))).collect()
     };
     let (mut newly, mut holders) = (Vec::new(), Vec::new());

@@ -303,7 +303,7 @@ pub(crate) fn remark(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, to: Play
 pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         if view.is_defeated() || view.wizard().is_some_and(|w| w.is_banished()) {
             return;
         }
@@ -324,7 +324,7 @@ pub(crate) fn gift_gold(
 ) -> bool {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
-    let gold = PlayerView::new(game, me).treasury().gold.floor();
+    let gold = game.view().treasury().gold.floor();
     if !ai
         .memory
         .get()

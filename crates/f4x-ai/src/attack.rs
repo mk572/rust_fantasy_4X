@@ -226,8 +226,8 @@ fn city_safe_without(view: &PlayerView, pos: Position, target: Position) -> bool
 
 /// One round of attacks: every stack with something beside it that it is strong enough for.
 pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
-    let own_cities: Vec<Position> = PlayerView::new(game, me)
+    let own_cities: Vec<Position> = game
+        .view()
         .my_cities()
         .into_iter()
         .map(|(_, p)| p)
@@ -247,7 +247,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .into_iter()
             .any(|r| roles.is(s, r))
     });
-    let stack_list = stacks(&PlayerView::new(game, me), fighters);
+    let stack_list = stacks(&game.view(), fighters);
     for (pos, units) in stack_list {
         if game.game_over().is_some() {
             return;
@@ -255,7 +255,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         // The targets beside the stack with the units that may attack each, those the units were
         // sent against first.
         let mut plans: Vec<(bool, Target, Vec<hecs::Entity>)> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let tasks = view.tasks();
             neighbours(&view, pos)
                 .into_iter()
@@ -335,7 +335,7 @@ fn assault_site(
 ) -> bool {
     let me = ai.player;
     let (band, serials, strength) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         if units.iter().any(|&u| view.unit_moves_left(u) <= 0) {
             return false;
         }
@@ -382,9 +382,8 @@ fn walk_in(
     target: &Target,
     events: &mut Vec<Event>,
 ) -> bool {
-    let me = ai.player;
     let walkers: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         units
             .iter()
@@ -398,7 +397,7 @@ fn walk_in(
         return false;
     }
     let serials: Vec<Serial> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         walkers.iter().map(|&u| view.serial_of(u)).collect()
     };
     let walk = Command::MoveStack {
@@ -433,10 +432,9 @@ fn fight(
     (defenders, theirs): (&[hecs::Entity], f32),
     events: &mut Vec<Event>,
 ) -> bool {
-    let me = ai.player;
     // A city's garrison goes out only when the city is safe without it.
     let (band, lent) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let lend = force.at_city && city_safe_without(&view, force.from, target.square);
         let fit: Vec<hecs::Entity> = force
@@ -470,14 +468,14 @@ fn fight(
     engage(ai, game, band, defenders.to_vec(), events);
     // The winners stand on the enemy's square: a city's soldier goes home.
     let out: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         lent.into_iter()
             .filter(|&u| view.unit_position(u).is_some_and(|p| p != force.from))
             .collect()
     };
     if !out.is_empty() {
         let posts: Vec<(Serial, Role, Option<Position>)> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             out.iter()
                 .map(|&u| (view.serial_of(u), Role::Garrison, Some(force.from)))
                 .collect()

@@ -85,9 +85,8 @@ pub fn run(
     mut free: Vec<hecs::Entity>,
     events: &mut Vec<Event>,
 ) -> Vec<hecs::Entity> {
-    let me = ai.player;
     // The cities the economy builds soldiers for: the enemy near is more than the garrison holds.
-    ai.threatened = crate::military::threats(&PlayerView::new(game, me))
+    ai.threatened = crate::military::threats(&game.view())
         .iter()
         .map(|&(pos, _)| pos)
         .collect();
@@ -98,7 +97,7 @@ pub fn run(
         let to = ai.tasks(game).roles.objective_of(serial, Role::Perimeter);
         let wanted = to.is_some_and(|to| threats.iter().any(|t| t.square == to));
         let alive = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             view.my_units()
                 .into_iter()
                 .any(|u| view.serial_of(u) == serial)
@@ -107,10 +106,10 @@ pub fn run(
             ai.write(game).release(serial, Role::Perimeter);
         }
     }
-    free.retain(|&u| is_fighter(&PlayerView::new(game, me), u));
+    free.retain(|&u| is_fighter(&game.view(), u));
     for threat in threats {
         let (their, pool, ratio) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let their = crate::view::fighting_strength(&view, &threat.units);
             // Soldiers that hold the role for this enemy or this city, and free ones in reach.
             let tasks = view.tasks();
@@ -145,17 +144,17 @@ pub fn run(
             continue;
         }
         // A battle is fought by a party of at most a battle side: more soldiers add nothing.
-        let total = crate::view::fighting_strength(&PlayerView::new(game, me), &pool);
+        let total = crate::view::fighting_strength(&game.view(), &pool);
         // Whoever takes the role from the free list is spent for this turn.
         let idle: Vec<hecs::Entity> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             pool.iter()
                 .copied()
                 .filter(|&u| !view.unit_has_order(u) && view.unit_moves_left(u) > 0)
                 .collect()
         };
         let serials: Vec<_> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             idle.iter().map(|&u| view.serial_of(u)).collect()
         };
         if total >= their * ratio {
@@ -186,9 +185,8 @@ fn gather(
     needed: f32,
     events: &mut Vec<Event>,
 ) {
-    let me = ai.player;
     let (walkers, standing): (Vec<hecs::Entity>, Option<Position>) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let mut groups: Vec<(Position, Vec<hecs::Entity>)> = Vec::new();
         for &u in idle {
             let Some(at) = view.unit_position(u) else {

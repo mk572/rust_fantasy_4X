@@ -38,7 +38,7 @@ struct Choice {
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let (mended, wounded): (Vec<hecs::Entity>, Vec<hecs::Entity>) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let (mut mended, mut wounded) = (Vec::new(), Vec::new());
         for u in view.my_units() {
@@ -67,12 +67,12 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         (mended, wounded)
     };
     for unit in mended {
-        let serial = PlayerView::new(game, me).serial_of(unit);
+        let serial = game.view().serial_of(unit);
         ai.write(game).release(serial, Role::Rest);
         ai.order(game, Command::ClearOrders { units: vec![unit] }, events);
     }
     for unit in wounded {
-        let Some(choice) = choose(&PlayerView::new(game, me), unit) else {
+        let Some(choice) = choose(&game.view(), unit) else {
             continue;
         };
         rest(ai, game, unit, choice, events);
@@ -82,7 +82,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// Record the choice and walk the unit, when it has somewhere to go.
 fn rest(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, choice: Choice, events: &mut Vec<Event>) {
     let (serial, at, ordered) = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         (
             view.serial_of(unit),
             view.unit_position(unit),

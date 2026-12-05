@@ -43,7 +43,7 @@ pub(crate) fn assault(
     events: &mut Vec<Event>,
 ) {
     let fighters: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         units
             .iter()
             .copied()

@@ -21,17 +21,16 @@ use f4x_core::unit::travel::Travel;
 use f4x_master::Seat;
 
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     // The parties out already, by the site each is set on: it keeps the site while it can get
     // there and is still strong enough, and else its soldiers are free again.
     let alive: Vec<Serial> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         view.my_units().iter().map(|&u| view.serial_of(u)).collect()
     };
     ai.write(game)
         .retain_role(Role::Raid, |s| alive.contains(&s));
     let (mut parties, mut done) = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let mut parties: Vec<(Position, Vec<hecs::Entity>)> = Vec::new();
         let mut done: Vec<Serial> = Vec::new();
@@ -60,11 +59,11 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             return;
         }
         let stays = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             crate::site::live(&view, site) && worth(ai, &view, &units, site)
         };
         if !(stays && set_off(ai, game, &units, site, events)) {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             done.extend(units.iter().map(|&u| view.serial_of(u)));
         }
     }
@@ -109,12 +108,11 @@ fn set_off(
     site: Position,
     events: &mut Vec<Event>,
 ) -> bool {
-    let me = ai.player;
     match assembly::march(ai, game, Role::Raid, units, site, events) {
         Ok(()) => true,
         Err(why) => {
             let near: Vec<(hecs::Entity, Position)> = {
-                let view = PlayerView::new(game, me);
+                let view = game.view();
                 units
                     .iter()
                     .filter_map(|&u| Some((u, view.unit_position(u)?)))
@@ -159,7 +157,7 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
     release(ai, game, events);
     let mut free = crate::dispatch::soldiers(ai, game, |roles, s| roles.is_free(s));
     let sites: Vec<Position> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let range = view.levers().sites.range;
         let taken: Vec<Position> = view
             .tasks()
@@ -198,7 +196,7 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
         // The soldiers in range, if they would do should all of them have a way: asked before
         // any route is searched.
         let in_range: Vec<hecs::Entity> = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let range = view.levers().sites.range;
             let mut units: Vec<hecs::Entity> = free
                 .iter()
@@ -220,7 +218,7 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
         };
         // Those with a way, and the parties of them that stand together, nearest square first.
         let (able, together) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let able: Vec<hecs::Entity> = in_range
                 .iter()
                 .copied()
@@ -238,7 +236,7 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
             (able, together)
         };
         let gone = together.into_iter().find_map(|(_, mut units)| {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             by_strength(&view, &mut units);
             units.truncate(view.max_battle_side());
             set_off(ai, game, &units, site, events).then_some(units)
@@ -263,14 +261,13 @@ pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if !ai.tasks(game).roles.any_muster(MusterKind::Raid) {
         return;
     }
-    let me = ai.player;
     let musters = ai.tasks(game).roles.musters();
     for (party, muster, members) in musters {
         if muster.kind != MusterKind::Raid {
             continue;
         }
         let (over, there, idle) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let alive: Vec<_> = view
                 .my_units()
                 .into_iter()
@@ -297,7 +294,7 @@ pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 continue;
             };
             let enough = {
-                let view = PlayerView::new(game, me);
+                let view = game.view();
                 crate::site::live(&view, site) && worth(ai, &view, &there, site)
             };
             if enough {
@@ -324,12 +321,11 @@ fn muster(
     square: Position,
     events: &mut Vec<f4x_core::world::Event>,
 ) -> Option<Vec<hecs::Entity>> {
-    let me = ai.player;
     if ai.tasks(game).roles.any_muster(MusterKind::Raid) {
         return None;
     }
     let members: Vec<hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         if crate::phase::phase(&view, game.round()) == crate::phase::Phase::Build {
             return None;
         }
@@ -346,7 +342,7 @@ fn muster(
     };
     let rally = assembly::rally(ai, game, travel, site, square, &members).unwrap_or(square);
     let serials: Vec<Serial> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         members.iter().map(|&u| view.serial_of(u)).collect()
     };
     ai.write(game)
@@ -355,7 +351,7 @@ fn muster(
     let mut stayed: Vec<Serial> = Vec::new();
     let mut gone: Vec<hecs::Entity> = Vec::new();
     for (u, serial) in members.into_iter().zip(serials) {
-        let at = PlayerView::new(game, me).unit_position(u);
+        let at = game.view().unit_position(u);
         if !ai.tasks(game).roles.is(serial, Role::Muster) {
             continue;
         }
@@ -365,10 +361,10 @@ fn muster(
             gone.push(u);
         }
     }
-    let enough = worth(ai, &PlayerView::new(game, me), &gone, site);
+    let enough = worth(ai, &game.view(), &gone, site);
     if !enough {
         stayed.extend({
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             gone.iter().map(|&u| view.serial_of(u)).collect::<Vec<_>>()
         });
     }

@@ -18,7 +18,6 @@
 
 use crate::lever::Levered;
 use f4x_core::diplomacy::{Deal, DiplomacyCommand, Proposal, ProposalKind, Remark, Treaty};
-use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Command, Event, World};
 use f4x_def::rules::ai_strategy::DiplomacyBLevers;
@@ -133,7 +132,7 @@ fn yields_to_threat(
     k: &DiplomacyBLevers,
 ) -> bool {
     if r.fear >= k.yield_fear {
-        let gold = PlayerView::new(game, judge).treasury().gold.floor();
+        let gold = game.view().treasury().gold.floor();
         let steps = k.tribute_least_steps + r.fear / k.tribute_fear_per_step;
         let pay = (k.gold_step * steps).min(gold / k.gold_step * k.gold_step);
         return pay <= 0
@@ -229,10 +228,7 @@ pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) 
 /// asks it (`f4x-master`).
 pub(crate) fn approach(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
-    if PlayerView::new(game, me)
-        .wizard()
-        .is_some_and(|w| w.is_banished())
-    {
+    if game.view().wizard().is_some_and(|w| w.is_banished()) {
         return;
     }
     for other in Scene::new(game, me).others {
@@ -376,7 +372,7 @@ fn gift(
         .is_multiple_of(k.spell_gift_every)
         .then(|| crate::trade::spell_to_give(game, me, other))
         .flatten();
-    let gold = PlayerView::new(game, me).treasury().gold.floor();
+    let gold = game.view().treasury().gold.floor();
     let levers = game.levers().diplomacy;
     let command = match spell {
         Some(spell) => DiplomacyCommand::GiveSpell {

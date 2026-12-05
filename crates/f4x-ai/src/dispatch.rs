@@ -26,7 +26,6 @@
 //! carry, and the audit that counts what is left.
 
 use crate::Ai;
-use f4x_core::player::view::PlayerView;
 use f4x_core::unit::task_walk::Check;
 use f4x_core::unit::travel::Travel;
 use f4x_core::world::{Event, World};
@@ -78,7 +77,7 @@ fn restage(ai: &mut Ai, game: &mut Seat) {
     use crate::assembly::MarchError;
     use crate::roles::Role;
     let lost: Vec<_> = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         let tasks = view.tasks();
         view.my_units()
             .into_iter()
@@ -142,7 +141,7 @@ pub fn revalidate(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> u32 
     let mut unfit_sites = Vec::new();
     let mut ended = Vec::new();
     let held: Vec<_> = {
-        let view = PlayerView::new(game, ai.player);
+        let view = game.view();
         let tasks = view.tasks();
         view.my_units()
             .into_iter()

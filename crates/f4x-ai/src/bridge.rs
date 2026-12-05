@@ -116,7 +116,8 @@ fn keep_posts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     for s in stale {
         ai.write(game).release_any(s);
     }
-    let parked = PlayerView::new(game, ai.player)
+    let parked = game
+        .view()
         .my_units()
         .into_iter()
         .any(|u| game.economy().is_bridge(u));
@@ -130,9 +131,8 @@ fn keep_posts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// `Crossing::Bridge`. The units waiting for a bridge that now leads to their target are let
 /// walk (their tag is cleared); those whose strait is gone go back to waiting for a ferry.
 fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     let units: HashMap<Serial, hecs::Entity> = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         view.my_units()
             .into_iter()
             .map(|u| (view.serial_of(u), u))
@@ -145,7 +145,7 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             continue;
         };
         let (walks, strait) = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             let from = view.unit_position(u);
             (
                 game.find_path(&[u], to).is_some(),
@@ -167,7 +167,7 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             continue;
         };
         let strait = {
-            let view = PlayerView::new(game, me);
+            let view = game.view();
             view.unit_position(u)
                 .and_then(|f| strait_between(&view, f, to))
         };
@@ -203,9 +203,8 @@ fn renew(ai: &Ai, game: &mut Seat, square: Position) {
 
 /// Send the free ship that is nearest to `square` there as its bridge. Whether one was sent.
 fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<Event>) -> bool {
-    let me = ai.player;
     let ship = {
-        let view = PlayerView::new(game, me);
+        let view = game.view();
         let tasks = view.tasks();
         let mut free: Vec<(u32, hecs::Entity)> = view
             .my_units()
@@ -227,7 +226,7 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
     if !Ai::room_at(game, square, 1) {
         return false;
     }
-    let serial = PlayerView::new(game, me).serial_of(ship);
+    let serial = game.view().serial_of(ship);
     if ai
         .write(game)
         .claim(serial, Role::Bridge, Some(square))
@@ -235,7 +234,7 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
     {
         return false;
     }
-    let at = PlayerView::new(game, me).unit_position(ship);
+    let at = game.view().unit_position(ship);
     if at != Some(square)
         && ai
             .send(
