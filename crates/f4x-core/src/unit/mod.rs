@@ -185,11 +185,13 @@ impl<'a> UnitView<'a> {
     /// The average fame of the living wizards, for a player that has no wizard and is the
     /// neutral player of a race; `None` for anyone else.
     fn average_wizard_fame(&self, player: PlayerId) -> Option<i32> {
-        use crate::player::race_player::FIRST_RACE_PLAYER;
-        if player == crate::player::MONSTERS
-            || player.0 < FIRST_RACE_PLAYER
-            || self.wizard(player).is_some()
-        {
+        let race_player = crate::player::find_entity(self.ecs, player).is_some_and(|e| {
+            matches!(
+                self.ecs.get::<&crate::player::PlayerKind>(e).as_deref(),
+                Ok(crate::player::PlayerKind::Race(_))
+            )
+        });
+        if !race_player || self.wizard(player).is_some() {
             return None;
         }
         let wizards: Vec<PlayerId> = crate::player::ids(self.ecs)

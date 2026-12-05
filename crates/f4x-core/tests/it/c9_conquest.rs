@@ -195,7 +195,6 @@ fn losing_the_fortress_banishes_a_wizard_who_can_pay_for_the_return_and_the_winn
 
 #[test]
 fn a_wizard_who_cannot_pay_for_the_return_is_defeated_at_once_and_the_cities_go_neutral() {
-    use f4x_core::player::MONSTERS;
     for (weak_skill, no_mana) in [(true, false), (false, true)] {
         let mut tried = 0;
         for mut f in falls() {
@@ -236,7 +235,7 @@ fn a_wizard_who_cannot_pay_for_the_return_is_defeated_at_once_and_the_cities_go_
             // The second city lives on as a neutral city; nothing of the wizard's own is left.
             let owner = f.w.economy().city_owner(f.town).expect("an owner");
             assert!(
-                f.w.is_neutral_player(owner) && owner != MONSTERS && owner != f.b,
+                f.w.race_of_player(owner).is_some() && owner != f.b,
                 "{}: the city went to {owner:?}",
                 f.name
             );

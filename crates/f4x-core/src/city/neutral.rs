@@ -1,14 +1,13 @@
-//! Neutral cities: the independent cities a new world starts with, owned by the neutral player
-//! (`player::MONSTERS`). Where they go (`Generate_Neutral_Cities`) is `f4x_newgame::neutral`; this
-//! is how one starts: its race's player, its population, which grows with the
-//! difficulty, like lair guards (design.md section 8), and it starts with the buildings a
-//! population brings and a garrison of the best soldiers its race can recruit. After that a
-//! neutral city plays by the ordinary rules: it grows and can be taken in battle. Its decisions
-//! (farmers, taxes, what it builds) are an AI's, not the turn's: `f4x_ai::NeutralAi`, which a
-//! host calls before ending a turn. Every neutral city is its own player (the `Neutral` component),
-//! with its own treasury: its taxes pay for its buildings and its garrison, and a garrison it
-//! cannot pay for is disbanded. The player goes when the city is taken. Monsters, lair guards and
-//! the undead raised for them stay with the shared `player::MONSTERS`.
+//! Neutral cities: the independent cities a new world starts with, each owned by the player of its
+//! race (`player::race_player`). Where they go (`Generate_Neutral_Cities`) is `f4x_newgame::neutral`;
+//! this is how one starts: its population, which grows with the difficulty, like lair guards
+//! (design.md section 8), the buildings a population brings and a garrison of the best soldiers its
+//! race can recruit. After that a neutral city plays by the ordinary rules: it grows and can be
+//! taken in battle. Its decisions (farmers, taxes, what it builds) are its race's player's AI
+//! (`f4x_ai::AiController`, at the player's own seat), not the turn's. The cities of a race share
+//! their player's treasury: its taxes pay for their buildings and garrisons, and a garrison it
+//! cannot pay for is disbanded. Monsters, lair guards and the undead raised for them stay with the
+//! shared `player::MONSTERS`.
 //!
 //! Tests: in `f4x_newgame::neutral`, which places the cities of a new world.
 

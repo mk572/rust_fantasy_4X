@@ -76,7 +76,7 @@ The entity model is written out in [`ecs-structure.md`](ecs-structure.md) sectio
 
 | Entity | Components |
 |---|---|
-| **Player** | `PlayerId`, treasury (gold, mana), tax rate, offers, defeat, control (human or AI), link to its wizard; a `Neutral` marker for the independent cities and the monsters |
+| **Player** | `PlayerId`, treasury (gold, mana), tax rate, offers, defeat, control (human or AI), link to its wizard; its kind (`PlayerKind`: a wizard, the player of a race, or the monsters) |
 | **Wizard** | what the creation screen makes (name, portrait, banner, capital race, books, retorts) plus known spells, research, casting skill, fame, personality, objective, fortress, summoning circle, banishment |
 | **Unit** | definition id, owner, position, damage, experience, moves, orders, temporary state |
 | **Hero** | a hero's identity (abilities, casting skill, spells, state: free, serving one wizard, dead, gone); the unit components while serving. One hero entity of each of the 35 types in the whole game |

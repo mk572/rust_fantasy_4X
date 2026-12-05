@@ -71,12 +71,12 @@ impl crate::world::World {
     pub fn apply_wizard_settings(&mut self) {
         let ai = self.settings.ai;
         let human = self.human();
-        for (_, (&id, bonus, neutral)) in self.ecs.query_mut::<(
+        for (_, (&id, bonus, kind)) in self.ecs.query_mut::<(
             &PlayerId,
             &mut crate::player::Bonus,
-            Option<&crate::player::Neutral>,
+            Option<&crate::player::PlayerKind>,
         )>() {
-            let computer = neutral.is_none() && Some(id) != human;
+            let computer = kind == Some(&crate::player::PlayerKind::Wizard) && Some(id) != human;
             *bonus = if computer {
                 crate::player::Bonus {
                     growth: i32::from(ai.growth_percent),

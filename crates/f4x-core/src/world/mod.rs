@@ -197,7 +197,7 @@ impl World {
         let mut ecs = hecs::World::new();
         let monsters = ecs.spawn((
             player::MONSTERS,
-            player::Neutral,
+            player::PlayerKind::Monsters,
             unit::ledger::ArmyLedger::default(),
         ));
         Self {
@@ -298,10 +298,16 @@ impl World {
         self.contact_near(player, at, map::fog::squares_seen(sight));
     }
 
-    /// Whether `id` is the monsters' owner or an independent city's player: not a wizard.
+    /// What kind of player `id` is, if the game has it.
+    pub fn player_kind(&self, id: player::PlayerId) -> Option<player::PlayerKind> {
+        let e = self.player_entity(id)?;
+        self.ecs.get::<&player::PlayerKind>(e).ok().map(|k| *k)
+    }
+
+    /// Whether `id` is the monsters' owner or a race's player: not a wizard.
     pub fn is_neutral_player(&self, id: player::PlayerId) -> bool {
-        self.player_entity(id)
-            .is_some_and(|e| self.ecs.satisfies::<&player::Neutral>(e).unwrap_or(false))
+        self.player_kind(id)
+            .is_some_and(player::PlayerKind::is_neutral)
     }
 
     /// Make the player entity for `id`, and with it a wizard called `name`.
@@ -315,15 +321,17 @@ impl World {
             self.content.rules.config.wizard.start_tax_rate,
         ));
         let _ = self.ecs.insert_one(e, player::Control::Ai);
+        let _ = self.ecs.insert_one(e, player::PlayerKind::Wizard);
         let w = self.ecs.spawn(wizard::entity::bundle(id, name.into(), e));
         let _ = self.ecs.insert_one(e, player::WizardLink(w));
         self.player_index.insert(id, e);
         e
     }
 
-    /// Make the player of one independent city: it has a treasury and pays its way like a wizard,
-    /// but is no wizard (no magic, no victory, no AI).
-    pub fn add_neutral_player(&mut self, id: player::PlayerId) -> hecs::Entity {
+    /// Make the player of `race`, numbered [`player::race_player::race_player_id`]: it has a
+    /// treasury and pays its way like a wizard, but is no wizard (no magic, no victory).
+    pub fn add_race_player(&mut self, race: crate::rules::RaceId) -> hecs::Entity {
+        let id = player::race_player::race_player_id(race);
         debug_assert!(
             self.player_entity(id).is_none(),
             "player {id:?} is made twice"
@@ -332,7 +340,7 @@ impl World {
             id,
             self.content.rules.config.wizard.start_tax_rate,
         ));
-        let _ = self.ecs.insert_one(e, player::Neutral);
+        let _ = self.ecs.insert_one(e, player::PlayerKind::Race(race));
         self.player_index.insert(id, e);
         e
     }

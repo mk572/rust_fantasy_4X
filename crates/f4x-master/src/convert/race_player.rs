@@ -113,6 +113,7 @@ pub(super) fn upgrade(snapshot: &mut Snapshot, plans: &mut Plans) {
 mod tests {
     use super::*;
     use f4x_core::player::PlayerId;
+    use f4x_core::world::save::KindSave;
     use f4x_core::world::testutil::{fresh, shipped, FRESH_WORLDS};
     use f4x_def::half_int::HalfInt;
 
@@ -133,7 +134,12 @@ mod tests {
         let (base, race_player) = FRESH_WORLDS
             .iter()
             .find_map(|&(wizards, seed)| {
-                let base = fresh(wizards, seed).expect("a fresh world").snapshot();
+                let mut base = fresh(wizards, seed).expect("a fresh world").snapshot();
+                // As an old save had it: a flag for the players without a wizard, no kind.
+                for p in &mut base.players {
+                    p.neutral = p.kind() != Some(KindSave::Wizard);
+                    p.saved_kind = None;
+                }
                 two_cities(&base).map(|p| (base, p))
             })
             .expect("a fresh world with such a player");

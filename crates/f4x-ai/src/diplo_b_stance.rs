@@ -432,7 +432,7 @@ pub(crate) mod tests {
             .id_numbered(3)
             .expect("a third race");
         let id = f4x_core::player::race_player::race_player_id(race);
-        w.add_neutral_player(id);
+        w.add_race_player(race);
         found(w, id, 32, 8);
         w.make_contact(P0, id);
         w.make_contact(P1, id);

@@ -29,9 +29,25 @@ pub fn id_of(ecs: &hecs::World, player: hecs::Entity) -> Option<PlayerId> {
     ecs.get::<&PlayerId>(player).ok().map(|id| *id)
 }
 
-/// On a player that is no wizard: the monsters' owner and each independent city's own player. It has no wizard, no magic, no victory, no fog and no AI of a wizard's kind.
+/// On every player: what kind of player it is (task 908). Every rule that tells the kinds apart
+/// reads this, never the player's number. A race's player and the monsters are the neutral players:
+/// no wizard, no magic, no victory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Neutral;
+pub enum PlayerKind {
+    /// A wizard, played by the human or a computer.
+    Wizard,
+    /// The player of a race: every independent city of the race (`race_player`).
+    Race(crate::rules::RaceId),
+    /// The monsters' owner: lairs, nodes, towers and the roaming monsters.
+    Monsters,
+}
+
+impl PlayerKind {
+    /// A race's player or the monsters: no wizard.
+    pub fn is_neutral(self) -> bool {
+        self != Self::Wizard
+    }
+}
 
 pub use f4x_def::id::MONSTERS;
 

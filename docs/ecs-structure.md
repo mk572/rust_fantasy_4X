@@ -149,7 +149,7 @@ A wrong structure is moved and not worked around, and names are singular.
 
 | Entity | Module | Components |
 |---|---|---|
-| **Player** | `player/` | `PlayerId`, `Treasury {gold, mana}`, `Tax`, `Bonus`, `History`, `GrandVizier`, `Offers`, `Defeat`, `Control`, `Neutral` (marker), `WizardLink`, `PlayerItems` (once it has held an item), `Serial` |
+| **Player** | `player/` | `PlayerId`, `Treasury {gold, mana}`, `Tax`, `Bonus`, `History`, `GrandVizier`, `Offers`, `Defeat`, `Control`, `PlayerKind` (wizard, race with its race, monsters), `WizardLink`, `PlayerItems` (once it has held an item), `Serial` |
 | **Wizard** | `wizard/` | `Name`, `Portrait`, `Banner`, `CapitalRace`, `Books`, `Retorts`, `Skill`, `PowerSplit`, `Research`, `KnownSpells`, `Candidates`, `Fame`, `Personality`, `Objective`, `Fortress`, `SummonAt`, `Banishment`, `PlayerLink`, `Serial` |
 | **Unit** | `unit/` | `Unit`, `Owner`, `Position`, `Hurt`, `Experience`, `WeaponQuality`, `MovesLeft`, `Standby`, `Serial`, `Bridge` (a ship parked as a bridge, `unit/transport.rs`), and the other components it has today |
 | **Hero** | `hero/` | `Hero` (type number, name, abilities, casting skill, spells), `HeroState`, `Owner`, `Experience`, `Serial`; the unit components while serving, `ItemSlots` among them |
@@ -173,7 +173,7 @@ Two entities, because they answer different questions.
   casting skill and the split of power between mana, research and skill, fame, personality and objective, and the fortress and summoning circle (a wizard's
   home) with the banishment that follows from losing it.
 - A player may have no wizard. The neutral player of each race (all its independent cities) and the monsters' owner are players
-  with `Neutral` and no `WizardLink`. Code that reads a wizard for "every player" (before the rework
+  with a `PlayerKind` other than `Wizard` and no `WizardLink`. Code that reads a wizard for "every player" (before the rework
   `player.magic`) must handle the missing wizard explicitly.
 - The two refer to each other (`WizardLink`, `PlayerLink`) and are made together by game setup and
   by the AI wizard builder. `World::player(id)` and `World::wizard(id)` return read handles.
@@ -198,9 +198,11 @@ item entities held by the player); **defeat** is the player's, **banishment** th
   create in normal play exists only to test error handling (a rejected command, a refused save).
 - The neutral player of a race has the id `FIRST_RACE_PLAYER` (100) plus the race's number (`player/race_player.rs`: `race_player_id`, `World::race_of_player`, `race_player`, `seat_of`); every race has its player from the start of a game to its end (`add_race_players`). One with no city and no unit is dormant (`is_dormant`): it takes no turn and nobody deals with it, but it keeps its treasury and vault, so a list of all players (`player_ids`) includes it. The one player
   that owns the monsters is made with the game (`World::monsters`, id `player::MONSTERS`, kept at
-  255; the save does not store it, the game makes it). It is an entity with `PlayerId` and `Neutral` like
-  the race players but is in no list of players (`World::has_player` is false for it). Whether a player is
-  neutral is the `Neutral` component (`World::is_neutral_player`), never an id test.
+  255; the save does not store it, the game makes it). It is an entity with `PlayerId` and `PlayerKind::Monsters`,
+  and is in no list of players (`World::has_player` is false for it). What a player is, is its
+  `PlayerKind` component (`World::player_kind`, `is_wizard`, `is_neutral_player`, `race_of_player`; task 908),
+  never an id test; the numbers stay as they are, and only a save from before the kind reads it from them
+  (`PlayerSave::kind`).
 - `World::set_owner(thing, player)` hands a unit or city to a player; `units().unit_owner` and
   `economy().city_owner` give the `PlayerId` back, `unit_owner_entity` and `city_owner_entity` the
   entity. `economy().cities()` returns `CityInfo` (name and owner id) for display code.

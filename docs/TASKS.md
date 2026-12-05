@@ -33,7 +33,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
 | 906 | High | AI / Core | The strategic AI behind a seat: it reads only `PlayerView` and acts only by `send`, no `World` or `Game` (`docs/f4x-ai-test-design.md`, "The boundary comes first") |
 | 907 | Medium | AI / Battle | The battle AI behind a side: the host asks each side's controller for its battle commands, the AI sees the battle as its side does and sends only as its own player |
-| 908 | High | Core / Master / AI | One kind of player seat: a kind on each player (wizard, race, monsters), every player seated on its own, wizards and race players played by the same AI controller |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
 
 ## Descriptions
@@ -128,34 +127,6 @@ battle and asks each side's controller (or the scripted player, for a side nobod
 commands; the battle AI takes the battle as its side sees it, and a seat sends battle commands only as its own
 player. The battle drift pins (`f4x-battle` class 12) and the AI drift pins (`f4x-ai` class 10) show whether
 a rerouting step moves the play.
-
-**908. One kind of player seat.** Asked for by the user, 5 December 2026: the independent race players and
-the wizards play through the same mechanics, structures and access; what tells them apart is a kind on the
-player, nothing else. Today the AI is already one `Ai` for both, but:
-- **Seating.** Each wizard has its own `PlayerSeat`; the race players and the monsters share one
-  (`PlayerSeat::non_wizards`, and `Master::seat_of` falls back to it for any player who is no wizard).
-- **Hosting.** The hosts make the wizards' `Ai`s; `NeutralAi` makes a race player's `Ai` only when it first
-  plays, so it hears nothing before, and it repeats the wizards' plumbing (`recall`, `plans`, `share`,
-  `record_refusals`, `take_refusals`). Wrappers around it in the client (`NeutralTurns`, and `RivalSeat`,
-  a copy of `AiSeat`), the tools and the tests.
-- **Core.** No kind on a player: a `Neutral` marker, on the race players and the monsters alike, and the race
-  read from the number (`FIRST_RACE_PLAYER` + the race's number).
-
-The work:
-1. **Seats.** Every player gets `PlayerSeat::new(player, controller)`: wizards and race players one AI
-   controller over their own `Ai`, made by the host when the game begins (the list of players is fixed then);
-   the monsters a controller of their own over `monster::roam` (their play is task 829's, in
-   `TASKS-PLANNED.md`). `PlayerSeat::non_wizards`, the shared fallback, `NeutralAi`, `RivalSeat` and the
-   wrappers go. *Done:* `f4x_ai::{AiController, MonsterController, computer_ais, seats}`; the seats follow
-   `Game::turn_players` (the world's `player_ids` leaves out the monsters). The play does not move: the AI
-   drift pins keep every world field and gain only the plans of race players that never play, and a soak
-   (16 games, 4 wizards, 300 turns) reports the same as before, counter for counter.
-2. **The kind.** A component on each player: a wizard, the player of a race (with its race), or the monsters.
-   It replaces the `Neutral` marker and reading the race from the number; the save writes it and older saves
-   are converted. The numbers stay as they are (`MONSTERS`, `FIRST_RACE_PLAYER` + race), but no rule reads
-   the kind from them.
-
-Task 906 goes on after this one, so that the AI's controllers move to `Seat` once.
 
 **909. The console as the human's UI and a cheat sheet.** Asked for by the user, 5 December 2026. The console
 (`crates/f4x-console`, `docs/console.md`) has two purposes, and nothing else:

@@ -138,7 +138,7 @@ fn neutral_races_take_part_too() -> TestResult {
     let mut w = lopsided_at(None)?;
     let race = w.content().rules.races.id_numbered(3).ok_or("a race")?;
     let neutral = f4x_core::player::race_player::race_player_id(race);
-    w.add_neutral_player(neutral);
+    w.add_race_player(race);
     found(&mut w, neutral, WEST_RIVAL.0, WEST_RIVAL.1);
     w.make_contact(P0, neutral);
     w.explore(P0, at(WEST_RIVAL.0, WEST_RIVAL.1), HalfInt::from_raw(3));

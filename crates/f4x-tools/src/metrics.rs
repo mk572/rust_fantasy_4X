@@ -33,13 +33,15 @@ enum Kind {
     Lair,
 }
 
-fn kind_of(player: PlayerId) -> Kind {
-    if player == f4x_core::player::MONSTERS {
-        Kind::Lair
-    } else if player.0 >= f4x_core::player::race_player::FIRST_RACE_PLAYER {
-        Kind::Neutral
-    } else {
-        Kind::Wizard
+impl Kind {
+    /// The kind of `player` in `world`, as the world says (task 908).
+    fn of(world: &World, player: PlayerId) -> Self {
+        use f4x_core::player::PlayerKind;
+        match world.player_kind(player) {
+            Some(PlayerKind::Monsters) => Kind::Lair,
+            Some(PlayerKind::Race(_)) => Kind::Neutral,
+            Some(PlayerKind::Wizard) | None => Kind::Wizard,
+        }
     }
 }
 
@@ -855,6 +857,9 @@ pub struct Tally {
     /// The cities founded since the last sample, with their owner and square.
     #[serde(skip)]
     founded_now: Vec<(PlayerId, f4x_core::map::Position)>,
+    /// The kind of each player, as the world says when the game begins: the players are fixed then.
+    #[serde(skip)]
+    kinds: BTreeMap<PlayerId, Kind>,
 }
 
 impl Tally {
@@ -888,6 +893,12 @@ impl Tally {
             last_taker: BTreeMap::new(),
             last_fight: BTreeMap::new(),
             open_battle: None,
+            kinds: world
+                .player_ids()
+                .into_iter()
+                .chain([f4x_core::player::MONSTERS])
+                .map(|p| (p, Kind::of(world, p)))
+                .collect(),
             lost_on_others: BTreeMap::new(),
             war_since: BTreeMap::new(),
             defeats: Vec::new(),
@@ -1273,6 +1284,8 @@ impl Tally {
         let Some((attacker, _, place)) = self.open_battle.take() else {
             return;
         };
+        let kinds = self.kinds.clone();
+        let kind_of = |p: PlayerId| kinds.get(&p).copied().unwrap_or(Kind::Wizard);
         if attacker == loser && kind_of(winner) != Kind::Wizard {
             *self.lost_on_others.entry((attacker.0, place)).or_default() += 1;
         }

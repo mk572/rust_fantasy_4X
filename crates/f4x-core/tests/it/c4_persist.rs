@@ -368,3 +368,67 @@ fn a_banner_and_a_portrait_out_of_range_are_brought_into_it_and_a_feature_off_th
         );
     }
 }
+
+#[test]
+fn a_save_from_before_the_kind_of_a_player_loads_each_player_as_the_kind_it_was() {
+    // Task 908: such a save says only which players are neutral, as `neutral: true`.
+    let (_, w) = worlds().remove(0);
+    let old: String = text(&w)
+        .lines()
+        .map(|line| match line.trim() {
+            l if l.starts_with("kind: Race(") => "neutral: true,",
+            "kind: Wizard," => "neutral: false,",
+            _ => line,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        old.contains("neutral: true,"),
+        "the old text has a race's player"
+    );
+    let back = Snapshot::from_text(&old)
+        .expect("reads")
+        .restore(content())
+        .expect("loads");
+    let kinds = |w: &World| {
+        w.player_ids()
+            .into_iter()
+            .map(|p| (p, w.player_kind(p)))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(kinds(&back), kinds(&w));
+    assert!(
+        kinds(&w)
+            .iter()
+            .any(|(_, k)| matches!(k, Some(f4x_core::player::PlayerKind::Race(_)))),
+        "the world has a race's player"
+    );
+    // Written again, it says each player's kind.
+    assert!(back
+        .snapshot()
+        .players
+        .iter()
+        .all(|p| p.saved_kind.is_some()));
+}
+
+#[test]
+fn a_saved_race_player_under_another_number_is_refused() {
+    let mut s = Snapshot::from_text(&saved()).expect("reads");
+    let wizard_number = s
+        .players
+        .iter()
+        .find(|p| p.saved_kind == Some(f4x_core::world::save::KindSave::Wizard))
+        .expect("a wizard")
+        .id;
+    let race = s
+        .players
+        .iter_mut()
+        .find(|p| matches!(p.saved_kind, Some(f4x_core::world::save::KindSave::Race(_))))
+        .expect("a race's player");
+    // The race's number put on a number that is no race's.
+    race.id = wizard_number.saturating_add(50);
+    assert!(matches!(
+        s.restore(content()),
+        Err(LoadError::Inconsistent(_))
+    ));
+}

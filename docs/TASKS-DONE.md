@@ -741,6 +741,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 899 | AI / Rules | An estimate of the combat rating from a unit's stats and abilities, for the units of a mod that the ladder has not measured (done) |
 | 901 | Core | An index of the units on each square, so that `units_at` does not look at every unit (done) |
 | 902 | Core | The city economy is 55% of a late soak: `Economy::cities()` in the road-trade sum, and the work of `PlayerView::city_economy` (done) |
+| 908 | Core / Master / AI | One kind of player seat: a kind on each player (wizard, race, monsters), every player seated on its own, wizards and race players played by the same AI controller (done) |
 
 ## Descriptions
 
@@ -1048,3 +1049,37 @@ next change of the world (`docs/ecs-structure.md` 3.14, checked on every hit in 
 when made afresh; the global curses on a city are looked up by the players' entities. Each step was proven by
 identical saves of both bench games (turns 401 to 480) and six new games. `perf_guard.py`: 2 wizards 163 to
 77 ms a turn, 5 wizards 216 to 88; the city economy is 13% of the soak now, and the limits were reset.
+
+**908. One kind of player seat (done).** Asked for by the user, 5 December 2026: the independent race players and
+the wizards play through the same mechanics, structures and access; what tells them apart is a kind on the
+player, nothing else. Today the AI is already one `Ai` for both, but:
+- **Seating.** Each wizard has its own `PlayerSeat`; the race players and the monsters share one
+  (`PlayerSeat::non_wizards`, and `Master::seat_of` falls back to it for any player who is no wizard).
+- **Hosting.** The hosts make the wizards' `Ai`s; `NeutralAi` makes a race player's `Ai` only when it first
+  plays, so it hears nothing before, and it repeats the wizards' plumbing (`recall`, `plans`, `share`,
+  `record_refusals`, `take_refusals`). Wrappers around it in the client (`NeutralTurns`, and `RivalSeat`,
+  a copy of `AiSeat`), the tools and the tests.
+- **Core.** No kind on a player: a `Neutral` marker, on the race players and the monsters alike, and the race
+  read from the number (`FIRST_RACE_PLAYER` + the race's number).
+
+The work:
+1. **Seats.** Every player gets `PlayerSeat::new(player, controller)`: wizards and race players one AI
+   controller over their own `Ai`, made by the host when the game begins (the list of players is fixed then);
+   the monsters a controller of their own over `monster::roam` (their play is task 829's, in
+   `TASKS-PLANNED.md`). `PlayerSeat::non_wizards`, the shared fallback, `NeutralAi`, `RivalSeat` and the
+   wrappers go. *Done:* `f4x_ai::{AiController, MonsterController, computer_ais, seats}`; the seats follow
+   `Game::turn_players` (the world's `player_ids` leaves out the monsters). The play does not move: the AI
+   drift pins keep every world field and gain only the plans of race players that never play, and a soak
+   (16 games, 4 wizards, 300 turns) reports the same as before, counter for counter.
+2. **The kind.** A component on each player: a wizard, the player of a race (with its race), or the monsters.
+   It replaces the `Neutral` marker and reading the race from the number; the save writes it and older saves
+   are converted. The numbers stay as they are (`MONSTERS`, `FIRST_RACE_PLAYER` + race), but no rule reads
+   the kind from them. *Done:* `f4x_core::player::PlayerKind` (`Wizard`, `Race(RaceId)`,
+   `Monsters`), read by `World::player_kind`, `is_wizard`, `is_neutral_player` and `race_of_player`;
+   `add_race_player(race)` in place of `add_neutral_player`. The save writes `kind: Wizard` or
+   `kind: Race(n)`; a save from before reads its `neutral` flag and the race from the number
+   (`PlayerSave::kind`, the one place that does), and the converter of older layouts writes the kind. The
+   soak metrics read the kind from the world. The drift pins of core, master and the AI moved in their
+   `players` field only.
+
+Task 906 goes on after this one, so that the AI's controllers move to `Seat` once.

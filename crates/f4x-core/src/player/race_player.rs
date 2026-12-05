@@ -3,12 +3,14 @@
 //! player from the start of the game to its end. While one has no city and no unit it is dormant
 //! ([`World::is_dormant`]): it takes no turn and nobody deals with it, but it keeps what it has
 //! (treasury, vault). Its treaties and wars end when it loses its last city
-//! (`docs/diplomacy.md`, "Neutral players"). Its number is [`FIRST_RACE_PLAYER`] plus the race's number, so
-//! it is the same in every game and save. The monsters' owner stays a player of its own.
+//! (`docs/diplomacy.md`, "Neutral players"). Its number is [`FIRST_RACE_PLAYER`] plus the race's
+//! number, so it is the same in every game and save; that it is a race's player is its
+//! [`PlayerKind`](crate::player::PlayerKind), which no rule reads from the number (task 908). The
+//! monsters' owner stays a player of its own.
 //!
 //! Tests: in tests/it.
 
-use crate::player::{PlayerId, MONSTERS};
+use crate::player::{PlayerId, PlayerKind, MONSTERS};
 use crate::rules::RaceId;
 use crate::world::World;
 
@@ -26,10 +28,12 @@ pub fn race_player_id(race: RaceId) -> PlayerId {
 }
 
 impl World {
-    /// The race whose neutral player `id` is, if it is one (not a wizard, not the monsters).
+    /// The race whose player `id` is, if it is one (not a wizard, not the monsters).
     pub fn race_of_player(&self, id: PlayerId) -> Option<RaceId> {
-        (id != MONSTERS && id.0 >= FIRST_RACE_PLAYER && self.is_neutral_player(id))
-            .then(|| RaceId::new(u16::from(id.0 - FIRST_RACE_PLAYER)))
+        match self.player_kind(id)? {
+            PlayerKind::Race(race) => Some(race),
+            PlayerKind::Wizard | PlayerKind::Monsters => None,
+        }
     }
 
     /// Whether `id` is the neutral player of a race that has no city and no unit.
@@ -50,7 +54,7 @@ impl World {
             if self.has_player(id) {
                 continue;
             }
-            self.add_neutral_player(id);
+            self.add_race_player(race);
             if let Some(t) = self.treasury_mut(id) {
                 t.gold = f4x_def::half_int::HalfInt::from_int(gold);
             }

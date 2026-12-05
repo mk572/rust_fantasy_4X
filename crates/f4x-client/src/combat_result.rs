@@ -216,11 +216,7 @@ impl App {
                 .collect();
             results.city_name = self.city_name(city);
             let taker = self.game.economy().city_owner(city);
-            if !human_took
-                && taker.is_some_and(|p| {
-                    p != f4x_core::player::MONSTERS && self.game.is_neutral_player(p)
-                })
-            {
+            if !human_took && taker.is_some_and(|p| self.game.race_of_player(p).is_some()) {
                 results.aftermath = Aftermath::Raiders;
             }
             if human_took {

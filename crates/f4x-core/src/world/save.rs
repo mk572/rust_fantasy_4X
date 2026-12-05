@@ -350,7 +350,18 @@ pub struct PlayerSave {
     pub tax_rate: u8,
     /// The Grand Vizier chooses what the cities build.
     pub grand_vizier: bool,
-    /// An independent city's player: it has no wizard.
+    /// What kind of player it is (task 908). `None` in a save written before it, which says only
+    /// [`PlayerSave::neutral`]: [`PlayerSave::kind`] reads that.
+    #[serde(
+        default,
+        rename = "kind",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "write_kind",
+        deserialize_with = "read_kind"
+    )]
+    pub saved_kind: Option<KindSave>,
+    /// A race's player, in a save written before [`PlayerSave::saved_kind`]: read, never written.
+    #[serde(default, skip_serializing)]
     pub neutral: bool,
     /// The wizard's power over the turns.
     pub history: Vec<u8>,
@@ -364,6 +375,44 @@ pub struct PlayerSave {
     /// What the player has set its units to do (`unit::task`).
     #[serde(default, skip_serializing_if = "is_default_tasks")]
     pub tasks: crate::unit::task::Tasks,
+}
+
+/// The kind of a saved player. The monsters' player is not saved: every world has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KindSave {
+    Wizard,
+    /// The player of the race with this number.
+    Race(u16),
+}
+
+/// `kind: Race(3)`, not `kind: Some(Race(3))`: the field is left out when there is none.
+fn write_kind<S: serde::Serializer>(kind: &Option<KindSave>, s: S) -> Result<S::Ok, S::Error> {
+    match kind {
+        Some(kind) => kind.serialize(s),
+        None => s.serialize_none(),
+    }
+}
+
+fn read_kind<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<KindSave>, D::Error> {
+    KindSave::deserialize(d).map(Some)
+}
+
+impl PlayerSave {
+    /// The kind of the player. A save from before the kind was written (task 908) says only whether
+    /// the player is neutral; its race is then read from its number, as the game numbered them
+    /// ([`crate::player::race_player::FIRST_RACE_PLAYER`] plus the race). This is the one place
+    /// that reads a kind from a number.
+    pub fn kind(&self) -> Option<KindSave> {
+        use crate::player::race_player::FIRST_RACE_PLAYER;
+        match self.saved_kind {
+            Some(kind) => Some(kind),
+            None if !self.neutral => Some(KindSave::Wizard),
+            None if self.id >= FIRST_RACE_PLAYER && self.id != crate::player::MONSTERS.0 => {
+                Some(KindSave::Race(u16::from(self.id - FIRST_RACE_PLAYER)))
+            }
+            None => None,
+        }
+    }
 }
 
 fn is_default_tasks(tasks: &crate::unit::task::Tasks) -> bool {
@@ -1081,7 +1130,11 @@ impl World {
                     .map_or(HalfInt::ZERO, |p| p.treasury().mana),
                 tax_rate: self.player_component::<Tax>(*id).map_or(0, |t| t.0),
                 grand_vizier: self.player(*id).is_some_and(|p| p.has_grand_vizier()),
-                neutral: self.is_neutral_player(*id),
+                saved_kind: match self.player_kind(*id) {
+                    Some(crate::player::PlayerKind::Race(race)) => Some(KindSave::Race(race.num())),
+                    _ => Some(KindSave::Wizard),
+                },
+                neutral: false,
                 history: self
                     .player_component::<History>(*id)
                     .map_or_else(Vec::new, |h| h.0.clone()),
@@ -1501,6 +1554,7 @@ impl Snapshot {
         let mut tasks = Vec::new();
         for p in self.players {
             let id = PlayerId(p.id);
+            let kind = p.kind();
             departed.push((id, p.departed));
             if world.player_entity(id).is_some() {
                 return Err(LoadError::Inconsistent(format!(
@@ -1509,16 +1563,30 @@ impl Snapshot {
                 )));
             }
             let wizard = wizards.remove(&p.id);
-            let entity = match (&wizard, p.neutral) {
-                (None, true) => world.add_neutral_player(id),
-                (Some(w), false) => world.add_player(id, w.name.clone()),
-                (Some(_), true) => {
+            let entity = match (&wizard, kind) {
+                (Some(w), Some(KindSave::Wizard)) => world.add_player(id, w.name.clone()),
+                (None, Some(KindSave::Race(num))) => {
+                    let race = world
+                        .content
+                        .rules
+                        .races
+                        .id_numbered(num)
+                        .ok_or_else(|| LoadError::UnknownId("race", num.to_string()))?;
+                    if crate::player::race_player::race_player_id(race) != id {
+                        return Err(LoadError::Inconsistent(format!(
+                            "player {} is the player of race {num}, which has another number",
+                            p.id
+                        )));
+                    }
+                    world.add_race_player(race)
+                }
+                (Some(_), _) => {
                     return Err(LoadError::Inconsistent(format!(
-                        "neutral player {} has a wizard",
+                        "player {} has a wizard and is no wizard",
                         p.id
                     )))
                 }
-                (None, false) => {
+                (None, _) => {
                     return Err(LoadError::Inconsistent(format!(
                         "player {} has no wizard",
                         p.id

@@ -193,6 +193,11 @@ pub(crate) fn from_old(text: &str, game_version: &str) -> Result<SaveFile, LoadE
         reactions: Vec::new(),
         attacks: Vec::new(),
     };
+    // Each player's kind, as a save of this version writes it (task 908).
+    for p in &mut world.players {
+        p.saved_kind = p.kind();
+        p.neutral = false;
+    }
     Ok(SaveFile {
         version: SAVE_VERSION,
         game_version: GAME_VERSION.to_string(),

@@ -7,7 +7,7 @@
 //! Tests: `tests/it/c9_threat.rs`.
 
 use crate::map::Position;
-use crate::player::{PlayerId, MONSTERS};
+use crate::player::PlayerId;
 use crate::rules::{Stat, UnitId, UnitKind};
 use crate::unit::{Experience, Unit, Unpaid};
 use crate::world::rng::GameRng;
@@ -87,9 +87,9 @@ impl World {
         }]
     }
 
-    /// Whether the player is an independent city's.
+    /// Whether the player is a race's: the owner of the independent cities.
     fn is_raider_owner(&self, owner: PlayerId) -> bool {
-        owner != MONSTERS && self.is_neutral_player(owner)
+        self.race_of_player(owner).is_some()
     }
 
     /// The experience that makes the unit reach `level` (0-based; the highest it has when it

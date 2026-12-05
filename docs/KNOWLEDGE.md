@@ -43,7 +43,7 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
 ## The model
 
 - **A player is not always a wizard.** The neutral players of the races (100 plus the race number) and the monsters' player
-  (`MONSTERS`, 255) have `Neutral` and no `WizardLink`; the monsters' player is in no player list
+  (`MONSTERS`, 255) have no `WizardLink`, and their `PlayerKind` says what they are (task 908); the monsters' player is in no player list
   (`World::has_player` is false; `World::player_ids` leaves it out). Whatever goes over every player who plays
   (seats, a round's turns) takes `Game::turn_players`, which has it; task 908 first seated from `player_ids`, and
   the monsters silently stopped roaming. Handles answer for a missing wizard (`banner` is `NEUTRAL_BANNER`,
@@ -81,8 +81,8 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
   others have met them. Do not add a player to a game world in a test: take one that is there.
 
 - **An independent city has a diplomatic owner, and its war can end with the capture.** The owner is
-  the race's player (`race_player_id`, made by `World::add_race_players`); `add_neutral_player` alone
-  gives no diplomat, so `DeclareWar` on it fails in a test. A race that loses its last city ends its
+  the race's player (`race_player_id`, made by `World::add_race_players`); a player made by hand
+  without a race's kind is no diplomat, so `DeclareWar` on it fails in a test. A race that loses its last city ends its
   wars (`IndependenceLost`): to test that war was declared before a capture, check the order of the
   events, not the treaty afterwards.
 

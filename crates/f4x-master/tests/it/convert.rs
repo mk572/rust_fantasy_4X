@@ -3,7 +3,7 @@
 
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::world::endgame::EndKind;
-use f4x_core::world::save::{ContentCheck, LoadError, GAME_VERSION, SAVE_VERSION};
+use f4x_core::world::save::{ContentCheck, KindSave, LoadError, GAME_VERSION, SAVE_VERSION};
 use f4x_master::{GameOver, Phase, Restored, SaveFile};
 
 use crate::support::{busy_round, content};
@@ -121,7 +121,7 @@ fn a_seat_of_an_old_save_becomes_the_player_whose_turn_it_was() {
         .world
         .players
         .iter()
-        .filter(|p| p.neutral && p.id != MONSTERS.0)
+        .filter(|p| matches!(p.saved_kind, Some(KindSave::Race(_))))
         .map(|p| PlayerId(p.id))
         .min_by_key(|p| p.0)
         .expect("a race player");
