@@ -89,7 +89,7 @@ pub(crate) fn assault(
             break;
         }
     }
-    while game.in_battle() {
+    while game.view().in_battle() {
         if !ai
             .send(
                 game,

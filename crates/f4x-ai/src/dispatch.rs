@@ -26,9 +26,10 @@
 //! carry, and the audit that counts what is left.
 
 use crate::Ai;
+use f4x_core::player::view::PlayerView;
 use f4x_core::unit::task_walk::Check;
 use f4x_core::unit::travel::Travel;
-use f4x_core::world::{Event, World};
+use f4x_core::world::Event;
 use f4x_master::Seat;
 
 /// What waits for a job: the units of the pool, by kind (read by the jobs of task 646; for now
@@ -46,7 +47,7 @@ pub struct Pool {
 
 /// Count the pool as the registry holds it (`roles::register` has run).
 #[cfg(test)]
-pub fn pool(ai: &Ai, world: &World) -> Pool {
+pub fn pool(ai: &Ai, world: &f4x_core::world::World) -> Pool {
     use crate::view::{is_fighter, is_ship};
     let view = f4x_core::player::view::PlayerView::new(world, ai.player);
     let mut pool = Pool::default();
@@ -98,7 +99,7 @@ fn restage(ai: &mut Ai, game: &mut Seat) {
             .collect()
     };
     for (unit, serial, role, objective) in lost {
-        let mut travel = Travel::new(game, ai.player, ai.crossing);
+        let mut travel = Travel::of(&game.view(), ai.crossing);
         let to = match crate::assembly::beside(ai, game, &mut travel, objective, &[unit]) {
             Ok(square) => Some(square),
             // No way: the task keeps the objective itself, which the helper finds no way to
@@ -182,25 +183,23 @@ pub fn revalidate(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> u32 
 
 /// The fighters that are rested and stand somewhere, of the roles `role_ok` allows.
 pub(crate) fn soldiers(
-    ai: &Ai,
-    world: &World,
+    view: &PlayerView,
     role_ok: impl Fn(&crate::roles::Registry, f4x_core::world::serial::Serial) -> bool,
 ) -> Vec<hecs::Entity> {
-    let view = f4x_core::player::view::PlayerView::new(world, ai.player);
     let tasks = view.tasks();
     view.my_units()
         .into_iter()
-        .filter(|&u| crate::view::is_fighter(&view, u) && view.unit_position(u).is_some())
-        .filter(|&u| !crate::recover::needs_rest(&view, u))
+        .filter(|&u| crate::view::is_fighter(view, u) && view.unit_position(u).is_some())
+        .filter(|&u| !crate::recover::needs_rest(view, u))
         .filter(|&u| role_ok(&tasks.roles, view.serial_of(u)))
         .collect()
 }
 
 /// The soldiers of the pool that the danger job (job 0) may take: the free ones, those that
 /// gather for the campaign and those that hold the perimeter already.
-fn free_soldiers(ai: &Ai, world: &World) -> Vec<hecs::Entity> {
+fn free_soldiers(view: &PlayerView) -> Vec<hecs::Entity> {
     use crate::roles::{MusterKind, Role};
-    soldiers(ai, world, |roles, s| {
+    soldiers(view, |roles, s| {
         roles.is_free(s) || roles.is(s, Role::Perimeter) || roles.in_muster(s, MusterKind::Campaign)
     })
 }
@@ -222,7 +221,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     crate::garrison::thin_out(ai, game, events);
     // 0. a city in danger: the free soldiers deal with the enemy in its zone, before anything else
     {
-        let free = free_soldiers(ai, game);
+        let free = free_soldiers(&game.view());
         crate::perimeter::run(ai, game, free, events);
     }
     // 0b. an own city that holds less than it wants: the nearest free soldiers go in

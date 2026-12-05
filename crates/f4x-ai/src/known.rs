@@ -40,6 +40,11 @@ pub(crate) fn gold(view: &PlayerView, p: PlayerId) -> i32 {
     view.mirror(p).map_or(0, |m| m.treasury().gold.floor())
 }
 
+/// The military strength of a known player this round (the Astrologer's); none of a stranger.
+pub(crate) fn military(view: &PlayerView, p: PlayerId) -> f32 {
+    view.strength_of(p).map_or(0.0, |s| s.military())
+}
+
 /// The spells `owner` could hand to `to`, in the order of the rules (the Trade screen's list).
 pub(crate) fn spells_to_hand(
     view: &PlayerView,

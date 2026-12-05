@@ -16,7 +16,7 @@ use f4x_core::player::PlayerId;
 use f4x_core::unit::travel::{mirror, Travel};
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event};
-use f4x_master::{Game, Seat};
+use f4x_master::Seat;
 use std::collections::HashMap;
 
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
@@ -29,7 +29,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 
     // The army's soldiers are the pool's (free, or gathering for the campaign). A unit with a task
     // of another job is not the army's.
-    let pool = crate::dispatch::soldiers(ai, game, |roles, s| {
+    let pool = crate::dispatch::soldiers(&game.view(), |roles, s| {
         roles.is_free(s) || roles.in_muster(s, MusterKind::Campaign)
     });
 
@@ -366,7 +366,7 @@ fn gather(
     if let Some(square) = crossing {
         candidates = cross(ai, game, events, &candidates, target, square);
     }
-    let mut travel = Travel::new(game, ai.player, ai.crossing);
+    let mut travel = Travel::of(&game.view(), ai.crossing);
     let (need, force, none_gets_there) = {
         let view = game.view();
         let need = Need::of(ai, &view, game.round(), target);
@@ -386,12 +386,12 @@ fn gather(
     };
     if force.is_empty() {
         if none_gets_there && need.units == 0 {
-            give_up(ai, game, target);
+            give_up(ai, game.round(), target);
         }
         return;
     }
     let Ok(beside) = assembly::beside(ai, game, &mut travel, target, &force) else {
-        give_up(ai, game, target);
+        give_up(ai, game.round(), target);
         return;
     };
     // Those beside the target are there; the others gather on the rally point, or go straight
@@ -455,7 +455,7 @@ fn set_out(
         // A square that is full for now: the next turn tries again.
         Err(assembly::MarchError::Refused(_)) => return,
         Err(_) => {
-            give_up(ai, game, target);
+            give_up(ai, game.round(), target);
             return;
         }
     }
@@ -500,9 +500,9 @@ fn muster_and_walk(
 
 /// No way leads to the target: it is put aside for a while and the army goes for another city
 /// (ships or a gate may open the way later).
-fn give_up(ai: &mut Ai, game: &Game, target: Position) {
+fn give_up(ai: &mut Ai, round: u32, target: Position) {
     ai.unreachable.push(target);
-    ai.unreachable_since = game.round();
+    ai.unreachable_since = round;
     ai.campaign = None;
 }
 
@@ -529,7 +529,7 @@ fn cross(
             })
             .collect()
     };
-    let side = game.max_battle_side();
+    let side = game.view().max_battle_side();
     let mut there: Vec<hecs::Entity> = Vec::new();
     let mut members: Vec<Serial> = Vec::new();
     // Set when the square refused a unit for want of room: no other unit is sent this turn (a
@@ -558,7 +558,7 @@ fn cross(
             if ai.tasks(game).roles.in_muster(serial, MusterKind::Campaign) {
                 members.push(serial);
             }
-        } else if !full && members.len() < side && Ai::room_at(game, square, 1) {
+        } else if !full && members.len() < side && game.view().room_at(square, 1) {
             let point = assembly::rally_of(&ai.tasks(game), target);
             let rallies: Vec<Position> = [Some(square), point].into_iter().flatten().collect();
             let walk = (target, square, rallies.as_slice());
@@ -660,7 +660,7 @@ fn land_on(
             units: members.len() as u32,
         });
     }
-    let mut travel = Travel::new(game, ai.player, ai.crossing);
+    let mut travel = Travel::of(&game.view(), ai.crossing);
     for (&u, &serial) in force.iter().zip(&members) {
         let (at, ordered, walker, walks) = {
             let view = game.view();

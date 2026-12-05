@@ -12,7 +12,7 @@ use f4x_core::player::view::PlayerView;
 use f4x_core::unit::movement::MoveError;
 use f4x_core::unit::travel::{Travel, Trip};
 use f4x_core::world::serial::Serial;
-use f4x_core::world::{Event, Rejection, World};
+use f4x_core::world::{Event, Rejection};
 use f4x_master::Seat;
 
 use crate::roles::{MusterKind, Role};
@@ -98,7 +98,7 @@ fn force_for(view: &PlayerView, target: Position, units: &[hecs::Entity]) -> Vec
 
 /// Whether a force may gather on `square`: no enemy, lair, tower or city on it, and room for the
 /// force beside what else of the AI's stands there.
-fn open(world: &World, view: &PlayerView, square: Position, force: &[hecs::Entity]) -> bool {
+fn open(view: &PlayerView, square: Position, force: &[hecs::Entity]) -> bool {
     if view.hostile_at(square).is_some_and(|u| !u.is_empty())
         || view.city_at(square).is_some()
         || view.has_lair(square)
@@ -106,13 +106,12 @@ fn open(world: &World, view: &PlayerView, square: Position, force: &[hecs::Entit
     {
         return false;
     }
-    let others = world
-        .economy()
-        .army_at(square)
+    let others = view
+        .known_army_at(square)
         .into_iter()
         .filter(|u| !force.contains(u))
         .count();
-    others + force.len().min(world.max_tile()) <= world.max_tile()
+    others + force.len().min(view.max_tile()) <= view.max_tile()
 }
 
 /// Change the gathering kept against the target, which is made when there is none.
@@ -184,22 +183,20 @@ pub(crate) fn beside(
     if units.is_empty() {
         return Err(MarchError::NoUnits);
     }
-    let me = ai.player;
     let stored = ai
         .tasks(game)
         .assemblies
         .iter()
         .find(|a| a.target == target)
         .and_then(|a| a.beside);
-    let world: &World = game;
-    let view = PlayerView::new(world, me);
+    let view = game.view();
     let force = force_for(&view, target, units);
-    if let Some(square) = stored.filter(|&s| open(world, &view, s, &force)) {
+    if let Some(square) = stored.filter(|&s| open(&view, s, &force)) {
         return Ok(square);
     }
     let mut candidates: Vec<Position> = crate::military::neighbours(&view, target)
         .into_iter()
-        .filter(|&p| open(world, &view, p, &force))
+        .filter(|&p| open(&view, p, &force))
         .collect();
     if candidates.is_empty() {
         return Err(MarchError::NoOpenSquare);
@@ -264,13 +261,11 @@ pub(crate) fn rally(
     beside: Position,
     units: &[hecs::Entity],
 ) -> Option<Position> {
-    let me = ai.player;
     let stored = rally_of(&ai.tasks(game), target);
-    let world: &World = game;
-    let view = PlayerView::new(world, me);
+    let view = game.view();
     let force = force_for(&view, target, units);
     let usable = |view: &PlayerView, p: Position| {
-        distance(view, p, target).is_none_or(|d| d > 1) && open(world, view, p, &force)
+        distance(view, p, target).is_none_or(|d| d > 1) && open(view, p, &force)
     };
     if let Some(point) = stored.filter(|&p| usable(&view, p)) {
         return Some(point);
@@ -307,7 +302,7 @@ pub(crate) fn march(
     target: Position,
     events: &mut Vec<Event>,
 ) -> Result<(), MarchError> {
-    let mut travel = Travel::new(game, ai.player, ai.crossing);
+    let mut travel = Travel::of(&game.view(), ai.crossing);
     let square = beside(ai, game, &mut travel, target, units)?;
     let (newly, holders) = take(ai, game, role, units, square, target);
     let groups = by_square(&game.view(), &holders);
@@ -363,31 +358,18 @@ pub(crate) fn take(
 
 /// The facts of a march the game refused for want of room: how many the party is and how full
 /// each square beside the target is.
-pub(crate) fn march_detail(
-    ai: &Ai,
-    world: &World,
-    units: &[hecs::Entity],
-    target: Position,
-) -> String {
-    let view = PlayerView::new(world, ai.player);
-    let squares: Vec<String> = crate::military::neighbours(&view, target)
+pub(crate) fn march_detail(view: &PlayerView, units: &[hecs::Entity], target: Position) -> String {
+    let squares: Vec<String> = crate::military::neighbours(view, target)
         .into_iter()
-        .filter(|&p| !world.economy().army_at(p).is_empty())
-        .map(|p| {
-            format!(
-                "({}, {}) holds {}",
-                p.x,
-                p.y,
-                world.economy().army_at(p).len()
-            )
-        })
+        .filter(|&p| !view.known_army_at(p).is_empty())
+        .map(|p| format!("({}, {}) holds {}", p.x, p.y, view.known_army_at(p).len()))
         .collect();
     format!(
         "party of {} to ({}, {}), room for {} on a square; beside it: {}",
         units.len(),
         target.x,
         target.y,
-        world.max_tile(),
+        view.max_tile(),
         if squares.is_empty() {
             "no square with units".to_string()
         } else {

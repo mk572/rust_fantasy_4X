@@ -53,7 +53,10 @@ pub fn walk(
     }
     // A charge that can cross what its escort cannot (a swimming settler, a walking soldier) goes
     // alone: a stack moves like its slowest member, and one that has no way is no escort.
-    if units.len() > 1 && !game.reaches_any(&units, &[to]) && game.reaches_any(&units[..1], &[to]) {
+    if units.len() > 1
+        && !game.view().reaches_any(&units, &[to])
+        && game.view().reaches_any(&units[..1], &[to])
+    {
         let guard = ai.tasks(game).roles.escort_of(charge);
         if let Some(escort) = guard {
             ai.write(game).release_many(&[escort], Role::Escort);
@@ -215,7 +218,7 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
         (Some(_), Some(p)) if p == at => true,
         (Some(u), _) => {
             // A square with no room for it is not asked: the escort waits till one leaves.
-            if !game.view().unit_has_order(u) && Ai::room_at(game, at, 1) {
+            if !game.view().unit_has_order(u) && game.view().room_at(at, 1) {
                 // A refused walk is in the refused-order log; the escort tries again later.
                 let _ = ai.walk(game, vec![u], events);
             }

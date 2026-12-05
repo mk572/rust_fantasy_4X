@@ -14,6 +14,7 @@
 use crate::rules::Ability;
 
 mod knowledge;
+mod turn;
 use f4x_def::half_int::HalfInt;
 pub use knowledge::{GoodsKind, Mirror};
 use std::cell::OnceCell;

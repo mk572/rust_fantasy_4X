@@ -109,7 +109,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 format!(
                     "Stuck{}{}",
                     crate::DETAIL_SEPARATOR,
-                    game.why_no_path(&[spirit], t)
+                    game.view().why_no_path(&[spirit], t)
                 ),
             );
             ai.order(

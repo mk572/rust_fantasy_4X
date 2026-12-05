@@ -313,10 +313,10 @@ pub(crate) fn declare_war_on_city(
     let Some(owner) = owner else {
         return true;
     };
-    match game.treaty(me, owner) {
+    match game.view().treaty_with(owner) {
         Treaty::War => true,
         // A player it has not met cannot be declared war on: the landing goes on.
-        Treaty::None if !game.have_met(me, owner) => true,
+        Treaty::None if !game.view().knows(owner) => true,
         // No war in a peace period.
         Treaty::None if !crate::attack::may_declare(&game.view(), owner) => false,
         Treaty::None => {

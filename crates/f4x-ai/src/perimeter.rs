@@ -23,7 +23,7 @@ use f4x_core::city::economy::area_offsets;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::Event;
-use f4x_master::{Game, Seat};
+use f4x_master::Seat;
 
 /// A stack of the enemy in the zone of one of our cities.
 struct Threat {
@@ -58,17 +58,16 @@ pub fn zone(view: &PlayerView, city: Position) -> Vec<Position> {
 }
 
 /// The stacks to be dealt with in the zones of the own cities (`attack::threat_at`).
-fn threats(ai: &Ai, game: &Game) -> Vec<Threat> {
-    let view = PlayerView::new(game, ai.player);
+fn threats(ai: &Ai, view: &PlayerView, round: u32) -> Vec<Threat> {
     let mut found: Vec<Threat> = Vec::new();
     let mut cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
     cities.sort_by_key(|p| (p.plane as u8, p.y, p.x));
     for city in cities {
-        for square in zone(&view, city) {
+        for square in zone(view, city) {
             if found.iter().any(|t| t.square == square) {
                 continue;
             }
-            let Some(units) = crate::attack::threat_at(ai, game, &view, square) else {
+            let Some(units) = crate::attack::threat_at(ai, view, round, square) else {
                 continue;
             };
             found.push(Threat { square, units });
@@ -90,7 +89,7 @@ pub fn run(
         .iter()
         .map(|&(pos, _)| pos)
         .collect();
-    let threats = threats(ai, game);
+    let threats = threats(ai, &game.view(), game.round());
     // A holder whose enemy is gone (or whose city is no longer threatened) gives the role back.
     let holders = ai.tasks(game).roles.members(Role::Perimeter);
     for serial in holders {
@@ -137,7 +136,7 @@ pub fn run(
             view.sort_by_serial(&mut pool);
             pool.dedup();
             // Soldiers that cannot go where the enemy stands (at sea) are not gathered for it.
-            let pool = game.attackers_reaching(&pool, threat.square);
+            let pool = view.attackers_reaching(&pool, threat.square);
             (their, pool, view.levers().attack.attack_force)
         };
         if pool.is_empty() {

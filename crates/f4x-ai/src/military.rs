@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 
 use crate::view::{fighting_strength, is_fighter, unit_strength};
 use crate::Ai;
@@ -53,11 +53,11 @@ pub(crate) fn stacks(
 /// Whether the defenders belong to a wizard the AI has a pact or an alliance with: the game refuses an
 /// attack on them until a player has broken the treaty, and the AI declares war (which breaks it) before it
 /// chooses to attack, never by a stray order (task 776).
-pub(crate) fn held_by_treaty(ai: &Ai, world: &World, defenders: &[hecs::Entity]) -> bool {
+pub(crate) fn held_by_treaty(view: &PlayerView, defenders: &[hecs::Entity]) -> bool {
     defenders
         .first()
-        .and_then(|&d| world.units().unit_owner(d))
-        .is_some_and(|owner| world.bound_by_treaty(ai.player, owner))
+        .and_then(|&d| view.owner_of(d))
+        .is_some_and(|owner| view.bound_by_treaty(owner))
 }
 
 /// Attack: the battle is fought at once, the mana the wizard may spend in it set by `budget.rs`
@@ -70,7 +70,7 @@ pub(crate) fn engage(
     defenders: Vec<hecs::Entity>,
     events: &mut Vec<Event>,
 ) {
-    if held_by_treaty(ai, game, &defenders) {
+    if held_by_treaty(&game.view(), &defenders) {
         return;
     }
     let mana_budget = crate::budget::for_attack(&game.view(), &attackers, &defenders);
@@ -162,6 +162,7 @@ pub(crate) fn expected_defence(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use f4x_core::world::World;
 
     /// An attack on a pact or alliance partner is never sent (the game would refuse it); at war it is.
     #[test]
@@ -177,13 +178,8 @@ mod tests {
             .into_iter()
             .filter(|&u| w.units().unit_owner(u) == Some(P0))
             .collect();
-        spawn(&mut w, P1, at(COAST_CITY.0 + 1, COAST_CITY.1), 95, 1);
-        let defenders: Vec<hecs::Entity> = w
-            .units()
-            .all_units()
-            .into_iter()
-            .filter(|&u| w.units().unit_owner(u) == Some(P1))
-            .collect();
+        // Defenders the attackers see: beside their city.
+        let defenders = spawn(&mut w, P1, at(COAST_CITY.0 + 1, COAST_CITY.1), 95, 1);
         for treaty in [Treaty::Pact, Treaty::Alliance] {
             w.start_treaty(P0, P1, treaty);
             let mut ai = Ai::new(P0);

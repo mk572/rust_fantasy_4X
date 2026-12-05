@@ -98,10 +98,9 @@ pub fn mirror(p: Position) -> Position {
 
 /// The doors every unit of the player may use: its Earth Gates and Astral Gates, the towers it has
 /// seen cleared (task 898), and `door`.
-fn doors(world: &World, player: PlayerId, door: Option<Position>) -> Vec<Door> {
-    let view = PlayerView::new(world, player);
+fn doors(view: &PlayerView, door: Option<Position>) -> Vec<Door> {
     let cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
-    let has = |p: Position, gate| world.economy().has_gate(p, player, gate);
+    let has = |p: Position, gate| view.has_gate(p, gate);
     let earth: Vec<Position> = cities
         .iter()
         .copied()
@@ -119,7 +118,7 @@ fn doors(world: &World, player: PlayerId, door: Option<Position>) -> Vec<Door> {
             }
         }
     }
-    if world.units().planar_seal_active() {
+    if view.planar_seal_active() {
         return found;
     }
     let astral = cities
@@ -156,8 +155,13 @@ pub struct Travel {
 impl Travel {
     /// For the units of `player`, who may change plane on `door` as well.
     pub fn new(world: &World, player: PlayerId, door: Option<Position>) -> Self {
+        Self::of(&PlayerView::new(world, player), door)
+    }
+
+    /// For the units of the viewer, who may change plane on `door` as well.
+    pub fn of(view: &PlayerView, door: Option<Position>) -> Self {
         Self {
-            doors: doors(world, player, door),
+            doors: doors(view, door),
             ways: HashMap::new(),
         }
     }

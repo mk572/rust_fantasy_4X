@@ -159,3 +159,52 @@ fn the_trade_lists_hold_what_the_owner_could_hand_over_and_only_where_the_viewer
         }
     }
 }
+
+/// What the player's turn shows of units (`player/view/turn.rs`): its own units answer, another's
+/// that it does not see give nothing away, neither whose it is nor what it carries or where its
+/// task sends it.
+#[test]
+fn the_turn_answers_for_the_players_own_units_and_hides_anothers_out_of_sight() {
+    let mut checked = 0;
+    for (name, w) in worlds() {
+        let ids = w.wizards();
+        let (Some(&me), Some(&other)) = (ids.first(), ids.get(1)) else {
+            continue;
+        };
+        let view = PlayerView::new(&w, me);
+        let units = w.units();
+        let hidden: Vec<hecs::Entity> = units
+            .player_units(other)
+            .into_iter()
+            .filter(|&u| units.unit_position(u).is_some_and(|at| !view.sees(at)))
+            .collect();
+        let Some(&theirs) = hidden.first() else {
+            continue;
+        };
+        let Some(place) = units.unit_position(theirs) else {
+            continue;
+        };
+        assert_eq!(view.owner_of(theirs), None, "{name}");
+        assert!(view.attackers_reaching(&hidden, place).is_empty(), "{name}");
+        assert!(!view.can_attack_onto(&hidden, place), "{name}");
+        assert_eq!(view.task_destination(theirs), None, "{name}");
+        assert_eq!(view.ship_room(theirs), 0, "{name}");
+        assert!(view.carried(theirs).is_empty(), "{name}");
+        assert_eq!(view.hero_mana(theirs), 0, "{name}");
+        assert!(
+            !view.known_army_at(place).contains(&theirs),
+            "{name}: a unit out of sight takes no room it knows of"
+        );
+        for mine in units.player_units(me) {
+            assert_eq!(view.owner_of(mine), Some(me), "{name}");
+            if let Some(at) = units.unit_position(mine) {
+                assert!(view.known_army_at(at).contains(&mine), "{name}");
+            }
+        }
+        checked += 1;
+    }
+    assert!(
+        checked > 0,
+        "a world where a wizard has a unit the other does not see"
+    );
+}

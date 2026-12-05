@@ -116,6 +116,11 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    was repaired to name lots too; it picks no unit, so the core sends its least experienced. soak-versus: mixed
    games 0 won by the new AI, 2 by the reference, 30 without a winner; trades done 2.1 (reference 2.4), proposals
    accepted 3.8 (3.8), refused or lapsed 12.1 (7.3).
+   *The turn's own questions (5 December 2026):* the shortfalls, the trespass answers, the own units' attacks, ways,
+   ships and items, the sales, the room on a square and the refused-order log's details are questions of the view
+   (`player/view/turn.rs`); `Travel::of` builds the doors from the view; the battle AI's sender is a `gateway.rs`
+   exception (task 907). The drift pins did not move. With `Seat`'s `Deref` taken out, 3 places remain, all the swap
+   of maps (`map_swap.rs`), which reads how much of the world the other has explored.
 
 **Steps that move nothing and steps that do.** A step that only reroutes (a `game.apply` through `send`, a
 query moved unchanged into `PlayerView`) must leave the play the same: the drift pins of class 10 stay equal.

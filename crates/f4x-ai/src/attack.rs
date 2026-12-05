@@ -42,7 +42,7 @@ use crate::site::{expected_vs, lost_before, unarmed_share};
 use crate::statecraft::Scene;
 use crate::view::{fighting_strength, party, stack_strength};
 use crate::Ai;
-use f4x_master::{Game, Seat};
+use f4x_master::Seat;
 
 /// What lets a unit attack a square.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,8 +97,8 @@ pub(crate) fn may_target(view: &PlayerView, owner: PlayerId) -> bool {
 /// at war always; another player's only near an own city, and only when the AI is open to war on it.
 fn claim_on_units(
     ai: &Ai,
-    game: &Game,
     view: &PlayerView,
+    round: u32,
     owner: PlayerId,
     near_city: impl FnOnce() -> bool,
 ) -> Option<Claim> {
@@ -108,9 +108,8 @@ fn claim_on_units(
     if !may_declare(view, owner) || !near_city() {
         return None;
     }
-    let mine = PlayerView::new(game, ai.player);
-    let scene = Scene::new(&mine);
-    crate::diplo_b_stance::open_to_war(ai, &mine, &scene, owner, true, game.round())
+    let scene = Scene::new(view);
+    crate::diplo_b_stance::open_to_war(ai, view, &scene, owner, true, round)
         .then_some(Claim::Perimeter)
 }
 
@@ -118,24 +117,24 @@ fn claim_on_units(
 /// (`perimeter.rs`).
 pub(crate) fn threat_at(
     ai: &Ai,
-    game: &Game,
     view: &PlayerView,
+    round: u32,
     square: Position,
 ) -> Option<Vec<hecs::Entity>> {
     if view.city_at(square).is_some() || crate::site::live(view, square) {
         return None;
     }
     let units = view.hostile_at(square).filter(|u| !u.is_empty())?;
-    let owner = game.units().unit_owner(*units.first()?)?;
-    claim_on_units(ai, game, view, owner, || true).map(|_| units)
+    let owner = view.owner_of(*units.first()?)?;
+    claim_on_units(ai, view, round, owner, || true).map(|_| units)
 }
 
 /// What stands on `square` that somebody may attack. `near_city` says whether the square is in the
 /// zone of an own city.
 fn target_at(
     ai: &Ai,
-    game: &Game,
     view: &PlayerView,
+    round: u32,
     square: Position,
     near_city: impl FnOnce() -> bool,
 ) -> Option<Target> {
@@ -173,8 +172,8 @@ fn target_at(
         });
     }
     let defenders = view.hostile_at(square).filter(|u| !u.is_empty())?;
-    let owner = game.units().unit_owner(*defenders.first()?)?;
-    let claim = claim_on_units(ai, game, view, owner, near_city)?;
+    let owner = view.owner_of(*defenders.first()?)?;
+    let claim = claim_on_units(ai, view, round, owner, near_city)?;
     let theirs = fighting_strength(view, &defenders);
     Some(Target {
         square,
@@ -236,7 +235,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         .collect();
     // The squares near the own cities, worked out only if a player not at war stands by.
     let zone: OnceCell<Vec<Position>> = OnceCell::new();
-    let fighters = crate::dispatch::soldiers(ai, game, |roles, s| {
+    let fighters = crate::dispatch::soldiers(&game.view(), |roles, s| {
         roles.is_free(s)
             || roles.in_muster(s, MusterKind::Campaign)
             || [
@@ -271,7 +270,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                         })
                         .contains(&square)
                     };
-                    let target = target_at(ai, game, &view, square, near_city)?;
+                    let target = target_at(ai, &view, game.round(), square, near_city)?;
                     let allowed: Vec<hecs::Entity> = units
                         .iter()
                         .copied()
@@ -313,7 +312,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// Declare war on `owner` where that is still to be done. Whether the two are at war now.
 fn go_to_war(ai: &mut Ai, game: &mut Seat, owner: PlayerId, events: &mut Vec<Event>) -> bool {
     let me = ai.player;
-    if owner == MONSTERS || game.treaty(me, owner) == Treaty::War {
+    if owner == MONSTERS || game.view().treaty_with(owner) == Treaty::War {
         return true;
     }
     let declare = Command::Diplomacy(DiplomacyCommand::DeclareWar {
@@ -323,7 +322,7 @@ fn go_to_war(ai: &mut Ai, game: &mut Seat, owner: PlayerId, events: &mut Vec<Eve
     if ai.send(game, declare, events).is_ok() {
         ai.memory.put().enemy = Some((owner, game.round()));
     }
-    game.treaty(me, owner) == Treaty::War
+    game.view().treaty_with(owner) == Treaty::War
 }
 
 /// The force sent against a lair or tower goes in, when it is enough: the best nine of it, with the
@@ -449,10 +448,10 @@ fn fight(
             })
             .collect();
         // Only those that can go where the defenders stand count: land units not onto the sea.
-        let band = party(&view, &game.attackers_reaching(&fit, target.square));
+        let band = party(&view, &view.attackers_reaching(&fit, target.square));
         let needed = theirs * view.levers().attack.attack_force;
         if band.is_empty()
-            || !game.can_attack_onto(&band, target.square)
+            || !game.view().can_attack_onto(&band, target.square)
             || stack_strength(&view, &band) < needed
         {
             return false;
@@ -498,6 +497,7 @@ mod tests {
     use f4x_core::player::race_player::race_player_id;
     use f4x_def::half_int::HalfInt;
     use f4x_def::rules::UnitId;
+    use f4x_master::Game;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 

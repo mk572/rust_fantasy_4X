@@ -293,7 +293,7 @@ pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
     let relation = ai.memory.get().friendship(&game.view(), me, other);
     let rules = &game.content().rules.config.diplomacy;
     let (pact_floor, ally_floor) = (rules.pact_relation, rules.alliance_relation);
-    let kind = match game.treaty(me, other) {
+    let kind = match game.view().treaty_with(other) {
         Treaty::None if friend >= k.pact_min && relation > pact_floor => Some(ProposalKind::Pact),
         Treaty::Pact if friend >= k.ally_min && relation > ally_floor => {
             Some(ProposalKind::Alliance)
@@ -303,7 +303,7 @@ pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
     let done = match kind {
         Some(kind) => propose(ai, game, events, other, kind),
         // Too low a relation for a pact: a gift wins it over.
-        None if game.treaty(me, other) == Treaty::None && relation <= pact_floor => {
+        None if game.view().treaty_with(other) == Treaty::None && relation <= pact_floor => {
             crate::statecraft::gift_gold(ai, game, events, other, Remark::Appeasing)
         }
         None => false,

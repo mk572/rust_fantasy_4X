@@ -10,7 +10,7 @@ use f4x_core::map::Position;
 use f4x_def::rules::ai_strategy::PlanningLevers;
 
 use crate::Ai;
-use f4x_master::{Game, Seat};
+use f4x_master::Seat;
 
 /// Turns a dropped target stays on the AI's list of failures before it may be tried again:
 /// `forgive_plans` times the time of a plan.
@@ -245,7 +245,7 @@ impl Ai {
     /// The units holding `role` whose plan has stood for the time of `kind`, with their target.
     fn expired_plans(
         &self,
-        game: &Game,
+        game: &Seat,
         levers: &PlanningLevers,
         role: crate::roles::Role,
         kind: PlanKind,
@@ -276,6 +276,7 @@ mod tests {
     use crate::testworld::{at, game, spawn, COAST_CITY, P0};
     use f4x_core::player::view::PlayerView;
     use f4x_core::world::serial::Serial;
+    use f4x_master::Game;
 
     fn planning() -> PlanningLevers {
         crate::testworld::levers().planning

@@ -32,7 +32,7 @@ pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
         .get()
         .due(other, Did::Maps, game.round(), k.map_cool);
     if !due
-        || game.check_proposal(me, other, kind).is_err()
+        || game.view().proposal_allowed(me, other, kind).is_err()
         || game.map_news(other, me) < k.map_least_news
         || !wanted(game, me, other)
     {

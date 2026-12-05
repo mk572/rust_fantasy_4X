@@ -6,7 +6,8 @@
 
 use crate::lever::Levered;
 use f4x_core::item::crafting::{self, Craft, ItemDesign};
-use f4x_core::world::{Command, Event, World};
+use f4x_core::player::view::PlayerView;
+use f4x_core::world::{Command, Event};
 use f4x_def::rules::{ItemKind, PowerBonus, SlotKind};
 
 use crate::Ai;
@@ -30,15 +31,9 @@ fn useful(bonus: Option<PowerBonus>) -> bool {
 }
 
 /// The item to make for an empty slot, for at most `budget` mana of value.
-fn design(
-    world: &World,
-    me: f4x_core::player::PlayerId,
-    craft: Craft,
-    slot: SlotKind,
-    budget: i32,
-) -> Option<ItemDesign> {
-    let rules = &world.content().rules;
-    let magic = world.wizard(me)?;
+fn design(view: &PlayerView, craft: Craft, slot: SlotKind, budget: i32) -> Option<ItemDesign> {
+    let rules = &view.content().rules;
+    let magic = view.wizard()?;
     let kind = kind_for(slot);
     let mut powers = crafting::available_powers(kind, craft, &magic, rules);
     powers.retain(|p| !p.holds_spell && useful(p.bonus.map(|b| b.0)));
@@ -53,7 +48,7 @@ fn design(
     };
     let mut groups = Vec::new();
     for p in powers {
-        if design.powers.len() == world.levers().items.craft_powers {
+        if design.powers.len() == view.levers().items.craft_powers {
             break;
         }
         // The free group (the special powers) combines; the others take one power each.
@@ -113,7 +108,7 @@ pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let Some(&slot) = slots.get(waiting) else {
             return;
         };
-        design(game, me, craft, slot, budget).map(|d| (craft, d))
+        design(&view, craft, slot, budget).map(|d| (craft, d))
     };
     if let Some((craft, design)) = choice {
         ai.order(
@@ -133,6 +128,7 @@ mod tests {
     use super::*;
     use crate::testworld::{fresh_game, P1};
     use f4x_core::player::view::PlayerView;
+    use f4x_core::world::World;
     use f4x_master::Game;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;

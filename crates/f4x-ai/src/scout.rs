@@ -18,7 +18,7 @@ use f4x_def::rules::Stat;
 
 use crate::view::{distance, is_fighter, is_ship};
 use crate::Ai;
-use f4x_master::{Game, Seat};
+use f4x_master::Seat;
 
 /// How many scouts the wizard wants. While it builds up (`phase::Phase::Build`) it looks harder
 /// for places to settle and for its neighbours: more scouts while it has few cities. No settler is
@@ -90,7 +90,7 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let recruit = recruit(&game.view(), None).filter(|&u| {
             game.view()
                 .unit_position(u)
-                .is_some_and(|at| next_target(ai, game, u, at).is_some())
+                .is_some_and(|at| next_target(ai, &game.view(), u, at).is_some())
         });
         if let Some(unit) = recruit {
             let serial = game.view().serial_of(unit);
@@ -178,11 +178,10 @@ pub(crate) fn search_scouts(ai: &Ai, view: &PlayerView) -> Vec<hecs::Entity> {
 }
 
 /// Where the scout would go from `pos`: the best new ground that no other scout is bound for.
-fn next_target(ai: &Ai, game: &Game, unit: hecs::Entity, pos: Position) -> Option<Position> {
-    let view = PlayerView::new(game, ai.player);
+fn next_target(ai: &Ai, view: &PlayerView, unit: hecs::Entity, pos: Position) -> Option<Position> {
     let serial = view.serial_of(unit);
     let claimed: Vec<Position> = ai
-        .tasks(game)
+        .tasks(view)
         .roles
         .targeted(crate::roles::Role::Scout)
         .into_iter()
@@ -192,8 +191,8 @@ fn next_target(ai: &Ai, game: &Game, unit: hecs::Entity, pos: Position) -> Optio
         // The far side of the tower the planar scout is bound for is its to look at.
         .chain(ai.planar_tower.map(f4x_core::unit::travel::mirror))
         .collect();
-    best_target_with(&view, unit, pos, &claimed, &ai.war_plan.recon)
-        .or_else(|| far_target(&view, unit, pos, &claimed))
+    best_target_with(view, unit, pos, &claimed, &ai.war_plan.recon)
+        .or_else(|| far_target(view, unit, pos, &claimed))
 }
 
 /// With no new ground in walking reach: the best new ground anywhere else, less the squares on
@@ -325,7 +324,7 @@ fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Ev
     if is_sea_scout && put_ashore(ai, game, pos, events) {
         return true;
     }
-    match next_target(ai, game, unit, pos) {
+    match next_target(ai, &game.view(), unit, pos) {
         Some(to) => {
             ai.write(game)
                 .set_target(serial, crate::roles::Role::Scout, Some(to));
@@ -423,7 +422,7 @@ pub(crate) fn spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>)
     };
     for (ship, pos) in free {
         // A ship with nothing new in reach (on a lake, or all is seen) stays free.
-        if next_target(ai, game, ship, pos).is_none() {
+        if next_target(ai, &game.view(), ship, pos).is_none() {
             continue;
         }
         let serial = game.view().serial_of(ship);
@@ -783,6 +782,7 @@ mod tests {
     use super::*;
     use crate::testworld::levers;
     use crate::testworld::{at, game, spawn, spawn_tower, COAST_CITY, P0};
+    use f4x_master::Game;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 

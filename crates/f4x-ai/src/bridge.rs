@@ -116,11 +116,10 @@ fn keep_posts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     for s in stale {
         ai.write(game).release_any(s);
     }
-    let parked = game
-        .view()
-        .my_units()
-        .into_iter()
-        .any(|u| game.economy().is_bridge(u));
+    let parked = {
+        let view = game.view();
+        view.my_units().into_iter().any(|u| view.is_bridge(u))
+    };
     if parked || ai.tasks(game).roles.any(Role::Bridge) {
         ai.keep_bridges(game, events);
     }
@@ -148,7 +147,7 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             let view = game.view();
             let from = view.unit_position(u);
             (
-                game.find_path(&[u], to).is_some(),
+                view.path(&[u], to).is_some(),
                 from.and_then(|f| strait_between(&view, f, to)),
             )
         };
@@ -223,7 +222,7 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
     let Some(ship) = ship else {
         return false;
     };
-    if !Ai::room_at(game, square, 1) {
+    if !game.view().room_at(square, 1) {
         return false;
     }
     let serial = game.view().serial_of(ship);

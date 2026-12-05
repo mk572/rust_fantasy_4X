@@ -284,12 +284,7 @@ pub(crate) fn propose(
     kind: ProposalKind,
 ) -> bool {
     let me = ai.player;
-    if game
-        .diplomacy
-        .proposals()
-        .iter()
-        .any(|p| p.from == me && p.to == to)
-    {
+    if game.view().my_proposals().iter().any(|p| p.to == to) {
         return false;
     }
     let made = ai

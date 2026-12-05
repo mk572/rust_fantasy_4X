@@ -125,7 +125,7 @@ fn set_off(
             }
             if near.is_empty() && !matches!(why, assembly::MarchError::Unreachable) {
                 let detail = matches!(why, assembly::MarchError::Refused(_))
-                    .then(|| assembly::march_detail(ai, game, units, site));
+                    .then(|| assembly::march_detail(&game.view(), units, site));
                 ai.note_failure(
                     game,
                     format!("march to {site:?}"),
@@ -153,9 +153,8 @@ fn by_strength(view: &PlayerView, units: &mut [hecs::Entity]) {
 /// garrisons are not in the pool, so nothing caps the parties. Returns whether any party left or
 /// began to gather.
 pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
-    let me = ai.player;
     release(ai, game, events);
-    let mut free = crate::dispatch::soldiers(ai, game, |roles, s| roles.is_free(s));
+    let mut free = crate::dispatch::soldiers(&game.view(), |roles, s| roles.is_free(s));
     let sites: Vec<Position> = {
         let view = game.view();
         let range = view.levers().sites.range;
@@ -187,7 +186,7 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
         sites.sort_by_key(|&(d, p)| (d, p.plane as u8, p.y, p.x));
         sites.into_iter().map(|(_, p)| p).collect()
     };
-    let mut travel = Travel::new(game, me, ai.crossing);
+    let mut travel = Travel::of(&game.view(), ai.crossing);
     let mut left = false;
     for site in sites {
         if game.game_over().is_some() || free.len() < game.levers().sites.site_party {

@@ -22,7 +22,7 @@ use f4x_core::city::production::ProductionItem;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::rules::Stat;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
 
 /// The engineers: units that build roads.
@@ -158,7 +158,7 @@ fn work(
     }
     // Else to the nearest city not looked at, that has room for the engineer (a full city
     // refuses it, `StackFull`; the cities with no room wait). With none left, to the frontier.
-    let Some(next) = nearest_unchecked(ai, game, engineer, here, &cities) else {
+    let Some(next) = nearest_unchecked(ai, &game.view(), engineer, here, &cities) else {
         return frontier(ai, game, engineer, events);
     };
     walk_to(ai, game, engineer, next, events)
@@ -181,16 +181,15 @@ fn walk_to(
 /// reach and that has room for it.
 fn nearest_unchecked(
     ai: &Ai,
-    world: &World,
+    view: &PlayerView,
     engineer: hecs::Entity,
     here: Position,
     cities: &[(hecs::Entity, Position)],
 ) -> Option<Position> {
-    let view = PlayerView::new(world, ai.player);
     cities
         .iter()
         .filter(|&&(c, p)| p != here && !ai.road_checked.contains(&view.serial_of(c)))
-        .filter(|&&(_, p)| Ai::room_at(world, p, 1))
+        .filter(|&&(_, p)| view.room_at(p, 1))
         .filter_map(|&(_, p)| view.distance(here, p).map(|d| (d, p)))
         .filter(|&(_, p)| view.can_reach(&[engineer], p))
         .min_by_key(|&(d, p)| (d, p.plane as u8, p.y, p.x))
@@ -351,7 +350,7 @@ pub fn build_engineer(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         best
     };
     if let Some((_, city, item)) = city {
-        if game.economy().city_production(city).item != Some(item) {
+        if game.view().city_production(city).item != Some(item) {
             ai.order(game, Command::SetProduction { city, item }, events);
         }
     }
@@ -470,14 +469,17 @@ mod tests {
         );
         let cities: Vec<_> = PlayerView::new(&w, P0).my_cities();
         assert_eq!(
-            nearest_unchecked(&ai, &w, engineer, first, &cities),
+            nearest_unchecked(&ai, &PlayerView::new(&w, P0), engineer, first, &cities),
             Some(second)
         );
         let room = w
             .max_tile()
             .saturating_sub(w.units().units_at(second).len());
         spawn(&mut w, P0, second, 110, room);
-        assert_eq!(nearest_unchecked(&ai, &w, engineer, first, &cities), None);
+        assert_eq!(
+            nearest_unchecked(&ai, &PlayerView::new(&w, P0), engineer, first, &cities),
+            None
+        );
         Ok(())
     }
 

@@ -181,7 +181,7 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
             view.my_units()
                 .into_iter()
                 .find(|&u| view.serial_of(u) == ship)
-                .map_or(1, |u| game.economy().ship_room(u) as usize + serials.len())
+                .map_or(1, |u| game.view().ship_room(u) as usize + serials.len())
         };
         book(ai, game, ship, &serials, capacity, at, shore);
     }
@@ -201,7 +201,7 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
                 let s = view.serial_of(u);
                 !tasks.roles.has_role(s) && view.passengers_of(u).is_empty()
             })
-            .map(|u| (u, game.economy().ship_room(u) as usize))
+            .map(|u| (u, game.view().ship_room(u) as usize))
             .collect();
         free.sort_by_key(|&(u, _)| view.serial_of(u));
         let waiting: Vec<(hecs::Entity, Position)> = view
@@ -285,7 +285,7 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
                     .collect::<Vec<_>>(),
             )
         };
-        let room = (game.economy().ship_room(plan.ship) as usize).max(1);
+        let room = (game.view().ship_room(plan.ship) as usize).max(1);
         book(ai, game, ship, &units, room, plan.sea, plan.tile);
     }
 }

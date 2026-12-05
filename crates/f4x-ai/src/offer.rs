@@ -7,8 +7,7 @@ use f4x_core::item::armory::ItemSpot;
 use f4x_core::item::Item;
 use f4x_core::player::offer::{ai_accepts_hero, ai_accepts_item, ai_accepts_mercenaries, Offer};
 use f4x_core::player::view::PlayerView;
-use f4x_core::player::PlayerId;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_def::half_int::HalfInt;
 
 use crate::Ai;
@@ -17,13 +16,13 @@ use f4x_master::{Game, Seat};
 /// What an item is worth to this hero, in gold: its value, half as much again when it suits the
 /// hero's trade (a caster likes spell skill and charges, a fighter attack and defence) and half
 /// when it does not.
-pub(crate) fn use_value(world: &World, hero: hecs::Entity, item: &Item) -> i32 {
-    let caster = world.units().hero_mana(hero) > 0;
+pub(crate) fn use_value(view: &PlayerView, hero: hecs::Entity, item: &Item) -> i32 {
+    let caster = view.hero_mana(hero) > 0;
     let b = &item.bonus;
     let magic = b.spell_skill + b.spell_save + i32::from(item.charges.is_some());
     let melee = b.attack + b.to_hit + b.defense + b.resistance;
     let cost = item.cost as i32;
-    let levers = world.levers().items;
+    let levers = view.levers().items;
     match (caster, magic > 0, melee > 0) {
         (true, true, _) | (false, _, true) => cost * levers.use_suits_percent / 100,
         (false, true, false) => cost * levers.use_misfit_percent / 100,
@@ -37,7 +36,6 @@ pub(crate) fn use_value(world: &World, hero: hecs::Entity, item: &Item) -> i32 {
 /// Moving an item to a hero away from the fortress costs mana (the item screen's 20), which the
 /// wizard pays when it has `mana_reserve` to spare.
 pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    use f4x_core::item::armory::ItemWorld;
     let (heroes, fortress) = {
         let view = game.view();
         (view.my_heroes(), view.fortress())
@@ -53,19 +51,19 @@ pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
                     continue;
                 }
             }
-            game.items()
-                .hero_slots(ai.player, hero)
+            game.view()
+                .hero_slots(hero)
                 .map_or_else(Vec::new, |s| s.into_iter().enumerate().collect::<Vec<_>>())
         };
         for (slot, kind) in slots {
             let from = {
-                let carried = game
-                    .items()
+                let view = game.view();
+                let carried = view
                     .carried(hero)
                     .into_iter()
                     .find(|(s, _)| usize::from(*s) == slot)
-                    .map(|(_, item)| use_value(game, hero, &item));
-                let armory = game.items().armory(ai.player);
+                    .map(|(_, item)| use_value(&view, hero, &item));
+                let armory = view.armory();
                 let vault = armory
                     .vault
                     .iter()
@@ -74,7 +72,7 @@ pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 // The fitting item of most use to this hero, if it beats what the slot holds.
                 vault
                     .filter(|(_, item)| kind.fits(item.kind))
-                    .map(|(spot, item)| (spot, use_value(game, hero, item)))
+                    .map(|(spot, item)| (spot, use_value(&view, hero, item)))
                     .max_by_key(|&(_, value)| value)
                     .filter(|&(_, value)| carried.is_none_or(|c| value * 100 >= c * better_percent))
                     .map(|(spot, _)| spot)
@@ -100,19 +98,20 @@ pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// `keep_unusable` of them lie in the armory (a hero hired later might use them, and a
 /// neighbour might buy them: `crate::trade`), for mana.
 fn scrap(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    use f4x_core::item::armory::{ItemWorld, Spot};
+    use f4x_core::item::armory::Spot;
     loop {
         let doomed = {
-            let heroes = game.view().my_heroes();
+            let view = game.view();
+            let heroes = view.my_heroes();
             if heroes.is_empty() {
                 return;
             }
             let kinds: Vec<_> = heroes
                 .iter()
-                .filter_map(|&h| game.items().hero_slots(ai.player, h))
+                .filter_map(|&h| view.hero_slots(h))
                 .flatten()
                 .collect();
-            let armory = game.items().armory(ai.player);
+            let armory = view.armory();
             let vault = armory
                 .vault
                 .iter()
@@ -147,12 +146,11 @@ fn scrap(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// Whether an item on offer is worth its price to the wizard: it can afford it (the price is at
 /// most half its gold), and the item is worth to it, with the heroes it has to carry it, at least
 /// `worth_percent` percent of the price.
-fn item_wanted(world: &World, player: PlayerId, item: &Item, price: i32, gold: HalfInt) -> bool {
-    let heroes = PlayerView::new(world, player).my_heroes().len();
-    let markup = world.content().rules.config.offer.item_price_markup as i32;
+fn item_wanted(view: &PlayerView, item: &Item, price: i32, gold: HalfInt) -> bool {
+    let heroes = view.my_heroes().len();
+    let markup = view.content().rules.config.offer.item_price_markup as i32;
     ai_accepts_item(price, gold, heroes)
-        && f4x_core::diplomacy::trade::item_worth(world, player, item) * markup * 100
-            >= price * world.levers().items.worth_percent
+        && view.item_worth(item) * markup * 100 >= price * view.levers().items.worth_percent
 }
 
 /// Answer every offer waiting: hire or decline. The last offer goes first, so that an answer
@@ -175,7 +173,7 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 ai_accepts_mercenaries(&game.content().rules.config.offer, turn, *price, gold)
             }
             Offer::Item { item, price } | Offer::Resale { item, price, .. } => {
-                item_wanted(game, ai.player, item, *price, gold)
+                item_wanted(&game.view(), item, *price, gold)
             }
         };
         let command = if accept {
@@ -245,7 +243,7 @@ pub fn answer_resales(game: &mut Game, ais: &[Ai]) -> Vec<Event> {
                 };
                 (index, price, item, view.treasury().gold)
             };
-            let command = if item_wanted(game, player, &item, price, gold) {
+            let command = if item_wanted(&PlayerView::new(game, player), &item, price, gold) {
                 Command::AcceptOffer {
                     player,
                     index,
@@ -267,6 +265,7 @@ mod tests {
     use crate::testworld::levers;
     use f4x_core::player::offer::OfferKind;
     use f4x_core::player::PlayerId;
+    use f4x_core::world::World;
     use f4x_master::Game;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;

@@ -398,12 +398,12 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 item
             };
             if let Some(ProductionItem::Unit(u)) = port_item {
-                if game.economy().city_production(city).item != port_item {
+                if game.view().city_production(city).item != port_item {
                     queued_food += game.content().rules.units.get(u).upkeep.food;
                 }
             }
             if let Some(item) = port_item {
-                if game.economy().city_production(city).item != Some(item) {
+                if game.view().city_production(city).item != Some(item) {
                     ai.order(game, Command::SetProduction { city, item }, events);
                 }
             }
@@ -658,8 +658,7 @@ pub(crate) fn gold_reserve(view: &PlayerView) -> i32 {
 /// Buy what is being built when the treasury has gold to spare, settlers and the first
 /// guard of each city before the rest.
 fn spend_gold(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
-    let reserve = gold_reserve(&PlayerView::new(game, me));
+    let reserve = gold_reserve(&game.view());
     let wanted = {
         let view = game.view();
         let mut wanted: Vec<(u32, HalfInt, hecs::Entity)> = Vec::new();

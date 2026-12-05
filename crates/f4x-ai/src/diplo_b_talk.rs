@@ -157,9 +157,10 @@ fn yields_to_threat(
             .iter()
             .any(|e| matches!(e, Event::Rejected(_)));
     }
-    if game.tally().strength(judge).military() * k.far_stronger_pct as f32
-        > game.tally().strength(asker).military() * 100.0
-    {
+    let view = game.view();
+    let far_stronger = known::military(&view, judge) * k.far_stronger_pct as f32
+        > known::military(&view, asker) * 100.0;
+    if far_stronger {
         crate::gateway::send(
             game,
             judge,
@@ -206,13 +207,13 @@ pub(crate) fn shortfall(
 pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
-    for other in game.trespass_choices(me) {
+    for other in game.view().trespass_choices() {
         let friendship = {
             let scene = Scene::new(&game.view());
             let memory = ai.memory.get();
             regard(&game.view(), me, other, &scene, &memory, game.round()).friendship
         };
-        let banished = game.wizard(me).is_some_and(|w| w.is_banished());
+        let banished = game.view().wizard().is_some_and(|w| w.is_banished());
         if !banished && friendship <= k.trespass_war_below && game.round() >= k.from_turn {
             declare_on(ai, game, events, other);
             continue;
@@ -251,7 +252,7 @@ pub(crate) fn approach(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 fn approach_one(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
-    let treaty = game.treaty(me, other);
+    let treaty = game.view().treaty_with(other);
     if treaty == Treaty::War {
         if crate::diplo_b::offer_due(ai, &game.view(), other, game.round())
             && propose(ai, game, events, other, ProposalKind::Peace)
@@ -326,10 +327,7 @@ fn demand(
     k: &DiplomacyBLevers,
 ) -> bool {
     let me = ai.player;
-    // Another player's treasury, which its player does not see: task 906 step 2.
-    let gold = (**game)
-        .player(other)
-        .map_or(0, |p| p.treasury().gold.floor());
+    let gold = crate::known::gold(&game.view(), other);
     let due = ai
         .memory
         .get()
@@ -338,7 +336,7 @@ fn demand(
         || treaty == Treaty::Alliance
         || friendship >= k.warn_below
         || gold < k.demand_least_gold
-        || game.tally().strength(me).military() <= game.tally().strength(other).military()
+        || known::military(&game.view(), me) <= known::military(&game.view(), other)
     {
         return false;
     }

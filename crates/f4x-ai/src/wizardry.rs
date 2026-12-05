@@ -515,10 +515,10 @@ fn fund_return(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let Some(w) = view.wizard() else {
             return;
         };
-        let Some(casting) = w
-            .casting()
-            .filter(|c| game.spell_has_hook(c.spell, f4x_core::spell::special::SPELL_OF_RETURN))
-        else {
+        let Some(casting) = w.casting().filter(|c| {
+            game.view()
+                .spell_has_hook(c.spell, f4x_core::spell::special::SPELL_OF_RETURN)
+        }) else {
             return;
         };
         let due = w
@@ -550,13 +550,14 @@ fn fund_return(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// answers yes, as a human would.
 fn stop_aimless(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let Some(spell) = game
-        .wizard(ai.player)
+        .view()
+        .wizard()
         .and_then(|m| m.casting())
         .map(|c| c.spell)
     else {
         return;
     };
-    if game.spell_needs_target(ai.player, spell) && !game.spell_has_target(ai.player, spell) {
+    if game.view().spell_needs_target(spell) && !game.view().spell_has_target(spell) {
         ai.order(game, Command::CancelCast { player: ai.player }, events);
     }
 }
@@ -828,7 +829,7 @@ fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if paid.is_some_and(|s| {
         f4x_core::spell::hero::HeroSummon::Resurrection.is_in(game.content().rules.spells.get(s))
     }) {
-        if let Some(kind) = game.units().ai_resurrection_pick() {
+        if let Some(kind) = game.view().resurrection_pick() {
             let target = raise_target(&game.view(), kind);
             let command = Command::ResolveCast {
                 player: ai.player,
@@ -840,7 +841,10 @@ fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
     // The Spell of Return: the fortress goes to the biggest city (the game refuses a city that
     // is not the wizard's). Left unaimed it waited for ever, with no income all the while.
-    if paid.is_some_and(|s| game.spell_has_hook(s, f4x_core::spell::special::SPELL_OF_RETURN)) {
+    if paid.is_some_and(|s| {
+        game.view()
+            .spell_has_hook(s, f4x_core::spell::special::SPELL_OF_RETURN)
+    }) {
         let city = {
             let view = game.view();
             let mut cities = view.my_cities();

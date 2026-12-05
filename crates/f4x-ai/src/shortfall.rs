@@ -8,8 +8,9 @@
 
 use f4x_core::player::shortfall::TreasuryShortfall;
 use f4x_core::player::upkeep::Shortfall;
+use f4x_core::player::view::PlayerView;
 use f4x_core::spell::cast::UpkeepKind;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_def::half_int::HalfInt;
 use std::cmp::Reverse;
 
@@ -31,17 +32,18 @@ const SELL_ORDER: &[&str] = &[
 
 pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
-    if let Some(short) = game.upkeep_shortfall(me) {
+    if let Some(short) = game.view().upkeep_shortfall() {
         let items = choose_upkeep(&short);
         ai.order(game, Command::ReleaseUpkeep { player: me, items }, events);
     }
     sell_for_gold(ai, game, events);
-    let Some(short) = game.treasury_shortfall(me) else {
+    let Some(short) = game.view().treasury_shortfall() else {
         return;
     };
     let units = choose_troops(&short);
     let scrap = game
-        .item_overflow(me, &units)
+        .view()
+        .item_overflow(&units)
         .map(|o| o.default_scrap)
         .unwrap_or_default();
     ai.order(
@@ -57,15 +59,15 @@ pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 
 /// Sell dispensable buildings while the gold is short, one at a time.
 fn sell_for_gold(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     loop {
         let missing = game
-            .treasury_shortfall(me)
+            .view()
+            .treasury_shortfall()
             .map_or(HalfInt::ZERO, |s| s.missing(&[]).1);
         if missing == HalfInt::ZERO {
             return;
         }
-        let Some((city, building)) = next_sale(game, me) else {
+        let Some((city, building)) = next_sale(&game.view()) else {
             return;
         };
         if !ai
@@ -77,22 +79,19 @@ fn sell_for_gold(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-fn next_sale(
-    world: &World,
-    me: f4x_core::player::PlayerId,
-) -> Option<(hecs::Entity, f4x_def::rules::BuildingId)> {
-    let cities = f4x_core::player::view::PlayerView::new(world, me).my_cities();
-    let rules = &world.content().rules;
+fn next_sale(view: &PlayerView) -> Option<(hecs::Entity, f4x_def::rules::BuildingId)> {
+    let cities = view.my_cities();
+    let rules = &view.content().rules;
     for name in SELL_ORDER {
         for &(city, _) in &cities {
-            if world.economy().sold_this_turn(city) {
+            if view.sold_this_turn(city) {
                 continue;
             }
             // Not one that another building of the city needs: the sale would be refused.
-            if let Some(b) = world.city_buildings(city).into_iter().find(|&b| {
+            if let Some(b) = view.city_buildings(city).into_iter().find(|&b| {
                 rules.buildings.get(b).id == *name
                     && rules.buildings.get(b).upkeep_gold > 0
-                    && world.economy().sale_price(city, b).is_ok()
+                    && view.sale_price(city, b).is_ok()
             }) {
                 return Some((city, b));
             }
@@ -178,6 +177,7 @@ fn choose_troops(short: &TreasuryShortfall) -> Vec<hecs::Entity> {
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, P0};
+    use f4x_core::world::World;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -235,7 +235,7 @@ mod tests {
         let smithy = f4x_def::rules::BuildingId::new(8) /* smithy */;
         let library = f4x_def::rules::BuildingId::new(16) /* library */;
         let name = |w: &World, b| w.content().rules.buildings.get(b).id.clone();
-        let sale = |w: &World| next_sale(w, P0).map(|(_, b)| name(w, b));
+        let sale = |w: &World| next_sale(&PlayerView::new(w, P0)).map(|(_, b)| name(w, b));
         assert_eq!(sale(&w).as_deref(), Some("library"));
         // The stables need the smithy: the smithy is no longer on offer, the library still is.
         crate::testworld::build(&mut w, pos, &[9 /* stables */]);

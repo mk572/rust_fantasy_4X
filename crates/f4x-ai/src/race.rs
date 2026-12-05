@@ -60,7 +60,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     ai.mastery_seen
         .retain(|p, _| casters.iter().any(|&(c, _)| c == *p));
     // A banished wizard casts the Spell of Return and starts no war (the game refuses it).
-    let banished = game.wizard(me).is_some_and(|w| w.is_banished());
+    let banished = game.view().wizard().is_some_and(|w| w.is_banished());
     if casters.is_empty() || banished {
         ai.racing = false;
         ai.war_on = None;
@@ -112,7 +112,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         return;
     }
     ai.war_on = Some(rival);
-    if game.treaty(me, rival) != Treaty::War && game.have_met(me, rival) {
+    if game.view().treaty_with(rival) != Treaty::War && game.view().knows(rival) {
         ai.order(
             game,
             Command::Diplomacy(DiplomacyCommand::DeclareWar {

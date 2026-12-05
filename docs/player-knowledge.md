@@ -58,6 +58,17 @@ The AI words these in `crates/f4x-ai/src/known.rs` (`treaty`, `personality`, `pl
 `settings()`, `land_size()`, `city_allowance()`, `trespassers()` (the players whose units stand in the viewer's
 borders): what the game's setup and the viewer's own map show. The round is the master's (`Seat::round`).
 
+## The player's own turn
+
+`player/view/turn.rs`: what the game asks of the player and its own things, as the client's dialogs show them.
+`upkeep_shortfall`, `treasury_shortfall`, `item_overflow` (what to let go); `trespass_choices` (the partners it
+has warned for the last time); `my_proposals`, `is_call_to_arms` (its own proposals); `time_stopper`,
+`planar_seal_active` (announced globals); `in_battle` (a battle it fights). Of its own units: `task_destination`,
+`attackers_reaching`, `can_attack_onto`, `blocker_at`, `why_no_path`, `ship_room`, `is_bridge`, `hero_slots`,
+`carried`, `hero_mana`; of its own cities `has_gate`, `sold_this_turn`, `sale_price`. Another's unit answers
+nothing here. `owner_of` names the owner of its own units and of another's in sight that it can make out, and
+`known_army_at` and `room_at` count only those on a square.
+
 ## The map
 
 These were there before and stay as they are: `seen_units_of`, `hostile_at`, `enemies_near` (units in sight),

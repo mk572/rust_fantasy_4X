@@ -140,12 +140,12 @@ fn passenger_fault(fault: &PassengerFault) -> String {
 }
 
 /// What stopped a standing order on its step: the square it could not enter and what is there.
-fn step_detail(world: &World, event: &Event) -> Option<String> {
+fn step_detail(view: &PlayerView, event: &Event) -> Option<String> {
     let Event::OrderFailed { units, to, .. } = event else {
         return None;
     };
     let (x, y) = (to.x, to.y);
-    Some(match world.blocker_at(units, *to) {
+    Some(match view.blocker_at(units, *to) {
         Some(why) => format!("step ({x}, {y}): {why}"),
         None => format!("step ({x}, {y}): free now"),
     })
@@ -164,23 +164,20 @@ enum Aim {
 }
 
 /// One side of a battle for the log: how many units, whose, and where they stand.
-fn side_detail(world: &World, units: &[hecs::Entity]) -> String {
+fn side_detail(view: &PlayerView, units: &[hecs::Entity]) -> String {
     if units.is_empty() {
         return "no units".to_string();
     }
     let mut owners: Vec<u32> = Vec::new();
     let mut squares: Vec<String> = Vec::new();
     for &u in units {
-        let owner = world.units().unit_owner(u).map_or(u32::MAX, |p| p.0.into());
+        let owner = view.owner_of(u).map_or(u32::MAX, |p| p.0.into());
         if !owners.contains(&owner) {
             owners.push(owner);
         }
-        let square = world
-            .units()
-            .unit_position(u)
-            .map_or("nowhere".to_string(), |p| {
-                format!("({}, {}) {:?}", p.x, p.y, p.plane)
-            });
+        let square = view.unit_position(u).map_or("nowhere".to_string(), |p| {
+            format!("({}, {}) {:?}", p.x, p.y, p.plane)
+        });
         if !squares.contains(&square) {
             squares.push(square);
         }
@@ -195,7 +192,7 @@ fn side_detail(world: &World, units: &[hecs::Entity]) -> String {
 /// The facts of a refused order: why a go-to found no way, what blocks the square of a refused
 /// move, which units had no moves left, or how the sides of a refused battle stood.
 fn rejection_detail(
-    world: &World,
+    view: &PlayerView,
     why: &f4x_core::world::Rejection,
     aim: Option<&Aim>,
 ) -> Option<String> {
@@ -212,19 +209,17 @@ fn rejection_detail(
             };
             Some(format!(
                 "attackers: {}; defenders: {}",
-                side_detail(world, attackers),
-                side_detail(world, defenders)
+                side_detail(view, attackers),
+                side_detail(view, defenders)
             ))
         }
         Rejection::Move(MoveError::NoMovesLeft) => {
             let (units, to) = walk?;
             let spent: Vec<String> = units
                 .iter()
-                .filter(|&&u| world.units().unit_moves_left(u) == 0)
+                .filter(|&&u| view.unit_moves_left(u) == 0)
                 .map(|&u| {
-                    world
-                        .units()
-                        .unit_def(u)
+                    view.unit_def(u)
                         .map_or("?".to_string(), |d| d.num.to_string())
                 })
                 .collect();
@@ -244,9 +239,7 @@ fn rejection_detail(
             let kinds: Vec<String> = units
                 .iter()
                 .map(|&u| {
-                    world
-                        .units()
-                        .unit_def(u)
+                    view.unit_def(u)
                         .map_or("?".to_string(), |d| d.num.to_string())
                 })
                 .collect();
@@ -259,7 +252,7 @@ fn rejection_detail(
         }
         Rejection::Move(MoveError::Impassable | MoveError::StackFull | MoveError::NoRoom) => {
             let (units, to) = walk?;
-            let why = world.blocker_at(units, *to)?;
+            let why = view.blocker_at(units, *to)?;
             Some(format!("to ({}, {}): {why}", to.x, to.y))
         }
         _ => None,
@@ -645,7 +638,7 @@ impl Ai {
         {
             let view = game.view();
             // A player plays when it has a wizard or is the neutral player of a race (task 522).
-            let plays = view.wizard().is_some() || game.race_of_player(self.player).is_some();
+            let plays = view.wizard().is_some() || view.race_of_player(self.player).is_some();
             if game.game_over().is_some() || !plays || view.is_defeated() {
                 return events;
             }
@@ -696,6 +689,7 @@ impl Ai {
         // While another wizard keeps Time Stop going, none of this wizard's units can act
         // (`AIMOVE.c`, `AIDUDES.c`): its armies, settlers and ships wait.
         if !game
+            .view()
             .time_stopper()
             .is_some_and(|keeper| keeper != self.player)
         {
@@ -726,7 +720,7 @@ impl Ai {
     /// Keep a failure that is no refused command (a party that cannot be sent anywhere) in the
     /// refused-order log, with the line that asks.
     #[track_caller]
-    pub(crate) fn note_failure(&self, game: &Game, what: String, reason: String) {
+    pub(crate) fn note_failure(&self, game: &Seat, what: String, reason: String) {
         self.note_failure_at(std::panic::Location::caller(), game, what, reason);
     }
 
@@ -734,7 +728,7 @@ impl Ai {
     fn note_failure_at(
         &self,
         at: &std::panic::Location,
-        game: &Game,
+        game: &Seat,
         what: String,
         reason: String,
     ) {
@@ -748,13 +742,6 @@ impl Ai {
             command: what,
             reason,
         });
-    }
-
-    /// Whether `count` more units fit on the square (the limit of a square, `StackFull`): the check
-    /// to make before an order to walk there, so that a full square is not asked again and again. A
-    /// tower is one square on both planes: the units on its other side count too (`army_at`).
-    pub(crate) fn room_at(world: &World, to: Position, count: usize) -> bool {
-        world.economy().army_at(to).len() + count <= world.max_tile()
     }
 
     /// Call the movement helper for units that stand together: they set out for where the task
@@ -896,7 +883,7 @@ impl Ai {
             }
             Command::WalkTasks { units, .. } => units
                 .first()
-                .and_then(|&u| game.task_destination(u))
+                .and_then(|&u| game.view().task_destination(u))
                 .map(|to| Aim::Walk(units.clone(), to)),
             Command::AutoResolve {
                 attackers,
@@ -916,10 +903,7 @@ impl Ai {
         .then(|| command.clone());
         // The battle AI plays both sides of an AI's battle, each side's orders under that
         // side's name, until a defender gives its own (docs/turn-structure.md 10.4).
-        let sender = match command {
-            Command::Battle(_) => game.command_actor(&command).unwrap_or(self.player),
-            _ => self.player,
-        };
+        let sender = gateway::battle_sender(game, &command);
         let out = gateway::send(game, sender, command);
         let answered = keep == Keep::AllButAnswers
             && out.iter().any(|e| {
@@ -999,7 +983,7 @@ impl Ai {
     fn log_refusals(
         &self,
         at: &std::panic::Location,
-        game: &Game,
+        game: &Seat,
         command: &str,
         target: Option<&Aim>,
         out: &[Event],
@@ -1009,14 +993,14 @@ impl Ai {
             // A standing order that stopped on a refused step is a refusal too.
             let reason = match e {
                 Event::OrderFailed { why, player, .. } if *player == self.player => {
-                    with_detail(format!("OrderFailed {why:?}"), step_detail(game, e))
+                    with_detail(format!("OrderFailed {why:?}"), step_detail(&game.view(), e))
                 }
                 Event::Rejected(reason) => with_detail(
                     match reason {
                         f4x_core::world::Rejection::NoPath(n) => format!("NoPath({})", n.name()),
                         other => format!("{other:?}"),
                     },
-                    rejection_detail(game, reason, target),
+                    rejection_detail(&game.view(), reason, target),
                 ),
                 _ => continue,
             };
@@ -1027,7 +1011,7 @@ impl Ai {
     /// The orders the movement helper gave and the game refused or stopped
     /// (`Event::HelperOrderFailed`, after the game's own events): each is logged as the order it
     /// is, and a walk stopped for lack of room is sent again by `retry_blocked`.
-    fn heed_helper_orders(&self, at: Sender, game: &Game, out: &[Event]) {
+    fn heed_helper_orders(&self, at: Sender, game: &Seat, out: &[Event]) {
         let mut start = 0;
         for (i, e) in out.iter().enumerate() {
             let Event::HelperOrderFailed { player, order } = e else {
@@ -1475,7 +1459,7 @@ mod send_tests {
         let party = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 2);
         let limit = w.max_tile();
         spawn(&mut w, P0, at(5, 10), 113, limit);
-        let said = crate::assembly::march_detail(&Ai::new(P0), &w, &party, at(5, 11));
+        let said = crate::assembly::march_detail(&PlayerView::new(&w, P0), &party, at(5, 11));
         assert!(
             said.contains(&format!("(5, 10) holds {limit}")) && said.starts_with("party of 2"),
             "{said}"

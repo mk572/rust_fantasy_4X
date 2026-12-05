@@ -27,3 +27,14 @@ pub(crate) fn send(seat: &mut Seat, player: PlayerId, command: Command) -> Vec<E
         seat.game_mut().apply(player, command)
     }
 }
+
+/// The player a battle order of the battle AI is given for: the side whose turn it is, the
+/// defender's too (task 907, one of the exceptions above); the seat's own player for any other.
+#[allow(clippy::disallowed_methods)]
+pub(crate) fn battle_sender(seat: &mut Seat, command: &Command) -> PlayerId {
+    let me = seat.player();
+    match command {
+        Command::Battle(_) => seat.game_mut().command_actor(command).unwrap_or(me),
+        _ => me,
+    }
+}

@@ -85,9 +85,10 @@ pub(crate) fn ask(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, ally: Playe
         scene
             .others
             .iter()
-            .filter(|&&t| game.treaty(me, t) == Treaty::War)
+            .filter(|&&t| game.view().treaty_with(t) == Treaty::War)
             .filter(|&&t| {
-                game.check_proposal(me, ally, ProposalKind::WarOn(t))
+                game.view()
+                    .proposal_allowed(me, ally, ProposalKind::WarOn(t))
                     .is_ok()
             })
             .map(|&t| (scene.power(t).score(), t))

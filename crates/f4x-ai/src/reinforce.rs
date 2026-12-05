@@ -23,7 +23,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let threatened: Vec<(Position, f32)> = crate::military::threats(&game.view());
     release(ai, game, &threatened);
     keep_home(ai, game, &threatened);
-    let mut pool = crate::dispatch::soldiers(ai, game, |roles, s| roles.is_free(s));
+    let mut pool = crate::dispatch::soldiers(&game.view(), |roles, s| roles.is_free(s));
     let needs: Vec<(Position, f32)> = {
         let view = game.view();
         let tasks = view.tasks();
@@ -111,7 +111,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 .iter()
                 .find(|(p, _)| *p == city)
                 .map_or(0, |&(_, n)| n);
-            if game.units().units_at(city).len() + on_the_way >= cap {
+            if game.view().garrison(city).len() + on_the_way >= cap {
                 break;
             }
             let strength = unit_strength(&game.view(), unit);
@@ -172,7 +172,7 @@ fn release(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
 
 /// The free soldiers standing in a threatened city stay in it.
 fn keep_home(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
-    let free = crate::dispatch::soldiers(ai, game, |roles, s| roles.is_free(s));
+    let free = crate::dispatch::soldiers(&game.view(), |roles, s| roles.is_free(s));
     let staying: Vec<_> = {
         let view = game.view();
         free.into_iter()
