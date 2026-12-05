@@ -471,24 +471,33 @@ has seen, the treaties and the proposals.
    under 80 turns old. (The stalled war is task 561.) The core keeps when a war began and the cities each side held
    (`Pair::war_age`, `Pair::war_cities`, `World::war_age`, `World::war_gain`).
 5. *Trades* (tasks 504 and 597, `f4x-ai/src/trade.rs`, `f4x-core/src/diplomacy/trade.rs`). A proposal `ProposalKind::Trade { give, get }`
-   is two bundles of `Goods`: gold, a spell, an item of the vault, a unit that is not a hero and stands in a city,
+   is two bundles of `Goods`: gold, a spell, an item of the vault, a unit lot (a kind and level of unit that is not a
+   hero, of which the giver has one in a city; task 910) and a hero in a city,
    each optional (a swap of two spells, a spell for gold and an item for a unit are all one kind). The core checks that each
-   side can hand over its part (treasury; the receiver's books for a spell; a vault; a city and a square with room at the
-   receiver's closest city with room for a unit) and moves it when the answer is yes. **The baseline:** one gold =
+   side can hand over its part (treasury; the receiver's books for a spell; a vault; for a unit lot one unit of it in a city
+   and a summoning circle, fortress or city of the receiver to put it; for a hero a city and a square with room at the
+   receiver's closest city) and moves it when the answer is yes.
+   **Unit lots** (the user, 5 December 2026): the partner sees each kind and level once, never where the units stand;
+   the giver chooses which of its units of the lot goes (`DiplomacyCommand::PickUnit`, sent by the proposer after it
+   proposes and by the receiver before it accepts; with none, the least experienced goes), and may send the last
+   defender of a city; the unit appears at the receiver's summoning circle (its fortress without one, a race player's
+   first city), so the receiver does not learn where it came from. The human chooses on the diplomacy screen
+   (`Which of your units goes?`), the AI by `trade::pick_unit` (not the last in its city, from the city with the most
+   fighters to spare, the least experienced). **The baseline:** one gold =
    one research point = one production = one mana. A spell is worth its research cost (5 percent more for each book of its
    realm the holder has, at most 8), an item its value in gold (150 percent to a holder with a hero that has a free slot for it,
-   100 with a hero whose slot for it is taken, 50 with no hero that could carry it), a unit its production cost (125 percent to
-   a wizard at war; a unit or a hero is worth a quarter of its cost more for every level it has earned and the part of the next
-   quarter its points towards the next level make up, a hero is its hire cost, and what it carries counts). The worth is for
+   100 with a hero whose slot for it is taken, 50 with no hero that could carry it), a unit lot its production cost (125 percent to
+   a wizard at war; a quarter of its cost more for every level), a hero its hire cost, a quarter more for every level it has earned and the part of the next
+   quarter its points towards the next level make up, and what it carries counts). The worth is for
    *whoever holds it*, so the same thing is worth different amounts to the two sides, and
    the human sees the same numbers on the trade menu (the label of each thing says what it is worth to the other). The AI accepts when what it
    gets is worth at least a *margin* of what it gives: 98 percent between strangers, 95 with a pact, 90 with an alliance, less
    one point for every ten of relation and of goodwill (`trade::margin`), so allies accept a trade that is a little short of fair and
    strangers a fair one. (Each side judges by what the thing is worth to itself, so two margins over 100 would leave almost
    no trade; a first soak with 110, 103 and 95 had 0.02 trades a game.) A swap is the pair of spells that leaves the less content side
-   the most content. It never makes a trade that arms an enemy (`arms_enemy`), and gives no unit or hero while at war, none that is the last
-   defender of a city and not its last hero (`will_give`). A bundle holds at most one of each category (so a spell, an item, a unit,
-   a hero and gold may all be in one), a hero keeps its level, experience and items, and units and heroes appear in the receiver's closest city with room.
+   the most content. It never makes a trade that arms an enemy (`arms_enemy`), and gives no unit or hero while at war, no lot of which every unit is the last
+   defender of its city, no hero that is, and not its last hero (`will_give`); of another's lot it asks without knowing. A bundle holds at most one of each category (so a spell, an item, a unit,
+   a hero and gold may all be in one), a hero keeps its level, experience and items, units appear at the receiver's summoning circle and heroes in its closest city with room.
    **What a deal does to relations** (`Diplomacy::carry_out`): whoever gets the better deal by its own worth (what it gets minus what it gives, by `trade::worth` for that wizard) likes its partner more, +5 through `Change_Relations` (`Action::Friendship`, with its diminishing returns), on either side of the table; a fair deal pleases neither, and a computer wizard is the only one whose feelings are kept, as everywhere in `Change_Relations`. The original's rule is the one-sided case of its spell swap (the human gives the dearer spell: the AI likes the human +5). Afterwards both sides' treaty and peace patience fall by 20 and the exchange patience by 30, capped at 50.
    **Negotiation** (the trade negotiation task). A trade may be answered with a trade of the receiver's own: `DiplomacyCommand::Counter`
    replaces the pending proposal by one from the receiver to the proposer, one round later (`Proposal::round`, at most `MAX_ROUNDS` = 4 messages;

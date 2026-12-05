@@ -251,6 +251,19 @@ impl<'a> PlayerView<'a> {
             .flatten()
     }
 
+    /// The viewer's own units of `lot` it may give, the one that goes when it picks none first
+    /// (`trade::lot_units`): what it chooses from when it hands the lot over.
+    pub fn my_lot_units(&self, lot: trade::UnitLot) -> Vec<hecs::Entity> {
+        trade::lot_units(self.world, self.me, lot)
+    }
+
+    /// The lot (kind and level) of one of the viewer's units.
+    pub fn lot_of(&self, unit: hecs::Entity) -> Option<trade::UnitLot> {
+        (self.world.units().unit_owner(unit) == Some(self.me))
+            .then(|| trade::UnitLot::of(self.world, unit))
+            .flatten()
+    }
+
     /// The hero with this creation number if known `owner` may give it (`trade::giveable_hero`).
     pub fn giveable_hero(
         &self,
@@ -320,12 +333,10 @@ impl<'a> PlayerView<'a> {
                 .into_iter()
                 .map(|(entity, _)| Goods::item(units.serial_of(entity)))
                 .collect(),
-            GoodsKind::Unit => units
-                .player_units(owner)
+            // Each kind and level once, never where the units stand (task 910).
+            GoodsKind::Unit => trade::giveable_lots(w, owner)
                 .into_iter()
-                .map(|u| units.serial_of(u))
-                .filter(|&s| trade::giveable_unit(w, owner, s).is_some())
-                .map(Goods::unit)
+                .map(Goods::lot)
                 .collect(),
             GoodsKind::Hero => units
                 .hero_units(owner)

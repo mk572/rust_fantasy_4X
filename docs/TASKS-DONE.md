@@ -742,6 +742,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 901 | Core | An index of the units on each square, so that `units_at` does not look at every unit (done) |
 | 902 | Core | The city economy is 55% of a late soak: `Economy::cities()` in the road-trade sum, and the work of `PlayerView::city_economy` (done) |
 | 908 | Core / Master / AI | One kind of player seat: a kind on each player (wizard, race, monsters), every player seated on its own, wizards and race players played by the same AI controller (done) |
+| 910 | Rules / Core / Client / AI | Units are traded by kind and level: the partner sees each once, the giver picks which unit goes, and it arrives in the receiver's summoning circle (done) |
 
 ## Descriptions
 
@@ -1083,3 +1084,22 @@ The work:
    `players` field only.
 
 Task 906 goes on after this one, so that the AI's controllers move to `Seat` once.
+
+**910. Units are traded by kind and level (done).** Decided by the user, 5 December 2026 (found in task 906, while
+settling what the AI may know of another's units). Today a trade names a unit by its creation number
+(`Goods::unit`, a `Serial`): the Trade list shows each of the giver's units in its cities, and the unit
+appears in the receiver's city closest to where it stood (`trade::delivery_square`, `docs/diplomacy.md` section 9).
+The rule instead:
+1. **What the partner sees:** each kind and level of unit once ("level 1 spearmen", however many the giver
+   has), never where they stand. A deal names a kind and a level, not a unit.
+2. **Who picks the unit:** when the trade goes through, the giver chooses which of its units of that kind and
+   level goes. It may send the last defender of a city if it wants to. The human picks in a dialog; the AI picks
+   by its own rules (`will_give` and the choice of the unit, `docs/diplomacy.md` section 9.2).
+3. **Where it arrives:** the receiver's summoning circle, so the receiver does not learn where it came from.
+Heroes are not covered by this decision and stay as they are. Update `docs/diplomacy.md`, `docs/player-knowledge.md`
+(the Trade list) and the client's Trade screen; the AI asks for a kind and level, and guesses no
+last-defender check of the other's units (already so since task 906).
+Built: `trade::UnitLot` (`Goods::lot`, saves from before drop a unit they named), `DiplomacyCommand::PickUnit` (the
+proposer after proposing, the receiver before accepting or after its counter; the least experienced without one),
+`trade::unit_delivery` (summoning circle, fortress, first city); the Trade list shows lots, the human chooses in
+`Which of your units goes?`, the AI by `trade::pick_unit`. Measured in `docs/f4x-ai-test-design.md`.

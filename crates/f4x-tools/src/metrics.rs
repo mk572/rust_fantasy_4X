@@ -1631,9 +1631,9 @@ impl Tally {
                             m.trades_gold += u32::from(give.gold > 0 || get.gold > 0);
                             m.trades_goods += u32::from(
                                 give.item.is_some()
-                                    || give.unit.is_some()
+                                    || give.lot.is_some()
                                     || get.item.is_some()
-                                    || get.unit.is_some()
+                                    || get.lot.is_some()
                                     || give.hero.is_some()
                                     || get.hero.is_some(),
                             );

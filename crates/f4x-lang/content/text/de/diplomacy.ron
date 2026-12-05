@@ -136,6 +136,8 @@
     "diplomacy.trade_category_prompt": "Was für eine Art?",
     "diplomacy.trade_which_prompt": "Welches?",
     "diplomacy.trade_gold_prompt": "Wie viel Gold?",
+    "diplomacy.trade_which_unit_prompt": "Welche deiner Einheiten geht?",
+    "diplomacy.pick_unit_label": "{name} in {city} ({xp} Erfahrung)",
     "diplomacy.trade_add_give": "Zu deinem Angebot hinzufügen",
     "diplomacy.trade_add_ask": "Zu deiner Forderung hinzufügen",
     "diplomacy.trade_clear": "Neu beginnen",

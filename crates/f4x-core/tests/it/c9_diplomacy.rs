@@ -1,6 +1,6 @@
 //! Class 9, diplomacy: meeting, proposals and their answers, treaties, war and peace, gifts.
 
-use crate::support::{around, content, state, text, worlds};
+use crate::support::{another_city, around, content, state, text, worlds};
 use f4x_core::diplomacy::{
     Deal, DiplomacyCommand as D, DiplomacyError, DiplomacyEvent, Goods, ProposalKind, Treaty,
 };
@@ -1429,6 +1429,263 @@ fn agreed_and_waiting_trade_and_research_pacts_are_kept_in_a_save() {
             copy.diplomacy.proposals(),
             w.diplomacy.proposals(),
             "{name}"
+        );
+    }
+}
+
+// ---- unit lots (task 910) ----------------------------------------------------------------------
+
+/// `count` new units of one kind in the first city of `owner`, oldest first.
+fn units_at_home(w: &mut Table, owner: PlayerId, count: usize) -> Vec<hecs::Entity> {
+    let pos = w.economy().cities_of(owner)[0].1;
+    (0..count)
+        .map(|_| {
+            w.apply(Command::CreateUnit {
+                owner,
+                pos,
+                unit: UnitId::new(113 /* high_men_paladins */),
+            });
+            *w.units().all_units().last().expect("the new unit")
+        })
+        .collect()
+}
+
+/// The lot of a unit, as a trade names it.
+fn lot(w: &World, unit: hecs::Entity) -> f4x_core::diplomacy::trade::UnitLot {
+    f4x_core::diplomacy::trade::UnitLot::of(w, unit).expect("a lot")
+}
+
+/// `a` offers `b` a lot of `unit`'s kind and level for a gold piece; `pick` is the unit `a`
+/// chooses, if it chooses one. `b` accepts.
+fn trade_lot(
+    w: &mut Table,
+    a: PlayerId,
+    b: PlayerId,
+    unit: hecs::Entity,
+    pick: Option<hecs::Entity>,
+) {
+    w.treasury_mut(b).expect("a treasury").gold = HalfInt::from_int(100);
+    let kind = ProposalKind::Trade {
+        give: Goods::lot(lot(w, unit)),
+        get: Goods::gold(1),
+    };
+    assert_eq!(
+        run(
+            w,
+            D::Propose {
+                from: a,
+                to: b,
+                kind
+            }
+        ),
+        None
+    );
+    if let Some(p) = pick {
+        let unit = w.units().serial_of(p);
+        assert_eq!(
+            run(
+                w,
+                D::PickUnit {
+                    player: a,
+                    to: b,
+                    unit
+                }
+            ),
+            None
+        );
+    }
+    assert_eq!(run(w, answer(b, a, true)), None);
+}
+
+#[test]
+fn the_partner_sees_each_kind_and_level_of_unit_once() {
+    use f4x_core::player::view::GoodsKind;
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let made = units_at_home(&mut w, a, 3);
+        let wanted = lot(&w, made[0]);
+        let listed = PlayerView::new(&w, b).trade_goods(a, b, GoodsKind::Unit);
+        let seen = listed.iter().filter(|(g, _)| g.lot == Some(wanted)).count();
+        assert_eq!(seen, 1, "{name}: {listed:?}");
+        let mut lots: Vec<_> = listed.iter().map(|(g, _)| g.lot).collect();
+        let all = lots.len();
+        lots.dedup();
+        assert_eq!(lots.len(), all, "{name}: a lot listed twice");
+    }
+}
+
+#[test]
+fn the_unit_the_giver_picks_goes_to_the_summoning_circle() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let made = units_at_home(&mut w, a, 3);
+        let circle = w.summon_point(b).expect("a summoning circle");
+        trade_lot(&mut w, a, b, made[0], Some(made[1]));
+        let units = w.units();
+        assert_eq!(units.unit_owner(made[1]), Some(b), "{name}: the pick goes");
+        assert_eq!(units.unit_position(made[1]), Some(circle), "{name}");
+        for other in [made[0], made[2]] {
+            assert_eq!(units.unit_owner(other), Some(a), "{name}: the others stay");
+        }
+    }
+}
+
+#[test]
+fn with_no_pick_the_first_made_of_the_lot_goes() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let made = units_at_home(&mut w, a, 2);
+        let first = f4x_core::diplomacy::trade::lot_units(&w, a, lot(&w, made[0]));
+        assert_eq!(first, made, "{name}: no other unit of the lot");
+        trade_lot(&mut w, a, b, made[1], None);
+        assert_eq!(
+            w.units().unit_owner(made[0]),
+            Some(b),
+            "{name}: the first goes"
+        );
+        assert_eq!(w.units().unit_owner(made[1]), Some(a), "{name}");
+    }
+}
+
+#[test]
+fn a_giver_may_hand_over_the_last_defender_of_a_city() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let city = another_city(&mut w, a, 1).expect("a second city");
+        let pos = w
+            .economy()
+            .cities_of(a)
+            .into_iter()
+            .find(|c| c.0 == city)
+            .expect("where it is")
+            .1;
+        w.apply(Command::CreateUnit {
+            owner: a,
+            pos,
+            unit: UnitId::new(113 /* high_men_paladins */),
+        });
+        let lone = *w.units().all_units().last().expect("the new unit");
+        assert_eq!(
+            w.units().units_at(pos),
+            [lone],
+            "{name}: the only one there"
+        );
+        trade_lot(&mut w, a, b, lone, Some(lone));
+        assert_eq!(w.units().unit_owner(lone), Some(b), "{name}");
+    }
+}
+
+#[test]
+fn a_giver_picks_only_a_unit_of_its_own_that_it_may_give() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let theirs = units_at_home(&mut w, b, 1)[0];
+        let unit = w.units().serial_of(theirs);
+        assert_eq!(
+            run(
+                &mut w,
+                D::PickUnit {
+                    player: a,
+                    to: b,
+                    unit
+                }
+            ),
+            Some(DiplomacyError::NotAllowed),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_receiver_of_a_request_picks_the_unit_before_it_accepts() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let made = units_at_home(&mut w, b, 2);
+        w.treasury_mut(a).expect("a treasury").gold = HalfInt::from_int(100);
+        let kind = ProposalKind::Trade {
+            give: Goods::gold(1),
+            get: Goods::lot(lot(&w, made[0])),
+        };
+        assert_eq!(
+            run(
+                &mut w,
+                D::Propose {
+                    from: a,
+                    to: b,
+                    kind
+                }
+            ),
+            None,
+            "{name}"
+        );
+        let unit = w.units().serial_of(made[1]);
+        assert_eq!(
+            run(
+                &mut w,
+                D::PickUnit {
+                    player: b,
+                    to: a,
+                    unit
+                }
+            ),
+            None,
+            "{name}"
+        );
+        assert_eq!(run(&mut w, answer(b, a, true)), None, "{name}");
+        assert_eq!(
+            w.units().unit_owner(made[1]),
+            Some(a),
+            "{name}: the pick goes"
+        );
+        assert_eq!(w.units().unit_owner(made[0]), Some(b), "{name}");
+    }
+}
+
+#[test]
+fn the_unit_a_giver_picked_is_kept_in_a_save() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let made = units_at_home(&mut w, a, 2);
+        w.treasury_mut(b).expect("a treasury").gold = HalfInt::from_int(100);
+        let kind = ProposalKind::Trade {
+            give: Goods::lot(lot(&w, made[0])),
+            get: Goods::gold(1),
+        };
+        assert_eq!(
+            run(
+                &mut w,
+                D::Propose {
+                    from: a,
+                    to: b,
+                    kind
+                }
+            ),
+            None,
+            "{name}"
+        );
+        let unit = w.units().serial_of(made[1]);
+        assert_eq!(
+            run(
+                &mut w,
+                D::PickUnit {
+                    player: a,
+                    to: b,
+                    unit
+                }
+            ),
+            None,
+            "{name}"
+        );
+        let copy = Snapshot::from_text(&text(&w))
+            .and_then(|s| s.restore(content()))
+            .expect("the game reads back");
+        let mut copy = Table::new(copy, f4x_core::world::rng::GameRng::new(w.seed()));
+        assert_eq!(run(&mut copy, answer(b, a, true)), None, "{name}");
+        let picked = copy.units().entity_of_serial(unit).expect("the unit");
+        assert_eq!(
+            copy.units().unit_owner(picked),
+            Some(b),
+            "{name}: the pick goes"
         );
     }
 }

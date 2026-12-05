@@ -58,6 +58,9 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
   amount (`1.5`). A field that older saves held as a raw half count uses
   `#[serde(with = "f4x_def::half_int::raw")]`, so no `save::UPGRADES` entry is needed; use `UPGRADES`
   only when the saved number itself must change.
+- **A new saved list that is usually empty is left out when empty** (`#[serde(default, skip_serializing_if =
+  "Vec::is_empty")]`, the trade picks of task 910): every save then reads as before, and the fresh-game fixtures
+  and the drift digests, which hash the saved text, do not move for a field no game has filled yet.
 - **Check first, change second** (tasks 547 to 549). Any step that can answer `None` or `Err` goes
   before the first change (`scrap_item` took the item out, then failed on a missing treasury). A spell
   chosen on one turn and resolved later is checked at both times. A caller of a function with two

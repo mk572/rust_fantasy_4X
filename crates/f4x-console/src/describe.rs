@@ -638,8 +638,9 @@ pub fn goods(world: &World, goods: f4x_core::diplomacy::Goods) -> String {
     if goods.item.is_some() {
         parts.push("an item".to_string());
     }
-    if goods.unit.is_some() {
-        parts.push("a unit".to_string());
+    if let Some(lot) = goods.lot {
+        let name = &world.content().rules.units.get(lot.unit).id;
+        parts.push(format!("a {name} of level {}", lot.level + 1));
     }
     if goods.hero.is_some() {
         parts.push("a hero".to_string());

@@ -5,9 +5,10 @@
 //! likely to be taken.
 
 use crate::text::Args;
-use f4x_core::diplomacy::trade::{self, Goods};
+use f4x_core::diplomacy::trade::{self, Goods, UnitLot};
 use f4x_core::diplomacy::{Deal, Proposal, ProposalKind};
 use f4x_core::player::PlayerId;
+use f4x_core::world::serial::Serial;
 
 use crate::view::{App, HUMAN};
 
@@ -54,6 +55,8 @@ pub(crate) struct Draft {
     pub deal: Option<Deal>,
     /// The war the draft names a price for joining; its `ask` is the price.
     pub war: Option<PlayerId>,
+    /// The unit of the lot the human gives that goes (task 910); none: not chosen yet.
+    pub pick: Option<Serial>,
 }
 
 impl Draft {
@@ -75,6 +78,7 @@ impl Draft {
                 ProposalKind::WarOn(third) => Some(third),
                 _ => None,
             },
+            pick: None,
         }
     }
 
@@ -103,7 +107,10 @@ impl Draft {
         }
         base.spell = add.spell.or(base.spell);
         base.item = add.item.or(base.item);
-        base.unit = add.unit.or(base.unit);
+        if add.lot.is_some() && side == Side::Give {
+            self.pick = None;
+        }
+        base.lot = add.lot.or(base.lot);
         base.hero = add.hero.or(base.hero);
         match side {
             Side::Give => self.give = base,
@@ -145,17 +152,17 @@ impl App {
                 parts.push(self.text_with("diplomacy.goods_item", &Args::new().term("name", name)));
             }
         }
-        if let Some(serial) = goods.unit {
-            if let Some(unit) = self.game.units().entity_of_serial(serial) {
-                if let Some(def) = self.game.units().unit_def(unit) {
-                    let name = self.names.unit_term(def.num);
-                    let level = self.game.units().unit_level(unit) as i32;
-                    parts.push(self.text_with(
-                        "diplomacy.goods_unit",
-                        &Args::new().term("name", name).count("level", level + 1),
-                    ));
-                }
-            }
+        if let Some(lot) = goods.lot {
+            let def = self.game.content().rules.units.get(lot.unit);
+            let name = self.names.unit_term(def.num);
+            parts.push(
+                self.text_with(
+                    "diplomacy.goods_unit",
+                    &Args::new()
+                        .term("name", name)
+                        .count("level", i32::from(lot.level) + 1),
+                ),
+            );
         }
         if let Some(serial) = goods.hero {
             if let Some(hero) = self.game.units().entity_of_serial(serial) {
@@ -213,16 +220,15 @@ impl App {
                 if let Some((_, item)) = trade::armory_item(&self.game, owner, serial) {
                     put(goods, worth, self.names.item_name(&item, &self.texts));
                 }
-            } else if let Some(serial) = goods.unit {
-                let unit = trade::giveable_unit(&self.game, owner, serial);
-                if let Some((unit, def)) = unit.and_then(|u| Some((u, units.unit_def(u)?))) {
-                    let level = units.unit_level(unit) + 1;
-                    put(
-                        goods,
-                        worth,
-                        format!("{} {level}", self.names.unit(def.num)),
-                    );
-                }
+            } else if let Some(lot) = goods.lot {
+                // Each kind and level once (task 910).
+                let def = rules.units.get(lot.unit);
+                let level = lot.level + 1;
+                put(
+                    goods,
+                    worth,
+                    format!("{} {level}", self.names.unit(def.num)),
+                );
             } else if let Some(serial) = goods.hero {
                 if let Some(hero) = trade::giveable_hero(&self.game, owner, serial) {
                     let name = units.hero_name(hero).unwrap_or_default();
@@ -236,6 +242,51 @@ impl App {
             .take(SHOWN)
             .map(|(_, label, goods)| (label, goods))
             .collect()
+    }
+
+    /// The human's units of `lot` it could give, to choose the one that goes (task 910): a label
+    /// (the unit, its city, its experience) and the unit, the one that goes unchosen first.
+    pub(crate) fn lot_choices(&self, lot: UnitLot) -> Vec<(String, Serial)> {
+        let view = f4x_core::player::view::PlayerView::new(&self.game, HUMAN);
+        let units = self.game.units();
+        view.my_lot_units(lot)
+            .into_iter()
+            .map(|u| {
+                let def = self.game.content().rules.units.get(lot.unit);
+                let city = units
+                    .unit_position(u)
+                    .and_then(|at| self.game.economy().city_at(at))
+                    .map(|c| self.city_name(c))
+                    .unwrap_or_default();
+                let label = self.text_with(
+                    "diplomacy.pick_unit_label",
+                    &Args::new()
+                        .term("name", self.names.unit_term(def.num))
+                        .text("city", city)
+                        .count("xp", units.unit_experience(u) as i32),
+                );
+                (label, units.serial_of(u))
+            })
+            .collect()
+    }
+
+    /// Whether the human must choose which unit goes when it hands over `goods`: a lot it has more
+    /// than one unit of.
+    pub(crate) fn must_pick(&self, goods: Goods) -> bool {
+        goods.lot.is_some_and(|lot| self.lot_choices(lot).len() > 1)
+    }
+
+    /// Tell the core which unit of the lot the human hands `to` (task 910).
+    pub(crate) fn pick_unit(&mut self, to: PlayerId, unit: Serial) {
+        let events = self.game.apply(
+            HUMAN,
+            f4x_core::world::Command::Diplomacy(f4x_core::diplomacy::DiplomacyCommand::PickUnit {
+                player: HUMAN,
+                to,
+                unit,
+            }),
+        );
+        self.note(events);
     }
 
     /// The gold amounts to pick from.

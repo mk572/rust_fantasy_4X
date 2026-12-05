@@ -96,8 +96,20 @@ pub(crate) enum Menu {
     /// A trade or treaty the wizard has put (an answer to the human's, or its own): accept,
     /// change, refuse.
     Counter,
+    /// Which of the human's units of the lot it gives goes (task 910), before the draft is sent
+    /// or the wizard's proposal accepted.
+    PickUnit(Then),
     /// The wizard has answered; a click goes back to the main menu (or leaves).
     Reply,
+}
+
+/// What follows the choice of the unit that goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Then {
+    /// Put the draft to the wizard.
+    Send,
+    /// Accept what the wizard has proposed.
+    Accept,
 }
 
 /// What a row of the menu does.
@@ -123,6 +135,8 @@ enum Act {
     AnswerTrade(bool),
     /// Make the wizard's proposal the draft, turned round, to change it.
     ChangeTrade,
+    /// This unit of the lot goes; then send or accept.
+    PickUnit(f4x_core::world::serial::Serial, Then),
     Back,
     Leave,
     /// Not available: the row is shown dimmed.
@@ -256,6 +270,20 @@ impl App {
         ui.back = Screen::Map;
         ui.draft = Draft::answering(proposal);
         ui.menu = Menu::Trade;
+        ui.leave_after = false;
+        ui.message = ui.diplo_rows(self).0;
+        self.open_page(Screen::Diplomacy, ui);
+        true
+    }
+
+    /// The diplomacy screen with the choice of the unit the human gives to accept `proposal`
+    /// (task 910), to go back to the map; false when there is no talk.
+    pub(crate) fn open_pick(&mut self, proposal: Proposal) -> bool {
+        let Some(mut ui) = self.start_talk(proposal.from) else {
+            return false;
+        };
+        ui.back = Screen::Map;
+        ui.menu = Menu::PickUnit(Then::Accept);
         ui.leave_after = false;
         ui.message = ui.diplo_rows(self).0;
         self.open_page(Screen::Diplomacy, ui);
@@ -1010,6 +1038,25 @@ impl DiploUi {
                 rows.push(row(app.text(no), true, Act::AnswerTrade(false)));
                 (text, rows)
             }
+            Menu::PickUnit(then) => {
+                let (goods, back) = match then {
+                    Then::Send => (self.draft.give, Menu::Trade),
+                    Then::Accept => (
+                        self.waiting_offer(app)
+                            .map_or(Goods::NONE, |p| p.kind.part(false)),
+                        Menu::Counter,
+                    ),
+                };
+                let mut rows: Vec<Row> = goods
+                    .lot
+                    .map(|lot| app.lot_choices(lot))
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|(label, unit)| row(label, true, Act::PickUnit(unit, then)))
+                    .collect();
+                rows.push(row(app.text("diplomacy.forget_it"), true, Act::Go(back)));
+                (app.text("diplomacy.trade_which_unit_prompt"), rows)
+            }
             Menu::Greeting | Menu::Reply => (self.message.clone(), Vec::new()),
         }
     }
@@ -1038,11 +1085,18 @@ impl DiploUi {
 
     /// Put a proposal and show the wizard's answer.
     fn diplo_propose(&mut self, app: &mut App, kind: ProposalKind) {
-        self.diplo_send(app, kind, false);
+        self.diplo_send(app, kind, false, None);
     }
 
-    /// Put a proposal, or answer the wizard's with one (`counter`), and show the answer.
-    fn diplo_send(&mut self, app: &mut App, kind: ProposalKind, counter: bool) {
+    /// Put a proposal, or answer the wizard's with one (`counter`), and show the answer. `pick` is
+    /// the unit of the lot the human gives that goes (task 910), chosen before the wizard answers.
+    fn diplo_send(
+        &mut self,
+        app: &mut App,
+        kind: ProposalKind,
+        counter: bool,
+        pick: Option<f4x_core::world::serial::Serial>,
+    ) {
         let with = self.with;
         let salt = app.game.round() as usize + usize::from(with.0);
         let level = relation_level(app.feeling(with));
@@ -1073,6 +1127,9 @@ impl DiploUi {
             let said = say::refused(app.texts(), kind, level, salt);
             self.diplo_say(said, Mood::Neutral, false);
             return;
+        }
+        if let Some(unit) = pick {
+            app.pick_unit(with, unit);
         }
         events.extend(app.answer_proposals(with));
         let answer = events.iter().find_map(|e| match e {
@@ -1217,11 +1274,27 @@ impl DiploUi {
                 self.message = self.diplo_rows(app).0;
             }
             Act::DraftSend => {
+                if self.draft.pick.is_none() && app.must_pick(self.draft.give) {
+                    self.menu = Menu::PickUnit(Then::Send);
+                    self.message = self.diplo_rows(app).0;
+                    return;
+                }
                 let kind = self.draft.kind();
                 let counter = self.draft.counter;
+                let pick = self.draft.pick;
                 self.draft = Draft::default();
-                self.diplo_send(app, kind, counter);
+                self.diplo_send(app, kind, counter, pick);
             }
+            Act::PickUnit(unit, then) => match then {
+                Then::Send => {
+                    self.draft.pick = Some(unit);
+                    self.diplo_act(app, Act::DraftSend);
+                }
+                Then::Accept => {
+                    app.pick_unit(with, unit);
+                    self.diplo_act(app, Act::AnswerTrade(true));
+                }
+            },
             Act::ChangeTrade => {
                 if let Some(p) = self.waiting_offer(app) {
                     self.draft = Draft::answering(p);
@@ -1233,6 +1306,13 @@ impl DiploUi {
                 let Some(p) = self.waiting_offer(app) else {
                     return;
                 };
+                // The human chooses the unit it gives first (task 910), unless it just has.
+                let picked = matches!(self.menu, Menu::PickUnit(_));
+                if accept && !picked && app.must_pick(p.kind.part(false)) {
+                    self.menu = Menu::PickUnit(Then::Accept);
+                    self.message = self.diplo_rows(app).0;
+                    return;
+                }
                 let call = app.game.is_call_to_arms(p);
                 let events = app.answer_offer(with, accept);
                 app.note(events);
@@ -1551,6 +1631,48 @@ mod tests {
         let num = app.game.content().rules.races.get(num).num;
         let name = app.names.race_plural_term(num);
         assert!(line.contains(&name.text), "{line}");
+        Ok(())
+    }
+
+    #[test]
+    fn the_human_chooses_which_unit_of_a_lot_goes_before_the_offer_is_made() -> TestResult {
+        let mut app = App::for_test();
+        app.game.make_contact(HUMAN, RIVAL);
+        let home = app.game.economy().cities_of(HUMAN)[0].1;
+        let unit = f4x_core::rules::UnitId::new(113 /* high_men_paladins */);
+        let made = [
+            app.game.spawn_unit(HUMAN, home, unit),
+            app.game.spawn_unit(HUMAN, home, unit),
+        ];
+        let lot = f4x_core::diplomacy::trade::UnitLot::of(&app.game, made[0]).ok_or("a lot")?;
+        let mut ui = DiploUi {
+            with: RIVAL,
+            menu: Menu::Trade,
+            ..DiploUi::default()
+        };
+        ui.draft.add(Side::Give, Goods::lot(lot));
+        ui.draft.add(Side::Ask, Goods::gold(25));
+        ui.diplo_act(&mut app, Act::DraftSend);
+        assert_eq!(ui.menu, Menu::PickUnit(Then::Send), "asked which unit goes");
+        let serials: Vec<_> = made
+            .iter()
+            .map(|&u| app.game.units().serial_of(u))
+            .collect();
+        let offered: Vec<_> = ui
+            .diplo_rows(&app)
+            .1
+            .into_iter()
+            .filter_map(|r| match r.act {
+                Act::PickUnit(u, Then::Send) => Some(u),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            offered, serials,
+            "each unit of the lot, the one that goes unchosen first"
+        );
+        // The choice sends the offer, and the wizard's answer is spoken (the window's clock):
+        // the sending is the same as without a choice.
         Ok(())
     }
 

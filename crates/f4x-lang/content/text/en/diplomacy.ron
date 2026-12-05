@@ -137,6 +137,8 @@
     "diplomacy.trade_category_prompt": "What kind of thing?",
     "diplomacy.trade_which_prompt": "Which one?",
     "diplomacy.trade_gold_prompt": "How much gold?",
+    "diplomacy.trade_which_unit_prompt": "Which of your units goes?",
+    "diplomacy.pick_unit_label": "{name} in {city} ({xp} experience)",
     "diplomacy.trade_add_give": "Add to What You Give",
     "diplomacy.trade_add_ask": "Add to What You Ask",
     "diplomacy.trade_clear": "Start Again",

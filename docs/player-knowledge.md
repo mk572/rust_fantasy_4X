@@ -38,14 +38,17 @@ only through its units and lairs on the map.
 
 | Method | What it gives | Screen |
 |---|---|---|
-| `trade_goods(owner, to, kind)` | what `owner` could hand to `to` of one kind (spells `to` lacks and may learn, items, units, heroes), each with its worth to `to`; both known to the viewer, one of them the viewer | Trade (the lists to give from and to ask from) |
+| `trade_goods(owner, to, kind)` | what `owner` could hand to `to` of one kind (spells `to` lacks and may learn, items, unit lots, heroes), each with its worth to `to`; both known to the viewer, one of them the viewer | Trade (the lists to give from and to ask from) |
 | `worth(holder, goods)`, `spell_worth(holder, spell)` | what goods are worth in gold to a known player | Trade (the worth by each thing) |
 | `can_hand_over(owner, to, goods)`, `giveable_unit`, `giveable_hero` | whether known players could hand the goods over now | Trade (what it offers) |
 | `proposal_allowed(from, to, kind)` | whether a proposal of the viewer's, or to it, may be put now | Diplomacy (the entries it greys out) |
+| `my_lot_units(lot)`, `lot_of(unit)` | the viewer's own units of a lot (the one that goes unchosen first), the lot of one of its units | Trade (which of its units goes) |
 
-Of another's units a trade partner sees the kind and the level, not where they stand (the user, 5 December 2026;
-task 910 makes the list show each kind and level once): whether a unit is the last defender of its city is for
-its owner to weigh when it answers, not for the asker to guess.
+Of another's units a trade partner sees the kind and the level, not where they stand (the user, 5 December 2026,
+task 910): the list shows each kind and level once (a `UnitLot`), however many units of it the owner has. The giver
+chooses which unit goes (`DiplomacyCommand::PickUnit`, known to the giver only), and may send the last defender of a
+city; the unit appears at the receiver's summoning circle, so the receiver does not learn where it stood. Whether to
+part with a last defender is for the owner to weigh when it answers, not for the asker to guess.
 
 The AI words these in `crates/f4x-ai/src/known.rs` (`treaty`, `personality`, `players`, `at_war`, `gold`,
 `spells_to_hand`, `race`), so that an unknown player reads as a stranger: no treaty, the default temper, no gold.

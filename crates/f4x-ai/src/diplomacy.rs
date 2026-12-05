@@ -41,8 +41,12 @@ pub(crate) fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 events,
             );
             if sent.is_ok() {
+                crate::trade::pick_for(ai, game, events, proposal.from, kind, true);
                 continue;
             }
+        }
+        if reply == Reply::Accept {
+            crate::trade::pick_for(ai, game, events, proposal.from, proposal.kind, false);
         }
         ai.order(
             game,

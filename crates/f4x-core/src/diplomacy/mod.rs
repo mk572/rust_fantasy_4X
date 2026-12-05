@@ -156,6 +156,20 @@ pub enum ProposalKind {
     ResearchPact,
 }
 
+impl ProposalKind {
+    /// What one side hands over when the proposal goes through: the proposer's part when
+    /// `proposer`, else the receiver's (task 910: the giver of a unit lot picks the unit).
+    pub fn part(self, proposer: bool) -> Goods {
+        match (self, proposer) {
+            (ProposalKind::Trade { give, .. } | ProposalKind::Priced { give, .. }, true) => give,
+            (ProposalKind::Trade { get, .. } | ProposalKind::Priced { get, .. }, false) => get,
+            (ProposalKind::WarPrice { price, .. }, false) => price,
+            (ProposalKind::Demand { gold }, false) => Goods::gold(gold),
+            _ => Goods::NONE,
+        }
+    }
+}
+
 /// The treaties a price can be set on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Deal {
@@ -381,6 +395,15 @@ pub enum DiplomacyCommand {
         from: PlayerId,
         kind: ProposalKind,
     },
+    /// `player` chooses which of its units goes to `to` when a trade between them that hands `to` a
+    /// lot of that unit's kind and level goes through (task 910). The proposer picks after it
+    /// proposes, the receiver before it accepts; with no pick the least experienced of the lot goes.
+    /// Only the giver knows the pick.
+    PickUnit {
+        player: PlayerId,
+        to: PlayerId,
+        unit: crate::world::serial::Serial,
+    },
     /// End a pact or alliance (the oath breaker's penalties follow).
     BreakTreaty {
         player: PlayerId,
@@ -431,6 +454,7 @@ impl DiplomacyCommand {
             DiplomacyCommand::Greeted { player, with }
             | DiplomacyCommand::BreakTreaty { player, with }
             | DiplomacyCommand::Overlook { player, with } => [player, with],
+            DiplomacyCommand::PickUnit { player, to, .. } => [player, to],
             DiplomacyCommand::DeclareWar { player, on } => [player, on],
             DiplomacyCommand::Answer { player, from, .. }
             | DiplomacyCommand::Counter { player, from, .. } => [player, from],
@@ -471,6 +495,9 @@ pub struct Diplomacy {
     pairs: BTreeMap<(u8, u8), Pair>,
     stances: BTreeMap<(u8, u8), Stance>,
     proposals: Vec<Proposal>,
+    /// The unit each giver chose to hand over in a trade with another (`DiplomacyCommand::PickUnit`),
+    /// as (giver, receiver, unit). Used, or dropped, when a trade between the two is answered.
+    picks: Vec<(PlayerId, PlayerId, crate::world::serial::Serial)>,
     /// Events that hooks (battles, spells, the turn) raise; the next command returns them.
     queue: Vec<DiplomacyEvent>,
 }
@@ -564,10 +591,14 @@ pub enum Outcome {
     },
     /// Each of the two learns the squares the other has explored.
     Maps { a: PlayerId, b: PlayerId },
-    /// A unit changes owner and appears in `to`'s closest city with room.
+    /// A unit of `lot` changes owner from `from` to `to` and appears at `to`'s summoning circle
+    /// (`trade::unit_delivery`): the one `from` picked, if it still may go, else the first of the
+    /// lot (`trade::lot_unit`).
     Unit {
+        from: PlayerId,
         to: PlayerId,
-        unit: crate::world::serial::Serial,
+        lot: trade::UnitLot,
+        pick: Option<crate::world::serial::Serial>,
     },
     /// A hero changes owner the same way, with its experience and its items.
     Hero {
@@ -1098,6 +1129,7 @@ impl Diplomacy {
         if accepted {
             self.carry_out(ctx, proposal, rng);
         }
+        self.drop_picks(|g, r| (g, r) == (from, player) || (g, r) == (player, from));
         self.queue.push(DiplomacyEvent::ProposalAnswered {
             proposal,
             accepted,
@@ -1142,8 +1174,8 @@ impl Diplomacy {
             ProposalKind::WarOn(third) => self.declare_war(ctx, p.to, third),
             ProposalKind::BreakAllianceWith(third) => self.break_treaties(ctx, p.to, third),
             ProposalKind::Trade { give, get } => {
-                Self::hand_over(ctx, p.from, p.to, give);
-                Self::hand_over(ctx, p.to, p.from, get);
+                self.hand_over(ctx, p.from, p.to, give);
+                self.hand_over(ctx, p.to, p.from, get);
             }
             ProposalKind::MapExchange => ctx.out.push(Outcome::Maps { a: p.from, b: p.to }),
             ProposalKind::TradePact => self.pair_mut(ctx.view, p.from, p.to).trade_pact = true,
@@ -1151,20 +1183,20 @@ impl Diplomacy {
                 self.pair_mut(ctx.view, p.from, p.to).research_pact = true;
             }
             ProposalKind::WarPrice { third, price } => {
-                Self::hand_over(ctx, p.to, p.from, price);
+                self.hand_over(ctx, p.to, p.from, price);
                 self.declare_war(ctx, p.from, third);
             }
             ProposalKind::Priced { deal, give, get } => {
                 let kind = deal.kind();
                 self.carry_out(ctx, Proposal { kind, ..p }, rng);
-                Self::hand_over(ctx, p.from, p.to, give);
-                Self::hand_over(ctx, p.to, p.from, get);
+                self.hand_over(ctx, p.from, p.to, give);
+                self.hand_over(ctx, p.to, p.from, get);
             }
         }
     }
 
     /// What `from` hands to `to` in a trade: the outcomes that move it.
-    fn hand_over(ctx: &mut DiplomacyCtx<'_>, from: PlayerId, to: PlayerId, goods: Goods) {
+    fn hand_over(&self, ctx: &mut DiplomacyCtx<'_>, from: PlayerId, to: PlayerId, goods: Goods) {
         if goods.gold > 0 {
             ctx.out.push(Outcome::Gold {
                 from,
@@ -1178,8 +1210,18 @@ impl Diplomacy {
         if let Some(item) = goods.item {
             ctx.out.push(Outcome::Item { from, to, item });
         }
-        if let Some(unit) = goods.unit {
-            ctx.out.push(Outcome::Unit { to, unit });
+        if let Some(lot) = goods.lot {
+            let pick = self
+                .picks
+                .iter()
+                .find(|&&(g, r, _)| (g, r) == (from, to))
+                .map(|&(_, _, u)| u);
+            ctx.out.push(Outcome::Unit {
+                from,
+                to,
+                lot,
+                pick,
+            });
         }
         if let Some(hero) = goods.hero {
             ctx.out.push(Outcome::Hero { to, hero });
@@ -1260,6 +1302,7 @@ impl Diplomacy {
             DiplomacyCommand::Greeted { .. }
             | DiplomacyCommand::Answer { .. }
             | DiplomacyCommand::Counter { .. }
+            | DiplomacyCommand::PickUnit { .. }
             | DiplomacyCommand::Overlook { .. } => None,
             DiplomacyCommand::BreakTreaty { player, .. }
             | DiplomacyCommand::DeclareWar { player, .. } => Some(player),
@@ -1294,6 +1337,17 @@ impl Diplomacy {
             } => self.answer(ctx, player, from, accept, rng),
             DiplomacyCommand::Counter { player, from, kind } => {
                 self.counter(ctx, player, from, kind)
+            }
+            DiplomacyCommand::PickUnit { player, to, unit } => {
+                if !self.have_met(player, to) {
+                    Err(DiplomacyError::NotContacted)
+                } else if trade::giveable_unit(ctx.view, player, unit).is_none() {
+                    Err(DiplomacyError::NotAllowed)
+                } else {
+                    self.picks.retain(|&(g, r, _)| (g, r) != (player, to));
+                    self.picks.push((player, to, unit));
+                    Ok(())
+                }
             }
             DiplomacyCommand::BreakTreaty { player, with } => {
                 if matches!(self.treaty(player, with), Treaty::Pact | Treaty::Alliance) {
@@ -1520,6 +1574,7 @@ impl Diplomacy {
             .into_iter()
             .partition(|p| p.concerns(player));
         self.proposals = open;
+        self.drop_picks(|g, r| g == player || r == player);
         for proposal in lapsed {
             self.queue.push(DiplomacyEvent::ProposalAnswered {
                 proposal,
@@ -1527,6 +1582,12 @@ impl Diplomacy {
                 lapsed: true,
             });
         }
+    }
+
+    /// Forget the units the givers picked (`DiplomacyCommand::PickUnit`) between the pairs
+    /// `which` names (giver, receiver).
+    fn drop_picks(&mut self, which: impl Fn(PlayerId, PlayerId) -> bool) {
+        self.picks.retain(|&(g, r, _)| !which(g, r));
     }
 
     /// The players that have a treaty, a war, a promise of peace or an open proposal.
@@ -1545,6 +1606,7 @@ impl Diplomacy {
     /// The proposals nobody answered lapse: a turn is ending.
     pub(crate) fn lapse_proposals(&mut self) {
         let lapsed = std::mem::take(&mut self.proposals);
+        self.picks.clear();
         for proposal in lapsed {
             self.queue.push(DiplomacyEvent::ProposalAnswered {
                 proposal,
@@ -1594,9 +1656,28 @@ impl World {
             Outcome::Item { from, to, item } => self.pass_item(from, to, item),
             // Exploring a square this way meets nobody: only sight does.
             Outcome::Maps { a, b } => self.fog.share(a, b),
-            Outcome::Unit { to, unit } => self.pass_unit(to, unit),
-            // A hero goes like a unit: it keeps its experience and the items it carries.
-            Outcome::Hero { to, hero } => self.pass_unit(to, hero),
+            Outcome::Unit {
+                from,
+                to,
+                lot,
+                pick,
+            } => {
+                if let Some(unit) = trade::lot_unit(self, from, lot, pick) {
+                    let at = trade::unit_delivery(self, to);
+                    self.pass_unit(to, unit, at);
+                }
+            }
+            // A hero goes to the receiver's city closest to where it stood: it keeps its
+            // experience and the items it carries.
+            Outcome::Hero { to, hero } => {
+                if let Some(unit) = self.units().entity_of_serial(hero) {
+                    let at = self
+                        .units()
+                        .unit_position(unit)
+                        .and_then(|from| trade::delivery_square(self, to, from));
+                    self.pass_unit(to, unit, at);
+                }
+            }
             Outcome::DropCityCurses { a, b } => self.drop_city_curses(a, b),
         }
     }
@@ -1630,17 +1711,9 @@ impl World {
         self.give_item(to, item);
     }
 
-    /// A unit of a city goes to `to` (a trade): it changes owner, appears at the delivery square
-    /// and drops its orders.
-    fn pass_unit(&mut self, to: PlayerId, serial: crate::world::serial::Serial) {
-        let Some(unit) = self.units().entity_of_serial(serial) else {
-            return;
-        };
-        let Some(at) = self
-            .units()
-            .unit_position(unit)
-            .and_then(|from| trade::delivery_square(self, to, from))
-        else {
+    /// A unit goes to `to` (a trade): it changes owner, appears at `at` and drops its orders.
+    fn pass_unit(&mut self, to: PlayerId, unit: hecs::Entity, at: Option<Position>) {
+        let Some(at) = at else {
             return;
         };
         self.set_owner(unit, to);
@@ -1875,6 +1948,10 @@ pub struct DiplomacySave {
     #[serde(default)]
     pub objectives: Vec<(u8, crate::wizard::objective::Objective)>,
     pub proposals: Vec<ProposalSave>,
+    /// The units the givers picked for the trades still open (giver, receiver, unit). Left out
+    /// when there are none, as in every save from before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<(u8, u8, crate::world::serial::Serial)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1964,10 +2041,16 @@ impl Diplomacy {
                     },
                 })
                 .collect(),
+            picks: self.picks.iter().map(|&(g, r, u)| (g.0, r.0, u)).collect(),
         }
     }
 
     pub(crate) fn restore(&mut self, save: DiplomacySave) {
+        self.picks = save
+            .picks
+            .iter()
+            .map(|&(g, r, u)| (PlayerId(g), PlayerId(r), u))
+            .collect();
         self.pairs = save
             .pairs
             .into_iter()
@@ -2054,6 +2137,20 @@ impl World {
                 .flatten()
                 .all(|s| spells.id_numbered(s.num()).is_some()),
             _ => true,
+        });
+        // So is one that trades a kind of unit the rules lack.
+        let units = &self.content.rules.units;
+        save.proposals.retain(|p| {
+            let lots = match p.kind {
+                KindSave::Trade { give, get } | KindSave::Priced { give, get, .. } => {
+                    [give.lot, get.lot]
+                }
+                KindSave::WarPrice { price, .. } => [price.lot, None],
+                _ => [None, None],
+            };
+            lots.into_iter()
+                .flatten()
+                .all(|l| units.id_numbered(l.unit.num()).is_some())
         });
         self.diplomacy.restore(save);
     }

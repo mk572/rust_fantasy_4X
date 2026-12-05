@@ -227,6 +227,12 @@ impl App {
             // left unsent.
             Some(Pick::Third) if self.open_counter(proposal) => return false,
             Some(Pick::Third) | None => {}
+            // The unit the human gives is chosen on the diplomacy screen (task 910).
+            Some(Pick::Right)
+                if self.must_pick(proposal.kind.part(false)) && self.open_pick(proposal) =>
+            {
+                return false
+            }
             Some(pick) => {
                 let events = self.answer_offer(proposal.from, pick == Pick::Right);
                 self.note(events);

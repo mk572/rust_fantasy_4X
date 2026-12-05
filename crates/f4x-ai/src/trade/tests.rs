@@ -309,15 +309,51 @@ fn a_unit_over_the_garrison_is_for_sale_and_the_last_defender_is_not() -> TestRe
     for _ in 0..4 {
         crate::testworld::spawn(&mut w, P0, here, 113 /* high_men_paladins */, 1);
     }
-    let Some(serial) = surplus_unit(&PlayerView::new(&w, P0), P0) else {
+    let Some(lot) = surplus_unit(&PlayerView::new(&w, P0), P0) else {
         return Err("four fighters over a garrison of one: one is for sale".into());
     };
-    assert!(f4x_core::diplomacy::trade::giveable_unit(&w, P0, serial).is_some());
+    assert!(!f4x_core::diplomacy::trade::lot_units(&w, P0, lot).is_empty());
     ally(&mut w);
     let Some(sale) = sell(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, P1) else {
         return Err("a surplus unit is sold to an ally".into());
     };
-    assert_eq!(sale.give.unit, Some(serial));
+    assert_eq!(sale.give.lot, Some(lot));
     assert!(sale.get.gold > 0, "{:?}", sale.get);
+    Ok(())
+}
+
+#[test]
+fn the_ai_gives_no_last_defender_and_hands_over_a_unit_it_picks() -> TestResult {
+    let (mut w, _) = world()?;
+    let here = crate::testworld::at(COAST_CITY.0, COAST_CITY.1);
+    let first = crate::testworld::spawn(&mut w, P0, here, 113 /* high_men_paladins */, 1)[0];
+    let lot = f4x_core::diplomacy::trade::UnitLot::of(&w, first).ok_or("a lot")?;
+    assert_eq!(
+        w.units().units_at(here),
+        [first],
+        "the only one in the city"
+    );
+    let view = PlayerView::new(&w, P0);
+    assert_eq!(pick_unit(&view, lot), None, "the last defender stays");
+    assert!(!will_give(&view, P0, Goods::lot(lot)));
+    crate::testworld::spawn(&mut w, P0, here, 113 /* high_men_paladins */, 1);
+    let view = PlayerView::new(&w, P0);
+    let Some(pick) = pick_unit(&view, lot) else {
+        return Err("two in the city: one may go".into());
+    };
+    assert!(will_give(&view, P0, Goods::lot(lot)));
+    // The other asks for the lot and pays well; the AI accepts and hands over its pick.
+    let ai = crate::Ai::new(P0);
+    w.command(Command::Diplomacy(DiplomacyCommand::Propose {
+        from: P1,
+        to: P0,
+        kind: ProposalKind::Trade {
+            give: Goods::gold(900),
+            get: Goods::lot(lot),
+        },
+    }));
+    ai.answer_in(&mut w);
+    let gone = w.units().entity_of_serial(pick).ok_or("the unit")?;
+    assert_eq!(w.units().unit_owner(gone), Some(P1), "the pick went");
     Ok(())
 }

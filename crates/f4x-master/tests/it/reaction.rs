@@ -240,6 +240,47 @@ fn whoever_is_asked_may_pay_on_the_askers_turn_until_it_has_answered() {
 }
 
 #[test]
+fn whoever_is_asked_may_pick_the_unit_it_gives_before_it_accepts_and_after_its_counter() {
+    let mut t = asked();
+    let (a, b) = (t.a, t.b);
+    // A unit of the one asked, in its city: one it may give.
+    let city = t.game.economy().cities_of(b)[0].1;
+    let unit = a_unit(t.game.world());
+    let made = t.game.world_mut().spawn_unit(b, city, unit);
+    let pick = talk(DiplomacyCommand::PickUnit {
+        player: b,
+        to: a,
+        unit: t.game.units().serial_of(made),
+    });
+    t.takes(b, pick.clone());
+    // Its counter waits for the asker: the one who made it still picks.
+    let kind = ProposalKind::Priced {
+        deal: f4x_core::diplomacy::Deal::Pact,
+        give: f4x_core::diplomacy::Goods::NONE,
+        get: f4x_core::diplomacy::Goods::gold(1),
+    };
+    t.takes(
+        b,
+        talk(DiplomacyCommand::Counter {
+            player: b,
+            from: a,
+            kind,
+        }),
+    );
+    t.takes(b, pick.clone());
+    // Once nothing is open between them, not on another's turn.
+    t.takes(
+        a,
+        talk(DiplomacyCommand::Answer {
+            player: a,
+            from: b,
+            accept: false,
+        }),
+    );
+    t.waits(b, pick);
+}
+
+#[test]
 fn whoever_is_asked_may_declare_war_on_the_asker() {
     let mut t = asked();
     let (a, b) = (t.a, t.b);

@@ -111,6 +111,11 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    The user decided the asker does not know where another's units stand, so it no longer guesses that; the owner
    weighs it when it answers. Measured again: mixed games 1 won by each side, 30 without a winner; trades done 2.2
    (reference 2.4), proposals accepted 3.5 (3.9), refused or lapsed 12.7 (9.0: more asks the owner turns down).
+   *Units traded by kind and level (task 910, 5 December 2026):* a trade names a unit lot, the giver picks the unit
+   (the AI one that is not the last in its city), and it appears at the receiver's summoning circle. The reference
+   was repaired to name lots too; it picks no unit, so the core sends its least experienced. soak-versus: mixed
+   games 0 won by the new AI, 2 by the reference, 30 without a winner; trades done 2.1 (reference 2.4), proposals
+   accepted 3.8 (3.8), refused or lapsed 12.1 (7.3).
 
 **Steps that move nothing and steps that do.** A step that only reroutes (a `game.apply` through `send`, a
 query moved unchanged into `PlayerView`) must leave the play the same: the drift pins of class 10 stay equal.

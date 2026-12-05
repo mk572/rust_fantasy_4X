@@ -2,8 +2,8 @@
 //! worth and whether a side can hand it over.
 //!
 //! A trade is two bundles of [`Goods`]: what the proposer gives and what it gets. A bundle holds
-//! gold, a spell, an item (of the vault or the award list), a unit (of a city, not a hero) and a
-//! hero (of a city), each of them optional. A negotiation (`Proposal::round`) builds a bundle up
+//! gold, a spell, an item (of the vault or the award list), a unit lot (a kind and level of unit,
+//! [`UnitLot`]) and a hero (of a city), each of them optional. A negotiation (`Proposal::round`) builds a bundle up
 //! one category at a time. The rules check that every thing can be handed over (`World::check_proposal`);
 //! the worth below is for whoever decides, a human or an AI, and the same for both.
 //!
@@ -14,11 +14,17 @@
 //! - a spell is worth more with more books in its realm;
 //! - an item is worth more when a hero of the holder has a free slot it fits, a little more when
 //!   a hero has a slot for it that is taken, and half when no hero could use it;
-//! - a unit is worth more to a wizard at war, and more for every level and every part of a level
-//!   it has earned (a quarter of its cost for a level, the hire price of a hero is the same
-//!   rule); a hero is worth its hire cost the same way, plus the items it carries.
+//! - a unit lot is worth more to a wizard at war, and a quarter of its cost more for every level;
+//!   a hero is worth its hire cost, more for every level and every part of a level it has earned
+//!   (the hire price of a hero grows by the same rule), plus the items it carries.
 //!
-//! Tests: in diplomacy/tests.rs.
+//! A unit that is not a hero is traded by its kind and level (task 910): the partner sees each lot
+//! once and never where its units stand, the giver chooses which unit goes
+//! (`DiplomacyCommand::PickUnit`; the least experienced when it chooses none, a city's last
+//! defender too), and the unit appears at the receiver's summoning circle ([`unit_delivery`]). A
+//! hero is still traded by its creation number and appears in the receiver's city closest to it.
+//!
+//! Tests: `tests/it/c9_diplomacy.rs` (unit lots), the AI's in `f4x-ai/src/trade/tests.rs`.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,7 +33,7 @@ use crate::item::Item;
 use crate::map::Position;
 use crate::player::view::PlayerView;
 use crate::player::PlayerId;
-use crate::rules::SpellId;
+use crate::rules::{SpellId, UnitId};
 use crate::world::serial::Serial;
 use crate::world::World;
 
@@ -44,9 +50,11 @@ pub struct Goods {
     /// An item of the vault or the award list, by creation number.
     #[serde(default)]
     pub item: Option<Serial>,
-    /// A unit that is not a hero, standing in a city of the giver, by creation number.
+    /// A unit that is not a hero, by its kind and level (task 910): the giver chooses which of its
+    /// units of the lot goes (`DiplomacyCommand::PickUnit`). Saves from before held a creation
+    /// number under `unit`, which is no longer read.
     #[serde(default)]
-    pub unit: Option<Serial>,
+    pub lot: Option<UnitLot>,
     /// A hero that stands in a city of the giver, by creation number. It keeps its level,
     /// experience and the items it carries.
     #[serde(default)]
@@ -58,7 +66,7 @@ impl Goods {
         gold: 0,
         spell: None,
         item: None,
-        unit: None,
+        lot: None,
         hero: None,
     };
 
@@ -83,9 +91,9 @@ impl Goods {
         }
     }
 
-    pub fn unit(unit: Serial) -> Goods {
+    pub fn lot(lot: UnitLot) -> Goods {
         Goods {
-            unit: Some(unit),
+            lot: Some(lot),
             ..Goods::NONE
         }
     }
@@ -104,7 +112,7 @@ impl Goods {
             gold: if self.gold > 0 { self.gold } else { other.gold },
             spell: self.spell.or(other.spell),
             item: self.item.or(other.item),
-            unit: self.unit.or(other.unit),
+            lot: self.lot.or(other.lot),
             hero: self.hero.or(other.hero),
         }
     }
@@ -118,9 +126,84 @@ impl Goods {
         self.gold > 0
             && self.spell.is_none()
             && self.item.is_none()
-            && self.unit.is_none()
+            && self.lot.is_none()
             && self.hero.is_none()
     }
+}
+
+/// A kind and level of unit: what a trade names of a unit that is not a hero (task 910). The
+/// partner sees each lot once, however many units of it the giver has, and never where they stand
+/// (`docs/player-knowledge.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct UnitLot {
+    pub unit: UnitId,
+    /// The level as the unit shows it (0: the first).
+    pub level: u8,
+}
+
+impl UnitLot {
+    /// The lot a unit belongs to.
+    pub fn of(view: &World, unit: hecs::Entity) -> Option<UnitLot> {
+        let units = view.units();
+        Some(UnitLot {
+            unit: units.unit_kind_id(unit)?,
+            level: u8::try_from(units.unit_level(unit)).unwrap_or(u8::MAX),
+        })
+    }
+}
+
+/// The units of `lot` that `owner` may give, the least experienced first (then by creation
+/// number): the first is the one that goes when the giver chose none.
+pub fn lot_units(view: &World, owner: PlayerId, lot: UnitLot) -> Vec<hecs::Entity> {
+    let units = view.units();
+    let mut out: Vec<hecs::Entity> = units
+        .player_units(owner)
+        .into_iter()
+        .filter(|&u| UnitLot::of(view, u) == Some(lot))
+        .filter(|&u| giveable_unit(view, owner, units.serial_of(u)).is_some())
+        .collect();
+    out.sort_by_key(|&u| (units.unit_experience(u), units.serial_of(u)));
+    out
+}
+
+/// The lots `owner` could give, each once, in their order.
+pub fn giveable_lots(view: &World, owner: PlayerId) -> Vec<UnitLot> {
+    let units = view.units();
+    let mut out: Vec<UnitLot> = units
+        .player_units(owner)
+        .into_iter()
+        .filter(|&u| giveable_unit(view, owner, units.serial_of(u)).is_some())
+        .filter_map(|u| UnitLot::of(view, u))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// The unit of `lot` that `owner` hands over: the one it picked, when that is still of the lot and
+/// may be given, else the first of [`lot_units`].
+pub fn lot_unit(
+    view: &World,
+    owner: PlayerId,
+    lot: UnitLot,
+    pick: Option<Serial>,
+) -> Option<hecs::Entity> {
+    pick.and_then(|s| giveable_unit(view, owner, s))
+        .filter(|&u| UnitLot::of(view, u) == Some(lot))
+        .or_else(|| lot_units(view, owner, lot).first().copied())
+}
+
+/// Where a unit given to `receiver` appears (task 910): its summoning circle, else its fortress,
+/// else (a race player, a banished wizard) the first of its cities; so the receiver does not learn
+/// where the unit stood.
+pub fn unit_delivery(view: &World, receiver: PlayerId) -> Option<Position> {
+    view.summon_point(receiver).or_else(|| {
+        PlayerView::new(view, receiver)
+            .my_cities()
+            .into_iter()
+            .map(|(_, p)| p)
+            .min_by_key(|p| (p.plane as u8, p.y, p.x))
+    })
 }
 
 /// The item with this creation number in the vault or on the award list of `owner`.
@@ -177,7 +260,8 @@ pub fn delivery_square(view: &World, receiver: PlayerId, from: Position) -> Opti
 
 /// Whether `owner` could hand `goods` to `receiver` now (a bundle may be empty). Gold needs the
 /// treasury, a spell the books of the receiver (a wizard's), an item the vault (the receiver's
-/// too: every player has one), a unit a city and the receiver a square with room.
+/// too: every player has one), a unit lot one unit of it in a city and the receiver a place to put
+/// it, a hero a city and the receiver a square with room.
 pub fn can_hand_over(view: &World, owner: PlayerId, receiver: PlayerId, goods: Goods) -> bool {
     if goods.gold < 0 {
         return false;
@@ -205,12 +289,8 @@ pub fn can_hand_over(view: &World, owner: PlayerId, receiver: PlayerId, goods: G
             return false;
         }
     }
-    if let Some(unit) = goods.unit {
-        if giveable_unit(view, owner, unit)
-            .and_then(|u| view.units().unit_position(u))
-            .and_then(|from| delivery_square(view, receiver, from))
-            .is_none()
-        {
+    if let Some(lot) = goods.lot {
+        if lot_units(view, owner, lot).is_empty() || unit_delivery(view, receiver).is_none() {
             return false;
         }
     }
@@ -235,8 +315,8 @@ pub fn worth(view: &World, holder: PlayerId, goods: Goods) -> i32 {
     if let Some(item) = goods.item {
         total += armory_item_worth(view, holder, item);
     }
-    if let Some(unit) = goods.unit {
-        total += unit_worth(view, holder, unit);
+    if let Some(lot) = goods.lot {
+        total += lot_worth(view, holder, lot);
     }
     if let Some(hero) = goods.hero {
         total += hero_worth(view, holder, hero);
@@ -292,25 +372,34 @@ pub fn item_worth(view: &World, holder: PlayerId, item: &Item) -> i32 {
     item.cost as i32 * pct / 100
 }
 
-/// A unit: its production cost, more for its level and experience, and more to a wizard at war.
-fn unit_worth(view: &World, holder: PlayerId, serial: Serial) -> i32 {
-    let Some(unit) = view.units().entity_of_serial(serial) else {
-        return 0;
-    };
-    let cost = view.units().unit_def(unit).map_or(0, |d| d.cost as i32);
-    let made = veteran_cost(view, unit, cost);
-    unit_cost_worth(view, holder, made.max(combat_worth(view, unit)))
+/// A unit lot: the production cost of its kind, a quarter more for every level, and more to a
+/// wizard at war. The kind and the level are all a lot says: the experience towards the next level
+/// is the giver's to know.
+pub fn lot_worth(view: &World, holder: PlayerId, lot: UnitLot) -> i32 {
+    let rules = &view.content().rules;
+    let def = rules.units.get(lot.unit);
+    let cost = def.cost as i32;
+    let made = cost + cost * i32::from(lot.level) / 4;
+    unit_cost_worth(
+        view,
+        holder,
+        made.max(rating_worth(view, def, lot.level.into())),
+    )
 }
 
 /// What a unit's combat rating (its worth in spearmen at its level, `unit_ratings.ron`) is worth
 /// in gold; 0 for a unit with no row or when the rules leave it out. The rating says nothing of
 /// price or upkeep: the worth in a trade is the greater of this and what the unit cost to make.
 fn combat_worth(view: &World, unit: hecs::Entity) -> i32 {
-    let rules = &view.content().rules;
     let Some(def) = view.units().unit_def(unit) else {
         return 0;
     };
-    let level = view.units().unit_level(unit);
+    rating_worth(view, def, view.units().unit_level(unit))
+}
+
+/// [`combat_worth`] of a kind of unit at a level.
+fn rating_worth(view: &World, def: &crate::rules::UnitDef, level: usize) -> i32 {
+    let rules = &view.content().rules;
     rules.combat_rating(def, level).map_or(0, |r| {
         (r * rules.config.trade.gold_per_rating as f32).round() as i32
     })

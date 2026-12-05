@@ -14,7 +14,8 @@
 
 use crate::known;
 use crate::lever::Levered;
-use f4x_core::diplomacy::{Goods, Proposal, ProposalKind, Treaty};
+use f4x_core::diplomacy::trade::UnitLot;
+use f4x_core::diplomacy::{DiplomacyCommand, Goods, Proposal, ProposalKind, Treaty};
 use f4x_core::player::view::{GoodsKind, PlayerView};
 use f4x_core::player::PlayerId;
 use f4x_core::rules::SpellId;
@@ -49,7 +50,7 @@ pub(crate) fn margin(
 
 /// Whether handing `goods` to `to` arms an enemy of `from`: a spell, an item or a unit, not gold.
 pub(crate) fn arms(view: &PlayerView, from: PlayerId, to: PlayerId, goods: Goods) -> bool {
-    (goods.spell.is_some() || goods.item.is_some() || goods.unit.is_some())
+    (goods.spell.is_some() || goods.item.is_some() || goods.lot.is_some())
         && arms_enemy(view, from, to)
 }
 
@@ -78,31 +79,88 @@ pub(crate) fn verdict(
     }
 }
 
-/// Whether `judge` is willing to part with the units and the hero of `goods`: not while it is at
-/// war, not its last defender of a city and not its last hero.
+/// Whether `judge` is willing to part with the unit lot and the hero of `goods`: not while it is
+/// at war, not its last defender of a city and not its last hero.
 pub(crate) fn will_give(view: &PlayerView, judge: PlayerId, goods: Goods) -> bool {
     let at_war = known::at_war(view, judge);
-    // Whether the unit is not the last in its city: the owner knows; of another's unit the
-    // Trade list shows the kind and level, not where it stands (`docs/player-knowledge.md`), so
-    // the AI asks and the owner decides when it answers.
+    // Whether the unit is not the last in its city: the owner knows; of another's units the
+    // Trade list shows the kind and level, not where they stand (`docs/player-knowledge.md`, task
+    // 910), so the AI asks and the owner decides when it answers.
     let defended = |serial| {
         judge != view.me()
             || view
-                .giveable_unit(judge, serial)
-                .or_else(|| view.giveable_hero(judge, serial))
+                .giveable_hero(judge, serial)
                 .and_then(|u| view.unit_position(u))
                 .is_some_and(|at| view.garrison(at).len() > 1)
     };
+    let lot_spared = |lot| judge != view.me() || pick_unit(view, lot).is_some();
     let heroes = if judge == view.me() {
         view.my_heroes().len()
     } else {
         view.mirror(judge).map_or(0, |m| m.heroes().len())
     };
-    let unit_ok = goods.unit.is_none_or(|u| !at_war && defended(u));
+    let unit_ok = goods.lot.is_none_or(|l| !at_war && lot_spared(l));
     let hero_ok = goods
         .hero
         .is_none_or(|h| !at_war && defended(h) && heroes > 1);
     unit_ok && hero_ok
+}
+
+/// The unit of `lot` the viewer hands over when it gives the lot: one that is not the last in its
+/// city, from the city with the most fighters to spare, the least experienced of those. None
+/// when every unit of the lot is the last defender of its city.
+pub(crate) fn pick_unit(
+    view: &PlayerView,
+    lot: UnitLot,
+) -> Option<f4x_core::world::serial::Serial> {
+    let spare = |at| {
+        let fighters = view
+            .garrison(at)
+            .into_iter()
+            .filter(|&u| crate::view::is_fighter(view, u))
+            .count() as i64;
+        fighters - crate::view::garrison_wanted(view, at) as i64
+    };
+    view.my_lot_units(lot)
+        .into_iter()
+        .filter_map(|u| Some((u, view.unit_position(u)?)))
+        .filter(|&(_, at)| view.garrison(at).len() > 1)
+        .map(|(u, at)| (u, spare(at)))
+        // The first of the best: `my_lot_units` puts the least experienced first.
+        .fold(
+            None,
+            |best: Option<(hecs::Entity, i64)>, (u, s)| match best {
+                Some((_, b)) if b >= s => best,
+                _ => Some((u, s)),
+            },
+        )
+        .map(|(u, _)| view.serial_of(u))
+}
+
+/// Choose the unit the AI hands `to` in the deal `kind` it has just proposed (`proposer`) or is about
+/// to accept (task 910): [`pick_unit`]. Nothing when the deal hands over no unit lot.
+pub(crate) fn pick_for(
+    ai: &crate::Ai,
+    game: &mut f4x_master::Seat,
+    events: &mut Vec<f4x_core::world::Event>,
+    to: PlayerId,
+    kind: ProposalKind,
+    proposer: bool,
+) {
+    let Some(lot) = kind.part(proposer).lot else {
+        return;
+    };
+    if let Some(unit) = pick_unit(&game.view(), lot) {
+        ai.order(
+            game,
+            f4x_core::world::Command::Diplomacy(DiplomacyCommand::PickUnit {
+                player: ai.player,
+                to,
+                unit,
+            }),
+            events,
+        );
+    }
 }
 
 /// Every single thing `owner` could hand to `to` (a spell, an item, a unit, a hero), one bundle
@@ -121,7 +179,7 @@ fn holdings(view: &PlayerView, owner: PlayerId, to: PlayerId) -> Vec<Goods> {
             .map(|(g, _)| g)
             .collect();
         if kind != GoodsKind::Spell {
-            goods.sort_by_key(|g| (g.item, g.unit, g.hero));
+            goods.sort_by_key(|g| (g.item, g.lot, g.hero));
         }
         out.extend(goods);
     }
@@ -211,7 +269,7 @@ fn counter_short(
         .filter(|c| {
             (c.spell.is_none() || give.spell.is_none())
                 && (c.item.is_none() || give.item.is_none())
-                && (c.unit.is_none() || give.unit.is_none())
+                && (c.lot.is_none() || give.lot.is_none())
                 && (c.hero.is_none() || give.hero.is_none())
         })
         .map(|c| give.with(c))
@@ -234,7 +292,7 @@ fn counter_short(
         Goods { gold: 0, ..get },
         Goods { spell: None, ..get },
         Goods { item: None, ..get },
-        Goods { unit: None, ..get },
+        Goods { lot: None, ..get },
         Goods { hero: None, ..get },
     ];
     parts
@@ -441,7 +499,7 @@ fn sell(view: &PlayerView, minds: &Diplomats, me: PlayerId, other: PlayerId) -> 
             .into_iter()
             .map(|(g, _)| g),
     );
-    things.extend(surplus_unit(view, me).map(Goods::unit));
+    things.extend(surplus_unit(view, me).map(Goods::lot));
     things
         .into_iter()
         .filter_map(|thing| {
@@ -456,10 +514,11 @@ fn sell(view: &PlayerView, minds: &Diplomats, me: PlayerId, other: PlayerId) -> 
         .max_by_key(|o| o.gain)
 }
 
-/// A unit `me` can do without: the last-made fighter of a city that holds more fighters than
-/// `garrison_wanted` asks for, with `unit_spare` to spare, at peace with everybody (`will_give` asks the
-/// same of the one who answers). The cheapest first, so the best stay home.
-fn surplus_unit(view: &PlayerView, me: PlayerId) -> Option<f4x_core::world::serial::Serial> {
+/// The lot of a unit `me` can do without: the last-made fighter of a city that holds more fighters
+/// than `garrison_wanted` asks for, with `unit_spare` to spare, at peace with everybody (`will_give`
+/// asks the same of the one who answers). The cheapest first, so the best stay home. Which unit of
+/// the lot goes is [`pick_unit`]'s choice.
+fn surplus_unit(view: &PlayerView, me: PlayerId) -> Option<UnitLot> {
     if known::at_war(view, me) {
         return None;
     }
@@ -473,8 +532,9 @@ fn surplus_unit(view: &PlayerView, me: PlayerId) -> Option<f4x_core::world::seri
         if fighters.len() <= crate::view::garrison_wanted(view, city) + spare {
             return None;
         }
-        let serial = view.serial_of(*fighters.last()?);
-        view.giveable_unit(me, serial).map(|_| serial)
+        let unit = *fighters.last()?;
+        view.giveable_unit(me, view.serial_of(unit))
+            .and_then(|_| view.lot_of(unit))
     })
 }
 

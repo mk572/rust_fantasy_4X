@@ -299,6 +299,9 @@ pub(crate) fn propose(
             events,
         )
         .is_ok();
+    if made {
+        crate::trade::pick_for(ai, game, events, to, kind, true);
+    }
     // The player asked answers by its own AI or by its human, when the master asks it at the end
     // of the turn (`Controller::react`), counter-offers included (task 906).
     made

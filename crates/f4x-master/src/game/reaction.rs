@@ -95,6 +95,17 @@ impl Game {
                 }
                 // Paying.
                 DiplomacyCommand::GiveGold { to, .. } => asked(to),
+                // Choosing the unit a deal hands over (task 910): before accepting, and after
+                // answering with a counter of its own.
+                DiplomacyCommand::PickUnit { to, .. } => {
+                    asked(to)
+                        || self
+                            .world
+                            .diplomacy
+                            .proposals()
+                            .iter()
+                            .any(|p| p.from == player && p.to == to)
+                }
                 DiplomacyCommand::DeclareWar { on, .. } => {
                     asked(on) || open(Reaction::CityTaken { player, by: on })
                 }

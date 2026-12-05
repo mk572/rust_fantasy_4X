@@ -142,6 +142,7 @@ pub(crate) fn from_old(text: &str, game_version: &str) -> Result<SaveFile, LoadE
         personalities: old.diplomacy.personalities,
         objectives: old.diplomacy.objectives,
         proposals: old.diplomacy.proposals,
+        picks: Vec::new(),
     };
     let mut world = Snapshot {
         version: SAVE_VERSION,
