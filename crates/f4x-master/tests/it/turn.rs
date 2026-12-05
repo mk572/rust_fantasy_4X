@@ -9,7 +9,8 @@ use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::world::save::ContentCheck;
 use f4x_core::world::Event;
 use f4x_master::{
-    Controller, Entry, FlowError, Game, Master, Phase, SaveFile, Seat, Status, Step, Stopped, Until,
+    Controller, Entry, FlowError, Game, Master, Phase, PlayerSeat, SaveFile, Seat, Status, Step,
+    Stopped, Until,
 };
 
 use crate::support::{content, games};
@@ -18,7 +19,9 @@ use crate::support::{content, games};
 struct Doer<F>(F);
 
 impl<F: FnMut(&mut Game, PlayerId) -> Status> Controller for Doer<F> {
-    fn play(&mut self, game: &mut Game, player: PlayerId, _: &mut Vec<Event>) -> Status {
+    fn play(&mut self, seat: &mut Seat, _: &mut Vec<Event>) -> Status {
+        let player = seat.player();
+        let game = seat.game_mut();
         (self.0)(game, player)
     }
 }
@@ -41,14 +44,14 @@ fn noting<'a>(log: &Log, wait_at: Option<PlayerId>) -> Box<dyn Controller + 'a> 
 }
 
 /// A seat for each wizard and one for the others.
-fn table<'a>(game: &Game, log: &Log, wait_at: Option<PlayerId>) -> Vec<Seat<'a>> {
-    let mut seats: Vec<Seat> = game
+fn table<'a>(game: &Game, log: &Log, wait_at: Option<PlayerId>) -> Vec<PlayerSeat<'a>> {
+    let mut seats: Vec<PlayerSeat> = game
         .player_ids()
         .into_iter()
         .filter(|&p| game.is_wizard(p))
-        .map(|p| Seat::new(p, noting(log, wait_at)))
+        .map(|p| PlayerSeat::new(p, noting(log, wait_at)))
         .collect();
-    seats.push(Seat::non_wizards(noting(log, wait_at)));
+    seats.push(PlayerSeat::non_wizards(noting(log, wait_at)));
     seats
 }
 
@@ -169,7 +172,7 @@ fn a_race_plays_in_its_place_once_it_has_a_city() {
     let mut seats = table(&game, &log, None);
     let first = seats[0].player().expect("a wizard's seat");
     let heard = log.clone();
-    seats[0] = Seat::new(
+    seats[0] = PlayerSeat::new(
         first,
         Box::new(Doer(move |game: &mut Game, player| {
             if game.is_dormant(late) {

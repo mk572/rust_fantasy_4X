@@ -140,7 +140,7 @@ fn a_replay_of_a_game_between_ais_writes_their_unit_tasks_again() {
 #[test]
 fn the_master_collects_the_ais_plans_to_be_saved() {
     use f4x_ai::AiSeat;
-    use f4x_master::{Master, Seat, Stopped, Until};
+    use f4x_master::{Master, PlayerSeat, Stopped, Until};
     let mut w = Game::from(
         new_game(
             f4x_def::testdir::shipped(),
@@ -155,9 +155,9 @@ fn the_master_collects_the_ais_plans_to_be_saved() {
     let mut ais = vec![Ai::new(PlayerId(0)), Ai::new(PlayerId(1))];
     let [a, b] = &mut ais[..] else { unreachable!() };
     let seats = vec![
-        Seat::new(PlayerId(0), Box::new(AiSeat(a))),
-        Seat::new(PlayerId(1), Box::new(AiSeat(b))),
-        Seat::non_wizards(Box::new(f4x_ai::NeutralAi::default())),
+        PlayerSeat::new(PlayerId(0), Box::new(AiSeat(a))),
+        PlayerSeat::new(PlayerId(1), Box::new(AiSeat(b))),
+        PlayerSeat::non_wizards(Box::new(f4x_ai::NeutralAi::default())),
     ];
     let mut master = Master::new(seats).checkpoints();
     let progress = master.run(&mut w, Until::Rounds(5));

@@ -25,6 +25,7 @@
 
 mod convert;
 mod game;
+mod seat;
 
 pub use game::attack::{self, Attack, HeldAttack};
 pub use game::end::{self, GameOver};
@@ -37,6 +38,7 @@ pub use game::save::{
 pub use game::step::{self, turn_order, turn_players, Step};
 pub use game::undo::{self, UndoError};
 pub use game::Game;
+pub use seat::Seat;
 
 use f4x_battle::side::Side;
 use f4x_core::diplomacy::Proposal;
@@ -56,16 +58,16 @@ pub enum Status {
 /// Plays the turns of a seat. The master calls [`Controller::play`] until it says `Done`; a
 /// human controller answers `Waiting` until the person ends the turn, and never blocks.
 pub trait Controller {
-    /// Play or go on playing the turn of `player`. Events are appended to `events`.
-    fn play(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status;
+    /// Play or go on playing the turn of the seat's player. Events are appended to `events`.
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status;
 
-    /// Something of the turn being played waits for `player`: an attack on it
+    /// Something of the turn being played waits for the seat's player: an attack on it
     /// ([`Game::waiting_attack`]), the battle it fights in answer to one, or a proposal made to
     /// it. The controller answers with commands, or leaves it. `Waiting` holds the turn until
     /// the controller is asked again (a human who has not answered); `Done` lets the turn go on,
     /// answered or not: an attack that is left is fought by the computer, and a proposal lapses
     /// with the turn. Events are appended to `events`. The default leaves it.
-    fn react(&mut self, _game: &mut Game, _player: PlayerId, _events: &mut Vec<Event>) -> Status {
+    fn react(&mut self, _seat: &mut Seat, _events: &mut Vec<Event>) -> Status {
         Status::Done
     }
 
@@ -88,19 +90,19 @@ pub trait Controller {
 pub struct Pass;
 
 impl Controller for Pass {
-    fn play(&mut self, _: &mut Game, _: PlayerId, _: &mut Vec<Event>) -> Status {
+    fn play(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
         Status::Done
     }
 }
 
 /// A seat at the table: the controller, and whose turns it plays.
-pub struct Seat<'a> {
+pub struct PlayerSeat<'a> {
     /// The wizard's player, or `None` for the seat of the players without a wizard.
     player: Option<PlayerId>,
     controller: Box<dyn Controller + 'a>,
 }
 
-impl<'a> Seat<'a> {
+impl<'a> PlayerSeat<'a> {
     /// The seat of one wizard.
     pub fn new(player: PlayerId, controller: Box<dyn Controller + 'a>) -> Self {
         Self {
@@ -213,17 +215,17 @@ fn requests(game: &Game, active: PlayerId) -> Vec<Proposal> {
 }
 
 /// The wizard that plays first of those seated; the monsters' player at a table without one.
-fn first_wizard(seats: &[Seat]) -> PlayerId {
+fn first_wizard(seats: &[PlayerSeat]) -> PlayerId {
     seats
         .iter()
-        .filter_map(Seat::player)
+        .filter_map(PlayerSeat::player)
         .min_by_key(|&p| turn_order(p))
         .unwrap_or(MONSTERS)
 }
 
 /// Runs the rounds.
 pub struct Master<'a> {
-    seats: Vec<Seat<'a>>,
+    seats: Vec<PlayerSeat<'a>>,
     state: State,
     checkpoints: bool,
 }
@@ -231,13 +233,13 @@ pub struct Master<'a> {
 impl<'a> Master<'a> {
     /// A master for a game whose current round has already begun (a new game, whose set-up did
     /// the opening, or a game loaded without a saved state): the first wizard's turn is next.
-    pub fn new(seats: Vec<Seat<'a>>) -> Self {
+    pub fn new(seats: Vec<PlayerSeat<'a>>) -> Self {
         let phase = Phase::TurnStart(first_wizard(&seats));
         Self::resume(seats, State { phase })
     }
 
     /// A master that goes on from a saved state.
-    pub fn resume(seats: Vec<Seat<'a>>, state: State) -> Self {
+    pub fn resume(seats: Vec<PlayerSeat<'a>>, state: State) -> Self {
         Self {
             seats,
             state,
@@ -249,7 +251,7 @@ impl<'a> Master<'a> {
     /// writes after every step). A game without a phase was saved on the first wizard's turn:
     /// the human's, the seat the client plays and saves on. The player in the state must have a
     /// seat.
-    pub fn from_game(seats: Vec<Seat<'a>>, game: &Game) -> Result<Self, FlowError> {
+    pub fn from_game(seats: Vec<PlayerSeat<'a>>, game: &Game) -> Result<Self, FlowError> {
         let phase = game
             .phase()
             .unwrap_or_else(|| Phase::Acting(first_wizard(&seats)));
@@ -283,7 +285,7 @@ impl<'a> Master<'a> {
     }
 
     /// The seats, in playing order.
-    pub fn seats(&self) -> &[Seat<'a>] {
+    pub fn seats(&self) -> &[PlayerSeat<'a>] {
         &self.seats
     }
 
@@ -336,7 +338,9 @@ impl<'a> Master<'a> {
     fn ask(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
         let seat = self.seat_of(game, player);
         seat.map_or(Status::Done, |seat| {
-            self.seats[seat].controller.react(game, player, events)
+            self.seats[seat]
+                .controller
+                .react(&mut Seat::new(game, player), events)
         })
     }
 
@@ -410,7 +414,9 @@ impl<'a> Master<'a> {
             Phase::Acting(player) => {
                 let seat = self.seat_of(game, player);
                 let status = seat.map_or(Status::Done, |i| {
-                    self.seats[i].controller.play(game, player, &mut events)
+                    self.seats[i]
+                        .controller
+                        .play(&mut Seat::new(game, player), &mut events)
                 });
                 match status {
                     Status::Done => self.state.phase = Phase::TurnEnd(player),

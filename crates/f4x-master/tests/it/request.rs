@@ -7,7 +7,7 @@ use std::rc::Rc;
 use f4x_core::diplomacy::{DiplomacyCommand, ProposalKind};
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Command, Event, Rejection};
-use f4x_master::{Controller, Game, Master, Phase, Seat, Status, Stopped, Until};
+use f4x_master::{Controller, Game, Master, Phase, PlayerSeat, Seat, Status, Stopped, Until};
 
 use crate::support::games;
 
@@ -44,7 +44,9 @@ fn send(game: &mut Game, player: PlayerId, talk: DiplomacyCommand) -> Vec<Event>
 }
 
 impl Controller for Talker {
-    fn play(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let player = seat.player();
+        let game = seat.game_mut();
         self.log.borrow_mut().push(format!("play {}", player.0));
         if let Some(to) = self.to {
             let talk = DiplomacyCommand::Propose {
@@ -57,7 +59,9 @@ impl Controller for Talker {
         Status::Done
     }
 
-    fn react(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let player = seat.player();
+        let game = seat.game_mut();
         self.log.borrow_mut().push(format!("react {}", player.0));
         match *self.answer.borrow() {
             Answer::Wait => Status::Waiting,
@@ -113,7 +117,7 @@ fn seated(answer: Answer, proposes: bool) -> Table {
                 to: (proposes && p == proposer).then_some(receiver),
                 answer: answer.clone(),
             };
-            Seat::new(p, Box::new(talker))
+            PlayerSeat::new(p, Box::new(talker))
         })
         .collect();
     Table {

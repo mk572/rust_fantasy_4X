@@ -7,14 +7,15 @@ use crate::{Ai, Diplomats};
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::world::Event;
 use f4x_master::Game;
-use f4x_master::{Controller, Master, Pass, Plans, Seat, Status, Until};
+use f4x_master::{Controller, Master, Pass, Plans, PlayerSeat, Seat, Status, Until};
 use std::collections::{BTreeMap, HashMap};
 
 /// The seat of one wizard's AI.
 pub struct AiSeat<'a>(pub &'a mut Ai);
 
 impl Controller for AiSeat<'_> {
-    fn play(&mut self, game: &mut Game, _: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let game = seat.game_mut();
         events.extend(self.0.play_turn(game));
         Status::Done
     }
@@ -28,7 +29,8 @@ impl Controller for AiSeat<'_> {
             .collect()
     }
 
-    fn react(&mut self, game: &mut Game, _: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let game = seat.game_mut();
         events.extend(self.0.react(game));
         Status::Done
     }
@@ -118,12 +120,16 @@ impl NeutralAi {
 }
 
 impl Controller for NeutralAi {
-    fn play(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let player = seat.player();
+        let game = seat.game_mut();
         self.play_turn(game, player, events);
         Status::Done
     }
 
-    fn react(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let player = seat.player();
+        let game = seat.game_mut();
         if game.race_of_player(player).is_some() {
             events.extend(self.ai_of(player).react(game));
         }
@@ -152,17 +158,17 @@ pub fn play_round(game: &mut Game, ais: &mut [Ai]) -> Vec<Event> {
     }
     let mut by_player: HashMap<PlayerId, &mut Ai> =
         ais.iter_mut().map(|ai| (ai.player, ai)).collect();
-    let mut seats: Vec<Seat> = game
+    let mut seats: Vec<PlayerSeat> = game
         .player_ids()
         .into_iter()
         .filter(|&p| !game.is_neutral_player(p))
         .map(|p| match by_player.remove(&p) {
-            Some(ai) => Seat::new(p, Box::new(AiSeat(ai))),
-            None => Seat::new(p, Box::new(Pass)),
+            Some(ai) => PlayerSeat::new(p, Box::new(AiSeat(ai))),
+            None => PlayerSeat::new(p, Box::new(Pass)),
         })
         .collect();
     let mut neutrals = NeutralAi::default();
     neutrals.share(&diplomats);
-    seats.push(Seat::non_wizards(Box::new(neutrals)));
+    seats.push(PlayerSeat::non_wizards(Box::new(neutrals)));
     Master::new(seats).run(game, Until::Rounds(1)).events
 }

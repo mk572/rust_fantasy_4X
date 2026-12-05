@@ -36,7 +36,8 @@ use f4x_core::player::PlayerId;
 use f4x_core::world::save::ContentCheck;
 use f4x_core::world::{Event, World};
 use f4x_master::{
-    turn_players, Controller, Game, Master, Phase, SaveFile, Seat, Status, Stopped, Until,
+    turn_players, Controller, Game, Master, Phase, PlayerSeat, SaveFile, Seat, Status, Stopped,
+    Until,
 };
 use f4x_newgame::setup::{new_game, NewGame};
 
@@ -53,8 +54,8 @@ struct Recorder {
 }
 
 impl Recorder {
-    fn seat(log: &Log, player: PlayerId, waits: u32) -> Seat<'static> {
-        Seat::new(
+    fn seat(log: &Log, player: PlayerId, waits: u32) -> PlayerSeat<'static> {
+        PlayerSeat::new(
             player,
             Box::new(Recorder {
                 log: log.clone(),
@@ -67,7 +68,9 @@ impl Recorder {
 }
 
 impl Controller for Recorder {
-    fn play(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let player = seat.player();
+        let game = seat.game_mut();
         if self.left > 0 {
             self.left -= 1;
             return Status::Waiting;
@@ -94,7 +97,7 @@ fn game(wizards: u8) -> Game {
     )
 }
 
-fn seats(w: &World, log: &Log) -> Vec<Seat<'static>> {
+fn seats(w: &World, log: &Log) -> Vec<PlayerSeat<'static>> {
     w.player_ids()
         .into_iter()
         .filter(|&p| !w.is_neutral_player(p))
@@ -114,7 +117,7 @@ fn each_round_every_seat_plays_once_in_order() {
     let mut m = Master::new(seats(&w, &log));
     let start = w.round();
     m.run(&mut w, Until::Rounds(3));
-    let ids: Vec<PlayerId> = m.seats().iter().filter_map(Seat::player).collect();
+    let ids: Vec<PlayerId> = m.seats().iter().filter_map(PlayerSeat::player).collect();
     let played = log.borrow().clone();
     let expect: Vec<(u32, PlayerId)> = (0..3)
         .flat_map(|r| ids.iter().map(move |&p| (start + r, p)))
@@ -149,10 +152,13 @@ fn a_waiting_controller_pauses_the_master_and_play_resumes() {
 fn a_defeated_player_gets_no_further_turn() {
     let mut w = game(3);
     let log: Log = Log::default();
-    let ids: Vec<PlayerId> = seats(&w, &log).iter().filter_map(Seat::player).collect();
+    let ids: Vec<PlayerId> = seats(&w, &log)
+        .iter()
+        .filter_map(PlayerSeat::player)
+        .collect();
     let mut seats = seats(&w, &log);
     // The second wizard is beaten on its first turn.
-    seats[1] = Seat::new(
+    seats[1] = PlayerSeat::new(
         ids[1],
         Box::new(Recorder {
             log: log.clone(),
@@ -309,7 +315,7 @@ struct Listener {
 }
 
 impl Controller for Listener {
-    fn play(&mut self, _: &mut Game, _: PlayerId, _: &mut Vec<Event>) -> Status {
+    fn play(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
         Status::Done
     }
 
@@ -323,12 +329,12 @@ fn every_seat_is_told_the_events_of_each_step_whoever_made_them() {
     let g0 = game(2);
     let mut w = g0;
     let told: Vec<Rc<RefCell<usize>>> = (0..2).map(|_| Rc::default()).collect();
-    let seats: Vec<Seat> = w
+    let seats: Vec<PlayerSeat> = w
         .player_ids()
         .into_iter()
         .filter(|&p| !w.is_neutral_player(p))
         .zip(&told)
-        .map(|(p, t)| Seat::new(p, Box::new(Listener { told: t.clone() })))
+        .map(|(p, t)| PlayerSeat::new(p, Box::new(Listener { told: t.clone() })))
         .collect();
     let mut master = Master::new(seats);
     let made = master.run(&mut w, Until::Rounds(2)).events.len();

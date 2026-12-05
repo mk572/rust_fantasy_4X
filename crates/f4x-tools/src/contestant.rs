@@ -6,7 +6,7 @@
 
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Event, World};
-use f4x_master::{Controller, Game, Master, Seat, Status, Until};
+use f4x_master::{Controller, Game, Master, PlayerSeat, Seat, Status, Until};
 use std::cell::RefCell;
 
 /// Which copy of the AI plays a wizard.
@@ -268,9 +268,9 @@ impl Neutrals {
         }
     }
 
-    fn react(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) {
+    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) {
         if self.version == Version::New {
-            Controller::react(&mut self.new, game, player, events);
+            Controller::react(&mut self.new, seat, events);
         }
     }
 
@@ -304,7 +304,8 @@ struct ContestantSeat<'a> {
 }
 
 impl Controller for ContestantSeat<'_> {
-    fn play(&mut self, game: &mut Game, _: PlayerId, _: &mut Vec<Event>) -> Status {
+    fn play(&mut self, seat: &mut Seat, _: &mut Vec<Event>) -> Status {
+        let game = seat.game_mut();
         let started = std::time::Instant::now();
         PLAYING.with(|p| {
             *p.borrow_mut() = format!(
@@ -325,7 +326,8 @@ impl Controller for ContestantSeat<'_> {
         Status::Done
     }
 
-    fn react(&mut self, game: &mut Game, _: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let game = seat.game_mut();
         events.extend(self.contestant.react(game));
         Status::Done
     }
@@ -339,15 +341,17 @@ impl Controller for ContestantSeat<'_> {
 struct NeutralTurns<'a>(&'a mut Neutrals, &'a RefCell<RoundTimes>);
 
 impl Controller for NeutralTurns<'_> {
-    fn play(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let player = seat.player();
+        let game = seat.game_mut();
         let started = std::time::Instant::now();
         self.0.play(game, player, events);
         self.1.borrow_mut().neutrals += started.elapsed();
         Status::Done
     }
 
-    fn react(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
-        self.0.react(game, player, events);
+    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        self.0.react(seat, events);
         Status::Done
     }
 
@@ -397,10 +401,10 @@ pub fn play_round_timed(
     let turns = RefCell::new(Vec::new());
     let times = RefCell::new(RoundTimes::default());
     let started = std::time::Instant::now();
-    let mut seats: Vec<Seat> = Vec::new();
+    let mut seats: Vec<PlayerSeat> = Vec::new();
     for p in players.iter_mut() {
         let player = p.player();
-        seats.push(Seat::new(
+        seats.push(PlayerSeat::new(
             player,
             Box::new(ContestantSeat {
                 contestant: p.as_mut(),
@@ -409,7 +413,9 @@ pub fn play_round_timed(
             }),
         ));
     }
-    seats.push(Seat::non_wizards(Box::new(NeutralTurns(neutrals, &times))));
+    seats.push(PlayerSeat::non_wizards(Box::new(NeutralTurns(
+        neutrals, &times,
+    ))));
     let rest = Master::new(seats).run(game, Until::Rounds(1)).events;
     let mut times = times.into_inner();
     times.total = started.elapsed();

@@ -18,7 +18,7 @@ use f4x_core::world::save::ContentCheck;
 use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::{UnitId, UnitKind};
-use f4x_master::{Controller, Game, Master, Reaction, SaveFile, Seat, Status, Until};
+use f4x_master::{Controller, Game, Master, PlayerSeat, Reaction, SaveFile, Seat, Status, Until};
 
 use crate::support::{content, games, text};
 
@@ -28,7 +28,7 @@ struct Sitter {
 }
 
 impl Controller for Sitter {
-    fn play(&mut self, _: &mut Game, _: PlayerId, _: &mut Vec<Event>) -> Status {
+    fn play(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
         if self.done.replace(false) {
             Status::Done
         } else {
@@ -59,7 +59,7 @@ impl Table {
         let done = Rc::new(Cell::new(false));
         let seats = wizards
             .iter()
-            .map(|&p| Seat::new(p, Box::new(Sitter { done: done.clone() })))
+            .map(|&p| PlayerSeat::new(p, Box::new(Sitter { done: done.clone() })))
             .collect();
         let mut master = Master::new(seats);
         master.run(&mut game, Until::Waiting);

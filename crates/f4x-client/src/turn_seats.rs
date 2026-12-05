@@ -8,7 +8,7 @@ use f4x_ai::Ai;
 use f4x_core::player::PlayerId;
 use f4x_core::world::Event;
 use f4x_master::Game;
-use f4x_master::{Controller, Status};
+use f4x_master::{Controller, Seat, Status};
 use std::cell::RefCell;
 
 /// What persists between the client's calls into the master, besides the master's own state.
@@ -26,7 +26,7 @@ pub(crate) struct HumanSeat<'a> {
 }
 
 impl Controller for HumanSeat<'_> {
-    fn play(&mut self, _: &mut Game, _: PlayerId, _: &mut Vec<Event>) -> Status {
+    fn play(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
         if std::mem::take(&mut self.seating.borrow_mut().human_done) {
             Status::Done
         } else {
@@ -35,7 +35,7 @@ impl Controller for HumanSeat<'_> {
     }
 
     /// The map asks the player (`App::resume_turn`, `App::queue_proposal`).
-    fn react(&mut self, _: &mut Game, _: PlayerId, _: &mut Vec<Event>) -> Status {
+    fn react(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
         if self.seating.borrow().absent {
             Status::Done
         } else {
@@ -50,12 +50,14 @@ pub(crate) struct RivalSeat<'a> {
 }
 
 impl Controller for RivalSeat<'_> {
-    fn play(&mut self, game: &mut Game, _: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let game = seat.game_mut();
         events.extend(self.ai.play_turn(game));
         Status::Done
     }
 
-    fn react(&mut self, game: &mut Game, _: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let game = seat.game_mut();
         events.extend(self.ai.react(game));
         Status::Done
     }
@@ -78,12 +80,12 @@ impl Controller for RivalSeat<'_> {
 pub(crate) struct NeutralTurns<'a>(pub &'a mut f4x_ai::NeutralAi);
 
 impl Controller for NeutralTurns<'_> {
-    fn play(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
-        self.0.play(game, player, events)
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        self.0.play(seat, events)
     }
 
-    fn react(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
-        Controller::react(&mut *self.0, game, player, events)
+    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        Controller::react(&mut *self.0, seat, events)
     }
 
     fn plans(&self) -> Vec<(PlayerId, String)> {

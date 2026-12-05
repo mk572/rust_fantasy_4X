@@ -4,7 +4,7 @@
 use f4x_ai::{Ai, AiSeat, NeutralAi};
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Command, Event};
-use f4x_master::{Controller, Game, Master, Seat, Status, Until};
+use f4x_master::{Controller, Game, Master, PlayerSeat, Seat, Status, Until};
 use f4x_newgame::setup::{new_game, NewGame};
 use std::cell::RefCell;
 
@@ -13,12 +13,12 @@ use std::cell::RefCell;
 struct Shared<'a>(&'a RefCell<NeutralAi>);
 
 impl Controller for Shared<'_> {
-    fn play(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
-        self.0.borrow_mut().play(game, player, events)
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        self.0.borrow_mut().play(seat, events)
     }
 
-    fn react(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
-        Controller::react(&mut *self.0.borrow_mut(), game, player, events)
+    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        Controller::react(&mut *self.0.borrow_mut(), seat, events)
     }
 
     fn plans(&self) -> Vec<(PlayerId, String)> {
@@ -46,9 +46,9 @@ fn play(w: &mut Game, neutral: &RefCell<NeutralAi>, rounds: u32) -> Vec<Event> {
     let mut ais = [Ai::new(PlayerId(0)), Ai::new(PlayerId(1))];
     let [a, b] = &mut ais[..] else { unreachable!() };
     let seats = vec![
-        Seat::new(PlayerId(0), Box::new(AiSeat(a))),
-        Seat::new(PlayerId(1), Box::new(AiSeat(b))),
-        Seat::non_wizards(Box::new(Shared(neutral))),
+        PlayerSeat::new(PlayerId(0), Box::new(AiSeat(a))),
+        PlayerSeat::new(PlayerId(1), Box::new(AiSeat(b))),
+        PlayerSeat::non_wizards(Box::new(Shared(neutral))),
     ];
     let events = Master::new(seats).run(w, Until::Rounds(rounds)).events;
     events

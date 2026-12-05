@@ -1529,17 +1529,19 @@ impl App {
     /// wizard. Two rounds at most, so that a game without a human seat cannot loop for ever.
     fn run_master(&mut self) -> f4x_master::Progress {
         use crate::turn_seats::{HumanSeat, NeutralTurns, RivalSeat};
-        use f4x_master::{Master, Seat, Until};
+        use f4x_master::{Master, PlayerSeat, Until};
         // The seats share the small `seating` memory; one acts at a time.
         let seating = std::cell::RefCell::new(std::mem::take(&mut self.seating));
         let mut autosave_failed: Option<String> = None;
         let progress = {
-            let mut seats: Vec<Seat> =
-                vec![Seat::new(HUMAN, Box::new(HumanSeat { seating: &seating }))];
+            let mut seats: Vec<PlayerSeat> = vec![PlayerSeat::new(
+                HUMAN,
+                Box::new(HumanSeat { seating: &seating }),
+            )];
             for ai in self.ais.iter_mut() {
-                seats.push(Seat::new(ai.player, Box::new(RivalSeat { ai })));
+                seats.push(PlayerSeat::new(ai.player, Box::new(RivalSeat { ai })));
             }
-            seats.push(Seat::non_wizards(Box::new(NeutralTurns(
+            seats.push(PlayerSeat::non_wizards(Box::new(NeutralTurns(
                 &mut self.neutral_ai,
             ))));
             // The master stops at the start of every round, and the game is saved there: the one

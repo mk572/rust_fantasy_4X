@@ -143,15 +143,10 @@ fn a_save_cut_short_is_refused() {
 
 #[test]
 fn a_game_keeps_the_place_in_the_round_it_was_saved_at() {
-    use f4x_master::{Controller, Master, Seat, Status, Until};
+    use f4x_master::{Controller, Master, PlayerSeat, Seat, Status, Until};
     struct Waits;
     impl Controller for Waits {
-        fn play(
-            &mut self,
-            _: &mut Game,
-            _: PlayerId,
-            _: &mut Vec<f4x_core::world::Event>,
-        ) -> Status {
+        fn play(&mut self, _: &mut Seat, _: &mut Vec<f4x_core::world::Event>) -> Status {
             Status::Waiting
         }
     }
@@ -161,9 +156,9 @@ fn a_game_keeps_the_place_in_the_round_it_was_saved_at() {
         .into_iter()
         .filter(|&p| game.is_wizard(p))
         .collect();
-    let seats: Vec<Seat> = wizards
+    let seats: Vec<PlayerSeat> = wizards
         .iter()
-        .map(|&p| Seat::new(p, Box::new(Waits)))
+        .map(|&p| PlayerSeat::new(p, Box::new(Waits)))
         .collect();
     Master::new(seats).run(&mut game, Until::Waiting);
     assert_eq!(game.phase(), Some(Phase::Acting(wizards[0])));

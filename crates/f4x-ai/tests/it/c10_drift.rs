@@ -16,7 +16,7 @@ use f4x_core::check::digest;
 use f4x_core::player::PlayerId;
 use f4x_core::world::Event;
 use f4x_def::testdir::pin;
-use f4x_master::{Controller, Game, Master, Seat, Status, Until};
+use f4x_master::{Controller, Game, Master, PlayerSeat, Seat, Status, Until};
 use f4x_newgame::setup::{new_game, NewGame};
 
 const PINS: &str = "tests/pins/ai_drift.txt";
@@ -28,16 +28,16 @@ const GAMES: [(&str, u64, u8, &[u32]); 2] = [
 ];
 
 /// The neutral players, kept across the rounds as the soak keeps them (`NeutralAi` owns the
-/// race players' AIs, and a `Seat` takes its controller by value).
+/// race players' AIs, and a `PlayerSeat` takes its controller by value).
 struct Neutrals<'a>(&'a mut NeutralAi);
 
 impl Controller for Neutrals<'_> {
-    fn play(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
-        self.0.play(game, player, events)
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        self.0.play(seat, events)
     }
 
-    fn react(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
-        Controller::react(self.0, game, player, events)
+    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        Controller::react(self.0, seat, events)
     }
 
     fn notice(&mut self, game: &Game, events: &[Event]) {
@@ -48,11 +48,11 @@ impl Controller for Neutrals<'_> {
 /// One round as the soak plays it: a seat for each wizard's AI, one for the players without a
 /// wizard, under the master.
 fn play_round(game: &mut Game, ais: &mut [Ai], neutrals: &mut NeutralAi) {
-    let mut seats: Vec<Seat> = ais
+    let mut seats: Vec<PlayerSeat> = ais
         .iter_mut()
-        .map(|ai| Seat::new(ai.player, Box::new(AiSeat(ai))))
+        .map(|ai| PlayerSeat::new(ai.player, Box::new(AiSeat(ai))))
         .collect();
-    seats.push(Seat::non_wizards(Box::new(Neutrals(neutrals))));
+    seats.push(PlayerSeat::non_wizards(Box::new(Neutrals(neutrals))));
     Master::new(seats).run(game, Until::Rounds(1));
 }
 

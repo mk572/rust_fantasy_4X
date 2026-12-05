@@ -64,7 +64,11 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    - `send(Command)`, which applies it for the player and returns the events or the refusal;
    - what a player's screen shows of the turn: the round, an attack waiting, a proposal made to it.
 
-   `Controller::play` and `react` take a `Seat`, and `notice` takes the events the player is told. The host
+   `Controller::play` and `react` take a `Seat`, and `notice` takes the events the player is told.
+   *Built:* `f4x-master/src/seat.rs` (the master's table of who plays which player is `PlayerSeat`).
+   Until the AI reads only `PlayerView`, a `Seat` dereferences to `&Game` (never `&mut`), and
+   `Seat::game_mut` serves the hosts that play a player by hand and the reference AI; the AI's
+   controllers still take the game from it until its functions take the `Seat`. The host
    (master) runs the vision cache around a seat's turn, and keeps the refused-order log with its details.
 2. **The queries.** Each query above that a player may ask moves into `PlayerView` and answers from what the
    player knows: a path over the squares it has seen, the treaties it is party to, the battle as its side sees

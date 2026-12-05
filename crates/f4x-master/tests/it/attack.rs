@@ -9,7 +9,9 @@ use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use f4x_core::world::save::ContentCheck;
 use f4x_core::world::{Command, Event, Rejection};
-use f4x_master::{Controller, Game, Master, Phase, SaveFile, Seat, Status, Stopped, Until};
+use f4x_master::{
+    Controller, Game, Master, Phase, PlayerSeat, SaveFile, Seat, Status, Stopped, Until,
+};
 
 use crate::support::{content, field, text, Field};
 
@@ -181,14 +183,16 @@ struct Sides {
 }
 
 impl Controller for Sides {
-    fn play(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let player = seat.player();
+        let game = seat.game_mut();
         if let Some(command) = self.send.take() {
             events.extend(takes(game, player, command));
         }
         Status::Done
     }
 
-    fn react(&mut self, _: &mut Game, _: PlayerId, _: &mut Vec<Event>) -> Status {
+    fn react(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
         match *self.answer.borrow() {
             Answer::Wait => Status::Waiting,
             Answer::Leave => Status::Done,
@@ -202,7 +206,7 @@ fn master(f: &Field, answer: &Rc<RefCell<Answer>>) -> Master<'static> {
             send,
             answer: answer.clone(),
         };
-        Seat::new(player, Box::new(sides))
+        PlayerSeat::new(player, Box::new(sides))
     };
     Master::new(vec![seat(f.a, Some(f.attack())), seat(f.b, None)])
 }

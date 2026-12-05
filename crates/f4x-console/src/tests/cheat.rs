@@ -264,8 +264,7 @@ struct Sitting;
 impl f4x_master::Controller for Sitting {
     fn play(
         &mut self,
-        _: &mut f4x_master::Game,
-        _: PlayerId,
+        _: &mut f4x_master::Seat,
         _: &mut Vec<f4x_core::world::Event>,
     ) -> f4x_master::Status {
         f4x_master::Status::Waiting
@@ -275,7 +274,7 @@ impl f4x_master::Controller for Sitting {
 #[test]
 fn the_override_mode_orders_units_of_a_player_whose_turn_it_is_not() {
     let (mut w, mut c) = (game(), console());
-    let seat = f4x_master::Seat::new(HUMAN, Box::new(Sitting));
+    let seat = f4x_master::PlayerSeat::new(HUMAN, Box::new(Sitting));
     f4x_master::Master::new(vec![seat]).run(&mut w, f4x_master::Until::Waiting);
     assert_eq!(w.turn(), Some(HUMAN));
     let rival = w.wizards().into_iter().find(|&id| id != HUMAN);
