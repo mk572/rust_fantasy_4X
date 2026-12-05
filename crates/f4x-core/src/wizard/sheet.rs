@@ -285,7 +285,17 @@ impl<'a> Wizard<'a> {
     /// when skill is off too). Mana Focusing adds a quarter to mana. `city_research` is what
     /// the wizard's cities produce, added to the research share.
     pub fn split_power(&self, rules: &Rules, power: HalfInt, city_research: i32) -> PowerShares {
-        let split = self.power_split();
+        self.split_power_by(rules, power, city_research, self.power_split())
+    }
+
+    /// [`Self::split_power`] by `split` in place of the wizard's own (a preview, task 906).
+    pub fn split_power_by(
+        &self,
+        rules: &Rules,
+        power: HalfInt,
+        city_research: i32,
+        split: PowerSplit,
+    ) -> PowerShares {
         // The mana share keeps halves; the skill and research points are whole, so the halves
         // they would have had stay with the research (or with the mana, when it takes the rest).
         let mut mana = power.percent_nearest(i32::from(split.mana));

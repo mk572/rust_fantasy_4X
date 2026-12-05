@@ -339,6 +339,33 @@ impl World {
         Budget::compute(&cities, &self.troops(player), fame)
     }
 
+    /// [`World::budget`] as it would be with `player`'s tax rate at `rate` (the rate as the
+    /// game sets it: at most the highest there is). Nothing in the game changes.
+    pub fn budget_at_tax(&self, player: PlayerId, rate: u8) -> Budget {
+        let max = self
+            .content
+            .rules
+            .config
+            .tax_unrest_percent
+            .len()
+            .saturating_sub(1) as u8;
+        let economy = self.economy().with_tax(player, rate.min(max));
+        let cities: Vec<CityYield> = economy
+            .cities_of(player)
+            .into_iter()
+            .filter_map(|(city, _)| {
+                let eco = economy.city_economy(city)?;
+                Some(CityYield {
+                    gold: eco.gold,
+                    gold_upkeep: eco.gold_upkeep,
+                    food: eco.food,
+                    figures: eco.figures as i32,
+                })
+            })
+            .collect();
+        Budget::compute(&cities, &self.troops(player), self.fame(player))
+    }
+
     /// [`World::budget`] while a player's cities build (`turn.rs`), asked for the sake of the
     /// auto-builder of `city`. The figures it is made of are kept from one asking to the next;
     /// what a completed item changes is the city that completed it (flagged by

@@ -465,3 +465,64 @@ fn an_item_offered_is_held_until_it_is_turned_down_and_then_is_gone() {
     assert!(w.items().offered_entities(p).is_empty());
     assert_eq!(f4x_core::check::world_problems(&w), Vec::<String>::new());
 }
+
+#[test]
+fn the_budget_at_a_tax_rate_is_the_budget_once_that_rate_is_set_and_asking_changes_nothing() {
+    // Task 906: the AI weighs the rates through `PlayerView::budget_at_tax` without setting them.
+    let rates = content().rules.config.tax_unrest_percent.len() as u8;
+    for (name, mut w) in worlds() {
+        for p in w.player_ids() {
+            let before = state(&w);
+            // One rate past the highest: the game sets the highest.
+            let asked: Vec<_> = (0..=rates).map(|r| w.budget_at_tax(p, r)).collect();
+            assert_eq!(state(&w), before, "{name}: asking changed the game");
+            for (rate, budget) in (0..=rates).zip(asked) {
+                w.apply(Command::SetTaxRate { player: p, rate });
+                assert_eq!(w.budget(p), budget, "{name}: player {p:?} at rate {rate}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_income_at_a_power_split_is_the_income_once_that_split_is_set_and_asking_changes_nothing() {
+    // Task 906: the AI weighs splits through `PlayerView::income_at_split` without setting them.
+    let splits = [
+        (100, 0, 0),
+        (0, 100, 0),
+        (0, 0, 100),
+        (50, 25, 25),
+        (33, 33, 34),
+        (35, 30, 30),
+    ];
+    for (name, mut w) in worlds() {
+        for p in w.player_ids() {
+            let before = state(&w);
+            let asked: Vec<_> = splits
+                .iter()
+                .map(|&(m, r, s)| w.income_at_split(p, m, r, s))
+                .collect();
+            assert_eq!(state(&w), before, "{name}: asking changed the game");
+            for (&(mana, research, skill), income) in splits.iter().zip(asked) {
+                let refused = w
+                    .apply(Command::SetPowerSplit {
+                        player: p,
+                        mana,
+                        research,
+                        skill,
+                    })
+                    .iter()
+                    .any(|e| matches!(e, Event::Rejected(_)));
+                if mana + research + skill != 100 {
+                    assert_eq!(income, None, "{name}: a split that is not 100 in all");
+                } else if !refused {
+                    assert_eq!(
+                        Some(w.income(p)),
+                        income,
+                        "{name}: {p:?} at {mana}/{research}/{skill}"
+                    );
+                }
+            }
+        }
+    }
+}

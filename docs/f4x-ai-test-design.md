@@ -80,6 +80,9 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
 2. **The queries.** Each query above that a player may ask moves into `PlayerView` and answers from what the
    player knows: a path over the squares it has seen, the treaties it is party to, the battle as its side sees
    it. A query a player may not ask goes away, and the AI does without it.
+   *Begun:* the tax and power-split probes, which set a rate or a split to read the forecast, are questions of
+   the view now: `PlayerView::budget_at_tax` and `income_at_split`, which change nothing (core tests them
+   against the rate or split really set).
 3. **The AI's functions** take `&PlayerView` (or the `Seat`) in place of `&World` and `&Game`. The battle AI
    taking the battle as its side sees it, and the host driving each side's battle commands, is task 907.
 4. **One AI, one player.** Each AI keeps its own memory and answers only for its own player. The `Diplomats`

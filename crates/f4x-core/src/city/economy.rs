@@ -248,6 +248,8 @@ pub struct Economy<'a> {
     pub(crate) own_cities: Option<(PlayerId, &'a crate::fast::FastSet<Position>)>,
     /// A lasting spell counted as if it were cast, for a preview (task 875); none in play.
     pub(crate) supposed: Option<Supposed>,
+    /// A tax rate counted for a player in place of its own, for a preview (task 906); none in play.
+    pub(crate) supposed_tax: Option<(PlayerId, u8)>,
     /// The world's index of who stands where (task 901); see [`UnitView::with_occupancy`].
     pub(crate) occupancy: Option<&'a crate::unit::occupancy::Occupancy>,
 }
@@ -303,7 +305,23 @@ impl<'a> Economy<'a> {
             ship_room: None,
             own_cities: None,
             supposed: None,
+            supposed_tax: None,
             occupancy: None,
+        }
+    }
+
+    /// The same view counting `rate` as `player`'s tax rate (a preview, task 906).
+    pub fn with_tax(mut self, player: PlayerId, rate: u8) -> Self {
+        self.supposed_tax = Some((player, rate));
+        self
+    }
+
+    /// The tax rate of `owner`: its own, or the one supposed for it.
+    fn tax_rate(&self, owner: PlayerId) -> usize {
+        match self.supposed_tax {
+            Some((player, rate)) if player == owner => rate as usize,
+            _ => crate::player::component::<crate::player::Tax>(self.ecs, owner).map_or(1, |t| t.0)
+                as usize,
         }
     }
 
@@ -1174,8 +1192,7 @@ impl<'a> Economy<'a> {
         mods: &[Modifier],
     ) -> u32 {
         let rules = &self.content.rules;
-        let tax_rate = crate::player::component::<crate::player::Tax>(self.ecs, owner)
-            .map_or(1, |t| t.0) as usize;
+        let tax_rate = self.tax_rate(owner);
         let capital = self.capital_race(owner);
         let racial = match (capital, race_id) {
             (Some(c), Some(r)) => {
@@ -1333,8 +1350,7 @@ impl<'a> Economy<'a> {
         let terrain_food = terrain_food.floor_half();
 
         // Rebels.
-        let tax_rate = crate::player::component::<crate::player::Tax>(self.ecs, owner)
-            .map_or(1, |t| t.0) as usize;
+        let tax_rate = self.tax_rate(owner);
         let rebels = self.city_rebels(
             city,
             at,

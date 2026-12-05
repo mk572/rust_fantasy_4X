@@ -42,6 +42,10 @@ pub(crate) trait IncomeView {
         Vec::new()
     }
     /// A computer wizard's difficulty bonus on the power of its nodes, in percent.
+    /// A split of the power counted for `player` in place of its own (a preview, task 906).
+    fn supposed_split(&self, _player: PlayerId) -> Option<crate::wizard::sheet::PowerSplit> {
+        None
+    }
     fn node_percent(&self, _player: PlayerId) -> i32 {
         100
     }
@@ -98,7 +102,10 @@ fn earnings(view: &impl IncomeView, player: PlayerId) -> Income {
     };
     let split = match view.wizard(player) {
         Some(m) if !casting_return => {
-            m.split_power(&view.content().rules, power_base, city_research)
+            let split = view
+                .supposed_split(player)
+                .unwrap_or_else(|| m.power_split());
+            m.split_power_by(&view.content().rules, power_base, city_research, split)
         }
         // A player without a wizard (a neutral race, task 522) has no research and no skill:
         // all its power is mana.
@@ -150,10 +157,17 @@ pub(crate) fn income(view: &impl IncomeView, player: PlayerId) -> Income {
     income
 }
 
-/// [`IncomeView`] over a whole game.
-pub(crate) struct WorldIncome<'a>(pub &'a World);
+/// [`IncomeView`] over a whole game, with a split of the power supposed for one player, or none.
+pub(crate) struct WorldIncome<'a>(
+    pub &'a World,
+    pub Option<(PlayerId, crate::wizard::sheet::PowerSplit)>,
+);
 
 impl IncomeView for WorldIncome<'_> {
+    fn supposed_split(&self, player: PlayerId) -> Option<crate::wizard::sheet::PowerSplit> {
+        self.1.filter(|(p, _)| *p == player).map(|(_, split)| split)
+    }
+
     fn node_percent(&self, player: PlayerId) -> i32 {
         crate::player::component::<crate::player::Bonus>(&self.0.ecs, player)
             .map_or(100, |b| b.mana)
@@ -227,7 +241,7 @@ impl World {
     /// What a wizard owes in mana each turn: `income(player).mana_upkeep`, without working out
     /// the income (the battle AI asks at every command).
     pub fn mana_upkeep(&self, player: PlayerId) -> HalfInt {
-        mana_upkeep(&WorldIncome(self), player)
+        mana_upkeep(&WorldIncome(self, None), player)
     }
 
     /// What a supposed change (`economy::Supposed`, task 888) adds to `player`'s power each turn
@@ -236,7 +250,7 @@ impl World {
     /// Myrror.
     pub fn power_change(&self, player: PlayerId, supposed: crate::city::economy::Supposed) -> i32 {
         use crate::city::economy::Supposed;
-        let view = WorldIncome(self);
+        let view = WorldIncome(self, None);
         match supposed {
             Supposed::Square(change) => {
                 let mut power = 0;
@@ -279,6 +293,27 @@ impl World {
 
     /// What a wizard earns and owes (see [`Income`]).
     pub fn income(&self, player: PlayerId) -> Income {
-        income(&WorldIncome(self), player)
+        income(&WorldIncome(self, None), player)
+    }
+
+    /// [`World::income`] as it would be with the power split as given (percent to mana,
+    /// research and skill); `None` for a split the game refuses (not 100 in all). Nothing in the
+    /// game changes.
+    pub fn income_at_split(
+        &self,
+        player: PlayerId,
+        mana: u8,
+        research: u8,
+        skill: u8,
+    ) -> Option<Income> {
+        if u32::from(mana) + u32::from(research) + u32::from(skill) != 100 {
+            return None;
+        }
+        let split = crate::wizard::sheet::PowerSplit {
+            mana,
+            research,
+            skill,
+        };
+        Some(income(&WorldIncome(self, Some((player, split))), player))
     }
 }

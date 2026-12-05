@@ -118,7 +118,8 @@ the AI knows refreshes them and is measured by `soak-versus` against a reference
 command of the AI goes through `gateway::send`, and `crates/f4x-ai/clippy.toml` refuses `Game::apply` elsewhere (the
 drift pins did not move). Done: the AI's functions take `&mut Seat`, the seat keeps the vision and budget
 caches (`kept_turn`, `kept_budget`), and the lint refuses `Seat::game_mut` too, with the exceptions listed in
-`gateway.rs` (the pins did not move). At the end the same file disallows `World` and `Game` too. The battle AI is task 907; until then
+`gateway.rs` (the pins did not move). Done: the tax and power-split probes are questions of the view
+(`PlayerView::budget_at_tax`, `income_at_split`; the pins did not move). At the end the same file disallows `World` and `Game` too. The battle AI is task 907; until then
 its module (`src/battle/`) and `assault.rs`'s battle loop are left out of the lint.
 
 **907. The battle AI behind a side.** Asked for by the user, 5 December 2026, split out of task 906. Today

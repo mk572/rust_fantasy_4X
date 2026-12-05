@@ -24,9 +24,9 @@ pub fn taxes(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let mut best: Option<(HalfInt, u8)> = None;
     let mut chosen = None;
+    let view = PlayerView::new(game, me);
     for rate in 0..=max_rate {
-        crate::gateway::send(game, me, Command::SetTaxRate { player: me, rate });
-        let net = PlayerView::new(game, me).budget().net_gold();
+        let net = view.budget_at_tax(rate).net_gold();
         if best.is_none_or(|(n, _)| net > n) {
             best = Some((net, rate));
         }

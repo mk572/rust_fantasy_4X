@@ -154,6 +154,12 @@ impl<'a> PlayerView<'a> {
         self.world.budget(self.me)
     }
 
+    /// [`PlayerView::budget`] as it would be with the tax rate at `rate`: what the player sees on
+    /// its screen as it moves the rate, before it sets one.
+    pub fn budget_at_tax(&self, rate: u8) -> Budget {
+        self.world.budget_at_tax(self.me, rate)
+    }
+
     /// The spells on offer for research.
     pub fn research_choices(&self) -> Vec<SpellId> {
         self.world
@@ -250,6 +256,17 @@ impl<'a> PlayerView<'a> {
     /// What the player's power makes this turn: the split, the research and the mana upkeep.
     pub fn income(&self) -> crate::wizard::magic_income::Income {
         self.world.income(self.me)
+    }
+
+    /// [`PlayerView::income`] as it would be with the power split as given, as the player sees it
+    /// on its screen before it sets one; `None` for a split the game refuses.
+    pub fn income_at_split(
+        &self,
+        mana: u8,
+        research: u8,
+        skill: u8,
+    ) -> Option<crate::wizard::magic_income::Income> {
+        self.world.income_at_split(self.me, mana, research, skill)
     }
 
     /// What researching a spell would cost the player (the Spell of Mastery's depends on the

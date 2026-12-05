@@ -662,11 +662,13 @@ fn split(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     // The income must cover the upkeep of the lasting spells and creatures (a reserve pays for a
     // small deficit for a long while): mana takes from research first, then from skill.
     let mut chosen = target;
+    let view = PlayerView::new(game, me);
     for _ in 0..40 {
         chosen = target;
-        crate::gateway::send(game, me, set_split(me, as_split(chosen)));
-        let view = PlayerView::new(game, me);
-        let income = view.income();
+        let (mana, research, skill) = as_split(chosen);
+        let income = view
+            .income_at_split(mana, research, skill)
+            .unwrap_or_else(|| view.income());
         let deficit_allowed = f4x_def::half_int::HalfInt::from_int(
             view.treasury().mana.floor().max(0) / levers.mana_horizon.max(1),
         );

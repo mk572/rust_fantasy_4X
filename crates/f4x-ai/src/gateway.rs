@@ -8,10 +8,7 @@
 //! - `assault.rs`, which runs the battle brains on the game (`next_battle_command`, task 907);
 //! - `statecraft::propose`, which has the AI asked answer at once (`settle`), and the host
 //!   functions `answer_proposals`, `settle` and `answer_resales`, which answer at each asked
-//!   player's seat: task 906, step 4;
-//! - the probes that set a tax rate or a power split to read the forecast, then set the next
-//!   (`economy::taxes`, `wizardry`): they send as the player, but change the game to ask a
-//!   question, until `PlayerView` answers it (task 906, step 2).
+//!   player's seat: task 906, step 4.
 //!
 //! Tests: through every test that plays a turn.
 
