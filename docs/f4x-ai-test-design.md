@@ -270,7 +270,8 @@ The list was started from the cut played deep (300 rounds, 7 games): `NoPath(Cut
 squares), `NoPath(OnlyThroughFullSquares)` and `OrderFailed StackFull` (stacks that moved in since), and
 `Site(NoSite)` (the probe of a site whose guards cannot be seen). Four more were mistakes: findings 912 to 915
 below, which `FINDINGS` in the test lets through until their tasks are done. The loops found are findings 913 and 916 to 918
-(`LOOP_FINDINGS`). The normal run's 30 rounds meet only
+(`LOOP_FINDINGS`); 913 and 916 to 918 are done, each found by replaying the deep run's record to the round of the
+refusal and looking at the game there. The normal run's 30 rounds meet only
 `NoPath(CutOff)`; the deep run is where this class finds things.
 
 ### 3. A turn panics, does not end, or grows without bound
@@ -508,7 +509,7 @@ From class 2's deep run, 5 December 2026 (each a task, and an entry of `FINDINGS
 | Task | Refusal | Sent from | Count (7 games, 300 rounds) |
 |---|---|---|---|
 | 912 (done) | war declared by a race that lost its last unit this turn, `Diplomacy(NotWizards)` | `diplo_b_stance.rs` `declare_on` | 2 |
-| 913 | a scout sent to the other plane, `NoPath(OtherPlane)` | `scout.rs` | 22 |
+| 913 (done) | a scout sent to the other plane, `NoPath(OtherPlane)` | `scout.rs` | 22 |
 | 914 | a raid party refused `StackFull` where it fits | `raid.rs` | 12 |
 | 915 | passengers walk elsewhere, `BadPassenger` | `pickup.rs` | 99 |
 
@@ -516,10 +517,14 @@ The loops (the same command, line and reason in two rounds running; `LOOP_FINDIN
 
 | Task | Loop | Sent from | Count |
 |---|---|---|---|
-| 913 | a scout sent to the other plane again | `scout.rs` | 15 |
-| 916 | a scout sent again on a cut-off way | `scout.rs` | 1473 |
-| 917 | a voyage cut off again | `pickup.rs` | 131 |
-| 918 | the same empty site probed again | `assault.rs` | 25 |
+| 913 (done) | a scout sent to the other plane again | `scout.rs` | 15 |
+| 916 (done) | a scout sent again on a cut-off way (most of it waiting for a ship) | `scout.rs` | 1473 |
+| 917 (done) | a voyage cut off again (its units left behind in a port) | `pickup.rs` | 131 |
+| 915 | a passenger dropped again (after 917) | `pickup.rs` | 4 |
+| 918 (done) | the same empty site probed again (monsters stood on it) | `assault.rs` | 25 |
+
+From class 1's deep run, 5 December 2026: the largest map's game does not play again from its record
+(`Unresolved`, task 919). The normal run's 30 rounds do not reach it.
 
 From class 3's measure, 5 December 2026 (no task yet): a turn sends about 25 bookkeeping commands whatever the
 player holds, many of them changing nothing.

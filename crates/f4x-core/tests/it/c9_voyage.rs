@@ -490,6 +490,57 @@ fn a_voyage_takes_the_units_aboard_sails_and_puts_them_ashore() {
     assert!(landed > 0, "no world had a voyage to try");
 }
 
+/// A ship that stops in a port on its way keeps its group: in the city the units are no
+/// passengers, yet they are not walked back to their boarding tile, and the ship sails out with
+/// them (task 917: it sailed alone, and the units were called to it over the sea every round).
+#[test]
+fn a_ship_in_a_port_on_its_way_sails_on_with_its_units() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        let Some(&tile) = walkable(&w, &case.units, case.land).first() else {
+            continue;
+        };
+        // The units stand in a port on the shore, and the ship comes in.
+        w.scenario_found_city(player, case.land, "Port", None, 1);
+        let entered = w.apply(Command::GoTo {
+            units: vec![case.ship],
+            to: case.land,
+        });
+        if w.units().unit_position(case.ship) != Some(case.land) {
+            panic!("{name}: the ship did not enter the port: {entered:?}");
+        }
+        let far = {
+            let view = PlayerView::new(&w, player);
+            walkable(&w, &case.units, case.land).into_iter().find(|&p| {
+                view.distance(p, case.land).is_some_and(|d| d > 2)
+                    && drop_for(&view, case.ship, p).is_some_and(|d| d != case.land)
+            })
+        };
+        let Some(far) = far else {
+            continue;
+        };
+        book(&mut w, &case, far, tile);
+        pass_turn(&mut w, player, 2);
+        check(&mut w, player, Check::Boarding);
+        for &u in &case.units {
+            assert!(!w.unit_has_order(u), "{name}: walked off the ship");
+            assert_eq!(w.units().unit_position(u), Some(case.land), "{name}");
+        }
+        check(&mut w, player, Check::Voyages);
+        let ship_at = w.units().unit_position(case.ship);
+        assert_ne!(ship_at, Some(case.land), "{name}: the ship sailed");
+        for &u in &case.units {
+            assert_eq!(w.units().unit_position(u), ship_at, "{name}: left behind");
+        }
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a port to try");
+}
+
 #[test]
 fn a_walk_of_a_voyage_the_game_refuses_is_told_with_its_units_and_destination() {
     let mut tried = 0;

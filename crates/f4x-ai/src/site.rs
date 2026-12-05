@@ -68,6 +68,13 @@ pub(crate) fn live(view: &PlayerView, p: Position) -> bool {
     view.has_lair(p) && view.towers().iter().all(|&(t, intact)| t != p || intact)
 }
 
+/// Is a live site on the square ([`live`]) with nobody standing on it that the player sees? A
+/// stack on a site (monsters that came out on an emptied lair) is fought as any stack: going in is
+/// an attack on it, which a probe of the site never fought (task 918).
+pub(crate) fn open(view: &PlayerView, p: Position) -> bool {
+    live(view, p) && !view.hostile_at(p).is_some_and(|u| !u.is_empty())
+}
+
 /// The sites the player has explored that may be worth taking: lairs and nodes, and on each plane
 /// the intact towers, but for the planes `blocked`.
 pub(crate) fn known_sites(view: &PlayerView, blocked: &[f4x_core::map::Plane]) -> Vec<Position> {

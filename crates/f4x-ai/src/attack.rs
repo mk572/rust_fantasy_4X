@@ -121,7 +121,7 @@ pub(crate) fn threat_at(
     round: u32,
     square: Position,
 ) -> Option<Vec<hecs::Entity>> {
-    if view.city_at(square).is_some() || crate::site::live(view, square) {
+    if view.city_at(square).is_some() || crate::site::open(view, square) {
         return None;
     }
     let units = view.hostile_at(square).filter(|u| !u.is_empty())?;
@@ -163,7 +163,7 @@ fn target_at(
             stand,
         });
     }
-    if crate::site::live(view, square) {
+    if crate::site::open(view, square) {
         return Some(Target {
             square,
             owner: MONSTERS,
@@ -202,7 +202,10 @@ fn may_attack(roles: &Registry, unit: Serial, target: &Target) -> bool {
         Claim::Site => sent_against(roles, unit, target.square),
         Claim::Campaign => campaigns_against(roles, unit, target.square),
         Claim::Open => {
-            roles.is_free(unit)
+            // Those sent against the square fight what stands on it (task 918: monsters on the
+            // emptied lair a raid was sent to).
+            sent_against(roles, unit, target.square)
+                || roles.is_free(unit)
                 || roles.in_muster(unit, MusterKind::Campaign)
                 || [
                     Role::March,
@@ -691,6 +694,27 @@ mod tests {
         ai.drop_stale_plans(&mut Seat::new(&mut w, P0), &planning);
         assert!(ai.tasks(&w).roles.any(Role::Raid), "not dropped");
         assert_eq!(ai.plans_dropped().iter().map(|(_, n)| n).sum::<u32>(), 0);
+        Ok(())
+    }
+
+    /// Monsters standing on a site with no guards left are fought by the party sent against the
+    /// site: no probe of the site, which the game refuses (`Site(NoSite)`) and whose walk onto it
+    /// only asked for the attack, round after round (task 918).
+    #[test]
+    fn the_raid_fights_monsters_on_its_emptied_site() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let party = spawn(&mut w, P0, at(6, 3), 113 /* high_men_paladins */, 5);
+        let site = at(7, 3);
+        spawn_site(&mut w, site, Vec::new(), Vec::new())?;
+        let band = spawn(&mut w, MONSTERS, site, 104 /* high_men_spearmen */, 1);
+        w.reveal_map(P0);
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        tag(&mut ai, &mut w, &party, Role::Raid, site);
+        let events = strike(&mut w, &mut ai);
+        assert!(!whole(&w, &band), "the band fell: {events:?}");
+        let refused = ai.take_refusals();
+        assert!(refused.is_empty(), "{refused:?}");
         Ok(())
     }
 

@@ -217,7 +217,10 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
             })
             .collect();
         free.sort_by_key(|&(d, u)| (d, view.serial_of(u)));
-        free.first().map(|&(_, u)| u)
+        // The nearest that can sail there: one on other waters was sent and refused every round.
+        free.into_iter()
+            .map(|(_, u)| u)
+            .find(|&u| view.unit_position(u) == Some(square) || view.can_reach(&[u], square))
     };
     let Some(ship) = ship else {
         return false;
@@ -332,6 +335,39 @@ mod tests {
         // Next turn the tag is cleared: its job walks it on.
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.tasks(&w).roles.crossing_of(s), None);
+        Ok(())
+    }
+
+    /// A free ship on other waters is not sent to the strait, however near: it cannot sail there
+    /// (task 916: such a ship was sent, refused and freed again every round).
+    #[test]
+    fn a_ship_on_other_waters_is_not_sent_as_the_bridge() -> TestResult {
+        let (mut w, mut ai, _, ship) = waiting()?;
+        // A lake nearer the strait than the ship at sea, with a ship on it.
+        let lake = at(23, 3);
+        let land = w
+            .map()
+            .and_then(|m| m.plane(f4x_core::map::Plane::Arcanus).get(5, 5))
+            .ok_or("land at (5, 5)")?;
+        for y in 2..=4 {
+            for x in 22..=24 {
+                if at(x, y) != lake {
+                    w.scenario_set_terrain(at(x, y), land);
+                }
+            }
+        }
+        let landlocked = spawn(&mut w, P0, lake, 36 /* galley */, 1)[0];
+        // The ship at sea is farther from the strait than the lake.
+        w.cheat_move_unit(ship, at(15, 12));
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        ai.record_refusals(true);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        let view = PlayerView::new(&w, P0);
+        let tasks = ai.tasks(&w);
+        assert!(!tasks.roles.is(view.serial_of(landlocked), Role::Bridge));
+        assert!(tasks.roles.is(view.serial_of(ship), Role::Bridge));
+        let refused = ai.take_refusals();
+        assert!(refused.is_empty(), "{refused:?}");
         Ok(())
     }
 

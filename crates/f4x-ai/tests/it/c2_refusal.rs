@@ -33,7 +33,6 @@ const MAY_MEET: &[(&str, &str)] = &[
 /// it and the task that is to remove it (`docs/f4x-ai-test-design.md`, "Findings"). The test lets
 /// them through until their task is done; then the entry goes.
 const FINDINGS: &[(&str, &str, u32)] = &[
-    ("NoPath(OtherPlane)", "src/scout.rs", 913),
     ("Refused(StackFull)", "src/raid.rs", 914),
     ("BadPassenger", "src/pickup.rs", 915),
 ];
@@ -73,12 +72,7 @@ fn every_refusal_is_one_the_ai_may_meet() {
 
 /// Refusal loops that come from mistakes of the AI, found by this class: the reason, the file that
 /// sends it and the task that is to remove it, as [`FINDINGS`].
-const LOOP_FINDINGS: &[(&str, &str, u32)] = &[
-    ("NoPath(OtherPlane)", "src/scout.rs", 913),
-    ("NoPath(CutOff)", "src/scout.rs", 916),
-    ("NoPath(CutOff)", "src/pickup.rs", 917),
-    ("Site(NoSite)", "src/assault.rs", 918),
-];
+const LOOP_FINDINGS: &[(&str, &str, u32)] = &[("BadPassenger", "src/pickup.rs", 915)];
 
 /// No refusal loops: the same command from the same line is not refused for the same reason (its
 /// detail too) in two rounds running.

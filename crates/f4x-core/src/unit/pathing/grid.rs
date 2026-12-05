@@ -250,14 +250,27 @@ impl World {
         units: &[hecs::Entity],
         targets: &[Position],
     ) -> (FastSet<Position>, bool) {
+        let start = units.first().and_then(|&u| self.units().unit_position(u));
+        match start {
+            Some(start) => self.grid_walk_from(units, start, targets),
+            None => (FastSet::default(), false),
+        }
+    }
+
+    /// [`World::grid_walk`] as if the stack stood on `start`, on either plane.
+    pub(super) fn grid_walk_from(
+        &self,
+        units: &[hecs::Entity],
+        start: Position,
+        targets: &[Position],
+    ) -> (FastSet<Position>, bool) {
         let mut seen = FastSet::default();
         let Some(&first) = units.first() else {
             return (seen, false);
         };
-        let (Some(start), Some(owner), Some(grid)) = (
-            self.units().unit_position(first),
+        let (Some(owner), Some(grid)) = (
             self.units().unit_owner(first),
-            self.stack_grid(units),
+            self.stack_grid_on(units, start.plane),
         ) else {
             return (seen, false);
         };

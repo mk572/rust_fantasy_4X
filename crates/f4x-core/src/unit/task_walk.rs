@@ -143,8 +143,16 @@ impl World {
         match step {
             Ok(None) => Vec::new(),
             Ok(Some(step)) => {
-                // A square with no room for the party is left alone (it may be free later).
-                if self.economy().army_at(step.to()).len() + units.len() > self.max_tile() {
+                // A square with no room for the party is left alone (it may be free later). The
+                // party itself is not counted there twice: a tower is one square on both planes,
+                // and a shift through it stays on the square (task 916, a scout on a full tower).
+                let others = self
+                    .economy()
+                    .army_at(step.to())
+                    .into_iter()
+                    .filter(|u| !units.contains(u))
+                    .count();
+                if others + units.len() > self.max_tile() {
                     return vec![Event::Rejected(Rejection::Move(MoveError::StackFull))];
                 }
                 self.execute_command(step.command(units.to_vec()), round, rng)

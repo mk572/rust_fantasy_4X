@@ -9,15 +9,16 @@
 use f4x_def::rules::ai_strategy::ScoutingLevers;
 
 use crate::lever::Levered;
+use f4x_core::fast::FastSet;
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
-use f4x_core::world::{Command, Event};
+use f4x_core::world::{Command, Event, Rejection};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::Stat;
 
 use crate::view::{distance, is_fighter, is_ship};
-use crate::Ai;
+use crate::{Ai, SendError};
 use f4x_master::Seat;
 
 /// How many scouts the wizard wants. While it builds up (`phase::Phase::Build`) it looks harder
@@ -219,22 +220,31 @@ fn far_target(
             .iter()
             .any(|&c| distance(view, c, p).is_some_and(|d| d < keep_apart))
     };
-    // The towers to the other plane: (the square on this plane, its far side).
-    let towers: Vec<(Position, Position)> = view
-        .towers()
-        .into_iter()
-        .filter(|&(p, intact)| !intact && p.plane == from.plane)
-        .map(|(p, _)| (p, f4x_core::unit::travel::mirror(p)))
-        .collect();
+    // The towers to the other plane the scout can go through: (the square on this plane, its far
+    // side, what it can walk to from there). One it cannot walk to, one whose far side is sea for
+    // a walker, and all under Planar Seal are no way (task 913: the walk was refused).
+    let walker = view.is_walker(unit);
+    let towers: Vec<(Position, Position, FastSet<Position>)> = if view.planar_seal_active() {
+        Vec::new()
+    } else {
+        view.towers()
+            .into_iter()
+            .filter(|&(p, intact)| !intact && p.plane == from.plane && reachable.contains(&p))
+            .map(|(p, _)| (p, f4x_core::unit::travel::mirror(p)))
+            .filter(|&(_, exit)| !(walker && view.terrain_class(exit) == Some(TerrainClass::Ocean)))
+            .map(|(entry, exit)| (entry, exit, view.reachable_from(&[unit], exit)))
+            .collect()
+    };
     // The squares to walk to reach `p`: on this plane straight there, on the other through the
-    // nearest tower.
+    // nearest tower it can walk on from.
     let way = |p: Position| -> Option<u32> {
         if p.plane == from.plane {
             return distance(view, from, p);
         }
         towers
             .iter()
-            .filter_map(|&(entry, exit)| {
+            .filter(|(_, _, on)| on.contains(&p))
+            .filter_map(|&(entry, exit, _)| {
                 Some(distance(view, from, entry)? + distance(view, exit, p)?)
             })
             .min()
@@ -262,8 +272,8 @@ fn far_target(
             best = Some((value, p));
         }
     };
-    for &(_, exit) in &towers {
-        consider(exit);
+    for (_, exit, _) in &towers {
+        consider(*exit);
     }
     for plane in Plane::all() {
         for y in 0..height {
@@ -320,6 +330,19 @@ fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Ev
     } else if !idle {
         return true;
     }
+    // A scout bound over the sea waits for its ship with its target: a walk there is refused
+    // every turn (task 916).
+    let waits = {
+        let tasks = ai.tasks(game);
+        tasks.roles.crossing_of(serial) == Some(crate::roles::Crossing::Sea)
+            && tasks
+                .roles
+                .target_of(serial, crate::roles::Role::Scout)
+                .is_some()
+    };
+    if waits {
+        return true;
+    }
     let is_sea_scout = is_ship(&game.view(), unit);
     if is_sea_scout && put_ashore(ai, game, pos, events) {
         return true;
@@ -334,8 +357,29 @@ fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Ev
             if is_sea_scout && ai.sea_scouting {
                 units.extend(board(ai, game, unit, pos));
             }
-            // A refused walk is in the refused-order log; the scout tries again later.
-            let _ = ai.walk(game, units, events);
+            // New ground over the sea is not walked to: the sweep of the missions tags the scout
+            // as waiting for a ship (`dispatch::revalidate`).
+            let on_foot = to.plane != pos.plane || game.view().can_reach(&[unit], to);
+            if !on_foot {
+                return true;
+            }
+            // A target with no room for the scout (a full stack of its own) is given up for a while;
+            // a walk there is refused every turn.
+            let room = game.view().room_at(to, units.len());
+            // A refused walk is in the refused-order log. One with no way there gives its target up
+            // for a while, as a stuck scout's (tasks 913, 916: it was sent again every round); the
+            // scout chooses anew next turn. One with no room on the way is sent again this turn
+            // (`retry_blocked`).
+            let no_way = room
+                && matches!(
+                    ai.walk(game, units, events),
+                    Err(SendError::Rejected(Rejection::NoPath(_)))
+                );
+            if !room || no_way {
+                ai.bad_scout_targets.push(to);
+                ai.write(game)
+                    .set_target(serial, crate::roles::Role::Scout, None);
+            }
             true
         }
         None => {
@@ -1068,6 +1112,36 @@ mod tests {
         Ok(())
     }
 
+    /// A scout bound over the sea is not sent on a walk there, and waits for its ship turn after
+    /// turn: no walk is refused (task 916: the same walk was refused every round while it waited).
+    #[test]
+    fn a_scout_bound_over_the_sea_waits_without_walking() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
+        explore_columns(&mut w, Plane::Arcanus, 0..=26);
+        explore_columns(&mut w, Plane::Arcanus, 28..=28);
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        for _ in 0..3 {
+            scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+            crate::dispatch::revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        }
+        let &(serial, to) = ai
+            .tasks(&w)
+            .roles
+            .targeted(crate::roles::Role::Scout)
+            .first()
+            .ok_or("a scout bound for new ground")?;
+        assert!(to.x >= 28, "on the east island: {to:?}");
+        assert_eq!(
+            ai.tasks(&w).roles.crossing_of(serial),
+            Some(crate::roles::Crossing::Sea)
+        );
+        let refused = ai.take_refusals();
+        assert!(refused.is_empty(), "{refused:?}");
+        Ok(())
+    }
+
     /// With all of its plane seen, a scout goes for new ground on the other plane through a
     /// tower the wizard has cleared: it walks to the tower (task 898). The far side of the tower
     /// is seen, so no planar scout is sent.
@@ -1101,6 +1175,88 @@ mod tests {
             .find(|&u| view.serial_of(u) == serial)
             .ok_or("the scout")?;
         assert!(view.unit_has_order(unit) || view.unit_position(unit) == Some(tower));
+        Ok(())
+    }
+
+    /// A scout on a full tower goes through it: the party is not counted twice on the square,
+    /// which is one on both planes (task 916: the shift was refused `StackFull` every round).
+    #[test]
+    fn a_scout_on_a_full_tower_goes_through_it() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let tower = at(4, 4);
+        spawn_tower(&mut w, tower, false)?;
+        let full = w.max_tile();
+        spawn(&mut w, P0, tower, 104 /* high_men_spearmen */, full);
+        explore_columns(&mut w, Plane::Arcanus, 0..=39);
+        explore_columns(&mut w, Plane::Myrror, 0..=5);
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        let refused = ai.take_refusals();
+        assert!(refused.is_empty(), "{refused:?}");
+        let across = w
+            .units()
+            .all_units()
+            .into_iter()
+            .filter(|&u| {
+                w.units()
+                    .unit_position(u)
+                    .is_some_and(|p| p.plane == Plane::Myrror)
+            })
+            .count();
+        assert_eq!(across, 1, "the scout went through");
+        Ok(())
+    }
+
+    /// The scout's other plane through a cleared tower: its target there, if any (`None` when it
+    /// has no target or one on its own plane).
+    fn bound_across(ai: &Ai, w: &Game) -> Option<Position> {
+        ai.tasks(w)
+            .roles
+            .targeted(crate::roles::Role::Scout)
+            .into_iter()
+            .map(|(_, to)| to)
+            .find(|to| to.plane == Plane::Myrror)
+    }
+
+    /// A cleared tower the scout cannot walk to is no way to the other plane: no target there
+    /// (task 913, the walk was refused `NoPath(OtherPlane)` every round).
+    #[test]
+    fn a_tower_the_scout_cannot_walk_to_is_no_way_across() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        // On the east island, over the sea from the scout's.
+        spawn_tower(&mut w, at(32, 4), false)?;
+        spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 3);
+        explore_columns(&mut w, Plane::Arcanus, 0..=39);
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        assert_eq!(bound_across(&ai, &w), None);
+        // Not sent there and refused either.
+        let refused = ai.take_refusals();
+        assert!(refused.is_empty(), "{refused:?}");
+        Ok(())
+    }
+
+    /// Under Planar Seal no tower leads across: no target on the other plane.
+    #[test]
+    fn under_planar_seal_no_scout_is_sent_across() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        spawn_tower(&mut w, at(4, 4), false)?;
+        spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 3);
+        explore_columns(&mut w, Plane::Arcanus, 0..=39);
+        // The far side of the tower is seen: no planar scout goes to look at it.
+        explore_columns(&mut w, Plane::Myrror, 0..=5);
+        let seal = f4x_def::rules::SpellId::new(135 /* planar_seal */);
+        w.cheat_learn_spell(crate::testworld::P1, seal);
+        w.scenario_add_global(crate::testworld::P1, seal);
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        assert_eq!(bound_across(&ai, &w), None);
+        // Not sent there and refused either.
+        let refused = ai.take_refusals();
+        assert!(refused.is_empty(), "{refused:?}");
         Ok(())
     }
 

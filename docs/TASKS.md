@@ -34,12 +34,9 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 907 | Medium | AI / Battle | The battle AI behind a side: the host asks each side's controller for its battle commands, the AI sees the battle as its side does and sends only as its own player |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
 | 911 | High | Core / AI | `PlayerView` answers only what its player knows: paths over the squares it has explored, the positions of units it sees, the events it is told (`notice`) |
-| 913 | Medium | AI | A scout is sent to a square on the other plane (`NoPath(OtherPlane)`): found by the AI tests' class 2 |
 | 914 | Medium | AI | A raid party is refused for lack of room (`StackFull`) where the square holds the whole party: found by the AI tests' class 2 |
 | 915 | Medium | AI | Passengers booked on a ship walk elsewhere and the movement helper drops them (`BadPassenger`): found by the AI tests' class 2 |
-| 916 | Medium | AI | A scout is sent again and again to a target its way to which is cut off (`NoPath(CutOff)`, every round): found by the AI tests' class 2 |
-| 917 | Medium | AI | A ship's voyage is cut off the same way every round (`NoPath(CutOff)` from the voyages' step): found by the AI tests' class 2 |
-| 918 | Medium | AI | The same stack probes the same empty site every round (`Site(NoSite)`) instead of walking onto it: found by the AI tests' class 2 |
+| 919 | High | AI / Core | A deep-run game does not play again from its record (`Unresolved`: a command names a unit the replay does not have): found by the AI tests' class 1 |
 
 ## Descriptions
 
@@ -155,18 +152,6 @@ position only of a unit in sight, the events of the player's own log), tested in
 changes only hidden things (`docs/f4x-core-test-design.md`, class 10), and measured by `soak-versus`, since it
 changes how the AI plays.
 
-**913. A scout sent to the other plane.** Found by the AI tests' class 2, 5 December 2026. In the deep run 22
-walks of scouts (`scout.rs`, `send_on`) were refused `NoPath(OtherPlane)`, 15 of them again in the next round.
-With no new ground in walking reach, `far_target` may choose a square on the other plane through a cleared
-tower, valued by the distance to the tower and from its far side, without asking whether either walk exists or
-whether Planar Seal closes the towers. When the movement helper finds no trip through a door, `why_no_path`
-answers `OtherPlane` (its first check), not "no way through a door". The refused walk leaves the scout without
-an order, so the stuck tracker never gives the target up, and the next turn chooses it again. Fix: `far_target`
-counts a square on the other plane only with a trip to it (none under Planar Seal), a refused walk gives the
-target up as a stuck scout's is, and maybe a truer reason from `why_no_path`; the entry leaves `FINDINGS` and
-`LOOP_FINDINGS`. (Read from the code; the deep run's examples were not kept, so which of these the 22 met is
-not known.) Refresh the pins, measure with `soak-versus`.
-
 **914. A raid party refused for lack of room.** Found by the AI tests' class 2, 5 December 2026. In the deep run
 the march of a raid party (`raid.rs`, `assembly::march`) was refused `StackFull` 12 times, with the detail "party
 of 9 to (44, 33), room for 9 on a square; beside it: no square with units": the party fits a square, yet the march
@@ -178,23 +163,13 @@ movement helper's look over the passengers (`pickup.rs`, `Check::Passengers`) fo
 ship that was neither aboard nor on its way to the boarding tile, and dropped it (`BadPassenger`). Find which job
 moves a booked unit elsewhere (it should release the booking first, or leave the unit alone), fix it, and the
 entry leaves `FINDINGS`. Refresh the pins, measure with `soak-versus`.
+In the deep run after 917, the same unit was dropped four rounds running (a settler booked on another boarding tile
+each round, never walked to it): `LOOP_FINDINGS` lists 915 too, until it is done.
 
-**916. A scout that tries the same cut-off way every round.** Found by the AI tests' class 2
-(`crates/f4x-ai/tests/it/c2_refusal.rs`, `LOOP_FINDINGS`), 5 December 2026. A way over unexplored squares may turn
-out cut off (an expected refusal), but in the deep run of the cut (7 games, 300 rounds) a scout's walk (`scout.rs`,
-after `next_target`) was refused 1473 times for the same reason as the round before, to the same target: the
-scout does not learn that its target cannot be reached that way. After a refusal the scout chooses another
-target (or remembers the cut-off one for a while), and the entry leaves `LOOP_FINDINGS`. Refresh the pins, measure
-with `soak-versus`.
-
-**917. A voyage cut off every round.** Found by the AI tests' class 2, 5 December 2026. In the deep run a ship's
-step of its voyage (`pickup.rs`, `Ai::sail_voyages`, the movement helper's `GoTo`) was refused `NoPath(CutOff)`
-131 times as the round before, to the same place: the voyage is kept though its way is closed. The voyage is
-ended or given another landing after such a refusal, and the entry leaves `LOOP_FINDINGS`. Refresh the pins,
-measure with `soak-versus`.
-
-**918. The same empty site probed every round.** Found by the AI tests' class 2, 5 December 2026. Probing a site
-whose guards cannot be seen is expected (`assault.rs`: a site with none left refuses `Site(NoSite)`, and the stack
-walks onto it), but in the deep run the same stack probed the same site 25 times as the round before: the walk
-onto it did not happen or did not take. Find why, fix it, and the entry leaves `LOOP_FINDINGS`. Refresh the pins,
-measure with `soak-versus`.
+**919. A game that does not play again from its record.** Found by the AI tests' class 1 (`c1_seat.rs`,
+`the_games_are_their_commands`), 5 December 2026, in the deep run (300 rounds) only. The game "the most wizards,
+the largest map" no longer replays from its record: an auto-resolved battle names a defender the replayed game
+does not have (`Unresolved`, round 188 in one run). So a turn changes the game outside its commands, or a command
+does not do the same when played again. It is there before tasks 913 to 918 (the commit of task 912 fails the same
+way, at another entry). Find the first round where the replay and the game part (compare the world each round, not
+only at the end), fix the cause, and let class 1 run the deep cut.

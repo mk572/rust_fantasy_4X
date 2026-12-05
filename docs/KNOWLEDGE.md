@@ -410,3 +410,13 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   AI's `notice` takes its view and the round, the reference's the game) cannot sit in it. `Reads` has one impl per
   crate, and the macro calls `Reads::notice`. Likewise an interface taken away from the AI (task 906: `Seat`'s
   `Deref`) is given back to the reference in its own copy (`src/seat.rs`), not left open in the master for it.
+- **A refusal of the AI tests' deep run is best looked at in the game, at its round.** The shared played games
+  (`target/tmp/ai_played/*.ron`, `crates/f4x-ai/tests/it/support.rs`) keep each game's `Replay`; an ignored test
+  that counts the `Step::StartRound`/`PlayRound` entries to the turn wanted, calls `Replay::play(content, count)`
+  and prints the player's units and tasks there (the events of each entry come back too) named the causes of
+  tasks 917 and 918 at once, where the refusal's text had pointed the wrong way ("cut off", "no site"). A game
+  that no longer replays (task 919) cannot be looked at this way past the round it parts.
+- **A unit in a port is not its ship's passenger** (`Economy::passengers_of` is empty in a city): the units are
+  in the city. A check that asks "aboard?" through the passenger list takes them for strays; one that asks
+  "on the ship's square?" does not, and a ship that sails out of the port moves alone unless they are sent with
+  it (task 917).

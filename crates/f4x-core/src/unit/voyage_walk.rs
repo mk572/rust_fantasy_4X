@@ -180,7 +180,16 @@ impl World {
         {
             let view = PlayerView::new(self, player);
             let tasks = view.tasks();
-            for u in view.my_units() {
+            let mine = view.my_units();
+            // Where the unit's own ship stands: a unit there is aboard, also in a port, where it
+            // is in the city and no passenger (task 917: it was walked off, back to the tile, and
+            // the ship sailed without it).
+            let ship_at = |serial: Serial| {
+                let ship = tasks.roles.with_of(serial)?;
+                let ship = mine.iter().copied().find(|&x| view.serial_of(x) == ship)?;
+                view.unit_position(ship)
+            };
+            for &u in &mine {
                 let serial = view.serial_of(u);
                 let Some(tile) = tasks.roles.boarding_of(serial) else {
                     continue;
@@ -188,7 +197,11 @@ impl World {
                 let Some(pos) = view.unit_position(u) else {
                     continue;
                 };
-                if pos == tile || view.unit_has_order(u) || is_aboard(&view, u) {
+                if pos == tile
+                    || view.unit_has_order(u)
+                    || is_aboard(&view, u)
+                    || ship_at(serial) == Some(pos)
+                {
                     continue;
                 }
                 match sends.iter_mut().find(|(p, t, _)| *p == pos && *t == tile) {
@@ -386,7 +399,13 @@ impl World {
                 return;
             }
             if idle && self.room_for_one(drop) {
-                let sailed = self.helper_walk(player, vec![ship], drop, round, rng, events);
+                // In a port the units are in the city, not aboard: they sail out with the ship,
+                // which would leave them behind (task 917).
+                let mut stack = vec![ship];
+                if PlayerView::new(self, player).city_at(ship_pos).is_some() {
+                    stack.extend(aboard.iter().copied());
+                }
+                let sailed = self.helper_walk(player, stack, drop, round, rng, events);
                 if sailed {
                     let change = Change::Depart {
                         ship: pickup.ship,

@@ -745,6 +745,10 @@ original task numbers. Newest work is merged in ascending order by number.
 | 908 | Core / Master / AI | One kind of player seat: a kind on each player (wizard, race, monsters), every player seated on its own, wizards and race players played by the same AI controller (done) |
 | 910 | Rules / Core / Client / AI | Units are traded by kind and level: the partner sees each once, the giver picks which unit goes, and it arrives in the receiver's summoning circle (done) |
 | 912 | AI | (done) A race that has lost its last unit in its own turn declares war, which the game refuses (`NotWizards`): found by the AI tests' class 2 |
+| 913 | AI | (done) A scout is sent to a square on the other plane (`NoPath(OtherPlane)`): found by the AI tests' class 2 |
+| 916 | AI | (done) A scout is sent again and again to a target its way to which is cut off (`NoPath(CutOff)`, every round): found by the AI tests' class 2 |
+| 917 | AI | (done) A ship's voyage is cut off the same way every round (`NoPath(CutOff)` from the voyages' step): found by the AI tests' class 2 |
+| 918 | AI | (done) The same stack probes the same empty site every round (`Site(NoSite)`) instead of walking onto it: found by the AI tests' class 2 |
 
 ## Descriptions
 
@@ -1137,3 +1141,61 @@ defeated) is refused as any party of a diplomacy command, is no trespass choice,
 (`PlayerView::out_of_diplomacy`). Core tests in `c9_diplomacy.rs`; class 2's deep run meets the refusal no more. `soak-versus` (16 seeds, 300 turns, 4 players): the mixed games and the
 diplomacy as before (new won 0, reference 2, no winner 30; trades done 2.2, proposals accepted 3.6, refused or
 lapsed 11.3).
+
+**913. (done) A scout sent to the other plane.** Found by the AI tests' class 2, 5 December 2026. In the deep run 22
+walks of scouts (`scout.rs`, `send_on`) were refused `NoPath(OtherPlane)`, 15 of them again in the next round.
+With no new ground in walking reach, `far_target` may choose a square on the other plane through a cleared
+tower, valued by the distance to the tower and from its far side, without asking whether either walk exists or
+whether Planar Seal closes the towers. When the movement helper finds no trip through a door, `why_no_path`
+answers `OtherPlane` (its first check), not "no way through a door". The refused walk leaves the scout without
+an order, so the stuck tracker never gives the target up, and the next turn chooses it again. Fix: `far_target`
+counts a square on the other plane only with a trip to it (none under Planar Seal), a refused walk gives the
+target up as a stuck scout's is, and maybe a truer reason from `why_no_path`; the entry leaves `FINDINGS` and
+`LOOP_FINDINGS`. (Read from the code; the deep run's examples were not kept, so which of these the 22 met is
+not known.) Refresh the pins, measure with `soak-versus`.
+Done with 916: `far_target` counts a square on the other plane only through a cleared tower the scout can walk to,
+whose far side is land for a walker, and from which it can walk on to the square (`PlayerView::reachable_from`,
+new in core: the squares a stack could walk to from a square it does not stand on); none under Planar Seal. Unit
+tests in `scout.rs`. The deep run of class 2 meets `OtherPlane` no more.
+
+**916. (done) A scout that tries the same cut-off way every round.** Found by the AI tests' class 2
+(`crates/f4x-ai/tests/it/c2_refusal.rs`, `LOOP_FINDINGS`), 5 December 2026. A way over unexplored squares may turn
+out cut off (an expected refusal), but in the deep run of the cut (7 games, 300 rounds) a scout's walk (`scout.rs`,
+after `next_target`) was refused 1473 times for the same reason as the round before, to the same target: the
+scout does not learn that its target cannot be reached that way. After a refusal the scout chooses another
+target (or remembers the cut-off one for a while), and the entry leaves `LOOP_FINDINGS`. Refresh the pins, measure
+with `soak-versus`.
+Done: most of the loop was the search by sea. A scout bound for new ground over the water was sent on a walk that
+is refused (`CutOff`) on purpose, since the sweep of the missions then tags it as waiting for a ship; while it
+waited it was idle, and each turn sent on the same walk again. Now a target the scout cannot walk to gets no walk
+(the sweep tags it as before), a scout tagged for the sea waits for its ship, and a walk refused for no way, or a
+target with no room for the scout, gives the target up for a while (`bad_scout_targets`, forgiven by the plan
+clock); a walk refused for no room on the way is sent again in the turn (`retry_blocked`), as before. More scouts
+waiting for ships showed another loop, a bridge ship sent every round to a square its waters do not reach
+(`bridge.rs`): only a ship that can sail there is sent now. And a scout on a full tower could not go through it:
+the movement helper's room check before a step counted the party on the square again (a tower is one square on
+both planes), so the shift was refused `StackFull` every round (`unit/task_walk.rs`; unit test in `scout.rs`).
+
+**917. (done) A voyage cut off every round.** Found by the AI tests' class 2, 5 December 2026. In the deep run a ship's
+step of its voyage (`pickup.rs`, `Ai::sail_voyages`, the movement helper's `GoTo`) was refused `NoPath(CutOff)`
+131 times as the round before, to the same place: the voyage is kept though its way is closed. The voyage is
+ended or given another landing after such a refusal, and the entry leaves `LOOP_FINDINGS`. Refresh the pins,
+measure with `soak-versus`.
+Done: the voyage was not cut off; its units had been left behind. A ship that stops in a port on its way (its
+route runs through a city) has no passengers there: the units are in the city. The boarding check
+(`Check::Boarding`) took them for units astray and walked them back to their boarding tile, the ship sailed on
+alone, and the voyage's step called them to the ship over the sea every round. Now a unit that stands on its own
+ship's square counts as aboard, as the passenger check already counted it, and a ship that sails out of a port
+takes its group along (`unit/voyage_walk.rs`). Core test in `c9_voyage.rs`. Found by replaying the deep run's
+record to the round.
+
+**918. (done) The same empty site probed every round.** Found by the AI tests' class 2, 5 December 2026. Probing a site
+whose guards cannot be seen is expected (`assault.rs`: a site with none left refuses `Site(NoSite)`, and the stack
+walks onto it), but in the deep run the same stack probed the same site 25 times as the round before: the walk
+onto it did not happen or did not take. Find why, fix it, and the entry leaves `LOOP_FINDINGS`. Refresh the pins,
+measure with `soak-versus`.
+Done: the site's guards were gone, but monsters stood on it (wanderers on the emptied lair). The probe was refused
+`NoSite` and the walk onto the square only asked for an attack (`AttackRequested`), which the assault never fought.
+Now a site with a stack on it that the player sees is that stack's (`site::open`): the attack run fights it as any
+stack, the units sent against the square (a raid, a campaign) included, and the perimeter counts it as a threat.
+Unit test in `attack.rs`.

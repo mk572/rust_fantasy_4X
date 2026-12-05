@@ -143,6 +143,16 @@ impl World {
         self.grid_walk(units, &[]).0
     }
 
+    /// [`World::reachable_squares`] as if the stack stood on `from`, on either plane: where it
+    /// could walk on after a door (task 913).
+    pub fn reachable_squares_from(
+        &self,
+        units: &[hecs::Entity],
+        from: Position,
+    ) -> FastSet<Position> {
+        self.grid_walk_from(units, from, &[]).0
+    }
+
     /// Whether the stack can walk to any of `targets` (the answer of [`World::reachable_squares`]
     /// for them, but the search stops at the first one it reaches; the start does not count
     /// unless it is among the targets).

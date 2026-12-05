@@ -1496,6 +1496,16 @@ impl<'a> PlayerView<'a> {
         self.world.reachable_squares(units)
     }
 
+    /// [`PlayerView::reachable`] as if the stack stood on `from`, on either plane: where it could
+    /// walk on after a door.
+    pub fn reachable_from(
+        &self,
+        units: &[hecs::Entity],
+        from: Position,
+    ) -> crate::fast::FastSet<Position> {
+        self.world.reachable_squares_from(units, from)
+    }
+
     /// Whether the stack can walk to any of the squares (one search that stops at the first).
     pub fn reaches_any(&self, units: &[hecs::Entity], targets: &[Position]) -> bool {
         self.world.reaches_any(units, targets)
