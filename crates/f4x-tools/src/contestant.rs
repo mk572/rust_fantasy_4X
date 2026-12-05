@@ -117,11 +117,17 @@ impl Reads for f4x_ai::Ai {
 impl Reads for f4x_ai_ref::Ai {
     fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event> {
         let player = seat.player();
-        f4x_ai_ref::Ai::play_turn(self, &mut f4x_ai_ref::seat::Seat::new(seat.game_mut(), player))
+        f4x_ai_ref::Ai::play_turn(
+            self,
+            &mut f4x_ai_ref::seat::Seat::new(seat.game_mut(), player),
+        )
     }
     fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
         let player = seat.player();
-        f4x_ai_ref::Ai::react(self, &mut f4x_ai_ref::seat::Seat::new(seat.game_mut(), player))
+        f4x_ai_ref::Ai::react(
+            self,
+            &mut f4x_ai_ref::seat::Seat::new(seat.game_mut(), player),
+        )
     }
     fn notice(&mut self, game: &Game, events: &[Event]) {
         f4x_ai_ref::Ai::notice(self, game, events);

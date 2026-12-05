@@ -155,6 +155,13 @@ impl Game {
         self.recording.as_ref().map_or(0, |r| r.entries.len())
     }
 
+    /// How many entries the record holds: for tests that count the commands a player's turn sent
+    /// (`f4x-ai` class 3), without copying the record.
+    #[cfg(feature = "testutil")]
+    pub fn recorded_entries(&self) -> usize {
+        self.recorded()
+    }
+
     /// What the record holds past its first `kept` entries was taken back.
     pub(super) fn forget_commands_after(&mut self, kept: usize) {
         if let Some(r) = self.recording.as_mut() {

@@ -241,6 +241,13 @@ After task 906 this is held by the types and the lint above, not by a test of pl
 - **The lint is on.** A test reads `crates/f4x-ai/clippy.toml` and checks that it still lists `World`, `Game`
   and `Game::apply`, so the guard cannot be dropped quietly.
 
+*Built (5 December 2026, `c1_seat.rs`):* the turn is checked over whole games: every game of the cut is recorded
+from its first round and played again from its record (the commands and the turn order's steps), and the world and
+the generator's draws end equal. The master's own resume state, which a save carries, is left out of the
+comparison. A planted draw past the seat (`seat.game_mut().next_u64()` after a turn) fails it. The source check
+lists four kept statics (the levers read once, `LAST_ORDER`) and flags any other static, thread local, clock or
+generator.
+
 ### 2. The AI sends commands the game refuses
 
 A refused command is a wasted step at best. At worst it is a loop: the same order refused every turn, and a unit
@@ -266,8 +273,10 @@ the AI is a finding, not an entry.
 - **No panic** over every game of the matrix and every situation made on purpose. After each turn, core's
   `world_problems` is empty.
 - **The turn ends.** `play_turn` returns, and a round of `play_round` moves the round on. The commands the AI
-  sends in one turn are counted, and that count is bounded by a figure read from the game (its units, cities and
-  the lever of the most retries), not typed in.
+  sends in one turn are counted and bounded by what its player holds: a fixed part and a part for each unit and
+  city. No figure of the game bounds the AI's bookkeeping commands (about 25 a turn whatever the player holds,
+  5 December 2026, many of them empty: `ReleaseMany` of no unit, `TidyMusters` several times), so the bound is a
+  ceiling of twice what was measured, named in the test: it catches a loop, it does not rate the play.
 - **Time.** No wall clock is asserted in the normal run. The deep run reports the slowest turns, so that one
   path search too many shows up (`headless-ai-performance.md`).
 - **The defeated and the gone.** A defeated wizard's AI sends nothing. A player that is neither a wizard nor a
@@ -275,6 +284,11 @@ the AI is a finding, not an entry.
 - **Scores.** Many choices are `f32` scores. A NaN or an infinity in one can make a sort panic or depend on the
   order of the list. Every score a module ranks by is finite over the played games. This means a debug assertion
   at each ranking, one helper the modules share, and that helper sorts with `total_cmp`.
+
+*Built (5 December 2026, `c3_robust.rs`):* over the played games of the cut, each call of a computer player's
+controller is watched: core's checker after it, the round moved on by each round, nothing sent by a defeated
+player or after the game's end, and the ceiling on commands. *Not yet:* the situations made on purpose, the
+deep run's slowest turns, and the finite scores (which need the shared ranking helper in the modules).
 
 ### 4. The same inputs give another play
 
@@ -296,6 +310,11 @@ The soaks, the replays, `soak-versus` and the saved plans all rely on this (`ai-
   lever through the override function, not the environment.
 - **No dice of its own.** The AI draws no random number of its own. The source check of class 1 flags any
   generator or clock it constructs.
+
+*Built (5 December 2026, `c4_persist.rs`):* each game of the cut played again, straight and with a save and a load
+at the end of every round (new AIs recalling the plans), against the shared play: the same record entry for
+entry, the same world and draws, the same plans. The environment holds no override. *Not yet:* the older saves
+(a situation made on purpose).
 
 ### 5. The battle AI orders what the battle refuses, or plays a battle that never ends
 
@@ -427,7 +446,7 @@ The integration tests are `crates/f4x-ai/tests/it/`, one test program:
 
 | Module | Class | Holds |
 |---|---|---|
-| `support.rs` | | the play matrix and its cut, the shared played games, the recorded commands |
+| `support.rs` | | the play matrix's cut, the controllers watched, the shared played games and their record |
 | `c1_seat.rs` | 1 | the turn is its commands; no back channel; the lint is on |
 | `c2_refusal.rs` | 2 | refusals over the played games against the list of those the AI may meet |
 | `c3_robust.rs` | 3 | no panic, the turn ends, the count of commands, the defeated, finite scores |
@@ -438,6 +457,11 @@ The integration tests are `crates/f4x-ai/tests/it/`, one test program:
 | `c8_diplomacy.rs` | 8 | answers to proposals |
 | `c9_capability.rs` | 9 | the whole-game capabilities (ignored) |
 | `c10_drift.rs` | 10 | the pinned digests |
+
+The cut is played once for each build of the test binary and each content: nextest runs every test in a process
+of its own, so a `OnceLock` alone would play it again in each. The first process plays it and writes the record
+(`target/tmp/ai_played/`, keyed by the binary and the content's fingerprint); the others wait for it and read it.
+Class 10 plays games of its own (longer, at fixed checkpoints) and keeps its pins.
 
 In `src`, the decision tests of class 11 stay inline, on `testworld`. The command recorder, `plan_problems`, the
 play matrix's games and `testworld` itself move to `src/testutil.rs` behind a `testutil` feature, so that
@@ -450,6 +474,7 @@ play matrix's games and `testworld` itself move to `src/testutil.rs` behind a `t
 2. Task 906, the boundary, step by step as above. Rerouting steps keep the pins; narrowing steps refresh them
    and are measured by `soak-versus`. The lint goes on when the last `&World` is gone.
 3. Class 1 on the seat; then classes 3 and 4 (robustness, determinism and saves) over the played games.
+   *Built 5 December 2026,* but for the made situations, the finite scores and the older saves (see each class).
 4. Class 2, starting the list of refusals from a soak's refused-order log. Each mistake found is a finding.
 5. Classes 5 and 6 (`plan_problems` with its negative tests); then 7 and 8.
 6. Class 9, moved from `behaviour.rs`.
@@ -469,6 +494,16 @@ deep run and the long games are for a failure, a release or the night.
 ## Findings
 
 None yet.
+
+## Successors
+
+The tests removed because a class replaces them:
+
+| Removed | Successor |
+|---|---|
+| `rounds.rs` `the_second_ai_plays_on_the_board_the_first_left` | `c4_persist.rs` `the_same_game_played_again_is_the_same_game` |
+| `rounds.rs` `a_game_loaded_with_the_ais_plans_plays_on_as_the_saved_one_would_have` | `c4_persist.rs` `a_game_saved_and_loaded_every_round_plays_as_the_straight_one` |
+| `rounds.rs` `a_replay_of_a_game_between_ais_writes_their_unit_tasks_again` | `c1_seat.rs` `the_games_are_their_commands` |
 
 ## Open questions
 

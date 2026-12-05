@@ -355,6 +355,14 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   `city_big_resource_icon_seg`, 93 the black gold of upkeep). Read the entry in ReMoM's loader before taking an
   icon number from a neighbour.
 
+- **Under nextest a `OnceLock` shares nothing between tests.** nextest runs each test in a process of its own, so
+  a fixture kept in a static is built again by every test that reads it (`f4x-ai`'s played games: six tests, six
+  plays of the cut, the slowest tests of the workspace). Share it through a file instead: the first process takes
+  a lock file (`create_new`), builds the fixture and writes it under `CARGO_TARGET_TMPDIR` (renamed into place
+  whole); the others wait and read it. Key the file by the test binary (path, size, modified time) and by the
+  content's fingerprint, since the content is read at run time and can change without a rebuild
+  (`crates/f4x-ai/tests/it/support.rs`).
+
 ## The MT-32 music (`tools/xmi-play`, 4 December 2026)
 
 - **SysEx addresses are flat or printed, never mixed.** The MT-32 manual prints addresses as three 7-bit

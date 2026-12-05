@@ -1,7 +1,8 @@
-//! The AIs under the master: sequential turns, one round counter step per round.
+//! The AIs under the master: sequential turns, one round counter step per round, the plans
+//! collected for a save. Determinism and the plans through a save are class 4 (`c4_persist.rs`), the
+//! replay class 1 (`c1_seat.rs`).
 
-use f4x_ai::{computer_ais, play_round, Ai};
-use f4x_core::player::PlayerId;
+use f4x_ai::{computer_ais, play_round};
 use f4x_core::world::Event;
 use f4x_master::Game;
 use f4x_newgame::setup::{new_game, NewGame};
@@ -33,107 +34,6 @@ fn rounds_with_two_ais_advance_the_round_counter_once_each() {
     assert_eq!(
         started, 8,
         "the round start runs once per round, not once per wizard"
-    );
-}
-
-#[test]
-fn the_second_ai_plays_on_the_board_the_first_left() {
-    // Same seed, same AIs: playing in sequence is deterministic.
-    let play = || {
-        let mut w = Game::from(
-            new_game(
-                f4x_def::testdir::shipped(),
-                &NewGame {
-                    seed: 9,
-                    all_ai: true,
-                    ..NewGame::default()
-                },
-            )
-            .expect("a new game"),
-        );
-        let mut ais = computer_ais(&w);
-        for _ in 0..15 {
-            play_round(&mut w, &mut ais);
-        }
-        (w.round(), w.units().all_units().len(), w.next_u64())
-    };
-    assert_eq!(play(), play());
-}
-
-#[test]
-fn a_game_loaded_with_the_ais_plans_plays_on_as_the_saved_one_would_have() {
-    use f4x_core::world::save::ContentCheck;
-    use f4x_master::SaveFile;
-    let mut w = Game::from(
-        new_game(
-            f4x_def::testdir::shipped(),
-            &NewGame {
-                seed: 15,
-                all_ai: true,
-                ..NewGame::default()
-            },
-        )
-        .expect("a new game"),
-    );
-    let mut ais = computer_ais(&w);
-    for _ in 0..40 {
-        play_round(&mut w, &mut ais);
-    }
-    let text = w.save_file(Ai::plans_of(&ais)).to_text().expect("saves");
-    let restored = SaveFile::from_text(&text)
-        .expect("reads")
-        .restore(w.content().clone(), ContentCheck::Strict)
-        .expect("loads");
-    let (mut loaded, plans) = (restored.game, restored.plans);
-    let mut fresh = computer_ais(&loaded);
-    Ai::recall(&plans, &mut fresh);
-    for (a, b) in fresh.iter().zip(&ais) {
-        assert_eq!(a.to_text().ok(), b.to_text().ok(), "the plans come back");
-    }
-    for _ in 0..40 {
-        play_round(&mut w, &mut ais);
-        play_round(&mut loaded, &mut fresh);
-    }
-    assert_eq!(
-        w.snapshot().to_text().ok(),
-        loaded.snapshot().to_text().ok(),
-        "the loaded game with its plans matches the straight run"
-    );
-}
-
-#[test]
-fn a_replay_of_a_game_between_ais_writes_their_unit_tasks_again() {
-    let mut w = Game::from(
-        new_game(
-            f4x_def::testdir::shipped(),
-            &NewGame {
-                seed: 15,
-                all_ai: true,
-                ..NewGame::default()
-            },
-        )
-        .expect("a new game"),
-    );
-    let mut ais = computer_ais(&w);
-    w.start_recording();
-    for _ in 0..20 {
-        play_round(&mut w, &mut ais);
-    }
-    for player in [PlayerId(0), PlayerId(1)] {
-        assert_ne!(
-            *w.player_tasks(player),
-            Default::default(),
-            "{player:?} wrote its tasks into its ledger"
-        );
-    }
-    let replay = w.stop_recording().expect("a recording");
-    let (replayed, _) = replay
-        .play(w.content().clone(), usize::MAX)
-        .expect("the replay plays");
-    assert_eq!(
-        replayed.snapshot().to_text().ok(),
-        w.snapshot().to_text().ok(),
-        "the replayed game matches the one that was played"
     );
 }
 
