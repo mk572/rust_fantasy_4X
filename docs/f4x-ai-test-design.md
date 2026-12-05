@@ -507,7 +507,7 @@ From class 2's deep run, 5 December 2026 (each a task, and an entry of `FINDINGS
 
 | Task | Refusal | Sent from | Count (7 games, 300 rounds) |
 |---|---|---|---|
-| 912 | a race declares war on a race, `Diplomacy(NotWizards)` | `diplo_b_stance.rs` `declare_on` | 2 |
+| 912 | war declared on a dormant player, `Diplomacy(NotWizards)` | `diplo_b_stance.rs` `declare_on` | 2 |
 | 913 | a scout sent to the other plane, `NoPath(OtherPlane)` | `scout.rs` | 22 |
 | 914 | a raid party refused `StackFull` where it fits | `raid.rs` | 12 |
 | 915 | passengers walk elsewhere, `BadPassenger` | `pickup.rs` | 99 |
