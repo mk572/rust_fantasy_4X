@@ -32,7 +32,7 @@ impl World {
     pub fn race_of_player(&self, id: PlayerId) -> Option<RaceId> {
         match self.player_kind(id)? {
             PlayerKind::Race(race) => Some(race),
-            PlayerKind::Wizard | PlayerKind::Monsters => None,
+            PlayerKind::Wizard { .. } | PlayerKind::Monsters => None,
         }
     }
 

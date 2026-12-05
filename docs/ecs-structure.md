@@ -149,7 +149,7 @@ A wrong structure is moved and not worked around, and names are singular.
 
 | Entity | Module | Components |
 |---|---|---|
-| **Player** | `player/` | `PlayerId`, `Treasury {gold, mana}`, `Tax`, `Bonus`, `History`, `GrandVizier`, `Offers`, `Defeat`, `Control`, `PlayerKind` (wizard, race with its race, monsters), `WizardLink`, `PlayerItems` (once it has held an item), `Serial` |
+| **Player** | `player/` | `PlayerId`, `Treasury {gold, mana}`, `Tax`, `Bonus`, `History`, `GrandVizier`, `Offers`, `Defeat`, `PlayerKind` (a wizard, human or computer; a race, with its race; the monsters), `WizardLink`, `PlayerItems` (once it has held an item), `Serial` |
 | **Wizard** | `wizard/` | `Name`, `Portrait`, `Banner`, `CapitalRace`, `Books`, `Retorts`, `Skill`, `PowerSplit`, `Research`, `KnownSpells`, `Candidates`, `Fame`, `Personality`, `Objective`, `Fortress`, `SummonAt`, `Banishment`, `PlayerLink`, `Serial` |
 | **Unit** | `unit/` | `Unit`, `Owner`, `Position`, `Hurt`, `Experience`, `WeaponQuality`, `MovesLeft`, `Standby`, `Serial`, `Bridge` (a ship parked as a bridge, `unit/transport.rs`), and the other components it has today |
 | **Hero** | `hero/` | `Hero` (type number, name, abilities, casting skill, spells), `HeroState`, `Owner`, `Experience`, `Serial`; the unit components while serving, `ItemSlots` among them |
@@ -166,7 +166,7 @@ Everything with a `Serial` can be named in a save and in a command log (section 
 Two entities, because they answer different questions.
 
 - The **player** is who plays. It has what it owns and does: gold and mana, the tax rate, its offers,
-  its turn (human or AI `Control`), whether it is defeated, and through `Owner` its units, cities and
+  what kind of player it is (`PlayerKind`: the human's wizard, a computer's, a race's player or the monsters), whether it is defeated, and through `Owner` its units, cities and
   heroes. Mana is the player's resource (the reserve pays the upkeep); casting skill is the wizard's.
 - The **wizard** is what the wizard creation screen makes, and what follows from it: name, portrait,
   banner colour, the capital race, spell books, retorts, the spells known and on offer, research,

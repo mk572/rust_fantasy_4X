@@ -320,8 +320,9 @@ impl World {
             id,
             self.content.rules.config.wizard.start_tax_rate,
         ));
-        let _ = self.ecs.insert_one(e, player::Control::Ai);
-        let _ = self.ecs.insert_one(e, player::PlayerKind::Wizard);
+        let _ = self
+            .ecs
+            .insert_one(e, player::PlayerKind::Wizard { human: false });
         let w = self.ecs.spawn(wizard::entity::bundle(id, name.into(), e));
         let _ = self.ecs.insert_one(e, player::WizardLink(w));
         self.player_index.insert(id, e);
@@ -477,24 +478,22 @@ impl World {
     /// The human wizard, whose defeat ends the game at once.
     pub fn human(&self) -> Option<player::PlayerId> {
         self.ecs
-            .query::<(&player::PlayerId, &player::Control)>()
+            .query::<(&player::PlayerId, &player::PlayerKind)>()
             .iter()
-            .find(|(_, (_, &c))| c == player::Control::Human)
+            .find(|(_, (_, k))| k.is_human())
             .map(|(_, (&id, _))| id)
     }
 
     /// Make this player the human wizard and every other one a computer wizard (`None`: all
     /// computer wizards).
     pub fn set_human(&mut self, human: Option<player::PlayerId>) {
-        for (_, (&id, control)) in self
+        for (_, (&id, kind)) in self
             .ecs
-            .query_mut::<(&player::PlayerId, &mut player::Control)>()
+            .query_mut::<(&player::PlayerId, &mut player::PlayerKind)>()
         {
-            *control = if Some(id) == human {
-                player::Control::Human
-            } else {
-                player::Control::Ai
-            };
+            if let player::PlayerKind::Wizard { human: h } = kind {
+                *h = Some(id) == human;
+            }
         }
     }
 

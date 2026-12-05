@@ -34,8 +34,8 @@ pub fn id_of(ecs: &hecs::World, player: hecs::Entity) -> Option<PlayerId> {
 /// no wizard, no magic, no victory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerKind {
-    /// A wizard, played by the human or a computer.
-    Wizard,
+    /// A wizard: the human's at the screen, or a computer's (`World::set_human`).
+    Wizard { human: bool },
     /// The player of a race: every independent city of the race (`race_player`).
     Race(crate::rules::RaceId),
     /// The monsters' owner: lairs, nodes, towers and the roaming monsters.
@@ -45,7 +45,12 @@ pub enum PlayerKind {
 impl PlayerKind {
     /// A race's player or the monsters: no wizard.
     pub fn is_neutral(self) -> bool {
-        self != Self::Wizard
+        !matches!(self, Self::Wizard { .. })
+    }
+
+    /// The human's wizard.
+    pub fn is_human(self) -> bool {
+        self == Self::Wizard { human: true }
     }
 }
 
@@ -114,13 +119,6 @@ pub struct Defeat {
     pub by: Option<PlayerId>,
 }
 
-/// Who decides for a player: the human at the screen or the AI.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Control {
-    Human,
-    Ai,
-}
-
 /// On a player: what its cities and army are multiplied by, in percent (100 changes nothing). The
 /// original gives these to computer wizards by difficulty (`difficulty_modifiers_table`). Set from
 /// the game's settings (`World::apply_wizard_settings`), not saved.
@@ -184,7 +182,7 @@ pub const PORTRAITS: u8 = 14;
 /// How many banners wizards can choose from.
 pub const BANNER_CHOICES: u8 = 10;
 
-/// A new player: the components every player starts with. A wizard's player gets its `Control`
+/// A new player: the components every player starts with. A wizard's player gets its `PlayerKind`
 /// and `WizardLink` when the game adds it.
 ///
 /// `tax` is the rate everyone starts with (`start_tax_rate` of `wizard` in `rules.ron`).

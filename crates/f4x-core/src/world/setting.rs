@@ -70,13 +70,12 @@ impl crate::world::World {
     /// the human is known.
     pub fn apply_wizard_settings(&mut self) {
         let ai = self.settings.ai;
-        let human = self.human();
-        for (_, (&id, bonus, kind)) in self.ecs.query_mut::<(
+        for (_, (_, bonus, kind)) in self.ecs.query_mut::<(
             &PlayerId,
             &mut crate::player::Bonus,
             Option<&crate::player::PlayerKind>,
         )>() {
-            let computer = kind == Some(&crate::player::PlayerKind::Wizard) && Some(id) != human;
+            let computer = kind == Some(&crate::player::PlayerKind::Wizard { human: false });
             *bonus = if computer {
                 crate::player::Bonus {
                     growth: i32::from(ai.growth_percent),

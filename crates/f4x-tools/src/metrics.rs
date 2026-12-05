@@ -40,7 +40,7 @@ impl Kind {
         match world.player_kind(player) {
             Some(PlayerKind::Monsters) => Kind::Lair,
             Some(PlayerKind::Race(_)) => Kind::Neutral,
-            Some(PlayerKind::Wizard) | None => Kind::Wizard,
+            Some(PlayerKind::Wizard { .. }) | None => Kind::Wizard,
         }
     }
 }

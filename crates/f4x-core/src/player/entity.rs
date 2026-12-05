@@ -3,8 +3,7 @@
 //! Tests: none, because it only reads components, which every game test goes through.
 
 use crate::player::{
-    Control, Defeat, GrandVizier, History, PlayerId, PlayerKind, Treasury, WizardLink,
-    NEUTRAL_BANNER,
+    Defeat, GrandVizier, History, PlayerId, PlayerKind, Treasury, WizardLink, NEUTRAL_BANNER,
 };
 use crate::wizard::entity::Wizard;
 use f4x_def::half_int::HalfInt;
@@ -54,11 +53,6 @@ impl<'a> Player<'a> {
     /// The monsters' owner or a race's player: no wizard.
     pub fn is_neutral(&self) -> bool {
         self.kind().is_some_and(PlayerKind::is_neutral)
-    }
-
-    /// Whether the human at the screen or the AI decides for the player.
-    pub fn control(&self) -> Option<Control> {
-        self.component::<Control>().map(|c| *c)
     }
 
     /// The player's wizard, if it has one.
