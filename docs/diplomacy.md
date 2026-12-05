@@ -64,7 +64,8 @@ are out of diplomacy (`World::out_of_diplomacy`). A diplomacy command that names
 receiver or third party, is refused; no player is asked what to do about one's trespass
 (`trespass_choices`), even when its last warning came before it went; and a computer player weighs none of
 them (`PlayerView::partners`). A race can go dormant during its own turn, losing its last unit in an attack:
-from then on it deals with nobody that turn either.
+from then on it deals with nobody that turn either. Every proposal from, to or about a wizard lapses when it is defeated, as
+for a race that goes dormant, so none is left waiting for an answer the game would refuse (task 924).
 
 ### The diplomacy list (task 489)
 

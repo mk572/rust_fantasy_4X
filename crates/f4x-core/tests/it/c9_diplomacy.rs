@@ -1047,6 +1047,80 @@ fn a_warned_wizard_that_is_defeated_is_no_choice_and_nobody_deals_with_it() {
     assert!(tried > 0, "no world defeated the wizard");
 }
 
+/// A defeated wizard is out of diplomacy: every proposal from it, to it or about it lapses when
+/// it falls, so nobody is left to answer one the game would refuse (task 924).
+#[test]
+fn the_proposals_of_a_defeated_wizard_lapse() {
+    let mut tried = 0;
+    for (name, mut w, ids) in met() {
+        let [a, b, ..] = ids[..] else {
+            continue;
+        };
+        let mut asked = vec![(a, b), (b, a)];
+        for &c in &ids[2..] {
+            assert_eq!(
+                run(
+                    &mut w,
+                    D::Propose {
+                        from: c,
+                        to: b,
+                        kind: ProposalKind::WarOn(a),
+                    }
+                ),
+                None,
+                "{name}"
+            );
+            asked.push((c, b));
+        }
+        assert_eq!(
+            run(
+                &mut w,
+                D::Propose {
+                    from: a,
+                    to: b,
+                    kind: ProposalKind::Pact,
+                }
+            ),
+            None,
+            "{name}"
+        );
+        assert_eq!(
+            run(
+                &mut w,
+                D::Propose {
+                    from: b,
+                    to: a,
+                    kind: ProposalKind::Alliance,
+                }
+            ),
+            None,
+            "{name}"
+        );
+        w.cheat_defeat_player(a, b);
+        tried += 1;
+        let left: Vec<_> = w
+            .diplomacy
+            .proposals()
+            .iter()
+            .filter(|p| asked.contains(&(p.from, p.to)))
+            .collect();
+        assert!(left.is_empty(), "{name}: {left:?}");
+        assert_eq!(
+            run(
+                &mut w,
+                D::Answer {
+                    player: b,
+                    from: a,
+                    accept: true,
+                }
+            ),
+            Some(DiplomacyError::NotWizards),
+            "{name}"
+        );
+    }
+    assert!(tried > 0, "no world with two wizards");
+}
+
 /// A price of `gold` the proposer of the counter asks for the treaty.
 fn asking(deal: Deal, gold: i32) -> ProposalKind {
     ProposalKind::Priced {

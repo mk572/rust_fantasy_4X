@@ -1533,6 +1533,9 @@ impl Diplomacy {
                     pair.end_economic_pacts();
                 }
             }
+            // A defeated wizard is out of diplomacy: what waits for an answer from or to it
+            // lapses (task 924, the AI tests' class 8).
+            self.lapse_proposals_of(loser);
         }
         if winner == loser {
             return;
@@ -1574,6 +1577,12 @@ impl Diplomacy {
                 stance.peace_duration = 0;
             }
         }
+        self.lapse_proposals_of(player);
+    }
+
+    /// Every proposal from, to or about `player` lapses, and the units picked for its trades are
+    /// forgotten: nobody deals with a player out of diplomacy (`World::out_of_diplomacy`).
+    fn lapse_proposals_of(&mut self, player: PlayerId) {
         let (lapsed, open): (Vec<Proposal>, Vec<Proposal>) = std::mem::take(&mut self.proposals)
             .into_iter()
             .partition(|p| p.concerns(player));

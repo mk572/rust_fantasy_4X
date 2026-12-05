@@ -41,7 +41,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 921 | Medium | AI / Battle | AI tests, class 5: the battle AI over `f4x-battle`'s matrix, every command accepted, `battle_problems` empty, every battle ends, the budget kept (`c5_battle.rs`) |
 | 922 | Medium | AI | AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
 | 923 | Medium | AI | AI tests, class 7: every lever read, every spell, building and unit given a kind or named, the value functions' properties, numbers by alias (`c7_coupling.rs`) |
-| 924 | Medium | AI | AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
 | 925 | Low | AI | AI tests, class 9: the five whole-game capabilities moved from `behaviour.rs` to `c9_capability.rs`, still ignored, listed in `docs/testing.md` |
 | 926 | Medium | AI | AI tests, class 11: the decision tests reviewed against the design's rules; those a class replaces removed, with a table of successors |
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
@@ -209,11 +208,6 @@ can hire or build has a kind or a value, or is named as one it does not use; the
 (finite, immune gets nothing, stronger never worth less, order-free, follows a changed copy of the content); every
 `N /* alias */` in the tests names that unit or spell (shared with `f4x-battle` class 8). A lever no code reads is
 a finding.
-
-**924. AI tests, class 8: diplomacy answers.** `docs/f4x-ai-test-design.md`, class 8. A proposal is answered in
-the call, the same state gives the same answer, no answer core would refuse is sent, the memory table is the same
-after a save and a load, and a defeated or gone wizard is never answered nor approached. Only the AI's side: core
-tests its own.
 
 **925. AI tests, class 9: whole-game capabilities.** `docs/f4x-ai-test-design.md`, class 9. The five ignored tests
 of `behaviour.rs` move to `c9_capability.rs`, stay ignored, and are listed in `docs/testing.md`. Each asserts only

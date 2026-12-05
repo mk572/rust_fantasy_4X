@@ -749,6 +749,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 916 | AI | (done) A scout is sent again and again to a target its way to which is cut off (`NoPath(CutOff)`, every round): found by the AI tests' class 2 |
 | 917 | AI | (done) A ship's voyage is cut off the same way every round (`NoPath(CutOff)` from the voyages' step): found by the AI tests' class 2 |
 | 918 | AI | (done) The same stack probes the same empty site every round (`Site(NoSite)`) instead of walking onto it: found by the AI tests' class 2 |
+| 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
 
 ## Descriptions
 
@@ -1199,3 +1200,12 @@ Done: the site's guards were gone, but monsters stood on it (wanderers on the em
 Now a site with a stack on it that the player sees is that stack's (`site::open`): the attack run fights it as any
 stack, the units sent against the square (a raid, a campaign) included, and the perimeter counts it as a threat.
 Unit test in `attack.rs`.
+
+**924. AI tests, class 8: diplomacy answers (done).** `docs/f4x-ai-test-design.md`, class 8. A proposal is answered in
+the call, the same state gives the same answer, no answer core would refuse is sent, the memory table is the same
+after a save and a load, and a defeated or gone wizard is never answered nor approached. Only the AI's side: core
+tests its own.
+
+Done: `c8_diplomacy.rs` (three tests over the cut played to its end) and the core test
+`the_proposals_of_a_defeated_wizard_lapse`. Found: a proposal of a wizard defeated while it waited stayed open,
+and the AI answered it (`NotWizards`); core now lets it lapse on the defeat (`diplomacy.md`, "Out of diplomacy").

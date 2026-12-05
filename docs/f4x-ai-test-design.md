@@ -404,6 +404,14 @@ a human waits on the diplomacy screen. Each AI answers with its own memory.
 Diplomacy changes only by a player's decision (memory "core never changes diplomacy"). The core tests that side,
 and here only the AI's side of it is tested.
 
+*Built (5 December 2026, `c8_diplomacy.rs`, task 924):* each game of the cut is played again to its end, and there
+each wizard that has met another proposes it every kind of deal (core refuses those that do not fit; 24 in the
+normal run). The one asked answers at its own seat: nothing is left waiting, nothing is refused, and an AI read again
+from its saved plans gives the same game. The plans of every AI write the same text after a save. No refusal of the
+played games is `Diplomacy(NotWizards)`, and after a wizard with a proposal waiting is defeated, neither the one
+asked nor any AI's turn deals with it. That last check found a proposal of a defeated wizard left waiting, which the
+AI answered and the game refused: core now lets it lapse on the defeat (`the_proposals_of_a_defeated_wizard_lapse`).
+
 ### 9. Whole-game capabilities
 
 A few things the AI must be able to do at all:
