@@ -70,7 +70,7 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    player knows: a path over the squares it has seen, the treaties it is party to, the battle as its side sees
    it. A query a player may not ask goes away, and the AI does without it.
 3. **The AI's functions** take `&PlayerView` (or the `Seat`) in place of `&World` and `&Game`. The battle AI
-   takes the battle as its side sees it.
+   taking the battle as its side sees it, and the host driving each side's battle commands, is task 907.
 4. **One AI, one player.** Each AI keeps its own memory and answers only for its own player. The `Diplomats`
    table stops being a shared channel between AIs.
 
@@ -331,13 +331,16 @@ game, never how well.
 
 ### 10. A change moves the AI's play without being seen
 
-Nothing in the test suite pins what the AI does today. `f4x-master`'s drift pins play rounds without it, because
-master does not depend on this crate. A change to the core, the content or the AI moves the soaks, and the soaks
-are seen only when someone runs them.
+`f4x-master`'s drift pins play rounds without the AI, because master does not depend on this crate. Without pins
+of its own, a change to the core, the content or the AI moves the soaks, and the soaks are seen only when someone
+runs them.
 
-**Guard:** pinned digests of a few played games of the matrix, in `tests/pins/ai_drift.txt`. They are the
-master's save, cut at its fields and hashed, plus the AIs' plan text, at chosen rounds, using
-`f4x_def::testdir::pin`. A failure names the games and the fields that moved. Refreshing is
+**Guard:** pinned digests of a few played games of the matrix, in `tests/pins/ai_drift.txt` (`tests/it/c10_drift.rs`).
+The games are played as the soak plays them: one `Ai` for each wizard under the master, one `NeutralAi` kept across
+the rounds, the memories shared through one `Diplomats` table. Today: 2 wizards (seed 5) and 4 wizards (seed 9),
+digested at rounds 10, 40 and 80 (about 5 s). A line is the world's save cut at its fields and hashed, plus the
+hash of each AI's plan text (`plan_N`, wizards and race players), using `f4x_def::testdir::pin`.
+A failure names the games and the fields that moved. Refreshing is
 `F4X_REFRESH_PINS=1 cargo test -p f4x-ai --test it c10_`, and `scripts/refresh_records.sh` refreshes them with the
 others. They are no rule: they say what the AI does today, so that a move is seen and reviewed.
 

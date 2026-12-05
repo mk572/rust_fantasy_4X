@@ -50,7 +50,7 @@ Refer to `docs/ecs-structure.md`
   silence the test without knowing who changed the file.
   A change of game behaviour (content or code) also moves the pinned digests of the scripted plays
   (`crates/f4x-core/tests/pins/core_drift.txt`, `crates/f4x-master/tests/pins/drift.txt`,
-  `crates/f4x-battle/tests/pins/battle_drift.txt`): the failure names
+  `crates/f4x-battle/tests/pins/battle_drift.txt`, `crates/f4x-ai/tests/pins/ai_drift.txt`): the failure names
   the fields that moved and the command that refreshes that file; if the move is meant, run it
   (`F4X_REFRESH_PINS=1 cargo test ...`, `docs/f4x-core-test-design.md` class 8) and review the diff.
   `scripts/refresh_records.sh` refreshes all of these records at once and says which pin fields moved.

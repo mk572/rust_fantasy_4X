@@ -14,6 +14,7 @@ ron.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+f4x-core = { workspace = true, features = ["testutil"] }
 f4x-master = { workspace = true, features = ["testutil"] }
 f4x-newgame.workspace = true
 f4x-def = { workspace = true, features = ["testutil"] }

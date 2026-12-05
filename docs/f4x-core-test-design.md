@@ -294,14 +294,15 @@ sweeps a range does not run every value there: two sizes of the same test.
 `check::digest(&world)` cuts the saved text at the fields of the snapshot and hashes each (the versions left out);
 the pins add the seed and the number of draws as they are, and in `f4x-master` the round and the end.
 Short scripts are played on the four fresh saves, digested at the checkpoints and compared with pins
-(`f4x_def::testdir::pin`). There are two sets here, and the battle's own (`f4x-battle`, class 12 of
-`docs/f4x-battle-test-design.md`):
+(`f4x_def::testdir::pin`). There are two sets here, the battle's own (`f4x-battle`, class 12 of
+`docs/f4x-battle-test-design.md`) and the AI's (`f4x-ai`, class 10 of `docs/f4x-ai-test-design.md`):
 
 | Plays | Test | Pins | Regenerate |
 |---|---|---|---|
 | every command of the sweep on a world | `f4x-core`, `tests/it/c8_drift.rs` | `crates/f4x-core/tests/pins/core_drift.txt` | `F4X_REFRESH_PINS=1 cargo test -p f4x-core --features testutil --test it c8_` |
 | the same sweep then three turns, rounds of the scripted walk, bare turns | `f4x-master`, `tests/it/drift.rs` | `crates/f4x-master/tests/pins/drift.txt` | `F4X_REFRESH_PINS=1 cargo test -p f4x-master --test it drift` |
 | random plays of a set of battles, at the start, after 30 commands and at the end | `f4x-battle`, `tests/it/c12_drift.rs` | `crates/f4x-battle/tests/pins/battle_drift.txt` | `F4X_REFRESH_PINS=1 cargo test -p f4x-battle --features testutil --test it c12_` |
+| games the AIs play as a soak does, with their plans | `f4x-ai`, `tests/it/c10_drift.rs` | `crates/f4x-ai/tests/pins/ai_drift.txt` | `F4X_REFRESH_PINS=1 cargo test -p f4x-ai --test it c10_` |
 
 A failure names each checkpoint and the fields that moved. Regenerate on purpose and review the diff: the
 fields that moved should be the ones the change is about. A content change moves the pins too (after

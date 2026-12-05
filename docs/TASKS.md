@@ -31,7 +31,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 903 | Low | Core / AI | A late soak after 902: path searches, orders ending on sight, unit modifiers, the battle AI's casts |
 | 904 | Low | Rules | Flying split from floating: a flier that cannot use its wings (a web, sleep) over water crashes, a floater does not |
 | 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
-| 906 | High | AI / Core | The AI behind a seat: it reads only `PlayerView` and acts only by `send`, no `World` or `Game` (`docs/f4x-ai-test-design.md`, "The boundary comes first") |
+| 906 | High | AI / Core | The strategic AI behind a seat: it reads only `PlayerView` and acts only by `send`, no `World` or `Game` (`docs/f4x-ai-test-design.md`, "The boundary comes first") |
+| 907 | Medium | AI / Battle | The battle AI behind a side: the host asks each side's controller for its battle commands, the AI sees the battle as its side does and sends only as its own player |
 
 ## Descriptions
 
@@ -110,8 +111,18 @@ by the types and a lint rather than tested for. The plan, the inventory of what 
 guard are in `docs/f4x-ai-test-design.md`, "The boundary comes first". In short: a `Seat` in `f4x-master` (the
 player's `PlayerView`, `send(Command)`, what the player's screen shows of the turn) that `Controller` hands the
 AI instead of `&mut Game`; the queries the AI asks the game move into `PlayerView` and answer from what the
-player knows; the battle AI takes the battle as its side sees it; each AI keeps its own memory; `notice` gets
-only the player's events; the host keeps the vision cache and the refused-order log. Before the work: the AI
-drift pins (class 10 of that plan), so that a rerouting step shows it moves nothing; a step that narrows what
+player knows; each AI keeps its own memory; `notice` gets only the player's events; the host keeps the vision cache and the refused-order log. Before the work (done): the AI
+drift pins (class 10 of that plan, `tests/it/c10_drift.rs`), so that a rerouting step shows it moves nothing; a step that narrows what
 the AI knows refreshes them and is measured by `soak-versus` against a reference forked before the work. At the
-end: `crates/f4x-ai/clippy.toml` disallows `World`, `Game` and `Game::apply`.
+end: `crates/f4x-ai/clippy.toml` disallows `World`, `Game` and `Game::apply`. The battle AI is task 907; until then
+its module (`src/battle/`) and `assault.rs`'s battle loop are left out of the lint.
+
+**907. The battle AI behind a side.** Asked for by the user, 5 December 2026, split out of task 906. Today
+the AI plays battles for both sides: core calls `battle::cast::next_command(&World)` as the scripted player of
+every side without a brain (`set_battle_ai`); `assault.rs` asks `Game::next_battle_command` (which takes the
+game mutably to run the battle brains) and sends each command, and `Ai::send` sends a `Command::Battle` under
+the name of whichever side's command it is (`command_actor`), the defender's too. Instead: the host drives a
+battle and asks each side's controller (or the scripted player, for a side nobody plays) for that side's
+commands; the battle AI takes the battle as its side sees it, and a seat sends battle commands only as its own
+player. The battle drift pins (`f4x-battle` class 12) and the AI drift pins (`f4x-ai` class 10) show whether
+a rerouting step moves the play.
