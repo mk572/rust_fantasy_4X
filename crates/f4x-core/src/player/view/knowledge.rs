@@ -199,6 +199,11 @@ impl<'a> PlayerView<'a> {
             .count()
     }
 
+    /// Whether `other` is out of the game (the Diplomat list greys it): defeat is announced.
+    pub fn is_defeated_player(&self, other: PlayerId) -> bool {
+        self.world.player(other).is_some_and(|p| p.is_defeated())
+    }
+
     /// Whether a known wizard has been banished (it is announced).
     pub fn is_banished(&self, other: PlayerId) -> bool {
         self.knows(other) && self.world.wizard(other).is_some_and(|w| w.is_banished())
@@ -208,6 +213,81 @@ impl<'a> PlayerView<'a> {
     /// the other contacts.
     pub fn treaty_between(&self, a: PlayerId, b: PlayerId) -> Option<Treaty> {
         (self.knows(a) && self.knows(b)).then(|| self.world.treaty(a, b))
+    }
+
+    /// What `goods` are worth in gold to a known `holder` (`trade::worth`): the worth the Trade
+    /// screen shows by each thing. Nothing for a player the viewer does not know.
+    pub fn worth(&self, holder: PlayerId, goods: Goods) -> i32 {
+        if self.knows(holder) {
+            trade::worth(self.world, holder, goods)
+        } else {
+            0
+        }
+    }
+
+    /// What a spell is worth to a known `holder` (`trade::spell_worth`).
+    pub fn spell_worth(&self, holder: PlayerId, spell: crate::rules::SpellId) -> i32 {
+        if self.knows(holder) {
+            trade::spell_worth(self.world, holder, spell)
+        } else {
+            0
+        }
+    }
+
+    /// Whether known `owner` could hand `goods` to known `to` now (`trade::can_hand_over`): what
+    /// the Trade screen offers.
+    pub fn can_hand_over(&self, owner: PlayerId, to: PlayerId, goods: Goods) -> bool {
+        self.knows(owner) && self.knows(to) && trade::can_hand_over(self.world, owner, to, goods)
+    }
+
+    /// The unit with this creation number if known `owner` may give it (`trade::giveable_unit`).
+    pub fn giveable_unit(
+        &self,
+        owner: PlayerId,
+        serial: crate::world::serial::Serial,
+    ) -> Option<hecs::Entity> {
+        self.knows(owner)
+            .then(|| trade::giveable_unit(self.world, owner, serial))
+            .flatten()
+    }
+
+    /// The hero with this creation number if known `owner` may give it (`trade::giveable_hero`).
+    pub fn giveable_hero(
+        &self,
+        owner: PlayerId,
+        serial: crate::world::serial::Serial,
+    ) -> Option<hecs::Entity> {
+        self.knows(owner)
+            .then(|| trade::giveable_hero(self.world, owner, serial))
+            .flatten()
+    }
+
+    /// Whether a proposal between the viewer and another may be put now (`World::check_proposal`):
+    /// the entries the diplomacy screen greys out.
+    pub fn proposal_allowed(
+        &self,
+        from: PlayerId,
+        to: PlayerId,
+        kind: crate::diplomacy::ProposalKind,
+    ) -> Result<(), crate::diplomacy::DiplomacyError> {
+        if from != self.me && to != self.me {
+            return Err(crate::diplomacy::DiplomacyError::NotContacted);
+        }
+        self.world.check_proposal(from, to, kind)
+    }
+
+    /// Since which round two known players have been at war (a declaration is announced).
+    pub fn war_age(&self, a: PlayerId, b: PlayerId) -> Option<u32> {
+        if self.knows(a) && self.knows(b) {
+            self.world.war_age(a, b)
+        } else {
+            None
+        }
+    }
+
+    /// The race of a race player (the Diplomat list names it); none for a wizard.
+    pub fn race_of_player(&self, player: PlayerId) -> Option<f4x_def::rules::RaceId> {
+        self.world.race_of_player(player)
     }
 
     /// What `owner` could hand to `to` of one kind, each with its worth to `to` (the core's

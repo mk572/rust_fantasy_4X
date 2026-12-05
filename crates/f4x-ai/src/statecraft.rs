@@ -8,12 +8,13 @@
 
 use f4x_def::rules::ai_strategy::DiplomacyLevers;
 
+use crate::known;
 use crate::lever::Levered;
 use f4x_core::diplomacy::{DiplomacyCommand, ProposalKind, Remark, Treaty};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
-use f4x_core::rules::{RaceId, Realm, Stat};
-use f4x_core::world::{Command, Event, World};
+use f4x_core::rules::{Realm, Stat};
+use f4x_core::world::{Command, Event};
 
 use crate::memory::Diplomats;
 use crate::Ai;
@@ -39,24 +40,30 @@ impl Power {
 }
 
 /// What the observer sees of the players: its own cities and the cities of the others it has
-/// seen (how near they are), and the diplomats it has met. Their strength is the round's tally,
-/// the same for every observer ([`Scene::power`]).
+/// seen (how near they are), and the diplomats it has met. Their strength is the round's tally as
+/// the Astrologer shows it of the players it knows ([`Scene::power`]).
 pub(crate) struct Scene {
     known: Vec<(PlayerId, f4x_core::map::Position)>,
     pub(crate) mine: Vec<f4x_core::map::Position>,
     /// The living diplomats the observer has met.
     pub(crate) others: Vec<PlayerId>,
+    /// The strength of each player the observer knows, itself among them.
+    strengths: Vec<(PlayerId, f4x_core::world::tally::Strength)>,
 }
 
 impl Scene {
-    pub(crate) fn new(world: &World, me: PlayerId) -> Self {
-        let view = PlayerView::new(world, me);
-        let others = world
-            .player_ids()
+    pub(crate) fn new(view: &PlayerView) -> Self {
+        let me = view.me();
+        let others: Vec<PlayerId> = view
+            .contacts()
             .into_iter()
-            .filter(|&p| p != me && view.is_diplomat(p))
-            .filter(|&p| world.have_met(me, p))
-            .filter(|&p| world.player(p).is_some_and(|q| !q.is_defeated()))
+            .filter(|&p| !view.is_defeated_player(p))
+            .collect();
+        let strengths = others
+            .iter()
+            .copied()
+            .chain(std::iter::once(me))
+            .filter_map(|p| Some((p, view.strength_of(p)?)))
             .collect();
         Self {
             known: view
@@ -66,11 +73,17 @@ impl Scene {
                 .collect(),
             mine: view.my_cities().into_iter().map(|(_, pos)| pos).collect(),
             others,
+            strengths,
         }
     }
 
-    pub(crate) fn power(&self, world: &World, who: PlayerId) -> Power {
-        let s = world.tally().strength(who);
+    /// The strength of `who`; nothing for a player the observer does not know.
+    pub(crate) fn power(&self, who: PlayerId) -> Power {
+        let s = self
+            .strengths
+            .iter()
+            .find(|(p, _)| *p == who)
+            .map_or_else(Default::default, |&(_, s)| s);
         Power {
             military: s.military().round() as i32,
             army: s.army().round() as i32,
@@ -91,25 +104,25 @@ impl Scene {
 /// The wizard that leads the game as `observer` sees it (`docs/ai-diplomacy-b.md` "Strength"):
 /// casting the Spell of Mastery; or within `mastery_near` turns of it and the next best needing
 /// `mastery_margin` percent of that; or `leader_margin` percent of the next best's military.
-/// `None` when the observer leads or nobody does.
-pub(crate) fn leader_of(world: &World, observer: PlayerId) -> Option<PlayerId> {
-    let k = world.levers().diplomacy;
-    let view = PlayerView::new(world, observer);
+/// `None` when the observer leads or nobody does. Judged by what the viewer knows, also when the
+/// observer is another player whose answer it guesses.
+pub(crate) fn leader_of(view: &PlayerView, observer: PlayerId) -> Option<PlayerId> {
+    let k = view.levers().diplomacy;
     if let Some((caster, _)) = view
         .rival_mastery_casters()
         .into_iter()
-        .find(|&(p, _)| world.have_met(observer, p))
+        .find(|&(p, _)| p != observer && view.knows(p))
     {
         return Some(caster);
     }
-    let scene = Scene::new(world, observer);
-    let powers: Vec<(Power, PlayerId)> = scene
-        .others
-        .iter()
-        .copied()
-        .chain(std::iter::once(observer))
-        .map(|p| (scene.power(world, p), p))
-        .collect();
+    let scene = Scene::new(view);
+    let mut players: Vec<PlayerId> = scene.others.clone();
+    for p in [view.me(), observer] {
+        if !players.contains(&p) {
+            players.push(p);
+        }
+    }
+    let powers: Vec<(Power, PlayerId)> = players.into_iter().map(|p| (scene.power(p), p)).collect();
     let leader = mastery_leader(&powers, &k).or_else(|| military_leader(&powers, &k))?;
     (leader != observer).then_some(leader)
 }
@@ -138,40 +151,26 @@ fn military_leader(powers: &[(Power, PlayerId)], k: &DiplomacyLevers) -> Option<
     (best * 100 >= k.leader_margin * second.max(1)).then_some(leader)
 }
 
-/// The race of a player: a neutral player's own, a wizard's the race of its first city.
-fn race_of(world: &World, who: PlayerId) -> Option<RaceId> {
-    world.race_of_player(who).or_else(|| {
-        world
-            .economy()
-            .cities()
-            .into_iter()
-            .find(|(_, c, _)| c.owner == who)
-            .and_then(|(e, _, _)| world.city_race(e))
-    })
-}
-
 /// The modest bonus `me` gives `other`'s standing, to its willingness for a pact, an alliance, a
 /// trade or a peace: the other's fame, a Charismatic retort, the same race, books in the same
 /// realms, less a treaty the other broke with it. None of these decides alone.
-pub(crate) fn affinity(world: &World, minds: &Diplomats, me: PlayerId, other: PlayerId) -> i32 {
-    let k = world.levers().diplomacy;
+pub(crate) fn affinity(view: &PlayerView, minds: &Diplomats, me: PlayerId, other: PlayerId) -> i32 {
+    let k = view.levers().diplomacy;
     let mut a = 0;
-    if let Some(w) = world.wizard(other) {
+    if let Some(w) = view.mirror(other) {
         a += (w.fame() / k.fame_per_point).clamp(0, k.fame_cap);
         // A Charismatic wizard: its retorts make what others like count for more.
-        let rules = &world.content().rules;
-        if w.stat(rules, Stat::DiplomacyGainPercent, 100) > 100 {
+        if w.retort_stat(Stat::DiplomacyGainPercent, 100) > 100 {
             a += k.charismatic;
         }
     }
-    if let (Some(x), Some(y)) = (race_of(world, me), race_of(world, other)) {
+    if let (Some(x), Some(y)) = (known::race(view, me), known::race(view, other)) {
         if x == y {
             a += k.same_race;
         }
     }
-    if let (Some(x), Some(y)) = (world.wizard(me), world.wizard(other)) {
-        let books = |w: &f4x_core::wizard::entity::Wizard<'_>| w.books();
-        let (mine, theirs) = (books(&x), books(&y));
+    if let (Some(x), Some(y)) = (view.mirror(me), view.mirror(other)) {
+        let (mine, theirs) = (x.books(), y.books());
         let shared = mine
             .iter()
             .filter(|(r, n)| {
@@ -191,7 +190,7 @@ pub(crate) fn affinity(world: &World, minds: &Diplomats, me: PlayerId, other: Pl
         }
     }
     // The memory of a broken treaty.
-    if minds.opinion(world, me, other).broken {
+    if minds.opinion(view, me, other).broken {
         a -= k.broken_memory;
     }
     a
@@ -199,13 +198,13 @@ pub(crate) fn affinity(world: &World, minds: &Diplomats, me: PlayerId, other: Pl
 
 /// What stands against a friendly answer to `asker` for `judge`: the asker is a neighbour the
 /// judge is far ahead of and means to attack, or leads the game.
-pub(crate) fn self_interest(world: &World, judge: PlayerId, asker: PlayerId) -> i32 {
-    let k = world.levers().diplomacy;
+pub(crate) fn self_interest(view: &PlayerView, judge: PlayerId, asker: PlayerId) -> i32 {
+    let k = view.levers().diplomacy;
     let mut against = 0;
-    if dominates(world, judge, asker, &k) {
+    if dominates(view, judge, asker, &k) {
         against += k.interest_target;
     }
-    if leader_of(world, judge) == Some(asker) {
+    if leader_of(view, judge) == Some(asker) {
         against += k.interest_leader;
     }
     against
@@ -213,21 +212,21 @@ pub(crate) fn self_interest(world: &World, judge: PlayerId, asker: PlayerId) -> 
 
 /// The sum of the factors and the self-interest, in the willingness of `judge` toward `asker`.
 pub(crate) fn goodwill(
-    world: &World,
+    view: &PlayerView,
     minds: &Diplomats,
     judge: PlayerId,
     asker: PlayerId,
     kind: ProposalKind,
 ) -> i32 {
-    let k = world.levers().diplomacy;
+    let k = view.levers().diplomacy;
     if !k.on_factors {
         return 0;
     }
-    let mut g = affinity(world, minds, judge, asker) - self_interest(world, judge, asker);
+    let mut g = affinity(view, minds, judge, asker) - self_interest(view, judge, asker);
     if matches!(kind, ProposalKind::Pact | ProposalKind::Alliance) {
         // Two wizards that fear the same leader get on better.
-        if let Some(leader) = leader_of(world, judge) {
-            if leader != asker && leader_of(world, asker) == Some(leader) {
+        if let Some(leader) = leader_of(view, judge) {
+            if leader != asker && leader_of(view, asker) == Some(leader) {
                 g += k.coalition_bonus;
             }
         }
@@ -236,9 +235,9 @@ pub(crate) fn goodwill(
 }
 
 /// Whether `me` is far ahead of `other` in military, with cities enough of its own.
-fn dominates(world: &World, me: PlayerId, other: PlayerId, k: &DiplomacyLevers) -> bool {
-    let scene = Scene::new(world, me);
-    let (mine, theirs) = (scene.power(world, me), scene.power(world, other));
+fn dominates(view: &PlayerView, me: PlayerId, other: PlayerId, k: &DiplomacyLevers) -> bool {
+    let scene = Scene::new(view);
+    let (mine, theirs) = (scene.power(me), scene.power(other));
     theirs.cities > 0
         && mine.cities as usize >= k.dominant_min_cities
         && mine.military * 100 >= k.dominant_military * theirs.military.max(1)
@@ -246,16 +245,16 @@ fn dominates(world: &World, me: PlayerId, other: PlayerId, k: &DiplomacyLevers) 
 
 /// Whether a trade with `asker` would arm an enemy of `judge`: the asker is at war with it or
 /// with one of its allies, or leads the game.
-pub(crate) fn arms_enemy(world: &World, judge: PlayerId, asker: PlayerId) -> bool {
-    world.levers().diplomacy.on_arms
-        && (world.treaty(judge, asker) == Treaty::War
-            || world.player_ids().into_iter().any(|p| {
+pub(crate) fn arms_enemy(view: &PlayerView, judge: PlayerId, asker: PlayerId) -> bool {
+    view.levers().diplomacy.on_arms
+        && (known::treaty(view, judge, asker) == Treaty::War
+            || known::players(view).into_iter().any(|p| {
                 p != judge
                     && p != asker
-                    && world.treaty(judge, p) == Treaty::Alliance
-                    && world.treaty(asker, p) == Treaty::War
+                    && known::treaty(view, judge, p) == Treaty::Alliance
+                    && known::treaty(view, asker, p) == Treaty::War
             })
-            || leader_of(world, judge) == Some(asker))
+            || leader_of(view, judge) == Some(asker))
 }
 
 /// A proposal `me` makes to `to`, which `to` answers when the turn ends. Whether it was made.
@@ -301,14 +300,13 @@ pub(crate) fn remark(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, to: Play
 
 /// Once a turn, after the answers to what the others have proposed.
 pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let me = ai.player;
     {
         let view = game.view();
         if view.is_defeated() || view.wizard().is_some_and(|w| w.is_banished()) {
             return;
         }
     }
-    let scene = Scene::new(game, me);
+    let scene = Scene::new(&game.view());
     // The enemy comes from the three values (`diplo_b_stance.rs`); what is said to the others comes at
     // the end of the turn (`diplo_b_talk::approach`).
     crate::diplo_b_stance::run(ai, game, events, &scene);
@@ -355,14 +353,14 @@ pub(crate) fn gift_gold(
 
 /// Whether `me` could get an army to a city of `target`: one a fighter can walk to, or one on another
 /// land mass that a ship could land beside, from a port of its own.
-pub(crate) fn can_attack(world: &World, me: PlayerId, scene: &Scene, target: PlayerId) -> bool {
+pub(crate) fn can_attack(view: &PlayerView, me: PlayerId, scene: &Scene, target: PlayerId) -> bool {
+    debug_assert_eq!(me, view.me(), "its own army");
     // A city to march on that a unit can reach.
     let reachable = {
-        let view = PlayerView::new(world, me);
         let fighter = view
             .my_units()
             .into_iter()
-            .find(|&u| crate::view::is_fighter(&view, u));
+            .find(|&u| crate::view::is_fighter(view, u));
         fighter.is_some_and(|u| {
             scene
                 .cities_of(target)
@@ -372,15 +370,14 @@ pub(crate) fn can_attack(world: &World, me: PlayerId, scene: &Scene, target: Pla
     };
     // Or a city on another land mass that a ship could land beside, from a port of its own.
     let by_sea = !reachable && {
-        let view = PlayerView::new(world, me);
         let port = view
             .my_cities()
             .into_iter()
-            .any(|(_, p)| crate::view::is_coastal(&view, p));
+            .any(|(_, p)| crate::view::is_coastal(view, p));
         port && scene
             .cities_of(target)
             .into_iter()
-            .any(|c| crate::naval::landing(&view, c).is_some())
+            .any(|c| crate::naval::landing(view, c).is_some())
     };
     reachable || by_sea
 }

@@ -6,18 +6,23 @@
 //! Tests: in `diplo_b_talk.rs`.
 
 use crate::lever::Levered;
-use f4x_core::diplomacy::trade as core;
 use f4x_core::diplomacy::{Deal, Goods, Proposal, ProposalKind};
 
 use crate::memory::Diplomats;
 use crate::trade::{arms, payment, spendable, will_give, Reply};
-use f4x_master::Game;
+use f4x_core::player::view::PlayerView;
 
 /// The reply of the receiver of `proposal`, which is about `deal`.
-pub(crate) fn respond(game: &Game, minds: &Diplomats, proposal: Proposal, deal: Deal) -> Reply {
+pub(crate) fn respond(
+    view: &PlayerView,
+    minds: &Diplomats,
+    proposal: Proposal,
+    deal: Deal,
+    round: u32,
+) -> Reply {
     let (judge, asker) = (proposal.to, proposal.from);
-    let k = game.levers().diplomacy_b;
-    let short = crate::diplo_b_talk::shortfall(game, asker, judge, deal, minds);
+    let k = view.levers().diplomacy_b;
+    let short = crate::diplo_b_talk::shortfall(view, asker, judge, deal, minds, round);
     if short > k.counter_reach {
         return Reply::Reject;
     }
@@ -27,26 +32,26 @@ pub(crate) fn respond(game: &Game, minds: &Diplomats, proposal: Proposal, deal: 
         ProposalKind::Priced { give, get, .. } => (give, get),
         _ => (Goods::NONE, Goods::NONE),
     };
-    let parts_with = !arms(game, judge, asker, asked) && will_give(game, judge, asked);
-    let net = core::worth(game, judge, offered) - core::worth(game, judge, asked);
+    let parts_with = !arms(view, judge, asker, asked) && will_give(view, judge, asked);
+    let net = view.worth(judge, offered) - view.worth(judge, asked);
     if parts_with && net >= required {
         return Reply::Accept;
     }
-    if proposal.round + 1 >= game.content().rules.config.diplomacy.max_rounds {
+    if proposal.round + 1 >= view.content().rules.config.diplomacy.max_rounds {
         return Reply::Reject;
     }
-    let least = game.levers().trade.least_price;
+    let least = view.levers().trade.least_price;
     let price = if required > 0 {
-        payment(game, judge, asker, required.max(least), |g| {
-            will_give(game, asker, g)
+        payment(view, judge, asker, required.max(least), |g| {
+            will_give(view, asker, g)
         })
         .map(|get| (Goods::NONE, get))
     } else {
-        let gold = (-required).min(spendable(game, judge));
+        let gold = (-required).min(spendable(view, judge));
         (gold >= least).then(|| (Goods::gold(gold), Goods::NONE))
     };
     price
         .map(|(give, get)| ProposalKind::Priced { deal, give, get })
-        .filter(|&kind| game.check_proposal(judge, asker, kind).is_ok())
+        .filter(|&kind| view.proposal_allowed(judge, asker, kind).is_ok())
         .map_or(Reply::Reject, Reply::Counter)
 }

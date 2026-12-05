@@ -473,14 +473,21 @@ impl Ai {
             .map(|d| format!("p{} {}", d.with.0, d.weary))
             .collect();
         // The three numbers its proposals and answers go by.
-        let scene = statecraft::Scene::new(world, self.player);
+        let scene = statecraft::Scene::new(&PlayerView::new(world, self.player));
         let regard: Vec<String> = world
             .wizards()
             .into_iter()
             .filter(|&w| w != self.player && world.have_met(self.player, w))
             .map(|w| {
                 let o = m.opinion(&PlayerView::new(world, self.player), self.player, w);
-                let r = diplo_b::regard(world, self.player, w, &scene, &m, round);
+                let r = diplo_b::regard(
+                    &PlayerView::new(world, self.player),
+                    self.player,
+                    w,
+                    &scene,
+                    &m,
+                    round,
+                );
                 format!(
                     "p{} friendship {} (feeling {}, regard {}) fear {} strategic {}",
                     w.0, r.friendship, o.friendship, o.hidden, r.fear, r.strategic

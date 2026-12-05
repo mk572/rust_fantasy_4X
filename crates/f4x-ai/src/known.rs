@@ -2,7 +2,7 @@
 //! question to its view (`docs/player-knowledge.md`), which answers only for the players it knows.
 
 use f4x_core::diplomacy::Treaty;
-use f4x_core::player::view::PlayerView;
+use f4x_core::player::view::{GoodsKind, PlayerView};
 use f4x_core::player::PlayerId;
 use f4x_core::wizard::objective::Personality;
 
@@ -21,4 +21,47 @@ pub(crate) fn treaty(view: &PlayerView, a: PlayerId, b: PlayerId) -> Treaty {
 pub(crate) fn personality(view: &PlayerView, p: PlayerId) -> Personality {
     view.mirror(p)
         .map_or_else(Default::default, |m| m.personality())
+}
+
+/// The players the viewer knows that take part in diplomacy, itself first.
+pub(crate) fn players(view: &PlayerView) -> Vec<PlayerId> {
+    std::iter::once(view.me()).chain(view.contacts()).collect()
+}
+
+/// Whether `p` is at war with anyone, as far as the viewer knows.
+pub(crate) fn at_war(view: &PlayerView, p: PlayerId) -> bool {
+    players(view)
+        .into_iter()
+        .any(|q| q != p && treaty(view, p, q) == Treaty::War)
+}
+
+/// The gold of a known wizard (the Mirror), its own for the viewer.
+pub(crate) fn gold(view: &PlayerView, p: PlayerId) -> i32 {
+    view.mirror(p).map_or(0, |m| m.treasury().gold.floor())
+}
+
+/// The spells `owner` could hand to `to`, in the order of the rules (the Trade screen's list).
+pub(crate) fn spells_to_hand(
+    view: &PlayerView,
+    owner: PlayerId,
+    to: PlayerId,
+) -> Vec<f4x_core::rules::SpellId> {
+    view.trade_goods(owner, to, GoodsKind::Spell)
+        .into_iter()
+        .filter_map(|(g, _)| g.spell)
+        .collect()
+}
+
+/// The race of a player: a race player's own, a wizard's the race of the first of its cities the
+/// viewer has found.
+pub(crate) fn race(view: &PlayerView, p: PlayerId) -> Option<f4x_core::rules::RaceId> {
+    if p == view.me() {
+        return view.my_race();
+    }
+    view.race_of_player(p).or_else(|| {
+        view.known_cities()
+            .into_iter()
+            .find(|&(_, owner, _)| owner == p)
+            .and_then(|(city, _, _)| view.city_race(city))
+    })
 }

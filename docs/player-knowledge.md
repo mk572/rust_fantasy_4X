@@ -17,6 +17,9 @@ only through its units and lairs on the map.
 |---|---|---|
 | `knows(other)` | whether the viewer knows `other`: itself or met | all of the below |
 | `contacts()` | the players met that take part in diplomacy and are not dormant, in turn order | Diplomat list (F5) |
+| `wizards_known()` | the living wizards known, the viewer among them | Astrologer, Mirror |
+| `is_wizard(p)`, `race_of_player(p)` | whether a player is a wizard; the race of a race player | Diplomat list |
+| `is_defeated_player(p)`, `is_banished(other)` | a player out of the game; a known wizard banished (both announced) | Diplomat list, news |
 
 ## The figures of the others
 
@@ -25,14 +28,28 @@ only through its units and lairs on the map.
 | `strength_of(other)` | the round's strength of a known player (`world/tally.rs`): military, army, turns to the Spell of Mastery | Astrologer (from History) |
 | `astrology()` | the Astrologer's scores and places, of the known wizards | Astrologer, the places on the Diplomat list |
 | `power_history(other)` | the power of a known wizard over the turns | History (F4) |
-| `mirror(other)` | a known wizard's sheet: name, banner, portrait, spell books, retorts, fame, personality, objective, gold, mana, heroes, the treaty with the viewer | Mirror (F9, the right-click on a rival) |
+| `mirror(other)` | a known wizard's sheet, a handle read one line at a time: `name`, `banner`, `portrait`, `books`, `books_in(realm)`, `retorts`, `retort_stat(stat, base)` (what its retorts make of a figure), `fame`, `personality`, `objective`, `treasury`, `heroes`, `treaty` (with the viewer) | Mirror (F9, the right-click on a rival) |
 | `treaty_between(a, b)` | the treaty between two known players (the viewer may be one of them) | Diplomat list (the panel of a contact's treaties), Mirror |
+| `war_age(a, b)` | since which round two known players have been at war | the declaration's news |
+| `globals_of(other)` | the global enchantments a known wizard keeps | the casting's news, the Enchantments list |
+| `cities_found_of(other)` | how many of another's cities the viewer has found (its own count for itself) | the map, the Cities list |
 
 ## Trade
 
 | Method | What it gives | Screen |
 |---|---|---|
 | `trade_goods(owner, to, kind)` | what `owner` could hand to `to` of one kind (spells `to` lacks and may learn, items, units, heroes), each with its worth to `to`; both known to the viewer, one of them the viewer | Trade (the lists to give from and to ask from) |
+| `worth(holder, goods)`, `spell_worth(holder, spell)` | what goods are worth in gold to a known player | Trade (the worth by each thing) |
+| `can_hand_over(owner, to, goods)`, `giveable_unit`, `giveable_hero` | whether known players could hand the goods over now | Trade (what it offers) |
+| `proposal_allowed(from, to, kind)` | whether a proposal of the viewer's, or to it, may be put now | Diplomacy (the entries it greys out) |
+
+The AI words these in `crates/f4x-ai/src/known.rs` (`treaty`, `personality`, `players`, `at_war`, `gold`,
+`spells_to_hand`, `race`), so that an unknown player reads as a stranger: no treaty, the default temper, no gold.
+
+## The game
+
+`settings()`, `land_size()`, `city_allowance()`, `trespassers()` (the players whose units stand in the viewer's
+borders): what the game's setup and the viewer's own map show. The round is the master's (`Seat::round`).
 
 ## The map
 

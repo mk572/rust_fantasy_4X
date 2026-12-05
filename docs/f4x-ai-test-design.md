@@ -100,6 +100,10 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    Measured with `soak-versus` (16 seeds, 300 turns, 4 wizards): mixed games 2 won by each side, 28 without a
    winner; the diplomacy counts of the new AI within those of the reference (accepted proposals 3.9 to 4.1 a
    wizard and game, trades done 2.2 to 2.5).
+   *The opinions narrowed (5 December 2026, `docs/player-knowledge.md`):* the AI's feelings read what their owner
+   knows. soak-versus: mixed games 2 won by each side, 28 without a winner; diplomacy counts as the reference's.
+   In the new-only games the wizards were at war 33 turns of 300 against 47 in the run before (an empire is now
+   judged too large by the cities found of it, fewer of them); one set of 16 seeds, so noted, not acted on.
 
 **Steps that move nothing and steps that do.** A step that only reroutes (a `game.apply` through `send`, a
 query moved unchanged into `PlayerView`) must leave the play the same: the drift pins of class 10 stay equal.

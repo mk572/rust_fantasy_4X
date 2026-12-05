@@ -12,11 +12,11 @@
 //!
 //! Every number is in the `diplomacy_b` levers (`AIS_DIPLO_B_<NAME>`). Tests: below.
 
+use crate::known;
 use crate::lever::Levered;
 use f4x_core::diplomacy::Treaty;
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
-use f4x_core::world::World;
 
 use crate::memory::Memory;
 use crate::statecraft::Scene;
@@ -36,14 +36,14 @@ pub(crate) struct Regard {
 /// The weariness of the war with `other` now: what the battles and cities moved it by, and a little
 /// more for every turn since the last clash or the start of the war. Nothing at peace.
 pub(crate) fn weariness(
-    world: &World,
+    view: &PlayerView,
     me: PlayerId,
     other: PlayerId,
     memory: &Memory,
     round: u32,
 ) -> i32 {
-    let k = world.levers().diplomacy_b;
-    let Some(age) = world.war_age(me, other) else {
+    let k = view.levers().diplomacy_b;
+    let Some(age) = view.war_age(me, other) else {
         return 0;
     };
     let since = round.saturating_sub(age);
@@ -55,19 +55,19 @@ pub(crate) fn weariness(
 
 /// How `me` regards `other`.
 pub(crate) fn regard(
-    world: &World,
+    view: &PlayerView,
     me: PlayerId,
     other: PlayerId,
     scene: &Scene,
     memory: &Memory,
     round: u32,
 ) -> Regard {
-    let k = world.levers().diplomacy_b;
-    let opinion = memory.opinion(&PlayerView::new(world, me), me, other);
+    let k = view.levers().diplomacy_b;
+    let opinion = memory.opinion(view, me, other);
     let friendship = opinion.hidden + opinion.friendship;
-    let (mine, theirs) = (scene.power(world, me), scene.power(world, other));
+    let (mine, theirs) = (scene.power(me), scene.power(other));
     let (m, t) = (mine.score().max(1), theirs.score());
-    let distance = nearest(world, scene, me, other);
+    let distance = nearest(view, scene, me, other);
     let near = distance.map_or(0, |d| (100 - k.near_per_square * d as i32).clamp(0, 100));
     let might = (t * 100 / m - k.might_floor).clamp(0, 100);
     // Ruthlessness is felt in proportion to how near the ruthless one is.
@@ -78,16 +78,16 @@ pub(crate) fn regard(
     let mut strategic = 0;
     // The wizard that is about to win by the Spell of Mastery must be stopped; and with a leader
     // in the game the weaker make peace among themselves and keep the war on the leader.
-    if PlayerView::new(world, me)
+    if view
         .rival_mastery_casters()
         .iter()
         .any(|&(p, _)| p == other)
     {
         strategic -= k.mastery;
     }
-    match crate::statecraft::leader_of(world, me) {
+    match crate::statecraft::leader_of(view, me) {
         Some(leader) if leader == other => strategic -= k.leader,
-        Some(leader) if world.treaty(me, leader) == Treaty::War => strategic += k.leader,
+        Some(leader) if known::treaty(view, me, leader) == Treaty::War => strategic += k.leader,
         _ => {}
     }
     if distance.is_some_and(|d| d <= k.prey_distance) && m * 100 >= k.prey_pct * t.max(1) {
@@ -97,13 +97,13 @@ pub(crate) fn regard(
         .others
         .iter()
         .copied()
-        .filter(|&p| world.treaty(me, p) == Treaty::War)
+        .filter(|&p| known::treaty(view, me, p) == Treaty::War)
         .collect();
     if wars.len() >= 2 {
         let danger = wars
             .iter()
             .copied()
-            .max_by_key(|&w| (scene.power(world, w).score(), std::cmp::Reverse(w.0)));
+            .max_by_key(|&w| (scene.power(w).score(), std::cmp::Reverse(w.0)));
         if danger == Some(other) {
             strategic += k.two_fronts;
         }
@@ -116,8 +116,8 @@ pub(crate) fn regard(
 }
 
 /// The squares between the nearest cities of the two, as `me` knows them.
-fn nearest(world: &World, scene: &Scene, me: PlayerId, other: PlayerId) -> Option<u32> {
-    let view = PlayerView::new(world, me);
+fn nearest(view: &PlayerView, scene: &Scene, me: PlayerId, other: PlayerId) -> Option<u32> {
+    debug_assert_eq!(me, view.me(), "its own cities");
     scene
         .mine
         .iter()
@@ -130,19 +130,16 @@ fn nearest(world: &World, scene: &Scene, me: PlayerId, other: PlayerId) -> Optio
 /// fear, the friendship, the strategic value, the temper, less a young war. At `offer` it asks, at
 /// `accept` it says yes.
 pub(crate) fn peace_wish(
-    world: &World,
+    view: &PlayerView,
     me: PlayerId,
     other: PlayerId,
     memory: &Memory,
     round: u32,
 ) -> i32 {
-    let k = world.levers().diplomacy_b;
-    let scene = Scene::new(world, me);
-    let r = regard(world, me, other, &scene, memory, round);
-    let (m, t) = (
-        scene.power(world, me).score().max(1),
-        scene.power(world, other).score(),
-    );
+    let k = view.levers().diplomacy_b;
+    let scene = Scene::new(view);
+    let r = regard(view, me, other, &scene, memory, round);
+    let (m, t) = (scene.power(me).score().max(1), scene.power(other).score());
     // Losing is a wish for peace, far ahead is not.
     let gap = (t - m) * k.gap / t.max(m);
     // The outclassed begs; the stronger finishes the other off.
@@ -151,12 +148,12 @@ pub(crate) fn peace_wish(
     } else {
         -r.fear * k.fear_pct / (100 * k.strong_fear_divisor)
     };
-    let mood = crate::objective::temper(world.personality(me), world.difficulty()).modifier();
-    let young = match world.war_age(me, other) {
+    let mood = crate::objective::temper(known::personality(view, me), view.difficulty()).modifier();
+    let young = match view.war_age(me, other) {
         Some(age) if age < k.young_age => k.young,
         _ => 0,
     };
-    weariness(world, me, other, memory, round)
+    weariness(view, me, other, memory, round)
         + gap
         + fear
         + r.friendship * k.friend_pct / 100
@@ -167,14 +164,14 @@ pub(crate) fn peace_wish(
 
 /// Whether `ai` asks `other` for peace now: at war, the wish is at the offer's mark and it has not
 /// asked lately.
-pub(crate) fn offer_due(ai: &Ai, world: &World, other: PlayerId, round: u32) -> bool {
-    let k = world.levers().diplomacy_b;
+pub(crate) fn offer_due(ai: &Ai, view: &PlayerView, other: PlayerId, round: u32) -> bool {
+    let k = view.levers().diplomacy_b;
     let memory = ai.memory.get();
-    world.treaty(ai.player, other) == Treaty::War
+    known::treaty(view, ai.player, other) == Treaty::War
         && memory
             .with(other)
             .is_none_or(|d| d.offered == 0 || round >= d.offered + k.cool)
-        && peace_wish(world, ai.player, other, &memory, round) >= k.offer
+        && peace_wish(view, ai.player, other, &memory, round) >= k.offer
 }
 
 #[cfg(test)]
@@ -275,19 +272,19 @@ mod tests {
     fn weariness_rises_with_losses_falls_with_wins_and_is_never_below_zero() {
         let w = war(8, 8, 110);
         let m = told(&w, &[battle_lost(), battle_lost(), city_lost()]);
-        let lost = weariness(&w, P0, P1, &m, w.round());
+        let lost = weariness(&PlayerView::new(&w, P0), P0, P1, &m, w.round());
         assert!(lost > 0, "losses wear it down");
         let m = told(
             &w,
             &[battle_lost(), battle_won(), battle_won(), city_taken()],
         );
         assert_eq!(
-            weariness(&w, P0, P1, &m, w.round()),
+            weariness(&PlayerView::new(&w, P0), P0, P1, &m, w.round()),
             0,
             "wins bring it down to 0 and no lower"
         );
         let m = told(&w, &[city_lost(), city_taken(), battle_lost()]);
-        let after_wins = weariness(&w, P0, P1, &m, w.round());
+        let after_wins = weariness(&PlayerView::new(&w, P0), P0, P1, &m, w.round());
         assert!(after_wins < lost, "a city and a battle won ease it");
     }
 
@@ -295,21 +292,21 @@ mod tests {
     fn a_quiet_war_wears_down_and_a_clash_starts_the_count_again() {
         let mut w = war(8, 8, 110);
         let empty = Memory::default();
-        let w10 = weariness(&w, P0, P1, &empty, w.round());
+        let w10 = weariness(&PlayerView::new(&w, P0), P0, P1, &empty, w.round());
         w.set_round(160);
-        let w60 = weariness(&w, P0, P1, &empty, w.round());
+        let w60 = weariness(&PlayerView::new(&w, P0), P0, P1, &empty, w.round());
         assert!(w60 > w10, "{w10} then {w60}");
         // A battle at turn 160 puts the quiet back to zero; only what it moved remains.
         let m = told(&w, &[battle_lost()]);
         assert!(
-            weariness(&w, P0, P1, &m, w.round()) < w60,
+            weariness(&PlayerView::new(&w, P0), P0, P1, &m, w.round()) < w60,
             "a clash starts the count again"
         );
         // A memory of an earlier war does not count in a new one.
         let peace = told(&w, &[city_lost()]);
         w.declare_peace(P0, P1);
         assert_eq!(
-            weariness(&w, P0, P1, &peace, w.round()),
+            weariness(&PlayerView::new(&w, P0), P0, P1, &peace, w.round()),
             0,
             "no war, no weariness"
         );
@@ -320,7 +317,7 @@ mod tests {
         }));
         w.set_round(175);
         assert!(
-            weariness(&w, P0, P1, &peace, w.round()) < w10,
+            weariness(&PlayerView::new(&w, P0), P0, P1, &peace, w.round()) < w10,
             "the new war starts at nothing, not at the old city lost"
         );
     }
@@ -330,8 +327,8 @@ mod tests {
         let w = war(1, 30, 140);
         let m0 = told(&w, &[battle_lost(), city_lost()]);
         let m1 = Memory::default();
-        let loser = peace_wish(&w, P0, P1, &m0, w.round());
-        let winner = peace_wish(&w, P1, P0, &m1, w.round());
+        let loser = peace_wish(&PlayerView::new(&w, P0), P0, P1, &m0, w.round());
+        let winner = peace_wish(&PlayerView::new(&w, P1), P1, P0, &m1, w.round());
         assert!(loser > winner, "loser {loser}, winner {winner}");
         assert!(winner < 0, "the winner does not want it: {winner}");
     }
@@ -339,16 +336,42 @@ mod tests {
     #[test]
     fn fear_is_for_the_one_outclassed_and_makes_the_stronger_side_hold_out() {
         let w = war(1, 30, 140);
-        let scene0 = Scene::new(&w, P0);
-        let scene1 = Scene::new(&w, P1);
-        let weak = regard(&w, P0, P1, &scene0, &Memory::default(), w.round());
-        let strong = regard(&w, P1, P0, &scene1, &Memory::default(), w.round());
+        let scene0 = Scene::new(&PlayerView::new(&w, P0));
+        let scene1 = Scene::new(&PlayerView::new(&w, P1));
+        let weak = regard(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            &scene0,
+            &Memory::default(),
+            w.round(),
+        );
+        let strong = regard(
+            &PlayerView::new(&w, P1),
+            P1,
+            P0,
+            &scene1,
+            &Memory::default(),
+            w.round(),
+        );
         assert!(weak.fear > 0, "near and strong: {weak:?}");
         assert_eq!(strong.fear, 0, "a weak neighbour is no fear: {strong:?}");
         // The same wizard with nothing to fear wants the peace less.
         let even = war(30, 30, 140);
-        let calm = peace_wish(&even, P0, P1, &Memory::default(), w.round());
-        let afraid = peace_wish(&w, P0, P1, &Memory::default(), w.round());
+        let calm = peace_wish(
+            &PlayerView::new(&even, P0),
+            P0,
+            P1,
+            &Memory::default(),
+            w.round(),
+        );
+        let afraid = peace_wish(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            &Memory::default(),
+            w.round(),
+        );
         assert!(afraid > calm, "afraid {afraid}, calm {calm}");
     }
 
@@ -359,21 +382,44 @@ mod tests {
         let ai = Ai::new(P0);
         let mut turn = 110;
         // Until the wish reaches the mark nothing is offered.
-        while peace_wish(&w, P0, P1, &ai.memory.get(), w.round()) < k.offer {
-            assert!(!offer_due(&ai, &w, P1, w.round()));
+        while peace_wish(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            &ai.memory.get(),
+            w.round(),
+        ) < k.offer
+        {
+            assert!(!offer_due(
+                &ai,
+                &PlayerView::new(&w, ai.player),
+                P1,
+                w.round()
+            ));
             turn += 5;
             w.set_round(turn);
             assert!(turn < 2000, "a quiet war reaches the mark in the end");
         }
-        assert!(offer_due(&ai, &w, P1, w.round()));
+        assert!(offer_due(
+            &ai,
+            &PlayerView::new(&w, ai.player),
+            P1,
+            w.round()
+        ));
         let mut events = Vec::new();
         crate::diplo_b_talk::approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.memory.get().with(P1).map(|d| d.offered), Some(turn));
         // It does not ask again at once, and asks again when the cool-down is over.
         w.set_round(turn + 1);
-        assert!(!offer_due(&ai, &w, P1, w.round()), "cool-down");
+        assert!(
+            !offer_due(&ai, &PlayerView::new(&w, ai.player), P1, w.round()),
+            "cool-down"
+        );
         w.set_round(turn + k.cool);
-        assert!(offer_due(&ai, &w, P1, w.round()) || w.treaty(P0, P1) != Treaty::War);
+        assert!(
+            offer_due(&ai, &PlayerView::new(&w, ai.player), P1, w.round())
+                || w.treaty(P0, P1) != Treaty::War
+        );
     }
 
     #[test]
@@ -387,7 +433,14 @@ mod tests {
         let accepts = |w: &Game, judge: PlayerId, asker: PlayerId, memory: &Memory| {
             let ai = Ai::new(judge);
             *ai.memory.put() = memory.clone();
-            shortfall(w, asker, judge, Deal::Peace, &ai.minds()) <= 0
+            shortfall(
+                &PlayerView::new(w, ai.player),
+                asker,
+                judge,
+                Deal::Peace,
+                &ai.minds(),
+                w.round(),
+            ) <= 0
         };
         assert!(accepts(&w, P0, P1, &m), "the loser says yes");
         let winner = Memory::default();
@@ -444,11 +497,18 @@ mod tests {
     #[test]
     fn a_ruthless_neighbour_is_feared_more() {
         let w = war(10, 10, 140);
-        let scene = Scene::new(&w, P0);
-        let calm = regard(&w, P0, P1, &scene, &Memory::default(), w.round());
+        let scene = Scene::new(&PlayerView::new(&w, P0));
+        let calm = regard(
+            &PlayerView::new(&w, P0),
+            P0,
+            P1,
+            &scene,
+            &Memory::default(),
+            w.round(),
+        );
         let mut m = Memory::default();
         m.notice(P0, &w, w.round(), &[razed(), razed()]);
-        let ruthless = regard(&w, P0, P1, &scene, &m, w.round());
+        let ruthless = regard(&PlayerView::new(&w, P0), P0, P1, &scene, &m, w.round());
         assert!(ruthless.fear > calm.fear, "{ruthless:?} against {calm:?}");
     }
 
@@ -489,7 +549,15 @@ mod tests {
             &w,
             &[battle_lost(), city_lost(), city_lost(), battle_lost()],
         );
-        assert!(peace_wish(&w, P0, P1, &ai.memory.get(), w.round()) >= k.offer);
+        assert!(
+            peace_wish(
+                &PlayerView::new(&w, P0),
+                P0,
+                P1,
+                &ai.memory.get(),
+                w.round()
+            ) >= k.offer
+        );
         let mut events = Vec::new();
         crate::diplo_b_talk::approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(

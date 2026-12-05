@@ -77,7 +77,7 @@ fn lopsided_at(rival: Option<(u32, u32)>) -> Result<Game, Box<dyn std::error::Er
 fn the_factors_ease_a_treaty_a_little_and_a_broken_one_is_remembered() -> TestResult {
     let mut w = lopsided()?;
     let mut ai = Ai::new(P0);
-    let plain = affinity(&w, &ai.minds(), P0, P1);
+    let plain = affinity(&PlayerView::new(&w, P0), &ai.minds(), P0, P1);
     // The same race is a bonus (both are high men), a Charismatic retort another.
     wizard(
         &mut w,
@@ -86,11 +86,11 @@ fn the_factors_ease_a_treaty_a_little_and_a_broken_one_is_remembered() -> TestRe
         &[Retort::new(16) /* charismatic */],
         None,
     );
-    let charismatic = affinity(&w, &ai.minds(), P0, P1);
+    let charismatic = affinity(&PlayerView::new(&w, P0), &ai.minds(), P0, P1);
     assert_eq!(charismatic, plain + levers().diplomacy.charismatic);
     // Life against Death do not get on.
     wizard(&mut w, P1, &[(Realm::Death, 3)], &[], None);
-    assert!(affinity(&w, &ai.minds(), P0, P1) < plain);
+    assert!(affinity(&PlayerView::new(&w, P0), &ai.minds(), P0, P1) < plain);
     wizard(&mut w, P1, &[(Realm::Life, 3)], &[], None);
     // A treaty the other broke with it counts against it.
     w.command(Command::Diplomacy(DiplomacyCommand::Propose {
@@ -104,14 +104,14 @@ fn the_factors_ease_a_treaty_a_little_and_a_broken_one_is_remembered() -> TestRe
         accept: true,
     }));
     assert_eq!(w.treaty(P0, P1), Treaty::Pact);
-    let before = affinity(&w, &ai.minds(), P0, P1);
+    let before = affinity(&PlayerView::new(&w, P0), &ai.minds(), P0, P1);
     let events = w.command(Command::Diplomacy(DiplomacyCommand::BreakTreaty {
         player: P1,
         with: P0,
     }));
     ai.notice(&w, &events);
     assert_eq!(
-        affinity(&w, &ai.minds(), P0, P1),
+        affinity(&PlayerView::new(&w, P0), &ai.minds(), P0, P1),
         before - levers().diplomacy.broken_memory
     );
     Ok(())
@@ -126,8 +126,8 @@ fn no_trade_arms_an_enemy() -> TestResult {
         player: P0,
         on: P1,
     }));
-    assert!(crate::trade::offer(&w, &Ai::new(P0).minds(), P0, P1).is_none());
-    assert!(arms_enemy(&w, P0, P1));
+    assert!(crate::trade::offer(&PlayerView::new(&w, P0), &Ai::new(P0).minds(), P0, P1).is_none());
+    assert!(arms_enemy(&PlayerView::new(&w, P0), P0, P1));
     Ok(())
 }
 
@@ -143,13 +143,20 @@ fn neutral_races_take_part_too() -> TestResult {
     w.make_contact(P0, neutral);
     w.explore(P0, at(WEST_RIVAL.0, WEST_RIVAL.1), HalfInt::from_raw(3));
     let ai = Ai::new(P0);
-    let scene = crate::statecraft::Scene::new(&w, P0);
+    let scene = crate::statecraft::Scene::new(&PlayerView::new(&w, P0));
     assert!(scene.others.contains(&neutral), "the race is not met");
-    let reach = crate::statecraft::can_attack(&w, P0, &scene, neutral);
+    let reach = crate::statecraft::can_attack(&PlayerView::new(&w, P0), P0, &scene, neutral);
     assert!(reach, "no army can get there");
-    let value =
-        crate::diplo_b_stance::values(&w, P0, neutral, &scene, &ai.memory.get(), reach, w.round())
-            .enemy;
+    let value = crate::diplo_b_stance::values(
+        &PlayerView::new(&w, P0),
+        P0,
+        neutral,
+        &scene,
+        &ai.memory.get(),
+        reach,
+        w.round(),
+    )
+    .enemy;
     assert!(value >= levers().diplomacy_b.declare, "{value}");
     Ok(())
 }
@@ -164,20 +171,21 @@ fn a_larger_city_adds_more_to_a_wizards_military_seen_or_not() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let race = w.content().rules.races.id_numbered(8 /* high_men */);
         let at_rival = at(WEST_RIVAL.0, WEST_RIVAL.1);
-        let before = Scene::new(&w, P0).power(&w, P1);
-        w.scenario_found_city(P1, at_rival, "Rival", race, figures);
+        // Met first: the Astrologer shows only the players met.
         w.make_contact(P0, P1);
+        let before = Scene::new(&PlayerView::new(&w, P0)).power(P1);
+        w.scenario_found_city(P1, at_rival, "Rival", race, figures);
         if seen {
             w.explore(P0, at_rival, HalfInt::from_raw(3));
         }
         assert_eq!(
-            Scene::new(&w, P0).power(&w, P1),
+            Scene::new(&PlayerView::new(&w, P0)).power(P1),
             before,
             "founded within the round"
         );
         let next = w.round() + 1;
         w.set_round(next);
-        Scene::new(&w, P0).power(&w, P1)
+        Scene::new(&PlayerView::new(&w, P0)).power(P1)
     };
     let (small, large) = (power_with(2, true), power_with(8, true));
     assert_eq!(small.cities, large.cities, "as many cities");

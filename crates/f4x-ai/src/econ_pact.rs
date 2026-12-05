@@ -4,8 +4,9 @@
 //! Tests: below.
 
 use f4x_core::diplomacy::ProposalKind;
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
-use f4x_core::world::{Event, World};
+use f4x_core::world::Event;
 
 use crate::lever::Levered;
 use crate::memory::Did;
@@ -14,17 +15,17 @@ use crate::Ai;
 use f4x_master::Seat;
 
 /// The pact `me` would offer `other` next: research before trade.
-fn lacking(world: &World, me: PlayerId, other: PlayerId) -> Option<ProposalKind> {
+fn lacking(view: &PlayerView, me: PlayerId, other: PlayerId) -> Option<ProposalKind> {
     [ProposalKind::ResearchPact, ProposalKind::TradePact]
         .into_iter()
-        .find(|&kind| world.check_proposal(me, other, kind).is_ok())
+        .find(|&kind| view.proposal_allowed(me, other, kind).is_ok())
 }
 
 /// Offer `other` a pact the two lack, if one is due. Whether it did.
 pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) -> bool {
     let cool = game.levers().diplomacy_b.pact_cool;
     let due = ai.memory.get().due(other, Did::Pacts, game.round(), cool);
-    let Some(kind) = lacking(game, ai.player, other).filter(|_| due) else {
+    let Some(kind) = lacking(&game.view(), ai.player, other).filter(|_| due) else {
         return false;
     };
     let made = propose(ai, game, events, other, kind);
@@ -44,6 +45,7 @@ mod tests {
     use f4x_core::diplomacy::{DiplomacyCommand, Treaty};
     use f4x_core::map::{Plane, Position};
     use f4x_core::world::Command;
+    use f4x_core::world::World;
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
 

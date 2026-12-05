@@ -5,26 +5,32 @@
 //! Tests: below.
 
 use crate::lever::Levered;
-use f4x_core::diplomacy::trade as core;
 use f4x_core::diplomacy::{Goods, Proposal, ProposalKind, Treaty};
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
-use f4x_core::world::{Event, World};
+use f4x_core::world::Event;
 
 use crate::diplo_b::regard;
 use crate::memory::{Did, Diplomats};
 use crate::statecraft::{propose, Scene};
 use crate::trade::{arms, payment, spendable, will_give, Reply};
 use crate::Ai;
-use f4x_master::{Game, Seat};
+use f4x_master::Seat;
 
 /// The reply of the ally to `call`, the call to join the war on `third`. It joins when the war
 /// is worth it to it (`war_accept`); a little short of that it names its price; else, and when its
 /// price was not paid, it joins for a friend it would still ally with and refuses anyone else. It
 /// never joins against a wizard much stronger than it is.
-pub(crate) fn respond(game: &Game, minds: &Diplomats, call: Proposal, third: PlayerId) -> Reply {
+pub(crate) fn respond(
+    view: &PlayerView,
+    minds: &Diplomats,
+    call: Proposal,
+    third: PlayerId,
+    round: u32,
+) -> Reply {
     let (judge, caller) = (call.to, call.from);
-    let k = game.levers().diplomacy_b;
-    let support = crate::diplo_b_talk::war_support(game, judge, caller, third, minds);
+    let k = view.levers().diplomacy_b;
+    let support = crate::diplo_b_talk::war_support(view, judge, caller, third, minds, round);
     let Some(support) = support else {
         return Reply::Reject;
     };
@@ -33,18 +39,18 @@ pub(crate) fn respond(game: &Game, minds: &Diplomats, call: Proposal, third: Pla
     }
     let short = k.war_accept - support;
     if call.round == 0 && short <= k.counter_reach {
-        let need = (short * k.gold_per_point).max(game.levers().trade.least_price);
-        let price = payment(game, judge, caller, need, |g| will_give(game, caller, g))
+        let need = (short * k.gold_per_point).max(view.levers().trade.least_price);
+        let price = payment(view, judge, caller, need, |g| will_give(view, caller, g))
             .map(|price| ProposalKind::WarPrice { third, price })
-            .filter(|&kind| game.check_proposal(judge, caller, kind).is_ok());
+            .filter(|&kind| view.proposal_allowed(judge, caller, kind).is_ok());
         if let Some(price) = price {
             return Reply::Counter(price);
         }
     }
-    let scene = Scene::new(game, judge);
+    let scene = Scene::new(view);
     let memory = minds.of(judge);
-    let friendship = regard(game, judge, caller, &scene, &memory, game.round()).friendship;
-    if friendship >= game.content().rules.config.diplomacy.alliance_relation {
+    let friendship = regard(view, judge, caller, &scene, &memory, round).friendship;
+    if friendship >= view.content().rules.config.diplomacy.alliance_relation {
         Reply::Accept
     } else {
         Reply::Reject
@@ -53,12 +59,12 @@ pub(crate) fn respond(game: &Game, minds: &Diplomats, call: Proposal, third: Pla
 
 /// Whether `caller` pays `price` for `ally` to join its war: what it will part with, out of the
 /// gold it can spend, and worth no more to it than the most a computer player asks.
-pub(crate) fn pays(world: &World, caller: PlayerId, ally: PlayerId, price: Goods) -> bool {
-    let k = world.levers().diplomacy_b;
-    !arms(world, caller, ally, price)
-        && will_give(world, caller, price)
-        && price.gold <= spendable(world, caller)
-        && core::worth(world, caller, price) <= k.counter_reach * k.gold_per_point
+pub(crate) fn pays(view: &PlayerView, caller: PlayerId, ally: PlayerId, price: Goods) -> bool {
+    let k = view.levers().diplomacy_b;
+    !arms(view, caller, ally, price)
+        && will_give(view, caller, price)
+        && price.gold <= spendable(view, caller)
+        && view.worth(caller, price) <= k.counter_reach * k.gold_per_point
 }
 
 /// Call `ally` to a war the wizard is in and the ally is not, if one is due: against the strongest
@@ -74,8 +80,8 @@ pub(crate) fn ask(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, ally: Playe
         return false;
     }
     let enemy = {
-        let scene = Scene::new(game, me);
-        let mine = scene.power(game, me).score();
+        let scene = Scene::new(&game.view());
+        let mine = scene.power(me).score();
         scene
             .others
             .iter()
@@ -84,7 +90,7 @@ pub(crate) fn ask(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, ally: Playe
                 game.check_proposal(me, ally, ProposalKind::WarOn(t))
                     .is_ok()
             })
-            .map(|&t| (scene.power(game, t).score(), t))
+            .map(|&t| (scene.power(t).score(), t))
             .filter(|&(power, _)| power * 100 >= mine * k.call_enemy_pct)
             .max()
             .map(|(_, t)| t)
@@ -108,6 +114,7 @@ mod tests {
     use f4x_core::rules::Realm;
     use f4x_core::world::Command;
     use f4x_def::half_int::HalfInt;
+    use f4x_master::Game;
 
     /// The wizard a call is against.
     const P2: PlayerId = PlayerId(2);

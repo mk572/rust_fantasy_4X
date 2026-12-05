@@ -108,8 +108,10 @@ fn claim_on_units(
     if !may_declare(view, owner) || !near_city() {
         return None;
     }
-    let scene = Scene::new(game, ai.player);
-    crate::diplo_b_stance::open_to_war(ai, game, &scene, owner, true).then_some(Claim::Perimeter)
+    let mine = PlayerView::new(game, ai.player);
+    let scene = Scene::new(&mine);
+    crate::diplo_b_stance::open_to_war(ai, &mine, &scene, owner, true, game.round())
+        .then_some(Claim::Perimeter)
 }
 
 /// The units on a square in the open near an own city that the perimeter is to go for
@@ -844,9 +846,16 @@ mod tests {
     fn an_intruder_not_at_war_is_struck_only_when_the_ai_is_open_to_war_on_its_owner() {
         let late = 100;
         let (mut w, mut ai, theirs) = intruder(late);
-        let scene = Scene::new(&w, P0);
+        let scene = Scene::new(&PlayerView::new(&w, P0));
         assert!(
-            crate::diplo_b_stance::open_to_war(&ai, &w, &scene, P1, true),
+            crate::diplo_b_stance::open_to_war(
+                &ai,
+                &PlayerView::new(&w, ai.player),
+                &scene,
+                P1,
+                true,
+                w.round(),
+            ),
             "a weak neighbour is prey"
         );
         let events = strike(&mut w, &mut ai);

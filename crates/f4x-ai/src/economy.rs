@@ -7,8 +7,7 @@ use f4x_core::city::autobuild::{BuildPlan, Focus, Mix};
 use f4x_core::city::production::ProductionItem;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
-use f4x_core::player::PlayerId;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_def::half_int::HalfInt;
 
 use crate::builder;
@@ -650,13 +649,9 @@ fn plan_for(
 /// The gold the wizard keeps in the treasury when it buys production: a base and some turns of
 /// its net income, so that a richer wizard saves more and has something to pay a trade with
 /// (`gold_reserve_base`, `gold_reserve_income`).
-pub(crate) fn gold_reserve(world: &World, me: PlayerId) -> i32 {
-    let net = PlayerView::new(world, me)
-        .budget()
-        .net_gold()
-        .floor()
-        .max(0);
-    let levers = world.levers().economy;
+pub(crate) fn gold_reserve(view: &PlayerView) -> i32 {
+    let net = view.budget().net_gold().floor().max(0);
+    let levers = view.levers().economy;
     levers.gold_reserve_base + levers.gold_reserve_income * net
 }
 
@@ -664,7 +659,7 @@ pub(crate) fn gold_reserve(world: &World, me: PlayerId) -> i32 {
 /// guard of each city before the rest.
 fn spend_gold(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
-    let reserve = gold_reserve(game, me);
+    let reserve = gold_reserve(&PlayerView::new(game, me));
     let wanted = {
         let view = game.view();
         let mut wanted: Vec<(u32, HalfInt, hecs::Entity)> = Vec::new();
@@ -719,6 +714,7 @@ fn settler_item(view: &PlayerView, city: hecs::Entity) -> Option<ProductionItem>
 mod tests {
     use super::*;
     use crate::testworld::{game, COAST_CITY, P0};
+    use f4x_core::world::World;
     use f4x_master::Game;
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 

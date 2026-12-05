@@ -3,6 +3,8 @@
 //! Trade lists, of the players it has met and of no other.
 
 use crate::support::worlds;
+use f4x_core::diplomacy::trade::Goods;
+use f4x_core::diplomacy::ProposalKind;
 use f4x_core::player::view::{GoodsKind, PlayerView};
 use f4x_core::player::PlayerId;
 use f4x_core::world::World;
@@ -44,6 +46,20 @@ fn a_player_knows_another_only_once_it_has_met_it_and_then_as_its_screens_show_i
                 view.astrology().iter().all(|(p, ..)| *p == me),
                 "{name}: the Astrologer shows only itself"
             );
+            assert!(!view.wizards_known().contains(&other), "{name}");
+            assert!(view.globals_of(other).is_empty(), "{name}");
+            assert_eq!(view.cities_found_of(other), 0, "{name}");
+            assert_eq!(view.war_age(me, other), None, "{name}");
+            assert_eq!(view.worth(other, Goods::gold(1)), 0, "{name}");
+            assert!(
+                !view.can_hand_over(me, other, Goods::gold(1)),
+                "{name}: no trade with a stranger"
+            );
+            assert!(
+                view.proposal_allowed(other, third, ProposalKind::Pact)
+                    .is_err(),
+                "{name}: not the viewer's proposal"
+            );
         }
         w.make_contact(me, other);
         w.make_contact(other, third);
@@ -76,6 +92,13 @@ fn a_player_knows_another_only_once_it_has_met_it_and_then_as_its_screens_show_i
             Some(world.treaty(me, other)),
             "{name}"
         );
+        assert!(view.wizards_known().contains(&other), "{name}");
+        assert_eq!(
+            view.worth(other, Goods::gold(1)),
+            f4x_core::diplomacy::trade::worth(world, other, Goods::gold(1)),
+            "{name}"
+        );
+        assert_eq!(view.war_age(me, other), world.war_age(me, other), "{name}");
         // The third is met by the other, not by the viewer: still unknown.
         assert!(!view.knows(third), "{name}");
         assert_eq!(view.treaty_between(other, third), None, "{name}");

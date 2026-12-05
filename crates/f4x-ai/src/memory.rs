@@ -388,28 +388,35 @@ impl Diplomats {
         self.table.borrow_mut().insert(player, Rc::clone(&memory.0));
     }
 
-    /// What `me` feels about `other` (`Memory::opinion`); the start when it has no memory in the table.
+    /// What `me` feels about `other` (`Memory::opinion`), judged by what the owner knows (`view`
+    /// is the owner's); the start when it has no memory in the table.
     pub(crate) fn opinion(
         &self,
-        world: &World,
+        view: &f4x_core::player::view::PlayerView,
         me: PlayerId,
         other: PlayerId,
     ) -> crate::opinion::Opinion {
+        debug_assert_eq!(view.me(), self.owner, "the owner's view");
         match self.table.borrow().get(&me) {
-            Some(m) => m.borrow().opinion(&self.view(world), me, other),
-            None => Memory::default().opinion(&self.view(world), me, other),
+            Some(m) => m.borrow().opinion(view, me, other),
+            None => Memory::default().opinion(view, me, other),
         }
     }
 
     /// How friendly `me` feels about `other`.
-    pub(crate) fn friendship(&self, world: &World, me: PlayerId, other: PlayerId) -> i32 {
-        self.opinion(world, me, other).friendship
+    pub(crate) fn friendship(
+        &self,
+        view: &f4x_core::player::view::PlayerView,
+        me: PlayerId,
+        other: PlayerId,
+    ) -> i32 {
+        self.opinion(view, me, other).friendship
     }
 
     /// How friendly `me` feels about `other`, -100..=100: what the human is shown of a wizard's regard
     /// (task 784; 781 refines it with the fear and the strategic regard).
     pub(crate) fn feeling(&self, world: &World, me: PlayerId, other: PlayerId) -> i32 {
-        self.friendship(world, me, other)
+        self.friendship(&self.view(world), me, other)
     }
 
     /// Set what `me` feels about `other` outright: the demo screens and tests that need a wizard in a mood.
@@ -429,7 +436,8 @@ impl Diplomats {
     /// Whether `me` will not see `other` to talk (the human's "will not see you"): it hates the other
     /// beyond reason and is not at war with them (at war a wizard always hears an offer of peace).
     pub(crate) fn refuses_audience(&self, world: &World, me: PlayerId, other: PlayerId) -> bool {
-        self.friendship(world, me, other) <= world.levers().diplomacy.audience_refused_below
+        self.friendship(&self.view(world), me, other)
+            <= world.levers().diplomacy.audience_refused_below
             && world.treaty(me, other) != f4x_core::diplomacy::Treaty::War
     }
 

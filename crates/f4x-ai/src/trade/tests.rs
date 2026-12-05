@@ -59,13 +59,27 @@ fn an_ally_takes_a_trade_a_little_short_of_fair_and_a_stranger_does_not() -> Tes
     // a stranger says no and an ally yes.
     let short = Goods::gold(worth * 92 / 100);
     assert_eq!(
-        verdict(&w, &Diplomats::new(P1), P1, P0, short, Goods::spell(dear)),
+        verdict(
+            &PlayerView::new(&w, P1),
+            &Diplomats::new(P1),
+            P1,
+            P0,
+            short,
+            Goods::spell(dear)
+        ),
         Verdict::Refused
     );
     ally(&mut w);
-    assert!(margin(&w, &Diplomats::new(P1), P1, P0) <= 92);
+    assert!(margin(&PlayerView::new(&w, P1), &Diplomats::new(P1), P1, P0) <= 92);
     assert_eq!(
-        verdict(&w, &Diplomats::new(P1), P1, P0, short, Goods::spell(dear)),
+        verdict(
+            &PlayerView::new(&w, P1),
+            &Diplomats::new(P1),
+            P1,
+            P0,
+            short,
+            Goods::spell(dear)
+        ),
         Verdict::Accepted
     );
     Ok(())
@@ -74,7 +88,7 @@ fn an_ally_takes_a_trade_a_little_short_of_fair_and_a_stranger_does_not() -> Tes
 #[test]
 fn the_margin_eases_with_a_treaty_and_with_goodwill() -> TestResult {
     let (mut w, _) = world()?;
-    let stranger = margin(&w, &Diplomats::new(P1), P1, P0);
+    let stranger = margin(&PlayerView::new(&w, P1), &Diplomats::new(P1), P1, P0);
     w.command(Command::Diplomacy(DiplomacyCommand::Propose {
         from: P0,
         to: P1,
@@ -85,10 +99,10 @@ fn the_margin_eases_with_a_treaty_and_with_goodwill() -> TestResult {
         from: P0,
         accept: true,
     }));
-    let pact = margin(&w, &Diplomats::new(P1), P1, P0);
+    let pact = margin(&PlayerView::new(&w, P1), &Diplomats::new(P1), P1, P0);
     assert!(pact < stranger, "{pact} < {stranger}");
     ally(&mut w);
-    assert!(margin(&w, &Diplomats::new(P1), P1, P0) < pact);
+    assert!(margin(&PlayerView::new(&w, P1), &Diplomats::new(P1), P1, P0) < pact);
     Ok(())
 }
 
@@ -97,14 +111,23 @@ fn a_spell_is_sold_for_gold_to_a_wizard_that_has_the_books_and_not_to_one_that_h
 ) -> TestResult {
     let (mut w, dear) = world()?;
     ally(&mut w);
-    let Some(ProposalKind::Trade { give, get }) = offer(&w, &Diplomats::new(P0), P0, P1) else {
+    let Some(ProposalKind::Trade { give, get }) =
+        offer(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, P1)
+    else {
         return Err("an allied wizard with a spell to sell makes an offer".into());
     };
     assert_eq!(give.spell, Some(dear));
     assert!(get.gold > 0 && get.spell.is_none(), "{get:?}");
     // The price is one the buyer takes.
     assert_eq!(
-        verdict(&w, &Diplomats::new(P1), P1, P0, give, get),
+        verdict(
+            &PlayerView::new(&w, P1),
+            &Diplomats::new(P1),
+            P1,
+            P0,
+            give,
+            get
+        ),
         Verdict::Accepted
     );
     // No books of the realm: nothing to sell it.
@@ -113,7 +136,10 @@ fn a_spell_is_sold_for_gold_to_a_wizard_that_has_the_books_and_not_to_one_that_h
         .get_mut::<f4x_core::wizard::sheet::Books>()
         .0
         .clear();
-    assert_eq!(offer(&w, &Diplomats::new(P0), P0, P1), None);
+    assert_eq!(
+        offer(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, P1),
+        None
+    );
     Ok(())
 }
 
@@ -132,18 +158,30 @@ fn a_spell_is_bought_when_the_price_is_one_the_seller_takes() -> TestResult {
         .get_mut::<f4x_core::wizard::sheet::KnownSpells>()
         .known
         .insert(dear);
-    let Some(ProposalKind::Trade { give, get }) = offer(&w, &Diplomats::new(P0), P0, P1) else {
+    let Some(ProposalKind::Trade { give, get }) =
+        offer(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, P1)
+    else {
         return Err("a wizard with gold to spare buys a spell it lacks".into());
     };
     assert_eq!(get.spell, Some(dear));
     assert!(give.gold > 0);
     assert_eq!(
-        verdict(&w, &Diplomats::new(P1), P1, P0, give, get),
+        verdict(
+            &PlayerView::new(&w, P1),
+            &Diplomats::new(P1),
+            P1,
+            P0,
+            give,
+            get
+        ),
         Verdict::Accepted
     );
     // Without the gold to spare there is no purchase.
     w.treasury_mut(P0).ok_or("treasury")?.gold = HalfInt::from_int(10);
-    assert_eq!(offer(&w, &Diplomats::new(P0), P0, P1), None);
+    assert_eq!(
+        offer(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, P1),
+        None
+    );
     Ok(())
 }
 
@@ -154,8 +192,11 @@ fn no_trade_with_an_enemy_and_nothing_to_give_an_enemys_friend() -> TestResult {
         player: P0,
         on: P1,
     }));
-    assert_eq!(offer(&w, &Diplomats::new(P0), P0, P1), None);
-    assert_eq!(spell_to_give(&w, P0, P1), None);
+    assert_eq!(
+        offer(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, P1),
+        None
+    );
+    assert_eq!(spell_to_give(&PlayerView::new(&w, P0), P0, P1), None);
     Ok(())
 }
 
@@ -174,18 +215,25 @@ fn an_open_ask_is_answered_with_a_price_the_asker_would_take() -> TestResult {
     // P1 wants the spell and names no price: P0 names one.
     let ask = proposal(P1, P0, Goods::NONE, Goods::spell(dear), 0);
     let Reply::Counter(ProposalKind::Trade { give, get }) =
-        respond(&w, &Diplomats::new(P0), P0, ask)
+        respond(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, ask)
     else {
         return Err("a price is named".into());
     };
     assert_eq!(give, Goods::spell(dear));
     let worth = f4x_core::diplomacy::trade::worth(&w, P0, give);
     assert!(
-        get.gold >= worth * margin(&w, &Diplomats::new(P0), P0, P1) / 100,
+        get.gold >= worth * margin(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, P1) / 100,
         "{get:?} for a spell worth {worth}"
     );
     assert_eq!(
-        verdict(&w, &Diplomats::new(P1), P1, P0, give, get),
+        verdict(
+            &PlayerView::new(&w, P1),
+            &Diplomats::new(P1),
+            P1,
+            P0,
+            give,
+            get
+        ),
         Verdict::Accepted
     );
     Ok(())
@@ -197,7 +245,7 @@ fn a_short_offer_is_countered_with_more_and_the_last_round_only_accepts_or_refus
     let worth = f4x_core::diplomacy::trade::worth(&w, P0, Goods::spell(dear));
     let short = proposal(P1, P0, Goods::gold(worth * 80 / 100), Goods::spell(dear), 0);
     let Reply::Counter(ProposalKind::Trade { give, get }) =
-        respond(&w, &Diplomats::new(P0), P0, short)
+        respond(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, short)
     else {
         return Err("a counter".into());
     };
@@ -211,7 +259,10 @@ fn a_short_offer_is_countered_with_more_and_the_last_round_only_accepts_or_refus
         Goods::spell(dear),
         w.content().rules.config.diplomacy.max_rounds - 1,
     );
-    assert_eq!(respond(&w, &Diplomats::new(P0), P0, last), Reply::Reject);
+    assert_eq!(
+        respond(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, last),
+        Reply::Reject
+    );
     let fair = proposal(
         P1,
         P0,
@@ -219,7 +270,10 @@ fn a_short_offer_is_countered_with_more_and_the_last_round_only_accepts_or_refus
         Goods::spell(dear),
         w.content().rules.config.diplomacy.max_rounds - 1,
     );
-    assert_eq!(respond(&w, &Diplomats::new(P0), P0, fair), Reply::Accept);
+    assert_eq!(
+        respond(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, fair),
+        Reply::Accept
+    );
     Ok(())
 }
 
@@ -229,7 +283,7 @@ fn an_offer_with_nothing_asked_is_answered_with_what_the_ai_would_give() -> Test
     // P1 offers 720 gold and asks nothing: P0 names the spell (the one thing it can hand over).
     let offer = proposal(P1, P0, Goods::gold(720), Goods::NONE, 0);
     let Reply::Counter(ProposalKind::Trade { give, get }) =
-        respond(&w, &Diplomats::new(P0), P0, offer)
+        respond(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, offer)
     else {
         return Err("an offer is named".into());
     };
@@ -247,16 +301,20 @@ fn a_unit_over_the_garrison_is_for_sale_and_the_last_defender_is_not() -> TestRe
         .get_mut::<f4x_core::wizard::sheet::KnownSpells>()
         .known
         .clear();
-    assert_eq!(surplus_unit(&w, P0), None, "the city holds what it needs");
+    assert_eq!(
+        surplus_unit(&PlayerView::new(&w, P0), P0),
+        None,
+        "the city holds what it needs"
+    );
     for _ in 0..4 {
         crate::testworld::spawn(&mut w, P0, here, 113 /* high_men_paladins */, 1);
     }
-    let Some(serial) = surplus_unit(&w, P0) else {
+    let Some(serial) = surplus_unit(&PlayerView::new(&w, P0), P0) else {
         return Err("four fighters over a garrison of one: one is for sale".into());
     };
-    assert!(core::giveable_unit(&w, P0, serial).is_some());
+    assert!(f4x_core::diplomacy::trade::giveable_unit(&w, P0, serial).is_some());
     ally(&mut w);
-    let Some(sale) = sell(&w, &Diplomats::new(P0), P0, P1) else {
+    let Some(sale) = sell(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, P1) else {
         return Err("a surplus unit is sold to an ally".into());
     };
     assert_eq!(sale.give.unit, Some(serial));
