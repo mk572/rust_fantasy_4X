@@ -137,22 +137,23 @@ fn yields_to_threat(
         let steps = k.tribute_least_steps + r.fear / k.tribute_fear_per_step;
         let pay = (k.gold_step * steps).min(gold / k.gold_step * k.gold_step);
         return pay <= 0
-            || !game
-                .apply(
-                    judge,
-                    Command::Diplomacy(DiplomacyCommand::GiveGold {
-                        from: judge,
-                        to: asker,
-                        amount: pay,
-                    }),
-                )
-                .iter()
-                .any(|e| matches!(e, Event::Rejected(_)));
+            || !crate::gateway::send(
+                game,
+                judge,
+                Command::Diplomacy(DiplomacyCommand::GiveGold {
+                    from: judge,
+                    to: asker,
+                    amount: pay,
+                }),
+            )
+            .iter()
+            .any(|e| matches!(e, Event::Rejected(_)));
     }
     if game.tally().strength(judge).military() * k.far_stronger_pct as f32
         > game.tally().strength(asker).military() * 100.0
     {
-        game.apply(
+        crate::gateway::send(
+            game,
             judge,
             Command::Diplomacy(DiplomacyCommand::DeclareWar {
                 player: judge,

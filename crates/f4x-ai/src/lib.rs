@@ -37,6 +37,7 @@ mod expand;
 mod forge;
 mod fortress;
 mod garrison;
+mod gateway;
 mod intent;
 mod lever;
 mod map_swap;
@@ -908,7 +909,7 @@ impl Ai {
             Command::Battle(_) => game.command_actor(&command).unwrap_or(self.player),
             _ => self.player,
         };
-        let out = game.apply(sender, command);
+        let out = gateway::send(game, sender, command);
         let answered = keep == Keep::AllButAnswers
             && out.iter().any(|e| {
                 matches!(

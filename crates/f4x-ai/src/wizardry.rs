@@ -664,7 +664,7 @@ fn split(ai: &Ai, game: &mut Game, events: &mut Vec<Event>) {
     let mut chosen = target;
     for _ in 0..40 {
         chosen = target;
-        game.apply(me, set_split(me, as_split(chosen)));
+        crate::gateway::send(game, me, set_split(me, as_split(chosen)));
         let view = PlayerView::new(game, me);
         let income = view.income();
         let deficit_allowed = f4x_def::half_int::HalfInt::from_int(

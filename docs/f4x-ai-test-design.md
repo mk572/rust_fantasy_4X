@@ -48,7 +48,10 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
   - the turn: `round`, `game_over`, `waiting_attack`, `is_call_to_arms`, `map_news`, `levers`, `tally`;
   - the shortfalls: `upkeep_shortfall`, `treasury_shortfall`.
 - **Writes.** It sends commands through `Ai::order` and `Ai::send`, but also through direct `game.apply` calls in
-  `economy.rs`, `wizardry.rs`, `diplo_b_talk.rs` (twice) and `task_writer.rs`. It also runs the game's vision
+  `economy.rs`, `wizardry.rs`, `diplo_b_talk.rs` (twice) and `task_writer.rs`. *Since then:* all of them,
+  `Ai::submit` too, go through `gateway::send`, the one caller of `Game::apply`, and `crates/f4x-ai/clippy.toml`
+  refuses `Game::apply` anywhere else. Some still send as another player (the battle AI, the answer to a
+  threat) or probe (a tax rate, a power split): `gateway.rs` lists them. It also runs the game's vision
   cache itself (`keep_for_turn`, `drop_kept`, `begin_kept_budget`, `end_kept_budget`).
 - **The battle AI.** Core calls `next_command(&World)` as its scripted battle player (`set_battle_ai`).
 - **Shared memory.** The AIs share their memories through the game's `Diplomats` table, so that one AI can
@@ -93,9 +96,9 @@ uses only `PlayerView` and `send`, that change is behind the interface and does 
 - **Types.** Nothing hands the AI a `World` or a `Game`: its controllers get a `Seat`, and `PlayerView` has no
   way back to the world.
 - **A lint.** `crates/f4x-ai/clippy.toml` lists `World`, `Game` and `Game::apply` as disallowed types and
-  methods, so `cargo clippy --workspace --tests` fails where one comes back. Whether clippy reads a crate's own
-  `clippy.toml` in this workspace is to be confirmed when it is set up. Test support that builds a world says so
+  methods, so `cargo clippy --workspace --tests` fails where one comes back. Test support that builds a world says so
   with an `allow` on its module, and only there: a test builds the world, then hands the AI a `Seat` over it.
+  *Confirmed:* clippy reads `crates/f4x-ai/clippy.toml` (it refuses `Game::apply` today).
 - **What is left to test.** Whether `PlayerView` itself answers only what the player may know is core's
   question (`docs/f4x-core-test-design.md`, class 10): a metamorphic test that changes only hidden things and asks for
   the same answers. Whether `send` is the only way in is the types' and the lint's.
