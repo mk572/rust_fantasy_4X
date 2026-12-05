@@ -175,16 +175,22 @@ impl World {
         events: &mut Vec<Event>,
     ) -> bool {
         let out = self.execute_command(order.clone(), round, rng);
-        let failed = out.iter().any(|e| match e {
-            Event::Rejected(_) => true,
-            Event::OrderFailed { player: p, .. } => *p == player,
-            _ => false,
+        let why = out.iter().find_map(|e| match e {
+            Event::Rejected(why) => Some(*why),
+            _ => None,
         });
-        events.extend(out);
+        let failed = why.is_some()
+            || out
+                .iter()
+                .any(|e| matches!(e, Event::OrderFailed { player: p, .. } if *p == player));
+        // A refused order is none of the command's own refusals: what else the command did stays,
+        // and the game keeps it on the record (task 919).
+        events.extend(out.into_iter().filter(|e| !matches!(e, Event::Rejected(_))));
         if failed {
             events.push(Event::HelperOrderFailed {
                 player,
                 order: Box::new(order),
+                why,
             });
         }
         !failed
@@ -383,8 +389,11 @@ impl World {
                 && view.can_shift_plane(&[unit])
         };
         if shifts {
+            // A shift the game refuses leaves the unit to walk as it is; it refuses nothing of the
+            // command that sent it, which goes on (task 919).
             let command = crate::world::Command::ShiftPlane { units: vec![unit] };
-            events.extend(self.execute_command(command, round, rng));
+            let out = self.execute_command(command, round, rng);
+            events.extend(out.into_iter().filter(|e| !matches!(e, Event::Rejected(_))));
         }
     }
 

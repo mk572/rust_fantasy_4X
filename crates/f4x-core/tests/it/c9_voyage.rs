@@ -622,6 +622,64 @@ fn a_ship_with_a_bridge_role_is_parked_on_its_square_and_taken_off_when_the_role
     assert!(tried > 0, "no world had a coast to try");
 }
 
+/// One look over the bridges where one ship sails and the other is refused: the command is not
+/// refused for it (the game would drop it from the record, though a ship moved, task 919). The
+/// refusal is told with the order that was refused.
+#[test]
+fn a_helper_order_refused_beside_one_that_moved_refuses_nothing_of_the_command() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        if w.economy().city_at(case.land).is_some() {
+            continue;
+        }
+        let post = {
+            let view = PlayerView::new(&w, case.player);
+            seas_two_off(&view, case.sea)
+                .into_iter()
+                .find(|&p| w.find_path(&[case.ship], p).is_some())
+        };
+        let Some(post) = post else {
+            continue;
+        };
+        // The case's ship is posted on land, which no ship reaches; a second one out to sea.
+        post_at(&mut w, &case, Some(case.land));
+        let sailor = create(&mut w, case.player, case.sea, 36 /* galley */);
+        let serial = w.units().serial_of(sailor);
+        change(
+            &mut w,
+            case.player,
+            Change::Claim {
+                serial,
+                role: Role::Bridge,
+                to: Some(post),
+            },
+        );
+        let events = check(&mut w, case.player, Check::Bridges);
+        assert_ne!(
+            w.units().unit_position(sailor),
+            Some(case.sea),
+            "{name}: the second ship sailed"
+        );
+        assert!(
+            !events.iter().any(|e| matches!(e, Event::Rejected(_))),
+            "{name}: {events:?}"
+        );
+        assert!(
+            events.iter().any(|e| matches!(
+                e,
+                Event::HelperOrderFailed { order, why: Some(_), .. }
+                    if **order == Command::GoTo { units: vec![case.ship], to: case.land }
+            )),
+            "{name}: {events:?}"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast to try");
+}
+
 /// The squares of open sea two steps from `from`.
 fn seas_two_off(view: &PlayerView, from: Position) -> Vec<Position> {
     (-2i32..=2)

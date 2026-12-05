@@ -36,7 +36,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 911 | High | Core / AI | `PlayerView` answers only what its player knows: paths over the squares it has explored, the positions of units it sees, the events it is told (`notice`) |
 | 914 | Medium | AI | A raid party is refused for lack of room (`StackFull`) where the square holds the whole party: found by the AI tests' class 2 |
 | 915 | Medium | AI | Passengers booked on a ship walk elsewhere and the movement helper drops them (`BadPassenger`): found by the AI tests' class 2 |
-| 919 | High | AI / Core | A deep-run game does not play again from its record (`Unresolved`: a command names a unit the replay does not have): found by the AI tests' class 1 |
 | 920 | Medium | AI | AI tests, classes 3 and 4 finished: the situations made on purpose, the deep run's slowest turns, finite scores through one shared ranking helper, older saves (`docs/f4x-ai-test-design.md`) |
 | 921 | Medium | AI / Battle | AI tests, class 5: the battle AI over `f4x-battle`'s matrix, every command accepted, `battle_problems` empty, every battle ends, the budget kept (`c5_battle.rs`) |
 | 922 | Medium | AI | AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
@@ -172,14 +171,6 @@ moves a booked unit elsewhere (it should release the booking first, or leave the
 entry leaves `FINDINGS`. Refresh the pins, measure with `soak-versus`.
 In the deep run after 917, the same unit was dropped four rounds running (a settler booked on another boarding tile
 each round, never walked to it): `LOOP_FINDINGS` lists 915 too, until it is done.
-
-**919. A game that does not play again from its record.** Found by the AI tests' class 1 (`c1_seat.rs`,
-`the_games_are_their_commands`), 5 December 2026, in the deep run (300 rounds) only. The game "the most wizards,
-the largest map" no longer replays from its record: an auto-resolved battle names a defender the replayed game
-does not have (`Unresolved`, round 188 in one run). So a turn changes the game outside its commands, or a command
-does not do the same when played again. It is there before tasks 913 to 918 (the commit of task 912 fails the same
-way, at another entry). Find the first round where the replay and the game part (compare the world each round, not
-only at the end), fix the cause, and let class 1 run the deep cut.
 
 **920. AI tests: classes 3 and 4 finished.** What `docs/f4x-ai-test-design.md` leaves as *Not yet* in classes 3
 and 4, built 5 December 2026 without it:

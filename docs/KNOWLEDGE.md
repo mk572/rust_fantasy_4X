@@ -420,3 +420,11 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   in the city. A check that asks "aboard?" through the passenger list takes them for strays; one that asks
   "on the ship's square?" does not, and a ship that sails out of the port moves alone unless they are sent with
   it (task 917).
+- **A command's `Event::Rejected` must mean it changed nothing.** The game (`Game::apply`) drops a command whose
+  events hold a refusal from the record and from the undo history. A compound command (`CheckTasks`, whose helper
+  sends several walks) that let one inner refusal through, after another inner order had moved a ship, was
+  dropped while its move stayed: the game no longer played again from its record, a hundred rounds later and far
+  from the cause (task 919). An inner order's refusal is told inside the command's own event
+  (`HelperOrderFailed::why`), never as a refusal of the command. To find such a parting: hash the world after
+  every round of a recorded play, halve to the first round whose replay hashes differently, then diff the two
+  worlds' save texts there (one unit stood elsewhere) and look for what moved it outside the record.

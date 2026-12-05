@@ -1016,10 +1016,16 @@ impl Ai {
     fn heed_helper_orders(&self, at: Sender, game: &Seat, out: &[Event]) {
         let mut start = 0;
         for (i, e) in out.iter().enumerate() {
-            let Event::HelperOrderFailed { player, order } = e else {
+            let Event::HelperOrderFailed { player, order, why } = e else {
                 continue;
             };
-            let its = &out[start..i];
+            // The game's own events of the order, and its refusal, which the event carries.
+            let its: Vec<Event> = out[start..i]
+                .iter()
+                .cloned()
+                .chain(why.map(Event::Rejected))
+                .collect();
+            let its = &its[..];
             start = i + 1;
             if *player != self.player {
                 continue;

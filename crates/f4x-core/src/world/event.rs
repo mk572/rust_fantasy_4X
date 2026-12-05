@@ -569,10 +569,13 @@ pub enum Event {
         why: unit::pathing::failure::NoPath,
     },
     /// An order the movement helper gave for the player (a walk of a voyage, a ship to park)
-    /// that the game refused or stopped; the game's own event, which says why, comes before it.
+    /// that the game refused or stopped. A refusal is `why`: the command that gave the order is
+    /// not refused for it, since its other orders may have moved units (task 919, the record
+    /// keeps it). A stop is the game's own `OrderFailed`, which comes before it.
     HelperOrderFailed {
         player: player::PlayerId,
         order: Box<world::Command>,
+        why: Option<world::Rejection>,
     },
     /// Moving into hostile units or a hostile city: the attack is for the combat layer.
     AttackRequested {

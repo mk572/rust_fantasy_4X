@@ -749,6 +749,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 916 | AI | (done) A scout is sent again and again to a target its way to which is cut off (`NoPath(CutOff)`, every round): found by the AI tests' class 2 |
 | 917 | AI | (done) A ship's voyage is cut off the same way every round (`NoPath(CutOff)` from the voyages' step): found by the AI tests' class 2 |
 | 918 | AI | (done) The same stack probes the same empty site every round (`Site(NoSite)`) instead of walking onto it: found by the AI tests' class 2 |
+| 919 | AI / Core | (done) A deep-run game does not play again from its record (`Unresolved`: a command names a unit the replay does not have): found by the AI tests' class 1 |
 | 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
 
 ## Descriptions
@@ -1200,6 +1201,24 @@ Done: the site's guards were gone, but monsters stood on it (wanderers on the em
 Now a site with a stack on it that the player sees is that stack's (`site::open`): the attack run fights it as any
 stack, the units sent against the square (a raid, a campaign) included, and the perimeter counts it as a threat.
 Unit test in `attack.rs`.
+
+**919. A game that does not play again from its record (done).** Found by the AI tests' class 1 (`c1_seat.rs`,
+`the_games_are_their_commands`), 5 December 2026, in the deep run (300 rounds) only. The game "the most wizards,
+the largest map" no longer replays from its record: an auto-resolved battle names a defender the replayed game
+does not have (`Unresolved`, round 188 in one run). So a turn changes the game outside its commands, or a command
+does not do the same when played again. It is there before tasks 913 to 918 (the commit of task 912 fails the same
+way, at another entry). Find the first round where the replay and the game part (compare the world each round, not
+only at the end), fix the cause, and let class 1 run the deep cut.
+
+Done: on the commit of task 912 the world after each round of the replay was hashed against the played one; they
+parted in round 217, where ship 2417 of race player 100 stood one square further in the played game. A
+`CheckTasks` command had sailed it with one helper order while another helper order was refused; the refusal came
+out among the command's events, so the game dropped the whole command from its record (`Game::apply`) and kept the
+move. A helper order's refusal now rides in `Event::HelperOrderFailed::why` and is no refusal of the command; the
+same for a refused plane shift in `shift_by_itself` (`docs/KNOWLEDGE.md`). With the fix the same game replays to
+its end with the same world. Test: `c9_voyage.rs` `a_helper_order_refused_beside_one_that_moved_refuses_nothing_of_the_command`
+(fails without the fix). On the code of tasks 913 to 918 the largest map's game happened to replay already, so the
+deep class 1 run was not run again on it.
 
 **924. AI tests, class 8: diplomacy answers (done).** `docs/f4x-ai-test-design.md`, class 8. A proposal is answered in
 the call, the same state gives the same answer, no answer core would refuse is sent, the memory table is the same
