@@ -33,7 +33,6 @@ const MAY_MEET: &[(&str, &str)] = &[
 /// it and the task that is to remove it (`docs/f4x-ai-test-design.md`, "Findings"). The test lets
 /// them through until their task is done; then the entry goes.
 const FINDINGS: &[(&str, &str, u32)] = &[
-    ("Diplomacy(NotWizards)", "src/diplo_b_stance.rs", 912),
     ("NoPath(OtherPlane)", "src/scout.rs", 913),
     ("Refused(StackFull)", "src/raid.rs", 914),
     ("BadPassenger", "src/pickup.rs", 915),

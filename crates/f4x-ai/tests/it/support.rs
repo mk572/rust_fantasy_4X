@@ -133,7 +133,8 @@ pub struct Call {
     /// The player's units and cities when it was asked.
     pub units: usize,
     pub cities: usize,
-    /// Whether the player was out of the game, or the game over, when it was asked.
+    /// Whether the player was out of the game (a defeated wizard, a race with nothing left), or the
+    /// game over, when it was asked.
     pub defeated: bool,
     pub over: bool,
     /// What core's checker found wrong with the world after the call.
@@ -213,7 +214,7 @@ impl Watched<'_> {
             game.units().player_units(player).len(),
             game.city_count(player),
         );
-        let (defeated, over) = (view.is_defeated(), game.game_over().is_some());
+        let (defeated, over) = (view.out_of_diplomacy(), game.game_over().is_some());
         let round = game.round();
         let status = call(self.inner.as_mut(), seat);
         let game = seat.game_mut();

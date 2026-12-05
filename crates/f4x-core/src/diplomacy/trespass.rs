@@ -66,11 +66,13 @@ impl World {
 
     /// The treaty partners that have had their last warning from `owner`, which now chooses what to
     /// do about each: `BreakTreaty`, `DeclareWar` or `Overlook`. What is left open lapses with the
-    /// owner's turn.
+    /// owner's turn; a partner that has gone out of diplomacy since (`World::out_of_diplomacy`) is
+    /// no choice.
     pub fn trespass_choices(&self, owner: PlayerId) -> Vec<PlayerId> {
         let last = self.content().rules.config.diplomacy.trespass_warnings;
         self.player_ids()
             .into_iter()
+            .filter(|&p| !self.out_of_diplomacy(p))
             .filter(|&p| {
                 self.diplomacy
                     .stance(owner, p)

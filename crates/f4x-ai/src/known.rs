@@ -23,9 +23,9 @@ pub(crate) fn personality(view: &PlayerView, p: PlayerId) -> Personality {
         .map_or_else(Default::default, |m| m.personality())
 }
 
-/// The players the viewer knows that take part in diplomacy, itself first.
+/// The players the viewer knows and can deal with (`PlayerView::partners`), itself first.
 pub(crate) fn players(view: &PlayerView) -> Vec<PlayerId> {
-    std::iter::once(view.me()).chain(view.contacts()).collect()
+    std::iter::once(view.me()).chain(view.partners()).collect()
 }
 
 /// Whether `p` is at war with anyone, as far as the viewer knows.

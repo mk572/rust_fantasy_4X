@@ -143,6 +143,12 @@ impl<'a> PlayerView<'a> {
         self.world.player(self.me).is_some_and(|p| p.is_defeated())
     }
 
+    /// Whether nobody deals with the player any more (`World::out_of_diplomacy`): a defeated
+    /// wizard, or a race with nothing left, which it may become during its own turn.
+    pub fn out_of_diplomacy(&self) -> bool {
+        self.world.out_of_diplomacy(self.me)
+    }
+
     /// The offers made to the player at the turn change that wait for an answer.
     pub fn offers(&self) -> Vec<crate::player::offer::Offer> {
         self.world.offers(self.me)

@@ -59,6 +59,13 @@ A raiding race that destroys a city it has only just taken loses nothing by it. 
 listed and a command that deals with it is refused. That it has met the others, and what they and it
 remember of each other, stays.
 
+**Out of diplomacy** (decided by the user, 5 December 2026, task 912): a dormant race and a defeated wizard
+are out of diplomacy (`World::out_of_diplomacy`). A diplomacy command that names one, as sender or as
+receiver or third party, is refused; no player is asked what to do about one's trespass
+(`trespass_choices`), even when its last warning came before it went; and a computer player weighs none of
+them (`PlayerView::partners`). A race can go dormant during its own turn, losing its last unit in an attack:
+from then on it deals with nobody that turn either.
+
 ### The diplomacy list (task 489)
 
 `diplomacy_list_screen.rs` is the overview: one scrolling list of the contacts met (rival wizards, then

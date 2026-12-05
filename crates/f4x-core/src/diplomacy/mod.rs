@@ -902,7 +902,7 @@ impl Diplomacy {
             third != from
                 && third != to
                 && view.takes_part_in_diplomacy(third)
-                && !view.is_dormant(third)
+                && !view.out_of_diplomacy(third)
                 && self.have_met(from, third)
                 && self.have_met(to, third)
         };
@@ -1291,8 +1291,12 @@ impl Diplomacy {
         command: DiplomacyCommand,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        // Nobody deals with a dormant player.
-        if command.parties().iter().any(|&p| ctx.view.is_dormant(p)) {
+        // Nobody deals with a dormant player or a defeated wizard.
+        if command
+            .parties()
+            .iter()
+            .any(|&p| ctx.view.out_of_diplomacy(p))
+        {
             return vec![Event::Rejected(crate::world::Rejection::Diplomacy(
                 DiplomacyError::NotWizards,
             ))];

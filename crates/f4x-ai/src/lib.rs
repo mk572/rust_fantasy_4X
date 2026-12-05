@@ -640,7 +640,8 @@ impl Ai {
             let view = game.view();
             // A player plays when it has a wizard or is the neutral player of a race (task 522).
             let plays = view.wizard().is_some() || view.race_of_player(self.player).is_some();
-            if game.game_over().is_some() || !plays || view.is_defeated() {
+            // A defeated wizard, or a race with nothing left, has nothing to play.
+            if game.game_over().is_some() || !plays || view.out_of_diplomacy() {
                 return events;
             }
         }

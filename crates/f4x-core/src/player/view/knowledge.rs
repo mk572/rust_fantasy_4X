@@ -150,6 +150,15 @@ impl<'a> PlayerView<'a> {
             .collect()
     }
 
+    /// The contacts the player can still deal with: none that is out of diplomacy
+    /// (`World::out_of_diplomacy`, a defeated wizard). A computer player weighs only these.
+    pub fn partners(&self) -> Vec<PlayerId> {
+        self.contacts()
+            .into_iter()
+            .filter(|&p| !self.world.out_of_diplomacy(p))
+            .collect()
+    }
+
     /// How strong a known player was as the round began (`world/tally.rs`): what the Astrologer
     /// shows.
     pub fn strength_of(&self, other: PlayerId) -> Option<Strength> {

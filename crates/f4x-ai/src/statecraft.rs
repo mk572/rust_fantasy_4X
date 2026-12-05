@@ -54,11 +54,7 @@ pub(crate) struct Scene {
 impl Scene {
     pub(crate) fn new(view: &PlayerView) -> Self {
         let me = view.me();
-        let others: Vec<PlayerId> = view
-            .contacts()
-            .into_iter()
-            .filter(|&p| !view.is_defeated_player(p))
-            .collect();
+        let others: Vec<PlayerId> = view.partners();
         let strengths = others
             .iter()
             .copied()

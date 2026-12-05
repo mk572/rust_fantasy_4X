@@ -48,6 +48,12 @@ impl World {
         self.is_wizard(id) || self.race_of_player(id).is_some()
     }
 
+    /// A player nobody deals with any more: a race with nothing left (dormant) or a defeated
+    /// wizard. No diplomacy command names one, and no player is asked about one.
+    pub fn out_of_diplomacy(&self, id: PlayerId) -> bool {
+        self.is_dormant(id) || self.player(id).is_some_and(|p| p.is_defeated())
+    }
+
     /// Another player's cities and units that `viewer` sees now: on squares it has in sight,
     /// the units only when it can make them out (an invisible one is hidden).
     pub fn foreign_sightings(&self, viewer: PlayerId) -> Vec<Sighting> {

@@ -38,7 +38,8 @@ fn every_round_moves_the_round_on() {
     }
 }
 
-/// A defeated player sends nothing, and nobody sends anything once the game is over.
+/// A defeated wizard or a race with nothing left sends nothing, and nobody sends anything once
+/// the game is over.
 #[test]
 fn the_defeated_and_the_finished_send_nothing() {
     for game in played() {

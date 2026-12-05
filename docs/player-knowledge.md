@@ -17,6 +17,8 @@ only through its units and lairs on the map.
 |---|---|---|
 | `knows(other)` | whether the viewer knows `other`: itself or met | all of the below |
 | `contacts()` | the players met that take part in diplomacy and are not dormant, in turn order | Diplomat list (F5) |
+| `partners()` | the contacts that are not out of diplomacy (a defeated wizard, `diplomacy.md`): those a computer player weighs | Diplomat list |
+| `out_of_diplomacy()` | whether the viewer itself is out of diplomacy (defeated, or a race with nothing left, perhaps since this turn began) | |
 | `wizards_known()` | the living wizards known, the viewer among them | Astrologer, Mirror |
 | `is_wizard(p)`, `race_of_player(p)` | whether a player is a wizard; the race of a race player | Diplomat list |
 | `is_defeated_player(p)`, `is_banished(other)` | a player out of the game; a known wizard banished (both announced) | Diplomat list, news |

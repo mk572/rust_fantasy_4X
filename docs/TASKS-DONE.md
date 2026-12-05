@@ -744,6 +744,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 906 | AI / Core | (done) The strategic AI behind a seat: it reads only `PlayerView` and acts only by `send`, no `World` or `Game` (`docs/f4x-ai-test-design.md`, "The boundary comes first") |
 | 908 | Core / Master / AI | One kind of player seat: a kind on each player (wizard, race, monsters), every player seated on its own, wizards and race players played by the same AI controller (done) |
 | 910 | Rules / Core / Client / AI | Units are traded by kind and level: the partner sees each once, the giver picks which unit goes, and it arrives in the receiver's summoning circle (done) |
+| 912 | AI | (done) A race that has lost its last unit in its own turn declares war, which the game refuses (`NotWizards`): found by the AI tests' class 2 |
 
 ## Descriptions
 
@@ -1124,3 +1125,15 @@ Built: `trade::UnitLot` (`Goods::lot`, saves from before drop a unit they named)
 proposer after proposing, the receiver before accepting or after its counter; the least experienced without one),
 `trade::unit_delivery` (summoning circle, fortress, first city); the Trade list shows lots, the human chooses in
 `Which of your units goes?`, the AI by `trade::pick_unit`. Measured in `docs/f4x-ai-test-design.md`.
+
+**912. (done) War declared by a race with nothing left.** Found by the AI tests' class 2
+(`crates/f4x-ai/tests/it/c2_refusal.rs`), 5 December 2026. In the deep run of the cut a race player's AI twice
+sent `DeclareWar`, and core refused it (`Diplomacy(NotWizards)`: nobody deals with a dormant player, whose
+reason's name does not say so). The race had lost its last unit during its own turn, so it was dormant itself
+when its diplomacy came at the end of the turn. The user decided that a defeated player is left out of the
+others' diplomacy (`docs/diplomacy.md`, "Out of diplomacy"). Done: `World::out_of_diplomacy` (dormant or
+defeated) is refused as any party of a diplomacy command, is no trespass choice, and is left out of
+`PlayerView::partners`, which the AI's list of others reads; the AI deals with nobody once its own player is out
+(`PlayerView::out_of_diplomacy`). Core tests in `c9_diplomacy.rs`; class 2's deep run meets the refusal no more. `soak-versus` (16 seeds, 300 turns, 4 players): the mixed games and the
+diplomacy as before (new won 0, reference 2, no winner 30; trades done 2.2, proposals accepted 3.6, refused or
+lapsed 11.3).

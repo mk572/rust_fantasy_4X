@@ -206,6 +206,9 @@ pub(crate) fn shortfall(
 /// broken treaty, or letting it pass.
 pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
+    if game.view().out_of_diplomacy() {
+        return;
+    }
     let k = game.levers().diplomacy_b;
     for other in game.view().trespass_choices() {
         let friendship = {
@@ -238,7 +241,9 @@ pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) 
 /// The human and a computer player are dealt with alike: the player asked answers when the master
 /// asks it (`f4x-master`).
 pub(crate) fn approach(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    if game.view().wizard().is_some_and(|w| w.is_banished()) {
+    // Banished, it starts nothing; a race that lost its last unit this turn deals with nobody.
+    let view = game.view();
+    if view.wizard().is_some_and(|w| w.is_banished()) || view.out_of_diplomacy() {
         return;
     }
     for other in Scene::new(&game.view()).others {

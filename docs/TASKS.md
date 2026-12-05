@@ -34,7 +34,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 907 | Medium | AI / Battle | The battle AI behind a side: the host asks each side's controller for its battle commands, the AI sees the battle as its side does and sends only as its own player |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
 | 911 | High | Core / AI | `PlayerView` answers only what its player knows: paths over the squares it has explored, the positions of units it sees, the events it is told (`notice`) |
-| 912 | Low | AI | The AI declares war on a dormant player, which the game refuses (`NotWizards`): found by the AI tests' class 2 |
 | 913 | Medium | AI | A scout is sent to a square on the other plane (`NoPath(OtherPlane)`): found by the AI tests' class 2 |
 | 914 | Medium | AI | A raid party is refused for lack of room (`StackFull`) where the square holds the whole party: found by the AI tests' class 2 |
 | 915 | Medium | AI | Passengers booked on a ship walk elsewhere and the movement helper drops them (`BadPassenger`): found by the AI tests' class 2 |
@@ -156,19 +155,17 @@ position only of a unit in sight, the events of the player's own log), tested in
 changes only hidden things (`docs/f4x-core-test-design.md`, class 10), and measured by `soak-versus`, since it
 changes how the AI plays.
 
-**912. War declared on a dormant player.** Found by the AI tests' class 2 (`crates/f4x-ai/tests/it/c2_refusal.rs`,
-`FINDINGS`), 5 December 2026. In the deep run of the cut a race player's AI twice sent `DeclareWar` on a dormant
-player (a race with nothing left), which core refuses: nobody deals with a dormant player (`Diplomacy::command`,
-under the reason `NotWizards`, whose name does not say so). The declaration comes from `declare_on`
-(`diplo_b_stance.rs`), reached from `diplo_b_talk::approach_one` or `judge_trespass`: the AI's list of the others
-(`Scene`) keeps players that `PlayerView::contacts` leaves out as dormant. The cost is a refused command and a
-choice of enemy spent on a player that is gone. The AI takes the others from `contacts`, and the entry leaves
-`FINDINGS`. The fix changes the play: refresh the drift pins and measure with `soak-versus`.
-
 **913. A scout sent to the other plane.** Found by the AI tests' class 2, 5 December 2026. In the deep run 22
-walks of scouts (`scout.rs`, after `next_target`) were refused `NoPath(OtherPlane)`: the target lay on the other
-plane, which a walk cannot reach. `next_target` chooses on the scout's own plane (or through a tower the scout can
-use), and the entry leaves `FINDINGS`. Refresh the pins, measure with `soak-versus`.
+walks of scouts (`scout.rs`, `send_on`) were refused `NoPath(OtherPlane)`, 15 of them again in the next round.
+With no new ground in walking reach, `far_target` may choose a square on the other plane through a cleared
+tower, valued by the distance to the tower and from its far side, without asking whether either walk exists or
+whether Planar Seal closes the towers. When the movement helper finds no trip through a door, `why_no_path`
+answers `OtherPlane` (its first check), not "no way through a door". The refused walk leaves the scout without
+an order, so the stuck tracker never gives the target up, and the next turn chooses it again. Fix: `far_target`
+counts a square on the other plane only with a trip to it (none under Planar Seal), a refused walk gives the
+target up as a stuck scout's is, and maybe a truer reason from `why_no_path`; the entry leaves `FINDINGS` and
+`LOOP_FINDINGS`. (Read from the code; the deep run's examples were not kept, so which of these the 22 met is
+not known.) Refresh the pins, measure with `soak-versus`.
 
 **914. A raid party refused for lack of room.** Found by the AI tests' class 2, 5 December 2026. In the deep run
 the march of a raid party (`raid.rs`, `assembly::march`) was refused `StackFull` 12 times, with the detail "party

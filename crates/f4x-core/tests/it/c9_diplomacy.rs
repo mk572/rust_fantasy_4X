@@ -983,6 +983,70 @@ fn the_warnings_are_kept_in_a_save() {
     }
 }
 
+#[test]
+fn a_warned_race_that_goes_dormant_is_no_choice_and_nobody_deals_with_it() {
+    for (name, mut w, ids) in met() {
+        let a = ids[0];
+        let Some(race) = w.player_ids().into_iter().find(|&p| w.is_dormant(p)) else {
+            continue;
+        };
+        w.make_contact(a, race);
+        let Some(unit) = beside_city(&mut w, a, race, 104 /* high_men_spearmen */) else {
+            continue;
+        };
+        w.start_treaty(a, race, Treaty::Pact);
+        w.drain_diplomacy_events();
+        warn_to_the_last(&mut w, a, race);
+        w.apply(Command::DismissUnit { unit });
+        assert!(w.is_dormant(race), "{name}");
+        assert!(w.out_of_diplomacy(race), "{name}");
+        assert_eq!(w.trespass_choices(a), [], "{name}: gone, so no choice");
+        assert_eq!(
+            run(
+                &mut w,
+                D::DeclareWar {
+                    player: a,
+                    on: race
+                }
+            ),
+            Some(DiplomacyError::NotWizards),
+            "{name}"
+        );
+        let view = PlayerView::new(&w, a);
+        assert!(!view.contacts().contains(&race), "{name}");
+        assert!(!view.partners().contains(&race), "{name}");
+    }
+}
+
+#[test]
+fn a_warned_wizard_that_is_defeated_is_no_choice_and_nobody_deals_with_it() {
+    let mut tried = 0;
+    for (name, mut w, a, b, _) in neighbours() {
+        let Some(capital) = w.economy().fortress_city(b) else {
+            continue;
+        };
+        warn_to_the_last(&mut w, a, b);
+        // A wizard that cannot pay for the Spell of Return is defeated when its fortress falls.
+        w.scenario_set_casting_skill(b, 1);
+        w.treasury_mut(b).expect("a treasury").mana = HalfInt::ZERO;
+        w.capture_city(capital, a);
+        if !w.player(b).is_some_and(|p| p.is_defeated()) {
+            // A retort that adds skill: this wizard is banished, not defeated.
+            continue;
+        }
+        tried += 1;
+        assert!(w.out_of_diplomacy(b), "{name}");
+        assert_eq!(w.trespass_choices(a), [], "{name}: gone, so no choice");
+        assert_eq!(
+            run(&mut w, D::DeclareWar { player: a, on: b }),
+            Some(DiplomacyError::NotWizards),
+            "{name}"
+        );
+        assert!(!PlayerView::new(&w, a).partners().contains(&b), "{name}");
+    }
+    assert!(tried > 0, "no world defeated the wizard");
+}
+
 /// A price of `gold` the proposer of the counter asks for the treaty.
 fn asking(deal: Deal, gold: i32) -> ProposalKind {
     ProposalKind::Priced {
