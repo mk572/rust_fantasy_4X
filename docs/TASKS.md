@@ -37,6 +37,14 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 914 | Medium | AI | A raid party is refused for lack of room (`StackFull`) where the square holds the whole party: found by the AI tests' class 2 |
 | 915 | Medium | AI | Passengers booked on a ship walk elsewhere and the movement helper drops them (`BadPassenger`): found by the AI tests' class 2 |
 | 919 | High | AI / Core | A deep-run game does not play again from its record (`Unresolved`: a command names a unit the replay does not have): found by the AI tests' class 1 |
+| 920 | Medium | AI | AI tests, classes 3 and 4 finished: the situations made on purpose, the deep run's slowest turns, finite scores through one shared ranking helper, older saves (`docs/f4x-ai-test-design.md`) |
+| 921 | Medium | AI / Battle | AI tests, class 5: the battle AI over `f4x-battle`'s matrix, every command accepted, `battle_problems` empty, every battle ends, the budget kept (`c5_battle.rs`) |
+| 922 | Medium | AI | AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
+| 923 | Medium | AI | AI tests, class 7: every lever read, every spell, building and unit given a kind or named, the value functions' properties, numbers by alias (`c7_coupling.rs`) |
+| 924 | Medium | AI | AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
+| 925 | Low | AI | AI tests, class 9: the five whole-game capabilities moved from `behaviour.rs` to `c9_capability.rs`, still ignored, listed in `docs/testing.md` |
+| 926 | Medium | AI | AI tests, class 11: the decision tests reviewed against the design's rules; those a class replaces removed, with a table of successors |
+| 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 
 ## Descriptions
 
@@ -173,3 +181,50 @@ does not have (`Unresolved`, round 188 in one run). So a turn changes the game o
 does not do the same when played again. It is there before tasks 913 to 918 (the commit of task 912 fails the same
 way, at another entry). Find the first round where the replay and the game part (compare the world each round, not
 only at the end), fix the cause, and let class 1 run the deep cut.
+
+**920. AI tests: classes 3 and 4 finished.** What `docs/f4x-ai-test-design.md` leaves as *Not yet* in classes 3
+and 4, built 5 December 2026 without it:
+- no panic and an empty `world_problems` in situations made on purpose, not only in the played games;
+- the deep run reports the slowest turns (no wall clock asserted);
+- every score a module ranks by is finite: one ranking helper the modules share, sorting with `total_cmp`, with a
+  debug assertion;
+- older saves: plans with the old `roles` and `assemblies` go into the army ledger once, and the play after equals
+  a game whose ledger already had them.
+
+**921. AI tests, class 5: the battle AI.** `docs/f4x-ai-test-design.md`, class 5. Battles in a world, one for each
+case of `f4x-battle`'s matrix (its `testutil`), the AI on both sides: every command accepted (a cast passes
+`check_aim`), `battle_problems` empty after each, every battle ends by the turn limit, the wizard's spending
+within the budget the strategic AI gave it, and a side under Confusion, Possession or Time Stop ordered as its
+rules say. No test of the choices against expected numbers.
+
+**922. AI tests, class 6: plans and units adrift.** `docs/f4x-ai-test-design.md`, class 6. An independent checker
+`plan_problems(&Ai, &Game)` in `testutil`, written from what the plans mean (ledger units exist and are the
+player's, plan targets are places the player knows, no plan past its limit on the plan clock, no city in the site
+book, a threatened city is the player's), with a negative test per rule. It runs after every turn of the played
+games; a unit without a task beyond a bound read from the levers fails it.
+
+**923. AI tests, class 7: the code and the content.** `docs/f4x-ai-test-design.md`, class 7. A source check that
+every lever is read; every spell (overland and battle), every building the builder can choose and every unit it
+can hire or build has a kind or a value, or is named as one it does not use; the value functions' properties
+(finite, immune gets nothing, stronger never worth less, order-free, follows a changed copy of the content); every
+`N /* alias */` in the tests names that unit or spell (shared with `f4x-battle` class 8). A lever no code reads is
+a finding.
+
+**924. AI tests, class 8: diplomacy answers.** `docs/f4x-ai-test-design.md`, class 8. A proposal is answered in
+the call, the same state gives the same answer, no answer core would refuse is sent, the memory table is the same
+after a save and a load, and a defeated or gone wizard is never answered nor approached. Only the AI's side: core
+tests its own.
+
+**925. AI tests, class 9: whole-game capabilities.** `docs/f4x-ai-test-design.md`, class 9. The five ignored tests
+of `behaviour.rs` move to `c9_capability.rs`, stay ignored, and are listed in `docs/testing.md`. Each asserts only
+that the capability happens within a bound read from the game.
+
+**926. AI tests, class 11: the decision tests reviewed.** `docs/f4x-ai-test-design.md`, class 11 and "What a test
+here may not do". The decision tests (mostly inline on `testworld`) reviewed against the rules; those a class
+replaces for every game or every spell removed, each with its successor in the design's table. Best after 922
+and 923, which replace the most.
+
+**927. AI tests: a mutation pass.** `docs/f4x-ai-test-design.md`, "Order of work" step 8.
+`scripts/test_deep.sh --mutants` on the guards (`lib.rs` `order`, `send`, `retry_blocked`; `plan_clock.rs`;
+`roles.rs`; `dispatch.rs` `revalidate`) and on `battle/order.rs` and `battle/cast.rs`. A survivor in a weight or
+a score is expected; survivors in the guards are findings, listed in the design. Best after 921 and 922.

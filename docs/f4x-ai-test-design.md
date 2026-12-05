@@ -487,11 +487,12 @@ play matrix's games and `testworld` itself move to `src/testutil.rs` behind a `t
    *Built 5 December 2026,* but for the made situations, the finite scores and the older saves (see each class).
 4. Class 2, starting the list of refusals from a soak's refused-order log. Each mistake found is a finding.
    *Built 5 December 2026,* from the cut played deep; findings 912 to 918.
-5. Classes 5 and 6 (`plan_problems` with its negative tests); then 7 and 8.
-6. Class 9, moved from `behaviour.rs`.
+5. Classes 5 and 6 (`plan_problems` with its negative tests); then 7 and 8 (tasks 921 to 924). What step 3
+   leaves is task 920.
+6. Class 9, moved from `behaviour.rs` (task 925).
 7. Class 11: the existing tests reviewed against the rules above. Those replaced are removed, with a table of
-   successors.
-8. A mutation pass (`scripts/test_deep.sh --mutants`), with its findings below:
+   successors (task 926).
+8. A mutation pass (task 927) (`scripts/test_deep.sh --mutants`), with its findings below:
    - on the guards: `lib.rs` (`order`, `send`, `retry_blocked`), `plan_clock.rs`, `roles.rs`, `dispatch.rs`
      (`revalidate`);
    - on `battle/order.rs` and `battle/cast.rs` (the commands they give).
