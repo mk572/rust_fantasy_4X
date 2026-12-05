@@ -5,7 +5,8 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
-f4x-battle.workspace = true
+# Its checker (`battle_problems`, `step_problems`) checks every command of the duels.
+f4x-battle = { workspace = true, features = ["testutil"] }
 f4x-core.workspace = true
 f4x-newgame.workspace = true
 f4x-master.workspace = true

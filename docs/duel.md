@@ -46,11 +46,13 @@ is the unit id order). The dice come from `seed` through the game. Nothing else 
 casts, no hero items, no enchantments, no walls, no experience levels (units are as shipped). The
 battle then runs with `f4x_ai::battle::order::next_command` until `Battle.winner` is set.
 
-## What it checks (`check`)
+## What it checks
 
-- an `Unharmed` event names a damage type the defender has an immunity (or a floor) against;
-- a `Shot` that dealt damage was not stopped by an immunity on every damage type the attacker's
-  ranged abilities carry (an immunity means no damage, 708).
+After every command, the battle's own checker (`f4x_battle::testutil`, `docs/f4x-battle-test-design.md`
+class 2): `step_problems` (a refused command changed nothing, the battle only moved forward, the events
+tell what happened: an `Unharmed` names an immunity the defender has, a shot that dealt damage was not
+stopped on every type it carries, ...) and `battle_problems` (the state is whole: squares, figures, hit
+points, spells). The immunities the events name are counted for the report.
 
 A violation is printed as `VIOLATION label: ...` with the units and the seed, so the fight can be
 replayed: `make_battle` with the same numbers and squares, and the seed in the label.

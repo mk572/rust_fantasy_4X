@@ -1,5 +1,5 @@
 //! `f4x-tools duel`: real battles between shipped units on the shipped rules, played by the battle
-//! AI with the real engine, many of them, with the rules' invariants checked on every event.
+//! AI with the real engine, many of them, with the battle's own checker run after every command.
 //!
 //! - `duel pairs`: every unit of a set against every unit of the set, one against one (the set is
 //!   the units whose abilities carry an attack or a defence rule, or `--units`, or `--all`).
@@ -7,9 +7,9 @@
 //!
 //! It reports the fights, the ones that never ended, the orders the engine refused, who won, and
 //! a table of the win rate of each unit (`--csv FILE` writes all of it; it is the data for task
-//! 655, the unit strength measure). The invariants (an `Unharmed` event names an immunity the
-//! defender has; a shot that did damage was not stopped by an immunity on every type it carries)
-//! are listed as violations and make the command fail.
+//! 655, the unit strength measure). What the checker finds (`f4x_battle::testutil`:
+//! `step_problems` and `battle_problems`, `docs/duel.md`) is listed as violations and makes the
+//! command fail.
 //!
 //! Tests: in the module below (a small set plays through and breaks no invariant).
 
@@ -20,15 +20,14 @@ use std::sync::Arc;
 use f4x_ai::battle::order::next_command;
 use f4x_battle::battle::{Battle, BattleEvent};
 use f4x_battle::map::{BattleMap, Pos};
+use f4x_battle::testutil::{battle_problems, step_problems};
 use f4x_battle::Side;
 use f4x_core::map::{Grid, Map, Plane, Position};
 use f4x_core::player::PlayerId;
-use f4x_core::rules::damage_type::{DamageType, DamageTypes};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::FIRST_ROUND;
 use f4x_core::world::{Command, World};
 use f4x_def::content::Content;
-use f4x_def::rules::immunity::Immunities;
 
 pub const USAGE: &str = "usage: f4x-tools duel pairs|teams|ladder|heroes [--units N,N,...|--all] [--seeds N] [--battles N] [--max-team N] [--max-commands N] [--seed N] [--csv FILE] [--content DIR]
   pairs   every unit of the set against every unit of the set, --seeds fights each (default 1)
@@ -275,7 +274,7 @@ pub fn make_battle(
 
 /// Play the battle with the battle AI and fold what happened into the report. `label` names the
 /// fight in a violation.
-fn play(content: &Content, b: &mut Battle, label: &str, max_commands: usize, r: &mut Report) {
+fn play(b: &mut Battle, label: &str, max_commands: usize, r: &mut Report) {
     r.fights += 1;
     let mut ended = false;
     for _ in 0..max_commands {
@@ -284,7 +283,16 @@ fn play(content: &Content, b: &mut Battle, label: &str, max_commands: usize, r: 
             break;
         }
         let command = next_command(b);
-        let events = match b.apply(command.clone()) {
+        let before = b.clone();
+        let result = b.apply(command.clone());
+        // The battle's own checker (`docs/f4x-battle-test-design.md`, class 2), after every command.
+        for p in step_problems(&before, &command, &result, b)
+            .into_iter()
+            .chain(battle_problems(b))
+        {
+            note(r, format!("{label}: {p}"));
+        }
+        let events = match result {
             Ok(events) => events,
             Err(e) => {
                 r.refused += 1;
@@ -293,7 +301,7 @@ fn play(content: &Content, b: &mut Battle, label: &str, max_commands: usize, r: 
             }
         };
         for event in &events {
-            check(content, b, event, label, r);
+            count_immunities(event, r);
         }
     }
     if !ended && r.refused == 0 {
@@ -313,67 +321,11 @@ fn note(r: &mut Report, line: String) {
     }
 }
 
-/// The invariants of one event.
-fn check(content: &Content, b: &Battle, event: &BattleEvent, label: &str, r: &mut Report) {
-    let types_of = |abilities: &[f4x_core::rules::Ability]| -> Vec<DamageTypes> {
-        let attacks: Vec<_> = abilities
-            .iter()
-            .filter_map(|ab| {
-                let def = content
-                    .rules
-                    .abilities
-                    .iter()
-                    .find(|(_, a)| a.num == ab.num())?
-                    .1;
-                def.attack.as_ref()
-            })
-            .collect();
-        // Under the rule setting an attack with an exception is not of the magic type.
-        let excepted =
-            b.magic_immunity_exceptions && attacks.iter().any(|a| a.magic_immunity_exception);
-        attacks
-            .iter()
-            .filter(|a| !a.types.is_empty())
-            .map(|a| {
-                let types = DamageTypes::of(&a.types).with(DamageType::Ranged);
-                if excepted {
-                    types.without(DamageType::Magic)
-                } else {
-                    types
-                }
-            })
-            .collect()
-    };
+/// The immunities the events tell of, counted for the report.
+fn count_immunities(event: &BattleEvent, r: &mut Report) {
     match event {
-        BattleEvent::Unharmed { defender, by, .. } => {
+        BattleEvent::Unharmed { by, .. } | BattleEvent::SpellImmune { by: Some(by), .. } => {
             *r.immunity_events.entry(format!("{by:?}")).or_default() += 1;
-            if b.units[*defender].immune_type(&[*by], &content.rules) != Some(*by) {
-                note(
-                    r,
-                    format!("{label}: Unharmed by {by:?} but the unit has no such rule"),
-                );
-            }
-        }
-        BattleEvent::SpellImmune { by: Some(by), .. } => {
-            *r.immunity_events.entry(format!("{by:?}")).or_default() += 1;
-        }
-        BattleEvent::Shot {
-            attacker,
-            defender,
-            dealt,
-            ..
-        } if *dealt > 0 => {
-            let def = &b.units[*defender];
-            let immunities = Immunities::of(&def.abilities, &def.enchantments, &content.rules);
-            let sets = types_of(&b.units[*attacker].abilities);
-            if !sets.is_empty() && sets.iter().all(|s| immunities.stopped_by(*s).is_some()) {
-                note(
-                    r,
-                    format!(
-                        "{label}: a shot dealt {dealt} though every type it carries is stopped"
-                    ),
-                );
-            }
         }
         _ => {}
     }
@@ -414,7 +366,6 @@ pub fn pairs(content: &Arc<Content>, set: &[u16], seeds: u64, max_commands: usiz
                     continue;
                 };
                 play(
-                    content,
                     &mut b,
                     &format!("{a} v {d} seed {seed}"),
                     max_commands,
@@ -466,7 +417,7 @@ pub fn teams(
             continue;
         };
         let label = format!("{ours:?} v {theirs:?} seed {}", seed.wrapping_add(fight));
-        play(content, &mut b, &label, max_commands, &mut r);
+        play(&mut b, &label, max_commands, &mut r);
         let (o, t): (Vec<u16>, Vec<u16>) = (
             ours.iter().map(|x| x.0).collect(),
             theirs.iter().map(|x| x.0).collect(),
@@ -629,6 +580,7 @@ fn print_report(content: &Content, r: &Report) {
 mod tests {
     use super::*;
     use crate::testutil::shipped;
+    use f4x_core::rules::damage_type::DamageType;
 
     fn content() -> Arc<Content> {
         Arc::new(shipped().clone())
