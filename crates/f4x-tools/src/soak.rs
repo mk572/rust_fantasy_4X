@@ -1149,7 +1149,7 @@ fn scout_lines(world: &World) -> Vec<String> {
         let on = |plane: Plane| {
             units
                 .iter()
-                .filter(|&&u| view.unit_position(u).is_some_and(|at| at.plane == plane))
+                .filter(|&&u| view.seen_position(u).is_some_and(|at| at.plane == plane))
                 .count()
         };
         // One unit from each square it stands on, at most a dozen, to ask whether a tower can
@@ -1157,7 +1157,7 @@ fn scout_lines(world: &World) -> Vec<String> {
         let mut walkers = Vec::new();
         let mut squares = Vec::new();
         for &u in &units {
-            if let Some(at) = view.unit_position(u) {
+            if let Some(at) = view.seen_position(u) {
                 if !squares.contains(&at) && walkers.len() < 12 {
                     squares.push(at);
                     walkers.push(u);

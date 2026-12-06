@@ -1109,7 +1109,7 @@ pub(crate) fn crossing_square(
         .iter()
         .copied()
         .filter(|&u| {
-            view.unit_position(u)
+            view.own_position(u)
                 .is_some_and(|p| p.plane != target.plane)
         })
         .collect();
@@ -1133,7 +1133,7 @@ pub(crate) fn crossing_square(
     if shift.is_some() {
         let centres = near
             .iter()
-            .filter_map(|&u| view.unit_position(u))
+            .filter_map(|&u| view.own_position(u))
             .chain(cities.iter().map(|&(_, p)| p))
             .chain([mirror(target)])
             .filter(|p| p.plane != target.plane);
@@ -1150,7 +1150,7 @@ pub(crate) fn crossing_square(
         shifts.sort_by_key(|&p| {
             let to_it = near
                 .iter()
-                .filter_map(|&u| view.distance(view.unit_position(u)?, p))
+                .filter_map(|&u| view.distance(view.own_position(u)?, p))
                 .max()
                 .unwrap_or(u32::MAX);
             let on = view.distance(mirror(p), target).unwrap_or(u32::MAX);
@@ -1165,7 +1165,7 @@ pub(crate) fn crossing_square(
             let turns: Vec<u32> = near
                 .iter()
                 .filter_map(|&u| {
-                    let from = view.unit_position(u)?;
+                    let from = view.own_position(u)?;
                     Some(view.way(&[u], from, square)?.last().map_or(0, |w| w.1))
                 })
                 .collect();
@@ -1353,7 +1353,7 @@ fn cross_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
         .iter()
         .filter_map(|&(s, _)| {
             let u = mine.iter().copied().find(|&u| view.serial_of(u) == s)?;
-            Some((view.unit_position(u)?, u))
+            Some((view.own_position(u)?, u))
         })
         .filter(|&(_, u)| view.is_walker_in_stack(u) && !view.unit_enchantments(u).contains(&spell))
         .collect();
@@ -1398,7 +1398,7 @@ fn island_target(
     waiting.sort_by_key(|&(s, _)| s);
     waiting.into_iter().find_map(|(s, to)| {
         let u = mine.iter().copied().find(|&u| view.serial_of(u) == s)?;
-        let sea = crate::bridge::strait_between(view, view.unit_position(u)?, to)?;
+        let sea = crate::bridge::strait_between(view, view.own_position(u)?, to)?;
         Some(Target::Tile(sea)).filter(|&t| view.can_aim(spell, Some(t)))
     })
 }
@@ -1548,7 +1548,7 @@ fn stranded_unit(view: &PlayerView) -> Option<hecs::Entity> {
     let cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
     let mut stacks: Vec<(Position, Vec<hecs::Entity>)> = Vec::new();
     for u in view.my_units() {
-        let Some(at) = view.unit_position(u) else {
+        let Some(at) = view.own_position(u) else {
             continue;
         };
         if cities.contains(&at) || !is_fighter(view, u) {
@@ -1591,7 +1591,7 @@ fn recall_target(view: &PlayerView, unit: hecs::Entity) -> Target {
         .wizard()
         .map(|w| w.summon_circles())
         .unwrap_or_default();
-    let from = view.unit_position(unit);
+    let from = view.own_position(unit);
     match (circles.len() > 1, from) {
         (true, Some(from)) => circles
             .into_iter()

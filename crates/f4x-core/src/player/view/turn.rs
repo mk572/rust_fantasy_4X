@@ -17,7 +17,7 @@ use crate::unit::pathing::failure::NoPath;
 
 impl PlayerView<'_> {
     /// Whether `unit` is one of the player's own.
-    fn is_my_unit(&self, unit: hecs::Entity) -> bool {
+    pub(super) fn is_my_unit(&self, unit: hecs::Entity) -> bool {
         self.world.units().unit_owner(unit) == Some(self.me)
     }
 

@@ -79,7 +79,7 @@ fn bases(
                 continue;
             }
             if let Some(at) = view
-                .unit_position(unit)
+                .own_position(unit)
                 .filter(|&p| view.city_at(p).is_some())
             {
                 by_city
@@ -103,7 +103,7 @@ fn bases(
         };
         let serial = view.serial_of(unit);
         let ordered = view.unit_has_order(unit);
-        let at = view.unit_position(unit);
+        let at = view.own_position(unit);
         let city = at.filter(|&p| view.city_at(p).is_some());
         let target = view.unit_destination(unit);
         let (role, to) = match class {

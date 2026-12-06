@@ -42,7 +42,7 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .filter_map(|&u| {
                 Some(Free {
                     unit: u,
-                    at: view.unit_position(u)?,
+                    at: view.own_position(u)?,
                     reach: view.reachable(&[u]),
                 })
             })
@@ -75,7 +75,7 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     for unit in mine {
         let (pos, serial) = {
             let view = game.view();
-            let Some(pos) = view.unit_position(unit) else {
+            let Some(pos) = view.own_position(unit) else {
                 continue;
             };
             (pos, view.serial_of(unit))
@@ -266,7 +266,7 @@ mod tests {
             .ok_or("the settler chose a site")?;
         // A whole turn went by without the settler leaving its square: the last look equals now.
         let here = PlayerView::new(&w, P0)
-            .unit_position(units[0])
+            .own_position(units[0])
             .ok_or("the settler is on the map")?;
         ai.write(&mut Seat::new(&mut w, P0))
             .track(serial, here, false);

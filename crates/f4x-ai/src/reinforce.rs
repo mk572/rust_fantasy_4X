@@ -43,7 +43,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                     .into_iter()
                     .filter(|&u| {
                         tasks.roles.target_of(view.serial_of(u), Role::Reinforce) == Some(city)
-                            && view.unit_position(u) != Some(city)
+                            && view.own_position(u) != Some(city)
                     })
                     .collect();
                 let held: f32 = fighters
@@ -70,9 +70,9 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             let mut near: Vec<(u32, f4x_core::world::serial::Serial, hecs::Entity)> = pool
                 .iter()
                 .copied()
-                .filter(|&u| view.unit_position(u) != Some(city))
+                .filter(|&u| view.own_position(u) != Some(city))
                 .filter_map(|u| {
-                    let d = view.distance(view.unit_position(u)?, city)?;
+                    let d = view.distance(view.own_position(u)?, city)?;
                     Some((d, view.serial_of(u), u))
                 })
                 .collect();
@@ -94,7 +94,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 .filter(|&u| {
                     view.is_walker(u)
                         && crate::view::is_coastal(&view, city)
-                        && view.unit_position(u).is_some_and(|p| p.plane == city.plane)
+                        && view.own_position(u).is_some_and(|p| p.plane == city.plane)
                 })
                 .collect()
         };
@@ -159,7 +159,7 @@ fn release(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
             .filter_map(|u| {
                 let serial = view.serial_of(u);
                 let to = tasks.roles.target_of(serial, Role::Reinforce)?;
-                let arrived = view.unit_position(u) == Some(to);
+                let arrived = view.own_position(u) == Some(to);
                 let danger = threatened.iter().any(|&(p, _)| p == to);
                 (!cities.contains(&to) || (arrived && !danger)).then_some(serial)
             })
@@ -177,7 +177,7 @@ fn keep_home(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
         let view = game.view();
         free.into_iter()
             .filter_map(|u| {
-                let at = view.unit_position(u)?;
+                let at = view.own_position(u)?;
                 threatened
                     .iter()
                     .any(|&(p, _)| p == at)

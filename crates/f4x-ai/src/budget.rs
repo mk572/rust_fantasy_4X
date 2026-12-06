@@ -94,7 +94,7 @@ pub(crate) fn for_attack(
 ) -> Option<(PlayerId, u32)> {
     // Only a wizard has a reserve to spend (a monster or a neutral raid has none).
     view.wizard()?;
-    let target = view.unit_position(*defenders.first()?)?;
+    let target = view.seen_position(*defenders.first()?)?;
     let theirs = fighting_strength(view, defenders)
         * if view.city_at(target).is_some() {
             view.levers().shared.city_defence_factor

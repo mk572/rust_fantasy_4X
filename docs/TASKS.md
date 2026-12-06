@@ -39,8 +39,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
-| 952 | High | Core / AI | `PlayerView` gives the position of a unit only when the player knows it: its own, or one in sight; the AI keeps the last place it saw an enemy |
 | 953 | High | Core / AI | Paths over what a player knows: unexplored squares give no answer, an order into them walks until it meets an obstacle and the owner is told |
+| 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
 
 ## Descriptions
 
@@ -189,14 +189,6 @@ function), so that the battle unit and the outcome both have it. A unit that fel
 raised has it. Tests: cast Channels, kill the unit, raise and animate it, check the unit's abilities and realm, and
 that `UnitOutcome::mutation` names it. The pin of the battle moves only if a played case does this.
 
-**952. Positions a player knows.** Split out of task 911. `PlayerView::unit_position` answers for any unit handle.
-It becomes `own_position` (the player's own units) and `seen_position` (another's unit, only when its square is in
-sight and `unit_visible_to` holds). The 158 call sites of the AI are checked one by one: most are own units and
-change nothing; an enemy handle kept in a plan and asked about out of sight is replaced by the last place the AI saw
-it, kept in its memory. Tested by the metamorphic test of `docs/f4x-core-test-design.md` class 10 (two worlds that
-differ only in an unseen stack, city or lair give the same answers); every new `PlayerView` query is added to its
-list. It changes how the AI plays: the drift pins are reviewed and refreshed, and `soak-versus` measures it.
-
 **953. Paths over what a player knows.** Split out of task 911. The view's `path`, `way`, `can_reach`, `reachable`,
 `reachable_from`, `reaches_any`, `unreached_region` and the turn's `why_no_path`, `attackers_reaching` and
 `can_attack_onto` search the real map: the real terrain costs of unexplored squares, every other player's unit at its
@@ -220,6 +212,16 @@ true place and every guarded lair as a blocker. Decided with the user, 7 Decembe
 - The terrain grid is kept for the turn and does not depend on what the player knows, so the narrowing goes in the
   search's `stops` and `closed` functions; a set of blockers that follows sight cannot be kept for a whole turn.
   The speed step bar applies (identical soak saves, measured before and after).
-- Tested by the metamorphic test of class 10 (an unexplored square's terrain changed gives the same answers), a core
+- Tested by the metamorphic test of class 10 (task 954; an unexplored square's terrain changed gives the same answers), a core
   test of the walk that stops at each kind of obstacle and tells its owner, and `soak-versus`. The drift pins are
   reviewed and refreshed.
+
+**954. The metamorphic test of class 10.** Split out of tasks 952 and 953, which named it as their test. A core
+test builds, for each world and each player, a second world that differs only in what the player cannot see (an
+enemy stack added, moved or removed under the fog; an unseen city's production, garrison or buildings; an unseen
+lair's guards; another wizard's mana, research or spells; after 953 the terrain of an unexplored square), checks
+each change is unseen first, and compares the answers of every `PlayerView` query. The exceptions decided by the
+user are named in the test (a player's whole strength from the tally, an unseen lair's stored apparent strength
+until task 851). The list of queries is complete: a public query of the view that is not in it fails the test,
+naming it. The first run is expected to find leaks; each is fixed or recorded as a decision. Do it before 953's
+changes to the paths, so that the test shows what they close.

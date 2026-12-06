@@ -69,7 +69,7 @@ fn blind_across(view: &PlayerView, tower: Position, round: u32) -> bool {
         && !view
             .my_units()
             .into_iter()
-            .any(|u| view.unit_position(u).is_some_and(|p| p.plane == far))
+            .any(|u| view.own_position(u).is_some_and(|p| p.plane == far))
         && view.explored_share(far) < view.levers().scouting.blind_share
 }
 
@@ -90,7 +90,7 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         // it is, and the next turn asks again.
         let recruit = recruit(&game.view(), None).filter(|&u| {
             game.view()
-                .unit_position(u)
+                .own_position(u)
                 .is_some_and(|at| next_target(ai, &game.view(), u, at).is_some())
         });
         if let Some(unit) = recruit {
@@ -297,7 +297,7 @@ fn far_target(
 fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Event>) -> bool {
     let (serial, pos, idle) = {
         let view = game.view();
-        let Some(pos) = view.unit_position(unit) else {
+        let Some(pos) = view.own_position(unit) else {
             return false;
         };
         (view.serial_of(unit), pos, !view.unit_has_order(unit))
@@ -461,7 +461,7 @@ pub(crate) fn spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>)
             .collect();
         view.sort_by_serial(&mut free);
         free.into_iter()
-            .filter_map(|u| Some((u, view.unit_position(u)?)))
+            .filter_map(|u| Some((u, view.own_position(u)?)))
             .collect()
     };
     for (ship, pos) in free {
@@ -495,7 +495,7 @@ fn board(ai: &mut Ai, game: &mut Seat, ship: hecs::Entity, at: Position) -> Vec<
                 tasks
                     .roles
                     .is(view.serial_of(u), crate::roles::Role::SeaParty)
-                    && view.unit_position(u) == Some(at)
+                    && view.own_position(u) == Some(at)
             })
             .collect();
         let carried: Vec<Serial> = party.iter().map(|&u| view.serial_of(u)).collect();
@@ -546,7 +546,7 @@ fn land_unclaimed(view: &PlayerView, start: Position) -> bool {
         .chain(
             view.my_units()
                 .into_iter()
-                .filter_map(|u| view.unit_position(u)),
+                .filter_map(|u| view.own_position(u)),
         )
         .collect();
     let mut seen: HashSet<Position> = HashSet::from([start]);
@@ -584,7 +584,7 @@ fn put_ashore(ai: &mut Ai, game: &mut Seat, ship_at: Position, events: &mut Vec<
             tasks
                 .roles
                 .is(view.serial_of(u), crate::roles::Role::SeaParty)
-                && view.unit_position(u) == Some(ship_at)
+                && view.own_position(u) == Some(ship_at)
         }) else {
             return false;
         };
@@ -621,7 +621,7 @@ fn put_ashore(ai: &mut Ai, game: &mut Seat, ship_at: Position, events: &mut Vec<
     }
     // A rider with no moves left walks later: it keeps its place in the party and the ship waits,
     // since sailing it would carry the rider off.
-    if game.view().unit_position(rider) == Some(ship_at) {
+    if game.view().own_position(rider) == Some(ship_at) {
         return true;
     }
     // Ashore, the rider is an ordinary scout.
@@ -692,7 +692,7 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let (at, idle, shifts) = {
         let view = game.view();
         (
-            view.unit_position(unit),
+            view.own_position(unit),
             !view.unit_has_order(unit),
             view.can_shift_plane(&[unit]),
         )
@@ -743,7 +743,7 @@ fn recruit(view: &PlayerView, reach: Option<Position>) -> Option<hecs::Entity> {
         if !(is_fighter(view, u) || spirit) || !tasks.roles.is_free(view.serial_of(u)) {
             continue;
         }
-        if view.unit_position(u).is_none() {
+        if view.own_position(u).is_none() {
             continue;
         }
         if reach.is_some_and(|to| !reached.can_reach(view, &[u], to)) {
@@ -1174,7 +1174,7 @@ mod tests {
             .into_iter()
             .find(|&u| view.serial_of(u) == serial)
             .ok_or("the scout")?;
-        assert!(view.unit_has_order(unit) || view.unit_position(unit) == Some(tower));
+        assert!(view.unit_has_order(unit) || view.own_position(unit) == Some(tower));
         Ok(())
     }
 

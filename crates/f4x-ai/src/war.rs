@@ -346,7 +346,7 @@ fn gather(
             .filter(|&u| tasks.roles.objective_of(view.serial_of(u), Role::March) == Some(target))
             .filter(|&u| !view.unit_has_order(u))
             .filter(|&u| {
-                view.unit_position(u)
+                view.own_position(u)
                     .is_some_and(|p| distance(&view, p, target) == Some(1))
             })
             .collect()
@@ -400,7 +400,7 @@ fn gather(
     let (near, away): (Vec<hecs::Entity>, Vec<hecs::Entity>) = {
         let view = game.view();
         force.iter().copied().partition(|&u| {
-            view.unit_position(u)
+            view.own_position(u)
                 .is_some_and(|p| distance(&view, p, target) == Some(1))
         })
     };
@@ -414,7 +414,7 @@ fn gather(
     for u in staged {
         let (at, ordered) = {
             let view = game.view();
-            (view.unit_position(u), view.unit_has_order(u))
+            (view.own_position(u), view.unit_has_order(u))
         };
         if at != Some(beside) && !ordered {
             // One that cannot get to the square attacks from where it is, when that is enough.
@@ -430,7 +430,7 @@ fn gather(
         let mut ready: Vec<hecs::Entity> = force
             .iter()
             .copied()
-            .filter(|&u| near.contains(&u) || view.unit_position(u) == Some(point))
+            .filter(|&u| near.contains(&u) || view.own_position(u) == Some(point))
             .collect();
         let strength = need.strength + stack_strength(&view, &ready);
         if !need.enough(&view, strength, need.units + ready.len()) {
@@ -483,7 +483,7 @@ fn muster_and_walk(
         let view = game.view();
         (
             view.serial_of(unit),
-            view.unit_position(unit),
+            view.own_position(unit),
             view.unit_has_order(unit),
         )
     };
@@ -525,7 +525,7 @@ fn cross(
             .iter()
             .copied()
             .filter(|&u| {
-                view.unit_position(u)
+                view.own_position(u)
                     .is_some_and(|p| p.plane == square.plane)
             })
             .collect()
@@ -541,7 +541,7 @@ fn cross(
             let view = game.view();
             (
                 view.serial_of(u),
-                view.unit_position(u),
+                view.own_position(u),
                 view.unit_has_order(u),
                 view.unit_has_flag(u, f4x_def::rules::unit_flag::UnitFlag::PlanarTravel)
                     && view.can_shift_plane(&[u]),
@@ -596,7 +596,7 @@ fn cross(
         .iter()
         .copied()
         .filter(|&u| {
-            view.unit_position(u)
+            view.own_position(u)
                 .is_some_and(|p| p.plane == target.plane)
         })
         .collect()
@@ -624,7 +624,7 @@ fn land_on(
             .copied()
             .filter(|&u| !tasks.roles.is(view.serial_of(u), Role::March))
             .filter_map(|u| {
-                let p = view.unit_position(u)?;
+                let p = view.own_position(u)?;
                 Some((distance(&view, p, land)?, u))
             })
             .collect();
@@ -666,7 +666,7 @@ fn land_on(
         let (at, ordered, walker, walks) = {
             let view = game.view();
             (
-                view.unit_position(u),
+                view.own_position(u),
                 view.unit_has_order(u),
                 view.is_walker(u),
                 travel.trip(&view, &[u], land).is_some(),
@@ -693,7 +693,7 @@ fn land_on(
             .iter()
             .copied()
             .filter(|&u| {
-                view.unit_position(u)
+                view.own_position(u)
                     .is_some_and(|p| p == land || distance(&view, p, target) == Some(1))
             })
             .collect();
@@ -1136,7 +1136,7 @@ mod tests {
         w.explore(P0, town, HalfInt::from_raw(3));
         let before: Vec<_> = {
             let view = PlayerView::new(&w, P0);
-            troops.iter().map(|&u| view.unit_position(u)).collect()
+            troops.iter().map(|&u| view.own_position(u)).collect()
         };
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
@@ -1147,7 +1147,7 @@ mod tests {
         // dispatcher to keep as a garrison or give a new target.
         let view = PlayerView::new(&w, P0);
         for (&u, was) in troops.iter().zip(before) {
-            assert_eq!(view.unit_position(u), was, "stays where it stands");
+            assert_eq!(view.own_position(u), was, "stays where it stands");
             assert!(
                 !ai.tasks(&w).roles.has_role(view.serial_of(u)),
                 "no task: {:?}",
@@ -1703,7 +1703,7 @@ mod tests {
             let view = PlayerView::new(&w, P0);
             landed = view.my_units().into_iter().any(|u| {
                 is_fighter(&view, u)
-                    && view.unit_position(u).is_some_and(|p| {
+                    && view.own_position(u).is_some_and(|p| {
                         p.x >= 26 && distance(&view, p, enemy).is_some_and(|d| d <= 3)
                     })
             });
@@ -1772,7 +1772,7 @@ mod tests {
             landed = view.my_units().into_iter().any(|u| {
                 is_fighter(&view, u)
                     && view
-                        .unit_position(u)
+                        .own_position(u)
                         .is_some_and(|p| distance(&view, p, tower).is_some_and(|d| d <= 2))
             });
             if landed {

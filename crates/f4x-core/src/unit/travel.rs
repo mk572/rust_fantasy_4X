@@ -197,7 +197,7 @@ impl Travel {
         units: &[hecs::Entity],
         to: Position,
     ) -> Option<Trip> {
-        let from = view.unit_position(*units.first()?)?;
+        let from = view.own_position(*units.first()?)?;
         let turns_of = |way: &Way| way.last().map_or(0, |w| w.1);
         let mut best = self.walk(view, units, from, to).map(|walk| {
             let turns = turns_of(&walk);
@@ -268,14 +268,14 @@ impl Travel {
     ) -> bool {
         let mut asked: Vec<ReachSignature> = Vec::new();
         units.iter().any(|&u| {
-            let here = view.unit_position(u).map(|p| p.plane);
+            let here = view.own_position(u).map(|p| p.plane);
             let through = |d: &Door| match d.passage {
                 Passage::EarthGate => true,
                 Passage::Plane => squares.iter().any(|s| Some(s.plane) != here),
             };
             if self.doors.iter().any(through)
                 || view.unit_has_flag(u, UnitFlag::PlanarTravel)
-                || view.unit_position(u).is_some_and(|p| squares.contains(&p))
+                || view.own_position(u).is_some_and(|p| squares.contains(&p))
             {
                 return true;
             }
@@ -301,7 +301,7 @@ impl Travel {
     ) -> Result<Option<Step>, TravelError> {
         let from = units
             .first()
-            .and_then(|&u| view.unit_position(u))
+            .and_then(|&u| view.own_position(u))
             .ok_or(TravelError::NoUnits)?;
         if from == to {
             return Ok(None);

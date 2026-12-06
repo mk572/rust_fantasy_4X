@@ -779,6 +779,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 949 | Core / Master | The world is no intermediary in a battle: the game plays each battle command on the battle itself and tells the world only when it ends (done) *Needs:* 941, 948 |
 | 950 | AI / Battle | ~~The battle AI has no global hook and no brains in the world: whoever has no seat (an auto-resolve, a test) gets a brain from its host~~ (done) |
 | 951 | Core / AI | The events a player is told: one `PlayerView::told` (moved from the client's `concerns_human`), and the AI's `notice` gets only those (done) |
+| 952 | Core / AI | `PlayerView` gives the position of a unit only when the player knows it: its own, or one in sight (done) |
 
 ## Descriptions
 
@@ -1671,3 +1672,12 @@ every event of a step; the client filters what the human is shown (`concerns_hum
 `f4x-client/src/view.rs`). The filter moves to core as `PlayerView::told(&Event)`, copied as it is (the client
 calls it), and the AI's `notice` gets only the events its player is told. Done 7 December 2026: `told` is in `view/knowledge.rs`, the client's `concerns_human` calls it and `Ai::notice` filters by it; tested in core (`c9_knowledge.rs`; an event the player is not
 told never reaches `notice`) and by the client's own tests, unchanged.
+
+**952. Positions a player knows (done).** Split out of task 911. `PlayerView::unit_position` answered for any unit
+handle. Done 7 December 2026: it is gone; `own_position` answers for the player's own units only, `seen_position`
+for its own and for another's only on a square in sight and made out (`unit_visible_to`). Core's helpers (task
+walks, voyages, travel) and the AI use `own_position`; the one AI site that asks about enemy units, the worth of
+Stasis on a stack of a rival's units in sight (`spellhelper.rs`), and the attack's budget (`budget.rs`) use
+`seen_position`. No plan of the AI holds an enemy handle (plans keep positions and serials), so no last-seen memory
+was needed. The AI's play did not change: no pin moved. Tested in `c9_knowledge.rs` (an unseen unit has no position,
+a unit in sight has one that is not "its own"). The metamorphic test of class 10 is task 954.

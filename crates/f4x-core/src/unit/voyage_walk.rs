@@ -103,8 +103,8 @@ impl World {
                     {
                         None => over = true,
                         Some(ship) => {
-                            let pos = view.unit_position(u);
-                            let aboard = pos.is_some() && pos == view.unit_position(ship);
+                            let pos = view.own_position(u);
+                            let aboard = pos.is_some() && pos == view.own_position(ship);
                             let on_its_way = || {
                                 pos == Some(tile)
                                     || walks_to(&view, u, tile)
@@ -191,14 +191,14 @@ impl World {
             let ship_at = |serial: Serial| {
                 let ship = tasks.roles.with_of(serial)?;
                 let ship = mine.iter().copied().find(|&x| view.serial_of(x) == ship)?;
-                view.unit_position(ship)
+                view.own_position(ship)
             };
             for &u in &mine {
                 let serial = view.serial_of(u);
                 let Some(tile) = tasks.roles.boarding_of(serial) else {
                     continue;
                 };
-                let Some(pos) = view.unit_position(u) else {
+                let Some(pos) = view.own_position(u) else {
                     continue;
                 };
                 // A unit aboard another ship than its own walks ashore to its tile (task 915: it was
@@ -316,9 +316,7 @@ impl World {
             let units: Vec<hecs::Entity> = view
                 .my_units()
                 .into_iter()
-                .filter(|&u| {
-                    group.contains(&view.serial_of(u)) && view.unit_position(u) == Some(at)
-                })
+                .filter(|&u| group.contains(&view.serial_of(u)) && view.own_position(u) == Some(at))
                 .collect();
             (units, shore_of(&view, at, dest))
         };
@@ -347,7 +345,7 @@ impl World {
             else {
                 return;
             };
-            let ship_pos = view.unit_position(ship);
+            let ship_pos = view.own_position(ship);
             let group: Vec<hecs::Entity> = view
                 .my_units()
                 .into_iter()
@@ -356,12 +354,12 @@ impl World {
             let aboard: Vec<hecs::Entity> = group
                 .iter()
                 .copied()
-                .filter(|&u| view.unit_position(u) == ship_pos && ship_pos != Some(pickup.tile))
+                .filter(|&u| view.own_position(u) == ship_pos && ship_pos != Some(pickup.tile))
                 .collect();
             let on_land: Vec<hecs::Entity> = group
                 .iter()
                 .copied()
-                .filter(|&u| view.unit_position(u) == Some(pickup.tile))
+                .filter(|&u| view.own_position(u) == Some(pickup.tile))
                 .collect();
             (
                 ship,

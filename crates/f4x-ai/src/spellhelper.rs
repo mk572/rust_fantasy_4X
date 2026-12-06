@@ -172,7 +172,7 @@ fn defence_worth(view: &PlayerView, city: hecs::Entity, at: Position, spell: Spe
     let garrison: f32 = view
         .my_units()
         .into_iter()
-        .filter(|&u| view.unit_position(u) == Some(at))
+        .filter(|&u| view.own_position(u) == Some(at))
         .map(|u| view.unit_power(u))
         .sum();
     let worth = view.city_economy(city).map_or(0.0, |e| {
@@ -495,7 +495,7 @@ fn move_worth(view: &PlayerView, spell: SpellId, kind: Kind, target: Option<Targ
     let stack = |at: Option<Position>| -> Vec<hecs::Entity> {
         view.my_units()
             .into_iter()
-            .filter(|&m| at.is_some() && view.unit_position(m) == at)
+            .filter(|&m| at.is_some() && view.own_position(m) == at)
             .collect()
     };
     let def = view.spell(spell);
@@ -510,7 +510,7 @@ fn move_worth(view: &PlayerView, spell: SpellId, kind: Kind, target: Option<Targ
             if alone {
                 vec![u]
             } else {
-                stack(view.unit_position(u))
+                stack(view.own_position(u))
             }
         }
         Some(Target::City(c)) => view
@@ -560,13 +560,13 @@ fn wizard_curse_worth(view: &PlayerView, spell: SpellId) -> f32 {
 /// What Nature's Cures on the stack of unit `u` is worth, in spearmen: the hit points it heals,
 /// as a share of each unit's, of the unit's worth at `wound_share`.
 fn cure_worth(view: &PlayerView, u: hecs::Entity) -> f32 {
-    let Some(at) = view.unit_position(u) else {
+    let Some(at) = view.own_position(u) else {
         return 0.0;
     };
     let share = view.levers().spell_value.wound_share;
     view.my_units()
         .into_iter()
-        .filter(|&m| view.unit_position(m) == Some(at))
+        .filter(|&m| view.own_position(m) == Some(at))
         .map(|m| {
             let (hits, max) = view.unit_hits(m);
             let missing = max.saturating_sub(hits) as f32 / max.max(1) as f32;
@@ -582,7 +582,7 @@ fn stasis_worth(view: &PlayerView, at: Position) -> f32 {
         .rivals_at_war()
         .into_iter()
         .flat_map(|f| view.seen_units_of(f))
-        .filter(|&u| view.unit_position(u) == Some(at))
+        .filter(|&u| view.seen_position(u) == Some(at))
         .map(|u| view.unit_power(u))
         .sum();
     let levers = &view.levers().spell_value;

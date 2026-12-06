@@ -127,7 +127,7 @@ pub fn run(
                 .collect();
             for &u in &free {
                 let near = view
-                    .unit_position(u)
+                    .own_position(u)
                     .and_then(|p| view.distance(p, threat.square))
                     .is_some_and(|d| d <= view.levers().attack.perimeter_reach);
                 if near && view.unit_moves_left(u) > 0 && !view.unit_has_order(u) {
@@ -189,7 +189,7 @@ fn gather(
         let view = game.view();
         let mut groups: Vec<(Position, Vec<hecs::Entity>)> = Vec::new();
         for &u in idle {
-            let Some(at) = view.unit_position(u) else {
+            let Some(at) = view.own_position(u) else {
                 continue;
             };
             if view.distance(at, threat.square) != Some(1) {
@@ -213,7 +213,7 @@ fn gather(
             .unwrap_or_default();
         // Everyone else (all of them, when no group is enough yet) gathers on one square beside
         // the enemy.
-        let standing = ready.first().and_then(|&u| view.unit_position(u));
+        let standing = ready.first().and_then(|&u| view.own_position(u));
         let walkers = idle
             .iter()
             .copied()

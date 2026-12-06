@@ -154,7 +154,7 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
             .collect();
         view.sort_by_serial(&mut ships);
         for ship in ships {
-            let Some(at) = view.unit_position(ship) else {
+            let Some(at) = view.own_position(ship) else {
                 continue;
             };
             let passengers = view.passengers_of(ship);
@@ -244,8 +244,8 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
             while let Some(&first) = left.first() {
                 let (region, rest): (Vec<_>, Vec<_>) = left.iter().partition(|&&u| {
                     u == first
-                        || view.unit_position(u).is_some_and(|p| {
-                            view.unit_position(first) == Some(p) || view.can_reach(&[first], p)
+                        || view.own_position(u).is_some_and(|p| {
+                            view.own_position(first) == Some(p) || view.can_reach(&[first], p)
                         })
                 });
                 left = rest;
@@ -264,8 +264,8 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
             let mut rest = std::collections::VecDeque::new();
             while let Some((d, units)) = groups.pop_front() {
                 let together = rides_along(&view, dest, d, view.levers().transport.merge_range)
-                    && view.unit_position(units[0]).is_some_and(|p| {
-                        view.unit_position(lead[0]) == Some(p) || view.can_reach(&[lead[0]], p)
+                    && view.own_position(units[0]).is_some_and(|p| {
+                        view.own_position(lead[0]) == Some(p) || view.can_reach(&[lead[0]], p)
                     });
                 if together {
                     region.extend(units);
@@ -465,7 +465,7 @@ mod tests {
                 "{:?}",
                 ai.tasks(&w).roles
             );
-            assert_eq!(view.unit_position(u), Some(port()), "in the port");
+            assert_eq!(view.own_position(u), Some(port()), "in the port");
             assert_eq!(ai.tasks(&w).roles.boarding_of(s), None);
         }
         assert!(voyages(&ai, &w).is_empty(), "{:?}", ai.tasks(&w).roles);
@@ -567,7 +567,7 @@ mod tests {
         let view = PlayerView::new(&w, P0);
         for &u in &soldiers {
             assert_eq!(
-                view.unit_position(u),
+                view.own_position(u),
                 Some(port()),
                 "{:?}",
                 ai.tasks(&w).roles
@@ -614,7 +614,7 @@ mod tests {
             let view = PlayerView::new(w, P0);
             soldiers
                 .iter()
-                .filter(|&&u| view.unit_position(u) == Some(port()))
+                .filter(|&&u| view.own_position(u) == Some(port()))
                 .count()
         };
         for _ in 0..30 {
@@ -630,7 +630,7 @@ mod tests {
         let left = soldiers
             .iter()
             .copied()
-            .find(|&u| view.unit_position(u) != Some(port()))
+            .find(|&u| view.own_position(u) != Some(port()))
             .ok_or("a unit stayed on the shore")?;
         let s = view.serial_of(left);
         assert_eq!(ai.tasks(&w).roles.boarding_of(s), None);
@@ -713,7 +713,7 @@ mod tests {
         let view = PlayerView::new(&w, P0);
         for &u in &soldiers {
             assert_eq!(
-                view.unit_position(u),
+                view.own_position(u),
                 Some(port()),
                 "{:?}",
                 ai.tasks(&w).roles
@@ -768,7 +768,7 @@ mod tests {
         assert!(voyages(&ai, &w).is_empty());
         let view = PlayerView::new(&w, P0);
         for &u in &soldiers {
-            assert_eq!(view.unit_position(u), Some(land));
+            assert_eq!(view.own_position(u), Some(land));
             assert_eq!(
                 ai.tasks(&w).roles.crossing_of(view.serial_of(u)),
                 Some(Crossing::Sea)
@@ -1267,7 +1267,7 @@ mod tests {
             let view = PlayerView::new(&w, P0);
             if soldiers
                 .iter()
-                .all(|&u| view.unit_position(u) == Some(port()))
+                .all(|&u| view.own_position(u) == Some(port()))
             {
                 break;
             }
@@ -1275,7 +1275,7 @@ mod tests {
         let view = PlayerView::new(&w, P0);
         for &u in &soldiers {
             assert_eq!(
-                view.unit_position(u),
+                view.own_position(u),
                 Some(port()),
                 "{:?}",
                 ai.tasks(&w).roles
@@ -1313,7 +1313,7 @@ mod tests {
         }
         let view = PlayerView::new(&w, P0);
         for &u in &soldiers {
-            let at = view.unit_position(u).ok_or("a position")?;
+            let at = view.own_position(u).ok_or("a position")?;
             assert_eq!(view.terrain_class(at), view.terrain_class(land), "ashore");
             assert_ne!(at, land, "off the site");
         }
@@ -1342,7 +1342,7 @@ mod tests {
             let view = PlayerView::new(w, P0);
             soldiers
                 .iter()
-                .filter(|&&u| view.unit_position(u) == Some(sea))
+                .filter(|&&u| view.own_position(u) == Some(sea))
                 .count()
         };
         ai.sail_voyages(&mut Seat::new(&mut w, P0), &mut Vec::new());
@@ -1393,7 +1393,7 @@ mod tests {
         let view = PlayerView::new(&w, P0);
         let sent = soldiers
             .iter()
-            .filter(|&&u| view.unit_position(u) == Some(land) || view.unit_has_order(u))
+            .filter(|&&u| view.own_position(u) == Some(land) || view.unit_has_order(u))
             .count();
         assert_eq!(sent, 1, "the one place is taken");
         tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));

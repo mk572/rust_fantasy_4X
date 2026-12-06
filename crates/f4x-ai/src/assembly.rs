@@ -44,7 +44,7 @@ pub(crate) fn send(
 ) -> Result<(), MarchError> {
     let from = units
         .first()
-        .and_then(|&u| game.view().unit_position(u))
+        .and_then(|&u| game.view().own_position(u))
         .ok_or(MarchError::NoUnits)?;
     if from == square {
         return Ok(());
@@ -65,7 +65,7 @@ pub(crate) fn by_square(
 ) -> Vec<(Position, Vec<hecs::Entity>)> {
     let mut found: Vec<(Position, Vec<hecs::Entity>)> = Vec::new();
     for &u in units {
-        let Some(p) = view.unit_position(u) else {
+        let Some(p) = view.own_position(u) else {
             continue;
         };
         match found.iter_mut().find(|(q, _)| *q == p) {
@@ -229,7 +229,7 @@ fn beside_skipping(
             .and_then(|t| t.way.iter().rev().nth(1))
             .map(|&(p, _)| p)
     });
-    let from = view.unit_position(units[0]).unwrap_or(target);
+    let from = view.own_position(units[0]).unwrap_or(target);
     let near = wanted.unwrap_or(from);
     candidates.sort_by_key(|&p| (distance(&view, near, p), p.y, p.x));
     // A square every unit that can get to the target can get to; else the first any of them can.
@@ -245,7 +245,7 @@ fn beside_skipping(
         let reached = asked
             .iter()
             .filter(|&&u| {
-                view.unit_position(u) == Some(square) || travel.trip(&view, &[u], square).is_some()
+                view.own_position(u) == Some(square) || travel.trip(&view, &[u], square).is_some()
             })
             .count();
         if reached == asked.len() {
@@ -293,7 +293,7 @@ pub(crate) fn rally(
     let point = slowest.way.iter().find_map(|&(square, by)| {
         let all_there = usable(&view, square)
             && trips.iter().filter(|(_, u)| u != last).all(|&(_, u)| {
-                view.unit_position(u) == Some(square)
+                view.own_position(u) == Some(square)
                     || travel
                         .trip(&view, &[u], square)
                         .is_some_and(|t| t.turns <= by)

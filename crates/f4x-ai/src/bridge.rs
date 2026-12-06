@@ -145,7 +145,7 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         };
         let (walks, strait) = {
             let view = game.view();
-            let from = view.unit_position(u);
+            let from = view.own_position(u);
             (
                 view.path(&[u], to).is_some(),
                 from.and_then(|f| strait_between(&view, f, to)),
@@ -167,7 +167,7 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         };
         let strait = {
             let view = game.view();
-            view.unit_position(u)
+            view.own_position(u)
                 .and_then(|f| strait_between(&view, f, to))
         };
         let Some(strait) = strait else {
@@ -212,7 +212,7 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
             .filter(|&u| tasks.roles.is(view.serial_of(u), Role::TransportFree))
             .filter(|&u| view.passengers_of(u).is_empty())
             .filter_map(|u| {
-                let d = crate::view::distance(&view, view.unit_position(u)?, square)?;
+                let d = crate::view::distance(&view, view.own_position(u)?, square)?;
                 Some((d, u))
             })
             .collect();
@@ -220,7 +220,7 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
         // The nearest that can sail there: one on other waters was sent and refused every round.
         free.into_iter()
             .map(|(_, u)| u)
-            .find(|&u| view.unit_position(u) == Some(square) || view.can_reach(&[u], square))
+            .find(|&u| view.own_position(u) == Some(square) || view.can_reach(&[u], square))
     };
     let Some(ship) = ship else {
         return false;
@@ -236,7 +236,7 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
     {
         return false;
     }
-    let at = game.view().unit_position(ship);
+    let at = game.view().own_position(ship);
     if at != Some(square)
         && ai
             .send(
@@ -288,7 +288,7 @@ mod tests {
     /// The ship steps to `post` along its own path (the test spawns it within its moves).
     fn sail(w: &mut Game, ship: hecs::Entity, post: Position) -> TestResult {
         let _ = w.command(Command::ClearOrders { units: vec![ship] });
-        if PlayerView::new(w, P0).unit_position(ship) == Some(post) {
+        if PlayerView::new(w, P0).own_position(ship) == Some(post) {
             return Ok(());
         }
         for step in w.find_path(&[ship], post).ok_or("a way to the post")? {
@@ -301,7 +301,7 @@ mod tests {
     fn the_strait_is_the_sea_square_that_touches_both_land_masses() -> TestResult {
         let (w, _, walker, _) = waiting()?;
         let view = PlayerView::new(&w, P0);
-        let from = view.unit_position(walker).ok_or("a position")?;
+        let from = view.own_position(walker).ok_or("a position")?;
         let strait = strait_between(&view, from, at(30, 6)).ok_or("a strait")?;
         assert_eq!(strait.x, STRAIT_X);
         assert_eq!(strait_between(&view, from, at(5, 5)), None, "one land mass");

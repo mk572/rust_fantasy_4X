@@ -56,7 +56,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             });
             // In a city it mends where it stands, with the task it has.
             let sheltered = role != Some(Role::Rest)
-                && view.unit_position(u).is_some_and(|p| {
+                && view.own_position(u).is_some_and(|p| {
                     view.city_at(p)
                         .is_some_and(|c| view.city_owner(c) == Some(me))
                 });
@@ -85,7 +85,7 @@ fn rest(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, choice: Choice, events
         let view = game.view();
         (
             view.serial_of(unit),
-            view.unit_position(unit),
+            view.own_position(unit),
             view.unit_has_order(unit),
         )
     };
@@ -131,7 +131,7 @@ fn rest(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, choice: Choice, events
 /// With one near, a healer or a city only when it is farther from the enemy than the unit is,
 /// else out of range, and it stays when no square is.
 fn choose(view: &PlayerView, unit: hecs::Entity) -> Option<Choice> {
-    let at = view.unit_position(unit)?;
+    let at = view.own_position(unit)?;
     let care = view.levers().care;
     let enemies = enemies_around(view, at, care.rest_enemy_near);
     // How near the nearest of those enemies is to a square.
@@ -155,7 +155,7 @@ fn choose(view: &PlayerView, unit: hecs::Entity) -> Option<Choice> {
         .my_units()
         .into_iter()
         .filter(|&u| u != unit && view.unit_is_healer(u) && !needs_rest(view, u))
-        .filter_map(|u| Some((view.unit_position(u)?, view.serial_of(u))))
+        .filter_map(|u| Some((view.own_position(u)?, view.serial_of(u))))
         .filter(|&(p, _)| near(p).is_some_and(|k| k.0 <= care.healer_range))
         .filter(|&(p, _)| safer(p) && open(p))
         .min_by_key(|&(p, s)| (near(p), s));
@@ -376,7 +376,7 @@ mod tests {
         assert_eq!(resting(&ai, &w, serial), Some((at(5, 8), Some(tied))));
         let view = PlayerView::new(&w, P0);
         assert!(
-            view.unit_position(u) == Some(at(5, 8)) || view.unit_destination(u) == Some(at(5, 8))
+            view.own_position(u) == Some(at(5, 8)) || view.unit_destination(u) == Some(at(5, 8))
         );
         Ok(())
     }

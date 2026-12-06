@@ -435,7 +435,7 @@ fn rescue_port(view: &PlayerView) -> Option<Position> {
             view.my_units()
                 .into_iter()
                 .find(|&u| view.serial_of(u) == s)
-                .and_then(|u| view.unit_position(u))
+                .and_then(|u| view.own_position(u))
         })
         .min_by_key(|t| (t.plane as u8, t.y, t.x))?;
     view.my_cities()

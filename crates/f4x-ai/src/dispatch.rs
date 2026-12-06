@@ -91,7 +91,7 @@ fn restage(ai: &mut Ai, game: &mut Seat) {
                     return None;
                 }
                 let objective = tasks.roles.objective_of(serial, task.role)?;
-                let here = view.unit_position(u)?;
+                let here = view.own_position(u)?;
                 let arrived =
                     Some(here) == task.to || view.distance(here, objective).is_some_and(|d| d <= 1);
                 let walks = view.unit_has_order(u) || task.crossing.is_some();
@@ -191,7 +191,7 @@ pub(crate) fn soldiers(
     let tasks = view.tasks();
     view.my_units()
         .into_iter()
-        .filter(|&u| crate::view::is_fighter(view, u) && view.unit_position(u).is_some())
+        .filter(|&u| crate::view::is_fighter(view, u) && view.own_position(u).is_some())
         .filter(|&u| !crate::recover::needs_rest(view, u))
         .filter(|&u| role_ok(&tasks.roles, view.serial_of(u)))
         .collect()
@@ -327,7 +327,7 @@ mod tests {
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         // The map is fully known, so there is nothing to scout; nobody is at war.
         assert!(!view.unit_has_order(lone), "{events:?}");
-        assert_eq!(view.unit_position(lone), Some(at(8, 6)));
+        assert_eq!(view.own_position(lone), Some(at(8, 6)));
     }
 
     /// With the same soldiers and the same lair, a raid party forms at peace, and at war the
@@ -485,7 +485,7 @@ mod tests {
         assert!(ai.tasks(&w).roles.is(serial, Role::Scout));
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         assert!(
-            view.unit_has_order(scout) || view.unit_position(scout) != Some(at(9, 7)),
+            view.unit_has_order(scout) || view.own_position(scout) != Some(at(9, 7)),
             "walking again: {events:?}"
         );
     }
@@ -725,13 +725,13 @@ mod tests {
             0
         );
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
-        let moved = |u| view.unit_has_order(u) || view.unit_position(u) != Some(at(9, 7));
+        let moved = |u| view.unit_has_order(u) || view.own_position(u) != Some(at(9, 7));
         assert!(moved(engineer), "the engineer walks again");
-        assert_eq!(view.unit_position(escort), Some(at(7, 6)));
+        assert_eq!(view.own_position(escort), Some(at(7, 6)));
         repair_escorts(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
         assert!(
-            view.unit_has_order(escort) || view.unit_position(escort) != Some(at(7, 6)),
+            view.unit_has_order(escort) || view.own_position(escort) != Some(at(7, 6)),
             "the escort follows its charge"
         );
         assert!(ai.tasks(&w).roles.is(s, Role::Escort));
@@ -760,6 +760,6 @@ mod tests {
             from.is_some_and(|p| view.distance(p, target) == Some(1)),
             "{from:?}"
         );
-        assert!(view.unit_has_order(unit) || view.unit_position(unit) != Some(at(8, 9)));
+        assert!(view.unit_has_order(unit) || view.own_position(unit) != Some(at(8, 9)));
     }
 }

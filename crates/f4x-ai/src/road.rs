@@ -72,7 +72,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         // An engineer aboard a ship at sea has no road to build.
         let afloat = {
             let view = game.view();
-            view.unit_position(engineer)
+            view.own_position(engineer)
                 .is_some_and(|p| !view.road_possible(p))
         };
         if afloat || ai.write(game).claim(serial, Role::Road, None).is_err() {
@@ -100,7 +100,7 @@ fn work(
         let view = game.view();
         let mut cities: Vec<(hecs::Entity, Position)> = view.my_cities();
         cities.sort_by_key(|&(c, _)| view.serial_of(c));
-        (view.unit_position(engineer)?, cities)
+        (view.own_position(engineer)?, cities)
     };
     // In a city: build the first link that lacks a road.
     if let Some(&(city, _)) = cities.iter().find(|&&(_, p)| p == here) {
@@ -223,7 +223,7 @@ fn frontier_way(
     view: &PlayerView,
     engineer: hecs::Entity,
 ) -> Option<(Vec<Position>, usize)> {
-    let here = view.unit_position(engineer)?;
+    let here = view.own_position(engineer)?;
     let mut towers: Vec<Position> = view
         .towers()
         .into_iter()
@@ -285,7 +285,7 @@ fn frontier(
         };
         if near_enemy && !crate::escort::guard(ai, game, engineer, events) {
             // It waits where it stands for the escort to come.
-            return game.view().unit_position(engineer);
+            return game.view().own_position(engineer);
         }
         return build(ai, game, engineer, stretch, events).then_some(end);
     }

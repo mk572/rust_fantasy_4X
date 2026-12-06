@@ -71,7 +71,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             let view = game.view();
             (
                 view.serial_of(spirit),
-                view.unit_position(spirit),
+                view.own_position(spirit),
                 view.unit_has_order(spirit),
                 open_nodes(ai, &view),
             )

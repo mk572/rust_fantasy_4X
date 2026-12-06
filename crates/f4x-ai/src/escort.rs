@@ -31,7 +31,7 @@ pub fn walk(
 ) -> bool {
     let (charge, at) = {
         let view = game.view();
-        (view.serial_of(settler), view.unit_position(settler))
+        (view.serial_of(settler), view.own_position(settler))
     };
     let mut units = vec![settler];
     if let Some(at) = at {
@@ -47,7 +47,7 @@ pub fn walk(
         if let Some(escort) = guard.and_then(|e| {
             view.my_units()
                 .into_iter()
-                .find(|&u| view.serial_of(u) == e && view.unit_position(u) == Some(at))
+                .find(|&u| view.serial_of(u) == e && view.own_position(u) == Some(at))
         }) {
             units.push(escort);
         }
@@ -114,7 +114,7 @@ fn guarded(view: &PlayerView, charge: Serial) -> bool {
         .is_some_and(|u| {
             needs_escort(view, u)
                 && view
-                    .unit_position(u)
+                    .own_position(u)
                     .is_some_and(|p| view.city_at(p).is_none())
         })
 }
@@ -165,7 +165,7 @@ fn stragglers(view: &PlayerView) -> Vec<hecs::Entity> {
             )
         })
         .filter(|&u| {
-            view.unit_position(u).is_some_and(|p| {
+            view.own_position(u).is_some_and(|p| {
                 view.city_at(p).is_none()
                     && !view
                         .garrison(p)
@@ -184,7 +184,7 @@ fn stragglers(view: &PlayerView) -> Vec<hecs::Entity> {
 pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Vec<Event>) -> bool {
     let (serial, at) = {
         let view = game.view();
-        let Some(at) = view.unit_position(charge) else {
+        let Some(at) = view.own_position(charge) else {
             return false;
         };
         (view.serial_of(charge), at)
@@ -213,7 +213,7 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
             .my_units()
             .into_iter()
             .find(|&u| view.serial_of(u) == escort);
-        (unit, unit.and_then(|u| view.unit_position(u)))
+        (unit, unit.and_then(|u| view.own_position(u)))
     };
     match (unit, there) {
         (Some(_), Some(p)) if p == at => true,
@@ -287,7 +287,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                     && tasks.roles.escort_of(s).is_none()
                     && tasks.roles.boarding_of(s).is_none()
                     && view.unit_has_order(u)
-                    && view.unit_position(u).is_some_and(|p| enemy_near(&view, p))
+                    && view.own_position(u).is_some_and(|p| enemy_near(&view, p))
             })
             .collect()
     };

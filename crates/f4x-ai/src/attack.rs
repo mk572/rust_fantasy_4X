@@ -471,7 +471,7 @@ fn after_fight(
                 band.iter()
                     .filter(|&&s| {
                         view.unit_of_serial(s)
-                            .and_then(|u| view.unit_position(u))
+                            .and_then(|u| view.own_position(u))
                             .is_some_and(|p| p != from)
                     })
                     .copied()
@@ -485,7 +485,7 @@ fn after_fight(
                 let view = game.view();
                 lent.iter()
                     .filter_map(|&s| view.unit_of_serial(s))
-                    .filter(|&u| view.unit_position(u).is_some_and(|p| p != from))
+                    .filter(|&u| view.own_position(u).is_some_and(|p| p != from))
                     .collect()
             };
             if !out.is_empty() {
@@ -700,7 +700,7 @@ mod tests {
         assert_eq!(left.len(), tile - side);
         assert!(left
             .iter()
-            .all(|&&u| view.unit_position(u) == Some(at(6, 3))));
+            .all(|&&u| view.own_position(u) == Some(at(6, 3))));
         Ok(())
     }
 

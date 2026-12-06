@@ -187,7 +187,7 @@ pub(crate) fn seal_wanted(view: &PlayerView, campaign: Option<Position>, round: 
         && view
             .my_units()
             .into_iter()
-            .all(|u| view.unit_position(u).is_none_or(|p| p.plane == home));
+            .all(|u| view.own_position(u).is_none_or(|p| p.plane == home));
     at_home && campaign.is_none_or(|c| c.plane == home) && seal_pays(view, round)
 }
 

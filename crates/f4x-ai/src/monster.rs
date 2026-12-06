@@ -28,7 +28,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             if view.unit_is_hiding(u) {
                 continue;
             }
-            if let Some(p) = view.unit_position(u) {
+            if let Some(p) = view.own_position(u) {
                 by_square.entry(p).or_default().push(u);
             }
         }
@@ -58,7 +58,7 @@ fn act(
         let view = game.view();
         units
             .into_iter()
-            .filter(|&u| view.unit_position(u) == Some(pos) && view.unit_moves_left(u) > 0)
+            .filter(|&u| view.own_position(u) == Some(pos) && view.unit_moves_left(u) > 0)
             .collect()
     };
     if units.is_empty() {
@@ -191,7 +191,7 @@ fn march(
     };
     let spots = {
         let view = game.view();
-        let from = view.unit_position(first).unwrap_or(site);
+        let from = view.own_position(first).unwrap_or(site);
         let open: Vec<Position> = crate::military::neighbours(&view, site)
             .into_iter()
             .filter(|&p| view.hostile_at(p).is_none() && !view.has_lair(p) && p != from)
@@ -441,7 +441,7 @@ mod tests {
             "{events:?}"
         );
         let view = PlayerView::new(&w, MONSTERS);
-        assert_ne!(view.unit_position(units[0]), Some(at(5, 5)));
+        assert_ne!(view.own_position(units[0]), Some(at(5, 5)));
     }
 
     #[test]

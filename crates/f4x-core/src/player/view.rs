@@ -565,8 +565,22 @@ impl<'a> PlayerView<'a> {
         self.world.units().unit_def(unit)
     }
 
-    pub fn unit_position(&self, unit: hecs::Entity) -> Option<Position> {
+    /// Where one of the player's own units stands; `None` for a unit that is another's (the
+    /// player is not told where it is, `seen_position`).
+    pub fn own_position(&self, unit: hecs::Entity) -> Option<Position> {
+        if !self.is_my_unit(unit) {
+            return None;
+        }
         self.world.units().unit_position(unit)
+    }
+
+    /// Where a unit is as far as the player knows: its own unit anywhere, another's only on a
+    /// square in sight and when the player can make it out (task 952).
+    pub fn seen_position(&self, unit: hecs::Entity) -> Option<Position> {
+        let at = self.world.units().unit_position(unit)?;
+        (self.is_my_unit(unit)
+            || (self.sees(at) && self.world.economy().unit_visible_to(unit, self.me)))
+        .then_some(at)
     }
 
     pub fn unit_stat(&self, unit: hecs::Entity, stat: Stat) -> i32 {

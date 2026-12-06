@@ -45,7 +45,7 @@ pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let mut far = false;
         let slots = {
             let view = game.view();
-            if view.unit_position(hero) != fortress {
+            if view.own_position(hero) != fortress {
                 far = true;
                 if view.treasury().mana.floor() < view.levers().shared.mana_reserve {
                     continue;

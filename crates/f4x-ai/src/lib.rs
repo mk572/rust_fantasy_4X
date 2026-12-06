@@ -183,7 +183,7 @@ fn side_detail(view: &PlayerView, units: &[hecs::Entity]) -> String {
         if !owners.contains(&owner) {
             owners.push(owner);
         }
-        let square = view.unit_position(u).map_or("nowhere".to_string(), |p| {
+        let square = view.own_position(u).map_or("nowhere".to_string(), |p| {
             format!("({}, {}) {:?}", p.x, p.y, p.plane)
         });
         if !squares.contains(&square) {

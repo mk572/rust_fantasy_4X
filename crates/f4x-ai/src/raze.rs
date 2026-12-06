@@ -136,7 +136,7 @@ fn garrison_part(view: &PlayerView, at: Position, k: &RazeLevers, round: u32) ->
         .into_iter()
         .filter(|&u| is_fighter(view, u))
         .filter(|&u| {
-            view.unit_position(u).is_some_and(|p| {
+            view.own_position(u).is_some_and(|p| {
                 p == at
                     || (!cities.contains(&p)
                         && view

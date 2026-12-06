@@ -38,7 +38,7 @@ pub(crate) fn stacks(
 ) -> Vec<(Position, Vec<hecs::Entity>)> {
     let mut by_pos: HashMap<Position, Vec<hecs::Entity>> = HashMap::new();
     for u in units {
-        if let Some(p) = view.unit_position(u) {
+        if let Some(p) = view.own_position(u) {
             by_pos.entry(p).or_default().push(u);
         }
     }

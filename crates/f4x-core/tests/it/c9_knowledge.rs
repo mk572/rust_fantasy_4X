@@ -195,6 +195,20 @@ fn the_turn_answers_for_the_players_own_units_and_hides_anothers_out_of_sight() 
             continue;
         };
         assert_eq!(view.owner_of(theirs), None, "{name}");
+        assert_eq!(view.seen_position(theirs), None, "{name}: out of sight");
+        assert_eq!(view.own_position(theirs), None, "{name}: not its own");
+        for known in view.seen_units_of(other) {
+            assert_eq!(
+                view.seen_position(known),
+                units.unit_position(known),
+                "{name}: in sight"
+            );
+            assert_eq!(
+                view.own_position(known),
+                None,
+                "{name}: in sight, not its own"
+            );
+        }
         assert!(view.attackers_reaching(&hidden, place).is_empty(), "{name}");
         assert!(!view.can_attack_onto(&hidden, place), "{name}");
         assert_eq!(view.task_destination(theirs), None, "{name}");
@@ -207,6 +221,12 @@ fn the_turn_answers_for_the_players_own_units_and_hides_anothers_out_of_sight() 
         );
         for mine in units.player_units(me) {
             assert_eq!(view.owner_of(mine), Some(me), "{name}");
+            assert_eq!(view.own_position(mine), units.unit_position(mine), "{name}");
+            assert_eq!(
+                view.seen_position(mine),
+                units.unit_position(mine),
+                "{name}"
+            );
             if let Some(at) = units.unit_position(mine) {
                 assert!(view.known_army_at(at).contains(&mine), "{name}");
             }

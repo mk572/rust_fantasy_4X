@@ -896,7 +896,7 @@ impl World {
             let alive = my_units
                 .iter()
                 .filter(|&&u| view.unit_is_settler(u))
-                .filter(|&&u| near(view.unit_position(u)))
+                .filter(|&&u| near(view.own_position(u)))
                 .count();
             let building = cities
                 .iter()

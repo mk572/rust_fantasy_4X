@@ -41,7 +41,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 continue;
             }
             let out = view
-                .unit_position(u)
+                .own_position(u)
                 .is_some_and(|p| view.city_at(p).is_none());
             match tasks.roles.objective_of(serial, Role::Raid) {
                 Some(site) if out => match parties.iter_mut().find(|(t, _)| *t == site) {
@@ -116,7 +116,7 @@ fn set_off(
                 let view = game.view();
                 units
                     .iter()
-                    .filter_map(|&u| Some((u, view.unit_position(u)?)))
+                    .filter_map(|&u| Some((u, view.own_position(u)?)))
                     .filter(|&(_, p)| beside(&view, p, site))
                     .collect()
             };
@@ -179,7 +179,7 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
             .filter_map(|site| {
                 let nearest = free
                     .iter()
-                    .filter_map(|&u| distance(&view, view.unit_position(u)?, site))
+                    .filter_map(|&u| distance(&view, view.own_position(u)?, site))
                     .min()?;
                 (nearest <= range).then_some((nearest, site))
             })
@@ -202,7 +202,7 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
                 .iter()
                 .copied()
                 .filter(|&u| {
-                    view.unit_position(u)
+                    view.own_position(u)
                         .and_then(|p| distance(&view, p, site))
                         .is_some_and(|d| d <= range)
                 })
@@ -223,7 +223,7 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
                 .iter()
                 .copied()
                 .filter(|&u| {
-                    view.unit_position(u) == Some(square)
+                    view.own_position(u) == Some(square)
                         || travel.trip(&view, &[u], square).is_some()
                 })
                 .collect();
@@ -276,7 +276,7 @@ pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             let mut there: Vec<_> = alive
                 .iter()
                 .copied()
-                .filter(|&u| view.unit_position(u) == Some(muster.rally))
+                .filter(|&u| view.own_position(u) == Some(muster.rally))
                 .collect();
             let over = there.len() == alive.len()
                 || game.round().saturating_sub(muster.since) > view.levers().sites.muster_turns;
@@ -284,7 +284,7 @@ pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             there.truncate(view.max_battle_side());
             let idle: Vec<hecs::Entity> = alive
                 .into_iter()
-                .filter(|&u| !view.unit_has_order(u) && view.unit_position(u) != Some(muster.rally))
+                .filter(|&u| !view.unit_has_order(u) && view.own_position(u) != Some(muster.rally))
                 .collect();
             (over, there, idle)
         };
@@ -351,7 +351,7 @@ fn muster(
     let mut stayed: Vec<Serial> = Vec::new();
     let mut gone: Vec<hecs::Entity> = Vec::new();
     for (u, serial) in members.into_iter().zip(serials) {
-        let at = game.view().unit_position(u);
+        let at = game.view().own_position(u);
         if !ai.tasks(game).roles.is(serial, Role::Muster) {
             continue;
         }

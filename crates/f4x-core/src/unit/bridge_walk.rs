@@ -48,7 +48,7 @@ impl World {
                     Ship {
                         unit: u,
                         serial: s,
-                        at: view.unit_position(u),
+                        at: view.own_position(u),
                         post: tasks.roles.target_of(s, Role::Bridge),
                         parked: self.economy().is_bridge(u),
                         ordered: view.unit_has_order(u),

@@ -77,7 +77,7 @@ pub(crate) fn tied_to(roles: &Registry, ship: Serial) -> Vec<Serial> {
 
 /// The turns the unit takes to get to `to` (0 when it is there), by the game's own path.
 pub fn turns(view: &PlayerView, unit: hecs::Entity, to: Position) -> Option<u32> {
-    if view.unit_position(unit) == Some(to) {
+    if view.own_position(unit) == Some(to) {
         return Some(0);
     }
     let steps = view.path(&[unit], to)?.len() as u32;
@@ -124,13 +124,13 @@ pub fn shore_of(view: &PlayerView, sea: Position, dest: Position) -> Option<Posi
 /// sail into, else a sea square beside it.
 pub fn drop_for(view: &PlayerView, ship: hecs::Entity, dest: Position) -> Option<Position> {
     if view.city_at(dest).is_some()
-        && (view.unit_position(ship) == Some(dest) || view.can_reach(&[ship], dest))
+        && (view.own_position(ship) == Some(dest) || view.can_reach(&[ship], dest))
     {
         return Some(dest);
     }
     // A destination inland (a tower, a far city) is reached from the nearest coast: the units
     // walk the rest.
-    let at = view.unit_position(ship);
+    let at = view.own_position(ship);
     let sea = seas_beside(view, dest)
         .find(|&sea| shore_of(view, sea, dest).is_some())
         .or_else(|| landing(view, dest).map(|(_, sea)| sea))?;
@@ -170,7 +170,7 @@ pub fn candidates(
 ) -> Vec<Position> {
     let mut found: Vec<Position> = Vec::new();
     for &u in units {
-        let Some(at) = view.unit_position(u) else {
+        let Some(at) = view.own_position(u) else {
             continue;
         };
         let range = settings.shore_range;
@@ -189,7 +189,7 @@ pub fn candidates(
     let spread = |p: &Position| -> u32 {
         units
             .iter()
-            .filter_map(|&u| view.unit_position(u))
+            .filter_map(|&u| view.own_position(u))
             .map(|q| view.distance(q, *p).unwrap_or(1000))
             .sum()
     };
@@ -225,7 +225,7 @@ pub fn plan_group(
         };
         for &(ship, room) in ships {
             if view
-                .unit_position(ship)
+                .own_position(ship)
                 .is_none_or(|p| p.plane != tile.plane)
             {
                 continue;
@@ -292,7 +292,7 @@ pub(crate) fn places_at(
         .into_iter()
         .filter(|&u| {
             walks_to(view, u, tile)
-                && view.unit_position(u) != Some(tile)
+                && view.own_position(u) != Some(tile)
                 && roles.boarding_of(view.serial_of(u)) == Some(tile)
         })
         .count();
@@ -319,7 +319,7 @@ pub(crate) fn behind_full_squares(world: &World, units: &[hecs::Entity], tile: P
 pub(crate) fn any_at(view: &PlayerView, group: &[Serial], at: Position) -> bool {
     view.my_units()
         .into_iter()
-        .any(|u| view.unit_position(u) == Some(at) && group.contains(&view.serial_of(u)))
+        .any(|u| view.own_position(u) == Some(at) && group.contains(&view.serial_of(u)))
 }
 
 /// A landing for `city`: the land square nearest to it (by steps over land) that touches the sea,

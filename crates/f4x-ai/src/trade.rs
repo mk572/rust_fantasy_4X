@@ -90,7 +90,7 @@ pub(crate) fn will_give(view: &PlayerView, judge: PlayerId, goods: Goods) -> boo
         judge != view.me()
             || view
                 .giveable_hero(judge, serial)
-                .and_then(|u| view.unit_position(u))
+                .and_then(|u| view.own_position(u))
                 .is_some_and(|at| view.garrison(at).len() > 1)
     };
     let lot_spared = |lot| judge != view.me() || pick_unit(view, lot).is_some();
@@ -123,7 +123,7 @@ pub(crate) fn pick_unit(
     };
     view.my_lot_units(lot)
         .into_iter()
-        .filter_map(|u| Some((u, view.unit_position(u)?)))
+        .filter_map(|u| Some((u, view.own_position(u)?)))
         .filter(|&(_, at)| view.garrison(at).len() > 1)
         .map(|(u, at)| (u, spare(at)))
         // The first of the best: `my_lot_units` puts the least experienced first.

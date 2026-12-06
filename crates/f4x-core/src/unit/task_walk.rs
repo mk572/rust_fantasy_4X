@@ -88,7 +88,7 @@ impl World {
             view.my_units()
                 .into_iter()
                 .find(|&u| view.serial_of(u) == tied)
-                .and_then(|u| view.unit_position(u))
+                .and_then(|u| view.own_position(u))
         };
         match task.role {
             Role::Escort => of_tied(),
@@ -291,7 +291,7 @@ impl World {
             let Some(target) = target else {
                 continue;
             };
-            let here = view.unit_position(unit);
+            let here = view.own_position(unit);
             // A force fights from a square beside its objective, so that counts as arrived.
             let arrived = here.is_some_and(|h| {
                 Some(h) == task.to || (attacks && view.distance(h, target).is_some_and(|d| d <= 1))
@@ -360,7 +360,7 @@ impl World {
                     .into_iter()
                     .find(|&u| view.serial_of(u) == e)?;
                 let there = self.task_destination(unit)?;
-                let here = view.unit_position(unit)?;
+                let here = view.own_position(unit)?;
                 (there != here && !view.unit_has_order(unit)).then_some(unit)
             })
             .collect()
@@ -383,7 +383,7 @@ impl World {
         };
         let shifts = {
             let view = PlayerView::new(self, player);
-            view.unit_position(unit)
+            view.own_position(unit)
                 .is_some_and(|p| p.plane != target.plane)
                 && view.unit_has_flag(unit, UnitFlag::PlanarTravel)
                 && view.can_shift_plane(&[unit])
@@ -438,7 +438,7 @@ impl World {
         };
         let serial = self.units().serial_of(unit);
         let view = PlayerView::new(self, owner);
-        let crossing = match view.unit_position(unit) {
+        let crossing = match view.own_position(unit) {
             Some(here) if here.plane != target.plane => Some(Crossing::Plane),
             // Only a walker waits for a ship; a flier or a swimmer crosses the water itself.
             Some(_) if matches!(failed, NotSent::NoWay) && view.is_walker(unit) => {
