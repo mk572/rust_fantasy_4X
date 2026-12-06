@@ -810,7 +810,13 @@ fn a_warped_node_turns_against_its_owner() {
             .economy()
             .nodes()
             .into_iter()
-            .find(|n| n.owner.is_none() && w.units().units_at(n.pos).is_empty())
+            .find(|n| {
+                n.owner.is_none()
+                    && w.units()
+                        .units_at(n.pos)
+                        .iter()
+                        .all(|&u| w.units().unit_is_hiding(u))
+            })
             .expect("a free node");
         let q = node.pos;
         assert_eq!(

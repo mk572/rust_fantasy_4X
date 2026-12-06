@@ -538,6 +538,11 @@ impl<'a> PlayerView<'a> {
         self.world.units().player_units(self.me)
     }
 
+    /// Whether the unit hides in its lair (`unit::Hiding`): it takes no action.
+    pub fn unit_is_hiding(&self, unit: hecs::Entity) -> bool {
+        self.world.units().unit_is_hiding(unit)
+    }
+
     /// The player's cities (outposts too) and where they stand, oldest first.
     pub fn my_cities(&self) -> Vec<(hecs::Entity, Position)> {
         self.world.economy().cities_of(self.me)

@@ -272,7 +272,7 @@ that has identity and state is an entity.
   layer** (a feature id per square in `Grid`), like roads and corruption: they have no state and
   no entity. A spell that adds or removes one (Transmute, Change Terrain) edits the layer.
 - `Node` (realm, power, aura squares, guardian, warped; its owner is the entity's `Owner`) and
-  `Lair` (intact, guards, gold, mana, loot values, prisoner, special) are components on the feature
+  `Lair` (intact, gold, mana, loot values, prisoner, special; the guards are units, below) are components on the feature
   entity; a node and a tower have both. A cleared tower or node stays; a cleared encounter site is
   despawned. A tower is one entity at one `(x, y)`, found on both planes through the index (the
   two lairs of the old tower were always the same). A **volcano** is an entity with `Volcano`,
@@ -282,8 +282,14 @@ that has identity and state is an entity.
 - **Node base terrain.** A node square also has the node's base terrain (`sorcery_node`,
   `nature_node`, `chaos_node`: their own food, production and movement values), as in the original.
   The aura squares keep their terrain.
-- Lair guards are made as neutral units when the site is entered and removed after the fight, as
-  today. The hoard holds item *values*; the items are made as entities when a winner claims the lair (`claim_lair`).
+- **Lair guards are units** of the monsters' player (task 829), made with the site (`Placement::guards`,
+  `World::spawn_guard`) and standing on its square (a tower's on its own plane) with the `unit::Hiding` marker:
+  other players do not see them (`Economy::unit_visible_to`), they are no hostile stack (`hostile_at`), and the
+  monsters' controller leaves them be. A stack that steps onto the square meets the site (`Entry::Site`); the
+  assault fights all of them (those that do not fit in the battle wait as its reserve), and they keep their
+  wounds, which heal as any unit's. `LairInfo::guards` is worked out from the hiding units on the square. The site is
+  cleared when no monster is left on it. A save of before task 829 has them as counts and wounds, and the loader
+  makes the units. The hoard holds item *values*; the items are made as entities when a winner claims the lair (`claim_lair`).
 
 ### 3.7 Item
 

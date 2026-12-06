@@ -18,6 +18,9 @@ use f4x_core::feature::node::Node;
 use f4x_core::map::{Map, Plane, Position};
 use f4x_def::content::Content;
 
+/// The guards of a new site: each kind of unit with its count.
+pub type Guards = Vec<(f4x_core::rules::UnitId, u32)>;
+
 /// Give every tower, node and encounter site on the map its guards and treasure, each with the
 /// square it is on. A tower is one site, on its Arcanus square.
 pub fn generate_lairs(
@@ -27,7 +30,7 @@ pub fn generate_lairs(
     placed: &Placed,
     nodes: &[(Position, Node)],
     content: &Content,
-) -> Vec<(Position, Lair)> {
+) -> Vec<(Position, Lair, Guards)> {
     let mut rng = Pcg64Mcg::seed_from_u64(seed ^ 0x1A12_5EED_600D_5CA1);
     let style = params.lair_style;
     // Patch 1.50's scale of the guards by difficulty replaces the setting's percent; its treasure
@@ -46,7 +49,7 @@ pub fn generate_lairs(
     };
     let treasure = i32::from(params.lair_treasure_percent.min(500));
     let magic = i32::from(params.magic_strength.min(2));
-    let mut lairs: Vec<(Position, Lair)> = Vec::new();
+    let mut lairs: Vec<(Position, Lair, Guards)> = Vec::new();
     // Towers stand on both planes and share one set of guards and treasure.
     let mut seen_towers: Vec<(u32, u32)> = Vec::new();
     for plane in Plane::all() {
@@ -63,7 +66,7 @@ pub fn generate_lairs(
                 }
                 seen_towers.push((x, y));
                 let budget = create::tower_budget(&mut rng, content, style);
-                let lair = create::create(
+                let (lair, guards) = create::create(
                     &mut rng,
                     content,
                     Plane::Arcanus,
@@ -80,13 +83,14 @@ pub fn generate_lairs(
                         y,
                     },
                     lair,
+                    guards,
                 ));
             }
         }
     }
     for (pos, node) in nodes {
         let budget = create::node_budget(&mut rng, content, i32::from(node.power), magic);
-        let lair = create::create(
+        let (lair, guards) = create::create(
             &mut rng,
             content,
             pos.plane,
@@ -96,7 +100,7 @@ pub fn generate_lairs(
             treasure,
             style,
         );
-        lairs.push((*pos, lair));
+        lairs.push((*pos, lair, guards));
     }
     // The random sites, in map order; exactly `strong_sites` of them (picked at random) are the
     // strong ones, the rest weak.
@@ -130,7 +134,7 @@ pub fn generate_lairs(
     };
     for (i, &(plane, x, y, def)) in sites.iter().enumerate() {
         let budget = create::site_budget(&mut rng, content, plane, strong[i], style);
-        let lair = create::create(
+        let (lair, guards) = create::create(
             &mut rng,
             content,
             plane,
@@ -140,7 +144,7 @@ pub fn generate_lairs(
             treasure,
             style,
         );
-        lairs.push((Position { plane, x, y }, lair));
+        lairs.push((Position { plane, x, y }, lair, guards));
     }
     lairs
 }
@@ -174,8 +178,11 @@ mod tests {
         let params = GenParams::default();
         let lairs = generate_lairs(11, &params, &map, &placed, &[], c);
         assert_eq!(lairs.len(), 1 + 3, "one tower, three encounter sites");
-        assert!(lairs.iter().all(|(_, l)| l.intact));
-        let towers: Vec<_> = lairs.iter().filter(|(p, _)| (p.x, p.y) == (3, 3)).collect();
+        assert!(lairs.iter().all(|(_, l, _)| l.intact));
+        let towers: Vec<_> = lairs
+            .iter()
+            .filter(|(p, ..)| (p.x, p.y) == (3, 3))
+            .collect();
         assert_eq!(towers.len(), 1);
         assert_eq!(towers[0].0.plane, Plane::Arcanus);
         assert!(towers[0].1.special >= 1, "a tower always holds a spell");
@@ -238,9 +245,19 @@ mod tests {
             // `hurt` (the wounds of a lair's guards, empty in a new world) and `apparent` (set when
             // the site is placed) came after the number was taken: leave them out so that the
             // number still says "generation is unchanged".
-            let text = format!("{lairs:?}")
-                .replace(", hurt: []", "")
-                .replace(", apparent: None", "");
+            // The guards were a field of the lair then: they go back in, where they stood.
+            let text: String = lairs
+                .iter()
+                .map(|(at, lair, guards)| {
+                    format!("{:?}", (at, lair)).replacen(
+                        ", gold:",
+                        &format!(", guards: {guards:?}, gold:"),
+                        1,
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let text = format!("[{text}]").replace(", apparent: None", "");
             for byte in text.bytes() {
                 hash = (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
             }
@@ -280,12 +297,16 @@ mod tests {
             };
             generate_lairs(5, &params, &map, &placed, &[], c)
         };
-        let guards =
-            |lairs: &[(Position, Lair)]| lairs.iter().map(|(_, l)| l.guard_count()).sum::<u32>();
-        let treasure = |lairs: &[(Position, Lair)]| {
+        let guards = |lairs: &[(Position, Lair, Guards)]| {
             lairs
                 .iter()
-                .map(|(_, l)| l.gold + l.mana + l.items.iter().sum::<u32>())
+                .flat_map(|(_, _, g)| g.iter().map(|&(_, n)| n))
+                .sum::<u32>()
+        };
+        let treasure = |lairs: &[(Position, Lair, Guards)]| {
+            lairs
+                .iter()
+                .map(|(_, l, _)| l.gold + l.mana + l.items.iter().sum::<u32>())
                 .sum::<u32>()
         };
         let original = make(LairStyle::default(), 100, 100);

@@ -510,7 +510,14 @@ mod tests {
         defending: bool,
     ) -> Result<PendingAttack, String> {
         let mine = app.game.units().player_units(HUMAN);
-        let theirs = app.game.units().player_units(defender_owner);
+        // (Guards hiding in their lairs are no one's to attack.)
+        let theirs: Vec<_> = app
+            .game
+            .units()
+            .player_units(defender_owner)
+            .into_iter()
+            .filter(|&u| !app.game.units().unit_is_hiding(u))
+            .collect();
         if mine.is_empty() || theirs.is_empty() {
             return Err(format!("no units for {HUMAN:?} and {defender_owner:?}"));
         }

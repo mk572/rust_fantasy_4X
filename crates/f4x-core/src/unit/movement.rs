@@ -422,6 +422,8 @@ impl Economy<'_> {
             .army_at(pos)
             .into_iter()
             .filter(|&u| self.units().unit_owner(u).is_some_and(|o| o != mover))
+            // Guards in their lair are met through the site (`Entry::Site`), not as a stack.
+            .filter(|&u| !self.units().unit_is_hiding(u))
             .collect();
         let hostile_city = self
             .city_at(pos)

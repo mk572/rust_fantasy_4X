@@ -878,8 +878,8 @@ fn the_setting_scales_the_guards_of_the_sites() {
             .expect("a map");
         g.placements
             .iter()
-            .filter_map(|p| p.lair.as_ref())
-            .map(|l| l.guards.iter().map(|&(_, n)| n as usize).sum::<usize>())
+            .filter(|p| p.lair.is_some())
+            .map(|p| p.guards.iter().map(|&(_, n)| n as usize).sum::<usize>())
             .sum()
     };
     // The content's own percent is the normal; none and double are either side of it.

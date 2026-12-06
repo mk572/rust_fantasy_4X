@@ -2227,6 +2227,7 @@ mod tests {
                 warped: false,
             }),
             lair: None,
+            guards: Vec::new(),
         });
         assert!(crate::meld::spirit_wanted(
             &ai,

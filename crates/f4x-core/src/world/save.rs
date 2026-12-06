@@ -191,7 +191,8 @@ pub struct NodeSave {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LairSave {
     pub intact: bool,
-    /// Unit number and count.
+    /// Unit number and count: only saves of before task 829 have them (the guards are units now).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<(u16, u32)>,
     pub gold: u32,
     pub mana: u32,
@@ -200,7 +201,8 @@ pub struct LairSave {
     pub special: u8,
     #[serde(default)]
     pub fought_by: Vec<PlayerId>,
-    #[serde(default)]
+    /// Of before task 829: the hit points each guard had lost.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hurt: Vec<u32>,
     #[serde(default)]
     pub apparent: Option<u32>,
@@ -658,6 +660,9 @@ pub struct UnitSave {
     /// The owner pays no upkeep for the unit (`unit::Unpaid`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unpaid: bool,
+    /// The unit hides in its lair (`unit::Hiding`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hiding: bool,
     /// A ship parked at sea as a bridge (`transport::Bridge`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bridge: bool,
@@ -972,14 +977,14 @@ impl World {
                     .ok()
                     .map(|l| LairSave {
                         intact: l.intact,
-                        guards: l.guards.iter().map(|&(id, n)| (id.num(), n)).collect(),
+                        guards: Vec::new(),
                         gold: l.gold,
                         mana: l.mana,
                         items: l.items.clone(),
                         prisoner: l.prisoner,
                         special: l.special,
                         fought_by: l.fought_by.clone(),
-                        hurt: l.hurt.clone(),
+                        hurt: Vec::new(),
                         apparent: l.apparent,
                     });
                 let _ = &eco;
@@ -1193,6 +1198,7 @@ impl World {
                         .map_or_else(Vec::new, |seen| seen.0.iter().map(|s| s.0).collect()),
                     marooned: self.ecs.get::<&crate::unit::transport::Marooned>(u).is_ok(),
                     unpaid: self.units().unit_is_unpaid(u),
+                    hiding: self.units().unit_is_hiding(u),
                     bridge: self.ecs.get::<&crate::unit::transport::Bridge>(u).is_ok(),
                     stasis: self
                         .ecs
@@ -1693,6 +1699,9 @@ impl Snapshot {
             }
             Ok(Serial(serial))
         };
+        // The guards of a save of before task 829: square, kinds with counts, wounds.
+        type Legacy = (Position, Vec<(crate::rules::UnitId, u32)>, Vec<u32>);
+        let mut legacy: Vec<Legacy> = Vec::new();
         for f in self.features {
             let serial = take(f.serial, "a feature")?;
             if world
@@ -1737,18 +1746,23 @@ impl Snapshot {
                                     Ok((unit, n))
                                 })
                                 .collect::<Result<Vec<_>, LoadError>>()?;
-                        Ok(crate::feature::lair::Lair {
+                        let mut lair = crate::feature::lair::Lair {
                             intact: l.intact,
-                            guards,
                             gold: l.gold,
                             mana: l.mana,
                             items: l.items,
                             prisoner: l.prisoner,
                             special: l.special,
                             fought_by: l.fought_by,
-                            hurt: l.hurt,
                             apparent: l.apparent,
-                        })
+                        };
+                        // A save from before the number was kept gets it from its guards.
+                        if lair.apparent.is_none() {
+                            lair.look(&world.content, f.at, &guards);
+                        }
+                        // A save of before task 829 keeps guards as counts: they become units.
+                        legacy.push((f.at, guards, l.hurt));
+                        Ok(lair)
                     })
                     .transpose()?;
             let entity = match &f.feature {
@@ -1765,6 +1779,7 @@ impl Snapshot {
                             feature,
                             node,
                             lair,
+                            guards: Vec::new(),
                         },
                     )
                 }
@@ -1785,6 +1800,18 @@ impl Snapshot {
                     return Err(LoadError::Inconsistent("a feature has a bad owner".into()));
                 }
                 world.set_feature_owner(entity, PlayerId(owner));
+            }
+        }
+        for (at, guards, hurt) in legacy {
+            let mut index = 0;
+            for (kind, count) in guards {
+                for _ in 0..count {
+                    let guard = world.spawn_guard(at, kind);
+                    if let Some(&lost) = hurt.get(index).filter(|&&h| h > 0) {
+                        world.put(guard, Hurt(lost));
+                    }
+                    index += 1;
+                }
             }
         }
         for h in self.heroes {
@@ -1883,6 +1910,9 @@ impl Snapshot {
             }
             if u.unpaid {
                 world.put(entity, crate::unit::Unpaid);
+            }
+            if u.hiding {
+                world.put(entity, crate::unit::Hiding);
             }
             if u.marooned {
                 world.put(entity, crate::unit::transport::Marooned);

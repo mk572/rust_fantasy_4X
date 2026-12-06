@@ -513,6 +513,11 @@ fn monsters_take_over_a_lair_near_a_players_city_and_drive_out_its_guards() {
         for round in first..first + sample(2000, 600) as u32 {
             let lairs = w.economy().lairs();
             let units = all_units(&w);
+            let hiding_before: Vec<hecs::Entity> = units
+                .iter()
+                .copied()
+                .filter(|&u| w.units().unit_is_hiding(u))
+                .collect();
             let events = start_round(&mut w, round);
             let Some((pos, count, evicted)) = events.iter().find_map(|e| match e {
                 Event::MonstersSettled {
@@ -541,7 +546,18 @@ fn monsters_take_over_a_lair_near_a_players_city_and_drive_out_its_guards() {
             assert!(new.guards.iter().all(|g| realm(g.0) == Some(was)), "{what}");
             assert!(new.fought_by.is_empty(), "{what}");
             assert_eq!(evicted, old.guard_count(), "{what}");
-            let out = new_units(&w, &units);
+            // The new guards stand in the lair, hiding; the old ones are out.
+            let hiding = new_units(&w, &units);
+            assert!(
+                hiding.iter().all(|&u| w.units().unit_is_hiding(u)),
+                "{what}"
+            );
+            assert_eq!(hiding.len() as u32, count, "{what}");
+            let out: Vec<_> = hiding_before
+                .iter()
+                .copied()
+                .filter(|&u| w.units().unit_position(u).is_some() && !w.units().unit_is_hiding(u))
+                .collect();
             assert_eq!(out.len() as u32, evicted, "{what}");
             for u in out {
                 assert_eq!(w.units().unit_owner(u), Some(MONSTERS), "{what}");
@@ -633,7 +649,13 @@ fn walk_on(w: &mut Table, to: Position, name: &str) -> Option<u32> {
         _ => None,
     });
     if settled.is_some() {
-        assert!(monsters.iter().all(|u| !all_units(w).contains(u)), "{name}");
+        // The units stay, hiding, on the site.
+        assert!(
+            monsters
+                .iter()
+                .all(|&u| w.units().unit_is_hiding(u) && w.units().unit_position(u) == Some(to)),
+            "{name}"
+        );
     }
     settled
 }
@@ -682,7 +704,10 @@ fn cleared_node(w: &mut Table, p: PlayerId, name: &str) -> Position {
         .into_iter()
         .find(|n| {
             n.owner.is_none()
-                && w.units().units_at(n.pos).is_empty()
+                && w.units()
+                    .units_at(n.pos)
+                    .iter()
+                    .all(|&u| w.units().unit_is_hiding(u))
                 && around(w, n.pos).into_iter().any(|q| open_land(w, q))
                 && w.economy()
                     .lair_at(n.pos)

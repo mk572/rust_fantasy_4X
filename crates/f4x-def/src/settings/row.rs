@@ -895,12 +895,6 @@ pub fn rows() -> Vec<Row> {
         ),
         flag(
             Tab::Battle,
-            "custom.lair_full_heal",
-            |s| s.rules.lair_full_heal.into(),
-            |s, v| s.rules.lair_full_heal = v != 0,
-        ),
-        flag(
-            Tab::Battle,
             "custom.combat_forecast",
             |s| s.rules.combat_forecast.into(),
             |s, v| s.rules.combat_forecast = v != 0,

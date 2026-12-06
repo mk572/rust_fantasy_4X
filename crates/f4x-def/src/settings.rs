@@ -601,13 +601,6 @@ pub struct RuleSettings {
     /// v1.6.
     #[serde(default = "fb_ban_life_and_death")]
     pub ban_life_and_death: bool,
-    /// Monsters in lairs (the guards of towers, nodes and encounter sites) are fully healed after a
-    /// battle: each assault meets the full guard, as in the original (`Lair_Make_Guardians` makes
-    /// them fresh for every fight). On in v1.31 and v1.6. Off: the guards that die stay dead and
-    /// the ones that live keep their wounds, healing a tenth of their hit points a turn (as a
-    /// garrison does), so that an assault in waves wears a lair down.
-    #[serde(default = "fb_lair_full_heal")]
-    pub lair_full_heal: bool,
     /// Every cavalry unit has First Strike and every halberdier unit has Negate First Strike,
     /// whatever its own row says (`rules.ron` `targets` lists them). Off (the shipped rows): the
     /// rows as they are, where the orc cavalry lacks First Strike and the halberdiers of six
@@ -805,10 +798,6 @@ fn fb_color_wheel_relations() -> bool {
 
 fn fb_defeat_loot() -> bool {
     fallback("defeat_loot", |g| g.rules.defeat_loot)
-}
-
-fn fb_lair_full_heal() -> bool {
-    fallback("lair_full_heal", |g| g.rules.lair_full_heal)
 }
 
 fn fb_cavalry_halberdier_abilities() -> bool {

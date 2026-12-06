@@ -112,6 +112,15 @@ fn tower(w: &World) -> FeatureId {
     site_features(w, FeatureKind::Tower)[0].0
 }
 
+/// The units on a square that are not guards hiding in a lair.
+fn open_units(w: &World, at: Position) -> Vec<hecs::Entity> {
+    w.units()
+        .units_at(at)
+        .into_iter()
+        .filter(|&u| !w.units().unit_is_hiding(u))
+        .collect()
+}
+
 fn put_lair(w: &mut Table, at: Position, feature: FeatureId, strong: bool) -> LairInfo {
     w.cheat_add_lair(at, feature, strong).expect("a lair");
     w.economy().lair_at(at).expect("the lair put there")
@@ -321,7 +330,7 @@ fn a_node_is_guarded_by_its_own_realm_or_the_one_that_stands_in() {
         for seed in 0..sample(200, 40) {
             let mut rng = Pcg64Mcg::seed_from_u64(seed as u64);
             let budget = node_budget(&mut rng, content, 10, 1);
-            let lair = create(
+            let (_, guards) = create(
                 &mut rng,
                 content,
                 Plane::Arcanus,
@@ -331,7 +340,7 @@ fn a_node_is_guarded_by_its_own_realm_or_the_one_that_stands_in() {
                 100,
                 style,
             );
-            for &(u, _) in &lair.guards {
+            for &(u, _) in &guards {
                 guarded += 1;
                 let of = content.rules.units.get(u).realm;
                 assert_eq!(of, Some(wanted), "node of realm {realm:?}");
@@ -535,16 +544,22 @@ fn the_guards_stand_for_the_fight_and_a_lost_assault_leaves_the_site() {
         assert_eq!(refusal(&events), None, "{}: {events:?}", s.name);
         assert!(s.w.in_battle(), "{}", s.name);
         let guards = s.w.units().units_at(s.site);
-        let wanted = (lair.guard_count() as usize).min(s.w.max_battle_side());
-        assert_eq!(guards.len(), wanted, "{}", s.name);
+        // The guards stand on the site before the fight and after it: all of them, hiding.
+        assert_eq!(guards.len(), lair.guard_count() as usize, "{}", s.name);
         for &g in &guards {
             assert_eq!(s.w.units().unit_owner(g), Some(MONSTERS), "{}", s.name);
+            assert!(s.w.units().unit_is_hiding(g), "{}", s.name);
             let kind = s.w.units().unit_kind_id(g).expect("a kind");
             assert!(lair.guards.iter().any(|x| x.0 == kind), "{}", s.name);
         }
         wipe_out(&mut s.w, Side::Attacker);
         assert!(!s.w.in_battle(), "{}", s.name);
-        assert!(s.w.units().units_at(s.site).is_empty(), "{}", s.name);
+        assert_eq!(
+            s.w.units().units_at(s.site).len(),
+            guards.len(),
+            "{}",
+            s.name
+        );
         let now = s.w.economy().lair_at(s.site).expect("the site stands");
         assert_eq!(now.guards, lair.guards, "{}", s.name);
         assert_eq!(treasure_value(&now), treasure_value(&lair), "{}", s.name);
@@ -1091,7 +1106,13 @@ fn free_node(w: &World) -> NodeInfo {
     w.economy()
         .nodes()
         .into_iter()
-        .find(|n| n.owner.is_none() && w.units().units_at(n.pos).is_empty())
+        .find(|n| {
+            n.owner.is_none()
+                && w.units()
+                    .units_at(n.pos)
+                    .iter()
+                    .all(|&u| w.units().unit_is_hiding(u))
+        })
         .expect("a free node")
 }
 
@@ -1150,7 +1171,7 @@ fn a_guardian_spirit_goes_before_a_magic_spirit_and_guards_the_node() {
             s.name
         );
         assert_eq!(
-            s.w.units().units_at(node.pos),
+            open_units(&s.w, node.pos),
             vec![spirit],
             "{}: the guardian is used up",
             s.name
@@ -1184,7 +1205,7 @@ fn a_rivals_node_falls_to_a_spirit_unless_a_guardian_holds_it_off() {
             let mine = create_at(&mut s.w, s.p, node.pos, UnitId::new(154 /* magic_spirit */));
             let events = meld(&mut s.w, vec![mine]);
             assert!(
-                s.w.units().units_at(node.pos).is_empty(),
+                open_units(&s.w, node.pos).is_empty(),
                 "{}: the spirit is spent either way",
                 s.name
             );
@@ -1440,5 +1461,24 @@ fn without_heroes_a_new_site_holds_no_item_and_no_prisoner() {
                 assert!(items == 0 && prisoners == 0, "{what}");
             }
         }
+    }
+}
+
+#[test]
+fn the_guards_hide_from_every_player_but_the_monsters_until_a_stack_enters() {
+    for mut s in scenes() {
+        let feature = encounter(&s.w);
+        let lair = put_lair(&mut s.w, s.site, feature, true);
+        let guards = s.w.units().units_at(s.site);
+        assert_eq!(guards.len(), lair.guard_count() as usize, "{}", s.name);
+        assert!(!guards.is_empty(), "{}", s.name);
+        for &g in &guards {
+            assert!(s.w.units().unit_is_hiding(g), "{}", s.name);
+            assert!(!s.w.economy().unit_visible_to(g, s.p), "{}", s.name);
+            assert!(!s.w.economy().unit_visible_to(g, s.other), "{}", s.name);
+            assert!(s.w.economy().unit_visible_to(g, MONSTERS), "{}", s.name);
+        }
+        // Nothing stands on the square for a stack to attack: it meets the site.
+        assert_eq!(s.w.economy().hostile_at(s.site, s.p), None, "{}", s.name);
     }
 }

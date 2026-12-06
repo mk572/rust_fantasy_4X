@@ -219,16 +219,15 @@ pub fn spawn_site_looking(
         node: None,
         lair: Some(Lair {
             intact: true,
-            guards,
             gold: 300,
             mana: 0,
             items: Vec::new(),
             prisoner: false,
             special: 0,
             fought_by,
-            hurt: Vec::new(),
             apparent,
         }),
+        guards,
     }))
 }
 
@@ -259,16 +258,19 @@ pub fn spawn_tower_looking(
         node: None,
         lair: Some(Lair {
             intact,
-            guards: vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)],
             gold: 0,
             mana: 0,
             items: Vec::new(),
             prisoner: false,
             special: 0,
             fought_by: Vec::new(),
-            hurt: Vec::new(),
             apparent,
         }),
+        guards: if intact {
+            vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)]
+        } else {
+            Vec::new()
+        },
     }))
 }
 

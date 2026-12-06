@@ -177,6 +177,7 @@ mod tests {
                 warped: false,
             }),
             lair: None,
+            guards: Vec::new(),
         });
         Ok(())
     }

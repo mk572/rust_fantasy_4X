@@ -17,10 +17,14 @@ use crate::rules::Stat;
 const CITY_SIGHT: HalfInt = HalfInt::from_raw(5);
 
 impl Economy<'_> {
-    /// Can `viewer` make out `unit`? One's own units always, others unless invisible; an
+    /// Can `viewer` make out `unit`? One's own units always (a hiding guard to its owner only), others unless invisible; an
     /// invisible unit shows to a viewer who has a unit immune to illusions in sight of it.
     pub fn unit_visible_to(&self, unit: hecs::Entity, viewer: PlayerId) -> bool {
         let units = self.units();
+        // A guard hides in its lair from everyone but its owner.
+        if units.unit_is_hiding(unit) {
+            return units.unit_owner(unit) == Some(viewer);
+        }
         if units.unit_owner(unit) == Some(viewer)
             || !units.unit_has_ability(unit, Ability::new(33 /* invisibility */))
         {

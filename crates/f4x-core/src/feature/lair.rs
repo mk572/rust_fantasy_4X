@@ -85,14 +85,13 @@ pub(crate) fn reroll_hoard(rng: &mut impl Rng, value: i32, items: usize) -> (u32
     (gold, mana, made)
 }
 
-/// What a guarded site holds: its guards and its treasure. Towers, magic nodes and the encounter
+/// What a guarded site holds: its treasure. Its guards are units of the monsters' player standing on
+/// its square, hiding until a stack tries to enter (`unit::Hiding`). Towers, magic nodes and the encounter
 /// sites each have one, a component of their entity.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lair {
     /// False once cleared.
     pub intact: bool,
-    /// Guard units with counts; empty for an unguarded site.
-    pub guards: Vec<(UnitId, u32)>,
     pub gold: u32,
     pub mana: u32,
     /// The value of each magic item inside (items themselves wait for the hero tasks).
@@ -105,11 +104,6 @@ pub struct Lair {
     /// The players who have fought for this site once: they know what guards it.
     #[serde(default)]
     pub fought_by: Vec<PlayerId>,
-    /// The hit points each guard has lost, in the order of `guards` (a unit for each count); empty
-    /// when all are whole. Kept only with `RuleSettings::lair_full_heal` off, after an assault that
-    /// did not clear the site.
-    #[serde(default)]
-    pub hurt: Vec<u32>,
     /// What the guards looked to be worth when they came ([`apparent_strength`]): what a player
     /// that has not seen them judges the site by. `None` only until the site is placed.
     #[serde(default)]
@@ -142,13 +136,8 @@ pub fn apparent_strength(content: &Content, at: Position, guards: &[(UnitId, u32
 
 impl Lair {
     /// The guards are new on `at`: judge how strong they look.
-    pub(crate) fn look(&mut self, content: &Content, at: Position) {
-        self.apparent = Some(apparent_strength(content, at, &self.guards));
-    }
-
-    /// Number of guard units.
-    pub fn guard_count(&self) -> u32 {
-        self.guards.iter().map(|g| g.1).sum()
+    pub(crate) fn look(&mut self, content: &Content, at: Position, guards: &[(UnitId, u32)]) {
+        self.apparent = Some(apparent_strength(content, at, guards));
     }
 }
 
@@ -342,24 +331,17 @@ impl World {
         if !matches!(entry, crate::unit::movement::Entry::Site(e) if e == site) {
             return Err(SiteError::NoSite);
         }
-        let guards: Vec<(UnitId, u32)> = lair.guards.clone();
-        let hurt = lair.hurt.clone();
-        let mut defenders = Vec::new();
-        let mut index = 0;
-        for (unit, count) in guards {
-            for _ in 0..count {
-                if defenders.len() < self.max_battle_side() {
-                    let guard = self.spawn_unit(MONSTERS, to, unit);
-                    // With lair guards kept wounded (`lair_full_heal` off), a guard that was hurt
-                    // in an earlier assault comes back with its wounds.
-                    if let Some(&lost) = hurt.get(index).filter(|&&h| h > 0) {
-                        self.put(guard, crate::unit::Hurt(lost));
-                    }
-                    defenders.push(guard);
-                }
-                index += 1;
-            }
-        }
+        // The guards are the monsters' units standing on the site: all of them defend, those that
+        // do not fit in the battle wait as a reserve like other defenders.
+        let mut defenders: Vec<hecs::Entity> = self
+            .units()
+            .units_at(lair.pos)
+            .into_iter()
+            .filter(|&u| {
+                self.units().unit_owner(u) == Some(MONSTERS) && self.units().unit_is_hiding(u)
+            })
+            .collect();
+        self.units().sort_by_serial(&mut defenders);
         match self.start_battle(slot, units, &defenders, rng) {
             Ok(events) => {
                 // Whoever fights for a site, win or lose, knows what guards it from then on.
@@ -375,12 +357,7 @@ impl World {
                 }
                 Ok(events)
             }
-            Err(_) => {
-                for d in defenders {
-                    self.despawn_with_spells(d);
-                }
-                Err(SiteError::Busy)
-            }
+            Err(_) => Err(SiteError::Busy),
         }
     }
 
@@ -398,7 +375,7 @@ impl World {
             return self.occupy_zone(units, to, rng);
         }
         match self.economy().lair_at(to) {
-            Some(l) if l.guards.is_empty() => self.claim_lair(l.entity, owner, rng),
+            Some(l) if l.guards.is_empty() => self.claim_lair(l.entity, owner, false, rng),
             _ => Vec::new(),
         }
     }
@@ -419,10 +396,6 @@ impl World {
         let lair = self.economy().lair_of(entity).filter(|l| l.intact)?;
         if let Ok(mut l) = self.ecs.get::<&mut Lair>(entity) {
             l.intact = false;
-            // A cleared site has no guards left (`vacant_zone` wants none, so that monsters can
-            // settle in it again); `lair` above still tells what stood there.
-            l.guards.clear();
-            l.hurt.clear();
         }
         let is_encounter =
             self.content.features.get(lair.site).map(|d| d.kind) == Some(FeatureKind::Encounter);
@@ -447,6 +420,7 @@ impl World {
         &mut self,
         site: hecs::Entity,
         player: PlayerId,
+        guarded: bool,
         rng: &mut GameRng,
     ) -> Vec<Event> {
         let Some(mut lair) = self.clear_site(site) else {
@@ -598,7 +572,7 @@ impl World {
             player,
             pos,
             site: lair.site,
-            guarded: !lair.guards.is_empty(),
+            guarded,
             loot,
         }];
         if let Some(Event::SiteCleared { loot, .. }) = events.first() {
@@ -622,88 +596,6 @@ impl World {
         award_spell(&mut w, &self.content, rng, i32::from(rarity))
     }
 
-    /// After an assault that did not clear the site, with `lair_full_heal` off: the guards that
-    /// fought (the first of the lair's, in order; `fought` are their units) that died are taken off
-    /// its list, and the others keep the hit points they lost.
-    fn keep_lair_wounds(&mut self, site: hecs::Entity, fought: &[hecs::Entity]) {
-        let Some(lair) = self.economy().lair_of(site) else {
-            return;
-        };
-        let mut instances: Vec<UnitId> = Vec::new();
-        for &(unit, count) in &lair.guards {
-            instances.extend(std::iter::repeat_n(unit, count as usize));
-        }
-        let mut kept: Vec<(UnitId, u32)> = Vec::new();
-        for (i, &unit) in instances.iter().enumerate() {
-            let hurt = match fought.get(i) {
-                Some(&u) if self.ecs.contains(u) => {
-                    self.ecs.get::<&crate::unit::Hurt>(u).map_or(0, |h| h.0)
-                }
-                // A guard of the fight that is gone is dead.
-                Some(_) => continue,
-                // One that did not fit in the battle is as it was.
-                None => lair.hurt.get(i).copied().unwrap_or(0),
-            };
-            kept.push((unit, hurt));
-        }
-        let mut guards: Vec<(UnitId, u32)> = Vec::new();
-        for &(unit, _) in &kept {
-            match guards.last_mut() {
-                Some((last, count)) if *last == unit => *count += 1,
-                _ => guards.push((unit, 1)),
-            }
-        }
-        let hurt: Vec<u32> = kept.iter().map(|&(_, h)| h).collect();
-        if let Ok(mut l) = self.ecs.get::<&mut Lair>(site) {
-            l.guards = guards;
-            l.hurt = if hurt.iter().any(|&h| h > 0) {
-                hurt
-            } else {
-                Vec::new()
-            };
-        }
-    }
-
-    /// Each turn, with `lair_full_heal` off, the wounded guards of every lair mend a tenth of their
-    /// hit points, as a garrison does.
-    pub(crate) fn heal_lairs(&mut self) {
-        if self.settings().rules.lair_full_heal {
-            return;
-        }
-        let rules = &self.content.rules;
-        let max_of = |unit: UnitId| -> u32 {
-            let d = rules.units.get(unit);
-            let stat = |s: Stat| d.stats.get(&s).map_or(0.0, |v| v.as_f32()).max(0.0);
-            (stat(Stat::MaxHp) * stat(Stat::Figures).max(1.0)) as u32
-        };
-        let mut healed: Vec<(hecs::Entity, Vec<u32>)> = Vec::new();
-        for lair in self.economy().lairs() {
-            if lair.hurt.iter().all(|&h| h == 0) {
-                continue;
-            }
-            let mut instances: Vec<UnitId> = Vec::new();
-            for &(unit, count) in &lair.guards {
-                instances.extend(std::iter::repeat_n(unit, count as usize));
-            }
-            let hurt = lair
-                .hurt
-                .iter()
-                .zip(instances)
-                .map(|(&h, unit)| h.saturating_sub((max_of(unit) / 10).max(1)))
-                .collect();
-            healed.push((lair.entity, hurt));
-        }
-        for (site, hurt) in healed {
-            if let Ok(mut l) = self.ecs.get::<&mut Lair>(site) {
-                l.hurt = if hurt.iter().any(|&h| h > 0) {
-                    hurt
-                } else {
-                    Vec::new()
-                };
-            }
-        }
-    }
-
     /// After a battle at a site: the guards go, and a win clears the site.
     pub(crate) fn finish_site_battle(
         &mut self,
@@ -717,26 +609,28 @@ impl World {
             return Vec::new();
         };
         let pos = lair.pos;
-        // Guards kept between assaults: the dead stay dead and the living keep their wounds.
-        if winner.is_none_or(|w| w == MONSTERS) && !self.settings().rules.lair_full_heal {
-            self.keep_lair_wounds(site, guards);
-        }
-        // The guards were made for the fight and go with it. Other neutral units on the site
-        // (the undead raised for the monsters) stay, as do guards the victors took as undead.
-        for &u in guards {
-            if self.units().unit_owner(u) == Some(MONSTERS) {
-                self.despawn_with_spells(u);
-            }
-        }
+        // The guards that lived through it stay on the site, hiding, wounds and all; the dead
+        // are gone already. Other units of the monsters on the square (the undead raised for
+        // them) count as guards too.
+        let _ = guards;
+        let left = self
+            .units()
+            .units_at(pos)
+            .into_iter()
+            .any(|u| self.units().unit_owner(u) == Some(MONSTERS));
         let Some(winner) = winner.filter(|&w| w != MONSTERS) else {
             return Vec::new();
         };
+        // The site is cleared when no monster is left on its square.
+        if left {
+            return Vec::new();
+        }
         let survivors: Vec<hecs::Entity> = attackers
             .iter()
             .copied()
             .filter(|&u| self.ecs.contains(u))
             .collect();
-        let mut events = self.claim_lair(site, winner, rng);
+        let mut events = self.claim_lair(site, winner, true, rng);
         if !survivors.is_empty() {
             let from = self.units().unit_position(survivors[0]);
             if self.move_stack(&survivors, pos).is_ok() {

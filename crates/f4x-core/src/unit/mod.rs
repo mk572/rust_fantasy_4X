@@ -57,6 +57,12 @@ pub struct Hurt(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unpaid;
 
+/// On a unit that hides: a guard in its lair (task 829). Other players do not see it, until a
+/// stack tries to enter its square; it takes no action. Only the game puts a unit into hiding
+/// (`World::spawn_guard`); no command can.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Hiding;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Experience(pub u32);
 
@@ -860,6 +866,11 @@ impl<'a> UnitView<'a> {
         units.iter().map(|&u| self.unit_food(u)).sum()
     }
 
+    /// Whether the unit hides in its lair (see [`Hiding`]).
+    pub fn unit_is_hiding(&self, unit: hecs::Entity) -> bool {
+        self.ecs.get::<&Hiding>(unit).is_ok()
+    }
+
     /// Whether the owner pays nothing for the unit (see [`Unpaid`]).
     pub fn unit_is_unpaid(&self, unit: hecs::Entity) -> bool {
         self.ecs.get::<&Unpaid>(unit).is_ok()
@@ -953,6 +964,7 @@ pub(crate) fn strip_body(ecs: &mut hecs::World, entity: hecs::Entity) {
     strip_in::<crate::item::entity::ItemSlots>(ecs, entity);
     strip_in::<MovesLeft>(ecs, entity);
     strip_in::<Unpaid>(ecs, entity);
+    strip_in::<Hiding>(ecs, entity);
     strip_in::<WeaponQuality>(ecs, entity);
     strip_in::<Standby>(ecs, entity);
     strip_in::<PatrolSeen>(ecs, entity);
@@ -985,6 +997,13 @@ impl World {
             self.explore(owner, pos, sight);
         }
         e
+    }
+
+    /// A guard of the monsters' player on `at`, hiding.
+    pub(crate) fn spawn_guard(&mut self, at: Position, kind: UnitId) -> hecs::Entity {
+        let guard = self.spawn_unit(crate::player::MONSTERS, at, kind);
+        self.put(guard, Hiding);
+        guard
     }
 
     /// The unit sheet's Dismiss button: the unit leaves its owner's service for good. A hero

@@ -107,12 +107,16 @@ impl World {
         if list.is_empty() {
             return Vec::new();
         }
-        let evicted = self.evict_guards(zone.entity, zone.pos, exile_square);
+        let evicted = self.evict_guards(zone.pos, exile_square);
         let guards = tally(&list);
+        for &(kind, count) in &guards {
+            for _ in 0..count {
+                self.spawn_guard(zone.pos, kind);
+            }
+        }
         if let Ok(mut lair) = self.ecs.get::<&mut Lair>(zone.entity) {
-            lair.guards = guards;
             lair.fought_by.clear();
-            lair.look(&self.content, zone.pos);
+            lair.look(&self.content, zone.pos, &guards);
         }
         vec![Event::MonstersSettled {
             pos: zone.pos,
@@ -146,21 +150,23 @@ impl World {
         list
     }
 
-    /// Make the guards of a lair real units of the monsters on `to`. Returns how many.
-    fn evict_guards(&mut self, lair: hecs::Entity, at: Position, to: Position) -> u32 {
-        let guards = self
-            .ecs
-            .get::<&Lair>(lair)
-            .map(|l| l.guards.clone())
-            .unwrap_or_default();
-        let mut evicted = 0;
-        for (kind, count) in guards {
-            for _ in 0..count {
-                let unit = self.spawn_unit(MONSTERS, to, kind);
-                let sight = self.units().unit_sight(unit);
-                self.explore(MONSTERS, to, sight);
-                evicted += 1;
-            }
+    /// Drive the guards of a lair out: they stop hiding and stand on `to`, free to roam. Returns
+    /// how many.
+    fn evict_guards(&mut self, at: Position, to: Position) -> u32 {
+        let mut guards: Vec<hecs::Entity> = self
+            .units()
+            .units_at(at)
+            .into_iter()
+            .filter(|&u| self.units().unit_is_hiding(u))
+            .collect();
+        self.units().sort_by_serial(&mut guards);
+        let evicted = guards.len() as u32;
+        for unit in guards {
+            self.strip::<crate::unit::Hiding>(unit);
+            crate::unit::ledger::end_order(&self.ecs, unit);
+            self.put(unit, to);
+            let sight = self.units().unit_sight(unit);
+            self.explore(MONSTERS, to, sight);
         }
         self.explore(MONSTERS, at, crate::map::fog::sight_for(2));
         evicted
@@ -189,29 +195,34 @@ impl World {
         let Some(site) = self.economy().lair_of(zone).map(|l| l.site) else {
             return Vec::new();
         };
-        for &u in units {
-            self.despawn_with_spells(u);
-        }
         let Some(kind) = self.content.features.get(site).map(create::site_type) else {
             return Vec::new();
         };
+        // The units settle: they stand on the site's own square, hiding.
+        let at = self.economy().lair_of(zone).map_or(to, |l| l.pos);
+        for &u in units {
+            crate::unit::ledger::end_order(&self.ecs, u);
+            self.put(u, at);
+            self.put(u, crate::unit::Hiding);
+        }
         let style = self.lair_style();
         let treasure = i32::from(self.settings.world.lair_treasure_percent.min(500));
         if let Ok(mut lair) = self.ecs.get::<&mut Lair>(zone) {
             lair.intact = true;
-            lair.guards = tally(&guards);
+            let tallied = tally(&guards);
             let mut rng = Pcg64Mcg::seed_from_u64(rng.next_u64());
             create::restock(
                 &mut rng,
                 &self.content,
                 style,
                 &mut lair,
+                &tallied,
                 kind,
                 to.plane,
                 treasure,
             );
             lair.fought_by.clear();
-            lair.look(&self.content, to);
+            lair.look(&self.content, to, &tallied);
         }
         vec![Event::MonstersSettled {
             pos: to,
@@ -336,16 +347,15 @@ impl World {
             node: None,
             lair: Some(Lair {
                 intact: true,
-                guards: kinds,
                 gold: gold.floor() as u32,
                 mana: 0,
                 items: Vec::new(),
                 prisoner: false,
                 special: 0,
                 fought_by: Vec::new(),
-                hurt: Vec::new(),
                 apparent: None,
             }),
+            guards: kinds,
         });
         events.push(Event::CityRampaged {
             pos,

@@ -352,17 +352,19 @@ fn patched_cost(rules: &LairRules, id: UnitId) -> Option<i32> {
 
 /// Replace the hoard of a lair whose guards were not bought from a budget (monsters that settle
 /// in a stand): the kind worth most counts as the first guards, the others as the second.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn restock(
     rng: &mut Pcg64Mcg,
     content: &Content,
     style: LairStyle,
     lair: &mut Lair,
+    guards: &[(UnitId, u32)],
     site: SiteType,
     plane: Plane,
     treasure_percent: i32,
 ) {
     let rules = &content.rules.lairs;
-    let values = lair.guards.iter().map(|&(id, count)| {
+    let values = guards.iter().map(|&(id, count)| {
         let patched = style.stronger.then(|| patched_cost(rules, id)).flatten();
         patched.unwrap_or(content.rules.units.get(id).cost as i32) * count as i32
     });
@@ -400,7 +402,7 @@ pub fn create(
     guard_percent: i32,
     treasure_percent: i32,
     style: LairStyle,
-) -> Lair {
+) -> (Lair, Vec<(UnitId, u32)>) {
     let rules = &content.rules.lairs;
     let budget = budget * guard_percent / 100;
     let mut list = guard_realm(rng, site, content)
@@ -413,14 +415,12 @@ pub fn create(
     let (guards, first, second) = pick_guards(rng, rules, style, &list, budget);
     let mut lair = Lair {
         intact: true,
-        guards,
         gold: 0,
         mana: 0,
         items: Vec::new(),
         prisoner: false,
         special: 0,
         fought_by: Vec::new(),
-        hurt: Vec::new(),
         apparent: None,
     };
     fill_hoard(
@@ -434,7 +434,7 @@ pub fn create(
         second,
         treasure_percent,
     );
-    lair
+    (lair, guards)
 }
 
 /// The budget of a tower: the one lair the tower has on both planes.

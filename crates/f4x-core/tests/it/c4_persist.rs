@@ -432,3 +432,46 @@ fn a_saved_race_player_under_another_number_is_refused() {
         Err(LoadError::Inconsistent(_))
     ));
 }
+
+#[test]
+fn a_save_from_before_the_guards_were_units_gives_each_lair_its_guards_as_hiding_units() {
+    // Task 829: such a save lists the guards of a lair as counts, with the hit points each lost.
+    let (_, w) = worlds().remove(0);
+    let mut snap = w.snapshot();
+    let mut wounded = 0;
+    for f in &mut snap.features {
+        let Some(lair) = f.lair.as_mut() else {
+            continue;
+        };
+        let at = f.at;
+        let mut kept = Vec::new();
+        for u in std::mem::take(&mut snap.units) {
+            if u.hiding && u.pos == at {
+                match lair.guards.last_mut() {
+                    Some((num, n)) if *num == u.unit => *n += 1,
+                    _ => lair.guards.push((u.unit, 1)),
+                }
+                lair.hurt.push(u.hurt.max(3));
+                wounded += 1;
+            } else {
+                kept.push(u);
+            }
+        }
+        snap.units = kept;
+        if lair.hurt.iter().all(|&h| h == 0) {
+            lair.hurt.clear();
+        }
+    }
+    assert!(wounded > 0, "the world has guards");
+    let back = snap.restore(content()).expect("the old save loads");
+    for lair in w.economy().lairs() {
+        let now = back.economy().lair_of(lair.entity).expect("the lair");
+        assert_eq!(now.guards, lair.guards, "{:?}", lair.pos);
+        let units = back.units().units_at(lair.pos);
+        assert!(units.iter().all(|&u| back.units().unit_is_hiding(u)));
+        // Each guard comes back with the wounds the old save gave it.
+        assert!(units.iter().all(|&u| back
+            .component::<f4x_core::unit::Hurt>(u)
+            .is_some_and(|h| h.0 >= 3)));
+    }
+}

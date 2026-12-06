@@ -25,6 +25,10 @@ pub fn roam(game: &mut Seat) -> Vec<Event> {
         let view = game.view();
         let mut by_square: HashMap<Position, Vec<hecs::Entity>> = HashMap::new();
         for u in view.my_units() {
+            // Guards in their lairs take no action.
+            if view.unit_is_hiding(u) {
+                continue;
+            }
             if let Some(p) = view.unit_position(u) {
                 by_square.entry(p).or_default().push(u);
             }
@@ -415,16 +419,15 @@ mod tests {
             node: None,
             lair: Some(Lair {
                 intact: false,
-                guards: Vec::new(),
                 gold: 0,
                 mana: 0,
                 items: Vec::new(),
                 prisoner: false,
                 special: 0,
                 fought_by: Vec::new(),
-                hurt: Vec::new(),
                 apparent: None,
             }),
+            guards: Vec::new(),
         });
         spawn(&mut w, MONSTERS, at(5, 8), 174 /* zombies */, 2);
         know(&mut w, node_at);
@@ -442,7 +445,10 @@ mod tests {
                 .ok_or("the node has a lair")?
                 .intact
         );
-        assert!(w.units().player_units(MONSTERS).is_empty());
+        // They stand in the node now, hiding.
+        let settled = w.units().player_units(MONSTERS);
+        assert_eq!(settled.len(), 2);
+        assert!(settled.iter().all(|&u| w.units().unit_is_hiding(u)));
         Ok(())
     }
 

@@ -190,6 +190,7 @@ impl World {
                 feature: id,
                 node: None,
                 lair: None,
+                guards: Vec::new(),
             });
         }
         true
@@ -402,7 +403,7 @@ impl World {
             let budget = create::site_budget(&mut rng, &self.content, pos.plane, strong, style);
             (pos.plane, budget)
         };
-        let lair = create::create(
+        let (lair, guards) = create::create(
             &mut rng,
             &self.content,
             plane,
@@ -418,6 +419,7 @@ impl World {
             feature,
             node: None,
             lair: Some(lair),
+            guards,
         });
         Ok(())
     }

@@ -605,7 +605,12 @@ fn a_conjunction_doubles_its_own_nodes_and_halves_the_others() {
             let nodes: Vec<_> = g.w.economy().nodes();
             // Every free node melded.
             for node in &nodes {
-                if g.w.units().units_at(node.pos).is_empty() {
+                if g.w
+                    .units()
+                    .units_at(node.pos)
+                    .iter()
+                    .all(|&u| g.w.units().unit_is_hiding(u))
+                {
                     let spirit = create(&mut g.w, g.p, node.pos, 154 /* magic_spirit */);
                     g.w.apply(Command::Meld {
                         units: vec![spirit],

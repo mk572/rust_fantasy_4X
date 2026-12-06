@@ -235,7 +235,15 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
                         at,
                         feature,
                         node: nodes.iter().find(|(p, _)| *p == at).map(|(_, n)| n.clone()),
-                        lair: lairs.iter().find(|(p, _)| *p == at).map(|(_, l)| l.clone()),
+                        lair: lairs
+                            .iter()
+                            .find(|(p, ..)| *p == at)
+                            .map(|(_, l, _)| l.clone()),
+                        guards: lairs
+                            .iter()
+                            .find(|(p, ..)| *p == at)
+                            .map(|(_, _, g)| g.clone())
+                            .unwrap_or_default(),
                     }),
                 }
             }

@@ -66,6 +66,9 @@ pub struct Placement {
     pub feature: FeatureId,
     pub node: Option<Node>,
     pub lair: Option<Lair>,
+    /// The guards the site gets, each kind with its count: they are made as hiding units of the
+    /// monsters' player on `at` (a tower's on its own plane).
+    pub guards: Vec<(UnitId, u32)>,
 }
 
 /// A node as the rules read it.
@@ -99,8 +102,6 @@ pub struct LairInfo {
     pub special: u8,
     /// The players who have fought for this site once.
     pub fought_by: Vec<PlayerId>,
-    /// Hit points each guard has lost (see `Lair::hurt`).
-    pub hurt: Vec<u32>,
     /// See `Lair::apparent`.
     pub apparent: Option<u32>,
 }
@@ -171,16 +172,38 @@ impl<'a> Economy<'a> {
             site,
             reward,
             intact: lair.intact,
-            guards: lair.guards.clone(),
+            guards: self.guards_of(*self.ecs.get::<&Position>(entity).ok()?),
             gold: lair.gold,
             mana: lair.mana,
             items: lair.items.clone(),
             prisoner: lair.prisoner,
             special: lair.special,
             fought_by: lair.fought_by.clone(),
-            hurt: lair.hurt.clone(),
             apparent: lair.apparent,
         })
+    }
+
+    /// The guards of a site: the monsters hiding on its square, each kind with its count in the
+    /// order met.
+    fn guards_of(&self, at: Position) -> Vec<(UnitId, u32)> {
+        let mut units = self.units().units_at(at);
+        self.units().sort_by_serial(&mut units);
+        let mut out: Vec<(UnitId, u32)> = Vec::new();
+        for u in units {
+            if self.units().unit_owner(u) != Some(crate::player::MONSTERS)
+                || !self.units().unit_is_hiding(u)
+            {
+                continue;
+            }
+            let Some(kind) = self.units().unit_kind_id(u) else {
+                continue;
+            };
+            match out.iter_mut().find(|(k, _)| *k == kind) {
+                Some((_, n)) => *n += 1,
+                None => out.push((kind, 1)),
+            }
+        }
+        out
     }
 
     /// Every feature entity that has component `C`, oldest first.
@@ -345,9 +368,14 @@ impl World {
         if let Some(mut lair) = placement.lair {
             // A new site, or a save from before the number was kept.
             if lair.apparent.is_none() {
-                lair.look(&self.content, placement.at);
+                lair.look(&self.content, placement.at, &placement.guards);
             }
             self.put(e, lair);
+            for &(kind, count) in &placement.guards {
+                for _ in 0..count {
+                    self.spawn_guard(placement.at, kind);
+                }
+            }
         }
         self.index_feature(e, placement.at, kind == Some(FeatureKind::Tower));
         e
@@ -383,6 +411,18 @@ impl World {
         let Ok(at) = self.ecs.get::<&Position>(entity).map(|p| *p) else {
             return;
         };
+        // The guards of a site go with it.
+        if self.ecs.satisfies::<&Lair>(entity).unwrap_or(false) {
+            let hiding: Vec<Entity> = self
+                .units()
+                .units_at(at)
+                .into_iter()
+                .filter(|&u| self.units().unit_is_hiding(u))
+                .collect();
+            for u in hiding {
+                self.despawn_with_spells(u);
+            }
+        }
         let both = self
             .ecs
             .get::<&TerrainFeature>(entity)
