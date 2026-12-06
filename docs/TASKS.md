@@ -40,6 +40,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
 | 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
+| 955 | High | Core / AI | Paths over what a player knows, the rest of task 953: `why_no_path` and the voyage helpers (`voyage.rs`, `voyage_walk.rs`) still read the real map |
 
 ## Descriptions
 
@@ -197,3 +198,12 @@ user are named in the test (a player's whole strength from the tally, an unseen 
 until task 851). The list of queries is complete: a public query of the view that is not in it fails the test,
 naming it. The first run is expected to find leaks; each is fixed or recorded as a decision. Do it before 953's
 changes to the paths, so that the test shows what they close.
+
+**955. Paths over what a player knows, the rest of task 953.** Task 953 narrowed the view's searches and the order's
+walk to what the player knows (`Known`, unexplored squares as flat open ground). Two readers of the real map are left:
+the turn's `why_no_path` (`unit/pathing/failure.rs`), which names the obstacle that closes a way and so tells the
+player what is on unexplored or unseen squares, and the voyage helpers (`voyage.rs`, `voyage_walk.rs`), which still use
+the real `find_path`. Both go through `Known` like the rest, and a voyage into unexplored sea is planned as flat open
+water and stopped at what it meets, as a walk is. Tested with the metamorphic test of task 954 (its list of queries
+covers `why_no_path`) and a core test of a voyage that stops. The drift pins are reviewed and refreshed, and the speed
+step bar applies.
