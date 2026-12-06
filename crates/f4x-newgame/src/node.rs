@@ -5,7 +5,7 @@
 //!
 //! Tests: below.
 
-use rand::{Rng, SeedableRng};
+use rand::Rng;
 use rand_pcg::Pcg64Mcg;
 
 use crate::place::Placed;
@@ -54,12 +54,11 @@ fn make_aura(
 
 /// Make the `Node` of every node feature on the map, each with the square it stands on.
 pub fn generate_nodes(
-    seed: u64,
+    rng: &mut Pcg64Mcg,
     map: &Map,
     placed: &Placed,
     content: &Content,
 ) -> Vec<(Position, Node)> {
-    let mut rng = Pcg64Mcg::seed_from_u64(seed ^ 0x4E4F_4445_535F_5057);
     let mut nodes = Vec::new();
     for plane in Plane::all() {
         let mut found = Vec::new();
@@ -83,7 +82,7 @@ pub fn generate_nodes(
                 Plane::Arcanus => 5 + rng.gen_range(0..6),
                 Plane::Myrror => 10 + rng.gen_range(0..11),
             };
-            let aura = make_aura(&mut rng, map, plane, x, y, power);
+            let aura = make_aura(rng, map, plane, x, y, power);
             nodes.push((
                 Position { plane, x, y },
                 Node {
@@ -104,6 +103,9 @@ mod tests {
     use super::*;
     use f4x_core::map::Grid;
     use f4x_def::testdir::{shipped, TestResult};
+    fn stream(seed: u64) -> rand_pcg::Pcg64Mcg {
+        <rand_pcg::Pcg64Mcg as rand::SeedableRng>::seed_from_u64(seed)
+    }
 
     fn build(seed: u64) -> Result<Vec<(Position, Node)>, String> {
         let c = shipped();
@@ -120,7 +122,7 @@ mod tests {
         for p in Plane::all() {
             placed.set(p, 10, 10, node);
         }
-        Ok(generate_nodes(seed, &map, &placed, c))
+        Ok(generate_nodes(&mut stream(seed), &map, &placed, c))
     }
 
     #[test]

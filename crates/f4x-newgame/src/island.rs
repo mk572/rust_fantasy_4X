@@ -15,7 +15,7 @@ use std::collections::HashSet;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Map, Plane, Position};
 use f4x_def::content::Content;
-use rand::{Rng, SeedableRng};
+use rand::Rng;
 use rand_pcg::Pcg64Mcg;
 
 /// The fewest squares of land a mass holding a tower, a node or a start town gets: a three by
@@ -112,12 +112,12 @@ pub fn land_near(map: &Map, content: &Content, at: Position) -> usize {
 
 /// The ocean squares to turn into grassland so that the land mass of `at` has [`MIN_LAND`]
 /// squares and its work radius [`MIN_NEAR`] squares of land: none when it has that many already. A square is added beside the land (a side, never
-/// a corner alone), picked by `seed`; `taken` names the squares that must stay as they are (a
+/// a corner alone), picked by `rng`; `taken` names the squares that must stay as they are (a
 /// feature stands on them).
 pub fn growth(
     map: &Map,
     content: &Content,
-    seed: u64,
+    rng: &mut impl Rng,
     at: Position,
     taken: &dyn Fn(i32, i32) -> bool,
 ) -> Vec<(u32, u32)> {
@@ -127,8 +127,6 @@ pub fn growth(
         return Vec::new();
     }
     let grid = map.plane(at.plane);
-    let mut rng =
-        Pcg64Mcg::seed_from_u64(seed ^ 0x4252_4944_4745 ^ u64::from(at.x) << 20 ^ u64::from(at.y));
     let mut added = Vec::new();
     let within = |key: &(u32, u32)| grid.chebyshev((key.0, key.1), (at.x, at.y)) <= WORK_RADIUS;
     while land.len() < MIN_LAND || near < MIN_NEAR {
@@ -169,7 +167,7 @@ pub fn growth(
 /// planes. `sites` are the squares of the towers and nodes; `taken` says whether a square holds a
 /// feature.
 pub fn grow_site_islands(
-    seed: u64,
+    rng: &mut Pcg64Mcg,
     map: &mut Map,
     content: &Content,
     sites: &[Position],
@@ -182,7 +180,7 @@ pub fn grow_site_islands(
         else {
             continue;
         };
-        let squares = growth(map, content, seed, site, &|x, y| taken(site.plane, x, y));
+        let squares = growth(map, content, rng, site, &|x, y| taken(site.plane, x, y));
         for (x, y) in squares {
             map.plane_mut(site.plane).set(x, y, grass);
         }
@@ -196,7 +194,7 @@ pub fn build_out(world: &mut f4x_core::world::World, at: Position, rng: &mut Gam
         return;
     };
     let sites = world.economy().site_squares();
-    let squares = growth(map, world.content(), rng.seed(), at, &|x, y| {
+    let squares = growth(map, world.content(), rng, at, &|x, y| {
         sites
             .iter()
             .any(|s| s.plane == at.plane && s.x as i32 == x && s.y as i32 == y)
@@ -216,6 +214,10 @@ pub fn build_out(world: &mut f4x_core::world::World, at: Position, rng: &mut Gam
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn stream(seed: u64) -> rand_pcg::Pcg64Mcg {
+        <rand_pcg::Pcg64Mcg as rand::SeedableRng>::seed_from_u64(seed)
+    }
+
     use f4x_core::map::Grid;
     use f4x_def::testdir::{shipped, TestResult};
 
@@ -245,7 +247,7 @@ mod tests {
                 y: 10,
             };
             map.plane_mut(Plane::Arcanus).set(10, 10, grass);
-            grow_site_islands(seed, &mut map, c, &[site], &|_, _, _| false);
+            grow_site_islands(&mut stream(seed), &mut map, c, &[site], &|_, _, _| false);
             let mass = land_mass(&map, c, site, usize::MAX);
             assert_eq!(mass.len(), MIN_LAND, "seed {seed}");
         }
@@ -272,7 +274,7 @@ mod tests {
             x: 6,
             y: 5,
         };
-        assert!(growth(&map, c, 1, site, &|_, _| false).is_empty());
+        assert!(growth(&map, c, &mut stream(1), site, &|_, _| false).is_empty());
         Ok(())
     }
 
@@ -296,7 +298,7 @@ mod tests {
         assert_eq!(land_near(&map, c, site), 2);
         for seed in 0..20 {
             let mut grown = map.clone();
-            for (x, y) in growth(&grown, c, seed, site, &|_, _| false) {
+            for (x, y) in growth(&grown, c, &mut stream(seed), site, &|_, _| false) {
                 grown.plane_mut(Plane::Arcanus).set(x, y, grass);
             }
             assert!(land_near(&grown, c, site) >= MIN_NEAR, "seed {seed}");
@@ -319,7 +321,7 @@ mod tests {
             x: 3,
             y: 0,
         };
-        let squares = growth(&map, c, 7, site, &|x, y| (x, y) == (4, 0));
+        let squares = growth(&map, c, &mut stream(7), site, &|x, y| (x, y) == (4, 0));
         assert!(!squares.contains(&(4, 0)));
         assert!(squares.iter().all(|&(_, y)| y < 20));
         assert_eq!(squares.len(), MIN_LAND - 1);

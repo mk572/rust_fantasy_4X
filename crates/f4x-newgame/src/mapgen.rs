@@ -186,13 +186,17 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
             "mineral_percent must be at most {MINERAL_MOST}"
         )));
     }
-    let [arcanus, myrror] =
-        [Plane::Arcanus, Plane::Myrror].map(|p| generate_plane(seed, p, params, terrains));
-    let mut map = Map::new(arcanus?, myrror?);
-    let placed = place::place_features(seed, params, content, &mut map)?;
-    let nodes = crate::node::generate_nodes(seed, &map, &placed, content);
+    // One stream for the whole map, drawn in this order: Arcanus, Myrror, features, nodes, the
+    // original generator's islands, the islands of towers and nodes, lairs.
+    let mut rng = Pcg64Mcg::seed_from_u64(seed);
+    let rng = &mut rng;
+    let arcanus = generate_plane(rng, Plane::Arcanus, params, terrains)?;
+    let myrror = generate_plane(rng, Plane::Myrror, params, terrains)?;
+    let mut map = Map::new(arcanus, myrror);
+    let placed = place::place_features(rng, params, content, &mut map)?;
+    let nodes = crate::node::generate_nodes(rng, &map, &placed, content);
     if params.original_generator {
-        original::extend_islands(seed, &mut map, &placed, content);
+        original::extend_islands(rng, &mut map, &placed, content);
     }
     // With the setting, a tower or a node on a speck of land gets its island built out, whichever
     // generator made it.
@@ -211,11 +215,11 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
                 }
             }
         }
-        crate::island::grow_site_islands(seed, &mut map, content, &sites, &|plane, x, y| {
+        crate::island::grow_site_islands(rng, &mut map, content, &sites, &|plane, x, y| {
             placed.get(plane, x, y).is_some()
         });
     }
-    let lairs = crate::lair::generate_lairs(seed, params, &map, &placed, &nodes, content);
+    let lairs = crate::lair::generate_lairs(rng, params, &map, &placed, &nodes, content);
     let mut placements = Vec::new();
     for plane in Plane::all() {
         for y in 0..map.height() {
@@ -253,7 +257,7 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
 }
 
 fn generate_plane(
-    seed: u64,
+    rng: &mut Pcg64Mcg,
     plane: Plane,
     params: &GenParams,
     terrains: &Terrains,
@@ -279,11 +283,9 @@ fn generate_plane(
     );
 
     let (w, h) = (params.width, params.height);
-    let plane_seed =
-        seed.wrapping_add((plane.index() as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15));
     if params.original_generator {
         return Ok(original::generate_plane(
-            plane_seed,
+            rng,
             params,
             original::Terrain {
                 ocean,
@@ -300,12 +302,11 @@ fn generate_plane(
     // The noise lattice is counted across the width: a wider map gets more of it, so the
     // continents keep their size in squares.
     let across = |freq: u32| ((freq * w + 30) / 60).max(2);
-    let elevation = noise_field(plane_seed, w, h, across(LAND_LATTICE), 4);
-    let moisture = noise_field(plane_seed ^ 0xA5A5_5A5A_1234_4321, w, h, across(5), 3);
+    let elevation = noise_field(rng, w, h, across(LAND_LATTICE), 4);
+    let moisture = noise_field(rng, w, h, across(5), 3);
 
     // Land is the top `land_percent` of elevation, and the polar caps come on top of it, as in
     // the original: the top and bottom rows are tundra, with short tundra strips on the next ones.
-    let mut rng = Pcg64Mcg::seed_from_u64(plane_seed ^ 0x504F_4C41_5200);
     let mut cap = vec![false; (w * h) as usize];
     for x in 0..w {
         for row in [0, h - 1] {
@@ -392,9 +393,9 @@ fn generate_plane(
         &is_land,
         [hills, mountains],
         ocean,
-        plane_seed,
+        rng,
     );
-    place_lakes(&mut grid, ocean, [hills, mountains], plane_seed);
+    place_lakes(&mut grid, ocean, [hills, mountains], rng);
     Ok(grid)
 }
 
@@ -407,11 +408,10 @@ fn place_rivers(
     is_land: &[bool],
     steep: [TerrainId; 2],
     ocean: TerrainId,
-    seed: u64,
+    rng: &mut Pcg64Mcg,
 ) {
     let (w, h) = (grid.width(), grid.height());
     let land = is_land.iter().filter(|&&l| l).count();
-    let mut rng = Pcg64Mcg::seed_from_u64(seed ^ 0x5249_5645_5253);
     let mut sources: Vec<(u32, u32)> = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| {
@@ -498,9 +498,8 @@ fn place_rivers(
 
 /// A few standalone lakes: single water squares with land on every side, away from
 /// rivers and from each other.
-fn place_lakes(grid: &mut Grid, ocean: TerrainId, steep: [TerrainId; 2], seed: u64) {
+fn place_lakes(grid: &mut Grid, ocean: TerrainId, steep: [TerrainId; 2], rng: &mut Pcg64Mcg) {
     let (w, h) = (grid.width(), grid.height());
-    let mut rng = Pcg64Mcg::seed_from_u64(seed ^ 0x4C41_4B45_5321);
     let land = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| grid.get(x as i32, y as i32).is_some_and(|t| t != ocean))
@@ -540,7 +539,7 @@ fn percentile(values: &[i32], pct: usize) -> i32 {
 }
 
 /// Multi-octave value noise in `0..=255`, wrapping horizontally.
-fn noise_field(seed: u64, w: u32, h: u32, base_freq: u32, octaves: u32) -> Vec<i32> {
+fn noise_field(rng: &mut Pcg64Mcg, w: u32, h: u32, base_freq: u32, octaves: u32) -> Vec<i32> {
     let total_weight: i32 = (1 << octaves) - 1;
     let mut out = vec![0i32; (w * h) as usize];
     for o in 0..octaves {
@@ -548,8 +547,6 @@ fn noise_field(seed: u64, w: u32, h: u32, base_freq: u32, octaves: u32) -> Vec<i
         let weight = 1 << (octaves - 1 - o);
         // Cells are square: `freq` cells span the width, so y needs freq*h/w of them.
         let rows = (freq as u64 * h as u64 / w as u64) as u32 + 2;
-        let mut rng =
-            Pcg64Mcg::seed_from_u64(seed ^ (o as u64 + 1).wrapping_mul(0xD1B5_4A32_D192_ED03));
         let lattice: Vec<i32> = (0..freq * rows).map(|_| rng.gen_range(0..=255)).collect();
         let at = |ix: u32, iy: u32| lattice[(iy * freq + ix % freq) as usize];
         for y in 0..h {

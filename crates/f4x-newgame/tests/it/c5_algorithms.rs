@@ -3,6 +3,10 @@
 //! inputs where it is not. The private ones are tested next to their code.
 
 use crate::support::*;
+
+fn stream(seed: u64) -> rand_pcg::Pcg64Mcg {
+    <rand_pcg::Pcg64Mcg as rand::SeedableRng>::seed_from_u64(seed)
+}
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Grid, Map, Plane, Position};
 use f4x_core::rules::Realm;
@@ -291,8 +295,12 @@ fn growth_gives_an_island_its_ground_and_touches_nothing_it_may_not() {
         // A feature stands on some square beside the island: it must stay as it is.
         let taken = |x: i32, y: i32| (x, y) == (at.x as i32 + 2, at.y as i32);
         let before = land_mass(&s.map, c, at, MIN_LAND);
-        let added = growth(&s.map, c, seed, at, &taken);
-        assert_eq!(added, growth(&s.map, c, seed, at, &taken), "deterministic");
+        let added = growth(&s.map, c, &mut stream(seed), at, &taken);
+        assert_eq!(
+            added,
+            growth(&s.map, c, &mut stream(seed), at, &taken),
+            "deterministic"
+        );
         let mut once = added.clone();
         once.sort_unstable();
         once.dedup();
@@ -344,10 +352,10 @@ fn an_island_that_is_big_enough_is_left_alone_and_the_sea_has_nothing_to_grow() 
         .collect();
     let s = sea(24, 20, &block);
     assert!(block.len() >= MIN_LAND);
-    assert!(growth(&s.map, c, 1, at, &|_, _| false).is_empty());
+    assert!(growth(&s.map, c, &mut stream(1), at, &|_, _| false).is_empty());
     // A town in the open sea has no land to build out from: nothing is made up.
     let s = sea(24, 20, &[]);
-    assert!(growth(&s.map, c, 1, at, &|_, _| false).is_empty());
+    assert!(growth(&s.map, c, &mut stream(1), at, &|_, _| false).is_empty());
 }
 
 #[test]
@@ -363,7 +371,7 @@ fn growth_does_not_turn_a_lake_into_ground() {
         s.map.plane_mut(Plane::Arcanus).set_lake(x, y, true);
     }
     for seed in 0..50 {
-        let added = growth(&s.map, c, seed, at, &|_, _| false);
+        let added = growth(&s.map, c, &mut stream(seed), at, &|_, _| false);
         for sq in [(11, 10), (9, 10), (10, 11), (10, 9)] {
             assert!(!added.contains(&sq), "seed {seed}: grew over a lake");
         }
@@ -384,7 +392,7 @@ fn growth_on_a_map_that_wraps_reaches_across_the_edge() {
         y: 10,
     };
     assert_eq!(land_mass(&s.map, c, at, 4).len(), 2);
-    let added = growth(&s.map, c, 3, at, &|_, _| false);
+    let added = growth(&s.map, c, &mut stream(3), at, &|_, _| false);
     assert!(!added.is_empty());
 }
 
@@ -416,7 +424,7 @@ fn a_mass_too_small_is_built_out_even_when_there_is_ground_to_work_round_it() {
         "the test's islets are too few"
     );
     assert!(land_mass(&s.map, c, at, MIN_LAND).len() < MIN_LAND);
-    assert!(!growth(&s.map, c, 1, at, &|_, _| false).is_empty());
+    assert!(!growth(&s.map, c, &mut stream(1), at, &|_, _| false).is_empty());
 }
 
 #[test]
@@ -441,7 +449,7 @@ fn ground_to_work_comes_first_and_nothing_more_than_needed_is_added() {
     assert!(land_mass(&s.map, c, at, MIN_LAND).len() >= MIN_LAND);
     let radius = f4x_newgame::island::WORK_RADIUS;
     for seed in 0..100 {
-        let added = growth(&s.map, c, seed, at, &|_, _| false);
+        let added = growth(&s.map, c, &mut stream(seed), at, &|_, _| false);
         assert_eq!(added.len(), MIN_NEAR - near, "seed {seed}: {added:?}");
         for &(x, y) in &added {
             let reach = (x as i32 - at.x as i32)
@@ -463,7 +471,7 @@ fn growth_may_use_the_top_row_of_the_map() {
     };
     let s = sea(24, 20, &[(10, 1)]);
     let top = (0..200).any(|seed| {
-        growth(&s.map, c, seed, at, &|_, _| false)
+        growth(&s.map, c, &mut stream(seed), at, &|_, _| false)
             .iter()
             .any(|&(_, y)| y == 0)
     });

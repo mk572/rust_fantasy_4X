@@ -13,7 +13,6 @@
 //!
 //! Tests: in mapgen/original/tests.rs.
 
-use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
 
 use crate::place::Placed;
@@ -193,10 +192,9 @@ fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain) {
     }
 }
 
-pub fn generate_plane(plane_seed: u64, params: &GenParams, t: Terrain) -> Grid {
-    let mut rng = Pcg64Mcg::seed_from_u64(plane_seed ^ 0x4F52_4947_494E);
+pub fn generate_plane(rng: &mut Pcg64Mcg, params: &GenParams, t: Terrain) -> Grid {
     let (w, h) = (params.width, params.height);
-    let hits = create_lands(&mut rng, w as i32, h as i32, params.land_percent);
+    let hits = create_lands(rng, w as i32, h as i32, params.land_percent);
     let mut grid = Grid::new(w, h, t.ocean);
     for y in 0..h {
         for x in 0..w {
@@ -205,7 +203,7 @@ pub fn generate_plane(plane_seed: u64, params: &GenParams, t: Terrain) -> Grid {
                 6.. => t.mountains,
                 4..=5 => t.hills,
                 2..=3 => t.forest,
-                _ if random(&mut rng, 4) == 1 => t.forest,
+                _ if random(rng, 4) == 1 => t.forest,
                 _ => t.grass,
             };
             grid.set(x, y, terrain);
@@ -216,8 +214,8 @@ pub fn generate_plane(plane_seed: u64, params: &GenParams, t: Terrain) -> Grid {
         grid.set(x, 0, t.tundra);
         grid.set(x, h - 1, t.tundra);
         for row in [1, h - 2] {
-            if random(&mut rng, 4) == 1 {
-                for k in 0..random(&mut rng, 4) as u32 {
+            if random(rng, 4) == 1 {
+                for k in 0..random(rng, 4) as u32 {
                     if x + k < w {
                         grid.set(x + k, row, t.tundra);
                     }
@@ -225,7 +223,7 @@ pub fn generate_plane(plane_seed: u64, params: &GenParams, t: Terrain) -> Grid {
             }
         }
     }
-    climate(&mut rng, &mut grid, &t);
+    climate(rng, &mut grid, &t);
     let is_land: Vec<bool> = hits.iter().map(|&n| n > 0).collect();
     let height: Vec<i32> = hits.iter().map(|&n| i32::from(n) * 40).collect();
     place_rivers(
@@ -234,9 +232,9 @@ pub fn generate_plane(plane_seed: u64, params: &GenParams, t: Terrain) -> Grid {
         &is_land,
         [t.hills, t.mountains],
         t.ocean,
-        plane_seed,
+        rng,
     );
-    place_lakes(&mut grid, t.ocean, [t.hills, t.mountains], plane_seed);
+    place_lakes(&mut grid, t.ocean, [t.hills, t.mountains], rng);
     grid
 }
 
@@ -245,8 +243,7 @@ pub fn generate_plane(plane_seed: u64, params: &GenParams, t: Terrain) -> Grid {
 /// holding a node or tower) into grassland; a diagonal square only when it would not touch the
 /// land at a corner alone. The original picks the neighbour with a broken index, so its islands
 /// only ever grow east and south; here every direction is possible.
-pub fn extend_islands(seed: u64, map: &mut Map, placed: &Placed, content: &Content) {
-    let mut rng = Pcg64Mcg::seed_from_u64(seed ^ 0x4953_4C41_4E44);
+pub fn extend_islands(rng: &mut Pcg64Mcg, map: &mut Map, placed: &Placed, content: &Content) {
     let (w, h) = (map.width() as i32, map.height() as i32);
     let marks = |plane, x, y| {
         placed
@@ -273,12 +270,12 @@ pub fn extend_islands(seed: u64, map: &mut Map, placed: &Placed, content: &Conte
             for x in 0..w {
                 if !marks(plane, x, y)
                     || !(0..4).all(|d| ocean(map, x + DX[d], y + DY[d]))
-                    || random(&mut rng, 3) <= 1
+                    || random(rng, 3) <= 1
                 {
                     continue;
                 }
-                for _ in 0..1 + random(&mut rng, 8) {
-                    let (dx, dy) = (random(&mut rng, 3) - 2, random(&mut rng, 3) - 2);
+                for _ in 0..1 + random(rng, 8) {
+                    let (dx, dy) = (random(rng, 3) - 2, random(rng, 3) - 2);
                     let (nx, ny) = (x + dx, y + dy);
                     if (dx, dy) == (0, 0) || ny < 0 || ny >= h || marks(plane, nx, ny) {
                         continue;

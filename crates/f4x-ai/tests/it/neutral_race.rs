@@ -43,7 +43,7 @@ fn first_race(w: &Game, ais: &[Ai]) -> PlayerId {
 
 #[test]
 fn the_neutral_players_send_no_order_a_wizard_less_player_cannot() {
-    let mut w = world(7);
+    let mut w = world(1);
     let mut ais = computer_ais(&w);
     for ai in races(&w, &mut ais) {
         ai.record_refusals(true);

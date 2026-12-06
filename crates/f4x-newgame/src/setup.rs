@@ -243,8 +243,9 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
                 made.get_or_insert_with(|| {
                     let computers = usize::from(wizards) - usize::from(!spec.all_ai);
                     let first = usize::from(!spec.all_ai);
-                    let plain = |i: usize| plain_computer_build(&spec.names, spec.seed, first + i);
-                    let plain: Vec<WizardBuild> = (0..computers).map(plain).collect();
+                    let plain: Vec<WizardBuild> = (0..computers)
+                        .map(|i| plain_computer_build(&spec.names, &mut rng, first + i))
+                        .collect();
                     let human_myrran = !spec.all_ai && builds.first().is_some_and(myrran_build);
                     let presets = world.content().rules.wizards.defs().to_vec();
                     crate::computer_wizard::make(
@@ -276,7 +277,7 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
                     crate::computer_wizard::fit_books_and_refill(&mut world, &mut b, &mut rng);
                     b
                 }
-                None => plain_computer_build(&spec.names, spec.seed, k),
+                None => plain_computer_build(&spec.names, &mut rng, k),
             }
         };
         builds.push(build);
@@ -448,7 +449,11 @@ fn init_heroes(world: &mut World, rng: &mut GameRng) {
     }
 }
 
-fn plain_computer_build(names: &f4x_def::names::NameBundle, seed: u64, k: usize) -> WizardBuild {
+fn plain_computer_build(
+    names: &f4x_def::names::NameBundle,
+    rng: &mut GameRng,
+    k: usize,
+) -> WizardBuild {
     let (books, retort): (&[(Realm, u8)], Retort) = if k % 2 == 1 {
         (
             &[(Realm::Chaos, 3), (Realm::Death, 2)],
@@ -460,7 +465,7 @@ fn plain_computer_build(names: &f4x_def::names::NameBundle, seed: u64, k: usize)
             Retort::new(16), /* charismatic */
         )
     };
-    let (name, gender) = fallback_name(names, seed, k);
+    let (name, gender) = fallback_name(names, rng, k);
     WizardBuild {
         name,
         gender,
@@ -474,11 +479,11 @@ fn plain_computer_build(names: &f4x_def::names::NameBundle, seed: u64, k: usize)
 }
 
 /// A name for rival `k` when no ready-made wizards are loaded: one of those in that slot's list
-/// of the bundle, picked from the seed without touching the game's random stream. With no list,
+/// of the bundle, drawn from the game's random stream. With no list,
 /// `rival_k`.
 fn fallback_name(
     names: &f4x_def::names::NameBundle,
-    seed: u64,
+    rng: &mut GameRng,
     k: usize,
 ) -> (String, f4x_def::text::Gender) {
     let lists = &names.rivals;
@@ -488,14 +493,7 @@ fn fallback_name(
     else {
         return (format!("rival_{k}"), Default::default());
     };
-    // splitmix64 of the seed and the slot.
-    let mut z = seed
-        .wrapping_add((k as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15))
-        .wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^= z >> 31;
-    list[(z % list.len() as u64) as usize].clone()
+    list[rand::Rng::gen_range(rng, 0..list.len())].clone()
 }
 
 /// Whether the wizard has the Myrran retort (and so starts on Myrror).
@@ -966,7 +964,7 @@ mod tests {
             rivals: vec![list("a"), list("b"), list("c"), list("d")],
             ..Default::default()
         };
-        let name = |seed, k| fallback_name(&names, seed, k).0;
+        let name = |seed, k| fallback_name(&names, &mut GameRng::new(seed), k).0;
         assert_eq!(name(5, 1), name(5, 1));
         assert!(!name(5, 1).is_empty());
         let distinct: std::collections::BTreeSet<_> = (0..40).map(|s| name(s, 1)).collect();
@@ -978,13 +976,13 @@ mod tests {
         );
         // No lists: the slot's number.
         let none = f4x_def::names::NameBundle::default();
-        assert_eq!(fallback_name(&none, 5, 2).0, "rival_2");
+        assert_eq!(fallback_name(&none, &mut GameRng::new(5), 2).0, "rival_2");
     }
 
     #[test]
     fn the_plain_computer_wizards_alternate_between_two_builds() {
-        let one = plain_computer_build(&Default::default(), 4, 1);
-        let two = plain_computer_build(&Default::default(), 4, 2);
+        let one = plain_computer_build(&Default::default(), &mut GameRng::new(4), 1);
+        let two = plain_computer_build(&Default::default(), &mut GameRng::new(4), 2);
         assert!(
             one.books.contains_key(&Realm::Chaos)
                 && one.retorts.contains(&Retort::new(1) /* warlord */)
@@ -995,7 +993,7 @@ mod tests {
         );
         assert!(one.preset && two.preset);
         assert_eq!(
-            plain_computer_build(&Default::default(), 4, 3).books,
+            plain_computer_build(&Default::default(), &mut GameRng::new(4), 3).books,
             one.books
         );
     }

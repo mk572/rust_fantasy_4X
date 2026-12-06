@@ -39,9 +39,18 @@ fn land_reaches_the_wanted_share_and_grows_with_it() -> TestResult {
 #[test]
 fn the_margins_are_ocean_or_tundra_and_the_poles_are_tundra() -> TestResult {
     let c = shipped();
-    let map = generate(9, &original(30), c)?.map;
+    let generated = generate(9, &original(30), c)?;
+    let map = generated.map;
     for plane in Plane::all() {
         let grid = map.plane(plane);
+        // A tower (on both planes) or a node near the margin gets ground (`Extend_Islands`, a
+        // tower's square): the land there is not the climate pass's.
+        let near_site = |x: i32, y: i32| {
+            generated
+                .placements
+                .iter()
+                .any(|p| grid.chebyshev((x as u32, y as u32), (p.at.x, p.at.y)) <= 1)
+        };
         let class = |x: i32, y: i32| {
             c.terrains
                 .get(grid.get(x, y).expect("get succeeds"))
@@ -54,7 +63,10 @@ fn the_margins_are_ocean_or_tundra_and_the_poles_are_tundra() -> TestResult {
             for y in [2, 3, grid.height() as i32 - 3, grid.height() as i32 - 4] {
                 let land = class(x, y) != TerrainClass::Ocean;
                 // Land at the margin rows can only be the polar climate pass's tundra.
-                assert!(!land || class(x, y) == TerrainClass::Tundra, "({x},{y})");
+                assert!(
+                    !land || class(x, y) == TerrainClass::Tundra || near_site(x, y),
+                    "({x},{y})"
+                );
             }
         }
     }
@@ -98,7 +110,12 @@ fn a_lone_node_gets_ground_on_every_side_over_many_seeds() -> TestResult {
         let mut map = Map::new(Grid::new(20, 20, ocean), Grid::new(20, 20, ocean));
         let mut placed = Placed::new(20, 20);
         placed.set(Plane::Arcanus, 10, 10, node);
-        extend_islands(seed, &mut map, &placed, c);
+        extend_islands(
+            &mut <rand_pcg::Pcg64Mcg as rand::SeedableRng>::seed_from_u64(seed),
+            &mut map,
+            &placed,
+            c,
+        );
         let grid = map.plane(Plane::Arcanus);
         for (dy, row) in grew.iter_mut().enumerate() {
             for (dx, cell) in row.iter_mut().enumerate() {

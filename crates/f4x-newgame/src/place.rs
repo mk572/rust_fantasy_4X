@@ -4,7 +4,7 @@
 //!
 //! Tests: below, on maps made from the shipped content.
 
-use rand::{Rng, SeedableRng};
+use rand::Rng;
 use rand_pcg::Pcg64Mcg;
 
 use crate::mapgen::{GenError, GenParams};
@@ -59,14 +59,13 @@ impl Placed {
 }
 
 pub fn place_features(
-    seed: u64,
+    rng: &mut Pcg64Mcg,
     params: &GenParams,
     content: &Content,
     map: &mut Map,
 ) -> Result<Placed, GenError> {
     let mut placed = Placed::new(map.width(), map.height());
-    let towers = place_towers(seed, params, content, map, &mut placed)?;
-    let mut rngs = Vec::new();
+    let towers = place_towers(rng, params, content, map, &mut placed)?;
     // Every kind of node gets the same share of the map's nodes (10 of 30 at the standard size),
     // so no realm's magic is scarce: the kind of a node still follows its terrain, among the
     // kinds that have some left.
@@ -84,13 +83,11 @@ pub fn place_features(
         .map(|i| total / kinds.len().max(1) + usize::from(i < total % kinds.len().max(1)))
         .collect();
     for plane in Plane::all() {
-        let salt = 0x51ED_2701_F00D_0000u64 + plane.index() as u64;
-        let mut rng = Pcg64Mcg::seed_from_u64(seed ^ salt.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let pp = params.planes[plane.index()];
         let grid = map.plane_mut(plane);
 
         place_nodes(
-            &mut rng,
+            rng,
             plane,
             pp.node_count as usize,
             &mut NodeKinds {
@@ -102,11 +99,9 @@ pub fn place_features(
             grid,
             &mut placed,
         );
-        rngs.push(rng);
     }
-    place_random_sites(seed, params, content, map, &mut placed, &towers);
+    place_random_sites(rng, params, content, map, &mut placed, &towers);
     for plane in Plane::all() {
-        let mut rng = rngs.remove(0);
         let pp = params.planes[plane.index()];
         let grid = map.plane_mut(plane);
         let mineral_tiles = candidates(grid, &placed, plane, content, |c| {
@@ -118,7 +113,7 @@ pub fn place_features(
         .len();
         let n = mineral_tiles * pp.mineral_percent as usize / 100;
         place_weighted(
-            &mut rng,
+            rng,
             plane,
             FeatureKind::Mineral,
             n,
@@ -172,7 +167,7 @@ impl Taken {
 /// rolled for each, none within one square of a tower, node or other site on either plane and
 /// none within 2 squares of the map's top or bottom.
 fn place_random_sites(
-    seed: u64,
+    rng: &mut Pcg64Mcg,
     params: &GenParams,
     content: &Content,
     map: &mut Map,
@@ -184,7 +179,6 @@ fn place_random_sites(
     if want == 0 || h <= 2 * SITE_MARGIN {
         return;
     }
-    let mut rng = Pcg64Mcg::seed_from_u64(seed ^ 0x517E_5EED_0000_0003);
     let mut taken = Taken::new(w, h);
     for &(x, y) in towers {
         taken.add(x, y);
@@ -238,7 +232,7 @@ fn place_random_sites(
             rng.gen_range(SITE_MARGIN..w - SITE_MARGIN),
             rng.gen_range(SITE_MARGIN..h - SITE_MARGIN),
         );
-        let Some(id) = site_here(&mut rng, map, placed_features, &taken, plane, x, y) else {
+        let Some(id) = site_here(rng, map, placed_features, &taken, plane, x, y) else {
             continue;
         };
         placed_features.set(plane, x, y, id);
@@ -254,12 +248,12 @@ fn place_random_sites(
                 (SITE_MARGIN..h - SITE_MARGIN).flat_map(move |y| (0..w).map(move |x| (plane, x, y)))
             })
             .collect();
-        shuffle(&mut rng, &mut squares);
+        shuffle(rng, &mut squares);
         for (plane, x, y) in squares {
             if placed >= want {
                 break;
             }
-            if let Some(id) = site_here(&mut rng, map, placed_features, &taken, plane, x, y) {
+            if let Some(id) = site_here(rng, map, placed_features, &taken, plane, x, y) {
                 placed_features.set(plane, x, y, id);
                 taken.add(x, y);
                 placed += 1;
@@ -270,7 +264,7 @@ fn place_random_sites(
 
 /// Towers share coordinates across planes; water under a tower becomes grass.
 fn place_towers(
-    seed: u64,
+    rng: &mut Pcg64Mcg,
     params: &GenParams,
     content: &Content,
     map: &mut Map,
@@ -287,7 +281,6 @@ fn place_towers(
                 kind: FeatureKind::Tower,
             })?;
     let (w, h) = (map.width(), map.height());
-    let mut rng = Pcg64Mcg::seed_from_u64(seed ^ 0x70E4_5EED_0000_0001);
     let mut spots: Vec<(u32, u32)> = Vec::new();
     let reference = map.plane(Plane::Arcanus);
     let apart = |spots: &[(u32, u32)], pos: (u32, u32)| {
@@ -317,7 +310,7 @@ fn place_towers(
                 let mut all: Vec<(u32, u32)> = (POLE_MARGIN..h - POLE_MARGIN)
                     .flat_map(|y| (0..w).map(move |x| (x, y)))
                     .collect();
-                shuffle(&mut rng, &mut all);
+                shuffle(rng, &mut all);
                 all
             });
             if let Some(&pos) = squares.iter().find(|&&pos| apart(&spots, pos)) {

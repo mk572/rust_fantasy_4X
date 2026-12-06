@@ -7,7 +7,7 @@
 //!
 //! Tests: below.
 
-use rand::{Rng, SeedableRng};
+use rand::Rng;
 use rand_pcg::Pcg64Mcg;
 
 use crate::mapgen::GenParams;
@@ -24,14 +24,13 @@ pub type Guards = Vec<(f4x_core::rules::UnitId, u32)>;
 /// Give every tower, node and encounter site on the map its guards and treasure, each with the
 /// square it is on. A tower is one site, on its Arcanus square.
 pub fn generate_lairs(
-    seed: u64,
+    rng: &mut Pcg64Mcg,
     params: &GenParams,
     map: &Map,
     placed: &Placed,
     nodes: &[(Position, Node)],
     content: &Content,
 ) -> Vec<(Position, Lair, Guards)> {
-    let mut rng = Pcg64Mcg::seed_from_u64(seed ^ 0x1A12_5EED_600D_5CA1);
     let style = params.lair_style;
     // Patch 1.50's scale of the guards by difficulty replaces the setting's percent; its treasure
     // has no reverse of the difficulty.
@@ -65,9 +64,9 @@ pub fn generate_lairs(
                     continue;
                 }
                 seen_towers.push((x, y));
-                let budget = create::tower_budget(&mut rng, content, style);
+                let budget = create::tower_budget(rng, content, style);
                 let (lair, guards) = create::create(
-                    &mut rng,
+                    rng,
                     content,
                     Plane::Arcanus,
                     create::SiteType::Tower,
@@ -89,9 +88,9 @@ pub fn generate_lairs(
         }
     }
     for (pos, node) in nodes {
-        let budget = create::node_budget(&mut rng, content, i32::from(node.power), magic);
+        let budget = create::node_budget(rng, content, i32::from(node.power), magic);
         let (lair, guards) = create::create(
-            &mut rng,
+            rng,
             content,
             pos.plane,
             create::SiteType::Node(node.realm),
@@ -133,9 +132,9 @@ pub fn generate_lairs(
         flags
     };
     for (i, &(plane, x, y, def)) in sites.iter().enumerate() {
-        let budget = create::site_budget(&mut rng, content, plane, strong[i], style);
+        let budget = create::site_budget(rng, content, plane, strong[i], style);
         let (lair, guards) = create::create(
-            &mut rng,
+            rng,
             content,
             plane,
             create::site_type(def),
@@ -154,6 +153,9 @@ mod tests {
     use super::*;
     use f4x_core::map::{Grid, Map};
     use f4x_def::testdir::{shipped, TestResult};
+    fn stream(seed: u64) -> rand_pcg::Pcg64Mcg {
+        <rand_pcg::Pcg64Mcg as rand::SeedableRng>::seed_from_u64(seed)
+    }
 
     fn grass_map(c: &Content, w: u32, h: u32) -> Map {
         let grass = c
@@ -175,7 +177,7 @@ mod tests {
         placed.set(Plane::Myrror, 9, 5, id(13 /* monster_lair */));
         placed.set(Plane::Myrror, 12, 9, id(13 /* monster_lair */));
         let params = GenParams::default();
-        let lairs = generate_lairs(11, &params, &map, &placed, &[], c);
+        let lairs = generate_lairs(&mut stream(11), &params, &map, &placed, &[], c);
         assert_eq!(lairs.len(), 1 + 3, "one tower, three encounter sites");
         assert!(lairs.iter().all(|(_, l, _)| l.intact));
         let towers: Vec<_> = lairs
@@ -186,9 +188,9 @@ mod tests {
         assert_eq!(towers[0].0.plane, Plane::Arcanus);
         assert!(towers[0].1.special >= 1, "a tower always holds a spell");
         // The same seed gives the same lairs.
-        let again = generate_lairs(11, &params, &map, &placed, &[], c);
+        let again = generate_lairs(&mut stream(11), &params, &map, &placed, &[], c);
         assert_eq!(again, lairs);
-        let other = generate_lairs(12, &params, &map, &placed, &[], c);
+        let other = generate_lairs(&mut stream(12), &params, &map, &placed, &[], c);
         assert_ne!(other, lairs);
         Ok(())
     }
@@ -218,7 +220,7 @@ mod tests {
                 lair_style: style,
                 ..GenParams::default()
             };
-            generate_lairs(5, &params, &map, &placed, &[], c)
+            generate_lairs(&mut stream(5), &params, &map, &placed, &[], c)
         };
         let guards = |lairs: &[(Position, Lair, Guards)]| {
             lairs

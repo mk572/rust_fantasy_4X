@@ -563,7 +563,15 @@ fn the_guards_stand_for_the_fight_and_a_lost_assault_leaves_the_site() {
         // The survivors stop hiding: they garrison the site, visible to all.
         for u in s.w.units().units_at(s.site) {
             assert!(!s.w.units().unit_is_hiding(u), "{}", s.name);
-            assert!(s.w.economy().unit_visible_to(u, s.p), "{}", s.name);
+            // Visible to all, but for a guard that is invisible by its own ability.
+            let invisible =
+                s.w.units()
+                    .unit_has_ability(u, f4x_def::rules::Ability::new(33 /* invisibility */));
+            assert!(
+                invisible || s.w.economy().unit_visible_to(u, s.p),
+                "{}",
+                s.name
+            );
         }
         let now = s.w.economy().lair_at(s.site).expect("the site stands");
         assert_eq!(now.guards, lair.guards, "{}", s.name);

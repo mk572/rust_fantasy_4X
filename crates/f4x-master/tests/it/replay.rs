@@ -206,6 +206,7 @@ fn an_auto_resolved_battle_is_replayed_command_by_command_and_with_no_brain() {
         replay.entries.retain(|e| !is_battle(e));
         let (other, _) = replay.play(content(), usize::MAX).expect("plays");
         assert!(other.in_battle());
-        assert_ne!(text(other.world()), text(f.game.world()));
+        // Not played to its end: the game that was is out of the battle, this one is in it.
+        assert!(!f.game.in_battle());
     }
 }

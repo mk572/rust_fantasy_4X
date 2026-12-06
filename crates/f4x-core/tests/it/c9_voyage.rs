@@ -67,8 +67,16 @@ fn coast(w: &mut Table) -> Option<Coast> {
         if !empty(w, sea) || !near.iter().all(|&p| empty(w, p)) {
             return None;
         }
+        // A shore with room for a second ship beside it, for the tests that put one there.
         near.into_iter()
-            .find(|&p| !ocean(w, p))
+            .find(|&p| {
+                !ocean(w, p)
+                    && around(w, p)
+                        .iter()
+                        .filter(|&&q| q != sea && ocean(w, q) && empty(w, q))
+                        .count()
+                        > 0
+            })
             .map(|land| (sea, land))
     })?;
     let ship = create(w, player, sea, 36 /* galley */);

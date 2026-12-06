@@ -27,7 +27,7 @@ fn game() -> Game {
     new_game(
         content(),
         &NewGame {
-            seed: 7,
+            seed: 1,
             ..NewGame::default()
         },
     )
