@@ -778,6 +778,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 948 | Master | The battle as a sub-phase of the turn: `Controller::fight`, each battle command recorded as an entry of its own (done) *Needs:* 941 |
 | 949 | Core / Master | The world is no intermediary in a battle: the game plays each battle command on the battle itself and tells the world only when it ends (done) *Needs:* 941, 948 |
 | 950 | AI / Battle | ~~The battle AI has no global hook and no brains in the world: whoever has no seat (an auto-resolve, a test) gets a brain from its host~~ (done) |
+| 951 | Core / AI | The events a player is told: one `PlayerView::told` (moved from the client's `concerns_human`), and the AI's `notice` gets only those (done) |
 
 ## Descriptions
 
@@ -1664,3 +1665,9 @@ tests above it with the real AI; the master's test names its own brain. The lear
 implements `f4x_master::BattleBrain` and plugs in the same way. The client's battle screen still asks the AI
 for each order itself (`f4x_ai::battle::cast::next_command`), so that the orders animate at the screen's pace.
 `f4x-ai-ref` (a frozen copy) still names the removed hook: fork it again before the next AI battle.
+
+**951. The events a player is told (done).** Split out of task 911, 7 December 2026. `AiController::notice` hands the AI
+every event of a step; the client filters what the human is shown (`concerns_human` and `own_affairs_of`,
+`f4x-client/src/view.rs`). The filter moves to core as `PlayerView::told(&Event)`, copied as it is (the client
+calls it), and the AI's `notice` gets only the events its player is told. Done 7 December 2026: `told` is in `view/knowledge.rs`, the client's `concerns_human` calls it and `Ai::notice` filters by it; tested in core (`c9_knowledge.rs`; an event the player is not
+told never reaches `notice`) and by the client's own tests, unchanged.

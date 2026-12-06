@@ -39,9 +39,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
-| 951 | High | Core / AI | The events a player is told: one `PlayerView::told` (moved from the client's `concerns_human`), and the AI's `notice` gets only those |
-| 952 | High | Core / AI | `PlayerView` gives the position of a unit only when the player knows it: its own, or one in sight; the AI keeps the last place it saw an enemy *Needs:* 951 |
-| 953 | High | Core / AI | Paths over what a player knows: unexplored squares give no answer, an order into them walks until it meets an obstacle and the owner is told *Needs:* 951 |
+| 952 | High | Core / AI | `PlayerView` gives the position of a unit only when the player knows it: its own, or one in sight; the AI keeps the last place it saw an enemy |
+| 953 | High | Core / AI | Paths over what a player knows: unexplored squares give no answer, an order into them walks until it meets an obstacle and the owner is told |
 
 ## Descriptions
 
@@ -189,12 +188,6 @@ unit's `mutation` over and applies it to the rebuilt sheet (the same change `cha
 function), so that the battle unit and the outcome both have it. A unit that fell with the mutation in the battle and is
 raised has it. Tests: cast Channels, kill the unit, raise and animate it, check the unit's abilities and realm, and
 that `UnitOutcome::mutation` names it. The pin of the battle moves only if a played case does this.
-
-**951. The events a player is told.** Split out of task 911, 7 December 2026. `AiController::notice` hands the AI
-every event of a step; the client filters what the human is shown (`concerns_human` and `own_affairs_of`,
-`f4x-client/src/view.rs`). The filter moves to core as `PlayerView::told(&Event)`, copied as it is (the client
-calls it), and the AI's `notice` gets only the events its player is told. Tested in core (an event the player is not
-told never reaches `notice`) and by the client's own tests, unchanged.
 
 **952. Positions a player knows.** Split out of task 911. `PlayerView::unit_position` answers for any unit handle.
 It becomes `own_position` (the player's own units) and `seen_position` (another's unit, only when its square is in

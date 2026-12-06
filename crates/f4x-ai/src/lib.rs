@@ -502,9 +502,11 @@ impl Ai {
     }
 
     /// Tell the wizard what has happened (the events of a turn): the battles it fought and the
-    /// cities it won or lost go into its memory. What a human would be told of, and no more.
-    /// `view` is the wizard's own.
+    /// cities it won or lost go into its memory. What a human would be told of, and no more
+    /// (`PlayerView::told`, task 951). `view` is the wizard's own.
     pub fn notice(&mut self, view: &PlayerView, round: u32, events: &[Event]) {
+        let told: Vec<Event> = events.iter().filter(|e| view.told(e)).cloned().collect();
+        let events = &told[..];
         // What a battle the turn stopped at came to (`turn.rs`).
         if !self.turn.after.is_empty() {
             for e in events {

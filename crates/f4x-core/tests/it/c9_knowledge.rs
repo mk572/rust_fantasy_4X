@@ -218,3 +218,37 @@ fn the_turn_answers_for_the_players_own_units_and_hides_anothers_out_of_sight() 
         "a world where a wizard has a unit the other does not see"
     );
 }
+
+/// The events a player is told of (`PlayerView::told`, task 951): the news of its own city, of the
+/// city of a player it has met, never of a player it has not met, and never the game's refusals.
+#[test]
+fn a_player_is_told_the_affairs_of_its_own_and_of_the_players_it_has_met_only() {
+    use f4x_core::city::production::ProductionItem;
+    use f4x_core::world::{Event, Rejection};
+    let found = strangers();
+    assert!(
+        !found.is_empty(),
+        "a world with three wizards that have not met"
+    );
+    let mut checked = 0;
+    for (name, mut w, [me, other, _]) in found {
+        let city_of =
+            |w: &World, p: PlayerId| w.economy().cities_of(p).into_iter().next().map(|(c, _)| c);
+        let (Some(mine), Some(theirs)) = (city_of(&w, me), city_of(&w, other)) else {
+            continue;
+        };
+        checked += 1;
+        let done = |city| Event::ProductionCompleted {
+            city,
+            item: ProductionItem::Housing,
+        };
+        let told = |w: &World, e: &Event| PlayerView::new(w, me).told(e);
+        assert!(told(&w, &done(mine)), "{name}: its own city");
+        assert!(!told(&w, &done(theirs)), "{name}: a player never met");
+        let refusal = Event::Rejected(Rejection::Move(f4x_core::unit::movement::MoveError::NoRoom));
+        assert!(!told(&w, &refusal), "{name}: a refusal");
+        w.make_contact(me, other);
+        assert!(told(&w, &done(theirs)), "{name}: a player met");
+    }
+    assert!(checked > 0, "a world where both players hold a city");
+}

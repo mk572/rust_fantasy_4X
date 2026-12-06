@@ -15,6 +15,7 @@ use crate::wizard::astrology::Astrology;
 use crate::wizard::magic::Retort;
 use crate::wizard::objective::{Objective, Personality};
 use crate::world::tally::Strength;
+use crate::world::Event;
 
 /// What another's world map would show the viewer ([`PlayerView::map_news`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,6 +123,65 @@ impl<'a> PlayerView<'a> {
     /// Whether the player knows `other`: itself, or a player it has met.
     pub fn knows(&self, other: PlayerId) -> bool {
         other == self.me || self.world.have_met(self.me, other)
+    }
+
+    /// Whether the player is told of this event of a step: its refusals and battles' blow by
+    /// blow, the founding of a city that is not its own and the like stay hidden. The client shows
+    /// the human these events and the AI's `notice` takes only these (task 951).
+    pub fn told(&self, event: &Event) -> bool {
+        match event {
+            Event::Rejected(_) | Event::Battle(_) | Event::BattleStarted { .. } => false,
+            Event::CityFounded { city, .. } => {
+                self.world.economy().city_owner(*city) == Some(self.me)
+            }
+            // What goes on in the affairs of a player never met is not news.
+            _ => self
+                .own_affairs_of(event)
+                .is_none_or(|p| p == self.me || self.world.have_met(self.me, p)),
+        }
+    }
+
+    /// The player whose own affairs the event is about (a city's production or growth, its army's
+    /// upkeep, its heroes, its fortress), if it is one of those; None for everything that can
+    /// reach someone else (a spell on you, a battle, a capture, the world's events).
+    fn own_affairs_of(&self, event: &Event) -> Option<PlayerId> {
+        let city_owner = |city: &hecs::Entity| self.world.economy().city_owner(*city);
+        match event {
+            Event::ProductionCompleted { city, .. }
+            | Event::ProductionBlocked { city, .. }
+            | Event::ProductionImpossible { city, .. }
+            | Event::QueueDropped { city, .. }
+            | Event::ChaosRiftStrikes { city, .. }
+            | Event::CityGrew { city, .. }
+            | Event::CityShrank { city, .. }
+            | Event::BuildingsCollapsed { city, .. }
+            | Event::EarthquakeStruck { city, .. } => city_owner(city),
+            Event::Shortage { player, .. }
+            | Event::HeroLeft { player, .. }
+            | Event::UnitLost { player, .. }
+            | Event::UnitsDisbanded { player, .. }
+            | Event::FortressPlaced { player, .. }
+            | Event::FortressMoved { player, .. }
+            | Event::SummoningCircleMoved { player, .. }
+            | Event::ShipLanded { player, .. }
+            | Event::ShipStranded { player, .. }
+            | Event::PassengerLeft { player, .. }
+            | Event::BoardingBlocked { player, .. }
+            | Event::HelperOrderFailed { player, .. }
+            | Event::ItemMade { player, .. }
+            | Event::ItemsAwarded { player, .. }
+            | Event::HeroJoined { player, .. }
+            | Event::HeroSummoned { player, .. }
+            | Event::MercenariesHired { player, .. }
+            | Event::ItemSold { player, .. }
+            | Event::ItemScrapped { player, .. }
+            | Event::OfferMade { player, .. }
+            | Event::HeroSpellFailed { player, .. }
+            | Event::SpellLearned { player, .. }
+            | Event::EnchantmentLapsed { player, .. }
+            | Event::UnitsDrowned { player, .. } => Some(*player),
+            _ => None,
+        }
     }
 
     /// The wizards still in the game that the player knows, itself among them, in the order of

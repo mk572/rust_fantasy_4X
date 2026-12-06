@@ -1606,60 +1606,9 @@ impl App {
         true
     }
 
-    /// Whether the human sees this event of a rival's turn: their refusals, the founding of a
-    /// city out of sight and the like stay hidden.
+    /// Whether the human is told of this event of a rival's turn (`PlayerView::told`).
     pub(crate) fn concerns_human(&self, event: &Event) -> bool {
-        match event {
-            Event::Rejected(_) | Event::Battle(_) | Event::BattleStarted { .. } => false,
-            Event::CityFounded { city, .. } => self.game.economy().city_owner(*city) == Some(HUMAN),
-            // What goes on in the affairs of a player never met is not news.
-            _ => self
-                .own_affairs_of(event)
-                .is_none_or(|p| p == HUMAN || self.game.have_met(HUMAN, p)),
-        }
-    }
-
-    /// The player whose own affairs the event is about (a city's production or growth, its army's
-    /// upkeep, its heroes, its fortress), if it is one of those; None for everything that can
-    /// reach someone else (a spell on you, a battle, a capture, the world's events).
-    fn own_affairs_of(&self, event: &Event) -> Option<PlayerId> {
-        let city_owner = |city: &hecs::Entity| self.game.economy().city_owner(*city);
-        match event {
-            Event::ProductionCompleted { city, .. }
-            | Event::ProductionBlocked { city, .. }
-            | Event::ProductionImpossible { city, .. }
-            | Event::QueueDropped { city, .. }
-            | Event::ChaosRiftStrikes { city, .. }
-            | Event::CityGrew { city, .. }
-            | Event::CityShrank { city, .. }
-            | Event::BuildingsCollapsed { city, .. }
-            | Event::EarthquakeStruck { city, .. } => city_owner(city),
-            Event::Shortage { player, .. }
-            | Event::HeroLeft { player, .. }
-            | Event::UnitLost { player, .. }
-            | Event::UnitsDisbanded { player, .. }
-            | Event::FortressPlaced { player, .. }
-            | Event::FortressMoved { player, .. }
-            | Event::SummoningCircleMoved { player, .. }
-            | Event::ShipLanded { player, .. }
-            | Event::ShipStranded { player, .. }
-            | Event::PassengerLeft { player, .. }
-            | Event::BoardingBlocked { player, .. }
-            | Event::HelperOrderFailed { player, .. }
-            | Event::ItemMade { player, .. }
-            | Event::ItemsAwarded { player, .. }
-            | Event::HeroJoined { player, .. }
-            | Event::HeroSummoned { player, .. }
-            | Event::MercenariesHired { player, .. }
-            | Event::ItemSold { player, .. }
-            | Event::ItemScrapped { player, .. }
-            | Event::OfferMade { player, .. }
-            | Event::HeroSpellFailed { player, .. }
-            | Event::SpellLearned { player, .. }
-            | Event::EnchantmentLapsed { player, .. }
-            | Event::UnitsDrowned { player, .. } => Some(*player),
-            _ => None,
-        }
+        PlayerView::new(&self.game, HUMAN).told(event)
     }
 
     /// Pass turns without playing them (for screenshots and smoke tests).
