@@ -111,8 +111,6 @@ pub struct World {
     pub(crate) prefab_taken: Vec<crate::rules::ItemId>,
     /// Players of battles that play for some wizards (a learned one; see `battle::world`).
     pub(crate) battle_brains: Vec<(hecs::Entity, Box<dyn battle::world::BattleBrain>)>,
-    /// A command that auto-resolves a battle only begins it ([`World::set_battle_begin_only`]).
-    pub(crate) begin_only: bool,
     /// Set while a command the caster confirmed runs (`Command::Anyway`): a spell that would do
     /// nothing is cast anyway.
     pub(crate) confirmed: bool,
@@ -230,7 +228,6 @@ impl World {
             override_log: Vec::new(),
             prefab_taken: Vec::new(),
             battle_brains: Vec::new(),
-            begin_only: false,
             confirmed: false,
         }
     }
@@ -604,7 +601,8 @@ impl World {
         events
     }
 
-    /// The commands that start, play or answer a battle, which the game holds.
+    /// The commands that start or answer a battle, which the game holds. A battle is played by
+    /// the game, not here: its commands (`Command::Battle`) never reach the world.
     fn execute_fight(
         &mut self,
         battle: &mut Option<battle::world::ActiveBattle>,
@@ -622,7 +620,7 @@ impl World {
                 attackers,
                 defenders,
                 mana_budget,
-            } => self.auto_resolve_with(battle, &attackers, &defenders, mana_budget, rng),
+            } => self.begin_auto_battle(battle, &attackers, &defenders, mana_budget, rng),
             Command::Defend {
                 attackers,
                 fighters,
@@ -631,7 +629,7 @@ impl World {
             } => {
                 let defender = fighters.first().and_then(|&u| self.units().unit_owner(u));
                 let budget = defender.zip(mana);
-                self.auto_resolve_with(battle, &attackers, &fighters, budget, rng)
+                self.begin_auto_battle(battle, &attackers, &fighters, budget, rng)
             }
             Command::Defend {
                 attackers,
@@ -650,9 +648,10 @@ impl World {
                 self.confirmed = false;
                 events
             }
-            Command::Battle(command) => self
-                .battle_command(battle, command, rng)
-                .unwrap_or_else(|e| vec![Event::Rejected(Rejection::Battle(e))]),
+            // Played by the game that holds the battle.
+            Command::Battle(_) => vec![Event::Rejected(Rejection::Battle(
+                battle::BattleError::Over,
+            ))],
             _ => Vec::new(),
         }
     }
@@ -665,6 +664,11 @@ impl World {
         let mut events = steps(self);
         self.settle(map::vision::VisionEffect::Recount, &mut events);
         events
+    }
+
+    /// What the world settles after a command, whatever it was.
+    pub(crate) fn settle_all(&mut self, events: &mut Vec<Event>) {
+        self.settle(map::vision::VisionEffect::Recount, events);
     }
 
     /// What follows every change of the world: the dead and the misplaced units go, and what the

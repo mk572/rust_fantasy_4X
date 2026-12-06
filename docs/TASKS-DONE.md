@@ -771,6 +771,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 945 | Battle / Core | ~~Chaos Channels (and Call Chaos' channel) decided inside the battle, the mutation written to the world at the outcome~~ (done) |
 | 946 | Battle / Core | ~~Dispel inside the battle: the overland enchantments of a unit are in the facts, the ones dispelled are removed at the outcome~~ (done) |
 | 948 | Master | The battle as a sub-phase of the turn: `Controller::fight`, each battle command recorded as an entry of its own (done) *Needs:* 941 |
+| 949 | Core / Master | The world is no intermediary in a battle: the game plays each battle command on the battle itself and tells the world only when it ends (done) *Needs:* 941, 948 |
 
 ## Descriptions
 
@@ -1550,3 +1551,14 @@ the battle AI per step (`Game::play_battle_command`). A command that auto-resolv
 `Game::apply`, so each is a replay entry; `Entry::AutoBattle`, `script_battle_orders` and `take_battle_orders` are gone
 (a replay written before with `AutoBattle` no longer reads). The turn of a battle's attacker now also waits for the battle.
 The AI's own attack (a battle started inside its turn) is still played by the AI inside the turn: task 942. The pins did not move.
+
+**949. The world is no intermediary in a battle (done).** Asked for by the user, 6 December 2026: with the battle in `Game`, a
+command that went game -> `World::battle_command` -> battle was still the old tangle. Now the game plays it on the battle:
+`ActiveBattle::play` (casts, unit casts, the demon, every other command; no `World` argument) and, when the battle has settled its
+winner, `World::end_battle` writes the outcome back. After each command the holder calls `sync_battle_mana` and `settle_battle`
+(`battle::world::play_battle` does these steps for the game, the test `Table` and the tools). `World::battle_command`,
+`run_battle_command`, `battle_cast`, `battle_unit_cast`, `battle_summon_demon` and the world's own loop in `auto_resolve` are gone;
+`Command::Battle` is refused by the world (the game never sends it there) and `begin_only` with it. `AutoResolve` and an answer with
+`auto` only begin the battle in the world (`begin_auto_battle`); the game fights it out. What still goes through the world while a
+battle is on is task 943's: the brains and the scripted battle AI take `&World` for the reserves (`sync_battle_mana`). The pins did
+not move.

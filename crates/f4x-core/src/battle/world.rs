@@ -42,7 +42,64 @@ pub struct ActiveBattle {
     pub lair: Option<hecs::Entity>,
 }
 
+/// Play one command of the battle `slot` holds, as its holder does (the game, a test table, a
+/// tool): the battle plays it ([`ActiveBattle::play`]); when it has settled the winner the world
+/// writes it back ([`World::end_battle`]); the wizards' reserves follow the battle's mana and the
+/// world tidies up. The world plays no part in the fight itself.
+pub fn play_battle(
+    world: &mut World,
+    slot: &mut Option<ActiveBattle>,
+    command: BattleCommand,
+    confirmed: bool,
+    rng: &mut GameRng,
+) -> Result<Vec<Event>, BattleError> {
+    let played = match slot.as_mut() {
+        Some(active) => active.play(command, confirmed),
+        None => Err(BattleError::Over),
+    };
+    let mut events = played.clone().unwrap_or_default();
+    if slot.as_ref().is_some_and(|a| a.battle.winner.is_some()) {
+        if let Some(active) = slot.take() {
+            events.extend(world.end_battle(active, rng));
+        }
+    }
+    world.sync_battle_mana(slot.as_ref());
+    world.settle_battle(&mut events);
+    played.map(|_| events)
+}
+
 impl ActiveBattle {
+    /// Play one command of the battle. The world is not asked: a battle is played by itself, and
+    /// the game writes it back when it is over ([`World::end_battle`]). The events are the
+    /// battle's, with the notices a dispel gives the wizard who lost a spell. `confirmed` is the
+    /// caster's yes to a spell that would do harm to their own (`Command::Anyway`).
+    pub fn play(
+        &mut self,
+        command: BattleCommand,
+        confirmed: bool,
+    ) -> Result<Vec<Event>, BattleError> {
+        self.battle.confirmed = confirmed;
+        let casting = match command {
+            BattleCommand::Cast { spell, aim, mana } => self.battle.cast(spell, aim, mana)?,
+            BattleCommand::UnitCast {
+                unit,
+                spell,
+                aim,
+                mana,
+            } => self.battle.unit_cast(unit, spell, aim, mana)?,
+            BattleCommand::SummonDemon { unit } => {
+                return Ok(vec![Event::Battle(self.battle.summon_demon(unit)?)]);
+            }
+            other => {
+                let events = self.battle.apply(other)?;
+                return Ok(events.into_iter().map(Event::Battle).collect());
+            }
+        };
+        let mut out = super::spell::battle_event_list(&self.battle, casting.events);
+        out.extend(casting.ended.into_iter().map(Event::Battle));
+        Ok(out)
+    }
+
     /// The overland unit battle unit `id` was copied from (`None` for a unit made in the fight,
     /// such as a summon).
     pub fn unit_source(&self, id: usize) -> Option<hecs::Entity> {
@@ -134,13 +191,6 @@ impl World {
             return Some(c);
         }
         BATTLE_AI.get().and_then(|ai| ai(self, battle))
-    }
-
-    /// While set, a command that auto-resolves a battle (`AutoResolve`, an answer to an attack
-    /// with `auto`) only begins it: the game plays the battle out command by command, so each
-    /// is recorded (`f4x-master`, task 948).
-    pub fn set_battle_begin_only(&mut self, on: bool) {
-        self.begin_only = on;
     }
 
     /// Is a battle being fought? (The game holds it: `f4x-master`'s `Game::battle`.)
@@ -540,22 +590,10 @@ impl World {
         Ok(events)
     }
 
-    /// Carry out a battle command; when it ends the battle, apply the results.
-    pub fn battle_command(
-        &mut self,
-        slot: &mut Option<ActiveBattle>,
-        command: BattleCommand,
-        rng: &mut GameRng,
-    ) -> Result<Vec<Event>, BattleError> {
-        let result = self.run_battle_command(slot, command, rng);
-        self.sync_battle_mana(slot.as_ref());
-        result
-    }
-
     /// Each wizard's reserve in the game is what the battle says it is. The battle holds the
     /// mana and spends it; the game is told after every command only because the battle AI still
     /// reads the reserves from the world (task 943 ends that, and the outcome alone writes them).
-    fn sync_battle_mana(&mut self, active: Option<&ActiveBattle>) {
+    pub fn sync_battle_mana(&mut self, active: Option<&ActiveBattle>) {
         let Some(active) = active else {
             return;
         };
@@ -571,35 +609,11 @@ impl World {
         }
     }
 
-    fn run_battle_command(
-        &mut self,
-        slot: &mut Option<ActiveBattle>,
-        command: BattleCommand,
-        rng: &mut GameRng,
-    ) -> Result<Vec<Event>, BattleError> {
-        if let Some(a) = slot.as_mut() {
-            a.battle.confirmed = self.confirmed;
-        }
-        if let BattleCommand::Cast { spell, aim, mana } = command {
-            return self.battle_cast(slot, spell, aim, mana, rng);
-        }
-        if let BattleCommand::SummonDemon { unit } = command {
-            return self.battle_summon_demon(slot, unit);
-        }
-        if let BattleCommand::UnitCast {
-            unit,
-            spell,
-            aim,
-            mana,
-        } = command
-        {
-            return self.battle_unit_cast(slot, unit, spell, aim, mana, rng);
-        }
-        let active = slot.as_mut().ok_or(BattleError::Over)?;
-        let events = active.battle.apply(command)?;
-        let mut out: Vec<Event> = events.iter().cloned().map(Event::Battle).collect();
-        self.finish_if_over(slot, &mut out, rng);
-        Ok(out)
+    /// What the world settles after a command of a battle (units without hit points, relations the
+    /// fight raised, the sight of the wizards): the game calls this after each one.
+    pub fn settle_battle(&mut self, events: &mut Vec<Event>) {
+        let _paused = crate::unit::kept::pause();
+        self.settle_all(events);
     }
 
     /// A battle whose winner is settled is written back, whatever settled it. (A cast, an end of
@@ -612,7 +626,9 @@ impl World {
         rng: &mut GameRng,
     ) {
         if slot.as_ref().is_some_and(|a| a.battle.winner.is_some()) {
-            out.extend(self.finish_battle(slot, rng));
+            if let Some(active) = slot.take() {
+                out.extend(self.end_battle(active, rng));
+            }
         }
     }
 
@@ -643,14 +659,9 @@ impl World {
     }
 
     /// Write a finished battle back: wounds, deaths, and who won.
-    pub(crate) fn finish_battle(
-        &mut self,
-        slot: &mut Option<ActiveBattle>,
-        rng: &mut GameRng,
-    ) -> Vec<Event> {
-        let Some(active) = slot.take() else {
-            return Vec::new();
-        };
+    pub fn end_battle(&mut self, active: ActiveBattle, rng: &mut GameRng) -> Vec<Event> {
+        // The units and cities change hands: nothing kept for the turn holds across it.
+        let _paused = crate::unit::kept::pause();
         self.battle_between = None;
         let outcome = active.battle.outcome(&self.content.rules);
         let roster = Roster {
@@ -1030,20 +1041,10 @@ impl World {
         events
     }
 
-    /// Fight a battle to the end with the battle AI playing both sides.
-    pub fn auto_resolve(
-        &mut self,
-        slot: &mut Option<ActiveBattle>,
-        attackers: &[hecs::Entity],
-        defenders: &[hecs::Entity],
-        rng: &mut GameRng,
-    ) -> Vec<Event> {
-        self.auto_resolve_with(slot, attackers, defenders, None, rng)
-    }
-
-    /// [`World::auto_resolve`] with a limit on the mana one wizard may spend from the reserve
-    /// (strategic combat, `Command::AutoResolve::mana_budget`).
-    pub fn auto_resolve_with(
+    /// Begin the battle an auto-resolve or an answer to an attack with `auto` asks for, with a
+    /// limit on the mana one wizard may spend from the reserve (strategic combat,
+    /// `Command::AutoResolve::mana_budget`). The game fights it out, command by command.
+    pub fn begin_auto_battle(
         &mut self,
         slot: &mut Option<ActiveBattle>,
         attackers: &[hecs::Entity],
@@ -1056,7 +1057,7 @@ impl World {
                 BattleStartError::NotAdjacent,
             ))];
         }
-        let mut events = match self.start_battle(slot, attackers, defenders, rng) {
+        let events = match self.start_battle(slot, attackers, defenders, rng) {
             Ok(e) => e,
             Err(e) => return vec![Event::Rejected(crate::world::Rejection::BattleStart(e))],
         };
@@ -1067,34 +1068,6 @@ impl World {
                 }
             }
         }
-        if self.begin_only {
-            return events;
-        }
-        for _ in 0..20_000 {
-            let next = match slot.take() {
-                Some(active) => {
-                    let command = self.next_battle_command(&active.battle);
-                    *slot = Some(active);
-                    command
-                }
-                None => None,
-            };
-            let Some(command) = next else {
-                break;
-            };
-            match self.battle_command(slot, command, rng) {
-                Ok(e) => events.extend(e),
-                Err(_) => break,
-            }
-        }
-        // A battle that somehow stalls ends with the active side fleeing.
-        while slot.is_some() {
-            match self.battle_command(slot, BattleCommand::Flee, rng) {
-                Ok(e) => events.extend(e),
-                Err(_) => break,
-            }
-        }
-        self.finish_if_over(slot, &mut events, rng);
         events
     }
 }

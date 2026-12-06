@@ -27,6 +27,18 @@ use f4x_core::player::PlayerId;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::{Command, Event, Rejection, World};
 
+/// The battle order a command is, and whether the caster confirmed it (`Command::Anyway`).
+fn battle_order(command: &Command) -> Option<(BattleCommand, bool)> {
+    match command {
+        Command::Battle(order) => Some((order.clone(), false)),
+        Command::Anyway(inner) => match &**inner {
+            Command::Battle(order) => Some((order.clone(), true)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// Whether the command fights a battle to its end: an auto-resolve, or the answer to an attack
 /// that leaves the fight to the computer.
 fn auto_fights(command: &Command, by_human: bool) -> bool {
@@ -234,12 +246,15 @@ impl Game {
     /// battle out with the battle AI, each command as one of its own (so each is recorded, and a
     /// replay needs no AI). A replay plays only the beginning: its next entries are the commands.
     fn run_fight_or_undoable(&mut self, player: PlayerId, command: Command) -> Vec<Event> {
+        // A battle order is played by the game on the battle it holds; the world is told only
+        // when the battle is over.
+        if let Some((order, confirmed)) = battle_order(&command) {
+            return self.play_battle(order, confirmed);
+        }
         if !auto_fights(&command, self.world.human() == Some(player)) {
             return self.run_undoable(command);
         }
-        self.world.set_battle_begin_only(true);
         let mut events = self.run_undoable(command);
-        self.world.set_battle_begin_only(false);
         if !self.replaying
             && !self.defer_fights
             && !events.iter().any(|e| matches!(e, Event::Rejected(_)))
@@ -247,6 +262,20 @@ impl Game {
             events.extend(self.fight_out());
         }
         events
+    }
+
+    /// Play one command of the battle on the battle itself. When it settles the winner the world
+    /// is told to write it back ([`World::end_battle`]); either way it tidies up after the
+    /// command, and the wizards' reserves follow the battle's mana.
+    fn play_battle(&mut self, command: BattleCommand, confirmed: bool) -> Vec<Event> {
+        let played = f4x_core::battle::world::play_battle(
+            &mut self.world,
+            &mut self.battle,
+            command,
+            confirmed,
+            &mut self.state.rng,
+        );
+        played.unwrap_or_else(|e| vec![Event::Rejected(Rejection::Battle(e))])
     }
 
     /// Play the battle out with the battle AI, giving each command for the side to play. A battle
@@ -389,8 +418,11 @@ impl Game {
         &mut self,
         command: BattleCommand,
     ) -> Result<Vec<Event>, f4x_battle::battle::BattleError> {
-        self.world
-            .battle_command(&mut self.battle, command, &mut self.state.rng)
+        let events = self.play_battle(command, false);
+        match events.as_slice() {
+            [Event::Rejected(Rejection::Battle(e))] => Err(*e),
+            _ => Ok(events),
+        }
     }
 
     /// Fight a battle to the end with the battle AI.
@@ -399,8 +431,7 @@ impl Game {
         attackers: &[hecs::Entity],
         defenders: &[hecs::Entity],
     ) -> Vec<Event> {
-        self.world
-            .auto_resolve(&mut self.battle, attackers, defenders, &mut self.state.rng)
+        self.auto_resolve_with(attackers, defenders, None)
     }
 
     /// [`Game::auto_resolve`] with a limit on one wizard's mana.
@@ -410,13 +441,17 @@ impl Game {
         defenders: &[hecs::Entity],
         mana_budget: Option<(PlayerId, u32)>,
     ) -> Vec<Event> {
-        self.world.auto_resolve_with(
+        let mut events = self.world.begin_auto_battle(
             &mut self.battle,
             attackers,
             defenders,
             mana_budget,
             &mut self.state.rng,
-        )
+        );
+        if !events.iter().any(|e| matches!(e, Event::Rejected(_))) {
+            events.extend(self.fight_out());
+        }
+        events
     }
 
     /// Fight the guards of a site.

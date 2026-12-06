@@ -21,12 +21,14 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use crate::ladder::battle_events;
 use f4x_ai::battle::cast::next_command;
 use f4x_battle::battle::BattleCommand;
 use f4x_battle::battle::BattleEvent;
 use f4x_battle::battlemagic::caster::SpellAim;
 use f4x_battle::map::BattleMap;
 use f4x_battle::Side;
+use f4x_core::battle::world::play_battle;
 use f4x_core::player::PlayerId;
 use f4x_core::world::FIRST_ROUND;
 use f4x_core::world::{Command, Event, World};
@@ -237,16 +239,13 @@ fn fight(
                     .ok_or("no target in the battle")?;
                 let _ = target;
                 give_mana(&mut slot, side);
-                let events = world.apply_in(
-                    &mut slot,
-                    Command::Battle(BattleCommand::Cast {
-                        spell,
-                        aim: SpellAim::Unit(index),
-                        mana: 0,
-                    }),
-                    FIRST_ROUND,
-                    &mut rng,
-                );
+                let cast = BattleCommand::Cast {
+                    spell,
+                    aim: SpellAim::Unit(index),
+                    mana: 0,
+                };
+                let events =
+                    battle_events(play_battle(&mut world, &mut slot, cast, false, &mut rng));
                 if events.iter().any(|e| matches!(e, Event::Rejected(_))) {
                     missed = true;
                 }
@@ -257,12 +256,13 @@ fn fight(
         let Some(command) = next_command(&world, &active.battle) else {
             break;
         };
-        let events = world.apply_in(
+        let events = battle_events(play_battle(
+            &mut world,
             &mut slot,
-            Command::Battle(command.clone()),
-            FIRST_ROUND,
+            command.clone(),
+            false,
             &mut rng,
-        );
+        ));
         if TRACE.load(Ordering::Relaxed) == usize::from(other) {
             println!("{command:?} -> {events:?}");
         }

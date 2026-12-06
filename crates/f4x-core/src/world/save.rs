@@ -1039,7 +1039,6 @@ impl World {
             // last auto-resolved battle, the confirmation of one command, and the items of the last
             // command that the client has yet to tell about.
             battle_brains: _,
-            begin_only: _,
             confirmed: _,
             item_awards: _,
         } = self;

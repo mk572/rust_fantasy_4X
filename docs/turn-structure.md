@@ -273,7 +273,7 @@ The last three run while a command is applied, so "pass it in" does not reach th
 
 | Point | Decision |
 |---|---|
-| The battle in progress | the game's (`Game` holds the `ActiveBattle`, task 941): the world's operations take it as an argument, and the world only knows that one is on (`battle_between`); it is saved with the game, in the world snapshot's `battle` field; the game does not advance while one is open |
+| The battle in progress | the game's (`Game` holds the `ActiveBattle`, task 941, and plays its commands itself: `ActiveBattle::play`, task 949): the world's operations that start a battle take it as an argument, and the world only knows that one is on (`battle_between`); it is saved with the game, in the world snapshot's `battle` field; the game does not advance while one is open |
 | The clocks of the events and threats | their state stays in the world; the game calls their step |
 | Undo and reactions | a command that opens or answers a reaction (10.4) ends the undo history: the other player has seen it |
 | Order of play (no neutral seat, 10.11) | wizards in today's fixed order, then the independent race players by player number, the monster player last |

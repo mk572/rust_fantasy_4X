@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use f4x_ai::battle::cast::next_command;
 use f4x_battle::battle::BattleEvent;
 use f4x_battle::map::BattleMap;
-use f4x_core::battle::world::ActiveBattle;
+use f4x_core::battle::world::{play_battle, ActiveBattle};
 use f4x_core::hero::kind::roll_one;
 use f4x_core::map::{Grid, Map, Plane, Position};
 use f4x_core::player::PlayerId;
@@ -260,7 +260,7 @@ pub fn play_out(
         let Some(command) = next_command(world, &active.battle) else {
             break;
         };
-        let events = world.apply_in(slot, Command::Battle(command.clone()), FIRST_ROUND, rng);
+        let events = battle_events(play_battle(world, slot, command.clone(), false, rng));
         for event in &events {
             match event {
                 Event::Rejected(why) => return Err(format!("{command:?} refused: {why:?}")),
@@ -273,6 +273,11 @@ pub fn play_out(
         }
     }
     Err("never ended".into())
+}
+
+/// The events of a battle command, or the refusal of it as the game words it.
+pub fn battle_events(played: Result<Vec<Event>, f4x_battle::battle::BattleError>) -> Vec<Event> {
+    played.unwrap_or_else(|e| vec![Event::Rejected(f4x_core::world::Rejection::Battle(e))])
 }
 
 /// The fights of one step of the ladder.

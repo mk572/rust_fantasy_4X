@@ -22,21 +22,15 @@
 //!
 //! Tests: in battle/tests.rs, on whole battles.
 
-use crate::world::rng::GameRng;
-
-use super::world::ActiveBattle;
-use super::{Battle, BattleError, BattleEvent};
+use super::{Battle, BattleEvent};
 use crate::player::PlayerId;
-use crate::rules::SpellId;
 use crate::world::{DispelSite, Event, World};
-use f4x_battle::battlemagic::caster::SpellAim;
 pub use f4x_battle::battlemagic::spell_type::{
     slay_allows, BattleEffect, BattleSpell, CityWall, DamageOdds, LegalCast, SpellType,
     BATTLE_EFFECT,
 };
 
-mod unit_cast;
-pub use unit_cast::{SpellSource, UnitSpell};
+pub use f4x_battle::battlemagic::unit_cast::{SpellSource, UnitSpell};
 
 impl World {
     /// The spells `player` knows that can be cast in a battle, in the order of the spell list, with
@@ -62,69 +56,31 @@ impl World {
             })
             .collect()
     }
+}
 
-    /// The wizard whose turn it is casts a spell.
-    pub(super) fn battle_cast(
-        &mut self,
-        slot: &mut Option<ActiveBattle>,
-        spell: SpellId,
-        aim: SpellAim,
-        mana: u32,
-        rng: &mut GameRng,
-    ) -> Result<Vec<Event>, BattleError> {
-        let battle = &mut slot.as_mut().ok_or(BattleError::Over)?.battle;
-        let casting = battle.cast(spell, aim, mana)?;
-        Ok(self.finish_battle_cast(slot, casting, rng))
+/// The events of a cast in a battle, and after each dispel of lasting spells or of a battlefield
+/// spell the world's `EnchantmentDispelled` for the wizard who lost it.
+pub(super) fn battle_event_list(battle: &Battle, events: Vec<BattleEvent>) -> Vec<Event> {
+    let mut out = Vec::new();
+    for event in events {
+        let notices: Vec<Event> = match &event {
+            BattleEvent::SpellDispelled { spells, .. } => spells
+                .iter()
+                .map(|&(spell, victim)| Event::EnchantmentDispelled {
+                    victim,
+                    spell,
+                    site: DispelSite::BattleUnit,
+                })
+                .collect(),
+            BattleEvent::FieldDispelled { side, spell } => vec![Event::EnchantmentDispelled {
+                victim: battle.player_of(*side),
+                spell: *spell,
+                site: DispelSite::Field,
+            }],
+            _ => Vec::new(),
+        };
+        out.push(Event::Battle(event));
+        out.extend(notices);
     }
-
-    /// What a cast gives the world: the events with the notices of what was dispelled, and the end
-    /// of the battle.
-    pub(super) fn finish_battle_cast(
-        &mut self,
-        slot: &mut Option<ActiveBattle>,
-        casting: f4x_battle::battlemagic::wizard_cast::Casting,
-        rng: &mut GameRng,
-    ) -> Vec<Event> {
-        let victims = slot.as_ref().map(|a| &a.battle);
-        let mut out = Self::battle_event_list(victims, casting.events);
-        out.extend(casting.ended.into_iter().map(Event::Battle));
-        self.finish_if_over(slot, &mut out, rng);
-        out
-    }
-
-    /// The events of a cast in a battle, and after each dispel of lasting spells or of a
-    /// battlefield spell the world's `EnchantmentDispelled` for the wizard who lost it.
-    pub(super) fn battle_event_list(
-        battle: Option<&Battle>,
-        events: Vec<BattleEvent>,
-    ) -> Vec<Event> {
-        let mut out = Vec::new();
-        for event in events {
-            let notices: Vec<Event> = match &event {
-                BattleEvent::SpellDispelled { spells, .. } => spells
-                    .iter()
-                    .map(|&(spell, victim)| Event::EnchantmentDispelled {
-                        victim,
-                        spell,
-                        site: DispelSite::BattleUnit,
-                    })
-                    .collect(),
-                BattleEvent::FieldDispelled { side, spell } => {
-                    let victim = battle.map(|b| b.player_of(*side));
-                    victim
-                        .map(|victim| Event::EnchantmentDispelled {
-                            victim,
-                            spell: *spell,
-                            site: DispelSite::Field,
-                        })
-                        .into_iter()
-                        .collect()
-                }
-                _ => Vec::new(),
-            };
-            out.push(Event::Battle(event));
-            out.extend(notices);
-        }
-        out
-    }
+    out
 }

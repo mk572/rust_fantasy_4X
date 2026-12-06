@@ -152,8 +152,24 @@ impl Table {
     }
 
     pub fn apply(&mut self, command: Command) -> Vec<Event> {
-        self.world
-            .apply_in(&mut self.battle, command, self.round, &mut self.rng)
+        // A battle's commands are played by the holder of the battle, not by the world.
+        if let Command::Battle(command) = command {
+            return self
+                .battle_command(command)
+                .unwrap_or_else(|e| vec![Event::Rejected(crate::world::Rejection::Battle(e))]);
+        }
+        // As the game does, one that auto-resolves a battle is fought out.
+        let fights = matches!(
+            command,
+            Command::AutoResolve { .. } | Command::Defend { auto: true, .. }
+        );
+        let mut events = self
+            .world
+            .apply_in(&mut self.battle, command, self.round, &mut self.rng);
+        if fights && !events.iter().any(|e| matches!(e, Event::Rejected(_))) {
+            events.extend(self.play_out());
+        }
+        events
     }
 
     /// The battle being fought.
@@ -210,19 +226,23 @@ impl Table {
             .start_battle(&mut self.battle, attackers, defenders, &mut self.rng)
     }
 
-    /// Carry out a battle command.
+    /// Carry out a battle command, as the game that holds the battle does.
     pub fn battle_command(
         &mut self,
         command: f4x_battle::battle::BattleCommand,
     ) -> Result<Vec<Event>, f4x_battle::battle::BattleError> {
-        self.world
-            .battle_command(&mut self.battle, command, &mut self.rng)
+        crate::battle::world::play_battle(
+            &mut self.world,
+            &mut self.battle,
+            command,
+            false,
+            &mut self.rng,
+        )
     }
 
     /// Fight a battle to the end with the battle AI.
     pub fn auto_resolve(&mut self, attackers: &[Entity], defenders: &[Entity]) -> Vec<Event> {
-        self.world
-            .auto_resolve(&mut self.battle, attackers, defenders, &mut self.rng)
+        self.auto_resolve_with(attackers, defenders, None)
     }
 
     /// [`Table::auto_resolve`] with a limit on what one wizard may spend of the mana reserve.
@@ -232,13 +252,41 @@ impl Table {
         defenders: &[Entity],
         mana_budget: Option<(PlayerId, u32)>,
     ) -> Vec<Event> {
-        self.world.auto_resolve_with(
+        let mut events = self.world.begin_auto_battle(
             &mut self.battle,
             attackers,
             defenders,
             mana_budget,
             &mut self.rng,
-        )
+        );
+        events.extend(self.play_out());
+        events
+    }
+
+    /// Play the battle on the table to its end with the battle AI.
+    fn play_out(&mut self) -> Vec<Event> {
+        use f4x_battle::battle::BattleCommand;
+        let mut events = Vec::new();
+        for _ in 0..20_000 {
+            let Some(active) = self.battle.as_ref() else {
+                break;
+            };
+            let Some(command) = self.world.next_battle_command(&active.battle) else {
+                break;
+            };
+            match self.battle_command(command) {
+                Ok(e) => events.extend(e),
+                Err(_) => break,
+            }
+        }
+        // A battle that somehow stalls ends with the active side fleeing.
+        while self.battle.is_some() {
+            match self.battle_command(BattleCommand::Flee) {
+                Ok(e) => events.extend(e),
+                Err(_) => break,
+            }
+        }
+        events
     }
 
     /// Fight the guards of a site.
