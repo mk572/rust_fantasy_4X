@@ -79,10 +79,11 @@ pub trait Controller {
 
     /// A battle is being fought and the seat's player is one of its two sides (task 948). The
     /// master asks the side to play first, then the other. A controller that plays the battle
-    /// itself (a human's screen) answers `Waiting` until it is over; one that has nothing to give
-    /// answers `Done` for each command and the master plays it with the battle AI, giving each
-    /// command as one of its own (so each is recorded). Events are appended to `events`. The
-    /// default leaves the fight to the master.
+    /// itself (a human's screen) answers `Waiting` until it is over; a computer player sends
+    /// the command of its side when it is the side to play, as its own player, and answers `Done`
+    /// (the master asks again); one that sends nothing leaves it to the master's battle AI, which
+    /// plays the command as one of the player's own (so each is recorded). Events are appended to
+    /// `events`. The default leaves the fight to the master.
     fn fight(&mut self, _seat: &mut Seat, _events: &mut Vec<Event>) -> Status {
         Status::Done
     }
@@ -357,13 +358,15 @@ impl<'a> Master<'a> {
             let Some(seat) = self.seat_of(player) else {
                 continue;
             };
+            let before = events.len();
             let status = self.seats[seat]
                 .controller
                 .fight(&mut Seat::new(game, player), events);
             if status == Status::Waiting {
                 return Some(player);
             }
-            if !game.in_battle() {
+            // A controller that gave a command has played its side's turn.
+            if !game.in_battle() || events.len() > before {
                 return None;
             }
         }

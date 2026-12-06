@@ -32,6 +32,12 @@ impl<'g> Seat<'g> {
         self.player
     }
 
+    /// The battle being fought, if there is one: a seat plays it when the master asks
+    /// ([`crate::Controller::fight`]).
+    pub fn battle(&self) -> Option<&f4x_battle::battle::Battle> {
+        self.game.battle()
+    }
+
     /// The round being played, as the player's screen shows it.
     pub fn round(&self) -> u32 {
         self.game.round()

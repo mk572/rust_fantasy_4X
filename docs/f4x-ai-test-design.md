@@ -50,10 +50,11 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
 - **Writes.** It sends commands through `Ai::order` and `Ai::send`, but also through direct `game.apply` calls in
   `economy.rs`, `wizardry.rs`, `diplo_b_talk.rs` (twice) and `task_writer.rs`. *Since then:* all of them,
   `Ai::submit` too, go through `gateway::send`, the one caller of `Game::apply`, and `crates/f4x-ai/clippy.toml`
-  refuses `Game::apply` anywhere else. Some still send as another player (the battle AI, the answer to a
+  refuses `Game::apply` anywhere else. Some still send as another player (the answer to a
   threat) or probe (a tax rate, a power split): `gateway.rs` lists them. It also runs the game's vision
   cache itself (`keep_for_turn`, `drop_kept`, `begin_kept_budget`, `end_kept_budget`).
-- **The battle AI.** Core calls `next_command(&World)` as its scripted battle player (`set_battle_ai`).
+- **The battle AI.** *Since task 943:* it reads the `Battle` alone (`next_command(&Battle)`), and each AI seat plays its own
+  side through `Controller::fight`. A process-wide hook (`set_battle_ai`) still serves the battles no seat plays (task 950).
 - **Shared memory.** The AIs share their memories through the game's `Diplomats` table, so that one AI can
   answer a proposal made to another. *Done, step 4:* each AI keeps its own.
 - **Events.** `notice` hands every AI every event of every step, not only those its player is told.

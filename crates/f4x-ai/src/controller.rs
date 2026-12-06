@@ -29,6 +29,11 @@ impl Controller for AiController<'_> {
         true
     }
 
+    fn fight(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        events.extend(crate::battle::play_side(seat));
+        Status::Done
+    }
+
     fn plans(&self) -> Vec<(PlayerId, String)> {
         self.0
             .to_text()
@@ -57,6 +62,11 @@ impl Controller for MonsterController {
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
         crate::battle::install();
         events.extend(crate::monster::roam(seat));
+        Status::Done
+    }
+
+    fn fight(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        events.extend(crate::battle::play_side(seat));
         Status::Done
     }
 }

@@ -995,10 +995,7 @@ impl Ai {
             Command::GoTo { .. } | Command::MoveStack { .. } | Command::WalkTasks { .. }
         )
         .then(|| command.clone());
-        // The battle AI plays both sides of an AI's battle, each side's orders under that
-        // side's name, until a defender gives its own (docs/turn-structure.md 10.4).
-        let sender = gateway::battle_sender(game, &command);
-        let out = gateway::send(game, sender, command);
+        let out = gateway::send(game, game.player(), command);
         let answered = keep == Keep::AllButAnswers
             && out.iter().any(|e| {
                 matches!(

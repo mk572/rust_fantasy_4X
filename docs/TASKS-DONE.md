@@ -767,6 +767,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 940 | Battle / Core | ~~The battle holds each side's spell list, prices, unit casts and mana, lists, checks and pays its casts itself~~ (done) |
 | 941 | Master / Core / Client | The battle moves from `World` into `Game`, saved with the game (done) *Needs:* 938, 939, 940, 944, 945, 946 |
 | 942 | AI / Master | The AI's turn resumes after an attack: it sends the attack, the master fights the battle, and `play` goes on in the same turn (done) *Needs:* 941, 948 |
+| 943 | AI / Battle | The battle AI behind a side: the AI reads the battle alone, and each AI seat plays its own commands (done) *Needs:* 941, 942 |
 | 944 | Battle / Core | ~~Raise Dead and Animate Dead inside the battle: the unit is rebuilt from the facts the battle kept, the world takes the change at the outcome~~ (done) |
 | 945 | Battle / Core | ~~Chaos Channels (and Call Chaos' channel) decided inside the battle, the mutation written to the world at the outcome~~ (done) |
 | 946 | Battle / Core | ~~Dispel inside the battle: the overland enchantments of a unit are in the facts, the ones dispelled are removed at the outcome~~ (done) |
@@ -1495,6 +1496,16 @@ fought out by the game like `AutoResolve` (a human's is fought on the screen). T
 (same recorded commands, same world); the drift pins did not move. While the turn waits, the plans also hold the walking orders the game stopped for lack
 of room (`retry_blocked`), the blocked planes and the count of missions reset, so a save taken then goes on as it was
 (`the_blocked_orders_of_a_waiting_turn_are_saved_with_the_plans`).
+
+**943. The battle AI behind a side (done).** Asked for by the user, 6 December 2026 (what task 907 was). *Needs:* 941
+and 942. The battle AI (`f4x-ai/src/battle/cast.rs`) takes the `Battle` and no `World`: the wizard's casting skill, reserve and
+mana upkeep come in the battle's facts (`CasterFacts::upkeep`, `Battle::upkeep_of`), and `BattleCaster` keeps them. The lint
+allowance of `battle/mod.rs` is gone. Each computer seat plays its own side: `Controller::fight` of `AiController` and
+`MonsterController` sends the command of the scripted player as the seat's own player (`battle::play_side`); the master asks
+the defender's seat first, then the attacker's, and plays the battle AI itself only when neither sent a command.
+`gateway::battle_sender` and the exception of `Ai::submit` are gone. The AI no longer reads the enemy wizard's mana (Mana
+Leak and Counter Magic count when the enemy has a wizard in the fight). The battle pins moved only in the new `upkeep` field
+of the casters; no play moved. `MonsterController` keeps the scripted brain until 829 moves the monsters onto the standard AI.
 
 **944. ~~Raise Dead and Animate Dead in the battle.~~ (done)** Asked for by the user, 6 December 2026 (the effects on the
 overland world are deferred to the outcome, not done in the middle of the fight). *Needs:* 940. The battle keeps the
