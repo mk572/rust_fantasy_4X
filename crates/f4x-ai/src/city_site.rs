@@ -409,7 +409,10 @@ pub fn assign(
         let cost = |f: &Free| (!walks(f), view.distance(f.at, site.at).unwrap_or(u32::MAX));
         // A settler that cannot walk to the site takes it only over the sea: a land site that this
         // settler cannot walk to (it stands on land the site is cut off from) is for another settler.
+        // A settler takes only the sites of the plane it stands on: it walks no tower, so one on the
+        // other plane could never be reached (task 931: `NoPath(OtherPlane)` each turn).
         let Some(best) = (0..left.len())
+            .filter(|&i| left[i].at.plane == site.at.plane)
             .filter(|&i| walks(left[i]) || site.reach == Reach::Sea)
             .min_by_key(|&i| cost(left[i]))
         else {
@@ -604,6 +607,45 @@ mod tests {
         );
         assert_eq!(got[1].0, units[0]);
         assert_ne!(got[1].1, best);
+    }
+
+    /// A settler is given only the sites of the plane it stands on, though a ship could reach the
+    /// coast over there: no walk of a settler crosses planes (task 931).
+    #[test]
+    fn a_settler_is_given_no_site_on_the_other_plane() {
+        let mut w = explored_island();
+        let units = spawn(
+            &mut w,
+            P0,
+            at(COAST_CITY.0, COAST_CITY.1),
+            111, /* high_men_settlers */
+            1,
+        );
+        let view = PlayerView::new(&w, P0);
+        let by_sea: Vec<Site> = scan(&view)
+            .into_iter()
+            .map(|s| Site {
+                reach: Reach::Sea,
+                ..s
+            })
+            .collect();
+        assert!(!by_sea.is_empty());
+        let home = at(COAST_CITY.0, COAST_CITY.1);
+        let free = |at: Position| {
+            vec![Free {
+                unit: units[0],
+                at,
+                reach: Default::default(),
+            }]
+        };
+        assert!(!assign(&view, &by_sea, &free(home), &[], &[]).is_empty());
+        let over = Position {
+            plane: f4x_core::map::Plane::Myrror,
+            ..home
+        };
+        assert_eq!(by_sea[0].at.plane, home.plane);
+        let got = assign(&view, &by_sea, &free(over), &[], &[]);
+        assert!(got.is_empty(), "{got:?}");
     }
 
     #[test]

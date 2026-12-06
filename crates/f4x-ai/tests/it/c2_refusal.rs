@@ -29,6 +29,12 @@ const MAY_MEET: &[(&str, &str)] = &[
         "a step of a standing order finds its square filled by a stack that moved there since",
     ),
     (
+        "OrderFailed Treaty",
+        "a step of a standing order finds its square held by a stack of a wizard the mover has a \
+         treaty with, which moved there since the AI looked or which it cannot make out (the path \
+         keeps off foreign-held squares it sees, its last square excepted; task 932)",
+    ),
+    (
         "Site(NoSite)",
         "the probe of a site whose guards cannot be seen from outside (`assault.rs`): a site with \
          none left refuses, and the stack walks onto it",

@@ -43,9 +43,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 926 | Medium | AI | AI tests, class 11: the decision tests reviewed against the design's rules; those a class replaces removed, with a table of successors |
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
-| 930 | Medium | AI | A banished wizard's attack job declares war, which core refuses (`Diplomacy(Banished)`, 45 times in one game): found by the AI tests' class 2 |
-| 931 | Medium | AI | The escort job walks a settler and its escort to a target on the other plane (`NoPath(OtherPlane)`, `escort.rs` `walk`): found by the AI tests' class 2 |
-| 932 | Medium | AI | A walk steps onto a square of a wizard the AI is not at war with (`OrderFailed Treaty`, from `bridge.rs` and `scout.rs`): found by the AI tests' class 2 |
 
 ## Descriptions
 
@@ -213,21 +210,3 @@ a score is expected; survivors in the guards are findings, listed in the design.
 sends about 25 commands whatever the player holds, many of them changing nothing (`ReleaseMany` of no unit,
 `TidyMusters` several times). Each costs a refusal check, a record entry and a settle of the world. Send each only
 when it has something to do, keep the ceiling of class 3 at twice what is measured after, and refresh the pins.
-
-**930. A banished wizard declares war.** Found by the AI tests' class 2 (deep run, 6 December 2026, with the
-task 915 fixes so far, which changed the course of "the most wizards, the largest map"): `go_to_war` in `attack.rs`
-sends `DeclareWar` for player 1 on player 110, and core refuses every diplomacy command of a banished wizard
-(`Diplomacy(Banished)`), 45 times in the game. Either the attack job of a banished wizard leaves wizards' units alone,
-or it asks the view whether it may declare war first; check design.md section 8 for which is the rule.
-
-**931. An escort walk to the other plane.** Found by the AI tests' class 2 (the same run as 930): `walk` in
-`escort.rs` sends a settler and its escort to a square on the other plane (`NoPath(OtherPlane)`, unit 874 of player 3,
-door at Arcanus (50, 43), target (32, 47)), 3 times. Find who gave the settler a target across the planes, or whether
-the door was meant to carry it over, and stop the walk the movement helper cannot make.
-
-**932. A walk onto a wizard's square without war.** Found by the AI tests' class 2 (deep runs of 6 December 2026, with
-the task 915 fixes, each a different course of the games): a walk order steps onto a square held by a wizard the AI
-has a treaty with, and core refuses the step (`OrderFailed Treaty`, "step ...: enemy"). Seen from `bridge.rs`
-(`GoTo` of unit 580 to Arcanus (65, 46), "the most wizards, the largest map", twice) and from `scout.rs` (`WalkTasks`
-of unit 298 of player 2, step (16, 13), "no heroes, no lairs, no Mastery"). Find why the path or the target picks
-that square (the square was empty when planned, or the treaty is not read), and keep such walks off it.

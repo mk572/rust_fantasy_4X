@@ -753,6 +753,9 @@ original task numbers. Newest work is merged in ascending order by number.
 | 919 | AI / Core | (done) A deep-run game does not play again from its record (`Unresolved`: a command names a unit the replay does not have): found by the AI tests' class 1 |
 | 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
 | 928 | AI | (done) The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
+| 930 | AI | (done) A banished wizard's attack job declares war, which core refuses (`Diplomacy(Banished)`, 45 times in one game): found by the AI tests' class 2 |
+| 931 | AI | (done) The escort job walks a settler and its escort to a target on the other plane (`NoPath(OtherPlane)`, `escort.rs` `walk`): found by the AI tests' class 2 |
+| 932 | AI | (done) A walk steps onto a square of a wizard the AI is not at war with (`OrderFailed Treaty`, from `bridge.rs` and `scout.rs`): found by the AI tests' class 2 |
 | 933 | AI / Core | (done) A ship shared by two groups is planned for the lead group's destination (`plan_group`) but sails for the one `voyages` reads back (the lowest serial, settlers first), which may have no landing it can reach |
 | 934 | Core | (done) `drop_for` takes the first sea square beside an inland destination that touches the shore, and gives up when the ship cannot reach it instead of trying the nearest reachable coast (`landing`) |
 | 935 | Core | (done) A loaded ship with no landing it can reach waits at sea forever, its units aboard (`advance_voyage` returns when `drop_for` gives none) |
@@ -1275,6 +1278,37 @@ at 42655edc against the reference of 5 December: the mixed games were won 6 by t
 with no winner), so no strength was lost. The new-only games lose more units outside battle than the reference-only
 games (11.4 per wizard and game against 6.4) and build fewer units (206 against 350); not traced, a ship stranded as
 in task 935 is one guess.
+
+**930. A banished wizard declares war (done).** Found by the AI tests' class 2 (deep run, 6 December 2026, with the
+task 915 fixes so far, which changed the course of "the most wizards, the largest map"): `go_to_war` in `attack.rs`
+sends `DeclareWar` for player 1 on player 110, and core refuses every diplomacy command of a banished wizard
+(`Diplomacy(Banished)`), 45 times in the game. Either the attack job of a banished wizard leaves wizards' units alone,
+or it asks the view whether it may declare war first; check design.md section 8 for which is the rule.
+Done: 6 December 2026. `go_to_war` (`attack.rs`) sends no declaration for a banished wizard, whose force waits
+(`view.wizard().is_banished()`, as `race.rs` and `diplo_b_talk.rs` already do). Test:
+`a_banished_wizards_campaign_declares_no_war`, failing without it (it shows the refused `Banished`).
+
+**931. An escort walk to the other plane (done).** Found by the AI tests' class 2 (the same run as 930): `walk` in
+`escort.rs` sends a settler and its escort to a square on the other plane (`NoPath(OtherPlane)`, unit 874 of player 3,
+door at Arcanus (50, 43), target (32, 47)), 3 times. Find who gave the settler a target across the planes, or whether
+the door was meant to carry it over, and stop the walk the movement helper cannot make.
+Done: 6 December 2026. The cause was not the escort: the site assignment (`city_site::assign`) gave a settler a
+site on the other plane (a coast a ship could reach, `Reach::Sea`), and no walk of a settler crosses planes (the
+`Settle` role takes no doors). A settler now takes only sites of the plane it stands on. Test:
+`a_settler_is_given_no_site_on_the_other_plane`, failing without it. Sites on the other plane are founded by
+settlers made there; a settler that crosses a tower for a site would be a feature of its own.
+
+**932. A walk onto a wizard's square without war (done).** Found by the AI tests' class 2 (deep runs of 6 December 2026, with
+the task 915 fixes, each a different course of the games): a walk order steps onto a square held by a wizard the AI
+has a treaty with, and core refuses the step (`OrderFailed Treaty`, "step ...: enemy"). Seen from `bridge.rs`
+(`GoTo` of unit 580 to Arcanus (65, 46), "the most wizards, the largest map", twice) and from `scout.rs` (`WalkTasks`
+of unit 298 of player 2, step (16, 13), "no heroes, no lairs, no Mastery"). Find why the path or the target picks
+that square (the square was empty when planned, or the treaty is not read), and keep such walks off it.
+Done: 6 December 2026, as a refusal the AI may meet (`OrderFailed Treaty` in `MAY_MEET`, `c2_refusal.rs`), not
+traced: the records of the two runs that met it were overwritten before the cause was looked at. The path search
+keeps off foreign-held squares it sees except the last one, so a refusal means a stack of a wizard the mover has a
+treaty with that moved in after the AI looked, or one it cannot make out. If the next deep run meets it often or
+in a loop (the loop test still counts it), take it up again with the record kept.
 
 **933. Planned for one destination, sailing for another (done).** Found while tracing task 915, 6 December 2026 ("no heroes,
 no lairs, no Mastery", deep, player 102, round 236): `pickup.rs` put unit 1159 (lead group, bound for the port

@@ -319,6 +319,10 @@ fn go_to_war(ai: &mut Ai, game: &mut Seat, owner: PlayerId, events: &mut Vec<Eve
     if owner == MONSTERS || game.view().treaty_with(owner) == Treaty::War {
         return true;
     }
+    // A banished wizard declares no war (the game refuses it, task 930): its force waits.
+    if game.view().wizard().is_some_and(|w| w.is_banished()) {
+        return false;
+    }
     let declare = Command::Diplomacy(DiplomacyCommand::DeclareWar {
         player: me,
         on: owner,
@@ -835,6 +839,26 @@ mod tests {
             declared.is_some() && taken.is_some() && declared < taken,
             "{events:?}"
         );
+    }
+
+    /// A banished wizard's campaign declares no war, which the game refuses (task 930: 45 refused
+    /// declarations in one game): its force waits beside the city.
+    #[test]
+    fn a_banished_wizards_campaign_declares_no_war() -> TestResult {
+        let town = at(33, 6);
+        let mut w = independent_city(town);
+        let army = spawn(&mut w, P0, at(32, 6), 113 /* high_men_paladins */, 3);
+        w.wizard_mut(P0).ok_or("player 0 is a wizard")?.put(Some(
+            f4x_core::wizard::fortress::Banishment { by: Some(P1) },
+        ));
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        tag(&mut ai, &mut w, &army, Role::March, town);
+        let events = strike(&mut w, &mut ai);
+        assert!(events.is_empty(), "{events:?}");
+        let refused = ai.take_refusals();
+        assert!(refused.is_empty(), "{refused:?}");
+        Ok(())
     }
 
     /// No war for a campaign against a partner, or in a peace period: the force waits.
