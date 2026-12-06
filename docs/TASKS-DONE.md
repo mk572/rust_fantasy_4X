@@ -746,6 +746,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 910 | Rules / Core / Client / AI | Units are traded by kind and level: the partner sees each once, the giver picks which unit goes, and it arrives in the receiver's summoning circle (done) |
 | 912 | AI | (done) A race that has lost its last unit in its own turn declares war, which the game refuses (`NotWizards`): found by the AI tests' class 2 |
 | 913 | AI | (done) A scout is sent to a square on the other plane (`NoPath(OtherPlane)`): found by the AI tests' class 2 |
+| 914 | AI | (done) A raid party is refused for lack of room (`StackFull`) where the square holds the whole party: found by the AI tests' class 2 |
 | 915 | AI | (done) Passengers booked on a ship walk elsewhere and the movement helper drops them (`BadPassenger`): found by the AI tests' class 2 |
 | 916 | AI | (done) A scout is sent again and again to a target its way to which is cut off (`NoPath(CutOff)`, every round): found by the AI tests' class 2 |
 | 917 | AI | (done) A ship's voyage is cut off the same way every round (`NoPath(CutOff)` from the voyages' step): found by the AI tests' class 2 |
@@ -1168,6 +1169,20 @@ Done with 916: `far_target` counts a square on the other plane only through a cl
 whose far side is land for a walker, and from which it can walk on to the square (`PlayerView::reachable_from`,
 new in core: the squares a stack could walk to from a square it does not stand on); none under Planar Seal. Unit
 tests in `scout.rs`. The deep run of class 2 meets `OtherPlane` no more.
+
+**914. A raid party refused for lack of room (done).** Found by the AI tests' class 2, 5 December 2026. In the deep run
+the march of a raid party (`raid.rs`, `assembly::march`) was refused `StackFull` 12 times, with the detail "party
+of 9 to (44, 33), room for 9 on a square; beside it: no square with units": the party fits a square, yet the march
+is refused. Find which step is full and why the assembly does not see it, fix it, and the entry leaves `FINDINGS`.
+Refresh the pins, measure with `soak-versus`.
+Done: 6 December 2026. The party fitted the square it was sent to as far as the AI could see: another wizard's
+8 units stood on it out of sight. `beside` keeps the square chosen for a target while it looks open
+(`known_army_at` counts only units in sight), so a stack that moved on to the square later filled it unseen, and the
+game refused the walk for room, every turn. `march` (`assembly.rs`) now treats the refusal as what a player learns
+from it: the square is full, so it takes another square beside the target the same turn (`beside_skipping`), and the
+square it takes is the one stored. Test: `a_chosen_square_filled_out_of_sight_is_given_up_for_another`, failing
+without it with `Refused(StackFull)`. `FINDINGS` of class 2 is empty. The detail in the refusal log
+(`march_detail`) names only squares beside the target that the AI sees, so it never showed the full square.
 
 **915. Passengers that walk elsewhere (done).** Found by the AI tests' class 2, 5 December 2026. In the deep run the
 movement helper's look over the passengers (`pickup.rs`, `Check::Passengers`) found 99 times a unit booked on a

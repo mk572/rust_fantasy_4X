@@ -180,6 +180,19 @@ pub(crate) fn beside(
     target: Position,
     units: &[hecs::Entity],
 ) -> Result<Position, MarchError> {
+    beside_skipping(ai, game, travel, target, units, &[])
+}
+
+/// [`beside`] without the squares in `full`: the ones the game refused for room (units on them
+/// that the AI cannot see, task 914).
+fn beside_skipping(
+    ai: &mut Ai,
+    game: &mut Seat,
+    travel: &mut Travel,
+    target: Position,
+    units: &[hecs::Entity],
+    full: &[Position],
+) -> Result<Position, MarchError> {
     if units.is_empty() {
         return Err(MarchError::NoUnits);
     }
@@ -191,12 +204,12 @@ pub(crate) fn beside(
         .and_then(|a| a.beside);
     let view = game.view();
     let force = force_for(&view, target, units);
-    if let Some(square) = stored.filter(|&s| open(&view, s, &force)) {
+    if let Some(square) = stored.filter(|&s| !full.contains(&s) && open(&view, s, &force)) {
         return Ok(square);
     }
     let mut candidates: Vec<Position> = crate::military::neighbours(&view, target)
         .into_iter()
-        .filter(|&p| open(&view, p, &force))
+        .filter(|&p| !full.contains(&p) && open(&view, p, &force))
         .collect();
     if candidates.is_empty() {
         return Err(MarchError::NoOpenSquare);
@@ -210,7 +223,7 @@ pub(crate) fn beside(
         .filter_map(|&u| Some((travel.trip(&view, &[u], target)?, view.serial_of(u))))
         .max_by_key(|(trip, serial)| (trip.turns, std::cmp::Reverse(*serial)))
         .map(|(trip, _)| trip);
-    let wanted = stored.or_else(|| {
+    let wanted = stored.filter(|s| !full.contains(s)).or_else(|| {
         slowest
             .as_ref()
             .and_then(|t| t.way.iter().rev().nth(1))
@@ -303,27 +316,43 @@ pub(crate) fn march(
     events: &mut Vec<Event>,
 ) -> Result<(), MarchError> {
     let mut travel = Travel::of(&game.view(), ai.crossing);
-    let square = beside(ai, game, &mut travel, target, units)?;
-    let (newly, holders) = take(ai, game, role, units, square, target);
-    let groups = by_square(&game.view(), &holders);
-    let mut sent = false;
-    let mut refused = None;
-    for (at, group) in groups {
-        if at == square {
-            sent = true;
-            continue;
+    // The squares the game refused for room: units of another wizard stand on them, out of sight.
+    // The march goes to another square beside the target, as a player would after the refusal.
+    let mut full: Vec<Position> = Vec::new();
+    let mut newly_all: Vec<Serial> = Vec::new();
+    loop {
+        let square = match beside_skipping(ai, game, &mut travel, target, units, &full) {
+            Ok(square) => square,
+            Err(why) => {
+                ai.write(game).release_many(&newly_all, role);
+                return Err(why);
+            }
+        };
+        let (newly, holders) = take(ai, game, role, units, square, target);
+        newly_all.extend(newly);
+        let groups = by_square(&game.view(), &holders);
+        let mut sent = false;
+        let mut refused = None;
+        for (at, group) in groups {
+            if at == square {
+                sent = true;
+                continue;
+            }
+            match send(ai, game, &group, square, events) {
+                Ok(()) => sent = true,
+                Err(why) => refused = refused.or(Some(why)),
+            }
         }
-        match send(ai, game, &group, square, events) {
-            Ok(()) => sent = true,
-            Err(why) => refused = refused.or(Some(why)),
+        match refused {
+            Some(MarchError::Refused(MoveError::StackFull)) if !sent => {
+                full.push(square);
+            }
+            Some(why) if !sent => {
+                ai.write(game).release_many(&newly_all, role);
+                return Err(why);
+            }
+            _ => return Ok(()),
         }
-    }
-    match refused {
-        Some(why) if !sent => {
-            ai.write(game).release_many(&newly, role);
-            Err(why)
-        }
-        _ => Ok(()),
     }
 }
 
@@ -529,6 +558,55 @@ mod tests {
             ),
             Some(point)
         );
+        Ok(())
+    }
+
+    /// The square chosen for a target fills with another wizard's units out of sight: the game
+    /// refuses the walk for room, and the party takes another square beside the target the same
+    /// turn (task 914: the party was refused, and refused again next turn).
+    #[test]
+    fn a_chosen_square_filled_out_of_sight_is_given_up_for_another() -> TestResult {
+        use crate::testworld::P1;
+        let mut w = world()?;
+        let south = spawn(&mut w, P0, at(4, 9), 113 /* high_men_paladins */, 2);
+        let east = spawn(&mut w, P0, at(9, 3), 113 /* high_men_paladins */, 2);
+        let mut ai = Ai::new(P0);
+        let mut events = Vec::new();
+        let chosen_for = |ai: &Ai, w: &Game| {
+            ai.tasks(w)
+                .assemblies
+                .iter()
+                .find(|a| a.target == target())
+                .and_then(|a| a.beside)
+        };
+        march(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            Role::March,
+            &south,
+            target(),
+            &mut events,
+        )
+        .map_err(|e| format!("{e:?}"))?;
+        let first = chosen_for(&ai, &w).ok_or("a square")?;
+        // Another wizard's stack fills it, where the AI does not see.
+        let full = w.max_tile();
+        spawn(&mut w, P1, first, 104 /* high_men_spearmen */, full);
+        assert!(
+            !PlayerView::new(&w, P0).sees(first),
+            "the stack is out of sight, or the test shows nothing"
+        );
+        march(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            Role::March,
+            &east,
+            target(),
+            &mut events,
+        )
+        .map_err(|e| format!("the second party is refused: {e:?}"))?;
+        let second = chosen_for(&ai, &w).ok_or("a square")?;
+        assert_ne!(second, first, "the full square is given up");
         Ok(())
     }
 

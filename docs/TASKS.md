@@ -34,7 +34,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 907 | Medium | AI / Battle | The battle AI behind a side: the host asks each side's controller for its battle commands, the AI sees the battle as its side does and sends only as its own player |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
 | 911 | High | Core / AI | `PlayerView` answers only what its player knows: paths over the squares it has explored, the positions of units it sees, the events it is told (`notice`) |
-| 914 | Medium | AI | A raid party is refused for lack of room (`StackFull`) where the square holds the whole party: found by the AI tests' class 2 |
 | 920 | Medium | AI | AI tests, classes 3 and 4 finished: the situations made on purpose, the deep run's slowest turns, finite scores through one shared ranking helper, older saves (`docs/f4x-ai-test-design.md`) |
 | 921 | Medium | AI / Battle | AI tests, class 5: the battle AI over `f4x-battle`'s matrix, every command accepted, `battle_problems` empty, every battle ends, the budget kept (`c5_battle.rs`) |
 | 922 | Medium | AI | AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
@@ -158,12 +157,6 @@ only those its player is told. Each is narrowed to what the player knows (a path
 position only of a unit in sight, the events of the player's own log), tested in core by a metamorphic test that
 changes only hidden things (`docs/f4x-core-test-design.md`, class 10), and measured by `soak-versus`, since it
 changes how the AI plays.
-
-**914. A raid party refused for lack of room.** Found by the AI tests' class 2, 5 December 2026. In the deep run
-the march of a raid party (`raid.rs`, `assembly::march`) was refused `StackFull` 12 times, with the detail "party
-of 9 to (44, 33), room for 9 on a square; beside it: no square with units": the party fits a square, yet the march
-is refused. Find which step is full and why the assembly does not see it, fix it, and the entry leaves `FINDINGS`.
-Refresh the pins, measure with `soak-versus`.
 
 **920. AI tests: classes 3 and 4 finished.** What `docs/f4x-ai-test-design.md` leaves as *Not yet* in classes 3
 and 4, built 5 December 2026 without it:

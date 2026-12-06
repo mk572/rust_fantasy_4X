@@ -436,3 +436,10 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   (`HelperOrderFailed::why`), never as a refusal of the command. To find such a parting: hash the world after
   every round of a recorded play, halve to the first round whose replay hashes differently, then diff the two
   worlds' save texts there (one unit stood elsewhere) and look for what moved it outside the record.
+- **A refusal of the game can be news the AI could not know.** The AI sees only what is in sight
+  (`PlayerView::known_army_at`), so a square it keeps for a target (`assembly::beside`) can fill with another
+  wizard's units unseen, and the game refuses the walk for room every turn. The log's detail (`march_detail`) lists
+  only the squares the AI sees, so it says "no square with units" beside a full one. A job that keeps a choice across
+  turns takes such a refusal as a fact and chooses again the same turn (task 914). To see what the log hides when the
+  refusal is not among the recorded commands: replay to the start of the turn, play the AI's turn from a fresh
+  `Ai::new(player)` (`record_refusals(true)`, `take_refusals()`), and print the refusing step inside the core.

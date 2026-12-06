@@ -44,7 +44,7 @@ const MAY_MEET: &[(&str, &str)] = &[
 /// Refusals that come from mistakes of the AI, found by this class, each with the file that sends
 /// it and the task that is to remove it (`docs/f4x-ai-test-design.md`, "Findings"). The test lets
 /// them through until their task is done; then the entry goes.
-const FINDINGS: &[(&str, &str, u32)] = &[("Refused(StackFull)", "src/raid.rs", 914)];
+const FINDINGS: &[(&str, &str, u32)] = &[];
 
 /// Whether a refusal is on one of the lists.
 fn known(why: &str, source: &str) -> bool {

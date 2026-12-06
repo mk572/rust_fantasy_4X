@@ -521,7 +521,7 @@ From class 2's deep run, 5 December 2026 (each a task, and an entry of `FINDINGS
 |---|---|---|---|
 | 912 (done) | war declared by a race that lost its last unit this turn, `Diplomacy(NotWizards)` | `diplo_b_stance.rs` `declare_on` | 2 |
 | 913 (done) | a scout sent to the other plane, `NoPath(OtherPlane)` | `scout.rs` | 22 |
-| 914 | a raid party refused `StackFull` where it fits | `raid.rs` | 12 |
+| 914 (done) | a raid party refused `StackFull` where it fits | `raid.rs` | 12 |
 | 915 (done) | passengers walk elsewhere, `BadPassenger` | `pickup.rs` | 99 |
 
 The loops (the same command, line and reason in two rounds running; `LOOP_FINDINGS`):
