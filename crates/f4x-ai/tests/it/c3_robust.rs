@@ -54,14 +54,15 @@ fn the_defeated_and_the_finished_send_nothing() {
 }
 
 /// The most commands a call may send whatever the player holds: twice the turn's housekeeping as
-/// measured (5 December 2026: at most 27 by a player with one city and a unit or two). A ceiling to
+/// measured (6 December 2026, once the writer sent nothing that changes nothing, task 929: at most
+/// 34 by a player with up to three units and cities). A ceiling to
 /// catch a loop that sends without end, not a measure of the play: no figure of the game bounds the
 /// AI's bookkeeping commands.
-const CEILING_FIXED: usize = 60;
+const CEILING_FIXED: usize = 68;
 
 /// The most commands a call may send for each unit and city of the player, on top of
-/// [`CEILING_FIXED`]: about twice what was measured (5 December 2026: about one each).
-const CEILING_PER_THING: usize = 4;
+/// [`CEILING_FIXED`]: twice what was measured (6 December 2026: about one each).
+const CEILING_PER_THING: usize = 2;
 
 /// The turn does not grow without bound: no call sends more commands than the ceiling for what
 /// its player holds.

@@ -146,11 +146,23 @@ impl Writer<'_, '_> {
 
     #[track_caller]
     pub fn release_role(&mut self, role: Role) {
+        if self.ai.tasks(self.game).roles.members(role).is_empty() {
+            return;
+        }
         self.send(Change::ReleaseRole { role });
     }
 
     #[track_caller]
     pub fn release_many(&mut self, serials: &[Serial], role: Role) {
+        // Nothing to release when no unit of the list holds the role: no command.
+        let held: Vec<Serial> = serials
+            .iter()
+            .copied()
+            .filter(|&s| self.role_of(s) == Some(role))
+            .collect();
+        if held.is_empty() {
+            return;
+        }
         self.send(Change::ReleaseMany {
             serials: serials.to_vec(),
             role,
@@ -330,11 +342,25 @@ impl Writer<'_, '_> {
 
     #[track_caller]
     pub fn end_musters(&mut self, kind: MusterKind) {
+        if !self.ai.tasks(self.game).roles.any_muster(kind) {
+            return;
+        }
         self.send(Change::EndMusters { kind });
     }
 
     #[track_caller]
     pub fn tidy_musters(&mut self) {
+        // Only a muster with nobody left goes: no command when every muster has a member.
+        let empty = self
+            .ai
+            .tasks(self.game)
+            .roles
+            .musters()
+            .iter()
+            .any(|(_, _, members)| members.is_empty());
+        if !empty {
+            return;
+        }
         self.send(Change::TidyMusters);
     }
 
@@ -345,6 +371,15 @@ impl Writer<'_, '_> {
 
     #[track_caller]
     pub fn drop_assemblies(&mut self, targets: Vec<Position>) {
+        let standing = self
+            .ai
+            .tasks(self.game)
+            .assemblies
+            .iter()
+            .any(|a| targets.contains(&a.target));
+        if !standing {
+            return;
+        }
         self.send(Change::DropAssemblies { targets });
     }
 

@@ -40,7 +40,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 925 | Low | AI | AI tests, class 9: the five whole-game capabilities moved from `behaviour.rs` to `c9_capability.rs`, still ignored, listed in `docs/testing.md` |
 | 926 | Medium | AI | AI tests, class 11: the decision tests reviewed against the design's rules; those a class replaces removed, with a table of successors |
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
-| 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
 
@@ -190,11 +189,6 @@ and 923, which replace the most.
 `scripts/test_deep.sh --mutants` on the guards (`lib.rs` `order`, `send`, `retry_blocked`; `plan_clock.rs`;
 `roles.rs`; `dispatch.rs` `revalidate`) and on `battle/order.rs` and `battle/cast.rs`. A survivor in a weight or
 a score is expected; survivors in the guards are findings, listed in the design. Best after 921 and 922.
-
-**929. Bookkeeping commands every turn.** Found by the AI tests' class 3 (`c3_robust.rs`), 5 December 2026: a turn
-sends about 25 commands whatever the player holds, many of them changing nothing (`ReleaseMany` of no unit,
-`TidyMusters` several times). Each costs a refusal check, a record entry and a settle of the world. Send each only
-when it has something to do, keep the ceiling of class 3 at twice what is measured after, and refresh the pins.
 
 **936. Settling across planes.** Found by task 931, 6 December 2026. A settler never leaves its plane: the site
 assignment (`city_site::assign`) gives it only sites of the plane it stands on, because the `Settle` role takes no

@@ -870,6 +870,28 @@ impl Ai {
     /// refused-order log (`BadPassenger`).
     #[track_caller]
     pub(crate) fn look_over_passengers(&self, game: &mut Seat) {
+        // The check has nothing to look over without a unit tagged for the sea or booked on a
+        // ship, and no ship of a pickup (`unit/voyage_walk.rs`): no command then.
+        let has_work = {
+            let view = game.view();
+            let tasks = view.tasks();
+            let ship_roles = [
+                roles::Role::TransportSpace,
+                roles::Role::TransportReady,
+                roles::Role::Transporting,
+            ];
+            ship_roles
+                .iter()
+                .any(|&r| !tasks.roles.members(r).is_empty())
+                || view.my_units().into_iter().any(|u| {
+                    let s = view.serial_of(u);
+                    tasks.roles.crossing_of(s) == Some(roles::Crossing::Sea)
+                        || tasks.roles.boarding_of(s).is_some()
+                })
+        };
+        if !has_work {
+            return;
+        }
         let command = self.check_command(Check::Passengers);
         let mut events = Vec::new();
         // The check itself is never refused for a reason the plan should hear of.

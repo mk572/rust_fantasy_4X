@@ -756,6 +756,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 919 | AI / Core | (done) A deep-run game does not play again from its record (`Unresolved`: a command names a unit the replay does not have): found by the AI tests' class 1 |
 | 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
 | 928 | AI | (done) The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
+| 929 | AI | (done) A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 930 | AI | (done) A banished wizard's attack job declares war, which core refuses (`Diplomacy(Banished)`, 45 times in one game): found by the AI tests' class 2 |
 | 931 | AI | (done) The escort job walks a settler and its escort to a target on the other plane (`NoPath(OtherPlane)`, `escort.rs` `walk`): found by the AI tests' class 2 |
 | 932 | AI | (done) A walk steps onto a square of a wizard the AI is not at war with (`OrderFailed Treaty`, from `bridge.rs` and `scout.rs`): found by the AI tests' class 2 |
@@ -1372,6 +1373,11 @@ at 42655edc against the reference of 5 December: the mixed games were won 6 by t
 with no winner), so no strength was lost. The new-only games lose more units outside battle than the reference-only
 games (11.4 per wizard and game against 6.4) and build fewer units (206 against 350); not traced, a ship stranded as
 in task 935 is one guess.
+
+**929. (done) Bookkeeping commands every turn.** Found by the AI tests' class 3 (`c3_robust.rs`), 5 December 2026: a turn
+sends about 25 commands whatever the player holds, many of them changing nothing (`ReleaseMany` of no unit,
+`TidyMusters` several times). Each costs a refusal check, a record entry and a settle of the world. Send each only
+when it has something to do, keep the ceiling of class 3 at twice what is measured after, and refresh the pins.
 
 **930. A banished wizard declares war (done).** Found by the AI tests' class 2 (deep run, 6 December 2026, with the
 task 915 fixes so far, which changed the course of "the most wizards, the largest map"): `go_to_war` in `attack.rs`
