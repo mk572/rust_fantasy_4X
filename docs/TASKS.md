@@ -41,6 +41,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
 | 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
 | 955 | High | Core / AI | Paths over what a player knows, the rest of task 953: `why_no_path` and the voyage helpers (`voyage.rs`, `voyage_walk.rs`) still read the real map |
+| 956 | Medium | AI | Check whether the AI's exceptions to "reads only its view, acts only through its seat" are necessary: `controller.rs`, `offer::answer_resales`, `gateway::send` for another player |
+| 957 | Medium | Newgame | One random stream for each generator: no seed XORed with a constant per stage (`mapgen`, `place`, `node`, `island`, `lair`) |
 
 ## Descriptions
 
@@ -207,3 +209,23 @@ the real `find_path`. Both go through `Known` like the rest, and a voyage into u
 water and stopped at what it meets, as a walk is. Tested with the metamorphic test of task 954 (its list of queries
 covers `why_no_path`) and a core test of a voyage that stops. The drift pins are reviewed and refreshed, and the speed
 step bar applies.
+
+**956. Are the AI's exceptions necessary?** Asked for by the user, 7 December 2026. Task 906's clippy ban
+(`clippy.toml`: `World`, `Game`, `Game::apply`, `Seat::game_mut`) is allowed outside test code in three places:
+the host's side (`controller.rs`: `computer_players`, `computer_ais`, `seats`, `play_round`, `AiController::notice`),
+`offer::answer_resales` (which holds the game and seats each AI in turn), and `gateway::send`, which calls
+`seat.game_mut().apply(player, command)` when the AI acts as a player other than its seat's own. For each, find out
+whether it is needed: can the host side live in `f4x-master` or the tools, so that `f4x-ai` never names `Game`;
+can the resale answer be a `Controller` step of the master; who sends a command as another player, and why (a
+rule that says the AI may do that, or a shortcut)? Remove what is not needed, and for what stays write down the
+reason in `gateway.rs` and `docs/f4x-ai-test-design.md`. Tests that build a world keep their allow.
+
+**957. One random stream for each generator.** Asked for by the user, 7 December 2026. The map generator and the
+placers start a fresh `Pcg64Mcg` for each stage from `seed ^ CONSTANT` (`mapgen.rs`, `mapgen/original.rs`,
+`place.rs`, `node.rs`, `island.rs`, `lair.rs`, and the splitmix hash of a rival's name in `setup.rs`), so that
+adding a draw in one stage does not move the draws of the next. Nothing needs that: a change of the generators
+may move the generated worlds. Work: each generator takes one `&mut impl Rng` (or makes one stream from the seed
+once) and passes it on, in a stated order of stages; the constants and the per-plane and per-octave seed
+arithmetic go. The generated worlds change, so the fixtures (`fresh_w<wizards>_s<seed>.save`), the regression
+saves, the drift pins and the content hashes are refreshed (`scripts/refresh_records.sh`) and the diff reviewed;
+`docs/f4x-newgame-test-design.md` and `docs/lairs.md` lose the sentences about a seed's stable stages.
