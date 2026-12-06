@@ -522,26 +522,24 @@ Decided 16 October 2026, from ReMoM's `AdvsrScr.c`, `Surveyor.c`, `REPORT.c`, `S
   Armageddon also up, only Armageddon's two count, as in the original, where it overwrites.
 - Details and the original's numbers: conflicts B38 to B41.
 
-## 18. Time Stop (spell 80)
+## 18. Stasis and Time Stop
 
-- **Stasis in a battle** (checked 24 October 2026): the original's combat code never reads the stasis
-  mutation, so a unit in stasis would fight on. We keep the help's reading: it is as if asleep and
-  does nothing.
+**Stasis in a battle.**
+- Original: the combat code never reads the stasis flag, and the wiki says a unit in stasis moves and
+  fights as normal in a battle (it stays frozen on the overland map after it). The help only says the
+  spell "paralyzes" the units.
+- Ours: a unit in stasis does nothing in a battle, as if asleep.
 
-- While a wizard keeps Time Stop going: only that wizard's units move or heal or gain experience,
-  the other wizards' casting makes no progress, and the keeper has no income and pays no gold, food or
-  other mana, only the spell's 200 mana a turn (ReMoM's `NEXTTURN.c`; its note says the manual says
-  150). When the keeper cannot pay, the spell ends.
-- **Changed 7 November 2026, after the Master of Magic wiki's article on Time Stop** (`reference/Time Stop ... .html`):
-  the others' turns do not happen at all while it lasts (no income, no upkeep, no production, no growth,
-  no research learned, no land spells), and nothing is produced, grown or learned for the keeper either:
-  towns make no gold, food, production or research and no building or unit is finished until the spell
-  ends; the keeper's units heal and move as ever, and only the 200 mana of the spell is paid. (Earlier
-  we kept ReMoM's reading that the others' cities still grow and produce, which the wiki contradicts.)
-  Founding a city is refused to the other wizards (`SETTLE.c`; 24 October 2026) and the AI's armies,
-  settlers and ships wait. Production and casting orders are not refused: they change nothing during
-  the stop (the original skips the human's whole turn instead). The neutral monsters are spawned as ever
-  but cannot move.
+**Time Stop (spell 80).**
+- Original: the help says time stops for the enemy wizards, their troops and spells, and only the caster
+  moves units and pays maintenance, on this spell only. The wiki adds that no town makes gold, food,
+  production or research for anyone (the caster too), that the caster's units heal and the others' do
+  not, that battles are fought as normal, and that neutral monsters are still spawned. ReMoM lets the
+  others' towns still grow and produce.
+- Ours: as the wiki says (`reference/Time Stop ... .html`); the caster pays only the spell's 200 mana a
+  turn, and the spell ends when it cannot. Founding a city is refused to the other wizards, and the AI's
+  armies, settlers and ships wait. Production and casting orders are accepted and change nothing during
+  the stop (the original skips the human's whole turn). Spawned neutral monsters cannot move.
 
 ## 19. Magic Vortex (spell 105)
 
