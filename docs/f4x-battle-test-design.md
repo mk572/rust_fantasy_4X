@@ -311,6 +311,7 @@ and 10 for every unit and spell; a test here is for an order or an interaction t
 | `c7_dice.rs` | 7 | thresholds with scripted rolls, distribution, conservation, monotonicity, the exchange |
 | `c8_coupling.rs` | 8 | the numbers and keys the crate names |
 | `c9_field.rs` | 9 | field properties, paths |
+| `c9_facts.rs` | 9 | a battle built from handmade `BattleFacts` (task 938): squares, ground, city enchantments, wizards, who stays out at sea |
 | `c10_magic.rs` | 10 | every battle spell, Counter Magic, ward, vortices, unit casts |
 | `c11_end.rs` | 11 | winner, spoils, revival, the end of merged, lent and bound units |
 | `c12_drift.rs` | 12 | the pinned digests |

@@ -1857,3 +1857,111 @@ fn a_saved_battle_that_names_a_spell_the_content_lacks_is_refused_as_such() {
         }
     }
 }
+
+#[test]
+fn the_facts_of_a_world_say_what_the_world_holds() {
+    for f in faceoffs() {
+        let facts =
+            f.w.battle_facts(&[f.attacker], &[f.defender])
+                .unwrap_or_else(|e| panic!("{}: {e:?}", f.name));
+        let site = f.w.units().unit_position(f.defender).expect("a position");
+        assert_eq!(
+            (facts.attackers.player, facts.defenders.player, facts.site),
+            (f.a, f.b, site),
+            "{}",
+            f.name
+        );
+        for (side, unit) in [
+            (&facts.attackers, f.attacker),
+            (&facts.defenders, f.defender),
+        ] {
+            assert_eq!(side.units.len(), 1, "{}", f.name);
+            let def = f.w.units().unit_def(unit).expect("a definition");
+            let got = &side.units[0];
+            assert_eq!(got.unit_id.num(), def.num, "{}: the kind", f.name);
+            assert_eq!(
+                got.figures as i32,
+                f.w.units().unit_stat(unit, Stat::Figures).max(1),
+                "{}: the figures",
+                f.name
+            );
+            assert_eq!(got.lost, 0, "{}: a fresh unit has no wounds", f.name);
+            assert_eq!(got.carrier, None, "{}", f.name);
+        }
+        assert_eq!(
+            facts.ground.terrain,
+            f.w.economy().terrain_class_at(site),
+            "{}",
+            f.name
+        );
+        assert!(facts.ground.city.is_none(), "{}: no city here", f.name);
+        for (side, player) in [(&facts.attackers, f.a), (&facts.defenders, f.b)] {
+            let caster = side.caster.expect("a wizard casts");
+            assert_eq!(
+                caster.mana,
+                mana(&f.w, player),
+                "{}: the reserve the wizard brings",
+                f.name
+            );
+        }
+        assert_eq!(
+            facts.seed, 0,
+            "{}: the seed is the battle's to draw",
+            f.name
+        );
+    }
+}
+
+#[test]
+fn the_facts_of_a_city_say_its_people_its_walls_and_its_race() {
+    let mut tried = 0;
+    for mut f in faceoffs() {
+        let at = f.w.units().unit_position(f.attacker).expect("a position");
+        let kind = f.w.units().unit_kind_id(f.attacker).expect("a kind");
+        let race = {
+            let c = f.w.economy().cities_of(f.b)[0].0;
+            f.w.economy().city_race(c)
+        };
+        let Some(site) = around(&f.w, at).into_iter().find(|&q| {
+            f.w.units().units_at(q).is_empty()
+                && f.w.economy().city_at(q).is_none()
+                && f.w.economy().terrain_class_at(q) == Some(TerrainClass::Grassland)
+        }) else {
+            continue;
+        };
+        let city = f.w.scenario_found_city(f.b, site, "Held", race, 3);
+        f.w.apply(Command::CreateUnit {
+            owner: f.b,
+            pos: site,
+            unit: kind,
+        });
+        let guard = f.w.units().units_at(site)[0];
+        tried += 1;
+        let facts =
+            f.w.battle_facts(&[f.attacker], &[guard])
+                .unwrap_or_else(|e| panic!("{}: {e:?}", f.name));
+        let got = facts.ground.city.expect("the city is on the ground");
+        assert_eq!(
+            got.population,
+            f.w.city_population(city).figures,
+            "{}",
+            f.name
+        );
+        assert_eq!(
+            got.fortress,
+            f.w.economy().is_fortress_city(city),
+            "{}",
+            f.name
+        );
+        assert_eq!(
+            got.walled,
+            f.w.economy()
+                .city_has_building(city, f4x_core::rules::BuildingId::new(35 /* city_walls */)),
+            "{}",
+            f.name
+        );
+        assert!(!got.wall_of_fire && !got.wall_of_darkness, "{}", f.name);
+        assert_eq!(facts.eternal_night, None, "{}", f.name);
+    }
+    assert!(tried > 0, "no world had room for a city");
+}

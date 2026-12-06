@@ -762,6 +762,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 934 | Core | (done) `drop_for` takes the first sea square beside an inland destination that touches the shore, and gives up when the ship cannot reach it instead of trying the nearest reachable coast (`landing`) |
 | 935 | Core | (done) A loaded ship with no landing it can reach waits at sea forever, its units aboard (`advance_voyage` returns when `drop_for` gives none) |
 | 937 | AI / Core | (done) A booked unit on its boarding tile kept an old walk and was dragged off it: 14 `BadPassenger` in the full deep run |
+| 938 | Battle / Core | ~~A battle is built from plain facts inside `f4x-battle` (`BattleFacts`, `Battle::from_facts`); core only gathers them, read-only~~ (done) |
 
 ## Descriptions
 
@@ -1389,3 +1390,24 @@ Done: 6 December 2026. `walk_to_boarding` (`unit/voyage_walk.rs`) ends the order
 its tile. Test: `a_booked_unit_on_its_tile_holding_a_walk_elsewhere_waits_there`, failing without it. The other
 `BadPassenger` entries that stood several squares from the tile are not traced; the next deep run shows whether
 they were the same.
+
+**938. ~~A battle from plain facts.~~ (done)** Asked for by the user, 6 December 2026 (the plan that replaces task 907;
+`docs/design.md` section 2, "What stays in `f4x-core/src/battle`"). A battle is made inside `f4x-battle` and
+nothing else. `f4x-battle` defines `BattleFacts`, plain data with everything a fight starts from: both sides'
+players, units (stats, modifiers, enchantments, items, hero data, the creation number each stands for), the ground
+(terrain class, roads, the city with its walls, a fortress or flying fortress, the node auras), each wizard's
+retorts and global enchantments, each caster's skill, mana, range and budget, the settings, the seed.
+`Battle::start(facts)` builds the battle: the field and the deployment (`battle_field`, `city_deployment` and the
+rest of `start_battle` move down from core). Core gets one read-only function that fills the struct
+(`World::battle_facts(attackers, defenders)`, a module of its own, `&World` and no state) and `start_battle` becomes
+"gather, then start", so the play does not change: the pins stay. Tests: `f4x-battle` builds battles from
+handmade facts (its case matrix needs no stub world any more), and core tests that the facts of a world say what
+the world holds. The side's view of the facts keeps nothing it cannot see (the enemy's mana is not in it).
+Done: `f4x_battle::battle::facts` (`BattleFacts`, `SideFacts`, `UnitFacts`, `GroundFacts`, `CityFacts`, `CasterFacts`,
+`Battle::from_facts` giving `Built`, which says which fact each battle unit is and who stayed out); core's
+`battle/facts.rs` gathers (`World::battle_facts`, read only; `start_battle` is gather, build, store) and
+`battle_unit_from` (for summons and raised units) goes through the same unit facts. The sea rules (who stays
+out, the decks, the squares) and the field moved down as they were; the pins did not move. Two things were left
+for later: the case matrix of `f4x-battle` still builds its battles through the stub world (it needs the spells in
+the battle first: task 940), and the side's view of the facts without the enemy's mana is task 943's (the facts
+hold both reserves now, as the battle itself does).

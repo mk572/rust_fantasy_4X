@@ -5,22 +5,15 @@
 
 use crate::map::Position;
 use crate::player::PlayerId;
-use crate::rules::unit_flag::{UnitFlag, UnitFlags};
 use crate::rules::Ability;
-use crate::rules::{MovementType, Stat, UnitId};
+use crate::rules::{Stat, UnitId};
 use crate::unit::Hurt;
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
 use rand::RngCore as _;
 
-use super::field::Field;
-use super::map::{city_deployment, deployment, layout, BattleMap, Pos};
-use super::{
-    Battle, BattleCommand, BattleError, BattleUnit, HeroSheet, Sheet, Side, Status, WizardSheet,
-};
-use f4x_battle::battle::setup::{hull_cells, place_side, Placement};
-use f4x_def::rules::realm::Realm;
+use super::{Battle, BattleCommand, BattleError, BattleUnit, Side, Status};
 
 /// A battle in progress and the overland units its fighters were copied from.
 pub struct ActiveBattle {
@@ -36,40 +29,6 @@ pub struct ActiveBattle {
     /// The lair being assaulted, if this is a fight against a site's guards (`Battle::site` is
     /// the square the fight is on).
     pub lair: Option<hecs::Entity>,
-}
-
-/// The ships of a sea battle that got a deck, with its squares (the rules' frame).
-#[derive(Debug, Default)]
-struct ShipDeckPlan {
-    attackers: Vec<(hecs::Entity, Vec<Pos>)>,
-    defenders: Vec<(hecs::Entity, Vec<Pos>)>,
-}
-
-impl ShipDeckPlan {
-    fn of(&self, side: Side) -> &[(hecs::Entity, Vec<Pos>)] {
-        match side {
-            Side::Attacker => &self.attackers,
-            Side::Defender => &self.defenders,
-        }
-    }
-
-    /// Every deck square of both sides.
-    fn cells(&self) -> Vec<Pos> {
-        self.attackers
-            .iter()
-            .chain(&self.defenders)
-            .flat_map(|(_, c)| c.iter().copied())
-            .collect()
-    }
-
-    /// The squares the ships of both sides cover (`hull_cells`).
-    fn hulls(&self) -> Vec<Pos> {
-        self.attackers
-            .iter()
-            .chain(&self.defenders)
-            .flat_map(|(_, c)| hull_cells(c))
-            .collect()
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -226,108 +185,6 @@ impl World {
         active.sources.get(index).copied()
     }
 
-    /// What a unit can cast in a battle on its own: a hero's innate spells, the charges of its
-    /// items' spells and its spell save, and the spells its abilities cast (once a battle).
-    fn unit_casting(&self, unit: hecs::Entity, abilities: &[Ability]) -> super::UnitCasting {
-        let mut casting = super::UnitCasting::of_abilities(abilities, &self.content().rules);
-        if let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) {
-            if hero.casting_skill > 0 {
-                casting.innate = hero.spells.clone();
-            }
-        }
-        for (entity, item) in self.items().carried_entities(unit) {
-            casting.spell_save += item.bonus.spell_save;
-            if let Some((spell, charges)) = &item.charges {
-                if let (id, true) = (*spell, *charges > 0) {
-                    casting.item_charges.push(super::ItemCharge {
-                        item: entity,
-                        serial: self.units().serial_of(entity),
-                        spell: id,
-                        charges: *charges,
-                    });
-                }
-            }
-        }
-        casting
-    }
-
-    /// Copy an overland unit into battle form: what it is, and nothing worked out from its level
-    /// or its owner's global enchantments, which the battle works out itself (`Sheet`).
-    /// What a battle knows of a player's wizard: its global enchantments and retorts, by id.
-    pub(super) fn wizard_sheet(&self, player: PlayerId) -> WizardSheet {
-        self.wizard(player)
-            .map(|m| WizardSheet {
-                globals: m.global(),
-                retorts: m.retorts().into_iter().collect(),
-            })
-            .unwrap_or_default()
-    }
-
-    pub(super) fn battle_unit_from(
-        &self,
-        unit: hecs::Entity,
-        side: Side,
-        index: usize,
-    ) -> Option<BattleUnit> {
-        let view = self.units();
-        let def = view.unit_def(unit)?;
-        let rules = &self.content().rules;
-        let abilities = view.unit_abilities(unit);
-        let mut flags = UnitFlags::NONE;
-        if def.movement == MovementType::Flying {
-            flags.insert(UnitFlag::Flies);
-        }
-        if view.unit_has_innate_magical_weapon(unit) {
-            flags.insert(UnitFlag::MagicalWeapon);
-        }
-        let hero = self.ecs.get::<&crate::hero::Hero>(unit).ok();
-        let mut sheet = Sheet::plain(side, def.stats.clone());
-        sheet.modifiers = view.own_modifiers(unit);
-        sheet.granted = view.unit_granted_abilities(unit);
-        sheet.enchantments = view.unit_enchantment_ids(unit);
-        sheet.items = view.items().carried(unit).len() as u32;
-        sheet.ranged_kind = ranged_kind_of(&abilities, rules);
-        sheet.abilities = abilities;
-        sheet.flags = flags;
-        sheet.xp = view.unit_experience(unit);
-        sheet.hero = hero.as_ref().map(|h| HeroSheet {
-            abilities: h.abilities,
-            casting_skill: h.casting_skill,
-            item_spell_skill: view
-                .items()
-                .carried(unit)
-                .iter()
-                .map(|(_, i)| i.bonus.spell_skill)
-                .sum(),
-        });
-        // What the unit is made of overland, with all that its owner's wizard gives it: the figures
-        // it starts with, and the wounds it has, which cannot be all of its hit points.
-        let hits = view.unit_stat(unit, Stat::MaxHp).max(1);
-        let figures = view.unit_stat(unit, Stat::Figures).max(1) as u32;
-        let hurt = self
-            .ecs
-            .get::<&Hurt>(unit)
-            .map_or(0, |h| h.0 as i32)
-            .min(hits * figures as i32 - 1);
-        let mut built = BattleUnit::from_sheet(side, sheet, figures);
-        built.source = Some(index);
-        built.unit_id = Some(UnitId::new(def.num));
-        built.set_lost(hurt);
-        built.weapon_quality = view.unit_weapon_quality(unit);
-        built.hero_caster = hero.as_ref().is_some_and(|h| h.casting_skill > 0);
-        built.hero_name = hero.as_ref().map(|h| h.name.clone()).unwrap_or_default();
-        built.casting = self.unit_casting(unit, &built.sheet().abilities.clone());
-        built.sails = def.movement == MovementType::Sailing;
-        built.swims = def.movement == MovementType::Swimming;
-        built.in_stasis = self.unit_in_stasis(unit);
-        // A unit held in Stasis cannot act: it is as if asleep.
-        built.attacked = built.in_stasis;
-        built.realm = view.unit_realm(unit);
-        built.undead = view.unit_counts_as_undead(unit);
-        built.bind(&self.content);
-        Some(built)
-    }
-
     /// Hurt an overland unit with a damage spell of `strength`, by the dice of a battle: its
     /// figures and wounds are those of the unit, and a unit that loses its last figure is
     /// destroyed. Returns whether it was.
@@ -471,7 +328,10 @@ impl World {
 
     /// The (at most nine) units that fight out of those sent: all of them up to nine, else the
     /// preset's nine. The rest are the second list.
-    fn pick_fighters(&self, units: &[hecs::Entity]) -> (Vec<hecs::Entity>, Vec<hecs::Entity>) {
+    pub(super) fn pick_fighters(
+        &self,
+        units: &[hecs::Entity],
+    ) -> (Vec<hecs::Entity>, Vec<hecs::Entity>) {
         let side = self.max_battle_side();
         if units.len() <= side {
             return (units.to_vec(), Vec::new());
@@ -484,7 +344,7 @@ impl World {
     /// The defenders who fight, and the units of the defending player on the square who do not.
     /// The caller names who fights (the pick screen); a square with more than nine units where
     /// fewer are named leaves the others out, and more than nine named are cut to the preset.
-    fn pick_defenders(
+    pub(super) fn pick_defenders(
         &self,
         named: &[hecs::Entity],
         owner: PlayerId,
@@ -563,7 +423,7 @@ impl World {
     /// Who attacks whom and on which square, if the two stacks can fight: each one player's on
     /// one square, the two players different and not bound by a treaty, and the attackers able
     /// to go where the defenders stand.
-    fn battle_sides(
+    pub(super) fn battle_sides(
         &self,
         attackers: &[hecs::Entity],
         defenders: &[hecs::Entity],
@@ -654,178 +514,29 @@ impl World {
         if self.battle.is_some() {
             return Err(BattleStartError::InProgress);
         }
-        let (a_owner, d_owner, site) = self.battle_sides(attackers, defenders)?;
-        let mut units = Vec::new();
-        let mut sources = Vec::new();
-        // A fight at a city is fought round its walls, if it has them.
-        let city = self.economy().city_at(site);
-        let walled = city.is_some_and(|c| {
-            self.economy()
-                .city_has_building(c, crate::rules::BuildingId::new(35) /* city_walls */)
-        });
-        let fortress = city.is_some_and(|c| self.economy().is_fortress_city(c));
-        // A fight on the sea: only ships, fliers and swimmers take part, unless the side has a
-        // Floating Island or Wind Walking, which carry the rest (`Undeployable_Battle_Units_On_Water`).
-        let ocean = city.is_none()
-            && self.economy().terrain_class_at(site)
-                == Some(crate::map::terrain::TerrainClass::Ocean);
-        // Ships fight as decks on the sea, and a Floating Island is a ship here: the land units
-        // aboard stand on its deck.
-        let decks = if ocean {
-            self.ship_deck_plan(attackers, defenders)
-        } else {
-            ShipDeckPlan::default()
+        let mut gathered = self.gather_battle(attackers, defenders)?;
+        gathered.facts.seed = rng.next_u64();
+        let (a_owner, d_owner) = (
+            gathered.facts.attackers.player,
+            gathered.facts.defenders.player,
+        );
+        let site = gathered.facts.site;
+        let built = Battle::from_facts(&gathered.facts);
+        let mut battle = built.battle;
+        let entity_of = |side: Side, i: usize| match side {
+            Side::Attacker => gathered.attackers[i],
+            Side::Defender => gathered.defenders[i],
         };
-        let mut left_out = Vec::new();
-        // An army and a battle side are at most nine; a defended square may hold more, and the
-        // strongest nine fight (`World::fighter_preset`).
-        let attackers = self.pick_fighters(attackers).0;
-        let attackers = &attackers[..];
-        let (defenders, benched) = self.pick_defenders(defenders, d_owner, site);
-        let defenders = &defenders[..];
-        for (side, group) in [(Side::Attacker, attackers), (Side::Defender, defenders)] {
-            let ship_decks = decks.of(side);
-            let carried = ocean
-                && group
-                    .iter()
-                    .any(|&u| self.units().unit_has_flag(u, UnitFlag::WindWalking));
-            let fighters: Vec<hecs::Entity> = group
-                .iter()
-                .copied()
-                .filter(|&u| {
-                    // Aboard a ship of the side: on its deck, or on another where it has
-                    // none (`place_side`).
-                    let aboard = !ship_decks.is_empty()
-                        && self
-                            .economy()
-                            .carrier_of(u)
-                            .is_some_and(|c| group.contains(&c));
-                    let keep = if ocean {
-                        carried || aboard || self.can_fight_at_sea(u)
-                    } else {
-                        // A ship that cannot move on land (Flight, Wraith Form) is no fighter
-                        // in a city or on land (1.50 note 458).
-                        !self.is_landlocked_ship(u)
-                    };
-                    if !keep {
-                        left_out.push((side, u));
-                    }
-                    keep
-                })
-                .collect();
-            let cells = if city.is_some() {
-                city_deployment(
-                    &self.content.rules.battle.deployment,
-                    side == Side::Attacker,
-                    fighters.len(),
-                    fortress,
-                )
-            } else {
-                deployment(
-                    &self.content.rules.battle.deployment,
-                    side == Side::Attacker,
-                    fighters.len(),
-                )
-            };
-            let mut bus = Vec::new();
-            for (n, &unit) in fighters.iter().enumerate() {
-                let mut bu = self
-                    .battle_unit_from(unit, side, sources.len() + n)
-                    .ok_or(BattleStartError::BadSides)?;
-                // Wind Walking carries the whole stack through the air.
-                if carried {
-                    bu.sheet_mut().flags.insert(UnitFlag::Flies);
-                }
-                bus.push(bu);
-            }
-            // Where the units stand is the battle's rule; the world says who is on which ship.
-            let decks_here: Vec<(usize, Vec<Pos>)> = ship_decks
-                .iter()
-                .filter_map(|(ship, cells)| {
-                    Some((fighters.iter().position(|f| f == ship)?, cells.clone()))
-                })
-                .collect();
-            let carried_by: Vec<Option<usize>> = fighters
-                .iter()
-                .map(|&f| {
-                    let carrier = self.economy().carrier_of(f)?;
-                    fighters.iter().position(|&s| s == carrier)
-                })
-                .collect();
-            let occupied: Vec<Pos> = units.iter().map(|u: &BattleUnit| u.cell).collect();
-            let placed = place_side(
-                &mut bus,
-                Placement {
-                    cells,
-                    decks: &decks_here,
-                    carried_by: &carried_by,
-                    hull_cells: &decks.hulls(),
-                    occupied: &occupied,
-                    rules: &self.content.rules.battle.deployment,
-                },
-            );
-            for ((&unit, bu), placed) in fighters.iter().zip(bus).zip(placed) {
-                if placed {
-                    sources.push(unit);
-                    units.push(bu);
-                }
-            }
-        }
-        let seed = rng.next_u64();
-        // The field is built from the square alone, so a fight on the same square is fought on the
-        // same ground.
-        let mut map = self.battle_field(site, city, walled, &decks.cells());
-        if self.settings.rules.original_battlefield {
-            map.shut_beyond_original();
-        }
-        let has = |effect: crate::spell::city::CityEffect| {
-            city.is_some_and(|c| self.economy().city_has_effect(c, effect))
-        };
-        let has_wall = |kind: &str| city.is_some_and(|c| self.economy().city_has_wall(c, kind));
-        if city.is_some() {
-            map = map
-                .with_city(walled)
-                .with_wall_rules(self.content.rules.battle.city_wall);
-            if has(crate::spell::city::CityEffect::FlyingFortress) {
-                map = map.with_flying_fortress();
-            }
-        }
-        let mut battle = Battle::new(self.content.clone(), a_owner, d_owner, map, units, seed);
-        battle.site = Some(site);
-        battle.apply_settings(&self.settings.rules);
-        (battle.node_aura, battle.node_site) = self.node_realms_at(site, city.is_none());
-        for (side, owner) in [(Side::Attacker, a_owner), (Side::Defender, d_owner)] {
-            battle.set_wizard(side, self.wizard_sheet(owner));
-        }
-        battle.note_invisibility();
-        battle.wall_of_fire = has_wall("fire");
-        battle.wall_of_darkness = has_wall("darkness");
-        if let Some(c) = city {
-            battle.warded_realms = self.economy().city_shielded_realms(c);
-        }
-        // A Cloud of Shadow treats every fight at the city as if its owner had cast Darkness.
-        if let Some(cloud) = self
-            .economy()
-            .held_city_effect(city, crate::spell::city::CityEffect::CloudOfShadow)
-        {
-            battle.raise_field(Side::Defender, Field::Darkness, cloud);
-        }
-        // Heavenly Light gives the defender True Light in every fight at the city.
-        if let Some(light) = self
-            .economy()
-            .held_city_effect(city, crate::spell::city::CityEffect::HeavenlyLight)
-        {
-            battle.raise_field(Side::Defender, Field::TrueLight, light);
-        }
-        // Eternal Night covers every fight in Darkness, except at a city with Heavenly Light.
-        if let Some(night) =
-            self.held_global_effect(crate::spell::global_enchantment::GlobalEffect::EternalNight)
-        {
-            if !has(crate::spell::city::CityEffect::HeavenlyLight) {
-                battle.raise_field(Side::Defender, Field::Darkness, night);
-            }
-        }
-        self.battle_casters(&mut battle, site);
+        let sources = built
+            .fighters
+            .iter()
+            .map(|&(s, i)| entity_of(s, i))
+            .collect();
+        let left_out = built
+            .left_out
+            .iter()
+            .map(|&(s, i)| (s, entity_of(s, i)))
+            .collect();
         // The first turn begins once the battle is set up, and what it does is told.
         let opening = battle.start();
         self.battle = Some(ActiveBattle {
@@ -833,7 +544,7 @@ impl World {
             sources,
             lair: None,
             left_out,
-            benched,
+            benched: gathered.benched,
         });
         self.attack_relations(a_owner, d_owner);
         let mut events = vec![Event::BattleStarted {
@@ -845,156 +556,6 @@ impl World {
         // A side with no one to fight (all left out) has lost before the first blow.
         self.finish_if_over(&mut events, rng);
         Ok(events)
-    }
-
-    /// The decks of the ships of both sides in a sea battle: each ship with a deck square set that
-    /// fits, largest first; a ship that does not fit sails as a unit, and its passengers sit the
-    /// fight out. Nothing is laid out unless the first ship of each side can face the other.
-    fn ship_deck_plan(
-        &self,
-        attackers: &[hecs::Entity],
-        defenders: &[hecs::Entity],
-    ) -> ShipDeckPlan {
-        let ships = |group: &[hecs::Entity]| -> Vec<(hecs::Entity, (i32, i32))> {
-            let mut out: Vec<_> = group
-                .iter()
-                .copied()
-                .filter(|&u| self.economy().is_ship(u))
-                .map(|u| {
-                    let (w, l) = self
-                        .units()
-                        .unit_def(u)
-                        .and_then(|d| d.deck)
-                        .unwrap_or((3, 7));
-                    (u, (i32::from(w), i32::from(l)))
-                })
-                .collect();
-            out.sort_by_key(|&(_, (w, l))| std::cmp::Reverse(w * l));
-            out
-        };
-        let (a, d) = (ships(attackers), ships(defenders));
-        let sizes = |v: &[(hecs::Entity, (i32, i32))]| v.iter().map(|s| s.1).collect::<Vec<_>>();
-        let laid = layout::ship_decks(&sizes(&a), &sizes(&d));
-        let pick = |v: &[(hecs::Entity, (i32, i32))], cells: Vec<Option<Vec<Pos>>>| {
-            v.iter()
-                .zip(cells)
-                .filter_map(|(s, c)| c.map(|c| (s.0, c)))
-                .collect::<Vec<_>>()
-        };
-        ShipDeckPlan {
-            attackers: pick(&a, laid.attackers),
-            defenders: pick(&d, laid.defenders),
-        }
-    }
-
-    /// Whether the unit is a ship that cannot move on land: only Flight or Wraith Form
-    /// (non-corporeal) lets a ship stand and fight there.
-    fn is_landlocked_ship(&self, unit: hecs::Entity) -> bool {
-        self.units()
-            .unit_def(unit)
-            .is_some_and(|d| d.movement == MovementType::Sailing)
-            && !self.units().unit_has_flag(unit, UnitFlag::Flies)
-            && !self.units().unit_has_flag(unit, UnitFlag::NonCorporeal)
-    }
-
-    /// Whether a unit may fight on the sea: a ship (it carries others or sails), a flier, a
-    /// swimmer, a water walker or a non-corporeal unit.
-    fn can_fight_at_sea(&self, unit: hecs::Entity) -> bool {
-        self.units().unit_def(unit).is_some_and(|d| {
-            matches!(
-                d.movement,
-                MovementType::Flying | MovementType::Sailing | MovementType::Swimming
-            )
-        }) || [
-            UnitFlag::Flies,
-            UnitFlag::WaterWalking,
-            UnitFlag::NonCorporeal,
-        ]
-        .iter()
-        .any(|&f| self.units().unit_has_flag(unit, f))
-            || self.units().unit_stat(unit, Stat::Transport) > 0
-    }
-
-    /// The realms of the node a fight on `site` is under: the one whose aura covers the square,
-    /// and (when `open_ground`, no city) the one that stands on it (`Combat_Node_Type` and the
-    /// centre structure of `Build_Battlefield`).
-    fn node_realms_at(&self, site: Position, open_ground: bool) -> (Option<Realm>, Option<Realm>) {
-        let aura = self.economy().node_covering(site).map(|n| n.realm);
-        let on = open_ground
-            .then(|| self.economy().node_at(site))
-            .flatten()
-            .map(|n| n.realm);
-        (aura, on)
-    }
-
-    /// The ground of a fight on `site`: the original's field for the square's terrain, roads,
-    /// city and walls (`Build_Battlefield`).
-    fn battle_field(
-        &self,
-        site: Position,
-        city: Option<hecs::Entity>,
-        walled: bool,
-        ship_cells: &[Pos],
-    ) -> BattleMap {
-        use super::map::layout::{Site, Spec};
-        let economy = self.economy();
-        let set = super::map::set_of(economy.terrain_class_at(site));
-        let mut spec = Spec::open(set, self.content.rules.battle.movement);
-        spec.ship_decks = ship_cells.iter().map(|&(x, y)| (20 - x, y)).collect();
-        if let Some(c) = city {
-            let pop = self.city_population(c);
-            spec.site = if pop.figures == 0 {
-                Site::Outpost
-            } else {
-                Site::City
-            };
-            spec.population = pop.figures;
-            spec.walled = walled && spec.site == Site::City;
-            // The wizard's capital has the fortress on its structure square.
-            if spec.site == Site::City && self.economy().is_fortress_city(c) {
-                spec.structure = layout::Structure::Fortress;
-            }
-            spec.house_type_from(
-                self.city_race(c)
-                    .map_or(0, |r| self.content.rules.races.get(r).house_type),
-            );
-        }
-        // A tower, node or encounter site on the square puts its building in the middle of the
-        // field (`Build_Battlefield`), which nobody can enter.
-        // (A node's own square is a forest, mountain or plains by its terrain: `set_of`.)
-        if city.is_none() && spec.set != layout::Set::Water {
-            let feature = self.economy().feature_at(site);
-            if let Some(structure) = feature.and_then(|d| layout::Structure::of_feature(&d.id)) {
-                spec.site = Site::Outpost;
-                spec.structure = structure;
-            }
-        }
-        if let Some(map) = self.map() {
-            let grid = map.plane(site.plane);
-            for (i, (dx, dy)) in [
-                (-1, -1),
-                (0, -1),
-                (1, -1),
-                (-1, 0),
-                (0, 0),
-                (1, 0),
-                (-1, 1),
-                (0, 1),
-                (1, 1),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let (x, y) = (site.x as i32 + dx, site.y as i32 + dy);
-                spec.roads[i] = y >= 0 && grid.has_road(x, y);
-                spec.rivers[i] = y >= 0 && grid.has_river(x, y);
-            }
-            spec.enchanted_roads = grid.has_enchanted_road(site.x as i32, site.y as i32);
-        }
-        let place = i64::from(site.x) * i64::from(site.y) * (site.plane.index() as i64 + 5) + 10039;
-        let mut rng = <rand_pcg::Pcg64Mcg as rand::SeedableRng>::seed_from_u64(place as u64);
-        spec.scenery = self.content.rules.battle.scenery;
-        BattleMap::from_layout(layout::generate(&spec, &mut rng))
     }
 
     /// Carry out a battle command; when it ends the battle, apply the results.

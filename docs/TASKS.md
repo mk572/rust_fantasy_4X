@@ -42,7 +42,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
-| 938 | Medium | Battle / Core | A battle is built from plain facts inside `f4x-battle` (`BattleFacts`, `Battle::start`); core only gathers them, read-only |
 | 939 | Medium | Battle / Core | A finished battle gives a `BattleOutcome`; one core operation writes it back into the world |
 | 940 | Medium | Battle / Core | The battle holds each side's spell list, prices, unit casts and mana, checks and pays its casts itself *Needs:* 938, 939 |
 | 941 | Medium | Master / Core / Client | The battle moves from `World` into `Game`: a battle sub-phase of the turn, `Controller::fight`, saved with the game, recorded command by command *Needs:* 938, 939, 940 |
@@ -216,19 +215,6 @@ with a tower and a free site on the other plane founds a city there; one with th
 take the site; the choice of a near site on the plane over a far one past a tower. Measure with `soak-versus`:
 how many cities each plane holds, and that the first cities come no later.
 
-**938. A battle from plain facts.** Asked for by the user, 6 December 2026 (the plan that replaces task 907;
-`docs/design.md` section 2, "What stays in `f4x-core/src/battle`"). A battle is made inside `f4x-battle` and
-nothing else. `f4x-battle` defines `BattleFacts`, plain data with everything a fight starts from: both sides'
-players, units (stats, modifiers, enchantments, items, hero data, the creation number each stands for), the ground
-(terrain class, roads, the city with its walls, a fortress or flying fortress, the node auras), each wizard's
-retorts and global enchantments, each caster's skill, mana, range and budget, the settings, the seed.
-`Battle::start(facts)` builds the battle: the field and the deployment (`battle_field`, `city_deployment` and the
-rest of `start_battle` move down from core). Core gets one read-only function that fills the struct
-(`World::battle_facts(attackers, defenders)`, a module of its own, `&World` and no state) and `start_battle` becomes
-"gather, then start", so the play does not change: the pins stay. Tests: `f4x-battle` builds battles from
-handmade facts (its case matrix needs no stub world any more), and core tests that the facts of a world say what
-the world holds. The side's view of the facts keeps nothing it cannot see (the enemy's mana is not in it).
-
 **939. The outcome of a battle.** Asked for by the user, 6 December 2026. `Battle::outcome()` gives
 `BattleOutcome`, defined in `f4x-battle`: the winner, each unit's fate (wounds, death, experience, who fled), items
 and spoils, the undead raised, the mana each wizard has left, whether the city falls. Core's `finish_battle` reads
@@ -246,7 +232,7 @@ itself, mana included; core takes the mana back only at the outcome. `sync_battl
 of a battle against what the world gave before, and a cast paid from the battle's own mana.
 
 **941. The battle in the game.** Asked for by the user, 6 December 2026. *Needs:* 938, 939 and 940. `Game` (in
-`f4x-master`) builds the battle (`World::battle_facts`, `Battle::start`), holds it, and writes its outcome back
+`f4x-master`) builds the battle (`World::battle_facts`, `Battle::from_facts`), holds it, and writes its outcome back
 (`World::apply_battle_outcome`); `World` keeps no battle (`battle`, `battle_command`, `in_battle`, the brains and
 `set_battle_ai` leave it). The battle is a sub-phase of the turn, like the held attacks: the master asks the
 controller of the side to play for its command (`Controller::fight`, a human's client answers `Waiting`), applies

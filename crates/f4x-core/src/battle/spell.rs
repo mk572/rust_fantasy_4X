@@ -28,7 +28,7 @@ use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
 
 use super::field::Field;
-use super::{Battle, BattleError, BattleEvent, Side};
+use super::{BattleError, BattleEvent, Side};
 use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::defs::{CastContext, SpellDef};
@@ -131,57 +131,6 @@ impl World {
             best = pool;
         }
         best
-    }
-
-    /// Set up the wizards of a battle: each side's wizard (if it has one) with their casting
-    /// skill, reserve and the multiplier for the battle's distance from their fortress.
-    pub(super) fn battle_casters(&self, battle: &mut Battle, site: Position) {
-        for side in [Side::Attacker, Side::Defender] {
-            let player = battle.player_of(side);
-            if !self.is_wizard(player) {
-                continue;
-            }
-            let Some(magic) = self.wizard(player) else {
-                continue;
-            };
-            // A wizard on the way home from banishment has nothing to cast with.
-            let skill = if self.casting_return(player) {
-                0
-            } else {
-                self.wizard(player)
-                    .map_or(0, |m| m.casting_skill(&self.content.rules))
-            };
-            let distance = magic
-                .fortress()
-                .filter(|f| f.plane == site.plane)
-                .and_then(|f| {
-                    let map = self.map.as_ref()?;
-                    Some(map.plane(f.plane).chebyshev((f.x, f.y), (site.x, site.y)))
-                });
-            let setting = &self.content.rules.config.casting_range;
-            let mut range =
-                f4x_battle::battlemagic::caster::range_percent(setting, distance, |d| {
-                    magic.stat(&self.content.rules, crate::rules::Stat::CastingDistance, d)
-                });
-            // On corrupted ground a wizard who keeps Great Wasting going pays no range penalty.
-            if self.is_corrupted(site)
-                && self.has_global_effect(
-                    player,
-                    crate::spell::global_enchantment::GlobalEffect::GreatWasting,
-                )
-            {
-                range = range.min(setting.base);
-            }
-            battle.set_caster(
-                side,
-                BattleCaster::with_mana(
-                    skill,
-                    self.player(player)
-                        .map_or(HalfInt::default(), |p| p.treasury().mana),
-                    range,
-                ),
-            );
-        }
     }
 
     /// Each wizard's reserve in the game is what the battle says it is: spells and Mana Leak

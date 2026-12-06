@@ -13,6 +13,7 @@
 //! `c13_battle.rs`.
 
 pub mod content_ref;
+pub mod facts;
 pub mod info;
 pub mod legal_command;
 pub mod load;

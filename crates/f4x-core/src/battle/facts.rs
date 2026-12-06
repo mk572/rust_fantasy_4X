@@ -1,0 +1,357 @@
+//! Gathering the facts a battle starts from (task 938): read only, `&World` and nothing kept. The
+//! battle is built from them inside `f4x-battle` (`Battle::from_facts`).
+//!
+//! Tests: `tests/it/c9_battle.rs` (real battles on land and sea), `c9_facts.rs` (the facts a world
+//! gives).
+
+use crate::map::Position;
+use crate::player::PlayerId;
+use crate::rules::unit_flag::{UnitFlag, UnitFlags};
+use crate::rules::Ability;
+use crate::rules::{MovementType, Stat, UnitId};
+use crate::unit::Hurt;
+use crate::world::World;
+use f4x_battle::battle::facts::{
+    BattleFacts, CasterFacts, CityFacts, GroundFacts, SideFacts, UnitFacts,
+};
+use f4x_def::half_int::HalfInt;
+use f4x_def::rules::realm::Realm;
+
+use super::world::BattleStartError;
+use super::{BattleUnit, HeroSheet, Sheet, Side, WizardSheet};
+
+/// The facts of a battle with the entities they were read from: `attackers[i]` is the unit of
+/// `facts.attackers.units[i]`, and the same for the defenders.
+pub(super) struct Gathered {
+    pub facts: BattleFacts,
+    pub attackers: Vec<hecs::Entity>,
+    pub defenders: Vec<hecs::Entity>,
+    /// Defenders on the square that are not among the nine who fight.
+    pub benched: Vec<hecs::Entity>,
+}
+
+impl World {
+    /// The facts a battle between two stacks starts from, or why they cannot fight: read only. The
+    /// seed is not the game's to give (the battle draws it from the game's stream) and is 0.
+    pub fn battle_facts(
+        &self,
+        attackers: &[hecs::Entity],
+        defenders: &[hecs::Entity],
+    ) -> Result<BattleFacts, BattleStartError> {
+        self.gather_battle(attackers, defenders).map(|g| g.facts)
+    }
+
+    /// The facts of a battle and the entities they were read from.
+    pub(super) fn gather_battle(
+        &self,
+        attackers: &[hecs::Entity],
+        defenders: &[hecs::Entity],
+    ) -> Result<Gathered, BattleStartError> {
+        let (a_owner, d_owner, site) = self.battle_sides(attackers, defenders)?;
+        // An army and a battle side are at most nine; a defended square may hold more, and the
+        // strongest nine fight (`World::fighter_preset`).
+        let attackers = self.pick_fighters(attackers).0;
+        let (defenders, benched) = self.pick_defenders(defenders, d_owner, site);
+        let side = |owner: PlayerId, side: Side, group: &[hecs::Entity]| {
+            let units = group
+                .iter()
+                .map(|&u| self.unit_facts(u, side, group))
+                .collect::<Option<Vec<_>>>()
+                .ok_or(BattleStartError::BadSides)?;
+            Ok(SideFacts {
+                player: owner,
+                units,
+                wizard: self.wizard_sheet(owner),
+                caster: self.caster_facts(owner, site),
+            })
+        };
+        let facts = BattleFacts {
+            content: self.content.clone(),
+            settings: self.settings.rules,
+            site,
+            seed: 0,
+            ground: self.ground_facts(site),
+            eternal_night: self
+                .held_global_effect(crate::spell::global_enchantment::GlobalEffect::EternalNight),
+            attackers: side(a_owner, Side::Attacker, &attackers)?,
+            defenders: side(d_owner, Side::Defender, &defenders)?,
+        };
+        Ok(Gathered {
+            facts,
+            attackers,
+            defenders,
+            benched,
+        })
+    }
+
+    /// The ground of a fight on `site`: its terrain, roads and rivers, the city with its walls
+    /// and spells, the node it lies under.
+    fn ground_facts(&self, site: Position) -> GroundFacts {
+        use crate::spell::city::CityEffect;
+        let economy = self.economy();
+        let city_entity = economy.city_at(site);
+        let city = city_entity.map(|c| {
+            let has_wall = |kind: &str| economy.city_has_wall(c, kind);
+            CityFacts {
+                population: self.city_population(c).figures,
+                walled: economy
+                    .city_has_building(c, crate::rules::BuildingId::new(35 /* city_walls */)),
+                fortress: economy.is_fortress_city(c),
+                flying_fortress: economy.city_has_effect(c, CityEffect::FlyingFortress),
+                house_type: self
+                    .city_race(c)
+                    .map_or(0, |r| self.content.rules.races.get(r).house_type),
+                wall_of_fire: has_wall("fire"),
+                wall_of_darkness: has_wall("darkness"),
+                warded_realms: economy.city_shielded_realms(c),
+                cloud_of_shadow: economy.held_city_effect(city_entity, CityEffect::CloudOfShadow),
+                heavenly_light: economy.held_city_effect(city_entity, CityEffect::HeavenlyLight),
+            }
+        });
+        let mut ground = GroundFacts {
+            terrain: economy.terrain_class_at(site),
+            feature: city_entity
+                .is_none()
+                .then(|| economy.feature_at(site))
+                .flatten()
+                .map(|d| d.id.to_string()),
+            roads: [false; 9],
+            rivers: [false; 9],
+            enchanted_roads: false,
+            city,
+            node_aura: None,
+            node_site: None,
+        };
+        (ground.node_aura, ground.node_site) = self.node_realms_at(site, city_entity.is_none());
+        if let Some(map) = self.map() {
+            let grid = map.plane(site.plane);
+            for (i, (dx, dy)) in [
+                (-1, -1),
+                (0, -1),
+                (1, -1),
+                (-1, 0),
+                (0, 0),
+                (1, 0),
+                (-1, 1),
+                (0, 1),
+                (1, 1),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let (x, y) = (site.x as i32 + dx, site.y as i32 + dy);
+                ground.roads[i] = y >= 0 && grid.has_road(x, y);
+                ground.rivers[i] = y >= 0 && grid.has_river(x, y);
+            }
+            ground.enchanted_roads = grid.has_enchanted_road(site.x as i32, site.y as i32);
+        }
+        ground
+    }
+
+    /// The realms of the node a fight on `site` is under: the one whose aura covers the square,
+    /// and (when `open_ground`, no city) the one that stands on it (`Combat_Node_Type` and the
+    /// centre structure of `Build_Battlefield`).
+    fn node_realms_at(&self, site: Position, open_ground: bool) -> (Option<Realm>, Option<Realm>) {
+        let aura = self.economy().node_covering(site).map(|n| n.realm);
+        let on = open_ground
+            .then(|| self.economy().node_at(site))
+            .flatten()
+            .map(|n| n.realm);
+        (aura, on)
+    }
+
+    /// What a wizard casts with in a battle on `site`: their casting skill, reserve and the
+    /// multiplier for the battle's distance from their fortress. None for a player with no wizard.
+    fn caster_facts(&self, player: PlayerId, site: Position) -> Option<CasterFacts> {
+        if !self.is_wizard(player) {
+            return None;
+        }
+        let magic = self.wizard(player)?;
+        // A wizard on the way home from banishment has nothing to cast with.
+        let skill = if self.casting_return(player) {
+            0
+        } else {
+            magic.casting_skill(&self.content.rules)
+        };
+        let distance = magic
+            .fortress()
+            .filter(|f| f.plane == site.plane)
+            .and_then(|f| {
+                let map = self.map.as_ref()?;
+                Some(map.plane(f.plane).chebyshev((f.x, f.y), (site.x, site.y)))
+            });
+        let setting = &self.content.rules.config.casting_range;
+        let mut range = f4x_battle::battlemagic::caster::range_percent(setting, distance, |d| {
+            magic.stat(&self.content.rules, crate::rules::Stat::CastingDistance, d)
+        });
+        // On corrupted ground a wizard who keeps Great Wasting going pays no range penalty.
+        if self.is_corrupted(site)
+            && self.has_global_effect(
+                player,
+                crate::spell::global_enchantment::GlobalEffect::GreatWasting,
+            )
+        {
+            range = range.min(setting.base);
+        }
+        Some(CasterFacts {
+            skill,
+            mana: self
+                .player(player)
+                .map_or(HalfInt::default(), |p| p.treasury().mana),
+            range,
+        })
+    }
+
+    /// What a battle knows of a player's wizard: its global enchantments and retorts, by id.
+    pub(super) fn wizard_sheet(&self, player: PlayerId) -> WizardSheet {
+        self.wizard(player)
+            .map(|m| WizardSheet {
+                globals: m.global(),
+                retorts: m.retorts().into_iter().collect(),
+            })
+            .unwrap_or_default()
+    }
+
+    /// Copy an overland unit into battle form: what it is, and nothing worked out from its level
+    /// or its owner's global enchantments, which the battle works out itself (`Sheet`). `index`
+    /// is where the unit's overland source is in the battle's list.
+    pub(super) fn battle_unit_from(
+        &self,
+        unit: hecs::Entity,
+        side: Side,
+        index: usize,
+    ) -> Option<BattleUnit> {
+        let mut built = self.unit_facts(unit, side, &[])?.build(side, &self.content);
+        built.source = Some(index);
+        Some(built)
+    }
+
+    /// The facts of one unit; `group` is the side it fights with, to name the ship that carries it.
+    fn unit_facts(
+        &self,
+        unit: hecs::Entity,
+        side: Side,
+        group: &[hecs::Entity],
+    ) -> Option<UnitFacts> {
+        let view = self.units();
+        let def = view.unit_def(unit)?;
+        let rules = &self.content().rules;
+        let abilities = view.unit_abilities(unit);
+        let mut flags = UnitFlags::NONE;
+        if def.movement == MovementType::Flying {
+            flags.insert(UnitFlag::Flies);
+        }
+        if view.unit_has_innate_magical_weapon(unit) {
+            flags.insert(UnitFlag::MagicalWeapon);
+        }
+        let hero = self.ecs.get::<&crate::hero::Hero>(unit).ok();
+        let mut sheet = Sheet::plain(side, def.stats.clone());
+        sheet.modifiers = view.own_modifiers(unit);
+        sheet.granted = view.unit_granted_abilities(unit);
+        sheet.enchantments = view.unit_enchantment_ids(unit);
+        sheet.items = view.items().carried(unit).len() as u32;
+        sheet.ranged_kind = super::world::ranged_kind_of(&abilities, rules);
+        sheet.abilities = abilities;
+        sheet.flags = flags;
+        sheet.xp = view.unit_experience(unit);
+        sheet.hero = hero.as_ref().map(|h| HeroSheet {
+            abilities: h.abilities,
+            casting_skill: h.casting_skill,
+            item_spell_skill: view
+                .items()
+                .carried(unit)
+                .iter()
+                .map(|(_, i)| i.bonus.spell_skill)
+                .sum(),
+        });
+        // What the unit is made of overland, with all that its owner's wizard gives it: the figures
+        // it starts with, and the wounds it has, which cannot be all of its hit points.
+        let hits = view.unit_stat(unit, Stat::MaxHp).max(1);
+        let figures = view.unit_stat(unit, Stat::Figures).max(1) as u32;
+        let hurt = self
+            .ecs
+            .get::<&Hurt>(unit)
+            .map_or(0, |h| h.0 as i32)
+            .min(hits * figures as i32 - 1);
+        let casting = self.unit_casting(unit, &sheet.abilities.clone());
+        Some(UnitFacts {
+            sheet,
+            unit_id: UnitId::new(def.num),
+            figures,
+            lost: hurt,
+            weapon_quality: view.unit_weapon_quality(unit),
+            hero_caster: hero.as_ref().is_some_and(|h| h.casting_skill > 0),
+            hero_name: hero.as_ref().map(|h| h.name.clone()).unwrap_or_default(),
+            casting,
+            sails: def.movement == MovementType::Sailing,
+            swims: def.movement == MovementType::Swimming,
+            in_stasis: self.unit_in_stasis(unit),
+            realm: view.unit_realm(unit),
+            undead: view.unit_counts_as_undead(unit),
+            carrier: self
+                .economy()
+                .carrier_of(unit)
+                .and_then(|c| group.iter().position(|&g| g == c)),
+            deck: self.economy().is_ship(unit).then(|| {
+                def.deck
+                    .map_or((3, 7), |(w, l)| (i32::from(w), i32::from(l)))
+            }),
+            wind_walking: view.unit_has_flag(unit, UnitFlag::WindWalking),
+            fights_at_sea: self.can_fight_at_sea(unit),
+            landlocked_ship: self.is_landlocked_ship(unit),
+        })
+    }
+
+    /// Whether the unit is a ship that cannot move on land: only Flight or Wraith Form
+    /// (non-corporeal) lets a ship stand and fight there.
+    fn is_landlocked_ship(&self, unit: hecs::Entity) -> bool {
+        self.units()
+            .unit_def(unit)
+            .is_some_and(|d| d.movement == MovementType::Sailing)
+            && !self.units().unit_has_flag(unit, UnitFlag::Flies)
+            && !self.units().unit_has_flag(unit, UnitFlag::NonCorporeal)
+    }
+
+    /// Whether a unit may fight on the sea: a ship (it carries others or sails), a flier, a
+    /// swimmer, a water walker or a non-corporeal unit.
+    fn can_fight_at_sea(&self, unit: hecs::Entity) -> bool {
+        self.units().unit_def(unit).is_some_and(|d| {
+            matches!(
+                d.movement,
+                MovementType::Flying | MovementType::Sailing | MovementType::Swimming
+            )
+        }) || [
+            UnitFlag::Flies,
+            UnitFlag::WaterWalking,
+            UnitFlag::NonCorporeal,
+        ]
+        .iter()
+        .any(|&f| self.units().unit_has_flag(unit, f))
+            || self.units().unit_stat(unit, Stat::Transport) > 0
+    }
+
+    /// What a unit can cast in a battle on its own: a hero's innate spells, the charges of its
+    /// items' spells and its spell save, and the spells its abilities cast (once a battle).
+    fn unit_casting(&self, unit: hecs::Entity, abilities: &[Ability]) -> super::UnitCasting {
+        let mut casting = super::UnitCasting::of_abilities(abilities, &self.content().rules);
+        if let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) {
+            if hero.casting_skill > 0 {
+                casting.innate = hero.spells.clone();
+            }
+        }
+        for (entity, item) in self.items().carried_entities(unit) {
+            casting.spell_save += item.bonus.spell_save;
+            if let Some((spell, charges)) = &item.charges {
+                if let (id, true) = (*spell, *charges > 0) {
+                    casting.item_charges.push(super::ItemCharge {
+                        item: entity,
+                        serial: self.units().serial_of(entity),
+                        spell: id,
+                        charges: *charges,
+                    });
+                }
+            }
+        }
+        casting
+    }
+}

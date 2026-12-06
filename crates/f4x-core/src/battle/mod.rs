@@ -23,6 +23,7 @@ pub(crate) use f4x_battle::{
     BattleUnit, Fate, HeroSheet, ItemCharge, Lasting, Sheet, Side, Status, UnitCasting, WizardSheet,
 };
 
+mod facts;
 pub mod forecast;
 mod immunity;
 pub mod info;
