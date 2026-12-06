@@ -719,6 +719,35 @@ fn every_refusal() -> Vec<Refusal> {
         cast(172 /* possession */, SpellAim::Unit(1)),
         t(TargetError::NotNormalUnit),
     ));
+    let spearmen = || {
+        duel(
+            104, /* high_men_spearmen */
+            104, /* high_men_spearmen */
+        )
+    };
+    let mut undead_overland = Refusal {
+        ..refusal(
+            "a chaos channels on spearmen undead overland",
+            spearmen(),
+            cast(93 /* chaos_channels */, SpellAim::Unit(0)),
+            t(TargetError::Undead),
+        )
+    };
+    undead_overland
+        .world
+        .source_kinds
+        .insert(0, (f4x_def::rules::UnitKind::Normal, true));
+    out.push(undead_overland);
+    let mut mutated = spearmen();
+    let mark =
+        f4x_def::rules::Ability::new(mutated.content.rules.config.abilities.mutation.mutated);
+    mutated.units[0].sheet_mut().abilities.push(mark);
+    out.push(refusal(
+        "a chaos channels on spearmen mutated already",
+        mutated,
+        cast(93 /* chaos_channels */, SpellAim::Unit(0)),
+        t(TargetError::AlreadyMutated),
+    ));
     let mut taken = plain();
     taken.units[0].bound_from = Some(Side::Attacker);
     taken.units[0].side = Side::Defender;
@@ -1045,7 +1074,10 @@ fn every_refusal() -> Vec<Refusal> {
 fn every_refusal_leaves_the_battle_as_it_was_dice_and_all() {
     let mut wrong = Vec::new();
     for r in every_refusal() {
-        let mut b = r.battle.clone();
+        // The game has told the battle what the test says before the command comes.
+        let mut start = r.battle.clone();
+        r.world.install(&mut start);
+        let mut b = start.clone();
         let got = if r.raw {
             b.apply(r.command.clone())
         } else {
@@ -1056,7 +1088,7 @@ fn every_refusal_leaves_the_battle_as_it_was_dice_and_all() {
                 "{}: {:?} gave {got:?}, not {:?}",
                 r.what, r.command, r.want
             ));
-        } else if b != r.battle || b.rng.draws() != r.battle.rng.draws() {
+        } else if b != start || b.rng.draws() != start.rng.draws() {
             wrong.push(format!("{}: refused, and the battle changed", r.what));
         }
     }
@@ -1187,14 +1219,17 @@ fn a_spell_is_refused_by_kind_where_the_stacking_rules_say_and_the_wizard_may_co
     let def = b.content.rules.spells.get(iron).clone();
     let kind = SpellType::of(iron, &def).expect("a battle spell");
     let mut world = StubWorld::sourced(&b);
+    let mut b = b;
+    world.install(&mut b);
     assert_eq!(
-        b.check_aim(&world, Side::Attacker, iron, &def, &kind, SpellAim::Unit(0)),
+        b.check_aim(Side::Attacker, iron, &def, &kind, SpellAim::Unit(0)),
         Err(SpellError::AlreadyEnchanted)
     );
     assert!(SpellError::AlreadyEnchanted.is_pointless());
     world.confirmed = true;
+    world.install(&mut b);
     assert_eq!(
-        b.check_aim(&world, Side::Attacker, iron, &def, &kind, SpellAim::Unit(0)),
+        b.check_aim(Side::Attacker, iron, &def, &kind, SpellAim::Unit(0)),
         Ok(())
     );
     // NotCumulative is no pointless cast: confirming does not let it through.

@@ -39,14 +39,15 @@ pub fn act(
     world: &StubWorld,
     command: BattleCommand,
 ) -> Result<Vec<BattleEvent>, BattleError> {
+    world.install(b);
     match command {
-        BattleCommand::Cast { spell, aim, mana } => wizard_cast(b, world, spell, aim, mana),
+        BattleCommand::Cast { spell, aim, mana } => wizard_cast(b, spell, aim, mana),
         BattleCommand::UnitCast {
             unit,
             spell,
             aim,
             mana,
-        } => unit_cast(b, world, unit, spell, aim, mana),
+        } => unit_cast(b, unit, spell, aim, mana),
         BattleCommand::SummonDemon { unit } => {
             let mut events = vec![b.summon_demon(unit)?];
             events.extend(b.check_winner());
@@ -92,7 +93,6 @@ pub fn check_wizard_spell(
 
 fn wizard_cast(
     b: &mut Battle,
-    world: &StubWorld,
     spell: SpellId,
     aim: SpellAim,
     mana: u32,
@@ -104,7 +104,7 @@ fn wizard_cast(
     let content = b.content.arc();
     let def = content.rules.spells.get(spell);
     let side = b.active;
-    b.check_aim(world, side, spell, def, &kind, aim)
+    b.check_aim(side, spell, def, &kind, aim)
         .map_err(BattleError::Spell)?;
     let paid = b.pay_for_spell(pool);
     let mut events = vec![BattleEvent::SpellCast {
@@ -127,7 +127,7 @@ fn wizard_cast(
             aim,
             pool,
         };
-        events.extend(b.apply_spell(&cast, &world.cast_world()));
+        events.extend(b.apply_spell(&cast));
     }
     b.note_invisibility();
     events.extend(b.check_winner());
@@ -136,14 +136,12 @@ fn wizard_cast(
 
 fn unit_cast(
     b: &mut Battle,
-    world: &StubWorld,
     unit: usize,
     spell: SpellId,
     aim: SpellAim,
     mana: u32,
 ) -> Result<Vec<BattleEvent>, BattleError> {
-    let (def, kind, source, paid, pool) =
-        b.check_unit_cast(world, false, unit, spell, aim, mana)?;
+    let (def, kind, source, paid, pool) = b.check_unit_cast(unit, spell, aim, mana)?;
     let side = b.active;
     let save = b.pay_unit_cast(unit, spell, source, paid);
     let mut events = vec![BattleEvent::UnitSpellCast {
@@ -168,7 +166,7 @@ fn unit_cast(
             aim,
             pool,
         };
-        events.extend(b.apply_spell(&cast, &world.cast_world()));
+        events.extend(b.apply_spell(&cast));
         b.save_penalty = 0;
         b.spell_caster = None;
     }
@@ -193,13 +191,16 @@ pub fn aim_candidates(b: &Battle) -> Vec<SpellAim> {
 
 /// The aims the active wizard may give `spell` now (empty when it cannot cast it).
 pub fn wizard_aims(b: &Battle, world: &StubWorld, spell: SpellId) -> Vec<SpellAim> {
+    let mut b = b.clone();
+    world.install(&mut b);
+    let b = &b;
     let Ok((kind, _)) = check_wizard_spell(b, spell, 0) else {
         return Vec::new();
     };
     let def = b.content.rules.spells.get(spell);
     aim_candidates(b)
         .into_iter()
-        .filter(|&aim| b.check_aim(world, b.active, spell, def, &kind, aim).is_ok())
+        .filter(|&aim| b.check_aim(b.active, spell, def, &kind, aim).is_ok())
         .collect()
 }
 
@@ -232,6 +233,7 @@ pub fn random_play(
     limit: usize,
     mut each: impl FnMut(&Battle, &Step, &Battle),
 ) -> Play {
+    world.install(b);
     let mut rng = Pcg64Mcg::seed_from_u64(seed);
     let spells = super::battle_spells();
     let mut play = Play::default();
@@ -269,7 +271,7 @@ fn pick(b: &Battle, world: &StubWorld, spells: &[SpellId], rng: &mut Pcg64Mcg) -
     }
     // Now and then a spell of a unit, or a demon.
     if rng.gen_ratio(1, 6) {
-        let casts = b.legal_unit_casts(world, false);
+        let casts = b.legal_unit_casts();
         if let Some((unit, cast)) = casts.choose(rng) {
             let aim = *cast.aims.choose(rng).expect("a legal cast has an aim");
             let mana = rng.gen_range(cast.least_mana..=cast.most_mana);
@@ -345,6 +347,7 @@ pub fn scripted(
     world: &StubWorld,
     commands: &[BattleCommand],
 ) -> Vec<Result<Vec<BattleEvent>, BattleError>> {
+    world.install(b);
     commands.iter().map(|c| act(b, world, c.clone())).collect()
 }
 

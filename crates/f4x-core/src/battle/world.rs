@@ -574,6 +574,9 @@ impl World {
         command: BattleCommand,
         rng: &mut GameRng,
     ) -> Result<Vec<Event>, BattleError> {
+        if let Some(a) = self.battle.as_mut() {
+            a.battle.confirmed = self.confirmed;
+        }
         if let BattleCommand::Cast { spell, aim, mana } = command {
             return self.battle_cast(spell, aim, mana, rng);
         }

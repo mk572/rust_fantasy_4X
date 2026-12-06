@@ -46,6 +46,8 @@ pub struct UnitFacts {
     pub undead: bool,
     /// The index (in its side's list) of the ship that carries it, if one does.
     pub carrier: Option<usize>,
+    /// What a Heroism cast in the battle adds to it (`BattleUnit::heroism`).
+    pub heroism: Vec<f4x_def::rules::stats::Modifier>,
     /// For a ship: the width and length of its deck.
     pub deck: Option<(i32, i32)>,
     /// It has Wind Walking, which carries the whole side through the air on the sea.
@@ -63,6 +65,8 @@ pub struct SideFacts {
     pub units: Vec<UnitFacts>,
     /// The wizard's global enchantments and retorts.
     pub wizard: WizardSheet,
+    /// Every summoning circle of the wizard (several with `multiple_summoning_circles`).
+    pub summon_circles: Vec<Position>,
     /// The wizard's casting, if there is one: skill left, reserve and the range multiplier.
     pub caster: Option<CasterFacts>,
 }
@@ -125,6 +129,8 @@ pub struct BattleFacts {
     /// The spell of an Eternal Night over the world: Darkness over every fight but one at a city
     /// with Heavenly Light.
     pub eternal_night: Option<SpellId>,
+    /// Evil Omens is in force in the game.
+    pub evil_omens: bool,
     /// The attackers and the defenders.
     pub attackers: SideFacts,
     pub defenders: SideFacts,
@@ -192,6 +198,7 @@ impl UnitFacts {
         built.in_stasis = self.in_stasis;
         // A unit held in Stasis cannot act: it is as if asleep.
         built.attacked = built.in_stasis;
+        built.heroism = self.heroism.clone();
         built.realm = self.realm;
         built.undead = self.undead;
         built.bind(content);
@@ -408,6 +415,11 @@ impl Battle {
         );
         battle.site = Some(facts.site);
         battle.apply_settings(&facts.settings);
+        battle.evil_omens = facts.evil_omens;
+        battle.summon_circles = [
+            facts.attackers.summon_circles.clone(),
+            facts.defenders.summon_circles.clone(),
+        ];
         battle.node_aura = facts.ground.node_aura;
         battle.node_site = facts.ground.node_site;
         for side in [Side::Attacker, Side::Defender] {

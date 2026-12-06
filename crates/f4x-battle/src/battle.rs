@@ -405,6 +405,21 @@ pub struct Battle {
     /// The realms (ids) a Spell Ward guards the city against: the attackers cannot cast spells of
     /// them.
     pub warded_realms: Vec<f4x_def::rules::Realm>,
+    /// Every summoning circle of each side's wizard, indexed by [`Side::index`] (several with
+    /// `multiple_summoning_circles`): where Recall Hero sends a unit.
+    #[serde(default)]
+    pub summon_circles: [Vec<Position>; 2],
+    /// Evil Omens is in force in the game: it raises the cost of spells of some realms, a unit's
+    /// casts too.
+    #[serde(default)]
+    pub evil_omens: bool,
+    /// The rule setting: immunity to illusion protects against curses with a save.
+    #[serde(default)]
+    pub illusion_immunity_protects: bool,
+    /// Set while a command the caster confirmed runs (`Command::Anyway`): a spell that would do
+    /// nothing is cast all the same. Not kept: the game sets it for each command.
+    #[serde(skip)]
+    pub confirmed: bool,
     /// The realm of the magic node whose aura the battle is fought in: its creatures fight with
     /// +2 to attack, defence and resistance (`Battle_Unit_Special_Stats`).
     pub node_aura: Option<Realm>,
@@ -519,6 +534,10 @@ impl Battle {
             wall_of_fire: false,
             wall_of_darkness: false,
             warded_realms: Vec::new(),
+            summon_circles: Default::default(),
+            evil_omens: false,
+            illusion_immunity_protects: false,
+            confirmed: false,
             node_aura: None,
             node_site: None,
             vortices: Vec::new(),

@@ -89,6 +89,10 @@ pub struct BattleUnit {
     pub side: Side,
     /// The overland unit this was copied from (a list index, not an entity: see `world.rs`).
     pub source: Option<usize>,
+    /// What a Heroism cast in the battle adds to the unit that it has not got yet (the bonuses of
+    /// the levels it would then reach), worked out by the game when the unit is made.
+    #[serde(default)]
+    pub heroism: Vec<f4x_def::rules::stats::Modifier>,
     /// The unit definition (`None` for a plain unit made for a test); the client names it.
     pub unit_id: Option<UnitId>,
     pub cell: Pos,
@@ -315,6 +319,7 @@ impl BattleUnit {
             id: 0,
             side,
             source: None,
+            heroism: Vec::new(),
             unit_id: None,
             cell: (0, 0),
             sheet,

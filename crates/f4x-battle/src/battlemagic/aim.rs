@@ -1,6 +1,6 @@
 //! Whether a spell may be aimed at a unit or a square of a battle. The facts of the world that the
-//! check needs (what a unit was overland, the wizard's circle and enchantments) come from the game
-//! through [`AimWorld`]; everything about the units, squares and sides of the battle is decided here.
+//! check needs (what a unit was overland, the wizard's circle and enchantments) were handed over with the facts
+//! are in the battle (`Battle::summon_circles`, the wizard sheets, the units); everything about the units, squares and sides of the battle is decided here.
 //!
 //! Tests: `tests/it/c1_refusal.rs` (every refusal), `c10_magic.rs` (every spell at the aims it
 //! takes).
@@ -23,23 +23,6 @@ use crate::side::Side;
 use crate::unit::{BattleUnit, Fate, Status};
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::stacking::Stacking;
-
-/// What the check of an aim asks of the world outside the battle.
-pub trait AimWorld {
-    /// The kind of the overland unit a battle unit was copied from, and whether it counts as undead
-    /// there; `None` for a unit made in the battle (a conjured creature) or one whose source is gone.
-    fn source_kind(&self, unit: &BattleUnit) -> Option<(UnitKind, bool)>;
-    /// Why the overland unit behind a battle unit cannot be mutated (Chaos Channels), if it cannot.
-    fn mutation_refusal(&self, unit: &BattleUnit) -> Option<TargetError>;
-    /// Every summoning circle of a player (several with `multiple_summoning_circles`).
-    fn summon_circles(&self, player: PlayerId) -> Vec<Position>;
-    /// Whether the player keeps the global enchantment.
-    fn caster_has_global(&self, player: PlayerId, spell: SpellId) -> bool;
-    /// Whether the caster has confirmed a cast that would do nothing.
-    fn confirmed(&self) -> bool;
-    /// The rule setting: immunity to illusion protects against curses with a save.
-    fn illusion_immunity_protects(&self) -> bool;
-}
 
 /// The damage types a curse's target may be immune to: the spell's `save` types, less illusion when
 /// illusion immunity does not protect.
@@ -65,7 +48,6 @@ impl Battle {
     /// Whether the spell may be aimed here.
     pub fn check_aim(
         &self,
-        world: &dyn AimWorld,
         side: Side,
         spell: SpellId,
         def: &SpellDef,
@@ -161,7 +143,7 @@ impl Battle {
                 {
                     return Err(SpellError::NoRoom);
                 }
-                if self.can_raise(world, side, id) {
+                if self.can_raise(side, id) {
                     Ok(())
                 } else {
                     Err(SpellError::Target(TargetError::NothingToRaise))
@@ -173,7 +155,7 @@ impl Battle {
                 {
                     return Err(SpellError::NoRoom);
                 }
-                if self.can_animate(world, side, id) {
+                if self.can_animate(side, id) {
                     Ok(())
                 } else {
                     Err(SpellError::Target(TargetError::NothingToAnimate))
@@ -225,13 +207,13 @@ impl Battle {
                         return Err(SpellError::Target(TargetError::NotYourUnit));
                     }
                     if !anyone
-                        && !world
+                        && !self
                             .source_kind(u)
                             .is_some_and(|(kind, _)| kind == UnitKind::Hero)
                     {
                         return Err(SpellError::Target(TargetError::RecallOnlyHeroes));
                     }
-                    let circles = world.summon_circles(self.player_of(side));
+                    let circles = self.summon_circles_of(self.player_of(side));
                     if circles.is_empty() {
                         return Err(SpellError::Target(TargetError::NoCircle));
                     }
@@ -250,7 +232,7 @@ impl Battle {
                     }
                 }
                 if matches!(kind, SpellType::Channel) {
-                    if let Some(why) = world.mutation_refusal(u) {
+                    if let Some(why) = self.mutation_refusal(u) {
                         return Err(SpellError::Target(why));
                     }
                 }
@@ -268,7 +250,7 @@ impl Battle {
                 // data (`save` in `spells.ron`: illusion for Sorcery, death for Death).
                 if let Some(save) = &def.save {
                     if u.is_immune_to(
-                        &save_types(save, world.illusion_immunity_protects()),
+                        &save_types(save, self.illusion_immunity_protects),
                         &self.content.rules,
                     ) {
                         return Err(SpellError::Target(TargetError::NotAffected));
@@ -277,13 +259,13 @@ impl Battle {
                 if matches!(kind, SpellType::Enchant { .. }) {
                     // A unit made in the battle has no source: a conjured creature.
                     let (unit_kind, undead) =
-                        world.source_kind(u).unwrap_or((UnitKind::Summoned, false));
+                        self.source_kind(u).unwrap_or((UnitKind::Summoned, false));
                     if let Some(why) =
                         unit_only_refusal(def.unit_only, unit_kind, undead || u.undead)
                     {
                         return Err(SpellError::Target(why));
                     }
-                    self.check_stacking(world, self.player_of(side), spell, def, u)?;
+                    self.check_stacking(self.player_of(side), spell, def, u)?;
                 }
                 if UnitEffect::Web.is_in(def) && u.flag(UnitFlag::NonCorporeal) {
                     return Err(SpellError::Target(TargetError::NonCorporeal));
@@ -319,7 +301,6 @@ impl Battle {
     /// (`spell/stacking.rs` has the same rules for the map).
     pub fn check_stacking(
         &self,
-        world: &dyn AimWorld,
         player: PlayerId,
         spell: SpellId,
         def: &SpellDef,
@@ -335,15 +316,15 @@ impl Battle {
             effects: unit.effects(&self.content.rules),
         };
         match stacking_refusal(spell, def, &carrier, &|id| {
-            world.caster_has_global(player, id)
+            self.caster_has_global(player, id)
         }) {
-            Some(why) if !(why.is_pointless() && world.confirmed()) => Err(why.into()),
+            Some(why) if !(why.is_pointless() && self.confirmed) => Err(why.into()),
             _ => Ok(()),
         }
     }
 
     /// Whether the dead unit may be raised as undead by `side`.
-    pub fn can_animate(&self, world: &dyn AimWorld, side: Side, id: usize) -> bool {
+    pub fn can_animate(&self, side: Side, id: usize) -> bool {
         let Some(u) = self.unit(id) else {
             return false;
         };
@@ -352,15 +333,57 @@ impl Battle {
             && u.fate() != Fate::Gone
             // Death Immunity keeps a unit from rising as undead (1.50 notes 496, 498).
             && !u.is_immune_to(&[DamageType::Death], &self.content.rules)
-            && world
+            && self
                 .source_kind(u)
                 .is_some_and(|(kind, _)| kind != UnitKind::Hero)
     }
 
     /// Whether the dead unit may be raised whole (a normal unit, not a creature or undead).
-    pub fn can_raise(&self, world: &dyn AimWorld, side: Side, id: usize) -> bool {
+    pub fn can_raise(&self, side: Side, id: usize) -> bool {
         self.unit(id)
             .is_some_and(|u| !u.is_fantastic() && !u.undead)
-            && self.can_animate(world, side, id)
+            && self.can_animate(side, id)
+    }
+}
+
+impl Battle {
+    /// The kind of the overland unit a battle unit was copied from, and whether it counts as undead
+    /// there; `None` for a unit made in the battle (a conjured creature).
+    pub fn source_kind(&self, unit: &BattleUnit) -> Option<(UnitKind, bool)> {
+        unit.source?;
+        let kind = self.content.rules.units.get(unit.unit_id?).kind;
+        Some((kind, unit.undead))
+    }
+
+    /// Why the overland unit behind a battle unit cannot be mutated (Chaos Channels), if it cannot.
+    pub fn mutation_refusal(&self, unit: &BattleUnit) -> Option<TargetError> {
+        let Some((kind, undead)) = self.source_kind(unit) else {
+            return Some(TargetError::NotNormalUnit);
+        };
+        if !matches!(kind, UnitKind::Normal | UnitKind::Hero) {
+            return Some(TargetError::NotNormalUnit);
+        }
+        if undead {
+            return Some(TargetError::Undead);
+        }
+        let mutated =
+            f4x_def::rules::Ability::new(self.content.rules.config.abilities.mutation.mutated);
+        if unit.has(mutated) {
+            return Some(TargetError::AlreadyMutated);
+        }
+        None
+    }
+
+    /// Every summoning circle of a player (several with `multiple_summoning_circles`).
+    pub fn summon_circles_of(&self, player: PlayerId) -> Vec<Position> {
+        self.side_of(player)
+            .map(|s| self.summon_circles[s.index()].clone())
+            .unwrap_or_default()
+    }
+
+    /// Whether the player keeps the global enchantment.
+    pub fn caster_has_global(&self, player: PlayerId, spell: SpellId) -> bool {
+        self.side_of(player)
+            .is_some_and(|s| self.wizards[s.index()].globals.contains(&spell))
     }
 }

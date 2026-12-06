@@ -29,18 +29,14 @@ use rand_pcg::Pcg64Mcg;
 
 use super::field::Field;
 use super::{BattleError, BattleEvent, Side};
-use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::defs::{CastContext, SpellDef};
-use crate::rules::stats::Modifier;
 use crate::rules::SpellId;
-use crate::spell::target_error::TargetError;
 use crate::spell::unit_effect::UnitEffect;
 use crate::world::{DispelSite, Event, World};
-use f4x_battle::battlemagic::aim::AimWorld;
 use f4x_battle::battlemagic::caster::{BattleCaster, SpellAim};
 use f4x_battle::battlemagic::error::SpellError;
-use f4x_battle::battlemagic::spell::{Cast, CastWorld};
+use f4x_battle::battlemagic::spell::Cast;
 use f4x_battle::battlemagic::spell_type::warp_mods;
 pub use f4x_battle::battlemagic::spell_type::{
     slay_allows, BattleEffect, BattleSpell, CityWall, DamageOdds, LegalCast, SpellType,
@@ -163,7 +159,7 @@ impl World {
         let (def, kind, skill, pool) = self.check_spell(spell, mana)?;
         let battle = &self.battle.as_ref().ok_or(BattleError::Over)?.battle;
         battle
-            .check_aim(self, battle.active, spell, &def, &kind, aim)
+            .check_aim(battle.active, spell, &def, &kind, aim)
             .map_err(BattleError::Spell)?;
         Ok((def, kind, skill, pool))
     }
@@ -235,7 +231,7 @@ impl World {
                 .into_iter()
                 .filter(|&aim| {
                     battle
-                        .check_aim(self, battle.active, s.spell, &def, &kind, aim)
+                        .check_aim(battle.active, s.spell, &def, &kind, aim)
                         .is_ok()
                 })
                 .collect();
@@ -319,39 +315,6 @@ impl World {
         out.extend(ended.into_iter().map(Event::Battle));
         self.finish_if_over(&mut out, rng);
         Ok(out)
-    }
-
-    /// What a lasting spell with no rules of its own gives a unit of the battle: Heroism raises it
-    /// to the level the spell gives (the unit was made without it).
-    fn battle_bonuses_by_name(&self, spell: SpellId, target: usize) -> Vec<Modifier> {
-        if !self
-            .content
-            .rules
-            .spells
-            .get(spell)
-            .has_hook(crate::unit::HEROISM)
-        {
-            return Vec::new();
-        }
-        let Some(active) = self.battle.as_ref() else {
-            return Vec::new();
-        };
-        active.battle.units[target]
-            .source
-            .and_then(|i| self.battle_source(i))
-            .map(|e| self.units().heroism_modifiers(e))
-            .unwrap_or_default()
-    }
-
-    /// What takes a spell's bonuses back off a unit that has a spell it gives way to, so that
-    /// the two are not cumulative: Iron Skin cast on a unit with Stone Skin leaves +5, not +6.
-    /// Only added bonuses are taken back.
-    fn superseded_bonuses(&self, spell: SpellId, present: &[SpellId]) -> Vec<Modifier> {
-        let spells = &self.content.rules.spells;
-        present
-            .iter()
-            .flat_map(|&other| spells.get(other).bonuses_given_up_for(spell))
-            .collect()
     }
 
     /// Raise Dead: the dead unit returns on a free square of its side's half of the field,
@@ -488,24 +451,6 @@ impl World {
             }
             _ => {}
         }
-        // What an Enchant takes from the overland unit and the rules in force.
-        let extra_mods = match (&kind, aim) {
-            (SpellType::Enchant { .. }, SpellAim::Unit(target)) => {
-                let present = self
-                    .battle
-                    .as_ref()
-                    .map(|a| a.battle.units[target].enchantments.clone())
-                    .unwrap_or_default();
-                let mut mods = self.superseded_bonuses(spell, &present);
-                mods.extend(self.battle_bonuses_by_name(spell, target));
-                mods
-            }
-            _ => Vec::new(),
-        };
-        let world = CastWorld {
-            illusion_immunity_protects: self.settings.rules.illusion_immunity_protects,
-            extra_mods,
-        };
         let cast = Cast {
             spell,
             def,
@@ -518,7 +463,7 @@ impl World {
         let Some(active) = self.battle.as_mut() else {
             return Vec::new();
         };
-        let events = active.battle.apply_spell(&cast, &world);
+        let events = active.battle.apply_spell(&cast);
         // A wizard's Life Drain turned life into mana of the battle's reserve.
         if matches!(cast.kind, SpellType::LifeDrain) {
             self.sync_battle_mana();
@@ -566,20 +511,12 @@ impl World {
                     {
                         if !u.is_fantastic() && !warped {
                             let def = self.content.rules.spells.get(spell).clone();
-                            let world = CastWorld {
-                                illusion_immunity_protects: self
-                                    .settings
-                                    .rules
-                                    .illusion_immunity_protects,
-                                extra_mods: Vec::new(),
-                            };
                             events.extend(active.battle.warp_creature(
                                 spell,
                                 &def,
                                 t,
                                 player,
                                 def.save.as_ref(),
-                                &world,
                             ));
                         }
                     }
@@ -865,10 +802,10 @@ impl World {
         let mut present = base.enchantments.clone();
         present.extend(lasting.iter().map(|l| l.spell));
         for l in &mut lasting {
-            let extra = self.superseded_bonuses(l.spell, &present);
-            l.mods.extend(extra);
-            let named = self.battle_bonuses_by_name(l.spell, target);
-            l.mods.extend(named);
+            if let Some(active) = self.battle.as_ref() {
+                l.mods
+                    .extend(active.battle.extra_mods_over(l.spell, &present, target));
+            }
         }
         lasting
     }
@@ -902,37 +839,5 @@ impl World {
             active.battle.note_invisibility();
         }
         true
-    }
-}
-
-impl AimWorld for World {
-    fn source_kind(&self, unit: &super::BattleUnit) -> Option<(crate::rules::UnitKind, bool)> {
-        let entity = unit.source.and_then(|i| self.battle_source(i))?;
-        let units = self.units();
-        let kind = units.unit_def(entity)?.kind;
-        Some((kind, units.unit_counts_as_undead(entity)))
-    }
-
-    fn mutation_refusal(&self, unit: &super::BattleUnit) -> Option<TargetError> {
-        match unit.source.and_then(|i| self.battle_source(i)) {
-            Some(entity) => self.check_mutate(entity).err(),
-            None => Some(TargetError::NotNormalUnit),
-        }
-    }
-
-    fn summon_circles(&self, player: PlayerId) -> Vec<Position> {
-        World::summon_circles(self, player)
-    }
-
-    fn caster_has_global(&self, player: PlayerId, spell: SpellId) -> bool {
-        self.has_global(player, spell)
-    }
-
-    fn confirmed(&self) -> bool {
-        self.confirmed
-    }
-
-    fn illusion_immunity_protects(&self) -> bool {
-        self.settings.rules.illusion_immunity_protects
     }
 }

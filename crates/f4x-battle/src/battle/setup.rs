@@ -165,5 +165,6 @@ impl Battle {
         self.death_immunity_exceptions = rules.death_immunity_exceptions;
         self.magic_immunity_exceptions = rules.magic_immunity_exceptions;
         self.max_side = rules.max_battle_side;
+        self.illusion_immunity_protects = rules.illusion_immunity_protects;
     }
 }

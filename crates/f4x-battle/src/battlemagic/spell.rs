@@ -39,17 +39,36 @@ pub struct Cast<'a> {
     pub pool: i32,
 }
 
-/// What a cast asks of the world outside the battle.
-#[derive(Debug, Clone, Default)]
-pub struct CastWorld {
-    /// The rule setting: immunity to illusion protects against curses with a save.
-    pub illusion_immunity_protects: bool,
-    /// For an Enchant: what the unit's overland state adds to the spell's bonuses (what spells it
-    /// already has give way to, Heroism's level), worked out by the game.
-    pub extra_mods: Vec<Modifier>,
-}
-
 impl Battle {
+    /// For an Enchant on a unit: what its overland state adds to the spell's bonuses. The spells
+    /// it already has give way to the new one (Iron Skin cast on a unit with Stone Skin leaves +5,
+    /// not +6; only added bonuses are taken back), and Heroism raises it to the level the spell
+    /// gives (the unit was made without it).
+    pub fn extra_mods(&self, spell: SpellId, target: usize) -> Vec<Modifier> {
+        self.extra_mods_over(spell, &self.units[target].enchantments, target)
+    }
+
+    /// [`Battle::extra_mods`] as if the unit `target` had the spells `present` on it.
+    pub fn extra_mods_over(
+        &self,
+        spell: SpellId,
+        present: &[SpellId],
+        target: usize,
+    ) -> Vec<Modifier> {
+        let spells = &self.content.rules.spells;
+        let mut mods: Vec<Modifier> = present
+            .iter()
+            .flat_map(|&other| spells.get(other).bonuses_given_up_for(spell))
+            .collect();
+        if spells
+            .get(spell)
+            .has_hook(f4x_def::rules::hook_name::HEROISM)
+        {
+            mods.extend(self.units[target].heroism.iter().cloned());
+        }
+        mods
+    }
+
     /// The damage a spell does, by its id: strength, its types and traits.
     pub fn damage_of(&self, spell: SpellId) -> Option<(i32, DamageTypes, DamageTraits)> {
         match SpellType::of(spell, self.content.rules.spells.get(spell))? {
@@ -181,7 +200,7 @@ impl Battle {
     /// and the rules. The effects that reach the overland units (Animate and Raise Dead, Chaos
     /// Channels, Call Chaos, Dispel) are the game's and give no events here. The events come in
     /// the order the effect made them; the random rolls are the battle's own stream.
-    pub fn apply_spell(&mut self, cast: &Cast, world: &CastWorld) -> Vec<BattleEvent> {
+    pub fn apply_spell(&mut self, cast: &Cast) -> Vec<BattleEvent> {
         let Cast {
             spell,
             def,
@@ -313,7 +332,7 @@ impl Battle {
                 }]
             }
             (SpellType::Turn { bind, save }, SpellAim::Unit(target)) => {
-                if let Some(refused) = self.curse_refusal(def, save.as_ref(), target, world) {
+                if let Some(refused) = self.curse_refusal(def, save.as_ref(), target) {
                     return refused;
                 }
                 if *bind {
@@ -326,12 +345,12 @@ impl Battle {
                 }]
             }
             (SpellType::Warp { save }, SpellAim::Unit(target)) => {
-                self.warp_creature(spell, def, target, player, save.as_ref(), world)
+                self.warp_creature(spell, def, target, player, save.as_ref())
             }
             (SpellType::Enchant { mods, grants, save }, SpellAim::Unit(target)) => {
                 let mut mods = mods.clone();
-                mods.extend(world.extra_mods.iter().cloned());
-                if let Some(refused) = self.curse_refusal(def, save.as_ref(), target, world) {
+                mods.extend(self.extra_mods(spell, target));
+                if let Some(refused) = self.curse_refusal(def, save.as_ref(), target) {
                     return refused;
                 }
                 self.enchant_unit(target, spell, player, &mods, grants);
@@ -442,10 +461,9 @@ impl Battle {
         def: &SpellDef,
         save: Option<&SpellSave>,
         target: usize,
-        world: &CastWorld,
     ) -> Option<Vec<BattleEvent>> {
         let save = save?;
-        let immune_types = save_types(save, world.illusion_immunity_protects);
+        let immune_types = save_types(save, self.illusion_immunity_protects);
         let unit = &self.units[target];
         if unit.is_immune_to(&immune_types, &self.content.rules) {
             return Some(vec![BattleEvent::SpellImmune {
@@ -467,9 +485,8 @@ impl Battle {
         target: usize,
         player: PlayerId,
         save: Option<&SpellSave>,
-        world: &CastWorld,
     ) -> Vec<BattleEvent> {
-        if let Some(refused) = self.curse_refusal(def, save, target, world) {
+        if let Some(refused) = self.curse_refusal(def, save, target) {
             return refused;
         }
         let kind = match self.roll(3) {

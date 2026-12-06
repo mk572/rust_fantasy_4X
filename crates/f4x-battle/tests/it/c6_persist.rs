@@ -91,6 +91,7 @@ fn the_same_case_and_commands_give_the_same_battle_twice_beside_another_and_on_a
         let (mut o, _) = other.build();
         let world = StubWorld::sourced(&b);
         let mut a = b.clone();
+        world.install(&mut a);
         let mut mixed = Vec::new();
         for c in &first.commands {
             mixed.push(

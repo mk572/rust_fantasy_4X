@@ -62,6 +62,7 @@ impl World {
                 player: owner,
                 units,
                 wizard: self.wizard_sheet(owner),
+                summon_circles: self.summon_circles(owner),
                 caster: self.caster_facts(owner, site),
             })
         };
@@ -71,6 +72,7 @@ impl World {
             site,
             seed: 0,
             ground: self.ground_facts(site),
+            evil_omens: self.evil_omens_active(),
             eternal_night: self
                 .held_global_effect(crate::spell::global_enchantment::GlobalEffect::EternalNight),
             attackers: side(a_owner, Side::Attacker, &attackers)?,
@@ -288,6 +290,7 @@ impl World {
             in_stasis: self.unit_in_stasis(unit),
             realm: view.unit_realm(unit),
             undead: view.unit_counts_as_undead(unit),
+            heroism: view.heroism_modifiers(unit),
             carrier: self
                 .economy()
                 .carrier_of(unit)

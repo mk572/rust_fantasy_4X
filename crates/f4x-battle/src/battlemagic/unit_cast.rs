@@ -19,7 +19,6 @@
 
 use f4x_def::rules::{Rules, SpellDef, SpellId, SpellTarget, UnitId};
 
-use super::aim::AimWorld;
 use super::caster::SpellAim;
 use super::error::SpellError;
 use super::spell_type::{LegalCast, SpellType};
@@ -94,8 +93,8 @@ impl Battle {
 
     /// The spells a battle unit can cast, in the order of its sources. Those the battle cannot
     /// play are left out. While it is the unit's side to play, `castable` says whether it can
-    /// cast each now. `evil_omens`: whether Evil Omens is in play.
-    pub fn unit_spells(&self, unit: usize, evil_omens: bool) -> Vec<UnitSpell> {
+    /// cast each now. Evil Omens, if in play, raises the costs (`Battle::evil_omens`).
+    pub fn unit_spells(&self, unit: usize) -> Vec<UnitSpell> {
         let Some(u) = self.unit(unit) else {
             return Vec::new();
         };
@@ -106,7 +105,7 @@ impl Battle {
                 let def = self.content.rules.spells.get(spell);
                 let kind = SpellType::of(spell, def)?;
                 let cost = if source == SpellSource::Mana {
-                    unit_cast_cost(def, &self.content.rules, evil_omens)
+                    unit_cast_cost(def, &self.content.rules, self.evil_omens)
                 } else {
                     0
                 };
@@ -127,8 +126,6 @@ impl Battle {
     /// works with (the spell's cost, or the mana put into a spell that takes extra).
     pub fn check_unit_cast(
         &self,
-        world: &dyn AimWorld,
-        evil_omens: bool,
         unit: usize,
         spell: SpellId,
         aim: SpellAim,
@@ -152,7 +149,7 @@ impl Battle {
             .ok_or(err(SpellError::NotKnown))?;
         let def = self.content.rules.spells.get(spell).clone();
         let kind = SpellType::of(spell, &def).ok_or(err(SpellError::Unsupported))?;
-        let least = unit_cast_cost(&def, &self.content.rules, evil_omens);
+        let least = unit_cast_cost(&def, &self.content.rules, self.evil_omens);
         let (paid, pool) = match source {
             SpellSource::Mana if kind.takes_extra_mana() => {
                 let pool = if mana == 0 { least } else { mana as i32 };
@@ -171,22 +168,18 @@ impl Battle {
         if self.ward_stops(u.side, Some(def.realm)) {
             return Err(err(SpellError::Warded));
         }
-        self.check_aim(world, u.side, spell, &def, &kind, aim)
+        self.check_aim(u.side, spell, &def, &kind, aim)
             .map_err(err)?;
         Ok((def, kind, source, paid, pool))
     }
 
     /// The casts the units of the side to play may make now: for each unit and spell it could
     /// cast, every aim the spell accepts and the mana that may go in. For the AI and the console.
-    pub fn legal_unit_casts(
-        &self,
-        world: &dyn AimWorld,
-        evil_omens: bool,
-    ) -> Vec<(usize, LegalCast)> {
+    pub fn legal_unit_casts(&self) -> Vec<(usize, LegalCast)> {
         let mut candidates = vec![SpellAim::None];
         candidates.extend(self.units.iter().map(|u| SpellAim::Unit(u.id)));
         // With several summoning circles a recall names the one it goes to.
-        let circles = world.summon_circles(self.player_of(self.active));
+        let circles = self.summon_circles_of(self.player_of(self.active));
         if circles.len() > 1 {
             for u in &self.units {
                 candidates.extend(circles.iter().map(|&c| SpellAim::UnitTo(u.id, c)));
@@ -203,12 +196,12 @@ impl Battle {
         let ids: Vec<usize> = self.active_units(self.active).map(|u| u.id).collect();
         for id in ids {
             let mana = self.unit(id).map_or(0, |u| u.mana);
-            for s in self.unit_spells(id, evil_omens) {
+            for s in self.unit_spells(id) {
                 if !s.castable {
                     continue;
                 }
                 let def = self.content.rules.spells.get(s.spell);
-                let cost = unit_cast_cost(def, &self.content.rules, evil_omens).max(0) as u32;
+                let cost = unit_cast_cost(def, &self.content.rules, self.evil_omens).max(0) as u32;
                 let most = if s.takes_extra_mana && s.source == SpellSource::Mana {
                     (mana.max(0) as u32).max(cost)
                 } else {
@@ -217,10 +210,7 @@ impl Battle {
                 let aims: Vec<SpellAim> = candidates
                     .iter()
                     .copied()
-                    .filter(|&aim| {
-                        self.check_unit_cast(world, evil_omens, id, s.spell, aim, cost)
-                            .is_ok()
-                    })
+                    .filter(|&aim| self.check_unit_cast(id, s.spell, aim, cost).is_ok())
                     .collect();
                 if !aims.is_empty() {
                     out.push((

@@ -6,20 +6,18 @@ use std::collections::BTreeMap;
 
 use f4x_def::id::PlayerId;
 use f4x_def::map::Position;
-use f4x_def::rules::target_error::TargetError;
-use f4x_def::rules::{Modifier, SpellId, UnitKind};
+use f4x_def::rules::{SpellId, UnitKind};
 
-use crate::battlemagic::aim::AimWorld;
-use crate::battlemagic::spell::CastWorld;
-use crate::unit::BattleUnit;
+use crate::battle::Battle;
 
+/// What a test says about the game around a battle. The battle holds these facts itself now (task 940):
+/// [`StubWorld::install`] puts them into it before a command.
 #[derive(Debug, Clone, Default)]
 pub struct StubWorld {
-    /// The kind of the overland unit behind each battle unit (by battle id), and whether it is
-    /// undead there. A unit not listed was made in the battle.
+    /// The battle units (by id) that were copied from an overland unit, and whether that unit is
+    /// undead there (its kind is the one of the unit's definition). A unit not listed was made in
+    /// the battle.
     pub source_kinds: BTreeMap<usize, (UnitKind, bool)>,
-    /// Why the overland unit behind a battle unit (by id) cannot be mutated.
-    pub mutation_refusals: BTreeMap<usize, TargetError>,
     /// Each player's summoning circles.
     pub circles: BTreeMap<PlayerId, Vec<Position>>,
     /// The global enchantments each player keeps.
@@ -28,24 +26,17 @@ pub struct StubWorld {
     pub confirmed: bool,
     /// The rule setting: illusion immunity protects against curses with a save.
     pub illusion_immunity_protects: bool,
-    /// What the unit's overland state adds to an enchantment's bonuses.
-    pub extra_mods: Vec<Modifier>,
 }
 
 impl StubWorld {
-    /// The world a cast of the battle asks (`Battle::apply_spell`).
-    pub fn cast_world(&self) -> CastWorld {
-        CastWorld {
-            illusion_immunity_protects: self.illusion_immunity_protects,
-            extra_mods: self.extra_mods.clone(),
-        }
-    }
-
     /// The overland unit behind every unit of a battle is of the kind its definition says, and
     /// undead as the battle unit is: the world a battle of real overland units would answer.
-    pub fn sourced(battle: &crate::battle::Battle) -> StubWorld {
+    pub fn sourced(battle: &Battle) -> StubWorld {
         let mut world = StubWorld::default();
-        for u in &battle.units {
+        // A battle that was set up before already says which of its units came from the world:
+        // the others were made in the fight.
+        let told = battle.units.iter().any(|u| u.source.is_some());
+        for u in battle.units.iter().filter(|u| !told || u.source.is_some()) {
             if let Some(id) = u.unit_id {
                 let kind = battle.content.rules.units.get(id).kind;
                 world.source_kinds.insert(u.id, (kind, u.undead));
@@ -53,30 +44,29 @@ impl StubWorld {
         }
         world
     }
-}
 
-impl AimWorld for StubWorld {
-    fn source_kind(&self, unit: &BattleUnit) -> Option<(UnitKind, bool)> {
-        self.source_kinds.get(&unit.id).copied()
-    }
-
-    fn mutation_refusal(&self, unit: &BattleUnit) -> Option<TargetError> {
-        self.mutation_refusals.get(&unit.id).copied()
-    }
-
-    fn summon_circles(&self, player: PlayerId) -> Vec<Position> {
-        self.circles.get(&player).cloned().unwrap_or_default()
-    }
-
-    fn caster_has_global(&self, player: PlayerId, spell: SpellId) -> bool {
-        self.globals.contains(&(player, spell))
-    }
-
-    fn confirmed(&self) -> bool {
-        self.confirmed
-    }
-
-    fn illusion_immunity_protects(&self) -> bool {
-        self.illusion_immunity_protects
+    /// Put what the test says into the battle: the units' sources, the circles, the global
+    /// enchantments of the wizards, the confirmation and the setting.
+    pub fn install(&self, b: &mut Battle) {
+        for (&id, &(_, undead)) in &self.source_kinds {
+            if let Some(u) = b.units.get_mut(id) {
+                u.source = Some(id);
+                u.undead = undead;
+            }
+        }
+        for side in [crate::Side::Attacker, crate::Side::Defender] {
+            let player = b.player_of(side);
+            if let Some(circles) = self.circles.get(&player) {
+                b.summon_circles[side.index()] = circles.clone();
+            }
+            for &(owner, spell) in &self.globals {
+                let globals = &mut b.wizards[side.index()].globals;
+                if owner == player && !globals.contains(&spell) {
+                    globals.push(spell);
+                }
+            }
+        }
+        b.confirmed = self.confirmed;
+        b.illusion_immunity_protects = self.illusion_immunity_protects;
     }
 }

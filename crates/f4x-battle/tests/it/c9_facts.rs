@@ -37,6 +37,7 @@ fn unit(number: u16, side: Side) -> UnitFacts {
         in_stasis: false,
         realm: None,
         undead: false,
+        heroism: Vec::new(),
         carrier: None,
         deck: None,
         wind_walking: false,
@@ -50,6 +51,7 @@ fn side(player: f4x_def::id::PlayerId, which: Side, numbers: &[u16]) -> SideFact
         player,
         units: numbers.iter().map(|&n| unit(n, which)).collect(),
         wizard: WizardSheet::default(),
+        summon_circles: Vec::new(),
         caster: None,
     }
 }
@@ -91,6 +93,7 @@ fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
         seed: 7,
         ground: open_ground(),
         eternal_night: None,
+        evil_omens: false,
         attackers: side(A, Side::Attacker, attackers),
         defenders: side(D, Side::Defender, defenders),
     }

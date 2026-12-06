@@ -13,17 +13,15 @@ impl World {
     /// play are left out. While it is the unit's side to play, `castable` says whether it can
     /// cast each now.
     pub fn battle_unit_spells(&self, unit: usize) -> Vec<UnitSpell> {
-        self.battle()
-            .map_or_else(Vec::new, |b| b.unit_spells(unit, self.evil_omens_active()))
+        self.battle().map_or_else(Vec::new, |b| b.unit_spells(unit))
     }
 
     /// The casts the units of the side to play may make now: for each unit and spell it could
     /// cast, every aim the spell accepts and the mana that may go in. Like
     /// [`World::legal_battle_casts`], for the AI and the console.
     pub fn legal_unit_casts(&self) -> Vec<(usize, LegalCast)> {
-        self.battle().map_or_else(Vec::new, |b| {
-            b.legal_unit_casts(self, self.evil_omens_active())
-        })
+        self.battle()
+            .map_or_else(Vec::new, |b| b.legal_unit_casts())
     }
 
     /// Whether a unit can summon a demon now (for the AI and the menus).
@@ -51,8 +49,7 @@ impl World {
         rng: &mut GameRng,
     ) -> Result<Vec<Event>, BattleError> {
         let battle = &self.battle.as_ref().ok_or(BattleError::Over)?.battle;
-        let (def, kind, source, paid, pool) =
-            battle.check_unit_cast(self, self.evil_omens_active(), unit, spell, aim, mana)?;
+        let (def, kind, source, paid, pool) = battle.check_unit_cast(unit, spell, aim, mana)?;
         let battle = &mut self.battle.as_mut().ok_or(BattleError::Over)?.battle;
         let side = battle.active;
         let player = battle.player_of(side);
