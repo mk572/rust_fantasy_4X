@@ -232,6 +232,11 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   order (4 to 6%; most of it is `unit_sight` working out modifiers under `kept::pause`); `World::settle`
   works out the hit points of every hurt unit after each command, also under the pause (3%). A fix of either
   must keep the saves equal: the sight of a unit changes in the middle of a walk.
+  After tasks 953 and 955 (planning over what a player knows) the bench takes 173 ms a turn (5 wizards) and
+  `find_path_from` is 20% of it, `Searcher::stopped` 10%. Tried and dropped (under 1%, saves equal): reading
+  the kept vision in `order_path` for a direct `Command::GoTo`. The `sees_now` plane counts come mostly from
+  inside a command (`check_tasks` -> `send_on` -> `go_to`, `walk_tasks`, `Travel::step`), where the kept vision
+  is stale, so a fix has to move one unit's sight inside the walk, not read the kept grid.
 - **Look for work repeated inside an AI loop before caching the engine.** The largest single win of 902
   was in the AI: a curse's loss per citizen depends on the spell and the enemy, but was worked out again
   (every own city, twice) for each enemy city weighed. Profile by caller (`sample`, then sum the counts

@@ -40,7 +40,9 @@ EVERY = 20
 # limits are about 1.6 times that again.
 # 7 December 2026 (task 903): the snapshots were made anew after a content change and play a busier
 # game with 5 wizards (166 ms before the first step of 903, 154 after); limit about 1.15 times that.
-LIMITS_MS = {2: 125, 5: 175}
+# 7 December 2026 (tasks 953 and 955, paths over what a player knows): the same snapshots take 128 and
+# 173 ms a turn; limits about 1.13 times that.
+LIMITS_MS = {2: 145, 5: 195}
 
 LINE = re.compile(r"turn (\d+): (.*?) \(\d+ entities\) \[[0-9.]+s, (\d+) ms a turn\]")
 PHASES = re.compile(r"ms a turn by phase: (.*)")
