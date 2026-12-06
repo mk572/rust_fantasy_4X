@@ -77,6 +77,16 @@ impl<'g> Seat<'g> {
         out
     }
 
+    /// `command` as text, with creation numbers in place of units and cities, to keep it in a save.
+    pub fn command_text(&self, command: &f4x_core::world::Command) -> Option<String> {
+        self.game.command_to_text(command)
+    }
+
+    /// The command [`Seat::command_text`] wrote, if the units and cities it names are still there.
+    pub fn command_from_text(&self, text: &str) -> Option<f4x_core::world::Command> {
+        self.game.command_from_text(text)
+    }
+
     /// The game to change by hand: for a host that plays a player itself (a test, a cheat, a
     /// tool's report) and for the reference AI, which is kept as it was before task 906. Not for
     /// the AI.

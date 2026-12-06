@@ -69,4 +69,12 @@ pub(crate) struct TurnState {
     /// What the open battle leaves to do, oldest first.
     pub after: Vec<After>,
     pub fought: Fought,
+    /// The walking orders the game stopped for lack of room, to be sent again when the jobs have
+    /// moved (`Ai::retry_blocked`): the line that sent each (file, line) and the order as text.
+    /// Kept here while the turn waits, so that a save taken then has them.
+    pub blocked: Vec<(String, u32, String)>,
+    /// The planes where a rival's city blocks the clearing of towers this turn (`raid.rs`).
+    pub tower_blocked: Vec<f4x_core::map::Plane>,
+    /// The units whose mission the dispatcher found over this turn, counted in the audit.
+    pub missions_reset: u32,
 }

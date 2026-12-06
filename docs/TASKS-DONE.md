@@ -1491,7 +1491,9 @@ controller says yes) makes `Game` begin the battle of an attack and leave it ope
 `Waiting`, the master fights the battle (`Master::fought_by`) and calls `play` again; the AI reads how the battle came out from
 the events it is told (`Ai::notice`). `assault` no longer plays the battle itself. `EnterSite` by a computer player is
 fought out by the game like `AutoResolve` (a human's is fought on the screen). Test: `a_turn_that_stops_at_an_attack_plays_as_one_that_does_not`
-(same recorded commands, same world); the drift pins did not move.
+(same recorded commands, same world); the drift pins did not move. While the turn waits, the plans also hold the walking orders the game stopped for lack
+of room (`retry_blocked`), the blocked planes and the count of missions reset, so a save taken then goes on as it was
+(`the_blocked_orders_of_a_waiting_turn_are_saved_with_the_plans`).
 
 **944. ~~Raise Dead and Animate Dead in the battle.~~ (done)** Asked for by the user, 6 December 2026 (the effects on the
 overland world are deferred to the outcome, not done in the middle of the fight). *Needs:* 940. The battle keeps the

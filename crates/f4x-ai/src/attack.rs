@@ -879,6 +879,9 @@ mod tests {
                         break;
                     }
                     stopped += 1;
+                    // The plans are saved while the turn waits, and the turn goes on from the save.
+                    let text = ai.to_text()?;
+                    ai = Ai::from_text(&text)?;
                     while w.in_battle() {
                         let fought = w.play_battle_command();
                         ai.notice(&PlayerView::new(&w, P0), w.round(), &fought);

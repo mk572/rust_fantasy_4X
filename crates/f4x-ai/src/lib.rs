@@ -367,7 +367,7 @@ pub struct Ai {
     /// Set while a blocked order is being sent again, to the line that sent it first: one still
     /// blocked is not kept twice, and a refusal is logged under that line.
     #[serde(skip)]
-    retrying: std::cell::Cell<Option<Sender>>,
+    retrying: RefCell<Option<Sender>>,
     /// What the commands that changed the unit tasks raised this turn (`task_writer.rs`).
     #[serde(skip)]
     task_events: RefCell<Vec<Event>>,
@@ -559,7 +559,7 @@ impl Ai {
             record_refusals: false,
             refusals: RefCell::new(Vec::new()),
             blocked: RefCell::new(Vec::new()),
-            retrying: std::cell::Cell::new(None),
+            retrying: RefCell::new(None),
             task_events: RefCell::new(Vec::new()),
             old_roles: roles::Registry::default(),
             clock: plan_clock::PlanClock::default(),
@@ -655,6 +655,7 @@ impl Ai {
     pub fn play_turn_step(&mut self, game: &mut Seat) -> (Vec<Event>, bool) {
         // Every change in the game during the turn is a command this wizard sends, so what it
         // sees is counted once and patched (`Seat::kept_turn`); it is counted afresh after a stop.
+        self.recall_turn(game);
         let (mut events, flow) = game.kept_turn(|game| {
             let mut events = Vec::new();
             let flow = self.play_kept(game, &mut events);
@@ -664,8 +665,47 @@ impl Ai {
         let over = flow == turn::Flow::Done;
         if over {
             self.turn = turn::TurnState::default();
+        } else {
+            self.keep_turn(game);
         }
         (events, over)
+    }
+
+    /// The working of the turn that is not in the plans, written into them while the turn waits
+    /// for a battle, so that a game saved then goes on as it was.
+    fn keep_turn(&mut self, game: &Seat) {
+        self.turn.blocked = self
+            .blocked
+            .borrow()
+            .iter()
+            .filter_map(|(at, command)| {
+                Some((at.file.to_string(), at.line, game.command_text(command)?))
+            })
+            .collect();
+        self.turn.tower_blocked = self.tower_blocked.clone();
+        self.turn.missions_reset = self.missions_reset;
+    }
+
+    /// The reverse of [`Ai::keep_turn`], for a turn that goes on from a save: what is kept in the
+    /// plans is put back where the jobs read it, unless the Ai has it already.
+    fn recall_turn(&mut self, game: &Seat) {
+        if self.turn.stage == 0 {
+            return;
+        }
+        let kept = std::mem::take(&mut self.turn.blocked);
+        if self.blocked.borrow().is_empty() {
+            *self.blocked.borrow_mut() = kept
+                .into_iter()
+                .filter_map(|(file, line, text)| {
+                    Some((
+                        Sender::restored(&file, line),
+                        game.command_from_text(&text)?,
+                    ))
+                })
+                .collect();
+            self.tower_blocked = self.turn.tower_blocked.clone();
+            self.missions_reset = self.turn.missions_reset;
+        }
     }
 
     fn play_kept(&mut self, game: &mut Seat, events: &mut Vec<Event>) -> turn::Flow {
@@ -776,24 +816,23 @@ impl Ai {
     /// refused-order log, with the line that asks.
     #[track_caller]
     pub(crate) fn note_failure(&self, game: &Seat, what: String, reason: String) {
-        self.note_failure_at(std::panic::Location::caller(), game, what, reason);
+        self.note_failure_at(
+            &Sender::here(std::panic::Location::caller()),
+            game,
+            what,
+            reason,
+        );
     }
 
     /// [`Ai::note_failure`] under another place's name.
-    fn note_failure_at(
-        &self,
-        at: &std::panic::Location,
-        game: &Seat,
-        what: String,
-        reason: String,
-    ) {
+    fn note_failure_at(&self, at: &Sender, game: &Seat, what: String, reason: String) {
         if !self.record_refusals {
             return;
         }
         self.refusals.borrow_mut().push(Refusal {
             turn: game.round(),
             player: self.player,
-            source: format!("{}:{}", at.file(), at.line()),
+            source: format!("{}:{}", at.file, at.line),
             command: what,
             reason,
         });
@@ -928,8 +967,8 @@ impl Ai {
             // The other wizard's turn ended the game: nothing more can be ordered.
             return Err(SendError::GameOver);
         }
-        let caller = std::panic::Location::caller();
-        let at = self.retrying.get().unwrap_or(caller);
+        let caller = Sender::here(std::panic::Location::caller());
+        let at = self.retrying.borrow().clone().unwrap_or(caller);
         let kept = self.record_refusals.then(|| format!("{command:?}"));
         LAST_ORDER.with(|l| *l.borrow_mut() = Some(command.clone()));
         let target = match &command {
@@ -979,9 +1018,9 @@ impl Ai {
                 .iter()
                 .rposition(|e| matches!(e, Event::HelperOrderFailed { .. }))
                 .map_or(0, |last| last + 1);
-            self.log_refusals(at, game, &command, target.as_ref(), &out[own..], keep);
+            self.log_refusals(&at, game, &command, target.as_ref(), &out[own..], keep);
         }
-        self.heed_helper_orders(at, game, &out);
+        self.heed_helper_orders(&at, game, &out);
         for e in &out {
             if let Event::BoardingBlocked {
                 player,
@@ -992,7 +1031,7 @@ impl Ai {
             {
                 if *player == self.player {
                     self.note_failure_at(
-                        at,
+                        &at,
                         game,
                         format!("units {units:?} cannot walk to their boarding tile {tile:?}"),
                         format!("NoPath({}){DETAIL_SEPARATOR}{why}", why.name()),
@@ -1004,12 +1043,12 @@ impl Ai {
             out.into_iter()
                 .filter(|e| !(answered && matches!(e, Event::Rejected(_)))),
         );
-        let retry = !answered && self.retrying.get().is_none();
+        let retry = !answered && self.retrying.borrow().is_none();
         if let (Some(why), Some(Aim::Walk(..)), true) = (refused, &target, retry) {
             if why.is_no_room() {
                 self.blocked
                     .borrow_mut()
-                    .push((at, walk_command.expect("a walking order")));
+                    .push((at.clone(), walk_command.expect("a walking order")));
             }
         }
         refused.map_or(Ok(()), Err)
@@ -1037,7 +1076,7 @@ impl Ai {
     /// `command`.
     fn log_refusals(
         &self,
-        at: &std::panic::Location,
+        at: &Sender,
         game: &Seat,
         command: &str,
         target: Option<&Aim>,
@@ -1066,7 +1105,7 @@ impl Ai {
     /// The orders the movement helper gave and the game refused or stopped
     /// (`Event::HelperOrderFailed`, after the game's own events): each is logged as the order it
     /// is, and a walk stopped for lack of room is sent again by `retry_blocked`.
-    fn heed_helper_orders(&self, at: Sender, game: &Seat, out: &[Event]) {
+    fn heed_helper_orders(&self, at: &Sender, game: &Seat, out: &[Event]) {
         let mut start = 0;
         for (i, e) in out.iter().enumerate() {
             let Event::HelperOrderFailed { player, order, why } = e else {
@@ -1092,8 +1131,10 @@ impl Ai {
                 self.log_refusals(at, game, &order, aim.as_ref(), its, Keep::All);
             }
             let no_room = self.refusal_in(its).is_some_and(SendError::is_no_room);
-            if aim.is_some() && no_room && self.retrying.get().is_none() {
-                self.blocked.borrow_mut().push((at, (**order).clone()));
+            if aim.is_some() && no_room && self.retrying.borrow().is_none() {
+                self.blocked
+                    .borrow_mut()
+                    .push((at.clone(), (**order).clone()));
             }
         }
     }
@@ -1108,7 +1149,7 @@ impl Ai {
             let mut still = Vec::new();
             let mut sent = false;
             for (at, command) in waiting {
-                self.retrying.set(Some(at));
+                *self.retrying.borrow_mut() = Some(at.clone());
                 match self.submit(game, command.clone(), events, Keep::SiteAndMove) {
                     Err(why) if why.is_no_room() => still.push((at, command)),
                     Ok(()) => sent = true,
@@ -1121,12 +1162,33 @@ impl Ai {
             }
             waiting = still;
         }
-        self.retrying.set(None);
+        *self.retrying.borrow_mut() = None;
     }
 }
 
 /// The line of the AI that sends a command, as the refused-order log names it.
-type Sender = &'static std::panic::Location<'static>;
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Sender {
+    file: std::borrow::Cow<'static, str>,
+    line: u32,
+}
+
+impl Sender {
+    fn here(at: &'static std::panic::Location<'static>) -> Self {
+        Self {
+            file: std::borrow::Cow::Borrowed(at.file()),
+            line: at.line(),
+        }
+    }
+
+    /// A line named in a save.
+    fn restored(file: &str, line: u32) -> Self {
+        Self {
+            file: std::borrow::Cow::Owned(file.to_string()),
+            line,
+        }
+    }
+}
 
 /// What the refused-order log keeps of a command the game refuses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1327,6 +1389,35 @@ mod send_tests {
             &mut events,
         );
         assert_eq!(sent, Err(SendError::Stopped(MoveError::StackFull)));
+        Ok(())
+    }
+
+    /// A turn that waits for a battle keeps the walking orders the game stopped for lack of room, in
+    /// the saved plans, and goes on with them from a load.
+    #[test]
+    fn the_blocked_orders_of_a_waiting_turn_are_saved_with_the_plans() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let units = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 1);
+        let mut ai = Ai::new(P0);
+        let walk = Command::GoTo {
+            units,
+            to: at(5, 10),
+        };
+        let sender = Sender::here(std::panic::Location::caller());
+        ai.blocked.borrow_mut().push((sender, walk));
+        ai.tower_blocked = vec![f4x_core::map::Plane::Arcanus];
+        ai.missions_reset = 3;
+        ai.turn.stage = 1;
+        ai.keep_turn(&Seat::new(&mut w, P0));
+        let mut loaded = Ai::from_text(&ai.to_text()?)?;
+        assert!(
+            loaded.blocked.borrow().is_empty(),
+            "the load has the text only"
+        );
+        loaded.recall_turn(&Seat::new(&mut w, P0));
+        assert_eq!(*loaded.blocked.borrow(), *ai.blocked.borrow());
+        assert_eq!(loaded.tower_blocked, ai.tower_blocked);
+        assert_eq!(loaded.missions_reset, 3);
         Ok(())
     }
 
