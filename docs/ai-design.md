@@ -325,7 +325,7 @@ as the battle does (`combat_die` and `armor_piercing_defense_percent` in `expect
 
 Built as `f4x_ai::battle::cast::next_command(&World)`, which `World::next_battle_command` calls for every
 wizard that has no learned brain set (the game holds it as a function pointer, `battle::world::set_battle_ai`,
-set by `f4x_ai::battle::install()`, which `Ai::new`, `play_round`, `MonsterController`, `Console::new` and the client's `main` call) (it is not itself a `BattleBrain` object: it needs no state).
+set by `f4x_ai::battle::install()`, which `Ai::new`, `play_round`, `Console::new` and the client's `main` call) (it is not itself a `BattleBrain` object: it needs no state).
 It does: (1) if the wizard may cast this turn, choose a cast from `legal_battle_casts` (section
 6.5); (2) otherwise the unit orders of `ai::next_command`. `ai::next_command(&Battle)` stays for
 callers that have no game (the client's auto-battle, the console tests, the learn crate) and is
@@ -557,7 +557,7 @@ first half of the seats, new in the second half, new only. The race players play
 except in the new-only game, where they play the new AI (changed 5 December 2026, task 906: since task 908
 a race player is an AI player like a wizard, with its memories in its version's table, so a new-only
 game with reference race players was no game of one version, and it differed from the reference-only
-game even when the two versions were the same code). The monsters play by the `MonsterController` of
+game even when the two versions were the same code). The monsters play by the controller of
 the race players' version, which installs that version's battle AI: before, the live one took over every
 battle of the reference-only game at the first monster turn, and its kept result went stale when the live
 monster code changed. The report gives per wizard and game the counts of

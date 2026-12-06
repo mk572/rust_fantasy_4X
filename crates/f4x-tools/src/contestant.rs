@@ -285,7 +285,12 @@ impl Neutrals {
         let ais = game
             .player_ids()
             .into_iter()
-            .filter(|&p| game.race_of_player(p).is_some())
+            // The monsters' player is played by the AI of the current version like the others; the
+            // reference version plays it with its own controller (`MonsterTurns`).
+            .filter(|&p| {
+                game.race_of_player(p).is_some()
+                    || (p == f4x_core::player::MONSTERS && version == Version::New)
+            })
             .map(|p| make(version, p))
             .collect();
         Self { ais, version }
@@ -393,14 +398,16 @@ impl Controller for ContestantSeat<'_> {
 }
 
 /// The monsters' turn, played by the `MonsterController` of the race players' version (which also
-/// installs its battle AI) and timed as theirs.
+/// installs its battle AI) and timed as theirs. The current version plays them as any player.
 struct MonsterTurns<'a>(&'a RefCell<RoundTimes>, Version);
 
 impl Controller for MonsterTurns<'_> {
+    #[cfg_attr(not(feature = "reference"), allow(unused_variables))]
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
         let started = std::time::Instant::now();
         let status = match self.1 {
-            Version::New => f4x_ai::MonsterController.play(seat, events),
+            // The current version plays the monsters through a seat of its own (`Neutrals`).
+            Version::New => Status::Done,
             #[cfg(feature = "reference")]
             Version::Reference => f4x_ai_ref::MonsterController.play(seat, events),
             #[cfg(not(feature = "reference"))]
@@ -475,7 +482,8 @@ pub fn play_round_timed(
             }),
         ));
     }
-    if game.turn_players().contains(&f4x_core::player::MONSTERS) {
+    if neutrals.version != Version::New && game.turn_players().contains(&f4x_core::player::MONSTERS)
+    {
         seats.push(PlayerSeat::new(
             f4x_core::player::MONSTERS,
             Box::new(MonsterTurns(&times, neutrals.version)),

@@ -4,7 +4,7 @@
 //! One [`Ai`] plays one player, a wizard or the player of a race. [`Ai::play_turn`] does that
 //! player's whole turn (research, spells, city production, settlers, the army) and leaves the
 //! turn's boundaries to `f4x-master`, which runs the rounds and the turn of each seat in order;
-//! [`AiController`] and [`MonsterController`] are the controllers it calls, and [`play_round`]
+//! [`AiController`] is the controller it calls, and [`play_round`]
 //! plays one round for a list of AIs.
 //!
 //! Tests: in the modules (each decision has its own file and tests); `tests/it/` has the rules of
@@ -737,11 +737,18 @@ impl Ai {
         {
             let view = game.view();
             // A player plays when it has a wizard or is the neutral player of a race (task 522).
-            let plays = view.wizard().is_some() || view.race_of_player(self.player).is_some();
+            let plays = view.wizard().is_some()
+                || view.race_of_player(self.player).is_some()
+                || self.player == f4x_core::player::MONSTERS;
             // A defeated wizard, or a race with nothing left, has nothing to play.
             if game.game_over().is_some() || !plays || view.out_of_diplomacy() {
                 return false;
             }
+        }
+        // The monsters' player has no cities, treasury, magic or diplomacy: it plays its units.
+        if self.player == f4x_core::player::MONSTERS {
+            roles::register(self, game);
+            return true;
         }
         self.import_old_tasks(game);
         // Units built or hired since the last turn await orders from the first moment.
@@ -791,6 +798,9 @@ impl Ai {
 
     /// The last part of the turn, after the units moved.
     fn end_turn(&mut self, game: &mut Seat, events: &mut Vec<Event>) {
+        if self.player == f4x_core::player::MONSTERS {
+            return;
+        }
         raze::run(self, game, events);
         economy::cities(self, game, events);
         road::build_engineer(self, game, events);
@@ -1246,9 +1256,7 @@ impl SendError {
 
 pub use offer::answer_resales;
 
-pub use controller::{
-    computer_ais, computer_players, play_round, seats, AiController, MonsterController,
-};
+pub use controller::{computer_ais, computer_players, play_round, seats, AiController};
 pub(crate) use memory::Diplomats;
 pub use opinion::{relation_key, relation_level, RELATION_KEYS};
 

@@ -245,6 +245,12 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow {
 
 /// The jobs that move the units, between the two rounds of attacks.
 fn moves(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
+    // The monsters' player has no cities, settlers, ships or army plans: its stacks garrison, march
+    // and scout (`monster.rs`).
+    if ai.player == f4x_core::player::MONSTERS {
+        crate::monster::run(ai, game, events);
+        return;
+    }
     // First the units whose mission is over, so the jobs below see them waiting.
     revalidate(ai, game, events);
     crate::recover::run(ai, game, events);

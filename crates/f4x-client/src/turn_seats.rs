@@ -1,7 +1,7 @@
 //! The client's seat for `f4x-master`: the human's seat waits until the player ends the turn,
 //! and holds another player's turn while an attack or a proposal waits for the human's answer, or
 //! the battle of an attack is fought. The computer players play at the AI's own seats
-//! (`f4x_ai::AiController`, `f4x_ai::MonsterController`).
+//! (`f4x_ai::AiController`, the monsters' player too).
 //!
 //! Tests: none of its own; `tests/` plays turns through the client's `end_turns`.
 

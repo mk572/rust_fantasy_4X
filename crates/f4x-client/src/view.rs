@@ -1558,10 +1558,6 @@ impl App {
                     Box::new(f4x_ai::AiController(ai)),
                 ));
             }
-            seats.push(PlayerSeat::new(
-                f4x_core::player::MONSTERS,
-                Box::new(f4x_ai::MonsterController),
-            ));
             // The master stops at the start of every round, and the game is saved there: the one
             // moment when no seat is half way through its turn.
             let mut master = Master::resume(seats, self.master_state).checkpoints();

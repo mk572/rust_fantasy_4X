@@ -14,7 +14,7 @@ parts:
   - the plan clock (`plan_clock`).
 - **the battle AI** (`battle/order.rs`, `battle/cast.rs`): `next_command(&World)` gives the next `BattleCommand`
   of the side to move, and `install` names it the game's scripted battle player.
-- **the controllers** (`AiController`, `MonsterController`, `play_round`), which `f4x-master` calls in each seat's turn.
+- **the controllers** (`AiController`, `play_round`), which `f4x-master` calls in each seat's turn.
 - **the plans in a save**: `to_text` and `from_text`, `Ai::recall`, the import of older saves.
 - **the levers**: `ai_strategy.ron` and `ai_battle.ron` in `f4x-def`, which the environment can override
   (`AIS_<NAME>`, `AIK_<NAME>`).
@@ -279,7 +279,7 @@ refusal and looking at the game there. The normal run's 30 rounds meet only
 
 ### 3. A turn panics, does not end, or grows without bound
 
-`play_turn`, `react`, `answer_resales` and `MonsterController` are called by every host at every turn.
+`play_turn`, `react`, `answer_resales` are called by every host at every turn.
 
 **Guard:**
 

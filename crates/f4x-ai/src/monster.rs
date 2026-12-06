@@ -8,19 +8,18 @@ use crate::lever::Levered;
 use std::collections::HashMap;
 
 use f4x_core::map::Position;
-use f4x_core::player::MONSTERS;
 use f4x_core::world::{Command, Event};
 
-use crate::military::{engage, expected_defence};
+use crate::military::expected_defence;
 use crate::scout::best_target;
 use crate::view::{distance, stack_strength};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// Play the monsters' turn.
-pub fn roam(game: &mut Seat) -> Vec<Event> {
-    let mut ai = Ai::new(MONSTERS);
-    let mut events = Vec::new();
+/// The monsters' own jobs in the standard turn (`dispatch::moves`), between the two rounds of
+/// attacks (which hit the cities beside a stack, as for any player): each stack garrisons a lair
+/// or stand nobody holds, marches on the nearest city it is strong enough for, or scouts.
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let stacks: Vec<(Position, Vec<hecs::Entity>)> = {
         let view = game.view();
         let mut by_square: HashMap<Position, Vec<hecs::Entity>> = HashMap::new();
@@ -41,9 +40,8 @@ pub fn roam(game: &mut Seat) -> Vec<Event> {
         list
     };
     for (pos, units) in stacks {
-        act(&mut ai, game, pos, units, &mut events);
+        act(ai, game, pos, units, events);
     }
-    events
 }
 
 /// What one stack does: hit a city next to it, settle in a stand next to it, or head for the
@@ -70,7 +68,6 @@ fn act(
     if game.view().has_lair(pos) {
         return;
     }
-    // 1. A city next to us.
     let (neighbours, zones, mine, turn) = {
         let view = game.view();
         (
@@ -80,51 +77,6 @@ fn act(
             game.round(),
         )
     };
-    for &n in &neighbours {
-        let defence = {
-            let view = game.view();
-            match (view.city_at(n), view.hostile_at(n)) {
-                (Some(_), Some(defenders)) => {
-                    Some((defenders, expected_defence(&view, &HashMap::new(), turn, n)))
-                }
-                _ => None,
-            }
-        };
-        match defence {
-            Some((defenders, _)) if defenders.is_empty() => {
-                if ai
-                    .send(
-                        game,
-                        Command::MoveStack {
-                            units: units.clone(),
-                            to: n,
-                        },
-                        events,
-                    )
-                    .is_ok()
-                {
-                    return;
-                }
-            }
-            Some((defenders, theirs)) => {
-                // Only those that can go there attack: land monsters not onto the sea.
-                let (band, strength) = {
-                    let view = game.view();
-                    let band = crate::view::party(&view, &view.attackers_reaching(&units, n));
-                    let strength = stack_strength(&view, &band);
-                    (band, strength)
-                };
-                if !band.is_empty()
-                    && game.view().can_attack_onto(&band, n)
-                    && strength >= theirs * game.levers().attack.monster_edge
-                {
-                    engage(ai, game, band, defenders, events);
-                    return;
-                }
-            }
-            _ => {}
-        }
-    }
     // 2. A stand nobody holds, next to us.
     if let Some(&zone) = neighbours.iter().find(|n| zones.contains(n)) {
         if ai
@@ -301,6 +253,7 @@ mod tests {
     use f4x_core::feature::entity::Placement;
     use f4x_core::feature::lair::Lair;
     use f4x_core::player::view::PlayerView;
+    use f4x_core::player::MONSTERS;
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
 
@@ -310,6 +263,12 @@ mod tests {
         // The wizard's soldiers eat: put the citizens on the farms, or they starve at the turn.
         w.balance_farmers(P0);
         w.play_round();
+    }
+
+    /// The monsters' turn, played by the standard AI.
+    fn standard(w: &mut Game) -> Vec<Event> {
+        crate::battle::install();
+        Ai::new(MONSTERS).play_turn(&mut Seat::new(w, MONSTERS))
     }
 
     /// The monsters know the land round `p`, as they would after walking there.
@@ -330,7 +289,7 @@ mod tests {
         );
         know(&mut w, city);
         end_turn(&mut w);
-        let events = roam(&mut Seat::new(&mut w, MONSTERS));
+        let events = standard(&mut w);
         assert!(
             events
                 .iter()
@@ -363,7 +322,7 @@ mod tests {
         know(&mut w, city);
         end_turn(&mut w);
         w.set_human(None);
-        let events = roam(&mut Seat::new(&mut w, MONSTERS));
+        let events = standard(&mut w);
         assert!(
             events.iter().any(|e| matches!(
                 e,
@@ -403,7 +362,7 @@ mod tests {
         know(&mut w, city);
         end_turn(&mut w);
         w.set_human(Some(P0));
-        roam(&mut Seat::new(&mut w, MONSTERS));
+        standard(&mut w);
         assert!(w.waiting_attack().is_some_and(|a| a.defender == P0));
         assert!(!w.in_battle());
     }
@@ -436,7 +395,7 @@ mod tests {
         spawn(&mut w, MONSTERS, at(5, 8), 174 /* zombies */, 2);
         know(&mut w, node_at);
         end_turn(&mut w);
-        let events = roam(&mut Seat::new(&mut w, MONSTERS));
+        let events = standard(&mut w);
         assert!(
             events
                 .iter()
@@ -464,7 +423,7 @@ mod tests {
         let garrison = spawn(&mut w, MONSTERS, lair_at, 174 /* zombies */, 2);
         know(&mut w, lair_at);
         end_turn(&mut w);
-        roam(&mut Seat::new(&mut w, MONSTERS));
+        standard(&mut w);
         for u in garrison {
             assert_eq!(w.units().unit_position(u), Some(lair_at));
         }
@@ -477,7 +436,7 @@ mod tests {
         let units = spawn(&mut w, MONSTERS, at(5, 5), 174 /* zombies */, 2);
         w.explore(MONSTERS, at(5, 5), HalfInt::from_raw(3));
         end_turn(&mut w);
-        let events = roam(&mut Seat::new(&mut w, MONSTERS));
+        let events = standard(&mut w);
         assert!(
             events.iter().any(|e| matches!(e, Event::UnitsMoved { .. })),
             "{events:?}"
@@ -494,7 +453,7 @@ mod tests {
         spawn(&mut w, MONSTERS, at(9, 9), 174 /* zombies */, 1);
         know(&mut w, city);
         end_turn(&mut w);
-        let events = roam(&mut Seat::new(&mut w, MONSTERS));
+        let events = standard(&mut w);
         assert!(!events
             .iter()
             .any(|e| matches!(e, Event::CityRampaged { .. })));

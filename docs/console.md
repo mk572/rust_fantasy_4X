@@ -194,6 +194,6 @@ command so every client action keeps a text equivalent.
 - Messages for events are one line each (`describe.rs`); events without a nicer line print in
   their debug form.
 - `end` lets the neutral players play, each in its turn (an `f4x_ai::Ai` for each race player, made for the round,
-  and the roaming monsters, `f4x_ai::MonsterController`; farmers, taxes and what they build are an AI's decisions, not the game's). The rival wizards are not played by it.
+  and the monsters (their own `Ai`); farmers, taxes and what they build are an AI's decisions, not the game's). The rival wizards are not played by it.
 - The AI crate (`f4x-ai`) still plays through `Command`s, not the console; the console is for
   AI *clients* that want text, such as an MCP server.

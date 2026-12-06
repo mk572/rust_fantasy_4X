@@ -16,10 +16,10 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
-use f4x_ai::{computer_ais, Ai, AiController, MonsterController};
+use f4x_ai::{computer_ais, Ai, AiController};
 use f4x_core::check::world_problems;
 use f4x_core::player::view::PlayerView;
-use f4x_core::player::{PlayerId, MONSTERS};
+use f4x_core::player::PlayerId;
 use f4x_core::world::Event;
 use f4x_def::settings::{GameSettings, SpellAccess, MAP_HEIGHTS, MAP_WIDTHS, MAX_DIFFICULTY};
 use f4x_def::testdir::{sample, shipped};
@@ -263,7 +263,6 @@ pub fn watched_round(game: &mut Game, ais: &mut [Ai], calls: &Rc<RefCell<Vec<Cal
         .map(|&p| {
             let inner: Box<dyn Controller> = match by_player.remove(&p) {
                 Some(ai) => Box::new(AiController(ai)),
-                None if p == MONSTERS => Box::new(MonsterController),
                 None => Box::new(Pass),
             };
             let watched = Watched {

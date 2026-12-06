@@ -1,6 +1,6 @@
 //! The AI as controllers for `f4x-master`: every player a computer plays has a seat of its own
 //! (task 908). A wizard and the player of a race are played alike, each by its own [`Ai`]
-//! ([`AiController`]); the monsters' player by [`MonsterController`].
+//! ([`AiController`]) (the monsters' player too, with its own jobs in `monster.rs`).
 //!
 //! Tests: in tests/it.
 
@@ -54,30 +54,13 @@ impl Controller for AiController<'_> {
     }
 }
 
-/// The controller of the monsters' player: its roaming monsters (`monster.rs`). Task 829 has it
-/// played by an [`Ai`] as the other players are.
-pub struct MonsterController;
-
-impl Controller for MonsterController {
-    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        crate::battle::install();
-        events.extend(crate::monster::roam(seat));
-        Status::Done
-    }
-
-    fn fight(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        events.extend(crate::battle::play_side(seat));
-        Status::Done
-    }
-}
-
 /// The players a computer plays in `game`, in the order of their numbers: every wizard but the
 /// human, and the player of each race. Not the monsters' player, which has its own controller.
 pub fn computer_players(game: &Game) -> Vec<PlayerId> {
     game.player_ids()
         .into_iter()
         .filter(|&p| Some(p) != game.human())
-        .filter(|&p| game.is_wizard(p) || game.race_of_player(p).is_some())
+        .filter(|&p| p == MONSTERS || game.is_wizard(p) || game.race_of_player(p).is_some())
         .collect()
 }
 
@@ -88,7 +71,7 @@ pub fn computer_ais(game: &Game) -> Vec<Ai> {
 
 /// The seats of `game` for these AIs, one for each player that takes turns
 /// ([`Game::turn_players`], the monsters' player too): each AI's player plays by it, the monsters
-/// by [`MonsterController`], and every other player passes (a human the caller does not drive).
+/// by their own `Ai` too, and every other player passes (a human the caller does not drive).
 pub fn seats<'a>(game: &Game, ais: &'a mut [Ai]) -> Vec<PlayerSeat<'a>> {
     let mut by_player: std::collections::BTreeMap<PlayerId, &'a mut Ai> =
         ais.iter_mut().map(|ai| (ai.player, ai)).collect();
@@ -98,7 +81,6 @@ pub fn seats<'a>(game: &Game, ais: &'a mut [Ai]) -> Vec<PlayerSeat<'a>> {
         .map(|p| -> PlayerSeat<'a> {
             match by_player.remove(&p) {
                 Some(ai) => PlayerSeat::new(p, Box::new(AiController(ai))),
-                None if p == MONSTERS => PlayerSeat::new(p, Box::new(MonsterController)),
                 None => PlayerSeat::new(p, Box::new(Pass)),
             }
         })
