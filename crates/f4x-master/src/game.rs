@@ -21,7 +21,7 @@ pub mod save;
 pub mod step;
 pub mod undo;
 
-use f4x_battle::battle::BattleCommand;
+use f4x_battle::battle::{Battle, BattleCommand};
 use f4x_core::battle::world::{ActiveBattle, BattleStartError};
 use f4x_core::player::PlayerId;
 use f4x_core::world::rng::GameRng;
@@ -63,9 +63,21 @@ pub struct Game {
     /// The battle an attack begins is left open, for the master to fight
     /// ([`Controller::defers_fights`]).
     defer_fights: bool,
+    /// What plays the sides nobody sits for (a human's auto-resolve, a seat that sends nothing):
+    /// named by the host ([`Game::set_battle_brain`]), never kept in a save.
+    brain: Option<Box<dyn BattleBrain>>,
     state: save::GameState,
     recording: Option<replay::Recording>,
     history: undo::History,
+}
+
+/// Plays the side to play of a battle nobody sits for: the host names one for its game
+/// ([`Game::set_battle_brain`]). The scripted battle AI is `f4x_ai::battle::brain`; a learned one
+/// (`f4x-learn`) plugs in the same way.
+pub trait BattleBrain {
+    /// The next command for the side to play in `battle`, the battle in progress; `None` when it
+    /// has none, and the side then flees.
+    fn command(&mut self, battle: &Battle) -> Option<BattleCommand>;
 }
 
 impl Game {
@@ -78,6 +90,7 @@ impl Game {
             battle: None,
             replaying: false,
             defer_fights: false,
+            brain: None,
             state,
             recording: None,
             history: undo::History::default(),
@@ -344,11 +357,18 @@ impl Game {
         }
     }
 
-    /// The next command of the side to play in the battle being fought
-    /// ([`World::next_battle_command`]).
-    pub fn next_battle_command(&mut self) -> Option<BattleCommand> {
+    /// Name what plays the sides nobody sits for: the scripted battle AI (`f4x_ai::battle::brain`)
+    /// for the client, the console and the tools, a test's own for a test. Without one such a side
+    /// flees.
+    pub fn set_battle_brain(&mut self, brain: Option<Box<dyn BattleBrain>>) {
+        self.brain = brain;
+    }
+
+    /// The next command of the brain for the side to play in the battle being fought; `None`
+    /// without a battle, a brain, or a command from it.
+    fn next_battle_command(&mut self) -> Option<BattleCommand> {
         let battle = &self.battle.as_ref()?.battle;
-        self.world.next_battle_command(battle)
+        self.brain.as_mut()?.command(battle)
     }
 }
 

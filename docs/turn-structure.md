@@ -238,7 +238,7 @@ Made before the split: where each item of the `World` of that time went.
 |---|---|---|
 | `ecs`, `map`, `fog`, `content`, `names`, `player_index`, `monsters`, `next_serial`, `settings` | world | |
 | `rng` (seed and draws) | game | passed to the world operations (10.10) |
-| `diplomacy`, `events`, `threat`, `battle_between`, `battle_brains`, `begin_only`, `item_awards`, `prefab_taken`, `locations` | world | the clocks of the events and threats are state of the world |
+| `diplomacy`, `events`, `threat`, `battle_between`, `begin_only`, `item_awards`, `prefab_taken`, `locations` | world | the clocks of the events and threats are state of the world |
 | `vision`, `net_gold_memo`, `budget_parts`, `tile_watch`, `confirmed` | world | caches and command state |
 | `undo_on`, `undo_stack` | game | beside the replay log (10.9) |
 | `recording` | game | replays move to the game (10.9) |

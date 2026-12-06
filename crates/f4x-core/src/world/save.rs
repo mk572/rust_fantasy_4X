@@ -1040,10 +1040,9 @@ impl World {
             tile_watch: _,
             occupancy: _,
             budget_parts: _,
-            // What belongs to the session, not the game: learned battle players, the orders of the
-            // last auto-resolved battle, the confirmation of one command, and the items of the last
-            // command that the client has yet to tell about.
-            battle_brains: _,
+            // What belongs to the session, not the game: the orders of the last auto-resolved
+            // battle, the confirmation of one command, and the items of the last command that the
+            // client has yet to tell about.
             confirmed: _,
             item_awards: _,
         } = self;

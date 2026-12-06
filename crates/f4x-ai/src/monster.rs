@@ -267,7 +267,6 @@ mod tests {
 
     /// The monsters' turn, played by the standard AI.
     fn standard(w: &mut Game) -> Vec<Event> {
-        crate::battle::install();
         Ai::new(MONSTERS).play_turn(&mut Seat::new(w, MONSTERS))
     }
 

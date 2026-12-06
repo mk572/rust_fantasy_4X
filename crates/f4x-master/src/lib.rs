@@ -37,7 +37,7 @@ pub use game::save::{
 };
 pub use game::step::{self, turn_order, turn_players, Step};
 pub use game::undo::{self, UndoError};
-pub use game::Game;
+pub use game::{BattleBrain, Game};
 pub use seat::Seat;
 
 use f4x_core::diplomacy::Proposal;

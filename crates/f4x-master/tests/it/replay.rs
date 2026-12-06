@@ -1,10 +1,10 @@
 //! A recorded game plays again to the same game.
 
 use f4x_battle::battle::BattleCommand;
-use f4x_core::battle::world::BattleBrain;
+use f4x_core::player::PlayerId;
 use f4x_core::world::save::GAME_VERSION;
 use f4x_core::world::{Command, Event};
-use f4x_master::{Entry, Replay, ReplayError};
+use f4x_master::{BattleBrain, Entry, Replay, ReplayError};
 
 use crate::support::{all_farm, busy_round, content, field, games, text};
 
@@ -131,21 +131,23 @@ fn a_replay_of_a_game_version_this_game_cannot_read_is_refused() {
     }
 }
 
-/// A brain that ends its side's turn `waits` times and then flees: what it answers depends on how
-/// often it was asked.
+/// A brain that, for each player, ends the side's turn `waits` times and then flees: what it
+/// answers depends on how often the player was asked.
 struct Fickle {
-    waits: u32,
+    waits: Vec<(PlayerId, u32)>,
 }
 
 impl BattleBrain for Fickle {
-    fn command(&mut self, _: &f4x_battle::battle::Battle) -> BattleCommand {
-        match self.waits.checked_sub(1) {
+    fn command(&mut self, battle: &f4x_battle::battle::Battle) -> Option<BattleCommand> {
+        let player = battle.player_of(battle.active);
+        let (_, waits) = self.waits.iter_mut().find(|(p, _)| *p == player)?;
+        Some(match waits.checked_sub(1) {
             Some(left) => {
-                self.waits = left;
+                *waits = left;
                 BattleCommand::EndTurn
             }
             None => BattleCommand::Flee,
-        }
+        })
     }
 }
 
@@ -157,10 +159,10 @@ fn an_auto_resolved_battle_is_replayed_command_by_command_and_with_no_brain() {
     for answered in [false, true] {
         let mut f = field();
         f.game.world_mut().set_human(answered.then_some(f.b));
-        for (player, waits) in [(f.a, 10), (f.b, 1)] {
-            let brain = Box::new(Fickle { waits });
-            f.game.world_mut().set_battle_brain(player, Some(brain));
-        }
+        let brain = Fickle {
+            waits: vec![(f.a, 10), (f.b, 1)],
+        };
+        f.game.set_battle_brain(Some(Box::new(brain)));
         f.game.start_recording();
         let attack = Command::AutoResolve {
             attackers: f.attackers.clone(),

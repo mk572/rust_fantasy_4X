@@ -477,6 +477,7 @@ impl App {
     fn played((world, rng): (World, GameRng)) -> Game {
         let mut game = Game::new(world, rng);
         game.set_undo(true);
+        game.set_battle_brain(Some(f4x_ai::battle::brain()));
         game
     }
 
@@ -1368,6 +1369,7 @@ impl App {
         }
         // The human can take orders back, as in a new game.
         game.set_undo(true);
+        game.set_battle_brain(Some(f4x_ai::battle::brain()));
         self.game = crate::revised::Revised::new(game);
         self.game.world_mut().set_names(self.names.bundle());
         self.game.world_mut().ensure_human(HUMAN);

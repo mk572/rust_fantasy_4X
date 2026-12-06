@@ -43,7 +43,7 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
     `why_no_path`, `blocker_at`, `task_destination`;
   - diplomacy: `treaty`, `have_met`, `check_proposal`, `trespass_choices`, `trespassers`, `bound_by_treaty`,
     `war_age`;
-  - the battle: `battle`, `legal_battle_casts`, `legal_unit_casts`, `next_battle_command`, `preview_spell_damage`,
+  - the battle: `battle`, `legal_battle_casts`, `legal_unit_casts`, `preview_spell_damage`,
     `in_battle`, `max_battle_side`;
   - the turn: `round`, `game_over`, `waiting_attack`, `is_call_to_arms`, `map_news`, `levers`, `tally`;
   - the shortfalls: `upkeep_shortfall`, `treasury_shortfall`.
@@ -54,7 +54,7 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
   threat) or probe (a tax rate, a power split): `gateway.rs` lists them. It also runs the game's vision
   cache itself (`keep_for_turn`, `drop_kept`, `begin_kept_budget`, `end_kept_budget`).
 - **The battle AI.** *Since task 943:* it reads the `Battle` alone (`next_command(&Battle)`), and each AI seat plays its own
-  side through `Controller::fight`. A process-wide hook (`set_battle_ai`) still serves the battles no seat plays (task 950).
+  side through `Controller::fight`. The battles no seat plays (a human's auto-resolve) are played by the brain the host names for its `Game` (`Game::set_battle_brain`, `f4x_ai::battle::brain()`; task 950): the AI's test games name it too, and a game reloaded from a save needs it named again. Tests below the AI use `f4x_battle::testutil::drive::battle_policy`.
 - **Shared memory.** The AIs share their memories through the game's `Diplomats` table, so that one AI can
   answer a proposal made to another. *Done, step 4:* each AI keeps its own.
 - **Events.** `notice` hands every AI every event of every step, not only those its player is told.

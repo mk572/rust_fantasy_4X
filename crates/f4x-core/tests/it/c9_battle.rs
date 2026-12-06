@@ -1,7 +1,7 @@
 //! Class 9, the battle: how one starts, who may be in it, how it ends and what the end changes.
 //!
 //! The battles here are begun on the fresh worlds: a unit of the first wizard and a unit of the second
-//! on neighbouring squares. No battle AI is set in this crate (`set_battle_ai` belongs to `f4x-ai`), so
+//! on neighbouring squares. The game has no battle AI (it belongs to `f4x-ai`), so
 //! what plays a side is the test.
 
 use crate::support::{around, state, worlds};

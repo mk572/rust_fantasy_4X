@@ -774,6 +774,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 946 | Battle / Core | ~~Dispel inside the battle: the overland enchantments of a unit are in the facts, the ones dispelled are removed at the outcome~~ (done) |
 | 948 | Master | The battle as a sub-phase of the turn: `Controller::fight`, each battle command recorded as an entry of its own (done) *Needs:* 941 |
 | 949 | Core / Master | The world is no intermediary in a battle: the game plays each battle command on the battle itself and tells the world only when it ends (done) *Needs:* 941, 948 |
+| 950 | AI / Battle | ~~The battle AI has no global hook and no brains in the world: whoever has no seat (an auto-resolve, a test) gets a brain from its host~~ (done) |
 
 ## Descriptions
 
@@ -1626,3 +1627,16 @@ winner, `World::end_battle` writes the outcome back. After each command the hold
 `auto` only begin the battle in the world (`begin_auto_battle`); the game fights it out. What still goes through the world while a
 battle is on is task 943's: the brains and the scripted battle AI take `&World` for the reserves (`sync_battle_mana`). The pins did
 not move.
+
+**950. The battle AI has no global hook and no brains in the world (done).** Left over from task 943, 6 December 2026.
+`set_battle_ai`, `World::battle_brains`, `World::set_battle_brain`, `World::next_battle_command` and
+`Game::next_battle_command` are gone. A seat plays its side through `Controller::fight` (the human's seat too, with
+`f4x_ai::battle::play_side`, when nobody sits at the screen). A battle no seat plays (a human's auto-resolve,
+a seat that sends nothing) is played by the `BattleBrain` its host names for the `Game`
+(`Game::set_battle_brain`; `f4x_ai::battle::brain()` for the client, the console and the soak); a `Game` with no
+brain has such a side flee. A save keeps no brain, so a host names it again after a load. The tests below the AI
+(core, master) play a battle with `f4x_battle::testutil::drive::battle_policy` (moved from core's testutil), the
+tests above it with the real AI; the master's test names its own brain. The learned brain of `f4x-learn` (860)
+implements `f4x_master::BattleBrain` and plugs in the same way. The client's battle screen still asks the AI
+for each order itself (`f4x_ai::battle::cast::next_command`), so that the orders animate at the screen's pace.
+`f4x-ai-ref` (a frozen copy) still names the removed hook: fork it again before the next AI battle.

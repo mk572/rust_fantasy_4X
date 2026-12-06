@@ -13,6 +13,7 @@ use crate::{commands, Access, Console, ConsoleError, Kind, Mode};
 /// A new game as `setup::new_game` makes its world.
 fn new_game(content: &Content, spec: &NewGame) -> Result<Game, f4x_newgame::error::NewGameError> {
     let mut game = Game::from(crate::setup::new_game(content, spec)?);
+    game.set_battle_brain(Some(f4x_ai::battle::brain()));
     game.set_undo(!spec.all_ai);
     Ok(game)
 }

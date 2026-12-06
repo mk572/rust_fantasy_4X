@@ -141,57 +141,7 @@ impl BattleStartError {
 
 pub use f4x_battle::weapon::{caster_mana_of, ranged_kind_of, weapon_attack_of, weapon_shot_of};
 
-/// Something that plays a wizard's side of a battle: it is asked for one command at a time.
-/// The scripted player is `f4x_ai::battle`, set once with [`set_battle_ai`]; a learned one
-/// (`f4x-learn`) is plugged in with [`World::set_battle_brain`]. The brain sees the battle as its side does.
-pub trait BattleBrain {
-    /// The next command for the side to play in `battle`, the battle in progress.
-    fn command(&mut self, battle: &Battle) -> BattleCommand;
-}
-
-/// The scripted battle player that plays every side no brain was set for.
-static BATTLE_AI: std::sync::OnceLock<fn(&Battle) -> Option<BattleCommand>> =
-    std::sync::OnceLock::new();
-
-/// Name the scripted battle player: `f4x_ai::battle::install` calls this once. The battle AI is
-/// behaviour, so it lives in the AI crate; the game only asks it for the next command. Without
-/// one (and without a brain for the side) a battle has no next command.
-pub fn set_battle_ai(ai: fn(&Battle) -> Option<BattleCommand>) {
-    let _ = BATTLE_AI.set(ai);
-}
-
 impl World {
-    /// Let `brain` play the battles of `player` (an AI wizard) from now on; `None` goes back to
-    /// the scripted battle AI.
-    pub fn set_battle_brain(&mut self, player: PlayerId, brain: Option<Box<dyn BattleBrain>>) {
-        let Some(player) = self.player_entity(player) else {
-            return;
-        };
-        self.battle_brains.retain(|(p, _)| *p != player);
-        if let Some(b) = brain {
-            self.battle_brains.push((player, b));
-        }
-    }
-
-    /// The next command for the side to play: from the brain of its wizard if it has one, else
-    /// from the scripted battle AI ([`set_battle_ai`]). `None` when no battle is on or there is no AI.
-    pub fn next_battle_command(&mut self, battle: &Battle) -> Option<BattleCommand> {
-        let player = battle.player_of(battle.active);
-        let owner = self.player_entity(player);
-        if let Some(k) = self
-            .battle_brains
-            .iter()
-            .position(|(p, _)| Some(*p) == owner)
-        {
-            // Take the brain out while it looks at the game.
-            let (p, mut brain) = self.battle_brains.swap_remove(k);
-            let c = brain.command(battle);
-            self.battle_brains.push((p, brain));
-            return Some(c);
-        }
-        BATTLE_AI.get().and_then(|ai| ai(battle))
-    }
-
     /// Is a battle being fought? (The game holds it: `f4x-master`'s `Game::battle`.)
     pub fn in_battle(&self) -> bool {
         self.battle_between.is_some()

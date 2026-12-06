@@ -2,7 +2,8 @@
 //! command from what the battle lists as legal (and now and then a spell of the wizard or of a unit
 //! that the stub world lets it aim) with its own seeded generator, and [`scripted`], which plays a
 //! list. Both go through [`act`], which plays a spell the way the game does on the battle's side:
-//! the checks, the price, the enemy's Counter Magic and the node, the effect, the winner.
+//! the checks, the price, the enemy's Counter Magic and the node, the effect, the winner. The fighting
+//! player of the crates above (core, master) is [`battle_policy`].
 
 use f4x_def::rules::defs::CastContext;
 use f4x_def::rules::unit_effect::UnitEffect;
@@ -366,4 +367,56 @@ pub fn end_turns(b: &mut Battle, n: usize) -> Vec<BattleEvent> {
 /// The side whose units are `unit`'s enemies.
 pub fn enemy_of(b: &Battle, unit: usize) -> Side {
     b.units[unit].side.other()
+}
+
+/// The fighting player of the tests below the AI (core's and master's): every unit hits what is next
+/// to it, shoots what it can or walks at the nearest enemy, with no walls and no spells. It stands
+/// in for the scripted battle AI (`f4x_ai::battle`), which those crates cannot use, wherever a test
+/// only needs a fight to get played to the end. A test that needs units to fight well uses the AI.
+pub fn battle_policy(battle: &Battle) -> Option<BattleCommand> {
+    use crate::battle::RangedKind;
+    let side = battle.active;
+    for unit in battle.active_units(side) {
+        if unit.moves_left == 0 {
+            continue;
+        }
+        let Some(enemy) = battle
+            .active_units(side.other())
+            .filter(|e| battle.seen_by(side, e.id))
+            .min_by_key(|e| (distance(unit.cell, e.cell), e.id))
+        else {
+            return Some(BattleCommand::EndTurn);
+        };
+        if unit.can_attack() {
+            if distance(unit.cell, enemy.cell) == 1 {
+                return Some(BattleCommand::Attack {
+                    unit: unit.id,
+                    target: enemy.id,
+                });
+            }
+            let shoots = matches!(unit.ranged_kind, RangedKind::Missile | RangedKind::Magic)
+                && unit.own_ranged > 0
+                && unit.ammo > 0;
+            if shoots && !battle.blocked_by_darkness(unit.id, enemy.id) {
+                return Some(BattleCommand::Shoot {
+                    unit: unit.id,
+                    target: enemy.id,
+                });
+            }
+        }
+        if unit.moves_left > 0 {
+            let here = distance(unit.cell, enemy.cell);
+            let best = battle
+                .reachable(unit.id)
+                .into_iter()
+                .min_by_key(|&(p, cost)| (distance(p, enemy.cell), cost, p));
+            if let Some((to, _)) = best {
+                if distance(to, enemy.cell) < here {
+                    return Some(BattleCommand::Move { unit: unit.id, to });
+                }
+            }
+        }
+        return Some(BattleCommand::Done { unit: unit.id });
+    }
+    Some(BattleCommand::EndTurn)
 }

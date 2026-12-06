@@ -101,8 +101,8 @@ f4x-ai           gains LearnedAi next to Ai: same entry point, loads a checkpoin
   `soak --battle-ai CHECKPOINT`; a learned player in the shipped game would get a crate of its
   own under `crates/` with only what it needs to run. It does not compile today (task 860).
 - There is no `LearnedAi` in `f4x-ai` (that is the strategic AI of phase 6). The battle AI
-  plugs into the core through the `BattleBrain` hook (`World::set_battle_brain`), so the core
-  stays free of ML.
+  plugs into the game through `f4x_master::BattleBrain` (`Game::set_battle_brain`, task 950), so the
+  core stays free of ML.
 
 **Rust, not Python.** The choice was "whichever is less resource-intensive". A Rust trainer
 runs in the same process as the sim: no interpreter, no copying observations into numpy
@@ -473,8 +473,8 @@ What `f4x-learn` does today (the numbers are in section 7.8):
   of 16 October were trained without it, and the run `run-20261016-v2c` with it but with
   evaluations that left it out, and with units counted one each.
 - **In the game** (`brain.rs`): `LearnedBrain` plays a wizard's battles through the core's
-  `BattleBrain` hook (`World::set_battle_brain`; auto-resolve and the battle screen's AI side
-  ask `World::next_battle_command`). Until 29 November 2026 `f4x-tools soak --battle-ai
+  `f4x_master::BattleBrain` (`Game::set_battle_brain`; auto-resolve asks it, task 950; it has
+  not been adapted to the new trait yet, task 860). Until 29 November 2026 `f4x-tools soak --battle-ai
   CHECKPOINT` let the AI wizards fight with a checkpoint; without one nothing changes.
   `World::set_battle_mana_budget` limits a wizard's mana in the battle in progress, in the
   mask and in the casting rules (`BattleCaster::budget`).

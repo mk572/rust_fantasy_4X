@@ -725,7 +725,6 @@ fn enter_data_folder(data: Option<&Path>) -> Result<f4x_extract::paths::Roots, S
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    f4x_ai::battle::install();
     let options = match parse_args(std::env::args().skip(1)) {
         Ok(o) => o,
         Err(e) => {

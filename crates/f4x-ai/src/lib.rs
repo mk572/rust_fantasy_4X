@@ -74,6 +74,9 @@ mod site;
 mod spellhelper;
 mod statecraft;
 mod task_writer;
+// `testworld` is also built into the integration tests (`tests/it/ships.rs`), which name the crate.
+#[cfg(test)]
+extern crate self as f4x_ai;
 #[cfg(test)]
 #[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod testworld;
@@ -395,7 +398,6 @@ impl Ai {
 
     /// An AI from the text `to_text` wrote.
     pub fn from_text(text: &str) -> Result<Self, ron::error::SpannedError> {
-        battle::install();
         ron::de::from_str(text)
     }
 
@@ -520,7 +522,6 @@ impl Ai {
     }
 
     pub fn new(player: PlayerId) -> Self {
-        battle::install();
         Self {
             player,
             campaign: None,

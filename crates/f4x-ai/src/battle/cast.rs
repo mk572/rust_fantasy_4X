@@ -1036,7 +1036,6 @@ mod tests {
         spells: &[u16],
         mana: i32,
     ) -> Result<(Game, Vec<hecs::Entity>, Vec<hecs::Entity>), Box<dyn std::error::Error>> {
-        crate::battle::install();
         let mut w = game(COAST_CITY, 7);
         w.init_wizard(
             P0,
@@ -1784,7 +1783,6 @@ mod tests {
         use f4x_battle::Status;
         use f4x_core::world::Event;
         use f4x_def::rules::{CastContext, UnitKind};
-        crate::battle::install();
         let rules = &shipped().rules;
         let kinds: Vec<_> = rules
             .units
@@ -1840,7 +1838,7 @@ mod tests {
             let mut dead: std::collections::BTreeSet<usize> = Default::default();
             let mut died: std::collections::BTreeSet<usize> = Default::default();
             for _ in 0..3000 {
-                let Some(command) = w.next_battle_command() else {
+                let Some(command) = w.battle().and_then(next_command) else {
                     break;
                 };
                 let Ok(events) = w.battle_command(command.clone()) else {

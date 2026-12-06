@@ -109,8 +109,6 @@ pub struct World {
     pub(crate) override_log: Vec<String>,
     /// The prefab items given out so far, by id (`Make_Item` gives each once a game).
     pub(crate) prefab_taken: Vec<crate::rules::ItemId>,
-    /// Players of battles that play for some wizards (a learned one; see `battle::world`).
-    pub(crate) battle_brains: Vec<(hecs::Entity, Box<dyn battle::world::BattleBrain>)>,
     /// Set while a command the caster confirmed runs (`Command::Anyway`): a spell that would do
     /// nothing is cast anyway.
     pub(crate) confirmed: bool,
@@ -227,7 +225,6 @@ impl World {
             item_awards: Vec::new(),
             override_log: Vec::new(),
             prefab_taken: Vec::new(),
-            battle_brains: Vec::new(),
             confirmed: false,
         }
     }

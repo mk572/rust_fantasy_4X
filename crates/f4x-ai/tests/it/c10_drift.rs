@@ -63,6 +63,7 @@ fn today() -> BTreeMap<String, String> {
         spec.all_ai = true;
         let mut game =
             Game::from(new_game(f4x_def::testdir::shipped(), &spec).expect("a new game"));
+        game.set_battle_brain(Some(f4x_ai::battle::brain()));
         // An AI for every wizard and race player, as the soak has them.
         let mut ais = computer_ais(&game);
         let last = *checkpoints.last().expect("a checkpoint");

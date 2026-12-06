@@ -518,6 +518,7 @@ pub fn game(
             }
         }
     };
+    game.set_battle_brain(Some(f4x_ai::battle::brain()));
     // A game that was loaded has its own seed: the one asked for here is only the default range.
     let seed = game.seed();
     let tag = if label.is_empty() {

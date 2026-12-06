@@ -110,7 +110,9 @@ pub fn start(spec: &Spec) -> Game {
     new.all_ai = true;
     (spec.settings)(&mut new.settings);
     let made = new_game(shipped(), &new).unwrap_or_else(|e| panic!("{}: {e:?}", spec.name));
-    Game::from(made)
+    let mut game = Game::from(made);
+    game.set_battle_brain(Some(f4x_ai::battle::brain()));
+    game
 }
 
 /// What a controller was asked.
@@ -254,7 +256,6 @@ impl Controller for Watched<'_> {
 /// One round of `game` with these AIs, every computer player's controller watched: the seats of
 /// `f4x_ai::seats`, each in a watcher.
 pub fn watched_round(game: &mut Game, ais: &mut [Ai], calls: &Rc<RefCell<Vec<Call>>>) {
-    f4x_ai::battle::install();
     let mut by_player: std::collections::BTreeMap<PlayerId, &mut Ai> =
         ais.iter_mut().map(|ai| (ai.player, ai)).collect();
     let seats: Vec<PlayerSeat> = game

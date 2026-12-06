@@ -536,6 +536,7 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let (world, rng) =
         new_game(&content, &spec).map_err(|e| ConsoleError::Failed(e.to_string()))?;
     *ctx.game = Game::new(world, rng);
+    ctx.game.set_battle_brain(Some(f4x_ai::battle::brain()));
     ctx.session.plans.clear();
     // Undo takes a snapshot of the whole game for every command: only a person needs it.
     ctx.game.set_undo(!spec.all_ai);

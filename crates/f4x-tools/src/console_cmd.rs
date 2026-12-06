@@ -63,6 +63,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     // A new game has a person at the console, who may take orders back.
     game.set_undo(new);
+    game.set_battle_brain(Some(f4x_ai::battle::brain()));
     let mut console = Console::new(HUMAN, access);
     console.session.plans = plans;
     let input: Box<dyn BufRead> = match &script {

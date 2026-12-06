@@ -58,6 +58,8 @@ fn a_game_saved_and_loaded_every_round_plays_as_the_straight_one() {
                 .restore(shipped().clone(), ContentCheck::Strict)
                 .expect("the save loads");
             *game = restored.game;
+            // A save keeps no brain: the host names it again.
+            game.set_battle_brain(Some(f4x_ai::battle::brain()));
             let mut fresh = computer_ais(game);
             Ai::recall(&restored.plans, &mut fresh);
             *ais = fresh;

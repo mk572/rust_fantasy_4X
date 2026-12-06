@@ -32,9 +32,11 @@ impl Controller for HumanSeat<'_> {
         }
     }
 
-    /// The battle screen plays the battle (`App::resume_turn`).
-    fn fight(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
+    /// The battle screen plays the battle (`App::resume_turn`); with nobody at the screen the
+    /// human's side is played by the scripted battle AI, as the human's own.
+    fn fight(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
         if self.seating.borrow().absent {
+            events.extend(f4x_ai::battle::play_side(seat));
             Status::Done
         } else {
             Status::Waiting

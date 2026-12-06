@@ -90,7 +90,6 @@ pub fn seats<'a>(game: &Game, ais: &'a mut [Ai]) -> Vec<PlayerSeat<'a>> {
 /// Play the rest of the current round with these AIs and begin the next one ([`seats`]).
 /// Returns all the events.
 pub fn play_round(game: &mut Game, ais: &mut [Ai]) -> Vec<Event> {
-    crate::battle::install();
     let seats = seats(game, ais);
     Master::new(seats).run(game, Until::Rounds(1)).events
 }

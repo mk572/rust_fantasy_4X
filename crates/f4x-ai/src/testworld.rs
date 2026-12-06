@@ -39,13 +39,19 @@ pub fn content() -> Content {
 
 /// A new game as the game itself sets it up (wizards, cities, heroes), on the shipped content.
 pub fn fresh_game() -> Result<Game, Box<dyn std::error::Error>> {
-    Ok(Game::from(f4x_newgame::setup::new_game(
+    Ok(scripted(Game::from(f4x_newgame::setup::new_game(
         shipped(),
         &f4x_newgame::setup::NewGame {
             seed: 7,
             ..Default::default()
         },
-    )?))
+    )?)))
+}
+
+/// `game` with the scripted battle AI for the battles nobody sits for, as the apps give theirs.
+fn scripted(mut game: Game) -> Game {
+    game.set_battle_brain(Some(f4x_ai::battle::brain()));
+    game
 }
 
 pub fn at(x: u32, y: u32) -> Position {
@@ -166,7 +172,7 @@ fn build_game_in(
             "city {name} not founded: {events:?}"
         );
     }
-    Game::from(world)
+    scripted(Game::from(world))
 }
 
 /// Spawn `count` units of `unit` at `pos` for `owner`.

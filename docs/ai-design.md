@@ -118,8 +118,7 @@ screen shows (for example `reachable_squares` ignores the fog), the view limits 
 ### 3.3 The battle AI needs the game, not only the battle
 
 `next_command(&Battle)` cannot cast: spells need the wizard's mana, skill and known spells, which
-live in `World`. `World::next_battle_command` already calls a brain with the whole `World`; the
-scripted AI becomes a second brain of that kind (section 6.2).
+live in `World`. The scripted AI reads the `Battle` alone (section 6.2).
 
 ## 4. What ReMoM's AI does (reference)
 
@@ -323,9 +322,10 @@ as the battle does (`combat_die` and `armor_piercing_defense_percent` in `expect
 
 ### 6.2 A brain with the game (step 9)
 
-Built as `f4x_ai::battle::cast::next_command(&World)`, which `World::next_battle_command` calls for every
-wizard that has no learned brain set (the game holds it as a function pointer, `battle::world::set_battle_ai`,
-set by `f4x_ai::battle::install()`, which `Ai::new`, `play_round`, `Console::new` and the client's `main` call) (it is not itself a `BattleBrain` object: it needs no state).
+Built as `f4x_ai::battle::cast::next_command(&Battle)`. Each AI seat plays its side with it through
+`Controller::fight` (`battle::play_side`). For the battles no seat plays (a human's auto-resolve) the host names
+`f4x_ai::battle::brain()` for its `Game` (`Game::set_battle_brain`, a `f4x_master::BattleBrain`; the client, the console
+and the soak do, a save does not keep it); a game with none has such a side flee. There is no process-wide hook.
 It does: (1) if the wizard may cast this turn, choose a cast from `legal_battle_casts` (section
 6.5); (2) otherwise the unit orders of `ai::next_command`. `ai::next_command(&Battle)` stays for
 callers that have no game (the client's auto-battle, the console tests, the learn crate) and is

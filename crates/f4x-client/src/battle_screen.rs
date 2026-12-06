@@ -1481,9 +1481,7 @@ impl App {
             && self.game.in_battle()
         {
             ui.ai_timer = AI_DELAY;
-            let order = self
-                .game
-                .next_battle_command()
+            let order = f4x_ai::battle::cast::next_command(&battle)
                 .unwrap_or_else(|| next_command(&battle));
             self.battle_order(ui, order);
             self.select_next(ui, None);
