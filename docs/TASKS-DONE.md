@@ -765,6 +765,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 938 | Battle / Core | ~~A battle is built from plain facts inside `f4x-battle` (`BattleFacts`, `Battle::from_facts`); core only gathers them, read-only~~ (done) |
 | 939 | Battle / Core | ~~A finished battle gives a `BattleOutcome`; one core operation writes it back into the world~~ (done) |
 | 940 | Battle / Core | ~~The battle holds each side's spell list, prices, unit casts and mana, lists, checks and pays its casts itself~~ (done) |
+| 941 | Master / Core / Client | The battle moves from `World` into `Game`, saved with the game (done) *Needs:* 938, 939, 940, 944, 945, 946 |
 | 944 | Battle / Core | ~~Raise Dead and Animate Dead inside the battle: the unit is rebuilt from the facts the battle kept, the world takes the change at the outcome~~ (done) |
 | 945 | Battle / Core | ~~Chaos Channels (and Call Chaos' channel) decided inside the battle, the mutation written to the world at the outcome~~ (done) |
 | 946 | Battle / Core | ~~Dispel inside the battle: the overland enchantments of a unit are in the facts, the ones dispelled are removed at the outcome~~ (done) |
@@ -1458,6 +1459,17 @@ here so that they are not forgotten: `World::battle_spells`, `legal_battle_casts
 client, the console and the AI still call; they leave with the battle in task 941. And core copies the battle's
 mana to the treasury after every command (`sync_battle_mana`) because the battle AI reads the reserves from the
 world; task 943 removes that, and the outcome's mana is then the only write.
+
+**941. The battle in the game (done).** Asked for by the user, 6 December 2026. *Needs:* 938, 939, 940, 944, 945 and 946. `World` keeps
+no battle: `Game` (in `f4x-master`) holds the `ActiveBattle` and hands it to the operations that need it
+(`World::apply_in(&mut battle, command, round, rng)`; `start_battle`, `battle_command`, `auto_resolve`, `enter_site`
+take it). `Command::Battle` is for the side to play in the held battle (`World::command_actor_in`,
+`Game::command_actor`). The world only knows that a battle is on (`battle_between`), to leave its units alone. The open
+battle is saved with the game in the same `Snapshot::battle` field (`Game::save_file`, `Snapshot::restore_with_battle`;
+`World::snapshot` and `Snapshot::restore` are for a world outside a battle and refuse a save that holds one), so the save
+format is unchanged and older saves load. The client, the console and the tools read the battle through `Game::battle()`
+and the helpers beside it. The brains and `set_battle_ai` stay in core, taking the `&Battle` (task 943 removes them).
+The pins did not move.
 
 **944. ~~Raise Dead and Animate Dead in the battle.~~ (done)** Asked for by the user, 6 December 2026 (the effects on the
 overland world are deferred to the outcome, not done in the middle of the fight). *Needs:* 940. The battle keeps the

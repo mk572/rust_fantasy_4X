@@ -42,10 +42,10 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
-| 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
-| 941 | Medium | Master / Core / Client | The battle moves from `World` into `Game`: a battle sub-phase of the turn, `Controller::fight`, saved with the game, recorded command by command *Needs:* 938, 939, 940, 944, 945, 946 |
-| 942 | Medium | AI / Master | The AI's turn resumes after an attack: it sends the attack, the master fights the battle, and `play` goes on in the same turn *Needs:* 941 |
+| 942 | Medium | AI / Master | The AI's turn resumes after an attack: it sends the attack, the master fights the battle, and `play` goes on in the same turn *Needs:* 941, 948 |
 | 943 | Medium | AI / Battle | The battle AI behind a side: one brain per player on a `BattleView`, no `World`, no global scripted AI, no gateway exception; monsters keep the scripted brain until 829 *Needs:* 941, 942 |
+| 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
+| 948 | Medium | Master | The battle as a sub-phase of the turn: `Controller::fight`, each battle command recorded as an entry of its own *Needs:* 941 |
 
 ## Descriptions
 
@@ -214,27 +214,7 @@ with a tower and a free site on the other plane founds a city there; one with th
 take the site; the choice of a near site on the plane over a far one past a tower. Measure with `soak-versus`:
 how many cities each plane holds, and that the first cities come no later.
 
-**947. Chaos Channels, then Raise Dead, on one unit.** Found by task 945, 6 December 2026. `Battle::revive` rebuilds a
-dead unit from the `Revival` facts, which are the world's unit as it was when the battle began, so a unit that Chaos
-Channels mutated in the fight and that Raise Dead (or Animate Dead) then brings back is whole but unmutated, and
-`BattleUnit::mutation` is reset by `put_unit`, so `apply_battle_outcome` does not give the overland unit the mutation
-either. Before 944 and 945 the world did both at the cast, so the mutation stayed. Keep it: `revive` carries the dead
-unit's `mutation` over and applies it to the rebuilt sheet (the same change `channel_unit` makes, taken out into one
-function), so that the battle unit and the outcome both have it. A unit that fell with the mutation in the battle and is
-raised has it. Tests: cast Channels, kill the unit, raise and animate it, check the unit's abilities and realm, and
-that `UnitOutcome::mutation` names it. The pin of the battle moves only if a played case does this.
-
-**941. The battle in the game.** Asked for by the user, 6 December 2026. *Needs:* 938, 939, 940, 944, 945 and 946. `Game` (in
-`f4x-master`) builds the battle (`World::battle_facts`, `Battle::from_facts`), holds it, and writes its outcome back
-(`World::apply_battle_outcome`); `World` keeps no battle (`battle`, `battle_command`, `in_battle`, the brains and
-`set_battle_ai` leave it). The battle is a sub-phase of the turn, like the held attacks: the master asks the
-controller of the side to play for its command (`Controller::fight`, a human's client answers `Waiting`), applies
-it and goes on until the battle is over. The open battle is saved with the game (`battle/save.rs` moves; the save
-format changes, and the task says whether older saves load). Each battle command is recorded as an entry of its
-own, so the special record of an auto-resolved battle's orders goes. `Command::Battle` is applied by the game.
-The client and the console read the battle through the master's API (about 100 places). The pins stay.
-
-**942. The AI's turn resumes after an attack.** Asked for by the user, 6 December 2026. *Needs:* 941. The AI sends
+**942. The AI's turn resumes after an attack.** Asked for by the user, 6 December 2026. *Needs:* 941 and 948. The AI sends
 an attack and gives control back; the master fights the battle; the master calls `play` again in the same turn
 (no other player moves between). A turn that returns at an attack and goes on after it must give the same play as
 one that does not stop: first read `play_kept` and the five places that start a fight (`engage` from `attack.rs`,
@@ -253,3 +233,18 @@ allowance of `battle/mod.rs` goes. Each AI player has its own brain (`Controller
 `next_battle_command` use in `assault.rs` are removed: a seat sends battle commands only as its own player. The AI no
 longer reads the enemy wizard's mana (Mana Leak, Counter Magic): that moves the play, so measure with `soak-versus`
 and refresh the pins. Update `docs/f4x-ai-test-design.md` (the boundary section, the lint allowances).
+
+**947. Chaos Channels, then Raise Dead, on one unit.** Found by task 945, 6 December 2026. `Battle::revive` rebuilds a
+dead unit from the `Revival` facts, which are the world's unit as it was when the battle began, so a unit that Chaos
+Channels mutated in the fight and that Raise Dead (or Animate Dead) then brings back is whole but unmutated, and
+`BattleUnit::mutation` is reset by `put_unit`, so `apply_battle_outcome` does not give the overland unit the mutation
+either. Before 944 and 945 the world did both at the cast, so the mutation stayed. Keep it: `revive` carries the dead
+unit's `mutation` over and applies it to the rebuilt sheet (the same change `channel_unit` makes, taken out into one
+function), so that the battle unit and the outcome both have it. A unit that fell with the mutation in the battle and is
+raised has it. Tests: cast Channels, kill the unit, raise and animate it, check the unit's abilities and realm, and
+that `UnitOutcome::mutation` names it. The pin of the battle moves only if a played case does this.
+
+**948. The battle as a sub-phase of the turn.** Split from 941. *Needs:* 941. The master asks the controller of the side
+to play for its command (`Controller::fight`, a human's client answers `Waiting`), applies it and goes on until the battle
+is over, like the held attacks. Each battle command is recorded as an entry of its own, so the special record of an
+auto-resolved battle's orders (`take_battle_orders`, `script_battle_orders`) goes. The pins stay.

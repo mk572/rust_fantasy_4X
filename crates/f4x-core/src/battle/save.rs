@@ -29,10 +29,9 @@ pub struct ActiveBattleSave {
 }
 
 impl World {
-    /// The battle in progress, for a save. `None` outside a battle.
-    pub(crate) fn battle_save(&self) -> Option<ActiveBattleSave> {
-        let a = self.battle.as_ref()?;
-        Some(ActiveBattleSave {
+    /// The battle in progress, for a save.
+    pub fn battle_save(&self, a: &ActiveBattle) -> ActiveBattleSave {
+        ActiveBattleSave {
             battle: a.battle.clone(),
             sources: a
                 .sources
@@ -50,12 +49,12 @@ impl World {
                 .map(|&e| self.units().serial_of(e))
                 .collect(),
             lair: a.lair.map(|e| self.units().serial_of(e)),
-        })
+        }
     }
 
     /// Put a saved battle back, once the world is loaded. The battle must agree with the world:
     /// its players, the units and items it was copied from, and the side each unit fights for.
-    pub(crate) fn restore_battle(&mut self, save: ActiveBattleSave) -> Result<(), LoadError> {
+    pub fn restore_battle(&mut self, save: ActiveBattleSave) -> Result<ActiveBattle, LoadError> {
         let bad = |why: &str| LoadError::Inconsistent(format!("the saved battle {why}"));
         let mut battle = save.battle;
         battle.content = super::content_ref::ContentRef::new(self.content.clone());
@@ -128,13 +127,13 @@ impl World {
                     .filter(|&e| self.items().item(e).is_some())
             })
             .map_err(|_| bad("uses an item that is gone"))?;
-        self.battle = Some(ActiveBattle {
+        self.battle_between = Some((battle.attacker, battle.defender));
+        Ok(ActiveBattle {
             battle,
             sources,
             left_out,
             benched,
             lair,
-        });
-        Ok(())
+        })
     }
 }

@@ -24,10 +24,12 @@ pub fn shipped() -> Content {
 /// or walks at the nearest enemy, with no walls and no spells. It stands in for the scripted
 /// battle AI (`f4x_ai::battle`), which core cannot use, wherever a test only needs a fight to
 /// get played to the end.
-pub fn battle_policy(world: &crate::world::World) -> Option<crate::battle::BattleCommand> {
+pub fn battle_policy(
+    _world: &crate::world::World,
+    battle: &crate::battle::Battle,
+) -> Option<crate::battle::BattleCommand> {
     use crate::battle::{BattleCommand, RangedKind};
     use f4x_battle::map::distance;
-    let battle = world.battle()?;
     let side = battle.active;
     for unit in battle.active_units(side) {
         if unit.moves_left == 0 {
@@ -116,6 +118,8 @@ pub struct Table {
     pub world: World,
     pub rng: GameRng,
     pub round: u32,
+    /// The battle being fought, which a game holds beside its world.
+    pub battle: Option<crate::battle::world::ActiveBattle>,
 }
 
 impl Table {
@@ -125,6 +129,7 @@ impl Table {
             world,
             rng,
             round: crate::world::FIRST_ROUND,
+            battle: None,
         }
     }
 
@@ -147,7 +152,103 @@ impl Table {
     }
 
     pub fn apply(&mut self, command: Command) -> Vec<Event> {
-        self.world.apply(command, self.round, &mut self.rng)
+        self.world
+            .apply_in(&mut self.battle, command, self.round, &mut self.rng)
+    }
+
+    /// The battle being fought.
+    pub fn battle(&self) -> Option<&crate::battle::Battle> {
+        self.battle.as_ref().map(|a| &a.battle)
+    }
+
+    /// Whether a battle is being fought.
+    pub fn in_battle(&self) -> bool {
+        self.battle.is_some()
+    }
+
+    /// The player a command acts for ([`World::command_actor_in`]).
+    pub fn command_actor(&self, command: &Command) -> Option<PlayerId> {
+        self.world.command_actor_in(self.battle(), command)
+    }
+
+    /// Whether the command is the player's to give ([`World::may_command_in`]).
+    pub fn may_command(&self, player: PlayerId, command: &Command) -> bool {
+        self.world.may_command_in(self.battle(), player, command)
+    }
+
+    /// Everything needed to continue this game later, the battle included.
+    pub fn snapshot(&self) -> crate::world::save::Snapshot {
+        self.world.snapshot_in(self.battle.as_ref())
+    }
+
+    /// Scenario setup: change the battle on the table (its map, where its units stand). Does
+    /// nothing when there is no battle.
+    pub fn scenario_edit_battle(&mut self, change: impl FnOnce(&mut crate::battle::Battle)) {
+        if let Some(a) = self.battle.as_mut() {
+            change(&mut a.battle);
+        }
+    }
+
+    /// Give the wizard of `side` in the battle on the table `mana` to cast with and the same to
+    /// spend, with a casting skill of ten.
+    pub fn scenario_battle_caster(&mut self, side: crate::battle::Side, mana: i32) {
+        self.scenario_edit_battle(|b| {
+            b.set_caster(
+                side,
+                f4x_battle::battlemagic::caster::BattleCaster::new(mana, mana, 10),
+            );
+        });
+    }
+
+    /// Begin a battle between two stacks.
+    pub fn start_battle(
+        &mut self,
+        attackers: &[Entity],
+        defenders: &[Entity],
+    ) -> Result<Vec<Event>, crate::battle::world::BattleStartError> {
+        self.world
+            .start_battle(&mut self.battle, attackers, defenders, &mut self.rng)
+    }
+
+    /// Carry out a battle command.
+    pub fn battle_command(
+        &mut self,
+        command: f4x_battle::battle::BattleCommand,
+    ) -> Result<Vec<Event>, f4x_battle::battle::BattleError> {
+        self.world
+            .battle_command(&mut self.battle, command, &mut self.rng)
+    }
+
+    /// Fight a battle to the end with the battle AI.
+    pub fn auto_resolve(&mut self, attackers: &[Entity], defenders: &[Entity]) -> Vec<Event> {
+        self.world
+            .auto_resolve(&mut self.battle, attackers, defenders, &mut self.rng)
+    }
+
+    /// [`Table::auto_resolve`] with a limit on what one wizard may spend of the mana reserve.
+    pub fn auto_resolve_with(
+        &mut self,
+        attackers: &[Entity],
+        defenders: &[Entity],
+        mana_budget: Option<(PlayerId, u32)>,
+    ) -> Vec<Event> {
+        self.world.auto_resolve_with(
+            &mut self.battle,
+            attackers,
+            defenders,
+            mana_budget,
+            &mut self.rng,
+        )
+    }
+
+    /// Fight the guards of a site.
+    pub fn enter_site(
+        &mut self,
+        units: &[Entity],
+        to: crate::map::Position,
+    ) -> Result<Vec<Event>, crate::feature::lair::SiteError> {
+        self.world
+            .enter_site(&mut self.battle, units, to, &mut self.rng)
     }
 
     pub fn start_round(&mut self, round: u32) -> Vec<Event> {
@@ -195,10 +296,6 @@ crate::drawing_ops!(Table);
 macro_rules! drawing_ops {
     ($kind:ty) => {
         $crate::drawing_ops! { $kind;
-            start_battle(attackers: &[$crate::world::testutil::Entity], defenders: &[$crate::world::testutil::Entity]) -> Result<Vec<$crate::world::Event>, $crate::battle::world::BattleStartError>;
-            battle_command(command: ::f4x_battle::battle::BattleCommand) -> Result<Vec<$crate::world::Event>, ::f4x_battle::battle::BattleError>;
-            auto_resolve(attackers: &[$crate::world::testutil::Entity], defenders: &[$crate::world::testutil::Entity]) -> Vec<$crate::world::Event>;
-            auto_resolve_with(attackers: &[$crate::world::testutil::Entity], defenders: &[$crate::world::testutil::Entity], mana_budget: Option<($crate::player::PlayerId, u32)>) -> Vec<$crate::world::Event>;
             autobuild_choice(city: $crate::world::testutil::Entity, owner: $crate::player::PlayerId) -> Option<$crate::city::production::ProductionItem>;
             set_autobuild(city: $crate::world::testutil::Entity, plan: Option<$crate::city::autobuild::BuildPlan>) -> Result<(), $crate::city::production::ProductionError>;
             conquer_city(city: $crate::world::testutil::Entity, winner: $crate::player::PlayerId, city_damage: u32) -> Vec<$crate::world::Event>;
@@ -206,7 +303,6 @@ macro_rules! drawing_ops {
             found_neutral_city(pos: $crate::map::Position, race: $crate::rules::RaceId) -> $crate::world::testutil::Entity;
             apply_production(city: $crate::world::testutil::Entity, production: f4x_def::half_int::HalfInt) -> Option<$crate::city::production::Finished>;
             declare_peace(a: $crate::player::PlayerId, b: $crate::player::PlayerId) -> ();
-            enter_site(units: &[$crate::world::testutil::Entity], to: $crate::map::Position) -> Result<Vec<$crate::world::Event>, $crate::feature::lair::SiteError>;
             meld(units: &[$crate::world::testutil::Entity]) -> Result<Vec<$crate::world::Event>, $crate::feature::node::MeldError>;
             add_hero(kind: usize) -> Option<$crate::world::testutil::Entity>;
             pick_hero(player: $crate::player::PlayerId, zero_cost: bool, class: $crate::hero::kind::Class) -> Option<usize>;

@@ -321,11 +321,12 @@ impl World {
     /// The guards are created as neutral units on the site for the battle.
     pub fn enter_site(
         &mut self,
+        slot: &mut Option<crate::battle::world::ActiveBattle>,
         units: &[hecs::Entity],
         to: Position,
         rng: &mut GameRng,
     ) -> Result<Vec<Event>, SiteError> {
-        if self.battle.is_some() {
+        if slot.is_some() {
             return Err(SiteError::Busy);
         }
         let lair = self.economy().lair_at(to).ok_or(SiteError::NoSite)?;
@@ -359,7 +360,7 @@ impl World {
                 index += 1;
             }
         }
-        match self.start_battle(units, &defenders, rng) {
+        match self.start_battle(slot, units, &defenders, rng) {
             Ok(events) => {
                 // Whoever fights for a site, win or lose, knows what guards it from then on.
                 if let Some(player) = units.first().and_then(|&u| self.units().unit_owner(u)) {
@@ -369,7 +370,7 @@ impl World {
                         }
                     }
                 }
-                if let Some(active) = self.battle.as_mut() {
+                if let Some(active) = slot.as_mut() {
                     active.lair = Some(site);
                 }
                 Ok(events)

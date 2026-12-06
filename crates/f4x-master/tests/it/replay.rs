@@ -138,7 +138,7 @@ struct Fickle {
 }
 
 impl BattleBrain for Fickle {
-    fn command(&mut self, _: &World) -> BattleCommand {
+    fn command(&mut self, _: &World, _: &f4x_battle::battle::Battle) -> BattleCommand {
         match self.waits.checked_sub(1) {
             Some(left) => {
                 self.waits = left;

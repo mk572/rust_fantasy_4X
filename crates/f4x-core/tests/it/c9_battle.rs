@@ -876,7 +876,7 @@ fn the_forecast_weighs_the_strongest_units_and_is_even_against_itself() {
 }
 
 /// The battle units of a side, by id.
-fn ids(w: &World, side: Side) -> Vec<usize> {
+fn ids(w: &Table, side: Side) -> Vec<usize> {
     w.battle()
         .expect("a battle")
         .units

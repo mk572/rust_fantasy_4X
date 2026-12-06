@@ -821,10 +821,9 @@ impl App {
         .into_iter()
         .filter_map(|id| crate::alias::id_of(spells, id))
         .collect();
-        let Some(active) = self.game.world_mut().battle.as_mut() else {
+        let Some(battle) = self.game.battle_mut() else {
             return;
         };
-        let battle = &mut active.battle;
         match kind {
             "walls" => {
                 battle.wall_of_fire = true;
@@ -896,12 +895,12 @@ impl App {
         let unwalled = if id == 3
         /* wall_of_stone */
         {
-            let Some(active) = self.game.world_mut().battle.as_mut() else {
+            let Some(battle) = self.game.battle_mut() else {
                 return;
             };
-            let map = active.battle.map.clone();
-            active.battle.map = map.clone().with_city(true);
-            let mut before = active.battle.clone();
+            let map = battle.map.clone();
+            battle.map = map.clone().with_city(true);
+            let mut before = battle.clone();
             before.map = map.with_city(false);
             Some(before)
         } else {
@@ -915,12 +914,12 @@ impl App {
             {
                 return None;
             }
-            let active = self.game.world_mut().battle.as_mut()?;
-            let before = active.battle.clone();
+            let battle = self.game.battle_mut()?;
+            let before = battle.clone();
             if fire {
-                active.battle.wall_of_fire = true;
+                battle.wall_of_fire = true;
             } else {
-                active.battle.wall_of_darkness = true;
+                battle.wall_of_darkness = true;
             }
             Some(before)
         });

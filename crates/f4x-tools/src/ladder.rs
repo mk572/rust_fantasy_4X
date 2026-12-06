@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use f4x_ai::battle::cast::next_command;
 use f4x_battle::battle::BattleEvent;
 use f4x_battle::map::BattleMap;
+use f4x_core::battle::world::ActiveBattle;
 use f4x_core::hero::kind::roll_one;
 use f4x_core::map::{Grid, Map, Plane, Position};
 use f4x_core::player::PlayerId;
@@ -206,7 +207,9 @@ pub fn fight(
         }
     }
     let [attackers, defenders] = sides;
-    world.apply(
+    let mut slot = None;
+    world.apply_in(
+        &mut slot,
         Command::BeginBattle {
             attackers,
             defenders,
@@ -214,7 +217,7 @@ pub fn fight(
         FIRST_ROUND,
         &mut rng,
     );
-    play_out(&mut world, &mut rng).map(|winner| match winner {
+    play_out(&mut world, &mut slot, &mut rng).map(|winner| match winner {
         None => Outcome::Draw,
         Some(w) if w == (if a_attacks { P0 } else { P1 }) => Outcome::A,
         Some(_) => Outcome::B,
@@ -242,17 +245,22 @@ fn rolled_hero(content: &Content, num: u16, seed: u64) -> Option<f4x_core::hero:
 /// Play the battle that has just begun in `game` to its end on open ground, the battle AI with
 /// the units' own spells (no wizard casts). The winner, or `None` when the turn limit ran out
 /// with both sides standing.
-pub fn play_out(world: &mut World, rng: &mut GameRng) -> Result<Option<PlayerId>, String> {
-    if world.battle().is_none() {
+pub fn play_out(
+    world: &mut World,
+    slot: &mut Option<ActiveBattle>,
+    rng: &mut GameRng,
+) -> Result<Option<PlayerId>, String> {
+    let Some(active) = slot.as_mut() else {
         return Err("no battle began".into());
-    }
-    world.scenario_edit_battle(|b| b.map = BattleMap::open(*b.map.movement()));
+    };
+    active.battle.map = BattleMap::open(*active.battle.map.movement());
     let mut exhausted = false;
     for _ in 0..MAX_COMMANDS {
-        let Some(command) = next_command(world) else {
+        let Some(active) = slot.as_ref() else { break };
+        let Some(command) = next_command(world, &active.battle) else {
             break;
         };
-        let events = world.apply(Command::Battle(command.clone()), FIRST_ROUND, rng);
+        let events = world.apply_in(slot, Command::Battle(command.clone()), FIRST_ROUND, rng);
         for event in &events {
             match event {
                 Event::Rejected(why) => return Err(format!("{command:?} refused: {why:?}")),

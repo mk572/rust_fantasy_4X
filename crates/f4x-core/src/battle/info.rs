@@ -26,9 +26,8 @@ use crate::player::PlayerId;
 use crate::world::World;
 
 impl World {
-    /// The combat information window for `viewer`, a wizard in the battle being fought.
-    pub fn battle_info(&self, viewer: PlayerId) -> Option<BattleInfo> {
-        let battle: &Battle = self.battle()?;
+    /// The combat information window for `viewer`, a wizard in `battle`, the battle being fought.
+    pub fn battle_info(&self, battle: &Battle, viewer: PlayerId) -> Option<BattleInfo> {
         let opponent = if battle.attacker == viewer {
             battle.defender
         } else {

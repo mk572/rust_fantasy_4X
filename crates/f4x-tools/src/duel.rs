@@ -239,7 +239,9 @@ pub fn make_battle(
     };
     let attackers = spawn(P0, 4, ours)?;
     let defenders = spawn(P1, 5, theirs)?;
-    world.apply(
+    let mut slot = None;
+    world.apply_in(
+        &mut slot,
         Command::BeginBattle {
             attackers,
             defenders,
@@ -247,7 +249,10 @@ pub fn make_battle(
         FIRST_ROUND,
         &mut rng,
     );
-    let mut b = world.battle().ok_or("no battle began")?.clone();
+    let mut b = slot
+        .as_ref()
+        .map(|a: &f4x_core::battle::world::ActiveBattle| a.battle.clone())
+        .ok_or("no battle began")?;
     b.map = BattleMap::open(*b.map.movement());
     let mut placed = vec![false; b.units.len()];
     let mut order = Vec::new();

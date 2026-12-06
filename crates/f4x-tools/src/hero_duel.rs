@@ -88,7 +88,9 @@ pub fn hero_fight(
     }
     let defenders = sides.pop().ok_or("no defender")?;
     let attackers = sides.pop().ok_or("no attacker")?;
-    world.apply(
+    let mut slot = None;
+    world.apply_in(
+        &mut slot,
         Command::BeginBattle {
             attackers,
             defenders,
@@ -96,7 +98,7 @@ pub fn hero_fight(
         FIRST_ROUND,
         &mut dice,
     );
-    Ok(play_out(&mut world, &mut dice)?.map(|w| (w == P0) == a_attacks))
+    Ok(play_out(&mut world, &mut slot, &mut dice)?.map(|w| (w == P0) == a_attacks))
 }
 
 /// The seeds of one pair.

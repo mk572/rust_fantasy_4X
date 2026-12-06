@@ -150,7 +150,7 @@ pub struct Snapshot {
     /// The spells that last or are being paid for, oldest first.
     pub spells: Vec<SpellSave>,
     /// The battle being fought, if the game was saved in one. The world above is the world the
-    /// battle is fought in.
+    /// battle is fought in; the game that holds the battle takes it ([`Snapshot::restore_with_battle`]).
     #[serde(default)]
     pub battle: Option<crate::battle::save::ActiveBattleSave>,
 }
@@ -995,8 +995,14 @@ impl World {
             .collect()
     }
 
-    /// Capture everything needed to continue this game later.
+    /// Capture everything needed to continue this game later, outside a battle.
     pub fn snapshot(&self) -> Snapshot {
+        self.snapshot_in(None)
+    }
+
+    /// Capture everything needed to continue this game later, with the battle being fought, which
+    /// the game holds.
+    pub fn snapshot_in(&self, battle: Option<&crate::battle::world::ActiveBattle>) -> Snapshot {
         // Every field of the game is named here, so a new one breaks the build until it is put on a
         // side: kept in the snapshot, or left out for the reason given. A field forgotten here is lost
         // by every save, and shows only when a loaded game plays differently.
@@ -1007,7 +1013,7 @@ impl World {
             fog: _,
             next_serial: _,
             settings: _,
-            battle: _,
+            battle_between: _,
             mastery: _,
             diplomacy: _,
             events: _,
@@ -1304,7 +1310,7 @@ impl World {
                 .collect(),
             units,
             cities,
-            battle: self.battle_save(),
+            battle: battle.map(|a| self.battle_save(a)),
         }
     }
 }
@@ -1454,11 +1460,34 @@ impl Snapshot {
         content: impl Into<std::sync::Arc<Content>>,
         check: ContentCheck,
     ) -> Result<(World, Vec<f4x_def::load::ContentIssue>), LoadError> {
+        let (world, battle, notes) = self.restore_with_battle(content, check)?;
+        if battle.is_some() {
+            return Err(LoadError::Inconsistent(
+                "the save holds a battle, which only the game that holds it can take".into(),
+            ));
+        }
+        Ok((world, notes))
+    }
+
+    /// [`Snapshot::restore_with`], and the battle the save was taken in, if it was.
+    #[allow(clippy::type_complexity)]
+    pub fn restore_with_battle(
+        self,
+        content: impl Into<std::sync::Arc<Content>>,
+        check: ContentCheck,
+    ) -> Result<
+        (
+            World,
+            Option<crate::battle::world::ActiveBattle>,
+            Vec<f4x_def::load::ContentIssue>,
+        ),
+        LoadError,
+    > {
         let content = content.into();
         self.check_against(&content, check)?;
         let notes = self.notes_for(&content);
-        let world = self.rebuild(content)?;
-        Ok((world, notes))
+        let (world, battle) = self.rebuild(content)?;
+        Ok((world, battle, notes))
     }
 
     /// Every value out of range in the save's settings and, when asked, a content that is not the
@@ -1517,7 +1546,10 @@ impl Snapshot {
         notes
     }
 
-    fn rebuild(self, content: std::sync::Arc<Content>) -> Result<World, LoadError> {
+    fn rebuild(
+        self,
+        content: std::sync::Arc<Content>,
+    ) -> Result<(World, Option<crate::battle::world::ActiveBattle>), LoadError> {
         if self.version != SAVE_VERSION && self.version != REALMS_BY_NUMBER_UP_TO {
             return Err(LoadError::Version {
                 found: self.version,
@@ -2159,16 +2191,17 @@ impl Snapshot {
                 .ok_or_else(|| LoadError::Inconsistent("an unknown event".into()))?;
         world.diplomacy_from_save(self.diplomacy);
         world.apply_wizard_settings();
-        if let Some(battle) = self.battle {
-            world.restore_battle(battle)?;
-        }
+        let saved_battle = self.battle;
         // A save that holds a crowded square (edited by hand) has it dealt with by the next command.
         world.tile_watch = world.crowded_anywhere();
         match self.tally {
             Some(tally) => world.tally = tally,
             None => world.reckon_tally(0),
         }
-        Ok(world)
+        let battle = saved_battle
+            .map(|battle| world.restore_battle(battle))
+            .transpose()?;
+        Ok((world, battle))
     }
 }
 

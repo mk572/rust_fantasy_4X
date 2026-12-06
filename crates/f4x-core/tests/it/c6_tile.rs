@@ -194,7 +194,10 @@ fn a_freed_prisoner_stands_on_the_square_of_the_lair() {
             });
             let mut steps = 0;
             while w.battle().is_some() && steps < 5000 {
-                let Some(c) = battle_policy(&w) else { break };
+                let Some(b) = w.battle() else { break };
+                let Some(c) = battle_policy(&w.world, b) else {
+                    break;
+                };
                 events.extend(w.apply(Command::Battle(c)));
                 steps += 1;
             }

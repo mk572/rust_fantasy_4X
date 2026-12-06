@@ -24,7 +24,8 @@
 
 use crate::world::rng::GameRng;
 
-use super::{BattleError, BattleEvent};
+use super::world::ActiveBattle;
+use super::{Battle, BattleError, BattleEvent};
 use crate::player::PlayerId;
 use crate::rules::SpellId;
 use crate::world::{DispelSite, Event, World};
@@ -38,15 +39,10 @@ mod unit_cast;
 pub use unit_cast::{SpellSource, UnitSpell};
 
 impl World {
-    /// The spells `player` knows that can be cast in a battle, in the order of the spell list. While
-    /// the player is in a battle, `castable` says whether the wizard can cast each now (the battle
-    /// says: `Battle::battle_spells`).
-    pub fn battle_spells(&self, player: PlayerId) -> Vec<BattleSpell> {
-        if let Some(battle) = self.battle() {
-            if let Some(side) = battle.side_of(player) {
-                return battle.battle_spells(side);
-            }
-        }
+    /// The spells `player` knows that can be cast in a battle, in the order of the spell list, with
+    /// what each costs the wizard. None is `castable` here: that is for the battle in progress to
+    /// say (`Battle::battle_spells`).
+    pub fn known_battle_spells(&self, player: PlayerId) -> Vec<BattleSpell> {
         let Some(magic) = self.wizard(player) else {
             return Vec::new();
         };
@@ -67,61 +63,41 @@ impl World {
             .collect()
     }
 
-    /// The most mana the wizard can put into the spell now (its cost, if it takes no extra).
-    pub fn battle_spell_most_mana(&self, player: PlayerId, spell: SpellId) -> i32 {
-        let Some(battle) = self.battle() else {
-            return 0;
-        };
-        battle
-            .side_of(player)
-            .map_or(0, |side| battle.spell_most_mana(side, spell))
-    }
-
-    /// The casts the wizard of the side to play may make now (`Battle::legal_casts`).
-    pub fn legal_battle_casts(&self) -> Vec<LegalCast> {
-        self.battle().map_or_else(Vec::new, |b| b.legal_casts())
-    }
-
     /// The wizard whose turn it is casts a spell.
     pub(super) fn battle_cast(
         &mut self,
+        slot: &mut Option<ActiveBattle>,
         spell: SpellId,
         aim: SpellAim,
         mana: u32,
         rng: &mut GameRng,
     ) -> Result<Vec<Event>, BattleError> {
-        let battle = &mut self.battle.as_mut().ok_or(BattleError::Over)?.battle;
+        let battle = &mut slot.as_mut().ok_or(BattleError::Over)?.battle;
         let casting = battle.cast(spell, aim, mana)?;
-        Ok(self.finish_battle_cast(casting, rng))
+        Ok(self.finish_battle_cast(slot, casting, rng))
     }
 
     /// What a cast gives the world: the events with the notices of what was dispelled, and the end
     /// of the battle.
     pub(super) fn finish_battle_cast(
         &mut self,
+        slot: &mut Option<ActiveBattle>,
         casting: f4x_battle::battlemagic::wizard_cast::Casting,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        let mut out = self.battle_event_list(casting.events);
+        let victims = slot.as_ref().map(|a| &a.battle);
+        let mut out = Self::battle_event_list(victims, casting.events);
         out.extend(casting.ended.into_iter().map(Event::Battle));
-        self.finish_if_over(&mut out, rng);
+        self.finish_if_over(slot, &mut out, rng);
         out
-    }
-
-    /// What a damage spell would do to a unit of the running battle (`Battle::preview_spell_damage`).
-    pub fn preview_spell_damage(
-        &self,
-        spell: SpellId,
-        target: usize,
-        extra_mana: u32,
-    ) -> Option<DamageOdds> {
-        self.battle()?
-            .preview_spell_damage(spell, target, extra_mana)
     }
 
     /// The events of a cast in a battle, and after each dispel of lasting spells or of a
     /// battlefield spell the world's `EnchantmentDispelled` for the wizard who lost it.
-    pub(super) fn battle_event_list(&self, events: Vec<BattleEvent>) -> Vec<Event> {
+    pub(super) fn battle_event_list(
+        battle: Option<&Battle>,
+        events: Vec<BattleEvent>,
+    ) -> Vec<Event> {
         let mut out = Vec::new();
         for event in events {
             let notices: Vec<Event> = match &event {
@@ -134,7 +110,7 @@ impl World {
                     })
                     .collect(),
                 BattleEvent::FieldDispelled { side, spell } => {
-                    let victim = self.battle.as_ref().map(|a| a.battle.player_of(*side));
+                    let victim = battle.map(|b| b.player_of(*side));
                     victim
                         .map(|victim| Event::EnchantmentDispelled {
                             victim,

@@ -106,7 +106,7 @@ fn battle_field() -> Field {
         .expect("the attacker casts")
         .range;
     let mana = HalfInt::from_int((need * range + 9) / 10);
-    f.game.world_mut().scenario_edit_battle(|b| {
+    f.game.scenario_edit_battle(|b| {
         if let Some(c) = b.casters[Side::Attacker.index()].as_mut() {
             c.mana = mana;
         }

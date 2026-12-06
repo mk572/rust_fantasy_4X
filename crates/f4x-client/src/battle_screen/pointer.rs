@@ -221,7 +221,7 @@ mod tests {
     ) -> TestResult {
         let mut f = fight()?;
         let active = f.battle.active;
-        let battle = &mut f.app.game.battle.as_mut().ok_or("no battle")?.battle;
+        let battle = f.app.game.battle_mut().ok_or("no battle")?;
         battle
             .vortices
             .push(f4x_battle::battlemagic::vortex::Vortex {

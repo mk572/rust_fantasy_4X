@@ -238,7 +238,7 @@ Made before the split: where each item of the `World` of that time went.
 |---|---|---|
 | `ecs`, `map`, `fog`, `content`, `names`, `player_index`, `monsters`, `next_serial`, `settings` | world | |
 | `rng` (seed and draws) | game | passed to the world operations (10.10) |
-| `diplomacy`, `events`, `threat`, `battle`, `battle_brains`, `auto_orders`, `item_awards`, `prefab_taken`, `locations` | world | the clocks of the events and threats are state of the world |
+| `diplomacy`, `events`, `threat`, `battle_between`, `battle_brains`, `auto_orders`, `item_awards`, `prefab_taken`, `locations` | world | the clocks of the events and threats are state of the world |
 | `vision`, `net_gold_memo`, `budget_parts`, `tile_watch`, `confirmed` | world | caches and command state |
 | `undo_on`, `undo_stack` | game | beside the replay log (10.9) |
 | `recording` | game | replays move to the game (10.9) |
@@ -273,7 +273,7 @@ The last three run while a command is applied, so "pass it in" does not reach th
 
 | Point | Decision |
 |---|---|
-| The battle in progress | the world's: it holds unit entities and is saved with them; the game does not advance while one is open |
+| The battle in progress | the game's (`Game` holds the `ActiveBattle`, task 941): the world's operations take it as an argument, and the world only knows that one is on (`battle_between`); it is saved with the game, in the world snapshot's `battle` field; the game does not advance while one is open |
 | The clocks of the events and threats | their state stays in the world; the game calls their step |
 | Undo and reactions | a command that opens or answers a reaction (10.4) ends the undo history: the other player has seen it |
 | Order of play (no neutral seat, 10.11) | wizards in today's fixed order, then the independent race players by player number, the monster player last |
@@ -302,7 +302,7 @@ The game does not take a sender's word that something is a reaction. An event th
 - A rival's unprompted offers and demands are no reactions: they are made in the rival's own turn (`diplo_b_talk::approach`, the last thing of it). A player warned for the last time of a partner's trespass chooses in its own turn (`diplomacy.md` section 6); the choice lapses with that turn.
 - Built (27 November 2026): the turn waits for its proposals. A controller that is asked answers (an AI at once, a human when they have), or leaves the proposal, which lapses as the turn ends (`World::end_player_turn`).
 - A reaction being allowed does not mean a front end or the AI uses it. A war question after a lost city, or an AI that strikes back at once, is new behaviour and not part of task 822.
-- `World::command_actor` names a player for every command: the speaker of a talk, the owner of the attacking stack of a fight (of the fighters, in an answer to an attack), the side to play of a battle order. `World::may_command` also refuses a stack with another player's unit in it.
+- `World::command_actor` names a player for every command: the speaker of a talk, the owner of the attacking stack of a fight (of the fighters, in an answer to an attack), the side to play of a battle order, which needs the battle the game holds (`World::command_actor_in`, `Game::command_actor`). `World::may_command` also refuses a stack with another player's unit in it.
 
 **Built (27 November 2026): the turn check** (`game/reaction.rs`):
 

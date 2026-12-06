@@ -41,8 +41,7 @@ use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::realm::Realm;
 
 /// The next command for the side to play: a cast if one is worth it, else a unit order.
-pub fn next_command(world: &World) -> Option<BattleCommand> {
-    let battle = world.battle()?;
+pub fn next_command(world: &World, battle: &Battle) -> Option<BattleCommand> {
     Some(
         // Coming up from the ground costs nothing: first.
         ai::surface_order(battle)
@@ -71,7 +70,7 @@ pub fn unit_cast_choice(world: &World, battle: &Battle) -> Option<BattleCommand>
     if let Some(unit) = friends
         .iter()
         .map(|u| u.id)
-        .find(|&u| world.can_summon_demon(u))
+        .find(|&u| battle.demon_squares(u).is_ok())
     {
         return Some(BattleCommand::SummonDemon { unit });
     }
@@ -84,9 +83,9 @@ pub fn unit_cast_choice(world: &World, battle: &Battle) -> Option<BattleCommand>
     };
     let dearest = enemies.iter().map(|e| worth(battle, e)).fold(0.0, f32::max);
     let mut best: Option<(Tier, f32, BattleCommand)> = None;
-    for (unit, cast) in world.legal_unit_casts() {
-        let free = world
-            .battle_unit_spells(unit)
+    for (unit, cast) in battle.legal_unit_casts() {
+        let free = battle
+            .unit_spells(unit)
             .iter()
             .any(|s| s.spell == cast.spell && s.cost == 0);
         let mana = if free { 0 } else { cast.least_mana };
@@ -141,7 +140,7 @@ pub fn cast_choice(world: &World, battle: &Battle) -> Option<BattleCommand> {
     let dearest = enemies.iter().map(|e| worth(battle, e)).fold(0.0, f32::max);
     let choice = levers(&battle.content.rules).choice;
     let mut best: Option<(Tier, f32, BattleCommand)> = None;
-    for cast in world.legal_battle_casts() {
+    for cast in battle.legal_casts() {
         let def = world.content().rules.spells.get(cast.spell);
         for &aim in &cast.aims {
             // Mana beyond the cost only from what the upkeep leaves in the reserve.
@@ -285,11 +284,7 @@ impl Scene<'_> {
         let (own, foe) = (self.friends, self.enemies);
         let all = |_: &BattleUnit| true;
         // The units the enchantment cannot harm: those immune to what it harms with.
-        let spared = |u: &BattleUnit| {
-            self.world
-                .battle()
-                .is_some_and(|b| b.field_spares(u, field))
-        };
+        let spared = |u: &BattleUnit| self.battle.field_spares(u, field);
         let realm = |r: Realm| move |u: &BattleUnit| u.realm == Some(r);
         let levers = self.levers();
         let f = levers.field_spells;
@@ -314,7 +309,7 @@ impl Scene<'_> {
             Field::Wrack => (0.0, f.wrack_share * self.sum(foe, |u| !spared(u))),
             Field::CallLightning => (0.0, f.lightning_share * self.sum(foe, all)),
             Field::ManaLeak => {
-                let wizard = self.world.battle().map(|b| b.player_of(self.side.other()));
+                let wizard = Some(self.battle.player_of(self.side.other()));
                 let has_mana = wizard
                     .and_then(|p| self.world.player(p))
                     .is_some_and(|p| p.treasury().mana.floor() > 0);
@@ -358,9 +353,7 @@ impl Scene<'_> {
     /// enemy walkers near it, a fissure may take the walker over it and opens a wall, Disrupt
     /// opens a wall section for the side that attacks the city.
     fn ground_value(&self, effect: BattleEffect, cell: Pos) -> f32 {
-        let Some(battle) = self.world.battle() else {
-            return 0.0;
-        };
+        let battle = self.battle;
         let walks = BattleUnit::on_the_ground;
         let near = |u: &&BattleUnit, reach: u32| map::distance(u.cell, cell) <= reach;
         let ours = |reach: u32| self.sum(self.friends, |u| walks(u) && near(&u, reach));
@@ -395,7 +388,7 @@ impl Scene<'_> {
 
     /// Counter Magic: worth something while the enemy wizard has mana to cast with.
     fn counter_value(&self) -> f32 {
-        let wizard = self.world.battle().map(|b| b.player_of(self.side.other()));
+        let wizard = Some(self.battle.player_of(self.side.other()));
         let mana = wizard
             .and_then(|p| self.world.player(p))
             .map_or(0, |p| p.treasury().mana.floor());
@@ -428,7 +421,7 @@ impl Scene<'_> {
         least: u32,
         most: u32,
     ) -> Option<(f32, bool, u32)> {
-        let odds = self.world.preview_spell_damage(spell, target.id, 0)?;
+        let odds = self.battle.preview_spell_damage(spell, target.id, 0)?;
         let left = target.hit_points().max(1) as f32;
         let hurt = |mean: f32| (mean.min(left) / left) * worth(self.battle, target);
         let choice = self.levers().choice;
@@ -439,7 +432,7 @@ impl Scene<'_> {
         // Not enough: more mana, if the spell takes it, until it is.
         let mut extra = 1;
         while least + extra <= most {
-            if let Some(more) = self.world.preview_spell_damage(spell, target.id, extra) {
+            if let Some(more) = self.battle.preview_spell_damage(spell, target.id, extra) {
                 if more.kill_chance >= choice.kill_odds {
                     return Some((killed(), true, least + extra));
                 }
@@ -474,9 +467,7 @@ impl Scene<'_> {
                         .iter()
                         .any(|r| matches!(r.effect, Effect::Damage { .. })) =>
             {
-                self.world
-                    .battle()
-                    .map_or(1.0, |b| b.save_failure_chance(def, u.id))
+                self.battle.save_failure_chance(def, u.id)
             }
             _ => 1.0,
         };
@@ -639,9 +630,8 @@ impl Scene<'_> {
                     };
                     let v = match aim {
                         SpellAim::Unit(id) => self
-                            .world
-                            .battle()
-                            .and_then(|b| b.unit(id))
+                            .battle
+                            .unit(id)
                             .map_or(0.0, |u| share * worth(self.battle, u)),
                         _ => 0.0,
                     };
@@ -802,9 +792,7 @@ fn rule_value(
                     && !u.effects(&world.content().rules).contains(UnitEffect::SpellLock)
             })
             .map(|u| {
-                let chance = world
-                    .battle()
-                    .map_or(1.0, |b| b.failure_chance(u.id, Some(*realm), *modifier));
+                let chance = battle.failure_chance(u.id, Some(*realm), *modifier);
                 spells.slay_share * worth(battle, u) * chance
             })
             .sum(),
@@ -917,7 +905,9 @@ mod tests {
             .spells
             .id_numbered(83)
             .ok_or("no fire bolt")?;
-        let Some(BattleCommand::Cast { spell, aim, .. }) = next_command(&w) else {
+        let Some(BattleCommand::Cast { spell, aim, .. }) =
+            next_command(&w, w.battle().expect("a battle"))
+        else {
             return Err("the wizard did not cast".into());
         };
         assert_eq!(spell, bolt);
@@ -942,7 +932,9 @@ mod tests {
                 .spells
                 .id_numbered(name)
                 .ok_or("no such spell")?;
-            let Some(BattleCommand::Cast { spell, aim, .. }) = next_command(&w) else {
+            let Some(BattleCommand::Cast { spell, aim, .. }) =
+                next_command(&w, w.battle().expect("a battle"))
+            else {
                 return Err(format!("the wizard did not cast {name}").into());
             };
             assert_eq!(spell, id, "{name}");
@@ -992,14 +984,14 @@ mod tests {
     fn the_scripted_wizard_with_no_mana_to_spare_moves_its_units_instead() -> TestResult {
         let w = spell_duel(83 /* fire_bolt */, 2, 0, 50)?;
         assert!(!matches!(
-            next_command(&w),
+            next_command(&w, w.battle().expect("a battle")),
             Some(BattleCommand::Cast { .. })
         ));
         // Mana in the battle, but an empty reserve overland: the upkeep comes first.
         let mut w = spell_duel(83 /* fire_bolt */, 2, 50, 0)?;
         w.treasury_mut(P0).ok_or("no treasury")?.mana = f4x_def::half_int::HalfInt::from_int(-5);
         assert!(!matches!(
-            next_command(&w),
+            next_command(&w, w.battle().expect("a battle")),
             Some(BattleCommand::Cast { .. })
         ));
         Ok(())
@@ -1010,17 +1002,24 @@ mod tests {
     {
         let w = spell_duel(125 /* healing */, 1, 50, 50)?;
         assert!(
-            !matches!(next_command(&w), Some(BattleCommand::Cast { .. })),
+            !matches!(
+                next_command(&w, w.battle().expect("a battle")),
+                Some(BattleCommand::Cast { .. })
+            ),
             "nothing is hurt"
         );
         let hits = cavalry_hit_points()?;
         let w = spell_duel_hurt(125 /* healing */, 1, 50, 50, hits.div_ceil(2) - 1)?;
         assert!(
-            !matches!(next_command(&w), Some(BattleCommand::Cast { .. })),
+            !matches!(
+                next_command(&w, w.battle().expect("a battle")),
+                Some(BattleCommand::Cast { .. })
+            ),
             "a unit above half health is left alone"
         );
         let w = spell_duel_hurt(125 /* healing */, 1, 50, 50, hits.div_ceil(2))?;
-        let Some(BattleCommand::Cast { aim, .. }) = next_command(&w) else {
+        let Some(BattleCommand::Cast { aim, .. }) = next_command(&w, w.battle().expect("a battle"))
+        else {
             return Err("the wizard did not heal".into());
         };
         let ours = w
@@ -1306,7 +1305,9 @@ mod tests {
             .ok_or("no flame blade")?;
         let immune = unit_with_ability(72 /* weapon_immunity */)?;
         let w = duel_with(&[83 /* fire_bolt */, 94 /* flame_blade */], immune)?;
-        let Some(BattleCommand::Cast { spell, aim, .. }) = next_command(&w) else {
+        let Some(BattleCommand::Cast { spell, aim, .. }) =
+            next_command(&w, w.battle().expect("a battle"))
+        else {
             return Err("the wizard cast nothing".into());
         };
         assert_eq!(spell, flame_blade, "Flame Blade before any bolt");
@@ -1323,7 +1324,7 @@ mod tests {
         );
         let w = duel_with(&[83 /* fire_bolt */, 94 /* flame_blade */], cavalry()?)?;
         assert!(
-            !matches!(next_command(&w), Some(BattleCommand::Cast { spell, .. }) if spell == flame_blade),
+            !matches!(next_command(&w, w.battle().expect("a battle")), Some(BattleCommand::Cast { spell, .. }) if spell == flame_blade),
             "no rush to arm the cavalry against an enemy that weapons hurt"
         );
         Ok(())
@@ -1334,14 +1335,19 @@ mod tests {
         let foe = unit_with_ability(21 /* fire_immunity */)?;
         let w = duel_with(&[83 /* fire_bolt */], foe)?;
         assert!(
-            !matches!(next_command(&w), Some(BattleCommand::Cast { .. })),
+            !matches!(
+                next_command(&w, w.battle().expect("a battle")),
+                Some(BattleCommand::Cast { .. })
+            ),
             "nothing worth casting: {:?}",
-            next_command(&w)
+            next_command(&w, w.battle().expect("a battle"))
         );
         // With a blessing known, the wizard falls back on strengthening its own unit.
         let w = duel_with(&[83 /* fire_bolt */, 121 /* bless */], foe)?;
         let bless = shipped().rules.spells.id_numbered(121).ok_or("no bless")?;
-        let Some(BattleCommand::Cast { spell, aim, .. }) = next_command(&w) else {
+        let Some(BattleCommand::Cast { spell, aim, .. }) =
+            next_command(&w, w.battle().expect("a battle"))
+        else {
             return Err("the wizard did not fall back on a blessing".into());
         };
         assert_eq!(spell, bless);

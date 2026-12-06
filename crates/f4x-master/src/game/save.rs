@@ -144,7 +144,7 @@ impl SaveFile {
         content: impl Into<Arc<Content>>,
         check: ContentCheck,
     ) -> Result<Restored, LoadError> {
-        let (mut world, notes) = self.world.restore_with(content, check)?;
+        let (mut world, battle, notes) = self.world.restore_with_battle(content, check)?;
         let mut state = self.game;
         if state.players.is_empty() {
             // A converted save: older games made a race's player only while it had something,
@@ -154,6 +154,7 @@ impl SaveFile {
         }
         let mut game = Game::new(world, state.rng.clone());
         game.state = state;
+        game.battle = battle;
         Ok(Restored {
             game,
             plans: self.plans,
@@ -169,7 +170,7 @@ impl Game {
             version: SAVE_VERSION,
             game_version: GAME_VERSION.to_string(),
             game: self.state.clone(),
-            world: self.world.snapshot(),
+            world: self.world.snapshot_in(self.battle.as_ref()),
             plans,
         }
     }

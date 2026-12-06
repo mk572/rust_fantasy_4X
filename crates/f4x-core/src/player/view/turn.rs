@@ -74,9 +74,8 @@ impl PlayerView<'_> {
     /// Whether the player fights a battle now.
     pub fn in_battle(&self) -> bool {
         self.world
-            .battle
-            .as_ref()
-            .is_some_and(|b| b.battle.attacker == self.me || b.battle.defender == self.me)
+            .battle_between
+            .is_some_and(|(a, d)| a == self.me || d == self.me)
     }
 
     /// Whether the spell runs the named hook (the content is public).

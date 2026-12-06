@@ -12,12 +12,22 @@ impl World {
     /// orders are gone, or it is a battle order and no battle is being fought. The world
     /// refuses such a command with its reason.
     pub fn command_actor(&self, command: &Command) -> Option<PlayerId> {
+        self.command_actor_in(None, command)
+    }
+
+    /// [`World::command_actor`] with the battle being fought, which says who a battle order is
+    /// for: the side to play.
+    pub fn command_actor_in(
+        &self,
+        battle: Option<&crate::battle::Battle>,
+        command: &Command,
+    ) -> Option<PlayerId> {
         let first =
             |units: &[hecs::Entity]| units.first().and_then(|&u| self.units().unit_owner(u));
         let city = |c: hecs::Entity| self.economy().city_owner(c);
         match command {
-            Command::Anyway(inner) => self.command_actor(inner),
-            Command::Battle(_) => self.battle().map(|b| b.player_of(b.active)),
+            Command::Anyway(inner) => self.command_actor_in(battle, inner),
+            Command::Battle(_) => battle.map(|b| b.player_of(b.active)),
             Command::Diplomacy(talk) => Some(talk.speaker()),
             Command::CreateUnit { owner, .. } | Command::FoundCity { owner, .. } => Some(*owner),
             Command::MoveStack { units, .. }
@@ -77,7 +87,18 @@ impl World {
     /// orders is that player's. What names nobody ([`World::command_actor`]) is left to the
     /// world to refuse.
     pub fn may_command(&self, player: PlayerId, command: &Command) -> bool {
-        self.command_actor(command).is_none_or(|p| p == player)
+        self.may_command_in(None, player, command)
+    }
+
+    /// [`World::may_command`] with the battle being fought.
+    pub fn may_command_in(
+        &self,
+        battle: Option<&crate::battle::Battle>,
+        player: PlayerId,
+        command: &Command,
+    ) -> bool {
+        self.command_actor_in(battle, command)
+            .is_none_or(|p| p == player)
             && ordered_units(command)
                 .iter()
                 .all(|&u| self.units().unit_owner(u).is_none_or(|p| p == player))

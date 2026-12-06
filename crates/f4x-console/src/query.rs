@@ -895,7 +895,7 @@ fn blegal(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     }
     if only.is_none() {
         let rules = &ctx.game.content().rules;
-        for lc in ctx.game.legal_battle_casts() {
+        for lc in ctx.game.battle().map_or_else(Vec::new, |b| b.legal_casts()) {
             let aims: Vec<String> = lc
                 .aims
                 .iter()
@@ -919,7 +919,11 @@ fn blegal(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     }
     {
         let rules = &ctx.game.content().rules;
-        for (unit, lc) in ctx.game.legal_unit_casts() {
+        for (unit, lc) in ctx
+            .game
+            .battle()
+            .map_or_else(Vec::new, |b| b.legal_unit_casts())
+        {
             if only.is_some_and(|o| o != unit) {
                 continue;
             }
@@ -967,7 +971,7 @@ fn uspells(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         u.mana
     )];
     let rules = &ctx.game.content().rules;
-    for s in ctx.game.battle_unit_spells(unit) {
+    for s in b.unit_spells(unit) {
         let d = rules.spells.get(s.spell);
         let aim = match s.target {
             SpellTarget::OwnUnit => "own unit",
@@ -1007,9 +1011,15 @@ fn bspells(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
     use f4x_def::rules::defs::SpellTarget;
     let me = ctx.session.player;
     let rules = &ctx.game.content().rules;
-    let lines: Vec<String> = ctx
+    let spells = match ctx
         .game
-        .battle_spells(me)
+        .battle()
+        .and_then(|b| b.side_of(me).map(|side| b.battle_spells(side)))
+    {
+        Some(spells) => spells,
+        None => ctx.game.known_battle_spells(me),
+    };
+    let lines: Vec<String> = spells
         .into_iter()
         .map(|s| {
             let d = rules.spells.get(s.spell);

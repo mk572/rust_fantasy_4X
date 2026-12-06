@@ -193,7 +193,9 @@ fn fight(
     } else {
         (o_units, r_units)
     };
-    world.apply(
+    let mut slot = None;
+    world.apply_in(
+        &mut slot,
         Command::BeginBattle {
             attackers,
             defenders,
@@ -201,22 +203,24 @@ fn fight(
         FIRST_ROUND,
         &mut rng,
     );
-    if world.battle().is_none() {
+    let Some(active) = slot.as_mut() else {
         return Err("no battle began".into());
-    }
-    world.scenario_edit_battle(|b| b.map = BattleMap::open(*b.map.movement()));
+    };
+    active.battle.map = BattleMap::open(*active.battle.map.movement());
     if let Some(owner) = healer {
         let side = if owner == P0 {
             Side::Attacker
         } else {
             Side::Defender
         };
-        world.scenario_battle_caster(side, 1000);
+        give_mana(&mut slot, side);
     }
     let mut missed = false;
     let mut exhausted = false;
     for _ in 0..MAX_COMMANDS {
-        let Some(battle) = world.battle() else { break };
+        let Some(battle) = slot.as_ref().map(|a| &a.battle) else {
+            break;
+        };
         if let Some((owner, target)) = pending {
             let side = if owner == P0 {
                 Side::Attacker
@@ -232,8 +236,9 @@ fn fight(
                     .position(|u| u.side == target_side)
                     .ok_or("no target in the battle")?;
                 let _ = target;
-                world.scenario_battle_caster(side, 1000);
-                let events = world.apply(
+                give_mana(&mut slot, side);
+                let events = world.apply_in(
+                    &mut slot,
                     Command::Battle(BattleCommand::Cast {
                         spell,
                         aim: SpellAim::Unit(index),
@@ -248,10 +253,16 @@ fn fight(
                 continue;
             }
         }
-        let Some(command) = next_command(&world) else {
+        let Some(active) = slot.as_ref() else { break };
+        let Some(command) = next_command(&world, &active.battle) else {
             break;
         };
-        let events = world.apply(Command::Battle(command.clone()), FIRST_ROUND, &mut rng);
+        let events = world.apply_in(
+            &mut slot,
+            Command::Battle(command.clone()),
+            FIRST_ROUND,
+            &mut rng,
+        );
         if TRACE.load(Ordering::Relaxed) == usize::from(other) {
             println!("{command:?} -> {events:?}");
         }
@@ -541,4 +552,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Give the wizard of `side` in the battle 1000 mana to cast with, and a casting skill of ten.
+fn give_mana(slot: &mut Option<f4x_core::battle::world::ActiveBattle>, side: Side) {
+    if let Some(a) = slot.as_mut() {
+        a.battle.set_caster(
+            side,
+            f4x_battle::battlemagic::caster::BattleCaster::new(1000, 1000, 10),
+        );
+    }
 }

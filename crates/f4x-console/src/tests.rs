@@ -1763,7 +1763,7 @@ fn pass_turn(w: &mut Game) {
     ));
 }
 
-fn battle_units_of(w: &World, side: f4x_battle::Side) -> Vec<usize> {
+fn battle_units_of(w: &Game, side: f4x_battle::Side) -> Vec<usize> {
     w.battle()
         .expect("a battle is on")
         .units
@@ -1863,14 +1863,10 @@ fn a_spell_that_costs_more_than_the_wizard_has_is_refused() {
     let mut w = casting_siege(&[83 /* fire_bolt */]);
     let enemy = battle_units_of(&w, Side::Defender)[0];
     // A reserve too small for the mana the spell takes at this range.
-    w.battle
+    w.battle_mut().expect("a battle is on").casters[Side::Attacker.index()]
         .as_mut()
         .expect("the value is there")
-        .battle
-        .casters[Side::Attacker.index()]
-    .as_mut()
-    .expect("the value is there")
-    .mana = f4x_def::half_int::HalfInt::from_int(1);
+        .mana = f4x_def::half_int::HalfInt::from_int(1);
     let r = cast(&mut w, &format!("bcast fire bolt unit:{enemy}"));
     assert!(!r.ok, "{}", r.text());
     assert!(
@@ -1891,10 +1887,8 @@ fn counter_magic_stops_a_spell_that_still_costs_its_mana() {
     use f4x_battle::Side;
     let mut w = casting_siege(&[83 /* fire_bolt */]);
     let enemy = battle_units_of(&w, Side::Defender)[0];
-    w.battle
-        .as_mut()
-        .expect("the value is there")
-        .battle
+    w.battle_mut()
+        .expect("a battle is on")
         .cast_counter_magic(Side::Defender, 100_000);
     let hits = w
         .battle()
@@ -2014,7 +2008,7 @@ fn a_dispel_takes_a_spell_cast_in_the_battle_off_an_enemy_unit() {
         .expect("the shipped content has it");
     let rival = PlayerId(1);
     {
-        let b = &mut w.battle.as_mut().expect("the value is there").battle;
+        let b = &mut w.battle_mut().expect("a battle is on");
         let m = |stat, value| {
             f4x_def::rules::stats::Modifier::new(
                 stat,
@@ -2150,7 +2144,7 @@ fn a_bolt_hurts_by_its_strength_and_star_fires_only_burns_chaos_and_death() {
     let enemy = battle_units_of(&w, Side::Defender)[0];
     {
         // A tough target, so the bolt does not overkill.
-        let u = &mut w.battle.as_mut().expect("the value is there").battle.units[enemy];
+        let u = &mut w.battle_mut().expect("a battle is on").units[enemy];
         u.force(f4x_def::rules::stats::Stat::MaxHp, 50);
         u.set_figures(1);
         u.set_front_damage(0);
@@ -2180,7 +2174,7 @@ fn a_bolt_hurts_by_its_strength_and_star_fires_only_burns_chaos_and_death() {
     assert!(!cast(&mut w, &format!("bcast star fires unit:{enemy}")).ok);
     // Healing: one's own units only, and it brings figures back.
     let mine = battle_units_of(&w, Side::Attacker)[0];
-    w.battle.as_mut().expect("the value is there").battle.units[mine].set_front_damage(1);
+    w.battle_mut().expect("a battle is on").units[mine].set_front_damage(1);
     assert!(!cast(&mut w, &format!("bcast healing unit:{enemy}")).ok);
     let r = cast(&mut w, &format!("bcast healing unit:{mine}"));
     assert!(r.ok, "{}", r.text());
@@ -2201,7 +2195,7 @@ fn a_spell_that_kills_the_last_enemy_ends_the_battle() {
     let enemies = battle_units_of(&w, Side::Defender);
     // Leave one frail defender.
     {
-        let b = &mut w.battle.as_mut().expect("the value is there").battle;
+        let b = &mut w.battle_mut().expect("a battle is on");
         for &e in &enemies[1..] {
             b.units[e].status = f4x_battle::Status::Dead;
         }
@@ -2223,7 +2217,7 @@ fn a_unit_standing_on_hit_points_a_spell_added_is_dead_when_the_battle_is_over()
     w.scenario_set_safe_flee(true);
     let mine = battle_units_of(&w, Side::Attacker)[0];
     let entity = {
-        let a = w.battle.as_ref().expect("the value is there");
+        let a = w.active_battle().expect("a battle is on");
         a.sources[a
             .battle
             .unit(mine)
@@ -2234,7 +2228,7 @@ fn a_unit_standing_on_hit_points_a_spell_added_is_dead_when_the_battle_is_over()
     let r = cast(&mut w, &format!("bcast lionheart unit:{mine}"));
     assert!(r.ok, "{}", r.text());
     {
-        let u = &mut w.battle.as_mut().expect("the value is there").battle.units[mine];
+        let u = &mut w.battle_mut().expect("a battle is on").units[mine];
         assert!(u.hits > 1 && u.figures_start > 1, "{u:?}");
         // One figure left, and all its hit points are the spell's or less (divergence 45).
         u.set_figures(1);
@@ -2301,14 +2295,10 @@ fn mana_leak_drains_the_rivals_reserve_in_the_game_too() {
         .expect("the player has a treasury")
         .mana = f4x_def::half_int::HalfInt::from_int(100);
     // The rival's wizard in the battle has its reserve from the game.
-    w.battle
+    w.battle_mut().expect("a battle is on").casters[Side::Defender.index()]
         .as_mut()
         .expect("the value is there")
-        .battle
-        .casters[Side::Defender.index()]
-    .as_mut()
-    .expect("the value is there")
-    .mana = f4x_def::half_int::HalfInt::from_int(100);
+        .mana = f4x_def::half_int::HalfInt::from_int(100);
     assert!(cast(&mut w, "bcast mana leak").ok);
     pass_turn(&mut w);
     // The rival's turn began a new turn: the attacker's.
@@ -2335,7 +2325,7 @@ fn flame_strike_hits_every_enemy_and_mass_healing_every_friend() {
     let mut w = casting_siege(&[109 /* flame_strike */, 149 /* mass_healing */]);
     let enemies = battle_units_of(&w, Side::Defender);
     for &e in &enemies {
-        let u = &mut w.battle.as_mut().expect("the value is there").battle.units[e];
+        let u = &mut w.battle_mut().expect("a battle is on").units[e];
         u.force(f4x_def::rules::stats::Stat::MaxHp, 100);
         u.force(f4x_def::rules::stats::Stat::Defense, 0);
         u.set_figures(1);
@@ -2357,7 +2347,7 @@ fn flame_strike_hits_every_enemy_and_mass_healing_every_friend() {
     assert!(hurt >= 1, "a strength-15 fire attack on each: {}", r.text());
     let mine = battle_units_of(&w, Side::Attacker);
     for &m in &mine {
-        w.battle.as_mut().expect("the value is there").battle.units[m].set_front_damage(1);
+        w.battle_mut().expect("a battle is on").units[m].set_front_damage(1);
     }
     pass_turn(&mut w);
     let r = cast(&mut w, "bcast mass healing");
@@ -2383,7 +2373,7 @@ fn mass_healing_still_heals_under_true_light() {
     assert!(r.ok, "{}", r.text());
     let mine = battle_units_of(&w, Side::Attacker);
     for &m in &mine {
-        w.battle.as_mut().expect("the value is there").battle.units[m].set_front_damage(1);
+        w.battle_mut().expect("a battle is on").units[m].set_front_damage(1);
     }
     pass_turn(&mut w);
     let r = cast(&mut w, "bcast mass healing");
@@ -2407,12 +2397,12 @@ fn death_spell_and_word_of_death_destroy_the_figures_that_cannot_resist() {
     let mut w = casting_siege(&[194 /* death_spell */, 192 /* word_of_death */]);
     let enemies = battle_units_of(&w, Side::Defender);
     for &e in &enemies {
-        w.battle.as_mut().expect("the value is there").battle.units[e]
+        w.battle_mut().expect("a battle is on").units[e]
             .force(f4x_def::rules::stats::Stat::Resistance, 0);
     }
     // One enemy that cannot fall keeps the battle going.
     let last = *enemies.last().expect("there is one");
-    w.battle.as_mut().expect("the value is there").battle.units[last].grant(Ability::new(16));
+    w.battle_mut().expect("a battle is on").units[last].grant(Ability::new(16));
     let r = cast(&mut w, "bcast death spell");
     assert!(r.ok, "{}", r.text());
     let b = w.battle().expect("a battle is on");
@@ -2445,7 +2435,7 @@ fn a_curse_can_be_resisted_and_banish_only_touches_fantastic_creatures() {
     // Banish needs a fantastic creature.
     assert!(!cast(&mut w, &format!("bcast banish unit:{enemy}")).ok);
     // A unit with no resistance cannot save against Weakness.
-    w.battle.as_mut().expect("the value is there").battle.units[enemy]
+    w.battle_mut().expect("a battle is on").units[enemy]
         .force(f4x_def::rules::stats::Stat::Resistance, 0);
     let melee = w
         .battle()
@@ -2472,7 +2462,7 @@ fn a_curse_can_be_resisted_and_banish_only_touches_fantastic_creatures() {
     assert!(weakened, "an unresisting unit is weakened soon enough");
     // Mind Storm: no save, and illusion immunity refuses it before it costs mana.
     let other = battle_units_of(&w, Side::Defender)[1];
-    w.battle.as_mut().expect("the value is there").battle.units[other].grant(Ability::new(31));
+    w.battle_mut().expect("a battle is on").units[other].grant(Ability::new(31));
     pass_turn(&mut w);
     let mana = w
         .player(f4x_core::player::PlayerId(0))
@@ -2497,7 +2487,7 @@ fn shatter_warp_wood_and_warp_creature_harm_a_unit_for_the_battle() {
     ]);
     let [a, b] = [0, 1].map(|i| battle_units_of(&w, Side::Defender)[i]);
     {
-        let units = &mut w.battle.as_mut().expect("the value is there").battle.units;
+        let units = &mut w.battle_mut().expect("a battle is on").units;
         units[a].force(f4x_def::rules::stats::Stat::Resistance, 0);
         units[a].force(f4x_def::rules::stats::Stat::Melee, 5);
         units[a].force(f4x_def::rules::stats::Stat::Ranged, 3);
@@ -2590,7 +2580,7 @@ fn creature_binding_and_possession_turn_a_unit_for_the_battle() {
         let units = battle_units_of(&w, Side::Defender);
         let (a, b) = (units[0], units[1]);
         {
-            let units = &mut w.battle.as_mut().expect("the value is there").battle.units;
+            let units = &mut w.battle_mut().expect("a battle is on").units;
             units[a].force(f4x_def::rules::stats::Stat::Resistance, 0);
             units[b].force(f4x_def::rules::stats::Stat::Resistance, 0);
             (units[a].realm, units[b].realm) = (None, Some(Realm::Chaos));
@@ -2908,7 +2898,7 @@ fn the_legal_casts_are_the_casts_the_game_accepts() -> TestResult {
         .collect();
     assert!(known.len() >= 3, "{known:?}");
     let w = casting_siege(&known);
-    let legal = w.legal_battle_casts();
+    let legal = w.battle().map(|b| b.legal_casts()).unwrap_or_default();
     assert!(!legal.is_empty());
     let enemy = battle_units_of(&w, Side::Defender);
     let own = battle_units_of(&w, Side::Attacker);
@@ -2968,7 +2958,11 @@ fn the_legal_casts_are_the_casts_the_game_accepts() -> TestResult {
         mana: 0,
     })
     .map_err(|e| format!("{e:?}"))?;
-    assert!(w.legal_battle_casts().is_empty());
+    assert!(w
+        .battle()
+        .map(|b| b.legal_casts())
+        .unwrap_or_default()
+        .is_empty());
     Ok(())
 }
 
@@ -2979,10 +2973,10 @@ fn healing_does_not_work_on_a_death_creature() {
     let mut w = casting_siege(&[125 /* healing */]);
     let own = battle_units_of(&w, Side::Attacker)[0];
     // A wounded living unit can be healed; the same unit as a death creature cannot.
-    w.battle.as_mut().expect("the value is there").battle.units[own].realm = Some(Realm::Death);
+    w.battle_mut().expect("a battle is on").units[own].realm = Some(Realm::Death);
     let r = cast(&mut w, &format!("bcast healing unit:{own}"));
     assert!(!r.ok, "{}", r.text());
-    w.battle.as_mut().expect("the value is there").battle.units[own].realm = None;
+    w.battle_mut().expect("a battle is on").units[own].realm = None;
     let r = cast(&mut w, &format!("bcast healing unit:{own}"));
     assert!(r.ok, "{}", r.text());
 }
@@ -3026,7 +3020,7 @@ fn blegal_lists_what_the_game_allows_and_the_listed_orders_work() {
 
 /// Strike one of the human side's units down by the given kinds of damage.
 fn fell(w: &mut Game, id: usize, kinds: [i32; 3]) {
-    let u = &mut w.battle.as_mut().expect("the value is there").battle.units[id];
+    let u = &mut w.battle_mut().expect("a battle is on").units[id];
     u.set_figures(0);
     u.status = f4x_battle::Status::Dead;
     u.damage_kinds = kinds;
@@ -3056,7 +3050,7 @@ fn animate_dead_raises_a_fallen_unit_of_the_wizard_as_undead() {
     assert!(u.has(Ability::new(16)) && u.has(Ability::new(10)));
     assert_eq!(u.side, Side::Attacker);
     assert_eq!(u.resurrected, Some(f4x_battle::Resurrection::Animated));
-    let entity = w.battle.as_ref().expect("the value is there").sources
+    let entity = w.active_battle().expect("a battle is on").sources
         [u.source.expect("the fighter has a source")];
     // The overland unit is left alone in the fight, and undead for good once it is over.
     assert!(!w.units().unit_is_undead(entity));
@@ -3074,7 +3068,7 @@ fn raise_dead_brings_a_fallen_normal_unit_back_with_half_its_figures() {
     let mine = battle_units_of(&w, Side::Attacker);
     let (fallen, fantastic) = (mine[0], mine[1]);
     {
-        let b = &mut w.battle.as_mut().expect("the value is there").battle;
+        let b = &mut w.battle_mut().expect("a battle is on");
         b.units[fallen]
             .sheet_mut()
             .enchantments
@@ -3132,8 +3126,8 @@ fn the_units_drained_to_death_join_the_winner_as_undead() {
     let mut w = casting_siege(&[]);
     let mine = battle_units_of(&w, Side::Attacker);
     let (drained, slain) = (mine[0], mine[1]);
-    let entity_of = |w: &World, id: usize| {
-        let b = w.battle.as_ref().expect("the value is there");
+    let entity_of = |w: &Game, id: usize| {
+        let b = w.active_battle().expect("a battle is on");
         b.sources[b
             .battle
             .unit(id)
@@ -3145,7 +3139,7 @@ fn the_units_drained_to_death_join_the_winner_as_undead() {
     for &id in &mine {
         fell(&mut w, id, [3, 0, 0]);
     }
-    w.battle.as_mut().expect("the value is there").battle.units[drained].damage_kinds = [1, 4, 0];
+    w.battle_mut().expect("a battle is on").units[drained].damage_kinds = [1, 4, 0];
     let rival = PlayerId(1);
     let r = w.command(f4x_core::world::Command::Battle(BattleCommand::EndTurn));
     assert!(
@@ -3164,7 +3158,7 @@ fn the_regeneration_spell_heals_a_hit_each_turn_in_battle() {
     use f4x_battle::Side;
     let mut w = casting_siege(&[31 /* regeneration */]);
     let mine = battle_units_of(&w, Side::Attacker)[0];
-    w.battle.as_mut().expect("the value is there").battle.units[mine].set_front_damage(1);
+    w.battle_mut().expect("a battle is on").units[mine].set_front_damage(1);
     let r = cast(&mut w, &format!("bcast regeneration unit:{mine}"));
     assert!(r.ok, "{}", r.text());
     let before = w
@@ -3226,7 +3220,12 @@ fn eligibility_two_and_three_spells_are_battle_spells_and_dear_on_the_map() {
         .spells
         .id_numbered(56)
         .expect("the shipped content has it");
-    assert!(w.battle_spells(HUMAN).iter().any(|s| s.spell == flight));
+    assert!(w
+        .battle()
+        .map(|b| b.battle_spells(b.side_of(HUMAN).expect("a side")))
+        .unwrap_or_default()
+        .iter()
+        .any(|s| s.spell == flight));
 }
 
 #[test]
@@ -3340,8 +3339,8 @@ fn recall_hero_takes_a_hero_off_the_field_to_the_summoning_circle() -> TestResul
     let hero = w.spawn_hero(HUMAN, home, 0).map_err(|e| format!("{e:?}"))?;
     start_siege(&mut w, city);
     let mine = battle_units_of(&w, Side::Attacker);
-    let source_of = |w: &World, id: usize| {
-        let b = w.battle.as_ref().expect("the value is there");
+    let source_of = |w: &Game, id: usize| {
+        let b = w.active_battle().expect("a battle is on");
         b.sources[b
             .battle
             .unit(id)

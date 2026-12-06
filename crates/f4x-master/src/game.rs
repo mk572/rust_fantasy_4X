@@ -22,7 +22,7 @@ pub mod step;
 pub mod undo;
 
 use f4x_battle::battle::BattleCommand;
-use f4x_core::battle::world::BattleStartError;
+use f4x_core::battle::world::{ActiveBattle, BattleStartError};
 use f4x_core::player::PlayerId;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::{Command, Event, Rejection, World};
@@ -30,6 +30,9 @@ use f4x_core::world::{Command, Event, Rejection, World};
 /// A game being played.
 pub struct Game {
     world: World,
+    /// The battle being fought, which the game holds and the world's operations take as an
+    /// argument (task 941). A save taken in one holds it.
+    battle: Option<ActiveBattle>,
     state: save::GameState,
     recording: Option<replay::Recording>,
     history: undo::History,
@@ -42,6 +45,7 @@ impl Game {
         let state = save::GameState::first_round(rng, step::turn_players(&world));
         Self {
             world,
+            battle: None,
             state,
             recording: None,
             history: undo::History::default(),
@@ -51,6 +55,85 @@ impl Game {
     /// The world as it is.
     pub fn world(&self) -> &World {
         &self.world
+    }
+
+    /// The battle being fought.
+    pub fn battle(&self) -> Option<&f4x_battle::battle::Battle> {
+        self.battle.as_ref().map(|a| &a.battle)
+    }
+
+    /// The battle with the overland units its fighters were copied from.
+    pub fn active_battle(&self) -> Option<&ActiveBattle> {
+        self.battle.as_ref()
+    }
+
+    /// Whether a battle is being fought.
+    pub fn in_battle(&self) -> bool {
+        self.battle.is_some()
+    }
+
+    /// The player a command acts for ([`World::command_actor_in`]): for a battle order, the side
+    /// to play in the battle this game holds.
+    pub fn command_actor(&self, command: &Command) -> Option<PlayerId> {
+        self.world.command_actor_in(self.battle(), command)
+    }
+
+    /// Whether the command is the player's to give ([`World::may_command_in`]).
+    pub fn may_command(&self, player: PlayerId, command: &Command) -> bool {
+        self.world.may_command_in(self.battle(), player, command)
+    }
+
+    /// The battle, to change by hand (a cheat, a scenario or a test).
+    pub fn battle_mut(&mut self) -> Option<&mut f4x_battle::battle::Battle> {
+        self.battle.as_mut().map(|a| &mut a.battle)
+    }
+
+    /// The spells `player` knows that can be cast in a battle, in the order of the spell list. While
+    /// the player fights in the battle, `castable` says whether the wizard can cast each now.
+    pub fn battle_spells(&self, player: PlayerId) -> Vec<f4x_core::battle::spell::BattleSpell> {
+        match self.battle().and_then(|b| Some((b, b.side_of(player)?))) {
+            Some((battle, side)) => battle.battle_spells(side),
+            None => self.world.known_battle_spells(player),
+        }
+    }
+
+    /// The most mana the wizard can put into the spell now (its cost, if it takes no extra).
+    pub fn battle_spell_most_mana(&self, player: PlayerId, spell: f4x_core::rules::SpellId) -> i32 {
+        self.battle().map_or(0, |b| {
+            b.side_of(player)
+                .map_or(0, |side| b.spell_most_mana(side, spell))
+        })
+    }
+
+    /// The casts the wizard of the side to play may make now.
+    pub fn legal_battle_casts(&self) -> Vec<f4x_core::battle::spell::LegalCast> {
+        self.battle().map_or_else(Vec::new, |b| b.legal_casts())
+    }
+
+    /// The spells a battle unit can cast, in the order of its sources.
+    pub fn battle_unit_spells(&self, unit: usize) -> Vec<f4x_core::battle::spell::UnitSpell> {
+        self.battle().map_or_else(Vec::new, |b| b.unit_spells(unit))
+    }
+
+    /// The casts the units of the side to play may make now.
+    pub fn legal_unit_casts(&self) -> Vec<(usize, f4x_core::battle::spell::LegalCast)> {
+        self.battle()
+            .map_or_else(Vec::new, |b| b.legal_unit_casts())
+    }
+
+    /// Whether a unit can summon a demon now.
+    pub fn can_summon_demon(&self, unit: usize) -> bool {
+        self.battle().is_some_and(|b| b.demon_squares(unit).is_ok())
+    }
+
+    /// The combat information window for `viewer`, a wizard in the battle.
+    pub fn battle_info(&self, viewer: PlayerId) -> Option<f4x_core::battle::info::BattleInfo> {
+        self.world.battle_info(self.battle()?, viewer)
+    }
+
+    /// The overland unit battle unit `id` was copied from (`None` for one made in the fight).
+    pub fn battle_unit_source(&self, id: usize) -> Option<hecs::Entity> {
+        self.battle.as_ref()?.unit_source(id)
     }
 
     /// The world to change by hand: for setting one up, for cheats and for tests. A player sends
@@ -134,7 +217,7 @@ impl Game {
             Some(Rejection::NoSuchPlayer)
         } else if command.is_setup() {
             Some(Rejection::SetupOnly)
-        } else if !self.world.may_command(player, command) {
+        } else if !self.world.may_command_in(self.battle(), player, command) {
             Some(Rejection::NotYourCommand)
         } else if self.turn().is_some_and(|active| active != player)
             && !self.is_reaction(player, command)
@@ -152,7 +235,8 @@ impl Game {
     /// The next command of the side to play in the battle being fought
     /// ([`World::next_battle_command`]).
     pub fn next_battle_command(&mut self) -> Option<BattleCommand> {
-        self.world.next_battle_command()
+        let battle = &self.battle.as_ref()?.battle;
+        self.world.next_battle_command(battle)
     }
 }
 
@@ -184,14 +268,17 @@ impl Game {
     /// world when it sets the world up ([`Command::is_setup`]).
     pub fn command(&mut self, command: Command) -> Vec<Event> {
         if command.is_setup() {
-            let mut events = self
-                .world
-                .apply(command, self.state.round, &mut self.state.rng);
+            let mut events = self.world.apply_in(
+                &mut self.battle,
+                command,
+                self.state.round,
+                &mut self.state.rng,
+            );
             events.extend(self.check_end());
             return events;
         }
         // One that names nobody is sent by whoever comes first: the world refuses it.
-        let player = self.world.command_actor(&command);
+        let player = self.world.command_actor_in(self.battle(), &command);
         let player = player.or_else(|| self.world.player_ids().first().copied());
         self.apply(player.unwrap_or(f4x_core::player::MONSTERS), command)
     }
@@ -201,10 +288,88 @@ impl Game {
 #[cfg(feature = "testutil")]
 f4x_core::drawing_ops!(Game);
 
+/// Tests start and play battles through the game, which holds them.
+#[cfg(feature = "testutil")]
+impl Game {
+    /// Begin a battle between two stacks.
+    pub fn start_battle(
+        &mut self,
+        attackers: &[hecs::Entity],
+        defenders: &[hecs::Entity],
+    ) -> Result<Vec<Event>, BattleStartError> {
+        self.world
+            .start_battle(&mut self.battle, attackers, defenders, &mut self.state.rng)
+    }
+
+    /// Carry out a battle command.
+    pub fn battle_command(
+        &mut self,
+        command: BattleCommand,
+    ) -> Result<Vec<Event>, f4x_battle::battle::BattleError> {
+        self.world
+            .battle_command(&mut self.battle, command, &mut self.state.rng)
+    }
+
+    /// Fight a battle to the end with the battle AI.
+    pub fn auto_resolve(
+        &mut self,
+        attackers: &[hecs::Entity],
+        defenders: &[hecs::Entity],
+    ) -> Vec<Event> {
+        self.world
+            .auto_resolve(&mut self.battle, attackers, defenders, &mut self.state.rng)
+    }
+
+    /// [`Game::auto_resolve`] with a limit on one wizard's mana.
+    pub fn auto_resolve_with(
+        &mut self,
+        attackers: &[hecs::Entity],
+        defenders: &[hecs::Entity],
+        mana_budget: Option<(PlayerId, u32)>,
+    ) -> Vec<Event> {
+        self.world.auto_resolve_with(
+            &mut self.battle,
+            attackers,
+            defenders,
+            mana_budget,
+            &mut self.state.rng,
+        )
+    }
+
+    /// Fight the guards of a site.
+    pub fn enter_site(
+        &mut self,
+        units: &[hecs::Entity],
+        to: f4x_core::map::Position,
+    ) -> Result<Vec<Event>, f4x_core::feature::lair::SiteError> {
+        self.world
+            .enter_site(&mut self.battle, units, to, &mut self.state.rng)
+    }
+
+    /// Scenario setup: change the battle on the table.
+    pub fn scenario_edit_battle(&mut self, change: impl FnOnce(&mut f4x_battle::battle::Battle)) {
+        if let Some(a) = self.battle.as_mut() {
+            change(&mut a.battle);
+        }
+    }
+
+    /// Scenario setup: give the wizard of `side` mana to cast with in the battle on the table.
+    pub fn scenario_battle_caster(&mut self, side: f4x_battle::side::Side, mana: i32) {
+        self.scenario_edit_battle(|b| {
+            b.set_caster(
+                side,
+                f4x_battle::battlemagic::caster::BattleCaster::new(mana, mana, 10),
+            );
+        });
+    }
+}
+
 #[cfg(feature = "testutil")]
 impl From<f4x_core::world::testutil::Table> for Game {
     fn from(table: f4x_core::world::testutil::Table) -> Self {
-        Self::new(table.world, table.rng)
+        let mut game = Self::new(table.world, table.rng);
+        game.battle = table.battle;
+        game
     }
 }
 

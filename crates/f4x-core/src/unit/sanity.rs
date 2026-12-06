@@ -27,7 +27,7 @@ impl World {
     /// units, until none does. The newest unit goes first among equals.
     pub(crate) fn enforce_tile_sanity(&mut self) -> Vec<Event> {
         // The units of a battle are on the field, not on squares; the watch waits for its end.
-        if self.battle.is_some() {
+        if self.battle_between.is_some() {
             return Vec::new();
         }
         let mut over = std::mem::take(&mut self.tile_watch);

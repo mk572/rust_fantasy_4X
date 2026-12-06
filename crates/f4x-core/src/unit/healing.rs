@@ -117,7 +117,7 @@ impl World {
     /// command, so no other rule has to account for a unit at zero; not during a battle, whose
     /// units are written back when it ends.
     pub(crate) fn remove_units_without_hit_points(&mut self) -> Vec<crate::world::Event> {
-        if self.battle.is_some() {
+        if self.battle_between.is_some() {
             return Vec::new();
         }
         let mut hurt: Vec<hecs::Entity> = self

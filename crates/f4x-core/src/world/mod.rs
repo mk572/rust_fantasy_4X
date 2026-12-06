@@ -88,8 +88,10 @@ pub struct World {
     /// What the game is played with (difficulty, node strength, ...). Chosen when the game is
     /// made and fixed after that; read through [`World::settings`].
     pub(crate) settings: world::setting::GameSettings,
-    /// The battle being fought, if any. A save taken in a battle holds it too (`battle/save.rs`).
-    pub battle: Option<battle::world::ActiveBattle>,
+    /// A battle is being fought. The battle itself is the game's (`f4x-master`), which hands it to
+    /// the operations that need it ([`battle::world::ActiveBattle`]); the world only knows that
+    /// one is on, to leave the units alone that are in it.
+    pub(crate) battle_between: Option<(player::PlayerId, player::PlayerId)>,
     /// Who has completed the Spell of Mastery. The game decides what that ends (`f4x-master`).
     pub(crate) mastery: Option<player::PlayerId>,
     /// Contact, relations, treaties and proposals between wizards.
@@ -218,7 +220,7 @@ impl World {
             // The Average level of the shipped rules; a game made for play gets its level from
             // `f4x_newgame::setup::new_game`.
             settings: world::setting::GameSettings::default(),
-            battle: None,
+            battle_between: None,
             mastery: None,
             diplomacy: diplomacy::Diplomacy::default(),
             events: world_event::Events::default(),
@@ -527,7 +529,19 @@ impl World {
     /// Run a command in the round `round`. Whether the game still takes commands is the game's
     /// to say (`f4x-master`), and so is the round.
     pub fn apply(&mut self, command: Command, round: u32, rng: &mut GameRng) -> Vec<Event> {
-        self.execute(command, round, rng)
+        self.execute(&mut None, command, round, rng)
+    }
+
+    /// [`World::apply`] with the battle in progress, which the commands of a fight start, play and
+    /// end: `battle` is the game's, and holds the fight afterwards if it is not over.
+    pub fn apply_in(
+        &mut self,
+        battle: &mut Option<battle::world::ActiveBattle>,
+        command: Command,
+        round: u32,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
+        self.execute(battle, command, round, rng)
     }
 
     /// Everything the players have explored, summed: it only ever grows.
@@ -542,7 +556,13 @@ impl World {
             .sum()
     }
 
-    fn execute(&mut self, cmd: Command, round: u32, rng: &mut GameRng) -> Vec<Event> {
+    fn execute(
+        &mut self,
+        battle: &mut Option<battle::world::ActiveBattle>,
+        cmd: Command,
+        round: u32,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
         // A command for a player the game does not have is refused before anything runs.
         if self
             .command_actor(&cmd)
@@ -575,9 +595,66 @@ impl World {
         }
         let vision = map::vision::VisionEffect::of(&cmd);
         let _paused = unit::kept::pause();
-        let mut events = self.execute_command(cmd, round, rng);
+        let mut events = if cmd.is_fight() {
+            self.execute_fight(battle, cmd, rng)
+        } else {
+            self.execute_command(cmd, round, rng)
+        };
         self.settle(vision, &mut events);
         events
+    }
+
+    /// The commands that start, play or answer a battle, which the game holds.
+    fn execute_fight(
+        &mut self,
+        battle: &mut Option<battle::world::ActiveBattle>,
+        cmd: Command,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
+        match cmd {
+            Command::BeginBattle {
+                attackers,
+                defenders,
+            } => self
+                .start_battle(battle, &attackers, &defenders, rng)
+                .unwrap_or_else(|e| vec![Event::Rejected(Rejection::BattleStart(e))]),
+            Command::AutoResolve {
+                attackers,
+                defenders,
+                mana_budget,
+            } => self.auto_resolve_with(battle, &attackers, &defenders, mana_budget, rng),
+            Command::Defend {
+                attackers,
+                fighters,
+                auto: true,
+                mana,
+            } => {
+                let defender = fighters.first().and_then(|&u| self.units().unit_owner(u));
+                let budget = defender.zip(mana);
+                self.auto_resolve_with(battle, &attackers, &fighters, budget, rng)
+            }
+            Command::Defend {
+                attackers,
+                fighters,
+                auto: false,
+                ..
+            } => self
+                .start_battle(battle, &attackers, &fighters, rng)
+                .unwrap_or_else(|e| vec![Event::Rejected(Rejection::BattleStart(e))]),
+            Command::EnterSite { units, to } => self
+                .enter_site(battle, &units, to, rng)
+                .unwrap_or_else(|e| vec![Event::Rejected(Rejection::Site(e))]),
+            Command::Anyway(inner) => {
+                self.confirmed = true;
+                let events = self.execute_fight(battle, *inner, rng);
+                self.confirmed = false;
+                events
+            }
+            Command::Battle(command) => self
+                .battle_command(battle, command, rng)
+                .unwrap_or_else(|e| vec![Event::Rejected(Rejection::Battle(e))]),
+            _ => Vec::new(),
+        }
     }
 
     /// Advance the world by what the turn order does to it: `steps` calls one or more of the
@@ -698,47 +775,18 @@ impl World {
                 }
                 Vec::new()
             }
-            Command::BeginBattle {
-                attackers,
-                defenders,
-            } => self
-                .start_battle(&attackers, &defenders, rng)
-                .unwrap_or_else(|e| vec![Event::Rejected(Rejection::BattleStart(e))]),
-            Command::AutoResolve {
-                attackers,
-                defenders,
-                mana_budget,
-            } => self.auto_resolve_with(&attackers, &defenders, mana_budget, rng),
-            Command::Defend {
-                attackers,
-                fighters,
-                auto: true,
-                mana,
-            } => {
-                let defender = fighters.first().and_then(|&u| self.units().unit_owner(u));
-                let budget = defender.zip(mana);
-                self.auto_resolve_with(&attackers, &fighters, budget, rng)
-            }
-            Command::Defend {
-                attackers,
-                fighters,
-                auto: false,
-                ..
-            } => self
-                .start_battle(&attackers, &fighters, rng)
-                .unwrap_or_else(|e| vec![Event::Rejected(Rejection::BattleStart(e))]),
-            Command::EnterSite { units, to } => self
-                .enter_site(&units, to, rng)
-                .unwrap_or_else(|e| vec![Event::Rejected(Rejection::Site(e))]),
+            // The commands of a fight are run by `execute_fight`, which has the battle.
+            Command::BeginBattle { .. }
+            | Command::AutoResolve { .. }
+            | Command::Defend { .. }
+            | Command::EnterSite { .. }
+            | Command::Battle(_) => Vec::new(),
             Command::Anyway(inner) => {
                 self.confirmed = true;
                 let events = self.execute_command(*inner, round, rng);
                 self.confirmed = false;
                 events
             }
-            Command::Battle(command) => self
-                .battle_command(command, rng)
-                .unwrap_or_else(|e| vec![Event::Rejected(Rejection::Battle(e))]),
             Command::Purify { units } => self
                 .purify(&units)
                 .unwrap_or_else(|e| vec![Event::Rejected(Rejection::Purify(e))]),

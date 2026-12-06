@@ -342,6 +342,20 @@ pub enum Command {
 }
 
 impl Command {
+    /// Whether this starts, plays or answers a battle: the commands the game runs with the battle
+    /// it holds ([`World::apply_in`]).
+    pub fn is_fight(&self) -> bool {
+        match self {
+            Self::Anyway(inner) => inner.is_fight(),
+            Self::BeginBattle { .. }
+            | Self::AutoResolve { .. }
+            | Self::Defend { .. }
+            | Self::EnterSite { .. }
+            | Self::Battle(_) => true,
+            _ => false,
+        }
+    }
+
     /// Whether this only sets a world up (a unit or a city out of nothing, which scenarios,
     /// cheats and tests make): no player may send it (`docs/turn-structure.md` 10.4).
     pub fn is_setup(&self) -> bool {

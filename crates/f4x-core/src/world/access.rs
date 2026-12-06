@@ -277,14 +277,6 @@ impl World {
         self.make_hero(hero, crate::hero::HeroState::Free, 0)
     }
 
-    /// Scenario setup: change the battle on the table (its map, where its units stand), as a
-    /// scenario sets it up. Does nothing when there is no battle.
-    pub fn scenario_edit_battle(&mut self, change: impl FnOnce(&mut crate::battle::Battle)) {
-        if let Some(a) = self.battle.as_mut() {
-            change(&mut a.battle);
-        }
-    }
-
     /// Scenario setup: the player's units get `bonus` levels beyond what experience gives,
     /// the way the real game gives them: the first from the Warlord retort, the second from
     /// the Crusade spell (a normal unit reaches Ultra-Elite with one and Champion with both).
@@ -300,17 +292,6 @@ impl World {
             if let Some(crusade) = self.content.rules.spells.id_numbered(158 /* crusade */) {
                 self.add_global(player, crusade);
             }
-        }
-    }
-
-    /// Give the wizard of `side` in the battle on the table `mana` to cast with and the same
-    /// to spend, with a casting skill of ten (a test or a scenario setting up a fight).
-    pub fn scenario_battle_caster(&mut self, side: crate::battle::Side, mana: i32) {
-        if let Some(a) = self.battle.as_mut() {
-            a.battle.set_caster(
-                side,
-                f4x_battle::battlemagic::caster::BattleCaster::new(mana, mana, 10),
-            );
         }
     }
 

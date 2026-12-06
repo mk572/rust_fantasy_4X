@@ -559,7 +559,7 @@ fn a_lair_made_by_the_console_is_entered_and_cleared_like_a_generated_one() {
         "{}",
         r.text()
     );
-    w.world_mut().scenario_edit_battle(|b| {
+    w.scenario_edit_battle(|b| {
         for u in b.units.iter_mut().filter(|u| u.side == Side::Defender) {
             u.kill();
             u.status = f4x_battle::unit::Status::Dead;
