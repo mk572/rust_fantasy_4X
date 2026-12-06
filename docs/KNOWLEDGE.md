@@ -420,6 +420,14 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   in the city. A check that asks "aboard?" through the passenger list takes them for strays; one that asks
   "on the ship's square?" does not, and a ship that sails out of the port moves alone unless they are sent with
   it (task 917).
+- **A booked passenger has three states, and each check must ask the same question** (task 915, eight causes). A
+  unit booked on a ship is aboard (on its own ship's square, a port included), on its way (a walk whose last square
+  is its boarding tile, not any order), or waiting for the walk to boarding. Every place that asked a looser
+  question dropped units: "has an order" (an old walk elsewhere), "aboard a ship" (another ship than its own),
+  "the ship sails" (alone, out of a port where its units stand in the city). A job that moves, stops or retargets a
+  booked unit (a fight won on the enemy's square, a stop near an enemy, a new target) ends the booking itself. To
+  find which: replay the record entry by entry to the refusal's round and print the unit's position, order and
+  booking after each entry that changes them; the entry before the change names the job.
 - **A command's `Event::Rejected` must mean it changed nothing.** The game (`Game::apply`) drops a command whose
   events hold a refusal from the record and from the undo history. A compound command (`CheckTasks`, whose helper
   sends several walks) that let one inner refusal through, after another inner order had moved a ship, was

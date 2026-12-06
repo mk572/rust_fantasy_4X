@@ -35,7 +35,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
 | 911 | High | Core / AI | `PlayerView` answers only what its player knows: paths over the squares it has explored, the positions of units it sees, the events it is told (`notice`) |
 | 914 | Medium | AI | A raid party is refused for lack of room (`StackFull`) where the square holds the whole party: found by the AI tests' class 2 |
-| 915 | Medium | AI | Passengers booked on a ship walk elsewhere and the movement helper drops them (`BadPassenger`): found by the AI tests' class 2 |
 | 920 | Medium | AI | AI tests, classes 3 and 4 finished: the situations made on purpose, the deep run's slowest turns, finite scores through one shared ranking helper, older saves (`docs/f4x-ai-test-design.md`) |
 | 921 | Medium | AI / Battle | AI tests, class 5: the battle AI over `f4x-battle`'s matrix, every command accepted, `battle_problems` empty, every battle ends, the budget kept (`c5_battle.rs`) |
 | 922 | Medium | AI | AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
@@ -168,27 +167,6 @@ the march of a raid party (`raid.rs`, `assembly::march`) was refused `StackFull`
 of 9 to (44, 33), room for 9 on a square; beside it: no square with units": the party fits a square, yet the march
 is refused. Find which step is full and why the assembly does not see it, fix it, and the entry leaves `FINDINGS`.
 Refresh the pins, measure with `soak-versus`.
-
-**915. Passengers that walk elsewhere.** Found by the AI tests' class 2, 5 December 2026. In the deep run the
-movement helper's look over the passengers (`pickup.rs`, `Check::Passengers`) found 99 times a unit booked on a
-ship that was neither aboard nor on its way to the boarding tile, and dropped it (`BadPassenger`). Find which job
-moves a booked unit elsewhere (it should release the booking first, or leave the unit alone), fix it, and the
-entry leaves `FINDINGS`. Refresh the pins, measure with `soak-versus`.
-In the deep run after 917, the same unit was dropped four rounds running (a settler booked on another boarding tile
-each round, never walked to it): `LOOP_FINDINGS` lists 915 too, until it is done.
-Status, 6 December 2026: eight causes fixed, each with a test that fails without its fix. A booked unit that wins a
-fight off its boarding tile leaves the ship's list (`attack.rs`). A ship in a port on its way takes its units along
-though it holds an order, and so does one leaving a port for its pickup (`voyage_walk.rs`). A new target drops the
-booking with the sea tag (`Registry::set_target`). A lone settler walking to its ship is not stopped by an enemy near
-(`escort.rs`; the settler loop). A booked unit whose crossing is over is no fault (`look_over_passengers`). Only a
-walk to the boarding tile counts as on the way, not an older order elsewhere (`walks_to`). A unit aboard another ship
-than its own walks ashore to its tile instead of being passed over as aboard. The deep class 2 run after these met 2
-drops (from 99), one stack in "no heroes, no lairs, no Mastery", round 227: its walk to the tile was stopped by core
-the turn before (`OrderFailed WouldFight`, a fight on the next step), and the look over the passengers at the start
-of the next turn, which runs before the walk to boarding, told it as astray; it was booked again and walked on the
-same turn. Open: whether a walk the world stopped counts as a fault (then the AI's drop is right and the entry stays
-in `FINDINGS`), or the look over the passengers lets an idle booked unit with a way to its tile wait for the walk to
-boarding (then 915 is done and leaves `FINDINGS` and `LOOP_FINDINGS`).
 
 **920. AI tests: classes 3 and 4 finished.** What `docs/f4x-ai-test-design.md` leaves as *Not yet* in classes 3
 and 4, built 5 December 2026 without it:

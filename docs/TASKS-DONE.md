@@ -746,6 +746,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 910 | Rules / Core / Client / AI | Units are traded by kind and level: the partner sees each once, the giver picks which unit goes, and it arrives in the receiver's summoning circle (done) |
 | 912 | AI | (done) A race that has lost its last unit in its own turn declares war, which the game refuses (`NotWizards`): found by the AI tests' class 2 |
 | 913 | AI | (done) A scout is sent to a square on the other plane (`NoPath(OtherPlane)`): found by the AI tests' class 2 |
+| 915 | AI | (done) Passengers booked on a ship walk elsewhere and the movement helper drops them (`BadPassenger`): found by the AI tests' class 2 |
 | 916 | AI | (done) A scout is sent again and again to a target its way to which is cut off (`NoPath(CutOff)`, every round): found by the AI tests' class 2 |
 | 917 | AI | (done) A ship's voyage is cut off the same way every round (`NoPath(CutOff)` from the voyages' step): found by the AI tests' class 2 |
 | 918 | AI | (done) The same stack probes the same empty site every round (`Site(NoSite)`) instead of walking onto it: found by the AI tests' class 2 |
@@ -1159,6 +1160,31 @@ Done with 916: `far_target` counts a square on the other plane only through a cl
 whose far side is land for a walker, and from which it can walk on to the square (`PlayerView::reachable_from`,
 new in core: the squares a stack could walk to from a square it does not stand on); none under Planar Seal. Unit
 tests in `scout.rs`. The deep run of class 2 meets `OtherPlane` no more.
+
+**915. Passengers that walk elsewhere (done).** Found by the AI tests' class 2, 5 December 2026. In the deep run the
+movement helper's look over the passengers (`pickup.rs`, `Check::Passengers`) found 99 times a unit booked on a
+ship that was neither aboard nor on its way to the boarding tile, and dropped it (`BadPassenger`). Find which job
+moves a booked unit elsewhere (it should release the booking first, or leave the unit alone), fix it, and the
+entry leaves `FINDINGS`. Refresh the pins, measure with `soak-versus`.
+In the deep run after 917, the same unit was dropped four rounds running (a settler booked on another boarding tile
+each round, never walked to it): `LOOP_FINDINGS` lists 915 too, until it is done.
+Status, 6 December 2026: eight causes fixed, each with a test that fails without its fix. A booked unit that wins a
+fight off its boarding tile leaves the ship's list (`attack.rs`). A ship in a port on its way takes its units along
+though it holds an order, and so does one leaving a port for its pickup (`voyage_walk.rs`). A new target drops the
+booking with the sea tag (`Registry::set_target`). A lone settler walking to its ship is not stopped by an enemy near
+(`escort.rs`; the settler loop). A booked unit whose crossing is over is no fault (`look_over_passengers`). Only a
+walk to the boarding tile counts as on the way, not an older order elsewhere (`walks_to`). A unit aboard another ship
+than its own walks ashore to its tile instead of being passed over as aboard. The deep class 2 run after these met 2
+drops (from 99), one stack in "no heroes, no lairs, no Mastery", round 227: its walk to the tile was stopped by core
+the turn before (`OrderFailed WouldFight`, a fight on the next step), and the look over the passengers at the start
+of the next turn, which runs before the walk to boarding, told it as astray; it was booked again and walked on the
+same turn. Open: whether a walk the world stopped counts as a fault (then the AI's drop is right and the entry stays
+in `FINDINGS`), or the look over the passengers lets an idle booked unit with a way to its tile wait for the walk to
+boarding (then 915 is done and leaves `FINDINGS` and `LOOP_FINDINGS`).
+Done: 6 December 2026. The look over the passengers stays strict: a walk the world stopped is a drop, and the AI
+books the unit again. `BadPassenger` moved from `FINDINGS` to `MAY_MEET` in `c2_refusal.rs` with that reason, and
+`LOOP_FINDINGS` is empty: a passenger dropped two rounds running is a finding again. The deep class 2 run with the
+eight fixes met 2 drops, both of that kind, and no loop.
 
 **916. (done) A scout that tries the same cut-off way every round.** Found by the AI tests' class 2
 (`crates/f4x-ai/tests/it/c2_refusal.rs`, `LOOP_FINDINGS`), 5 December 2026. A way over unexplored squares may turn

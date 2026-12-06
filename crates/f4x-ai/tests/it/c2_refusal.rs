@@ -10,6 +10,12 @@ use crate::support::played;
 /// not an entry: see [`FINDINGS`].
 const MAY_MEET: &[(&str, &str)] = &[
     (
+        "BadPassenger",
+        "a walk to a boarding tile that core stopped (a fight on the next step) leaves the booked unit \
+         off its tile with no order: the look over the passengers drops it, and the AI books it \
+         again (task 915)",
+    ),
+    (
         "NoPath(CutOff)",
         "a way planned over squares the player has not explored (a scout's, a voyage's, a walk to a \
          boarding tile) is cut off by water or land it finds on the way",
@@ -32,10 +38,7 @@ const MAY_MEET: &[(&str, &str)] = &[
 /// Refusals that come from mistakes of the AI, found by this class, each with the file that sends
 /// it and the task that is to remove it (`docs/f4x-ai-test-design.md`, "Findings"). The test lets
 /// them through until their task is done; then the entry goes.
-const FINDINGS: &[(&str, &str, u32)] = &[
-    ("Refused(StackFull)", "src/raid.rs", 914),
-    ("BadPassenger", "src/pickup.rs", 915),
-];
+const FINDINGS: &[(&str, &str, u32)] = &[("Refused(StackFull)", "src/raid.rs", 914)];
 
 /// Whether a refusal is on one of the lists.
 fn known(why: &str, source: &str) -> bool {
@@ -72,7 +75,7 @@ fn every_refusal_is_one_the_ai_may_meet() {
 
 /// Refusal loops that come from mistakes of the AI, found by this class: the reason, the file that
 /// sends it and the task that is to remove it, as [`FINDINGS`].
-const LOOP_FINDINGS: &[(&str, &str, u32)] = &[("BadPassenger", "src/pickup.rs", 915)];
+const LOOP_FINDINGS: &[(&str, &str, u32)] = &[];
 
 /// No refusal loops: the same command from the same line is not refused for the same reason (its
 /// detail too) in two rounds running.

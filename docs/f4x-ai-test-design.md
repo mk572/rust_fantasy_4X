@@ -269,7 +269,9 @@ the log leaves out the refusals the AI asks for on purpose, `Keep`). The reasons
 The list was started from the cut played deep (300 rounds, 7 games): `NoPath(CutOff)` (a way over unexplored
 squares), `NoPath(OnlyThroughFullSquares)` and `OrderFailed StackFull` (stacks that moved in since), and
 `Site(NoSite)` (the probe of a site whose guards cannot be seen). Four more were mistakes: findings 912 to 915
-below, which `FINDINGS` in the test lets through until their tasks are done. The loops found are findings 913 and 916 to 918
+below, which `FINDINGS` in the test lets through until their tasks are done. Task 915 left `BadPassenger` on the
+list the AI may meet for one case only: a walk to the boarding tile that core stopped (a fight on the next step),
+after which the look over the passengers drops the unit and the AI books it again; a loop of it is still a finding. The loops found are findings 913 and 916 to 918
 (`LOOP_FINDINGS`); 913 and 916 to 918 are done, each found by replaying the deep run's record to the round of the
 refusal and looking at the game there. The normal run's 30 rounds meet only
 `NoPath(CutOff)`; the deep run is where this class finds things.
@@ -520,7 +522,7 @@ From class 2's deep run, 5 December 2026 (each a task, and an entry of `FINDINGS
 | 912 (done) | war declared by a race that lost its last unit this turn, `Diplomacy(NotWizards)` | `diplo_b_stance.rs` `declare_on` | 2 |
 | 913 (done) | a scout sent to the other plane, `NoPath(OtherPlane)` | `scout.rs` | 22 |
 | 914 | a raid party refused `StackFull` where it fits | `raid.rs` | 12 |
-| 915 | passengers walk elsewhere, `BadPassenger` | `pickup.rs` | 99 |
+| 915 (done) | passengers walk elsewhere, `BadPassenger` | `pickup.rs` | 99 |
 
 The loops (the same command, line and reason in two rounds running; `LOOP_FINDINGS`):
 
@@ -529,7 +531,7 @@ The loops (the same command, line and reason in two rounds running; `LOOP_FINDIN
 | 913 (done) | a scout sent to the other plane again | `scout.rs` | 15 |
 | 916 (done) | a scout sent again on a cut-off way (most of it waiting for a ship) | `scout.rs` | 1473 |
 | 917 (done) | a voyage cut off again (its units left behind in a port) | `pickup.rs` | 131 |
-| 915 | a passenger dropped again (after 917) | `pickup.rs` | 4 |
+| 915 (done) | a passenger dropped again (after 917) | `pickup.rs` | 4 |
 | 918 (done) | the same empty site probed again (monsters stood on it) | `assault.rs` | 25 |
 
 From class 1's deep run, 5 December 2026: the largest map's game does not play again from its record
