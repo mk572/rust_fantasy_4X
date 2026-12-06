@@ -417,6 +417,10 @@ pub struct Battle {
     /// by its `source`: kept only when a wizard in the fight can cast one of them.
     #[serde(default)]
     pub revival: std::collections::BTreeMap<usize, facts::Revival>,
+    /// The lasting spells on each unit's overland unit that a Dispel can take off, by `source`:
+    /// kept only when a wizard in the fight can cast a dispel.
+    #[serde(default)]
+    pub overland: std::collections::BTreeMap<usize, facts::Overland>,
     /// Evil Omens is in force in the game: it raises the cost of spells of some realms, a unit's
     /// casts too.
     #[serde(default)]
@@ -546,6 +550,7 @@ impl Battle {
             magic: Default::default(),
             evil_omens: false,
             revival: Default::default(),
+            overland: Default::default(),
             illusion_immunity_protects: false,
             confirmed: false,
             node_aura: None,

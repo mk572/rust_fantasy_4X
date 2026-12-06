@@ -255,6 +255,12 @@ impl Battle {
                 }
                 events
             }
+            (SpellType::Dispel(per_mana), SpellAim::Unit(t)) => {
+                let strength = pool as u32 * per_mana * self.magic[side.index()].dispel_power;
+                let mut events = self.dispel_unit(t, strength, player);
+                events.extend(self.dispel_fields(side, strength));
+                events
+            }
             (SpellType::CallChaos, _) => self.call_chaos(side, player),
             (SpellType::Channel, SpellAim::Unit(t)) => self.channel_event(spell, t),
             (SpellType::Raise, SpellAim::Unit(t)) => self.raise_dead(side, t),

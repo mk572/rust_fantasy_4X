@@ -2115,13 +2115,14 @@ fn a_dispel_in_battle_also_takes_the_overland_spells_off_the_unit_it_copied() {
     for _ in 0..6 {
         let r = cast(&mut w, &format!("bcast dispel magic unit:{enemy} mana:30"));
         assert!(r.ok, "{}", r.text());
-        if w.units().unit_enchantments(defender).is_empty() {
+        let b = w.battle().expect("a battle is on");
+        if !b.units[enemy].dispelled.is_empty() {
             gone = true;
             break;
         }
         pass_turn(&mut w);
     }
-    assert!(gone, "the overland unit lost the spell");
+    assert!(gone, "the battle unit lost the spell");
     assert_eq!(
         w.battle()
             .expect("a battle is on")
@@ -2130,6 +2131,12 @@ fn a_dispel_in_battle_also_takes_the_overland_spells_off_the_unit_it_copied() {
             .melee(),
         plain
     );
+    // The overland unit keeps it in the fight and loses it when the fight is over.
+    assert!(!w.units().unit_enchantments(defender).is_empty());
+    let r = cast(&mut w, "bflee");
+    assert!(r.ok, "{}", r.text());
+    assert!(w.battle().is_none(), "the battle is over");
+    assert!(w.units().unit_enchantments(defender).is_empty());
 }
 
 #[test]

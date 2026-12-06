@@ -767,6 +767,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 940 | Battle / Core | ~~The battle holds each side's spell list, prices, unit casts and mana, lists, checks and pays its casts itself~~ (done) |
 | 944 | Battle / Core | ~~Raise Dead and Animate Dead inside the battle: the unit is rebuilt from the facts the battle kept, the world takes the change at the outcome~~ (done) |
 | 945 | Battle / Core | ~~Chaos Channels (and Call Chaos' channel) decided inside the battle, the mutation written to the world at the outcome~~ (done) |
+| 946 | Battle / Core | ~~Dispel inside the battle: the overland enchantments of a unit are in the facts, the ones dispelled are removed at the outcome~~ (done) |
 
 ## Descriptions
 
@@ -1487,3 +1488,16 @@ and `UnitOutcome::mutation` carry it out, and `apply_battle_outcome` calls `Worl
 rebuilt from are the world's), and the world is not given the mutation either. Also: a damaged save with a huge
 number of draws in the battle's generator used to keep the loader busy for good; `GameRng` now refuses more than
 2^24 draws.
+
+**946. ~~Dispel in the battle.~~ (done)** Asked for by the user, 6 December 2026. *Needs:* 940. A unit's facts hold the lasting
+spells on its overland unit (the spell and the wizard who cast it); the battle works out the strength of a dispel
+(`dispel_power`) and the difficulty of each spell (`dispel_difficulty`, with the retorts of its caster in the
+wizard sheet) itself, takes the spells off the battle unit and names them in the outcome, and
+`apply_battle_outcome` removes them from the overland unit. Dispel's dice come from the battle's, so the pins move.
+Done: with a wizard or unit in the fight that can cast a dispel, each unit's facts carry `overland` (its lasting spells
+with the difficulty of each and of a Spell Lock, and the unit's sheet without each set of up to four of them, gathered
+with the lens of `unit/bare.rs`), and the wizard's magic carries its `dispel_power`. `battlemagic/dispel.rs` does the
+rest with the battle's dice: the unit's own spells and its overland ones, the battlefield spells and the city walls.
+`BattleUnit::dispelled` and `UnitOutcome::dispelled` name the overland spells that went, and `apply_battle_outcome`
+removes them. Nothing is left pending: `PendingCast` and the settle step are gone, and a cast is entirely the battle's.
+Not carried over: a unit with more than four lasting spells is not given to a dispel. Only the battle's pin moved.

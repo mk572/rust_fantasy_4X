@@ -23,23 +23,16 @@
 //! Tests: in battle/tests.rs, on whole battles.
 
 use crate::world::rng::GameRng;
-use rand::RngCore as _;
-use rand::SeedableRng;
-use rand_pcg::Pcg64Mcg;
 
-use super::field::Field;
-use super::{BattleError, BattleEvent, Side};
+use super::{BattleError, BattleEvent};
 use crate::player::PlayerId;
 use crate::rules::SpellId;
-use crate::spell::unit_effect::UnitEffect;
 use crate::world::{DispelSite, Event, World};
 use f4x_battle::battlemagic::caster::SpellAim;
-use f4x_battle::battlemagic::spell_type::warp_mods;
 pub use f4x_battle::battlemagic::spell_type::{
     slay_allows, BattleEffect, BattleSpell, CityWall, DamageOdds, LegalCast, SpellType,
     BATTLE_EFFECT,
 };
-use f4x_battle::battlemagic::wizard_cast::PendingCast;
 
 mod unit_cast;
 pub use unit_cast::{SpellSource, UnitSpell};
@@ -102,28 +95,15 @@ impl World {
         Ok(self.finish_battle_cast(casting, rng))
     }
 
-    /// What a cast gives the world: the effects on the overland units that the battle left to
-    /// it, the events with the notices of what was dispelled, and the end of the battle.
+    /// What a cast gives the world: the events with the notices of what was dispelled, and the end
+    /// of the battle.
     pub(super) fn finish_battle_cast(
         &mut self,
         casting: f4x_battle::battlemagic::wizard_cast::Casting,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        let f4x_battle::battlemagic::wizard_cast::Casting {
-            mut events,
-            mut ended,
-            pending,
-        } = casting;
-        if let Some(p) = pending {
-            events.extend(self.apply_world_spell(&p, rng));
-            ended = self
-                .battle
-                .as_mut()
-                .map(|a| a.battle.settle_cast())
-                .unwrap_or_default();
-        }
-        let mut out = self.battle_event_list(events);
-        out.extend(ended.into_iter().map(Event::Battle));
+        let mut out = self.battle_event_list(casting.events);
+        out.extend(casting.ended.into_iter().map(Event::Battle));
         self.finish_if_over(&mut out, rng);
         out
     }
@@ -137,27 +117,6 @@ impl World {
     ) -> Option<DamageOdds> {
         self.battle()?
             .preview_spell_damage(spell, target, extra_mana)
-    }
-
-    /// What a cast does to the overland units, for the casts the battle left to the game: Dispel (task 946 takes it into the battle).
-    fn apply_world_spell(&mut self, cast: &PendingCast, rng: &mut GameRng) -> Vec<BattleEvent> {
-        let PendingCast {
-            kind,
-            player,
-            aim,
-            pool,
-            ..
-        } = cast;
-        let (player, pool) = (*player, *pool);
-        match (kind, aim) {
-            (SpellType::Dispel(per_mana), SpellAim::Unit(target)) => {
-                let strength = pool as u32 * per_mana * self.dispel_power(player);
-                let mut events = self.dispel_battle_unit(*target, strength, player, rng);
-                events.extend(self.dispel_battle_fields(strength, player, rng));
-                events
-            }
-            _ => Vec::new(),
-        }
     }
 
     /// The events of a cast in a battle, and after each dispel of lasting spells or of a
@@ -191,217 +150,5 @@ impl World {
             out.extend(notices);
         }
         out
-    }
-
-    /// A dispel of `strength` by `by` on the battlefield enchantments the other side has up
-    /// (`Combat_Cast_Dispel`): each is tried at its spell's difficulty, with the retorts of the
-    /// wizard that cast it, and a success takes it down.
-    fn dispel_battle_fields(
-        &mut self,
-        strength: u32,
-        by: PlayerId,
-        rng: &mut GameRng,
-    ) -> Vec<BattleEvent> {
-        let Some(active) = self.battle.as_ref() else {
-            return Vec::new();
-        };
-        let Some(mine) = active.battle.side_of(by) else {
-            return Vec::new();
-        };
-        let theirs = mine.other();
-        let victim = active.battle.player_of(theirs);
-        let up: Vec<(Field, SpellId)> = active.battle.fields[theirs.index()].clone();
-        let mut rng = Pcg64Mcg::seed_from_u64(rng.next_u64());
-        let mut events = Vec::new();
-        for (field, spell) in up {
-            let difficulty = self.dispel_difficulty(spell, Some(victim));
-            if !crate::spell::dispel::dispel_roll(
-                &self.content.rules.battle,
-                strength,
-                difficulty,
-                &mut rng,
-            ) {
-                continue;
-            }
-            if let Some(active) = self.battle.as_mut() {
-                if let Some(spell) = active.battle.take_down_field(theirs, field) {
-                    events.push(BattleEvent::FieldDispelled {
-                        side: theirs,
-                        spell,
-                    });
-                }
-            }
-        }
-        // The defender's Wall of Fire and Wall of Darkness, cast in the battle or on the city
-        // before it, are battlefield spells too, as hard to dispel as the spells themselves (1.50
-        // note 742).
-        if theirs == Side::Defender {
-            for (number, wall) in [
-                (87 /* wall_of_fire */, true),
-                (178 /* wall_of_darkness */, false),
-            ] {
-                let up = self.battle.as_ref().is_some_and(|a| {
-                    if wall {
-                        a.battle.wall_of_fire
-                    } else {
-                        a.battle.wall_of_darkness
-                    }
-                });
-                let Some(spell) = self.content.rules.spells.id_numbered(number) else {
-                    continue;
-                };
-                if !up {
-                    continue;
-                }
-                let difficulty = self.dispel_difficulty(spell, Some(victim));
-                if !crate::spell::dispel::dispel_roll(
-                    &self.content.rules.battle,
-                    strength,
-                    difficulty,
-                    &mut rng,
-                ) {
-                    continue;
-                }
-                if let Some(active) = self.battle.as_mut() {
-                    if wall {
-                        active.battle.wall_of_fire = false;
-                    } else {
-                        active.battle.wall_of_darkness = false;
-                    }
-                    events.push(BattleEvent::FieldDispelled {
-                        side: theirs,
-                        spell,
-                    });
-                }
-            }
-        }
-        events
-    }
-
-    /// A dispel of `strength` by `by` on a unit of the battle: the spells cast on it in the
-    /// battle, and the lasting spells on the overland unit it was copied from, if another
-    /// wizard cast them.
-    pub(super) fn dispel_battle_unit(
-        &mut self,
-        target: usize,
-        strength: u32,
-        by: PlayerId,
-        rng: &mut GameRng,
-    ) -> Vec<BattleEvent> {
-        let Some(active) = self.battle.as_ref() else {
-            return Vec::new();
-        };
-        let unit = active.battle.units[target].clone();
-        let entity = unit.source.and_then(|i| active.sources.get(i).copied());
-        let mut rng = Pcg64Mcg::seed_from_u64(rng.next_u64());
-
-        let (kept, gone) = self.dispel_list(unit.combat_spells(), strength, by, true, &mut rng);
-        let mut removed = gone.len() as u32;
-        let mut overland_changed = false;
-        let mut overland_gone = Vec::new();
-        if let Some(e) = entity {
-            let list = self.spells().unit_enchantments(e);
-            let (_, gone) = self.dispel_list(list, strength, by, true, &mut rng);
-            if !gone.is_empty() {
-                for &(spell, victim) in &gone {
-                    self.remove_unit_enchantment(e, spell, victim);
-                }
-                overland_changed = true;
-                removed += gone.len() as u32;
-                overland_gone = gone;
-            }
-        }
-        let mut spells: Vec<(SpellId, PlayerId)> = gone.clone();
-        spells.extend(overland_gone);
-        let event = BattleEvent::SpellDispelled {
-            unit: target,
-            removed,
-            spells,
-        };
-        if removed == 0 {
-            return vec![event];
-        }
-        // Rebuild the unit: from the overland unit as it is now, or from its saved numbers.
-        let base = match entity {
-            Some(e) if overland_changed => self
-                .battle_unit_from(e, unit.side, unit.source.unwrap_or(0))
-                .map(|made| made.sheet().clone()),
-            _ => Some(unit.sheet().clone()),
-        };
-        let Some(base) = base else {
-            return vec![event];
-        };
-        let lasting = self.lasting_spells(&unit, &kept, &base, target);
-        if let Some(active) = self.battle.as_mut() {
-            let warped = kept
-                .iter()
-                .any(|&(s, _)| UnitEffect::WarpCreature.is_in(self.content.rules.spells.get(s)));
-            let bound = lasting
-                .iter()
-                .any(|l| UnitEffect::CreatureBinding.is_in(self.content.rules.spells.get(l.spell)));
-            active.battle.rebuild_unit(target, base, lasting);
-            active.battle.units[target].warp = unit.warp.filter(|_| warped);
-            if unit
-                .effects(&self.content.rules)
-                .contains(UnitEffect::CreatureBinding)
-                && !bound
-            {
-                active.battle.return_unit(target);
-            }
-            active.battle.note_invisibility();
-        }
-        let mut events = vec![event];
-        // Taking off hit points can leave a unit with none.
-        if self
-            .battle
-            .as_ref()
-            .is_some_and(|a| !a.battle.units[target].is_active())
-        {
-            events.push(BattleEvent::UnitDied { unit: target });
-        }
-        events
-    }
-
-    /// The lasting spells a battle unit keeps on top of `base`, for `rebuild_unit`, from the spells
-    /// `kept` on it, with what each does to the numbers. `unit` is the unit as it was before.
-    fn lasting_spells(
-        &self,
-        unit: &super::BattleUnit,
-        kept: &[(SpellId, PlayerId)],
-        base: &super::Sheet,
-        target: usize,
-    ) -> Vec<super::Lasting> {
-        let mut lasting: Vec<super::Lasting> = kept
-            .iter()
-            .filter_map(|&(spell, caster)| {
-                let def = self.content.rules.spells.get(spell);
-                let (mods, grants) = match SpellType::of(spell, def)? {
-                    SpellType::Enchant { mods, grants, .. } => (mods, grants),
-                    SpellType::Turn { bind: true, .. } => (Vec::new(), Vec::new()),
-                    // The warp it got is kept among the unit's enchantment ids.
-                    SpellType::Warp { .. } => (
-                        warp_mods(unit.warp?, spell, &self.content.rules.battle),
-                        Vec::new(),
-                    ),
-                    _ => return None,
-                };
-                Some(super::Lasting {
-                    spell,
-                    caster,
-                    mods,
-                    grants,
-                })
-            })
-            .collect();
-        // A spell that gives way to another on the unit stays out of the numbers, as in the cast.
-        let mut present = base.enchantments.clone();
-        present.extend(lasting.iter().map(|l| l.spell));
-        for l in &mut lasting {
-            if let Some(active) = self.battle.as_ref() {
-                l.mods
-                    .extend(active.battle.extra_mods_over(l.spell, &present, target));
-            }
-        }
-        lasting
     }
 }

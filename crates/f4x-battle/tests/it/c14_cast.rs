@@ -73,7 +73,6 @@ fn a_cast_is_paid_from_the_battles_reserve_and_the_wizard_casts_once_a_turn() {
     let mut b = duel_knowing(&[spell], 0);
     let before = b.mana_of(Side::Attacker).expect("a wizard");
     let casting = b.cast(spell, SpellAim::Unit(1), 0).expect("a cast");
-    assert!(casting.pending.is_none());
     let paid = match casting.events[0] {
         BattleEvent::SpellCast { side, mana, .. } => {
             assert_eq!(side, Side::Attacker);
@@ -126,7 +125,9 @@ fn the_enemys_counter_magic_stops_a_cast_that_still_costs_what_it_cost() {
 }
 
 #[test]
-fn a_cast_that_changes_the_overland_world_comes_back_pending_and_settles_after() {
+fn a_dispel_takes_off_the_overland_spells_the_facts_name_and_the_outcome_says_which() {
+    use f4x_battle::battle::facts::{Overland, OverlandSpell};
+    use f4x_battle::testutil::StubWorld;
     let rules = &content().rules;
     let dispel = battle_spells()
         .into_iter()
@@ -137,17 +138,47 @@ fn a_cast_that_changes_the_overland_world_comes_back_pending_and_settles_after()
             )
         })
         .expect("a dispel");
-    let mut b = duel_knowing(&[dispel], 0);
-    let before = b.mana_of(Side::Attacker).expect("a wizard");
-    let casting = b.cast(dispel, SpellAim::Unit(1), 0).expect("a cast");
-    let pending = casting.pending.as_ref().expect("the game makes the effect");
-    assert_eq!((pending.spell, pending.side), (dispel, Side::Attacker));
-    assert!(casting.ended.is_empty());
-    assert!(
-        b.mana_of(Side::Attacker) < Some(before),
-        "it is paid already"
-    );
-    assert!(b.settle_cast().is_empty(), "the fight goes on");
+    let held = bolt();
+    let mut taken = 0;
+    for seed in 0..20 {
+        let mut b = duel_knowing(&[dispel], 0);
+        b.rng = f4x_battle::rng::GameRng::new(seed);
+        StubWorld::sourced(&b).install(&mut b);
+        let caster = b.player_of(Side::Defender);
+        let mut without = std::collections::BTreeMap::new();
+        without.insert(1, b.units[1].sheet().clone());
+        b.overland.insert(
+            1,
+            Overland {
+                spells: vec![OverlandSpell {
+                    spell: held,
+                    caster,
+                    difficulty: 1,
+                    lock_difficulty: 0,
+                }],
+                without,
+            },
+        );
+        let before = b.mana_of(Side::Attacker).expect("a wizard");
+        let casting = b.cast(dispel, SpellAim::Unit(1), 50).expect("a cast");
+        assert!(b.mana_of(Side::Attacker) < Some(before), "it is paid");
+        let gone = b.units[1].dispelled.clone();
+        let said = casting.events.iter().any(
+            |e| matches!(e, BattleEvent::SpellDispelled { unit: 1, spells, .. } if *spells == gone),
+        );
+        assert!(said, "the event names what went: {:?}", casting.events);
+        assert_eq!(b.outcome(rules).unit(1).expect("a source").dispelled, gone);
+        taken += gone.len();
+        // What is gone is not met again.
+        if !gone.is_empty() {
+            let again = b.dispel_unit(1, 1000, b.player_of(Side::Attacker));
+            assert!(
+                matches!(&again[0], BattleEvent::SpellDispelled { removed: 0, .. }),
+                "{again:?}"
+            );
+        }
+    }
+    assert!(taken > 0, "a strong dispel takes an easy spell off");
 }
 
 #[test]
@@ -168,8 +199,7 @@ fn chaos_channels_mutates_a_unit_by_the_battles_dice_and_names_it_for_the_outcom
         let mut b = duel_knowing(&[spell], 0);
         b.rng = f4x_battle::rng::GameRng::new(seed);
         StubWorld::sourced(&b).install(&mut b);
-        let casting = b.cast(spell, SpellAim::Unit(0), 0).expect("a cast");
-        assert!(casting.pending.is_none(), "the battle does it all");
+        b.cast(spell, SpellAim::Unit(0), 0).expect("a cast");
         let u = &b.units[0];
         let m = u.mutation.expect("a normal unit is mutated");
         seen.insert(format!("{m:?}"));

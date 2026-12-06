@@ -43,7 +43,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
-| 946 | Medium | Battle / Core | Dispel inside the battle: the overland enchantments of a unit are in the facts, the ones dispelled are removed at the outcome *Needs:* 940 |
 | 941 | Medium | Master / Core / Client | The battle moves from `World` into `Game`: a battle sub-phase of the turn, `Controller::fight`, saved with the game, recorded command by command *Needs:* 938, 939, 940, 944, 945, 946 |
 | 942 | Medium | AI / Master | The AI's turn resumes after an attack: it sends the attack, the master fights the battle, and `play` goes on in the same turn *Needs:* 941 |
 | 943 | Medium | AI / Battle | The battle AI behind a side: one brain per player on a `BattleView`, no `World`, no global scripted AI, no gateway exception; monsters keep the scripted brain until 829 *Needs:* 941, 942 |
@@ -224,12 +223,6 @@ unit's `mutation` over and applies it to the rebuilt sheet (the same change `cha
 function), so that the battle unit and the outcome both have it. A unit that fell with the mutation in the battle and is
 raised has it. Tests: cast Channels, kill the unit, raise and animate it, check the unit's abilities and realm, and
 that `UnitOutcome::mutation` names it. The pin of the battle moves only if a played case does this.
-
-**946. Dispel in the battle.** Asked for by the user, 6 December 2026. *Needs:* 940. A unit's facts hold the lasting
-spells on its overland unit (the spell and the wizard who cast it); the battle works out the strength of a dispel
-(`dispel_power`) and the difficulty of each spell (`dispel_difficulty`, with the retorts of its caster in the
-wizard sheet) itself, takes the spells off the battle unit and names them in the outcome, and
-`apply_battle_outcome` removes them from the overland unit. Dispel's dice come from the battle's, so the pins move.
 
 **941. The battle in the game.** Asked for by the user, 6 December 2026. *Needs:* 938, 939, 940, 944, 945 and 946. `Game` (in
 `f4x-master`) builds the battle (`World::battle_facts`, `Battle::from_facts`), holds it, and writes its outcome back

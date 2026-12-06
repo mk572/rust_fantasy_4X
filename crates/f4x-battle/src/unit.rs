@@ -102,6 +102,10 @@ pub struct BattleUnit {
     /// unit the same one at the outcome.
     #[serde(default)]
     pub mutation: Option<crate::battlemagic::mutate::Mutation>,
+    /// The lasting spells of its overland unit that a Dispel in the battle took off, and who cast
+    /// each: the world takes them off at the outcome.
+    #[serde(default)]
+    pub dispelled: Vec<(f4x_def::rules::SpellId, f4x_def::id::PlayerId)>,
     /// The unit definition (`None` for a plain unit made for a test); the client names it.
     pub unit_id: Option<UnitId>,
     pub cell: Pos,
@@ -340,6 +344,7 @@ impl BattleUnit {
             heroism: Vec::new(),
             resurrected: None,
             mutation: None,
+            dispelled: Vec::new(),
             unit_id: None,
             cell: (0, 0),
             sheet,

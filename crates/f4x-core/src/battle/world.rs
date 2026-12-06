@@ -776,6 +776,10 @@ impl World {
                     self.make_undead(entity);
                 }
             }
+            // Lasting spells a Dispel in the battle took off it.
+            for &(spell, victim) in &u.dispelled {
+                self.remove_unit_enchantment(entity, spell, victim);
+            }
             // Chaos Channels in the battle mutated it for good.
             if let Some(mutation) = u.mutation {
                 self.apply_mutation(entity, mutation);

@@ -44,6 +44,7 @@ fn unit(number: u16, side: Side) -> UnitFacts {
         fights_at_sea: false,
         landlocked_ship: false,
         revival: None,
+        overland: None,
     }
 }
 
@@ -314,7 +315,7 @@ fn a_dead_unit_comes_back_as_the_facts_kept_for_it() {
             u.damage_kinds = [4, 0, 0];
         }
         let casting = b.cast(spell, SpellAim::Unit(0), 0).expect(name);
-        assert!(casting.pending.is_none(), "{name}: the battle does it all");
+        let _ = casting;
         let u = &b.units[0];
         assert_eq!(u.status, f4x_battle::Status::Active, "{name}");
         assert_eq!(u.undead, animated, "{name}");

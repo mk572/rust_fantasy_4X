@@ -9,7 +9,6 @@
 //! Tests: `tests/it/c1_refusal.rs`, `c4_legal.rs`, `c10_magic.rs`, `c14_cast.rs`.
 
 use f4x_def::half_int::HalfInt;
-use f4x_def::id::PlayerId;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::{SpellDef, SpellId};
 
@@ -40,6 +39,8 @@ pub struct WizardMagic {
     /// How many times its cost a spell of each realm (by [`Realm::index`]) cast by this wizard
     /// resists a dispel.
     pub dispel_multiplier: [u32; 6],
+    /// How many times as strong its dispels are (Runemaster).
+    pub dispel_power: u32,
     /// Node Mastery: the node the battle is on does not stop its spells.
     pub node_mastery: bool,
 }
@@ -49,23 +50,10 @@ impl Default for WizardMagic {
         Self {
             spells: Vec::new(),
             dispel_multiplier: [1; 6],
+            dispel_power: 1,
             node_mastery: false,
         }
     }
-}
-
-/// A cast that waits for the game to make its effect on the overland world.
-#[derive(Debug, Clone)]
-pub struct PendingCast {
-    pub spell: SpellId,
-    pub def: SpellDef,
-    pub kind: SpellType,
-    pub side: Side,
-    pub player: PlayerId,
-    pub aim: SpellAim,
-    pub pool: i32,
-    /// For a unit's cast: the unit and its bonus to the resistance checks of its spells.
-    pub unit: Option<(usize, i32)>,
 }
 
 /// What a cast did so far.
@@ -73,15 +61,8 @@ pub struct PendingCast {
 pub struct Casting {
     /// What happened, in order.
     pub events: Vec<BattleEvent>,
-    /// The end of the battle, if the cast brought it (empty while the cast is pending).
+    /// The end of the battle, if the cast brought it.
     pub ended: Vec<BattleEvent>,
-    /// The effect the game still has to make; then it calls [`Battle::settle_cast`].
-    pub pending: Option<PendingCast>,
-}
-
-/// Whether a cast changes the overland world, so that the game makes it.
-fn reaches_world(kind: &SpellType, aim: SpellAim) -> bool {
-    matches!((kind, aim), (SpellType::Dispel(_), SpellAim::Unit(_)))
 }
 
 impl Battle {
@@ -290,21 +271,6 @@ impl Battle {
         let difficulty = pool as u32 * self.dispel_multiplier_of(side, def.realm);
         if self.spell_stopped(side, Some(def.realm), difficulty) {
             events.push(BattleEvent::SpellCountered { side, spell });
-        } else if reaches_world(&kind, aim) {
-            return Ok(Casting {
-                events,
-                ended: Vec::new(),
-                pending: Some(PendingCast {
-                    spell,
-                    def,
-                    kind,
-                    side,
-                    player,
-                    aim,
-                    pool,
-                    unit: None,
-                }),
-            });
         } else {
             let cast = Cast {
                 spell,
@@ -318,11 +284,7 @@ impl Battle {
             events.extend(self.apply_spell(&cast));
         }
         let ended = self.settle_cast();
-        Ok(Casting {
-            events,
-            ended,
-            pending: None,
-        })
+        Ok(Casting { events, ended })
     }
 
     /// A unit casts a spell of its own: checked, paid, stopped or made.
@@ -350,23 +312,6 @@ impl Battle {
         let stopped = !exempt && self.spell_stopped(side, Some(def.realm), difficulty);
         if stopped {
             events.push(BattleEvent::SpellCountered { side, spell });
-        } else if reaches_world(&kind, aim) {
-            self.save_penalty = spell_save;
-            self.spell_caster = Some(unit);
-            return Ok(Casting {
-                events,
-                ended: Vec::new(),
-                pending: Some(PendingCast {
-                    spell,
-                    def,
-                    kind,
-                    side,
-                    player,
-                    aim,
-                    pool,
-                    unit: Some((unit, spell_save)),
-                }),
-            });
         } else {
             self.save_penalty = spell_save;
             self.spell_caster = Some(unit);
@@ -384,16 +329,12 @@ impl Battle {
             self.spell_caster = None;
         }
         let ended = self.settle_cast();
-        Ok(Casting {
-            events,
-            ended,
-            pending: None,
-        })
+        Ok(Casting { events, ended })
     }
 
-    /// After the effect of a cast: who is invisible now, and whether the battle is over.
-    /// Ends the unit's cast bonuses a pending cast set.
-    pub fn settle_cast(&mut self) -> Vec<BattleEvent> {
+    /// After the effect of a cast: who is invisible now, and whether the battle is over; ends the
+    /// unit's cast bonuses.
+    fn settle_cast(&mut self) -> Vec<BattleEvent> {
         self.save_penalty = 0;
         self.spell_caster = None;
         self.note_invisibility();

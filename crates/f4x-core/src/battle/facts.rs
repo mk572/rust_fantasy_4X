@@ -12,7 +12,8 @@ use crate::rules::{MovementType, Stat, UnitId};
 use crate::unit::Hurt;
 use crate::world::World;
 use f4x_battle::battle::facts::{
-    BattleFacts, CasterFacts, CityFacts, GroundFacts, Revival, SideFacts, UnitFacts,
+    BattleFacts, CasterFacts, CityFacts, GroundFacts, Overland, OverlandSpell, Revival, SideFacts,
+    UnitFacts,
 };
 use f4x_battle::battlemagic::spell_type::SpellType;
 use f4x_battle::battlemagic::wizard_cast::{KnownSpell, WizardMagic};
@@ -21,7 +22,7 @@ use f4x_def::rules::realm::Realm;
 use f4x_def::rules::SpellId;
 
 use super::world::BattleStartError;
-use super::{BattleUnit, HeroSheet, Sheet, Side, WizardSheet};
+use super::{HeroSheet, Sheet, Side, WizardSheet};
 
 /// The facts of a battle with the entities they were read from: `attackers[i]` is the unit of
 /// `facts.attackers.units[i]`, and the same for the defenders.
@@ -209,9 +210,10 @@ impl World {
         })
     }
 
-    /// For every unit, what it is when Raise Dead or Animate Dead brings it back (task 944), if
-    /// anyone in the fight can cast one: the unit without its wounds and lasting spells, and
-    /// undead for Animate Dead.
+    /// What the spells of the battle that change an overland unit need to know of it, if anyone in
+    /// the fight can cast them: for Raise Dead and Animate Dead (task 944) the unit without its
+    /// wounds and lasting spells, and undead for Animate Dead; for a Dispel (task 946) the lasting
+    /// spells on it with how hard each is to dispel, and the unit without each set of them.
     fn gather_revivals(
         &self,
         facts: &mut BattleFacts,
@@ -219,40 +221,95 @@ impl World {
         defenders: &[hecs::Entity],
     ) {
         let rules = &self.content.rules;
-        let revives = |spell: SpellId| {
-            matches!(
-                SpellType::of(spell, rules.spells.get(spell)),
-                Some(SpellType::Raise | SpellType::Animate)
-            )
+        let casts = |wanted: fn(&SpellType) -> bool| {
+            let can = |spell: SpellId| {
+                SpellType::of(spell, rules.spells.get(spell)).is_some_and(|k| wanted(&k))
+            };
+            [&facts.attackers, &facts.defenders].iter().any(|s| {
+                s.magic.spells.iter().any(|k| can(k.spell))
+                    || s.units.iter().any(|u| {
+                        u.casting.innate.iter().any(|&sp| can(sp))
+                            || u.casting.item_charges.iter().any(|c| can(c.spell))
+                    })
+            })
         };
-        let wanted = [&facts.attackers, &facts.defenders].iter().any(|s| {
-            s.magic.spells.iter().any(|k| revives(k.spell))
-                || s.units.iter().any(|u| {
-                    u.casting.innate.iter().any(|&sp| revives(sp))
-                        || u.casting.item_charges.iter().any(|c| revives(c.spell))
-                })
-        });
-        if !wanted {
+        let revive = casts(|k| matches!(k, SpellType::Raise | SpellType::Animate));
+        let dispel = casts(|k| matches!(k, SpellType::Dispel(_)));
+        if !revive && !dispel {
             return;
         }
+        let lock = rules.spells.id_numbered(54) /* spell_lock */;
         for (side, group, units) in [
             (Side::Attacker, attackers, &mut facts.attackers.units),
             (Side::Defender, defenders, &mut facts.defenders.units),
         ] {
             for (&entity, unit) in group.iter().zip(units.iter_mut()) {
                 let _kept = crate::unit::kept::pause();
-                let bare = |undead: bool| {
-                    let _lens = crate::unit::bare::see_bare(entity, undead);
-                    self.unit_facts(entity, side, group).map(|mut f| {
-                        f.lost = 0;
-                        f
-                    })
-                };
-                if let (Some(raised), Some(animated)) = (bare(false), bare(true)) {
-                    unit.revival = Some(Box::new(Revival { raised, animated }));
+                if revive {
+                    let bare = |undead: bool| {
+                        let _lens = crate::unit::bare::see_bare(entity, undead);
+                        self.unit_facts(entity, side, group).map(|mut f| {
+                            f.lost = 0;
+                            f
+                        })
+                    };
+                    if let (Some(raised), Some(animated)) = (bare(false), bare(true)) {
+                        unit.revival = Some(Box::new(Revival { raised, animated }));
+                    }
+                }
+                if dispel {
+                    unit.overland = self.overland_facts(entity, side, group, lock);
                 }
             }
         }
+    }
+
+    /// The lasting spells on an overland unit as a dispel meets them, and the unit without each set
+    /// of them (at most four spells: a unit with more is not given to a dispel).
+    fn overland_facts(
+        &self,
+        entity: hecs::Entity,
+        side: Side,
+        group: &[hecs::Entity],
+        lock: Option<SpellId>,
+    ) -> Option<Box<Overland>> {
+        let list = self.spells().unit_enchantments(entity);
+        if list.is_empty() || list.len() > 4 {
+            return None;
+        }
+        let lock_base = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .spell_lock_difficulty;
+        let spells: Vec<OverlandSpell> = list
+            .iter()
+            .map(|&(spell, caster)| OverlandSpell {
+                spell,
+                caster,
+                difficulty: self.dispel_difficulty(spell, Some(caster)),
+                lock_difficulty: if Some(spell) == lock {
+                    lock_base
+                        * self.dispel_multiplier(Some(crate::rules::Realm::Sorcery), Some(caster))
+                } else {
+                    0
+                },
+            })
+            .collect();
+        let mut without = std::collections::BTreeMap::new();
+        for mask in 1..(1u32 << spells.len()) {
+            let hidden: Vec<SpellId> = spells
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| mask & (1 << i) != 0)
+                .map(|(_, s)| s.spell)
+                .collect();
+            let _lens = crate::unit::bare::see_without(entity, hidden);
+            let facts = self.unit_facts(entity, side, group)?;
+            without.insert(mask, facts.sheet);
+        }
+        Some(Box::new(Overland { spells, without }))
     }
 
     /// What a wizard brings to the casting of a battle: the spells it knows with their prices
@@ -277,6 +334,7 @@ impl World {
                 })
                 .collect(),
             dispel_multiplier,
+            dispel_power: self.dispel_power(player),
             node_mastery: magic.stat(rules, Stat::NodeImmunity, 0) > 0,
         }
     }
@@ -289,20 +347,6 @@ impl World {
                 retorts: m.retorts().into_iter().collect(),
             })
             .unwrap_or_default()
-    }
-
-    /// Copy an overland unit into battle form: what it is, and nothing worked out from its level
-    /// or its owner's global enchantments, which the battle works out itself (`Sheet`). `index`
-    /// is where the unit's overland source is in the battle's list.
-    pub(super) fn battle_unit_from(
-        &self,
-        unit: hecs::Entity,
-        side: Side,
-        index: usize,
-    ) -> Option<BattleUnit> {
-        let mut built = self.unit_facts(unit, side, &[])?.build(side, &self.content);
-        built.source = Some(index);
-        Some(built)
     }
 
     /// The facts of one unit; `group` is the side it fights with, to name the ship that carries it.
@@ -380,6 +424,7 @@ impl World {
             fights_at_sea: self.can_fight_at_sea(unit),
             landlocked_ship: self.is_landlocked_ship(unit),
             revival: None,
+            overland: None,
         })
     }
 

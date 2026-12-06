@@ -49,6 +49,8 @@ pub struct UnitOutcome {
     pub resurrected: Option<Resurrection>,
     /// Chaos Channels mutated it in the battle.
     pub mutation: Option<crate::battlemagic::mutate::Mutation>,
+    /// The lasting spells on its overland unit that a Dispel in the battle took off.
+    pub dispelled: Vec<(f4x_def::rules::SpellId, PlayerId)>,
     /// Where a hero taken off the field by Recall Hero goes, if the spell named a place.
     pub recalled_to: Option<Position>,
     /// It fled and did not slip away (a fled unit that did costs nothing).
@@ -138,6 +140,7 @@ impl Battle {
                     raised,
                     resurrected: u.resurrected,
                     mutation: u.mutation,
+                    dispelled: u.dispelled.clone(),
                     recalled_to: u.recalled_to,
                     fled: u.status == Status::Fled && !u.slipped,
                     held,

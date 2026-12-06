@@ -151,19 +151,21 @@ impl<'a> Spells<'a> {
 
     /// The instances on a target, oldest first.
     pub fn on(&self, target: SpellTarget) -> Vec<hecs::Entity> {
-        if target
-            .entity()
-            .is_some_and(crate::unit::bare::spells_hidden)
-        {
-            return Vec::new();
-        }
-        match self.listed(target) {
+        let mut found = match self.listed(target) {
             Some(mut list) => {
                 list.sort_by_key(|&i| self.ecs.get::<&Serial>(i).ok().map(|s| *s));
                 list
             }
             None => self.matching(|_, _, t| t == target),
+        };
+        // A lens (`unit::bare`) may hide some of a unit's lasting spells.
+        if let Some(e) = target.entity().filter(|&e| crate::unit::bare::watching(e)) {
+            found.retain(|&i| {
+                self.def(i)
+                    .is_none_or(|d| !crate::unit::bare::spell_hidden(e, d))
+            });
         }
+        found
     }
 
     /// The instances an entity's list holds: empty for an entity that has none, `None` for a
@@ -253,7 +255,7 @@ impl<'a> Spells<'a> {
     pub fn has(&self, target: SpellTarget, def: SpellId) -> bool {
         if target
             .entity()
-            .is_some_and(crate::unit::bare::spells_hidden)
+            .is_some_and(|e| crate::unit::bare::spell_hidden(e, def))
         {
             return false;
         }

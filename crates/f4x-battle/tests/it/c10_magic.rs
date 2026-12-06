@@ -25,11 +25,6 @@ use rand_pcg::Pcg64Mcg;
 
 use crate::support::{cut, matrix, play_limit};
 
-/// The kinds `f4x-core` carries out: the battle aims them and the price is paid, nothing more.
-fn done_by_core(kind: &SpellType) -> bool {
-    matches!(kind, SpellType::Dispel(_))
-}
-
 /// The square a spell is aimed at.
 fn tile(aim: SpellAim) -> Option<f4x_battle::map::Pos> {
     match aim {
@@ -263,20 +258,21 @@ fn effect_problems(
                 fail(format!("unit {t} gained from Life Drain"));
             }
         }
-        kind if done_by_core(kind) => {
-            let told: Vec<_> = events
+        SpellType::Dispel(_) => {
+            let t = target.expect("a unit");
+            let said: Vec<_> = events
                 .iter()
-                .filter(|e| {
-                    !matches!(
-                        e,
-                        BattleEvent::SpellCast { .. }
-                            | BattleEvent::UnitDied { .. }
-                            | BattleEvent::Ended { .. }
-                    )
+                .filter_map(|e| match e {
+                    BattleEvent::SpellDispelled {
+                        unit,
+                        removed,
+                        spells,
+                    } if *unit == t => Some((*removed, spells.len())),
+                    _ => None,
                 })
                 .collect();
-            if !told.is_empty() {
-                fail(format!("the battle did something itself: {told:?}"));
+            if said.len() != 1 || said[0].0 as usize != said[0].1 {
+                fail(format!("unit {t}: {said:?}"));
             }
         }
         SpellType::Channel => {
@@ -318,7 +314,6 @@ fn effect_problems(
                 ));
             }
         }
-        _ => fail(format!("a kind this test does not know: {kind:?}")),
     }
     out
 }

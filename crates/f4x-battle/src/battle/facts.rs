@@ -60,6 +60,32 @@ pub struct UnitFacts {
     /// fight can cast one).
     #[serde(default)]
     pub revival: Option<Box<Revival>>,
+    /// The lasting spells on the overland unit that a Dispel can take off, and the unit without
+    /// each set of them (only when a wizard in the fight can cast a dispel).
+    #[serde(default)]
+    pub overland: Option<Box<Overland>>,
+}
+
+/// A lasting spell on an overland unit, as a dispel meets it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct OverlandSpell {
+    pub spell: SpellId,
+    /// The wizard who cast it.
+    pub caster: PlayerId,
+    /// How hard it is to dispel (its cost and the retorts of its caster).
+    pub difficulty: u32,
+    /// For a Spell Lock: the difficulty of the lock itself, which guards the other spells.
+    pub lock_difficulty: u32,
+}
+
+/// What the overland unit's lasting spells are, and the unit's sheet without each set of them.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Overland {
+    /// The spells on the unit, oldest first.
+    pub spells: Vec<OverlandSpell>,
+    /// The sheet of the unit without the spells whose bits are set (bit `i` is `spells[i]`), for
+    /// every set but the empty one.
+    pub without: std::collections::BTreeMap<u32, Sheet>,
 }
 
 /// The unit as Raise Dead and Animate Dead make it: with no wounds and none of its lasting
@@ -324,6 +350,7 @@ impl Battle {
         let mut units: Vec<BattleUnit> = Vec::new();
         let mut fighters: Vec<(Side, usize)> = Vec::new();
         let mut revival = std::collections::BTreeMap::new();
+        let mut overland = std::collections::BTreeMap::new();
         let mut left_out: Vec<(Side, usize)> = Vec::new();
         for side in [Side::Attacker, Side::Defender] {
             let group = &facts.side(side).units;
@@ -400,6 +427,9 @@ impl Battle {
             for ((&i, mut bu), placed) in kept.iter().zip(bus).zip(placed) {
                 if placed {
                     bu.source = Some(fighters.len());
+                    if let Some(o) = &group[i].overland {
+                        overland.insert(fighters.len(), (**o).clone());
+                    }
                     if let Some(r) = &group[i].revival {
                         revival.insert(fighters.len(), (**r).clone());
                     }
@@ -435,6 +465,7 @@ impl Battle {
         battle.apply_settings(&facts.settings);
         battle.evil_omens = facts.evil_omens;
         battle.revival = revival;
+        battle.overland = overland;
         battle.magic = [facts.attackers.magic.clone(), facts.defenders.magic.clone()];
         battle.summon_circles = [
             facts.attackers.summon_circles.clone(),

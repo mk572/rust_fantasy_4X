@@ -80,6 +80,7 @@ impl StubWorld {
                 fights_at_sea: false,
                 landlocked_ship: false,
                 revival: None,
+                overland: None,
             };
             let mut animated = raised.clone();
             animated.undead = true;

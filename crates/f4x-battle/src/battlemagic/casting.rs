@@ -207,6 +207,8 @@ impl Battle {
             &revival.raised
         };
         let mut unit = facts.build(side, &self.content.arc());
+        // What it has overland is gone with its spells: nothing is left to dispel.
+        self.overland.remove(&source);
         unit.source = Some(source);
         unit.id = id;
         unit.cell = cell;

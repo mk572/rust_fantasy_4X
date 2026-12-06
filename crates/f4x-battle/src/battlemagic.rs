@@ -7,6 +7,7 @@
 pub mod aim;
 pub mod caster;
 pub mod casting;
+pub mod dispel;
 pub mod error;
 pub mod field;
 pub mod mutate;

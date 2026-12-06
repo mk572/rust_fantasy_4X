@@ -66,15 +66,34 @@ impl Battle {
             return false;
         }
         let rules = &self.content.rules;
-        let Some(channels) = f4x_def::rules::unit_effect::UnitEffect::ChaosChannels.spell_in(rules)
-        else {
+        if f4x_def::rules::unit_effect::UnitEffect::ChaosChannels
+            .spell_in(rules)
+            .is_none()
+        {
             return false;
-        };
-        let m = rules.config.abilities.mutation.clone();
+        }
         let options = self.mutations_for(id);
         let pick = options[self.roll(options.len() as u32) as usize - 1];
-        let source = Source::Spell(channels);
         let mut sheet = self.units[id].sheet().clone();
+        self.mutate_sheet(&mut sheet, pick);
+        let lasting = self.units[id].lasting().to_vec();
+        self.rebuild_unit(id, sheet, lasting);
+        self.units[id].realm = Some(Realm::Chaos);
+        self.units[id].mutation = Some(pick);
+        self.note_invisibility();
+        true
+    }
+
+    /// What the mutation does to a unit's sheet: the change in its numbers and the abilities that
+    /// name it.
+    pub(crate) fn mutate_sheet(&self, sheet: &mut crate::unit::Sheet, pick: Mutation) {
+        let rules = &self.content.rules;
+        let m = rules.config.abilities.mutation.clone();
+        let Some(channels) = f4x_def::rules::unit_effect::UnitEffect::ChaosChannels.spell_in(rules)
+        else {
+            return;
+        };
+        let source = Source::Spell(channels);
         let grant = |sheet: &mut crate::unit::Sheet, a: u16| {
             let a = Ability::new(a);
             if !sheet.abilities.contains(&a) {
@@ -89,7 +108,7 @@ impl Battle {
                 source,
             )),
             Mutation::Wings => {
-                grant(&mut sheet, m.wings_ability);
+                grant(sheet, m.wings_ability);
                 sheet.modifiers.push(Modifier::new(
                     Stat::Moves,
                     ModOp::Min,
@@ -98,7 +117,7 @@ impl Battle {
                 ));
             }
             Mutation::Breath => {
-                grant(&mut sheet, m.breath_ability);
+                grant(sheet, m.breath_ability);
                 for (stat, op, value) in [
                     (Stat::Ranged, ModOp::Set, m.breath_strength),
                     (Stat::Ammo, ModOp::Min, m.breath_ammo),
@@ -107,14 +126,8 @@ impl Battle {
                 }
             }
         }
-        grant(&mut sheet, m.mutated);
-        grant(&mut sheet, pick.marker(&m).num());
-        let lasting = self.units[id].lasting().to_vec();
-        self.rebuild_unit(id, sheet, lasting);
-        self.units[id].realm = Some(Realm::Chaos);
-        self.units[id].mutation = Some(pick);
-        self.note_invisibility();
-        true
+        grant(sheet, m.mutated);
+        grant(sheet, pick.marker(&m).num());
     }
 
     /// Chaos Channels cast on a unit: the event that names it, if the unit was mutated.
