@@ -299,7 +299,7 @@ and 10 for every unit and spell; a test here is for an order or an interaction t
 
 | Module | Class | Holds |
 |---|---|---|
-| `support.rs` | | the matrix and its cut, the case loader, `StubWorld`, the damaged-content copy |
+| `support.rs` | | the matrix's cut and the played battles (the matrix itself is `f4x_battle::testutil::matrix`, shared with `f4x-ai`'s class 5), the case loader, `StubWorld`, the damaged-content copy |
 | `c1_refusal.rs` | 1 | a situation per `BattleError` and `SpellError`, before and after compared |
 | `c2_invariant.rs` | 2 | the checker's negative tests; the checker over the random plays |
 | `c3_event.rs` | 3 | events against the change of state |

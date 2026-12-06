@@ -355,6 +355,20 @@ world, `battle_problems`), built through core, with the AI on both sides:
 The battle AI's choices against expected numbers are no test (memory "no tests on unit ratings"). Its value
 functions keep their property tests (class 7).
 
+*Built (7 December 2026, task 921, `c5_battle.rs`):* since task 943 the AI reads a `Battle` alone, so the cases are
+played directly in `f4x-battle` terms, with no world built through core: the matrix moved from that crate's test
+support to `f4x_battle::testutil::matrix`, and both crates play it. Each wizard is given every spell a battle can
+play at its listed cost (the matrix's wizards know none). Each command is carried out by `testutil::act` (a cast
+goes through the battle's own price, ward and `check_aim`), and `step_problems` and `battle_problems` follow it.
+The normal run plays the 453 cases (a part of them in the tests that play each case more than once); the deep run
+plays one case in 24 of the 39,000, because the AI searches every spell and aim at each command (one in 4 takes five
+minutes and passes). The tests: every case ends, every command is accepted and orders a unit of the side to move; a budget made for
+each case from half of what the unlimited fight cost the wizard in casts is kept; Confusion on every unit lends
+units to the enemy and the orders are still accepted and for the side to move; a unit taken by Possession on each
+side is ordered by the side it fights for. Not a battle matter: Time Stop is an overland spell (`docs/divergences.md`
+section 18) and stops no battle, so no test of it is here. The spending is counted from the casts, not from the
+reserve, because a Mana Leak field drains the reserve apart from any cast.
+
 ### 6. Plans that never end, and units left without a task
 
 The army ledger, the war plan, the sites, the naval plan and the campaign are kept from turn to turn. The way they

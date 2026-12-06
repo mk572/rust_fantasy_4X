@@ -1,7 +1,8 @@
 //! Battles for tests, with no game behind them (`docs/f4x-battle-test-design.md`): the shipped
 //! content, the cases of the battle matrix built the way the game builds a battle (`case`), a
 //! stub of the world for spells (`stub`), the two players of the tests (`drive`), the
-//! independent checker of a battle's state (`check`) and a generator of chosen dice (`dice`).
+//! independent checker of a battle's state (`check`), a generator of chosen dice (`dice`) and the
+//! matrix of cases the battle's tests and the battle AI's tests play (`matrix`).
 //! It is public behind the `testutil` feature so that core and the duel harness use the same.
 //!
 //! Tests: the checker's negative tests are in `tests/it/c2_invariant.rs`; the rest is test
@@ -13,6 +14,7 @@ pub mod case;
 pub mod check;
 pub mod dice;
 pub mod drive;
+pub mod matrix;
 pub mod stub;
 
 use std::sync::{Arc, OnceLock};

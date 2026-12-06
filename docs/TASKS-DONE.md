@@ -755,6 +755,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 918 | AI | (done) The same stack probes the same empty site every round (`Site(NoSite)`) instead of walking onto it: found by the AI tests' class 2 |
 | 919 | AI / Core | (done) A deep-run game does not play again from its record (`Unresolved`: a command names a unit the replay does not have): found by the AI tests' class 1 |
 | 920 | AI | (done) AI tests, classes 3 and 4 finished: the situations made on purpose, the deep run's slowest turns, finite scores through one shared ranking helper, older saves (`docs/f4x-ai-test-design.md`) |
+| 921 | AI / Battle | ~~AI tests, class 5: the battle AI over `f4x-battle`'s matrix, every command accepted, `battle_problems` empty, every battle ends, the budget kept (`c5_battle.rs`)~~ (done) |
 | 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
 | 928 | AI | (done) The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
 | 929 | AI | (done) A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
@@ -1357,6 +1358,13 @@ and 4, built 5 December 2026 without it:
   debug assertion;
 - older saves: plans with the old `roles` and `assemblies` go into the army ledger once, and the play after equals
   a game whose ledger already had them.
+
+**921. ~~AI tests, class 5: the battle AI.~~ (done)** `docs/f4x-ai-test-design.md`, class 5. Battles in a world, one for each
+case of `f4x-battle`'s matrix (its `testutil`), the AI on both sides: every command accepted (a cast passes
+`check_aim`), `battle_problems` empty after each, every battle ends by the turn limit, the wizard's spending
+within the budget the strategic AI gave it, and a side under Confusion, Possession or Time Stop ordered as its
+rules say. No test of the choices against expected numbers.
+Best after 938 and 943: the battle AI then takes a `BattleView`, and the matrix cases drive it directly in `f4x-battle`, with no world built through core.
 
 **924. AI tests, class 8: diplomacy answers (done).** `docs/f4x-ai-test-design.md`, class 8. A proposal is answered in
 the call, the same state gives the same answer, no answer core would refuse is sent, the memory table is the same
