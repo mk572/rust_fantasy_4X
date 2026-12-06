@@ -216,7 +216,7 @@ A test fails when it panics or when it returns `Err`; both are fine. Choose by w
 - **Invariants and round trips** (save then load, a value that must never go negative) suit
   property-based tests (`proptest`); large structured output (event logs, saved files) suits snapshot
   tests (`insta`). Add such a dependency with the first test that needs it.
-- **Gates before a commit:** the formatter, the linter on all targets including tests, and the tests.
+- **Gates before a commit:** the formatter, the linter on all targets including tests, and the tests; a gate that already passed need not run again if only docs or notes changed since.
 
 ## Regression testing
 
