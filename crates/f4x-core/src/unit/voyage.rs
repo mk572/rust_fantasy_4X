@@ -13,15 +13,7 @@ use crate::unit::task::{Registry, Role};
 use crate::world::serial::Serial;
 use crate::world::World;
 use f4x_def::rules::ai_strategy::TransportLevers;
-use f4x_def::rules::{MovementType, Stat};
-
-/// A unit that carries others: it sails and has room.
-fn is_ship(view: &PlayerView, unit: hecs::Entity) -> bool {
-    view.unit_stat(unit, Stat::Transport) > 0
-        && view
-            .unit_def(unit)
-            .is_some_and(|d| d.movement == MovementType::Sailing)
-}
+use f4x_def::rules::Stat;
 
 /// A ship on its way to fetch units waiting at `tile`, as the registry gives it back.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -281,7 +273,7 @@ pub(crate) fn places_at(
         .my_units()
         .into_iter()
         .filter(|&u| {
-            view.unit_has_order(u)
+            walks_to(view, u, tile)
                 && view.unit_position(u) != Some(tile)
                 && roles.boarding_of(view.serial_of(u)) == Some(tile)
         })
@@ -291,22 +283,18 @@ pub(crate) fn places_at(
         .saturating_sub(world.economy().army_at(tile).len() + walking)
 }
 
+/// Whether the unit holds a walk to `tile`. An order to another square is no walk to its boarding
+/// tile: it was given before the unit was booked there (task 915: a unit booked on another ship and
+/// tile kept its walk to the old one, was passed over by the walk to boarding and dropped).
+pub(crate) fn walks_to(view: &PlayerView, unit: hecs::Entity, tile: Position) -> bool {
+    matches!(view.unit_order(unit), Some(crate::unit::Order::GoTo(path)) if path.last() == Some(&tile))
+}
+
 /// Whether the only ways to `tile` lead through full squares: the traffic moves on.
 pub(crate) fn behind_full_squares(world: &World, units: &[hecs::Entity], tile: Position) -> bool {
     use crate::unit::pathing::failure::NoPath;
     world.find_path(units, tile).is_none()
         && world.why_no_path(units, tile) == NoPath::OnlyThroughFullSquares
-}
-
-/// Whether the unit rides a ship at its square.
-pub(crate) fn is_aboard(view: &PlayerView, unit: hecs::Entity) -> bool {
-    view.unit_position(unit).is_some_and(|p| {
-        view.my_units().into_iter().any(|s| {
-            is_ship(view, s)
-                && view.unit_position(s) == Some(p)
-                && view.passengers_of(s).contains(&unit)
-        })
-    })
 }
 
 /// Whether a unit of the group stands at `at`.

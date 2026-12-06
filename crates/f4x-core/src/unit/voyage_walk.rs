@@ -13,8 +13,8 @@ use crate::player::view::PlayerView;
 use crate::player::PlayerId;
 use crate::unit::task::{Change, Crossing, Role};
 use crate::unit::voyage::{
-    any_at, behind_full_squares, can_walk_onto, drop_for, is_aboard, needs_the_sea, places_at,
-    shore_of, tied_to, voyages, Pickup,
+    any_at, behind_full_squares, can_walk_onto, drop_for, needs_the_sea, places_at, shore_of,
+    tied_to, voyages, walks_to, Pickup,
 };
 use crate::world::rng::GameRng;
 use crate::world::serial::Serial;
@@ -107,7 +107,7 @@ impl World {
                             let aboard = pos.is_some() && pos == view.unit_position(ship);
                             let on_its_way = || {
                                 pos == Some(tile)
-                                    || view.unit_has_order(u)
+                                    || walks_to(&view, u, tile)
                                     || places_at(&tasks.roles, &view, world, tile) == 0
                                     || behind_full_squares(world, &[u], tile)
                             };
@@ -199,11 +199,9 @@ impl World {
                 let Some(pos) = view.unit_position(u) else {
                     continue;
                 };
-                if pos == tile
-                    || view.unit_has_order(u)
-                    || is_aboard(&view, u)
-                    || ship_at(serial) == Some(pos)
-                {
+                // A unit aboard another ship than its own walks ashore to its tile (task 915: it was
+                // passed over as aboard, and dropped every turn).
+                if pos == tile || walks_to(&view, u, tile) || ship_at(serial) == Some(pos) {
                     continue;
                 }
                 match sends.iter_mut().find(|(p, t, _)| *p == pos && *t == tile) {
@@ -447,7 +445,13 @@ impl World {
             return;
         }
         if idle && self.room_for_one(pickup.sea) {
-            self.helper_walk(player, vec![ship], pickup.sea, round, rng, events);
+            // Units of the group in the ship's port are in the city, not aboard: they sail out with
+            // it to the pickup, where the others join them (task 915: the ship left them behind).
+            let mut stack = vec![ship];
+            if PlayerView::new(self, player).city_at(ship_pos).is_some() {
+                stack.extend(aboard.iter().copied());
+            }
+            self.helper_walk(player, stack, pickup.sea, round, rng, events);
         }
     }
 

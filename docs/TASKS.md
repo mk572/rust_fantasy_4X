@@ -47,6 +47,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 930 | Medium | AI | A banished wizard's attack job declares war, which core refuses (`Diplomacy(Banished)`, 45 times in one game): found by the AI tests' class 2 |
 | 931 | Medium | AI | The escort job walks a settler and its escort to a target on the other plane (`NoPath(OtherPlane)`, `escort.rs` `walk`): found by the AI tests' class 2 |
+| 932 | Medium | AI | A walk steps onto a square of a wizard the AI is not at war with (`OrderFailed Treaty`, from `bridge.rs` and `scout.rs`): found by the AI tests' class 2 |
 
 ## Descriptions
 
@@ -175,14 +176,19 @@ moves a booked unit elsewhere (it should release the booking first, or leave the
 entry leaves `FINDINGS`. Refresh the pins, measure with `soak-versus`.
 In the deep run after 917, the same unit was dropped four rounds running (a settler booked on another boarding tile
 each round, never walked to it): `LOOP_FINDINGS` lists 915 too, until it is done.
-Status, 6 December 2026: five causes fixed, each with a test that fails without its fix. A booked unit that wins a
+Status, 6 December 2026: eight causes fixed, each with a test that fails without its fix. A booked unit that wins a
 fight off its boarding tile leaves the ship's list (`attack.rs`). A ship in a port on its way takes its units along
-though it holds an order (`voyage_walk.rs`). A new target drops the booking with the sea tag (`Registry::set_target`).
-A lone settler walking to its ship is not stopped by an enemy near (`escort.rs`; this was the settler loop). A booked
-unit whose crossing is over is no fault (`look_over_passengers`). The next deep run met 23 drops, none two rounds
-running (the game took another course, so the count is not comparable): most within five squares of the boarding
-tile, 20 on the largest map. Unit 1289 of player 2 there (round 158 booked, 159 dropped) had no walk ordered to its
-tile; trace it and the rest by replaying the record entry by entry.
+though it holds an order, and so does one leaving a port for its pickup (`voyage_walk.rs`). A new target drops the
+booking with the sea tag (`Registry::set_target`). A lone settler walking to its ship is not stopped by an enemy near
+(`escort.rs`; the settler loop). A booked unit whose crossing is over is no fault (`look_over_passengers`). Only a
+walk to the boarding tile counts as on the way, not an older order elsewhere (`walks_to`). A unit aboard another ship
+than its own walks ashore to its tile instead of being passed over as aboard. The deep class 2 run after these met 2
+drops (from 99), one stack in "no heroes, no lairs, no Mastery", round 227: its walk to the tile was stopped by core
+the turn before (`OrderFailed WouldFight`, a fight on the next step), and the look over the passengers at the start
+of the next turn, which runs before the walk to boarding, told it as astray; it was booked again and walked on the
+same turn. Open: whether a walk the world stopped counts as a fault (then the AI's drop is right and the entry stays
+in `FINDINGS`), or the look over the passengers lets an idle booked unit with a way to its tile wait for the walk to
+boarding (then 915 is done and leaves `FINDINGS` and `LOOP_FINDINGS`).
 
 **920. AI tests: classes 3 and 4 finished.** What `docs/f4x-ai-test-design.md` leaves as *Not yet* in classes 3
 and 4, built 5 December 2026 without it:
@@ -252,3 +258,10 @@ or it asks the view whether it may declare war first; check design.md section 8 
 `escort.rs` sends a settler and its escort to a square on the other plane (`NoPath(OtherPlane)`, unit 874 of player 3,
 door at Arcanus (50, 43), target (32, 47)), 3 times. Find who gave the settler a target across the planes, or whether
 the door was meant to carry it over, and stop the walk the movement helper cannot make.
+
+**932. A walk onto a wizard's square without war.** Found by the AI tests' class 2 (deep runs of 6 December 2026, with
+the task 915 fixes, each a different course of the games): a walk order steps onto a square held by a wizard the AI
+has a treaty with, and core refuses the step (`OrderFailed Treaty`, "step ...: enemy"). Seen from `bridge.rs`
+(`GoTo` of unit 580 to Arcanus (65, 46), "the most wizards, the largest map", twice) and from `scout.rs` (`WalkTasks`
+of unit 298 of player 2, step (16, 13), "no heroes, no lairs, no Mastery"). Find why the path or the target picks
+that square (the square was empty when planned, or the treaty is not read), and keep such walks off it.

@@ -13,6 +13,7 @@ use f4x_core::unit::task::{Change, Crossing, Role};
 use f4x_core::unit::task_walk::Check;
 use f4x_core::unit::voyage::{drop_for, plan_group, shore_of, voyages, Pickup};
 use f4x_core::unit::voyage_walk::PassengerFault;
+use f4x_core::unit::Order;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, World};
@@ -580,6 +581,51 @@ fn a_booked_unit_whose_crossing_is_over_leaves_its_ship_without_a_fault() {
     assert!(tried > 0, "no world had a coast to try");
 }
 
+/// A booked unit that still holds a walk to another square (given before it was booked) is sent to
+/// its boarding tile, and is no passenger astray (task 915: it was passed over as walking, its old
+/// walk ended, and the look over the passengers dropped it).
+#[test]
+fn a_booked_unit_walking_elsewhere_is_sent_to_its_boarding_tile() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        let squares = walkable(&w, &case.units, case.land);
+        let (Some(&tile), Some(&elsewhere)) = (squares.first(), squares.last()) else {
+            continue;
+        };
+        if tile == elsewhere {
+            continue;
+        }
+        let (_, group) = book(&mut w, &case, case.sea, tile);
+        let unit = case.units[0];
+        // A walk it holds on: no moves are left this turn.
+        w.scenario_set_moves_left(unit, HalfInt::ZERO);
+        w.apply(Command::GoTo {
+            units: vec![unit],
+            to: elsewhere,
+        });
+        let goal = |w: &Table| match w.unit_order(unit) {
+            Some(Order::GoTo(path)) => path.last().copied(),
+            _ => None,
+        };
+        assert_eq!(goal(&w), Some(elsewhere), "{name}: the old walk");
+        check(&mut w, player, Check::Boarding);
+        assert_eq!(goal(&w), Some(tile), "{name}: sent to its boarding tile");
+        let told = check(&mut w, player, Check::Passengers);
+        assert!(
+            !told
+                .iter()
+                .any(|e| matches!(e, Event::PassengerLeft { unit, .. } if *unit == group[0])),
+            "{name}: {told:?}"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast to try");
+}
+
 /// A booked unit given another target leaves its ship with its sea tag: the place was for the old
 /// target (task 915: a scout whose target was dropped stayed booked with no tag, and the sweep of
 /// the passengers told it as a fault).
@@ -686,6 +732,94 @@ fn a_ship_with_an_order_in_a_port_on_its_way_takes_its_units_along() {
         tried += 1;
     }
     assert!(tried > 0, "no world had a port to try");
+}
+
+/// A ship in a port sent to its pickup takes along the units of its group that stand with it in the
+/// port: there they are in the city, no passengers (task 915: the ship sailed alone, and the unit
+/// left behind, passed over by the walk to boarding as aboard, was dropped from its list).
+#[test]
+fn a_ship_leaving_a_port_for_its_pickup_takes_the_units_beside_it() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        let Some(&tile) = walkable(&w, &case.units, case.land).first() else {
+            continue;
+        };
+        w.scenario_found_city(player, case.land, "Port", None, 1);
+        w.apply(Command::GoTo {
+            units: vec![case.ship],
+            to: case.land,
+        });
+        if w.units().unit_position(case.ship) != Some(case.land) {
+            continue;
+        }
+        // One unit waits in the port with the ship, the other on the boarding tile.
+        let in_port = case.units[0];
+        let ashore = create(&mut w, player, tile, 104 /* high_men_spearmen */);
+        let case = Coast {
+            units: vec![in_port, ashore],
+            ..case
+        };
+        book(&mut w, &case, case.sea, tile);
+        check(&mut w, player, Check::Voyages);
+        let ship_at = w.units().unit_position(case.ship);
+        assert_ne!(ship_at, Some(case.land), "{name}: the ship sailed");
+        assert_eq!(
+            w.units().unit_position(in_port),
+            ship_at,
+            "{name}: left in the port"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a port to try");
+}
+
+/// A booked unit aboard another ship than its own walks ashore to its boarding tile, and is no
+/// passenger astray (task 915: it was passed over as aboard, and dropped every turn).
+#[test]
+fn a_booked_unit_aboard_another_ship_walks_to_its_boarding_tile() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        // Another ship beside the boarding tile, and a unit of the group aboard it.
+        let Some(&other) = around(&w, case.land)
+            .iter()
+            .find(|&&p| p != case.sea && ocean(&w, p) && empty(&w, p))
+        else {
+            continue;
+        };
+        let carrier = create(&mut w, player, other, 36 /* galley */);
+        let unit = case.units[0];
+        w.apply(Command::GoTo {
+            units: vec![unit],
+            to: other,
+        });
+        if w.economy().carrier_of(unit) != Some(carrier) {
+            continue;
+        }
+        let (_, group) = book(&mut w, &case, case.sea, case.land);
+        check(&mut w, player, Check::Boarding);
+        let goal = match w.unit_order(unit) {
+            Some(Order::GoTo(path)) => path.last().copied(),
+            _ => w.units().unit_position(unit),
+        };
+        assert_eq!(goal, Some(case.land), "{name}: sent ashore to its tile");
+        let told = check(&mut w, player, Check::Passengers);
+        assert!(
+            !told
+                .iter()
+                .any(|e| matches!(e, Event::PassengerLeft { unit, .. } if *unit == group[0])),
+            "{name}: {told:?}"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast to try");
 }
 
 #[test]
