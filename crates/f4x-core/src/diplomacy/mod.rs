@@ -1764,8 +1764,12 @@ impl World {
         self.diplomacy.have_met(a, b)
     }
 
-    /// The treaty between two wizards.
+    /// The treaty between two players. The monsters' player has no diplomacy and is always at war
+    /// with everyone else (task 829); a rule of the game, not a decision of any player.
     pub fn treaty(&self, a: PlayerId, b: PlayerId) -> Treaty {
+        if a != b && (a == crate::player::MONSTERS || b == crate::player::MONSTERS) {
+            return Treaty::War;
+        }
         self.diplomacy.treaty(a, b)
     }
 

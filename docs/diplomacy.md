@@ -39,7 +39,7 @@ peace), and among themselves they make treaties, trade spells and declare wars.
 ### Independent players (a departure from the original)
 
 The independent cities of a race are one player (task 522, `World::race_player`; the code and older text call it the "neutral player" of the race, but it is not neutral: only the monsters are). It takes part in diplomacy with the **full rules**, like a
-wizard: `World::takes_part_in_diplomacy` (wizards and race players, not the monsters) is the one
+wizard: `World::takes_part_in_diplomacy` (wizards and race players, not the monsters, which are always at war with everyone: `World::treaty` says `War` for any pair with the monsters, task 829) is the one
 predicate the rules ask, and `PlayerView::is_diplomat` is the AI's. They meet by sight, hold
 relations and treaties, declare war, make peace, and answer proposals with the same `rate`. They
 trade gold, items, units and heroes by the same rules as a wizard (an item goes into the vault

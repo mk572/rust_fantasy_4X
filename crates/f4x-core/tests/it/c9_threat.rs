@@ -4,6 +4,7 @@
 
 use crate::support::{around, content, text, worlds, WORLDS};
 use f4x_battle::battle::{BattleCommand, Side};
+use f4x_core::diplomacy::Treaty;
 use f4x_core::feature::def::FeatureKind;
 use f4x_core::feature::entity::LairInfo;
 use f4x_core::map::terrain::TerrainClass;
@@ -933,5 +934,30 @@ fn without_lairs_a_sacked_city_leaves_no_ruins() {
             "{name}: {events:?}"
         );
         assert!(w.economy().lair_at(at).is_none(), "{name}");
+    }
+}
+
+#[test]
+fn the_monsters_are_at_war_with_everyone_and_pay_no_upkeep() {
+    for (name, mut w) in quiet(false, false) {
+        let p = w.wizards()[0];
+        for q in w.player_ids() {
+            if q == MONSTERS {
+                continue;
+            }
+            assert_eq!(w.treaty(q, MONSTERS), Treaty::War, "{name}");
+            assert_eq!(w.treaty(MONSTERS, q), Treaty::War, "{name}");
+        }
+        assert!(!w.takes_part_in_diplomacy(MONSTERS), "{name}");
+        // The same soldier costs its wizard food and gold and the monsters neither.
+        let square = all_squares(&w)
+            .find(|&q| open_land(&w, q) && w.units().units_at(q).is_empty())
+            .expect("open land");
+        let theirs = create(&mut w, p, square, 104 /* high_men_spearmen */);
+        let ours = create(&mut w, MONSTERS, square, 104 /* high_men_spearmen */);
+        assert!(w.units().unit_gold_upkeep(theirs) > HalfInt::ZERO, "{name}");
+        assert!(w.units().unit_food(theirs) > HalfInt::ZERO, "{name}");
+        assert_eq!(w.units().unit_gold_upkeep(ours), HalfInt::ZERO, "{name}");
+        assert_eq!(w.units().unit_food(ours), HalfInt::ZERO, "{name}");
     }
 }

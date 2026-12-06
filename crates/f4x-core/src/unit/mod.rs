@@ -841,6 +841,10 @@ impl<'a> UnitView<'a> {
     /// when its serial number is even, so about every second unit made is free. The number is
     /// the unit's own, so letting one go changes nothing for the others.
     fn pays_upkeep(&self, unit: hecs::Entity) -> bool {
+        // The monsters' player pays no upkeep for its units (task 829).
+        if self.unit_owner(unit) == Some(crate::player::MONSTERS) {
+            return false;
+        }
         let half = &self.content.settings.half_upkeep;
         if !half.enabled {
             return true;

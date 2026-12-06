@@ -871,7 +871,11 @@ impl World {
             (SpellTarget::EnemyWizard, Some(Target::Player(p))) => {
                 let blast = crate::spell::wizard::WizardEffect::SpellBlast
                     .is_in(self.content.rules.spells.get(spell));
-                if p == player || self.player(p).is_some_and(|p| p.is_defeated()) {
+                // The monsters' player is no wizard's enemy to curse: it cannot be targeted.
+                if p == player
+                    || p == crate::player::MONSTERS
+                    || self.player(p).is_some_and(|p| p.is_defeated())
+                {
                     Some(TargetError::NotEnemyWizard)
                 } else if blast && self.mana_spent_casting(p).is_none() {
                     Some(TargetError::NotCasting)
