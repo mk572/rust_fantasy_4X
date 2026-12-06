@@ -274,9 +274,21 @@ fn a_unit_that_changes_sides_is_recorded_by_the_old_owner_only() {
             (serial, Departure::ChangedSides),
             "{name}"
         );
-        // The monsters keep no records, not even of what they lose.
-        w.cheat_slay_unit(case.ship);
-        assert_eq!(w.units().departed_units(MONSTERS), Vec::new(), "{name}");
+        // The monsters' player keeps records like any other (task 829): a guard that dies.
+        let guard = *w
+            .units()
+            .player_units(MONSTERS)
+            .first()
+            .unwrap_or_else(|| panic!("{name}: the lairs have guards"));
+        let serial = w.units().serial_of(guard);
+        w.cheat_slay_unit(guard);
+        let kept = w.units().departed_units(MONSTERS);
+        assert_eq!(kept.len(), 1, "{name}");
+        assert_eq!(
+            (kept[0].serial, kept[0].how),
+            (serial, Departure::Slain),
+            "{name}"
+        );
         tried += 1;
     }
     assert!(tried > 0, "no world had a shore to try");

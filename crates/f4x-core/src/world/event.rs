@@ -605,14 +605,20 @@ pub enum Event {
         at: map::Position,
         count: u32,
     },
-    /// Monsters took over a stand: a stack made for the purpose settled in a lair and drove its
-    /// guards out (`evicted` of them), or roaming monsters settled in an empty one.
+    /// Roaming monsters settled in a stand nobody held.
     MonstersSettled {
         pos: map::Position,
         /// The site's feature.
         site: map::FeatureId,
         count: u32,
-        evicted: u32,
+    },
+    /// A raid: `count` monsters of a lair's realm appeared beside the lair at `pos` and await
+    /// orders (`threat/monster.rs`).
+    MonstersRaided {
+        pos: map::Position,
+        /// The lair's feature.
+        site: map::FeatureId,
+        count: u32,
     },
     /// Monsters beat the defenders of a city. It stays its owner's, wrecked, or (`ruined`) it is
     /// razed and monsters settle in the ruins.

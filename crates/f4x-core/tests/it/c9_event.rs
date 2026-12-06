@@ -812,3 +812,29 @@ fn without_heroes_nobody_receives_a_gift() {
         happen(&mut w, EventKind::Gift, p);
     }
 }
+
+#[test]
+fn no_event_touches_the_guards_hiding_in_their_lairs() {
+    // Task 829: the random events pass hiding units by.
+    for kind in EventKind::all() {
+        for mut g in games() {
+            let hiding = |w: &Table| -> Vec<(hecs::Entity, f4x_core::map::Position, PlayerId)> {
+                let mut found: Vec<_> = w
+                    .units()
+                    .all_units()
+                    .into_iter()
+                    .filter(|&u| w.units().unit_is_hiding(u))
+                    .filter_map(|u| {
+                        Some((u, w.units().unit_position(u)?, w.units().unit_owner(u)?))
+                    })
+                    .collect();
+                found.sort_by_key(|&(u, ..)| u.to_bits());
+                found
+            };
+            let before = hiding(&g.w);
+            assert!(!before.is_empty(), "{}: the lairs have guards", g.name);
+            let _ = g.w.cheat_event(kind, g.p);
+            assert_eq!(hiding(&g.w), before, "{}: {kind:?}", g.name);
+        }
+    }
+}

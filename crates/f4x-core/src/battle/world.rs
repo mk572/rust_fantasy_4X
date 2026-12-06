@@ -1023,10 +1023,12 @@ impl World {
             // A stack that ends its move in a tower holds it.
             self.claim_tower(&movers, pos);
             events.push(Event::UnitsMoved {
-                units: movers,
+                units: movers.clone(),
                 from,
                 to: pos,
             });
+            // A garrison that held a site was its last guard: the winner takes the treasure.
+            events.extend(self.collect_site(&movers, pos, rng));
         }
         if let Some(city) = self.economy().city_at(pos) {
             if self

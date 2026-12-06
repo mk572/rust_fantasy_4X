@@ -136,7 +136,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 823 | Low | Architecture | Retire the converter of saves written before the split of the game from the world *Needs:* 822 |
 | 826 | Low | Combat / Options | Optional setting: broken city walls stay broken until repaired from the build menu |
 | 827 | Low | Core / Options | Optional setting: refugees of a razed city move to cities of their race or settle nearby |
-| 829 | Medium | Core / AI / Lairs | The monster player: played like any computer player, its lair monsters lasting units, and cities it can conquer |
 | 833 | Medium | Core / Def | Check the rules outside the battle for numbers that stand in the code, and move them into the content |
 | 840 | Low | Core / Lairs | Special events in the cities monsters hold (zombies make more zombies, dragons pile up gold) |
 | 845 | Medium | Core | Diplomacy offer: demand surrender |
@@ -155,6 +154,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 860 | Low | Learn | Repair the learning tool (`tools/f4x-learn`): it does not compile against the current game |
 | 861 | Medium | AI | Soak and tune the diplomacy numbers (`diplomacy_b` levers) |
 | 864 | Medium | Rules | Sawmill needs a forest and the Miners' Guild hills or mountains in the city's area |
+| 951 | Low | Core / AI / Lairs | Cities the monster player conquers and holds (for a future mod) *Needs:* 829 |
 
 ## Descriptions
 
@@ -810,58 +810,6 @@ situation is a target, not a need (Earth Lore and Raise Volcano nearly always ha
 
 **827. Refugees.** Asked for by the user, 26 November 2026. An optional game setting (off: as today). With it, when a city is razed, its people may flee: cities of the same race have a chance to grow in population, or settlers or outposts of that race appear nearby. Decide: which ways a city is razed count (the taker's choice, monsters, spells), the chances and how many people flee (in content), how near "nearby" is, who owns new settlers and outposts (the independent player of the race?), and what the wizards are told. The rolls come from the game's random numbers. Text keys; `docs/game-settings.md`; tests under both values. *Needs:* nothing.
 
-**829. The monster player and its lair monsters.** Asked for by the user, 27 November 2026: first as lair monsters in the army ledger (a follow-up to task 828), then with the user's design of the monster player.
-
-**Today:** the monsters' player already has one fixed number (`MONSTERS`), the last turn of a round and an army ledger. It is not played by the computer player's logic but by code of its own (`f4x-ai/src/monster.rs`). A lair's guards are counts on its `Lair` component (`guards`, with `hurt` for wounds kept between assaults), made into units for an assault and removed after it (`feature/lair.rs`). Monsters that beat a city wreck it and never hold it (`rampage_city`).
-
-**The monster player** (the user's design):
-- It always has the same player number, and its own turn, as the last player.
-- It is played by the same logic as the other computer players.
-- It has no diplomacy and no magic; its units still cast their spells.
-- It is always at war with everyone.
-- It pays no upkeep for its units.
-- It uses the army ledger.
-
-**Lair monsters:**
-- Whenever a lair is created, its monsters are created as units and added to the monster player's ledger.
-- They get a new role, **hiding**: other players do not see them until they try to enter the lair, and they take no action.
-- After a lair is attacked, the monsters that survive in it are set to "awaiting orders".
-- The monster player garrisons lairs with units to defend them: any lair that has no hiding monsters.
-
-**Raids:**
-- A monster raid adds units to the monster player, which decides what to do with them: scout, garrison, try to conquer.
-
-**Cities:**
-- The monster player can conquer cities. It decides what to do with a city it wins: conquer it, rampage through it, ruin it or raze it.
-- A city it holds produces nothing: no gold, food, mana, research or production, and no growth.
-- Its taxes are zero. Its unhappiness is 40 %, in place of the shares of the tax and of racial relations (the monster player has no race and no fortress city); the other causes of unrest and what calms it apply as in any city.
-
-**For the build:**
-- `Lair::guards` and `Lair::hurt` go: a lair's guards are the units. Check every reader (AI, client, surveyor, `threat/monster.rs`, the save, the map generator; `f4x-learn` aside).
-- Only the game puts a unit into hiding: no command can, so no player hides units of its own.
-- The monsters' own playing code goes, with what the design replaces of `rampage_city` and `occupy_zone` (rampage and ruin stay, as choices of the monster player).
-- The 40 % is a number of the content.
-- The monster player's ledger records the units that leave it, like any other (today it keeps none, because guards come and go with each fight).
-- Older saves load: guard counts become hiding units, with their wounds.
-- Two faults to end with it (found by reading the code on 27 November 2026, no test run yet): (a) generation puts up to `max_guards` (9) in a lair whatever the `max_battle_side` setting says; an assault fields only the first of them, and beating those clears the site, so the rest never fight. All guards stay on the square, those that do not fit wait as a reserve like other defenders, and the site is cleared only when none is left. `docs/game-settings.md` says lair guards follow the setting, which holds only for the monster stacks made in play. (b) *Done (6 December 2026):* clearing a node or tower now empties its guard list (`clear_site`), so `vacant_zone` finds it and monsters can move back in; its test in `tests/it/c9_threat.rs` runs.
-- Tests on the shipped rules; the drift pins move.
-
-**Done so far (6 December 2026):** guards are hiding units of the monster player (`unit::Hiding`; `Lair::guards` and `Lair::hurt` are gone, `LairInfo::guards` is read from the units), generated with the site, fought whole with the surplus as reserve (fault (a)), kept wounded between assaults; `lair_full_heal` is gone; older saves convert; settling, evicting and ruins work on the units. *Also done:* survivors of an assault stop hiding and garrison the site (the old controller keeps a stack on an intact lair there). *Also done:* the monsters are always at war with everyone (`World::treaty`), pay no upkeep (`pays_upkeep`), and no spell targets them. *Also done:* the monsters' player has an `Ai` and a seat like any computer player (`MonsterController` is gone); its turn is the standard one without the cities, treasury, magic and diplomacy steps, and its jobs are `f4x_ai::monster` (attacks come from `attack::run`). *Left:* garrisoning empty lairs with new units, raids as units, cities it conquers and holds, the hiding spell rules (item 6), treasure to whoever beats the last monster (item 7), random events passing hiding units (item 8), the ledger records, the doc updates for design.md, turn-structure.md and ai-design.md.
-
-**Settled** (the user, 28 November 2026):
-1. The setting `lair_full_heal` goes: the dead stay dead, and wounds heal as any unit's.
-2. A raid's units appear at a lair, chosen as today, awaiting orders; no guard is driven out; the clock and the budget stay. The raiding parties of neutral cities are not monster raids and stay.
-3. A city the monsters win: see **Cities**.
-4. The 40 % unhappiness: see **Cities**.
-5. "Produces nothing": see **Cities**.
-6. A hiding unit cannot be targeted unless it is revealed (spells can reveal it). A spell that targets its square, or otherwise does not target it directly, can affect it. The monster player itself cannot be targeted by spells.
-7. A lair's treasure goes to whoever beats the last monster on its square, a garrison included; a lair its monsters have left pays out on arrival.
-8. Random events pass hiding units by.
-
-Rampage and ruin work as they do today (`rampage_city`), what becomes of the attacking monsters included.
-
-Docs: `docs/lairs.md`, `docs/ecs-structure.md`, `docs/design.md` section 8 (the monster player's own rules are exceptions to "no special rules for neutral units"), `docs/game-settings.md`, `docs/turn-structure.md`, `docs/ai-design.md`. *Needs:* nothing.
-
 **833. Rule numbers outside the battle.** Asked for by the user, 27 November 2026. The rule numbers of the battle are in the content; the rest of the game was not checked for them. Look through `f4x-core`, `f4x-master`, `f4x-newgame` and `f4x-def` for numbers of game rules that stand in the code, numbers written inside functions as well as named constants (`docs/archive/constants-review.md` listed the `const` and `static` items only).
 - A rule number moves into the content (the row it belongs to, or `rules.ron`), where the engine and the AI read the same entry; a copy of it in the AI goes.
 - No change of value: the pinned scripted plays move only in the content fingerprint of their files. Tests read the values from the content.
@@ -906,3 +854,5 @@ The escort walk (`escort.rs`, the `ai.walk` at the end of the settlers' and spir
 **861. Soak and tune the diplomacy numbers.** Split from tasks 762 and 763 on 29 November 2026. The numbers of the `diplomacy_b` levers (`ai_strategy.ron`, `AIS_DIPLO_B_<NAME>`) are first guesses (`docs/ai-diplomacy-b.md`). Run soaks with 3 and 5 wizards and read the wars declared, the peace offered and made, the pacts and alliances joined, the length of the wars and the `--detail` lines (main enemy, weariness, regard). A soak of 21 November 2026 with system B's first part alone showed far fewer wars declared than with the old system, cause unknown: check whether the wizards go to war often enough, and why not if they do not. Change one lever or group per soak, compare on the same seeds, and write the result in `docs/ai-diplomacy-b.md`. *Needs:* nothing.
 
 **864. Terrain needed by the Sawmill and the Miners' Guild.** Noticed on 29 November 2026 while the AI was taught Change Terrain. The wiki (`reference/wiki`, "Town Building") has the Sawmill need a forest and the Miners' Guild hills or mountains in the city's area; ours asks for neither (`buildings.ron` knows only `coastal`). Check the rule in ReMoM (does a volcano or a node count, and a river square?), name the terrain in the building's content, refuse the building where it is missing with a text key, and show it where the building's other requirements are shown. As in the wiki, a built one stays and allows its follow-ups when the terrain is gone later. The AI reads the same rule; its Change Terrain already keeps the last forest, hills and mountains of a city. *Needs:* nothing.
+
+**951. Cities the monster player conquers and holds.** Split from task 829 on 6 December 2026 at the user's request, for a future mod. The monster player can conquer cities; it decides what to do with a city it wins: conquer it, rampage through it, ruin it or raze it (rampage and ruin work as `rampage_city` does today, what becomes of the attacking monsters included). A city it holds produces nothing: no gold, food, mana, research or production, and no growth. Its taxes are zero. Its unhappiness is 40 % (a number of the content), in place of the shares of the tax and of racial relations (the monster player has no race and no fortress city); the other causes of unrest and what calms it apply as in any city. The standard AI plays the monsters' cities (`f4x_ai::monster` has the jobs of the army only). Today a win by monsters wrecks the city and they never hold it. Tests on the shipped rules; the drift pins move. *Needs:* 829. Related: 840.

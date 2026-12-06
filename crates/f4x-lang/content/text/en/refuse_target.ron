@@ -3,6 +3,7 @@
 {
     "refuse_target.wrong_target": "The spell cannot be cast on that.",
     "refuse_target.not_your_unit": "The spell can only be cast on one of your own units.",
+    "refuse_target.hiding": "That unit is hiding and cannot be targeted.",
     "refuse_target.not_enemy_unit": "The spell can only be cast on an enemy unit.",
     "refuse_target.not_your_city": "The spell can only be cast on one of your own cities.",
     "refuse_target.not_enemy_city": "The spell can only be cast on an enemy city.",

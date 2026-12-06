@@ -846,6 +846,13 @@ impl World {
                 None => Err(MagicError::NeedsTarget),
             };
         }
+        // A guard hiding in its lair cannot be aimed at, unless a spell has shown it; a spell
+        // aimed at its square works on it like on any unit there.
+        if let Some(Target::Unit(u)) = target {
+            if self.units().unit_is_hiding(u) && !self.economy().unit_visible_to(u, player) {
+                return Err(MagicError::Target(TargetError::Hiding));
+            }
+        }
         let refused = match (wanted, target) {
             (SpellTarget::None | SpellTarget::Wizard | SpellTarget::Battlefield, _) => None,
             (_, None) => return Err(MagicError::NeedsTarget),

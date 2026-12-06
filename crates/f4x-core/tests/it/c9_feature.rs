@@ -1487,3 +1487,89 @@ fn the_guards_hide_from_every_player_but_the_monsters_until_a_stack_enters() {
         assert_eq!(s.w.economy().hostile_at(s.site, s.p), None, "{}", s.name);
     }
 }
+
+#[test]
+fn a_hiding_guard_is_no_target_for_a_unit_spell_until_a_spell_shows_it() {
+    use f4x_core::rules::SpellTarget;
+    for mut s in scenes() {
+        let feature = encounter(&s.w);
+        put_lair(&mut s.w, s.site, feature, true);
+        let guard = s.w.units().units_at(s.site)[0];
+        let spell =
+            s.w.content()
+                .rules
+                .spells
+                .defs()
+                .iter()
+                .find(|d| d.target == SpellTarget::EnemyUnit)
+                .map(|d| SpellId::new(d.num))
+                .expect("a spell for an enemy unit");
+        let aimed = |w: &World| w.check_target(s.p, spell, Some(Target::Unit(guard)));
+        assert!(
+            matches!(
+                aimed(&s.w),
+                Err(f4x_core::wizard::magic::MagicError::Target(
+                    f4x_core::spell::target_error::TargetError::Hiding
+                ))
+            ),
+            "{}: {:?}",
+            s.name,
+            aimed(&s.w)
+        );
+        // Nature Awareness shows the units there: the guard can be aimed at, and seen.
+        s.w.scenario_add_global(s.p, SpellId::new(34 /* nature_awareness */));
+        assert!(s.w.economy().unit_visible_to(guard, s.p), "{}", s.name);
+        assert_eq!(aimed(&s.w), Ok(()), "{}", s.name);
+        assert!(!s.w.economy().unit_visible_to(guard, s.other), "{}", s.name);
+    }
+}
+
+#[test]
+fn whoever_beats_the_last_monster_on_a_site_takes_its_treasure_garrison_included() {
+    for mut s in scenes() {
+        let feature = encounter(&s.w);
+        let lair = put_lair(&mut s.w, s.site, feature, true);
+        // A lost assault leaves the guards in the open, a garrison.
+        let units = army(&mut s);
+        let events = s.w.apply(Command::EnterSite { units, to: s.site });
+        assert_eq!(refusal(&events), None, "{}: {events:?}", s.name);
+        wipe_out(&mut s.w, Side::Attacker);
+        assert!(s.w.economy().lair_at(s.site).is_some(), "{}", s.name);
+        // A second stack walks up to the garrison, and wins.
+        let units = army(&mut s);
+        let asked = s.w.apply(Command::MoveStack { units, to: s.site });
+        let Some(Event::AttackRequested {
+            attackers,
+            defenders,
+            ..
+        }) = asked.first()
+        else {
+            panic!("{}: {asked:?}", s.name);
+        };
+        let mut events = s.w.apply(Command::BeginBattle {
+            attackers: attackers.clone(),
+            defenders: defenders.clone(),
+        });
+        assert!(s.w.in_battle(), "{}: {events:?}", s.name);
+        events.extend(wipe_out(&mut s.w, Side::Defender));
+        let (_, loot) = cleared(&events).unwrap_or_else(|| panic!("{}: {events:?}", s.name));
+        assert_eq!(loot.gold, lair.gold, "{}", s.name);
+        assert!(s.w.economy().lair_at(s.site).is_none(), "{}", s.name);
+    }
+}
+
+#[test]
+fn a_site_its_monsters_have_left_pays_out_on_arrival() {
+    for mut s in scenes() {
+        let feature = encounter(&s.w);
+        let lair = put_lair(&mut s.w, s.site, feature, true);
+        for u in s.w.units().units_at(s.site) {
+            s.w.cheat_remove_unit(u);
+        }
+        let units = army(&mut s);
+        let events = s.w.apply(Command::MoveStack { units, to: s.site });
+        let (guarded, loot) = cleared(&events).unwrap_or_else(|| panic!("{}: {events:?}", s.name));
+        assert!(!guarded, "{}", s.name);
+        assert_eq!(loot.gold, lair.gold, "{}", s.name);
+    }
+}

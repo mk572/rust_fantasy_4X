@@ -3,6 +3,7 @@
 {
     "refuse_target.wrong_target": "Der Zauber kann darauf nicht gewirkt werden.",
     "refuse_target.not_your_unit": "Der Zauber kann nur auf eine deiner eigenen Einheiten gewirkt werden.",
+    "refuse_target.hiding": "Diese Einheit hat sich versteckt und kann nicht anvisiert werden.",
     "refuse_target.not_enemy_unit": "Der Zauber kann nur auf eine feindliche Einheit gewirkt werden.",
     "refuse_target.not_your_city": "Der Zauber kann nur auf eine deiner eigenen Städte gewirkt werden.",
     "refuse_target.not_enemy_city": "Der Zauber kann nur auf eine feindliche Stadt gewirkt werden.",

@@ -21,9 +21,13 @@ impl Economy<'_> {
     /// invisible unit shows to a viewer who has a unit immune to illusions in sight of it.
     pub fn unit_visible_to(&self, unit: hecs::Entity, viewer: PlayerId) -> bool {
         let units = self.units();
-        // A guard hides in its lair from everyone but its owner.
+        // A guard hides in its lair from everyone but its owner, unless a spell shows the units
+        // there (Nature Awareness, Nature's Eye).
         if units.unit_is_hiding(unit) {
-            return units.unit_owner(unit) == Some(viewer);
+            return units.unit_owner(unit) == Some(viewer)
+                || units
+                    .unit_position(unit)
+                    .is_some_and(|at| self.spell_shows_units(at, viewer));
         }
         if units.unit_owner(unit) == Some(viewer)
             || !units.unit_has_ability(unit, Ability::new(33 /* invisibility */))

@@ -28,6 +28,8 @@ pub enum TargetError {
     Walled,
     Warded,
     NotWardRealm,
+    /// The unit is a guard hiding in its lair and has not been revealed.
+    Hiding,
     EvilPresenceWasted,
     VolcanoOnMountain,
     VolcanoOnHill,
@@ -86,6 +88,7 @@ impl TargetError {
             Self::WrongTarget => "refuse_target.wrong_target",
             Self::NotYourUnit => "refuse_target.not_your_unit",
             Self::NotEnemyUnit => "refuse_target.not_enemy_unit",
+            Self::Hiding => "refuse_target.hiding",
             Self::NotYourCity => "refuse_target.not_your_city",
             Self::NotEnemyCity => "refuse_target.not_enemy_city",
             Self::NotEnemyWizard => "refuse_target.not_enemy_wizard",

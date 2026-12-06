@@ -497,7 +497,7 @@ fn no_monsters_move_before_their_first_turn() {
             assert!(
                 !events
                     .iter()
-                    .any(|e| matches!(e, Event::MonstersSettled { .. })),
+                    .any(|e| matches!(e, Event::MonstersRaided { .. })),
                 "{name}: round {round} of {first}"
             );
             reset |= w.threat().monster_clock < before;
@@ -507,12 +507,11 @@ fn no_monsters_move_before_their_first_turn() {
 }
 
 #[test]
-fn monsters_take_over_a_lair_near_a_players_city_and_drive_out_its_guards() {
+fn a_raid_appears_beside_a_lair_near_a_players_city_and_leaves_its_guards_be() {
     for (name, mut w) in quiet(false, true) {
         let first = first_turn(&w);
-        let mut taken = 0;
+        let mut raids = 0;
         for round in first..first + sample(2000, 600) as u32 {
-            let lairs = w.economy().lairs();
             let units = all_units(&w);
             let hiding_before: Vec<hecs::Entity> = units
                 .iter()
@@ -520,53 +519,43 @@ fn monsters_take_over_a_lair_near_a_players_city_and_drive_out_its_guards() {
                 .filter(|&u| w.units().unit_is_hiding(u))
                 .collect();
             let events = start_round(&mut w, round);
-            let Some((pos, count, evicted)) = events.iter().find_map(|e| match e {
-                Event::MonstersSettled {
-                    pos,
-                    count,
-                    evicted,
-                    ..
-                } => Some((*pos, *count, *evicted)),
+            let Some((pos, count)) = events.iter().find_map(|e| match e {
+                Event::MonstersRaided { pos, count, .. } => Some((*pos, *count)),
                 _ => None,
             }) else {
                 continue;
             };
-            taken += 1;
+            raids += 1;
             let what = format!("{name}: round {round} at {pos:?}");
             let rules = &w.content().rules;
-            let old = lairs.iter().find(|l| l.pos == pos).expect("a lair there");
-            let new = w.economy().lair_at(pos).expect("a lair there");
+            let lair = w.economy().lair_at(pos).expect("a lair there");
             let realm = |u: UnitId| rules.units.get(u).realm;
-            let was = realm(old.guards[0].0).expect("a realm");
+            let was = realm(lair.guards[0].0).expect("a realm");
             assert!(
                 !rules.config.threat.spared_realms.contains(&was),
                 "{what}: its monsters stay home"
             );
-            assert_eq!(new.guard_count(), count, "{what}");
             assert!(count > 0 && count as usize <= w.max_battle_side(), "{what}");
-            assert!(new.guards.iter().all(|g| realm(g.0) == Some(was)), "{what}");
-            assert!(new.fought_by.is_empty(), "{what}");
-            assert_eq!(evicted, old.guard_count(), "{what}");
-            // The new guards stand in the lair, hiding; the old ones are out.
-            let hiding = new_units(&w, &units);
+            // Nobody is driven out: the guards still hide, where they were.
             assert!(
-                hiding.iter().all(|&u| w.units().unit_is_hiding(u)),
+                hiding_before
+                    .iter()
+                    .all(|&u| w.units().unit_is_hiding(u) && w.units().unit_position(u).is_some()),
                 "{what}"
             );
-            assert_eq!(hiding.len() as u32, count, "{what}");
-            let out: Vec<_> = hiding_before
-                .iter()
-                .copied()
-                .filter(|&u| w.units().unit_position(u).is_some() && !w.units().unit_is_hiding(u))
-                .collect();
-            assert_eq!(out.len() as u32, evicted, "{what}");
-            for u in out {
+            // The raiders stand beside the lair, of its realm, awaiting orders.
+            let raiders = new_units(&w, &units);
+            assert_eq!(raiders.len() as u32, count, "{what}");
+            for u in raiders {
+                assert!(!w.units().unit_is_hiding(u), "{what}");
                 assert_eq!(w.units().unit_owner(u), Some(MONSTERS), "{what}");
+                let kind = w.units().unit_kind_id(u).expect("a kind");
+                assert_eq!(realm(kind), Some(was), "{what}");
                 let at = w.units().unit_position(u).expect("a square");
                 assert!(around(&w, pos).contains(&at), "{what}");
             }
         }
-        assert!(taken > 0, "{name}: no monsters moved");
+        assert!(raids > 0, "{name}: no monsters moved");
     }
 }
 
@@ -598,7 +587,7 @@ fn monsters_settle_only_on_a_landmass_with_a_players_city() {
         let first = first_turn(&w);
         for round in first..first + 2000 {
             for e in start_round(&mut w, round) {
-                if let Event::MonstersSettled { pos, .. } = e {
+                if let Event::MonstersRaided { pos, .. } = e {
                     assert!(player_on_land(&w, pos), "{name}: round {round}, {pos:?}");
                 }
             }
@@ -638,15 +627,7 @@ fn walk_on(w: &mut Table, to: Position, name: &str) -> Option<u32> {
         to,
     });
     let settled = events.iter().find_map(|e| match e {
-        Event::MonstersSettled {
-            pos,
-            count,
-            evicted,
-            ..
-        } if *pos == to => {
-            assert_eq!(*evicted, 0, "{name}");
-            Some(*count)
-        }
+        Event::MonstersSettled { pos, count, .. } if *pos == to => Some(*count),
         _ => None,
     });
     if settled.is_some() {
@@ -904,7 +885,7 @@ fn without_lairs_no_monsters_leave_a_site() {
             assert!(
                 !events
                     .iter()
-                    .any(|e| matches!(e, Event::MonstersSettled { .. })),
+                    .any(|e| matches!(e, Event::MonstersRaided { .. })),
                 "{name}: round {round}"
             );
         }

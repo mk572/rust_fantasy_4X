@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hero::{Fate, Hero};
 use crate::map::Position;
-use crate::player::{Owner, PlayerId, MONSTERS};
+use crate::player::Owner;
 use crate::rules::UnitId;
 use crate::unit::task::{Change, Tasks};
 use crate::unit::{Experience, Order, Unit};
@@ -269,14 +269,11 @@ pub(crate) fn transfer(ecs: &mut hecs::World, unit: hecs::Entity, to: hecs::Enti
 }
 
 /// Note in its owner's ledger that a unit is about to leave, before anything is taken off it. The
-/// monsters keep no record: their lair guards come and go with each fight.
+/// monsters' player keeps its records like any other (task 829).
 pub(crate) fn record(ecs: &hecs::World, unit: hecs::Entity, how: Departure) {
     let Some((owner, serial)) = entry_of(ecs, unit) else {
         return;
     };
-    if ecs.get::<&PlayerId>(owner).is_ok_and(|p| *p == MONSTERS) {
-        return;
-    }
     let who = if ecs.get::<&Hero>(unit).is_ok() {
         Who::Hero(unit)
     } else {

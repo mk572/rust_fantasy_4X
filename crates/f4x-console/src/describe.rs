@@ -465,13 +465,24 @@ pub fn event(world: &World, e: &Event) -> String {
             player(world, *owner),
             pos(*at)
         ),
+        Event::MonstersRaided {
+            pos: at,
+            site,
+            count,
+        } => format!(
+            "{count} monsters raid from the {} at {}",
+            world.content()
+                .features
+                .get(*site)
+                .map_or("site", |d| d.id.as_str()),
+            pos(*at)
+        ),
         Event::MonstersSettled {
             pos: at,
             site,
             count,
-            evicted,
         } => format!(
-            "{count} monsters settle in the {} at {} and drive out {evicted}",
+            "{count} monsters settle in the {} at {}",
             world.content()
                 .features
                 .get(*site)

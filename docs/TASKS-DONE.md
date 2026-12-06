@@ -691,6 +691,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 824 | AI | (done) Decide whether to raze a captured city by whether the wizard wants to keep it, without a random roll |
 | 825 | Options | (done) Setting: console cheats off, so that a game started with it can never unlock them |
 | 828 | Core / AI | Army ledger: a roster of each player's units, used heavily by the AI's unit management (done) |
+| 829 | Core / AI / Lairs | The monster player: played like any computer player, its lair monsters lasting units (done) |
 | 830 | Core / AI | The computer player's unit tasks are kept in its army ledger and core does their movement (done) |
 | 831 | AI | A settings file for the strategic AI's levers (`ai_strategy.ron`) (done) |
 | 832 | AI | (done) A settings file for the battle AI's levers (`ai_battle.ron`), with no change of behaviour |
@@ -790,6 +791,58 @@ Done on 4 December 2026, on the Version tab of the Custom screen (beside the set
 start menu's settings screen: a field to type or paste the seed and a Random Seed button
 (`docs/game-settings.md` 5.2). The console's `new` already took a seed. The hall of fame and the
 save slots do not list it.
+
+**829. The monster player and its lair monsters (done).** Asked for by the user, 27 November 2026: first as lair monsters in the army ledger (a follow-up to task 828), then with the user's design of the monster player.
+
+**Today:** the monsters' player already has one fixed number (`MONSTERS`), the last turn of a round and an army ledger. It is not played by the computer player's logic but by code of its own (`f4x-ai/src/monster.rs`). A lair's guards are counts on its `Lair` component (`guards`, with `hurt` for wounds kept between assaults), made into units for an assault and removed after it (`feature/lair.rs`). Monsters that beat a city wreck it and never hold it (`rampage_city`).
+
+**The monster player** (the user's design):
+- It always has the same player number, and its own turn, as the last player.
+- It is played by the same logic as the other computer players.
+- It has no diplomacy and no magic; its units still cast their spells.
+- It is always at war with everyone.
+- It pays no upkeep for its units.
+- It uses the army ledger.
+
+**Lair monsters:**
+- Whenever a lair is created, its monsters are created as units and added to the monster player's ledger.
+- They get a new role, **hiding**: other players do not see them until they try to enter the lair, and they take no action.
+- After a lair is attacked, the monsters that survive in it are set to "awaiting orders".
+- The monster player garrisons lairs with units to defend them: any lair that has no hiding monsters.
+
+**Raids:**
+- A monster raid adds units to the monster player, which decides what to do with them: scout, garrison, try to conquer.
+
+**Cities:**
+- The monster player can conquer cities. It decides what to do with a city it wins: conquer it, rampage through it, ruin it or raze it.
+- A city it holds produces nothing: no gold, food, mana, research or production, and no growth.
+- Its taxes are zero. Its unhappiness is 40 %, in place of the shares of the tax and of racial relations (the monster player has no race and no fortress city); the other causes of unrest and what calms it apply as in any city.
+
+**For the build:**
+- `Lair::guards` and `Lair::hurt` go: a lair's guards are the units. Check every reader (AI, client, surveyor, `threat/monster.rs`, the save, the map generator; `f4x-learn` aside).
+- Only the game puts a unit into hiding: no command can, so no player hides units of its own.
+- The monsters' own playing code goes, with what the design replaces of `rampage_city` and `occupy_zone` (rampage and ruin stay, as choices of the monster player).
+- The 40 % is a number of the content.
+- The monster player's ledger records the units that leave it, like any other.
+- Older saves load: guard counts become hiding units, with their wounds.
+- Two faults to end with it (found by reading the code on 27 November 2026, no test run yet): (a) generation puts up to `max_guards` (9) in a lair whatever the `max_battle_side` setting says; an assault fields only the first of them, and beating those clears the site, so the rest never fight. All guards stay on the square, those that do not fit wait as a reserve like other defenders, and the site is cleared only when none is left. `docs/game-settings.md` says lair guards follow the setting, which holds only for the monster stacks made in play. (b) *Done (6 December 2026):* clearing a node or tower now empties its guard list (`clear_site`), so `vacant_zone` finds it and monsters can move back in; its test in `tests/it/c9_threat.rs` runs.
+- Tests on the shipped rules; the drift pins move.
+
+**Done (6 December 2026):** guards are hiding units of the monster player (`unit::Hiding`; `Lair::guards` and `Lair::hurt` are gone, `LairInfo::guards` is read from the units), generated with the site, fought whole with the surplus as reserve (fault (a)), kept wounded between assaults; `lair_full_heal` is gone; older saves convert; survivors of an assault garrison the site; the monsters are always at war, pay no upkeep, and no spell targets them; the monsters' player has an `Ai` and a seat like any computer player (`MonsterController` is gone; its jobs are `f4x_ai::monster`); a raid is new units beside the lair (`MonstersRaided`), no guard driven out; a hiding unit cannot be aimed at until a spell shows it; the treasure goes to whoever beats the last monster, a garrison included; random events pass hiding units; the monsters' ledger keeps records; docs updated. *Moved out:* cities the monsters conquer and hold (zero output, 40 % unhappiness, the choice to conquer, rampage, ruin or raze): task 951.
+
+**Settled** (the user, 28 November 2026):
+1. The setting `lair_full_heal` goes: the dead stay dead, and wounds heal as any unit's.
+2. A raid's units appear at a lair, chosen as today, awaiting orders; no guard is driven out; the clock and the budget stay. The raiding parties of neutral cities are not monster raids and stay.
+3. A city the monsters win: see **Cities**.
+4. The 40 % unhappiness: see **Cities**.
+5. "Produces nothing": see **Cities**.
+6. A hiding unit cannot be targeted unless it is revealed (spells can reveal it). A spell that targets its square, or otherwise does not target it directly, can affect it. The monster player itself cannot be targeted by spells.
+7. A lair's treasure goes to whoever beats the last monster on its square, a garrison included; a lair its monsters have left pays out on arrival.
+8. Random events pass hiding units by.
+
+Rampage and ruin work as they do today (`rampage_city`), what becomes of the attacking monsters included.
+
+Docs: `docs/lairs.md`, `docs/ecs-structure.md`, `docs/design.md` section 8 (the monster player's own rules are exceptions to "no special rules for neutral units"), `docs/game-settings.md`, `docs/turn-structure.md`, `docs/ai-design.md`. *Needs:* nothing.
 
 **834. The old content-packs branch (done).** Asked for by the user, 27 November 2026, who did not remember what the branch `claude/content-packs-units-buildings` on GitHub was for or where it came from.
 - **Origin:** three commits by Claude in a cloud session on 10 October 2026 (https://claude.ai/code/session_01WpyE9qiej5kV5RvKuAHhvX).

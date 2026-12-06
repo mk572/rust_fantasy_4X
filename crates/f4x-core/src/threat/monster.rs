@@ -1,8 +1,7 @@
 //! Monsters (`Make_Monsters`, `AIDATA.c`): now and then a stack of monsters of a lair's realm
-//! settles in that lair, and the monsters that lived there are driven out. The original makes
-//! the new stack walk the land beside the lair; here it takes the lair at once and the evicted
-//! guards roam as the monsters' units (`f4x_ai::monster`): they look for a stand that
-//! nobody holds and settle in it, or attack the first city they find. A city that falls to them
+//! appears beside that lair, a raid (task 829): units of the monsters' player that await orders
+//! and roam (`f4x_ai::monster`): they look for a stand that nobody holds and settle in it, or
+//! attack the first city they find. The lair's own guards stay. A city that falls to them
 //! is wrecked, and with luck turns into a lair of its own (`Rampage_Combat_City`, `Combat.c`);
 //! the monsters that did it are gone from the map either way, into the ruins or the wilderness.
 //!
@@ -107,22 +106,19 @@ impl World {
         if list.is_empty() {
             return Vec::new();
         }
-        let evicted = self.evict_guards(zone.pos, exile_square);
+        // The raiders appear beside the lair and await orders; its guards stay where they are.
         let guards = tally(&list);
         for &(kind, count) in &guards {
             for _ in 0..count {
-                self.spawn_guard(zone.pos, kind);
+                let raider = self.spawn_unit(MONSTERS, exile_square, kind);
+                let sight = self.units().unit_sight(raider);
+                self.explore(MONSTERS, exile_square, sight);
             }
         }
-        if let Ok(mut lair) = self.ecs.get::<&mut Lair>(zone.entity) {
-            lair.fought_by.clear();
-            lair.look(&self.content, zone.pos, &guards);
-        }
-        vec![Event::MonstersSettled {
+        vec![Event::MonstersRaided {
             pos: zone.pos,
             site: zone.site,
             count: list.len() as u32,
-            evicted,
         }]
     }
 
@@ -148,28 +144,6 @@ impl World {
             }
         }
         list
-    }
-
-    /// Drive the guards of a lair out: they stop hiding and stand on `to`, free to roam. Returns
-    /// how many.
-    fn evict_guards(&mut self, at: Position, to: Position) -> u32 {
-        let mut guards: Vec<hecs::Entity> = self
-            .units()
-            .units_at(at)
-            .into_iter()
-            .filter(|&u| self.units().unit_is_hiding(u))
-            .collect();
-        self.units().sort_by_serial(&mut guards);
-        let evicted = guards.len() as u32;
-        for unit in guards {
-            self.strip::<crate::unit::Hiding>(unit);
-            crate::unit::ledger::end_order(&self.ecs, unit);
-            self.put(unit, to);
-            let sight = self.units().unit_sight(unit);
-            self.explore(MONSTERS, to, sight);
-        }
-        self.explore(MONSTERS, at, crate::map::fog::sight_for(2));
-        evicted
     }
 
     /// A stack of the monsters has come to `to`: if nobody holds the stand there, they settle in
@@ -228,7 +202,6 @@ impl World {
             pos: to,
             site,
             count: guards.len() as u32,
-            evicted: 0,
         }]
     }
 

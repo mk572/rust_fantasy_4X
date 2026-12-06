@@ -897,24 +897,22 @@ impl App {
                         .is_explored(HUMAN, at)
                         .then(|| self.text_with("log.sea_raid", &Args::new().count("n", count)))
                 }
-                Event::MonstersSettled {
-                    pos,
-                    site,
-                    count,
-                    evicted,
-                } => self.game.is_explored(HUMAN, pos).then(|| {
-                    let name = self.game.content().features.get(site).map_or_else(
-                        || f4x_lang::text::Term::plain(site.0.to_string()),
-                        |def| self.names.feature_term(def.num),
-                    );
-                    let args = Args::new().term("site", name).count("n", count);
-                    let key = if evicted > 0 {
-                        "log.monsters_took_over"
-                    } else {
-                        "log.monsters_settled"
-                    };
-                    self.text_with(key, &args)
-                }),
+                Event::MonstersSettled { pos, site, count }
+                | Event::MonstersRaided { pos, site, count } => {
+                    self.game.is_explored(HUMAN, pos).then(|| {
+                        let name = self.game.content().features.get(site).map_or_else(
+                            || f4x_lang::text::Term::plain(site.0.to_string()),
+                            |def| self.names.feature_term(def.num),
+                        );
+                        let args = Args::new().term("site", name).count("n", count);
+                        let key = if matches!(event, Event::MonstersRaided { .. }) {
+                            "log.monsters_raided"
+                        } else {
+                            "log.monsters_settled"
+                        };
+                        self.text_with(key, &args)
+                    })
+                }
                 Event::CityRampaged {
                     name,
                     owner,
