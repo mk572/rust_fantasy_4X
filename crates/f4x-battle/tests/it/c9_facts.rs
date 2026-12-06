@@ -51,6 +51,7 @@ fn side(player: f4x_def::id::PlayerId, which: Side, numbers: &[u16]) -> SideFact
         player,
         units: numbers.iter().map(|&n| unit(n, which)).collect(),
         wizard: WizardSheet::default(),
+        magic: Default::default(),
         summon_circles: Vec::new(),
         caster: None,
     }

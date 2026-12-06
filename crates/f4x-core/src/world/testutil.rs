@@ -25,8 +25,8 @@ pub fn shipped() -> Content {
 /// battle AI (`f4x_ai::battle`), which core cannot use, wherever a test only needs a fight to
 /// get played to the end.
 pub fn battle_policy(world: &crate::world::World) -> Option<crate::battle::BattleCommand> {
-    use crate::battle::map::distance;
     use crate::battle::{BattleCommand, RangedKind};
+    use f4x_battle::map::distance;
     let battle = world.battle()?;
     let side = battle.active;
     for unit in battle.active_units(side) {

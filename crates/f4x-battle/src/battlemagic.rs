@@ -13,3 +13,4 @@ pub mod spell;
 pub mod spell_type;
 pub mod unit_cast;
 pub mod vortex;
+pub mod wizard_cast;

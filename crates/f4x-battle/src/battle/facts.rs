@@ -65,6 +65,8 @@ pub struct SideFacts {
     pub units: Vec<UnitFacts>,
     /// The wizard's global enchantments and retorts.
     pub wizard: WizardSheet,
+    /// The spells the wizard knows with their prices, and how hard its spells are to dispel.
+    pub magic: crate::battlemagic::wizard_cast::WizardMagic,
     /// Every summoning circle of the wizard (several with `multiple_summoning_circles`).
     pub summon_circles: Vec<Position>,
     /// The wizard's casting, if there is one: skill left, reserve and the range multiplier.
@@ -416,6 +418,7 @@ impl Battle {
         battle.site = Some(facts.site);
         battle.apply_settings(&facts.settings);
         battle.evil_omens = facts.evil_omens;
+        battle.magic = [facts.attackers.magic.clone(), facts.defenders.magic.clone()];
         battle.summon_circles = [
             facts.attackers.summon_circles.clone(),
             facts.defenders.summon_circles.clone(),

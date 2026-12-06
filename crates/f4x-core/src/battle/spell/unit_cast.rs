@@ -48,50 +48,8 @@ impl World {
         mana: u32,
         rng: &mut GameRng,
     ) -> Result<Vec<Event>, BattleError> {
-        let battle = &self.battle.as_ref().ok_or(BattleError::Over)?.battle;
-        let (def, kind, source, paid, pool) = battle.check_unit_cast(unit, spell, aim, mana)?;
         let battle = &mut self.battle.as_mut().ok_or(BattleError::Over)?.battle;
-        let side = battle.active;
-        let player = battle.player_of(side);
-
-        // Pay: the unit's mana, a charge or the ability, and its turn.
-        let spell_save = battle.pay_unit_cast(unit, spell, source, paid);
-        let mut events = vec![BattleEvent::UnitSpellCast {
-            unit,
-            spell,
-            mana: paid,
-        }];
-
-        // The enemy's Counter Magic tries to stop it (not the Web an ability casts).
-        let exempt = source == SpellSource::Ability
-            && crate::spell::unit_effect::UnitEffect::Web.is_in(&def);
-        let difficulty = pool as u32 * self.dispel_multiplier(Some(def.realm), Some(player));
-        let stopped =
-            !exempt && self.battle_spell_stopped(side, player, Some(def.realm), difficulty);
-        if stopped {
-            events.push(BattleEvent::SpellCountered { side, spell });
-        } else {
-            if let Some(a) = self.battle.as_mut() {
-                a.battle.save_penalty = spell_save;
-                a.battle.spell_caster = Some(unit);
-            }
-            events.extend(self.apply_battle_spell(spell, &def, kind, side, player, aim, pool, rng));
-            if let Some(a) = self.battle.as_mut() {
-                a.battle.save_penalty = 0;
-                a.battle.spell_caster = None;
-            }
-        }
-        if let Some(active) = self.battle.as_mut() {
-            active.battle.note_invisibility();
-        }
-        let mut out = self.battle_event_list(events);
-        let ended = self
-            .battle
-            .as_mut()
-            .map(|a| a.battle.check_winner())
-            .unwrap_or_default();
-        out.extend(ended.into_iter().map(Event::Battle));
-        self.finish_if_over(&mut out, rng);
-        Ok(out)
+        let casting = battle.unit_cast(unit, spell, aim, mana)?;
+        Ok(self.finish_battle_cast(casting, rng))
     }
 }

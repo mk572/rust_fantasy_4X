@@ -35,10 +35,10 @@ times, such a battle still ends and still looks right. So the tests guard four t
   built from the shipped content: `testutil::unit_as(number, side)` (the unit from its definition, as
   `BattleUnit::from_def` makes it), `open_map()`, the generated fields of `map/layout`, `Battle::new` and `Battle::start`. Core
   already checks that a unit and a battle it builds equal the ones built here; that test stays in core.
-- **A stub world for spells.** `apply_spell` and `check_aim` ask the world through `AimWorld` (a trait) and `CastWorld` (a struct of what a cast needs). The
-  tests use one stub in `testutil` (`StubWorld`) whose answers are fields a test sets (a unit's source kind, a
-  summoning circle, a global the caster keeps, the illusion rule, a confirmation). It holds no rule of its own: it
-  answers questions, the battle decides. What the real world answers is core's test. Whatever a spell does
+- **What the game tells a battle (task 940).** `AimWorld` and `CastWorld` are gone: the battle holds the summoning
+  circles, Evil Omens, the illusion rule, the wizards' globals and spell books itself (handed over with the facts of
+  task 938). The tests set these through one helper in `testutil`, `StubWorld`, which only installs fields into the
+  battle (`StubWorld::install`: the units' sources, circles, globals, a confirmation); it holds no rule. Whatever a spell does
   overland (Animate Dead, Raise Dead, Chaos Channels, Call Chaos, the overland part of Dispel) is tested in core
   or in the integration tests, never here; here only what the battle decides about them (decided 4 December
   2026).
@@ -315,6 +315,7 @@ and 10 for every unit and spell; a test here is for an order or an interaction t
 | `c10_magic.rs` | 10 | every battle spell, Counter Magic, ward, vortices, unit casts |
 | `c11_end.rs` | 11 | winner, spoils, revival, the end of merged, lent and bound units |
 | `c12_drift.rs` | 12 | the pinned digests |
+| `c14_cast.rs` | 14 | the wizard's casts inside the battle: the spell list and prices, payment from the battle's reserve, Counter Magic, a cast pending for the game (task 940) |
 | `c13_battle.rs`, `c13_attack.rs`, `c13_casting.rs`, `c13_fields.rs`, `c13_map.rs`, `c13_wall.rs` | 13 | the old suite's examples of one rule each, less those classes 1 to 12 replace (the table below), on the helpers of `testutil` (the old helpers are gone; its battles have rich wizards, and a test that needs another sets its own) |
 
 In `src`, inline tests stay only for private helpers no public call reaches (the layout's internals, the mud and

@@ -30,243 +30,64 @@ use rand_pcg::Pcg64Mcg;
 use super::field::Field;
 use super::{BattleError, BattleEvent, Side};
 use crate::player::PlayerId;
-use crate::rules::defs::{CastContext, SpellDef};
 use crate::rules::SpellId;
 use crate::spell::unit_effect::UnitEffect;
 use crate::world::{DispelSite, Event, World};
-use f4x_battle::battlemagic::caster::{BattleCaster, SpellAim};
-use f4x_battle::battlemagic::error::SpellError;
-use f4x_battle::battlemagic::spell::Cast;
+use f4x_battle::battlemagic::caster::SpellAim;
 use f4x_battle::battlemagic::spell_type::warp_mods;
 pub use f4x_battle::battlemagic::spell_type::{
     slay_allows, BattleEffect, BattleSpell, CityWall, DamageOdds, LegalCast, SpellType,
     BATTLE_EFFECT,
 };
-use f4x_def::half_int::HalfInt;
+use f4x_battle::battlemagic::wizard_cast::PendingCast;
 use f4x_def::rules::realm::Realm;
 
 mod unit_cast;
 pub use unit_cast::{SpellSource, UnitSpell};
 
 impl World {
-    /// The wizard of `player` in the battle, if one is on.
-    fn battle_caster_of(&self, player: PlayerId) -> Option<BattleCaster> {
-        let b = self.battle()?;
-        b.caster(b.side_of(player)?).copied()
-    }
-
-    /// The spells `player` knows that can be cast in a battle, in the order of the spell list.
-    /// While a battle is on, `castable` says whether the wizard can cast each now.
+    /// The spells `player` knows that can be cast in a battle, in the order of the spell list. While
+    /// the player is in a battle, `castable` says whether the wizard can cast each now (the battle
+    /// says: `Battle::battle_spells`).
     pub fn battle_spells(&self, player: PlayerId) -> Vec<BattleSpell> {
+        if let Some(battle) = self.battle() {
+            if let Some(side) = battle.side_of(player) {
+                return battle.battle_spells(side);
+            }
+        }
         let Some(magic) = self.wizard(player) else {
             return Vec::new();
         };
-        let caster = self.battle_caster_of(player);
         magic
             .known()
             .iter()
             .filter_map(|&spell| {
                 let def = self.content.rules.spells.get(spell);
                 let kind = SpellType::of(spell, def)?;
-                let cost = self.casting_cost(player, spell, true);
                 Some(BattleSpell {
                     spell,
-                    cost,
+                    cost: self.casting_cost(player, spell, true),
                     takes_extra_mana: kind.takes_extra_mana(),
                     target: def.target,
-                    castable: caster.is_some_and(|c| !c.cast_this_turn && cost <= c.affordable())
-                        && !self.battle().is_some_and(|b| {
-                            b.side_of(player)
-                                .is_some_and(|side| b.ward_stops(side, Some(def.realm)))
-                        }),
+                    castable: false,
                 })
             })
             .collect()
     }
 
-    /// What casting `spell` with `mana` put into it takes: the casting skill, and the strength
-    /// the spell works with (the mana). `mana` 0 asks for the least. A spell that takes no extra
-    /// mana costs the same whatever is asked.
-    pub fn battle_spell_price(
-        &self,
-        player: PlayerId,
-        spell: SpellId,
-        mana: u32,
-    ) -> Result<(i32, i32), SpellError> {
-        let def = self.content.rules.spells.get(spell);
-        let kind = SpellType::of(spell, def).ok_or(SpellError::Unsupported)?;
-        let least = self.casting_cost(player, spell, true);
-        if !kind.takes_extra_mana() {
-            return Ok((least, def.cost as i32));
-        }
-        let pool = if mana == 0 {
-            def.cost as i32
-        } else {
-            mana as i32
-        };
-        if pool < def.cost as i32 {
-            return Err(SpellError::TooLittle);
-        }
-        let cut = self.wizard(player).map_or(0, |m| {
-            m.cost_reduction(&self.content.rules, self.content.rules.spells.get(spell))
-        });
-        Ok((least + (pool - def.cost as i32) * (100 - cut) / 100, pool))
-    }
-
     /// The most mana the wizard can put into the spell now (its cost, if it takes no extra).
     pub fn battle_spell_most_mana(&self, player: PlayerId, spell: SpellId) -> i32 {
-        let def = self.content.rules.spells.get(spell);
-        let Some(caster) = self.battle_caster_of(player) else {
+        let Some(battle) = self.battle() else {
             return 0;
         };
-        let mut best = def.cost as i32;
-        while let Ok((skill, pool)) = self.battle_spell_price(player, spell, best as u32 + 1) {
-            if skill > caster.affordable() || pool <= best {
-                break;
-            }
-            best = pool;
-        }
-        best
-    }
-
-    /// Each wizard's reserve in the game is what the battle says it is: spells and Mana Leak
-    /// draw on it.
-    pub(super) fn sync_battle_mana(&mut self) {
-        let Some(active) = self.battle.as_ref() else {
-            return;
-        };
-        let reserves: Vec<(PlayerId, HalfInt)> = [Side::Attacker, Side::Defender]
-            .into_iter()
-            .filter_map(|s| Some((active.battle.player_of(s), active.battle.caster(s)?.mana)))
-            .collect();
-        for (player, mana) in reserves {
-            if let Some(t) = self.treasury_mut(player) {
-                t.mana = mana;
-            }
-        }
-    }
-
-    /// Every check a cast must pass before it is paid for: the wizard, the spell, its price,
-    /// the ward and the aim. `battle_cast` and the list of legal casts both use it, so they
-    /// cannot disagree. Gives the spell's definition, what it does, the skill it costs and the
-    /// strength it works with.
-    fn check_cast(
-        &self,
-        spell: SpellId,
-        aim: SpellAim,
-        mana: u32,
-    ) -> Result<(SpellDef, SpellType, i32, i32), BattleError> {
-        let (def, kind, skill, pool) = self.check_spell(spell, mana)?;
-        let battle = &self.battle.as_ref().ok_or(BattleError::Over)?.battle;
         battle
-            .check_aim(battle.active, spell, &def, &kind, aim)
-            .map_err(BattleError::Spell)?;
-        Ok((def, kind, skill, pool))
+            .side_of(player)
+            .map_or(0, |side| battle.spell_most_mana(side, spell))
     }
 
-    /// Everything in a cast that does not depend on the aim: the caster, the spell, its price and
-    /// the wards.
-    fn check_spell(
-        &self,
-        spell: SpellId,
-        mana: u32,
-    ) -> Result<(SpellDef, SpellType, i32, i32), BattleError> {
-        let err = BattleError::Spell;
-        let battle = &self.battle.as_ref().ok_or(BattleError::Over)?.battle;
-        let caster = battle.check_caster()?;
-        let side = battle.active;
-        let player = battle.player_of(side);
-        let def = self.content.rules.spells.get(spell).clone();
-        if !self.wizard(player).is_some_and(|m| m.knows(spell)) {
-            return Err(err(SpellError::NotKnown));
-        }
-        if !def.contexts.contains(&CastContext::Battle) {
-            return Err(err(SpellError::NotForBattle));
-        }
-        let kind = SpellType::of(spell, &def).ok_or(err(SpellError::Unsupported))?;
-        let (skill, pool) = self.battle_spell_price(player, spell, mana).map_err(err)?;
-        if skill > caster.affordable() {
-            return Err(err(SpellError::TooExpensive));
-        }
-        if battle.ward_stops(side, Some(def.realm)) {
-            return Err(err(SpellError::Warded));
-        }
-        Ok((def, kind, skill, pool))
-    }
-
-    /// The casts the wizard of the side to play may make now, for each spell they could cast:
-    /// every aim the spell accepts and the least and most mana that can be put in. Empty when
-    /// the wizard has cast this turn or there is no wizard.
+    /// The casts the wizard of the side to play may make now (`Battle::legal_casts`).
     pub fn legal_battle_casts(&self) -> Vec<LegalCast> {
-        let Some(battle) = self.battle() else {
-            return Vec::new();
-        };
-        let player = battle.player_of(battle.active);
-        let mut out = Vec::new();
-        for s in self.battle_spells(player) {
-            if !s.castable {
-                continue;
-            }
-            let cost = self.content.rules.spells.get(s.spell).cost;
-            let most = self.battle_spell_most_mana(player, s.spell).max(0) as u32;
-            let (least_mana, most_mana) = if s.takes_extra_mana {
-                (cost, most.max(cost))
-            } else {
-                (cost, cost)
-            };
-            let mut candidates = vec![SpellAim::None];
-            candidates.extend(battle.units.iter().map(|u| SpellAim::Unit(u.id)));
-            for y in 0..super::map::GRID_H {
-                for x in 0..super::map::GRID_W {
-                    if battle.map.is_playable((x, y)) {
-                        candidates.push(SpellAim::Tile((x, y)));
-                    }
-                }
-            }
-            // The price and the wards are the same for every aim: asked once.
-            let Ok((def, kind, _, _)) = self.check_spell(s.spell, least_mana) else {
-                continue;
-            };
-            let aims: Vec<SpellAim> = candidates
-                .into_iter()
-                .filter(|&aim| {
-                    battle
-                        .check_aim(battle.active, s.spell, &def, &kind, aim)
-                        .is_ok()
-                })
-                .collect();
-            if !aims.is_empty() {
-                out.push(LegalCast {
-                    spell: s.spell,
-                    aims,
-                    least_mana,
-                    most_mana,
-                });
-            }
-        }
-        out
-    }
-
-    /// Whether a spell cast by `player` on `side` is stopped before it takes effect: by the magic
-    /// node the battle is fought on (not for a caster with Node Mastery), or by the enemy's
-    /// Counter Magic. A stopped spell still costs what it cost.
-    pub(super) fn battle_spell_stopped(
-        &mut self,
-        side: Side,
-        player: PlayerId,
-        realm: Option<crate::rules::Realm>,
-        difficulty: u32,
-    ) -> bool {
-        let mastery = self
-            .wizard(player)
-            .is_some_and(|m| m.stat(&self.content.rules, crate::rules::Stat::NodeImmunity, 0) > 0);
-        let Some(active) = self.battle.as_mut() else {
-            return false;
-        };
-        if !mastery && active.battle.node_stops(realm, difficulty) {
-            return true;
-        }
-        active.battle.counter_magic_stops(side, difficulty)
+        self.battle().map_or_else(Vec::new, |b| b.legal_casts())
     }
 
     /// The wizard whose turn it is casts a spell.
@@ -277,44 +98,35 @@ impl World {
         mana: u32,
         rng: &mut GameRng,
     ) -> Result<Vec<Event>, BattleError> {
-        let (def, kind, skill, pool) = self.check_cast(spell, aim, mana)?;
-        let battle = &self.battle.as_ref().ok_or(BattleError::Over)?.battle;
-        let side = battle.active;
-        let player = battle.player_of(side);
+        let battle = &mut self.battle.as_mut().ok_or(BattleError::Over)?.battle;
+        let casting = battle.cast(spell, aim, mana)?;
+        Ok(self.finish_battle_cast(casting, rng))
+    }
 
-        // Pay: the skill, and the mana from the reserve.
-        let paid = self
-            .battle
-            .as_mut()
-            .map_or(HalfInt::default(), |a| a.battle.pay_for_spell(skill));
-        self.sync_battle_mana();
-        let mut events = vec![BattleEvent::SpellCast {
-            side,
-            spell,
-            skill,
-            mana: paid,
-        }];
-
-        // The node under the battle, then the enemy's Counter Magic reserve, try to stop it.
-        let difficulty = pool as u32 * self.dispel_multiplier(Some(def.realm), Some(player));
-        let stopped = self.battle_spell_stopped(side, player, Some(def.realm), difficulty);
-        if stopped {
-            events.push(BattleEvent::SpellCountered { side, spell });
-        } else {
-            events.extend(self.apply_battle_spell(spell, &def, kind, side, player, aim, pool, rng));
-        }
-        if let Some(active) = self.battle.as_mut() {
-            active.battle.note_invisibility();
+    /// What a cast gives the world: the effects on the overland units that the battle left to
+    /// it, the events with the notices of what was dispelled, and the end of the battle.
+    pub(super) fn finish_battle_cast(
+        &mut self,
+        casting: f4x_battle::battlemagic::wizard_cast::Casting,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
+        let f4x_battle::battlemagic::wizard_cast::Casting {
+            mut events,
+            mut ended,
+            pending,
+        } = casting;
+        if let Some(p) = pending {
+            events.extend(self.apply_world_spell(&p, rng));
+            ended = self
+                .battle
+                .as_mut()
+                .map(|a| a.battle.settle_cast())
+                .unwrap_or_default();
         }
         let mut out = self.battle_event_list(events);
-        let ended = self
-            .battle
-            .as_mut()
-            .map(|a| a.battle.check_winner())
-            .unwrap_or_default();
         out.extend(ended.into_iter().map(Event::Battle));
         self.finish_if_over(&mut out, rng);
-        Ok(out)
+        out
     }
 
     /// Raise Dead: the dead unit returns on a free square of its side's half of the field,
@@ -414,61 +226,42 @@ impl World {
             .preview_spell_damage(spell, target, extra_mana)
     }
 
-    /// What a cast does. The effects that reach the overland units are done here (Animate and
-    /// Raise Dead, Chaos Channels, Call Chaos, Dispel); the others are the battle's own
-    /// ([`Battle::apply_spell`]), which the world only gives what it alone knows.
-    #[allow(clippy::too_many_arguments)]
-    fn apply_battle_spell(
-        &mut self,
-        spell: SpellId,
-        def: &SpellDef,
-        kind: SpellType,
-        side: Side,
-        player: PlayerId,
-        aim: SpellAim,
-        pool: i32,
-        rng: &mut GameRng,
-    ) -> Vec<BattleEvent> {
-        match (&kind, aim) {
-            (SpellType::CallChaos, _) => return self.call_chaos(side, player, rng),
-            (SpellType::Channel, SpellAim::Unit(target)) => {
-                return if self.channel_battle_unit(target, rng) {
-                    vec![BattleEvent::SpellEnchanted {
-                        unit: target,
-                        spell,
-                    }]
-                } else {
-                    Vec::new()
-                };
-            }
-            (SpellType::Animate, SpellAim::Unit(target)) => return self.animate_dead(side, target),
-            (SpellType::Raise, SpellAim::Unit(target)) => return self.raise_dead(side, target),
-            (SpellType::Dispel(per_mana), SpellAim::Unit(target)) => {
-                let strength = pool as u32 * per_mana * self.dispel_power(player);
-                let mut events = self.dispel_battle_unit(target, strength, player, rng);
-                events.extend(self.dispel_battle_fields(strength, player, rng));
-                return events;
-            }
-            _ => {}
-        }
-        let cast = Cast {
+    /// What a cast does to the overland units, for the casts the battle left to the game: Animate
+    /// and Raise Dead, Chaos Channels, Call Chaos, Dispel (tasks 944 to 946 take them into the
+    /// battle).
+    fn apply_world_spell(&mut self, cast: &PendingCast, rng: &mut GameRng) -> Vec<BattleEvent> {
+        let PendingCast {
             spell,
-            def,
             kind,
             side,
             player,
             aim,
             pool,
-        };
-        let Some(active) = self.battle.as_mut() else {
-            return Vec::new();
-        };
-        let events = active.battle.apply_spell(&cast);
-        // A wizard's Life Drain turned life into mana of the battle's reserve.
-        if matches!(cast.kind, SpellType::LifeDrain) {
-            self.sync_battle_mana();
+            ..
+        } = cast;
+        let (spell, side, player, pool) = (*spell, *side, *player, *pool);
+        match (kind, aim) {
+            (SpellType::CallChaos, _) => self.call_chaos(side, player, rng),
+            (SpellType::Channel, SpellAim::Unit(target)) => {
+                if self.channel_battle_unit(*target, rng) {
+                    vec![BattleEvent::SpellEnchanted {
+                        unit: *target,
+                        spell,
+                    }]
+                } else {
+                    Vec::new()
+                }
+            }
+            (SpellType::Animate, SpellAim::Unit(target)) => self.animate_dead(side, *target),
+            (SpellType::Raise, SpellAim::Unit(target)) => self.raise_dead(side, *target),
+            (SpellType::Dispel(per_mana), SpellAim::Unit(target)) => {
+                let strength = pool as u32 * per_mana * self.dispel_power(player);
+                let mut events = self.dispel_battle_unit(*target, strength, player, rng);
+                events.extend(self.dispel_battle_fields(strength, player, rng));
+                events
+            }
+            _ => Vec::new(),
         }
-        events
     }
 
     /// Call Chaos: every enemy unit gets one of eight effects at random: nothing, healing (not

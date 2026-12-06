@@ -409,6 +409,10 @@ pub struct Battle {
     /// `multiple_summoning_circles`): where Recall Hero sends a unit.
     #[serde(default)]
     pub summon_circles: [Vec<Position>; 2],
+    /// What each side's wizard brings to the casting: the spells it knows with their prices, how hard
+    /// its spells are to dispel, Node Mastery.
+    #[serde(default)]
+    pub magic: [crate::battlemagic::wizard_cast::WizardMagic; 2],
     /// Evil Omens is in force in the game: it raises the cost of spells of some realms, a unit's
     /// casts too.
     #[serde(default)]
@@ -535,6 +539,7 @@ impl Battle {
             wall_of_darkness: false,
             warded_realms: Vec::new(),
             summon_circles: Default::default(),
+            magic: Default::default(),
             evil_omens: false,
             illusion_immunity_protects: false,
             confirmed: false,

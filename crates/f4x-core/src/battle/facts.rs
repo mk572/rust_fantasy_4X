@@ -14,6 +14,7 @@ use crate::world::World;
 use f4x_battle::battle::facts::{
     BattleFacts, CasterFacts, CityFacts, GroundFacts, SideFacts, UnitFacts,
 };
+use f4x_battle::battlemagic::wizard_cast::{KnownSpell, WizardMagic};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::realm::Realm;
 
@@ -62,6 +63,7 @@ impl World {
                 player: owner,
                 units,
                 wizard: self.wizard_sheet(owner),
+                magic: self.wizard_magic(owner),
                 summon_circles: self.summon_circles(owner),
                 caster: self.caster_facts(owner, site),
             })
@@ -202,6 +204,32 @@ impl World {
                 .map_or(HalfInt::default(), |p| p.treasury().mana),
             range,
         })
+    }
+
+    /// What a wizard brings to the casting of a battle: the spells it knows with their prices
+    /// here, how hard its spells are to dispel, Node Mastery.
+    fn wizard_magic(&self, player: PlayerId) -> WizardMagic {
+        let Some(magic) = self.wizard(player) else {
+            return WizardMagic::default();
+        };
+        let rules = &self.content.rules;
+        let mut dispel_multiplier = [1; 6];
+        for realm in Realm::ALL {
+            dispel_multiplier[realm.index()] = self.dispel_multiplier(Some(realm), Some(player));
+        }
+        WizardMagic {
+            spells: magic
+                .known()
+                .iter()
+                .map(|&spell| KnownSpell {
+                    spell,
+                    cost: self.casting_cost(player, spell, true),
+                    cut: magic.cost_reduction(rules, rules.spells.get(spell)),
+                })
+                .collect(),
+            dispel_multiplier,
+            node_mastery: magic.stat(rules, Stat::NodeImmunity, 0) > 0,
+        }
     }
 
     /// What a battle knows of a player's wizard: its global enchantments and retorts, by id.

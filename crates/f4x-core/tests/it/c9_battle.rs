@@ -1965,3 +1965,33 @@ fn the_facts_of_a_city_say_its_people_its_walls_and_its_race() {
     }
     assert!(tried > 0, "no world had room for a city");
 }
+
+#[test]
+fn the_battle_prices_each_spell_as_the_world_does_and_holds_the_reserve_the_game_gave() {
+    for f in casters() {
+        let battle = f.w.battle().expect("a battle");
+        for (side, player) in [(Side::Attacker, f.a), (Side::Defender, f.b)] {
+            assert_eq!(
+                battle.mana_of(side),
+                Some(mana(&f.w, player)),
+                "{}: the reserve the wizard brings",
+                f.name
+            );
+            let listed = battle.battle_spells(side);
+            assert!(
+                side == Side::Defender || !listed.is_empty(),
+                "{}: a wizard with spells",
+                f.name
+            );
+            for s in listed {
+                assert_eq!(
+                    s.cost,
+                    f.w.casting_cost(player, s.spell, true),
+                    "{}: the price of spell {}",
+                    f.name,
+                    s.spell.num()
+                );
+            }
+        }
+    }
+}

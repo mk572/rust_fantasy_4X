@@ -42,7 +42,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
-| 940 | Medium | Battle / Core | The battle holds each side's spell list, prices, unit casts and mana, lists, checks and pays its casts itself *Needs:* 938, 939 |
 | 944 | Medium | Battle / Core | Raise Dead and Animate Dead inside the battle: the unit is rebuilt from the facts the battle kept, the world takes the change at the outcome *Needs:* 940 |
 | 945 | Medium | Battle / Core | Chaos Channels (and Call Chaos' channel) decided inside the battle, the mutation written to the world at the outcome *Needs:* 940 |
 | 946 | Medium | Battle / Core | Dispel inside the battle: the overland enchantments of a unit are in the facts, the ones dispelled are removed at the outcome *Needs:* 940 |
@@ -216,18 +215,6 @@ there is longer by the walk to the tower), so a close site on the plane still wi
 with a tower and a free site on the other plane founds a city there; one with the tower held by an enemy does not
 take the site; the choice of a near site on the plane over a far one past a tower. Measure with `soak-versus`:
 how many cities each plane holds, and that the first cities come no later.
-
-**940. Spells in the battle.** Asked for by the user, 6 December 2026. *Needs:* 938 and 939. The facts hold each
-side's spell list with the real price (the retort discounts of `World::casting_cost`), its unit casts (heroes,
-items, creatures: today `legal_unit_casts`), whether a demon can be summoned, the upkeep, and the extras a cast
-reads from the world (`CastWorld`, `AimWorld`: the kind of each unit's overland unit, the summoning circles, the
-Evil Omens, `confirmed`). The battle lists the legal casts, checks them (`check_cast`) and pays them
-itself, mana included; core takes the mana back only at the outcome (`BattleOutcome::mana`). `sync_battle_mana`,
-`battle_spells`, `legal_battle_casts`, `legal_unit_casts`, `can_summon_demon` and the casts' queries of the world go
-away (the callers, the AI, the client and the console, ask the battle). The four casts that change the overland
-world in the middle of a fight (Raise Dead, Animate Dead, Chaos Channels, Dispel on the overland enchantments) stay
-in core, called from the battle's cast, until tasks 944 to 946 take them in. The pins stay. Tests: the legal casts
-and prices of a battle against what the world gave before, and a cast paid from the battle's own mana.
 
 **944. Raise Dead and Animate Dead in the battle.** Asked for by the user, 6 December 2026 (the effects on the
 overland world are deferred to the outcome, not done in the middle of the fight). *Needs:* 940. The battle keeps the

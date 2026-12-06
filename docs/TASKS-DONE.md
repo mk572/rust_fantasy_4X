@@ -764,6 +764,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 937 | AI / Core | (done) A booked unit on its boarding tile kept an old walk and was dragged off it: 14 `BadPassenger` in the full deep run |
 | 938 | Battle / Core | ~~A battle is built from plain facts inside `f4x-battle` (`BattleFacts`, `Battle::from_facts`); core only gathers them, read-only~~ (done) |
 | 939 | Battle / Core | ~~A finished battle gives a `BattleOutcome`; one core operation writes it back into the world~~ (done) |
+| 940 | Battle / Core | ~~The battle holds each side's spell list, prices, unit casts and mana, lists, checks and pays its casts itself~~ (done) |
 
 ## Descriptions
 
@@ -1428,3 +1429,29 @@ its item charges and whether it makes undead. Core's `finish_battle` is `outcome
 sat out, the lair) is core's own and stays outside the battle. The pins did not move and the existing write-back
 tests of `c9_battle` run through it; `c11_end` tests that the outcome says what the battle holds, and that Zombie
 Mastery makes zombies. The mana is in the outcome but still written by `sync_battle_mana` (task 940 moves it).
+
+**940. ~~Spells in the battle.~~ (done)** Asked for by the user, 6 December 2026. *Needs:* 938 and 939. The facts hold each
+side's spell list with the real price (the retort discounts of `World::casting_cost`), its unit casts (heroes,
+items, creatures: today `legal_unit_casts`), whether a demon can be summoned, the upkeep, and the extras a cast
+reads from the world (`CastWorld`, `AimWorld`: the kind of each unit's overland unit, the summoning circles, the
+Evil Omens, `confirmed`). The battle lists the legal casts, checks them (`check_cast`) and pays them
+itself, mana included; core takes the mana back only at the outcome (`BattleOutcome::mana`). `sync_battle_mana`,
+`battle_spells`, `legal_battle_casts`, `legal_unit_casts`, `can_summon_demon` and the casts' queries of the world go
+away (the callers, the AI, the client and the console, ask the battle). The four casts that change the overland
+world in the middle of a fight (Raise Dead, Animate Dead, Chaos Channels, Dispel on the overland enchantments) stay
+in core, called from the battle's cast, until tasks 944 to 946 take them in. The pins stay. Tests: the legal casts
+and prices of a battle against what the world gave before, and a cast paid from the battle's own mana.
+Done in two commits. First, `AimWorld` and `CastWorld` are gone: the battle holds the summoning circles, Evil Omens,
+the illusion setting, the wizards' globals and each unit's Heroism bonuses (`Battle::summon_circles`, `evil_omens`,
+`BattleUnit::heroism`, handed over with the facts), and reads a unit's kind and whether it can be mutated off the unit.
+Second, `f4x_battle::battlemagic::wizard_cast`: the facts hold each wizard's `WizardMagic` (the spells it knows with
+their price here and the cut on extra mana, how hard its spells are to dispel, Node Mastery) and the battle lists
+(`battle_spells`, `legal_casts`), prices (`spell_price`, `spell_most_mana`), checks (`check_cast`), pays and stops
+(`spell_stopped`: node, Counter Magic) a cast itself: `Battle::cast` and `Battle::unit_cast` give back `Casting`, with
+the four casts that change the overland world as a `PendingCast` for core to make (`apply_world_spell`) before
+`settle_cast`. The pins did not move (the battle's pin moved by the new fields only). Two things stay, and are said
+here so that they are not forgotten: `World::battle_spells`, `legal_battle_casts`, `legal_unit_casts`,
+`battle_unit_spells`, `can_summon_demon` and `battle_spell_most_mana` are thin readers of the battle that the
+client, the console and the AI still call; they leave with the battle in task 941. And core copies the battle's
+mana to the treasury after every command (`sync_battle_mana`) because the battle AI reads the reserves from the
+world; task 943 removes that, and the outcome's mana is then the only write.

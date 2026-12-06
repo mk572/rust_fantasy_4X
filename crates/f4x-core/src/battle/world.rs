@@ -574,6 +574,35 @@ impl World {
         command: BattleCommand,
         rng: &mut GameRng,
     ) -> Result<Vec<Event>, BattleError> {
+        let result = self.run_battle_command(command, rng);
+        self.sync_battle_mana();
+        result
+    }
+
+    /// Each wizard's reserve in the game is what the battle says it is. The battle holds the
+    /// mana and spends it; the game is told after every command only because the battle AI still
+    /// reads the reserves from the world (task 943 ends that, and the outcome alone writes them).
+    fn sync_battle_mana(&mut self) {
+        let Some(active) = self.battle.as_ref() else {
+            return;
+        };
+        let reserves: Vec<(PlayerId, f4x_def::half_int::HalfInt)> =
+            [Side::Attacker, Side::Defender]
+                .into_iter()
+                .filter_map(|s| Some((active.battle.player_of(s), active.battle.mana_of(s)?)))
+                .collect();
+        for (player, mana) in reserves {
+            if let Some(t) = self.treasury_mut(player) {
+                t.mana = mana;
+            }
+        }
+    }
+
+    fn run_battle_command(
+        &mut self,
+        command: BattleCommand,
+        rng: &mut GameRng,
+    ) -> Result<Vec<Event>, BattleError> {
         if let Some(a) = self.battle.as_mut() {
             a.battle.confirmed = self.confirmed;
         }
@@ -594,8 +623,6 @@ impl World {
         }
         let active = self.battle.as_mut().ok_or(BattleError::Over)?;
         let events = active.battle.apply(command)?;
-        // Mana Leak and the like change the wizards' reserves.
-        self.sync_battle_mana();
         let mut out: Vec<Event> = events.iter().cloned().map(Event::Battle).collect();
         self.finish_if_over(&mut out, rng);
         Ok(out)
@@ -672,6 +699,14 @@ impl World {
         } = roster;
         let entity_of = |source: usize| sources.get(source).copied();
         let winner = outcome.winner;
+        // What the wizards have left of their reserves (the battle held them while it was on).
+        for side in [Side::Attacker, Side::Defender] {
+            if let Some(mana) = outcome.mana[side.index()] {
+                if let Some(t) = self.treasury_mut(outcome.player_of(side)) {
+                    t.mana = mana;
+                }
+            }
+        }
         // The defenders that did not fight flee if the defence lost (before the square is
         // taken, so that nobody is left on it).
         if winner == Some(Side::Attacker) {
