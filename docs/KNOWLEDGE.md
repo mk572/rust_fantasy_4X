@@ -224,6 +224,14 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   mostly from `PlayerView::city_economy`), `units_at` 3%. After 902 (216 to 88 ms a turn) the city
   economy is 13%, and no single thing stands out: path searches 13%, `end_orders_on_sight` 8%, unit
   modifiers 9%, the battle AI's casts 5% (task 903).
+- **Task 903 (7 December 2026), steps found and not found.** Found: `Battle::preview_spell_damage` cloned the
+  unit 24 times and each clone derived its stats again (`set_from` clears the memo): it now copies one
+  `DefenderState` (p0 of the 5-wizard bench 47 to 38 ms a turn, saves equal). Not worth it (under 1%, dropped):
+  a `guarded_lair_at` that skips building a `LairInfo` for each square of a path search. Open, in order of size:
+  `PlayerView::sees_now` builds the whole plane's vision for each new view, and `go_to` makes a view for each
+  order (4 to 6%; most of it is `unit_sight` working out modifiers under `kept::pause`); `World::settle`
+  works out the hit points of every hurt unit after each command, also under the pause (3%). A fix of either
+  must keep the saves equal: the sight of a unit changes in the middle of a walk.
 - **Look for work repeated inside an AI loop before caching the engine.** The largest single win of 902
   was in the AI: a curse's loss per citizen depends on the spell and the enemy, but was worked out again
   (every own city, twice) for each enemy city weighed. Profile by caller (`sample`, then sum the counts

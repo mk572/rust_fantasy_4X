@@ -38,7 +38,9 @@ EVERY = 20
 # 5 December 2026 (task 902): the snapshots made anew for task 901 play a busier game with 2 wizards
 # (163 ms a turn before 902, over its limit of 70); after 902 the code takes 77 and 88 ms, and the
 # limits are about 1.6 times that again.
-LIMITS_MS = {2: 125, 5: 140}
+# 7 December 2026 (task 903): the snapshots were made anew after a content change and play a busier
+# game with 5 wizards (166 ms before the first step of 903, 154 after); limit about 1.15 times that.
+LIMITS_MS = {2: 125, 5: 175}
 
 LINE = re.compile(r"turn (\d+): (.*?) \(\d+ entities\) \[[0-9.]+s, (\d+) ms a turn\]")
 PHASES = re.compile(r"ms a turn by phase: (.*)")
