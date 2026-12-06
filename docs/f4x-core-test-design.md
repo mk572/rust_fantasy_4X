@@ -246,8 +246,8 @@ Found by the rebuilt tests, each made a task for the user to decide (28 November
 
 5. Raiders and monsters compared landmass numbers without the plane, so a player on one plane counted on the other
    (class 9, threat): fixed (task 842).
-6. A node or tower cleared by assault keeps its guard list, so it never counts as empty (class 9, threat): left to
-   task 829, with an ignored test.
+6. A node or tower cleared by assault kept its guard list, so it never counted as empty (class 9, threat): fixed in `clear_site`; was left to
+   task 829 (its test no longer ignored).
 7. The documents and the code disagreed about the heroes of a defeated wizard and of a city that turns neutral
    (class 9, hero): they are free (task 844).
 

@@ -419,6 +419,10 @@ impl World {
         let lair = self.economy().lair_of(entity).filter(|l| l.intact)?;
         if let Ok(mut l) = self.ecs.get::<&mut Lair>(entity) {
             l.intact = false;
+            // A cleared site has no guards left (`vacant_zone` wants none, so that monsters can
+            // settle in it again); `lair` above still tells what stood there.
+            l.guards.clear();
+            l.hurt.clear();
         }
         let is_encounter =
             self.content.features.get(lair.site).map(|d| d.kind) == Some(FeatureKind::Encounter);

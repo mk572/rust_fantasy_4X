@@ -725,7 +725,6 @@ fn monsters_do_not_settle_in_a_node_a_wizard_holds() {
 }
 
 #[test]
-#[ignore = "task 829: a cleared node keeps its guard list and never counts as empty"]
 fn roaming_monsters_settle_in_a_cleared_node_nobody_holds() {
     for (name, mut w) in quiet(false, false) {
         let p = w.wizards()[0];
