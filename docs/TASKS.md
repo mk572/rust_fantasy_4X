@@ -42,11 +42,13 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 925 | Low | AI | AI tests, class 9: the five whole-game capabilities moved from `behaviour.rs` to `c9_capability.rs`, still ignored, listed in `docs/testing.md` |
 | 926 | Medium | AI | AI tests, class 11: the decision tests reviewed against the design's rules; those a class replaces removed, with a table of successors |
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
-| 928 | High | AI | The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 930 | Medium | AI | A banished wizard's attack job declares war, which core refuses (`Diplomacy(Banished)`, 45 times in one game): found by the AI tests' class 2 |
 | 931 | Medium | AI | The escort job walks a settler and its escort to a target on the other plane (`NoPath(OtherPlane)`, `escort.rs` `walk`): found by the AI tests' class 2 |
 | 932 | Medium | AI | A walk steps onto a square of a wizard the AI is not at war with (`OrderFailed Treaty`, from `bridge.rs` and `scout.rs`): found by the AI tests' class 2 |
+| 933 | Medium | AI / Core | A ship shared by two groups is planned for the lead group's destination (`plan_group`) but sails for the one `voyages` reads back (the lowest serial, settlers first), which may have no landing it can reach |
+| 934 | Medium | Core | `drop_for` takes the first sea square beside an inland destination that touches the shore, and gives up when the ship cannot reach it instead of trying the nearest reachable coast (`landing`) |
+| 935 | Medium | Core | A loaded ship with no landing it can reach waits at sea forever, its units aboard (`advance_voyage` returns when `drop_for` gives none) |
 
 ## Descriptions
 
@@ -210,17 +212,6 @@ and 923, which replace the most.
 `roles.rs`; `dispatch.rs` `revalidate`) and on `battle/order.rs` and `battle/cast.rs`. A survivor in a weight or
 a score is expected; survivors in the guards are findings, listed in the design. Best after 921 and 922.
 
-**928. The deep run and a soak after the AI test findings.** Status, 6 December 2026: tasks 912, 913, 916 to 919
-and 924 were each confirmed by a test that fails without its fix (and 919 by the deep game of the task 912 commit
-replaying to the same end), but not by a finished deep run (`F4X_DEEP=1`, about 25 minutes for class 2) after the
-last of them, nor by `soak-versus`. The deep class 2 runs stopped before the last two fixes of 916 still met
-`Move(StackFull)` and `Move(BadSelection)` from `scout.rs` in "no heroes, no lairs, no Mastery" (a scout sent
-twice to a full square, rounds 297 and 298); the fixes were meant for them and are not checked there. Run the deep
-cut (classes 1 to 4 and 8, `scripts/test_deep.sh` or `F4X_DEEP=1 cargo nextest run -p f4x-ai --test it`, through
-`scripts/cool_run.sh`), make each new refusal or loop a task, and measure the AI against the reference with
-`scripts/ai_battle.py` (`soak-versus`): its strength must not have dropped. The local reference AI
-(`crates/f4x-ai-ref`, outside git) was changed only to build against `Event::HelperOrderFailed::why` (task 919).
-
 **929. Bookkeeping commands every turn.** Found by the AI tests' class 3 (`c3_robust.rs`), 5 December 2026: a turn
 sends about 25 commands whatever the player holds, many of them changing nothing (`ReleaseMany` of no unit,
 `TidyMusters` several times). Each costs a refusal check, a record entry and a settle of the world. Send each only
@@ -243,3 +234,23 @@ has a treaty with, and core refuses the step (`OrderFailed Treaty`, "step ...: e
 (`GoTo` of unit 580 to Arcanus (65, 46), "the most wizards, the largest map", twice) and from `scout.rs` (`WalkTasks`
 of unit 298 of player 2, step (16, 13), "no heroes, no lairs, no Mastery"). Find why the path or the target picks
 that square (the square was empty when planned, or the treaty is not read), and keep such walks off it.
+
+**933. Planned for one destination, sailing for another.** Found while tracing task 915, 6 December 2026 ("no heroes,
+no lairs, no Mastery", deep, player 102, round 236): `pickup.rs` put unit 1159 (lead group, bound for the port
+(38, 20)) and unit 324 (riding along, bound for (48, 22)) on ship 188. `plan_group` checked a landing for (38, 20),
+but core's `voyages` reads the destination back from the group's lowest serial (settlers first): 324's (48, 22),
+which had no landing the ship could reach. The voyage must sail for the destination it was planned for: record it
+with the plan (the ship's assignment) or read back the lead group's, and test a shared ship whose two destinations
+differ in reach.
+
+**934. An inland drop that gives up.** Found with 933: `drop_for` (`voyage.rs`) picks the first sea square beside
+the destination that touches the shore; for (48, 22) that was a lake square the ship could not sail to, and it
+returned none, though its comment says an inland destination is reached from the nearest coast. Try the squares
+beside in turn and fall back to `landing`, each only when the ship can reach it; a test with a lake beside an
+inland target.
+
+**935. A loaded ship with nowhere to go.** Found with 933: ship 188 had both units aboard from round 253 and no
+landing (`advance_voyage` returns when everyone is aboard and `drop_for` gives none), so it sat at sea; in round 265
+unit 1159's mission ended there, still aboard, and it was booked on another ship (before task 915's last fix it was
+dropped every turn). A voyage that has no landing for a while (a lever) lets its units off the plan at the nearest
+coast or a port, and the ship is free again.

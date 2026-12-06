@@ -752,6 +752,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 918 | AI | (done) The same stack probes the same empty site every round (`Site(NoSite)`) instead of walking onto it: found by the AI tests' class 2 |
 | 919 | AI / Core | (done) A deep-run game does not play again from its record (`Unresolved`: a command names a unit the replay does not have): found by the AI tests' class 1 |
 | 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
+| 928 | AI | (done) The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
 
 ## Descriptions
 
@@ -1254,3 +1255,20 @@ tests its own.
 Done: `c8_diplomacy.rs` (three tests over the cut played to its end) and the core test
 `the_proposals_of_a_defeated_wizard_lapse`. Found: a proposal of a wizard defeated while it waited stayed open,
 and the AI answered it (`NotWizards`); core now lets it lapse on the defeat (`diplomacy.md`, "Out of diplomacy").
+
+**928. The deep run and a soak after the AI test findings (done).** Status, 6 December 2026: tasks 912, 913, 916 to 919
+and 924 were each confirmed by a test that fails without its fix (and 919 by the deep game of the task 912 commit
+replaying to the same end), but not by a finished deep run (`F4X_DEEP=1`, about 25 minutes for class 2) after the
+last of them, nor by `soak-versus`. The deep class 2 runs stopped before the last two fixes of 916 still met
+`Move(StackFull)` and `Move(BadSelection)` from `scout.rs` in "no heroes, no lairs, no Mastery" (a scout sent
+twice to a full square, rounds 297 and 298); the fixes were meant for them and are not checked there. Run the deep
+cut (classes 1 to 4 and 8, `scripts/test_deep.sh` or `F4X_DEEP=1 cargo nextest run -p f4x-ai --test it`, through
+`scripts/cool_run.sh`), make each new refusal or loop a task, and measure the AI against the reference with
+`scripts/ai_battle.py` (`soak-versus`): its strength must not have dropped. The local reference AI
+(`crates/f4x-ai-ref`, outside git) was changed only to build against `Event::HelperOrderFailed::why` (task 919).
+Done: 6 December 2026. The deep run of classes 1 to 4 and 8 at 14e0b7f6 passed (34 tests), and the deep class 2
+runs during task 915 found the new refusals that are now tasks 930 to 932. `soak-versus --seeds 1..8 --turns 400`
+at 42655edc against the reference of 5 December: the mixed games were won 6 by the new AI and 6 by the reference (4
+with no winner), so no strength was lost. The new-only games lose more units outside battle than the reference-only
+games (11.4 per wizard and game against 6.4) and build fewer units (206 against 350); not traced, a ship stranded as
+in task 935 is one guess.
