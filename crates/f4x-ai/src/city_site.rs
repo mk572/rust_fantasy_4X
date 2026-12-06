@@ -18,6 +18,7 @@
 //! Tests: in this file, on the small test world of `testworld.rs`.
 
 use crate::lever::Levered;
+use crate::rank::Rank;
 use f4x_core::city::economy::area_offsets;
 use std::collections::{HashSet, VecDeque};
 
@@ -289,7 +290,7 @@ pub fn scan(view: &PlayerView) -> Vec<Site> {
     }
     found.sort_by(|a, b| {
         b.score
-            .total_cmp(&a.score)
+            .rank_cmp(&a.score)
             .then((a.at.plane as u8, a.at.y, a.at.x).cmp(&(b.at.plane as u8, b.at.y, b.at.x)))
     });
     let mut kept: Vec<Site> = Vec::new();

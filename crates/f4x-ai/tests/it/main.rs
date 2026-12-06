@@ -5,6 +5,7 @@ mod c10_drift;
 mod c1_seat;
 mod c2_refusal;
 mod c3_robust;
+mod c3_situations;
 mod c4_persist;
 mod c8_diplomacy;
 mod neutral_race;
@@ -12,4 +13,8 @@ mod rounds;
 mod ships;
 mod start_units;
 mod support;
+// The small worlds of `src/testworld.rs`, built into these tests (`ships.rs`, `c3_situations.rs`).
+#[allow(dead_code)]
+#[path = "../../src/testworld.rs"]
+mod testworld;
 mod without;

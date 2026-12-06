@@ -16,6 +16,7 @@
 //! builds soldiers for) is set here from the same look. See `docs/ai-unit-registry.md`.
 
 use crate::lever::Levered;
+use crate::rank::Rank;
 use crate::roles::Role;
 use crate::view::{is_fighter, stack_strength};
 use crate::Ai;
@@ -206,7 +207,7 @@ fn gather(
                 let band = crate::view::party(&view, &list);
                 (stack_strength(&view, &band), list)
             })
-            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .max_by(|a, b| a.0.rank_cmp(&b.0))
             .filter(|&(strength, _)| strength >= needed)
             .map(|(_, list)| list)
             .unwrap_or_default();

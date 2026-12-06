@@ -3,6 +3,7 @@
 //!
 //! Tests: at the end of this file, on the shipped rules.
 
+use crate::rank::Rank;
 use f4x_core::city::economy::{area_offsets, works};
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
@@ -145,7 +146,7 @@ pub(crate) fn lock_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
             (kept.len() >= magic.lock_enchantments && view.can_aim(spell, Some(Target::Unit(u))))
                 .then_some((cost, strength, u))
         })
-        .max_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)))
+        .max_by(|a, b| a.0.cmp(&b.0).then(a.1.rank_cmp(&b.1)))
         .map(|(.., u)| Target::Unit(u))
 }
 

@@ -62,6 +62,7 @@ mod pickup;
 mod plan_clock;
 mod race;
 mod raid;
+mod rank;
 mod raze;
 mod recover;
 mod reinforce;

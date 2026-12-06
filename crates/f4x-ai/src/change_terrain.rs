@@ -4,6 +4,7 @@
 //!
 //! Tests: at the end of this file, on the shipped rules.
 
+use crate::rank::Rank;
 use f4x_core::city::economy::area_offsets;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
@@ -144,7 +145,7 @@ pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)
                     .filter(|&t| view.can_aim(spell, Some(t)))
                     .map(|t| (crate::spellhelper::land_worth(view, spell, t), t))
                     .collect();
-                aimed.sort_by(|a, b| b.0.total_cmp(&a.0));
+                aimed.sort_by(|a, b| b.0.rank_cmp(&a.0));
                 aimed.first().map(|&(_, t)| (wanted, t))
             })
     })

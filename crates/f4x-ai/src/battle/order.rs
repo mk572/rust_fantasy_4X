@@ -9,6 +9,7 @@
 //! with the whole game (`world.rs`), not here: a [`Battle`] alone knows nothing of the wizard.
 
 use super::lever::levers;
+use crate::rank::Rank;
 use f4x_battle::attack::Mode;
 use f4x_battle::battle::{Battle, BattleCommand, RangedKind};
 use f4x_battle::map::{distance, in_city_area, Pos};
@@ -405,7 +406,7 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
                         e.id,
                     )
                 })
-                .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+                .max_by(|a, b| a.0.rank_cmp(&b.0).then(b.1.cmp(&a.1)));
             let shot = if shooter {
                 enemies
                     .iter()
@@ -424,7 +425,7 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
                             e.id,
                         )
                     })
-                    .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
+                    .max_by(|a, b| a.0.rank_cmp(&b.0).then(b.1.cmp(&a.1)))
             } else {
                 None
             };
@@ -496,7 +497,7 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
                         battle.magic_immunity_exceptions,
                     ) / (1.0 + distance(unit.cell, e.cell) as f32)
                 };
-                value(a).total_cmp(&value(b)).then(b.id.cmp(&a.id))
+                value(a).rank_cmp(&value(b)).then(b.id.cmp(&a.id))
             })
             .unwrap_or(&nearest);
         if let Some(to) = approach(battle, unit, goal) {

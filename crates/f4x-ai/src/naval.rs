@@ -2,6 +2,7 @@
 //! plan names the target, a landing (a land square and a sea square beside it) and the port to
 //! sail from.
 
+use crate::rank::Rank;
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::diplomacy::{DiplomacyCommand, Treaty};
 use f4x_core::map::Position;
@@ -213,7 +214,7 @@ fn choose_plan(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
         let held =
             |t: &Position| crate::military::expected_defence(view, &ai.city_memory, round, *t);
         held(a)
-            .total_cmp(&held(b))
+            .rank_cmp(&held(b))
             .then((a.plane as u8, a.y, a.x).cmp(&(b.plane as u8, b.y, b.x)))
     });
     for target in targets {

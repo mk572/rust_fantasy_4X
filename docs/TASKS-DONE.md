@@ -754,6 +754,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 917 | AI | (done) A ship's voyage is cut off the same way every round (`NoPath(CutOff)` from the voyages' step): found by the AI tests' class 2 |
 | 918 | AI | (done) The same stack probes the same empty site every round (`Site(NoSite)`) instead of walking onto it: found by the AI tests' class 2 |
 | 919 | AI / Core | (done) A deep-run game does not play again from its record (`Unresolved`: a command names a unit the replay does not have): found by the AI tests' class 1 |
+| 920 | AI | (done) AI tests, classes 3 and 4 finished: the situations made on purpose, the deep run's slowest turns, finite scores through one shared ranking helper, older saves (`docs/f4x-ai-test-design.md`) |
 | 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
 | 928 | AI | (done) The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
 | 929 | AI | (done) A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
@@ -1347,6 +1348,15 @@ same for a refused plane shift in `shift_by_itself` (`docs/KNOWLEDGE.md`). With 
 its end with the same world. Test: `c9_voyage.rs` `a_helper_order_refused_beside_one_that_moved_refuses_nothing_of_the_command`
 (fails without the fix). On the code of tasks 913 to 918 the largest map's game happened to replay already, so the
 deep class 1 run was not run again on it.
+
+**920. (done) AI tests: classes 3 and 4 finished.** What `docs/f4x-ai-test-design.md` leaves as *Not yet* in classes 3
+and 4, built 5 December 2026 without it:
+- no panic and an empty `world_problems` in situations made on purpose, not only in the played games;
+- the deep run reports the slowest turns (no wall clock asserted);
+- every score a module ranks by is finite: one ranking helper the modules share, sorting with `total_cmp`, with a
+  debug assertion;
+- older saves: plans with the old `roles` and `assemblies` go into the army ledger once, and the play after equals
+  a game whose ledger already had them.
 
 **924. AI tests, class 8: diplomacy answers (done).** `docs/f4x-ai-test-design.md`, class 8. A proposal is answered in
 the call, the same state gives the same answer, no answer core would refuse is sent, the memory table is the same

@@ -3,6 +3,7 @@
 //! otherwise declares war on the caster and sends its armies after that wizard's cities.
 
 use crate::lever::Levered;
+use crate::rank::Rank;
 use f4x_core::diplomacy::{DiplomacyCommand, Treaty};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
@@ -93,7 +94,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 rival_turns(left, ai.mastery_seen.get(&p).copied(), now, own_rate),
             )
         })
-        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0 .0.cmp(&b.0 .0)));
+        .min_by(|a, b| a.1.rank_cmp(&b.1).then(a.0 .0.cmp(&b.0 .0)));
     for &(p, left) in &casters {
         ai.mastery_seen.insert(p, (now, left));
     }

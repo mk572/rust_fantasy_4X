@@ -9,6 +9,7 @@
 //! (`with`); see `docs/ai-unit-registry.md`.
 
 use crate::lever::Levered;
+use crate::rank::Rank;
 use crate::roles::Role;
 use crate::view::{is_fighter, unit_strength};
 use crate::Ai;
@@ -239,7 +240,7 @@ fn spare_soldier(view: &PlayerView, at: Position) -> Option<hecs::Entity> {
         .collect();
     free.sort_by(|&a, &b| {
         unit_strength(view, b)
-            .total_cmp(&unit_strength(view, a))
+            .rank_cmp(&unit_strength(view, a))
             .then(view.serial_of(a).cmp(&view.serial_of(b)))
     });
     free.first().copied()

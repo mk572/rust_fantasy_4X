@@ -2,6 +2,7 @@
 //! a [`PlayerView`], which holds what a player may know.
 
 use crate::lever::Levered;
+use crate::rank::Rank;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
@@ -48,7 +49,7 @@ pub fn party(view: &PlayerView, units: &[hecs::Entity]) -> Vec<hecs::Entity> {
     let mut party = units.to_vec();
     party.sort_by(|&a, &b| {
         unit_strength(view, b)
-            .total_cmp(&unit_strength(view, a))
+            .rank_cmp(&unit_strength(view, a))
             .then(view.serial_of(a).cmp(&view.serial_of(b)))
     });
     party.truncate(view.max_battle_side());
@@ -63,7 +64,7 @@ pub fn stack_strength(view: &PlayerView, units: &[hecs::Entity]) -> f32 {
 /// units, the strongest of a larger stack, and the rest are a reserve.
 pub fn fighting_strength(view: &PlayerView, units: &[hecs::Entity]) -> f32 {
     let mut each: Vec<f32> = units.iter().map(|&u| unit_strength(view, u)).collect();
-    each.sort_by(|a, b| b.total_cmp(a));
+    each.sort_by(|a, b| b.rank_cmp(a));
     each.iter().take(view.max_battle_side()).sum()
 }
 

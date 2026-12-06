@@ -5,6 +5,7 @@
 //! Tests: below, on the shipped content, with a second city.
 
 use crate::lever::Levered;
+use crate::rank::Rank;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::{Command, Event};
@@ -105,7 +106,7 @@ pub fn post(
         };
         key(a)
             .cmp(&key(b))
-            .then(unit_strength(view, b).total_cmp(&unit_strength(view, a)))
+            .then(unit_strength(view, b).rank_cmp(&unit_strength(view, a)))
             .then(view.serial_of(a).cmp(&view.serial_of(b)))
     });
     let mut kept = Vec::new();
@@ -150,7 +151,7 @@ pub fn thin_out(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             }
             fighters.sort_by(|&a, &b| {
                 unit_strength(&view, a)
-                    .total_cmp(&unit_strength(&view, b))
+                    .rank_cmp(&unit_strength(&view, b))
                     .then(view.serial_of(a).cmp(&view.serial_of(b)))
             });
             let spare = fighters.len() - keep;

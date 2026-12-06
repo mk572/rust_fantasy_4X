@@ -4,6 +4,7 @@
 //! summoning spell, a buff for the strongest units, a buff for a city, a lasting spell on the
 //! whole wizard.
 
+use crate::rank::Rank;
 use f4x_def::rules::ai_strategy::{SplitLevers, StrategyAiRules};
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::Rules;
@@ -142,7 +143,7 @@ pub(crate) fn lycanthropy_target(
     units
         .into_iter()
         .filter_map(|u| lycanthropy_worth(view, spell, u).map(|(rate, extra)| (rate, u, extra)))
-        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .max_by(|a, b| a.0.rank_cmp(&b.0))
         .map(|(rate, u, extra)| (u, extra, rate))
 }
 
@@ -802,7 +803,7 @@ fn research(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         valued.sort_by(|a, b| {
             a.0 .0
                 .cmp(&b.0 .0)
-                .then(b.0 .1.total_cmp(&a.0 .1))
+                .then(b.0 .1.rank_cmp(&a.0 .1))
                 .then(a.1.cmp(&b.1))
                 .then(a.2.cmp(&b.2))
         });
@@ -994,7 +995,7 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
                 .into_iter()
                 .map(|u| (unit_strength(view, u), u))
                 .filter(|&(_, u)| view.can_aim(spell, Some(Target::Unit(u))))
-                .max_by(|a, b| a.0.total_cmp(&b.0))
+                .max_by(|a, b| a.0.rank_cmp(&b.0))
                 .map(|(_, u)| Target::Unit(u))
         }
         Kind::Recall => stranded_unit(view)
@@ -1310,7 +1311,7 @@ fn shift_target(ai: &Ai, view: &PlayerView, spell: SpellId) -> Option<Target> {
     fighters
         .into_iter()
         .map(|u| (unit_strength(view, u), u))
-        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .max_by(|a, b| a.0.rank_cmp(&b.0))
         .map(|(_, u)| Target::Unit(u))
         .filter(|&t| view.can_aim(spell, Some(t)))
 }
@@ -1466,7 +1467,7 @@ pub(crate) fn curse_city(view: &PlayerView, spell: SpellId) -> Option<hecs::Enti
         .collect();
     cities.sort_by_key(|&(_, c)| view.serial_of(c));
     // A stable sort: of equals the first in serial order stays first.
-    cities.sort_by(|a, b| b.0.total_cmp(&a.0));
+    cities.sort_by(|a, b| b.0.rank_cmp(&a.0));
     cities
         .into_iter()
         .map(|(_, c)| c)
@@ -1875,7 +1876,7 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .collect();
         keyed.sort_by(|a, b| {
             a.0.cmp(&b.0)
-                .then(b.1.total_cmp(&a.1))
+                .then(b.1.rank_cmp(&a.1))
                 .then(a.2.spell.cmp(&b.2.spell))
         });
         let options: Vec<Appraised> = keyed.into_iter().map(|(.., a)| a).collect();

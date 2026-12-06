@@ -2,10 +2,9 @@
 //! carry, what they need to be built, how troops board, sail, land and drown
 //! (`docs/ai-design.md` 11.3).
 
-#[allow(dead_code)]
-#[path = "../../src/testworld.rs"]
-mod testworld;
-
+use crate::testworld::{
+    at, build, game, plant_forest, spawn, COAST_CITY, ENEMY_CITY, INLAND_CITY, P0,
+};
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
@@ -13,7 +12,6 @@ use f4x_core::player::view::PlayerView;
 use f4x_core::unit::movement::{Entry, MoveError};
 use f4x_core::world::{Command, Event, World};
 use f4x_def::rules::{MovementType, Stat};
-use testworld::{at, build, game, plant_forest, spawn, COAST_CITY, ENEMY_CITY, INLAND_CITY, P0};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

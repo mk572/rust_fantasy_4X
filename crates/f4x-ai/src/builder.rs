@@ -11,6 +11,7 @@
 //! that nothing builds them as a side effect of ranking units.
 
 use crate::lever::Levered;
+use crate::rank::Rank;
 use f4x_core::city::autobuild::{garrison_minimum, BuildPlan, Focus, Mix};
 use f4x_core::city::production::ProductionItem;
 use f4x_core::player::view::PlayerView;
@@ -100,7 +101,7 @@ fn best_adding(
     };
     let best = |v: Vec<(BuildingId, f32)>| {
         v.into_iter()
-            .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+            .max_by(|a, b| a.1.rank_cmp(&b.1).then(b.0.cmp(&a.0)))
             .map(|(b, _)| b)
     };
     let direct: Vec<(BuildingId, f32)> = rules
@@ -161,7 +162,7 @@ fn best_soldier(view: &PlayerView, pool: &[UnitId], elite: bool, walks: bool) ->
                 f4x_core::city::autobuild::soldier_value(d, rules, walks, elite),
             )
         })
-        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+        .max_by(|a, b| a.1.rank_cmp(&b.1).then(b.0.cmp(&a.0)))
         .map(|(u, _)| u)
 }
 
@@ -191,7 +192,7 @@ fn best_garrison_soldier(view: &PlayerView, pool: &[UnitId]) -> Option<UnitId> {
                 .flatten()
                 .map(|e| (u, e))
         })
-        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+        .max_by(|a, b| a.1.rank_cmp(&b.1).then(b.0.cmp(&a.0)))
         .map(|(u, _)| u)
         .or_else(|| best_soldier(view, pool, false, false))
 }
@@ -301,7 +302,7 @@ fn specialty(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<Buildi
         (sp.nightshade as f32 * levers.nightshade_worth, nightshade()),
     ];
     wants.retain(|&(worth, b)| worth > 0.0 && b.is_some());
-    wants.sort_by(|a, b| b.0.total_cmp(&a.0));
+    wants.sort_by(|a, b| b.0.rank_cmp(&a.0));
     wants.first().and_then(|&(_, b)| b)
 }
 

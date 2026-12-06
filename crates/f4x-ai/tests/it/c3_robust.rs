@@ -85,3 +85,58 @@ fn a_turn_sends_no_more_than_its_player_holds_can_call_for() {
         }
     }
 }
+
+/// Every score a module ranks by goes through the one helper (`rank.rs`): it sorts with
+/// `total_cmp` and asserts, in a debug build, that the score is finite. A `total_cmp` or a
+/// `partial_cmp` anywhere else in the AI's source is a ranking the helper does not see.
+#[test]
+fn scores_are_ranked_only_through_the_shared_helper() {
+    let src = crate::c1_seat::crate_dir().join("src");
+    let mut found = Vec::new();
+    for path in crate::c1_seat::sources(&src) {
+        if path.file_name().is_some_and(|n| n == "rank.rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).expect("a source file");
+        for (n, line) in text.lines().enumerate() {
+            if line.contains("total_cmp") || line.contains("partial_cmp") {
+                found.push(format!("{}:{}: {}", path.display(), n + 1, line.trim()));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "rank scores with `Rank::rank_cmp` (`src/rank.rs`), not by hand:\n{}",
+        found.join("\n")
+    );
+}
+
+/// How many of the slowest turns the deep run reports.
+const SLOWEST: usize = 10;
+
+/// The deep run reports its slowest calls, so that one path search too many shows up
+/// (`headless-ai-performance.md`). No wall clock is asserted: the report is printed (run with
+/// `--no-capture`: `scripts/test_deep.sh --no-capture`) and the test passes whatever it shows.
+#[test]
+fn the_deep_run_reports_its_slowest_turns() {
+    if !f4x_def::testdir::deep() {
+        return;
+    }
+    let mut all: Vec<_> = played()
+        .iter()
+        .flat_map(|g| g.calls.iter().map(move |c| (g.name.as_str(), c)))
+        .collect();
+    all.sort_by_key(|&(_, c)| std::cmp::Reverse(c.micros));
+    eprintln!("the {SLOWEST} slowest calls of {} played:", all.len());
+    for (name, c) in all.into_iter().take(SLOWEST) {
+        eprintln!(
+            "  {:>9.1} ms  {name}: player {} round {} ({:?}), {} units {} cities",
+            c.micros as f64 / 1000.0,
+            c.player.0,
+            c.round,
+            c.asked,
+            c.units,
+            c.cities
+        );
+    }
+}

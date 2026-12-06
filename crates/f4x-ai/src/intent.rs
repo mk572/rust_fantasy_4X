@@ -13,6 +13,7 @@
 //! Tests: at the end of this file, on the shipped rules.
 
 use crate::lever::Levered;
+use crate::rank::Rank;
 use f4x_core::city::economy::area_offsets;
 use f4x_core::city::gate::{ASTRAL_GATE, EARTH_GATE, GATE};
 use f4x_core::diplomacy::Treaty;
@@ -267,7 +268,7 @@ pub(crate) fn land_boost_target(view: &PlayerView, spell: SpellId) -> Option<Tar
             .map(|t| (crate::spellhelper::land_worth(view, spell, t), t))
             .collect();
         // A stable sort: of equals the nearest stays first.
-        aimed.sort_by(|a, b| b.0.total_cmp(&a.0));
+        aimed.sort_by(|a, b| b.0.rank_cmp(&a.0));
         aimed.first().map(|&(_, t)| t)
     })
 }

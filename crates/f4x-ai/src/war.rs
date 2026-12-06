@@ -7,6 +7,7 @@
 use crate::assembly;
 use crate::lever::Levered;
 use crate::military::{average_strength, stacks};
+use crate::rank::Rank;
 use crate::roles::{MusterKind, Role};
 use crate::view::{distance, fighting_strength, is_fighter, stack_strength, unit_strength};
 use crate::{race, Ai};
@@ -816,10 +817,7 @@ fn best_enemy_city(
                 p,
             ))
         })
-        .min_by(|a, b| {
-            a.0.total_cmp(&b.0)
-                .then((a.1.y, a.1.x).cmp(&(b.1.y, b.1.x)))
-        })
+        .min_by(|a, b| a.0.rank_cmp(&b.0).then((a.1.y, a.1.x).cmp(&(b.1.y, b.1.x))))
         .map(|(_, p)| p)
 }
 

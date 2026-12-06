@@ -8,6 +8,7 @@
 use crate::city_value::{city_worth, made, per_output};
 use crate::lever::Levered;
 use crate::military::average_strength;
+use crate::rank::Rank;
 use crate::view::{fighting_strength, is_fighter};
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
@@ -105,7 +106,7 @@ pub(crate) fn best_buff(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
         .filter(|&(gain, _)| gain > 0.0)
         .collect();
     // The first of equals in serial order wins: the sort is stable.
-    rated.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rated.sort_by(|a, b| b.0.rank_cmp(&a.0));
     rated
         .into_iter()
         .find(|&(_, u)| view.can_aim(spell, Some(f4x_core::rules::exec::Target::Unit(u))))
@@ -215,7 +216,7 @@ fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
         .max_by(|a, b| {
             rules
                 .unit_worth(a, 0)
-                .total_cmp(&rules.unit_worth(b, 0))
+                .rank_cmp(&rules.unit_worth(b, 0))
                 .then(b.num.cmp(&a.num))
         });
     let Some(unit) = strongest else {
@@ -262,7 +263,7 @@ pub(crate) fn best_city(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
         .filter(|&(worth, _)| worth > 0.0)
         .collect();
     // The first of equals in serial order wins: the sort is stable.
-    rated.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rated.sort_by(|a, b| b.0.rank_cmp(&a.0));
     rated
         .into_iter()
         .find(|&(_, c)| view.can_aim(spell, Some(f4x_core::rules::exec::Target::City(c))))
@@ -1379,7 +1380,7 @@ mod tests {
             })
             .collect();
         assert!(rated.len() >= 5, "the rules have summons");
-        rated.sort_by(|a, b| b.0.total_cmp(&a.0));
+        rated.sort_by(|a, b| b.0.rank_cmp(&a.0));
         // The ranking is not the ranking by cost: a cheap strong summon beats a dear weak one.
         let by_cost = {
             let mut c = rated.clone();

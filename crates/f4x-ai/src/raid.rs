@@ -7,6 +7,7 @@
 //! site is worth and where the sites are is `site.rs`.
 
 use crate::lever::Levered;
+use crate::rank::Rank;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
@@ -141,7 +142,7 @@ fn set_off(
 fn by_strength(view: &PlayerView, units: &mut [hecs::Entity]) {
     units.sort_by(|&a, &b| {
         unit_strength(view, b)
-            .total_cmp(&unit_strength(view, a))
+            .rank_cmp(&unit_strength(view, a))
             .then(view.serial_of(a).cmp(&view.serial_of(b)))
     });
 }

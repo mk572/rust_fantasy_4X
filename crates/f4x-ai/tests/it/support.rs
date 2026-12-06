@@ -141,6 +141,9 @@ pub struct Call {
     pub over: bool,
     /// What core's checker found wrong with the world after the call.
     pub problems: Vec<String>,
+    /// How long the call took, in microseconds (the deep run reports the slowest, `c3_robust.rs`;
+    /// no test asserts it).
+    pub micros: u64,
 }
 
 /// A command the game refused one of the AIs, or a failure the AI logged as one (its refused-order
@@ -218,7 +221,9 @@ impl Watched<'_> {
         );
         let (defeated, over) = (view.out_of_diplomacy(), game.game_over().is_some());
         let round = game.round();
+        let started = std::time::Instant::now();
         let status = call(self.inner.as_mut(), seat);
+        let micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
         let game = seat.game_mut();
         self.calls.borrow_mut().push(Call {
             round,
@@ -230,6 +235,7 @@ impl Watched<'_> {
             defeated,
             over,
             problems: world_problems(game),
+            micros,
         });
         status
     }

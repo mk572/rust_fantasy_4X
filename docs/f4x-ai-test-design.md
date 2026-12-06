@@ -300,8 +300,13 @@ refusal and looking at the game there. The normal run's 30 rounds meet only
 
 *Built (5 December 2026, `c3_robust.rs`):* over the played games of the cut, each call of a computer player's
 controller is watched: core's checker after it, the round moved on by each round, nothing sent by a defeated
-player or after the game's end, and the ceiling on commands. *Not yet:* the situations made on purpose, the
-deep run's slowest turns, and the finite scores (which need the shared ranking helper in the modules).
+player or after the game's end, and the ceiling on commands.
+*Built (7 December 2026, task 920):* `c3_situations.rs` plays worlds made on purpose (two islands, a rival across
+the planes, a strait, a land crowded with cities, a stack at the enemy's door, no gold and no mana, an army alone)
+with core's checker after each round; the deep run prints its ten slowest calls
+(`the_deep_run_reports_its_slowest_turns`, run it with `scripts/test_deep.sh --no-capture`; 27 531 calls, the
+slowest 1.2 s); every score is ranked by `Rank::rank_cmp` (`src/rank.rs`: `total_cmp` and a debug assertion that
+the score is finite), and a source check flags a `total_cmp` or `partial_cmp` anywhere else.
 
 ### 4. The same inputs give another play
 
@@ -326,8 +331,10 @@ The soaks, the replays, `soak-versus` and the saved plans all rely on this (`ai-
 
 *Built (5 December 2026, `c4_persist.rs`):* each game of the cut played again, straight and with a save and a load
 at the end of every round (new AIs recalling the plans), against the shared play: the same record entry for
-entry, the same world and draws, the same plans. The environment holds no override. *Not yet:* the older saves
-(a situation made on purpose).
+entry, the same world and draws, the same plans. The environment holds no override.
+*Built (7 December 2026, task 920):* older saves: at the end of every round each AI's ledger is written into its
+plans as the old `roles` and `assemblies` and taken out of the world; the game ends as the straight play does (a
+player that fell out in the last round keeps them in its plans, it gets no turn to take them back).
 
 ### 5. The battle AI orders what the battle refuses, or plays a battle that never ends
 

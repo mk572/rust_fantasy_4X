@@ -33,7 +33,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
 | 911 | High | Core / AI | `PlayerView` answers only what its player knows: paths over the squares it has explored, the positions of units it sees, the events it is told (`notice`) |
-| 920 | Medium | AI | AI tests, classes 3 and 4 finished: the situations made on purpose, the deep run's slowest turns, finite scores through one shared ranking helper, older saves (`docs/f4x-ai-test-design.md`) |
 | 921 | Medium | AI / Battle | AI tests, class 5: the battle AI over `f4x-battle`'s matrix, every command accepted, `battle_problems` empty, every battle ends, the budget kept (`c5_battle.rs`) |
 | 922 | Medium | AI | AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
 | 923 | Medium | AI | AI tests, class 7: every lever read, every spell, building and unit given a kind or named, the value functions' properties, numbers by alias (`c7_coupling.rs`) |
@@ -146,15 +145,6 @@ only those its player is told. Each is narrowed to what the player knows (a path
 position only of a unit in sight, the events of the player's own log), tested in core by a metamorphic test that
 changes only hidden things (`docs/f4x-core-test-design.md`, class 10), and measured by `soak-versus`, since it
 changes how the AI plays.
-
-**920. AI tests: classes 3 and 4 finished.** What `docs/f4x-ai-test-design.md` leaves as *Not yet* in classes 3
-and 4, built 5 December 2026 without it:
-- no panic and an empty `world_problems` in situations made on purpose, not only in the played games;
-- the deep run reports the slowest turns (no wall clock asserted);
-- every score a module ranks by is finite: one ranking helper the modules share, sorting with `total_cmp`, with a
-  debug assertion;
-- older saves: plans with the old `roles` and `assemblies` go into the army ledger once, and the play after equals
-  a game whose ledger already had them.
 
 **921. AI tests, class 5: the battle AI.** `docs/f4x-ai-test-design.md`, class 5. Battles in a world, one for each
 case of `f4x-battle`'s matrix (its `testutil`), the AI on both sides: every command accepted (a cast passes
