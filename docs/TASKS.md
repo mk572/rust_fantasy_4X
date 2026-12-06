@@ -45,7 +45,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 942 | Medium | AI / Master | The AI's turn resumes after an attack: it sends the attack, the master fights the battle, and `play` goes on in the same turn *Needs:* 941, 948 |
 | 943 | Medium | AI / Battle | The battle AI behind a side: one brain per player on a `BattleView`, no `World`, no global scripted AI, no gateway exception; monsters keep the scripted brain until 829 *Needs:* 941, 942 |
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
-| 948 | Medium | Master | The battle as a sub-phase of the turn: `Controller::fight`, each battle command recorded as an entry of its own *Needs:* 941 |
 
 ## Descriptions
 
@@ -243,8 +242,3 @@ unit's `mutation` over and applies it to the rebuilt sheet (the same change `cha
 function), so that the battle unit and the outcome both have it. A unit that fell with the mutation in the battle and is
 raised has it. Tests: cast Channels, kill the unit, raise and animate it, check the unit's abilities and realm, and
 that `UnitOutcome::mutation` names it. The pin of the battle moves only if a played case does this.
-
-**948. The battle as a sub-phase of the turn.** Split from 941. *Needs:* 941. The master asks the controller of the side
-to play for its command (`Controller::fight`, a human's client answers `Waiting`), applies it and goes on until the battle
-is over, like the held attacks. Each battle command is recorded as an entry of its own, so the special record of an
-auto-resolved battle's orders (`take_battle_orders`, `script_battle_orders`) goes. The pins stay.

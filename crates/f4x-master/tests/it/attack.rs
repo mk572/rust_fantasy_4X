@@ -198,6 +198,11 @@ impl Controller for Sides {
             Answer::Leave => Status::Done,
         }
     }
+
+    /// A human plays the battle on their screen; a computer leaves it to the master.
+    fn fight(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        self.react(seat, events)
+    }
 }
 
 fn master(f: &Field, answer: &Rc<RefCell<Answer>>) -> Master<'static> {
@@ -260,4 +265,26 @@ fn an_attack_that_is_left_is_fought_by_the_computer() {
     assert!(!f.game.in_battle());
     assert_eq!(f.game.waiting_attack(), None);
     assert_eq!(master.state().phase, Phase::TurnStart(f.b));
+}
+
+#[test]
+fn a_battle_nobody_takes_is_played_by_the_master_command_by_command() {
+    let mut f = field();
+    let answer = Rc::new(RefCell::new(Answer::Wait));
+    let mut master = master(&f, &answer);
+    master.run(&mut f.game, Until::Waiting);
+    // The defender fights in person; then nobody takes the fight, and the master plays it.
+    let command = f.defend(&f.defenders, false);
+    takes(&mut f.game, f.b, command);
+    assert!(f.game.in_battle());
+    *answer.borrow_mut() = Answer::Leave;
+    let progress = master.step(&mut f.game);
+    assert!(
+        progress
+            .events
+            .iter()
+            .any(|e| matches!(e, Event::Battle(_))),
+        "the master played a command: {:?}",
+        progress.events
+    );
 }

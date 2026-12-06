@@ -769,6 +769,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 944 | Battle / Core | ~~Raise Dead and Animate Dead inside the battle: the unit is rebuilt from the facts the battle kept, the world takes the change at the outcome~~ (done) |
 | 945 | Battle / Core | ~~Chaos Channels (and Call Chaos' channel) decided inside the battle, the mutation written to the world at the outcome~~ (done) |
 | 946 | Battle / Core | ~~Dispel inside the battle: the overland enchantments of a unit are in the facts, the ones dispelled are removed at the outcome~~ (done) |
+| 948 | Master | The battle as a sub-phase of the turn: `Controller::fight`, each battle command recorded as an entry of its own (done) *Needs:* 941 |
 
 ## Descriptions
 
@@ -1513,3 +1514,16 @@ rest with the battle's dice: the unit's own spells and its overland ones, the ba
 `BattleUnit::dispelled` and `UnitOutcome::dispelled` name the overland spells that went, and `apply_battle_outcome`
 removes them. Nothing is left pending: `PendingCast` and the settle step are gone, and a cast is entirely the battle's.
 Not carried over: a unit with more than four lasting spells is not given to a dispel. Only the battle's pin moved.
+
+**948. The battle as a sub-phase of the turn (done).** Split from 941. *Needs:* 941. The master asks the controller of the side
+to play for its command (`Controller::fight`, a human's client answers `Waiting`), applies it and goes on until the battle
+is over, like the held attacks. Each battle command is recorded as an entry of its own, so the special record of an
+auto-resolved battle's orders (`take_battle_orders`, `script_battle_orders`) goes. The pins stay.
+
+Done: `Controller::fight` (default `Done`; a human's screen answers `Waiting`) is asked for the defender, then the attacker,
+while a battle is open at the end of a turn (`Master::fought_by`); when neither takes it the master plays one command with
+the battle AI per step (`Game::play_battle_command`). A command that auto-resolves a battle (`AutoResolve`, `Defend` with
+`auto`) only begins it (`World::set_battle_begin_only`) and `Game` plays the rest out, each battle command through
+`Game::apply`, so each is a replay entry; `Entry::AutoBattle`, `script_battle_orders` and `take_battle_orders` are gone
+(a replay written before with `AutoBattle` no longer reads). The turn of a battle's attacker now also waits for the battle.
+The AI's own attack (a battle started inside its turn) is still played by the AI inside the turn: task 942. The pins did not move.

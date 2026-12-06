@@ -93,16 +93,6 @@ pub trait BattleBrain {
     fn command(&mut self, world: &World, battle: &Battle) -> BattleCommand;
 }
 
-/// The orders of auto-resolved battles, which a replay records and gives back
-/// (`f4x-master`, `game/replay.rs`). Not part of a save.
-#[derive(Default)]
-pub(crate) struct AutoOrders {
-    /// Orders for the next auto-resolved battle, given in place of asking for them.
-    script: Option<Vec<BattleCommand>>,
-    /// The orders asked for in the last one.
-    given: Option<Vec<BattleCommand>>,
-}
-
 /// The scripted battle player that plays every side no brain was set for.
 static BATTLE_AI: std::sync::OnceLock<fn(&World, &Battle) -> Option<BattleCommand>> =
     std::sync::OnceLock::new();
@@ -146,17 +136,11 @@ impl World {
         BATTLE_AI.get().and_then(|ai| ai(self, battle))
     }
 
-    /// Give the next auto-resolved battle these orders, in place of asking the brains and the
-    /// battle AI; when they run out, the battle ends as it does with nobody to ask. `None` goes
-    /// back to asking.
-    pub fn script_battle_orders(&mut self, orders: Option<Vec<BattleCommand>>) {
-        self.auto_orders.script = orders;
-    }
-
-    /// The orders asked for in the last auto-resolved battle, in order, the one the rules
-    /// refused included; `None` when none was fought since they were last taken.
-    pub fn take_battle_orders(&mut self) -> Option<Vec<BattleCommand>> {
-        self.auto_orders.given.take()
+    /// While set, a command that auto-resolves a battle (`AutoResolve`, an answer to an attack
+    /// with `auto`) only begins it: the game plays the battle out command by command, so each
+    /// is recorded (`f4x-master`, task 948).
+    pub fn set_battle_begin_only(&mut self, on: bool) {
+        self.begin_only = on;
     }
 
     /// Is a battle being fought? (The game holds it: `f4x-master`'s `Game::battle`.)
@@ -1046,8 +1030,7 @@ impl World {
         events
     }
 
-    /// Fight a battle to the end with the battle AI playing both sides, or with the orders of
-    /// [`World::script_battle_orders`].
+    /// Fight a battle to the end with the battle AI playing both sides.
     pub fn auto_resolve(
         &mut self,
         slot: &mut Option<ActiveBattle>,
@@ -1068,8 +1051,6 @@ impl World {
         mana_budget: Option<(PlayerId, u32)>,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        // A script is for this battle, whether it starts or not.
-        let mut script = self.auto_orders.script.take().map(Vec::into_iter);
         if self.stacks_near(attackers, defenders) == Some(false) {
             return vec![Event::Rejected(crate::world::Rejection::BattleStart(
                 BattleStartError::NotAdjacent,
@@ -1086,23 +1067,21 @@ impl World {
                 }
             }
         }
-        let mut given = Vec::new();
+        if self.begin_only {
+            return events;
+        }
         for _ in 0..20_000 {
-            let next = match script.as_mut() {
-                Some(orders) => orders.next(),
-                None => match slot.take() {
-                    Some(active) => {
-                        let command = self.next_battle_command(&active.battle);
-                        *slot = Some(active);
-                        command
-                    }
-                    None => None,
-                },
+            let next = match slot.take() {
+                Some(active) => {
+                    let command = self.next_battle_command(&active.battle);
+                    *slot = Some(active);
+                    command
+                }
+                None => None,
             };
             let Some(command) = next else {
                 break;
             };
-            given.push(command.clone());
             match self.battle_command(slot, command, rng) {
                 Ok(e) => events.extend(e),
                 Err(_) => break,
@@ -1116,7 +1095,6 @@ impl World {
             }
         }
         self.finish_if_over(slot, &mut events, rng);
-        self.auto_orders.given = Some(given);
         events
     }
 }

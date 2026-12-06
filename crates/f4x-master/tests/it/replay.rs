@@ -149,10 +149,11 @@ impl BattleBrain for Fickle {
     }
 }
 
-/// The test games have no scripted battle AI, and a replay no brain: only the recorded orders
-/// make the defender flee. Without them the attacker would, as the side to play first.
+/// The test games have no scripted battle AI, and a replay no brain: the commands of the battle
+/// are entries of their own, and they make the defender flee. Without them the attacker would, as
+/// the side to play first.
 #[test]
-fn an_auto_resolved_battle_is_replayed_with_its_orders_and_no_brain() {
+fn an_auto_resolved_battle_is_replayed_command_by_command_and_with_no_brain() {
     for answered in [false, true] {
         let mut f = field();
         f.game.world_mut().set_human(answered.then_some(f.b));
@@ -181,28 +182,28 @@ fn an_auto_resolved_battle_is_replayed_with_its_orders_and_no_brain() {
 
         let replay = f.game.replay_so_far().expect("a recording");
         let mut replay = Replay::from_text(&replay.to_text().expect("writes")).expect("reads");
-        let orders = match replay.entries.last() {
-            Some(Entry::AutoBattle(_, _, orders)) => orders.clone(),
-            other => panic!("no orders were recorded: {other:?}"),
-        };
-        assert_eq!(orders.last(), Some(&BattleCommand::Flee));
-        assert!(orders.len() > 1, "{orders:?}");
-        let (played, all) = replay.play(content(), usize::MAX).expect("plays");
-        let fight = |events: &[Event]| -> Vec<Event> {
-            let battle = events.iter().filter(|e| matches!(e, Event::Battle(_)));
-            battle.cloned().collect()
-        };
-        assert_eq!(all.last().map(|e| fight(e)), Some(fight(&events)));
+        let is_battle = |e: &Entry| matches!(e, Entry::Command(_, t) if t.contains("Battle("));
+        let given = replay.entries.iter().filter(|e| is_battle(e)).count();
+        assert!(
+            given > 1,
+            "each battle command is an entry: {:?}",
+            replay.entries
+        );
+        assert!(
+            matches!(replay.entries.last(), Some(Entry::Command(_, t)) if t.contains("Flee")),
+            "{:?}",
+            replay.entries.last()
+        );
+        let (played, _) = replay.play(content(), usize::MAX).expect("plays");
         assert_eq!(text(played.world()), text(f.game.world()));
-        // A replay of the replay carries the orders on.
+        // A replay of the replay carries the entries on.
         let again = played.replay_so_far().expect("a recording");
         assert_eq!(again.entries, replay.entries);
 
-        // The command alone asks again, and nobody answers as the brains did.
-        if let Some(Entry::AutoBattle(player, command, _)) = replay.entries.pop() {
-            replay.entries.push(Entry::Command(player, command));
-        }
+        // The command alone only begins the battle, and nobody plays it as the brains did.
+        replay.entries.retain(|e| !is_battle(e));
         let (other, _) = replay.play(content(), usize::MAX).expect("plays");
+        assert!(other.in_battle());
         assert_ne!(text(other.world()), text(f.game.world()));
     }
 }

@@ -238,7 +238,7 @@ Made before the split: where each item of the `World` of that time went.
 |---|---|---|
 | `ecs`, `map`, `fog`, `content`, `names`, `player_index`, `monsters`, `next_serial`, `settings` | world | |
 | `rng` (seed and draws) | game | passed to the world operations (10.10) |
-| `diplomacy`, `events`, `threat`, `battle_between`, `battle_brains`, `auto_orders`, `item_awards`, `prefab_taken`, `locations` | world | the clocks of the events and threats are state of the world |
+| `diplomacy`, `events`, `threat`, `battle_between`, `battle_brains`, `begin_only`, `item_awards`, `prefab_taken`, `locations` | world | the clocks of the events and threats are state of the world |
 | `vision`, `net_gold_memo`, `budget_parts`, `tile_watch`, `confirmed` | world | caches and command state |
 | `undo_on`, `undo_stack` | game | beside the replay log (10.9) |
 | `recording` | game | replays move to the game (10.9) |
@@ -318,7 +318,7 @@ The game does not take a sender's word that something is a reaction. An event th
 
 - Only the human answers an attack. `BeginBattle` or `AutoResolve` of another player against the human's units is not fought but held (`Game::waiting_attack`), saved by the creation numbers of the units, if the stacks are next to each other and can fight (`World::check_attack`); else it is refused. The attackers move no further that turn, so that they are still there when the answer comes. An attack on a computer player is fought as it is sent.
 - The defender answers with `Command::Defend`: who fights, and in person or left to the computer, with its own limit of mana. A computer attacker's limit is not kept: the one limit is the defender's.
-- The master asks the defender's controller before the attacker's turn ends, and holds the turn while a battle fought in person lasts. An attack that is left is fought by the computer. The console, which cannot ask, has an attack it causes fought at once.
+- The master asks the defender's controller before the attacker's turn ends, and holds the turn while a battle is fought: it asks the controller of each side to take the fight (`Controller::fight`, the defender first; a human's screen answers `Waiting`), and when neither does, plays the next battle command with the battle AI itself (`Game::play_battle_command`), one step at a time. An attack that is left is fought by the computer. The console, which cannot ask, has an attack it causes fought at once.
 - The AI sends every attack the same way (`military::engage`) and knows nothing of who answers in person.
 
 **A command in another's name:** the battle AI of an attacking AI gives the orders of both sides, and the client gives the orders of the other side in the human's battle.
@@ -372,7 +372,7 @@ No command takes a round.
 
 ### 10.9 Replays, undo and tests (decided 26 November 2026)
 
-- **Replays belong to the game**, since a log with turn and round steps cannot be played on a world alone. The log is the starting game followed by entries: a player's command with its sender, or a turn or round step. A command that auto-resolved a battle carries the orders given in it (task 812). Playback goes through the `Game` and needs no controllers or AI. Writing units and cities as creation numbers stays in core. Cheats are not recorded, as today.
+- **Replays belong to the game**, since a log with turn and round steps cannot be played on a world alone. The log is the starting game followed by entries: a player's command with its sender, or a turn or round step. A command that auto-resolves a battle only begins it; the game then plays it out with the battle AI, each battle command an entry of its own (task 948), so a replay asks no AI. Playback goes through the `Game` and needs no controllers or AI. Writing units and cities as creation numbers stays in core. Cheats are not recorded, as today.
 - **Old replay files are refused**; the converter (10.8) is for saves. A replay written by a 0.0.8 build from before the commands carried their sender is not read either.
 - **Undo belongs to the game** too: it restores the whole `Game`, open reactions included (the saved map locations stay as they are, 10.4), and takes the command out of the replay log. What cannot be taken back stays as today (a command that explored, drew a random number or started a battle, and everything before it; the end of a turn); the game sees the draws itself, and the world tells it the other facts.
 - **Turn-order, replay and undo tests** move to `f4x-master`.

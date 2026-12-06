@@ -27,12 +27,25 @@ use f4x_core::player::PlayerId;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::{Command, Event, Rejection, World};
 
+/// Whether the command fights a battle to its end: an auto-resolve, or the answer to an attack
+/// that leaves the fight to the computer.
+fn auto_fights(command: &Command) -> bool {
+    match command {
+        Command::Anyway(inner) => auto_fights(inner),
+        Command::AutoResolve { .. } | Command::Defend { auto: true, .. } => true,
+        _ => false,
+    }
+}
+
 /// A game being played.
 pub struct Game {
     world: World,
     /// The battle being fought, which the game holds and the world's operations take as an
     /// argument (task 941). A save taken in one holds it.
     battle: Option<ActiveBattle>,
+    /// Playing a replay: a battle an entry auto-resolves is only begun, the entries after it
+    /// play it.
+    replaying: bool,
     state: save::GameState,
     recording: Option<replay::Recording>,
     history: undo::History,
@@ -46,6 +59,7 @@ impl Game {
         Self {
             world,
             battle: None,
+            replaying: false,
             state,
             recording: None,
             history: undo::History::default(),
@@ -175,8 +189,6 @@ impl Game {
             return vec![Event::Rejected(why)];
         }
         self.record_command(player, &command);
-        // Orders of a battle fought by hand, outside a command, are not this command's.
-        self.world.take_battle_orders();
         let reacting = self.turn().is_some_and(|active| active != player);
         let requests = self.world.diplomacy.proposals().to_vec();
         let answered = self.answered_attack(&command);
@@ -188,15 +200,12 @@ impl Game {
                 }
                 Err(why) => vec![Event::Rejected(Rejection::BattleStart(why))],
             },
-            None => self.run_undoable(command.clone()),
+            None => self.run_fight_or_undoable(command.clone()),
         };
         // A refused command changed nothing, so it is not part of the record.
         if events.iter().any(|e| matches!(e, Event::Rejected(_))) {
             self.forget_last_command();
         } else {
-            if let Some(orders) = self.world.take_battle_orders() {
-                self.record_battle_orders(orders);
-            }
             if let Some(at) = answered {
                 self.state.attacks.remove(at);
             }
@@ -207,6 +216,65 @@ impl Game {
         }
         events.extend(self.check_end());
         events
+    }
+
+    /// Run a command. One that auto-resolves a battle only begins it, and the game then plays the
+    /// battle out with the battle AI, each command as one of its own (so each is recorded, and a
+    /// replay needs no AI). A replay plays only the beginning: its next entries are the commands.
+    fn run_fight_or_undoable(&mut self, command: Command) -> Vec<Event> {
+        if !auto_fights(&command) {
+            return self.run_undoable(command);
+        }
+        self.world.set_battle_begin_only(true);
+        let mut events = self.run_undoable(command);
+        self.world.set_battle_begin_only(false);
+        if !self.replaying && !events.iter().any(|e| matches!(e, Event::Rejected(_))) {
+            events.extend(self.fight_out());
+        }
+        events
+    }
+
+    /// Play the battle out with the battle AI, giving each command for the side to play. A battle
+    /// that stalls ends with the side to play fleeing.
+    fn fight_out(&mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        for _ in 0..20_000 {
+            let Some(command) = self.next_battle_command() else {
+                break;
+            };
+            if !self.send_battle(command, &mut events) {
+                break;
+            }
+        }
+        while self.in_battle() && self.send_battle(BattleCommand::Flee, &mut events) {}
+        events
+    }
+
+    /// Play the next command of the battle being fought with the battle AI, for the side to play
+    /// (the master's, when no controller takes the fight, [`Controller::fight`]). A side the AI
+    /// has no command for, or whose command the game refuses, flees.
+    pub fn play_battle_command(&mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        let taken = match self.next_battle_command() {
+            Some(command) => self.send_battle(command, &mut events),
+            None => false,
+        };
+        if !taken && self.in_battle() {
+            self.send_battle(BattleCommand::Flee, &mut events);
+        }
+        events
+    }
+
+    /// Send a battle command for the side to play; whether the game took it.
+    fn send_battle(&mut self, command: BattleCommand, events: &mut Vec<Event>) -> bool {
+        let command = Command::Battle(command);
+        let Some(player) = self.command_actor(&command) else {
+            return false;
+        };
+        let out = self.apply(player, command);
+        let taken = !out.iter().any(|e| matches!(e, Event::Rejected(_)));
+        events.extend(out);
+        taken
     }
 
     /// Why the game itself turns `command` of `player` down, before the world sees it.

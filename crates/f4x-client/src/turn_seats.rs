@@ -32,6 +32,15 @@ impl Controller for HumanSeat<'_> {
         }
     }
 
+    /// The battle screen plays the battle (`App::resume_turn`).
+    fn fight(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
+        if self.seating.borrow().absent {
+            Status::Done
+        } else {
+            Status::Waiting
+        }
+    }
+
     /// The map asks the player (`App::resume_turn`, `App::queue_proposal`).
     fn react(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
         if self.seating.borrow().absent {

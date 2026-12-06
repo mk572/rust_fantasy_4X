@@ -40,7 +40,6 @@ pub use game::undo::{self, UndoError};
 pub use game::Game;
 pub use seat::Seat;
 
-use f4x_battle::side::Side;
 use f4x_core::diplomacy::Proposal;
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::world::Event;
@@ -68,6 +67,16 @@ pub trait Controller {
     /// answered or not: an attack that is left is fought by the computer, and a proposal lapses
     /// with the turn. Events are appended to `events`. The default leaves it.
     fn react(&mut self, _seat: &mut Seat, _events: &mut Vec<Event>) -> Status {
+        Status::Done
+    }
+
+    /// A battle is being fought and the seat's player is one of its two sides (task 948). The
+    /// master asks the side to play first, then the other. A controller that plays the battle
+    /// itself (a human's screen) answers `Waiting` until it is over; one that has nothing to give
+    /// answers `Done` for each command and the master plays it with the battle AI, giving each
+    /// command as one of its own (so each is recorded). Events are appended to `events`. The
+    /// default leaves the fight to the master.
+    fn fight(&mut self, _seat: &mut Seat, _events: &mut Vec<Event>) -> Status {
         Status::Done
     }
 
@@ -328,6 +337,33 @@ impl<'a> Master<'a> {
         })
     }
 
+    /// Ask the controllers of the two sides of the battle being fought to play it
+    /// ([`Controller::fight`]), the defender first; when neither takes it, play its next
+    /// command with the battle AI. Returns the player the turn waits for.
+    fn fought_by(&mut self, game: &mut Game, events: &mut Vec<Event>) -> Option<PlayerId> {
+        let battle = game.battle()?;
+        let (first, second) = (
+            battle.player_of(f4x_battle::side::Side::Defender),
+            battle.player_of(f4x_battle::side::Side::Attacker),
+        );
+        for player in [first, second] {
+            let Some(seat) = self.seat_of(player) else {
+                continue;
+            };
+            let status = self.seats[seat]
+                .controller
+                .fight(&mut Seat::new(game, player), events);
+            if status == Status::Waiting {
+                return Some(player);
+            }
+            if !game.in_battle() {
+                return None;
+            }
+        }
+        events.extend(game.play_battle_command());
+        None
+    }
+
     /// Ask whoever an attack or a proposal of the turn of `active` waits for to answer it; an
     /// answer in return is asked for too, and an attack that is left is fought. Returns the
     /// player the turn waits for.
@@ -338,15 +374,12 @@ impl<'a> Master<'a> {
         events: &mut Vec<Event>,
     ) -> Option<PlayerId> {
         loop {
-            let defending = game.battle().map(|b| b.player_of(Side::Defender));
-            if let Some(defender) = defending {
+            if game.in_battle() {
                 // A battle fought in answer to an attack holds the turn until it is over.
-                if defender != active && self.ask(game, defender, events) == Status::Waiting {
-                    return Some(defender);
+                if let Some(player) = self.fought_by(game, events) {
+                    return Some(player);
                 }
-                if !game.in_battle() {
-                    continue;
-                }
+                continue;
             } else if let Some(attack) = game.waiting_attack() {
                 if self.ask(game, attack.defender, events) == Status::Waiting {
                     return Some(attack.defender);
