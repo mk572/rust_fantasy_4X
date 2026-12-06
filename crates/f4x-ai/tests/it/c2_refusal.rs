@@ -25,6 +25,11 @@ const MAY_MEET: &[(&str, &str)] = &[
         "the squares on the way were filled by stacks that moved there since the AI looked",
     ),
     (
+        "Move(StackFull)",
+        "the first step of a walk planned over squares the player cannot see (task 953) meets a \
+         stack there that fills the square: the scout gives its target up for a while",
+    ),
+    (
         "OrderFailed StackFull",
         "a step of a standing order finds its square filled by a stack that moved there since",
     ),

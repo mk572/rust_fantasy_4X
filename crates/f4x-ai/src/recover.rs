@@ -236,6 +236,8 @@ mod tests {
     #[test]
     fn a_wounded_unit_in_the_field_walks_home_and_drops_its_raid() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
+        // The player knows the ground it plays on (task 953: it plans over what it has explored).
+        w.reveal_map(P0);
         let u = spawn(&mut w, P0, at(5, 5), 113 /* high_men_paladins */, 1)[0];
         let (_, max) = PlayerView::new(&w, P0).unit_hits(u);
         w.scenario_set_hurt(u, max * 3 / 4);
@@ -297,6 +299,8 @@ mod tests {
     #[test]
     fn a_wounded_unit_is_not_sent_to_a_full_city_and_not_ordered_twice() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
+        // The player knows the ground it plays on (task 953: it plans over what it has explored).
+        w.reveal_map(P0);
         let city = at(COAST_CITY.0, COAST_CITY.1);
         let u = spawn(&mut w, P0, at(5, 5), 113 /* high_men_paladins */, 1)[0];
         let (_, max) = PlayerView::new(&w, P0).unit_hits(u);

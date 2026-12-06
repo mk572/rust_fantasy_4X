@@ -437,10 +437,9 @@ mod tests {
         );
         assert!(ai.tasks(&w).roles.is(a, Role::Scout));
         assert!(ai.tasks(&w).roles.is(b, Role::Scout));
-        assert_eq!(
-            ai.tasks(&w).roles.crossing_of(b),
-            Some(crate::roles::Crossing::Sea)
-        );
+        // It does not know the sea is there (the ground is unexplored): it sets out, and the tag
+        // comes when its walk is stopped by the water (task 953).
+        assert_eq!(ai.tasks(&w).roles.crossing_of(b), None);
         assert_eq!(ai.tasks(&w).roles.crossing_of(a), None);
         // The ground becomes known: both missions are over, the flag goes with the role.
         w.reveal_map(P0);

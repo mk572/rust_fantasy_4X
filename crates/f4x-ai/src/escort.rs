@@ -373,6 +373,8 @@ mod tests {
     #[test]
     fn a_swimming_settler_does_not_take_a_walking_escort_over_the_sea() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
+        // The player knows the ground it plays on (task 953: it plans over what it has explored).
+        w.reveal_map(P0);
         let city = at(COAST_CITY.0, COAST_CITY.1);
         spawn(&mut w, P0, city, 113 /* high_men_paladins */, 2);
         let settler = spawn(&mut w, P0, city, 125 /* lizardman_settlers */, 1)[0];

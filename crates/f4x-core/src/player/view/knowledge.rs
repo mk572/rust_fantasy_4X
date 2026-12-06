@@ -168,6 +168,8 @@ impl<'a> PlayerView<'a> {
             | Event::PassengerLeft { player, .. }
             | Event::BoardingBlocked { player, .. }
             | Event::HelperOrderFailed { player, .. }
+            | Event::OrderFailed { player, .. }
+            | Event::OrderOver { player, .. }
             | Event::ItemMade { player, .. }
             | Event::ItemsAwarded { player, .. }
             | Event::HeroJoined { player, .. }

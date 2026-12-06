@@ -176,7 +176,7 @@ impl Travel {
         to: Position,
     ) -> Option<Way> {
         let Some(signature) = view.reach_signature(units) else {
-            return view.way(units, from, to);
+            return view.planned_way(units, from, to);
         };
         let least = |f: &dyn Fn(hecs::Entity) -> HalfInt| {
             units.iter().map(|&u| f(u)).min().unwrap_or(HalfInt::ZERO)
@@ -185,7 +185,7 @@ impl Travel {
         let full = least(&|u| view.unit_max_moves(u));
         self.ways
             .entry((signature, left, full, from, to))
-            .or_insert_with(|| view.way(units, from, to))
+            .or_insert_with(|| view.planned_way(units, from, to))
             .clone()
     }
 

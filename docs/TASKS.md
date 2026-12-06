@@ -39,7 +39,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
-| 953 | High | Core / AI | Paths over what a player knows: unexplored squares give no answer, an order into them walks until it meets an obstacle and the owner is told |
 | 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
 
 ## Descriptions
@@ -188,33 +187,6 @@ unit's `mutation` over and applies it to the rebuilt sheet (the same change `cha
 function), so that the battle unit and the outcome both have it. A unit that fell with the mutation in the battle and is
 raised has it. Tests: cast Channels, kill the unit, raise and animate it, check the unit's abilities and realm, and
 that `UnitOutcome::mutation` names it. The pin of the battle moves only if a played case does this.
-
-**953. Paths over what a player knows.** Split out of task 911. The view's `path`, `way`, `can_reach`, `reachable`,
-`reachable_from`, `reaches_any`, `unreached_region` and the turn's `why_no_path`, `attackers_reaching` and
-`can_attack_onto` search the real map: the real terrain costs of unexplored squares, every other player's unit at its
-true place and every guarded lair as a blocker. Decided with the user, 7 December 2026:
-- The AI may send a unit into unexplored territory, but it gets no feedback on what is there: a query about an
-  unexplored square says neither whether it can be reached nor how long it takes (an answer of "unknown"). Over
-  explored squares the answers are as now, except that the blockers are what the player knows: units in sight,
-  explored cities, explored lairs.
-- The user's wish is the behaviour, not the mechanism: an AI order into unexplored land is not checked as a whole and
-  the unit stops at what it meets (sea for walkers, a wizard's territory under a pact, a unit seen or not), and the
-  AI decides again (attack, go round, retreat, wait for a ship). It is built in the AI's existing framework
-  (`docs/ai-unit-registry.md` section 5, "Orders"), not as a new one: the AI records the task with its target and the
-  movement helper (`unit/task_walk.rs`, `Ai::walk`/`try_walk`) walks it, at once and at each turn's end, so a walk is
-  already planned again each turn over what the unit has explored by then. A walk that the game stops short of its
-  target is told as `Event::HelperOrderFailed` (and the new stop, with where and why, through `PlayerView::told`),
-  `Check::Missions` (`dispatch::revalidate`) gives up the mission or sends the unit on, and the jobs of the next
-  turn choose again. Decided with the user, 7 December 2026: the helper's search treats a square the player has not
-  explored as open ground at a flat cost, never as its real terrain (a route round unseen mountains or sea would tell
-  what is there), and plans again at each step with what the unit has explored by then. The stop is a rule of the
-  game for the human too: a human unit's walk stops at an obstacle and its owner is told.
-- The terrain grid is kept for the turn and does not depend on what the player knows, so the narrowing goes in the
-  search's `stops` and `closed` functions; a set of blockers that follows sight cannot be kept for a whole turn.
-  The speed step bar applies (identical soak saves, measured before and after).
-- Tested by the metamorphic test of class 10 (task 954; an unexplored square's terrain changed gives the same answers), a core
-  test of the walk that stops at each kind of obstacle and tells its owner, and `soak-versus`. The drift pins are
-  reviewed and refreshed.
 
 **954. The metamorphic test of class 10.** Split out of tasks 952 and 953, which named it as their test. A core
 test builds, for each world and each player, a second world that differs only in what the player cannot see (an

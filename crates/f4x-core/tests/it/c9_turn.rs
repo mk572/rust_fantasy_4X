@@ -604,6 +604,35 @@ fn go_to(w: &mut Table, unit: hecs::Entity, to: Position) -> bool {
     .any(|e| matches!(e, Event::Rejected(_)))
 }
 
+/// A walk planned over ground its player has not explored goes on as the unit explores, and stops
+/// where an enemy comes into sight on the way: the owner is told (task 953).
+#[test]
+fn a_walk_over_unexplored_ground_stops_where_an_enemy_comes_into_sight() {
+    for (name, mut w) in worlds() {
+        let p = wizards(&w)[0];
+        let at = open_field(&mut w);
+        let from = off(&w, at, -FIELD, 0);
+        let walker = put(&mut w, p, from, 104 /* high_men_spearmen */);
+        let to = off(&w, at, FIELD, 0);
+        put(&mut w, MONSTERS, to, 104 /* high_men_spearmen */);
+        assert!(go_to(&mut w, walker, to), "{name}");
+        let mut told = false;
+        for round in 2..12 {
+            w.start_player_turn(p, round);
+            let events = w.end_player_turn(p);
+            told |= events
+                .iter()
+                .any(|e| matches!(e, Event::OrderFailed { player, .. } if *player == p));
+            if !w.unit_has_order(walker) {
+                break;
+            }
+        }
+        assert!(told, "{name}: the owner is told the walk stopped");
+        assert!(!w.unit_has_order(walker), "{name}");
+        assert_ne!(w.units().unit_position(walker), Some(to), "{name}");
+    }
+}
+
 #[test]
 fn a_go_to_walks_on_at_the_end_of_the_owners_turn_and_not_at_its_start() {
     for (name, mut w) in worlds() {

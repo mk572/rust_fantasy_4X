@@ -101,10 +101,18 @@ impl PlayerView<'_> {
         units: &[hecs::Entity],
         at: Position,
     ) -> Option<crate::unit::pathing::failure::Blocker> {
-        if !units.iter().all(|&u| self.is_my_unit(u)) {
+        if !units.iter().all(|&u| self.is_my_unit(u)) || !self.explored(at) {
             return None;
         }
-        self.world.blocker_at(units, at)
+        // A unit on a square out of sight is not known of.
+        match self.world.blocker_at(units, at) {
+            Some(crate::unit::pathing::failure::Blocker::Hostile)
+                if !self.sees(at) && self.world.economy().city_at(at).is_none() =>
+            {
+                None
+            }
+            blocker => blocker,
+        }
     }
 
     /// The player's units of `units` that can attack `site` (`World::attackers_reaching`).
@@ -114,12 +122,18 @@ impl PlayerView<'_> {
             .copied()
             .filter(|&u| self.is_my_unit(u))
             .collect();
+        // What the sea is like at a square it has not explored the player does not know.
+        if !self.explored(site) {
+            return Vec::new();
+        }
         self.world.attackers_reaching(&mine, site)
     }
 
     /// Whether the player's `units` could go where they attack (`World::can_attack_onto`).
     pub fn can_attack_onto(&self, units: &[hecs::Entity], site: Position) -> bool {
-        units.iter().all(|&u| self.is_my_unit(u)) && self.world.can_attack_onto(units, site)
+        units.iter().all(|&u| self.is_my_unit(u))
+            && self.explored(site)
+            && self.world.can_attack_onto(units, site)
     }
 
     /// Where the task of one of the player's units sends it now.

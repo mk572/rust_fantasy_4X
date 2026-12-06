@@ -137,7 +137,7 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 tasks
                     .roles
                     .target_of(view.serial_of(u), crate::roles::Role::Scout)
-                    .is_none_or(|t| !view.can_reach(&[u], t))
+                    .is_none_or(|t| view.explored(t) && !view.can_reach(&[u], t))
             })
     };
     if !found_any {
@@ -359,7 +359,11 @@ fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Ev
             }
             // New ground over the sea is not walked to: the sweep of the missions tags the scout
             // as waiting for a ship (`dispatch::revalidate`).
-            let on_foot = to.plane != pos.plane || game.view().can_reach(&[unit], to);
+            let on_foot = to.plane != pos.plane || {
+                let view = game.view();
+                // Ground not explored is tried on foot: the walk stops where it cannot go on.
+                !view.explored(to) || view.can_reach(&[unit], to)
+            };
             if !on_foot {
                 return true;
             }
@@ -370,15 +374,26 @@ fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Ev
             // for a while, as a stuck scout's (tasks 913, 916: it was sent again every round); the
             // scout chooses anew next turn. One with no room on the way is sent again this turn
             // (`retry_blocked`).
-            let no_way = room
-                && matches!(
-                    ai.walk(game, units, events),
-                    Err(SendError::Rejected(Rejection::NoPath(_)))
-                );
+            let sent = if room {
+                Some(ai.walk(game, units, events))
+            } else {
+                None
+            };
+            let no_way = matches!(sent, Some(Err(SendError::Rejected(Rejection::NoPath(_)))));
             if !room || no_way {
                 ai.bad_scout_targets.push(to);
                 ai.write(game)
                     .set_target(serial, crate::roles::Role::Scout, None);
+            } else if matches!(
+                sent,
+                Some(Err(
+                    SendError::Stopped(_) | SendError::Rejected(Rejection::Move(_))
+                ))
+            ) {
+                // A walk the game stops on its first step, at what the scout could not see when
+                // it planned the way (a full stack, task 953): it is sent again this turn, and
+                // when it is still stuck the scout chooses another target next turn.
+                ai.bad_scout_targets.push(to);
             }
             true
         }
@@ -787,7 +802,25 @@ pub(crate) fn best_target_with(
     // A unit shows the squares within its sight of where it stands, and no more.
     let look = view.unit_sight(unit);
     let mut best: Option<(f32, Position)> = None;
-    for &p in &reachable {
+    // The view answers nothing of ground the wizard has not explored, but a scout may try: the
+    // game plans a walk over it as open ground and stops it where it meets what is there (task
+    // 953). The squares tried lie within three times the scout's sight.
+    let reach = look.ceil() * 3;
+    let unexplored = view.map_size().into_iter().flat_map(|(width, height)| {
+        (-reach..=reach).flat_map(move |dy| {
+            (-reach..=reach).filter_map(move |dx| {
+                let y = from.y.checked_add_signed(dy).filter(|&y| y < height)?;
+                let x = (from.x + width).wrapping_add_signed(dx) % width;
+                Some(Position {
+                    plane: from.plane,
+                    x,
+                    y,
+                })
+            })
+        })
+    });
+    let unexplored = unexplored.filter(|&p| !view.explored(p));
+    for p in reachable.iter().copied().chain(unexplored) {
         if p == from
             || claimed.iter().any(|&c| {
                 distance(view, c, p).is_some_and(|d| d < view.levers().scouting.keep_apart)
@@ -987,7 +1020,8 @@ mod tests {
         let target =
             best_target(&view, walker, city(), &[]).ok_or("there is something to explore")?;
         assert_ne!(target, city());
-        assert!(view.reachable(&[walker]).contains(&target));
+        // A square it knows it can walk to, or one it has not explored and may try (task 953).
+        assert!(!view.explored(target) || view.reachable(&[walker]).contains(&target));
         assert!(view.unexplored_near(target, HalfInt::from_raw(3)) > 0);
         // The same choice every time.
         assert_eq!(best_target(&view, walker, city(), &[]), Some(target));

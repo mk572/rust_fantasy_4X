@@ -1654,6 +1654,8 @@ mod send_tests {
     fn a_refused_order_logs_the_facts_of_the_failure() -> TestResult {
         use crate::testworld::ENEMY_CITY;
         let mut w = game(COAST_CITY, 8 /* high_men */);
+        // The player knows the ground it plays on (task 953: it plans over what it has explored).
+        w.reveal_map(P0);
         let units = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 1);
         let limit = w.max_tile();
         spawn(&mut w, P0, at(5, 9), 113, limit);

@@ -1102,6 +1102,8 @@ mod tests {
         // P1's second city is the only one P0 knows, and it is not a fortress: taking it does
         // not end the game.
         let mut w = game(COAST_CITY, 8 /* high_men */);
+        // The player knows the ground it plays on (task 953: it plans over what it has explored).
+        w.reveal_map(P0);
         w.make_contact(P0, P1);
         let town = at(4, 4);
         let events = w.command(Command::FoundCity {
@@ -1745,6 +1747,20 @@ mod tests {
         let tower = at(33, 9);
         spawn_tower(&mut w, tower, true)?;
         w.explore(P0, tower, HalfInt::from_raw(5));
+        // The wizard has explored its own coast and the sea route to the tower (task 953: it plans
+        // over what it has explored), but not the rival's city beside the landing: no rival is known.
+        for (x, y) in [
+            (10, 6),
+            (14, 8),
+            (17, 11),
+            (20, 13),
+            (23, 13),
+            (26, 13),
+            (29, 13),
+            (31, 11),
+        ] {
+            w.explore(P0, at(x, y), HalfInt::from_int(3));
+        }
         w.treasury_mut(P0).ok_or("a treasury")?.gold = HalfInt::from_int(1_000_000);
         spawn(&mut w, P0, port, 36 /* galley */, 1);
         let keep = crate::view::garrison_wanted(&PlayerView::new(&w, P0), port);

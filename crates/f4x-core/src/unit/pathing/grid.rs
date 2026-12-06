@@ -97,6 +97,25 @@ pub(crate) struct CachedGrid {
     room: FastSet<Position>,
 }
 
+/// What a player knows of the map, for a search that goes as the player could (task 953): the
+/// squares it has explored and the squares it sees now. A unit blocks the way only where it is in
+/// sight, a city or a guarded lair only on an explored square.
+pub(crate) struct Known<'a> {
+    pub explored: &'a dyn Fn(Position) -> bool,
+    pub sees: &'a dyn Fn(Position) -> bool,
+    /// What the search does with the squares the player has not explored.
+    pub unexplored: Unexplored,
+}
+
+/// How a search treats the squares the player has not explored.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unexplored {
+    /// They are not walked over, and a target on one is not answered (a query of the view).
+    Closed,
+    /// They are open ground at one ordinary step, whatever is there (the way an order is planned).
+    Flat,
+}
+
 impl World {
     /// The grid of a stack on the plane it stands on, at the pace of its slowest unit: the cost
     /// of a step is the worst of its units' costs, and a square one cannot enter is closed to the
@@ -189,6 +208,7 @@ impl World {
         owner: PlayerId,
         plane: Plane,
         width: u32,
+        known: Option<&'a Known<'a>>,
     ) -> impl Fn(Square) -> bool + 'a {
         move |s: Square| {
             let p = Position {
@@ -196,9 +216,19 @@ impl World {
                 x: s % width,
                 y: s / width,
             };
-            hostile.contains(&p)
+            // A player that knows less sees a unit only in sight, and a city or a lair only on an
+            // explored square.
+            let blocks = match known {
+                None => hostile.contains(&p),
+                Some(k) => {
+                    hostile.contains(&p)
+                        && ((k.sees)(p) || ((k.explored)(p) && economy.city_at(p).is_some()))
+                }
+            };
+            blocks
                 || ships.contains(&p)
                 || (owner != crate::player::MONSTERS
+                    && known.is_none_or(|k| (k.explored)(p))
                     && economy.lair_at(p).is_some_and(|l| !l.guards.is_empty()))
         }
     }
@@ -212,6 +242,7 @@ impl World {
         start: Position,
         to: Position,
         avoid_full: bool,
+        known: Option<&Known>,
     ) -> Option<Vec<Position>> {
         let owner = self.units().unit_owner(*units.first()?)?;
         if start.plane != to.plane || start == to {
@@ -233,11 +264,19 @@ impl World {
             y: s / width,
         };
         let ships = self.ship_stops(owner, units);
-        let stops = Self::stops_at(&economy, &hostile, &ships, owner, start.plane, width);
-        let path = with_searcher(|searcher| {
-            searcher.path(&grid, at(start), at(to), stops, |s| {
-                full.contains(&square(s))
-            })
+        let stops = Self::stops_at(&economy, &hostile, &ships, owner, start.plane, width, known);
+        // A full square is one the player knows of only where it sees it.
+        let full_closed =
+            |s: Square| full.contains(&square(s)) && known.is_none_or(|k| (k.sees)(square(s)));
+        let unexplored = |s: Square| known.is_some_and(|k| !(k.explored)(square(s)));
+        let path = with_searcher(|searcher| match known.map(|k| k.unexplored) {
+            None => searcher.path(&grid, at(start), at(to), stops, full_closed),
+            Some(Unexplored::Closed) => searcher.path(&grid, at(start), at(to), stops, |s| {
+                full_closed(s) || unexplored(s)
+            }),
+            Some(Unexplored::Flat) => {
+                searcher.path_flat(&grid, at(start), at(to), stops, full_closed, unexplored)
+            }
         })?;
         Some(path.into_iter().map(square).collect())
     }
@@ -249,10 +288,11 @@ impl World {
         &self,
         units: &[hecs::Entity],
         targets: &[Position],
+        known: Option<&Known>,
     ) -> (FastSet<Position>, bool) {
         let start = units.first().and_then(|&u| self.units().unit_position(u));
         match start {
-            Some(start) => self.grid_walk_from(units, start, targets),
+            Some(start) => self.grid_walk_from(units, start, targets, known),
             None => (FastSet::default(), false),
         }
     }
@@ -263,6 +303,7 @@ impl World {
         units: &[hecs::Entity],
         start: Position,
         targets: &[Position],
+        known: Option<&Known>,
     ) -> (FastSet<Position>, bool) {
         let mut seen = FastSet::default();
         let Some(&first) = units.first() else {
@@ -278,14 +319,29 @@ impl World {
         let economy = self.economy();
         let hostile = economy.hostile_squares(owner);
         let ships = self.ship_stops(owner, units);
-        let stops = Self::stops_at(&economy, &hostile, &ships, owner, start.plane, width);
+        let stops = Self::stops_at(&economy, &hostile, &ships, owner, start.plane, width, known);
         let targets: Vec<Square> = targets
             .iter()
             .filter(|t| t.plane == start.plane)
             .map(|t| t.y * width + t.x)
             .collect();
+        let unexplored = |s: Square| {
+            known.is_some_and(|k| {
+                !(k.explored)(Position {
+                    plane: start.plane,
+                    x: s % width,
+                    y: s / width,
+                })
+            })
+        };
         let found = with_searcher(|searcher| {
-            let found = searcher.walk(&grid, start.y * width + start.x, &targets, stops);
+            let found = searcher.walk_closed(
+                &grid,
+                start.y * width + start.x,
+                &targets,
+                stops,
+                unexplored,
+            );
             seen.extend(searcher.settled().iter().map(|&s| Position {
                 plane: start.plane,
                 x: s % width,
@@ -297,7 +353,12 @@ impl World {
     }
 
     /// Whether the stack can walk to any of `targets`, without collecting what it walks over.
-    pub(super) fn grid_reaches_any(&self, units: &[hecs::Entity], targets: &[Position]) -> bool {
+    pub(super) fn grid_reaches_any(
+        &self,
+        units: &[hecs::Entity],
+        targets: &[Position],
+        known: Option<&Known>,
+    ) -> bool {
         let Some(&first) = units.first() else {
             return false;
         };
@@ -312,14 +373,29 @@ impl World {
         let economy = self.economy();
         let hostile = economy.hostile_squares(owner);
         let ships = self.ship_stops(owner, units);
-        let stops = Self::stops_at(&economy, &hostile, &ships, owner, start.plane, width);
+        let stops = Self::stops_at(&economy, &hostile, &ships, owner, start.plane, width, known);
         let targets: Vec<Square> = targets
             .iter()
             .filter(|t| t.plane == start.plane)
             .map(|t| t.y * width + t.x)
             .collect();
+        let unexplored = |s: Square| {
+            known.is_some_and(|k| {
+                !(k.explored)(Position {
+                    plane: start.plane,
+                    x: s % width,
+                    y: s / width,
+                })
+            })
+        };
         with_searcher(|searcher| {
-            searcher.reaches_any(&grid, start.y * width + start.x, &targets, stops)
+            searcher.reaches_any_closed(
+                &grid,
+                start.y * width + start.x,
+                &targets,
+                stops,
+                unexplored,
+            )
         })
     }
 }

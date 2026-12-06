@@ -31,6 +31,7 @@ use f4x_def::content::Content;
 use crate::player::finance::Budget;
 
 use crate::rules::{Realm, SpellDef, SpellId, Stat, UnitDef, UnitId};
+use crate::unit::pathing::grid::{Known, Unexplored};
 use crate::world::World;
 
 /// What the player may read of another wizard's city: the enemy city screen of the original
@@ -742,7 +743,60 @@ impl<'a> PlayerView<'a> {
     /// The squares of the way the stack would walk to `to` (the start left out), `None` when it
     /// has none.
     pub fn path(&self, units: &[hecs::Entity], to: Position) -> Option<Vec<Position>> {
-        self.world.find_path(units, to)
+        self.known(|k| self.world.find_path_known(units, to, k))
+    }
+
+    /// The path an order to walk to `to` is planned on (task 953): over the squares the player
+    /// has explored as they are, and over the others as open ground at one step each, whatever
+    /// is there; of the units, only those in sight, and the explored cities and lairs, stop it.
+    /// What the walk meets that was not known, it stops at (`World::go_to`).
+    pub(crate) fn plan_path(&self, units: &[hecs::Entity], to: Position) -> Option<Vec<Position>> {
+        let explored = |at: Position| self.explored(at);
+        let sees = |at: Position| self.sees_now(at);
+        self.world.find_path_known(
+            units,
+            to,
+            &Known {
+                explored: &explored,
+                sees: &sees,
+                unexplored: Unexplored::Flat,
+            },
+        )
+    }
+
+    /// [`PlayerView::way`] as an order is planned: the squares not explored are open ground
+    /// (`PlayerView::plan_path`), so the way and its turns are what the player expects, not what
+    /// is there (task 953).
+    pub(crate) fn planned_way(
+        &self,
+        units: &[hecs::Entity],
+        from: Position,
+        to: Position,
+    ) -> Option<Vec<(Position, u32)>> {
+        let explored = |at: Position| self.explored(at);
+        let sees = |at: Position| self.sees_now(at);
+        self.world.way_known(
+            units,
+            from,
+            to,
+            &Known {
+                explored: &explored,
+                sees: &sees,
+                unexplored: Unexplored::Flat,
+            },
+        )
+    }
+
+    /// Run a search over what this player knows of the map: the squares it has not explored are
+    /// not walked over and a target on one is not answered (task 953).
+    fn known<R>(&self, search: impl FnOnce(&Known) -> R) -> R {
+        let explored = |at: Position| self.explored(at);
+        let sees = |at: Position| self.sees(at);
+        search(&Known {
+            explored: &explored,
+            sees: &sees,
+            unexplored: Unexplored::Closed,
+        })
     }
 
     /// The way the stack would walk from `from` (its square or another) to `to`, each square
@@ -753,7 +807,7 @@ impl<'a> PlayerView<'a> {
         from: Position,
         to: Position,
     ) -> Option<Vec<(Position, u32)>> {
-        self.world.way(units, from, to)
+        self.known(|k| self.world.way_known(units, from, to, k))
     }
 
     /// The units aboard a ship (they stay aboard in a port until they step ashore).
@@ -1027,6 +1081,18 @@ impl<'a> PlayerView<'a> {
         if let Some(sees) = self.world.cached_sees(self.me, at) {
             return sees;
         }
+        let seen = self.seen[at.plane.index()]
+            .get_or_init(|| self.world.economy().visibility(self.me, at.plane));
+        let width = self.world.map().map_or(0, |m| m.width());
+        seen.get((at.y * width + at.x) as usize)
+            .copied()
+            .unwrap_or(false)
+    }
+
+    /// [`PlayerView::sees`] counted from the game as it is now, never from the vision a turn
+    /// keeps: a command that is under way (a walk of several steps) plans over what its player
+    /// sees at each step, and the kept vision is brought up to date only when the command ends.
+    fn sees_now(&self, at: Position) -> bool {
         let seen = self.seen[at.plane.index()]
             .get_or_init(|| self.world.economy().visibility(self.me, at.plane));
         let width = self.world.map().map_or(0, |m| m.width());
@@ -1511,13 +1577,13 @@ impl<'a> PlayerView<'a> {
     /// Is there a way for the stack to the square? (The game's own path check: the one an order
     /// to go there would use.)
     pub fn can_reach(&self, units: &[hecs::Entity], to: Position) -> bool {
-        self.world.find_path(units, to).is_some()
+        self.path(units, to).is_some()
     }
 
     /// Every square the stack can walk to from where it stands (see `World::reachable_squares`):
     /// one search, for asking about many squares.
     pub fn reachable(&self, units: &[hecs::Entity]) -> crate::fast::FastSet<Position> {
-        self.world.reachable_squares(units)
+        self.known(|k| self.world.reachable_squares_known(units, k))
     }
 
     /// [`PlayerView::reachable`] as if the stack stood on `from`, on either plane: where it could
@@ -1527,12 +1593,12 @@ impl<'a> PlayerView<'a> {
         units: &[hecs::Entity],
         from: Position,
     ) -> crate::fast::FastSet<Position> {
-        self.world.reachable_squares_from(units, from)
+        self.known(|k| self.world.reachable_squares_from_known(units, from, k))
     }
 
     /// Whether the stack can walk to any of the squares (one search that stops at the first).
     pub fn reaches_any(&self, units: &[hecs::Entity], targets: &[Position]) -> bool {
-        self.world.reaches_any(units, targets)
+        self.known(|k| self.world.reaches_any_known(units, targets, k))
     }
 
     /// The squares the stack can walk to when it reaches none of `targets` (`None` when it
@@ -1542,7 +1608,7 @@ impl<'a> PlayerView<'a> {
         units: &[hecs::Entity],
         targets: &[Position],
     ) -> Option<crate::fast::FastSet<Position>> {
-        self.world.unreached_region(units, targets)
+        self.known(|k| self.world.unreached_region_known(units, targets, k))
     }
 
     /// What decides the squares a stack can walk to: stacks with an equal signature reach the

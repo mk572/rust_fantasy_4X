@@ -90,7 +90,63 @@ impl World {
     /// stands in a tower (`start_from_tower_on`).
     fn order_path(&mut self, units: &[hecs::Entity], to: Position) -> Option<Vec<Position>> {
         self.start_from_tower_on(units, to);
-        self.find_path(units, to)
+        // A player plans over what it knows (task 953); the monsters know the whole map.
+        match units.first().and_then(|&u| self.units().unit_owner(u)) {
+            Some(owner) if owner != MONSTERS => {
+                crate::player::view::PlayerView::new(self, owner).plan_path(units, to)
+            }
+            _ => self.find_path(units, to),
+        }
+    }
+
+    /// Whether a walk planned over squares its owner had not explored still holds: no square of
+    /// the rest of the way that the owner has explored is one the group cannot enter (task 953).
+    fn walk_holds(&self, group: &[hecs::Entity], owner: PlayerId, path: &[Position]) -> bool {
+        let Some(grid) = self.stack_grid(group) else {
+            return true;
+        };
+        let Some(mut before) = group.first().and_then(|&u| self.units().unit_position(u)) else {
+            return true;
+        };
+        let width = grid.width();
+        let square = |p: Position| p.y * width + p.x;
+        for &next in path {
+            if self.is_explored(owner, next)
+                && grid.step_cost(square(before), square(next)).is_none()
+            {
+                return false;
+            }
+            before = next;
+        }
+        true
+    }
+
+    /// A walk over squares its owner had not explored when it was planned plans its way again
+    /// from where it stands, when what it has seen since shows the way is not open (task 953).
+    /// The walk goes on over the old way when there is no new one: its next step then meets
+    /// what is there and stops.
+    fn replan_walk(&mut self, group: &[hecs::Entity]) {
+        let Some(&lead) = group.first() else {
+            return;
+        };
+        let (Some(owner), Some(Order::GoTo(path))) = (
+            self.units().unit_owner(lead),
+            ledger::order_of(&self.ecs, lead),
+        ) else {
+            return;
+        };
+        let Some(&to) = path.last() else {
+            return;
+        };
+        if owner == MONSTERS || self.walk_holds(group, owner, &path) {
+            return;
+        }
+        let planned = crate::player::view::PlayerView::new(self, owner).plan_path(group, to);
+        if let Some(new) = planned {
+            for &u in group {
+                ledger::advance_order(&self.ecs, u, Order::GoTo(new.clone()));
+            }
+        }
     }
 
     /// Give the units an order, in place of whatever they had been told. An order that ends on
@@ -284,6 +340,7 @@ impl World {
                         from,
                         to: next,
                     });
+                    self.replan_walk(group);
                     events.extend(self.collect_site(group, next, rng));
                     // A walk of several steps may pass what no longer shows at its end.
                     self.end_patrols_on_sight();

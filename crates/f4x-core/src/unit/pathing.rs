@@ -5,6 +5,8 @@
 pub mod failure;
 pub(crate) mod grid;
 
+use grid::Known;
+
 use f4x_def::half_int::HalfInt;
 
 use crate::fast::FastSet;
@@ -93,7 +95,18 @@ impl World {
     /// Returns `None` if there is no way there.
     pub fn find_path(&self, units: &[hecs::Entity], to: Position) -> Option<Vec<Position>> {
         let from = self.units().unit_position(*units.first()?)?;
-        self.find_path_from(units, from, to)
+        self.find_path_from(units, from, to, None)
+    }
+
+    /// [`World::find_path`] over what the player knows (task 953).
+    pub(crate) fn find_path_known(
+        &self,
+        units: &[hecs::Entity],
+        to: Position,
+        known: &Known,
+    ) -> Option<Vec<Position>> {
+        let from = self.units().unit_position(*units.first()?)?;
+        self.find_path_from(units, from, to, Some(known))
     }
 
     /// [`World::find_path`] as if the stack stood on `from`.
@@ -102,14 +115,15 @@ impl World {
         units: &[hecs::Entity],
         from: Position,
         to: Position,
+        known: Option<&Known>,
     ) -> Option<Vec<Position>> {
-        let path = self.grid_path(units, from, to, false)?;
+        let path = self.grid_path(units, from, to, false, known)?;
         // A step into a square that has no room for the stack fails, and the order is lost at its
         // edge for ever: when the path crosses one, search again without such squares. Looking at
         // the squares of the path is cheap; the set of all full squares is not, and only a path
         // like that needs it.
         if self.path_crosses_full_square(units, &path, to) {
-            return self.grid_path(units, from, to, true);
+            return self.grid_path(units, from, to, true, known);
         }
         Some(path)
     }
@@ -140,7 +154,16 @@ impl World {
     /// `find_path` would find a way to), the start included: one search instead of one per
     /// target. Hostile squares and guarded sites are not entered.
     pub fn reachable_squares(&self, units: &[hecs::Entity]) -> FastSet<Position> {
-        self.grid_walk(units, &[]).0
+        self.grid_walk(units, &[], None).0
+    }
+
+    /// [`World::reachable_squares`] over what the player knows (task 953).
+    pub(crate) fn reachable_squares_known(
+        &self,
+        units: &[hecs::Entity],
+        known: &Known,
+    ) -> FastSet<Position> {
+        self.grid_walk(units, &[], Some(known)).0
     }
 
     /// [`World::reachable_squares`] as if the stack stood on `from`, on either plane: where it
@@ -150,14 +173,34 @@ impl World {
         units: &[hecs::Entity],
         from: Position,
     ) -> FastSet<Position> {
-        self.grid_walk_from(units, from, &[]).0
+        self.grid_walk_from(units, from, &[], None).0
+    }
+
+    /// [`World::reachable_squares_from`] over what the player knows (task 953).
+    pub(crate) fn reachable_squares_from_known(
+        &self,
+        units: &[hecs::Entity],
+        from: Position,
+        known: &Known,
+    ) -> FastSet<Position> {
+        self.grid_walk_from(units, from, &[], Some(known)).0
     }
 
     /// Whether the stack can walk to any of `targets` (the answer of [`World::reachable_squares`]
     /// for them, but the search stops at the first one it reaches; the start does not count
     /// unless it is among the targets).
     pub fn reaches_any(&self, units: &[hecs::Entity], targets: &[Position]) -> bool {
-        !targets.is_empty() && self.grid_reaches_any(units, targets)
+        !targets.is_empty() && self.grid_reaches_any(units, targets, None)
+    }
+
+    /// [`World::reaches_any`] over what the player knows (task 953).
+    pub(crate) fn reaches_any_known(
+        &self,
+        units: &[hecs::Entity],
+        targets: &[Position],
+        known: &Known,
+    ) -> bool {
+        !targets.is_empty() && self.grid_reaches_any(units, targets, Some(known))
     }
 
     /// Like [`World::reaches_any`], but when no target can be reached it gives every square the
@@ -167,7 +210,18 @@ impl World {
         units: &[hecs::Entity],
         targets: &[Position],
     ) -> Option<FastSet<Position>> {
-        let (seen, found) = self.grid_walk(units, targets);
+        let (seen, found) = self.grid_walk(units, targets, None);
+        (!found).then_some(seen)
+    }
+
+    /// [`World::unreached_region`] over what the player knows (task 953).
+    pub(crate) fn unreached_region_known(
+        &self,
+        units: &[hecs::Entity],
+        targets: &[Position],
+        known: &Known,
+    ) -> Option<FastSet<Position>> {
+        let (seen, found) = self.grid_walk(units, targets, Some(known));
         (!found).then_some(seen)
     }
 
@@ -199,10 +253,31 @@ impl World {
         from: Position,
         to: Position,
     ) -> Option<Vec<(Position, u32)>> {
+        self.way_over(units, from, to, None)
+    }
+
+    /// [`World::way`] over what the player knows (task 953).
+    pub(crate) fn way_known(
+        &self,
+        units: &[hecs::Entity],
+        from: Position,
+        to: Position,
+        known: &Known,
+    ) -> Option<Vec<(Position, u32)>> {
+        self.way_over(units, from, to, Some(known))
+    }
+
+    fn way_over(
+        &self,
+        units: &[hecs::Entity],
+        from: Position,
+        to: Position,
+        known: Option<&Known>,
+    ) -> Option<Vec<(Position, u32)>> {
         if from == to {
             return Some(Vec::new());
         }
-        let path = self.find_path_from(units, from, to)?;
+        let path = self.find_path_from(units, from, to, known)?;
         let turns = self.step_turns(units, from, &path);
         Some(path.into_iter().zip(turns).collect())
     }

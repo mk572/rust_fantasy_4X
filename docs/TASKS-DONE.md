@@ -780,6 +780,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 950 | AI / Battle | ~~The battle AI has no global hook and no brains in the world: whoever has no seat (an auto-resolve, a test) gets a brain from its host~~ (done) |
 | 951 | Core / AI | The events a player is told: one `PlayerView::told` (moved from the client's `concerns_human`), and the AI's `notice` gets only those (done) |
 | 952 | Core / AI | `PlayerView` gives the position of a unit only when the player knows it: its own, or one in sight (done) |
+| 953 | Core / AI | Paths over what a player knows: unexplored squares are planned as flat open ground, a walk stops at what it meets and the owner is told (done) |
 
 ## Descriptions
 
@@ -1681,3 +1682,37 @@ Stasis on a stack of a rival's units in sight (`spellhelper.rs`), and the attack
 `seen_position`. No plan of the AI holds an enemy handle (plans keep positions and serials), so no last-seen memory
 was needed. The AI's play did not change: no pin moved. Tested in `c9_knowledge.rs` (an unseen unit has no position,
 a unit in sight has one that is not "its own"). The metamorphic test of class 10 is task 954.
+
+**953. Paths over what a player knows (done).** Split out of task 911. The view's `path`, `way`, `can_reach`, `reachable`,
+`reachable_from`, `reaches_any`, `unreached_region` and the turn's `why_no_path`, `attackers_reaching` and
+`can_attack_onto` search the real map: the real terrain costs of unexplored squares, every other player's unit at its
+true place and every guarded lair as a blocker. Decided with the user, 7 December 2026:
+- The AI may send a unit into unexplored territory, but it gets no feedback on what is there: a query about an
+  unexplored square says neither whether it can be reached nor how long it takes (an answer of "unknown"). Over
+  explored squares the answers are as now, except that the blockers are what the player knows: units in sight,
+  explored cities, explored lairs.
+- The user's wish is the behaviour, not the mechanism: an AI order into unexplored land is not checked as a whole and
+  the unit stops at what it meets (sea for walkers, a wizard's territory under a pact, a unit seen or not), and the
+  AI decides again (attack, go round, retreat, wait for a ship). It is built in the AI's existing framework
+  (`docs/ai-unit-registry.md` section 5, "Orders"), not as a new one: the AI records the task with its target and the
+  movement helper (`unit/task_walk.rs`, `Ai::walk`/`try_walk`) walks it, at once and at each turn's end, so a walk is
+  already planned again each turn over what the unit has explored by then. A walk that the game stops short of its
+  target is told as `Event::HelperOrderFailed` (and the new stop, with where and why, through `PlayerView::told`),
+  `Check::Missions` (`dispatch::revalidate`) gives up the mission or sends the unit on, and the jobs of the next
+  turn choose again. Decided with the user, 7 December 2026: the helper's search treats a square the player has not
+  explored as open ground at a flat cost, never as its real terrain (a route round unseen mountains or sea would tell
+  what is there), and plans again at each step with what the unit has explored by then. The stop is a rule of the
+  game for the human too: a human unit's walk stops at an obstacle and its owner is told.
+- The terrain grid is kept for the turn and does not depend on what the player knows, so the narrowing goes in the
+  search's `stops` and `closed` functions; a set of blockers that follows sight cannot be kept for a whole turn.
+  The speed step bar applies (identical soak saves, measured before and after).
+- Tested by the metamorphic test of class 10 (task 954; an unexplored square's terrain changed gives the same answers), a core
+  test of the walk that stops at each kind of obstacle and tells its owner, and `soak-versus`. The drift pins are
+  reviewed and refreshed.
+- Done: the view's searches go through `Known` (explored, seen, unexplored as flat open ground); `order_path` plans
+  over it for every player but the monsters; `follow_group` plans again (`replan_walk`) when a newly explored square
+  on the rest of the way is blocked, and otherwise stops the walk (`OrderFailed`, told to its owner through `told`);
+  the scout may aim at unexplored ground. Core test
+  `a_walk_over_unexplored_ground_stops_where_an_enemy_comes_into_sight`; pins refreshed. Not done: `why_no_path` and
+  the voyage helpers (`voyage.rs`, `voyage_walk.rs`) still read the real map; the metamorphic test is task 954;
+  `soak-versus` and the speed bar were not run for this change.

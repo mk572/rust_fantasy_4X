@@ -219,6 +219,28 @@ impl PathGrid {
         })
     }
 
+    /// The cost of a step onto a square the walker knows nothing of (task 953): open ground at one
+    /// ordinary step, within what the grid's own steps cost (so the queue of a search holds it).
+    pub fn flat_step(&self, diagonal: bool) -> Cost {
+        let flat = Cost::from_int(1).clamp(self.min_step, self.max_step.max(self.min_step));
+        if diagonal && self.diagonal_extra {
+            (flat + flat.half()).min(self.max_step.max(flat))
+        } else {
+            flat
+        }
+    }
+
+    /// The cost of a step onto a known square from one the walker knows nothing of: no road of
+    /// the square it starts on is counted.
+    pub fn entry_step(&self, to: Square, diagonal: bool) -> Option<Cost> {
+        let cost = self.costs.enter[to as usize]?;
+        Some(if diagonal && self.diagonal_extra {
+            cost + cost.half()
+        } else {
+            cost
+        })
+    }
+
     /// The region a square lies in: squares in different regions cannot be walked between, with
     /// nothing in the way. `None` for a square nothing can enter.
     pub fn region(&self, square: Square) -> Option<u32> {
@@ -498,7 +520,37 @@ impl Searcher {
         if from == to || !grid.maybe_reachable(from, to) {
             return None;
         }
-        let end = self.run(grid, from, &Goal::Square(to), &stops, &closed)?;
+        self.path_over(grid, from, to, &stops, &closed, &|_| false)
+    }
+
+    /// [`Searcher::path`] over squares that `flat` holds for as if they were open ground at one
+    /// ordinary step each, whatever the grid says of them (the grid's own pieces say nothing of
+    /// them either: no shortcut by them is taken), for a walker that does not know what is there.
+    pub fn path_flat(
+        &mut self,
+        grid: &PathGrid,
+        from: Square,
+        to: Square,
+        stops: impl Fn(Square) -> bool,
+        closed: impl Fn(Square) -> bool,
+        flat: impl Fn(Square) -> bool,
+    ) -> Option<Vec<Square>> {
+        if from == to {
+            return None;
+        }
+        self.path_over(grid, from, to, &stops, &closed, &flat)
+    }
+
+    fn path_over(
+        &mut self,
+        grid: &PathGrid,
+        from: Square,
+        to: Square,
+        stops: &impl Fn(Square) -> bool,
+        closed: &impl Fn(Square) -> bool,
+        flat: &impl Fn(Square) -> bool,
+    ) -> Option<Vec<Square>> {
+        let end = self.run(grid, from, &Goal::Square(to), stops, closed, flat)?;
         let mut path = vec![end];
         let mut at = end;
         while self.came[at as usize] != from {
@@ -524,7 +576,28 @@ impl Searcher {
         if !targets.iter().any(|&t| grid.maybe_reachable(from, t)) {
             return false;
         }
-        self.run(grid, from, &Goal::Any(targets), &stops, &|_| false)
+        self.run(grid, from, &Goal::Any(targets), &stops, &|_| false, &|_| {
+            false
+        })
+        .is_some()
+    }
+
+    /// [`Searcher::reaches_any`] over the squares `closed` does not hold for.
+    pub fn reaches_any_closed(
+        &mut self,
+        grid: &PathGrid,
+        from: Square,
+        targets: &[Square],
+        stops: impl Fn(Square) -> bool,
+        closed: impl Fn(Square) -> bool,
+    ) -> bool {
+        if targets.contains(&from) {
+            return true;
+        }
+        if !targets.iter().any(|&t| grid.maybe_reachable(from, t)) {
+            return false;
+        }
+        self.run(grid, from, &Goal::Any(targets), &stops, &closed, &|_| false)
             .is_some()
     }
 
@@ -537,12 +610,25 @@ impl Searcher {
         targets: &[Square],
         stops: impl Fn(Square) -> bool,
     ) -> bool {
+        self.walk_closed(grid, from, targets, stops, |_| false)
+    }
+
+    /// [`Searcher::walk`] over the squares `closed` does not hold for.
+    pub fn walk_closed(
+        &mut self,
+        grid: &PathGrid,
+        from: Square,
+        targets: &[Square],
+        stops: impl Fn(Square) -> bool,
+        closed: impl Fn(Square) -> bool,
+    ) -> bool {
         let goal = if targets.is_empty() {
             Goal::Everything
         } else {
             Goal::Any(targets)
         };
-        self.run(grid, from, &goal, &stops, &|_| false).is_some()
+        self.run(grid, from, &goal, &stops, &closed, &|_| false)
+            .is_some()
     }
 
     /// The squares the last [`Searcher::walk`] went over, the start first.
@@ -557,6 +643,7 @@ impl Searcher {
         goal: &Goal,
         stops: &impl Fn(Square) -> bool,
         closed: &impl Fn(Square) -> bool,
+        flat: &impl Fn(Square) -> bool,
     ) -> Option<Square> {
         self.begin(grid);
         let aim = match goal {
@@ -589,7 +676,14 @@ impl Searcher {
                 if !is_goal && self.stopped(next, stops) {
                     continue;
                 }
-                let Some(step) = grid.step(here, next, diagonal) else {
+                let step = if flat(next) {
+                    Some(grid.flat_step(diagonal))
+                } else if flat(here) {
+                    grid.entry_step(next, diagonal)
+                } else {
+                    grid.step(here, next, diagonal)
+                };
+                let Some(step) = step else {
                     continue;
                 };
                 let total = spent + step;
