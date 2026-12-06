@@ -91,7 +91,7 @@ impl PlayerView<'_> {
 
     /// Why the stack finds no way to `to` (what the game tells a refused order).
     pub fn why_no_path(&self, units: &[hecs::Entity], to: Position) -> NoPath {
-        self.world.why_no_path(units, to)
+        self.planned(|k| self.world.why_no_path_known(units, to, k))
     }
 
     /// What keeps the player's stack out of `at` (what the game tells a refused step), or `None`
@@ -105,14 +105,7 @@ impl PlayerView<'_> {
             return None;
         }
         // A unit on a square out of sight is not known of.
-        match self.world.blocker_at(units, at) {
-            Some(crate::unit::pathing::failure::Blocker::Hostile)
-                if !self.sees(at) && self.world.economy().city_at(at).is_none() =>
-            {
-                None
-            }
-            blocker => blocker,
-        }
+        self.known(|k| self.world.blocker_at_known(units, at, k))
     }
 
     /// The player's units of `units` that can attack `site` (`World::attackers_reaching`).

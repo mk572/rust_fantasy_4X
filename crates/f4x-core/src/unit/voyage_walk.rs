@@ -236,7 +236,7 @@ impl World {
                 );
                 let Some(count) = (1..=free.min(waiting.len()))
                     .rev()
-                    .find(|&n| self.find_path(&waiting[..n], tile).is_some())
+                    .find(|&n| self.find_path_for(&waiting[..n], tile).is_some())
                 else {
                     break;
                 };
@@ -259,12 +259,12 @@ impl World {
                 tile,
             );
             if places == 0
-                || self.find_path(&[first], tile).is_some()
+                || self.find_path_for(&[first], tile).is_some()
                 || behind_full_squares(self, &[first], tile)
             {
                 continue;
             }
-            let why = self.why_no_path(&waiting, tile);
+            let why = self.why_no_path_for(&waiting, tile);
             let serials: Vec<_> = {
                 let view = PlayerView::new(self, player);
                 waiting.iter().map(|&u| view.serial_of(u)).collect()

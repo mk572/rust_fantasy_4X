@@ -275,8 +275,8 @@ pub fn plan_group(
 /// A way blocked by full squares only, another plane or a hostile square is no sea.
 pub(crate) fn needs_the_sea(world: &World, unit: hecs::Entity, to: Position) -> bool {
     use crate::unit::pathing::failure::NoPath;
-    world.find_path(&[unit], to).is_none()
-        && matches!(world.why_no_path(&[unit], to), NoPath::CutOff { .. })
+    world.find_path_for(&[unit], to).is_none()
+        && matches!(world.why_no_path_for(&[unit], to), NoPath::CutOff { .. })
 }
 
 /// The places of a boarding tile still to give: the limit of a square less the units on it and
@@ -311,8 +311,8 @@ pub(crate) fn walks_to(view: &PlayerView, unit: hecs::Entity, tile: Position) ->
 /// Whether the only ways to `tile` lead through full squares: the traffic moves on.
 pub(crate) fn behind_full_squares(world: &World, units: &[hecs::Entity], tile: Position) -> bool {
     use crate::unit::pathing::failure::NoPath;
-    world.find_path(units, tile).is_none()
-        && world.why_no_path(units, tile) == NoPath::OnlyThroughFullSquares
+    world.find_path_for(units, tile).is_none()
+        && world.why_no_path_for(units, tile) == NoPath::OnlyThroughFullSquares
 }
 
 /// Whether a unit of the group stands at `at`.

@@ -787,6 +787,18 @@ impl<'a> PlayerView<'a> {
         )
     }
 
+    /// [`PlayerView::known`] for an order as it is planned: the squares not explored are open
+    /// ground (task 953).
+    pub(crate) fn planned<R>(&self, search: impl FnOnce(&Known) -> R) -> R {
+        let explored = |at: Position| self.explored(at);
+        let sees = |at: Position| self.sees_now(at);
+        search(&Known {
+            explored: &explored,
+            sees: &sees,
+            unexplored: Unexplored::Flat,
+        })
+    }
+
     /// Run a search over what this player knows of the map: the squares it has not explored are
     /// not walked over and a target on one is not answered (task 953).
     fn known<R>(&self, search: impl FnOnce(&Known) -> R) -> R {

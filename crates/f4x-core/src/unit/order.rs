@@ -81,7 +81,7 @@ impl World {
                 self.follow_orders(units, Walk::Given, rng)
             }
             None => vec![Event::Rejected(Rejection::NoPath(
-                self.why_no_path(units, to),
+                self.why_no_path_for(units, to),
             ))],
         }
     }

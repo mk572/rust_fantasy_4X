@@ -781,6 +781,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 951 | Core / AI | The events a player is told: one `PlayerView::told` (moved from the client's `concerns_human`), and the AI's `notice` gets only those (done) |
 | 952 | Core / AI | `PlayerView` gives the position of a unit only when the player knows it: its own, or one in sight (done) |
 | 953 | Core / AI | Paths over what a player knows: unexplored squares are planned as flat open ground, a walk stops at what it meets and the owner is told (done) |
+| 955 | Core / AI | (done) Paths over what a player knows, the rest of task 953: `why_no_path` and the voyage helpers (`voyage.rs`, `voyage_walk.rs`) still read the real map |
 | 957 | Newgame | (done) One random stream for each generator: no seed XORed with a constant per stage (`mapgen`, `place`, `node`, `island`, `lair`) |
 
 ## Descriptions
@@ -1717,6 +1718,15 @@ true place and every guarded lair as a blocker. Decided with the user, 7 Decembe
   `a_walk_over_unexplored_ground_stops_where_an_enemy_comes_into_sight`; pins refreshed. Not done: `why_no_path` and
   the voyage helpers (`voyage.rs`, `voyage_walk.rs`) still read the real map; the metamorphic test is task 954;
   `soak-versus` and the speed bar were not run for this change.
+
+**955. (done) Paths over what a player knows, the rest of task 953.** Task 953 narrowed the view's searches and the order's
+walk to what the player knows (`Known`, unexplored squares as flat open ground). Two readers of the real map are left:
+the turn's `why_no_path` (`unit/pathing/failure.rs`), which names the obstacle that closes a way and so tells the
+player what is on unexplored or unseen squares, and the voyage helpers (`voyage.rs`, `voyage_walk.rs`), which still use
+the real `find_path`. Both go through `Known` like the rest, and a voyage into unexplored sea is planned as flat open
+water and stopped at what it meets, as a walk is. Tested with the metamorphic test of task 954 (its list of queries
+covers `why_no_path`) and a core test of a voyage that stops. The drift pins are reviewed and refreshed, and the speed
+step bar applies.
 
 **957. (done) One random stream for each generator.** Asked for by the user, 7 December 2026. The map generator and the
 placers start a fresh `Pcg64Mcg` for each stage from `seed ^ CONSTANT` (`mapgen.rs`, `mapgen/original.rs`,

@@ -158,7 +158,7 @@ impl World {
                 self.execute_command(step.command(units.to_vec()), round, rng)
             }
             Err(_) => vec![Event::Rejected(Rejection::NoPath(
-                self.why_no_path(units, to),
+                self.why_no_path_for(units, to),
             ))],
         }
     }

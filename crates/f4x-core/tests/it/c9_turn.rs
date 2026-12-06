@@ -6,6 +6,7 @@
 use crate::support::{another_city, around, content, state, worlds};
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Position, TerrainId};
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::rules::UnitId;
 use f4x_core::unit::movement::MoveError;
@@ -631,6 +632,49 @@ fn a_walk_over_unexplored_ground_stops_where_an_enemy_comes_into_sight() {
         assert!(!w.unit_has_order(walker), "{name}");
         assert_ne!(w.units().unit_position(walker), Some(to), "{name}");
     }
+}
+
+/// What the player has not explored is not told by a refused order (task 955): a walk to an
+/// unexplored square is taken whether the square is water or land, and stops where it meets what
+/// is there.
+#[test]
+fn a_go_to_an_unexplored_square_is_answered_the_same_whatever_is_there() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let p = wizards(&w)[0];
+        let at = open_field(&mut w);
+        let from = off(&w, at, -FIELD, 0);
+        let to = off(&w, at, FIELD, 0);
+        if PlayerView::new(&w, p).explored(to) {
+            continue;
+        }
+        let terrain = |class| {
+            w.content()
+                .terrains
+                .first_of_class(class, to.plane)
+                .expect("the content has the class")
+        };
+        let (water, land) = (
+            terrain(TerrainClass::Ocean),
+            terrain(TerrainClass::Grassland),
+        );
+        let (mut answers, mut reasons) = (Vec::new(), Vec::new());
+        for under in [water, land] {
+            w.scenario_set_terrain(to, under);
+            let walker = put(&mut w, p, from, 104 /* high_men_spearmen */);
+            // What the view tells of why there is no way is told of the squares it knows only.
+            reasons.push(PlayerView::new(&w, p).why_no_path(&[walker], to));
+            answers.push(go_to(&mut w, walker, to));
+            w.scenario_remove_unit(walker);
+        }
+        assert_eq!(answers, [true, true], "{name}: water and land answer alike");
+        assert_eq!(
+            reasons[0], reasons[1],
+            "{name}: the view does not tell water from land"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had unexplored ground in reach");
 }
 
 #[test]

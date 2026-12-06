@@ -93,6 +93,21 @@ impl World {
         self.find_path_from(units, from, to, None)
     }
 
+    /// [`World::find_path`] as its owner can plan it (task 955): over what a player knows, the
+    /// monsters know the whole map (as `order_path` does).
+    pub(crate) fn find_path_for(
+        &self,
+        units: &[hecs::Entity],
+        to: Position,
+    ) -> Option<Vec<Position>> {
+        match units.first().and_then(|&u| self.units().unit_owner(u)) {
+            Some(owner) if owner != crate::player::MONSTERS => {
+                crate::player::view::PlayerView::new(self, owner).plan_path(units, to)
+            }
+            _ => self.find_path(units, to),
+        }
+    }
+
     /// [`World::find_path`] over what the player knows (task 953).
     pub(crate) fn find_path_known(
         &self,

@@ -5,6 +5,7 @@
 //! Tests: at the bottom of this file, on the shipped rules.
 
 use crate::map::Position;
+use crate::unit::pathing::grid::Known;
 use crate::world::World;
 
 /// What keeps a stack out of a square.
@@ -162,6 +163,102 @@ impl World {
         })
     }
 
+    /// Why an order of the stack found no way, told as its owner can know it (task 955): a player
+    /// plans over what it knows, the monsters know the whole map (as `order_path` does).
+    pub(crate) fn why_no_path_for(&self, units: &[hecs::Entity], to: Position) -> NoPath {
+        match units.first().and_then(|&u| self.units().unit_owner(u)) {
+            Some(owner) if owner != crate::player::MONSTERS => {
+                crate::player::view::PlayerView::new(self, owner).why_no_path(units, to)
+            }
+            _ => self.why_no_path(units, to),
+        }
+    }
+
+    /// [`World::blocker_at`] as the player knows it (task 955): nothing on a square it has not
+    /// explored, and a unit only where it sees (or a city it has explored).
+    pub(crate) fn blocker_at_known(
+        &self,
+        units: &[hecs::Entity],
+        at: Position,
+        known: &Known,
+    ) -> Option<Blocker> {
+        if !(known.explored)(at) {
+            return None;
+        }
+        match self.blocker_at(units, at) {
+            Some(Blocker::Hostile) if !(known.sees)(at) && self.economy().city_at(at).is_none() => {
+                None
+            }
+            blocker => blocker,
+        }
+    }
+
+    /// [`World::why_no_path`] for an order planned over what the player knows (task 955): the
+    /// squares it has not explored are open ground, so none of them is the reason, and what it
+    /// tells of the others is what the player has explored or sees.
+    pub(crate) fn why_no_path_known(
+        &self,
+        units: &[hecs::Entity],
+        to: Position,
+        known: &Known,
+    ) -> NoPath {
+        let Some(start) = units.first().and_then(|&u| self.units().unit_position(u)) else {
+            return NoPath::NoUnits;
+        };
+        if start == to {
+            return NoPath::AlreadyThere;
+        }
+        if start.plane != to.plane {
+            return NoPath::OtherPlane;
+        }
+        if let Some(blocker) = self.blocker_at_known(units, to, known) {
+            if !matches!(blocker, Blocker::Hostile | Blocker::Lair) {
+                return NoPath::Target(blocker);
+            }
+        }
+        if self
+            .grid_path(units, start, to, false, Some(known))
+            .is_some()
+        {
+            return NoPath::OnlyThroughFullSquares;
+        }
+        let Some(map) = self.map.as_ref() else {
+            return NoPath::NoUnits;
+        };
+        let region = self.reachable_squares_known(units, known);
+        self.cut_off(map, start, to, region, |p| {
+            self.blocker_at_known(units, p, known)
+        })
+    }
+
+    /// The `CutOff` of a way that stops at the edge of `region`, with what keeps the stack from
+    /// the square beyond it that `blocker` names.
+    fn cut_off(
+        &self,
+        map: &crate::map::Map,
+        start: Position,
+        to: Position,
+        region: crate::fast::FastSet<Position>,
+        blocker: impl Fn(Position) -> Option<Blocker>,
+    ) -> NoPath {
+        let apart = |p: &Position| map.plane(to.plane).chebyshev((p.x, p.y), (to.x, to.y));
+        let stopped = region
+            .iter()
+            .copied()
+            .min_by_key(|p| (apart(p), p.y, p.x))
+            .unwrap_or(start);
+        let beyond = crate::unit::pathing::neighbours(self, stopped)
+            .into_iter()
+            .filter(|p| !region.contains(p))
+            .min_by_key(|p| (apart(p), p.y, p.x))
+            .and_then(|p| blocker(p).map(|b| (p, b)));
+        NoPath::CutOff {
+            stopped,
+            region: region.len() as u32,
+            beyond,
+        }
+    }
+
     /// Why [`World::find_path`] found no way for the stack to `to`.
     pub fn why_no_path(&self, units: &[hecs::Entity], to: Position) -> NoPath {
         let Some(start) = units.first().and_then(|&u| self.units().unit_position(u)) else {
@@ -187,21 +284,6 @@ impl World {
             return NoPath::NoUnits;
         };
         let region = self.reachable_squares(units);
-        let apart = |p: &Position| map.plane(to.plane).chebyshev((p.x, p.y), (to.x, to.y));
-        let stopped = region
-            .iter()
-            .copied()
-            .min_by_key(|p| (apart(p), p.y, p.x))
-            .unwrap_or(start);
-        let beyond = crate::unit::pathing::neighbours(self, stopped)
-            .into_iter()
-            .filter(|p| !region.contains(p))
-            .min_by_key(|p| (apart(p), p.y, p.x))
-            .and_then(|p| self.blocker_at(units, p).map(|b| (p, b)));
-        NoPath::CutOff {
-            stopped,
-            region: region.len() as u32,
-            beyond,
-        }
+        self.cut_off(map, start, to, region, |p| self.blocker_at(units, p))
     }
 }
