@@ -3,7 +3,7 @@
 //! put up, the wizards, and the units that stay out of a sea fight; the same facts, the same battle.
 
 use f4x_battle::battle::facts::{
-    BattleFacts, CasterFacts, CityFacts, GroundFacts, SideFacts, UnitFacts,
+    BattleFacts, CasterFacts, CityFacts, GroundFacts, Revival, SideFacts, UnitFacts,
 };
 use f4x_battle::battle::Battle;
 use f4x_battle::battlemagic::field::Field;
@@ -43,6 +43,7 @@ fn unit(number: u16, side: Side) -> UnitFacts {
         wind_walking: false,
         fights_at_sea: false,
         landlocked_ship: false,
+        revival: None,
     }
 }
 
@@ -262,4 +263,77 @@ fn a_ship_that_cannot_move_on_land_is_no_fighter_there() {
     let built = Battle::from_facts(&f);
     assert_eq!(built.left_out, vec![(Side::Attacker, 1)]);
     assert_eq!(built.battle.units.len(), 2);
+}
+
+/// A unit of the facts that came back from the dead was made from what the facts kept for it, not
+/// from the dead unit: whole, on a free square of its side, and the outcome says how.
+#[test]
+fn a_dead_unit_comes_back_as_the_facts_kept_for_it() {
+    use f4x_battle::battlemagic::caster::SpellAim;
+    use f4x_battle::battlemagic::wizard_cast::KnownSpell;
+    use f4x_battle::Resurrection;
+    let rules = &content().rules;
+    let n = numbers();
+    for (name, animated) in [("Raise Dead", false), ("Animate Dead", true)] {
+        let spell = f4x_battle::testutil::battle_spells()
+            .into_iter()
+            .find(|&s| {
+                use f4x_battle::battlemagic::spell_type::SpellType;
+                let kind = SpellType::of(s, rules.spells.get(s));
+                if animated {
+                    matches!(kind, Some(SpellType::Animate))
+                } else {
+                    matches!(kind, Some(SpellType::Raise))
+                }
+            })
+            .expect(name);
+        let mut f = facts(&[104 /* high_men_spearmen */, n[1]], &[n[2]]);
+        let mut made_undead = unit(104, Side::Attacker);
+        made_undead.undead = true;
+        f.attackers.units[0].revival = Some(Box::new(Revival {
+            raised: unit(104, Side::Attacker),
+            animated: made_undead,
+        }));
+        f.attackers.magic.spells = vec![KnownSpell {
+            spell,
+            cost: 1,
+            cut: 0,
+        }];
+        f.attackers.caster = Some(CasterFacts {
+            skill: 100,
+            mana: HalfInt::from_int(1000),
+            range: 10,
+        });
+        let mut b = Battle::from_facts(&f).battle;
+        b.start();
+        let start = b.units[0].figures_start;
+        {
+            let u = &mut b.units[0];
+            u.set_figures(0);
+            u.status = f4x_battle::Status::Dead;
+            u.damage_kinds = [4, 0, 0];
+        }
+        let casting = b.cast(spell, SpellAim::Unit(0), 0).expect(name);
+        assert!(casting.pending.is_none(), "{name}: the battle does it all");
+        let u = &b.units[0];
+        assert_eq!(u.status, f4x_battle::Status::Active, "{name}");
+        assert_eq!(u.undead, animated, "{name}");
+        assert_eq!(
+            u.figures,
+            if animated {
+                start
+            } else {
+                (start * rules.battle.spells.raise_dead_figures_percent).div_ceil(100)
+            },
+            "{name}"
+        );
+        let how = if animated {
+            Resurrection::Animated
+        } else {
+            Resurrection::Raised
+        };
+        assert_eq!(u.resurrected, Some(how), "{name}");
+        let out = b.outcome(rules);
+        assert_eq!(out.unit(0).expect(name).resurrected, Some(how), "{name}");
+    }
 }

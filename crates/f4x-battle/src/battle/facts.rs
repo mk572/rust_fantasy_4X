@@ -26,7 +26,7 @@ use crate::unit::{BattleUnit, Sheet};
 
 /// One unit that fights: what it is, with what its owner's wizard gives it worked out by the
 /// battle itself (`Sheet`), and what the sea battle needs to know of it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct UnitFacts {
     /// What the unit is made of.
     pub sheet: Sheet,
@@ -56,6 +56,18 @@ pub struct UnitFacts {
     pub fights_at_sea: bool,
     /// A ship that cannot move on land: it is no fighter in a city or on land.
     pub landlocked_ship: bool,
+    /// What the unit is when a spell of the battle brings it back (only when a wizard in the
+    /// fight can cast one).
+    #[serde(default)]
+    pub revival: Option<Box<Revival>>,
+}
+
+/// The unit as Raise Dead and Animate Dead make it: with no wounds and none of its lasting
+/// spells (the figures and the rest the spell sets itself).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Revival {
+    pub raised: UnitFacts,
+    pub animated: UnitFacts,
 }
 
 /// One side: the player, the units (at most nine) and the wizard.
@@ -311,6 +323,7 @@ impl Battle {
         let rules = &facts.content.rules.battle.deployment;
         let mut units: Vec<BattleUnit> = Vec::new();
         let mut fighters: Vec<(Side, usize)> = Vec::new();
+        let mut revival = std::collections::BTreeMap::new();
         let mut left_out: Vec<(Side, usize)> = Vec::new();
         for side in [Side::Attacker, Side::Defender] {
             let group = &facts.side(side).units;
@@ -387,6 +400,9 @@ impl Battle {
             for ((&i, mut bu), placed) in kept.iter().zip(bus).zip(placed) {
                 if placed {
                     bu.source = Some(fighters.len());
+                    if let Some(r) = &group[i].revival {
+                        revival.insert(fighters.len(), (**r).clone());
+                    }
                     fighters.push((side, i));
                     units.push(bu);
                 }
@@ -418,6 +434,7 @@ impl Battle {
         battle.site = Some(facts.site);
         battle.apply_settings(&facts.settings);
         battle.evil_omens = facts.evil_omens;
+        battle.revival = revival;
         battle.magic = [facts.attackers.magic.clone(), facts.defenders.magic.clone()];
         battle.summon_circles = [
             facts.attackers.summon_circles.clone(),

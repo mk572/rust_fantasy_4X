@@ -28,6 +28,7 @@ use crate::attack::{
 use crate::battle::{Battle, BattleError, BattleEvent};
 use crate::map::Pos;
 use crate::side::Side;
+use crate::unit::Resurrection;
 use crate::unit::{BattleUnit, FieldBonus, Lasting, Sheet, Status};
 
 /// A damage spell of `strength` on one unit (see [`Battle::spell_damage`]); the unit is changed
@@ -159,6 +160,58 @@ impl Battle {
                 };
                 (edge, (y - crate::map::GRID_H / 2).abs(), y)
             })
+    }
+
+    /// Raise Dead: the dead unit returns on a free square of its side's half of the field, ready
+    /// to act, with half its figures (rounded up), no wounds and none of its enchantments. The
+    /// world takes the wounds and spells off the overland unit at the outcome.
+    pub(crate) fn raise_dead(&mut self, side: Side, id: usize) -> Vec<BattleEvent> {
+        let percent = self.content.rules.battle.spells.raise_dead_figures_percent;
+        if !self.revive(side, id, false) {
+            return Vec::new();
+        }
+        let figures = (self.units[id].figures_start * percent)
+            .div_ceil(100)
+            .max(1);
+        self.units[id].set_figures(figures);
+        self.units[id].resurrected = Some(Resurrection::Raised);
+        vec![BattleEvent::Raised { unit: id }]
+    }
+
+    /// Animate Dead: the dead unit rises as an undead unit of full strength on a free square of
+    /// its side's half of the field, ready to act. Overland it is undead for good (the world
+    /// makes it so at the outcome).
+    pub(crate) fn animate_dead(&mut self, side: Side, id: usize) -> Vec<BattleEvent> {
+        if !self.revive(side, id, true) {
+            return Vec::new();
+        }
+        self.units[id].resurrected = Some(Resurrection::Animated);
+        vec![BattleEvent::Raised { unit: id }]
+    }
+
+    /// Put the unit that was made from the world's unit `id` back, whole, as the facts kept for
+    /// it say: false when there is no square or no facts.
+    fn revive(&mut self, side: Side, id: usize, animated: bool) -> bool {
+        let Some(cell) = self.first_summon_square(side) else {
+            return false;
+        };
+        let Some(source) = self.unit(id).and_then(|u| u.source) else {
+            return false;
+        };
+        let Some(revival) = self.revival.get(&source) else {
+            return false;
+        };
+        let facts = if animated {
+            &revival.animated
+        } else {
+            &revival.raised
+        };
+        let mut unit = facts.build(side, &self.content.arc());
+        unit.source = Some(source);
+        unit.id = id;
+        unit.cell = cell;
+        self.put_unit(id, unit);
+        true
     }
 
     /// Put a new creature on the field for `side`. Returns its id.

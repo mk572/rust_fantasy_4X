@@ -763,6 +763,19 @@ impl World {
                     }
                 }
             }
+            // A spell of the battle brought it back: its wounds and lasting spells are gone (the
+            // wounds it took after that are written below), and an animated unit is undead.
+            if let Some(how) = u.resurrected {
+                self.ecs.remove_one::<Hurt>(entity).ok();
+                crate::spell::instance::remove_on(
+                    &mut self.ecs,
+                    crate::spell::instance::SpellTarget::Unit(entity),
+                    |_, _| true,
+                );
+                if how == f4x_battle::unit::Resurrection::Animated {
+                    self.make_undead(entity);
+                }
+            }
             // Regeneration heals the unit completely after the fight, and brings back one that
             // was slain (not drained or destroyed) if its side won.
             if u.regenerates && (u.revived || u.status != Status::Dead) {

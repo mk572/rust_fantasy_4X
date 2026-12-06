@@ -2,7 +2,7 @@
 //! spells the wizard knows with their prices, what may be cast now and at what, the payment from the
 //! battle's own reserve, the stop by the node and by the enemy's Counter Magic, and the effect.
 //!
-//! The effects that change the overland world in the middle of a fight (Animate and Raise Dead, Chaos
+//! The effects that change the overland world in the middle of a fight (Chaos
 //! Channels and Call Chaos, a Dispel) are not made here: [`Battle::cast`] gives them back as a
 //! [`PendingCast`] for the game to carry out (tasks 944 to 946 take them in).
 //!
@@ -85,8 +85,6 @@ fn reaches_world(kind: &SpellType, aim: SpellAim) -> bool {
         (kind, aim),
         (SpellType::CallChaos, _)
             | (SpellType::Channel, SpellAim::Unit(_))
-            | (SpellType::Animate, SpellAim::Unit(_))
-            | (SpellType::Raise, SpellAim::Unit(_))
             | (SpellType::Dispel(_), SpellAim::Unit(_))
     )
 }

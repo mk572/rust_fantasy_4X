@@ -129,44 +129,6 @@ impl World {
         out
     }
 
-    /// Raise Dead: the dead unit returns on a free square of its side's half of the field,
-    /// ready to act, with half its figures (rounded up) and none of its enchantments.
-    fn raise_dead(&mut self, side: Side, id: usize) -> Vec<BattleEvent> {
-        let Some(active) = self.battle.as_ref() else {
-            return Vec::new();
-        };
-        let Some(cell) = active.battle.first_summon_square(side) else {
-            return Vec::new();
-        };
-        let Some(source) = active.battle.unit(id).and_then(|u| u.source) else {
-            return Vec::new();
-        };
-        let Some(entity) = self.battle_source(source) else {
-            return Vec::new();
-        };
-        self.ecs.remove_one::<crate::unit::Hurt>(entity).ok();
-        crate::spell::instance::remove_on(
-            &mut self.ecs,
-            crate::spell::instance::SpellTarget::Unit(entity),
-            |_, _| true,
-        );
-        let Some(mut unit) = self.battle_unit_from(entity, side, source) else {
-            return Vec::new();
-        };
-        let Some(active) = self.battle.as_mut() else {
-            return Vec::new();
-        };
-        unit.id = id;
-        unit.cell = cell;
-        active.battle.put_unit(id, unit);
-        let percent = self.content.rules.battle.spells.raise_dead_figures_percent;
-        let figures = (active.battle.units[id].figures_start * percent)
-            .div_ceil(100)
-            .max(1);
-        active.battle.units[id].set_figures(figures);
-        vec![BattleEvent::Raised { unit: id }]
-    }
-
     /// The overland unit the battle unit `id` was copied from.
     fn battle_source_of(&self, id: usize) -> Option<hecs::Entity> {
         let index = self.battle.as_ref()?.battle.units.get(id)?.source?;
@@ -176,36 +138,6 @@ impl World {
     /// The overland unit a battle unit was copied from, by its index in the battle's list.
     pub(super) fn battle_source(&self, index: usize) -> Option<hecs::Entity> {
         self.battle.as_ref()?.sources.get(index).copied()
-    }
-
-    /// Animate Dead: the dead unit rises as an undead unit of full strength on a free square
-    /// of its side's half of the field, ready to act. Overland it is undead for good (its
-    /// lasting spells fall away).
-    fn animate_dead(&mut self, side: Side, id: usize) -> Vec<BattleEvent> {
-        let Some(active) = self.battle.as_ref() else {
-            return Vec::new();
-        };
-        let Some(cell) = active.battle.first_summon_square(side) else {
-            return Vec::new();
-        };
-        let Some(source) = active.battle.unit(id).and_then(|u| u.source) else {
-            return Vec::new();
-        };
-        let Some(entity) = self.battle_source(source) else {
-            return Vec::new();
-        };
-        self.make_undead(entity);
-        self.ecs.remove_one::<crate::unit::Hurt>(entity).ok();
-        let Some(mut unit) = self.battle_unit_from(entity, side, source) else {
-            return Vec::new();
-        };
-        let Some(active) = self.battle.as_mut() else {
-            return Vec::new();
-        };
-        unit.id = id;
-        unit.cell = cell;
-        active.battle.put_unit(id, unit);
-        vec![BattleEvent::Raised { unit: id }]
     }
 
     /// The active enemy units of a side, by id.
@@ -226,8 +158,7 @@ impl World {
             .preview_spell_damage(spell, target, extra_mana)
     }
 
-    /// What a cast does to the overland units, for the casts the battle left to the game: Animate
-    /// and Raise Dead, Chaos Channels, Call Chaos, Dispel (tasks 944 to 946 take them into the
+    /// What a cast does to the overland units, for the casts the battle left to the game: Chaos Channels, Call Chaos, Dispel (tasks 944 to 946 take them into the
     /// battle).
     fn apply_world_spell(&mut self, cast: &PendingCast, rng: &mut GameRng) -> Vec<BattleEvent> {
         let PendingCast {
@@ -252,8 +183,6 @@ impl World {
                     Vec::new()
                 }
             }
-            (SpellType::Animate, SpellAim::Unit(target)) => self.animate_dead(side, *target),
-            (SpellType::Raise, SpellAim::Unit(target)) => self.raise_dead(side, *target),
             (SpellType::Dispel(per_mana), SpellAim::Unit(target)) => {
                 let strength = pool as u32 * per_mana * self.dispel_power(player);
                 let mut events = self.dispel_battle_unit(*target, strength, player, rng);

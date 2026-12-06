@@ -12,11 +12,13 @@ use crate::rules::{MovementType, Stat, UnitId};
 use crate::unit::Hurt;
 use crate::world::World;
 use f4x_battle::battle::facts::{
-    BattleFacts, CasterFacts, CityFacts, GroundFacts, SideFacts, UnitFacts,
+    BattleFacts, CasterFacts, CityFacts, GroundFacts, Revival, SideFacts, UnitFacts,
 };
+use f4x_battle::battlemagic::spell_type::SpellType;
 use f4x_battle::battlemagic::wizard_cast::{KnownSpell, WizardMagic};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::SpellId;
 
 use super::world::BattleStartError;
 use super::{BattleUnit, HeroSheet, Sheet, Side, WizardSheet};
@@ -68,7 +70,7 @@ impl World {
                 caster: self.caster_facts(owner, site),
             })
         };
-        let facts = BattleFacts {
+        let mut facts = BattleFacts {
             content: self.content.clone(),
             settings: self.settings.rules,
             site,
@@ -80,6 +82,7 @@ impl World {
             attackers: side(a_owner, Side::Attacker, &attackers)?,
             defenders: side(d_owner, Side::Defender, &defenders)?,
         };
+        self.gather_revivals(&mut facts, &attackers, &defenders);
         Ok(Gathered {
             facts,
             attackers,
@@ -206,6 +209,52 @@ impl World {
         })
     }
 
+    /// For every unit, what it is when Raise Dead or Animate Dead brings it back (task 944), if
+    /// anyone in the fight can cast one: the unit without its wounds and lasting spells, and
+    /// undead for Animate Dead.
+    fn gather_revivals(
+        &self,
+        facts: &mut BattleFacts,
+        attackers: &[hecs::Entity],
+        defenders: &[hecs::Entity],
+    ) {
+        let rules = &self.content.rules;
+        let revives = |spell: SpellId| {
+            matches!(
+                SpellType::of(spell, rules.spells.get(spell)),
+                Some(SpellType::Raise | SpellType::Animate)
+            )
+        };
+        let wanted = [&facts.attackers, &facts.defenders].iter().any(|s| {
+            s.magic.spells.iter().any(|k| revives(k.spell))
+                || s.units.iter().any(|u| {
+                    u.casting.innate.iter().any(|&sp| revives(sp))
+                        || u.casting.item_charges.iter().any(|c| revives(c.spell))
+                })
+        });
+        if !wanted {
+            return;
+        }
+        for (side, group, units) in [
+            (Side::Attacker, attackers, &mut facts.attackers.units),
+            (Side::Defender, defenders, &mut facts.defenders.units),
+        ] {
+            for (&entity, unit) in group.iter().zip(units.iter_mut()) {
+                let _kept = crate::unit::kept::pause();
+                let bare = |undead: bool| {
+                    let _lens = crate::unit::bare::see_bare(entity, undead);
+                    self.unit_facts(entity, side, group).map(|mut f| {
+                        f.lost = 0;
+                        f
+                    })
+                };
+                if let (Some(raised), Some(animated)) = (bare(false), bare(true)) {
+                    unit.revival = Some(Box::new(Revival { raised, animated }));
+                }
+            }
+        }
+    }
+
     /// What a wizard brings to the casting of a battle: the spells it knows with their prices
     /// here, how hard its spells are to dispel, Node Mastery.
     fn wizard_magic(&self, player: PlayerId) -> WizardMagic {
@@ -330,6 +379,7 @@ impl World {
             wind_walking: view.unit_has_flag(unit, UnitFlag::WindWalking),
             fights_at_sea: self.can_fight_at_sea(unit),
             landlocked_ship: self.is_landlocked_ship(unit),
+            revival: None,
         })
     }
 

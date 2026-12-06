@@ -8,6 +8,7 @@
 //! is a function over `&mut hecs::World` (`spawn`, `experience::gain_xp`, the temporary effects).
 //! `World` has thin methods that make a handle and ask it (`World::units`).
 
+pub(crate) mod bare;
 pub mod bridge_walk;
 pub mod experience;
 pub(crate) mod healing;

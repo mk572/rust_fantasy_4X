@@ -3048,8 +3048,14 @@ fn animate_dead_raises_a_fallen_unit_of_the_wizard_as_undead() {
     assert!(u.undead && u.realm == Some(f4x_def::rules::realm::Realm::Death));
     assert!(u.has(Ability::new(16)) && u.has(Ability::new(10)));
     assert_eq!(u.side, Side::Attacker);
+    assert_eq!(u.resurrected, Some(f4x_battle::Resurrection::Animated));
     let entity = w.battle.as_ref().expect("the value is there").sources
         [u.source.expect("the fighter has a source")];
+    // The overland unit is left alone in the fight, and undead for good once it is over.
+    assert!(!w.units().unit_is_undead(entity));
+    let r = cast(&mut w, "bflee");
+    assert!(r.ok, "{}", r.text());
+    assert!(w.battle().is_none(), "the battle is over");
     assert!(w.units().unit_is_undead(entity), "undead for good");
 }
 

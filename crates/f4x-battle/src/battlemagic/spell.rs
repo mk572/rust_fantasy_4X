@@ -197,7 +197,7 @@ impl Battle {
     }
 
     /// What a cast does to the battle, for every spell whose effect needs nothing but the battle
-    /// and the rules. The effects that reach the overland units (Animate and Raise Dead, Chaos
+    /// and the rules. The effects that reach the overland units (Chaos
     /// Channels, Call Chaos, Dispel) are the game's and give no events here. The events come in
     /// the order the effect made them; the random rolls are the battle's own stream.
     pub fn apply_spell(&mut self, cast: &Cast) -> Vec<BattleEvent> {
@@ -256,6 +256,8 @@ impl Battle {
                 }
                 events
             }
+            (SpellType::Raise, SpellAim::Unit(t)) => self.raise_dead(side, t),
+            (SpellType::Animate, SpellAim::Unit(t)) => self.animate_dead(side, t),
             (SpellType::CounterMagic, _) => {
                 self.cast_counter_magic(side, pool as u32);
                 vec![BattleEvent::CounterMagicRaised {

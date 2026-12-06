@@ -765,6 +765,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 938 | Battle / Core | ~~A battle is built from plain facts inside `f4x-battle` (`BattleFacts`, `Battle::from_facts`); core only gathers them, read-only~~ (done) |
 | 939 | Battle / Core | ~~A finished battle gives a `BattleOutcome`; one core operation writes it back into the world~~ (done) |
 | 940 | Battle / Core | ~~The battle holds each side's spell list, prices, unit casts and mana, lists, checks and pays its casts itself~~ (done) |
+| 944 | Battle / Core | ~~Raise Dead and Animate Dead inside the battle: the unit is rebuilt from the facts the battle kept, the world takes the change at the outcome~~ (done) |
 
 ## Descriptions
 
@@ -1455,3 +1456,18 @@ here so that they are not forgotten: `World::battle_spells`, `legal_battle_casts
 client, the console and the AI still call; they leave with the battle in task 941. And core copies the battle's
 mana to the treasury after every command (`sync_battle_mana`) because the battle AI reads the reserves from the
 world; task 943 removes that, and the outcome's mana is then the only write.
+
+**944. ~~Raise Dead and Animate Dead in the battle.~~ (done)** Asked for by the user, 6 December 2026 (the effects on the
+overland world are deferred to the outcome, not done in the middle of the fight). *Needs:* 940. The battle keeps the
+`UnitFacts` it was built from; Raise Dead rebuilds the unit from them with no wounds, no enchantments and half its
+figures, Animate Dead as an undead unit at full strength, on a free square of its side, as `raise_dead` and
+`animate_dead` do now. The outcome says which units were raised and which animated; `apply_battle_outcome` strips
+their wounds and spells and makes them undead then, not at the cast. This moves the play where a raised unit is
+read overland during the fight (the pins show where). Tests: the units after each cast against what core made
+before, and the outcome's write-back.
+Done: with a wizard or a unit in the fight that can cast one, the facts of each unit carry `revival` (the unit without
+wounds and lasting spells, and as undead), gathered through the usual readers with a lens on (`unit/bare.rs`) and kept
+by the battle by `source`; `Battle::raise_dead` and `animate_dead` rebuild the unit from them and mark it
+(`BattleUnit::resurrected`, `UnitOutcome::resurrected`), and `apply_battle_outcome` takes the wounds and spells off the
+overland unit and makes an animated one undead. Only the battle's pin moved (the new fields); the overland unit is no
+longer changed in the middle of the fight.

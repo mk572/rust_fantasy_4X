@@ -35,7 +35,7 @@ pub const DEATH: crate::rules::Realm = crate::rules::Realm::Death;
 impl UnitView<'_> {
     /// Whether the unit was made undead (not merely black channeled).
     pub fn unit_is_undead(&self, unit: hecs::Entity) -> bool {
-        self.ecs.get::<&Undead>(unit).is_ok()
+        self.ecs.get::<&Undead>(unit).is_ok() || super::bare::made_undead(unit)
     }
 
     /// Whether the Black Channels spell is on the unit.

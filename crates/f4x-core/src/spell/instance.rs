@@ -151,6 +151,12 @@ impl<'a> Spells<'a> {
 
     /// The instances on a target, oldest first.
     pub fn on(&self, target: SpellTarget) -> Vec<hecs::Entity> {
+        if target
+            .entity()
+            .is_some_and(crate::unit::bare::spells_hidden)
+        {
+            return Vec::new();
+        }
         match self.listed(target) {
             Some(mut list) => {
                 list.sort_by_key(|&i| self.ecs.get::<&Serial>(i).ok().map(|s| *s));
@@ -245,6 +251,12 @@ impl<'a> Spells<'a> {
 
     /// Is the spell on the target (whoever cast it)?
     pub fn has(&self, target: SpellTarget, def: SpellId) -> bool {
+        if target
+            .entity()
+            .is_some_and(crate::unit::bare::spells_hidden)
+        {
+            return false;
+        }
         if let Some(list) = self.listed(target) {
             return list
                 .iter()

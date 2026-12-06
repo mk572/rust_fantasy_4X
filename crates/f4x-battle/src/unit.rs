@@ -93,6 +93,11 @@ pub struct BattleUnit {
     /// the levels it would then reach), worked out by the game when the unit is made.
     #[serde(default)]
     pub heroism: Vec<f4x_def::rules::stats::Modifier>,
+    /// A spell of the battle brought this unit back from the dead (`Battle::raise_dead`,
+    /// `animate_dead`): the world takes its wounds and spells off, and makes it undead for an
+    /// Animate Dead, when the battle is over.
+    #[serde(default)]
+    pub resurrected: Option<Resurrection>,
     /// The unit definition (`None` for a plain unit made for a test); the client names it.
     pub unit_id: Option<UnitId>,
     pub cell: Pos,
@@ -176,6 +181,15 @@ pub struct BattleUnit {
     /// The content it reads definitions from, and its numbers as last worked out: neither is saved.
     #[serde(skip)]
     memo: Memo,
+}
+
+/// How a spell of the battle brought a dead unit back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Resurrection {
+    /// Raise Dead: the unit as it was made, whole, with half its figures.
+    Raised,
+    /// Animate Dead: the unit, undead for good.
+    Animated,
 }
 
 /// What a unit casts with its own mana rather than the wizard's skill.
@@ -320,6 +334,7 @@ impl BattleUnit {
             side,
             source: None,
             heroism: Vec::new(),
+            resurrected: None,
             unit_id: None,
             cell: (0, 0),
             sheet,
