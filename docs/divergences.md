@@ -541,7 +541,7 @@ Decided 16 October 2026, from ReMoM's `AdvsrScr.c`, `Surveyor.c`, `REPORT.c`, `S
   Founding a city is refused to the other wizards (`SETTLE.c`; 24 October 2026) and the AI's armies,
   settlers and ships wait. Production and casting orders are not refused: they change nothing during
   the stop (the original skips the human's whole turn instead). The neutral monsters are spawned as ever
-  but cannot move. The help's "combat part" does not exist in the original's code and is not done.
+  but cannot move.
 
 ## 19. Magic Vortex (spell 105)
 
