@@ -15,8 +15,18 @@ pub struct AiController<'a>(pub &'a mut Ai);
 
 impl Controller for AiController<'_> {
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        events.extend(self.0.play_turn(seat));
-        Status::Done
+        let (played, over) = self.0.play_turn_step(seat);
+        events.extend(played);
+        // A turn that stopped at an attack goes on after the master has fought its battle.
+        if over {
+            Status::Done
+        } else {
+            Status::Waiting
+        }
+    }
+
+    fn defers_fights(&self) -> bool {
+        true
     }
 
     fn plans(&self) -> Vec<(PlayerId, String)> {

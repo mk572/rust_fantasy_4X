@@ -70,6 +70,13 @@ pub trait Controller {
         Status::Done
     }
 
+    /// Whether the battles this controller's attacks begin are left open for the master to fight
+    /// (task 942): `play` returns `Waiting` at an attack and the master calls it again after the
+    /// battle. A controller that cannot go on after an attack has its battles fought at once.
+    fn defers_fights(&self) -> bool {
+        false
+    }
+
     /// A battle is being fought and the seat's player is one of its two sides (task 948). The
     /// master asks the side to play first, then the other. A controller that plays the battle
     /// itself (a human's screen) answers `Waiting` until it is over; one that has nothing to give
@@ -428,15 +435,28 @@ impl<'a> Master<'a> {
                     self.state.phase = self.next_turn(game, Some(player));
                 }
             }
+            Phase::Acting(_) if game.in_battle() => {
+                // The player's own turn opened a battle (its attack): it is fought before the
+                // turn goes on, and the controller is asked to play again after it.
+                if let Some(other) = self.fought_by(game, &mut events) {
+                    stopped = Stopped::Waiting(other);
+                }
+            }
             Phase::Acting(player) => {
                 let seat = self.seat_of(player);
                 let status = seat.map_or(Status::Done, |i| {
-                    self.seats[i]
+                    let defers = self.seats[i].controller.defers_fights();
+                    game.set_defer_fights(defers);
+                    let status = self.seats[i]
                         .controller
-                        .play(&mut Seat::new(game, player), &mut events)
+                        .play(&mut Seat::new(game, player), &mut events);
+                    game.set_defer_fights(false);
+                    status
                 });
                 match status {
                     Status::Done => self.state.phase = Phase::TurnEnd(player),
+                    // A turn that stopped at its own attack goes on after the battle.
+                    Status::Waiting if game.in_battle() => {}
                     Status::Waiting => stopped = Stopped::Waiting(player),
                 }
             }

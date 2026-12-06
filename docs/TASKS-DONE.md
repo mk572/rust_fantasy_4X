@@ -766,6 +766,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 939 | Battle / Core | ~~A finished battle gives a `BattleOutcome`; one core operation writes it back into the world~~ (done) |
 | 940 | Battle / Core | ~~The battle holds each side's spell list, prices, unit casts and mana, lists, checks and pays its casts itself~~ (done) |
 | 941 | Master / Core / Client | The battle moves from `World` into `Game`, saved with the game (done) *Needs:* 938, 939, 940, 944, 945, 946 |
+| 942 | AI / Master | The AI's turn resumes after an attack: it sends the attack, the master fights the battle, and `play` goes on in the same turn (done) *Needs:* 941, 948 |
 | 944 | Battle / Core | ~~Raise Dead and Animate Dead inside the battle: the unit is rebuilt from the facts the battle kept, the world takes the change at the outcome~~ (done) |
 | 945 | Battle / Core | ~~Chaos Channels (and Call Chaos' channel) decided inside the battle, the mutation written to the world at the outcome~~ (done) |
 | 946 | Battle / Core | ~~Dispel inside the battle: the overland enchantments of a unit are in the facts, the ones dispelled are removed at the outcome~~ (done) |
@@ -1471,6 +1472,26 @@ battle is saved with the game in the same `Snapshot::battle` field (`Game::save_
 format is unchanged and older saves load. The client, the console and the tools read the battle through `Game::battle()`
 and the helpers beside it. The brains and `set_battle_ai` stay in core, taking the `&Battle` (task 943 removes them).
 The pins did not move.
+
+**942. The AI's turn resumes after an attack (done).** Asked for by the user, 6 December 2026. *Needs:* 941 and 948. The AI sends
+an attack and gives control back; the master fights the battle; the master calls `play` again in the same turn
+(no other player moves between). A turn that returns at an attack and goes on after it must give the same play as
+one that does not stop: first read `play_kept` and the five places that start a fight (`engage` from `attack.rs`,
+`military.rs` and `monster.rs`, `assault.rs`) to see what a job keeps in local variables across an attack; a job
+either goes on from where it stopped or is run again from the current world with the same result. Then the
+attack commands (`AutoResolve`, `BeginBattle`, `EnterSite`) are held until the battle is done. The seat's kept view
+is rebuilt after each stop. Test: a turn with an attack, run both ways, gives the same commands in the same order;
+the drift pins show whether anything moved.
+
+Done: every attack of the AI's own turn starts in `attack::run` (`engage`, `assault_site`); `monster::roam` is a loop of its own
+and its controller does not defer. The turn is state, not loops (`f4x-ai/src/turn.rs`, saved with the plans): the stage of
+`play_kept` and of `dispatch::run`, the pass of attacks (the stacks still to look at), and what a fight leaves to do (`After`:
+the winners off their boarding tiles, a lent garrison home, a lost or cleared site). `Controller::defers_fights` (the AI's
+controller says yes) makes `Game` begin the battle of an attack and leave it open (`Game::set_defer_fights`); `play` returns
+`Waiting`, the master fights the battle (`Master::fought_by`) and calls `play` again; the AI reads how the battle came out from
+the events it is told (`Ai::notice`). `assault` no longer plays the battle itself. `EnterSite` by a computer player is
+fought out by the game like `AutoResolve` (a human's is fought on the screen). Test: `a_turn_that_stops_at_an_attack_plays_as_one_that_does_not`
+(same recorded commands, same world); the drift pins did not move.
 
 **944. ~~Raise Dead and Animate Dead in the battle.~~ (done)** Asked for by the user, 6 December 2026 (the effects on the
 overland world are deferred to the outcome, not done in the middle of the fight). *Needs:* 940. The battle keeps the

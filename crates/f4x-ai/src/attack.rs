@@ -41,6 +41,7 @@ use crate::military::{engage, neighbours, stacks};
 use crate::roles::{MusterKind, Registry, Role};
 use crate::site::{expected_vs, lost_before, unarmed_share};
 use crate::statecraft::Scene;
+use crate::turn::{After, Flow, Fought, Pass};
 use crate::view::{fighting_strength, party, stack_strength};
 use crate::Ai;
 use f4x_master::Seat;
@@ -229,17 +230,31 @@ fn city_safe_without(view: &PlayerView, pos: Position, target: Position) -> bool
         .all(|(square, _)| square == target)
 }
 
-/// One round of attacks: every stack with something beside it that it is strong enough for.
-pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let own_cities: Vec<Position> = game
-        .view()
-        .my_cities()
-        .into_iter()
-        .map(|(_, p)| p)
-        .collect();
-    // The squares near the own cities, worked out only if a player not at war stands by.
-    let zone: OnceCell<Vec<Position>> = OnceCell::new();
-    let fighters = crate::dispatch::soldiers(&game.view(), |roles, s| {
+/// How far an attempt to attack went.
+enum Went {
+    /// Nothing was sent.
+    No,
+    /// The attack was made and its battle is over (or there was none).
+    Yes,
+    /// A battle is open: the rest of the attack waits for it ([`After`]).
+    Fighting,
+}
+
+impl Went {
+    fn of(done: bool) -> Self {
+        if done {
+            Went::Yes
+        } else {
+            Went::No
+        }
+    }
+}
+
+/// The stacks of the soldiers that may attack, as a pass over them begins.
+fn begin_pass(game: &Seat) -> Pass {
+    let view = game.view();
+    let cities = view.my_cities().into_iter().map(|(_, p)| p).collect();
+    let fighters = crate::dispatch::soldiers(&view, |roles, s| {
         roles.is_free(s)
             || roles.in_muster(s, MusterKind::Campaign)
             || [
@@ -252,10 +267,39 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .into_iter()
             .any(|r| roles.is(s, r))
     });
-    let stack_list = stacks(&game.view(), fighters);
-    for (pos, units) in stack_list {
+    let rest = stacks(&view, fighters)
+        .into_iter()
+        .map(|(pos, units)| (pos, units.iter().map(|&u| view.serial_of(u)).collect()))
+        .collect();
+    Pass { cities, rest }
+}
+
+/// One round of attacks: every stack with something beside it that it is strong enough for. It
+/// stops when an attack opens a battle the master is to fight, and goes on with the stacks left
+/// when it is called again ([`Flow::Fighting`], task 942).
+pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow {
+    // What the battle that stopped the last call leaves to do.
+    for after in std::mem::take(&mut ai.turn.after) {
+        after_fight(ai, game, after, None, events);
+    }
+    let mut pass = ai.turn.pass.take().unwrap_or_else(|| begin_pass(game));
+    let own_cities = pass.cities.clone();
+    // The squares near the own cities, worked out only if a player not at war stands by.
+    let zone: OnceCell<Vec<Position>> = OnceCell::new();
+    while !pass.rest.is_empty() {
+        let (pos, serials) = pass.rest.remove(0);
+        let units: Vec<hecs::Entity> = {
+            let view = game.view();
+            serials
+                .iter()
+                .filter_map(|&s| view.unit_of_serial(s))
+                .collect()
+        };
+        if units.is_empty() {
+            continue;
+        }
         if game.game_over().is_some() {
-            return;
+            return Flow::Done;
         }
         // The targets beside the stack with the units that may attack each, those the units were
         // sent against first.
@@ -293,9 +337,9 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         plans.sort_by_key(|&(passing, ..)| passing);
         let at_city = own_cities.contains(&pos);
         for (_, target, allowed) in plans {
-            let done = match &target.stand {
+            let went = match &target.stand {
                 Stand::Site => assault_site(ai, game, &allowed, target.square, events),
-                Stand::EmptyCity => walk_in(ai, game, &allowed, &target, events),
+                Stand::EmptyCity => Went::of(walk_in(ai, game, &allowed, &target, events)),
                 Stand::Defended(defenders, theirs) => {
                     let force = Force {
                         from: pos,
@@ -306,11 +350,17 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 }
             };
             // A stack makes one attack in a round.
-            if done {
-                break;
+            match went {
+                Went::No => {}
+                Went::Yes => break,
+                Went::Fighting => {
+                    ai.turn.pass = Some(pass);
+                    return Flow::Fighting;
+                }
             }
         }
     }
+    Flow::Done
 }
 
 /// Declare war on `owner` where that is still to be done. Whether the two are at war now.
@@ -341,12 +391,11 @@ fn assault_site(
     units: &[hecs::Entity],
     site: Position,
     events: &mut Vec<Event>,
-) -> bool {
-    let me = ai.player;
+) -> Went {
     let (band, serials, strength) = {
         let view = game.view();
         if units.iter().any(|&u| view.unit_moves_left(u) <= 0) {
-            return false;
+            return Went::No;
         }
         let band = party(&view, units);
         let strength = stack_strength(&view, &band) + crate::spellhelper::spell_power(&view);
@@ -354,33 +403,105 @@ fn assault_site(
             * view.levers().attack.attack_force;
         let retry = view.levers().sites.retry_edge;
         if strength < needed || lost_before(&ai.site_losses, site, strength, retry) {
-            return false;
+            return Went::No;
         }
         let serials: Vec<Serial> = units.iter().map(|&u| view.serial_of(u)).collect();
         (band, serials, strength)
     };
     let before = events.len();
     assault(ai, game, &band, site, events);
-    let lost = events[before..]
-        .iter()
-        .any(|e| matches!(e, Event::BattleEnded { loser, .. } if *loser == me));
-    let cleared = events[before..]
-        .iter()
-        .any(|e| matches!(e, Event::SiteCleared { player, .. } if *player == me));
-    // A force that lost the assault (no site cleared, the battle won by the guards) does not go
-    // again until it is much stronger.
-    if lost && !cleared {
-        ai.site_losses.retain(|&(p, _)| p != site);
-        ai.site_losses.push((site, strength));
+    let after = After::Assault {
+        site,
+        force: serials,
+        strength,
+    };
+    if game.view().in_battle() {
+        // The master fights it; the rest waits for its end.
+        ai.turn.fought = Fought::default();
+        ai.turn.after.push(after);
+        return Went::Fighting;
     }
-    // A cleared site is the party's work done: it has not stalled, so its time limit starts again
-    // (`plan_clock.rs`).
-    if cleared {
-        for serial in serials {
-            ai.write(game).restart_plan(serial);
+    let told = events[before..]
+        .iter()
+        .fold((false, false), |(lost, cleared), e| match e {
+            Event::BattleEnded { loser, .. } if *loser == ai.player => (true, cleared),
+            Event::SiteCleared { player, .. } if *player == ai.player => (lost, true),
+            _ => (lost, cleared),
+        });
+    after_fight(ai, game, after, Some(told), events);
+    Went::Yes
+}
+
+/// What follows a fight, once it is over. `told` says whether the AI lost it and whether it
+/// cleared a site, as the events of the battle did when the AI saw them; without it the master's
+/// report is read ([`Fought`]).
+fn after_fight(
+    ai: &mut Ai,
+    game: &mut Seat,
+    after: After,
+    told: Option<(bool, bool)>,
+    events: &mut Vec<Event>,
+) {
+    match after {
+        After::Assault {
+            site,
+            force,
+            strength,
+        } => {
+            let (lost, cleared) = told.unwrap_or((ai.turn.fought.lost, ai.turn.fought.cleared));
+            // A force that lost the assault (no site cleared, the battle won by the guards) does
+            // not go again until it is much stronger.
+            if lost && !cleared {
+                ai.site_losses.retain(|&(p, _)| p != site);
+                ai.site_losses.push((site, strength));
+            }
+            // A cleared site is the party's work done: it has not stalled, so its time limit
+            // starts again (`plan_clock.rs`).
+            if cleared {
+                for serial in force {
+                    ai.write(game).restart_plan(serial);
+                }
+            }
+        }
+        After::Fight { band, from, lent } => {
+            // The winners stand on the enemy's square, off their ship's boarding tile: its pickup
+            // plan must not count them any more, as for a walk into a city (task 915).
+            let moved: Vec<Serial> = {
+                let view = game.view();
+                band.iter()
+                    .filter(|&&s| {
+                        view.unit_of_serial(s)
+                            .and_then(|u| view.unit_position(u))
+                            .is_some_and(|p| p != from)
+                    })
+                    .copied()
+                    .collect()
+            };
+            for serial in moved {
+                ai.write(game).unboard(serial);
+            }
+            // A city's soldier goes home.
+            let out: Vec<hecs::Entity> = {
+                let view = game.view();
+                lent.iter()
+                    .filter_map(|&s| view.unit_of_serial(s))
+                    .filter(|&u| view.unit_position(u).is_some_and(|p| p != from))
+                    .collect()
+            };
+            if !out.is_empty() {
+                let posts: Vec<(Serial, Role, Option<Position>)> = {
+                    let view = game.view();
+                    out.iter()
+                        .map(|&u| (view.serial_of(u), Role::Garrison, Some(from)))
+                        .collect()
+                };
+                ai.write(game).set_bases(posts);
+                // A refused walk is in the refused-order log; the next turn starts from where
+                // they are.
+                let _ = ai.walk(game, out, events);
+            }
         }
     }
-    true
 }
 
 /// Walk into a city with nobody in it, with the units that can still move. A garrison stays home.
@@ -440,7 +561,7 @@ fn fight(
     target: &Target,
     (defenders, theirs): (&[hecs::Entity], f32),
     events: &mut Vec<Event>,
-) -> bool {
+) -> Went {
     // A city's garrison goes out only when the city is safe without it.
     let (band, lent) = {
         let view = game.view();
@@ -462,7 +583,7 @@ fn fight(
             || !game.view().can_attack_onto(&band, target.square)
             || stack_strength(&view, &band) < needed
         {
-            return false;
+            return Went::No;
         }
         let lent: Vec<hecs::Entity> = band
             .iter()
@@ -472,40 +593,25 @@ fn fight(
         (band, lent)
     };
     if !go_to_war(ai, game, target.owner, events) {
-        return false;
+        return Went::No;
     }
     engage(ai, game, band.clone(), defenders.to_vec(), events);
-    // The winners stand on the enemy's square, off their ship's boarding tile: its pickup plan must
-    // not count them any more, as for a walk into a city (task 915).
-    let moved: Vec<Serial> = {
+    let after = {
         let view = game.view();
-        band.iter()
-            .filter(|&&u| view.unit_position(u).is_some_and(|p| p != force.from))
-            .map(|&u| view.serial_of(u))
-            .collect()
+        After::Fight {
+            band: band.iter().map(|&u| view.serial_of(u)).collect(),
+            from: force.from,
+            lent: lent.iter().map(|&u| view.serial_of(u)).collect(),
+        }
     };
-    for serial in moved {
-        ai.write(game).unboard(serial);
+    if game.view().in_battle() {
+        // The master fights it; the rest waits for its end.
+        ai.turn.fought = Fought::default();
+        ai.turn.after.push(after);
+        return Went::Fighting;
     }
-    // A city's soldier goes home.
-    let out: Vec<hecs::Entity> = {
-        let view = game.view();
-        lent.into_iter()
-            .filter(|&u| view.unit_position(u).is_some_and(|p| p != force.from))
-            .collect()
-    };
-    if !out.is_empty() {
-        let posts: Vec<(Serial, Role, Option<Position>)> = {
-            let view = game.view();
-            out.iter()
-                .map(|&u| (view.serial_of(u), Role::Garrison, Some(force.from)))
-                .collect()
-        };
-        ai.write(game).set_bases(posts);
-        // A refused walk is in the refused-order log; the next turn starts from where they are.
-        let _ = ai.walk(game, out, events);
-    }
-    true
+    after_fight(ai, game, after, None, events);
+    Went::Yes
 }
 
 #[cfg(test)]
@@ -732,6 +838,64 @@ mod tests {
         assert!(!whole(&w, &band), "the band fell: {events:?}");
         let refused = ai.take_refusals();
         assert!(refused.is_empty(), "{refused:?}");
+        Ok(())
+    }
+
+    /// The attacks of a turn that stops at each battle and goes on after it (task 942) are the
+    /// attacks of one that does not stop: the same commands, in the same order, and the same
+    /// world at the end.
+    #[test]
+    fn a_turn_that_stops_at_an_attack_plays_as_one_that_does_not() -> TestResult {
+        type Scene = fn(&mut Game) -> Result<Vec<hecs::Entity>, Box<dyn std::error::Error>>;
+        let scenes: [(&str, Scene); 2] = [
+            ("a site", |w| {
+                let party = spawn(w, P0, at(6, 3), 113 /* high_men_paladins */, 5);
+                spawn_site(w, at(7, 3), zombies(1), Vec::new())?;
+                w.reveal_map(P0);
+                Ok(party)
+            }),
+            ("monsters on a site", |w| {
+                let party = spawn(w, P0, at(6, 3), 113 /* high_men_paladins */, 5);
+                spawn_site(w, at(7, 3), Vec::new(), Vec::new())?;
+                spawn(w, MONSTERS, at(7, 3), 104 /* high_men_spearmen */, 1);
+                w.reveal_map(P0);
+                Ok(party)
+            }),
+        ];
+        for (name, scene) in scenes {
+            let mut record = Vec::new();
+            for stops in [false, true] {
+                let mut w = game(COAST_CITY, 8 /* high_men */);
+                let party = scene(&mut w)?;
+                let mut ai = Ai::new(P0);
+                tag(&mut ai, &mut w, &party, Role::Raid, at(7, 3));
+                w.start_recording();
+                w.set_defer_fights(stops);
+                let mut stopped = 0;
+                loop {
+                    let mut events = Vec::new();
+                    let flow = run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+                    if flow == Flow::Done {
+                        break;
+                    }
+                    stopped += 1;
+                    while w.in_battle() {
+                        let fought = w.play_battle_command();
+                        ai.notice(&PlayerView::new(&w, P0), w.round(), &fought);
+                    }
+                }
+                if stops {
+                    assert!(stopped > 0, "{name}: the turn stopped at its attack");
+                }
+                let entries = w.replay_so_far().map_err(|e| format!("{e:?}"))?.entries;
+                let world = w
+                    .save_file(Vec::new())
+                    .to_text()
+                    .map_err(|e| e.to_string())?;
+                record.push((entries, world));
+            }
+            assert_eq!(record[0], record[1], "{name}");
+        }
         Ok(())
     }
 

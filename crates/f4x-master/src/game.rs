@@ -29,10 +29,12 @@ use f4x_core::world::{Command, Event, Rejection, World};
 
 /// Whether the command fights a battle to its end: an auto-resolve, or the answer to an attack
 /// that leaves the fight to the computer.
-fn auto_fights(command: &Command) -> bool {
+fn auto_fights(command: &Command, by_human: bool) -> bool {
     match command {
-        Command::Anyway(inner) => auto_fights(inner),
+        Command::Anyway(inner) => auto_fights(inner, by_human),
         Command::AutoResolve { .. } | Command::Defend { auto: true, .. } => true,
+        // A computer player's entry of a site is fought for it; a human fights it on the screen.
+        Command::EnterSite { .. } => !by_human,
         _ => false,
     }
 }
@@ -46,6 +48,9 @@ pub struct Game {
     /// Playing a replay: a battle an entry auto-resolves is only begun, the entries after it
     /// play it.
     replaying: bool,
+    /// The battle an attack begins is left open, for the master to fight
+    /// ([`Controller::defers_fights`]).
+    defer_fights: bool,
     state: save::GameState,
     recording: Option<replay::Recording>,
     history: undo::History,
@@ -60,6 +65,7 @@ impl Game {
             world,
             battle: None,
             replaying: false,
+            defer_fights: false,
             state,
             recording: None,
             history: undo::History::default(),
@@ -95,6 +101,12 @@ impl Game {
     /// Whether the command is the player's to give ([`World::may_command_in`]).
     pub fn may_command(&self, player: PlayerId, command: &Command) -> bool {
         self.world.may_command_in(self.battle(), player, command)
+    }
+
+    /// While set, a command that auto-resolves a battle only begins it: the master fights it
+    /// (`Controller::defers_fights`).
+    pub fn set_defer_fights(&mut self, on: bool) {
+        self.defer_fights = on;
     }
 
     /// The battle, to change by hand (a cheat, a scenario or a test).
@@ -200,7 +212,7 @@ impl Game {
                 }
                 Err(why) => vec![Event::Rejected(Rejection::BattleStart(why))],
             },
-            None => self.run_fight_or_undoable(command.clone()),
+            None => self.run_fight_or_undoable(player, command.clone()),
         };
         // A refused command changed nothing, so it is not part of the record.
         if events.iter().any(|e| matches!(e, Event::Rejected(_))) {
@@ -221,14 +233,17 @@ impl Game {
     /// Run a command. One that auto-resolves a battle only begins it, and the game then plays the
     /// battle out with the battle AI, each command as one of its own (so each is recorded, and a
     /// replay needs no AI). A replay plays only the beginning: its next entries are the commands.
-    fn run_fight_or_undoable(&mut self, command: Command) -> Vec<Event> {
-        if !auto_fights(&command) {
+    fn run_fight_or_undoable(&mut self, player: PlayerId, command: Command) -> Vec<Event> {
+        if !auto_fights(&command, self.world.human() == Some(player)) {
             return self.run_undoable(command);
         }
         self.world.set_battle_begin_only(true);
         let mut events = self.run_undoable(command);
         self.world.set_battle_begin_only(false);
-        if !self.replaying && !events.iter().any(|e| matches!(e, Event::Rejected(_))) {
+        if !self.replaying
+            && !self.defer_fights
+            && !events.iter().any(|e| matches!(e, Event::Rejected(_)))
+        {
             events.extend(self.fight_out());
         }
         events

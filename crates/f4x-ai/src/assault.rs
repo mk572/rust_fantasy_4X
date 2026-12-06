@@ -34,7 +34,8 @@ pub(crate) fn guard_parts(view: &PlayerView, site: Position) -> Option<(f32, f32
     Some((all, immune))
 }
 
-/// Assault the site with the units that still have moves, and fight the battle out.
+/// Assault the site with the units that still have moves. The battle is begun; the game fights it
+/// out, or the master does when the turn is deferred (`Controller::defers_fights`).
 pub(crate) fn assault(
     ai: &Ai,
     game: &mut Seat,
@@ -76,29 +77,5 @@ pub(crate) fn assault(
             },
             events,
         );
-        return;
-    }
-    // The battle AI plays both sides; a battle that stalls ends with the active side fleeing.
-    // It runs the battle brains on the game itself until task 943.
-    for _ in 0..20_000 {
-        #[allow(clippy::disallowed_methods)]
-        let Some(command) = game.game_mut().next_battle_command() else {
-            break;
-        };
-        if !ai.send(game, Command::Battle(command), events).is_ok() {
-            break;
-        }
-    }
-    while game.view().in_battle() {
-        if !ai
-            .send(
-                game,
-                Command::Battle(f4x_battle::battle::BattleCommand::Flee),
-                events,
-            )
-            .is_ok()
-        {
-            break;
-        }
     }
 }

@@ -42,7 +42,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
-| 942 | Medium | AI / Master | The AI's turn resumes after an attack: it sends the attack, the master fights the battle, and `play` goes on in the same turn *Needs:* 941, 948 |
 | 943 | Medium | AI / Battle | The battle AI behind a side: one brain per player on a `BattleView`, no `World`, no global scripted AI, no gateway exception; monsters keep the scripted brain until 829 *Needs:* 941, 942 |
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
 
@@ -212,16 +211,6 @@ there is longer by the walk to the tower), so a close site on the plane still wi
 with a tower and a free site on the other plane founds a city there; one with the tower held by an enemy does not
 take the site; the choice of a near site on the plane over a far one past a tower. Measure with `soak-versus`:
 how many cities each plane holds, and that the first cities come no later.
-
-**942. The AI's turn resumes after an attack.** Asked for by the user, 6 December 2026. *Needs:* 941 and 948. The AI sends
-an attack and gives control back; the master fights the battle; the master calls `play` again in the same turn
-(no other player moves between). A turn that returns at an attack and goes on after it must give the same play as
-one that does not stop: first read `play_kept` and the five places that start a fight (`engage` from `attack.rs`,
-`military.rs` and `monster.rs`, `assault.rs`) to see what a job keeps in local variables across an attack; a job
-either goes on from where it stopped or is run again from the current world with the same result. Then the
-attack commands (`AutoResolve`, `BeginBattle`, `EnterSite`) are held until the battle is done. The seat's kept view
-is rebuilt after each stop. Test: a turn with an attack, run both ways, gives the same commands in the same order;
-the drift pins show whether anything moved.
 
 **943. The battle AI behind a side.** Asked for by the user, 6 December 2026 (what task 907 was). *Needs:* 941
 and 942. `f4x-battle` gives `BattleView`, the battle as one side may see it, with its caster's facts, spell list and

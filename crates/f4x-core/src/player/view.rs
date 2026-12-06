@@ -543,6 +543,11 @@ impl<'a> PlayerView<'a> {
         self.world.economy().cities_of(self.me)
     }
 
+    /// The unit with this creation number, if it is alive.
+    pub fn unit_of_serial(&self, serial: Serial) -> Option<hecs::Entity> {
+        self.world.units().entity_of_serial(serial)
+    }
+
     pub fn serial_of(&self, entity: hecs::Entity) -> Serial {
         self.world.units().serial_of(entity)
     }

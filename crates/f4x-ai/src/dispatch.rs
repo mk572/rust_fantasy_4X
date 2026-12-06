@@ -25,6 +25,7 @@
 //! Then come the ships and the colonies (task 647), the scouting of the ships left with nothing to
 //! carry, and the audit that counts what is left.
 
+use crate::turn::Flow;
 use crate::Ai;
 use f4x_core::player::view::PlayerView;
 use f4x_core::unit::task_walk::Check;
@@ -205,17 +206,45 @@ fn free_soldiers(view: &PlayerView) -> Vec<hecs::Entity> {
     })
 }
 
-/// One turn of the jobs, in the order of the checklist.
-pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    // A spare ship a unit waits for stops scouting first, so it counts as free below.
-    crate::scout::recall_spare_ships(ai, game, events);
-    crate::roles::register(ai, game);
-    // The sweep of the ship ties (and the sanity check of the passengers), before any job moves
-    // one of them.
-    crate::pickup::tidy_unit_registry(ai, game);
-    crate::assembly::tidy(ai, game);
-    // The attacks come first: no unit has used a move or got an order yet.
-    crate::attack::run(ai, game, events);
+/// One turn of the jobs, in the order of the checklist. It stops at an attack whose battle the
+/// master fights ([`Flow::Fighting`]) and goes on from there when it is called again: the stage it
+/// is at is kept in `ai.turn` (task 942).
+pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow {
+    if ai.turn.dispatch == 0 {
+        // A spare ship a unit waits for stops scouting first, so it counts as free below.
+        crate::scout::recall_spare_ships(ai, game, events);
+        crate::roles::register(ai, game);
+        // The sweep of the ship ties (and the sanity check of the passengers), before any job
+        // moves one of them.
+        crate::pickup::tidy_unit_registry(ai, game);
+        crate::assembly::tidy(ai, game);
+        ai.turn.dispatch = 1;
+    }
+    if ai.turn.dispatch == 1 {
+        // The attacks come first: no unit has used a move or got an order yet.
+        if crate::attack::run(ai, game, events) == Flow::Fighting {
+            return Flow::Fighting;
+        }
+        ai.turn.dispatch = 2;
+    }
+    if ai.turn.dispatch == 2 {
+        moves(ai, game, events);
+        ai.turn.dispatch = 3;
+    }
+    if ai.turn.dispatch == 3 {
+        // And last, for the units that arrived with moves left.
+        if crate::attack::run(ai, game, events) == Flow::Fighting {
+            return Flow::Fighting;
+        }
+        ai.turn.dispatch = 4;
+    }
+    crate::roles::audit(ai, game, events);
+    ai.turn.dispatch = 0;
+    Flow::Done
+}
+
+/// The jobs that move the units, between the two rounds of attacks.
+fn moves(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     // First the units whose mission is over, so the jobs below see them waiting.
     revalidate(ai, game, events);
     crate::recover::run(ai, game, events);
@@ -250,9 +279,6 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     crate::scout::spare_ships(ai, game, events);
     // The orders a full square stopped go again, now that the units that could move have moved.
     ai.retry_blocked(game, events);
-    // And last, for the units that arrived with moves left.
-    crate::attack::run(ai, game, events);
-    crate::roles::audit(ai, game, events);
 }
 
 #[cfg(test)]

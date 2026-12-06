@@ -22,6 +22,7 @@ mod builder;
 mod change_terrain;
 mod city_site;
 mod city_value;
+mod turn;
 // The host's side: it holds the game and seats each AI at it (`Master`).
 #[allow(clippy::disallowed_types)]
 mod controller;
@@ -377,6 +378,9 @@ pub struct Ai {
     /// When each plan began, for the time limit on all of them (`plan_clock.rs`).
     #[serde(default)]
     clock: plan_clock::PlanClock,
+    /// Where the turn in progress stands, for a turn that stops at an attack (`turn.rs`).
+    #[serde(default, skip_serializing_if = "is_default")]
+    turn: turn::TurnState,
     /// The turns the wizard had a situation for a kind of spell and knew none of the kind, by
     /// the kind's name (`wizardry::note_unmet`), for the soak.
     #[serde(skip)]
@@ -498,6 +502,20 @@ impl Ai {
     /// cities it won or lost go into its memory. What a human would be told of, and no more.
     /// `view` is the wizard's own.
     pub fn notice(&mut self, view: &PlayerView, round: u32, events: &[Event]) {
+        // What a battle the turn stopped at came to (`turn.rs`).
+        if !self.turn.after.is_empty() {
+            for e in events {
+                match e {
+                    Event::BattleEnded { loser, .. } if *loser == self.player => {
+                        self.turn.fought.lost = true
+                    }
+                    Event::SiteCleared { player, .. } if *player == self.player => {
+                        self.turn.fought.cleared = true
+                    }
+                    _ => {}
+                }
+            }
+        }
         self.memory.put().notice(self.player, view, round, events);
     }
 
@@ -537,6 +555,7 @@ impl Ai {
             war_on: None,
             memory: Default::default(),
             missions_reset: 0,
+            turn: turn::TurnState::default(),
             record_refusals: false,
             refusals: RefCell::new(Vec::new()),
             blocked: RefCell::new(Vec::new()),
@@ -627,22 +646,61 @@ impl Ai {
 
     /// Play this wizard's turn; returns the events the AI's own commands caused.
     pub fn play_turn(&mut self, game: &mut Seat) -> Vec<Event> {
-        // Every change in the game during the turn is a command this wizard sends, so what it
-        // sees is counted once and patched (`Seat::kept_turn`).
-        let mut events = game.kept_turn(|game| self.play_kept(game));
-        events.append(&mut self.task_events.borrow_mut());
-        events
+        self.play_turn_step(game).0
     }
 
-    fn play_kept(&mut self, game: &mut Seat) -> Vec<Event> {
-        let mut events = Vec::new();
+    /// Play this wizard's turn as far as it goes: to its end, or to an attack whose battle the
+    /// master fights (task 942). The events its own commands caused, and whether the turn is over;
+    /// when it is not, the next call goes on from where it stopped.
+    pub fn play_turn_step(&mut self, game: &mut Seat) -> (Vec<Event>, bool) {
+        // Every change in the game during the turn is a command this wizard sends, so what it
+        // sees is counted once and patched (`Seat::kept_turn`); it is counted afresh after a stop.
+        let (mut events, flow) = game.kept_turn(|game| {
+            let mut events = Vec::new();
+            let flow = self.play_kept(game, &mut events);
+            (events, flow)
+        });
+        events.append(&mut self.task_events.borrow_mut());
+        let over = flow == turn::Flow::Done;
+        if over {
+            self.turn = turn::TurnState::default();
+        }
+        (events, over)
+    }
+
+    fn play_kept(&mut self, game: &mut Seat, events: &mut Vec<Event>) -> turn::Flow {
+        use turn::Flow;
+        if self.turn.stage == 0 {
+            if !self.begin_turn(game, events) {
+                return Flow::Done;
+            }
+            self.turn.stage = 1;
+        }
+        if self.turn.stage == 1 {
+            // While another wizard keeps Time Stop going, none of this wizard's units can act
+            // (`AIMOVE.c`, `AIDUDES.c`): its armies, settlers and ships wait.
+            let stopped = game
+                .view()
+                .time_stopper()
+                .is_some_and(|keeper| keeper != self.player);
+            if !stopped && dispatch::run(self, game, events) == Flow::Fighting {
+                return Flow::Fighting;
+            }
+            self.turn.stage = 2;
+        }
+        self.end_turn(game, events);
+        Flow::Done
+    }
+
+    /// The first part of the turn, before the units move. Whether the turn goes on.
+    fn begin_turn(&mut self, game: &mut Seat, events: &mut Vec<Event>) -> bool {
         {
             let view = game.view();
             // A player plays when it has a wizard or is the neutral player of a race (task 522).
             let plays = view.wizard().is_some() || view.race_of_player(self.player).is_some();
             // A defeated wizard, or a race with nothing left, has nothing to play.
             if game.game_over().is_some() || !plays || view.out_of_diplomacy() {
-                return events;
+                return false;
             }
         }
         self.import_old_tasks(game);
@@ -651,7 +709,7 @@ impl Ai {
         let planning = game.levers().planning;
         let dropped = self.drop_stale_plans(game, &planning);
         if dropped.sea {
-            naval::release_scouts(self, game, &mut events);
+            naval::release_scouts(self, game, events);
         }
         if !dropped.release.is_empty() {
             let units: Vec<hecs::Entity> = {
@@ -662,49 +720,44 @@ impl Ai {
                     .collect()
             };
             if !units.is_empty() {
-                self.order(game, Command::ClearOrders { units }, &mut events);
+                self.order(game, Command::ClearOrders { units }, events);
             }
         }
         let round = game.round();
         self.memory.put().look(&game.view(), self.player, round);
-        diplomacy::answer(self, game, &mut events);
-        diplo_b_talk::judge_trespass(self, game, &mut events);
-        statecraft::run(self, game, &mut events);
-        offer::answer(self, game, &mut events);
-        offer::equip(self, game, &mut events);
+        diplomacy::answer(self, game, events);
+        diplo_b_talk::judge_trespass(self, game, events);
+        statecraft::run(self, game, events);
+        offer::answer(self, game, events);
+        offer::equip(self, game, events);
         self.order(
             game,
             Command::BalanceFarmers {
                 player: self.player,
             },
-            &mut events,
+            events,
         );
-        economy::taxes(self, game, &mut events);
-        alchemy::run(self, game, &mut events);
-        race::run(self, game, &mut events);
+        economy::taxes(self, game, events);
+        alchemy::run(self, game, events);
+        race::run(self, game, events);
         self.tower_blocked = site::blocked_planes(
             &game.view(),
             &self.unreachable,
             self.naval.map(|p| p.target),
         );
-        wizardry::run(self, game, &mut events);
-        // While another wizard keeps Time Stop going, none of this wizard's units can act
-        // (`AIMOVE.c`, `AIDUDES.c`): its armies, settlers and ships wait.
-        if !game
-            .view()
-            .time_stopper()
-            .is_some_and(|keeper| keeper != self.player)
-        {
-            dispatch::run(self, game, &mut events);
-        }
-        raze::run(self, game, &mut events);
-        economy::cities(self, game, &mut events);
-        road::build_engineer(self, game, &mut events);
-        shortfall::run(self, game, &mut events);
+        wizardry::run(self, game, events);
+        true
+    }
+
+    /// The last part of the turn, after the units moved.
+    fn end_turn(&mut self, game: &mut Seat, events: &mut Vec<Event>) {
+        raze::run(self, game, events);
+        economy::cities(self, game, events);
+        road::build_engineer(self, game, events);
+        shortfall::run(self, game, events);
         // What it has to say to the others comes last: a war declared here leaves the other a
         // turn before the first attack, and the turn waits for a human's answer to a proposal.
-        diplo_b_talk::approach(self, game, &mut events);
-        events
+        diplo_b_talk::approach(self, game, events);
     }
 
     /// A save from before the unit tasks were kept in the army ledger has them in the plans:
