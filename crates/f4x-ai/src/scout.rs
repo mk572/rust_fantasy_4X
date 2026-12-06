@@ -552,9 +552,9 @@ fn board(ai: &mut Ai, game: &mut Seat, ship: hecs::Entity, at: Position) -> Vec<
 /// Whether land nobody of the wizard's stands on, which still has unexplored ground at its edge,
 /// is the land mass of the square: it is found by walking the explored land from it.
 fn land_unclaimed(view: &PlayerView, start: Position) -> bool {
-    use f4x_core::map::terrain::TerrainClass;
     use f4x_core::fast::FastSet;
-use std::collections::VecDeque;
+    use f4x_core::map::terrain::TerrainClass;
+    use std::collections::VecDeque;
     let mine: FastSet<Position> = view
         .my_cities()
         .into_iter()

@@ -17,13 +17,13 @@ use crate::lever::Levered;
 use crate::roles::{Crossing, Role};
 use crate::view::is_ship;
 use crate::Ai;
+use f4x_core::fast::{FastMap, FastSet};
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
-use f4x_core::fast::{FastMap, FastSet};
 use std::collections::VecDeque;
 
 /// The explored land squares joined to `from` by land (not the sea), on its plane.
