@@ -128,7 +128,7 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    the local copy). The AI's notice, feelings and soak notes take its view; the host's side (`controller.rs`,
    `offer::answer_resales`) holds the game. The drift pins did not move. What the view still answers beyond the
    player's knowledge (paths over unexplored squares, the positions of unseen units, every event to `notice`) is
-   task 911.
+   tasks 951 to 953.
    soak-versus (16 seeds, 300 turns, 4 players): mixed games 0 won by the new AI, 2 by the reference, 30 without a
    winner, as in the run before; trades done 2.2 (reference 2.4), proposals accepted 3.6 (3.8), refused or lapsed
    11.3 (7.3).

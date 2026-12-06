@@ -32,7 +32,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 904 | Low | Rules | Flying split from floating: a flier that cannot use its wings (a web, sleep) over water crashes, a floater does not |
 | 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
-| 911 | High | Core / AI | `PlayerView` answers only what its player knows: paths over the squares it has explored, the positions of units it sees, the events it is told (`notice`) |
 | 922 | Medium | AI | AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
 | 923 | Medium | AI | AI tests, class 7: every lever read, every spell, building and unit given a kind or named, the value functions' properties, numbers by alias (`c7_coupling.rs`) |
 | 925 | Low | AI | AI tests, class 9: the five whole-game capabilities moved from `behaviour.rs` to `c9_capability.rs`, still ignored, listed in `docs/testing.md` |
@@ -40,6 +39,9 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
+| 951 | High | Core / AI | The events a player is told: one `PlayerView::told` (moved from the client's `concerns_human`), and the AI's `notice` gets only those |
+| 952 | High | Core / AI | `PlayerView` gives the position of a unit only when the player knows it: its own, or one in sight; the AI keeps the last place it saw an enemy *Needs:* 951 |
+| 953 | High | Core / AI | Paths over what a player knows: unexplored squares give no answer, an order into them walks until it meets an obstacle and the owner is told *Needs:* 951 |
 
 ## Descriptions
 
@@ -136,15 +138,6 @@ The work:
    things is a cheat.
 3. **The console's tests** run their games through the shared host.
 
-**911. A view that knows only what its player knows.** Split out of task 906, 5 December 2026. The AI now reads
-only `PlayerView` (task 906), but some of the view's answers still reach past what the player knows: the paths
-(`path`, `way`, `reachable`, `reaches_any`, `can_reach`) are searched over the whole map, unexplored squares
-too; `unit_position` answers for any unit, seen or not; and the AI's `notice` is handed every event of a step, not
-only those its player is told. Each is narrowed to what the player knows (a path over explored squares, a
-position only of a unit in sight, the events of the player's own log), tested in core by a metamorphic test that
-changes only hidden things (`docs/f4x-core-test-design.md`, class 10), and measured by `soak-versus`, since it
-changes how the AI plays.
-
 **922. AI tests, class 6: plans and units adrift.** `docs/f4x-ai-test-design.md`, class 6. An independent checker
 `plan_problems(&Ai, &Game)` in `testutil`, written from what the plans mean (ledger units exist and are the
 player's, plan targets are places the player knows, no plan past its limit on the plan clock, no city in the site
@@ -196,3 +189,37 @@ unit's `mutation` over and applies it to the rebuilt sheet (the same change `cha
 function), so that the battle unit and the outcome both have it. A unit that fell with the mutation in the battle and is
 raised has it. Tests: cast Channels, kill the unit, raise and animate it, check the unit's abilities and realm, and
 that `UnitOutcome::mutation` names it. The pin of the battle moves only if a played case does this.
+
+**951. The events a player is told.** Split out of task 911, 7 December 2026. `AiController::notice` hands the AI
+every event of a step; the client filters what the human is shown (`concerns_human` and `own_affairs_of`,
+`f4x-client/src/view.rs`). The filter moves to core as `PlayerView::told(&Event)`, copied as it is (the client
+calls it), and the AI's `notice` gets only the events its player is told. Tested in core (an event the player is not
+told never reaches `notice`) and by the client's own tests, unchanged.
+
+**952. Positions a player knows.** Split out of task 911. `PlayerView::unit_position` answers for any unit handle.
+It becomes `own_position` (the player's own units) and `seen_position` (another's unit, only when its square is in
+sight and `unit_visible_to` holds). The 158 call sites of the AI are checked one by one: most are own units and
+change nothing; an enemy handle kept in a plan and asked about out of sight is replaced by the last place the AI saw
+it, kept in its memory. Tested by the metamorphic test of `docs/f4x-core-test-design.md` class 10 (two worlds that
+differ only in an unseen stack, city or lair give the same answers); every new `PlayerView` query is added to its
+list. It changes how the AI plays: the drift pins are reviewed and refreshed, and `soak-versus` measures it.
+
+**953. Paths over what a player knows.** Split out of task 911. The view's `path`, `way`, `can_reach`, `reachable`,
+`reachable_from`, `reaches_any`, `unreached_region` and the turn's `why_no_path`, `attackers_reaching` and
+`can_attack_onto` search the real map: the real terrain costs of unexplored squares, every other player's unit at its
+true place and every guarded lair as a blocker. Decided with the user, 7 December 2026:
+- The AI may send a unit into unexplored territory, but it gets no feedback on what is there: a query about an
+  unexplored square says neither whether it can be reached nor how long it takes (an answer of "unknown"). Over
+  explored squares the answers are as now, except that the blockers are what the player knows: units in sight,
+  explored cities, explored lairs.
+- A move into unexplored territory is accepted without a check of the whole way. The stack walks towards it
+  and stops when it meets an obstacle: sea for walkers, the territory of another wizard under a pact, a unit (seen or
+  not). The owner is told where and why (a new event, told through `PlayerView::told`), and the AI gives new orders
+  (attack, go round, retreat, wait for a ship). This is a rule of the game, for the human too. How the stack steers
+  over squares it has not seen (as open, planned again at each step as it explores) is settled when the task begins.
+- The terrain grid is kept for the turn and does not depend on what the player knows, so the narrowing goes in the
+  search's `stops` and `closed` functions; a set of blockers that follows sight cannot be kept for a whole turn.
+  The speed step bar applies (identical soak saves, measured before and after).
+- Tested by the metamorphic test of class 10 (an unexplored square's terrain changed gives the same answers), a core
+  test of the walk that stops at each kind of obstacle and tells its owner, and `soak-versus`. The drift pins are
+  reviewed and refreshed.
