@@ -220,9 +220,10 @@ true place and every guarded lair as a blocker. Decided with the user, 7 Decembe
   already planned again each turn over what the unit has explored by then. A walk that the game stops short of its
   target is told as `Event::HelperOrderFailed` (and the new stop, with where and why, through `PlayerView::told`),
   `Check::Missions` (`dispatch::revalidate`) gives up the mission or sends the unit on, and the jobs of the next
-  turn choose again. What is to be settled when the task begins: how the helper's search treats squares the player
-  has not seen (as open, planned again at each step), and whether the stop is a rule of the game for the human too
-  or only the helper's answer for a task walk.
+  turn choose again. Decided with the user, 7 December 2026: the helper's search treats a square the player has not
+  explored as open ground at a flat cost, never as its real terrain (a route round unseen mountains or sea would tell
+  what is there), and plans again at each step with what the unit has explored by then. The stop is a rule of the
+  game for the human too: a human unit's walk stops at an obstacle and its owner is told.
 - The terrain grid is kept for the turn and does not depend on what the player knows, so the narrowing goes in the
   search's `stops` and `closed` functions; a set of blockers that follows sight cannot be kept for a whole turn.
   The speed step bar applies (identical soak saves, measured before and after).
