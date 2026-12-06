@@ -46,11 +46,6 @@ impl<D: Numbered, I: TableId> Table<D, I> {
         &self.defs
     }
 
-    /// The definitions, to put the names of a language on them. Their numbers stay as they are.
-    pub fn defs_mut(&mut self) -> &mut [D] {
-        &mut self.defs
-    }
-
     /// The definition with the number of `id`.
     pub fn get(&self, id: I) -> Option<&D> {
         // The numbers of a table that has no gaps run from 0 (the shipped terrains): the slot of

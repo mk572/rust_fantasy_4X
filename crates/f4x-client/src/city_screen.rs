@@ -506,7 +506,7 @@ impl App {
         self.draw_styled(view, &Style::sh_set(5, 5).center(), &title, 105.0, 3.0);
         // A click on the name asks for a new one.
         if ui::hit(lay.rect(0.0, 0.0, 210.0, 17.0), !self.choosing, input).clicked() {
-            page.naming = Some(name.clone());
+            page.naming = Some(name);
         }
         let mut race_name = race_name;
         let serial = self.game.units().serial_of(city);

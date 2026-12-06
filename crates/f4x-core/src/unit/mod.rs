@@ -30,7 +30,6 @@ pub mod undead;
 pub mod voyage;
 pub mod voyage_walk;
 
-use crate::rules::damage_type::DamageTypes;
 use crate::rules::unit_flag::{UnitFlag, UnitFlags};
 use crate::rules::Ability;
 use f4x_def::half_int::HalfInt;
@@ -41,7 +40,7 @@ use crate::world::serial::Serial;
 use f4x_def::content::Content;
 
 use crate::rules::stats::{compute, compute_half, passive_modifiers, Modifier, Source};
-use crate::rules::{LevelPathDef, ModOp, Stat, UnitDef, UnitId, UnitKind};
+use crate::rules::{LevelPathDef, Stat, UnitDef, UnitId, UnitKind};
 use crate::world::{Event, World};
 
 /// Marks an entity as a unit of this definition.
@@ -571,16 +570,6 @@ impl<'a> UnitView<'a> {
             );
         }
         value
-    }
-
-    /// The dice of an attack stat that are made of damage types (what a Flame Blade or a Flaming
-    /// weapon adds): each added amount with its types. They are part of `unit_stat`, not on top.
-    pub fn unit_typed_dice(&self, unit: hecs::Entity, stat: Stat) -> Vec<(i32, DamageTypes)> {
-        self.modifiers_shared(unit)
-            .iter()
-            .filter(|m| m.stat == stat && m.op == ModOp::Add && !m.types.is_empty())
-            .map(|m| (m.value.floor(), m.types))
-            .collect()
     }
 
     /// The `Moves` stat of the unit with everything on it, in halves.

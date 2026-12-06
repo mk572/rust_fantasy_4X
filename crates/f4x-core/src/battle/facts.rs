@@ -122,7 +122,7 @@ impl World {
                 .is_none()
                 .then(|| economy.feature_at(site))
                 .flatten()
-                .map(|d| d.id.to_string()),
+                .map(|d| d.id.clone()),
             roads: [false; 9],
             rivers: [false; 9],
             enchanted_roads: false,
@@ -397,7 +397,7 @@ impl World {
             .get::<&Hurt>(unit)
             .map_or(0, |h| h.0 as i32)
             .min(hits * figures as i32 - 1);
-        let casting = self.unit_casting(unit, &sheet.abilities.clone());
+        let casting = self.unit_casting(unit, &sheet.abilities);
         Some(UnitFacts {
             sheet,
             unit_id: UnitId::new(def.num),

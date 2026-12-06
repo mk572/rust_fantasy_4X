@@ -1703,8 +1703,8 @@ fn expand(spec: &Spec, original: Layout, group: &[u8]) -> Layout {
             dearer(&mut cost[cell(prop.cell.0, prop.cell.1)], &spec.movement);
         }
     }
-    let mut trees: Vec<Prop> = original.look.trees.iter().filter(kept).cloned().collect();
-    let mut rocks: Vec<Prop> = original.look.rocks.iter().filter(kept).cloned().collect();
+    let mut trees: Vec<Prop> = original.look.trees.iter().filter(kept).copied().collect();
+    let mut rocks: Vec<Prop> = original.look.rocks.iter().filter(kept).copied().collect();
     if spec.set != Set::Water {
         let beyond =
             |cgx: i32, cgy: i32, _: (i32, i32)| !in_band(cgx, cgy) && !walled_ground(cgx, cgy);

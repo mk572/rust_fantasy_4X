@@ -279,11 +279,6 @@ impl<'a> PlayerView<'a> {
             .count()
     }
 
-    /// Whether `other` is out of the game (the Diplomat list greys it): defeat is announced.
-    pub fn is_defeated_player(&self, other: PlayerId) -> bool {
-        self.world.player(other).is_some_and(|p| p.is_defeated())
-    }
-
     /// Whether a known wizard has been banished (it is announced).
     pub fn is_banished(&self, other: PlayerId) -> bool {
         self.knows(other) && self.world.wizard(other).is_some_and(|w| w.is_banished())

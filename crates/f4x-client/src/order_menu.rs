@@ -402,7 +402,7 @@ mod tests {
         app.selection = units.clone();
         app.choose_order(Choice::GoTo);
         assert!(app.order_target_click(far));
-        app.selection = units.clone();
+        app.selection = units;
         // Taking a unit out of the selection leaves its order.
         app.unit_window_click(click(first, false));
         assert!(app.game.unit_has_order(first));

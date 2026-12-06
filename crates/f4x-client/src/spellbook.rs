@@ -630,10 +630,12 @@ impl BookUi {
                         self.ask = None;
                         if researching {
                             app.queued_research = Some(spell);
-                            app.log.push(app.text_with(
-                                "spell.queued",
-                                &Args::new().term("spell", name_term.clone()),
-                            ));
+                            app.log.push(
+                                app.text_with(
+                                    "spell.queued",
+                                    &Args::new().term("spell", name_term),
+                                ),
+                            );
                         } else {
                             let events = app.game.apply(
                                 HUMAN,

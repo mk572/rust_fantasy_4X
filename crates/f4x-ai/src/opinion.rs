@@ -1099,7 +1099,7 @@ mod tests {
             "an enemy strikes a friend"
         );
         assert!(
-            judged(destroyed.clone(), 50, -50) > judged(taken.clone(), 50, -50),
+            judged(destroyed, 50, -50) > judged(taken, 50, -50),
             "destroying counts for more than a fortress"
         );
         let own = DiplomacyEvent::WizardDestroyed {

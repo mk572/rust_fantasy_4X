@@ -153,7 +153,7 @@ mod tests {
         let own = (FIRST_RACE_PLAYER..MONSTERS.0)
             .find(|id| base.players.iter().all(|p| p.id != *id))
             .expect("a free player number");
-        let mut old = base.clone();
+        let mut old = base;
         let mut extra = race_player.clone();
         extra.id = own;
         extra.gold = HalfInt::from_int(7);

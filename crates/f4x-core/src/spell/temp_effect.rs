@@ -315,9 +315,4 @@ impl World {
     pub fn grant_temp_ability(&mut self, who: Target, ability: Ability) {
         push_temp(&mut self.ecs, who, TempKind::Grant(ability));
     }
-
-    /// Take an ability away from a unit for good.
-    pub fn remove_temp_ability(&mut self, who: Target, ability: Ability) {
-        push_temp(&mut self.ecs, who, TempKind::Remove(ability));
-    }
 }

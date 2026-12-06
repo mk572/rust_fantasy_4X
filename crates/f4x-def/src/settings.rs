@@ -1458,12 +1458,6 @@ impl GameSettings {
         }
     }
 
-    /// The same game with `n` opponents.
-    pub fn with_opponents(mut self, n: u8) -> Self {
-        self.basic.opponents = n;
-        self
-    }
-
     /// Whether every value the difficulty fills in is the level's own (the advanced screen shows
     /// "Custom" when it is not).
     pub fn is_level(&self, def: &SettingsDef) -> bool {

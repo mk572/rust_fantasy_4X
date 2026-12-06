@@ -24,11 +24,6 @@ pub struct ReachSignature {
 }
 
 impl ReachSignature {
-    /// Whether the two stacks move alike (the same units, the same traits), wherever they stand.
-    pub fn moves_like(&self, other: &Self) -> bool {
-        self.profiles == other.profiles && self.traits == other.traits
-    }
-
     /// The square the stack stands on.
     pub fn at(&self) -> Position {
         self.at

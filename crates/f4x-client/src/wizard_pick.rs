@@ -252,7 +252,7 @@ impl Modal for WizardPick {
 
         let title = app.text_with(
             "spell.pick_wizard",
-            &crate::text::Args::new().term("spell", name_term.clone()),
+            &crate::text::Args::new().term("spell", name_term),
         );
         for (n, line) in title_lines(&title).iter().enumerate() {
             app.draw_styled(
@@ -282,10 +282,7 @@ impl Modal for WizardPick {
             let (id, standing) = rivals[n];
             let at = slot_at(slot);
             let rect = app.draw_rival_gem(&lay, id, standing, at);
-            let who = app
-                .game
-                .player(id)
-                .map_or_else(String::new, |p| p.name().to_string());
+            let who = app.game.player(id).map_or_else(String::new, |p| p.name());
             app.draw_styled(
                 view,
                 &Style::nearest(1, WHITE).align(Align::Center),

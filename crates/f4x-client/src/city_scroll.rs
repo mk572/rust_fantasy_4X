@@ -198,12 +198,12 @@ impl App {
         let line = if scroll.player == HUMAN {
             self.text_with(
                 "spell.you_cast",
-                &Args::new().term("spell", spell_name_term.clone()),
+                &Args::new().term("spell", spell_name_term),
             )
         } else {
             let args = self
                 .wizard_arg(Args::new(), "wizard", scroll.player)
-                .term("spell", spell_name_term.clone());
+                .term("spell", spell_name_term);
             self.text_with("spell.rival_casts", &args)
         };
         self.draw_styled(view, &Style::outlined(4).center(), &line, 160.0, 164.0);

@@ -64,13 +64,6 @@ pub struct Treasury {
 }
 
 impl Treasury {
-    /// Set the whole points of mana, keeping a half point that is there (a battle counts whole
-    /// mana only).
-    pub fn set_whole_mana(&mut self, whole: i32) {
-        let half = self.mana - HalfInt::from_int(self.mana.floor());
-        self.mana = HalfInt::from_int(whole) + half;
-    }
-
     /// Take half the gold (rounded down) out of the treasury and return it.
     pub fn take_half_gold(&mut self) -> HalfInt {
         let half = self.gold / 2;

@@ -306,11 +306,6 @@ impl Names {
         self.race.get(&num).map_or("", |r| r.0.text.as_str())
     }
 
-    /// A race's name with its forms and gender.
-    pub fn race_term(&self, num: u16) -> Term {
-        self.race.get(&num).map(|r| r.0.clone()).unwrap_or_default()
-    }
-
     /// A race's adjective with its forms and gender; its name when the table has none.
     pub fn race_adjective_term(&self, num: u16) -> Term {
         match self.race.get(&num) {

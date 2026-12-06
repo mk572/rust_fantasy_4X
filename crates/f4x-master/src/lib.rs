@@ -303,11 +303,6 @@ impl<'a> Master<'a> {
         }
     }
 
-    /// Whether the game is over.
-    pub fn is_over(&self) -> bool {
-        self.state.phase == Phase::Over
-    }
-
     /// The index of the seat that plays `player`'s turns.
     fn seat_of(&self, player: PlayerId) -> Option<usize> {
         self.seats.iter().position(|s| s.player == player)

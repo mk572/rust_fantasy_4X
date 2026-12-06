@@ -218,7 +218,7 @@ impl Economy<'_> {
                 if let Ok(p) = self.ecs.get::<&crate::city::production::Production>(city) {
                     if p.item == Some(crate::city::production::ProductionItem::TradeGoods) {
                         let base = per_worker * workers as i32 + HalfInt::HALF * farmers as i32;
-                        let mut production_mods = mods.clone();
+                        let mut production_mods = mods;
                         production_mods.push(Modifier::new(
                             Stat::CityProduction,
                             crate::rules::ModOp::Percent,

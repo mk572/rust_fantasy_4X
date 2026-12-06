@@ -205,7 +205,7 @@ impl App {
             _ if eco.sold_this_turn(city) => SellPrompt::Refused(self.text("sell.one_a_turn")),
             Some(other) => SellPrompt::Refused(self.text_with(
                 "sell.required",
-                &Args::new().term("building", name.clone()).term(
+                &Args::new().term("building", name).term(
                     "other",
                     self.names.building_term(rules.buildings.get(other).num),
                 ),

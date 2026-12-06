@@ -523,7 +523,7 @@ impl CreateState {
         let ink = realm_colour(realm);
         let title = app.text_with(
             "picks.select_spells",
-            &Args::new().term("realm", realm_name.clone()),
+            &Args::new().term("realm", realm_name),
         );
         app.draw_styled(
             view,

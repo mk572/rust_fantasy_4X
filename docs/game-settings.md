@@ -177,7 +177,7 @@ Draft of the fields (names are proposals; ranges are enforced by `GameSettings::
 | events | `random_events` | on / off | on | task 68 |
 | events | `event_frequency` | `Half` / `Normal` / `Double` | `Normal` | task 68 |
 | events | `event_start_turn` | 1..=50 | 6 | built (18 November 2026) as `events.start_turn`: `Events::pressure` waits `start_turn - 1` draws (and again after each event, as the original does) |
-| scoring | `score_percent` | 10..=500 | 100 | `endgame::scale_for_difficulty` |
+| scoring | `score_percent` | 10..=500 | 100 | `Score::total` |
 
 What is split and what is not: anything a wizard **owns or starts with** (picks, gold, mana,
 erasure) is split; anything about **the world's rules** (stack limit, city limits, events, Mastery,

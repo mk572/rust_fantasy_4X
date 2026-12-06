@@ -3,7 +3,6 @@
 //!
 //! Tests: `tests/it/c2_invariant.rs` over the matrix, `c13_fields.rs`; `f4x-core`'s `c9_battle.rs`.
 
-use f4x_def::half_int::HalfInt;
 use f4x_def::id::PlayerId;
 use f4x_def::rules::stats::Modifier;
 use f4x_def::rules::{Ability, SpellId};
@@ -32,10 +31,5 @@ impl BattleUnit {
     /// The lasting spells of the battle on the unit, and who cast each, in the order cast.
     pub fn combat_spells(&self) -> Vec<(SpellId, PlayerId)> {
         self.lasting.iter().map(|l| (l.spell, l.caster)).collect()
-    }
-
-    /// The unit's moves of the turn are gone, and so is the rest of what it could do.
-    pub fn moves_gone(&self) -> bool {
-        self.moves_left == HalfInt::ZERO
     }
 }

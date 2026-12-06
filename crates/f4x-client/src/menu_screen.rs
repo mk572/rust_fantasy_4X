@@ -284,10 +284,8 @@ impl Page for MainMenuPage {
         match chosen {
             Some(Entry::Continue) => {
                 if let Err(e) = app.load_from(&app.autosave.clone()) {
-                    app.menu.message = app.text_with(
-                        "menu.could_not_continue",
-                        &Args::new().text("why", e.to_string()),
-                    );
+                    app.menu.message =
+                        app.text_with("menu.could_not_continue", &Args::new().text("why", e));
                 }
             }
             Some(Entry::Load) => app.open_slots(true),
@@ -441,10 +439,8 @@ impl Page for SlotsPage {
                         );
                     }
                     Err(e) => {
-                        app.menu.message = app.text_with(
-                            "menu.could_not_load",
-                            &Args::new().text("why", e.to_string()),
-                        )
+                        app.menu.message =
+                            app.text_with("menu.could_not_load", &Args::new().text("why", e))
                     }
                 }
             }

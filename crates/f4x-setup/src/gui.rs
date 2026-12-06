@@ -141,7 +141,7 @@ pub fn run(say: Say, roots: Roots) -> Result<(), String> {
     };
     let (sender, receiver) = mpsc::channel();
     let work_say = Say::load(&roots.game)?;
-    let (data, game) = (roots.data.clone(), roots.game.clone());
+    let (data, game) = (roots.data.clone(), roots.game);
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     thread::spawn(move || {
         let job = Job {

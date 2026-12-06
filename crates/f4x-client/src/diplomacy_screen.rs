@@ -569,7 +569,7 @@ impl App {
                         "diplomacy.gives_spell",
                         &Args::new()
                             .text("wizard", self.diplo_name(from))
-                            .term("spell", name_term.clone()),
+                            .term("spell", name_term),
                     ),
                 )
             }

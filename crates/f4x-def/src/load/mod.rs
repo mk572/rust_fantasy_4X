@@ -25,11 +25,6 @@ pub fn parse_terrains(src: &str) -> Result<Terrains, ContentError> {
     }
 }
 
-pub fn load_terrains(path: &Path) -> Result<Terrains, ContentError> {
-    let src = std::fs::read_to_string(path).map_err(|e| ContentError::io(path, &e))?;
-    parse_terrains(&src)
-}
-
 /// Every problem of the terrain rows; empty means valid.
 pub fn validate_terrains(defs: &[TerrainDef]) -> Vec<ContentIssue> {
     const F: &str = "terrain.ron";

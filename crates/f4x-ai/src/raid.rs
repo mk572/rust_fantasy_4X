@@ -660,7 +660,7 @@ mod tests {
             ai.tasks(&w).roles.any(crate::roles::Role::Raid),
             "the party goes when nothing is held against the site"
         );
-        let mut w = world(4, guards.clone(), true)?;
+        let mut w = world(4, guards, true)?;
         let mut ai = Ai::new(P0);
         ai.site_losses.push((at(8, 6), f32::MAX / 2.0));
         turns(&mut w, &mut ai, 4);

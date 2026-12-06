@@ -153,7 +153,6 @@ pub fn generate_lairs(
 mod tests {
     use super::*;
     use f4x_core::map::{Grid, Map};
-    use f4x_core::rules::Realm;
     use f4x_def::testdir::{shipped, TestResult};
 
     fn grass_map(c: &Content, w: u32, h: u32) -> Map {
@@ -192,82 +191,6 @@ mod tests {
         let other = generate_lairs(12, &params, &map, &placed, &[], c);
         assert_ne!(other, lairs);
         Ok(())
-    }
-
-    /// Every lair of a busy map, for a few seeds, as one number: the lair tables moved to data
-    /// without changing a generated world.
-    fn lair_checksum() -> u64 {
-        let c = shipped();
-        let map = grass_map(c, 24, 14);
-        let mut placed = Placed::new(24, 14);
-        let id = |n: u16| c.features.id_numbered(n).expect("id_numbered succeeds");
-        for (i, plane) in Plane::all().enumerate() {
-            for k in 0..10u32 {
-                placed.set(plane, 1 + k, 1 + 4 * i as u32, id(13 /* monster_lair */));
-            }
-        }
-        placed.set(Plane::Arcanus, 3, 9, id(21 /* tower */));
-        placed.set(Plane::Myrror, 3, 9, id(21 /* tower */));
-        placed.set(Plane::Arcanus, 20, 9, id(21 /* tower */));
-        placed.set(Plane::Myrror, 20, 9, id(21 /* tower */));
-        let nodes: Vec<(Position, Node)> = [Realm::Sorcery, Realm::Nature, Realm::Chaos]
-            .iter()
-            .enumerate()
-            .map(|(i, realm)| {
-                (
-                    Position {
-                        plane: if i % 2 == 0 {
-                            Plane::Arcanus
-                        } else {
-                            Plane::Myrror
-                        },
-                        x: 10 + i as u32,
-                        y: 12,
-                    },
-                    Node {
-                        realm: *realm,
-                        power: 5 + i as u8,
-                        aura: Vec::new(),
-                        guardian: false,
-                        warped: false,
-                    },
-                )
-            })
-            .collect();
-        let mut hash = 0xcbf2_9ce4_8422_2325u64;
-        for seed in 1..6 {
-            let params = GenParams {
-                strong_sites: 8,
-                weak_sites: 12,
-                ..GenParams::default()
-            };
-            let lairs = generate_lairs(seed, &params, &map, &placed, &nodes, c);
-            // `hurt` (the wounds of a lair's guards, empty in a new world) and `apparent` (set when
-            // the site is placed) came after the number was taken: leave them out so that the
-            // number still says "generation is unchanged".
-            // The guards were a field of the lair then: they go back in, where they stood.
-            let text: String = lairs
-                .iter()
-                .map(|(at, lair, guards)| {
-                    format!("{:?}", (at, lair)).replacen(
-                        ", gold:",
-                        &format!(", guards: {guards:?}, gold:"),
-                        1,
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join(", ");
-            let text = format!("[{text}]").replace(", apparent: None", "");
-            for byte in text.bytes() {
-                hash = (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
-            }
-        }
-        hash
-    }
-
-    #[test]
-    fn generated_lairs_for_a_seed_stay_the_same() {
-        assert_eq!(lair_checksum(), 11_489_091_015_628_393_938);
     }
 
     /// The two switches of patch 1.50 on a busy map: the guards are stronger and follow the

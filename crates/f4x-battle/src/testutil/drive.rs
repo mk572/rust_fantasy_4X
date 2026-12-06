@@ -19,7 +19,6 @@ use crate::battlemagic::spell::Cast;
 use crate::battlemagic::spell_type::SpellType;
 use crate::battlemagic::unit_cast::SpellSource;
 use crate::map::{distance, GRID_H, GRID_W};
-use crate::side::Side;
 
 /// The spell of the shipped content that raises `field`.
 pub fn spell_for(field: Field) -> SpellId {
@@ -362,11 +361,6 @@ pub fn end_turns(b: &mut Battle, n: usize) -> Vec<BattleEvent> {
         );
     }
     all
-}
-
-/// The side whose units are `unit`'s enemies.
-pub fn enemy_of(b: &Battle, unit: usize) -> Side {
-    b.units[unit].side.other()
 }
 
 /// The fighting player of the tests below the AI (core's and master's): every unit hits what is next

@@ -105,7 +105,7 @@ fn an_attack_from_afar_is_refused() {
 fn only_the_defender_answers_and_only_with_the_stack_attacked() {
     let mut f = field();
     let nothing_waits = f.defend(&f.defenders, true);
-    assert_eq!(f.game.apply(f.b, nothing_waits.clone()), no_such_attack());
+    assert_eq!(f.game.apply(f.b, nothing_waits), no_such_attack());
     let command = f.attack();
     takes(&mut f.game, f.a, command);
     let before = text(f.game.world());

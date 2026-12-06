@@ -64,7 +64,7 @@ impl Battle {
             .get(spell)
             .has_hook(f4x_def::rules::hook_name::HEROISM)
         {
-            mods.extend(self.units[target].heroism.iter().cloned());
+            mods.extend(self.units[target].heroism.iter().copied());
         }
         mods
     }

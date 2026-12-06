@@ -2062,10 +2062,7 @@ impl App {
         let name_term = self
             .names
             .spell_term(self.game.content().rules.spells.get(spell).num);
-        let text = self.text_with(
-            "spell.no_target",
-            &Args::new().term("spell", name_term.clone()),
-        );
+        let text = self.text_with("spell.no_target", &Args::new().term("spell", name_term));
         match self.confirmation_box(&lay, &text, input) {
             Some(true) => None,
             Some(false) => {
@@ -2306,7 +2303,7 @@ impl App {
                     .filter(|at| !cities.contains(at))
                     .collect()
             } else {
-                cities.clone()
+                cities
             };
             let cursor = if army {
                 &mut self.army_cursor
@@ -2445,9 +2442,8 @@ impl App {
         }
         if self.hotkeys.pressed("quick_load", input) {
             if let Err(e) = self.load_from(Path::new(QUICKSAVE)) {
-                self.log.push(
-                    self.text_with("log.load_failed", &Args::new().text("why", e.to_string())),
-                );
+                self.log
+                    .push(self.text_with("log.load_failed", &Args::new().text("why", e)));
             }
         }
         if self.hotkeys.pressed("magic", input) {

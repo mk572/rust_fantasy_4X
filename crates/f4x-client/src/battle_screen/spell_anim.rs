@@ -53,14 +53,14 @@ impl App {
                 "battle.side_cast",
                 &Args::new()
                     .text("caster", self.player_label(before.player_of(side)))
-                    .term("spell", name.clone()),
+                    .term("spell", name),
             ),
             Err(unit) => {
                 let u = before.unit(unit)?;
                 let args = Args::new()
                     .term("unit", self.battle_unit_term(u))
                     .count("figures", u.figures_start)
-                    .term("spell", name.clone());
+                    .term("spell", name);
                 self.text_with("battle.unit_cast", &args)
             }
         };

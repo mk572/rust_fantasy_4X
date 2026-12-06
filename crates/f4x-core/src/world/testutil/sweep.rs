@@ -343,7 +343,7 @@ pub fn commands(w: &World) -> Vec<Command> {
     }
     out.push(Command::BeginBattle {
         attackers: Vec::new(),
-        defenders: units.clone(),
+        defenders: units,
     });
 
     for &p in &players {

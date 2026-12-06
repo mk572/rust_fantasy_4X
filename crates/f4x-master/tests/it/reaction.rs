@@ -430,7 +430,7 @@ fn items_won_in_another_players_turn_may_be_sold_until_it_ends() {
     let to_play = battle.player_of(battle.active);
     t.takes(to_play, Command::Battle(BattleCommand::EndTurn));
     assert!(t.game.reactions().contains(&Reaction::Items { player: b }));
-    t.takes(b, sell.clone());
+    t.takes(b, sell);
     t.next_turn();
     assert!(!t.game.reactions().contains(&Reaction::Items { player: b }));
 }

@@ -814,10 +814,8 @@ impl Page for MagicUi {
             let name_term = app
                 .names
                 .spell_term(app.game.content().rules.spells.get(spell).num);
-            let question = app.text_with(
-                "magic.cancel_spell",
-                &Args::new().term("spell", name_term.clone()),
-            );
+            let question =
+                app.text_with("magic.cancel_spell", &Args::new().term("spell", name_term));
             match app.confirm_box(&question, input) {
                 Some(true) => {
                     self.turn_off = None;

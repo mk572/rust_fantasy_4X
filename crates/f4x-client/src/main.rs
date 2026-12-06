@@ -850,7 +850,7 @@ async fn main() {
                 automated,
                 "content_issue.title_other",
                 "content_issue.intro_refused",
-                vec![issue_screen::plain_row(e.to_string())],
+                vec![issue_screen::plain_row(e.clone())],
             )
             .await
         }

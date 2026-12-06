@@ -779,7 +779,7 @@ mod tests {
                 .cities()
                 .into_iter()
                 .find(|(_, c, _)| c.owner == PlayerId(0))
-                .map(|(_, c, _)| c.name.clone())
+                .map(|(_, c, _)| c.name)
         };
         let bare = new_game(content, &spec(3, 2))?.0;
         let race_id = |w: &World| {

@@ -294,12 +294,7 @@ mod tests {
     fn the_role_ends_when_the_enemy_is_gone() {
         let (mut w, spare) = besieged(1);
         let mut ai = Ai::new(P0);
-        let _ = run(
-            &mut ai,
-            &mut Seat::new(&mut w, P0),
-            spare.clone(),
-            &mut Vec::new(),
-        );
+        let _ = run(&mut ai, &mut Seat::new(&mut w, P0), spare, &mut Vec::new());
         for u in w.units().player_units(P1) {
             w.cheat_remove_unit(u);
         }

@@ -32,7 +32,7 @@ use f4x_def::content::Content;
 use crate::rules::damage_type::{DamageType, DamageTypes};
 use crate::rules::effects::Effect;
 use crate::rules::stats::{Modifier, Source};
-use crate::rules::{ItemDef, ItemKind, ItemPowerDef, ModOp, Rules, SlotKind, SpellId, Stat};
+use crate::rules::{ItemDef, ItemKind, ItemPowerDef, ModOp, Rules, SpellId, Stat};
 use crate::unit::UnitView;
 use crate::world::World;
 
@@ -115,11 +115,6 @@ impl Item {
         }
     }
 
-    /// The slot type of the item, fixed by its kind (`Create_Item_Record`).
-    pub fn slot_kind(&self) -> SlotKind {
-        slot_of(self.kind)
-    }
-
     pub fn has_power(&self, power: ItemPowerId) -> bool {
         self.powers.contains(&power)
     }
@@ -180,17 +175,6 @@ impl Item {
     }
 }
 
-/// The slot type an item kind goes in.
-pub fn slot_of(kind: ItemKind) -> SlotKind {
-    match kind {
-        ItemKind::Sword | ItemKind::Mace | ItemKind::Axe => SlotKind::Sword,
-        ItemKind::Bow => SlotKind::Bow,
-        ItemKind::Staff | ItemKind::Wand => SlotKind::Staff,
-        ItemKind::Misc => SlotKind::Misc,
-        ItemKind::Shield | ItemKind::Chainmail | ItemKind::Platemail => SlotKind::Armor,
-    }
-}
-
 /// The items a hero carries, one per slot (the slot kinds are the hero's `HeroKind::slots`), as
 /// one value: `ItemView::hero_items` reads it, the save writes it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -209,17 +193,6 @@ impl HeroItems {
     pub fn has_power(&self, power: ItemPowerId) -> bool {
         self.iter().any(|i| i.has_power(power))
     }
-}
-
-/// Whether the rules do something with a special power: it puts a lasting spell on the carrier,
-/// gives an attack ability, adds to the blows (`melee_bonus`, `ranged_bonus`), or holds a spell
-/// with charges (`holds_spell`), which the item's own charges carry out.
-pub fn power_is_handled(power: &ItemPowerDef) -> bool {
-    power.spell.is_some()
-        || power.attack.is_some()
-        || power.melee_bonus != 0
-        || power.ranged_bonus != 0
-        || power.holds_spell
 }
 
 /// The stat modifiers of the item in slot `slot` of a hero whose abilities are `abilities` and

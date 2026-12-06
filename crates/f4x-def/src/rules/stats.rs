@@ -292,8 +292,3 @@ pub fn passive_modifiers(effects: &[EffectRule], source: Source) -> Vec<Modifier
         })
         .collect()
 }
-
-/// The modifiers contributing to `stat`, in the given order (for tooltips).
-pub fn contributions(stat: Stat, mods: &[Modifier]) -> Vec<Modifier> {
-    mods.iter().copied().filter(|m| m.stat == stat).collect()
-}

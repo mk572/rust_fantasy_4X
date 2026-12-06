@@ -91,7 +91,7 @@ impl App {
         let offer = self
             .game
             .wizard(HUMAN)
-            .map(|m| m.candidates().clone())
+            .map(|m| m.candidates())
             .unwrap_or_default();
         let page = |i: usize, title: &str| BookPage {
             title: title.to_string(),

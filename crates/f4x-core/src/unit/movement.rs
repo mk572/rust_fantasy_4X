@@ -219,21 +219,6 @@ impl Economy<'_> {
         out
     }
 
-    /// The cost of a step for the stack: that of its slowest unit; `None` when one cannot take it.
-    pub fn stack_step_cost(
-        &self,
-        profiles: &[StepProfile],
-        from: Position,
-        to: Position,
-        traits: StackTraits,
-    ) -> Option<HalfInt> {
-        let mut worst = HalfInt::ZERO;
-        for p in profiles {
-            worst = worst.max(self.step_cost_with(p, from, to, traits).ok()?);
-        }
-        Some(worst)
-    }
-
     /// [`Economy::step_cost`] for a unit whose profile is already at hand.
     pub fn step_cost_with(
         &self,

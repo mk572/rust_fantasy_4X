@@ -1531,9 +1531,8 @@ impl App {
         }
         if self.hotkeys.pressed("quick_load", input) {
             if let Err(e) = self.load_from(Path::new(QUICKSAVE)) {
-                self.log.push(
-                    self.text_with("log.load_failed", &Args::new().text("why", e.to_string())),
-                );
+                self.log
+                    .push(self.text_with("log.load_failed", &Args::new().text("why", e)));
             }
             return true;
         }
@@ -2081,10 +2080,7 @@ impl App {
         let bw = self
             .art_picture("resource", 0, 0)
             .map_or(186.0, |t| crate::resolution::logical_w(&t));
-        let title = self.text_with(
-            "battle.raise_which",
-            &Args::new().term("spell", name_term.clone()),
-        );
+        let title = self.text_with("battle.raise_which", &Args::new().term("spell", name_term));
         let title = self.bm_wrap(1, &title, bw - 20.0);
         let shown = fallen.len().min(FALLEN_SHOWN);
         let bh =
@@ -2206,7 +2202,7 @@ impl App {
             } else {
                 "battle.aim_click"
             },
-            &Args::new().term("spell", name_term.clone()),
+            &Args::new().term("spell", name_term),
         );
         if aim.takes_extra_mana {
             let args = Args::new().count("mana", aim.mana).count("most", aim.most);
@@ -2500,10 +2496,7 @@ impl App {
         let name_term = self
             .names
             .spell_term(self.game.content().rules.spells.get(spell).num);
-        let text = self.text_with(
-            "spell.cast_anyway",
-            &Args::new().term("spell", name_term.clone()),
-        );
+        let text = self.text_with("spell.cast_anyway", &Args::new().term("spell", name_term));
         match self.confirmation_box(&Layout::new(), &text, input) {
             Some(true) => {
                 ui.confirm_cast = None;

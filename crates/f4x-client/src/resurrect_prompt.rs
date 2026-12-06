@@ -177,10 +177,7 @@ impl App {
             .names
             .spell_term(self.game.content().rules.spells.get(spell).num);
         crate::frame::text_centered(
-            &self.text_with(
-                "spell.choose_dead",
-                &Args::new().term("spell", name_term.clone()),
-            ),
+            &self.text_with("spell.choose_dead", &Args::new().term("spell", name_term)),
             w / 2.0,
             h / 2.0 - 45.0,
             22.0,

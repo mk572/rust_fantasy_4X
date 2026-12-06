@@ -622,7 +622,6 @@ impl Ai {
         })
     }
 
-    /// Whether scouting by land is over: nothing the AI can walk to shows anything new.
     /// Why settlers' plans have ended without a city, by reason (`settler_fate.rs`), for the
     /// soak's summary.
     pub fn settler_failures(&self) -> Vec<(&'static str, u32)> {
@@ -630,12 +629,7 @@ impl Ai {
     }
 
     /// Answer what other players have proposed to this one, on a turn of theirs.
-    pub fn react(&mut self, game: &mut Seat) -> Vec<Event> {
-        self.answer_now(game)
-    }
-
-    /// Answer what other players have proposed to this one now, at its own seat.
-    fn answer_now(&self, game: &mut Seat) -> Vec<Event> {
+    pub fn react(&self, game: &mut Seat) -> Vec<Event> {
         let mut events = Vec::new();
         diplomacy::answer(self, game, &mut events);
         events
@@ -645,7 +639,7 @@ impl Ai {
     #[cfg(test)]
     #[allow(clippy::disallowed_types)]
     pub(crate) fn answer_in(&self, game: &mut f4x_master::Game) -> Vec<Event> {
-        self.answer_now(&mut Seat::new(game, self.player))
+        self.react(&mut Seat::new(game, self.player))
     }
 
     /// Play this wizard's turn; returns the events the AI's own commands caused.
@@ -1081,7 +1075,7 @@ impl Ai {
             if why.is_no_room() {
                 self.blocked
                     .borrow_mut()
-                    .push((at.clone(), walk_command.expect("a walking order")));
+                    .push((at, walk_command.expect("a walking order")));
             }
         }
         refused.map_or(Ok(()), Err)
@@ -1355,7 +1349,7 @@ mod send_tests {
         let units = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 1);
         let mut events = Vec::new();
         let go = Command::GoTo {
-            units: units.clone(),
+            units,
             to: at(5, 9),
         };
         assert_eq!(

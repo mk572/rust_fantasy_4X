@@ -28,7 +28,7 @@ impl World {
         &self.content
     }
 
-    /// The content, to build another world on without copying it.
+    /// The content as the shared handle: another world, or a battle, keeps it without copying.
     pub fn shared_content(&self) -> std::sync::Arc<Content> {
         self.content.clone()
     }
@@ -205,11 +205,6 @@ impl World {
         }
     }
 
-    /// The definitions of the game as the shared handle a battle keeps.
-    pub fn content_arc(&self) -> std::sync::Arc<Content> {
-        self.content.clone()
-    }
-
     /// Hand the game its name lists (a loaded game has none until this is called).
     pub fn set_names(&mut self, names: f4x_def::names::NameBundle) {
         self.names = names;
@@ -340,7 +335,7 @@ impl World {
     /// Set the spell a wizard researches, its whole cost still to pay, as a scenario sets it up
     /// (whatever the offer).
     pub fn scenario_set_research(&mut self, player: PlayerId, spell: SpellId) {
-        let content = self.content_arc();
+        let content = self.shared_content();
         if let Some(mut w) = self.wizard_mut(player) {
             let remaining = w.view().research_cost(&content, spell);
             *w.get_mut::<crate::wizard::sheet::Research>() = crate::wizard::sheet::Research {

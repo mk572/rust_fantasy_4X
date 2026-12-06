@@ -208,11 +208,6 @@ impl Game {
         self.state.rng.draws()
     }
 
-    /// The world, when the game around it is no longer needed.
-    pub fn into_world(self) -> World {
-        self.world
-    }
-
     /// A command `player` sends: run, written down when the game is recording, and kept for
     /// undo. Refused when the game has ended, when the game does not have the player, when the
     /// command only sets a world up, when it is another player's to give

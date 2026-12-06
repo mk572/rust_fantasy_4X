@@ -87,7 +87,7 @@ impl World {
             .economy()
             .cities()
             .into_iter()
-            .map(|(_, c, _)| c.name.clone())
+            .map(|(_, c, _)| c.name)
             .collect();
         // The race's list in order, the first name nobody has; past its end, a numbered name.
         let def = self.content.rules.races.get(race);

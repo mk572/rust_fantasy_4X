@@ -48,15 +48,6 @@ impl World {
         self.threat
     }
 
-    /// Make a unit one its owner pays nothing for, or not (scenarios and tests).
-    pub fn scenario_set_unpaid(&mut self, unit: hecs::Entity, on: bool) {
-        if on {
-            self.put(unit, crate::unit::Unpaid);
-        } else {
-            self.strip::<crate::unit::Unpaid>(unit);
-        }
-    }
-
     /// The landmass a square is on, from [`World::all_landmasses`]; 0 for sea.
     fn landmass_at(&self, lands: &[Vec<u32>; 2], at: Position) -> u32 {
         let Some(map) = self.map.as_ref() else {

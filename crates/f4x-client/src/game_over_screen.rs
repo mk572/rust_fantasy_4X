@@ -280,7 +280,7 @@ mod tests {
             score: 100,
         };
         app.keep_score(&blocker.join("hall_of_fame.txt"), entry.clone());
-        let line = app.log.last().ok_or("nothing was logged")?.to_string();
+        let line = app.log.last().ok_or("nothing was logged")?.clone();
         assert!(
             line.starts_with("The Hall of Fame could not be saved"),
             "{line}"
@@ -313,7 +313,7 @@ mod tests {
             score: 100,
         };
         app.keep_score(&path, entry);
-        let line = app.log.last().ok_or("nothing was logged")?.to_string();
+        let line = app.log.last().ok_or("nothing was logged")?.clone();
         assert!(line.contains("cheat mode"), "{line}");
         assert!(!path.exists(), "the table was written");
         std::fs::remove_dir_all(&dir)?;
@@ -335,7 +335,7 @@ mod tests {
             score: 100,
         };
         app.keep_score(&path, entry);
-        let line = app.log.last().ok_or("nothing was logged")?.to_string();
+        let line = app.log.last().ok_or("nothing was logged")?.clone();
         assert!(
             line.starts_with("The Hall of Fame could not be read"),
             "{line}"

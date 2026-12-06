@@ -570,7 +570,7 @@ mod tests {
             .first()
             .copied()
             .ok_or("player 1 has a city")?;
-        let rules = w.content_arc();
+        let rules = w.shared_content();
         let unit = |n: u16| rules.rules.units.id_numbered(n).ok_or(format!("unit {n}"));
         let stack = [
             104, /* high_men_spearmen */
@@ -672,7 +672,7 @@ mod tests {
         for i in 0..CASTS {
             let mut copy = snap
                 .clone()
-                .restore(w.content_arc())
+                .restore(w.shared_content())
                 .map_err(|e| e.to_string())?;
             strike(&mut copy, id, &mut GameRng::new(7_000 + u64::from(i)));
             runs.push(took(w, &copy));

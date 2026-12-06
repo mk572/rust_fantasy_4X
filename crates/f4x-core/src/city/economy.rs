@@ -1592,11 +1592,6 @@ impl<'a> Economy<'a> {
             .filter(|&u| self.ecs.get::<&Owner>(u).is_ok())
             .collect()
     }
-
-    /// Whether `plane` has any city (used by tests and the client).
-    pub fn has_cities_on(&self, plane: Plane) -> bool {
-        self.cities().iter().any(|(_, _, p)| p.plane == plane)
-    }
 }
 
 impl World {

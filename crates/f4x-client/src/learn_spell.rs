@@ -177,10 +177,7 @@ impl App {
             .names
             .spell_term(self.game.content().rules.spells.get(spell).num);
         let lay = Layout::new();
-        let text = self.text_with(
-            "spell.mastered",
-            &Args::new().term("spell", name_term.clone()),
-        );
+        let text = self.text_with("spell.mastered", &Args::new().term("spell", name_term));
         let closed = self.notify2_box(
             &lay,
             40.0,

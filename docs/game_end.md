@@ -77,7 +77,7 @@ Casting the Spell of Mastery counts every wizard still standing as defeated (the
 marks them all as conquests). A wizard counts as having defeated another when they took that
 wizard's last city (`defeated_by`). The total is then scaled by difficulty: Intro halves it,
 Easy takes three quarters, Normal leaves it, Hard doubles and Impossible triples it
-(`scale_for_difficulty`). `Score::total` applies the game's `scoring.score_percent` (task 247), and
+(the `scoring.score_percent` setting). `Score::total` applies the game's `scoring.score_percent` (task 247), and
 the game over screen shows the scale. The original draws a bar of `min(score / 40, 200)`.
 
 ## 5. The client

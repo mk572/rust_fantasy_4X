@@ -254,7 +254,7 @@ impl App {
         };
         let title = self.text_with(
             key,
-            &crate::text::Args::new().term("spell", spell_name_term.clone()),
+            &crate::text::Args::new().term("spell", spell_name_term),
         );
         self.draw_styled(
             view,

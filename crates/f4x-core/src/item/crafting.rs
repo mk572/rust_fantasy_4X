@@ -582,7 +582,7 @@ impl crate::world::World {
         let Some((entity, item)) = crate::item::entity::crafting_of(&self.ecs, player) else {
             return Vec::new();
         };
-        let shown = item.clone();
+        let shown = item;
         let placed = self.place_item(player, entity);
         vec![crate::world::Event::ItemMade {
             player,

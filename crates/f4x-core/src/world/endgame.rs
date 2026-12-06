@@ -65,20 +65,6 @@ impl Score {
     }
 }
 
-/// The difficulty scaling of the final score: Intro halves it, Easy takes three quarters, Normal
-/// leaves it, Hard doubles and Impossible triples it; Extreme (level 4) is in between at two and a
-/// half times (as `scoring.score_percent` says).
-pub fn scale_for_difficulty(score: i32, level: u8) -> i32 {
-    match level {
-        0 => score / 2,
-        1 => score * 3 / 4,
-        3 => score * 2,
-        4 => score * 5 / 2,
-        5 => score * 3,
-        _ => score,
-    }
-}
-
 impl World {
     /// Wizards that have not been defeated.
     pub fn living_wizards(&self) -> Vec<PlayerId> {

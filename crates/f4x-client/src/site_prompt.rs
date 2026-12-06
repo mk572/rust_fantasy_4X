@@ -213,7 +213,7 @@ impl App {
                 .map(|v| v.floor());
             (self.names.unit_term(unit.num), figures.unwrap_or(1) as u32)
         });
-        let text = found_text(&self.texts, site, first.clone());
+        let text = found_text(&self.texts, site, first);
         self.modals.enqueue(SiteNotice::Ask {
             units,
             to,
@@ -274,7 +274,7 @@ impl App {
                         1,
                     )
                 });
-                let text = found_text(&self.texts, site, first.clone());
+                let text = found_text(&self.texts, site, first);
                 self.modals.enqueue(SiteNotice::Ask {
                     units: Vec::new(),
                     to,

@@ -1321,7 +1321,7 @@ fn combine_levels(
     std::fs::write(&file, text).map_err(|e| e.to_string())?;
     println!("worth of every unit at every level: {}", file.display());
     if let Some(path) = ratings {
-        let mut sorted: Vec<u16> = set.clone();
+        let mut sorted: Vec<u16> = set;
         sorted.sort_unstable();
         // The placeholder shares are not measured here: they are written through as the rules have
         // them (tasks 724 and 870).
