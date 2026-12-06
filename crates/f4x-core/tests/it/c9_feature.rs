@@ -560,6 +560,11 @@ fn the_guards_stand_for_the_fight_and_a_lost_assault_leaves_the_site() {
             "{}",
             s.name
         );
+        // The survivors stop hiding: they garrison the site, visible to all.
+        for u in s.w.units().units_at(s.site) {
+            assert!(!s.w.units().unit_is_hiding(u), "{}", s.name);
+            assert!(s.w.economy().unit_visible_to(u, s.p), "{}", s.name);
+        }
         let now = s.w.economy().lair_at(s.site).expect("the site stands");
         assert_eq!(now.guards, lair.guards, "{}", s.name);
         assert_eq!(treasure_value(&now), treasure_value(&lair), "{}", s.name);

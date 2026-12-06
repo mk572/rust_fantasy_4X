@@ -183,16 +183,14 @@ impl<'a> Economy<'a> {
         })
     }
 
-    /// The guards of a site: the monsters hiding on its square, each kind with its count in the
-    /// order met.
+    /// The guards of a site: the monsters standing on its square, hiding or (after an assault)
+    /// garrisoning it, each kind with its count in the order met.
     fn guards_of(&self, at: Position) -> Vec<(UnitId, u32)> {
         let mut units = self.units().units_at(at);
         self.units().sort_by_serial(&mut units);
         let mut out: Vec<(UnitId, u32)> = Vec::new();
         for u in units {
-            if self.units().unit_owner(u) != Some(crate::player::MONSTERS)
-                || !self.units().unit_is_hiding(u)
-            {
+            if self.units().unit_owner(u) != Some(crate::player::MONSTERS) {
                 continue;
             }
             let Some(kind) = self.units().unit_kind_id(u) else {

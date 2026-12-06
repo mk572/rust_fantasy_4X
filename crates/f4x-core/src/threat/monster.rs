@@ -238,10 +238,10 @@ impl World {
         let economy = self.economy();
         let entity = economy.feature_entity_at(at)?;
         let lair = economy.lair_of(entity)?;
-        if !lair.guards.is_empty()
-            || !self
-                .units()
-                .units_at(at)
+        let units = self.units().units_at(at);
+        // Nobody hides in it, and only the monsters' own units stand there.
+        if units.iter().any(|&u| self.units().unit_is_hiding(u))
+            || !units
                 .iter()
                 .all(|&u| self.units().unit_owner(u) == Some(MONSTERS))
         {

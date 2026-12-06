@@ -66,6 +66,10 @@ fn act(
     if units.is_empty() {
         return;
     }
+    // A stack on a lair that no guard hides in garrisons it: it stays to defend it.
+    if game.view().has_lair(pos) {
+        return;
+    }
     // 1. A city next to us.
     let (neighbours, zones, mine, turn) = {
         let view = game.view();
@@ -449,6 +453,21 @@ mod tests {
         let settled = w.units().player_units(MONSTERS);
         assert_eq!(settled.len(), 2);
         assert!(settled.iter().all(|&u| w.units().unit_is_hiding(u)));
+        Ok(())
+    }
+
+    #[test]
+    fn monsters_standing_in_an_intact_lair_garrison_it_and_stay() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let lair_at = at(5, 9);
+        crate::testworld::spawn_site(&mut w, lair_at, Vec::new(), Vec::new())?;
+        let garrison = spawn(&mut w, MONSTERS, lair_at, 174 /* zombies */, 2);
+        know(&mut w, lair_at);
+        end_turn(&mut w);
+        roam(&mut Seat::new(&mut w, MONSTERS));
+        for u in garrison {
+            assert_eq!(w.units().unit_position(u), Some(lair_at));
+        }
         Ok(())
     }
 

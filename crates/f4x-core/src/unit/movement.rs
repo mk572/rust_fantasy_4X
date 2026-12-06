@@ -640,7 +640,14 @@ impl Economy<'_> {
         }
         if owner != crate::player::MONSTERS {
             if let Some(lair) = self.lair_at(to) {
-                if !lair.guards.is_empty() {
+                // Only guards that hide are met through the site; a garrison that stands in the
+                // open is a hostile stack (above).
+                if self
+                    .units()
+                    .units_at(lair.pos)
+                    .into_iter()
+                    .any(|u| self.units().unit_is_hiding(u))
+                {
                     return Ok((costs, Entry::Site(lair.entity)));
                 }
             }

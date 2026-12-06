@@ -609,15 +609,18 @@ impl World {
             return Vec::new();
         };
         let pos = lair.pos;
-        // The guards that lived through it stay on the site, hiding, wounds and all; the dead
-        // are gone already. Other units of the monsters on the square (the undead raised for
-        // them) count as guards too.
+        // The guards that lived through it stop hiding and await orders on the site (the dead are
+        // gone already): the monsters' player garrisons it with them. Other units of the monsters
+        // on the square (the undead raised for them) count as guards too.
         let _ = guards;
-        let left = self
-            .units()
-            .units_at(pos)
-            .into_iter()
-            .any(|u| self.units().unit_owner(u) == Some(MONSTERS));
+        let mut left = false;
+        for u in self.units().units_at(pos) {
+            if self.units().unit_owner(u) != Some(MONSTERS) {
+                continue;
+            }
+            left = true;
+            self.strip::<crate::unit::Hiding>(u);
+        }
         let Some(winner) = winner.filter(|&w| w != MONSTERS) else {
             return Vec::new();
         };
