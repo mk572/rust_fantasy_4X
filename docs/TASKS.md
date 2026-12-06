@@ -43,6 +43,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 926 | Medium | AI | AI tests, class 11: the decision tests reviewed against the design's rules; those a class replaces removed, with a table of successors |
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
+| 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
 
 ## Descriptions
 
@@ -210,3 +211,18 @@ a score is expected; survivors in the guards are findings, listed in the design.
 sends about 25 commands whatever the player holds, many of them changing nothing (`ReleaseMany` of no unit,
 `TidyMusters` several times). Each costs a refusal check, a record entry and a settle of the world. Send each only
 when it has something to do, keep the ceiling of class 3 at twice what is measured after, and refresh the pins.
+
+**936. Settling across planes.** Found by task 931, 6 December 2026. A settler never leaves its plane: the site
+assignment (`city_site::assign`) gives it only sites of the plane it stands on, because the `Settle` role takes no
+doors (`takes_doors` in `task_walk.rs` lists Raid, March, Perimeter, Muster and Scout) and its walk is a plain
+`go_to`. A wizard whose cities are on one plane settles the other plane only with settlers made there. To let a
+settler cross by a tower: (1) the site search counts the squares past a tower as reachable
+(`World::reachable_squares_from`, which already walks on after a door), with the tower on the way kept with the
+site; (2) `Settle` takes doors in `takes_doors`, and the walk gets that tower as its door, not `ai.crossing`, which
+is the campaign's and is shared by every walk; (3) the escort goes along through the tower (its stack moves as
+one), and a settler that cannot use a tower (it has no planar travel of its own and the tower is held by an enemy
+or a monster) leaves the site to another; (4) the site is judged by the same cost as one on the plane (the way
+there is longer by the walk to the tower), so a close site on the plane still wins. Tests: a settler on an island
+with a tower and a free site on the other plane founds a city there; one with the tower held by an enemy does not
+take the site; the choice of a near site on the plane over a far one past a tower. Measure with `soak-versus`:
+how many cities each plane holds, and that the first cities come no later.
