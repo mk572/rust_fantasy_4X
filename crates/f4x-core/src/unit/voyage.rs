@@ -130,10 +130,21 @@ pub fn drop_for(view: &PlayerView, ship: hecs::Entity, dest: Position) -> Option
     }
     // A destination inland (a tower, a far city) is reached from the nearest coast: the units
     // walk the rest.
+    let at = view.unit_position(ship);
     let sea = seas_beside(view, dest)
         .find(|&sea| shore_of(view, sea, dest).is_some())
         .or_else(|| landing(view, dest).map(|(_, sea)| sea))?;
-    (view.unit_position(ship) == Some(sea) || view.can_reach(&[ship], sea)).then_some(sea)
+    if at == Some(sea) || view.can_reach(&[ship], sea) {
+        return Some(sea);
+    }
+    // That water is not the ship's (a lake beside an inland target, task 934): the waters it
+    // reaches, in one search, and the nearest coast on them.
+    let waters = view.reachable(&[ship]);
+    let reached = |sea: Position| at == Some(sea) || waters.contains(&sea);
+    seas_beside(view, dest)
+        .filter(|&sea| shore_of(view, sea, dest).is_some())
+        .find(|&sea| reached(sea))
+        .or_else(|| landing_where(view, dest, reached).map(|(_, sea)| sea))
 }
 
 /// What a boarding plan costs: the later of the last unit and the ship, the walking turns in all,
@@ -315,6 +326,16 @@ pub(crate) fn any_at(view: &PlayerView, group: &[Serial], at: Position) -> bool 
 /// and a sea square beside that. The troops walk the rest of the way. `None` if no coast is
 /// known on its land mass.
 pub fn landing(view: &PlayerView, city: Position) -> Option<(Position, Position)> {
+    landing_where(view, city, |_| true)
+}
+
+/// [`landing`] with a sea square beside the coast that `accept` takes: the nearest coast on the
+/// waters a ship reaches (task 934).
+fn landing_where(
+    view: &PlayerView,
+    city: Position,
+    accept: impl Fn(Position) -> bool,
+) -> Option<(Position, Position)> {
     use crate::map::terrain::TerrainClass;
     use std::collections::{HashSet, VecDeque};
     let mut seen: HashSet<Position> = HashSet::new();
@@ -347,6 +368,7 @@ pub fn landing(view: &PlayerView, city: Position) -> Option<(Position, Position)
                         };
                         if view.terrain_class(sea) == Some(TerrainClass::Ocean)
                             && view.hostile_at(sea).is_none()
+                            && accept(sea)
                         {
                             return Some((next, sea));
                         }

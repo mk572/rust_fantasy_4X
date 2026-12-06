@@ -754,6 +754,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
 | 928 | AI | (done) The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
 | 933 | AI / Core | (done) A ship shared by two groups is planned for the lead group's destination (`plan_group`) but sails for the one `voyages` reads back (the lowest serial, settlers first), which may have no landing it can reach |
+| 934 | Core | (done) `drop_for` takes the first sea square beside an inland destination that touches the shore, and gives up when the ship cannot reach it instead of trying the nearest reachable coast (`landing`) |
 
 ## Descriptions
 
@@ -1289,3 +1290,14 @@ passengers aboard the one the old rule chose. Tests: `a_shared_ship_sails_for_th
 `a_settler_sets_the_course_of_a_shared_ship` used unit 109, magicians, labelled settlers: it had passed by the old
 rule, which looked at the role, while the planner looks at the unit; it uses 111 (high_men_settlers) now. The local
 reference AI sends `dest: None` and keeps the old behaviour.
+
+**934. An inland drop that gives up (done).** Found with 933: `drop_for` (`voyage.rs`) picks the first sea square beside
+the destination that touches the shore; for (48, 22) that was a lake square the ship could not sail to, and it
+returned none, though its comment says an inland destination is reached from the nearest coast. Try the squares
+beside in turn and fall back to `landing`, each only when the ship can reach it; a test with a lake beside an
+inland target.
+Done: 6 December 2026. `drop_for` keeps its first choice when the ship reaches it (one path search, as before); when
+not, it searches the ship's waters once (`PlayerView::reachable`) and takes the first square beside the target with a
+shore on them, else the nearest coast on them (`landing_where`, `landing` with a test on the sea square). Test:
+`an_inland_target_beside_a_lake_is_dropped_at_a_coast_the_ship_reaches` (a block of land with a one-square lake
+beside the target), failing without the fallback.

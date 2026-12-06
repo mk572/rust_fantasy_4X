@@ -5,7 +5,7 @@
 
 use crate::support::{around, worlds};
 use f4x_core::map::terrain::TerrainClass;
-use f4x_core::map::{Plane, Position};
+use f4x_core::map::{Plane, Position, TerrainId};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::UnitId;
@@ -876,6 +876,68 @@ fn a_shared_ship_sails_for_the_destination_it_was_planned_for() {
         tried += 1;
     }
     assert!(tried > 0, "no world had a coast to try");
+}
+
+/// An inland target with a lake beside it is reached from a coast on the ship's waters: the drop
+/// is a sea square the ship can sail to, not the lake (task 934: the drop was none, and a loaded
+/// ship waited at sea).
+#[test]
+fn an_inland_target_beside_a_lake_is_dropped_at_a_coast_the_ship_reaches() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        // A target deep in a block of land made four squares from the coast, a lake beside it.
+        let block = |w: &World, p: Position| {
+            let mut squares = around(w, p);
+            squares.extend(squares.clone().into_iter().flat_map(|q| around(w, q)));
+            squares.sort_by_key(|q| (q.y, q.x));
+            squares.dedup();
+            squares
+        };
+        let ring: Vec<Position> = (-4i32..=4)
+            .flat_map(|dy| (-4i32..=4).map(move |dx| (dx, dy)))
+            .filter(|&(dx, dy)| dx.abs().max(dy.abs()) == 4)
+            .filter_map(|(dx, dy)| {
+                let (x, y) = (case.land.x as i32 + dx, case.land.y as i32 + dy);
+                let height = w.map().expect("a map").height() as i32;
+                let width = w.map().expect("a map").width() as i32;
+                (0..height).contains(&y).then(|| Position {
+                    x: x.rem_euclid(width) as _,
+                    y: y as _,
+                    plane: case.land.plane,
+                })
+            })
+            .collect();
+        let Some(dest) = ring.into_iter().find(|&p| {
+            block(&w, p)
+                .iter()
+                .all(|&q| empty(&w, q) && q != case.sea && w.economy().lair_at(q).is_none())
+        }) else {
+            continue;
+        };
+        for q in block(&w, dest) {
+            w.scenario_set_terrain(q, TerrainId(4 /* grassland */));
+        }
+        let lake = around(&w, dest)[0];
+        w.scenario_set_terrain(lake, TerrainId(8 /* ocean */));
+        assert!(ocean(&w, lake), "{name}: the lake");
+        let view = PlayerView::new(&w, player);
+        let drop = drop_for(&view, case.ship, dest);
+        let Some(drop) = drop else {
+            panic!("{name}: no drop for {dest:?} beside the lake {lake:?}");
+        };
+        assert_ne!(drop, lake, "{name}");
+        assert!(
+            w.units().unit_position(case.ship) == Some(drop)
+                || w.find_path(&[case.ship], drop).is_some(),
+            "{name}: the ship reaches {drop:?}"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had room for the block");
 }
 
 #[test]
