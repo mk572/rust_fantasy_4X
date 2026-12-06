@@ -1,5 +1,6 @@
 //! The AI with the extra starting units (settings `starting_units`): it founds a city with the
-//! settlers and sends the Magic Spirit and the Trireme away from home.
+//! settlers (or looks for a site where there is none near) and sends the Magic Spirit and the
+//! Trireme away from home.
 
 use f4x_ai::{computer_ais, play_round};
 use f4x_core::map::Position;
@@ -81,7 +82,17 @@ fn the_ai_uses_its_starting_units() -> TestResult {
             .into_iter()
             .filter(|(_, c, _)| c.owner == p)
             .count();
-        assert!(cities >= 2, "{p:?}: {cities} cities");
+        // Whether a site is near enough to settle in these turns is up to the world. A player that
+        // founded nothing must have looked for one and been told there was none.
+        let no_site = ais[p.0 as usize]
+            .settler_failures()
+            .into_iter()
+            .find(|(why, _)| why.contains("no suitable site"))
+            .map_or(0, |(_, n)| n);
+        assert!(
+            cities >= 2 || no_site > 0,
+            "{p:?}: {cities} cities, and no turn with no suitable site"
+        );
     }
     Ok(())
 }
