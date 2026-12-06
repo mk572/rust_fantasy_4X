@@ -230,6 +230,7 @@ fn a_wizard_of_the_facts_casts_with_what_the_facts_give_and_a_side_with_none_doe
         skill: 12,
         mana: HalfInt::from_int(40),
         range: 15,
+        upkeep: HalfInt::from_int(0),
     });
     let b = Battle::from_facts(&f).battle;
     let caster = b.caster(Side::Attacker).expect("a wizard");
@@ -304,6 +305,7 @@ fn a_dead_unit_comes_back_as_the_facts_kept_for_it() {
             skill: 100,
             mana: HalfInt::from_int(1000),
             range: 10,
+            upkeep: HalfInt::from_int(0),
         });
         let mut b = Battle::from_facts(&f).battle;
         b.start();

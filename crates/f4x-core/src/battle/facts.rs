@@ -207,6 +207,7 @@ impl World {
                 .player(player)
                 .map_or(HalfInt::default(), |p| p.treasury().mana),
             range,
+            upkeep: self.mana_upkeep(player),
         })
     }
 

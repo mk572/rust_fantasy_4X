@@ -143,21 +143,20 @@ pub use f4x_battle::weapon::{caster_mana_of, ranged_kind_of, weapon_attack_of, w
 
 /// Something that plays a wizard's side of a battle: it is asked for one command at a time.
 /// The scripted player is `f4x_ai::battle`, set once with [`set_battle_ai`]; a learned one
-/// (`f4x-learn`) is plugged in with [`World::set_battle_brain`]. The brain sees the whole game, as
-/// a player does.
+/// (`f4x-learn`) is plugged in with [`World::set_battle_brain`]. The brain sees the battle as its side does.
 pub trait BattleBrain {
     /// The next command for the side to play in `battle`, the battle in progress.
-    fn command(&mut self, world: &World, battle: &Battle) -> BattleCommand;
+    fn command(&mut self, battle: &Battle) -> BattleCommand;
 }
 
 /// The scripted battle player that plays every side no brain was set for.
-static BATTLE_AI: std::sync::OnceLock<fn(&World, &Battle) -> Option<BattleCommand>> =
+static BATTLE_AI: std::sync::OnceLock<fn(&Battle) -> Option<BattleCommand>> =
     std::sync::OnceLock::new();
 
 /// Name the scripted battle player: `f4x_ai::battle::install` calls this once. The battle AI is
 /// behaviour, so it lives in the AI crate; the game only asks it for the next command. Without
 /// one (and without a brain for the side) a battle has no next command.
-pub fn set_battle_ai(ai: fn(&World, &Battle) -> Option<BattleCommand>) {
+pub fn set_battle_ai(ai: fn(&Battle) -> Option<BattleCommand>) {
     let _ = BATTLE_AI.set(ai);
 }
 
@@ -186,11 +185,11 @@ impl World {
         {
             // Take the brain out while it looks at the game.
             let (p, mut brain) = self.battle_brains.swap_remove(k);
-            let c = brain.command(self, battle);
+            let c = brain.command(battle);
             self.battle_brains.push((p, brain));
             return Some(c);
         }
-        BATTLE_AI.get().and_then(|ai| ai(self, battle))
+        BATTLE_AI.get().and_then(|ai| ai(battle))
     }
 
     /// Is a battle being fought? (The game holds it: `f4x-master`'s `Game::battle`.)

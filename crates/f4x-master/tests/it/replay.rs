@@ -3,7 +3,7 @@
 use f4x_battle::battle::BattleCommand;
 use f4x_core::battle::world::BattleBrain;
 use f4x_core::world::save::GAME_VERSION;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event};
 use f4x_master::{Entry, Replay, ReplayError};
 
 use crate::support::{all_farm, busy_round, content, field, games, text};
@@ -138,7 +138,7 @@ struct Fickle {
 }
 
 impl BattleBrain for Fickle {
-    fn command(&mut self, _: &World, _: &f4x_battle::battle::Battle) -> BattleCommand {
+    fn command(&mut self, _: &f4x_battle::battle::Battle) -> BattleCommand {
         match self.waits.checked_sub(1) {
             Some(left) => {
                 self.waits = left;

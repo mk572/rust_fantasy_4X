@@ -253,7 +253,7 @@ fn fight(
             }
         }
         let Some(active) = slot.as_ref() else { break };
-        let Some(command) = next_command(&world, &active.battle) else {
+        let Some(command) = next_command(&active.battle) else {
             break;
         };
         let events = battle_events(play_battle(

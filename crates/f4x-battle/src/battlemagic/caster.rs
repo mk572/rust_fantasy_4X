@@ -20,6 +20,8 @@ pub struct BattleCaster {
     /// The most reserve mana the wizard may still spend in this battle, if limited (the brief
     /// of the strategic AI, `docs/learning-ai.md` section 2). `None` is no limit.
     pub budget: Option<HalfInt>,
+    /// What the wizard owes in mana each turn overland (`CasterFacts::upkeep`).
+    pub upkeep: HalfInt,
 }
 
 impl BattleCaster {
@@ -36,6 +38,7 @@ impl BattleCaster {
             range: range.max(1),
             cast_this_turn: false,
             budget: None,
+            upkeep: HalfInt::from_int(0),
         }
     }
 

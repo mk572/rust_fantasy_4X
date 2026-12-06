@@ -118,6 +118,9 @@ pub struct CasterFacts {
     pub mana: HalfInt,
     /// What each point of skill costs from the reserve, in tenths (the distance to the fortress).
     pub range: i32,
+    /// What the wizard owes in mana each turn overland: the battle AI keeps that much in the
+    /// reserve.
+    pub upkeep: HalfInt,
 }
 
 /// The city a fight is at.
@@ -498,7 +501,9 @@ impl Battle {
         }
         for side in [Side::Attacker, Side::Defender] {
             if let Some(c) = facts.side(side).caster {
-                battle.set_caster(side, BattleCaster::with_mana(c.skill, c.mana, c.range));
+                let mut caster = BattleCaster::with_mana(c.skill, c.mana, c.range);
+                caster.upkeep = c.upkeep;
+                battle.set_caster(side, caster);
             }
         }
         Built {

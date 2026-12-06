@@ -345,4 +345,9 @@ impl Battle {
     pub fn mana_of(&self, side: Side) -> Option<HalfInt> {
         self.caster(side).map(|c| c.mana)
     }
+
+    /// What the side's wizard owes in mana each turn overland.
+    pub fn upkeep_of(&self, side: Side) -> Option<HalfInt> {
+        self.caster(side).map(|c| c.upkeep)
+    }
 }

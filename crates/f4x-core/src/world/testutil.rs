@@ -24,10 +24,7 @@ pub fn shipped() -> Content {
 /// or walks at the nearest enemy, with no walls and no spells. It stands in for the scripted
 /// battle AI (`f4x_ai::battle`), which core cannot use, wherever a test only needs a fight to
 /// get played to the end.
-pub fn battle_policy(
-    _world: &crate::world::World,
-    battle: &crate::battle::Battle,
-) -> Option<crate::battle::BattleCommand> {
+pub fn battle_policy(battle: &crate::battle::Battle) -> Option<crate::battle::BattleCommand> {
     use crate::battle::{BattleCommand, RangedKind};
     use f4x_battle::map::distance;
     let side = battle.active;

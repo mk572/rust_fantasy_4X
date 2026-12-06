@@ -35,18 +35,17 @@ use f4x_core::rules::effects::{Effect, EffectRule, TargetSel};
 use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_core::rules::{ModOp, SpellDef, SpellId};
 use f4x_core::spell::unit_effect::UnitEffect;
-use f4x_core::world::World;
 use f4x_def::rules::ai_battle::BattleAiRules;
 use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::realm::Realm;
 
 /// The next command for the side to play: a cast if one is worth it, else a unit order.
-pub fn next_command(world: &World, battle: &Battle) -> Option<BattleCommand> {
+pub fn next_command(battle: &Battle) -> Option<BattleCommand> {
     Some(
         // Coming up from the ground costs nothing: first.
         ai::surface_order(battle)
-            .or_else(|| cast_choice(world, battle))
-            .or_else(|| unit_cast_choice(world, battle))
+            .or_else(|| cast_choice(battle))
+            .or_else(|| unit_cast_choice(battle))
             .or_else(|| ai::merge_order(battle))
             .or_else(|| ai::retreat(battle))
             .or_else(|| steer_choice(battle))
@@ -57,7 +56,7 @@ pub fn next_command(world: &World, battle: &Battle) -> Option<BattleCommand> {
 /// The cast a unit of the side to play should make now, if one is worth it (a hero's spell, an
 /// item's charge, a creature caster, an ability): scored as the wizard's casts are, against
 /// the unit's own mana. A free cast (a charge, an ability) costs nothing.
-pub fn unit_cast_choice(world: &World, battle: &Battle) -> Option<BattleCommand> {
+pub fn unit_cast_choice(battle: &Battle) -> Option<BattleCommand> {
     let side = battle.active;
     let enemies: Vec<&BattleUnit> = battle
         .active_units(side.other())
@@ -75,7 +74,6 @@ pub fn unit_cast_choice(world: &World, battle: &Battle) -> Option<BattleCommand>
         return Some(BattleCommand::SummonDemon { unit });
     }
     let scene = Scene {
-        world,
         battle,
         side,
         friends: &friends,
@@ -89,7 +87,7 @@ pub fn unit_cast_choice(world: &World, battle: &Battle) -> Option<BattleCommand>
             .iter()
             .any(|s| s.spell == cast.spell && s.cost == 0);
         let mana = if free { 0 } else { cast.least_mana };
-        let def = world.content().rules.spells.get(cast.spell);
+        let def = battle.content.rules.spells.get(cast.spell);
         for &aim in &cast.aims {
             let judged = scene.judge(cast.spell, def, aim, cast.least_mana, cast.least_mana);
             if judged.value < scene.floor_for(&judged, floor) {
@@ -118,20 +116,16 @@ pub fn unit_cast_choice(world: &World, battle: &Battle) -> Option<BattleCommand>
 }
 
 /// The cast the wizard of the side to play should make now, if there is one.
-pub fn cast_choice(world: &World, battle: &Battle) -> Option<BattleCommand> {
+pub fn cast_choice(battle: &Battle) -> Option<BattleCommand> {
     let side = battle.active;
-    let player = battle.player_of(side);
-    let reserve = world
-        .player(player)
-        .map_or(0, |p| p.treasury().mana.floor());
-    let upkeep = world.mana_upkeep(player).ceil();
+    let reserve = battle.mana_of(side).map_or(0, |m| m.floor());
+    let upkeep = battle.upkeep_of(side).map_or(0, |m| m.ceil());
     let enemies: Vec<&BattleUnit> = battle
         .active_units(side.other())
         .filter(|e| battle.seen_by(side, e.id))
         .collect();
     let friends: Vec<&BattleUnit> = battle.active_units(side).collect();
     let scene = Scene {
-        world,
         battle,
         side,
         friends: &friends,
@@ -141,7 +135,7 @@ pub fn cast_choice(world: &World, battle: &Battle) -> Option<BattleCommand> {
     let choice = levers(&battle.content.rules).choice;
     let mut best: Option<(Tier, f32, BattleCommand)> = None;
     for cast in battle.legal_casts() {
-        let def = world.content().rules.spells.get(cast.spell);
+        let def = battle.content.rules.spells.get(cast.spell);
         for &aim in &cast.aims {
             // Mana beyond the cost only from what the upkeep leaves in the reserve.
             let spare = u32::try_from(reserve - upkeep).unwrap_or(0);
@@ -176,7 +170,6 @@ pub fn cast_choice(world: &World, battle: &Battle) -> Option<BattleCommand> {
 
 /// The fight a cast is judged in.
 struct Scene<'a> {
-    world: &'a World,
     battle: &'a Battle,
     side: Side,
     friends: &'a [&'a BattleUnit],
@@ -254,7 +247,7 @@ impl Scene<'_> {
     /// (a defence floor against the weapon type) in it, where a unit's weapons are magical for fantastic creatures,
     /// heroes and what a spell armed (`magical_weapon`, 41). None when no enemy is immune.
     fn blocked(&self) -> Vec<&BattleUnit> {
-        let rules = &self.world.content().rules;
+        let rules = &self.battle.content.rules;
         let immune = self.enemies.iter().any(|u| {
             Immunities::of(&u.abilities, &u.enchantments, rules)
                 .has(f4x_core::rules::damage_type::DamageType::MundaneWeapon)
@@ -309,10 +302,8 @@ impl Scene<'_> {
             Field::Wrack => (0.0, f.wrack_share * self.sum(foe, |u| !spared(u))),
             Field::CallLightning => (0.0, f.lightning_share * self.sum(foe, all)),
             Field::ManaLeak => {
-                let wizard = Some(self.battle.player_of(self.side.other()));
-                let has_mana = wizard
-                    .and_then(|p| self.world.player(p))
-                    .is_some_and(|p| p.treasury().mana.floor() > 0);
+                // The enemy's reserve is not seen: a wizard on the other side is taken to have mana.
+                let has_mana = self.battle.caster(self.side.other()).is_some();
                 let dearest = foe
                     .iter()
                     .map(|u| worth(self.battle, u))
@@ -388,11 +379,8 @@ impl Scene<'_> {
 
     /// Counter Magic: worth something while the enemy wizard has mana to cast with.
     fn counter_value(&self) -> f32 {
-        let wizard = Some(self.battle.player_of(self.side.other()));
-        let mana = wizard
-            .and_then(|p| self.world.player(p))
-            .map_or(0, |p| p.treasury().mana.floor());
-        if mana > 0 {
+        // The enemy's reserve is not seen: a wizard on the other side is taken to have mana.
+        if self.battle.caster(self.side.other()).is_some() {
             self.levers().unit_spells.counter_share
                 * self
                     .friends
@@ -665,7 +653,6 @@ impl Scene<'_> {
                 _ => {
                     let v = rule_value(
                         self.battle,
-                        self.world,
                         rule,
                         aimed,
                         self.side,
@@ -763,7 +750,6 @@ fn victims<'a>(
 
 fn rule_value(
     battle: &Battle,
-    world: &World,
     rule: &EffectRule,
     aimed: Option<&BattleUnit>,
     side: Side,
@@ -786,10 +772,10 @@ fn rule_value(
             .iter()
             .filter(|u| {
                 !ours(u)
-                    && !u.is_immune_to(types, &world.content().rules)
+                    && !u.is_immune_to(types, &battle.content.rules)
                     && slay_allows(*only, u)
                     // Spell Lock keeps a unit from the spells that sever or burn it.
-                    && !u.effects(&world.content().rules).contains(UnitEffect::SpellLock)
+                    && !u.effects(&battle.content.rules).contains(UnitEffect::SpellLock)
             })
             .map(|u| {
                 let chance = battle.failure_chance(u.id, Some(*realm), *modifier);
@@ -809,7 +795,7 @@ fn rule_value(
         Effect::Summon {
             unit: id, count, ..
         } => {
-            let rules = &world.content().rules;
+            let rules = &battle.content.rules;
             // Fresh units fight at once but are an extra target: a share of their worth, on the
             // footing of `worth` (a fresh unit at its first level, at full health).
             spells.summon_share * rules.unit_worth(rules.units.get(*id), 0) * f32::from(*count)
@@ -852,7 +838,7 @@ mod tests {
     use f4x_master::Seat;
 
     /// A battle of player 0's cavalry against `foes` more, in which player 0's wizard knows
-    /// `spell`, has `mana` in the battle and `reserve` overland.
+    /// `spell`, has `mana` of casting skill and `reserve` in the battle's reserve.
     fn spell_duel(
         spell: u16,
         foes: usize,
@@ -893,7 +879,12 @@ mod tests {
             attackers: vec![ours],
             defenders: theirs,
         });
-        w.scenario_battle_caster(Side::Attacker, mana);
+        w.scenario_edit_battle(|b| {
+            b.set_caster(
+                Side::Attacker,
+                f4x_battle::battlemagic::caster::BattleCaster::new(mana, reserve, 10),
+            );
+        });
         Ok(w)
     }
 
@@ -906,7 +897,7 @@ mod tests {
             .id_numbered(83)
             .ok_or("no fire bolt")?;
         let Some(BattleCommand::Cast { spell, aim, .. }) =
-            next_command(&w, w.battle().expect("a battle"))
+            next_command(w.battle().expect("a battle"))
         else {
             return Err("the wizard did not cast".into());
         };
@@ -933,7 +924,7 @@ mod tests {
                 .id_numbered(name)
                 .ok_or("no such spell")?;
             let Some(BattleCommand::Cast { spell, aim, .. }) =
-                next_command(&w, w.battle().expect("a battle"))
+                next_command(w.battle().expect("a battle"))
             else {
                 return Err(format!("the wizard did not cast {name}").into());
             };
@@ -984,14 +975,18 @@ mod tests {
     fn the_scripted_wizard_with_no_mana_to_spare_moves_its_units_instead() -> TestResult {
         let w = spell_duel(83 /* fire_bolt */, 2, 0, 50)?;
         assert!(!matches!(
-            next_command(&w, w.battle().expect("a battle")),
+            next_command(w.battle().expect("a battle")),
             Some(BattleCommand::Cast { .. })
         ));
-        // Mana in the battle, but an empty reserve overland: the upkeep comes first.
-        let mut w = spell_duel(83 /* fire_bolt */, 2, 50, 0)?;
-        w.treasury_mut(P0).ok_or("no treasury")?.mana = f4x_def::half_int::HalfInt::from_int(-5);
+        // Mana in the reserve, but the upkeep takes it: the upkeep comes first.
+        let mut w = spell_duel(83 /* fire_bolt */, 2, 50, 50)?;
+        w.scenario_edit_battle(|b| {
+            let mut caster = f4x_battle::battlemagic::caster::BattleCaster::new(50, 50, 10);
+            caster.upkeep = f4x_def::half_int::HalfInt::from_int(60);
+            b.set_caster(Side::Attacker, caster);
+        });
         assert!(!matches!(
-            next_command(&w, w.battle().expect("a battle")),
+            next_command(w.battle().expect("a battle")),
             Some(BattleCommand::Cast { .. })
         ));
         Ok(())
@@ -1003,7 +998,7 @@ mod tests {
         let w = spell_duel(125 /* healing */, 1, 50, 50)?;
         assert!(
             !matches!(
-                next_command(&w, w.battle().expect("a battle")),
+                next_command(w.battle().expect("a battle")),
                 Some(BattleCommand::Cast { .. })
             ),
             "nothing is hurt"
@@ -1012,13 +1007,13 @@ mod tests {
         let w = spell_duel_hurt(125 /* healing */, 1, 50, 50, hits.div_ceil(2) - 1)?;
         assert!(
             !matches!(
-                next_command(&w, w.battle().expect("a battle")),
+                next_command(w.battle().expect("a battle")),
                 Some(BattleCommand::Cast { .. })
             ),
             "a unit above half health is left alone"
         );
         let w = spell_duel_hurt(125 /* healing */, 1, 50, 50, hits.div_ceil(2))?;
-        let Some(BattleCommand::Cast { aim, .. }) = next_command(&w, w.battle().expect("a battle"))
+        let Some(BattleCommand::Cast { aim, .. }) = next_command(w.battle().expect("a battle"))
         else {
             return Err("the wizard did not heal".into());
         };
@@ -1170,7 +1165,7 @@ mod tests {
             attackers: vec![ours],
             defenders: vec![theirs],
         });
-        let chosen = unit_cast_choice(&w, w.battle().ok_or("no battle")?);
+        let chosen = unit_cast_choice(w.battle().ok_or("no battle")?);
         assert!(
             matches!(chosen, Some(BattleCommand::UnitCast { spell, aim: SpellAim::Unit(1), .. }) if spell == fireball),
             "{chosen:?}"
@@ -1227,7 +1222,6 @@ mod tests {
         let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
         let friends: Vec<&BattleUnit> = battle.active_units(Side::Attacker).collect();
         let scene = Scene {
-            world: w,
             battle: w.battle().ok_or("no battle")?,
             side: Side::Attacker,
             friends: &friends,
@@ -1306,7 +1300,7 @@ mod tests {
         let immune = unit_with_ability(72 /* weapon_immunity */)?;
         let w = duel_with(&[83 /* fire_bolt */, 94 /* flame_blade */], immune)?;
         let Some(BattleCommand::Cast { spell, aim, .. }) =
-            next_command(&w, w.battle().expect("a battle"))
+            next_command(w.battle().expect("a battle"))
         else {
             return Err("the wizard cast nothing".into());
         };
@@ -1324,7 +1318,7 @@ mod tests {
         );
         let w = duel_with(&[83 /* fire_bolt */, 94 /* flame_blade */], cavalry()?)?;
         assert!(
-            !matches!(next_command(&w, w.battle().expect("a battle")), Some(BattleCommand::Cast { spell, .. }) if spell == flame_blade),
+            !matches!(next_command(w.battle().expect("a battle")), Some(BattleCommand::Cast { spell, .. }) if spell == flame_blade),
             "no rush to arm the cavalry against an enemy that weapons hurt"
         );
         Ok(())
@@ -1336,17 +1330,17 @@ mod tests {
         let w = duel_with(&[83 /* fire_bolt */], foe)?;
         assert!(
             !matches!(
-                next_command(&w, w.battle().expect("a battle")),
+                next_command(w.battle().expect("a battle")),
                 Some(BattleCommand::Cast { .. })
             ),
             "nothing worth casting: {:?}",
-            next_command(&w, w.battle().expect("a battle"))
+            next_command(w.battle().expect("a battle"))
         );
         // With a blessing known, the wizard falls back on strengthening its own unit.
         let w = duel_with(&[83 /* fire_bolt */, 121 /* bless */], foe)?;
         let bless = shipped().rules.spells.id_numbered(121).ok_or("no bless")?;
         let Some(BattleCommand::Cast { spell, aim, .. }) =
-            next_command(&w, w.battle().expect("a battle"))
+            next_command(w.battle().expect("a battle"))
         else {
             return Err("the wizard did not fall back on a blessing".into());
         };
@@ -1375,7 +1369,6 @@ mod tests {
         let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
         let friends: Vec<&BattleUnit> = battle.active_units(Side::Attacker).collect();
         let scene = Scene {
-            world: &w,
             battle: w.battle().ok_or("no battle")?,
             side: Side::Attacker,
             friends: &friends,
@@ -1428,7 +1421,6 @@ mod tests {
         let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
         let friends: Vec<&BattleUnit> = battle.active_units(Side::Attacker).collect();
         let scene = Scene {
-            world: &w,
             battle: w.battle().ok_or("no battle")?,
             side: Side::Attacker,
             friends: &friends,
@@ -1455,10 +1447,10 @@ mod tests {
 
     #[test]
     fn every_battle_spell_has_a_value_or_waits_for_what_it_needs() -> TestResult {
-        // In a plain duel of two walkers, with no mana on the enemy side, these have no worth:
+        // In a plain duel of two walkers, these have no worth:
         // each needs something the duel lacks (a hurt unit, a lasting spell to dispel, a unit
         // that is nearly dead, a missile unit, a creature of the realm, an enemy walker on the
-        // square, a wizard with mana, a wall to break). The tests above each prove the spell
+        // square, a wall to break). The tests above each prove the spell
         // gains its worth when the need is met; Disrupt needs a walled city under attack and
         // Magic Vortex a square near the enemy, which the plain duel has none of.
         let mut waits = unvalued_in_a_plain_duel()?;
@@ -1466,7 +1458,6 @@ mod tests {
         let mut expected = vec![
             "banish",
             "blur",
-            "counter_magic",
             "cracks_call",
             "dispel_evil",
             "dispel_magic",
@@ -1476,7 +1467,6 @@ mod tests {
             "healing",
             "holy_word",
             "magic_vortex",
-            "mana_leak",
             "mass_healing",
             "recall_hero",
             "true_light",
@@ -1551,14 +1541,14 @@ mod tests {
         let b = w.battle().ok_or("no battle")?;
         assert!(
             !matches!(
-                unit_cast_choice(&w, b),
+                unit_cast_choice(b),
                 Some(BattleCommand::UnitCast { spell, .. }) if spell == shipped().rules.spells.id_numbered(125).ok_or("no healing")?
             ),
             "a friend above half health is left alone"
         );
         let w = healer_hero_battle(hits.div_ceil(2))?;
         let b = w.battle().ok_or("no battle")?;
-        let chosen = unit_cast_choice(&w, b);
+        let chosen = unit_cast_choice(b);
         assert!(
             matches!(
                 chosen,
@@ -1670,12 +1660,11 @@ mod tests {
     {
         let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
         let mut w = duel_with(&[], walker)?;
-        w.treasury_mut(P1).ok_or("no treasury")?.mana = f4x_def::half_int::HalfInt::from_int(100);
+        w.scenario_battle_caster(Side::Defender, 100);
         let battle = w.battle().ok_or("no battle")?;
         let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
         let friends: Vec<&BattleUnit> = battle.active_units(Side::Attacker).collect();
         let scene = Scene {
-            world: &w,
             battle: w.battle().ok_or("no battle")?,
             side: Side::Attacker,
             friends: &friends,
@@ -1710,7 +1699,6 @@ mod tests {
         let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
         let friends: Vec<&BattleUnit> = battle.active_units(Side::Attacker).collect();
         let scene = Scene {
-            world: &w,
             battle: w.battle().ok_or("no battle")?,
             side: Side::Attacker,
             friends: &friends,
@@ -1757,7 +1745,6 @@ mod tests {
         let value = |u: &BattleUnit| {
             let enemies = [u];
             let scene = Scene {
-                world: &w,
                 battle: w.battle().expect("a battle is on"),
                 side: Side::Attacker,
                 friends: &[],
