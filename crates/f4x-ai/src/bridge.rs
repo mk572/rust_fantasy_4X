@@ -23,15 +23,16 @@ use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
-use std::collections::{HashMap, HashSet, VecDeque};
+use f4x_core::fast::{FastMap, FastSet};
+use std::collections::VecDeque;
 
 /// The explored land squares joined to `from` by land (not the sea), on its plane.
-fn land_region(view: &PlayerView, from: Position) -> HashSet<Position> {
+fn land_region(view: &PlayerView, from: Position) -> FastSet<Position> {
     let is_land = |p: Position| {
         view.terrain_class(p)
             .is_some_and(|t| t != TerrainClass::Ocean)
     };
-    let mut seen = HashSet::new();
+    let mut seen = FastSet::default();
     if !is_land(from) {
         return seen;
     }
@@ -130,7 +131,7 @@ fn keep_posts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// `Crossing::Bridge`. The units waiting for a bridge that now leads to their target are let
 /// walk (their tag is cleared); those whose strait is gone go back to waiting for a ferry.
 fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let units: HashMap<Serial, hecs::Entity> = {
+    let units: FastMap<Serial, hecs::Entity> = {
         let view = game.view();
         view.my_units()
             .into_iter()

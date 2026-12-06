@@ -45,8 +45,9 @@ fn rides_along(view: &PlayerView, a: Position, b: Position, range: u32) -> bool 
 
 /// Whether `a` and `b` are on one landmass: the known land squares join them.
 fn same_landmass(view: &PlayerView, a: Position, b: Position) -> bool {
-    use std::collections::{HashSet, VecDeque};
-    let mut seen: HashSet<Position> = HashSet::from([a]);
+    use f4x_core::fast::FastSet;
+use std::collections::VecDeque;
+    let mut seen: FastSet<Position> = FastSet::from_iter([a]);
     let mut queue = VecDeque::from([a]);
     while let Some(here) = queue.pop_front() {
         if here == b {

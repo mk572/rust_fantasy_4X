@@ -20,7 +20,8 @@
 use crate::lever::Levered;
 use crate::rank::Rank;
 use f4x_core::city::economy::area_offsets;
-use std::collections::{HashSet, VecDeque};
+use f4x_core::fast::{FastMap, FastSet};
+use std::collections::VecDeque;
 
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
@@ -125,8 +126,8 @@ pub fn has_sites(view: &PlayerView) -> bool {
 
 /// The explored land connected to the squares `starts` (eight directions), at most `land_limit`
 /// squares.
-pub(crate) fn landmass(view: &PlayerView, starts: &[Position]) -> HashSet<Position> {
-    let mut seen: HashSet<Position> = starts.iter().copied().collect();
+pub(crate) fn landmass(view: &PlayerView, starts: &[Position]) -> FastSet<Position> {
+    let mut seen: FastSet<Position> = starts.iter().copied().collect();
     let mut queue: VecDeque<Position> = starts.iter().copied().collect();
     while let Some(p) = queue.pop_front() {
         if seen.len() > view.levers().city_site.land_limit {
@@ -149,8 +150,8 @@ pub(crate) fn landmass(view: &PlayerView, starts: &[Position]) -> HashSet<Positi
 
 /// The land squares beside the explored water that a ship from one of the wizard's coastal cities
 /// can sail over (enemies in sight stop it), at most `sea_limit` squares of water.
-fn shores_by_sea(view: &PlayerView, own: &[Position]) -> HashSet<Position> {
-    let mut sea: HashSet<Position> = HashSet::new();
+fn shores_by_sea(view: &PlayerView, own: &[Position]) -> FastSet<Position> {
+    let mut sea: FastSet<Position> = FastSet::default();
     let mut queue: VecDeque<Position> = VecDeque::new();
     for &city in own {
         for dy in -1..=1 {
@@ -163,7 +164,7 @@ fn shores_by_sea(view: &PlayerView, own: &[Position]) -> HashSet<Position> {
             }
         }
     }
-    let mut shores: HashSet<Position> = HashSet::new();
+    let mut shores: FastSet<Position> = FastSet::default();
     while let Some(water) = queue.pop_front() {
         if sea.len() > view.levers().city_site.sea_limit {
             break;
@@ -195,10 +196,10 @@ fn shores_by_sea(view: &PlayerView, own: &[Position]) -> HashSet<Position> {
 struct Ground {
     own: Vec<Position>,
     cities: Vec<Position>,
-    home: HashSet<Position>,
-    shores: HashSet<Position>,
+    home: FastSet<Position>,
+    shores: FastSet<Position>,
     /// Landmass already judged from the sea: every square of it, and whether a ship can land on it.
-    by_sea: std::collections::HashMap<Position, bool>,
+    by_sea: FastMap<Position, bool>,
 }
 
 impl Ground {
@@ -216,7 +217,7 @@ impl Ground {
             cities,
             home,
             shores,
-            by_sea: std::collections::HashMap::new(),
+            by_sea: FastMap::default(),
         }
     }
 

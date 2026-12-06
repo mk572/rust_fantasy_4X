@@ -6,7 +6,8 @@
 //! Tests: at the end of this file, on the shipped rules.
 
 use crate::lever::Levered;
-use std::collections::{HashMap, HashSet, VecDeque};
+use f4x_core::fast::{FastMap, FastSet};
+use std::collections::VecDeque;
 
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
@@ -31,12 +32,12 @@ enum Rank {
 type Order = (bool, Rank, std::cmp::Reverse<u32>, u32, u32, u32);
 
 /// The squares of the land the position stands on, as far as it is explored (the continent).
-fn continent(view: &PlayerView, from: Position) -> HashSet<Position> {
+fn continent(view: &PlayerView, from: Position) -> FastSet<Position> {
     let land = |p: Position| {
         view.terrain_class(p)
             .is_some_and(|c| c != TerrainClass::Ocean)
     };
-    let mut seen: HashSet<Position> = HashSet::new();
+    let mut seen: FastSet<Position> = FastSet::default();
     let mut queue = VecDeque::new();
     if land(from) {
         seen.insert(from);
@@ -56,8 +57,8 @@ fn continent(view: &PlayerView, from: Position) -> HashSet<Position> {
 }
 
 /// The squares of enchanted road joined to `root` (itself included) by enchanted road.
-fn network(view: &PlayerView, root: Position) -> HashSet<Position> {
-    let mut seen: HashSet<Position> = HashSet::new();
+fn network(view: &PlayerView, root: Position) -> FastSet<Position> {
+    let mut seen: FastSet<Position> = FastSet::default();
     let mut queue = VecDeque::new();
     seen.insert(root);
     queue.push_back(root);
@@ -79,12 +80,12 @@ fn network(view: &PlayerView, root: Position) -> HashSet<Position> {
 /// of its own.
 fn road_between(
     view: &PlayerView,
-    start: &HashSet<Position>,
+    start: &FastSet<Position>,
     to: Position,
-    places: &HashSet<Position>,
+    places: &FastSet<Position>,
 ) -> Option<Vec<Position>> {
     let on_road = |p: Position| view.has_road(p) || places.contains(&p);
-    let mut from: HashMap<Position, Position> = HashMap::new();
+    let mut from: FastMap<Position, Position> = FastMap::default();
     let mut queue: VecDeque<Position> = VecDeque::new();
     let mut origins: Vec<Position> = start.iter().copied().collect();
     origins.sort_by_key(|p| (p.plane.index(), p.y, p.x));
@@ -157,7 +158,7 @@ fn places(view: &PlayerView, fortress: Position) -> Vec<(Position, Position)> {
     }
     // The fortress's own continent first; within it the order of the ranks, the larger first,
     // the nearer to the fortress next.
-    let mut roots: HashMap<Position, Position> = HashMap::new();
+    let mut roots: FastMap<Position, Position> = FastMap::default();
     let mut out: Vec<(Order, Position, Position)> = Vec::new();
     for (rank, citizens, p) in ranked {
         let root = if home.contains(&p) {
@@ -199,12 +200,12 @@ fn places(view: &PlayerView, fortress: Position) -> Vec<(Position, Position)> {
 pub(crate) fn target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let fortress = view.fortress().filter(|f| f.plane == Plane::Arcanus)?;
     let list = places(view, fortress);
-    let mut seen_places: HashSet<Position> = list.iter().map(|&(p, _)| p).collect();
+    let mut seen_places: FastSet<Position> = list.iter().map(|&(p, _)| p).collect();
     seen_places.insert(fortress);
     for &(_, root) in &list {
         seen_places.insert(root);
     }
-    let mut nets: HashMap<Position, HashSet<Position>> = HashMap::new();
+    let mut nets: FastMap<Position, FastSet<Position>> = FastMap::default();
     for (place, root) in list {
         let net = nets.entry(root).or_insert_with(|| network(view, root));
         if net.contains(&place) {

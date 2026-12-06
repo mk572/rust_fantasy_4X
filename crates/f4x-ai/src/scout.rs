@@ -553,8 +553,9 @@ fn board(ai: &mut Ai, game: &mut Seat, ship: hecs::Entity, at: Position) -> Vec<
 /// is the land mass of the square: it is found by walking the explored land from it.
 fn land_unclaimed(view: &PlayerView, start: Position) -> bool {
     use f4x_core::map::terrain::TerrainClass;
-    use std::collections::{HashSet, VecDeque};
-    let mine: HashSet<Position> = view
+    use f4x_core::fast::FastSet;
+use std::collections::VecDeque;
+    let mine: FastSet<Position> = view
         .my_cities()
         .into_iter()
         .map(|(_, p)| p)
@@ -564,7 +565,7 @@ fn land_unclaimed(view: &PlayerView, start: Position) -> bool {
                 .filter_map(|u| view.own_position(u)),
         )
         .collect();
-    let mut seen: HashSet<Position> = HashSet::from([start]);
+    let mut seen: FastSet<Position> = FastSet::from_iter([start]);
     let mut queue: VecDeque<Position> = VecDeque::from([start]);
     let mut open_edge = false;
     while let Some(here) = queue.pop_front() {
