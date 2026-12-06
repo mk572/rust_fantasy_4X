@@ -365,8 +365,8 @@ plays one case in 24 of the 39,000, because the AI searches every spell and aim 
 minutes and passes). The tests: every case ends, every command is accepted and orders a unit of the side to move; a budget made for
 each case from half of what the unlimited fight cost the wizard in casts is kept; Confusion on every unit lends
 units to the enemy and the orders are still accepted and for the side to move; a unit taken by Possession on each
-side is ordered by the side it fights for. Not a battle matter: Time Stop is an overland spell (`docs/divergences.md`
-section 18) and stops no battle, so no test of it is here. The spending is counted from the casts, not from the
+side is ordered by the side it fights for. Time Stop has no effect in a battle (the help's combat part is not in the original's code and
+is not done, `docs/divergences.md` section 18), so no test of it is here. The spending is counted from the casts, not from the
 reserve, because a Mana Leak field drains the reserve apart from any cast.
 
 ### 6. Plans that never end, and units left without a task
