@@ -759,6 +759,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 933 | AI / Core | (done) A ship shared by two groups is planned for the lead group's destination (`plan_group`) but sails for the one `voyages` reads back (the lowest serial, settlers first), which may have no landing it can reach |
 | 934 | Core | (done) `drop_for` takes the first sea square beside an inland destination that touches the shore, and gives up when the ship cannot reach it instead of trying the nearest reachable coast (`landing`) |
 | 935 | Core | (done) A loaded ship with no landing it can reach waits at sea forever, its units aboard (`advance_voyage` returns when `drop_for` gives none) |
+| 937 | AI / Core | (done) A booked unit on its boarding tile kept an old walk and was dragged off it: 14 `BadPassenger` in the full deep run |
 
 ## Descriptions
 
@@ -1349,3 +1350,14 @@ at the tile and the voyage ends as a landing does (`end_voyage`: tags, bookings,
 role go). No plan is made again for that destination while it has no landing (`plan_group` asks `drop_for`).
 Tests: `a_loaded_ship_with_no_landing_puts_its_units_back_ashore` and `..._sails_back_to_where_they_boarded`
 (destination on the other plane), each failing without it.
+
+**937. A booked unit on its boarding tile kept an old walk (done).** Found by the full deep run of 6 December 2026
+(class 2: `BadPassenger` went from 2 to 14, all in "the most wizards, the largest map"). The ship sails on each
+turn and its boarding tile follows it along the shore. A unit already standing on the new tile was skipped by
+`walk_to_boarding` ("no walk needed") but kept the order it held for another goal (the walk to its muster point),
+which carried it off the tile at the end of the turn; the next sweep found it astray, the AI booked it again, and
+it went on. Traced by replaying serial 1730 of player 104 (rounds 262 to 268).
+Done: 6 December 2026. `walk_to_boarding` (`unit/voyage_walk.rs`) ends the order of a booked unit that stands on
+its tile. Test: `a_booked_unit_on_its_tile_holding_a_walk_elsewhere_waits_there`, failing without it. The other
+`BadPassenger` entries that stood several squares from the tile are not traced; the next deep run shows whether
+they were the same.

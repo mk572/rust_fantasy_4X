@@ -628,6 +628,45 @@ fn a_booked_unit_walking_elsewhere_is_sent_to_its_boarding_tile() {
     assert!(tried > 0, "no world had a coast to try");
 }
 
+/// A booked unit that stands on its boarding tile and still holds a walk elsewhere has the walk
+/// ended: it would walk on at the end of the turn, off its tile, and the look over the passengers
+/// would drop it (task 937: the ship moves each turn, the tile with it, and the unit's old walk
+/// to its muster point dragged it along the shore).
+#[test]
+fn a_booked_unit_on_its_tile_holding_a_walk_elsewhere_waits_there() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        let Some(&elsewhere) = walkable(&w, &case.units, case.land).last() else {
+            continue;
+        };
+        // The units stand on the tile they are booked to board at.
+        let (_, group) = book(&mut w, &case, case.sea, case.land);
+        let unit = case.units[0];
+        w.scenario_set_moves_left(unit, HalfInt::ZERO);
+        w.apply(Command::GoTo {
+            units: vec![unit],
+            to: elsewhere,
+        });
+        assert!(w.unit_has_order(unit), "{name}: the old walk");
+        check(&mut w, player, Check::Boarding);
+        assert!(!w.unit_has_order(unit), "{name}: the walk is ended");
+        assert_eq!(w.units().unit_position(unit), Some(case.land), "{name}");
+        let told = check(&mut w, player, Check::Passengers);
+        assert!(
+            !told
+                .iter()
+                .any(|e| matches!(e, Event::PassengerLeft { unit, .. } if *unit == group[0])),
+            "{name}: {told:?}"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast to try");
+}
+
 /// A booked unit given another target leaves its ship with its sea tag: the place was for the old
 /// target (task 915: a scout whose target was dropped stayed booked with no tag, and the sweep of
 /// the passengers told it as a fault).

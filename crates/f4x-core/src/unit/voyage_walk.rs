@@ -169,8 +169,8 @@ impl World {
         events
     }
 
-    /// `Check::Boarding`: the units tied to a ship that stand elsewhere and have no order walk to
-    /// their boarding tile.
+    /// `Check::Boarding`: the units tied to a ship that stand elsewhere walk to their boarding tile
+    /// (a walk elsewhere is replaced); one that stands on its tile holds no other order.
     pub(crate) fn walk_to_boarding(
         &mut self,
         player: PlayerId,
@@ -179,6 +179,8 @@ impl World {
     ) -> Vec<Event> {
         let mut events = Vec::new();
         let mut sends: Vec<(Position, Position, Vec<hecs::Entity>)> = Vec::new();
+        // Units on their tile that still hold an order: it would walk them off at the end of the turn.
+        let mut stay: Vec<hecs::Entity> = Vec::new();
         {
             let view = PlayerView::new(self, player);
             let tasks = view.tasks();
@@ -201,7 +203,13 @@ impl World {
                 };
                 // A unit aboard another ship than its own walks ashore to its tile (task 915: it was
                 // passed over as aboard, and dropped every turn).
-                if pos == tile || walks_to(&view, u, tile) || ship_at(serial) == Some(pos) {
+                if pos == tile {
+                    if view.unit_has_order(u) {
+                        stay.push(u);
+                    }
+                    continue;
+                }
+                if walks_to(&view, u, tile) || ship_at(serial) == Some(pos) {
                     continue;
                 }
                 match sends.iter_mut().find(|(p, t, _)| *p == pos && *t == tile) {
@@ -209,6 +217,11 @@ impl World {
                     None => sends.push((pos, tile, vec![u])),
                 }
             }
+        }
+        // The ship moves each turn and the tile with it: a walk the unit held for another goal
+        // (its muster point) ends where the unit stands on its tile (task 937).
+        for unit in stay {
+            crate::unit::ledger::end_order(&self.ecs, unit);
         }
         sends.sort_by_key(|(p, t, _)| (p.plane as u8, p.y, p.x, t.y, t.x));
         for (_, tile, mut waiting) in sends {
