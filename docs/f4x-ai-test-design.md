@@ -90,7 +90,7 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    answers itself (`Seat::round`, `game_over`, `content`; the levers through `Levered for Seat`). The rest
    are some 30 kinds of question (treaties, paths, the battle, the shortfalls) for the view.
 3. **The AI's functions** take `&PlayerView` (or the `Seat`) in place of `&World` and `&Game`. The battle AI
-   taking the battle as its side sees it, and the host driving each side's battle commands, is task 907.
+   taking the battle as its side sees it, and the host driving each side's battle commands, is task 943.
 4. **One AI, one player.** Each AI keeps its own memory and answers only for its own player. The `Diplomats`
    table stops being a shared channel between AIs.
    *Done 5 December 2026.* A proposal waits for the player asked until the master asks it (`Controller::react`),
@@ -119,7 +119,7 @@ Today it does not. Master's `Controller` trait hands each seat `&mut Game` in `p
    *The turn's own questions (5 December 2026):* the shortfalls, the trespass answers, the own units' attacks, ways,
    ships and items, the sales, the room on a square and the refused-order log's details are questions of the view
    (`player/view/turn.rs`); `Travel::of` builds the doors from the view; the battle AI's sender is a `gateway.rs`
-   exception (task 907). The drift pins did not move. With `Seat`'s `Deref` taken out, 3 places remained, all the swap
+   exception (task 943). The drift pins did not move. With `Seat`'s `Deref` taken out, 3 places remained, all the swap
    of maps (`map_swap.rs`), which read how much of the world the other has explored.
    *The boundary closed (5 December 2026):* the user chose that the Diplomacy screen shows, by the swap of maps, how
    many squares the other's map holds and how many of them are new (`PlayerView::map_news`); the AI reads the same.
@@ -151,7 +151,7 @@ uses only `PlayerView` and `send`, that change is behind the interface and does 
   with an `allow` on its module, and only there: a test builds the world, then hands the AI a `Seat` over it.
   *Built (task 906):* the types are refused; the allowances are the test modules (`testworld.rs`, each `mod tests`,
   the integration tests' root), the host's side (`controller.rs`, `offer::answer_resales`) and the battle AI
-  (`battle/cast.rs`, until task 907).
+  (`battle/cast.rs`, until task 943).
 - **What is left to test.** Whether `PlayerView` itself answers only what the player may know is core's
   question (`docs/f4x-core-test-design.md`, class 10): a metamorphic test that changes only hidden things and asks for
   the same answers. Whether `send` is the only way in is the types' and the lint's.

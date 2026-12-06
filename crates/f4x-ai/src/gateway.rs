@@ -4,8 +4,8 @@
 //!
 //! Where the AI still reaches past its seat, until their own steps:
 //! - here, the battle AI, which gives both sides' orders, the defender's under its name
-//!   (`Ai::submit`, task 907);
-//! - `assault.rs`, which runs the battle brains on the game (`next_battle_command`, task 907).
+//!   (`Ai::submit`, task 943);
+//! - `assault.rs`, which runs the battle brains on the game (`next_battle_command`, task 943).
 //!
 //! A proposal is answered by the AI of the player asked, when the master asks it
 //! (`Controller::react`); a resold item by the host's AI of each player in turn
@@ -29,7 +29,7 @@ pub(crate) fn send(seat: &mut Seat, player: PlayerId, command: Command) -> Vec<E
 }
 
 /// The player a battle order of the battle AI is given for: the side whose turn it is, the
-/// defender's too (task 907, one of the exceptions above); the seat's own player for any other.
+/// defender's too (task 943, one of the exceptions above); the seat's own player for any other.
 #[allow(clippy::disallowed_methods)]
 pub(crate) fn battle_sender(seat: &mut Seat, command: &Command) -> PlayerId {
     let me = seat.player();

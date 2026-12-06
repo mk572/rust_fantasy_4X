@@ -79,7 +79,7 @@ pub(crate) fn assault(
         return;
     }
     // The battle AI plays both sides; a battle that stalls ends with the active side fleeing.
-    // It runs the battle brains on the game itself until task 907.
+    // It runs the battle brains on the game itself until task 943.
     for _ in 0..20_000 {
         #[allow(clippy::disallowed_methods)]
         let Some(command) = game.game_mut().next_battle_command() else {

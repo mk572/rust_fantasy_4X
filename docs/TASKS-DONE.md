@@ -742,6 +742,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 901 | Core | An index of the units on each square, so that `units_at` does not look at every unit (done) |
 | 902 | Core | The city economy is 55% of a late soak: `Economy::cities()` in the road-trade sum, and the work of `PlayerView::city_economy` (done) |
 | 906 | AI / Core | (done) The strategic AI behind a seat: it reads only `PlayerView` and acts only by `send`, no `World` or `Game` (`docs/f4x-ai-test-design.md`, "The boundary comes first") |
+| 907 | AI / Battle | (done) The battle AI behind a side: the host asks each side's controller for its battle commands, the AI sees the battle as its side does and sends only as its own player |
 | 908 | Core / Master / AI | One kind of player seat: a kind on each player (wizard, race, monsters), every player seated on its own, wizards and race players played by the same AI controller (done) |
 | 910 | Rules / Core / Client / AI | Units are traded by kind and level: the partner sees each once, the giver picks which unit goes, and it arrives in the receiver's summoning circle (done) |
 | 912 | AI | (done) A race that has lost its last unit in its own turn declares war, which the game refuses (`NotWizards`): found by the AI tests' class 2 |
@@ -1088,6 +1089,18 @@ the shared `Diplomats` table are gone). Done: what a player knows of the others 
 (`docs/player-knowledge.md`): the methods of `PlayerView` the Astrologer, History, Mirror, Diplomat list and Trade
 lists of the client draw from. Done: the AI's opinions, trade, statecraft, stance, talk, bargains and calls to war read through its view (`crates/f4x-ai/src/known.rs`); judging another's answer, it judges by what it knows itself. Done: the turn's own questions (shortfalls, trespass, the own units' ways, ships and items, sales, room on a square, the refused-order log) read through the view (`player/view/turn.rs`); the pins did not move. Done: the swap of maps reads what the Diplomacy screen now shows by it (`PlayerView::map_news`, the user's choice); `Seat`'s `Deref` is gone (the reference AI wraps the game in a seat of its own); `clippy.toml` refuses `World` and `Game` in the AI, allowed only in test modules, the host's side and the battle AI. Built: the AI reads only its view and sends only through its seat. What the view itself still answers beyond the player's knowledge is task 911. At the end the same file disallows `World` and `Game` too. The battle AI is task 907; until then
 its module (`src/battle/`) and `assault.rs`'s battle loop are left out of the lint.
+
+**907. The battle AI behind a side (done).** Asked for by the user, 5 December 2026, split out of task 906. Today
+the AI plays battles for both sides: core calls `battle::cast::next_command(&World)` as the scripted player of
+every side without a brain (`set_battle_ai`); `assault.rs` asks `Game::next_battle_command` (which takes the
+game mutably to run the battle brains) and sends each command, and `Ai::send` sends a `Command::Battle` under
+the name of whichever side's command it is (`command_actor`), the defender's too. Instead: the host drives a
+battle and asks each side's controller (or the scripted player, for a side nobody plays) for that side's
+commands; the battle AI takes the battle as its side sees it, and a seat sends battle commands only as its own
+player. The battle drift pins (`f4x-battle` class 12) and the AI drift pins (`f4x-ai` class 10) show whether
+a rerouting step moves the play.
+Done: 6 December 2026, as a plan: the work is split into tasks 938 to 943 (below), after a talk with the user
+about who builds, holds and fights a battle. Nothing of 907 is left to do under this number.
 
 **908. One kind of player seat (done).** Asked for by the user, 5 December 2026: the independent race players and
 the wizards play through the same mechanics, structures and access; what tells them apart is a kind on the

@@ -31,7 +31,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 903 | Low | Core / AI | A late soak after 902: path searches, orders ending on sight, unit modifiers, the battle AI's casts |
 | 904 | Low | Rules | Flying split from floating: a flier that cannot use its wings (a web, sleep) over water crashes, a floater does not |
 | 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
-| 907 | Medium | AI / Battle | The battle AI behind a side: the host asks each side's controller for its battle commands, the AI sees the battle as its side does and sends only as its own player |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
 | 911 | High | Core / AI | `PlayerView` answers only what its player knows: paths over the squares it has explored, the positions of units it sees, the events it is told (`notice`) |
 | 920 | Medium | AI | AI tests, classes 3 and 4 finished: the situations made on purpose, the deep run's slowest turns, finite scores through one shared ranking helper, older saves (`docs/f4x-ai-test-design.md`) |
@@ -43,6 +42,12 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
+| 938 | Medium | Battle / Core | A battle is built from plain facts inside `f4x-battle` (`BattleFacts`, `Battle::start`); core only gathers them, read-only |
+| 939 | Medium | Battle / Core | A finished battle gives a `BattleOutcome`; one core operation writes it back into the world |
+| 940 | Medium | Battle / Core | The battle holds each side's spell list, prices, unit casts and mana, checks and pays its casts itself *Needs:* 938, 939 |
+| 941 | Medium | Master / Core / Client | The battle moves from `World` into `Game`: a battle sub-phase of the turn, `Controller::fight`, saved with the game, recorded command by command *Needs:* 938, 939, 940 |
+| 942 | Medium | AI / Master | The AI's turn resumes after an attack: it sends the attack, the master fights the battle, and `play` goes on in the same turn *Needs:* 941 |
+| 943 | Medium | AI / Battle | The battle AI behind a side: one brain per player on a `BattleView`, no `World`, no global scripted AI, no gateway exception; monsters keep the scripted brain until 829 *Needs:* 941, 942 |
 
 ## Descriptions
 
@@ -115,16 +120,6 @@ outcome, or kept with a comment saying why it cannot wrap;
 (4) tests: class 1 refuses the out-of-range spend with the right reason, class 5's fuzz keeps the extremes, and
 the crate's normal run stays as fast. Behaviour must not move otherwise: equal drift pins and soak saves.
 
-**907. The battle AI behind a side.** Asked for by the user, 5 December 2026, split out of task 906. Today
-the AI plays battles for both sides: core calls `battle::cast::next_command(&World)` as the scripted player of
-every side without a brain (`set_battle_ai`); `assault.rs` asks `Game::next_battle_command` (which takes the
-game mutably to run the battle brains) and sends each command, and `Ai::send` sends a `Command::Battle` under
-the name of whichever side's command it is (`command_actor`), the defender's too. Instead: the host drives a
-battle and asks each side's controller (or the scripted player, for a side nobody plays) for that side's
-commands; the battle AI takes the battle as its side sees it, and a seat sends battle commands only as its own
-player. The battle drift pins (`f4x-battle` class 12) and the AI drift pins (`f4x-ai` class 10) show whether
-a rerouting step moves the play.
-
 **909. The console as the human's UI and a cheat sheet.** Asked for by the user, 5 December 2026. The console
 (`crates/f4x-console`, `docs/console.md`) has two purposes, and nothing else:
 - **The human player's UI.** Its player commands (`legal`) are the human's, sent as the client's own buttons send
@@ -172,6 +167,7 @@ case of `f4x-battle`'s matrix (its `testutil`), the AI on both sides: every comm
 `check_aim`), `battle_problems` empty after each, every battle ends by the turn limit, the wizard's spending
 within the budget the strategic AI gave it, and a side under Confusion, Possession or Time Stop ordered as its
 rules say. No test of the choices against expected numbers.
+Best after 938 and 943: the battle AI then takes a `BattleView`, and the matrix cases drive it directly in `f4x-battle`, with no world built through core.
 
 **922. AI tests, class 6: plans and units adrift.** `docs/f4x-ai-test-design.md`, class 6. An independent checker
 `plan_problems(&Ai, &Game)` in `testutil`, written from what the plans mean (ledger units exist and are the
@@ -219,3 +215,62 @@ there is longer by the walk to the tower), so a close site on the plane still wi
 with a tower and a free site on the other plane founds a city there; one with the tower held by an enemy does not
 take the site; the choice of a near site on the plane over a far one past a tower. Measure with `soak-versus`:
 how many cities each plane holds, and that the first cities come no later.
+
+**938. A battle from plain facts.** Asked for by the user, 6 December 2026 (the plan that replaces task 907;
+`docs/design.md` section 2, "What stays in `f4x-core/src/battle`"). A battle is made inside `f4x-battle` and
+nothing else. `f4x-battle` defines `BattleFacts`, plain data with everything a fight starts from: both sides'
+players, units (stats, modifiers, enchantments, items, hero data, the creation number each stands for), the ground
+(terrain class, roads, the city with its walls, a fortress or flying fortress, the node auras), each wizard's
+retorts and global enchantments, each caster's skill, mana, range and budget, the settings, the seed.
+`Battle::start(facts)` builds the battle: the field and the deployment (`battle_field`, `city_deployment` and the
+rest of `start_battle` move down from core). Core gets one read-only function that fills the struct
+(`World::battle_facts(attackers, defenders)`, a module of its own, `&World` and no state) and `start_battle` becomes
+"gather, then start", so the play does not change: the pins stay. Tests: `f4x-battle` builds battles from
+handmade facts (its case matrix needs no stub world any more), and core tests that the facts of a world say what
+the world holds. The side's view of the facts keeps nothing it cannot see (the enemy's mana is not in it).
+
+**939. The outcome of a battle.** Asked for by the user, 6 December 2026. `Battle::outcome()` gives
+`BattleOutcome`, defined in `f4x-battle`: the winner, each unit's fate (wounds, death, experience, who fled), items
+and spoils, the undead raised, the mana each wizard has left, whether the city falls. Core's `finish_battle` reads
+this struct and not the battle, and becomes one operation, `World::apply_battle_outcome(outcome)`: the writes stay
+what they are (wounds, deaths, items, spoils, relations, the winner moving in, conquest). No other part of core
+reads a `Battle`. The pins stay. Tests: the outcome of finished battles against what `finish_battle` wrote
+before (the same worlds), and one test per kind of write-back.
+
+**940. Spells in the battle.** Asked for by the user, 6 December 2026. *Needs:* 938 and 939. The facts hold each
+side's spell list with the real price (the retort discounts of `World::casting_cost`), its unit casts (heroes,
+items, creatures: today `legal_unit_casts`), whether a demon can be summoned, the upkeep, and the extras a cast
+reads from the world (`CastWorld`). The battle lists the legal casts, checks them (`check_cast`) and pays them
+itself, mana included; core takes the mana back only at the outcome. `sync_battle_mana`, `battle_spells`,
+`legal_battle_casts` and the casts' queries of the world go away. The pins stay. Tests: the legal casts and prices
+of a battle against what the world gave before, and a cast paid from the battle's own mana.
+
+**941. The battle in the game.** Asked for by the user, 6 December 2026. *Needs:* 938, 939 and 940. `Game` (in
+`f4x-master`) builds the battle (`World::battle_facts`, `Battle::start`), holds it, and writes its outcome back
+(`World::apply_battle_outcome`); `World` keeps no battle (`battle`, `battle_command`, `in_battle`, the brains and
+`set_battle_ai` leave it). The battle is a sub-phase of the turn, like the held attacks: the master asks the
+controller of the side to play for its command (`Controller::fight`, a human's client answers `Waiting`), applies
+it and goes on until the battle is over. The open battle is saved with the game (`battle/save.rs` moves; the save
+format changes, and the task says whether older saves load). Each battle command is recorded as an entry of its
+own, so the special record of an auto-resolved battle's orders goes. `Command::Battle` is applied by the game.
+The client and the console read the battle through the master's API (about 100 places). The pins stay.
+
+**942. The AI's turn resumes after an attack.** Asked for by the user, 6 December 2026. *Needs:* 941. The AI sends
+an attack and gives control back; the master fights the battle; the master calls `play` again in the same turn
+(no other player moves between). A turn that returns at an attack and goes on after it must give the same play as
+one that does not stop: first read `play_kept` and the five places that start a fight (`engage` from `attack.rs`,
+`military.rs` and `monster.rs`, `assault.rs`) to see what a job keeps in local variables across an attack; a job
+either goes on from where it stopped or is run again from the current world with the same result. Then the
+attack commands (`AutoResolve`, `BeginBattle`, `EnterSite`) are held until the battle is done. The seat's kept view
+is rebuilt after each stop. Test: a turn with an attack, run both ways, gives the same commands in the same order;
+the drift pins show whether anything moved.
+
+**943. The battle AI behind a side.** Asked for by the user, 6 December 2026 (what task 907 was). *Needs:* 941
+and 942. `f4x-battle` gives `BattleView`, the battle as one side may see it, with its caster's facts, spell list and
+budget. The battle AI (`f4x-ai/src/battle/cast.rs`, `order.rs`) takes a `BattleView` and no `World`; the lint
+allowance of `battle/mod.rs` goes. Each AI player has its own brain (`Controller::fight` of `AiController`);
+`MonsterController` gets the scripted brain until 829 moves the monsters onto the standard AI, and loses it then.
+`set_battle_ai`, the brains in the world, `gateway::battle_sender`, the exception of `gateway::send` and the
+`next_battle_command` use in `assault.rs` are removed: a seat sends battle commands only as its own player. The AI no
+longer reads the enemy wizard's mana (Mana Leak, Counter Magic): that moves the play, so measure with `soak-versus`
+and refresh the pins. Update `docs/f4x-ai-test-design.md` (the boundary section, the lint allowances).
