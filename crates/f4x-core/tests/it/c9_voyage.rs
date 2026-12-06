@@ -940,6 +940,127 @@ fn an_inland_target_beside_a_lake_is_dropped_at_a_coast_the_ship_reaches() {
     assert!(tried > 0, "no world had room for the block");
 }
 
+/// A loaded ship with no landing it can reach for its destination brings its units back ashore
+/// where they boarded, and the voyage ends (task 935: it waited at sea with them for good).
+#[test]
+fn a_loaded_ship_with_no_landing_puts_its_units_back_ashore() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        // A destination on the other plane: no sea of the ship's lies beside it.
+        let Some(far) = w
+            .units()
+            .all_units()
+            .into_iter()
+            .filter_map(|u| w.units().unit_position(u))
+            .find(|p| p.plane != case.land.plane && !ocean(&w, *p))
+        else {
+            continue;
+        };
+        w.apply(Command::GoTo {
+            units: case.units.clone(),
+            to: case.sea,
+        });
+        if case
+            .units
+            .iter()
+            .any(|&u| w.economy().carrier_of(u) != Some(case.ship))
+        {
+            continue;
+        }
+        let (ship, group) = book(&mut w, &case, far, case.land);
+        assert_eq!(
+            drop_for(&PlayerView::new(&w, player), case.ship, far),
+            None,
+            "{name}: no landing"
+        );
+        // A new turn: the units have their moves again.
+        for &u in &case.units {
+            w.scenario_set_moves_left(u, HalfInt::from_int(1));
+        }
+        check(&mut w, player, Check::Voyages);
+        for &u in &case.units {
+            assert_eq!(w.economy().carrier_of(u), None, "{name}: put ashore");
+        }
+        let roles = &w.player_tasks(player).roles;
+        for &serial in &group {
+            assert_eq!(roles.boarding_of(serial), None, "{name}: the booking ends");
+        }
+        assert_eq!(
+            roles.role_of(ship),
+            Some(Role::AwaitingOrders),
+            "{name}: the ship is free"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast and another plane to try");
+}
+
+/// The same from another sea square: the ship sails back to the sea square beside the boarding
+/// tile with its units aboard, and they step ashore there (task 935).
+#[test]
+fn a_loaded_ship_with_no_landing_sails_back_to_where_they_boarded() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        let Some(far) = w
+            .units()
+            .all_units()
+            .into_iter()
+            .filter_map(|u| w.units().unit_position(u))
+            .find(|p| p.plane != case.land.plane && !ocean(&w, *p))
+        else {
+            continue;
+        };
+        let Some(&away) = around(&w, case.sea)
+            .iter()
+            .find(|&&p| ocean(&w, p) && empty(&w, p) && p != case.land)
+        else {
+            continue;
+        };
+        // The units aboard, the ship one square off the pickup.
+        w.apply(Command::GoTo {
+            units: case.units.clone(),
+            to: case.sea,
+        });
+        w.apply(Command::GoTo {
+            units: vec![case.ship],
+            to: away,
+        });
+        if w.units().unit_position(case.ship) != Some(away)
+            || case
+                .units
+                .iter()
+                .any(|&u| w.economy().carrier_of(u) != Some(case.ship))
+        {
+            continue;
+        }
+        book(&mut w, &case, far, case.land);
+        for _ in 0..3 {
+            for &u in case.units.iter().chain([&case.ship]) {
+                w.scenario_set_moves_left(u, HalfInt::from_int(2));
+            }
+            check(&mut w, player, Check::Voyages);
+        }
+        assert_eq!(
+            w.units().unit_position(case.ship),
+            Some(case.sea),
+            "{name}: the ship is back"
+        );
+        for &u in &case.units {
+            assert_eq!(w.economy().carrier_of(u), None, "{name}: put ashore");
+        }
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast and another plane to try");
+}
+
 #[test]
 fn a_walk_of_a_voyage_the_game_refuses_is_told_with_its_units_and_destination() {
     let mut tried = 0;

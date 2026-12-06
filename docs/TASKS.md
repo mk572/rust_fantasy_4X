@@ -46,7 +46,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 930 | Medium | AI | A banished wizard's attack job declares war, which core refuses (`Diplomacy(Banished)`, 45 times in one game): found by the AI tests' class 2 |
 | 931 | Medium | AI | The escort job walks a settler and its escort to a target on the other plane (`NoPath(OtherPlane)`, `escort.rs` `walk`): found by the AI tests' class 2 |
 | 932 | Medium | AI | A walk steps onto a square of a wizard the AI is not at war with (`OrderFailed Treaty`, from `bridge.rs` and `scout.rs`): found by the AI tests' class 2 |
-| 935 | Medium | Core | A loaded ship with no landing it can reach waits at sea forever, its units aboard (`advance_voyage` returns when `drop_for` gives none) |
 
 ## Descriptions
 
@@ -232,9 +231,3 @@ has a treaty with, and core refuses the step (`OrderFailed Treaty`, "step ...: e
 (`GoTo` of unit 580 to Arcanus (65, 46), "the most wizards, the largest map", twice) and from `scout.rs` (`WalkTasks`
 of unit 298 of player 2, step (16, 13), "no heroes, no lairs, no Mastery"). Find why the path or the target picks
 that square (the square was empty when planned, or the treaty is not read), and keep such walks off it.
-
-**935. A loaded ship with nowhere to go.** Found with 933: ship 188 had both units aboard from round 253 and no
-landing (`advance_voyage` returns when everyone is aboard and `drop_for` gives none), so it sat at sea; in round 265
-unit 1159's mission ended there, still aboard, and it was booked on another ship (before task 915's last fix it was
-dropped every turn). A voyage that has no landing for a while (a lever) lets its units off the plan at the nearest
-coast or a port, and the ship is free again.

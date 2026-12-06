@@ -755,6 +755,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 928 | AI | (done) The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
 | 933 | AI / Core | (done) A ship shared by two groups is planned for the lead group's destination (`plan_group`) but sails for the one `voyages` reads back (the lowest serial, settlers first), which may have no landing it can reach |
 | 934 | Core | (done) `drop_for` takes the first sea square beside an inland destination that touches the shore, and gives up when the ship cannot reach it instead of trying the nearest reachable coast (`landing`) |
+| 935 | Core | (done) A loaded ship with no landing it can reach waits at sea forever, its units aboard (`advance_voyage` returns when `drop_for` gives none) |
 
 ## Descriptions
 
@@ -1301,3 +1302,16 @@ not, it searches the ship's waters once (`PlayerView::reachable`) and takes the 
 shore on them, else the nearest coast on them (`landing_where`, `landing` with a test on the sea square). Test:
 `an_inland_target_beside_a_lake_is_dropped_at_a_coast_the_ship_reaches` (a block of land with a one-square lake
 beside the target), failing without the fallback.
+
+**935. A loaded ship with nowhere to go (done).** Found with 933: ship 188 had both units aboard from round 253 and no
+landing (`advance_voyage` returns when everyone is aboard and `drop_for` gives none), so it sat at sea; in round 265
+unit 1159's mission ended there, still aboard, and it was booked on another ship (before task 915's last fix it was
+dropped every turn). A voyage that has no landing for a while (a lever) lets its units off the plan at the nearest
+coast or a port, and the ship is free again.
+Done: 6 December 2026, with no lever: since task 934 a ship with no landing reaches no coast for the destination at
+all, so waiting does not help. `advance_voyage` (`voyage_walk.rs`, `give_up_voyage`) takes the units back: a ship
+away from the sea square beside the boarding tile sails there with them, and there (or in a port) they step ashore
+at the tile and the voyage ends as a landing does (`end_voyage`: tags, bookings, the March role and the ship's
+role go). No plan is made again for that destination while it has no landing (`plan_group` asks `drop_for`).
+Tests: `a_loaded_ship_with_no_landing_puts_its_units_back_ashore` and `..._sails_back_to_where_they_boarded`
+(destination on the other plane), each failing without it.

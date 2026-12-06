@@ -367,6 +367,11 @@ impl World {
         let everyone = aboard.len() == total;
         if everyone {
             let Some(drop) = drop else {
+                // No landing the ship reaches for the destination (task 935: it waited at sea with
+                // its load for good). The units go back ashore where they boarded, the ship
+                // sailing back first, and the voyage ends; a plan is not made again while the
+                // destination has no landing (`plan_group`).
+                self.give_up_voyage(player, pickup, ship_pos, idle, round, rng, events);
                 return;
             };
             if ship_pos == drop {
@@ -384,17 +389,7 @@ impl World {
                         events,
                     ) && !any_at(&PlayerView::new(self, player), &pickup.group, ship_pos);
                 if landed {
-                    for &serial in &pickup.group {
-                        let crossing = None;
-                        self.change_task(player, Change::SetCrossing { serial, crossing }, round);
-                        self.change_task(player, Change::Unboard { serial }, round);
-                        // A unit that was on the march is free again once ashore: its player judges
-                        // it where it stands. The other roles walk on to their target.
-                        let role = Role::March;
-                        self.change_task(player, Change::Release { serial, role }, round);
-                    }
-                    let serial = pickup.ship;
-                    self.change_task(player, Change::ReleaseAny { serial }, round);
+                    self.end_voyage(player, pickup, round);
                 }
                 return;
             }
@@ -452,6 +447,65 @@ impl World {
                 stack.extend(aboard.iter().copied());
             }
             self.helper_walk(player, stack, pickup.sea, round, rng, events);
+        }
+    }
+
+    /// The units are ashore: their tags and bookings go, and the ship is free.
+    fn end_voyage(&mut self, player: PlayerId, pickup: &Pickup, round: u32) {
+        for &serial in &pickup.group {
+            let crossing = None;
+            self.change_task(player, Change::SetCrossing { serial, crossing }, round);
+            self.change_task(player, Change::Unboard { serial }, round);
+            // A unit that was on the march is free again once ashore: its player judges it where
+            // it stands. The other roles walk on to their target.
+            let role = Role::March;
+            self.change_task(player, Change::Release { serial, role }, round);
+        }
+        let serial = pickup.ship;
+        self.change_task(player, Change::ReleaseAny { serial }, round);
+    }
+
+    /// A loaded ship with no landing for its destination brings its units back to the tile they
+    /// boarded at (task 935): it sails to the sea square beside the tile, they step ashore there
+    /// (or stand in the port the ship is in), and the voyage ends.
+    #[allow(clippy::too_many_arguments)]
+    fn give_up_voyage(
+        &mut self,
+        player: PlayerId,
+        pickup: &Pickup,
+        ship_pos: Position,
+        idle: bool,
+        round: u32,
+        rng: &mut GameRng,
+        events: &mut Vec<Event>,
+    ) {
+        let in_port = PlayerView::new(self, player).city_at(ship_pos).is_some();
+        if !in_port && ship_pos != pickup.sea {
+            if idle && self.room_for_one(pickup.sea) {
+                let ship = {
+                    let view = PlayerView::new(self, player);
+                    view.my_units()
+                        .into_iter()
+                        .find(|&u| view.serial_of(u) == pickup.ship)
+                };
+                if let Some(ship) = ship {
+                    self.helper_walk(player, vec![ship], pickup.sea, round, rng, events);
+                }
+            }
+            return;
+        }
+        let landed = in_port
+            || self.step_ashore(
+                player,
+                &pickup.group,
+                ship_pos,
+                pickup.tile,
+                round,
+                rng,
+                events,
+            ) && !any_at(&PlayerView::new(self, player), &pickup.group, ship_pos);
+        if landed {
+            self.end_voyage(player, pickup, round);
         }
     }
 
