@@ -763,6 +763,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 935 | Core | (done) A loaded ship with no landing it can reach waits at sea forever, its units aboard (`advance_voyage` returns when `drop_for` gives none) |
 | 937 | AI / Core | (done) A booked unit on its boarding tile kept an old walk and was dragged off it: 14 `BadPassenger` in the full deep run |
 | 938 | Battle / Core | ~~A battle is built from plain facts inside `f4x-battle` (`BattleFacts`, `Battle::from_facts`); core only gathers them, read-only~~ (done) |
+| 939 | Battle / Core | ~~A finished battle gives a `BattleOutcome`; one core operation writes it back into the world~~ (done) |
 
 ## Descriptions
 
@@ -1411,3 +1412,19 @@ out, the decks, the squares) and the field moved down as they were; the pins did
 for later: the case matrix of `f4x-battle` still builds its battles through the stub world (it needs the spells in
 the battle first: task 940), and the side's view of the facts without the enemy's mana is task 943's (the facts
 hold both reserves now, as the battle itself does).
+
+**939. ~~The outcome of a battle.~~ (done)** Asked for by the user, 6 December 2026. `Battle::outcome()` gives
+`BattleOutcome`, defined in `f4x-battle`: the winner, each unit's fate (wounds, death, experience, who fled), items
+and spoils, the undead raised, the mana each wizard has left, whether the city falls. Core's `finish_battle` reads
+this struct and not the battle, and becomes one operation, `World::apply_battle_outcome(outcome)`: the writes stay
+what they are (wounds, deaths, items, spoils, relations, the winner moving in, conquest). No other part of core
+reads a `Battle`. The pins stay. Tests: the outcome of finished battles against what `finish_battle` wrote
+before (the same worlds), and one test per kind of write-back.
+Done: `f4x_battle::battle::outcome` (`BattleOutcome`, `UnitOutcome`, `Raised`, `Battle::outcome(rules)`): the winner,
+the site, the city damage, the spoils, each wizard's mana, and for each unit copied from the world its fate, wounds,
+regeneration, whether it fled or is held, the undead it becomes (with Zombie Mastery read from the wizard sheet),
+its item charges and whether it makes undead. Core's `finish_battle` is `outcome`, then
+`World::apply_battle_outcome(&outcome, Roster, rng)`; the `Roster` (which entity each source index is, the units that
+sat out, the lair) is core's own and stays outside the battle. The pins did not move and the existing write-back
+tests of `c9_battle` run through it; `c11_end` tests that the outcome says what the battle holds, and that Zombie
+Mastery makes zombies. The mana is in the outcome but still written by `sync_battle_mana` (task 940 moves it).

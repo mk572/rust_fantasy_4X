@@ -3,23 +3,23 @@
 //!
 //! Tests: in battle/tests.rs (`the_winners_survivors_gain_experience_and_fame_for_four_kills` and the tests after it).
 
-use super::Battle;
 use crate::world::{Event, World};
+use f4x_battle::battle::outcome::BattleOutcome;
 pub use f4x_battle::battle::spoils::Spoils;
 
 impl World {
-    /// Give out what [`Battle::spoils`] worked out. `survivors` are the winner's units
+    /// Give out what the outcome's spoils say. `survivors` are the winner's units
     /// still on their feet.
     pub(super) fn give_spoils(
         &mut self,
-        battle: &Battle,
-        spoils: &Spoils,
+        outcome: &BattleOutcome,
         survivors: &[hecs::Entity],
     ) -> Vec<Event> {
-        let Some(winner) = battle.winner else {
+        let Some(winner) = outcome.winner else {
             return Vec::new();
         };
-        let (won, lost) = (battle.player_of(winner), battle.player_of(winner.other()));
+        let spoils = &outcome.spoils;
+        let (won, lost) = (outcome.player_of(winner), outcome.player_of(winner.other()));
         let loser_fame = spoils.loser_fame;
         if spoils.experience == 0 && spoils.winner_fame == 0 && loser_fame == 0 {
             return Vec::new();

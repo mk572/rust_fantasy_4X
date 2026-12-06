@@ -13,7 +13,17 @@ use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
 use rand::RngCore as _;
 
-use super::{Battle, BattleCommand, BattleError, BattleUnit, Side, Status};
+use super::{Battle, BattleCommand, BattleError, Side, Status};
+use f4x_battle::battle::outcome::{BattleOutcome, Raised, UnitOutcome};
+
+/// Which unit of the world each unit of a battle's outcome was (`UnitOutcome::source` indexes
+/// `sources`), and the units that did not fight.
+pub struct Roster {
+    pub sources: Vec<hecs::Entity>,
+    pub lair: Option<hecs::Entity>,
+    pub left_out: Vec<(Side, hecs::Entity)>,
+    pub benched: Vec<hecs::Entity>,
+}
 
 /// A battle in progress and the overland units its fighters were copied from.
 pub struct ActiveBattle {
@@ -604,35 +614,22 @@ impl World {
     /// What the defender lost, for the AI to weigh (`End_Of_Combat`, `f4x-ai/src/opinion.rs`): the heroes,
     /// the other units and the settlers that fell or fled. The units of the field that were summoned in the
     /// fight do not count.
-    fn battle_loss_relations(&mut self, battle: &Battle, sources: &[hecs::Entity]) {
-        let (attacker, defender) = (
-            battle.player_of(Side::Attacker),
-            battle.player_of(Side::Defender),
-        );
-        let lost: Vec<(bool, bool)> = battle
+    fn battle_loss_relations(&mut self, outcome: &BattleOutcome) {
+        let (mut heroes, mut others, mut settlers) = (0, 0, 0);
+        for u in outcome
             .units
             .iter()
-            .filter(|u| u.side == Side::Defender && u.source.is_some())
+            .filter(|u| u.side == Side::Defender)
             .filter(|u| matches!(u.status, Status::Dead | Status::Fled))
-            .map(|u| {
-                let hero = u
-                    .source
-                    .and_then(|i| sources.get(i).copied())
-                    .and_then(|e| self.units().unit_def(e))
-                    .is_some_and(|d| d.kind == crate::rules::UnitKind::Hero);
-                (hero, u.is_settler())
-            })
-            .collect();
-        let (mut heroes, mut others, mut settlers) = (0, 0, 0);
-        for &(hero, settler) in &lost {
-            heroes += u32::from(hero);
-            others += u32::from(!hero);
-            settlers += u32::from(settler);
+        {
+            heroes += u32::from(u.hero);
+            others += u32::from(!u.hero);
+            settlers += u32::from(u.settler);
         }
         if heroes + others > 0 {
             self.report_diplomacy(crate::diplomacy::DiplomacyEvent::BattleLosses {
-                attacker,
-                defender,
+                attacker: outcome.attacker,
+                defender: outcome.defender,
                 heroes,
                 others,
                 settlers,
@@ -645,29 +642,49 @@ impl World {
         let Some(active) = self.battle.take() else {
             return Vec::new();
         };
-        let ActiveBattle {
-            battle,
+        let outcome = active.battle.outcome(&self.content.rules);
+        let roster = Roster {
+            sources: active.sources,
+            lair: active.lair,
+            left_out: active.left_out,
+            benched: active.benched,
+        };
+        self.apply_battle_outcome(&outcome, roster, rng)
+    }
+
+    /// Write what a battle came to into the world: wounds, deaths, items, the spoils, the
+    /// relations, the winner moving in, conquest. `roster` says which unit of the world each unit
+    /// of the outcome is (task 939).
+    pub fn apply_battle_outcome(
+        &mut self,
+        outcome: &BattleOutcome,
+        roster: Roster,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
+        let Roster {
             sources,
             lair,
             left_out,
             benched,
-        } = active;
+        } = roster;
+        let entity_of = |source: usize| sources.get(source).copied();
+        let winner = outcome.winner;
         // The defenders that did not fight flee if the defence lost (before the square is
         // taken, so that nobody is left on it).
-        if battle.winner == Some(Side::Attacker) {
-            self.bench_flees(&benched, battle.player_of(Side::Attacker), rng);
+        if winner == Some(Side::Attacker) {
+            self.bench_flees(&benched, outcome.attacker, rng);
         }
         // The units that sat the fight out go down with a side that lost it.
         let mut fallen: std::collections::BTreeMap<crate::player::PlayerId, u32> =
             std::collections::BTreeMap::new();
-        if let Some(winner) = battle.winner {
+        if let Some(winner) = winner {
             for (side, unit) in left_out {
                 if side != winner {
-                    *fallen.entry(battle.player_of(side)).or_default() += 1;
+                    *fallen.entry(outcome.player_of(side)).or_default() += 1;
                     self.remove_unit_to(
                         unit,
                         crate::hero::Fate::Slain,
-                        Some(battle.player_of(winner)),
+                        Some(outcome.player_of(winner)),
                     );
                 }
             }
@@ -675,12 +692,9 @@ impl World {
         let mut events = Vec::new();
         // The units of the army that fell in the fight (a summoned creature is no unit of the army,
         // and one that regenerates or comes back is not lost): counted by who owned them.
-        for u in &battle.units {
-            if u.source.is_some()
-                && u.status == Status::Dead
-                && !(u.regenerates() && battle.revived(u))
-            {
-                *fallen.entry(battle.player_of(u.side)).or_default() += 1;
+        for u in &outcome.units {
+            if u.status == Status::Dead && !(u.regenerates && u.revived) {
+                *fallen.entry(outcome.player_of(u.side)).or_default() += 1;
             }
         }
         events.extend(
@@ -688,58 +702,48 @@ impl World {
                 .into_iter()
                 .map(|(player, units)| Event::BattleCasualties { player, units }),
         );
-        let spoils = battle.spoils(&self.content.rules);
-        self.battle_loss_relations(&battle, &sources);
-        let survivors: Vec<hecs::Entity> = battle
+        self.battle_loss_relations(outcome);
+        let survivors: Vec<hecs::Entity> = outcome
             .units
             .iter()
-            .filter(|u| {
-                Some(u.side) == battle.winner && (u.status == Status::Active || battle.revived(u))
-            })
-            .filter_map(|u| u.source.and_then(|i| sources.get(i).copied()))
+            .filter(|u| Some(u.side) == winner && (u.status == Status::Active || u.revived))
+            .filter_map(|u| entity_of(u.source))
             .collect();
         // Units drained to death on the losing side join the winner as undead, in a fight at a
         // lair as on the map.
         let mut drained = Vec::new();
         let mut zombified = std::collections::HashSet::new();
-        let mastery = self.winner_has_zombie_mastery(&battle);
-        for u in &battle.units {
-            let Some(entity) = u.source.and_then(|i| sources.get(i).copied()) else {
+        for u in &outcome.units {
+            let Some(entity) = entity_of(u.source) else {
                 continue;
             };
             // The charges an item's spell has left stay on the item.
-            if !u.casting.item_charges.is_empty() {
-                for c in &u.casting.item_charges {
-                    if let Ok(mut item) = self.ecs.get::<&mut crate::item::Item>(c.item) {
-                        if let Some((_, charges)) = item.charges.as_mut() {
-                            *charges = c.charges;
-                        }
+            for c in &u.item_charges {
+                if let Ok(mut item) = self.ecs.get::<&mut crate::item::Item>(c.item) {
+                    if let Some((_, charges)) = item.charges.as_mut() {
+                        *charges = c.charges;
                     }
                 }
             }
             // Regeneration heals the unit completely after the fight, and brings back one that
             // was slain (not drained or destroyed) if its side won.
-            let regenerates = u.regenerates();
-            let revived = battle.revived(u);
-            if regenerates && (revived || u.status != Status::Dead) {
+            if u.regenerates && (u.revived || u.status != Status::Dead) {
                 self.put(entity, Hurt(0));
             } else if u.status == Status::Dead {
-                let kind = self.units().unit_def(entity).map(|d| d.kind);
-                if battle.is_raised_by(u, kind, mastery, &self.content.rules) {
+                if u.raised != Raised::No {
                     drained.push(entity);
-                    if battle.is_zombified(u, kind, mastery, &self.content.rules) {
+                    if u.raised == Raised::Zombie {
                         zombified.insert(entity);
                     }
                 } else {
                     // Disintegrate and the other spells that destroy leave a hero gone for good,
                     // with its items; a slain one's items go to the winner.
-                    let fate = if u.fate() == super::Fate::Gone {
+                    let fate = if u.fate == super::Fate::Gone {
                         crate::hero::Fate::Gone
                     } else {
                         crate::hero::Fate::Slain
                     };
-                    let heir = battle.winner.map(|side| battle.player_of(side));
-                    self.remove_unit_to(entity, fate, heir);
+                    self.remove_unit_to(entity, fate, outcome.winner_player());
                 }
             } else {
                 // The hit points a lasting spell cast in the battle gave (Lionheart) end with
@@ -747,28 +751,25 @@ impl World {
                 // stays, and a unit that cannot stand it without them is dead
                 // (`divergences.md` 45): the sweep after this command removes it, as it does
                 // when a spell like that is dispelled on the map.
-                self.put(entity, Hurt(u.lost().max(0) as u32));
+                self.put(entity, Hurt(u.lost.max(0) as u32));
             }
         }
         // A unit that stood on hit points a spell of the battle gave is dead now.
         events.extend(self.remove_units_without_hit_points());
         // Passengers of a ship that went down in the fight scramble ashore or drown.
         events.extend(self.drown_stranded(None, rng));
-        if let Some(side) = battle.winner {
+        if let Some(side) = winner {
             events.push(Event::BattleEnded {
-                winner: battle.player_of(side),
-                loser: battle.player_of(side.other()),
+                winner: outcome.player_of(side),
+                loser: outcome.player_of(side.other()),
             });
         }
-        events.extend(self.give_spoils(&battle, &spoils, &survivors));
+        events.extend(self.give_spoils(outcome, &survivors));
         if lair.is_none() {
             // A city that held against a wizard's attack costs the attacker its owner's goodwill.
-            if let (Some(Side::Defender), Some(pos)) = (battle.winner, battle.site) {
+            if let (Some(Side::Defender), Some(pos)) = (winner, outcome.site) {
                 if let Some(city) = self.economy().city_at(pos) {
-                    let (attacker, defender) = (
-                        battle.player_of(Side::Attacker),
-                        battle.player_of(Side::Defender),
-                    );
+                    let (attacker, defender) = (outcome.attacker, outcome.defender);
                     if self.economy().citizens(city) > 0
                         && self.economy().city_owner(city) == Some(defender)
                     {
@@ -777,50 +778,46 @@ impl World {
                     }
                 }
             }
-            events.extend(self.overland_aftermath(&battle, &sources, rng));
-            events.extend(self.raise_drained(&battle, drained, &zombified, &sources));
+            events.extend(self.overland_aftermath(outcome, &sources, rng));
+            events.extend(self.raise_drained(outcome, drained, &zombified, &sources));
         } else {
             // They stand on the site when the winner's survivors move in.
-            events.extend(self.raise_drained(&battle, drained, &zombified, &sources));
+            events.extend(self.raise_drained(outcome, drained, &zombified, &sources));
         }
         if let Some(index) = lair {
-            let attackers: Vec<hecs::Entity> = battle
+            let attackers: Vec<hecs::Entity> = outcome
                 .units
                 .iter()
                 .filter(|u| u.side == Side::Attacker)
-                .filter_map(|u| u.source.and_then(|i| sources.get(i).copied()))
+                .filter_map(|u| entity_of(u.source))
                 .collect();
-            let winner = battle
+            let winner = outcome
                 .winner
                 .filter(|&s| s == Side::Attacker)
-                .map(|s| battle.player_of(s));
-            let guards: Vec<hecs::Entity> = battle
+                .map(|s| outcome.player_of(s));
+            let guards: Vec<hecs::Entity> = outcome
                 .units
                 .iter()
                 .filter(|u| u.side == Side::Defender)
-                .filter_map(|u| u.source.and_then(|i| sources.get(i).copied()))
+                .filter_map(|u| entity_of(u.source))
                 .collect();
             events.extend(self.finish_site_battle(index, winner, &attackers, &guards, rng));
         }
         events
     }
 
-    /// Whether the winner holds Zombie Mastery.
-    fn winner_has_zombie_mastery(&self, battle: &Battle) -> bool {
-        battle.winner.is_some_and(|side| {
-            self.has_global_effect(
-                battle.player_of(side),
-                crate::spell::global_enchantment::GlobalEffect::ZombieMastery,
-            )
-        })
-    }
-
     /// The winner's unit that made the undead: the costliest with Life Steal or Create Undead.
-    fn undead_creator(&self, battle: &Battle, sources: &[hecs::Entity]) -> Option<UnitId> {
-        let index = battle.undead_creator(|i| {
-            let def = self.units().unit_def(*sources.get(i)?)?;
-            Some(def.cost)
-        })?;
+    fn undead_creator(&self, outcome: &BattleOutcome, sources: &[hecs::Entity]) -> Option<UnitId> {
+        let index = outcome
+            .units
+            .iter()
+            .filter(|u| u.creates_undead)
+            .filter_map(|u| {
+                let def = self.units().unit_def(*sources.get(u.source)?)?;
+                Some((u.source, def.cost))
+            })
+            .max_by(|a, b| a.1.cmp(&b.1))
+            .map(|(i, _)| i)?;
         Some(self.ecs.get::<&crate::unit::Unit>(sources[index]).ok()?.0)
     }
 
@@ -828,14 +825,14 @@ impl World {
     /// forced there, so a full square is no bar.
     fn raise_drained(
         &mut self,
-        battle: &Battle,
+        outcome: &BattleOutcome,
         mut dead: Vec<hecs::Entity>,
         zombified: &std::collections::HashSet<hecs::Entity>,
         sources: &[hecs::Entity],
     ) -> Vec<Event> {
-        let creator = self.undead_creator(battle, sources);
-        let winner = battle.winner.map(|side| battle.player_of(side));
-        let (Some(player), Some(pos)) = (winner, battle.site) else {
+        let creator = self.undead_creator(outcome, sources);
+        let winner = outcome.winner_player();
+        let (Some(player), Some(pos)) = (winner, outcome.site) else {
             for u in dead {
                 self.remove_unit_to(u, crate::hero::Fate::Slain, winner);
             }
@@ -880,70 +877,66 @@ impl World {
     /// number, and an attacker who won and cleared the square moves in and takes a city.
     fn overland_aftermath(
         &mut self,
-        battle: &Battle,
+        outcome: &BattleOutcome,
         sources: &[hecs::Entity],
         rng: &mut GameRng,
     ) -> Vec<Event> {
         use crate::rules::UnitKind;
         let mut events = Vec::new();
-        let source_of = |u: &BattleUnit| u.source.and_then(|i| sources.get(i).copied());
+        let source_of = |u: &UnitOutcome| sources.get(u.source).copied();
 
         // Fleeing costs half the units and a quarter of the heroes. Units that are
         // asleep, confused or webbed are always lost, and on Intro and Easy the player whose
         // turn it is (the attacker: a battle starts on its mover's turn) loses nothing else
         // (`Combat.c`).
         // Heroes taken off the field by Recall Hero are at the summoning circle now.
-        for u in battle.units.iter().filter(|u| u.status == Status::Recalled) {
+        for u in outcome
+            .units
+            .iter()
+            .filter(|u| u.status == Status::Recalled)
+        {
             let to = u
                 .recalled_to
-                .or_else(|| self.summon_point(battle.player_of(u.side)));
+                .or_else(|| self.summon_point(outcome.player_of(u.side)));
             if let (Some(unit), Some(to)) = (source_of(u), to) {
                 self.put(unit, to);
             }
         }
         for side in [Side::Attacker, Side::Defender] {
-            let mut fled: Vec<(hecs::Entity, bool)> = battle
+            let mut fled: Vec<(hecs::Entity, bool)> = outcome
                 .units
                 .iter()
-                .filter(|u| u.side == side && u.status == Status::Fled && !u.slipped)
-                .filter_map(|u| {
-                    // Asleep, confused or in a web that has not been broken.
-                    let effects = u.effects(&self.content().rules);
-                    let webbed = effects.contains(crate::spell::unit_effect::UnitEffect::Web);
-                    let held = effects.contains(crate::spell::unit_effect::UnitEffect::Holds)
-                        && (!webbed || u.held_by_web(&self.content().rules));
-                    source_of(u).map(|e| (e, held))
-                })
+                .filter(|u| u.side == side && u.fled)
+                .filter_map(|u| source_of(u).map(|e| (e, u.held)))
                 .collect();
             if fled.is_empty() {
                 continue;
             }
             fled.sort_by_key(|&(e, _)| (self.units().serial_of(e), e.id()));
-            let human = battle.player_of(side) == self.human().unwrap_or(PlayerId(u8::MAX));
+            let human = outcome.player_of(side) == self.human().unwrap_or(PlayerId(u8::MAX));
             let safe = side == Side::Attacker && self.settings.rules.safe_flee.of(human);
             let mut lost = 0;
             for (unit, held) in fled {
                 let hero = self.units().unit_def(unit).map(|d| d.kind) == Some(UnitKind::Hero);
                 let percent = self.content.rules.battle.flee.percent(hero);
                 if held || (!safe && rng.roll(100) <= percent) {
-                    let heir = battle.winner.map(|w| battle.player_of(w));
-                    self.remove_unit_to(unit, crate::hero::Fate::Slain, heir);
+                    self.remove_unit_to(unit, crate::hero::Fate::Slain, outcome.winner_player());
                     lost += 1;
                 }
             }
             if lost > 0 {
                 events.push(Event::UnitsLostFleeing {
-                    player: battle.player_of(side),
+                    player: outcome.player_of(side),
                     units: lost,
                 });
             }
         }
 
         // The winner takes the square if no enemy is left on it.
-        let (Some(Side::Attacker), Some(pos)) = (battle.winner, battle.site) else {
+        let (Some(Side::Attacker), Some(pos)) = (outcome.winner, outcome.site) else {
             return events;
         };
-        let attacker = battle.player_of(Side::Attacker);
+        let attacker = outcome.attacker;
         let hostile_left = self
             .economy()
             .army_at(pos)
@@ -952,12 +945,10 @@ impl World {
         if hostile_left {
             return events;
         }
-        let movers: Vec<hecs::Entity> = battle
+        let movers: Vec<hecs::Entity> = outcome
             .units
             .iter()
-            .filter(|u| {
-                u.side == Side::Attacker && (u.status == Status::Active || battle.revived(u))
-            })
+            .filter(|u| u.side == Side::Attacker && (u.status == Status::Active || u.revived))
             .filter_map(source_of)
             .filter(|&u| self.units().unit_position(u).is_some())
             .collect();
@@ -969,7 +960,7 @@ impl World {
                     .city_owner(city)
                     .is_some_and(|o| o != attacker)
                 {
-                    events.extend(self.rampage_city(city, battle.city_damage, &movers, rng));
+                    events.extend(self.rampage_city(city, outcome.city_damage, &movers, rng));
                     return events;
                 }
             }
@@ -994,7 +985,7 @@ impl World {
                 .city_owner(city)
                 .is_some_and(|o| o != attacker)
             {
-                events.extend(self.conquer_city(city, attacker, battle.city_damage, rng));
+                events.extend(self.conquer_city(city, attacker, outcome.city_damage, rng));
             }
         }
         events

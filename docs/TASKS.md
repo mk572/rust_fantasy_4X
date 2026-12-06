@@ -42,7 +42,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
-| 939 | Medium | Battle / Core | A finished battle gives a `BattleOutcome`; one core operation writes it back into the world |
 | 940 | Medium | Battle / Core | The battle holds each side's spell list, prices, unit casts and mana, checks and pays its casts itself *Needs:* 938, 939 |
 | 941 | Medium | Master / Core / Client | The battle moves from `World` into `Game`: a battle sub-phase of the turn, `Controller::fight`, saved with the game, recorded command by command *Needs:* 938, 939, 940 |
 | 942 | Medium | AI / Master | The AI's turn resumes after an attack: it sends the attack, the master fights the battle, and `play` goes on in the same turn *Needs:* 941 |
@@ -214,14 +213,6 @@ there is longer by the walk to the tower), so a close site on the plane still wi
 with a tower and a free site on the other plane founds a city there; one with the tower held by an enemy does not
 take the site; the choice of a near site on the plane over a far one past a tower. Measure with `soak-versus`:
 how many cities each plane holds, and that the first cities come no later.
-
-**939. The outcome of a battle.** Asked for by the user, 6 December 2026. `Battle::outcome()` gives
-`BattleOutcome`, defined in `f4x-battle`: the winner, each unit's fate (wounds, death, experience, who fled), items
-and spoils, the undead raised, the mana each wizard has left, whether the city falls. Core's `finish_battle` reads
-this struct and not the battle, and becomes one operation, `World::apply_battle_outcome(outcome)`: the writes stay
-what they are (wounds, deaths, items, spoils, relations, the winner moving in, conquest). No other part of core
-reads a `Battle`. The pins stay. Tests: the outcome of finished battles against what `finish_battle` wrote
-before (the same worlds), and one test per kind of write-back.
 
 **940. Spells in the battle.** Asked for by the user, 6 December 2026. *Needs:* 938 and 939. The facts hold each
 side's spell list with the real price (the retort discounts of `World::casting_cost`), its unit casts (heroes,

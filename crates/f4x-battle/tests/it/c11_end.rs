@@ -443,3 +443,118 @@ fn a_side_with_only_some_units_lent_keeps_them_and_fights_on() {
     assert_eq!(b.winner, None, "{events:?}");
     assert!(b.units[1].is_active() && b.units[1].turned_from == Some(Side::Attacker));
 }
+
+/// The battle with every unit said to be copied from a unit of the world (the matrix builds none).
+fn sourced(mut b: Battle) -> Battle {
+    for (i, u) in b.units.iter_mut().enumerate() {
+        u.source = Some(i);
+    }
+    b
+}
+
+/// The outcome of every end says what the battle holds (task 939): the winner, the spoils, the
+/// mana, and for each unit copied from the world what became of it, in the order of the battle and
+/// with no summoned unit among them.
+#[test]
+fn the_outcome_of_every_end_says_what_the_battle_holds() {
+    use f4x_battle::battle::outcome::Raised;
+    let rules = &content().rules;
+    let mut seen = 0;
+    for (what, _, after) in ends() {
+        let after = &sourced(after);
+        let out = after.outcome(rules);
+        assert_eq!(out.winner, after.winner, "{what}");
+        assert_eq!(
+            (out.attacker, out.defender, out.site, out.city_damage),
+            (
+                after.attacker,
+                after.defender,
+                after.site,
+                after.city_damage
+            ),
+            "{what}"
+        );
+        let spoils = after.spoils(rules);
+        assert_eq!(
+            (
+                out.spoils.experience,
+                out.spoils.winner_fame,
+                out.spoils.loser_fame
+            ),
+            (spoils.experience, spoils.winner_fame, spoils.loser_fame),
+            "{what}"
+        );
+        for side in [Side::Attacker, Side::Defender] {
+            assert_eq!(
+                out.mana[side.index()],
+                after.caster(side).map(|c| c.mana),
+                "{what}"
+            );
+        }
+        let sourced: Vec<_> = after.units.iter().filter(|u| u.source.is_some()).collect();
+        assert_eq!(out.units.len(), sourced.len(), "{what}");
+        for (got, u) in out.units.iter().zip(sourced) {
+            seen += 1;
+            assert_eq!(Some(got.source), u.source, "{what}");
+            assert_eq!(
+                (got.side, got.status, got.fate),
+                (u.side, u.status, u.fate())
+            );
+            assert_eq!(got.lost, u.lost(), "{what}");
+            assert_eq!(got.regenerates, u.regenerates(), "{what}");
+            assert_eq!(got.revived, after.revived(u), "{what}");
+            assert_eq!(got.settler, u.is_settler(), "{what}");
+            assert_eq!(got.fled, u.status == Status::Fled && !u.slipped, "{what}");
+            assert_ne!(got.raised, Raised::Zombie, "{what}: no mastery is held");
+            let kind = u.unit_id.map(|id| rules.units.get(id).kind);
+            assert_eq!(got.hero, kind == Some(UnitKind::Hero), "{what}");
+            assert_eq!(
+                got.raised == Raised::Undead,
+                u.status == Status::Dead && after.is_raised_by(u, kind, false, rules),
+                "{what}: unit {} raised",
+                u.id
+            );
+            if got.creates_undead {
+                assert_eq!(Some(got.side), after.winner, "{what}");
+            }
+        }
+    }
+    assert!(seen > 0, "no unit of any end came from the world");
+}
+
+/// A winner who holds Zombie Mastery turns the normal units that fell, on either side, into zombies.
+#[test]
+fn a_winner_with_zombie_mastery_has_its_zombies_in_the_outcome() {
+    use f4x_battle::battle::outcome::Raised;
+    let rules = &content().rules;
+    let mastery = rules
+        .spells
+        .iter()
+        .find(|(_, s)| f4x_def::rules::global_effect::GlobalEffect::ZombieMastery.is_in(s))
+        .map(|(id, _)| id)
+        .expect("a spell with Zombie Mastery");
+    let mut zombies = 0;
+    for (what, _, after) in ends() {
+        let after = sourced(after);
+        let Some(winner) = after.winner else { continue };
+        let plain = after.outcome(rules);
+        let mut held = after.clone();
+        held.set_wizard(
+            winner,
+            f4x_battle::WizardSheet {
+                globals: vec![mastery],
+                ..Default::default()
+            },
+        );
+        let with = held.outcome(rules);
+        for (a, b) in plain.units.iter().zip(&with.units) {
+            if b.raised == Raised::Zombie {
+                zombies += 1;
+                assert_eq!(b.status, Status::Dead, "{what}");
+            } else {
+                assert_eq!(a.raised, b.raised, "{what}: mastery changes only zombies");
+            }
+        }
+    }
+    assert!(zombies > 0, "no end had a normal unit fall");
+}

@@ -22,7 +22,7 @@ use super::Battle;
 use crate::unit::{BattleUnit, Status};
 
 /// The result of a battle, worked out before the units are written back.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Spoils {
     /// Experience each surviving unit of the winner gains.
     pub experience: u32,

@@ -17,6 +17,7 @@ pub mod facts;
 pub mod info;
 pub mod legal_command;
 pub mod load;
+pub mod outcome;
 pub mod setup;
 pub mod spoils;
 pub mod undead;
