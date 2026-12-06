@@ -31,14 +31,23 @@ impl From<GameRng> for RngState {
     }
 }
 
-impl From<RngState> for GameRng {
-    fn from(state: RngState) -> Self {
-        Self::resume(state.seed, state.draws)
+/// The most draws a saved battle may claim: resuming replays them one by one, so a damaged count
+/// would keep the game busy for good. A battle draws a few thousand.
+const MOST_DRAWS: u64 = 1 << 24;
+
+impl TryFrom<RngState> for GameRng {
+    type Error = String;
+
+    fn try_from(state: RngState) -> Result<Self, String> {
+        if state.draws > MOST_DRAWS {
+            return Err(format!("{} draws are too many for a battle", state.draws));
+        }
+        Ok(Self::resume(state.seed, state.draws))
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(into = "RngState", from = "RngState")]
+#[serde(into = "RngState", try_from = "RngState")]
 pub struct GameRng {
     seed: u64,
     /// Values drawn so far.

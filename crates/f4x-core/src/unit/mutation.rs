@@ -10,30 +10,14 @@
 //!
 //! Tests: in spell/wizard/tests.rs.
 
-use crate::rules::{Ability, MutationRules};
+use crate::rules::Ability;
 use crate::rules::{ModOp, Modifier, MovementType, Source, Stat, UnitKind};
 use crate::spell::target_error::TargetError;
 use crate::unit::UnitView;
 use crate::world::rng::GameRng;
 use crate::world::World;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mutation {
-    Armor,
-    Wings,
-    Breath,
-}
-
-impl Mutation {
-    /// The ability that names this mutation on a unit, for the unit sheet.
-    pub fn marker(self, rules: &MutationRules) -> Ability {
-        Ability::new(match self {
-            Mutation::Armor => rules.armor_marker,
-            Mutation::Wings => rules.wings_marker,
-            Mutation::Breath => rules.breath_marker,
-        })
-    }
-}
+pub use f4x_battle::Mutation;
 
 impl UnitView<'_> {
     /// Whether the unit has been mutated by chaos.
@@ -92,6 +76,13 @@ impl World {
         }
         let options = self.mutations_for(unit);
         let pick = options[rng.roll(options.len() as u32) as usize - 1];
+        self.apply_mutation(unit, pick)?;
+        Some(pick)
+    }
+
+    /// Give the unit the mutation: what Chaos Channels did to it in a battle, or the draw of Doom
+    /// Mastery.
+    pub(crate) fn apply_mutation(&mut self, unit: hecs::Entity, pick: Mutation) -> Option<()> {
         let channels =
             crate::spell::unit_effect::UnitEffect::ChaosChannels.spell_in(&self.content.rules)?;
         let source = Source::Spell(channels);
@@ -121,7 +112,7 @@ impl World {
         }
         self.grant_temp_ability(who, Ability::new(rules.mutated));
         self.grant_temp_ability(who, pick.marker(&rules));
-        Some(pick)
+        Some(())
     }
 
     /// Doom Mastery: a newly trained unit of a wizard who keeps it going is mutated.

@@ -16,6 +16,7 @@ pub mod testutil;
 pub mod unit;
 pub mod weapon;
 
+pub use battlemagic::mutate::Mutation;
 pub use side::Side;
 pub use unit::{
     BattleUnit, Confusion, Fate, FieldBonus, HeroSheet, ItemCharge, Lasting, Resurrection, Sheet,

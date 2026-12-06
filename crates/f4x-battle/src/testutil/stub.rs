@@ -54,6 +54,40 @@ impl StubWorld {
                 u.undead = undead;
             }
         }
+        // What each unit is when a spell brings it back: the unit as it is made.
+        for u in &b.units {
+            let (Some(source), Some(unit_id)) = (u.source, u.unit_id) else {
+                continue;
+            };
+            let raised = crate::battle::facts::UnitFacts {
+                sheet: u.sheet().clone(),
+                unit_id,
+                figures: u.figures_start,
+                lost: 0,
+                weapon_quality: u.weapon_quality,
+                hero_caster: u.hero_caster,
+                hero_name: u.hero_name.clone(),
+                casting: u.casting.clone(),
+                sails: u.sails,
+                swims: u.swims,
+                in_stasis: false,
+                realm: u.realm,
+                undead: u.undead,
+                carrier: None,
+                heroism: u.heroism.clone(),
+                deck: None,
+                wind_walking: false,
+                fights_at_sea: false,
+                landlocked_ship: false,
+                revival: None,
+            };
+            let mut animated = raised.clone();
+            animated.undead = true;
+            animated.realm = Some(f4x_def::rules::realm::Realm::Death);
+            b.revival
+                .entry(source)
+                .or_insert(crate::battle::facts::Revival { raised, animated });
+        }
         for side in [crate::Side::Attacker, crate::Side::Defender] {
             let player = b.player_of(side);
             if let Some(circles) = self.circles.get(&player) {

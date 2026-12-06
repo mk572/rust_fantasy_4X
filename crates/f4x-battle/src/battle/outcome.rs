@@ -47,6 +47,8 @@ pub struct UnitOutcome {
     /// A spell of the battle brought it back from the dead (Raise or Animate Dead): its wounds
     /// and lasting spells are gone, and an animated unit is undead.
     pub resurrected: Option<Resurrection>,
+    /// Chaos Channels mutated it in the battle.
+    pub mutation: Option<crate::battlemagic::mutate::Mutation>,
     /// Where a hero taken off the field by Recall Hero goes, if the spell named a place.
     pub recalled_to: Option<Position>,
     /// It fled and did not slip away (a fled unit that did costs nothing).
@@ -135,6 +137,7 @@ impl Battle {
                     hero: kind == Some(UnitKind::Hero),
                     raised,
                     resurrected: u.resurrected,
+                    mutation: u.mutation,
                     recalled_to: u.recalled_to,
                     fled: u.status == Status::Fled && !u.slipped,
                     held,

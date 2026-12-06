@@ -40,7 +40,6 @@ pub use f4x_battle::battlemagic::spell_type::{
     BATTLE_EFFECT,
 };
 use f4x_battle::battlemagic::wizard_cast::PendingCast;
-use f4x_def::rules::realm::Realm;
 
 mod unit_cast;
 pub use unit_cast::{SpellSource, UnitSpell};
@@ -129,24 +128,6 @@ impl World {
         out
     }
 
-    /// The overland unit the battle unit `id` was copied from.
-    fn battle_source_of(&self, id: usize) -> Option<hecs::Entity> {
-        let index = self.battle.as_ref()?.battle.units.get(id)?.source?;
-        self.battle_source(index)
-    }
-
-    /// The overland unit a battle unit was copied from, by its index in the battle's list.
-    pub(super) fn battle_source(&self, index: usize) -> Option<hecs::Entity> {
-        self.battle.as_ref()?.sources.get(index).copied()
-    }
-
-    /// The active enemy units of a side, by id.
-    fn enemies_of(&self, side: Side) -> Vec<usize> {
-        self.battle().map_or_else(Vec::new, |b| {
-            b.active_units(side.other()).map(|u| u.id).collect()
-        })
-    }
-
     /// What a damage spell would do to a unit of the running battle (`Battle::preview_spell_damage`).
     pub fn preview_spell_damage(
         &self,
@@ -158,31 +139,17 @@ impl World {
             .preview_spell_damage(spell, target, extra_mana)
     }
 
-    /// What a cast does to the overland units, for the casts the battle left to the game: Chaos Channels, Call Chaos, Dispel (tasks 944 to 946 take them into the
-    /// battle).
+    /// What a cast does to the overland units, for the casts the battle left to the game: Dispel (task 946 takes it into the battle).
     fn apply_world_spell(&mut self, cast: &PendingCast, rng: &mut GameRng) -> Vec<BattleEvent> {
         let PendingCast {
-            spell,
             kind,
-            side,
             player,
             aim,
             pool,
             ..
         } = cast;
-        let (spell, side, player, pool) = (*spell, *side, *player, *pool);
+        let (player, pool) = (*player, *pool);
         match (kind, aim) {
-            (SpellType::CallChaos, _) => self.call_chaos(side, player, rng),
-            (SpellType::Channel, SpellAim::Unit(target)) => {
-                if self.channel_battle_unit(*target, rng) {
-                    vec![BattleEvent::SpellEnchanted {
-                        unit: *target,
-                        spell,
-                    }]
-                } else {
-                    Vec::new()
-                }
-            }
             (SpellType::Dispel(per_mana), SpellAim::Unit(target)) => {
                 let strength = pool as u32 * per_mana * self.dispel_power(player);
                 let mut events = self.dispel_battle_unit(*target, strength, player, rng);
@@ -191,100 +158,6 @@ impl World {
             }
             _ => Vec::new(),
         }
-    }
-
-    /// Call Chaos: every enemy unit gets one of eight effects at random: nothing, healing (not
-    /// the dead), Chaos Channels, Warp Creature, a Fire Bolt, Warp Lightning, a Doom Bolt, or
-    /// Disintegrate (the numbers are `spells.call_chaos` of `battle.ron`). Chaos Channels and Warp Creature work
-    /// as the spells do, on a normal unit that has not got the change already.
-    fn call_chaos(&mut self, side: Side, player: PlayerId, rng: &mut GameRng) -> Vec<BattleEvent> {
-        let numbers = self.content.rules.battle.spells.call_chaos;
-        let mut events = Vec::new();
-        for t in self.enemies_of(side) {
-            let Some(active) = self.battle.as_mut() else {
-                break;
-            };
-            let roll = active.battle.roll(8);
-            events.push(BattleEvent::ChaosCalled {
-                unit: t,
-                outcome: (roll - 1) as u8,
-            });
-            if roll == 3 {
-                // Chaos Channels, on a normal unit that is not mutated or undead.
-                let channelable = self
-                    .battle_source_of(t)
-                    .is_some_and(|e| self.check_mutate(e).is_ok());
-                if channelable && self.channel_battle_unit(t, rng) {
-                    events.push(BattleEvent::SpellEnchanted {
-                        unit: t,
-                        spell: UnitEffect::ChaosChannels
-                            .spell_in(&self.content.rules)
-                            .unwrap_or(SpellId::new(0)),
-                    });
-                }
-                continue;
-            }
-            match roll {
-                4 => {
-                    let u = &active.battle.units[t];
-                    let warped = u.warp.is_some();
-                    if let Some(spell) = self.content.rules.spells.id_numbered(89)
-                    /* warp_creature */
-                    {
-                        if !u.is_fantastic() && !warped {
-                            let def = self.content.rules.spells.get(spell).clone();
-                            events.extend(active.battle.warp_creature(
-                                spell,
-                                &def,
-                                t,
-                                player,
-                                def.save.as_ref(),
-                            ));
-                        }
-                    }
-                }
-                2 => {
-                    let b = &mut active.battle;
-                    if b.units[t].realm != Some(Realm::Death) {
-                        events.push(BattleEvent::SpellHealed {
-                            unit: t,
-                            healed: b.spell_heal(t, numbers.healing),
-                        });
-                    }
-                }
-                5..=7 => {
-                    let (id, strength) = match roll {
-                        5 => (
-                            SpellId::new(83), /* fire_bolt */
-                            Some(numbers.fire_bolt_strength),
-                        ),
-                        6 => (SpellId::new(101) /* warp_lightning */, None),
-                        _ => (SpellId::new(104) /* doom_bolt */, None),
-                    };
-                    if let Some(active) = self.battle.as_mut() {
-                        let b = &mut active.battle;
-                        if let Some((base, types, traits)) = b.damage_of(id) {
-                            events.extend(b.strike(&[t], strength.unwrap_or(base), types, &traits));
-                        }
-                    }
-                }
-                8 => {
-                    let b = &mut active.battle;
-                    let below = Some(numbers.disintegrate_below);
-                    if let Some(d) = b.spell_slay(t, Realm::Chaos, 0, &[], below) {
-                        events.push(BattleEvent::SpellSlew {
-                            unit: t,
-                            kills: d.kills,
-                        });
-                        if !b.units[t].is_active() {
-                            events.push(BattleEvent::UnitDied { unit: t });
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-        events
     }
 
     /// The events of a cast in a battle, and after each dispel of lasting spells or of a
@@ -530,36 +403,5 @@ impl World {
             }
         }
         lasting
-    }
-
-    /// Chaos Channels on a unit of the battle: its overland unit is mutated for good, and the
-    /// battle unit is rebuilt from it with the spells it keeps. Whether it was mutated.
-    pub(super) fn channel_battle_unit(&mut self, target: usize, rng: &mut GameRng) -> bool {
-        let Some(active) = self.battle.as_ref() else {
-            return false;
-        };
-        let unit = active.battle.units[target].clone();
-        let Some(index) = unit.source else {
-            return false;
-        };
-        let Some(entity) = active.sources.get(index).copied() else {
-            return false;
-        };
-        let done = self.mutate(entity, rng).is_some();
-        if !done {
-            return false;
-        }
-        let Some(made) = self.battle_unit_from(entity, unit.side, index) else {
-            return false;
-        };
-        let base = made.sheet().clone();
-        let lasting = self.lasting_spells(&unit, &unit.combat_spells(), &base, target);
-        let realm = made.realm;
-        if let Some(active) = self.battle.as_mut() {
-            active.battle.rebuild_unit(target, base, lasting);
-            active.battle.units[target].realm = realm;
-            active.battle.note_invisibility();
-        }
-        true
     }
 }

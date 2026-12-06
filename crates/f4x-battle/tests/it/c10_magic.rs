@@ -27,14 +27,7 @@ use crate::support::{cut, matrix, play_limit};
 
 /// The kinds `f4x-core` carries out: the battle aims them and the price is paid, nothing more.
 fn done_by_core(kind: &SpellType) -> bool {
-    matches!(
-        kind,
-        SpellType::Dispel(_)
-            | SpellType::CallChaos
-            | SpellType::Channel
-            | SpellType::Animate
-            | SpellType::Raise
-    )
+    matches!(kind, SpellType::Dispel(_))
 }
 
 /// The square a spell is aimed at.
@@ -284,6 +277,45 @@ fn effect_problems(
                 .collect();
             if !told.is_empty() {
                 fail(format!("the battle did something itself: {told:?}"));
+            }
+        }
+        SpellType::Channel => {
+            let t = target.expect("a unit");
+            let mutated = events
+                .iter()
+                .any(|e| matches!(e, BattleEvent::SpellEnchanted { unit, .. } if *unit == t));
+            if mutated != after.units[t].mutation.is_some()
+                || (mutated && after.units[t].realm != Some(f4x_def::rules::realm::Realm::Chaos))
+            {
+                fail(format!(
+                    "unit {t}: mutated {mutated}, as {:?}",
+                    after.units[t].mutation
+                ));
+            }
+        }
+        SpellType::CallChaos => {
+            let called = events
+                .iter()
+                .filter(|e| matches!(e, BattleEvent::ChaosCalled { .. }))
+                .count();
+            if called != before.active_units(side.other()).count() {
+                fail(format!("{called} enemies called"));
+            }
+        }
+        SpellType::Animate | SpellType::Raise => {
+            let t = target.expect("a unit");
+            let kind = if matches!(kind, SpellType::Animate) {
+                f4x_battle::Resurrection::Animated
+            } else {
+                f4x_battle::Resurrection::Raised
+            };
+            if after.units[t].status != f4x_battle::Status::Active
+                || after.units[t].resurrected != Some(kind)
+            {
+                fail(format!(
+                    "unit {t} did not come back: {:?}",
+                    after.units[t].status
+                ));
             }
         }
         _ => fail(format!("a kind this test does not know: {kind:?}")),

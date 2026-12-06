@@ -192,13 +192,12 @@ impl Battle {
     }
 
     /// The active units of the side that is not `side`, by id.
-    fn enemies_of(&self, side: Side) -> Vec<usize> {
+    pub(super) fn enemies_of(&self, side: Side) -> Vec<usize> {
         self.active_units(side.other()).map(|u| u.id).collect()
     }
 
     /// What a cast does to the battle, for every spell whose effect needs nothing but the battle
-    /// and the rules. The effects that reach the overland units (Chaos
-    /// Channels, Call Chaos, Dispel) are the game's and give no events here. The events come in
+    /// and the rules. The effect that reaches the overland units (Dispel) is the game's and give no events here. The events come in
     /// the order the effect made them; the random rolls are the battle's own stream.
     pub fn apply_spell(&mut self, cast: &Cast) -> Vec<BattleEvent> {
         let Cast {
@@ -256,6 +255,8 @@ impl Battle {
                 }
                 events
             }
+            (SpellType::CallChaos, _) => self.call_chaos(side, player),
+            (SpellType::Channel, SpellAim::Unit(t)) => self.channel_event(spell, t),
             (SpellType::Raise, SpellAim::Unit(t)) => self.raise_dead(side, t),
             (SpellType::Animate, SpellAim::Unit(t)) => self.animate_dead(side, t),
             (SpellType::CounterMagic, _) => {

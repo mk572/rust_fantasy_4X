@@ -98,6 +98,10 @@ pub struct BattleUnit {
     /// Animate Dead, when the battle is over.
     #[serde(default)]
     pub resurrected: Option<Resurrection>,
+    /// Chaos Channels gave the unit this mutation in the battle: the world gives the overland
+    /// unit the same one at the outcome.
+    #[serde(default)]
+    pub mutation: Option<crate::battlemagic::mutate::Mutation>,
     /// The unit definition (`None` for a plain unit made for a test); the client names it.
     pub unit_id: Option<UnitId>,
     pub cell: Pos,
@@ -335,6 +339,7 @@ impl BattleUnit {
             source: None,
             heroism: Vec::new(),
             resurrected: None,
+            mutation: None,
             unit_id: None,
             cell: (0, 0),
             sheet,

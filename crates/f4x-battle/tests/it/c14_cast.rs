@@ -149,3 +149,46 @@ fn a_cast_that_changes_the_overland_world_comes_back_pending_and_settles_after()
     );
     assert!(b.settle_cast().is_empty(), "the fight goes on");
 }
+
+#[test]
+fn chaos_channels_mutates_a_unit_by_the_battles_dice_and_names_it_for_the_outcome() {
+    use f4x_battle::testutil::StubWorld;
+    let rules = &content().rules;
+    let spell = battle_spells()
+        .into_iter()
+        .find(|&s| {
+            matches!(
+                SpellType::of(s, rules.spells.get(s)),
+                Some(SpellType::Channel)
+            )
+        })
+        .expect("chaos channels");
+    let mut seen = std::collections::BTreeSet::new();
+    for seed in 0..40 {
+        let mut b = duel_knowing(&[spell], 0);
+        b.rng = f4x_battle::rng::GameRng::new(seed);
+        StubWorld::sourced(&b).install(&mut b);
+        let casting = b.cast(spell, SpellAim::Unit(0), 0).expect("a cast");
+        assert!(casting.pending.is_none(), "the battle does it all");
+        let u = &b.units[0];
+        let m = u.mutation.expect("a normal unit is mutated");
+        seen.insert(format!("{m:?}"));
+        assert_eq!(u.realm, Some(f4x_def::rules::realm::Realm::Chaos));
+        assert!(u.has(f4x_def::rules::Ability::new(
+            rules.config.abilities.mutation.mutated
+        )));
+        assert_eq!(
+            b.outcome(rules).unit(0).expect("a source").mutation,
+            Some(m)
+        );
+        // It cannot be channelled again.
+        assert_eq!(
+            b.mutation_refusal(&b.units[0]),
+            Some(f4x_def::rules::target_error::TargetError::AlreadyMutated)
+        );
+    }
+    assert!(
+        seen.len() > 1,
+        "the dice choose among the mutations: {seen:?}"
+    );
+}

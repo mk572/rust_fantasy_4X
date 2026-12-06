@@ -766,6 +766,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 939 | Battle / Core | ~~A finished battle gives a `BattleOutcome`; one core operation writes it back into the world~~ (done) |
 | 940 | Battle / Core | ~~The battle holds each side's spell list, prices, unit casts and mana, lists, checks and pays its casts itself~~ (done) |
 | 944 | Battle / Core | ~~Raise Dead and Animate Dead inside the battle: the unit is rebuilt from the facts the battle kept, the world takes the change at the outcome~~ (done) |
+| 945 | Battle / Core | ~~Chaos Channels (and Call Chaos' channel) decided inside the battle, the mutation written to the world at the outcome~~ (done) |
 
 ## Descriptions
 
@@ -1471,3 +1472,18 @@ by the battle by `source`; `Battle::raise_dead` and `animate_dead` rebuild the u
 (`BattleUnit::resurrected`, `UnitOutcome::resurrected`), and `apply_battle_outcome` takes the wounds and spells off the
 overland unit and makes an animated one undead. Only the battle's pin moved (the new fields); the overland unit is no
 longer changed in the middle of the fight.
+
+**945. ~~Chaos Channels in the battle.~~ (done)** Asked for by the user, 6 December 2026. *Needs:* 940. The mutation (armor,
+wings or breath, drawn from the battle's own dice among those that suit the unit: `mutations_for`) is decided and
+applied to the battle unit by the battle; the rules numbers (`config.abilities.mutation`) are in the content the
+battle holds, and whether a unit may be mutated (`check_mutate`: kind, undead, already mutated) is in its facts. The
+outcome names the mutation of each unit and `apply_battle_outcome` gives the overland unit the same one. Call
+Chaos' channel is the same code. The draw comes from the battle's dice, not the game's: the pins move.
+Done: `f4x_battle::battlemagic::mutate` has `Mutation`, `Battle::channel_unit` (the suitable mutations, the draw from
+the battle's dice, the sheet changed and rebuilt) and `call_chaos`, which moved whole from core. `BattleUnit::mutation`
+and `UnitOutcome::mutation` carry it out, and `apply_battle_outcome` calls `World::apply_mutation` (the part of
+`mutate` that gives the overland unit a chosen mutation; Doom Mastery still draws in core). Only Dispel is still a
+`PendingCast`. Known edge: a mutated unit that is then raised in the same battle comes back unmutated (the facts it is
+rebuilt from are the world's), and the world is not given the mutation either. Also: a damaged save with a huge
+number of draws in the battle's generator used to keep the loader busy for good; `GameRng` now refuses more than
+2^24 draws.

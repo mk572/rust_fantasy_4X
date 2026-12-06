@@ -776,6 +776,10 @@ impl World {
                     self.make_undead(entity);
                 }
             }
+            // Chaos Channels in the battle mutated it for good.
+            if let Some(mutation) = u.mutation {
+                self.apply_mutation(entity, mutation);
+            }
             // Regeneration heals the unit completely after the fight, and brings back one that
             // was slain (not drained or destroyed) if its side won.
             if u.regenerates && (u.revived || u.status != Status::Dead) {

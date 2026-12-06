@@ -42,7 +42,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
-| 945 | Medium | Battle / Core | Chaos Channels (and Call Chaos' channel) decided inside the battle, the mutation written to the world at the outcome *Needs:* 940 |
 | 946 | Medium | Battle / Core | Dispel inside the battle: the overland enchantments of a unit are in the facts, the ones dispelled are removed at the outcome *Needs:* 940 |
 | 941 | Medium | Master / Core / Client | The battle moves from `World` into `Game`: a battle sub-phase of the turn, `Controller::fight`, saved with the game, recorded command by command *Needs:* 938, 939, 940, 944, 945, 946 |
 | 942 | Medium | AI / Master | The AI's turn resumes after an attack: it sends the attack, the master fights the battle, and `play` goes on in the same turn *Needs:* 941 |
@@ -214,13 +213,6 @@ there is longer by the walk to the tower), so a close site on the plane still wi
 with a tower and a free site on the other plane founds a city there; one with the tower held by an enemy does not
 take the site; the choice of a near site on the plane over a far one past a tower. Measure with `soak-versus`:
 how many cities each plane holds, and that the first cities come no later.
-
-**945. Chaos Channels in the battle.** Asked for by the user, 6 December 2026. *Needs:* 940. The mutation (armor,
-wings or breath, drawn from the battle's own dice among those that suit the unit: `mutations_for`) is decided and
-applied to the battle unit by the battle; the rules numbers (`config.abilities.mutation`) are in the content the
-battle holds, and whether a unit may be mutated (`check_mutate`: kind, undead, already mutated) is in its facts. The
-outcome names the mutation of each unit and `apply_battle_outcome` gives the overland unit the same one. Call
-Chaos' channel is the same code. The draw comes from the battle's dice, not the game's: the pins move.
 
 **946. Dispel in the battle.** Asked for by the user, 6 December 2026. *Needs:* 940. A unit's facts hold the lasting
 spells on its overland unit (the spell and the wizard who cast it); the battle works out the strength of a dispel

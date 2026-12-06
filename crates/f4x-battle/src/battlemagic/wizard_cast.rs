@@ -81,12 +81,7 @@ pub struct Casting {
 
 /// Whether a cast changes the overland world, so that the game makes it.
 fn reaches_world(kind: &SpellType, aim: SpellAim) -> bool {
-    matches!(
-        (kind, aim),
-        (SpellType::CallChaos, _)
-            | (SpellType::Channel, SpellAim::Unit(_))
-            | (SpellType::Dispel(_), SpellAim::Unit(_))
-    )
+    matches!((kind, aim), (SpellType::Dispel(_), SpellAim::Unit(_)))
 }
 
 impl Battle {
