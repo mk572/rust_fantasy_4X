@@ -212,11 +212,17 @@ true place and every guarded lair as a blocker. Decided with the user, 7 Decembe
   unexplored square says neither whether it can be reached nor how long it takes (an answer of "unknown"). Over
   explored squares the answers are as now, except that the blockers are what the player knows: units in sight,
   explored cities, explored lairs.
-- A move into unexplored territory is accepted without a check of the whole way. The stack walks towards it
-  and stops when it meets an obstacle: sea for walkers, the territory of another wizard under a pact, a unit (seen or
-  not). The owner is told where and why (a new event, told through `PlayerView::told`), and the AI gives new orders
-  (attack, go round, retreat, wait for a ship). This is a rule of the game, for the human too. How the stack steers
-  over squares it has not seen (as open, planned again at each step as it explores) is settled when the task begins.
+- The user's wish is the behaviour, not the mechanism: an AI order into unexplored land is not checked as a whole and
+  the unit stops at what it meets (sea for walkers, a wizard's territory under a pact, a unit seen or not), and the
+  AI decides again (attack, go round, retreat, wait for a ship). It is built in the AI's existing framework
+  (`docs/ai-unit-registry.md` section 5, "Orders"), not as a new one: the AI records the task with its target and the
+  movement helper (`unit/task_walk.rs`, `Ai::walk`/`try_walk`) walks it, at once and at each turn's end, so a walk is
+  already planned again each turn over what the unit has explored by then. A walk that the game stops short of its
+  target is told as `Event::HelperOrderFailed` (and the new stop, with where and why, through `PlayerView::told`),
+  `Check::Missions` (`dispatch::revalidate`) gives up the mission or sends the unit on, and the jobs of the next
+  turn choose again. What is to be settled when the task begins: how the helper's search treats squares the player
+  has not seen (as open, planned again at each step), and whether the stop is a rule of the game for the human too
+  or only the helper's answer for a task walk.
 - The terrain grid is kept for the turn and does not depend on what the player knows, so the narrowing goes in the
   search's `stops` and `closed` functions; a set of blockers that follows sight cannot be kept for a whole turn.
   The speed step bar applies (identical soak saves, measured before and after).
