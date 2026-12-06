@@ -391,10 +391,8 @@ mod tests {
         let (raided, campaigned) = turns(&mut w, &mut ai, 3);
         assert!(!raided, "at war the lair is a distraction");
         assert!(campaigned, "at war the campaign holds them");
-        let view = f4x_core::player::view::PlayerView::new(&w, P0);
         for s in ai.tasks(&w).roles.members(Role::Raid) {
             assert!(!ai.tasks(&w).roles.in_muster(s, MusterKind::Campaign));
-            let _ = &view;
         }
         Ok(())
     }

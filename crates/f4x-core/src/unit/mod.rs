@@ -520,7 +520,6 @@ impl<'a> UnitView<'a> {
     }
 
     fn compute_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
-        let _rules = &self.content.rules;
         if self.unit_def(unit).is_none() {
             return Vec::new();
         }

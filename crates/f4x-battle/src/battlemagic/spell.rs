@@ -107,20 +107,20 @@ impl Battle {
             armor_piercing: false,
         };
         let (mut points, mut kills) = (0.0, 0);
+        let start = unit.defender_state(&self.content.rules, self.field_bonus_for(unit));
         for seed in 0..TRIES {
-            let mut copy = unit.clone();
+            let mut state = start.clone();
             let mut rng = Pcg64Mcg::seed_from_u64(u64::from(seed) + 1);
-            let dealt = super::casting::damage_unit_with_spell(
+            let dealt = super::casting::damage_state_with_spell(
                 &self.content.rules,
-                &mut copy,
-                self.field_bonus_for(unit),
+                &mut state,
                 strength + extra,
                 &traits,
                 nature,
                 &mut rng,
             )?;
             points += dealt.points as f32;
-            kills += u32::from(copy.figures == 0);
+            kills += u32::from(state.figures == 0);
         }
         Some(DamageOdds {
             mean: points / TRIES as f32,

@@ -929,7 +929,6 @@ impl World {
 
     /// The feature entities, oldest first.
     fn feature_saves(&self) -> Vec<FeatureSave> {
-        let eco = self.economy();
         let mut found: Vec<(Serial, hecs::Entity)> = self
             .ecs
             .query::<&Serial>()
@@ -987,7 +986,6 @@ impl World {
                         hurt: Vec::new(),
                         apparent: l.apparent,
                     });
-                let _ = &eco;
                 Some(FeatureSave {
                     serial: serial.0,
                     feature,
