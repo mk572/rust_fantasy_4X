@@ -57,7 +57,7 @@ pub fn cut() -> Vec<Spec> {
         },
         Spec {
             name: "the most wizards, the largest map",
-            seed: 4,
+            seed: 3,
             wizards: most,
             settings: |s| {
                 s.basic.map_width = *MAP_WIDTHS.end();

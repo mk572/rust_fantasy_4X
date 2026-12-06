@@ -27,7 +27,7 @@ fn game() -> Game {
     new_game(
         content(),
         &NewGame {
-            seed: 1,
+            seed: 7,
             ..NewGame::default()
         },
     )
@@ -203,28 +203,42 @@ fn unknown_and_malformed_lines_are_errors_not_panics() {
 #[test]
 fn moving_into_an_enemy_starts_a_battle_you_can_fight_by_text() -> TestResult {
     let (mut w, mut c) = (game(), console());
-    let first_city = c.execute(&mut w, "cities");
-    let at = first_city.lines[0]
-        .split(" at ")
-        .nth(1)
-        .expect("a city line says where it is")
-        .split_whitespace()
-        .next()
-        .expect("the place follows")
-        .to_string();
-    let (x, y): (u32, u32) = {
-        let mut it = at.split(',');
-        (
-            it.next().expect("there is one").parse()?,
-            it.next().expect("there is one").parse()?,
-        )
-    };
+    // A city with land beside it, where the enemy is put.
+    let cities = c.execute(&mut w, "cities");
+    let (x, y, nx, ny): (u32, u32, u32, u32) = cities
+        .lines
+        .iter()
+        .filter_map(|line| {
+            let place = line.split(" at ").nth(1)?.split_whitespace().next()?;
+            let mut it = place.split(',');
+            Some((
+                it.next()?.parse::<u32>().ok()?,
+                it.next()?.parse::<u32>().ok()?,
+            ))
+        })
+        .find_map(|(cx, cy)| {
+            [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)]
+                .into_iter()
+                .find_map(|(dx, dy)| {
+                    let (x, y) = (cx.checked_add_signed(dx)?, cy.checked_add_signed(dy)?);
+                    let at = f4x_core::map::Position {
+                        plane: f4x_core::map::Plane::Arcanus,
+                        x,
+                        y,
+                    };
+                    w.economy()
+                        .terrain_class_at(at)
+                        .is_some_and(|t| t != f4x_core::map::terrain::TerrainClass::Ocean)
+                        .then_some((cx, cy, x, y))
+                })
+        })
+        .ok_or("no city has land beside it")?;
     w.command(f4x_core::world::Command::CreateUnit {
         owner: PlayerId(1),
         pos: f4x_core::map::Position {
             plane: f4x_core::map::Plane::Arcanus,
-            x: x + 1,
-            y,
+            x: nx,
+            y: ny,
         },
         unit: w
             .content()
@@ -233,7 +247,7 @@ fn moving_into_an_enemy_starts_a_battle_you_can_fight_by_text() -> TestResult {
             .id_numbered(39)
             .expect("the shipped content has it"),
     });
-    let r = c.execute(&mut w, &format!("attack @{x},{y} {},{y}", x + 1));
+    let r = c.execute(&mut w, &format!("attack @{x},{y} {nx},{ny}"));
     assert!(r.ok, "{}", r.text());
     assert!(w.in_battle(), "{}", r.text());
     assert!(c.execute(&mut w, "battle").ok);

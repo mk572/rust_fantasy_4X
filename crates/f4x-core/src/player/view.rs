@@ -1580,6 +1580,14 @@ impl<'a> PlayerView<'a> {
         self.path(units, to).is_some()
     }
 
+    /// Is there a way for the stack to the square as an order to go there is planned: the squares
+    /// the player has not explored count as open ground, so a walk may be tried over them and
+    /// stops at what it meets (task 953). `false` when the way is cut off by what the player
+    /// knows (explored water around a scout), where the order would be refused.
+    pub fn can_plan_to(&self, units: &[hecs::Entity], to: Position) -> bool {
+        self.plan_path(units, to).is_some()
+    }
+
     /// Every square the stack can walk to from where it stands (see `World::reachable_squares`):
     /// one search, for asking about many squares.
     pub fn reachable(&self, units: &[hecs::Entity]) -> crate::fast::FastSet<Position> {

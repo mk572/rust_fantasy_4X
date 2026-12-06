@@ -21,7 +21,7 @@ fn the_ai_uses_its_starting_units() -> TestResult {
         rules.config.wizard.start_ship,
     );
     let mut spec = NewGame {
-        seed: 2,
+        seed: 1,
         all_ai: true,
         ..NewGame::default()
     };

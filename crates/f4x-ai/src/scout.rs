@@ -361,8 +361,19 @@ fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Ev
             // as waiting for a ship (`dispatch::revalidate`).
             let on_foot = to.plane != pos.plane || {
                 let view = game.view();
-                // Ground not explored is tried on foot: the walk stops where it cannot go on.
-                !view.explored(to) || view.can_reach(&[unit], to)
+                // Ground not explored is tried on foot: the walk stops where it cannot go on. A
+                // way the wizard's own knowledge cuts off (the scout is on an island of explored
+                // ground) is no way to try: the game would refuse it.
+                if view.explored(to) {
+                    view.can_reach(&[unit], to)
+                } else if view.can_plan_to(&[unit], to) {
+                    true
+                } else {
+                    ai.bad_scout_targets.push(to);
+                    ai.write(game)
+                        .set_target(serial, crate::roles::Role::Scout, None);
+                    return true;
+                }
             };
             if !on_foot {
                 return true;

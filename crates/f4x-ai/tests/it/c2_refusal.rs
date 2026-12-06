@@ -30,6 +30,12 @@ const MAY_MEET: &[(&str, &str)] = &[
          stack there that fills the square: the scout gives its target up for a while",
     ),
     (
+        "OrderFailed Impassable",
+        "a step of a walk planned over squares the player has not explored (a scout's probe, task \
+         953) finds water or rock there: the walk stops where it meets it and the scout chooses \
+         another target",
+    ),
+    (
         "OrderFailed StackFull",
         "a step of a standing order finds its square filled by a stack that moved there since",
     ),
