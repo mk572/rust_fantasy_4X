@@ -19,8 +19,9 @@
 //! No war is declared on a partner of a pact or an alliance, nor in a peace period.
 //!
 //! The attack changes almost nothing in the registry: the units keep their roles and targets. A unit
-//! that walks into an empty city leaves the ship that was to carry it (the pickup plan counts only
-//! the units that stand on its boarding tile or sit aboard). A city's soldier that went out is sent
+//! that walks into an empty city, or wins a fight and stands on the enemy's square, leaves the ship
+//! that was to carry it (the pickup plan counts only the units that stand on its boarding tile or sit
+//! aboard). A city's soldier that went out is sent
 //! back at once.
 //!
 //! Tests: below, on shipped units.
@@ -469,8 +470,20 @@ fn fight(
     if !go_to_war(ai, game, target.owner, events) {
         return false;
     }
-    engage(ai, game, band, defenders.to_vec(), events);
-    // The winners stand on the enemy's square: a city's soldier goes home.
+    engage(ai, game, band.clone(), defenders.to_vec(), events);
+    // The winners stand on the enemy's square, off their ship's boarding tile: its pickup plan must
+    // not count them any more, as for a walk into a city (task 915).
+    let moved: Vec<Serial> = {
+        let view = game.view();
+        band.iter()
+            .filter(|&&u| view.unit_position(u).is_some_and(|p| p != force.from))
+            .map(|&u| view.serial_of(u))
+            .collect()
+    };
+    for serial in moved {
+        ai.write(game).unboard(serial);
+    }
+    // A city's soldier goes home.
     let out: Vec<hecs::Entity> = {
         let view = game.view();
         lent.into_iter()
@@ -897,6 +910,41 @@ mod tests {
         w.declare_peace(P0, P1);
         strike(&mut w, &mut ai);
         assert!(whole(&w, &theirs) && w.treaty(P0, P1) != Treaty::War);
+    }
+
+    /// A unit booked on a ship that wins a fight stands on the enemy's square: it is off the
+    /// ship's passenger list, as one that walks into a city (task 915: the sweep of the passengers
+    /// found it astray, `BadPassenger`).
+    #[test]
+    fn a_unit_that_wins_a_fight_off_its_boarding_tile_leaves_the_ships_passenger_list() {
+        let (mut w, ours, theirs) = field(true);
+        w.set_human(None);
+        let mut ai = Ai::new(P0);
+        tag(&mut ai, &mut w, &ours, Role::Reinforce, at(6, 3));
+        let serials: Vec<Serial> = {
+            let view = PlayerView::new(&w, P0);
+            ours.iter().map(|&u| view.serial_of(u)).collect()
+        };
+        for &serial in &serials {
+            ai.write(&mut Seat::new(&mut w, P0))
+                .board_at(serial, serials[0], at(6, 3));
+        }
+        strike(&mut w, &mut ai);
+        assert!(!whole(&w, &theirs), "the fight was won");
+        let moved: Vec<_> = ours
+            .iter()
+            .zip(&serials)
+            .filter(|(&u, _)| w.units().unit_position(u).is_some_and(|p| p != at(6, 3)))
+            .map(|(_, &s)| s)
+            .collect();
+        assert!(!moved.is_empty(), "the winners stand on the enemy's square");
+        for serial in moved {
+            assert_eq!(
+                ai.tasks(&w).roles.boarding_of(serial),
+                None,
+                "{serial:?} off the passenger list"
+            );
+        }
     }
 
     /// A unit booked on a ship that walks into an empty enemy city is off the ship's passenger

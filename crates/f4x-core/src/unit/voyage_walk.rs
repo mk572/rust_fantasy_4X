@@ -92,8 +92,10 @@ impl World {
                 } else if !tagged {
                     faults.push(PassengerFault::NoSeaTag);
                 }
-                // The booking: on its ship, or on the way to board it.
-                if let Some((tile, ship_serial)) = booking {
+                // The booking: on its ship, or on the way to board it. One whose crossing is over
+                // by the world's doing (the unit stands where the sea no longer lies between it and
+                // its target: it walked ashore beside the ship) is no fault (task 915).
+                if let Some((tile, ship_serial)) = booking.filter(|_| !over) {
                     match mine
                         .iter()
                         .copied()
@@ -398,11 +400,13 @@ impl World {
                 }
                 return;
             }
-            if idle && self.room_for_one(drop) {
-                // In a port the units are in the city, not aboard: they sail out with the ship,
-                // which would leave them behind (task 917).
+            // In a port the units are in the city, not aboard: they sail out with the ship, which
+            // would leave them behind (task 917). So a ship there is sent again with them even when
+            // it holds its order on, from a stop on its way (task 915).
+            let in_port = PlayerView::new(self, player).city_at(ship_pos).is_some();
+            if (idle || in_port) && self.room_for_one(drop) {
                 let mut stack = vec![ship];
-                if PlayerView::new(self, player).city_at(ship_pos).is_some() {
+                if in_port {
                     stack.extend(aboard.iter().copied());
                 }
                 let sailed = self.helper_walk(player, stack, drop, round, rng, events);

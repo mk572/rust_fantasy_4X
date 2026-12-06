@@ -45,6 +45,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 928 | High | AI | The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
 | 929 | Low | AI | A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
+| 930 | Medium | AI | A banished wizard's attack job declares war, which core refuses (`Diplomacy(Banished)`, 45 times in one game): found by the AI tests' class 2 |
+| 931 | Medium | AI | The escort job walks a settler and its escort to a target on the other plane (`NoPath(OtherPlane)`, `escort.rs` `walk`): found by the AI tests' class 2 |
 
 ## Descriptions
 
@@ -173,6 +175,14 @@ moves a booked unit elsewhere (it should release the booking first, or leave the
 entry leaves `FINDINGS`. Refresh the pins, measure with `soak-versus`.
 In the deep run after 917, the same unit was dropped four rounds running (a settler booked on another boarding tile
 each round, never walked to it): `LOOP_FINDINGS` lists 915 too, until it is done.
+Status, 6 December 2026: five causes fixed, each with a test that fails without its fix. A booked unit that wins a
+fight off its boarding tile leaves the ship's list (`attack.rs`). A ship in a port on its way takes its units along
+though it holds an order (`voyage_walk.rs`). A new target drops the booking with the sea tag (`Registry::set_target`).
+A lone settler walking to its ship is not stopped by an enemy near (`escort.rs`; this was the settler loop). A booked
+unit whose crossing is over is no fault (`look_over_passengers`). The next deep run met 23 drops, none two rounds
+running (the game took another course, so the count is not comparable): most within five squares of the boarding
+tile, 20 on the largest map. Unit 1289 of player 2 there (round 158 booked, 159 dropped) had no walk ordered to its
+tile; trace it and the rest by replaying the record entry by entry.
 
 **920. AI tests: classes 3 and 4 finished.** What `docs/f4x-ai-test-design.md` leaves as *Not yet* in classes 3
 and 4, built 5 December 2026 without it:
@@ -231,3 +241,14 @@ cut (classes 1 to 4 and 8, `scripts/test_deep.sh` or `F4X_DEEP=1 cargo nextest r
 sends about 25 commands whatever the player holds, many of them changing nothing (`ReleaseMany` of no unit,
 `TidyMusters` several times). Each costs a refusal check, a record entry and a settle of the world. Send each only
 when it has something to do, keep the ceiling of class 3 at twice what is measured after, and refresh the pins.
+
+**930. A banished wizard declares war.** Found by the AI tests' class 2 (deep run, 6 December 2026, with the
+task 915 fixes so far, which changed the course of "the most wizards, the largest map"): `go_to_war` in `attack.rs`
+sends `DeclareWar` for player 1 on player 110, and core refuses every diplomacy command of a banished wizard
+(`Diplomacy(Banished)`), 45 times in the game. Either the attack job of a banished wizard leaves wizards' units alone,
+or it asks the view whether it may declare war first; check design.md section 8 for which is the rule.
+
+**931. An escort walk to the other plane.** Found by the AI tests' class 2 (the same run as 930): `walk` in
+`escort.rs` sends a settler and its escort to a square on the other plane (`NoPath(OtherPlane)`, unit 874 of player 3,
+door at Arcanus (50, 43), target (32, 47)), 3 times. Find who gave the settler a target across the planes, or whether
+the door was meant to carry it over, and stop the walk the movement helper cannot make.

@@ -16,6 +16,7 @@ use f4x_core::unit::voyage_walk::PassengerFault;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, World};
+use f4x_def::half_int::HalfInt;
 
 /// A galley at sea and two spearmen on one square of the shore beside it.
 struct Coast {
@@ -535,6 +536,152 @@ fn a_ship_in_a_port_on_its_way_sails_on_with_its_units() {
         assert_ne!(ship_at, Some(case.land), "{name}: the ship sailed");
         for &u in &case.units {
             assert_eq!(w.units().unit_position(u), ship_at, "{name}: left behind");
+        }
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a port to try");
+}
+
+/// A booked unit that stands where no sea lies between it and its target (it walked ashore beside
+/// the ship, onto its target) has ended its crossing: the booking goes without a word (task 915:
+/// it was told as a passenger astray).
+#[test]
+fn a_booked_unit_whose_crossing_is_over_leaves_its_ship_without_a_fault() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        let Some(&tile) = walkable(&w, &case.units, case.land)
+            .iter()
+            .find(|&&p| p != case.land)
+        else {
+            continue;
+        };
+        // Their target is the square they stand on.
+        let (_, group) = book(&mut w, &case, case.land, tile);
+        let told = check(&mut w, player, Check::Passengers);
+        assert!(
+            !told
+                .iter()
+                .any(|e| matches!(e, Event::PassengerLeft { .. })),
+            "{name}: {told:?}"
+        );
+        for serial in group {
+            assert_eq!(
+                w.player_tasks(player).roles.boarding_of(serial),
+                None,
+                "{name}: the booking is over"
+            );
+        }
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast to try");
+}
+
+/// A booked unit given another target leaves its ship with its sea tag: the place was for the old
+/// target (task 915: a scout whose target was dropped stayed booked with no tag, and the sweep of
+/// the passengers told it as a fault).
+#[test]
+fn a_booked_unit_given_another_target_leaves_its_ship() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        let Some(&tile) = walkable(&w, &case.units, case.land).first() else {
+            continue;
+        };
+        let (_, group) = book(&mut w, &case, case.sea, tile);
+        let serial = group[0];
+        assert!(
+            w.player_tasks(player).roles.boarding_of(serial).is_some(),
+            "{name}"
+        );
+        change(
+            &mut w,
+            player,
+            Change::SetTarget {
+                serial,
+                role: Role::Reinforce,
+                to: None,
+            },
+        );
+        {
+            let roles = &w.player_tasks(player).roles;
+            assert_eq!(roles.boarding_of(serial), None, "{name}");
+            assert_eq!(roles.with_of(serial), None, "{name}");
+        }
+        let told = check(&mut w, player, Check::Passengers);
+        assert!(
+            !told
+                .iter()
+                .any(|e| matches!(e, Event::PassengerLeft { unit, .. } if *unit == serial)),
+            "{name}: {told:?}"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast to try");
+}
+
+/// A ship that ends a turn in a port on its way still holds its order on: the voyage sends it again
+/// with its units, which stand in the city and are no passengers there (task 915: the order took
+/// the ship on alone, and the units left in the port were dropped from its list).
+#[test]
+fn a_ship_with_an_order_in_a_port_on_its_way_takes_its_units_along() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        let Some(&tile) = walkable(&w, &case.units, case.land).first() else {
+            continue;
+        };
+        w.scenario_found_city(player, case.land, "Port", None, 1);
+        w.apply(Command::GoTo {
+            units: vec![case.ship],
+            to: case.land,
+        });
+        if w.units().unit_position(case.ship) != Some(case.land) {
+            continue;
+        }
+        let far = {
+            let view = PlayerView::new(&w, player);
+            walkable(&w, &case.units, case.land).into_iter().find(|&p| {
+                view.distance(p, case.land).is_some_and(|d| d > 2)
+                    && drop_for(&view, case.ship, p).is_some_and(|d| d != case.land)
+            })
+        };
+        let Some(far) = far else {
+            continue;
+        };
+        book(&mut w, &case, far, tile);
+        let drop = drop_for(&PlayerView::new(&w, player), case.ship, far).expect("a drop");
+        // The ship stopped here on its way: it holds its order to the drop, units in the port.
+        let ship = w.units().serial_of(case.ship);
+        change(&mut w, player, Change::Depart { ship, to: drop });
+        w.scenario_set_moves_left(case.ship, HalfInt::ZERO);
+        w.apply(Command::GoTo {
+            units: vec![case.ship],
+            to: drop,
+        });
+        if !w.unit_has_order(case.ship) || w.units().unit_position(case.ship) != Some(case.land) {
+            panic!("{name}: the ship holds its order in the port");
+        }
+        pass_turn(&mut w, player, 2);
+        check(&mut w, player, Check::Voyages);
+        w.end_player_turn(player);
+        let ship_at = w.units().unit_position(case.ship);
+        assert_ne!(ship_at, Some(case.land), "{name}: the ship sailed");
+        for &u in &case.units {
+            assert_eq!(
+                w.units().unit_position(u),
+                ship_at,
+                "{name}: left in the port"
+            );
         }
         tried += 1;
     }

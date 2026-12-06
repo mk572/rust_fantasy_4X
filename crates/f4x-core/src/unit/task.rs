@@ -613,6 +613,11 @@ impl Registry {
             if a.to != to {
                 a.planned = turn;
                 a.crossing = None;
+                // A place on a ship was for the old target: it goes with the sea tag (task 915: the
+                // sweep of the passengers found the unit booked with no tag, `NoSeaTag`).
+                if a.boarding.take().is_some() {
+                    a.with = None;
+                }
             }
             a.to = to;
         }

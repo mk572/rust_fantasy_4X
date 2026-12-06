@@ -272,7 +272,9 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .collect()
     };
     ai.write(game).release_many(&gone, Role::Escort);
-    // A settler or a spirit walking with no escort stops when an enemy comes near.
+    // A settler or a spirit walking with no escort stops when an enemy comes near. One booked on a
+    // ship walks on to its boarding tile: stopped, it would be dropped from the ship's list and
+    // walked there again in the same turn, every turn (task 915).
     let stop: Vec<hecs::Entity> = {
         let view = game.view();
         let tasks = view.tasks();
@@ -282,6 +284,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 let s = view.serial_of(u);
                 (tasks.roles.is(s, Role::Settle) || tasks.roles.is(s, Role::Meld))
                     && tasks.roles.escort_of(s).is_none()
+                    && tasks.roles.boarding_of(s).is_none()
                     && view.unit_has_order(u)
                     && view.unit_position(u).is_some_and(|p| enemy_near(&view, p))
             })
@@ -300,7 +303,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 #[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
 mod tests {
     use super::*;
-    use crate::testworld::{at, game, spawn, COAST_CITY, P0};
+    use crate::testworld::{at, game, spawn, COAST_CITY, P0, P1};
     use f4x_master::Game;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -400,6 +403,40 @@ mod tests {
             "no walking escort"
         );
         Ok(())
+    }
+
+    /// A settler walking alone stops when an enemy comes near, but not one walking to the ship it
+    /// is booked on (task 915: stopped every turn, it was dropped from the ship's list each time).
+    #[test]
+    fn a_lone_settler_stops_near_an_enemy_unless_it_walks_to_its_ship() {
+        let stopped = |booked: bool| {
+            let mut w = game(COAST_CITY, 8 /* high_men */);
+            w.explore(P0, at(7, 6), f4x_def::half_int::HalfInt::from_int(4));
+            let settler = spawn(&mut w, P0, at(7, 6), 111 /* high_men_settlers */, 1)[0];
+            spawn(&mut w, P1, at(8, 7), 104 /* high_men_spearmen */, 1);
+            w.make_contact(P0, P1);
+            w.declare_war(P0, P1);
+            let mut ai = Ai::new(P0);
+            let charge = PlayerView::new(&w, P0).serial_of(settler);
+            let _ =
+                ai.write(&mut Seat::new(&mut w, P0))
+                    .claim(charge, Role::Settle, Some(at(3, 9)));
+            if booked {
+                ai.write(&mut Seat::new(&mut w, P0))
+                    .board_at(charge, charge, at(5, 8));
+            }
+            // An order the settler holds on: it has no moves left this turn.
+            w.scenario_set_moves_left(settler, f4x_def::half_int::HalfInt::ZERO);
+            w.command(Command::GoTo {
+                units: vec![settler],
+                to: at(5, 8),
+            });
+            assert!(w.unit_has_order(settler), "an order to stop");
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+            !w.unit_has_order(settler)
+        };
+        assert!(stopped(false), "alone near an enemy, it stops");
+        assert!(!stopped(true), "booked on a ship, it walks on");
     }
 
     /// The escort is released when its charge is gone, and an escort apart from its charge
