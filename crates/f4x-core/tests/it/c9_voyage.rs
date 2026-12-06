@@ -128,6 +128,7 @@ fn a_voyage_is_read_back_from_the_ledger_and_a_settler_sets_where_it_goes() {
                 planned: 2,
                 capacity: 2,
                 to: case.sea,
+                dest: None,
             },
         );
         assert_eq!(read(&w, player), Vec::new(), "{name}: nobody is booked");
@@ -237,6 +238,7 @@ fn book(w: &mut Table, case: &Coast, to: Position, tile: Position) -> (Serial, V
             planned: 2,
             capacity: 2,
             to: case.sea,
+            dest: None,
         },
     );
     change(
@@ -817,6 +819,60 @@ fn a_booked_unit_aboard_another_ship_walks_to_its_boarding_tile() {
                 .any(|e| matches!(e, Event::PassengerLeft { unit, .. } if *unit == group[0])),
             "{name}: {told:?}"
         );
+        tried += 1;
+    }
+    assert!(tried > 0, "no world had a coast to try");
+}
+
+/// A ship shared by two groups bound for different places sails for the destination its plan was
+/// made for, not the one of the group's first unit (task 933: the plan checked a landing for the
+/// lead group's port, and the voyage sailed for the other group's inland target, with none).
+#[test]
+fn a_shared_ship_sails_for_the_destination_it_was_planned_for() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let Some(case) = coast(&mut w) else {
+            continue;
+        };
+        let player = case.player;
+        let squares = walkable(&w, &case.units, case.land);
+        let (Some(&tile), Some(&planned), Some(&other)) =
+            (squares.first(), squares.get(1), squares.last())
+        else {
+            continue;
+        };
+        if planned == other {
+            continue;
+        }
+        let ship = w.units().serial_of(case.ship);
+        let plan = Change::PlanShip {
+            ship,
+            planned: 2,
+            capacity: 2,
+            to: case.sea,
+            dest: Some(planned),
+        };
+        change(&mut w, player, plan);
+        // The first unit (the lower serial) rides along, bound elsewhere; the second leads.
+        let group: Vec<Serial> = case.units.iter().map(|&u| w.units().serial_of(u)).collect();
+        for (&serial, to) in group.iter().zip([other, planned]) {
+            let to = Some(to);
+            change(
+                &mut w,
+                player,
+                Change::Claim {
+                    serial,
+                    role: Role::Reinforce,
+                    to,
+                },
+            );
+            let crossing = Some(Crossing::Sea);
+            change(&mut w, player, Change::SetCrossing { serial, crossing });
+            change(&mut w, player, Change::BoardAt { serial, ship, tile });
+        }
+        let trips = read(&w, player);
+        assert_eq!(trips.len(), 1, "{name}");
+        assert_eq!(trips[0].dest, planned, "{name}: the planned destination");
         tried += 1;
     }
     assert!(tried > 0, "no world had a coast to try");

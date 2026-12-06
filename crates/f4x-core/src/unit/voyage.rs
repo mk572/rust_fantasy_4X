@@ -42,17 +42,24 @@ pub fn voyages(roles: &Registry) -> Vec<Pickup> {
             let sea = roles.get(ship).and_then(|a| a.to)?;
             let group = tied_to(roles, ship);
             let first = *group.first()?;
-            Some(Pickup {
-                ship,
-                tile: roles.boarding_of(first)?,
-                sea,
-                dest: roles.destination_of(
+            // The destination the voyage was planned for (task 933: read from the group, it was
+            // another group's, with no landing the ship could reach). Plans from before it was
+            // kept read it from the group: a settler's, else the first unit's.
+            let planned = roles.get(ship).and_then(|a| a.objective);
+            let dest = planned.or_else(|| {
+                roles.destination_of(
                     group
                         .iter()
                         .copied()
                         .find(|&s| roles.is(s, Role::Settle))
                         .unwrap_or(first),
-                )?,
+                )
+            })?;
+            Some(Pickup {
+                ship,
+                tile: roles.boarding_of(first)?,
+                sea,
+                dest,
                 group,
             })
         })

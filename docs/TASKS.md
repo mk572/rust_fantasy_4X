@@ -46,7 +46,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 930 | Medium | AI | A banished wizard's attack job declares war, which core refuses (`Diplomacy(Banished)`, 45 times in one game): found by the AI tests' class 2 |
 | 931 | Medium | AI | The escort job walks a settler and its escort to a target on the other plane (`NoPath(OtherPlane)`, `escort.rs` `walk`): found by the AI tests' class 2 |
 | 932 | Medium | AI | A walk steps onto a square of a wizard the AI is not at war with (`OrderFailed Treaty`, from `bridge.rs` and `scout.rs`): found by the AI tests' class 2 |
-| 933 | Medium | AI / Core | A ship shared by two groups is planned for the lead group's destination (`plan_group`) but sails for the one `voyages` reads back (the lowest serial, settlers first), which may have no landing it can reach |
 | 934 | Medium | Core | `drop_for` takes the first sea square beside an inland destination that touches the shore, and gives up when the ship cannot reach it instead of trying the nearest reachable coast (`landing`) |
 | 935 | Medium | Core | A loaded ship with no landing it can reach waits at sea forever, its units aboard (`advance_voyage` returns when `drop_for` gives none) |
 
@@ -234,14 +233,6 @@ has a treaty with, and core refuses the step (`OrderFailed Treaty`, "step ...: e
 (`GoTo` of unit 580 to Arcanus (65, 46), "the most wizards, the largest map", twice) and from `scout.rs` (`WalkTasks`
 of unit 298 of player 2, step (16, 13), "no heroes, no lairs, no Mastery"). Find why the path or the target picks
 that square (the square was empty when planned, or the treaty is not read), and keep such walks off it.
-
-**933. Planned for one destination, sailing for another.** Found while tracing task 915, 6 December 2026 ("no heroes,
-no lairs, no Mastery", deep, player 102, round 236): `pickup.rs` put unit 1159 (lead group, bound for the port
-(38, 20)) and unit 324 (riding along, bound for (48, 22)) on ship 188. `plan_group` checked a landing for (38, 20),
-but core's `voyages` reads the destination back from the group's lowest serial (settlers first): 324's (48, 22),
-which had no landing the ship could reach. The voyage must sail for the destination it was planned for: record it
-with the plan (the ship's assignment) or read back the lead group's, and test a shared ship whose two destinations
-differ in reach.
 
 **934. An inland drop that gives up.** Found with 933: `drop_for` (`voyage.rs`) picks the first sea square beside
 the destination that touches the shore; for (48, 22) that was a lake square the ship could not sail to, and it

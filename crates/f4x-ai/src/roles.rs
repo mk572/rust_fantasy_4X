@@ -515,13 +515,13 @@ mod tests {
         let mut r = Registry::default();
         let ship = serial(1);
         let to = at(5, 5);
-        assert!(r.plan_ship(ship, 1, 2, 1, to));
+        assert!(r.plan_ship(ship, 1, 2, 1, to, None));
         assert_eq!(r.role_of(ship), Some(Role::TransportSpace));
         assert_eq!(r.target_of(ship, Role::TransportSpace), Some(to));
-        assert!(r.plan_ship(ship, 2, 2, 2, to));
+        assert!(r.plan_ship(ship, 2, 2, 2, to, None));
         assert_eq!(r.role_of(ship), Some(Role::TransportReady));
         // A smaller plan gives the ship room again.
-        assert!(r.plan_ship(ship, 1, 2, 3, to));
+        assert!(r.plan_ship(ship, 1, 2, 3, to, None));
         assert_eq!(r.role_of(ship), Some(Role::TransportSpace));
         r.depart(ship, to);
         assert_eq!(r.role_of(ship), Some(Role::Transporting));

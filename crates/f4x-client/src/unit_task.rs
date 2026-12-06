@@ -346,6 +346,7 @@ impl App {
                 planned: passengers.len() as u32,
                 capacity,
                 to: plan.sea,
+                dest: Some(to),
             };
             change(game, plan_ship);
             let (ship_role, party) = {

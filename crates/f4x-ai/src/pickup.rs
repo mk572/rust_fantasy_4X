@@ -142,7 +142,7 @@ fn walk_to_shore(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// they want to go: a voyage whose units are all aboard already, with the shore beside the ship
 /// as its boarding tile.
 fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
-    let mut plans: Vec<(Serial, Position, Position, Vec<Serial>)> = Vec::new();
+    let mut plans: Vec<(Serial, Position, Position, Vec<Serial>, Position)> = Vec::new();
     {
         let view = game.view();
         let tasks = view.tasks();
@@ -172,10 +172,19 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
             else {
                 continue;
             };
-            plans.push((view.serial_of(ship), at, shore, serials));
+            // Bound where a settler aboard is bound, else the first passenger.
+            let lead = serials
+                .iter()
+                .copied()
+                .find(|&s| tasks.roles.is(s, Role::Settle))
+                .unwrap_or(serials[0]);
+            let Some(&(_, dest)) = waiting.iter().find(|(w, _)| *w == lead) else {
+                continue;
+            };
+            plans.push((view.serial_of(ship), at, shore, serials, dest));
         }
     }
-    for (ship, at, shore, serials) in plans {
+    for (ship, at, shore, serials, dest) in plans {
         let capacity = {
             let view = game.view();
             view.my_units()
@@ -183,7 +192,7 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
                 .find(|&u| view.serial_of(u) == ship)
                 .map_or(1, |u| game.view().ship_room(u) as usize + serials.len())
         };
-        book(ai, game, ship, &serials, capacity, at, shore);
+        book(ai, game, ship, &serials, capacity, at, shore, dest);
     }
 }
 
@@ -274,7 +283,7 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
             plans.push((plan, dest));
         }
     }
-    for (plan, _) in plans {
+    for (plan, dest) in plans {
         let (ship, units) = {
             let view = game.view();
             (
@@ -286,12 +295,14 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
             )
         };
         let room = (game.view().ship_room(plan.ship) as usize).max(1);
-        book(ai, game, ship, &units, room, plan.sea, plan.tile);
+        book(ai, game, ship, &units, room, plan.sea, plan.tile, dest);
     }
 }
 
-/// Plan the voyage of a ship that waits at `sea` and book the units on it, to board at `tile`.
-/// Nothing is booked when the ship has a task that comes first.
+/// Plan the voyage of a ship that waits at `sea` and book the units on it, to board at `tile`,
+/// bound for `dest`, the destination the plan was made for. Nothing is booked when the ship has a
+/// task that comes first.
+#[allow(clippy::too_many_arguments)]
 fn book(
     ai: &Ai,
     game: &mut Seat,
@@ -300,8 +311,12 @@ fn book(
     capacity: usize,
     sea: Position,
     tile: Position,
+    dest: Position,
 ) {
-    if !ai.write(game).plan_ship(ship, units.len(), capacity, sea) {
+    if !ai
+        .write(game)
+        .plan_ship(ship, units.len(), capacity, sea, dest)
+    {
         return;
     }
     let (party, role) = {
@@ -398,9 +413,13 @@ mod tests {
             let group = units.iter().map(|&u| view.serial_of(u)).collect();
             (view.serial_of(ship.expect("a ship")), group)
         };
-        assert!(ai
-            .write(&mut Seat::new(w, P0))
-            .plan_ship(ship, group.len(), group.len(), sea));
+        assert!(ai.write(&mut Seat::new(w, P0)).plan_ship(
+            ship,
+            group.len(),
+            group.len(),
+            sea,
+            land
+        ));
         for &s in &group {
             ai.write(&mut Seat::new(w, P0)).board_at(s, ship, land);
         }
@@ -808,6 +827,42 @@ mod tests {
         Ok(())
     }
 
+    /// A shared ship sails for the lead group's destination, the one its plan was made for, though
+    /// the group riding along holds the lower serials (task 933: the voyage read the destination
+    /// from the first serial, and sailed where no landing had been checked).
+    #[test]
+    fn a_shared_ship_sails_for_the_lead_groups_destination() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        w.reveal_map(P0);
+        let land = far_land(&w);
+        let view = PlayerView::new(&w, P0);
+        let a = *land.first().ok_or("land")?;
+        let b = *land
+            .iter()
+            .find(|&&p| {
+                view.distance(a, p)
+                    .is_some_and(|d| (3..=levers().transport.merge_range).contains(&d))
+            })
+            .ok_or("a second destination")?;
+        drop(view);
+        // With no settler, the group whose destination comes first on the map leads.
+        let key = |p: Position| (p.plane as u8, p.y, p.x);
+        let (lead_to, rider_to) = if key(a) < key(b) { (a, b) } else { (b, a) };
+        let rider = spawn(&mut w, P0, port(), 104 /* spearmen */, 1);
+        let lead = spawn(&mut w, P0, port(), 104 /* spearmen */, 2);
+        spawn(&mut w, P0, port(), 36 /* galley */, 1);
+        w.balance_farmers(P0);
+        let mut ai = Ai::new(P0);
+        strand(&mut ai, &mut w, &rider, rider_to);
+        strand(&mut ai, &mut w, &lead, lead_to);
+        run_turns(&mut ai, &mut w, 1);
+        let trips = voyages(&ai, &w);
+        assert_eq!(trips.len(), 1, "one ship: {:?}", ai.tasks(&w).roles);
+        assert_eq!(trips[0].group.len(), 3, "the rider rides along");
+        assert_eq!(trips[0].dest, lead_to, "the lead group's destination");
+        Ok(())
+    }
+
     /// A settler's destination sets the drop, whatever the soldiers want.
     #[test]
     fn a_settler_sets_the_course_of_a_shared_ship() -> TestResult {
@@ -825,7 +880,7 @@ mod tests {
             .ok_or("a second destination")?;
         drop(view);
         let soldiers = spawn(&mut w, P0, port(), 104, 2);
-        let settler = spawn(&mut w, P0, port(), 109 /* settlers */, 1);
+        let settler = spawn(&mut w, P0, port(), 111 /* high_men_settlers */, 1);
         spawn(&mut w, P0, port(), 36 /* galley */, 1);
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);

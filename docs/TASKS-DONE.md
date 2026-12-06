@@ -753,6 +753,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 919 | AI / Core | (done) A deep-run game does not play again from its record (`Unresolved`: a command names a unit the replay does not have): found by the AI tests' class 1 |
 | 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
 | 928 | AI | (done) The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
+| 933 | AI / Core | (done) A ship shared by two groups is planned for the lead group's destination (`plan_group`) but sails for the one `voyages` reads back (the lowest serial, settlers first), which may have no landing it can reach |
 
 ## Descriptions
 
@@ -1272,3 +1273,19 @@ at 42655edc against the reference of 5 December: the mixed games were won 6 by t
 with no winner), so no strength was lost. The new-only games lose more units outside battle than the reference-only
 games (11.4 per wizard and game against 6.4) and build fewer units (206 against 350); not traced, a ship stranded as
 in task 935 is one guess.
+
+**933. Planned for one destination, sailing for another (done).** Found while tracing task 915, 6 December 2026 ("no heroes,
+no lairs, no Mastery", deep, player 102, round 236): `pickup.rs` put unit 1159 (lead group, bound for the port
+(38, 20)) and unit 324 (riding along, bound for (48, 22)) on ship 188. `plan_group` checked a landing for (38, 20),
+but core's `voyages` reads the destination back from the group's lowest serial (settlers first): 324's (48, 22),
+which had no landing the ship could reach. The voyage must sail for the destination it was planned for: record it
+with the plan (the ship's assignment) or read back the lead group's, and test a shared ship whose two destinations
+differ in reach.
+Done: 6 December 2026. `Change::PlanShip` carries the destination the plan was made for (`dest`, none in older
+records), kept as the ship's `objective`; `voyages` reads it, and only plans without it fall back to the group's
+settler or first unit. `pickup.rs` sends the lead group's destination, and for an idle ship at sea with its
+passengers aboard the one the old rule chose. Tests: `a_shared_ship_sails_for_the_destination_it_was_planned_for`
+(core) and `a_shared_ship_sails_for_the_lead_groups_destination` (AI), each failing without its half. The test
+`a_settler_sets_the_course_of_a_shared_ship` used unit 109, magicians, labelled settlers: it had passed by the old
+rule, which looked at the role, while the planner looks at the unit; it uses 111 (high_men_settlers) now. The local
+reference AI sends `dest: None` and keeps the old behaviour.

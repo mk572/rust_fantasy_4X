@@ -235,6 +235,7 @@ impl Writer<'_, '_> {
         planned: usize,
         capacity: usize,
         to: Position,
+        dest: Position,
     ) -> bool {
         let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
         self.send(Change::PlanShip {
@@ -242,6 +243,7 @@ impl Writer<'_, '_> {
             planned: count(planned),
             capacity: count(capacity),
             to,
+            dest: Some(dest),
         });
         let role = if planned >= capacity {
             Role::TransportReady

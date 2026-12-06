@@ -100,6 +100,10 @@ pub enum Change {
         planned: u32,
         capacity: u32,
         to: Position,
+        /// Where the voyage takes its units: the destination the plan was made for (task 933).
+        /// Records from before the field read none, and the voyage reads it from the group.
+        #[serde(default)]
+        dest: Option<Position>,
     },
     Depart {
         ship: Serial,
@@ -198,9 +202,10 @@ impl Tasks {
                 planned,
                 capacity,
                 to,
+                dest,
             } => {
                 if lives(ship) {
-                    roles.plan_ship(ship, planned as usize, capacity as usize, round, to);
+                    roles.plan_ship(ship, planned as usize, capacity as usize, round, to, dest);
                 }
             }
             Change::Depart { ship, to } => roles.depart(ship, to),
@@ -342,7 +347,8 @@ pub struct Assignment {
     /// Where the role sends it (a city to return to, a shore tile to wait on), if anywhere. A
     /// raider, a marcher and a perimeter soldier are sent to the square they attack from.
     pub to: Option<Position>,
-    /// What a raider, a marcher or a perimeter soldier is sent against. Saves from before the
+    /// What a raider, a marcher or a perimeter soldier is sent against; for a ship on a voyage,
+    /// the destination the voyage was planned for (`plan_ship`, task 933). Saves from before the
     /// field hold it in `to` ([`Registry::objective_of`]).
     #[serde(default)]
     pub objective: Option<Position>,
@@ -486,7 +492,8 @@ impl Registry {
 
     /// Give the ship the role its plan says: `TransportSpace` while `planned` is under `capacity`,
     /// `TransportReady` when it is at it, with `to` as its target. A ship that holds one of the two
-    /// changes over; a free ship is taken. Not a ship already `Transporting`.
+    /// changes over; a free ship is taken. Not a ship already `Transporting`. `dest`, the
+    /// destination the voyage was planned for, is kept as the ship's objective (task 933).
     pub fn plan_ship(
         &mut self,
         ship: Serial,
@@ -494,13 +501,14 @@ impl Registry {
         capacity: usize,
         turn: u32,
         to: Position,
+        dest: Option<Position>,
     ) -> bool {
         let role = if planned >= capacity {
             Role::TransportReady
         } else {
             Role::TransportSpace
         };
-        match self.role_of(ship) {
+        let planned = match self.role_of(ship) {
             Some(Role::TransportSpace | Role::TransportReady) => {
                 if let Some(a) = self.map.get_mut(&ship) {
                     a.role = role;
@@ -509,7 +517,13 @@ impl Registry {
                 true
             }
             _ => self.claim(ship, role, turn, Some(to)).is_ok(),
+        };
+        if planned {
+            if let Some(a) = self.map.get_mut(&ship) {
+                a.objective = dest;
+            }
         }
+        planned
     }
 
     /// The ship sails with its load for `to`: it is `Transporting`.
