@@ -32,7 +32,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 904 | Low | Rules | Flying split from floating: a flier that cannot use its wings (a web, sleep) over water crashes, a floater does not |
 | 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
-| 922 | Medium | AI | (done) AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
 | 923 | Medium | AI | AI tests, class 7: every lever read, every spell, building and unit given a kind or named, the value functions' properties, numbers by alias (`c7_coupling.rs`) |
 | 925 | Low | AI | AI tests, class 9: the five whole-game capabilities moved from `behaviour.rs` to `c9_capability.rs`, still ignored, listed in `docs/testing.md` |
 | 926 | Medium | AI | AI tests, class 11: the decision tests reviewed against the design's rules; those a class replaces removed, with a table of successors |
@@ -138,12 +137,6 @@ The work:
    player commands order another player's units goes (`bypassed`): playing another wizard is `as`, changing its
    things is a cheat.
 3. **The console's tests** run their games through the shared host.
-
-**922. (done) AI tests, class 6: plans and units adrift.** `docs/f4x-ai-test-design.md`, class 6. An independent checker
-`plan_problems(&Ai, &Game)` in `testutil`, written from what the plans mean (ledger units exist and are the
-player's, plan targets are places the player knows, no plan past its limit on the plan clock, no city in the site
-book, a threatened city is the player's), with a negative test per rule. It runs after every turn of the played
-games; a unit without a task beyond a bound read from the levers fails it.
 
 **923. AI tests, class 7: the code and the content.** `docs/f4x-ai-test-design.md`, class 7. A source check that
 every lever is read; every spell (overland and battle), every building the builder can choose and every unit it
