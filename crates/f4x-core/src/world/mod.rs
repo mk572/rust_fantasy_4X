@@ -170,6 +170,10 @@ impl World {
             let from = self.units().unit_position(entity);
             self.occupancy.moved(entity, from, at, &self.ecs);
         }
+        // A city that is given an owner this way is the owner's in the city index too.
+        if let Some(&player::Owner(owner)) = (&component as &dyn std::any::Any).downcast_ref() {
+            self.city_index.owned_by(entity, owner);
+        }
         let becomes_unit = std::any::TypeId::of::<C>() == std::any::TypeId::of::<unit::Unit>();
         put_in(&mut self.ecs, entity, component);
         // A unit's parts can come one at a time: it is on its square from the moment it is a unit.
@@ -433,6 +437,7 @@ impl World {
                 self.strip::<city::production::BuildQueue>(thing);
             }
             let _ = self.ecs.insert_one(thing, player::Owner(owner));
+            self.city_index.owned_by(thing, owner);
         }
     }
 

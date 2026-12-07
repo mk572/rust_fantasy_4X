@@ -16,7 +16,6 @@ use crate::spell::global_enchantment::GlobalEffect;
 use f4x_def::half_int::HalfInt;
 use f4x_def::quarter_int::QuarterInt;
 use std::collections::HashSet;
-use std::rc::Rc;
 
 use crate::city::{City, CityInfo};
 use crate::map::ground::{Changed, Ground, SquareChange};
@@ -572,27 +571,12 @@ impl<'a> Economy<'a> {
         crate::wizard::entity::find(self.ecs, id)
     }
 
-    /// Every city with its square and owner, in no order: kept between two changes of the world
-    /// in a computer wizard's turn (`unit::kept`, task 902), else listed afresh.
-    pub(crate) fn city_rows(&self) -> Rc<Vec<crate::unit::kept::CityRow>> {
-        let scan = || {
-            self.ecs
-                .query::<(&City, &Position, &Owner)>()
-                .iter()
-                .map(|(city, (_, at, o))| crate::unit::kept::CityRow {
-                    city,
-                    at: *at,
-                    owner: o.0,
-                })
-                .collect::<Vec<_>>()
-        };
-        let Some(rows) = crate::unit::kept::city_rows(self.ecs, scan) else {
-            return Rc::new(scan());
-        };
-        if crate::unit::kept::checking_cities() {
-            assert_eq!(*rows, scan(), "the kept list of cities is stale");
+    /// Every city with its square and owner, in no order: from the world's city index (task 967).
+    pub(crate) fn city_rows(&self) -> std::borrow::Cow<'_, [crate::city::index::CityRow]> {
+        match self.city_index {
+            Some(index) => std::borrow::Cow::Borrowed(index.rows(self.ecs)),
+            None => std::borrow::Cow::Owned(crate::city::index::scan_rows(self.ecs)),
         }
-        rows
     }
 
     /// All cities with their positions, oldest first.

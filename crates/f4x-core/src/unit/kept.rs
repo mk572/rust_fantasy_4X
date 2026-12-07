@@ -19,7 +19,8 @@
 //!
 //! The figures of the player's cities are kept too (task 902), but only until the next change of
 //! the world, a walk included: they are dropped when one begins. `Command::Task` is no change
-//! here (it writes the unit tasks only, and skips the pause). So are the city on each square and the list of the cities. Dev and test builds, and
+//! here (it writes the unit tasks only, and skips the pause). The cities themselves (square, owner) are
+//! in the world's city index (`city/index.rs`, tasks 966 and 967), not here. Dev and test builds, and
 //! `F4X_CHECK_CITIES=1`, work every hit out again and panic when the kept one differs.
 
 use crate::city::economy::CityEconomy;
@@ -56,8 +57,6 @@ struct Kept {
     /// and again within one command (task 902). Any change of the world may change them, so
     /// they are dropped when one begins ([`pause`]), walks included.
     economies: FastMap<hecs::Entity, Option<CityEconomy>>,
-    /// `Economy::city_rows`: every city with its square and owner, dropped with the economies.
-    city_rows: Option<Rc<Vec<CityRow>>>,
 }
 
 /// What stands on each square for the player whose turn is kept, as one byte a square for both
@@ -111,14 +110,6 @@ impl Register {
     }
 }
 
-/// A city, its square and the entity of its owner (`Economy::city_rows`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct CityRow {
-    pub city: hecs::Entity,
-    pub at: Position,
-    pub owner: hecs::Entity,
-}
-
 impl Kept {
     /// Whether the values of units may be read from and put into the cache for this world now.
     fn serves_units(&self, ecs: &hecs::World) -> bool {
@@ -154,7 +145,6 @@ pub(crate) fn pause() -> Paused {
         if let Some(kept) = k.borrow_mut().as_mut() {
             kept.paused += 1;
             kept.economies.clear();
-            kept.city_rows = None;
         }
     });
     Paused
@@ -185,7 +175,6 @@ pub(crate) fn clear() {
             kept.hostile = None;
             kept.grids.clear();
             kept.economies.clear();
-            kept.city_rows = None;
         }
     });
 }
@@ -325,44 +314,6 @@ pub(crate) fn keep_city_economy(
             kept.economies.insert(city, economy.clone());
         }
     });
-}
-
-/// What `slot` of the kept values holds, made by `make` and put there when it holds nothing yet;
-/// `None` when nothing is kept for this world now (another world, or a change under way).
-fn made_once<T>(
-    ecs: &hecs::World,
-    slot: fn(&mut Kept) -> &mut Option<Rc<T>>,
-    make: impl FnOnce() -> T,
-) -> Option<Rc<T>> {
-    let kept = KEPT.with(|k| {
-        let mut k = k.borrow_mut();
-        let kept = k.as_mut().filter(|kept| kept.serves_units(ecs))?;
-        Some(slot(kept).clone())
-    })?;
-    if kept.is_some() {
-        return kept;
-    }
-    // Made with the cache let go: `make` may read other kept values.
-    let made = Rc::new(make());
-    KEPT.with(|k| {
-        if let Some(kept) = k
-            .borrow_mut()
-            .as_mut()
-            .filter(|kept| kept.serves_units(ecs))
-        {
-            *slot(kept) = Some(made.clone());
-        }
-    });
-    Some(made)
-}
-
-/// Every city with its square and owner, made by `make` when not kept yet; `None` when nothing
-/// is kept for this world now.
-pub(crate) fn city_rows(
-    ecs: &hecs::World,
-    make: impl FnOnce() -> Vec<CityRow>,
-) -> Option<Rc<Vec<CityRow>>> {
-    made_once(ecs, |k| &mut k.city_rows, make)
 }
 
 /// Whether every kept city economy is worked out again and compared: always in dev and test

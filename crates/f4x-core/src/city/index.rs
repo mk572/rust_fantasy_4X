@@ -1,8 +1,10 @@
-//! The city on each square, kept by the world so that `Economy::city_at` need not look at every
-//! city (task 966, the city counterpart of `unit/occupancy.rs`).
+//! The cities, kept by the world so that `Economy::city_at` and the lists of cities need not
+//! query every city (tasks 966 and 967, the city counterpart of `unit/occupancy.rs`): the city on
+//! each square, and every city with its square and owner.
 //!
-//! A city never moves and never changes its square: it enters the index when it is founded
-//! (`World::spawn_city`) or loaded, and leaves it when it is removed (`World::despawn_with_spells`).
+//! A city never moves: it enters the index when it is founded (`World::spawn_city`) or loaded,
+//! changes its owner in `World::set_owner`, and leaves it when it is removed
+//! (`World::despawn_with_spells`).
 //! The index is not saved; it is built afresh from the cities at each round end
 //! (`World::end_round`) and on a load. Test builds and `F4X_CHECK_SQUARES=1` compare every answer
 //! with a scan of all cities.
@@ -10,32 +12,81 @@
 use crate::city::City;
 use crate::fast::FastMap;
 use crate::map::Position;
+use crate::player::Owner;
+
+/// A city, its square and the entity of its owner (`Economy::city_rows`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CityRow {
+    pub city: hecs::Entity,
+    pub at: Position,
+    pub owner: hecs::Entity,
+}
 
 #[derive(Default, Debug)]
 pub struct CityIndex {
     squares: FastMap<Position, hecs::Entity>,
+    /// Every city, in no order.
+    rows: Vec<CityRow>,
+    /// Where each city is in `rows`.
+    slot: FastMap<hecs::Entity, usize>,
 }
 
 impl CityIndex {
     /// The index of every city of `ecs`.
     pub(crate) fn build(ecs: &hecs::World) -> Self {
-        let mut squares = FastMap::default();
-        for (e, (_, at)) in ecs.query::<(&City, &Position)>().iter() {
-            squares.insert(*at, e);
+        let mut index = CityIndex::default();
+        for (city, (_, at, owner)) in ecs.query::<(&City, &Position, &Owner)>().iter() {
+            index.founded(city, *at, owner.0);
         }
-        CityIndex { squares }
+        index
     }
 
-    /// A city stands on `at` now.
-    pub(crate) fn founded(&mut self, entity: hecs::Entity, at: Position) {
-        self.squares.insert(at, entity);
+    /// A city stands on `at` now, owned by the player entity `owner`.
+    pub(crate) fn founded(&mut self, city: hecs::Entity, at: Position, owner: hecs::Entity) {
+        self.squares.insert(at, city);
+        let row = CityRow { city, at, owner };
+        match self.slot.get(&city) {
+            Some(&i) => self.rows[i] = row,
+            None => {
+                self.slot.insert(city, self.rows.len());
+                self.rows.push(row);
+            }
+        }
     }
 
-    /// The city `entity` that stood on `at` is gone.
-    pub(crate) fn razed(&mut self, entity: hecs::Entity, at: Position) {
-        if self.squares.get(&at) == Some(&entity) {
+    /// The city `city` that stood on `at` is gone.
+    pub(crate) fn razed(&mut self, city: hecs::Entity, at: Position) {
+        if self.squares.get(&at) == Some(&city) {
             self.squares.remove(&at);
         }
+        if let Some(i) = self.slot.remove(&city) {
+            self.rows.swap_remove(i);
+            if let Some(moved) = self.rows.get(i) {
+                self.slot.insert(moved.city, i);
+            }
+        }
+    }
+
+    /// The city `city` is the player entity `owner`'s now.
+    pub(crate) fn owned_by(&mut self, city: hecs::Entity, owner: hecs::Entity) {
+        if let Some(&i) = self.slot.get(&city) {
+            self.rows[i].owner = owner;
+        }
+    }
+
+    /// Every city with its square and owner, in no order; in test builds checked against a scan.
+    pub(crate) fn rows(&self, ecs: &hecs::World) -> &[CityRow] {
+        if crate::unit::occupancy::checking() {
+            let mut kept = self.rows.clone();
+            let mut scan = scan_rows(ecs);
+            kept.sort_by_key(|r| r.city.to_bits());
+            scan.sort_by_key(|r| r.city.to_bits());
+            assert_eq!(
+                kept, scan,
+                "the city index differs from the cities (task 967)"
+            );
+        }
+        &self.rows
     }
 
     /// The city on `at`; in test builds checked against a scan of all cities.
@@ -60,4 +111,16 @@ impl CityIndex {
     pub(crate) fn knows(&self, entity: hecs::Entity, at: Position) -> bool {
         self.squares.get(&at) == Some(&entity)
     }
+}
+
+/// Every city with its square and owner, by a query of the cities.
+pub(crate) fn scan_rows(ecs: &hecs::World) -> Vec<CityRow> {
+    ecs.query::<(&City, &Position, &Owner)>()
+        .iter()
+        .map(|(city, (_, at, o))| CityRow {
+            city,
+            at: *at,
+            owner: o.0,
+        })
+        .collect()
 }

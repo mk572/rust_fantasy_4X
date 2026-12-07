@@ -180,7 +180,8 @@ impl World {
                 progress: HalfInt::ZERO,
             },
         ));
-        self.city_index.founded(city, pos);
+        let owner_entity = self.player_entity(owner).expect("a city has an owner");
+        self.city_index.founded(city, pos, owner_entity);
         if let Some(r) = race {
             self.put(city, CityRace(r));
             if self

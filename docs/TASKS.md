@@ -50,6 +50,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 964 | Low | Core | `transport.rs`: `stranded_ships` and `stranded` scan every unit; look at the ledger and the occupancy index for them |
 | 965 | Low | Spell | Spell target tests (`can_cast_anywhere`, `spell/world.rs`, `strike.rs`) loop over all units; narrow them to the units that can be a target |
 | 966 | Low | Core | A city index (square to city) kept by the world, for `city_at` and the box scan of `foreign_owners_near` |
+| 967 | Low | Core | The city index also holds each city's owner (rows of city, square, owner): `city_rows` reads it, then the scans of cities by owner |
 
 ## Descriptions
 
@@ -269,3 +270,13 @@ afresh at each round end and on a load, is not saved, and test builds and `F4X_C
 saves equal to those before task 958, 23.93 to 23.45 s user for 40 turns (2.0%, three runs each), soaks clean with the four checks.
 Still open: other scans of all cities in `economy.rs`, `movement.rs`, `vision.rs` and `feature/entity.rs`; the ones that ask by
 owner want a per-owner list of cities, which this index does not give.
+
+**967. Owners in the city index.** Found while working on task 966, 7 December 2026. A city's owner changes in one place only,
+`World::set_owner` (`put` of an `Owner` is covered too), so the city index (`city/index.rs`) can hold every city as a row of city,
+square and owner, exact within a round. Step 1, done 7 December 2026: `Economy::city_rows` (`own_city_squares`, `can_found_city`, the
+trade sum, `city_count`-style counts in `fortress.rs`) reads the rows and no longer queries the cities; the kept list of
+`unit/kept.rs` and `made_once` are gone. Saves equal to those before task 958; 23.4 to 22.9 s user for 40 turns (2.1%, three runs
+each); soaks clean with the four checks. Step 2, open: the scans of cities by owner that still query every city: `vision_grid`
+(`map/vision.rs`, looks up a `PlayerId` per city), the Nature's Eye test (`feature/entity.rs`), `cities_of`, `city_places`,
+`cities` (`city/economy.rs`) and the cities of `hostile_set` (`unit/movement.rs`). Read them from the rows, comparing the owner
+entity, and keep the serial sort where the callers get one. Same proof: equal saves, timed.

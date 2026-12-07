@@ -2083,7 +2083,7 @@ impl Snapshot {
                     progress: c.progress,
                 },
             ));
-            world.city_index.founded(entity, c.pos);
+            world.city_index.founded(entity, c.pos, owner);
             if let Some(r) = race {
                 crate::world::put_in(&mut world.ecs, entity, CityRace(r));
             }
