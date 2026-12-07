@@ -457,7 +457,7 @@ of everyone's.
 
 ### 3.13 Who stands where
 
-`World::occupancy` (`unit/occupancy.rs`, task 901) holds, for each square, the units on it, so
+`World::occupancy` (`unit/occupancy.rs`, task 901) holds, for each square, the units on it oldest first (the serial is kept in the bucket, so `units_at` needs no sort), so
 that `units_at` reads one square instead of every unit. Only units are in it (an entity that is
 given a square and is no unit is left out), and an answer is read from it without a look at the
 ECS: the index is exact within a round and built afresh from the units at the start of

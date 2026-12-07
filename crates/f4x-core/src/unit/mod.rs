@@ -828,18 +828,21 @@ impl<'a> UnitView<'a> {
 
     /// Units standing on `pos`, in a stable order.
     pub fn units_at(&self, pos: Position) -> Vec<hecs::Entity> {
-        let mut out: Vec<_> = match self.occupancy {
+        match self.occupancy {
+            // The index keeps each square oldest first.
             Some(index) => index.units_on(self.ecs, pos),
-            None => self
-                .ecs
-                .query::<(&Unit, &Position)>()
-                .iter()
-                .filter(|(_, (_, p))| **p == pos)
-                .map(|(e, _)| e)
-                .collect(),
-        };
-        self.sort_by_serial(&mut out);
-        out
+            None => {
+                let mut out: Vec<_> = self
+                    .ecs
+                    .query::<(&Unit, &Position)>()
+                    .iter()
+                    .filter(|(_, (_, p))| **p == pos)
+                    .map(|(e, _)| e)
+                    .collect();
+                self.sort_by_serial(&mut out);
+                out
+            }
+        }
     }
 
     /// All units, in no particular order (for callers that filter before they sort).

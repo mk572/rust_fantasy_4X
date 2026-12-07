@@ -11,18 +11,29 @@
 use crate::fast::FastMap;
 use crate::map::Position;
 use crate::unit::Unit;
+use f4x_def::id::Serial;
+
+/// A unit's place in the order of a square: oldest first (`UnitView::sort_by_serial`).
+type Key = (Serial, u32);
+
+fn key(ecs: &hecs::World, e: hecs::Entity) -> Key {
+    (ecs.get::<&Serial>(e).map_or(Serial(0), |s| *s), e.id())
+}
 
 #[derive(Default, Debug)]
 pub struct Occupancy {
-    squares: FastMap<Position, Vec<hecs::Entity>>,
+    squares: FastMap<Position, Vec<(Key, hecs::Entity)>>,
 }
 
 impl Occupancy {
     /// The index of every unit of `ecs`.
     pub(crate) fn build(ecs: &hecs::World) -> Self {
-        let mut squares: FastMap<Position, Vec<hecs::Entity>> = FastMap::default();
+        let mut squares: FastMap<Position, Vec<(Key, hecs::Entity)>> = FastMap::default();
         for (e, (_, at)) in ecs.query::<(&Unit, &Position)>().iter() {
-            squares.entry(*at).or_default().push(e);
+            squares.entry(*at).or_default().push((key(ecs, e), e));
+        }
+        for bucket in squares.values_mut() {
+            bucket.sort_by_key(|&(k, _)| k);
         }
         Occupancy { squares }
     }
@@ -43,37 +54,40 @@ impl Occupancy {
         if !ecs.satisfies::<&Unit>(entity).unwrap_or(false) {
             return;
         }
+        let k = key(ecs, entity);
         let bucket = self.squares.entry(to).or_default();
-        if !bucket.contains(&entity) {
-            bucket.push(entity);
+        if let Err(place) = bucket.binary_search_by_key(&k, |&(k, _)| k) {
+            bucket.insert(place, (k, entity));
         }
     }
 
     /// `entity` leaves the square `at` (it died, or lost its square or its unit parts).
     pub(crate) fn removed(&mut self, entity: hecs::Entity, at: Position) {
         if let Some(bucket) = self.squares.get_mut(&at) {
-            bucket.retain(|&e| e != entity);
+            bucket.retain(|&(_, e)| e != entity);
             if bucket.is_empty() {
                 self.squares.remove(&at);
             }
         }
     }
 
-    /// The units on `at`, in no particular order.
+    /// The units on `at`, oldest first (`UnitView::sort_by_serial`).
     pub(crate) fn units_on(&self, ecs: &hecs::World, at: Position) -> Vec<hecs::Entity> {
-        let out: Vec<hecs::Entity> = self.squares.get(&at).cloned().unwrap_or_default();
+        let out: Vec<hecs::Entity> = self
+            .squares
+            .get(&at)
+            .map(|bucket| bucket.iter().map(|&(_, e)| e).collect())
+            .unwrap_or_default();
         if checking() {
-            let mut kept = out.clone();
             let mut scan: Vec<hecs::Entity> = ecs
                 .query::<(&Unit, &Position)>()
                 .iter()
                 .filter(|(_, (_, p))| **p == at)
                 .map(|(e, _)| e)
                 .collect();
-            kept.sort_by_key(|e| e.to_bits());
-            scan.sort_by_key(|e| e.to_bits());
+            scan.sort_by_cached_key(|&e| key(ecs, e));
             assert_eq!(
-                kept, scan,
+                out, scan,
                 "the square index differs from the units at {at:?} (task 901)"
             );
         }
@@ -101,7 +115,9 @@ impl Occupancy {
     /// Whether the index has `entity` on `at` (for `check::world_problems`).
     #[cfg(any(test, feature = "testutil"))]
     pub(crate) fn knows(&self, entity: hecs::Entity, at: Position) -> bool {
-        self.squares.get(&at).is_some_and(|b| b.contains(&entity))
+        self.squares
+            .get(&at)
+            .is_some_and(|b| b.iter().any(|&(_, e)| e == entity))
     }
 }
 
