@@ -283,11 +283,18 @@ impl<'a> Economy<'a> {
             return false;
         };
         let grid = map.plane(at.plane);
-        self.cities().into_iter().any(|(city, info, pos)| {
-            if info.owner != player
-                || pos.plane != at.plane
-                || !self.city_has_effect(city, crate::spell::city::CityEffect::NaturesEye)
-            {
+        // Only a yes or a no: the cities are not listed, named and sorted for it (task 903).
+        let nearby: Vec<(Entity, Position)> = self
+            .ecs
+            .query::<(&crate::city::City, &Position, &Owner)>()
+            .iter()
+            .filter(|(_, (_, pos, owner))| {
+                pos.plane == at.plane && player::id_of(self.ecs, owner.0) == Some(player)
+            })
+            .map(|(city, (_, pos, _))| (city, *pos))
+            .collect();
+        nearby.into_iter().any(|(city, pos)| {
+            if !self.city_has_effect(city, crate::spell::city::CityEffect::NaturesEye) {
                 return false;
             }
             let w = grid.width() as i32;
