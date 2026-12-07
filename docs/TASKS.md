@@ -269,6 +269,14 @@ in range. Narrow each to the units that can be a target first (the player's own 
 the occupancy index, a unit kind from the spell's target rule). The AI asks this for every spell it considers, so time it with
 the 7-wizard bench.
 
+*Looked at, not changed (7 December 2026).* The premise does not hold in the code: `spell/cast.rs` has no
+`any(|u| ok(Target::Unit(u)))` loop; its `units()` only feeds `resolve_targets` (`rules/exec.rs`). The loops over every
+unit that remain are global by the spell's rule: Meteor Storm (`world.rs:152`, `strike.rs:341`, every unit outside a city)
+and the slaying previews (`strike.rs:322`, every unit the spell may kill); nothing there can be narrowed first. Only
+`UnitsOnChosenSquare` (ice storm, stasis, fire storm, black wind) could read `units_at` instead of a test over all units,
+in the same serial order; it runs once per cast of a rare overland spell, so it would not show in the bench and falls
+below the 1% bar. Not changed; do it only if a profile ever shows `resolve_targets`.
+
 **966. A city index.** Found while working on task 962, 7 December 2026. `Economy::city_at` scanned every city unless a computer
 wizard's turn had armed a kept map of the squares, and `foreign_owners_near` (`world/view.rs`) scanned every city for the owners
 within a unit's sight. `city/index.rs` now keeps the city on each square for the world, like `unit/occupancy.rs` does for the units:
