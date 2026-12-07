@@ -391,6 +391,16 @@ plans mean:
 It has a negative test per rule (a plan broken on purpose) and runs after every turn of the played games. A unit
 that stays without a task beyond a bound read from the levers fails it.
 
+*Built (7 December 2026, task 922, `c6_plans.rs`):* the checker reads the plans as the text a save keeps
+(`Ai::to_text`) and the ledger as its own text, so it needs no accessor on `Ai`; it runs at the end of each
+player's own turn (a controller around the AI's), not after the round, because the site book and the threatened
+list are made in the AI's turn and another player's move later in the round makes them old. Two rules are
+stated for that: a site that is a city is a problem only while the book agrees with the world on how many cities
+there are (a book made earlier is made anew on the AI's next turn, `SiteBook::refreshed`); the bound for a
+unit awaiting orders is `plan_timeout_turns`, and only soldiers count (`UnitDef::is_fighter`, as the roles
+audit). In the deep run settlers and magic spirits wait longer than that (task 970), and one soldier does (task
+971, which keeps the deep run red until it is fixed).
+
 ### 7. The code and the content disagree
 
 The AI reads the levers, and it values every spell, building and unit of the content.

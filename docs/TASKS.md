@@ -32,7 +32,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 904 | Low | Rules | Flying split from floating: a flier that cannot use its wings (a web, sleep) over water crashes, a floater does not |
 | 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
-| 922 | Medium | AI | AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
+| 922 | Medium | AI | (done) AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
 | 923 | Medium | AI | AI tests, class 7: every lever read, every spell, building and unit given a kind or named, the value functions' properties, numbers by alias (`c7_coupling.rs`) |
 | 925 | Low | AI | AI tests, class 9: the five whole-game capabilities moved from `behaviour.rs` to `c9_capability.rs`, still ignored, listed in `docs/testing.md` |
 | 926 | Medium | AI | AI tests, class 11: the decision tests reviewed against the design's rules; those a class replaces removed, with a table of successors |
@@ -41,6 +41,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
 | 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
 | 956 | Medium | AI | Check whether the AI's exceptions to "reads only its view, acts only through its seat" are necessary: `controller.rs`, `offer::answer_resales`, `gateway::send` for another player |
+| 970 | Medium | AI | Settlers and magic spirits wait for orders for more than `plan_timeout_turns` rounds in the played games: find out whether that is right (no site, no node) or a gap (found by task 922) |
+| 971 | Medium | AI | A soldier of the race player 102 (dark elf swordsmen) waits for orders for 101 rounds in the deep play of the 2-wizard game, round 95 to 196 (found by task 922) |
 
 ## Descriptions
 
@@ -137,7 +139,7 @@ The work:
    things is a cheat.
 3. **The console's tests** run their games through the shared host.
 
-**922. AI tests, class 6: plans and units adrift.** `docs/f4x-ai-test-design.md`, class 6. An independent checker
+**922. (done) AI tests, class 6: plans and units adrift.** `docs/f4x-ai-test-design.md`, class 6. An independent checker
 `plan_problems(&Ai, &Game)` in `testutil`, written from what the plans mean (ledger units exist and are the
 player's, plan targets are places the player knows, no plan past its limit on the plan clock, no city in the site
 book, a threatened city is the player's), with a negative test per rule. It runs after every turn of the played
@@ -208,3 +210,16 @@ whether it is needed: can the host side live in `f4x-master` or the tools, so th
 can the resale answer be a `Controller` step of the master; who sends a command as another player, and why (a
 rule that says the AI may do that, or a shortcut)? Remove what is not needed, and for what stays write down the
 reason in `gateway.rs` and `docs/f4x-ai-test-design.md`. Tests that build a world keep their allow.
+
+**970. Units that wait for orders for over a hundred rounds.** Found by task 922, 7 December 2026. The checker of
+`c6_plans.rs` bounds the wait of a soldier at `plan_timeout_turns`; the deep run (`F4X_DEEP=1`, 300 rounds) shows
+settlers of every race (types 53, 62, 82, 87, 151) and magic spirits (154) in the role `AwaitingOrders` for over that.
+Find out for each case why: no site left (then a settler could join a city or be dismissed), no open node (a
+spirit could be dismissed or kept as a garrison), or a gap in the dispatcher. If the waiting is right, say so in
+`docs/ai-design.md`; if not, give them a task. Then let the bound in `c6_plans.rs` cover all units, not only soldiers.
+
+**971. A soldier awaiting orders for over a hundred rounds.** Found by task 922, 7 December 2026. In the deep play
+(`F4X_DEEP=1 cargo test -p f4x-ai --test it c6_plans`) of the "2 wizards" game (seed 5), unit 722, a dark elf
+swordsman of player 102, holds `AwaitingOrders` for 101 rounds (found at round 196, so since round 95); the roles audit
+(`roles.rs`) should have sent it home or the dispatcher given it a job. Find why it was neither, and fix it. The deep
+run of the checker stays red until then.
