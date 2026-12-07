@@ -257,9 +257,9 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   number, so a square with nothing on it is never turned into a `Position`). Swapping the hash sets for the
   byte array changed the time by less than the noise (27.5 s either way), so hashing was not the cost. The
   profile (`sample`, top of stack) put `ship_room_squares_for` next: every search of a walking stack scanned
-  every unit of the world for the ships; the list of sailing units is now kept for the turn
-  (`Economy::sailing_units`; positions and owners are read live). 7-wizard bench, 40 turns: 27.5 to 25 s, saves
-  equal.
+  every unit of the world for the owner's ships; it now walks the owner's army ledger (`player_units`), with
+  nothing kept. 7-wizard bench, 40 turns: 27.5 to 26 s, saves equal. Ask the ledger before scanning the ECS
+  for "a player's units".
 - **Look for work repeated inside an AI loop before caching the engine.** The largest single win of 902
   was in the AI: a curse's loss per citizen depends on the spell and the enemy, but was worked out again
   (every own city, twice) for each enemy city weighed. Profile by caller (`sample`, then sum the counts

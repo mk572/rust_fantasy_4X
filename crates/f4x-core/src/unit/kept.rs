@@ -48,10 +48,6 @@ struct Kept {
     /// units does not change them.
     player: Option<PlayerId>,
     hostile: Option<Rc<Register>>,
-    /// `Economy::sailing_units`: the units that sail (every player's), asked by every search of a
-    /// walking stack. Only the list is kept, a ship's square and owner are read when asked: the
-    /// list changes when a unit is made or its kind changes, which is no walk.
-    sailing: Option<Rc<Vec<hecs::Entity>>>,
     /// The grids of stacks (`World::stack_grid`): roads, terrain, cities and the ships' room are
     /// what they are made of, and none of them changes by a walk except the room, which each
     /// entry remembers.
@@ -191,7 +187,6 @@ pub(crate) fn clear() {
             kept.abilities.clear();
             kept.power.clear();
             kept.hostile = None;
-            kept.sailing = None;
             kept.grids.clear();
             kept.economies.clear();
             kept.city_squares = None;
@@ -289,26 +284,6 @@ pub(crate) fn keep_hostile(ecs: &hecs::World, player: PlayerId, set: &Rc<Registe
             .filter(|kept| kept.ecs == address(ecs) && kept.player == Some(player))
         {
             kept.hostile = Some(set.clone());
-        }
-    });
-}
-
-pub(crate) fn sailing(ecs: &hecs::World) -> Option<Rc<Vec<hecs::Entity>>> {
-    KEPT.with(|k| {
-        let k = k.borrow();
-        let kept = k.as_ref().filter(|kept| kept.ecs == address(ecs))?;
-        kept.sailing.clone()
-    })
-}
-
-pub(crate) fn keep_sailing(ecs: &hecs::World, list: &Rc<Vec<hecs::Entity>>) {
-    KEPT.with(|k| {
-        if let Some(kept) = k
-            .borrow_mut()
-            .as_mut()
-            .filter(|kept| kept.ecs == address(ecs))
-        {
-            kept.sailing = Some(list.clone());
         }
     });
 }
