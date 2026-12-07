@@ -54,20 +54,6 @@ pub struct SiteBook {
     list: Vec<Site>,
 }
 
-/// How many squares of the map the wizard has explored.
-fn explored_squares(view: &PlayerView) -> usize {
-    let Some((width, height)) = view.map_size() else {
-        return 0;
-    };
-    [Plane::Arcanus, Plane::Myrror]
-        .into_iter()
-        .flat_map(|plane| {
-            (0..height).flat_map(move |y| (0..width).map(move |x| Position { plane, x, y }))
-        })
-        .filter(|&p| view.explored(p))
-        .count()
-}
-
 impl SiteBook {
     /// Whether the list was rebuilt on `turn`: the day of the site check.
     pub fn rebuilt_on(&self, turn: u32) -> bool {
@@ -77,7 +63,7 @@ impl SiteBook {
     /// The list, best first, rebuilt when it is old or a city has been founded, lost or found.
     pub fn refreshed(&mut self, view: &PlayerView, round: u32) -> &[Site] {
         let cities = view.my_cities().len() + view.known_cities().len();
-        let explored = explored_squares(view);
+        let explored = view.explored_squares();
         let stale = match self.built {
             None => true,
             Some(turn) => {
