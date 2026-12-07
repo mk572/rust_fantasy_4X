@@ -480,18 +480,12 @@ impl crate::world::World {
             VisionEffect::Recount => false,
             VisionEffect::Walk => {
                 // Every unit of the player now, where it stands (no order is needed).
-                let now: FastMap<hecs::Entity, Option<Position>> = match crate::player::find_entity(
-                    &self.ecs, player,
-                ) {
-                    Some(me) => self
-                        .ecs
-                        .query::<(&crate::unit::Unit, &crate::player::Owner, Option<&Position>)>()
-                        .iter()
-                        .filter(|(_, (_, o, _))| o.0 == me)
-                        .map(|(e, (_, _, p))| (e, p.copied()))
-                        .collect(),
-                    None => FastMap::default(),
-                };
+                let units = self.units();
+                let now: FastMap<hecs::Entity, Option<Position>> = units
+                    .player_units(player)
+                    .into_iter()
+                    .map(|u| (u, units.unit_position(u)))
+                    .collect();
                 // A unit that was counted and is no longer one of the player's: the command did
                 // more than walk, so count again.
                 let intact = grid.tracked().all(|(u, _)| now.contains_key(&u));

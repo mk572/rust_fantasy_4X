@@ -241,7 +241,7 @@ walking stack. Walk `player_units(owner)` and test `is_bridge`, as `ship_room_sq
 **962. Player-by-player scans of units.** Found by the review for task 903, 7 December 2026. Two places want one player's
 units, or everyone else's, and query all units: `world/view.rs` (the units near a viewer, `unsorted_units` filtered to
 `owner != viewer`) and the `Walk` effect of `map/vision.rs` (a query filtered to the owner). The second runs after every walk.
-Use `player_units` for the player's own and the ledgers of the other players for the rest. Same proof.
+Use `player_units` for the player's own and the ledgers of the other players for the rest. Same proof. Done 7 December 2026 with `player_ids` and `player_units` (every other player's ledger for the sightings, the player's own for the walk): saves equal, 24.0 s user for 40 turns before and after (no gain; kept like 958 to 960; checked by `F4X_CHECK_VISION`, soaks clean). The first function of `view.rs` (which players are met near a viewer) still queries all units.
 
 **963. `hostile_set`'s fallback branch.** Found by the review for task 903, 7 December 2026. `Economy::hostile_set`
 (`unit/movement.rs`) has a branch for a mover whose player entity is not found, which calls `unit_owner` for each unit. Find out

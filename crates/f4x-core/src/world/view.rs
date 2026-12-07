@@ -178,16 +178,16 @@ impl World {
             }
         }
         // The units in the area first, in a stable order, then the (dearer) test of sight.
-        let mut near: Vec<(hecs::Entity, PlayerId, Position)> = self
-            .units()
-            .unsorted_units()
-            .into_iter()
-            .filter_map(|unit| {
-                let owner = self.units().unit_owner(unit)?;
-                let pos = self.units().unit_position(unit)?;
-                (owner != viewer && keep(pos)).then_some((unit, owner, pos))
-            })
-            .collect();
+        // The units of every other player, from the army ledgers.
+        let units = self.units();
+        let mut near: Vec<(hecs::Entity, PlayerId, Position)> = Vec::new();
+        for owner in self.player_ids().into_iter().filter(|&o| o != viewer) {
+            for unit in units.player_units(owner) {
+                if let Some(pos) = units.unit_position(unit).filter(|&p| keep(p)) {
+                    near.push((unit, owner, pos));
+                }
+            }
+        }
         near.sort_by_key(|&(unit, ..)| self.units().serial_of(unit));
         for (unit, owner, pos) in near {
             if self.economy().unit_visible_to(unit, viewer) {
