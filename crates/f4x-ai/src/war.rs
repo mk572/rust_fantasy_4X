@@ -1315,7 +1315,7 @@ mod tests {
             &mut w,
             P0,
             at(COAST_CITY.0, COAST_CITY.1),
-            104, /* spearmen */
+            104, /* high_men_spearmen */
             6,
         );
         let mut ai = Ai::new(P0);
@@ -1330,7 +1330,7 @@ mod tests {
             "the troops walk to the tower"
         );
         // Standing on the tower they cross.
-        let party = spawn(&mut w, P0, tower, 104 /* spearmen */, 4);
+        let party = spawn(&mut w, P0, tower, 104 /* high_men_spearmen */, 4);
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(
             party
@@ -1403,7 +1403,13 @@ mod tests {
             w.explore(P0, p, HalfInt::from_raw(3));
         }
         // The rival's unit stands in the tower, on the far plane's side of it.
-        let holder = spawn(&mut w, P1, on_myrror(near), 104 /* spearmen */, 1);
+        let holder = spawn(
+            &mut w,
+            P1,
+            on_myrror(near),
+            104, /* high_men_spearmen */
+            1,
+        );
         let troops = spawn(&mut w, P0, at(COAST_CITY.0, COAST_CITY.1), 104, 6);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
@@ -1415,7 +1421,7 @@ mod tests {
             "the tower is not set aside: {events:?}"
         );
         // The way onto the tower from our side ends in the holder.
-        let mover = spawn(&mut w, P0, at(7, 6), 104 /* spearmen */, 1)[0];
+        let mover = spawn(&mut w, P0, at(7, 6), 104 /* high_men_spearmen */, 1)[0];
         assert!(!troops.is_empty());
         match w.economy().plan_step(&[mover], near) {
             Ok((_, f4x_core::unit::movement::Entry::Hostile(found))) => assert_eq!(found, holder),
@@ -1502,7 +1508,7 @@ mod tests {
             &mut w,
             P0,
             at(COAST_CITY.0, COAST_CITY.1),
-            104, /* spearmen */
+            104, /* high_men_spearmen */
             12,
         );
         let mut ai = Ai::new(P0);

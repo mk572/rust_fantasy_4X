@@ -9,6 +9,7 @@ mod c3_situations;
 mod c4_persist;
 mod c5_battle;
 mod c6_plans;
+mod c7_coupling;
 mod c8_diplomacy;
 mod neutral_race;
 mod rounds;

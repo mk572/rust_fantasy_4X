@@ -477,6 +477,68 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+    /// The buildings the builder has no reason of its own to choose, and why (class 7 of
+    /// `docs/f4x-ai-test-design.md`). Each is built only when the list of the buildings a city may
+    /// start comes to it (`listed_buildings`: the autobuild order, then the rest by number).
+    const BY_THE_LIST_ONLY: &[(u16, &str)] = &[(
+        7, /* war_college */
+        "no stat the builder asks for, no unit needs it, not in the autobuild order",
+    )];
+
+    /// Every building has a place in what the builder chooses: it is in the autobuild order, adds to a
+    /// stat the builder asks for (gold, mana, food, production), lowers unrest, or is a step to a unit
+    /// (`forge`); or it is named as one the builder takes only from the list.
+    #[test]
+    fn every_building_has_a_place_in_the_builder_or_is_named() {
+        let rules = &f4x_def::testdir::shipped().rules;
+        let order = &rules.config.autobuild_order;
+        let asked = [
+            Stat::CityGold,
+            Stat::CityMana,
+            Stat::CityFood,
+            Stat::CityFoodFlat,
+            Stat::FarmerFood,
+            Stat::CityProduction,
+        ];
+        let mut unplaced: Vec<u16> = Vec::new();
+        for (b, d) in rules.buildings.iter() {
+            let adds = d.effects.iter().any(|r| {
+                matches!(r.effect, Effect::Modify { stat, value, .. }
+                    if asked.contains(&stat) && value > HalfInt::ZERO)
+            });
+            let unrest = d.effects.iter().any(|r| {
+                matches!(r.effect, Effect::Modify { stat: Stat::CityUnrest, value, .. }
+                    if value < HalfInt::ZERO)
+            });
+            let a_step = rules.units.iter().any(|(_, u)| u.requires.contains(&b));
+            if !order.contains(&b) && !adds && !unrest && !a_step {
+                unplaced.push(d.num);
+            }
+        }
+        unplaced.sort_unstable();
+        let named: Vec<u16> = BY_THE_LIST_ONLY.iter().map(|&(n, _)| n).collect();
+        assert_eq!(unplaced, named, "a building gained or lost its place");
+    }
+
+    /// Every unit a city builds or hires is one the army, the settling, the works or the sea has a
+    /// use for: a fighter, a settler, a worker (an engineer, a spirit) or a ship.
+    #[test]
+    fn every_unit_has_a_use_the_ai_knows() {
+        let rules = &f4x_def::testdir::shipped().rules;
+        let unused: Vec<&str> = rules
+            .units
+            .iter()
+            .filter(|(_, u)| {
+                !(u.is_fighter()
+                    || u.is_settler()
+                    || u.is_worker()
+                    || u.movement == f4x_def::rules::MovementType::Sailing)
+            })
+            .map(|(_, u)| u.id.as_str())
+            .collect();
+        assert!(unused.is_empty(), "units the AI has no use for: {unused:?}");
+    }
+
     #[test]
     fn only_nothing_housing_and_trade_goods_are_open() {
         let rules = game(COAST_CITY, 8).content().rules.clone();

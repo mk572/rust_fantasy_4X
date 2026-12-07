@@ -211,7 +211,7 @@ mod tests {
     #[test]
     fn a_sync_that_finds_nothing_new_writes_no_base_role() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        spawn(&mut w, P0, at(8, 6), 104 /* spearmen */, 3);
+        spawn(&mut w, P0, at(8, 6), 104 /* high_men_spearmen */, 3);
         let mut ai = Ai::new(P0);
         let writes = |w: &mut Game, ai: &mut Ai| -> Result<usize, &'static str> {
             w.start_recording();
@@ -221,7 +221,7 @@ mod tests {
         };
         assert_eq!(writes(&mut w, &mut ai)?, 1, "all of them at once");
         assert_eq!(writes(&mut w, &mut ai)?, 0, "nothing has changed");
-        spawn(&mut w, P0, at(8, 6), 104 /* spearmen */, 1);
+        spawn(&mut w, P0, at(8, 6), 104 /* high_men_spearmen */, 1);
         assert_eq!(writes(&mut w, &mut ai)?, 1, "the new unit");
         Ok(())
     }
@@ -234,7 +234,7 @@ mod tests {
         let tower = at(8, 6);
         spawn_tower(&mut w, tower, false)?;
         w.reveal_map(P0);
-        let lone = spawn(&mut w, P0, tower, 104 /* spearmen */, 1);
+        let lone = spawn(&mut w, P0, tower, 104 /* high_men_spearmen */, 1);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
         audit(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
@@ -287,7 +287,7 @@ mod tests {
                 .ok_or("a shore tile near the far city")?
                 .0
         };
-        let stranded = spawn(&mut w, P0, far, 104 /* spearmen */, 2);
+        let stranded = spawn(&mut w, P0, far, 104 /* high_men_spearmen */, 2);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
         audit(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
@@ -390,7 +390,7 @@ mod tests {
     #[test]
     fn a_claim_keeps_a_unit_to_one_role() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let units = spawn(&mut w, P0, at(8, 6), 104 /* spearmen */, 2);
+        let units = spawn(&mut w, P0, at(8, 6), 104 /* high_men_spearmen */, 2);
         let ai = Ai::new(P0);
         let (raider, scout) = {
             let view = PlayerView::new(&w, P0);
@@ -532,7 +532,7 @@ mod tests {
     fn units_waiting_for_a_ship_are_counted_by_the_audit() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let home = at(COAST_CITY.0, COAST_CITY.1);
-        let soldiers = spawn(&mut w, P0, home, 104 /* spearmen */, 2);
+        let soldiers = spawn(&mut w, P0, home, 104 /* high_men_spearmen */, 2);
         let mut ai = Ai::new(P0);
         register(&mut ai, &mut Seat::new(&mut w, P0));
         for &u in &soldiers {

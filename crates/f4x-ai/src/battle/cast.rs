@@ -1411,6 +1411,78 @@ mod tests {
         Ok(())
     }
 
+    /// The value properties of class 7 (`docs/f4x-ai-test-design.md`) for the spells of a battle, by
+    /// every spell against every unit of the content as the one enemy: the worth of an aim is finite and
+    /// never negative, and an enemy immune to what a damage or slaying spell is made of gets none of
+    /// its worth.
+    #[test]
+    fn the_worth_of_every_battle_spell_on_every_unit_is_finite_and_nothing_for_the_immune(
+    ) -> TestResult {
+        use f4x_core::rules::defs::CastContext;
+        let rules = &shipped().rules;
+        let spells: Vec<&SpellDef> = rules
+            .spells
+            .defs()
+            .iter()
+            .filter(|d| d.contexts.contains(&CastContext::Battle))
+            .collect();
+        assert!(spells.len() > 20, "the battle spells are listed");
+        let (mut immune_cases, mut fought) = (0, 0);
+        for foe in rules.units.defs().iter().filter(|d| d.num != 107) {
+            let w = duel_with(&[], f4x_core::rules::UnitId::new(foe.num))?;
+            // A unit that cannot be fought on the land of the duel (a ship) makes no battle.
+            let Some(battle) = w.battle() else { continue };
+            fought += 1;
+            let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
+            let friends: Vec<&BattleUnit> = battle.active_units(Side::Attacker).collect();
+            let scene = Scene {
+                battle,
+                side: Side::Attacker,
+                friends: &friends,
+                enemies: &enemy,
+            };
+            let target = enemy.first().ok_or("an enemy")?;
+            for def in &spells {
+                let id = SpellId::new(def.num);
+                let aims = [
+                    SpellAim::None,
+                    SpellAim::Tile((4, 4)),
+                    SpellAim::Unit(target.id),
+                ];
+                for aim in aims {
+                    let value = scene.judge(id, def, aim, def.cost, def.cost).value;
+                    assert!(
+                        value.is_finite() && value >= 0.0,
+                        "{} on {}: {value}",
+                        def.id,
+                        foe.id
+                    );
+                }
+                // A spell that only does harm to the target is worth nothing when the harm cannot
+                // land: the damage engine stops it (the preview has no odds), or the unit is immune
+                // to what a slaying spell is made of.
+                let harm_only = def.effects.len() == 1;
+                let stopped = def.effects.iter().any(|r| match &r.effect {
+                    Effect::Damage { .. } => {
+                        battle.preview_spell_damage(id, target.id, 0).is_none()
+                    }
+                    Effect::Slay { types, .. } => target.is_immune_to(types, rules),
+                    _ => false,
+                });
+                if harm_only && stopped {
+                    immune_cases += 1;
+                    let value = scene
+                        .judge(id, def, SpellAim::Unit(target.id), def.cost, def.cost)
+                        .value;
+                    assert_eq!(value, 0.0, "{} is immune to {}", foe.id, def.id);
+                }
+            }
+        }
+        assert!(fought > 100, "most units are fought ({fought})");
+        assert!(immune_cases > 0, "some unit is immune to some spell");
+        Ok(())
+    }
+
     /// The battle spells the plain duel gives no worth: the ones that need something in the fight.
     fn unvalued_in_a_plain_duel() -> Result<Vec<String>, Box<dyn std::error::Error>> {
         use f4x_core::rules::defs::CastContext;

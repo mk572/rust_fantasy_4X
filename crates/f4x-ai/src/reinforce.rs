@@ -321,7 +321,7 @@ mod tests {
                 .ok_or("a shore on the far island")?
                 .0
         };
-        let soldiers = spawn(&mut w, P0, far, 104 /* spearmen */, 2);
+        let soldiers = spawn(&mut w, P0, far, 104 /* high_men_spearmen */, 2);
         Ok((w, soldiers))
     }
 

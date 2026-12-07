@@ -360,7 +360,7 @@ mod tests {
                 &mut w,
                 P0,
                 at(COAST_CITY.0, COAST_CITY.1),
-                113, /* paladins */
+                113, /* high_men_paladins */
                 8,
             );
             crate::testworld::spawn_site(

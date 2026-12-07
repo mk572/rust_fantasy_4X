@@ -160,6 +160,59 @@ mod tests {
         Ok(())
     }
 
+    /// The value properties of class 7 (`docs/f4x-ai-test-design.md`) for strengths, over a unit of
+    /// every type of the content: a strength is finite and never negative; a stack is worth the
+    /// same in any order; a unit added never lowers it; what a square puts into a battle is never
+    /// more than the whole stack; and the party is the same in any order of the stack.
+    #[test]
+    fn the_strengths_of_every_unit_and_stack_are_finite_ordered_and_never_lowered() {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let nums: Vec<u16> = w
+            .content()
+            .rules
+            .units
+            .defs()
+            .iter()
+            .map(|d| d.num)
+            .collect();
+        let mut stack: Vec<hecs::Entity> = Vec::new();
+        for num in &nums {
+            stack.extend(spawn(&mut w, P0, city(), *num, 1));
+        }
+        assert!(stack.len() > 100, "a unit of every type ({})", stack.len());
+        let view = PlayerView::new(&w, P0);
+        for &u in &stack {
+            let s = unit_strength(&view, u);
+            assert!(s.is_finite() && s >= 0.0, "{s}");
+        }
+        let (mut whole, mut backwards) = (0.0, 0.0);
+        let mut grown = 0.0_f32;
+        for i in 0..stack.len() {
+            let so_far = &stack[..=i];
+            let value = stack_strength(&view, so_far);
+            assert!(value >= grown, "adding unit {i} lowered the stack");
+            assert!(fighting_strength(&view, so_far) <= value * (1.0 + 1e-5));
+            grown = value;
+            whole = value;
+        }
+        let mut reversed = stack.clone();
+        reversed.reverse();
+        for (i, _) in reversed.iter().enumerate() {
+            backwards = stack_strength(&view, &reversed[..=i]);
+        }
+        assert!(
+            (whole - backwards).abs() <= whole.abs() * 1e-4,
+            "{whole} against {backwards}"
+        );
+        assert_eq!(
+            fighting_strength(&view, &stack).to_bits(),
+            fighting_strength(&view, &reversed).to_bits(),
+            "what a square puts into a battle does not depend on the order"
+        );
+        let (a, b) = (party(&view, &stack), party(&view, &reversed));
+        assert_eq!(a, b, "the party does not depend on the order");
+    }
+
     #[test]
     fn a_party_is_the_strongest_nine_of_a_stack_and_never_more() {
         let mut w = game(COAST_CITY, 8 /* high_men */);

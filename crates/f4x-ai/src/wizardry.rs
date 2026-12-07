@@ -2945,7 +2945,7 @@ mod tests {
     fn a_walker_that_waits_for_a_ship_is_given_water_walking() -> TestResult {
         let (mut w, mut ai) = strait_wizard(&[8 /* water_walking */])?;
         let ship = spawn(&mut w, P0, at(25, 1), 36 /* galley */, 1)[0];
-        let walkers = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 3);
+        let walkers = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 3);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         wait_for_a_ship(&mut ai, &mut w, &walkers);
         // One has a ship coming: it is not the one.
@@ -2969,7 +2969,7 @@ mod tests {
     fn nothing_is_cast_for_units_that_wait_for_nothing_or_need_no_ship() -> TestResult {
         let (mut w, mut ai) =
             strait_wizard(&[8 /* water_walking */, 63 /* wind_walking */])?;
-        let walkers = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 2);
+        let walkers = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 2);
         let flier = spawn(&mut w, P0, at(9, 6), 164 /* great_drake */, 1)[0];
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         // Nobody waits for a ship.
@@ -2990,8 +2990,8 @@ mod tests {
     #[test]
     fn wind_walking_is_cast_once_on_the_largest_waiting_stack() -> TestResult {
         let (mut w, mut ai) = strait_wizard(&[63 /* wind_walking */])?;
-        let lone = spawn(&mut w, P0, at(8, 6), 104 /* spearmen */, 1);
-        let stack = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 3);
+        let lone = spawn(&mut w, P0, at(8, 6), 104 /* high_men_spearmen */, 1);
+        let stack = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 3);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         wait_for_a_ship(&mut ai, &mut w, &[lone[0], stack[0], stack[1], stack[2]]);
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
@@ -3016,7 +3016,7 @@ mod tests {
     fn the_cheaper_crossing_spell_goes_first() -> TestResult {
         let (mut w, mut ai) =
             strait_wizard(&[63 /* wind_walking */, 8 /* water_walking */])?;
-        let units = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 2);
+        let units = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 2);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         wait_for_a_ship(&mut ai, &mut w, &units);
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
@@ -3030,7 +3030,7 @@ mod tests {
     #[test]
     fn flight_goes_to_the_walker_that_waits_for_a_ship() -> TestResult {
         let (mut w, mut ai) = strait_wizard(&[56 /* flight */])?;
-        let units = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 3);
+        let units = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 3);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         // The last one waits: by serial order the buff would go to the first.
         wait_for_a_ship(&mut ai, &mut w, &units[2..]);
@@ -3045,7 +3045,7 @@ mod tests {
     #[test]
     fn a_floating_island_is_raised_in_the_strait_for_units_that_wait_for_a_ship() -> TestResult {
         let (mut w, mut ai) = strait_wizard(&[43 /* floating_island */])?;
-        let units = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 2);
+        let units = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 2);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let islands = |w: &World| {
             let view = PlayerView::new(w, P0);

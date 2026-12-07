@@ -371,7 +371,7 @@ mod tests {
             &mut w,
             P0,
             at(COAST_CITY.0, COAST_CITY.1),
-            104, /* spearmen */
+            104, /* high_men_spearmen */
             2,
         );
         let view = PlayerView::new(&w, P0);

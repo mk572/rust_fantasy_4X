@@ -442,7 +442,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let land = shore(&w)?;
-        let soldiers = spawn(&mut w, P0, land, 104 /* spearmen */, 3);
+        let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 3);
         spawn(&mut w, P0, port(), 36 /* galley */, 1);
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
@@ -480,7 +480,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let land = shore(&w)?;
-        let first = spawn(&mut w, P0, land, 104 /* spearmen */, 1);
+        let first = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 1);
         let squares = island_squares(&w, first[0], land, 60);
         // Five units, spread over the squares near the shore.
         let spots: Vec<Position> = squares.iter().copied().step_by(8).take(4).collect();
@@ -489,7 +489,7 @@ mod tests {
         soldiers.extend(
             spots
                 .iter()
-                .flat_map(|&p| spawn(&mut w, P0, p, 104 /* spearmen */, 1)),
+                .flat_map(|&p| spawn(&mut w, P0, p, 104 /* high_men_spearmen */, 1)),
         );
         spawn(&mut w, P0, port(), 36 /* galley */, 1);
         w.balance_farmers(P0);
@@ -544,7 +544,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let land = shore(&w)?;
-        let soldiers = spawn(&mut w, P0, land, 104 /* spearmen */, 2);
+        let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 2);
         let sea = {
             let view = PlayerView::new(&w, P0);
             sea_beside(&view, land).ok_or("a sea square beside the shore")?
@@ -587,7 +587,7 @@ mod tests {
         let land = shore(&w)?;
         let ship = spawn(&mut w, P0, port(), 36 /* galley */, 1)[0];
         let room = w.economy().ship_room(ship) as usize;
-        let soldiers = spawn(&mut w, P0, land, 104 /* spearmen */, room + 1);
+        let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, room + 1);
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
         strand(&mut ai, &mut w, &soldiers, port());
@@ -647,7 +647,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let land = shore(&w)?;
-        let near = spawn(&mut w, P0, land, 104 /* spearmen */, 2);
+        let near = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 2);
         let squares = island_squares(&w, near[0], land, 100_000);
         let far = squares
             .iter()
@@ -692,7 +692,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let land = shore(&w)?;
-        let soldiers = spawn(&mut w, P0, land, 104 /* spearmen */, 3);
+        let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 3);
         let boat = spawn(&mut w, P0, port(), 36 /* galley */, 1)[0];
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
@@ -734,8 +734,8 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let land = shore(&w)?;
-        let soldiers = spawn(&mut w, P0, land, 104 /* spearmen */, 2);
-        let flier = spawn(&mut w, P0, land, 104 /* spearmen */, 1)[0];
+        let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 2);
+        let flier = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 1)[0];
         w.scenario_enchant_unit(flier, f4x_def::rules::SpellId::new(56 /* flight */), P0);
         spawn(&mut w, P0, port(), 36 /* galley */, 1);
         w.balance_farmers(P0);
@@ -814,8 +814,8 @@ mod tests {
             })
             .ok_or("a second destination")?;
         drop(view);
-        let first = spawn(&mut w, P0, port(), 104 /* spearmen */, 2);
-        let second = spawn(&mut w, P0, port(), 104 /* spearmen */, 1);
+        let first = spawn(&mut w, P0, port(), 104 /* high_men_spearmen */, 2);
+        let second = spawn(&mut w, P0, port(), 104 /* high_men_spearmen */, 1);
         spawn(&mut w, P0, port(), 36 /* galley */, 2);
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
@@ -849,8 +849,8 @@ mod tests {
         // With no settler, the group whose destination comes first on the map leads.
         let key = |p: Position| (p.plane as u8, p.y, p.x);
         let (lead_to, rider_to) = if key(a) < key(b) { (a, b) } else { (b, a) };
-        let rider = spawn(&mut w, P0, port(), 104 /* spearmen */, 1);
-        let lead = spawn(&mut w, P0, port(), 104 /* spearmen */, 2);
+        let rider = spawn(&mut w, P0, port(), 104 /* high_men_spearmen */, 1);
+        let lead = spawn(&mut w, P0, port(), 104 /* high_men_spearmen */, 2);
         spawn(&mut w, P0, port(), 36 /* galley */, 1);
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
@@ -945,7 +945,7 @@ mod tests {
                 })
                 .ok_or("a coastal tile on the far island south of the port")?
         };
-        let soldiers = spawn(&mut w, P0, land, 104 /* spearmen */, 2);
+        let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 2);
         let settler = spawn(&mut w, P0, port(), 111 /* high_men_settlers */, 1)[0];
         spawn(&mut w, P0, port(), 36 /* galley */, 1);
         let mut ai = Ai::new(P0);
@@ -978,7 +978,7 @@ mod tests {
 
     /// A unit booked on a galley, with its boarding tile and a target over the sea.
     fn booked(w: &mut Game, ai: &mut Ai, at_: Position, tile: Position) -> hecs::Entity {
-        let soldier = spawn(w, P0, at_, 104 /* spearmen */, 1)[0];
+        let soldier = spawn(w, P0, at_, 104 /* high_men_spearmen */, 1)[0];
         let ship = spawn(w, P0, port(), 36 /* galley */, 1)[0];
         let view = PlayerView::new(w, P0);
         let (s, ship_serial) = (view.serial_of(soldier), view.serial_of(ship));
@@ -1086,7 +1086,7 @@ mod tests {
         let land = shore(&w)?;
         let mut ai = Ai::new(P0);
         ai.record_refusals(true);
-        let soldier = spawn(&mut w, P0, land, 104 /* spearmen */, 1)[0];
+        let soldier = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 1)[0];
         let s = PlayerView::new(&w, P0).serial_of(soldier);
         let near = island_squares(&w, soldier, land, 4)
             .into_iter()
@@ -1101,7 +1101,7 @@ mod tests {
         assert!(said(&ai).is_empty());
         assert_eq!(ai.tasks(&w).roles.crossing_of(s), None);
         // One whose target is over the sea keeps it.
-        let far = spawn(&mut w, P0, land, 104 /* spearmen */, 1)[0];
+        let far = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 1)[0];
         let f = PlayerView::new(&w, P0).serial_of(far);
         let _ = ai
             .write(&mut Seat::new(&mut w, P0))
@@ -1234,12 +1234,12 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let land = shore(&w)?;
-        let first = spawn(&mut w, P0, land, 104 /* spearmen */, 1)[0];
+        let first = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 1)[0];
         let start = island_squares(&w, first, land, 20)
             .into_iter()
             .last()
             .ok_or("a square away from the shore")?;
-        let soldiers = spawn(&mut w, P0, start, 104 /* spearmen */, 2);
+        let soldiers = spawn(&mut w, P0, start, 104 /* high_men_spearmen */, 2);
         w.apply(P0, Command::DismissUnit { unit: first });
         spawn(&mut w, P0, port(), 36 /* galley */, 1);
         w.balance_farmers(P0);
@@ -1291,7 +1291,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let land = shore(&w)?;
-        let soldiers = spawn(&mut w, P0, land, 104 /* spearmen */, 2);
+        let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 2);
         let sea = {
             let view = PlayerView::new(&w, P0);
             sea_beside(&view, land).ok_or("a sea square beside the shore")?
@@ -1328,7 +1328,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let land = shore(&w)?;
-        let soldiers = spawn(&mut w, P0, land, 104 /* spearmen */, 2);
+        let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 2);
         let sea = {
             let view = PlayerView::new(&w, P0);
             sea_beside(&view, land).ok_or("a sea square beside the shore")?
@@ -1369,7 +1369,7 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let land = shore(&w)?;
-        let waiting = spawn(&mut w, P0, land, 104 /* spearmen */, 1)[0];
+        let waiting = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 1)[0];
         let start = island_squares(&w, waiting, land, 6)
             .into_iter()
             .last()

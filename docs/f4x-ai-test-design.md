@@ -422,6 +422,29 @@ The AI reads the levers, and it values every spell, building and unit of the con
 - **Numbers by alias.** Every `N /* alias */` in the tests names that unit or spell (the check of
   `f4x-battle` class 8, shared).
 
+*Built (7 December 2026, task 923):* the lever and alias checks are in `c7_coupling.rs`; the rest is inline, where the
+private functions are.
+- **Levers** (`every_lever_is_read`): each lever of the strategic and the battle AI is read as a field in the code of
+  `f4x-ai`, `f4x-core` or `f4x-master` (the transport levers are read by core's `voyage.rs`, since task 830), tests and
+  comments left out. No lever was unread.
+- **Spells:** overland, `every_overland_spell_is_cast_for_an_intent_or_left_alone_on_purpose` (task 509, `LEFT_ALONE`);
+  in battle, `every_battle_spell_has_a_value_or_waits_for_what_it_needs` and the new
+  `the_worth_of_every_battle_spell_on_every_unit_is_finite_and_nothing_for_the_immune` (`battle/cast.rs`): every spell
+  against every unit of the content as the one enemy is worth a finite number, never negative, and nothing when the
+  damage engine stops the damage (the preview has no odds) or the unit is immune to a slaying spell. Note the two
+  tests of immunity in `f4x-battle` differ (`stops` for damage, `meets` for slaying): Psionic Blast on skeletons is
+  worth something because the engine does not stop it.
+- **Buildings and units** (`builder.rs`): every building is in the autobuild order, adds to a stat the builder asks
+  for, lowers unrest or leads to a unit, or is named (`BY_THE_LIST_ONLY`: the war college); every unit is a fighter,
+  a settler, a worker or a ship.
+- **Strengths** (`view.rs`): `unit_strength`, `stack_strength`, `fighting_strength` and `party` over a unit of every
+  type: finite, never negative, never lowered by a unit added, the same in any order. *Not tested:* that the value
+  follows a changed copy of the content: `unit_strength` is core's measured rating (`unit_power`), whose table no test
+  enforces.
+- **Aliases** (`every_number_with_an_alias_names_the_row_of_its_alias`): every `N /* alias */` in `src` and `tests/it`
+  names a unit, spell, ability, building, race, item, terrain or feature of that alias. It found `104 /* spearmen */`
+  and `113 /* paladins */` (the aliases are `high_men_spearmen` and `high_men_paladins`), now corrected.
+
 ### 8. Diplomacy answers
 
 `Ai::react` answers a proposal made to its player: when the master asks it at the end of a turn, or at once when

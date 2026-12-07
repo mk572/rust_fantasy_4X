@@ -273,7 +273,7 @@ mod tests {
     fn waiting() -> Result<(Game, Ai, hecs::Entity, hecs::Entity), Box<dyn std::error::Error>> {
         let mut w = game_with_strait(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
-        let walker = spawn(&mut w, P0, at(9, 6), 104 /* spearmen */, 1)[0];
+        let walker = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 1)[0];
         let ship = spawn(&mut w, P0, at(25, 1), 36 /* galley */, 1)[0];
         let mut ai = Ai::new(P0);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));

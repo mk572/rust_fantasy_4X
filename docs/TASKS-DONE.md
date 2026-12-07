@@ -757,6 +757,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 920 | AI | (done) AI tests, classes 3 and 4 finished: the situations made on purpose, the deep run's slowest turns, finite scores through one shared ranking helper, older saves (`docs/f4x-ai-test-design.md`) |
 | 921 | AI / Battle | ~~AI tests, class 5: the battle AI over `f4x-battle`'s matrix, every command accepted, `battle_problems` empty, every battle ends, the budget kept (`c5_battle.rs`)~~ (done) |
 | 922 | AI | (done) AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
+| 923 | AI | (done) AI tests, class 7: every lever read, every spell, building and unit given a kind or named, the value functions' properties, numbers by alias (`c7_coupling.rs`) |
 | 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
 | 928 | AI | (done) The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
 | 929 | AI | (done) A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
@@ -1387,6 +1388,13 @@ Best after 938 and 943: the battle AI then takes a `BattleView`, and the matrix 
 player's, plan targets are places the player knows, no plan past its limit on the plan clock, no city in the site
 book, a threatened city is the player's), with a negative test per rule. It runs after every turn of the played
 games; a unit without a task beyond a bound read from the levers fails it.
+
+**923. (done) AI tests, class 7: the code and the content.** `docs/f4x-ai-test-design.md`, class 7. A source check that
+every lever is read; every spell (overland and battle), every building the builder can choose and every unit it
+can hire or build has a kind or a value, or is named as one it does not use; the value functions' properties
+(finite, immune gets nothing, stronger never worth less, order-free, follows a changed copy of the content); every
+`N /* alias */` in the tests names that unit or spell (shared with `f4x-battle` class 8). A lever no code reads is
+a finding.
 
 **924. AI tests, class 8: diplomacy answers (done).** `docs/f4x-ai-test-design.md`, class 8. A proposal is answered in
 the call, the same state gives the same answer, no answer core would refuse is sent, the memory table is the same
