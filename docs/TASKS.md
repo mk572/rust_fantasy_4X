@@ -41,16 +41,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
 | 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
 | 956 | Medium | AI | Check whether the AI's exceptions to "reads only its view, acts only through its seat" are necessary: `controller.rs`, `offer::answer_resales`, `gateway::send` for another player |
-| 958 | Low | Core | `ship_room_at` finds the ships on one square through the occupancy index (`units_at`) instead of scanning every unit |
-| 959 | Low | Core | `path_crosses_full_square` counts the units on the squares of the path through the occupancy index, not one pass over every unit |
-| 960 | Low | Core | `full_squares` asks the occupancy index for the squares' counts instead of counting every unit in each path search |
-| 961 | Low | Core | `bridge_squares` walks the owner's army ledger instead of querying every unit with a `Bridge` |
-| 962 | Low | Core | The units near a viewer (`world/view.rs`) and the `Walk` effect of the vision recount read one player's units from the army ledgers, not by a query over all units |
-| 963 | Low | Core | `hostile_set`'s fallback branch (player entity not found) asks the army ledger or is removed |
-| 964 | Low | Core | `transport.rs`: `stranded_ships` and `stranded` scan every unit; look at the ledger and the occupancy index for them |
-| 965 | Low | Spell | Spell target tests (`can_cast_anywhere`, `spell/world.rs`, `strike.rs`) loop over all units; narrow them to the units that can be a target |
-| 966 | Low | Core | A city index (square to city) kept by the world, for `city_at` and the box scan of `foreign_owners_near` |
-| 967 | Low | Core | The city index also holds each city's owner (rows of city, square, owner): `city_rows` reads it, then the scans of cities by owner |
 
 ## Descriptions
 
@@ -218,80 +208,3 @@ whether it is needed: can the host side live in `f4x-master` or the tools, so th
 can the resale answer be a `Controller` step of the master; who sends a command as another player, and why (a
 rule that says the AI may do that, or a shortcut)? Remove what is not needed, and for what stays write down the
 reason in `gateway.rs` and `docs/f4x-ai-test-design.md`. Tests that build a world keep their allow.
-
-**958. `ship_room_at` through the occupancy index.** Found by the review for task 903, 7 December 2026. `ship_room_at`
-(`unit/transport.rs`) is the fallback when no `ship_room` set is armed and `plan_step` asks it for every water step of a land
-unit (`movement.rs`). It queries every unit in the world to find those on one square. `units_at(at)` uses the occupancy index;
-test the owner and the sailing movement on those few. Prove it by equal saves of the p7 bench and time it (`docs/KNOWLEDGE.md`,
-"Ask the ledger before scanning the ECS"). Done 7 December 2026 at the user's request although the p7 bench showed no gain: saves equal, 25.4 s for 40 turns before and after (below the 1% bar). Kept for longer soaks and bigger games; not checked: how often the fallback runs.
-
-**959. `path_crosses_full_square` through the occupancy index.** Found by the review for task 903, 7 December 2026.
-`unit/pathing.rs` walks every unit in the world once for each ordered move and does a linear `find` over the path squares for
-each. Count the units of each path square with `units_at` instead (cost: the path length, not the unit count). Same proof as
-the other speed steps: equal saves, timed. Done 7 December 2026 like 958: saves equal, 25.4 s for 40 turns before and after (below the 1% bar); kept for longer soaks and bigger games.
-
-**960. `full_squares` from the occupancy index.** Found by the review for task 903, 7 December 2026. `Economy::full_squares`
-(`unit/movement.rs`) counts every unit on the map, and each path search of a walking stack (`pathing/grid.rs`) asks it. The
-occupancy index (`unit/occupancy.rs`) already keeps the units of each square: read the counts from it (the tower rule of one
-stack for both planes stays), or keep the set for the turn like the hostile register (`unit/kept.rs`, checked by
-`F4X_CHECK_UNITS`). Same proof as the other speed steps. Done 7 December 2026 with the occupancy index (`Occupancy::counts`, checked against a scan under `F4X_CHECK_SQUARES`): saves equal, 25.4 s for 40 turns before and after (below the 1% bar); kept like 958 and 959. Follow-up the same day: the index itself was made exact within a round (units only, no ECS check on a read, built afresh at each round end), 24.75 to 24.2 s user time for 40 turns (2.3%), saves of turns 420 and 440 equal to those before 958. The earlier "25.4 s" figures are wall-clock times of 1 s steps, too coarse to see a 1% step.
-
-**961. `bridge_squares` through the army ledger.** Found by the review for task 903, 7 December 2026.
-`unit/transport.rs` queries every unit with a `Bridge` and filters by owner; `pathing/grid.rs` calls it for every search of a
-walking stack. Walk `player_units(owner)` and test `is_bridge`, as `ship_room_squares_for` does since task 903. Same proof. Looked at 7 December 2026: the description above was wrong. `Bridge` is a marker component, so the hecs query in `bridge_squares` visits only the archetypes that hold it (the few parked bridge ships), not every unit; walking the owner's ledger would test every unit of the owner instead. Not implemented; close this task unless a profile shows `bridge_squares`.
-
-**962. Player-by-player scans of units.** Found by the review for task 903, 7 December 2026. Two places want one player's
-units, or everyone else's, and query all units: `world/view.rs` (the units near a viewer, `unsorted_units` filtered to
-`owner != viewer`) and the `Walk` effect of `map/vision.rs` (a query filtered to the owner). The second runs after every walk.
-Use `player_units` for the player's own and the ledgers of the other players for the rest. Same proof. Done 7 December 2026: `sightings_where` reads every other player's ledger (`player_ids`, `player_units`), the `Walk` effect reads the player's own, and `foreign_owners_near` (the owners met within a unit's sight radius, asked by a move) reads the units of the squares of its box from the square index; its cities are still queried. Saves equal; 24.12 to 23.91 s user for 40 turns (0.9%, three runs each); soaks clean with `F4X_CHECK_VISION`, `F4X_CHECK_SQUARES` and `F4X_CHECK_UNITS`.
-
-**963. `hostile_set`'s fallback branch.** Found by the review for task 903, 7 December 2026. `Economy::hostile_set`
-(`unit/movement.rs`) has a branch for a mover whose player entity is not found, which calls `unit_owner` for each unit. Find out
-whether it can happen; if it can, use the ledgers (every other player's units), if not, remove the branch. Not a hot path. Done 7 December 2026: the branch can only be reached by a mover that is no player (test code); it is removed, and one query now serves both cases (`mine != Some(owner)`: such a mover owns nothing). Walking the other players' ledgers instead was tried and was 0.3% slower (23.35 to 23.45 s user for 40 turns), because the query already reads each unit's owner in one pass; dropped. Saves equal, speed unchanged.
-
-**964. Scans of all units in `transport.rs`.** Found by the review for task 903, 7 December 2026. `stranded_ships` and
-`stranded` loop over `all_units()` (sorted by serial) and test the position and owner of each. Find out how often they run
-(after every command?) and whether the ledger (per player) or the occupancy index (units at sea) gives the same answer in the
-same order; the order decides which unit is lost first, so the saves must stay equal.
-
-*Done (7 December 2026), by the user's choice, not by the 1% bar.* `stranded_ships(only)` and `stranded(only)` read the
-army ledgers (`ledger_units_where`: a cheap test of square and movement first, then the same serial order as
-`all_units`) and only those of `only`: the turn start passes the player, the item swap the mover, the dispel
-question the unit's owner; the battle end passes `None` (one call per fight; two calls for the two sides would
-change the order of the events). Saves at turns 420 and 440 of the 7-wizard bench equal to the base; soak with the
-four checks clean; 2824 tests pass. Speed: 21.19 to 21.09 s user for 40 turns (three runs each, `--all-cores`), about 0.5%,
-under the 1% bar; an earlier run without `--all-cores` was throttled and said nothing.
-
-**965. Spell target tests over all units.** Found by the review for task 903, 7 December 2026. The test of whether a spell
-can be cast at all (`spell/cast.rs`, `any(|u| ok(Target::Unit(u)))` over `all_units()`) runs the whole target check for each
-unit in the world; `spell/world.rs` and `spell/strike.rs` also loop over every unit and then drop those not in a city or not
-in range. Narrow each to the units that can be a target first (the player's own from the ledger, the units of a square from
-the occupancy index, a unit kind from the spell's target rule). The AI asks this for every spell it considers, so time it with
-the 7-wizard bench.
-
-*Partly done (7 December 2026), by the user's choice.* The premise does not hold: `spell/cast.rs` has no
-`any(|u| ok(Target::Unit(u)))` loop. The loops over every unit that remain (Meteor Storm, `world.rs:152` and
-`strike.rs:341`; the slaying previews, `strike.rs:322`) are global by the spell's rule and cannot be narrowed.
-`UnitsOnChosenSquare` (ice storm, stasis, fire storm, black wind) now reads `units_at` through the new
-`EffectHost::units_at` (the default tests every unit; `WorldHost` uses the square index), in the same order. Saves
-equal, tests pass; too rare to show in the bench.
-
-**966. A city index.** Found while working on task 962, 7 December 2026. `Economy::city_at` scanned every city unless a computer
-wizard's turn had armed a kept map of the squares, and `foreign_owners_near` (`world/view.rs`) scanned every city for the owners
-within a unit's sight. `city/index.rs` now keeps the city on each square for the world, like `unit/occupancy.rs` does for the units:
-a city never moves, so it enters the index in `World::spawn_city` and the loader and leaves it in `despawn_with_spells`; it is built
-afresh at each round end and on a load, is not saved, and test builds and `F4X_CHECK_SQUARES=1` compare every answer with a scan
-(`world_problems` reports a city missing from it, `city-index`). The kept map of `unit/kept.rs` is gone. Done 7 December 2026:
-saves equal to those before task 958, 23.93 to 23.45 s user for 40 turns (2.0%, three runs each), soaks clean with the four checks.
-Still open: other scans of all cities in `economy.rs`, `movement.rs`, `vision.rs` and `feature/entity.rs`; the ones that ask by
-owner want a per-owner list of cities, which this index does not give.
-
-**967. Owners in the city index.** Found while working on task 966, 7 December 2026. A city's owner changes in one place only,
-`World::set_owner` (`put` of an `Owner` is covered too), so the city index (`city/index.rs`) can hold every city as a row of city,
-square and owner, exact within a round. Step 1, done 7 December 2026: `Economy::city_rows` (`own_city_squares`, `can_found_city`, the
-trade sum, `city_count`-style counts in `fortress.rs`) reads the rows and no longer queries the cities; the kept list of
-`unit/kept.rs` and `made_once` are gone. Saves equal to those before task 958; 23.4 to 22.9 s user for 40 turns (2.1%, three runs
-each); soaks clean with the four checks. Step 2, done 7 December 2026: each row also holds the city's place in the order oldest first (serial, entity
-id), and the scans of cities read the rows and no longer query: `vision_grid`, the Nature's Eye test, `cities`, `city_places`,
-`cities_of`, `city_positions` and the cities of `hostile_set`; the owner is compared as an entity and the sort needs no lookup. No
-per-owner list: the rows are few enough to filter. Saves equal; 22.95 to 22.03 s user for 40 turns (4.0%, three runs each).
