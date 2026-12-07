@@ -259,8 +259,8 @@ army ledgers (`ledger_units_where`: a cheap test of square and movement first, t
 `all_units`) and only those of `only`: the turn start passes the player, the item swap the mover, the dispel
 question the unit's owner; the battle end passes `None` (one call per fight; two calls for the two sides would
 change the order of the events). Saves at turns 420 and 440 of the 7-wizard bench equal to the base; soak with the
-four checks clean; 2824 tests pass. Speed: not measurable (the machine ran at 134 to 152 s user for the 40 turns that
-took 22 s before, the spread is larger than the effect).
+four checks clean; 2824 tests pass. Speed: 21.19 to 21.09 s user for 40 turns (three runs each, `--all-cores`), about 0.5%,
+under the 1% bar; an earlier run without `--all-cores` was throttled and said nothing.
 
 **965. Spell target tests over all units.** Found by the review for task 903, 7 December 2026. The test of whether a spell
 can be cast at all (`spell/cast.rs`, `any(|u| ok(Target::Unit(u)))` over `all_units()`) runs the whole target check for each
