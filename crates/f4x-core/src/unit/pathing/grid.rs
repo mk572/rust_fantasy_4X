@@ -107,6 +107,15 @@ pub(crate) struct Known<'a> {
     pub unexplored: Unexplored,
 }
 
+/// The squares a search is stopped on besides the known cities: where something hostile stands,
+/// where ships have no room, and the guarded lairs.
+#[derive(Clone, Copy)]
+struct Stoppers<'a> {
+    hostile: &'a FastSet<Position>,
+    ships: &'a FastSet<Position>,
+    lairs: &'a FastSet<Position>,
+}
+
 /// How a search treats the squares the player has not explored.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unexplored {
@@ -203,8 +212,11 @@ impl World {
     /// Whether the stack is stopped on `square`: hostile units or a city, or a guarded site.
     fn stops_at<'a>(
         economy: &'a Economy<'a>,
-        hostile: &'a FastSet<Position>,
-        ships: &'a FastSet<Position>,
+        Stoppers {
+            hostile,
+            ships,
+            lairs,
+        }: Stoppers<'a>,
         owner: PlayerId,
         plane: Plane,
         width: u32,
@@ -226,10 +238,10 @@ impl World {
                 }
             };
             blocks
-                || ships.contains(&p)
+                || (!ships.is_empty() && ships.contains(&p))
                 || (owner != crate::player::MONSTERS
-                    && known.is_none_or(|k| (k.explored)(p))
-                    && economy.lair_at(p).is_some_and(|l| !l.guards.is_empty()))
+                    && lairs.contains(&p)
+                    && known.is_none_or(|k| (k.explored)(p)))
         }
     }
 
@@ -264,7 +276,19 @@ impl World {
             y: s / width,
         };
         let ships = self.ship_stops(owner, units);
-        let stops = Self::stops_at(&economy, &hostile, &ships, owner, start.plane, width, known);
+        let lairs = economy.guarded_lair_squares();
+        let stops = Self::stops_at(
+            &economy,
+            Stoppers {
+                hostile: &hostile,
+                ships: &ships,
+                lairs: &lairs,
+            },
+            owner,
+            start.plane,
+            width,
+            known,
+        );
         // A full square is one the player knows of only where it sees it.
         let full_closed =
             |s: Square| full.contains(&square(s)) && known.is_none_or(|k| (k.sees)(square(s)));
@@ -319,7 +343,19 @@ impl World {
         let economy = self.economy();
         let hostile = economy.hostile_squares(owner);
         let ships = self.ship_stops(owner, units);
-        let stops = Self::stops_at(&economy, &hostile, &ships, owner, start.plane, width, known);
+        let lairs = economy.guarded_lair_squares();
+        let stops = Self::stops_at(
+            &economy,
+            Stoppers {
+                hostile: &hostile,
+                ships: &ships,
+                lairs: &lairs,
+            },
+            owner,
+            start.plane,
+            width,
+            known,
+        );
         let targets: Vec<Square> = targets
             .iter()
             .filter(|t| t.plane == start.plane)
@@ -373,7 +409,19 @@ impl World {
         let economy = self.economy();
         let hostile = economy.hostile_squares(owner);
         let ships = self.ship_stops(owner, units);
-        let stops = Self::stops_at(&economy, &hostile, &ships, owner, start.plane, width, known);
+        let lairs = economy.guarded_lair_squares();
+        let stops = Self::stops_at(
+            &economy,
+            Stoppers {
+                hostile: &hostile,
+                ships: &ships,
+                lairs: &lairs,
+            },
+            owner,
+            start.plane,
+            width,
+            known,
+        );
         let targets: Vec<Square> = targets
             .iter()
             .filter(|t| t.plane == start.plane)

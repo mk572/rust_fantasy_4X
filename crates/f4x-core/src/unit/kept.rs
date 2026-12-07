@@ -48,6 +48,9 @@ struct Kept {
     /// units does not change them.
     player: Option<PlayerId>,
     hostile: Option<Rc<FastSet<Position>>>,
+    /// `Economy::guarded_lair_squares`: the squares of intact lairs with monsters on them, the
+    /// same for every player. Dropped with the hostile squares.
+    guarded_lairs: Option<Rc<FastSet<Position>>>,
     /// The grids of stacks (`World::stack_grid`): roads, terrain, cities and the ships' room are
     /// what they are made of, and none of them changes by a walk except the room, which each
     /// entry remembers.
@@ -136,6 +139,7 @@ pub(crate) fn clear() {
             kept.abilities.clear();
             kept.power.clear();
             kept.hostile = None;
+            kept.guarded_lairs = None;
             kept.grids.clear();
             kept.economies.clear();
             kept.city_squares = None;
@@ -233,6 +237,26 @@ pub(crate) fn keep_hostile(ecs: &hecs::World, player: PlayerId, set: &Rc<FastSet
             .filter(|kept| kept.ecs == address(ecs) && kept.player == Some(player))
         {
             kept.hostile = Some(set.clone());
+        }
+    });
+}
+
+pub(crate) fn guarded_lairs(ecs: &hecs::World) -> Option<Rc<FastSet<Position>>> {
+    KEPT.with(|k| {
+        let k = k.borrow();
+        let kept = k.as_ref().filter(|kept| kept.ecs == address(ecs))?;
+        kept.guarded_lairs.clone()
+    })
+}
+
+pub(crate) fn keep_guarded_lairs(ecs: &hecs::World, set: &Rc<FastSet<Position>>) {
+    KEPT.with(|k| {
+        if let Some(kept) = k
+            .borrow_mut()
+            .as_mut()
+            .filter(|kept| kept.ecs == address(ecs))
+        {
+            kept.guarded_lairs = Some(set.clone());
         }
     });
 }
