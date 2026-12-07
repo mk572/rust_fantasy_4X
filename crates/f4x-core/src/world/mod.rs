@@ -1132,7 +1132,54 @@ impl World {
         }];
         if let Some(city) = self.economy().city_at(to) {
             events.extend(self.conquer_city(city, owner, 0, rng));
+            // A walk is no change of the world to what a computer wizard keeps, but this one
+            // took a hostile city: the squares with something hostile on them, the grids and the
+            // cities' figures are stale for the walks that follow in the same command (a task
+            // check sends many units). `F4X_CHECK_UNITS=1` found it.
+            unit::kept::clear();
         }
         events
+    }
+}
+
+#[cfg(test)]
+mod kept_tests {
+    use super::*;
+    use crate::world::testutil::{fresh, Table, FRESH_WORLDS};
+
+    /// A walk into a city nobody holds takes it in the middle of a command, and the walks that
+    /// follow in that command (a task check sends many units) must not find it hostile still:
+    /// found by `F4X_CHECK_UNITS=1` in a soak (task 903).
+    #[test]
+    fn a_kept_turn_does_not_find_a_city_hostile_after_it_was_walked_into() {
+        for (wizards, seed) in FRESH_WORLDS {
+            let mut w = fresh(wizards, seed).expect("a fresh game");
+            let p = w.wizards()[0];
+            let other = w.wizards()[1];
+            let (_, home) = w.economy().cities_of(p)[0];
+            let (_, target) = w.economy().cities_of(other)[0];
+            for u in w.units().units_at(target) {
+                w.cheat_remove_unit(u);
+            }
+            let events = w.apply(Command::CreateUnit {
+                owner: p,
+                pos: home,
+                unit: crate::rules::UnitId::new(104),
+            });
+            let walker = w.units().units_at(home).into_iter().next_back();
+            let walker = walker.unwrap_or_else(|| panic!("no unit was made: {events:?}"));
+            w.keep_for_turn(p);
+            assert!(
+                w.economy().hostile_at(target, p).is_some(),
+                "{wizards} wizards, seed {seed}: the city is hostile"
+            );
+            let Table { world, rng, .. } = &mut w;
+            world.hostile_entry(&[walker], home, target, Vec::new(), rng);
+            assert!(
+                !w.economy().hostile_squares(p).contains(&target),
+                "{wizards} wizards, seed {seed}: the city is ours now"
+            );
+            w.drop_kept();
+        }
     }
 }
