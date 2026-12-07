@@ -168,12 +168,28 @@ impl World {
             let from = self.units().unit_position(entity);
             self.occupancy.moved(entity, from, at, &self.ecs);
         }
+        let becomes_unit = std::any::TypeId::of::<C>() == std::any::TypeId::of::<unit::Unit>();
         put_in(&mut self.ecs, entity, component);
+        // A unit's parts can come one at a time: it is on its square from the moment it is a unit.
+        if becomes_unit {
+            if let Some(at) = self.units().unit_position(entity) {
+                self.occupancy.moved(entity, None, at, &self.ecs);
+            }
+        }
     }
 
     /// Take a component off `entity` if it has it; see [`strip_in`].
     #[track_caller]
     pub(crate) fn strip<C: hecs::Component>(&mut self, entity: hecs::Entity) {
+        // A unit without its square or its unit parts is on no square.
+        let id = std::any::TypeId::of::<C>();
+        if id == std::any::TypeId::of::<map::Position>()
+            || id == std::any::TypeId::of::<unit::Unit>()
+        {
+            if let Some(at) = self.units().unit_position(entity) {
+                self.occupancy.removed(entity, at);
+            }
+        }
         strip_in::<C>(&mut self.ecs, entity);
     }
 

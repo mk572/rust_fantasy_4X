@@ -1,12 +1,12 @@
 //! Which units stand on each square, kept by the world so that a question about one square need
 //! not look at every unit (task 901, `docs/headless-ai-performance.md`).
 //!
-//! The ECS stays the truth: the index holds entity handles only and an answer is checked against
-//! the unit's own `Position` when it is read. An entry can therefore go stale without harm (a unit
-//! that died, left the map or was moved by code that does not tell the index); what must never
-//! happen is a unit on a square the index does not know of. Every way a unit gets a square goes
-//! through [`crate::world::World::put`] or `World::spawn_unit`, which tell the index; a load builds
-//! it afresh. Test builds and `F4X_CHECK_SQUARES=1` compare every answer with a scan of all units.
+//! The ECS stays the truth, the index is exact within a turn and is built afresh at each round end
+//! ([`Occupancy::build`], `World::end_round`). Only units are in it, and an answer is read from it
+//! without a look at the ECS. Every way a unit gets a square or loses it goes through
+//! [`crate::world::World::put`], `World::strip`, `World::spawn_unit` and
+//! `World::despawn_with_spells`, which tell the index; a load builds it afresh. Test builds and
+//! `F4X_CHECK_SQUARES=1` compare every answer with a scan of all units, so a hole shows there.
 
 use crate::fast::FastMap;
 use crate::map::Position;
@@ -28,9 +28,8 @@ impl Occupancy {
     }
 
     /// `entity` goes from the square `from` (none: it had no square) to `to`: it is taken off
-    /// `from` and put on `to`, whose stale entries are dropped on the way. `ecs` is read only for
-    /// those stale entries, so it may hold the entity on either square. Any entity that is given a
-    /// square is noted, unit or not.
+    /// `from` and put on `to`. Only a unit is kept; any other entity that is given a square is
+    /// only taken off `from`.
     pub(crate) fn moved(
         &mut self,
         entity: hecs::Entity,
@@ -39,28 +38,30 @@ impl Occupancy {
         ecs: &hecs::World,
     ) {
         if let Some(from) = from.filter(|&f| f != to) {
-            if let Some(bucket) = self.squares.get_mut(&from) {
-                bucket.retain(|&e| e != entity);
-                if bucket.is_empty() {
-                    self.squares.remove(&from);
-                }
-            }
+            self.removed(entity, from);
+        }
+        if !ecs.satisfies::<&Unit>(entity).unwrap_or(false) {
+            return;
         }
         let bucket = self.squares.entry(to).or_default();
-        bucket.retain(|&e| e != entity && stands_on(ecs, e, to));
-        bucket.push(entity);
+        if !bucket.contains(&entity) {
+            bucket.push(entity);
+        }
+    }
+
+    /// `entity` leaves the square `at` (it died, or lost its square or its unit parts).
+    pub(crate) fn removed(&mut self, entity: hecs::Entity, at: Position) {
+        if let Some(bucket) = self.squares.get_mut(&at) {
+            bucket.retain(|&e| e != entity);
+            if bucket.is_empty() {
+                self.squares.remove(&at);
+            }
+        }
     }
 
     /// The units on `at`, in no particular order.
     pub(crate) fn units_on(&self, ecs: &hecs::World, at: Position) -> Vec<hecs::Entity> {
-        let out: Vec<hecs::Entity> = match self.squares.get(&at) {
-            Some(bucket) => bucket
-                .iter()
-                .copied()
-                .filter(|&e| ecs.satisfies::<&Unit>(e).unwrap_or(false) && stands_on(ecs, e, at))
-                .collect(),
-            None => Vec::new(),
-        };
+        let out: Vec<hecs::Entity> = self.squares.get(&at).cloned().unwrap_or_default();
         if checking() {
             let mut kept = out.clone();
             let mut scan: Vec<hecs::Entity> = ecs
@@ -85,13 +86,7 @@ impl Occupancy {
     pub(crate) fn counts(&self, ecs: &hecs::World) -> FastMap<Position, usize> {
         let mut out: FastMap<Position, usize> = FastMap::default();
         for (&at, bucket) in &self.squares {
-            let n = bucket
-                .iter()
-                .filter(|&&e| ecs.satisfies::<&Unit>(e).unwrap_or(false) && stands_on(ecs, e, at))
-                .count();
-            if n > 0 {
-                out.insert(at, n);
-            }
+            out.insert(at, bucket.len());
         }
         if checking() {
             assert_eq!(
@@ -117,10 +112,6 @@ pub(crate) fn scan_counts(ecs: &hecs::World) -> FastMap<Position, usize> {
         *count.entry(*p).or_default() += 1;
     }
     count
-}
-
-fn stands_on(ecs: &hecs::World, e: hecs::Entity, at: Position) -> bool {
-    ecs.get::<&Position>(e).is_ok_and(|p| *p == at)
 }
 
 /// Whether every answer of the index is compared with a scan of all units: always in test and

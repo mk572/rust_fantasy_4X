@@ -479,3 +479,9 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   turns takes such a refusal as a fact and chooses again the same turn (task 914). To see what the log hides when the
   refusal is not among the recorded commands: replay to the start of the turn, play the AI's turn from a fresh
   `Ai::new(player)` (`record_refusals(true)`, `take_refusals()`), and print the refusing step inside the core.
+
+- **Timing a speed step and proving equal saves (task 903, 7 December 2026).** `/usr/bin/time -p` reports wall time
+  in whole seconds under `cool_run.sh --timing`: a 1% step (0.25 s of 25) cannot be seen. Compare the `user` line over
+  three runs of each binary instead. A soak from a snapshot writes a save only at the turns `--snapshots-every` names
+  (it writes none without it, and an old output directory keeps its old saves): pass `--snapshots-every 20`, use a new
+  `--out`, and compare every save with `cmp`. Three steps of task 903 were first "proved" against a stale save.

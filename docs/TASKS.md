@@ -232,7 +232,7 @@ the other speed steps: equal saves, timed. Done 7 December 2026 like 958: saves 
 (`unit/movement.rs`) counts every unit on the map, and each path search of a walking stack (`pathing/grid.rs`) asks it. The
 occupancy index (`unit/occupancy.rs`) already keeps the units of each square: read the counts from it (the tower rule of one
 stack for both planes stays), or keep the set for the turn like the hostile register (`unit/kept.rs`, checked by
-`F4X_CHECK_UNITS`). Same proof as the other speed steps. Done 7 December 2026 with the occupancy index (`Occupancy::counts`, checked against a scan under `F4X_CHECK_SQUARES`): saves equal, 25.4 s for 40 turns before and after (below the 1% bar); kept like 958 and 959.
+`F4X_CHECK_UNITS`). Same proof as the other speed steps. Done 7 December 2026 with the occupancy index (`Occupancy::counts`, checked against a scan under `F4X_CHECK_SQUARES`): saves equal, 25.4 s for 40 turns before and after (below the 1% bar); kept like 958 and 959. Follow-up the same day: the index itself was made exact within a round (units only, no ECS check on a read, built afresh at each round end), 24.75 to 24.2 s user time for 40 turns (2.3%), saves of turns 420 and 440 equal to those before 958. The earlier "25.4 s" figures are wall-clock times of 1 s steps, too coarse to see a 1% step.
 
 **961. `bridge_squares` through the army ledger.** Found by the review for task 903, 7 December 2026.
 `unit/transport.rs` queries every unit with a `Bridge` and filters by owner; `pathing/grid.rs` calls it for every search of a

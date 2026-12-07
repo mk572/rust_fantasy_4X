@@ -309,6 +309,9 @@ impl World {
     /// way it left gives. It is no one's now.
     fn release_body(&mut self, hero: hecs::Entity, state: HeroState) {
         crate::unit::ledger::strike(&self.ecs, hero);
+        if let Some(at) = self.units().unit_position(hero) {
+            self.occupancy.removed(hero, at);
+        }
         crate::unit::strip_body(&mut self.ecs, hero);
         self.put(hero, state);
         // Serial, Hero, HeroState and Experience: anything more is a part of a unit that

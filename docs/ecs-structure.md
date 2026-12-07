@@ -457,15 +457,16 @@ of everyone's.
 
 ### 3.13 Who stands where
 
-`World::occupancy` (`unit/occupancy.rs`, task 901) holds, for each square, the entities put on it, so
-that `units_at` reads one square instead of every unit. The `Position` component stays the truth: the
-index holds handles only and an answer is checked against each unit's own square when it is read, so
-an entry that went stale (a unit that died, left its body, or was moved behind the index's back) does
-no harm. What must not happen is a unit on a square the index does not know: every way a unit gets a
-square goes through `World::put`, `World::put_bundle` or `World::spawn_unit`, which tell the index;
-the loader builds it afresh once the units are in. `UnitView` and `Economy` use it when made by
-`World::units()` and `World::economy()`; a view over a bare `hecs::World` (a battle, a free function)
-looks at every unit as before.
+`World::occupancy` (`unit/occupancy.rs`, task 901) holds, for each square, the units on it, so
+that `units_at` reads one square instead of every unit. Only units are in it (an entity that is
+given a square and is no unit is left out), and an answer is read from it without a look at the
+ECS: the index is exact within a round and built afresh from the units at the start of
+`World::end_round`, so a missed update can live for one round at most. What keeps it exact: every way
+a unit gets a square or loses it goes through `World::put` (a `Position` or a `Unit`), `World::strip`
+(the same), `World::put_bundle`, `World::spawn_unit`, `World::despawn_with_spells` or `release_body`,
+which tell the index; the loader builds it afresh once the units are in. `UnitView` and `Economy` use
+it when made by `World::units()` and `World::economy()`; a view over a bare `hecs::World` (a battle,
+a free function) looks at every unit as before.
 - It is not saved. In test and dev builds every `units_at` answer is compared with a scan of all units
   (release builds with `F4X_CHECK_SQUARES=1`), and `world_problems` reports a unit missing from it
   (`unit-index`).

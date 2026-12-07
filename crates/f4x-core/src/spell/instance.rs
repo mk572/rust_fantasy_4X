@@ -489,6 +489,9 @@ impl World {
     pub(crate) fn despawn_with_spells(&mut self, entity: hecs::Entity) {
         self.despawn_spells_on(entity);
         crate::unit::ledger::strike(&self.ecs, entity);
+        if let Some(at) = self.units().unit_position(entity) {
+            self.occupancy.removed(entity, at);
+        }
         let _ = self.ecs.despawn(entity);
     }
 
