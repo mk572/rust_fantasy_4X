@@ -472,22 +472,14 @@ impl Economy<'_> {
         // A player's id belongs to one player entity, so units can be told apart by their owner
         // entity without looking each id up.
         let mine = crate::player::find_entity(self.ecs, mover);
-        let mut out: crate::fast::FastSet<Position> = match mine {
-            Some(me) => self
-                .ecs
-                .query::<(&Unit, &Position, &crate::player::Owner)>()
-                .iter()
-                .filter(|(_, (_, _, o))| o.0 != me)
-                .map(|(_, (_, p, _))| *p)
-                .collect(),
-            None => self
-                .ecs
-                .query::<(&Unit, &Position)>()
-                .iter()
-                .filter(|(e, _)| self.units().unit_owner(*e).is_some_and(|o| o != mover))
-                .map(|(_, (_, p))| *p)
-                .collect(),
-        };
+        // A mover that is no player (no entity) owns nothing: every unit is another's.
+        let mut out: crate::fast::FastSet<Position> = self
+            .ecs
+            .query::<(&Unit, &Position, &crate::player::Owner)>()
+            .iter()
+            .filter(|(_, (_, _, o))| mine != Some(o.0))
+            .map(|(_, (_, p, _))| *p)
+            .collect();
         // The cities of other players, found by the owner's entity like the units above.
         for (_, (_, at, owner)) in self
             .ecs

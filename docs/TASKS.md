@@ -246,7 +246,7 @@ Use `player_units` for the player's own and the ledgers of the other players for
 
 **963. `hostile_set`'s fallback branch.** Found by the review for task 903, 7 December 2026. `Economy::hostile_set`
 (`unit/movement.rs`) has a branch for a mover whose player entity is not found, which calls `unit_owner` for each unit. Find out
-whether it can happen; if it can, use the ledgers (every other player's units), if not, remove the branch. Not a hot path.
+whether it can happen; if it can, use the ledgers (every other player's units), if not, remove the branch. Not a hot path. Done 7 December 2026: the branch can only be reached by a mover that is no player (test code); it is removed, and one query now serves both cases (`mine != Some(owner)`: such a mover owns nothing). Walking the other players' ledgers instead was tried and was 0.3% slower (23.35 to 23.45 s user for 40 turns), because the query already reads each unit's owner in one pass; dropped. Saves equal, speed unchanged.
 
 **964. Scans of all units in `transport.rs`.** Found by the review for task 903, 7 December 2026. `stranded_ships` and
 `stranded` loop over `all_units()` (sorted by serial) and test the position and owner of each. Find out how often they run
