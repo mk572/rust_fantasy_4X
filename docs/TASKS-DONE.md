@@ -795,6 +795,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 965 | Spell | Spell target tests (`can_cast_anywhere`, `spell/world.rs`, `strike.rs`) loop over all units; narrow them to the units that can be a target (done) |
 | 966 | Core | A city index (square to city) kept by the world, for `city_at` and the box scan of `foreign_owners_near` (done) |
 | 967 | Core | The city index also holds each city's owner (rows of city, square, owner): `city_rows` reads it, then the scans of cities by owner (done) |
+| 971 | AI | (done) A soldier waits for orders for 101 rounds in the deep play of the 2-wizard game: it is the spare its city keeps on purpose (`late_spare`), so the checker bounds only soldiers in the field |
 
 ## Descriptions
 
@@ -1839,3 +1840,14 @@ each); soaks clean with the four checks. Step 2, done 7 December 2026: each row 
 id), and the scans of cities read the rows and no longer query: `vision_grid`, the Nature's Eye test, `cities`, `city_places`,
 `cities_of`, `city_positions` and the cities of `hostile_set`; the owner is compared as an entity and the sort needs no lookup. No
 per-owner list: the rows are few enough to filter. Saves equal; 22.95 to 22.03 s user for 40 turns (4.0%, three runs each).
+
+**971. A soldier awaiting orders for over a hundred rounds (done).** Found by task 922, 7 December 2026. In the deep play
+(`F4X_DEEP=1 cargo test -p f4x-ai --test it c6_plans`) of the "2 wizards" game (seed 5), unit 722, a dark elf
+swordsman of player 102, holds `AwaitingOrders` for 101 rounds (found at round 196, so since round 95); the roles audit
+(`roles.rs`) should have sent it home or the dispatcher given it a job. Find why it was neither, and fix it. The deep
+run of the checker stays red until then.
+
+Done: the city (44,30) held two fighters, the garrison and this swordsman, and it keeps `wanted` plus
+`garrison.late_spare` (1), so the swordsman is the spare the city keeps on purpose; `thin_out` lets it go in the
+`Win` phase. Nothing in the AI is wrong. The checker (`c6_plans.rs`) now bounds only soldiers in the field, and the
+deep run is green.

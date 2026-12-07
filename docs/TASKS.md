@@ -40,7 +40,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
 | 956 | Medium | AI | Check whether the AI's exceptions to "reads only its view, acts only through its seat" are necessary: `controller.rs`, `offer::answer_resales`, `gateway::send` for another player |
 | 970 | Medium | AI | Settlers and magic spirits wait for orders for more than `plan_timeout_turns` rounds in the played games: find out whether that is right (no site, no node) or a gap (found by task 922) |
-| 971 | Medium | AI | A soldier of the race player 102 (dark elf swordsmen) waits for orders for 101 rounds in the deep play of the 2-wizard game, round 95 to 196 (found by task 922) |
 
 ## Descriptions
 
@@ -202,9 +201,3 @@ settlers of every race (types 53, 62, 82, 87, 151) and magic spirits (154) in th
 Find out for each case why: no site left (then a settler could join a city or be dismissed), no open node (a
 spirit could be dismissed or kept as a garrison), or a gap in the dispatcher. If the waiting is right, say so in
 `docs/ai-design.md`; if not, give them a task. Then let the bound in `c6_plans.rs` cover all units, not only soldiers.
-
-**971. A soldier awaiting orders for over a hundred rounds.** Found by task 922, 7 December 2026. In the deep play
-(`F4X_DEEP=1 cargo test -p f4x-ai --test it c6_plans`) of the "2 wizards" game (seed 5), unit 722, a dark elf
-swordsman of player 102, holds `AwaitingOrders` for 101 rounds (found at round 196, so since round 95); the roles audit
-(`roles.rs`) should have sent it home or the dispatcher given it a job. Find why it was neither, and fix it. The deep
-run of the checker stays red until then.

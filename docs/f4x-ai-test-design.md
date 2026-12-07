@@ -398,8 +398,9 @@ list are made in the AI's turn and another player's move later in the round make
 stated for that: a site that is a city is a problem only while the book agrees with the world on how many cities
 there are (a book made earlier is made anew on the AI's next turn, `SiteBook::refreshed`); the bound for a
 unit awaiting orders is `plan_timeout_turns`, and only soldiers count (`UnitDef::is_fighter`, as the roles
-audit). In the deep run settlers and magic spirits wait longer than that (task 970), and one soldier does (task
-971, which keeps the deep run red until it is fixed).
+audit) that stands in the field: a soldier in a city of its own is the spare the city keeps on purpose
+(`garrison.late_spare`; `garrison::thin_out` lets it go late in the game; task 971). In the deep run settlers and
+magic spirits wait longer than that (task 970).
 
 ### 7. The code and the content disagree
 

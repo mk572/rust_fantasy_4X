@@ -114,6 +114,9 @@ struct Owned {
     /// Whether it fights on land: the units that stay without a task are the soldiers, as the
     /// roles audit counts them (`roles.rs`).
     fighter: bool,
+    /// Whether it stands in a city of its own: the spare a city keeps on purpose (`garrison.late_spare`)
+    /// waits there, and `garrison::thin_out` decides when it goes (task 971).
+    in_city: bool,
 }
 
 /// What the host sees of the game when it checks.
@@ -213,8 +216,11 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
     // A unit without a task stays so for no longer than a plan may stand.
     for (serial, held) in &tasks.roles.map {
         let waited = facts.round.saturating_sub(held.since);
-        let fighter = facts.owned.get(serial).is_some_and(|o| o.fighter);
-        if held.role == Role::AwaitingOrders && fighter && waited > facts.plan_timeout {
+        let afield = facts
+            .owned
+            .get(serial)
+            .is_some_and(|o| o.fighter && !o.in_city);
+        if held.role == Role::AwaitingOrders && afield && waited > facts.plan_timeout {
             found.push(format!(
                 "player {who}: unit {} (type {}) has waited for orders {waited} rounds",
                 serial.0,
@@ -251,6 +257,9 @@ fn problems_of(text: &str, game: &Game) -> Vec<String> {
                     Owned {
                         kind: format!("{:?}", game.units().unit_kind_id(u)),
                         fighter: view.unit_def(u).is_some_and(|d| d.is_fighter()),
+                        in_city: view
+                            .own_position(u)
+                            .is_some_and(|at| view.city_at(at).is_some()),
                     },
                 )
             })
@@ -568,6 +577,15 @@ mod negative {
             |_, _, f| {
                 f.round = 99 + 21;
                 f.owned.get_mut(&Serial(2)).unwrap().fighter = false;
+            },
+            &all,
+        );
+        assert!(!found.iter().any(|l| l.contains("waited")), "{found:?}");
+        // A soldier in a city is the city's spare, not adrift (task 971).
+        let found = broken(
+            |_, _, f| {
+                f.round = 99 + 21;
+                f.owned.get_mut(&Serial(2)).unwrap().in_city = true;
             },
             &all,
         );
