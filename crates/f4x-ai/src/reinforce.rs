@@ -18,11 +18,11 @@ use crate::Ai;
 use f4x_master::Seat;
 
 /// One turn: the soldiers that are no longer needed are released, the free ones in a threatened
-/// city stay, and each city that wants more is sent some.
-pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let threatened: Vec<(Position, f32)> = crate::military::threats(&game.view());
-    release(ai, game, &threatened);
-    keep_home(ai, game, &threatened);
+/// city stay, and each city that wants more is sent some. `threatened` is the turn's list of
+/// threatened cities (`military::threats`), worked out once for the perimeter and this.
+pub fn run(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)], events: &mut Vec<Event>) {
+    release(ai, game, threatened);
+    keep_home(ai, game, threatened);
     let mut pool = crate::dispatch::soldiers(&game.view(), |roles, s| roles.is_free(s));
     let needs: Vec<(Position, f32)> = {
         let view = game.view();
@@ -198,6 +198,12 @@ mod tests {
     use f4x_core::player::view::PlayerView;
     use f4x_core::world::Command;
     use f4x_master::Game;
+
+    /// The turn's step with the threatened cities worked out from the game as it stands.
+    fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
+        let threatened = crate::military::threats(&game.view());
+        super::run(ai, game, &threatened, events);
+    }
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 

@@ -78,18 +78,18 @@ fn threats(ai: &Ai, view: &PlayerView, round: u32) -> Vec<Threat> {
 }
 
 /// One turn of the perimeter: the soldiers that are `free` (the army's spare ones) and the ones that
-/// already hold the role deal with the threats. Returns the free soldiers left.
+/// already hold the role deal with the threats. Returns the free soldiers left. `threatened` is the
+/// turn's list of threatened cities (`military::threats`), worked out once for this and the
+/// reinforcement.
 pub fn run(
     ai: &mut Ai,
     game: &mut Seat,
     mut free: Vec<hecs::Entity>,
+    threatened: &[(Position, f32)],
     events: &mut Vec<Event>,
 ) -> Vec<hecs::Entity> {
     // The cities the economy builds soldiers for: the enemy near is more than the garrison holds.
-    ai.threatened = crate::military::threats(&game.view())
-        .iter()
-        .map(|&(pos, _)| pos)
-        .collect();
+    ai.threatened = threatened.iter().map(|&(pos, _)| pos).collect();
     let threats = threats(ai, &game.view(), game.round());
     // A holder whose enemy is gone (or whose city is no longer threatened) gives the role back.
     let holders = ai.tasks(game).roles.members(Role::Perimeter);
@@ -242,6 +242,17 @@ mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, P0, P1};
     use f4x_master::Game;
+
+    /// The step with the threatened cities worked out from the game as it stands.
+    fn run(
+        ai: &mut Ai,
+        game: &mut Seat,
+        free: Vec<hecs::Entity>,
+        events: &mut Vec<Event>,
+    ) -> Vec<hecs::Entity> {
+        let threatened = crate::military::threats(&game.view());
+        super::run(ai, game, free, &threatened, events)
+    }
 
     /// West's city holds one spearman; `n` of East's swordsmen stand two squares away and three
     /// of West's own wait three squares from them.

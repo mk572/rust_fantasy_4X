@@ -255,14 +255,16 @@ fn moves(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     revalidate(ai, game, events);
     crate::recover::run(ai, game, events);
     crate::garrison::thin_out(ai, game, events);
+    // The cities in danger, worked out once: the perimeter and the reinforcement act on the same
+    // list, whatever the perimeter's soldiers do in between.
+    let threatened = crate::military::threats(&game.view());
     // 0. a city in danger: the free soldiers deal with the enemy in its zone, before anything else
     {
         let free = free_soldiers(&game.view());
-        crate::perimeter::run(ai, game, free, events);
+        crate::perimeter::run(ai, game, free, &threatened, events);
     }
     // 0b. an own city that holds less than it wants: the nearest free soldiers go in
-    crate::reinforce::run(ai, game, events);
-    // 0b. an own city that holds less than it wants: the nearest free soldiers go in
+    crate::reinforce::run(ai, game, &threatened, events);
     // 1. settlers, engineers, spirits
     crate::expand::settlers(ai, game, events);
     crate::road::run(ai, game, events);
