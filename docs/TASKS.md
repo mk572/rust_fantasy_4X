@@ -259,7 +259,7 @@ same order; the order decides which unit is lost first, so the saves must stay e
 (`dispel.rs`, `armory.rs`, both rare): about 14 passes over the units per round with seven players, each pass a
 position, owner and movement test per unit before the early `continue`. The stack and path work happens only for a
 ship on land or a land unit at sea, which are rare. That is milliseconds a round against a round of about half a
-second, and none of the profiles of the 7-wizard bench showed these functions. A ledger walk would also cut the
+second, and the hot spots listed from the profiles of the 7-wizard bench do not include them (not searched by name). A ledger walk would also cut the
 passes to one player's units, but the per-unit test stays, so the gain is below the 1% bar of the speed steps.
 
 **965. Spell target tests over all units.** Found by the review for task 903, 7 December 2026. The test of whether a spell
