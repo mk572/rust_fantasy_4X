@@ -61,7 +61,8 @@ impl World {
             .filter(|&i| self.spells().def(i) == Some(spell))
             .collect();
         crate::spell::instance::set_listed(&mut self.ecs, unit, &held, false);
-        let lost = self.economy().stranded().len();
+        let owner = self.units().unit_owner(unit);
+        let lost = self.economy().stranded(owner).len();
         crate::spell::instance::set_listed(&mut self.ecs, unit, &held, true);
         lost
     }

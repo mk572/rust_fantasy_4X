@@ -288,7 +288,7 @@ impl World {
         let stranded = |world: &World| -> Vec<hecs::Entity> {
             world
                 .economy()
-                .stranded()
+                .stranded(Some(player))
                 .into_iter()
                 .map(|(_, unit)| unit)
                 .filter(|unit| heroes.contains(unit))

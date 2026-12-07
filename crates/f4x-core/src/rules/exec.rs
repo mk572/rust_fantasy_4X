@@ -67,6 +67,14 @@ pub trait EffectHost {
     fn owner_of(&self, who: Target) -> Option<PlayerId>;
     /// Every unit currently in the world, in a stable order.
     fn units(&self) -> Vec<hecs::Entity>;
+    /// The units on a square, in the order of `units`. A host that keeps them by square says so
+    /// here; the default tests every unit.
+    fn units_at(&self, pos: Position) -> Vec<hecs::Entity> {
+        self.units()
+            .into_iter()
+            .filter(|&u| self.position(Target::Unit(u)) == Some(pos))
+            .collect()
+    }
     fn city_at(&self, pos: Position) -> Option<hecs::Entity>;
     fn stat(&self, who: Target, stat: Stat) -> i32;
     /// The target's resistance against a spell of `realm`: its stat, plus whatever its
@@ -167,10 +175,7 @@ pub fn resolve_targets(sel: TargetSel, ctx: &Context, host: &dyn EffectHost) -> 
         TargetSel::Tile => here.map(Target::Tile).into_iter().collect(),
         TargetSel::Chosen => ctx.chosen.into_iter().collect(),
         TargetSel::UnitsOnChosenSquare => match ctx.chosen.and_then(|t| tile_of(t, host)) {
-            Some(p) => units()
-                .map(Target::Unit)
-                .filter(|t| host.position(*t) == Some(p))
-                .collect(),
+            Some(p) => host.units_at(p).into_iter().map(Target::Unit).collect(),
             None => Vec::new(),
         },
     }

@@ -235,22 +235,48 @@ impl Economy<'_> {
         self.terrain_class_at(at) == Some(TerrainClass::Ocean)
     }
 
-    /// Ships standing where their movement no longer lets them be: on land, with no flight or
-    /// non-corporeality (their own or their stack's) and not in a city of their owner.
-    pub(crate) fn stranded_ships(&self) -> Vec<(PlayerId, hecs::Entity)> {
+    /// The units of `only` (of every player when `None`), from the army ledgers, that pass
+    /// `keep` (a cheap test of position and owner), oldest first as `all_units` has them.
+    fn ledger_units_where(
+        &self,
+        only: Option<PlayerId>,
+        keep: impl Fn(hecs::Entity, Position) -> bool,
+    ) -> Vec<(PlayerId, hecs::Entity, Position)> {
         let units = self.units();
-        let mut lost = Vec::new();
-        for unit in units.all_units() {
-            let (Some(at), Some(owner)) = (units.unit_position(unit), units.unit_owner(unit))
-            else {
-                continue;
-            };
-            let sails = units
-                .unit_def(unit)
-                .is_some_and(|d| d.movement == MovementType::Sailing);
-            if !sails || self.is_sea(at) {
-                continue;
+        let owners: Vec<PlayerId> = match only {
+            Some(p) => vec![p],
+            None => self
+                .ecs
+                .query::<&PlayerId>()
+                .iter()
+                .map(|(_, p)| *p)
+                .collect(),
+        };
+        let mut found = Vec::new();
+        for owner in owners {
+            for unit in units.player_units(owner) {
+                if let Some(at) = units.unit_position(unit).filter(|&at| keep(unit, at)) {
+                    found.push((owner, unit, at));
+                }
             }
+        }
+        found.sort_by_cached_key(|&(_, unit, _)| (units.serial_of(unit), unit.id()));
+        found
+    }
+
+    /// Ships standing where their movement no longer lets them be: on land, with no flight or
+    /// non-corporeality (their own or their stack's) and not in a city of their owner. Only
+    /// those of `only` when given.
+    pub(crate) fn stranded_ships(&self, only: Option<PlayerId>) -> Vec<(PlayerId, hecs::Entity)> {
+        let units = self.units();
+        let ships = self.ledger_units_where(only, |unit, at| {
+            !self.is_sea(at)
+                && units
+                    .unit_def(unit)
+                    .is_some_and(|d| d.movement == MovementType::Sailing)
+        });
+        let mut lost = Vec::new();
+        for (owner, unit, at) in ships {
             let stack: Vec<hecs::Entity> = units
                 .units_at(at)
                 .into_iter()
@@ -268,17 +294,14 @@ impl Economy<'_> {
     }
 
     /// Land units at sea with no ship under them: they are lost (`World::drown_stranded`).
-    pub(crate) fn stranded(&self) -> Vec<(PlayerId, hecs::Entity)> {
+    /// Only those of `only` when given.
+    pub(crate) fn stranded(&self, only: Option<PlayerId>) -> Vec<(PlayerId, hecs::Entity)> {
         let units = self.units();
+        let swimmers = self.ledger_units_where(only, |unit, at| {
+            self.is_sea(at) && self.needs_ship(unit, false)
+        });
         let mut lost = Vec::new();
-        for unit in units.all_units() {
-            let (Some(at), Some(owner)) = (units.unit_position(unit), units.unit_owner(unit))
-            else {
-                continue;
-            };
-            if !self.is_sea(at) || !self.needs_ship(unit, false) {
-                continue;
-            }
+        for (owner, unit, at) in swimmers {
             // A Wind Walker of the stack carries the others through the air.
             let stack: Vec<hecs::Entity> = units
                 .units_at(at)
@@ -523,7 +546,7 @@ impl World {
         let mut events = Vec::new();
         // A ship on land that can no longer be there is destroyed, and the units it carried
         // stand on the square.
-        for (owner, ship) in self.economy().stranded_ships() {
+        for (owner, ship) in self.economy().stranded_ships(only) {
             if only.is_some_and(|p| p != owner) {
                 continue;
             }
@@ -542,7 +565,7 @@ impl World {
             });
         }
         let mut drowned: Vec<(crate::player::PlayerId, u32)> = Vec::new();
-        for (owner, unit) in self.economy().stranded() {
+        for (owner, unit) in self.economy().stranded(only) {
             if only.is_some_and(|p| p != owner) {
                 continue;
             }

@@ -134,6 +134,10 @@ impl EffectHost for WorldHost<'_> {
         self.world.units().all_units()
     }
 
+    fn units_at(&self, pos: Position) -> Vec<hecs::Entity> {
+        self.world.units().units_at(pos)
+    }
+
     fn city_at(&self, pos: Position) -> Option<hecs::Entity> {
         self.world.economy().city_at(pos)
     }

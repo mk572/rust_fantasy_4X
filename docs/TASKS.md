@@ -254,13 +254,13 @@ whether it can happen; if it can, use the ledgers (every other player's units), 
 (after every command?) and whether the ledger (per player) or the occupancy index (units at sea) gives the same answer in the
 same order; the order decides which unit is lost first, so the saves must stay equal.
 
-*Looked at, not changed (7 December 2026).* Both run once per player at the start of the player's turn
-(`turn.rs`, `drown_stranded(Some(player))`), once after a battle, and from the dispel and the item swap of a hero
-(`dispel.rs`, `armory.rs`, both rare): about 14 passes over the units per round with seven players, each pass a
-position, owner and movement test per unit before the early `continue`. The stack and path work happens only for a
-ship on land or a land unit at sea, which are rare. That is milliseconds a round against a round of about half a
-second, and the hot spots listed from the profiles of the 7-wizard bench do not include them (not searched by name). A ledger walk would also cut the
-passes to one player's units, but the per-unit test stays, so the gain is below the 1% bar of the speed steps.
+*Done (7 December 2026), by the user's choice, not by the 1% bar.* `stranded_ships(only)` and `stranded(only)` read the
+army ledgers (`ledger_units_where`: a cheap test of square and movement first, then the same serial order as
+`all_units`) and only those of `only`: the turn start passes the player, the item swap the mover, the dispel
+question the unit's owner; the battle end passes `None` (one call per fight; two calls for the two sides would
+change the order of the events). Saves at turns 420 and 440 of the 7-wizard bench equal to the base; soak with the
+four checks clean; 2824 tests pass. Speed: not measurable (the machine ran at 134 to 152 s user for the 40 turns that
+took 22 s before, the spread is larger than the effect).
 
 **965. Spell target tests over all units.** Found by the review for task 903, 7 December 2026. The test of whether a spell
 can be cast at all (`spell/cast.rs`, `any(|u| ok(Target::Unit(u)))` over `all_units()`) runs the whole target check for each
@@ -269,13 +269,12 @@ in range. Narrow each to the units that can be a target first (the player's own 
 the occupancy index, a unit kind from the spell's target rule). The AI asks this for every spell it considers, so time it with
 the 7-wizard bench.
 
-*Looked at, not changed (7 December 2026).* The premise does not hold in the code: `spell/cast.rs` has no
-`any(|u| ok(Target::Unit(u)))` loop; its `units()` only feeds `resolve_targets` (`rules/exec.rs`). The loops over every
-unit that remain are global by the spell's rule: Meteor Storm (`world.rs:152`, `strike.rs:341`, every unit outside a city)
-and the slaying previews (`strike.rs:322`, every unit the spell may kill); nothing there can be narrowed first. Only
-`UnitsOnChosenSquare` (ice storm, stasis, fire storm, black wind) could read `units_at` instead of a test over all units,
-in the same serial order; it runs once per cast of a rare overland spell, so it would not show in the bench and falls
-below the 1% bar. Not changed; do it only if a profile ever shows `resolve_targets`.
+*Partly done (7 December 2026), by the user's choice.* The premise does not hold: `spell/cast.rs` has no
+`any(|u| ok(Target::Unit(u)))` loop. The loops over every unit that remain (Meteor Storm, `world.rs:152` and
+`strike.rs:341`; the slaying previews, `strike.rs:322`) are global by the spell's rule and cannot be narrowed.
+`UnitsOnChosenSquare` (ice storm, stasis, fire storm, black wind) now reads `units_at` through the new
+`EffectHost::units_at` (the default tests every unit; `WorldHost` uses the square index), in the same order. Saves
+equal, tests pass; too rare to show in the bench.
 
 **966. A city index.** Found while working on task 962, 7 December 2026. `Economy::city_at` scanned every city unless a computer
 wizard's turn had armed a kept map of the squares, and `foreign_owners_near` (`world/view.rs`) scanned every city for the owners
