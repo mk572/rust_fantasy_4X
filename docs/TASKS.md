@@ -49,6 +49,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 963 | Low | Core | `hostile_set`'s fallback branch (player entity not found) asks the army ledger or is removed |
 | 964 | Low | Core | `transport.rs`: `stranded_ships` and `stranded` scan every unit; look at the ledger and the occupancy index for them |
 | 965 | Low | Spell | Spell target tests (`can_cast_anywhere`, `spell/world.rs`, `strike.rs`) loop over all units; narrow them to the units that can be a target |
+| 966 | Low | Core | A city index (square to city) kept by the world, for `city_at` and the box scan of `foreign_owners_near` |
 
 ## Descriptions
 
@@ -258,3 +259,13 @@ unit in the world; `spell/world.rs` and `spell/strike.rs` also loop over every u
 in range. Narrow each to the units that can be a target first (the player's own from the ledger, the units of a square from
 the occupancy index, a unit kind from the spell's target rule). The AI asks this for every spell it considers, so time it with
 the 7-wizard bench.
+
+**966. A city index.** Found while working on task 962, 7 December 2026. `Economy::city_at` scanned every city unless a computer
+wizard's turn had armed a kept map of the squares, and `foreign_owners_near` (`world/view.rs`) scanned every city for the owners
+within a unit's sight. `city/index.rs` now keeps the city on each square for the world, like `unit/occupancy.rs` does for the units:
+a city never moves, so it enters the index in `World::spawn_city` and the loader and leaves it in `despawn_with_spells`; it is built
+afresh at each round end and on a load, is not saved, and test builds and `F4X_CHECK_SQUARES=1` compare every answer with a scan
+(`world_problems` reports a city missing from it, `city-index`). The kept map of `unit/kept.rs` is gone. Done 7 December 2026:
+saves equal to those before task 958, 23.93 to 23.45 s user for 40 turns (2.0%, three runs each), soaks clean with the four checks.
+Still open: other scans of all cities in `economy.rs`, `movement.rs`, `vision.rs` and `feature/entity.rs`; the ones that ask by
+owner want a per-owner list of cities, which this index does not give.

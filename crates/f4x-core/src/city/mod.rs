@@ -5,6 +5,7 @@ pub mod conquest;
 pub mod economy;
 pub mod gate;
 pub(crate) mod growth;
+pub mod index;
 pub mod neutral;
 pub mod nightshade;
 pub mod production;

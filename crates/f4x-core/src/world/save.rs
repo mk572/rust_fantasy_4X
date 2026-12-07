@@ -1037,6 +1037,7 @@ impl World {
             net_gold_memo: _,
             tile_watch: _,
             occupancy: _,
+            city_index: _,
             budget_parts: _,
             // What belongs to the session, not the game: the orders of the last auto-resolved
             // battle, the confirmation of one command, and the items of the last command that the
@@ -2082,6 +2083,7 @@ impl Snapshot {
                     progress: c.progress,
                 },
             ));
+            world.city_index.founded(entity, c.pos);
             if let Some(r) = race {
                 crate::world::put_in(&mut world.ecs, entity, CityRace(r));
             }

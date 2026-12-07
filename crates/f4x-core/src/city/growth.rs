@@ -180,6 +180,7 @@ impl World {
                 progress: HalfInt::ZERO,
             },
         ));
+        self.city_index.founded(city, pos);
         if let Some(r) = race {
             self.put(city, CityRace(r));
             if self

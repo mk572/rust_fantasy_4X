@@ -470,6 +470,9 @@ a free function) looks at every unit as before.
 - It is not saved. In test and dev builds every `units_at` answer is compared with a scan of all units
   (release builds with `F4X_CHECK_SQUARES=1`), and `world_problems` reports a unit missing from it
   (`unit-index`).
+- **Cities** (`city/index.rs`, task 966): `World::city_index` holds the city on each square, for `Economy::city_at`.
+  A city never moves: it enters in `spawn_city` and the loader, leaves in `despawn_with_spells`, and the index is built
+  afresh at each round end; checked like the unit index (`city-index` in `world_problems`).
 
 ### 3.14 What a computer wizard's turn keeps of the cities
 
@@ -481,7 +484,7 @@ Task 902. Two kinds of derived values, neither saved:
   `Reset_City_Road_Connection_Bitfields`), within one plane.
 - **The cities as they are between two changes** (`unit/kept.rs`, armed by `World::keep_for_turn`): the
   figures of each city asked for (`World::kept_city_economy`: `PlayerView::city_economy`, `city_report`,
-  `farming_headroom`, the budget and the magic income), the city on each square (`Economy::city_at`),
+  `farming_headroom`, the budget and the magic income),
   and the list of cities with square and owner (`Economy::city_rows`: road trade, city areas, city
   counts, `can_found_city`). They are dropped when a change of the world begins (`kept::pause`, walks
   included), so no command needs naming; `Command::Task` writes unit tasks only and skips the pause.

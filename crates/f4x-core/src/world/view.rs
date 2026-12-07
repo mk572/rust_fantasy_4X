@@ -107,31 +107,8 @@ impl World {
             p.plane == at.plane && grid.chebyshev((p.x, p.y), (at.x, at.y)) <= radius
         };
         let mut met: Vec<PlayerId> = Vec::new();
-        let mut owner_ids: Vec<(hecs::Entity, Option<PlayerId>)> = Vec::new();
-        let mut id_of = |owner: hecs::Entity| -> Option<PlayerId> {
-            match owner_ids.iter().find(|(e, _)| *e == owner) {
-                Some((_, id)) => *id,
-                None => {
-                    let id = crate::player::id_of(&self.ecs, owner);
-                    owner_ids.push((owner, id));
-                    id
-                }
-            }
-        };
-        for (_, (_, pos, owner)) in self
-            .ecs
-            .query::<(&crate::city::City, &Position, &crate::player::Owner)>()
-            .iter()
-        {
-            if !near(pos) {
-                continue;
-            }
-            if let Some(id) = id_of(owner.0).filter(|&id| id != viewer && !met.contains(&id)) {
-                met.push(id);
-            }
-        }
-        // The units on the squares of the box, from the square index: the radius is a unit's
-        // sight, a few squares, so the box is small next to the number of units.
+        // The cities and units on the squares of the box, from the city and square indexes: the
+        // radius is a unit's sight, a few squares, so the box is small next to the number of units.
         let (width, height) = (grid.width(), grid.height());
         let xs: Vec<u32> = if radius.saturating_mul(2) + 1 >= width {
             (0..width).collect()
@@ -140,21 +117,25 @@ impl World {
                 .map(|i| (at.x + width + i - radius) % width)
                 .collect()
         };
-        let units = self.units();
+        let (units, economy) = (self.units(), self.economy());
         for y in at.y.saturating_sub(radius)..=(at.y + radius).min(height.saturating_sub(1)) {
             for &x in &xs {
                 let square = Position { x, y, ..at };
                 if !near(&square) {
                     continue;
                 }
+                if let Some(owner) = economy
+                    .city_at(square)
+                    .and_then(|city| units.unit_owner(city))
+                    .filter(|&id| id != viewer && !met.contains(&id))
+                {
+                    met.push(owner);
+                }
                 for unit in units.units_at(square) {
                     let Some(id) = units.unit_owner(unit) else {
                         continue;
                     };
-                    if id != viewer
-                        && !met.contains(&id)
-                        && self.economy().unit_visible_to(unit, viewer)
-                    {
+                    if id != viewer && !met.contains(&id) && economy.unit_visible_to(unit, viewer) {
                         met.push(id);
                     }
                 }

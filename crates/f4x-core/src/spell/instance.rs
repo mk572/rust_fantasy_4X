@@ -491,6 +491,7 @@ impl World {
         crate::unit::ledger::strike(&self.ecs, entity);
         if let Some(at) = self.units().unit_position(entity) {
             self.occupancy.removed(entity, at);
+            self.city_index.razed(entity, at);
         }
         let _ = self.ecs.despawn(entity);
     }

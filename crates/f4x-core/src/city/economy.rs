@@ -252,6 +252,8 @@ pub struct Economy<'a> {
     pub(crate) supposed_tax: Option<(PlayerId, u8)>,
     /// The world's index of who stands where (task 901); see [`UnitView::with_occupancy`].
     pub(crate) occupancy: Option<&'a crate::unit::occupancy::Occupancy>,
+    /// The world's index of the city on each square (task 966).
+    pub(crate) city_index: Option<&'a crate::city::index::CityIndex>,
 }
 
 /// A lasting spell the economy counts as cast though it is not: what a city would make with it
@@ -307,6 +309,7 @@ impl<'a> Economy<'a> {
             supposed: None,
             supposed_tax: None,
             occupancy: None,
+            city_index: None,
         }
     }
 
@@ -556,6 +559,12 @@ impl<'a> Economy<'a> {
         occupancy: &'a crate::unit::occupancy::Occupancy,
     ) -> Self {
         self.occupancy = Some(occupancy);
+        self
+    }
+
+    /// Answer `city_at` from the world's index (task 966).
+    pub(crate) fn with_city_index(mut self, index: &'a crate::city::index::CityIndex) -> Self {
+        self.city_index = Some(index);
         self
     }
 
@@ -1545,28 +1554,16 @@ impl<'a> Economy<'a> {
 
     /// The city standing at `pos`.
     pub fn city_at(&self, pos: Position) -> Option<hecs::Entity> {
-        // One city per square: no need to build and sort the list of all of them.
-        let scan = || {
-            self.ecs
+        match self.city_index {
+            Some(index) => index.at(self.ecs, pos),
+            // A view over a bare `hecs::World`: one city per square, no list to build and sort.
+            None => self
+                .ecs
                 .query::<(&City, &Position)>()
                 .iter()
                 .find(|(_, (_, p))| **p == pos)
-                .map(|(e, _)| e)
-        };
-        let Some(squares) = crate::unit::kept::city_squares(self.ecs, || {
-            let mut squares = crate::fast::FastMap::default();
-            for (e, (_, p)) in self.ecs.query::<(&City, &Position)>().iter() {
-                squares.insert(*p, e);
-            }
-            squares
-        }) else {
-            return scan();
-        };
-        let city = squares.get(&pos).copied();
-        if crate::unit::kept::checking_cities() {
-            assert_eq!(city, scan(), "the kept city on {pos:?} is stale");
+                .map(|(e, _)| e),
         }
-        city
     }
 
     /// The race of a city.
@@ -1618,6 +1615,7 @@ impl World {
     pub fn economy(&self) -> Economy<'_> {
         Economy::new(&self.ecs, self.map.as_ref(), &self.content)
             .with_occupancy(&self.occupancy)
+            .with_city_index(&self.city_index)
             .with_events(&self.events)
             .with_trade_pacts(
                 self.settings

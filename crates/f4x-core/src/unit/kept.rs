@@ -56,9 +56,6 @@ struct Kept {
     /// and again within one command (task 902). Any change of the world may change them, so
     /// they are dropped when one begins ([`pause`]), walks included.
     economies: FastMap<hecs::Entity, Option<CityEconomy>>,
-    /// `Economy::city_at`: the city on each square, made when first asked and dropped with the
-    /// economies.
-    city_squares: Option<Rc<FastMap<Position, hecs::Entity>>>,
     /// `Economy::city_rows`: every city with its square and owner, dropped with the economies.
     city_rows: Option<Rc<Vec<CityRow>>>,
 }
@@ -157,7 +154,6 @@ pub(crate) fn pause() -> Paused {
         if let Some(kept) = k.borrow_mut().as_mut() {
             kept.paused += 1;
             kept.economies.clear();
-            kept.city_squares = None;
             kept.city_rows = None;
         }
     });
@@ -189,7 +185,6 @@ pub(crate) fn clear() {
             kept.hostile = None;
             kept.grids.clear();
             kept.economies.clear();
-            kept.city_squares = None;
             kept.city_rows = None;
         }
     });
@@ -359,15 +354,6 @@ fn made_once<T>(
         }
     });
     Some(made)
-}
-
-/// The city on each square, made by `make` when not kept yet; `None` when nothing is kept for
-/// this world now.
-pub(crate) fn city_squares(
-    ecs: &hecs::World,
-    make: impl FnOnce() -> FastMap<Position, hecs::Entity>,
-) -> Option<Rc<FastMap<Position, hecs::Entity>>> {
-    made_once(ecs, |k| &mut k.city_squares, make)
 }
 
 /// Every city with its square and owner, made by `make` when not kept yet; `None` when nothing

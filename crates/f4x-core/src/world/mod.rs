@@ -79,6 +79,8 @@ pub struct World {
     pub(crate) tile_watch: Vec<map::Position>,
     /// Who stands on each square (`unit/occupancy.rs`, task 901).
     pub(crate) occupancy: unit::occupancy::Occupancy,
+    /// The city on each square (`city/index.rs`, task 966).
+    pub(crate) city_index: city::index::CityIndex,
     /// The figures the budget is made of while a player's cities build, patched after each
     /// completed item instead of worked out afresh (`World::kept_budget`).
     pub(crate) budget_parts: std::cell::RefCell<Option<player::finance::BudgetParts>>,
@@ -226,6 +228,7 @@ impl World {
             net_gold_memo: Default::default(),
             tile_watch: Vec::new(),
             occupancy: Default::default(),
+            city_index: Default::default(),
             budget_parts: Default::default(),
             tally: Default::default(),
             next_serial: 1,

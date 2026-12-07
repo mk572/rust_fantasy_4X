@@ -177,6 +177,7 @@ impl World {
         let mut events = Vec::new();
         // The square index is exact within a round; here it is built afresh from the units.
         self.occupancy = crate::unit::occupancy::Occupancy::build(&self.ecs);
+        self.city_index = crate::city::index::CityIndex::build(&self.ecs);
         self.process_globals();
         events.extend(self.process_world_enchantments(rng));
         let mut cooling = rand_pcg::Pcg64Mcg::seed_from_u64(rng.next_u64() ^ 0xC001);

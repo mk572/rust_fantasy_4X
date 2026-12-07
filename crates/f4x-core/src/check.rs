@@ -178,6 +178,12 @@ pub fn world_problems(w: &World) -> Vec<String> {
         if !city_squares.insert(at) {
             say("city-twice", format!("two cities at {at:?}"));
         }
+        if !w.city_index.knows(city, at) {
+            say(
+                "city-index",
+                format!("{} at {at:?} is not in the city index", info.name),
+            );
+        }
         if economy.terrain_class_at(at) == Some(crate::map::terrain::TerrainClass::Ocean) {
             say(
                 "city-sea",
