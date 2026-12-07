@@ -417,13 +417,10 @@ impl Economy<'_> {
     }
 
     /// Every square a stack of `stack` units cannot enter because units already stand there up to
-    /// the limit of a square (`StackFull`): one pass over the units, for a search that asks about
+    /// the limit of a square (`StackFull`): the counts of the occupancy index, for a search that asks about
     /// many squares. A path through such a square fails at the step into it.
     pub fn full_squares(&self, stack: usize) -> crate::fast::FastSet<Position> {
-        let mut count: crate::fast::FastMap<Position, usize> = Default::default();
-        for (_, (_, p)) in self.ecs.query::<(&crate::unit::Unit, &Position)>().iter() {
-            *count.entry(*p).or_default() += 1;
-        }
+        let count = self.units().square_counts();
         // A tower holds one stack for both planes.
         let towers: Vec<(Position, Position)> = count
             .keys()

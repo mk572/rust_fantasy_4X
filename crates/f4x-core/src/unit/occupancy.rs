@@ -81,11 +81,42 @@ impl Occupancy {
 }
 
 impl Occupancy {
+    /// How many units stand on each occupied square, from the index: no pass over every unit.
+    pub(crate) fn counts(&self, ecs: &hecs::World) -> FastMap<Position, usize> {
+        let mut out: FastMap<Position, usize> = FastMap::default();
+        for (&at, bucket) in &self.squares {
+            let n = bucket
+                .iter()
+                .filter(|&&e| ecs.satisfies::<&Unit>(e).unwrap_or(false) && stands_on(ecs, e, at))
+                .count();
+            if n > 0 {
+                out.insert(at, n);
+            }
+        }
+        if checking() {
+            assert_eq!(
+                out,
+                scan_counts(ecs),
+                "the square index counts differ from the units (task 960)"
+            );
+        }
+        out
+    }
+
     /// Whether the index has `entity` on `at` (for `check::world_problems`).
     #[cfg(any(test, feature = "testutil"))]
     pub(crate) fn knows(&self, entity: hecs::Entity, at: Position) -> bool {
         self.squares.get(&at).is_some_and(|b| b.contains(&entity))
     }
+}
+
+/// The counts of a scan of every unit.
+pub(crate) fn scan_counts(ecs: &hecs::World) -> FastMap<Position, usize> {
+    let mut count: FastMap<Position, usize> = FastMap::default();
+    for (_, (_, p)) in ecs.query::<(&Unit, &Position)>().iter() {
+        *count.entry(*p).or_default() += 1;
+    }
+    count
 }
 
 fn stands_on(ecs: &hecs::World, e: hecs::Entity, at: Position) -> bool {

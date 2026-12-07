@@ -818,6 +818,14 @@ impl<'a> UnitView<'a> {
         now * rules.ratings.carried_factor(items, spells + 1, curses) / before
     }
 
+    /// How many units stand on each occupied square.
+    pub fn square_counts(&self) -> crate::fast::FastMap<Position, usize> {
+        match self.occupancy {
+            Some(index) => index.counts(self.ecs),
+            None => occupancy::scan_counts(self.ecs),
+        }
+    }
+
     /// Units standing on `pos`, in a stable order.
     pub fn units_at(&self, pos: Position) -> Vec<hecs::Entity> {
         let mut out: Vec<_> = match self.occupancy {
