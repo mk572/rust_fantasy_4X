@@ -254,6 +254,14 @@ whether it can happen; if it can, use the ledgers (every other player's units), 
 (after every command?) and whether the ledger (per player) or the occupancy index (units at sea) gives the same answer in the
 same order; the order decides which unit is lost first, so the saves must stay equal.
 
+*Looked at, not changed (7 December 2026).* Both run once per player at the start of the player's turn
+(`turn.rs`, `drown_stranded(Some(player))`), once after a battle, and from the dispel and the item swap of a hero
+(`dispel.rs`, `armory.rs`, both rare): about 14 passes over the units per round with seven players, each pass a
+position, owner and movement test per unit before the early `continue`. The stack and path work happens only for a
+ship on land or a land unit at sea, which are rare. That is milliseconds a round against a round of about half a
+second, and none of the profiles of the 7-wizard bench showed these functions. A ledger walk would also cut the
+passes to one player's units, but the per-unit test stays, so the gain is below the 1% bar of the speed steps.
+
 **965. Spell target tests over all units.** Found by the review for task 903, 7 December 2026. The test of whether a spell
 can be cast at all (`spell/cast.rs`, `any(|u| ok(Target::Unit(u)))` over `all_units()`) runs the whole target check for each
 unit in the world; `spell/world.rs` and `spell/strike.rs` also loop over every unit and then drop those not in a city or not
