@@ -130,17 +130,34 @@ impl World {
                 met.push(id);
             }
         }
-        for (unit, (_, pos, owner)) in self
-            .ecs
-            .query::<(&crate::unit::Unit, &Position, &crate::player::Owner)>()
-            .iter()
-        {
-            if !near(pos) {
-                continue;
-            }
-            let Some(id) = id_of(owner.0) else { continue };
-            if id != viewer && !met.contains(&id) && self.economy().unit_visible_to(unit, viewer) {
-                met.push(id);
+        // The units on the squares of the box, from the square index: the radius is a unit's
+        // sight, a few squares, so the box is small next to the number of units.
+        let (width, height) = (grid.width(), grid.height());
+        let xs: Vec<u32> = if radius.saturating_mul(2) + 1 >= width {
+            (0..width).collect()
+        } else {
+            (0..=2 * radius)
+                .map(|i| (at.x + width + i - radius) % width)
+                .collect()
+        };
+        let units = self.units();
+        for y in at.y.saturating_sub(radius)..=(at.y + radius).min(height.saturating_sub(1)) {
+            for &x in &xs {
+                let square = Position { x, y, ..at };
+                if !near(&square) {
+                    continue;
+                }
+                for unit in units.units_at(square) {
+                    let Some(id) = units.unit_owner(unit) else {
+                        continue;
+                    };
+                    if id != viewer
+                        && !met.contains(&id)
+                        && self.economy().unit_visible_to(unit, viewer)
+                    {
+                        met.push(id);
+                    }
+                }
             }
         }
         met.sort();
