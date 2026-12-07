@@ -236,7 +236,7 @@ stack for both planes stays), or keep the set for the turn like the hostile regi
 
 **961. `bridge_squares` through the army ledger.** Found by the review for task 903, 7 December 2026.
 `unit/transport.rs` queries every unit with a `Bridge` and filters by owner; `pathing/grid.rs` calls it for every search of a
-walking stack. Walk `player_units(owner)` and test `is_bridge`, as `ship_room_squares_for` does since task 903. Same proof.
+walking stack. Walk `player_units(owner)` and test `is_bridge`, as `ship_room_squares_for` does since task 903. Same proof. Looked at 7 December 2026: the description above was wrong. `Bridge` is a marker component, so the hecs query in `bridge_squares` visits only the archetypes that hold it (the few parked bridge ships), not every unit; walking the owner's ledger would test every unit of the owner instead. Not implemented; close this task unless a profile shows `bridge_squares`.
 
 **962. Player-by-player scans of units.** Found by the review for task 903, 7 December 2026. Two places want one player's
 units, or everyone else's, and query all units: `world/view.rs` (the units near a viewer, `unsorted_units` filtered to
