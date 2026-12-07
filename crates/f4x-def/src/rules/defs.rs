@@ -1749,6 +1749,37 @@ impl Rules {
     /// `unit_ratings.ron` if the row is its own (the same `id`; a mod's unit under a shipped
     /// number does not inherit a rating that way), else its estimate at every level of its path
     /// ([`Self::estimated_rating`], task 899); a hero's times the hero factor.
+    /// Whether no row of the content but a unit's own base stats names the stat `Sight` (a stat
+    /// modifier of it could only come from a row that does, and the rows are all that makes one).
+    /// Reads the debug text of the rows, so it errs towards `false`: the word `Sight` on its own
+    /// anywhere counts (`CitySight` does not).
+    pub fn scan_sight_unmodified(&self) -> bool {
+        let mut text = format!(
+            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
+            self.config,
+            self.races,
+            self.abilities,
+            self.buildings,
+            self.realms,
+            self.spells,
+            self.items,
+            self.item_powers,
+            self.level_paths,
+            self.wizards,
+            self.retorts,
+            self.hero_templates,
+        );
+        for (_, unit) in self.units.iter() {
+            text.push_str(&format!("{:?}{:?}", unit.abilities, unit.hero));
+        }
+        !text.match_indices("Sight").any(|(at, _)| {
+            !text[..at]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_alphanumeric())
+        })
+    }
+
     pub fn resolve_worth(&mut self) {
         let mut worth: Vec<Vec<f32>> = Vec::new();
         for (_, unit) in self.units.iter() {
@@ -1925,6 +1956,11 @@ pub struct Rules {
     /// neither. Worked out once when the content is loaded ([`Self::resolve_worth`]), so that
     /// [`Self::combat_rating`] only looks it up.
     pub worth: Vec<Vec<f32>>,
+    /// Whether no definition of the content can change the sight of a unit: the stat `Sight`
+    /// is named by no ability, spell, item, retort, hero or other row but the unit's own base
+    /// ([`Self::scan_sight_unmodified`], worked out when the content is loaded). False for
+    /// rules built by hand, which keeps the slow way.
+    pub sight_unmodified: bool,
     /// What the load left out so that the game can still play (`docs/content-policy.md`): one issue
     /// for each row dropped, each with a `Degrade` outcome. Empty for a game with nothing wrong.
     pub degraded: Vec<crate::issue::ContentIssue>,

@@ -396,6 +396,7 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
         efficiency,
         estimate: p.estimate.clone(),
         worth: Vec::new(),
+        sight_unmodified: false,
         degraded: Vec::new(),
         battle: p.battle.clone(),
         lairs: p.lairs.clone(),
@@ -404,6 +405,7 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
     };
     // What each unit is worth, worked out once here and only looked up in play.
     rules.resolve_worth();
+    rules.sight_unmodified = rules.scan_sight_unmodified();
     Ok(rules)
 }
 

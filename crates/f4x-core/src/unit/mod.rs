@@ -638,15 +638,36 @@ impl<'a> UnitView<'a> {
             .unit_def(unit)
             .and_then(|d| d.stats.get(&Stat::Sight).copied())
             .unwrap_or(HalfInt::ZERO);
-        let sight = compute_half(Stat::Sight, base, &self.modifiers_shared(unit))
-            .max(crate::map::fog::sight_for(1));
+        // No row of the content changes a sight: the modifiers are not worked out (task 903).
+        let mods = if self.content.rules.sight_unmodified {
+            std::rc::Rc::new(Vec::new())
+        } else {
+            self.modifiers_shared(unit)
+        };
+        let sight = compute_half(Stat::Sight, base, &mods).max(crate::map::fog::sight_for(1));
+        if kept::checking() && self.content.rules.sight_unmodified {
+            let full = compute_half(Stat::Sight, base, &self.modifiers_shared(unit))
+                .max(crate::map::fog::sight_for(1));
+            assert_eq!(
+                sight, full,
+                "a sight no row of the content changes was changed"
+            );
+        }
+        // A flier sees at least two squares; a unit that sees that far already needs no look at
+        // its flags.
+        let flier_sight = crate::map::fog::sight_for(2);
+        if sight >= flier_sight {
+            return sight;
+        }
         let flies = self
             .unit_def(unit)
             .is_some_and(|d| d.movement == crate::rules::MovementType::Flying)
-            || self.unit_has_flag(unit, UnitFlag::Flies)
-            || self.unit_has_flag(unit, UnitFlag::WindWalking);
+            || (self.unit_def(unit).is_some() && {
+                let flags = self.flags_of(&self.abilities_shared(unit));
+                flags.contains(UnitFlag::Flies) || flags.contains(UnitFlag::WindWalking)
+            });
         if flies {
-            sight.max(crate::map::fog::sight_for(2))
+            sight.max(flier_sight)
         } else {
             sight
         }

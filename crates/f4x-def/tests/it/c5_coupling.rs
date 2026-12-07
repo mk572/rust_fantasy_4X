@@ -404,3 +404,28 @@ fn no_test_of_the_content_reads_the_wording_of_an_issue() {
         }
     }
 }
+
+// ---- the sight of a unit (task 903) ----
+
+/// `Rules::sight_unmodified` says the shipped content changes no unit's sight, as the scan of
+/// its rows finds; a spell effect whose stat is made `Sight` turns it off.
+#[test]
+fn the_sight_flag_follows_the_rows_of_the_content() {
+    use crate::support::{copy_of_shipped, edit, load};
+    use f4x_def::rules::effects::Effect;
+    use f4x_def::rules::stats::Stat;
+    let rules = &shipped().rules;
+    assert_eq!(rules.sight_unmodified, rules.scan_sight_unmodified());
+    let dir = copy_of_shipped("sight_flag");
+    edit::<Vec<SpellDef>>(&dir, "spells.ron", |spells| {
+        for spell in spells {
+            for rule in &mut spell.effects {
+                if let Effect::Modify { stat, .. } = &mut rule.effect {
+                    *stat = Stat::Sight;
+                }
+            }
+        }
+    });
+    let changed = load(&dir).expect("the changed content loads");
+    assert!(!changed.rules.sight_unmodified);
+}
