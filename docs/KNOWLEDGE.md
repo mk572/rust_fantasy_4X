@@ -237,6 +237,20 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   the kept vision in `order_path` for a direct `Command::GoTo`. The `sees_now` plane counts come mostly from
   inside a command (`check_tasks` -> `send_on` -> `go_to`, `walk_tasks`, `Travel::step`), where the kept vision
   is stale, so a fix has to move one unit's sight inside the walk, not read the kept grid.
+- **A 7-wizard end game (task 903, 7 December 2026).** Snapshot `soak-out/bench/p7/seed7/t0400.f4x` (local:
+  `soak --seeds 7..7 --players 7 --map 90x60 --turns 400 --snapshots-every 200`; 90x60 is the largest map and
+  every 7-wizard game ends by Spell of Mastery before turn 600). Alone it takes 700 to 830 ms a turn from turn
+  300 on. Profile of turns 401 to 470: path searches 40% (`find_path_from`; of it `Searcher::stopped` 17%,
+  the search proper about 15%), `vision_grid` 11% (a whole plane's unit sights for each new `PlayerView`
+  asking `sees_now`, nearly all of it `unit_sight`), unit modifiers 12%. Found: `spell_shows_units` listed,
+  named and sorted every city for a yes or no, for each unit of `end_orders_on_sight` (about 9% of the run, 5%
+  of the time after the fix). Tried and dropped: reading the kept vision in `sees_now` for a walk (a
+  `CheckTasks` command also sails ships and shifts planes, so `F4X_CHECK_VISION` found the kept counts stale in
+  it; limited to `GoTo` and `MoveStack` it gained nothing); a kept per-player ship room (`ship_room_squares_for`
+  is asked inside commands, where nothing is kept); cities without names in `vision_grid` (0.3%). Of 4000
+  searches a turn only 12% repeat their question within one command, so a path memo gains little. What is left
+  is the search itself and the whole-plane sight count; both need a change that can move a tie (A*, a
+  per-unit sight kept across a command) or a check of what a command may change.
 - **Look for work repeated inside an AI loop before caching the engine.** The largest single win of 902
   was in the AI: a curse's loss per citizen depends on the spell and the enemy, but was worked out again
   (every own city, twice) for each enemy city weighed. Profile by caller (`sample`, then sum the counts
