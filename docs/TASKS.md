@@ -41,6 +41,14 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
 | 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
 | 956 | Medium | AI | Check whether the AI's exceptions to "reads only its view, acts only through its seat" are necessary: `controller.rs`, `offer::answer_resales`, `gateway::send` for another player |
+| 958 | Low | Core | `ship_room_at` finds the ships on one square through the occupancy index (`units_at`) instead of scanning every unit |
+| 959 | Low | Core | `path_crosses_full_square` counts the units on the squares of the path through the occupancy index, not one pass over every unit |
+| 960 | Low | Core | `full_squares` asks the occupancy index for the squares' counts instead of counting every unit in each path search |
+| 961 | Low | Core | `bridge_squares` walks the owner's army ledger instead of querying every unit with a `Bridge` |
+| 962 | Low | Core | The units near a viewer (`world/view.rs`) and the `Walk` effect of the vision recount read one player's units from the army ledgers, not by a query over all units |
+| 963 | Low | Core | `hostile_set`'s fallback branch (player entity not found) asks the army ledger or is removed |
+| 964 | Low | Core | `transport.rs`: `stranded_ships` and `stranded` scan every unit; look at the ledger and the occupancy index for them |
+| 965 | Low | Spell | Spell target tests (`can_cast_anywhere`, `spell/world.rs`, `strike.rs`) loop over all units; narrow them to the units that can be a target |
 
 ## Descriptions
 
@@ -208,3 +216,45 @@ whether it is needed: can the host side live in `f4x-master` or the tools, so th
 can the resale answer be a `Controller` step of the master; who sends a command as another player, and why (a
 rule that says the AI may do that, or a shortcut)? Remove what is not needed, and for what stays write down the
 reason in `gateway.rs` and `docs/f4x-ai-test-design.md`. Tests that build a world keep their allow.
+
+**958. `ship_room_at` through the occupancy index.** Found by the review for task 903, 7 December 2026. `ship_room_at`
+(`unit/transport.rs`) is the fallback when no `ship_room` set is armed and `plan_step` asks it for every water step of a land
+unit (`movement.rs`). It queries every unit in the world to find those on one square. `units_at(at)` uses the occupancy index;
+test the owner and the sailing movement on those few. Prove it by equal saves of the p7 bench and time it (`docs/KNOWLEDGE.md`,
+"Ask the ledger before scanning the ECS"). Done 7 December 2026 at the user's request although the p7 bench showed no gain: saves equal, 25.4 s for 40 turns before and after (below the 1% bar). Kept for longer soaks and bigger games; not checked: how often the fallback runs.
+
+**959. `path_crosses_full_square` through the occupancy index.** Found by the review for task 903, 7 December 2026.
+`unit/pathing.rs` walks every unit in the world once for each ordered move and does a linear `find` over the path squares for
+each. Count the units of each path square with `units_at` instead (cost: the path length, not the unit count). Same proof as
+the other speed steps: equal saves, timed.
+
+**960. `full_squares` from the occupancy index.** Found by the review for task 903, 7 December 2026. `Economy::full_squares`
+(`unit/movement.rs`) counts every unit on the map, and each path search of a walking stack (`pathing/grid.rs`) asks it. The
+occupancy index (`unit/occupancy.rs`) already keeps the units of each square: read the counts from it (the tower rule of one
+stack for both planes stays), or keep the set for the turn like the hostile register (`unit/kept.rs`, checked by
+`F4X_CHECK_UNITS`). Same proof as the other speed steps.
+
+**961. `bridge_squares` through the army ledger.** Found by the review for task 903, 7 December 2026.
+`unit/transport.rs` queries every unit with a `Bridge` and filters by owner; `pathing/grid.rs` calls it for every search of a
+walking stack. Walk `player_units(owner)` and test `is_bridge`, as `ship_room_squares_for` does since task 903. Same proof.
+
+**962. Player-by-player scans of units.** Found by the review for task 903, 7 December 2026. Two places want one player's
+units, or everyone else's, and query all units: `world/view.rs` (the units near a viewer, `unsorted_units` filtered to
+`owner != viewer`) and the `Walk` effect of `map/vision.rs` (a query filtered to the owner). The second runs after every walk.
+Use `player_units` for the player's own and the ledgers of the other players for the rest. Same proof.
+
+**963. `hostile_set`'s fallback branch.** Found by the review for task 903, 7 December 2026. `Economy::hostile_set`
+(`unit/movement.rs`) has a branch for a mover whose player entity is not found, which calls `unit_owner` for each unit. Find out
+whether it can happen; if it can, use the ledgers (every other player's units), if not, remove the branch. Not a hot path.
+
+**964. Scans of all units in `transport.rs`.** Found by the review for task 903, 7 December 2026. `stranded_ships` and
+`stranded` loop over `all_units()` (sorted by serial) and test the position and owner of each. Find out how often they run
+(after every command?) and whether the ledger (per player) or the occupancy index (units at sea) gives the same answer in the
+same order; the order decides which unit is lost first, so the saves must stay equal.
+
+**965. Spell target tests over all units.** Found by the review for task 903, 7 December 2026. The test of whether a spell
+can be cast at all (`spell/cast.rs`, `any(|u| ok(Target::Unit(u)))` over `all_units()`) runs the whole target check for each
+unit in the world; `spell/world.rs` and `spell/strike.rs` also loop over every unit and then drop those not in a city or not
+in range. Narrow each to the units that can be a target first (the player's own from the ledger, the units of a square from
+the occupancy index, a unit kind from the spell's target rule). The AI asks this for every spell it considers, so time it with
+the 7-wizard bench.

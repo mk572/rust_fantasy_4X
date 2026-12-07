@@ -163,20 +163,16 @@ impl Economy<'_> {
                 return squares.contains(&at);
             }
         }
-        // Path searches ask this for every sea square they look at: no list, no sorting, and the
-        // cheap tests (owner, sailing) before the stat.
+        // Path searches ask this for every sea square they look at: the occupancy index gives the
+        // few units on the square, the cheap tests (owner, sailing) come before the stat.
         let units = self.units();
-        self.ecs
-            .query::<(&crate::unit::Unit, &Position)>()
-            .iter()
-            .filter(|(_, (_, p))| **p == at)
-            .any(|(u, _)| {
-                units.unit_owner(u) == Some(owner)
-                    && units
-                        .unit_def(u)
-                        .is_some_and(|d| d.movement == MovementType::Sailing)
-                    && self.ship_room(u) > 0
-            })
+        units.units_at(at).into_iter().any(|u| {
+            units.unit_owner(u) == Some(owner)
+                && units
+                    .unit_def(u)
+                    .is_some_and(|d| d.movement == MovementType::Sailing)
+                && self.ship_room(u) > 0
+        })
     }
 
     /// Every square where `owner`'s ships have room for the walkers of `units` all together: the
