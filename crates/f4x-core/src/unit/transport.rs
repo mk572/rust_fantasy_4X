@@ -179,6 +179,38 @@ impl Economy<'_> {
             })
     }
 
+    /// Every unit that sails, of every player. Kept for the turn of a computer wizard (cleared
+    /// with the hostile squares); `F4X_CHECK_UNITS=1` works it out again and compares.
+    pub(crate) fn sailing_units(&self) -> std::rc::Rc<Vec<hecs::Entity>> {
+        if let Some(kept) = crate::unit::kept::sailing(self.ecs) {
+            if crate::unit::kept::checking() {
+                assert_eq!(
+                    *kept,
+                    self.scan_sailing_units(),
+                    "kept sailing units are stale"
+                );
+            }
+            return kept;
+        }
+        let list = std::rc::Rc::new(self.scan_sailing_units());
+        crate::unit::kept::keep_sailing(self.ecs, &list);
+        list
+    }
+
+    fn scan_sailing_units(&self) -> Vec<hecs::Entity> {
+        let mut list: Vec<hecs::Entity> = self
+            .ecs
+            .query::<&crate::unit::Unit>()
+            .iter()
+            .filter(|(_, unit)| {
+                self.content.rules.units.get(unit.0).movement == MovementType::Sailing
+            })
+            .map(|(e, _)| e)
+            .collect();
+        list.sort_by_key(|e| e.id());
+        list
+    }
+
     /// Every square where `owner`'s ships have room for the walkers of `units` all together: the
     /// squares a stack of walkers may step onto at sea. A step needs a place for each walker that
     /// needs a ship (`plan_step`), so a square whose ship has room for one will not do for a party
@@ -198,13 +230,16 @@ impl Economy<'_> {
             return Default::default();
         };
         let mut room: crate::fast::FastMap<Position, u32> = Default::default();
-        for (u, (unit, p, o)) in self
-            .ecs
-            .query::<(&crate::unit::Unit, &Position, &crate::player::Owner)>()
-            .iter()
-        {
-            if o.0 == me && self.content.rules.units.get(unit.0).movement == MovementType::Sailing {
-                *room.entry(*p).or_default() += self.ship_room(u);
+        for &u in self.sailing_units().iter() {
+            let Ok(mut q) = self.ecs.query_one::<(&Position, &crate::player::Owner)>(u) else {
+                continue;
+            };
+            if let Some((p, o)) = q.get() {
+                if o.0 == me {
+                    let p = *p;
+                    drop(q);
+                    *room.entry(p).or_default() += self.ship_room(u);
+                }
             }
         }
         room.into_iter()

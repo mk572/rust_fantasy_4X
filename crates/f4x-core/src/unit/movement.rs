@@ -442,7 +442,7 @@ impl Economy<'_> {
 
     /// Every square where [`Self::hostile_at`] would find something for `mover`: one pass over the
     /// units and cities, for a search that asks about many squares.
-    pub fn hostile_squares(&self, mover: PlayerId) -> std::rc::Rc<crate::fast::FastSet<Position>> {
+    pub fn hostile_squares(&self, mover: PlayerId) -> std::rc::Rc<crate::unit::kept::Register> {
         if let Some(kept) = crate::unit::kept::hostile(self.ecs, mover) {
             if crate::unit::kept::checking() {
                 assert_eq!(
@@ -458,7 +458,20 @@ impl Economy<'_> {
         set
     }
 
-    fn build_hostile_squares(&self, mover: PlayerId) -> crate::fast::FastSet<Position> {
+    fn build_hostile_squares(&self, mover: PlayerId) -> crate::unit::kept::Register {
+        use crate::unit::kept::Register;
+        let (width, height) = self.map.map_or((0, 0), |m| (m.width(), m.height()));
+        let mut register = Register::new(width, height);
+        for p in self.hostile_set(mover) {
+            register.add(p, Register::HOSTILE);
+        }
+        for p in self.build_guarded_lair_squares() {
+            register.add(p, Register::GUARDED);
+        }
+        register
+    }
+
+    fn hostile_set(&self, mover: PlayerId) -> crate::fast::FastSet<Position> {
         // A player's id belongs to one player entity, so units can be told apart by their owner
         // entity without looking each id up.
         let mine = crate::player::find_entity(self.ecs, mover);

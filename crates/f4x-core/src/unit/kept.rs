@@ -23,7 +23,7 @@
 //! `F4X_CHECK_CITIES=1`, work every hit out again and panic when the kept one differs.
 
 use crate::city::economy::CityEconomy;
-use crate::fast::{FastMap, FastSet};
+use crate::fast::FastMap;
 use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::Ability;
@@ -47,10 +47,11 @@ struct Kept {
     /// (`Economy::hostile_squares`): its own commands are the only changes, and walking its own
     /// units does not change them.
     player: Option<PlayerId>,
-    hostile: Option<Rc<FastSet<Position>>>,
-    /// `Economy::guarded_lair_squares`: the squares of intact lairs with monsters on them, the
-    /// same for every player. Dropped with the hostile squares.
-    guarded_lairs: Option<Rc<FastSet<Position>>>,
+    hostile: Option<Rc<Register>>,
+    /// `Economy::sailing_units`: the units that sail (every player's), asked by every search of a
+    /// walking stack. Only the list is kept, a ship's square and owner are read when asked: the
+    /// list changes when a unit is made or its kind changes, which is no walk.
+    sailing: Option<Rc<Vec<hecs::Entity>>>,
     /// The grids of stacks (`World::stack_grid`): roads, terrain, cities and the ships' room are
     /// what they are made of, and none of them changes by a walk except the room, which each
     /// entry remembers.
@@ -64,6 +65,57 @@ struct Kept {
     city_squares: Option<Rc<FastMap<Position, hecs::Entity>>>,
     /// `Economy::city_rows`: every city with its square and owner, dropped with the economies.
     city_rows: Option<Rc<Vec<CityRow>>>,
+}
+
+/// What stands on each square for the player whose turn is kept, as one byte a square for both
+/// planes (`Economy::hostile_squares`): [`Register::HOSTILE`] where something hostile to the
+/// player stands (a unit of another player, or a city of one), [`Register::GUARDED`] where an
+/// intact lair has monsters on it. A path search reads the byte of the square number it is on,
+/// with no hashing and no turning the number back into a position.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Register {
+    width: u32,
+    squares: usize,
+    flags: Vec<u8>,
+}
+
+impl Register {
+    pub const HOSTILE: u8 = 1;
+    pub const GUARDED: u8 = 2;
+
+    /// An empty register for a map of this size.
+    pub fn new(width: u32, height: u32) -> Self {
+        let squares = (width * height) as usize;
+        Self {
+            width,
+            squares,
+            flags: vec![0; squares * 2],
+        }
+    }
+
+    fn at(&self, p: Position) -> Option<usize> {
+        (p.x < self.width && (p.y as usize) * (self.width as usize) + (p.x as usize) < self.squares)
+            .then(|| p.plane.index() * self.squares + (p.y * self.width + p.x) as usize)
+    }
+
+    /// Add `flag` to the square.
+    pub fn add(&mut self, p: Position, flag: u8) {
+        if let Some(i) = self.at(p) {
+            self.flags[i] |= flag;
+        }
+    }
+
+    /// The flags of a plane, by the number of the square on it (`y * width + x`).
+    pub fn plane(&self, plane: crate::map::Plane) -> &[u8] {
+        let from = plane.index() * self.squares;
+        &self.flags[from..from + self.squares]
+    }
+
+    /// Whether something hostile stands on the square.
+    pub fn contains(&self, p: &Position) -> bool {
+        self.at(*p)
+            .is_some_and(|i| self.flags[i] & Self::HOSTILE != 0)
+    }
 }
 
 /// A city, its square and the entity of its owner (`Economy::city_rows`).
@@ -139,7 +191,7 @@ pub(crate) fn clear() {
             kept.abilities.clear();
             kept.power.clear();
             kept.hostile = None;
-            kept.guarded_lairs = None;
+            kept.sailing = None;
             kept.grids.clear();
             kept.economies.clear();
             kept.city_squares = None;
@@ -218,7 +270,7 @@ pub(crate) fn keeping(ecs: &hecs::World, player: PlayerId) -> bool {
 }
 
 /// The kept hostile squares of `player`, if it is the player whose turn is kept.
-pub(crate) fn hostile(ecs: &hecs::World, player: PlayerId) -> Option<Rc<FastSet<Position>>> {
+pub(crate) fn hostile(ecs: &hecs::World, player: PlayerId) -> Option<Rc<Register>> {
     KEPT.with(|k| {
         let k = k.borrow();
         let kept = k.as_ref().filter(|kept| kept.ecs == address(ecs))?;
@@ -229,7 +281,7 @@ pub(crate) fn hostile(ecs: &hecs::World, player: PlayerId) -> Option<Rc<FastSet<
     })
 }
 
-pub(crate) fn keep_hostile(ecs: &hecs::World, player: PlayerId, set: &Rc<FastSet<Position>>) {
+pub(crate) fn keep_hostile(ecs: &hecs::World, player: PlayerId, set: &Rc<Register>) {
     KEPT.with(|k| {
         if let Some(kept) = k
             .borrow_mut()
@@ -241,22 +293,22 @@ pub(crate) fn keep_hostile(ecs: &hecs::World, player: PlayerId, set: &Rc<FastSet
     });
 }
 
-pub(crate) fn guarded_lairs(ecs: &hecs::World) -> Option<Rc<FastSet<Position>>> {
+pub(crate) fn sailing(ecs: &hecs::World) -> Option<Rc<Vec<hecs::Entity>>> {
     KEPT.with(|k| {
         let k = k.borrow();
         let kept = k.as_ref().filter(|kept| kept.ecs == address(ecs))?;
-        kept.guarded_lairs.clone()
+        kept.sailing.clone()
     })
 }
 
-pub(crate) fn keep_guarded_lairs(ecs: &hecs::World, set: &Rc<FastSet<Position>>) {
+pub(crate) fn keep_sailing(ecs: &hecs::World, list: &Rc<Vec<hecs::Entity>>) {
     KEPT.with(|k| {
         if let Some(kept) = k
             .borrow_mut()
             .as_mut()
             .filter(|kept| kept.ecs == address(ecs))
         {
-            kept.guarded_lairs = Some(set.clone());
+            kept.sailing = Some(list.clone());
         }
     });
 }

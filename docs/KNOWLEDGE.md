@@ -251,11 +251,15 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   searches a turn only 12% repeat their question within one command, so a path memo gains little. What is left
   is the search itself and the whole-plane sight count; both need a change that can move a tie (A*, a
   per-unit sight kept across a command) or a check of what a command may change.
-- **`Searcher::stopped` (17% of the 7-wizard turn 400 profile) was asking `lair_at` of every square a search
-  touched** (task 903): `lair_at` builds a whole `LairInfo` (component gets, clones, the units on the square) to
-  test `guards.is_empty()`. The squares of intact lairs with monsters on them are now one kept set
-  (`Economy::guarded_lair_squares`, dropped with the hostile squares, checked by `F4X_CHECK_UNITS`), and the
-  ship squares are tested only when there are any. 7-wizard bench, 40 turns: 28 to 26 s, saves equal.
+- **`Searcher::stopped` (17% of the 7-wizard turn 400 profile) was mostly not the square test** (task 903).
+  `lair_at` built a whole `LairInfo` per square; that is now a flag in the register of the turn
+  (`kept::Register`, one byte a square for both planes: hostile, guarded lair; read by the search's own square
+  number, so a square with nothing on it is never turned into a `Position`). Swapping the hash sets for the
+  byte array changed the time by less than the noise (27.5 s either way), so hashing was not the cost. The
+  profile (`sample`, top of stack) put `ship_room_squares_for` next: every search of a walking stack scanned
+  every unit of the world for the ships; the list of sailing units is now kept for the turn
+  (`Economy::sailing_units`; positions and owners are read live). 7-wizard bench, 40 turns: 27.5 to 25 s, saves
+  equal.
 - **Look for work repeated inside an AI loop before caching the engine.** The largest single win of 902
   was in the AI: a curse's loss per citizen depends on the spell and the enemy, but was worked out again
   (every own city, twice) for each enemy city weighed. Profile by caller (`sample`, then sum the counts

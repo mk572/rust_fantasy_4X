@@ -107,13 +107,13 @@ pub(crate) struct Known<'a> {
     pub unexplored: Unexplored,
 }
 
-/// The squares a search is stopped on besides the known cities: where something hostile stands,
-/// where ships have no room, and the guarded lairs.
+/// The squares a search is stopped on besides the known cities: where something hostile stands
+/// or a lair is guarded (the register kept for the turn, read by square number), and where ships
+/// have no room.
 #[derive(Clone, Copy)]
 struct Stoppers<'a> {
-    hostile: &'a FastSet<Position>,
+    hostile: &'a crate::unit::kept::Register,
     ships: &'a FastSet<Position>,
-    lairs: &'a FastSet<Position>,
 }
 
 /// How a search treats the squares the player has not explored.
@@ -210,37 +210,40 @@ impl World {
     }
 
     /// Whether the stack is stopped on `square`: hostile units or a city, or a guarded site.
+    /// Most squares have nothing on them: one byte of the register says so, and only the others
+    /// are turned into positions.
     fn stops_at<'a>(
         economy: &'a Economy<'a>,
-        Stoppers {
-            hostile,
-            ships,
-            lairs,
-        }: Stoppers<'a>,
+        Stoppers { hostile, ships }: Stoppers<'a>,
         owner: PlayerId,
         plane: Plane,
         width: u32,
         known: Option<&'a Known<'a>>,
     ) -> impl Fn(Square) -> bool + 'a {
+        use crate::unit::kept::Register;
+        let flags = hostile.plane(plane);
+        let position = move |s: Square| Position {
+            plane,
+            x: s % width,
+            y: s / width,
+        };
         move |s: Square| {
-            let p = Position {
-                plane,
-                x: s % width,
-                y: s / width,
-            };
+            let flag = flags.get(s as usize).copied().unwrap_or(0);
+            if flag == 0 {
+                return !ships.is_empty() && ships.contains(&position(s));
+            }
+            let p = position(s);
             // A player that knows less sees a unit only in sight, and a city or a lair only on an
             // explored square.
-            let blocks = match known {
-                None => hostile.contains(&p),
-                Some(k) => {
-                    hostile.contains(&p)
-                        && ((k.sees)(p) || ((k.explored)(p) && economy.city_at(p).is_some()))
-                }
-            };
+            let blocks = flag & Register::HOSTILE != 0
+                && match known {
+                    None => true,
+                    Some(k) => (k.sees)(p) || ((k.explored)(p) && economy.city_at(p).is_some()),
+                };
             blocks
                 || (!ships.is_empty() && ships.contains(&p))
                 || (owner != crate::player::MONSTERS
-                    && lairs.contains(&p)
+                    && flag & Register::GUARDED != 0
                     && known.is_none_or(|k| (k.explored)(p)))
         }
     }
@@ -276,13 +279,11 @@ impl World {
             y: s / width,
         };
         let ships = self.ship_stops(owner, units);
-        let lairs = economy.guarded_lair_squares();
         let stops = Self::stops_at(
             &economy,
             Stoppers {
                 hostile: &hostile,
                 ships: &ships,
-                lairs: &lairs,
             },
             owner,
             start.plane,
@@ -343,13 +344,11 @@ impl World {
         let economy = self.economy();
         let hostile = economy.hostile_squares(owner);
         let ships = self.ship_stops(owner, units);
-        let lairs = economy.guarded_lair_squares();
         let stops = Self::stops_at(
             &economy,
             Stoppers {
                 hostile: &hostile,
                 ships: &ships,
-                lairs: &lairs,
             },
             owner,
             start.plane,
@@ -409,13 +408,11 @@ impl World {
         let economy = self.economy();
         let hostile = economy.hostile_squares(owner);
         let ships = self.ship_stops(owner, units);
-        let lairs = economy.guarded_lair_squares();
         let stops = Self::stops_at(
             &economy,
             Stoppers {
                 hostile: &hostile,
                 ships: &ships,
-                lairs: &lairs,
             },
             owner,
             start.plane,

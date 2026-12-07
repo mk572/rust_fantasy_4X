@@ -205,25 +205,8 @@ impl<'a> Economy<'a> {
     }
 
     /// Every square with an intact lair that monsters stand on (what `lair_at` says is guarded),
-    /// for a search that asks about many squares. Kept for the turn of a computer wizard (cleared
-    /// with the hostile squares); `F4X_CHECK_UNITS=1` works it out again and compares.
-    pub fn guarded_lair_squares(&self) -> std::rc::Rc<crate::fast::FastSet<Position>> {
-        if let Some(kept) = crate::unit::kept::guarded_lairs(self.ecs) {
-            if crate::unit::kept::checking() {
-                assert_eq!(
-                    *kept,
-                    self.build_guarded_lair_squares(),
-                    "kept guarded lairs are stale"
-                );
-            }
-            return kept;
-        }
-        let set = std::rc::Rc::new(self.build_guarded_lair_squares());
-        crate::unit::kept::keep_guarded_lairs(self.ecs, &set);
-        set
-    }
-
-    fn build_guarded_lair_squares(&self) -> crate::fast::FastSet<Position> {
+    /// for the register of `Economy::hostile_squares`.
+    pub(crate) fn build_guarded_lair_squares(&self) -> crate::fast::FastSet<Position> {
         let mut out = crate::fast::FastSet::default();
         for (e, (lair, at)) in self.ecs.query::<(&Lair, &Position)>().iter() {
             if !lair.intact || self.guards_of(*at).is_empty() {
