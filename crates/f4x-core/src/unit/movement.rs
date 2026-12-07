@@ -481,13 +481,9 @@ impl Economy<'_> {
             .map(|(_, (_, p, _))| *p)
             .collect();
         // The cities of other players, found by the owner's entity like the units above.
-        for (_, (_, at, owner)) in self
-            .ecs
-            .query::<(&crate::city::City, &Position, &crate::player::Owner)>()
-            .iter()
-        {
-            if mine != Some(owner.0) {
-                out.insert(*at);
+        for row in self.city_rows().iter() {
+            if mine != Some(row.owner) {
+                out.insert(row.at);
             }
         }
         // A hostile stack in a tower is on both planes.

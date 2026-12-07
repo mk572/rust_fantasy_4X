@@ -13,6 +13,11 @@ use crate::city::City;
 use crate::fast::FastMap;
 use crate::map::Position;
 use crate::player::Owner;
+use f4x_def::id::Serial;
+
+fn key(ecs: &hecs::World, e: hecs::Entity) -> (Serial, u32) {
+    (ecs.get::<&Serial>(e).map_or(Serial(0), |s| *s), e.id())
+}
 
 /// A city, its square and the entity of its owner (`Economy::city_rows`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +25,8 @@ pub(crate) struct CityRow {
     pub city: hecs::Entity,
     pub at: Position,
     pub owner: hecs::Entity,
+    /// Its place in the order oldest first (`UnitView::sort_by_serial`).
+    pub key: (Serial, u32),
 }
 
 #[derive(Default, Debug)]
@@ -36,15 +43,26 @@ impl CityIndex {
     pub(crate) fn build(ecs: &hecs::World) -> Self {
         let mut index = CityIndex::default();
         for (city, (_, at, owner)) in ecs.query::<(&City, &Position, &Owner)>().iter() {
-            index.founded(city, *at, owner.0);
+            index.founded(ecs, city, *at, owner.0);
         }
         index
     }
 
     /// A city stands on `at` now, owned by the player entity `owner`.
-    pub(crate) fn founded(&mut self, city: hecs::Entity, at: Position, owner: hecs::Entity) {
+    pub(crate) fn founded(
+        &mut self,
+        ecs: &hecs::World,
+        city: hecs::Entity,
+        at: Position,
+        owner: hecs::Entity,
+    ) {
         self.squares.insert(at, city);
-        let row = CityRow { city, at, owner };
+        let row = CityRow {
+            city,
+            at,
+            owner,
+            key: key(ecs, city),
+        };
         match self.slot.get(&city) {
             Some(&i) => self.rows[i] = row,
             None => {
@@ -121,6 +139,7 @@ pub(crate) fn scan_rows(ecs: &hecs::World) -> Vec<CityRow> {
             city,
             at: *at,
             owner: o.0,
+            key: key(ecs, city),
         })
         .collect()
 }

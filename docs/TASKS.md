@@ -276,7 +276,7 @@ owner want a per-owner list of cities, which this index does not give.
 square and owner, exact within a round. Step 1, done 7 December 2026: `Economy::city_rows` (`own_city_squares`, `can_found_city`, the
 trade sum, `city_count`-style counts in `fortress.rs`) reads the rows and no longer queries the cities; the kept list of
 `unit/kept.rs` and `made_once` are gone. Saves equal to those before task 958; 23.4 to 22.9 s user for 40 turns (2.1%, three runs
-each); soaks clean with the four checks. Step 2, open: the scans of cities by owner that still query every city: `vision_grid`
-(`map/vision.rs`, looks up a `PlayerId` per city), the Nature's Eye test (`feature/entity.rs`), `cities_of`, `city_places`,
-`cities` (`city/economy.rs`) and the cities of `hostile_set` (`unit/movement.rs`). Read them from the rows, comparing the owner
-entity, and keep the serial sort where the callers get one. Same proof: equal saves, timed.
+each); soaks clean with the four checks. Step 2, done 7 December 2026: each row also holds the city's place in the order oldest first (serial, entity
+id), and the scans of cities read the rows and no longer query: `vision_grid`, the Nature's Eye test, `cities`, `city_places`,
+`cities_of`, `city_positions` and the cities of `hostile_set`; the owner is compared as an entity and the sort needs no lookup. No
+per-owner list: the rows are few enough to filter. Saves equal; 22.95 to 22.03 s user for 40 turns (4.0%, three runs each).

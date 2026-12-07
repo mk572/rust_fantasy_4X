@@ -189,15 +189,12 @@ impl Economy<'_> {
             }
         }
         // The counts do not depend on the order of the stamps: no names, no sorting (task 903).
-        let mine: Vec<(hecs::Entity, Position)> = self
-            .ecs
-            .query::<(&crate::city::City, &Position, &crate::player::Owner)>()
+        let owner = crate::player::find_entity(self.ecs, player);
+        let rows = self.city_rows();
+        let mine: Vec<(hecs::Entity, Position)> = rows
             .iter()
-            .filter(|(_, (_, at, owner))| {
-                only.is_none_or(|p| p == at.plane)
-                    && crate::player::id_of(self.ecs, owner.0) == Some(player)
-            })
-            .map(|(entity, (_, at, _))| (entity, *at))
+            .filter(|row| only.is_none_or(|p| p == row.at.plane) && Some(row.owner) == owner)
+            .map(|row| (row.city, row.at))
             .collect();
         for (entity, at) in mine {
             grid.stamp(at, self.city_sight(entity), true);

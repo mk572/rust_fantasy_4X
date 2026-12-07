@@ -302,14 +302,12 @@ impl<'a> Economy<'a> {
         };
         let grid = map.plane(at.plane);
         // Only a yes or a no: the cities are not listed, named and sorted for it (task 903).
+        let owner = player::find_entity(self.ecs, player);
         let nearby: Vec<(Entity, Position)> = self
-            .ecs
-            .query::<(&crate::city::City, &Position, &Owner)>()
+            .city_rows()
             .iter()
-            .filter(|(_, (_, pos, owner))| {
-                pos.plane == at.plane && player::id_of(self.ecs, owner.0) == Some(player)
-            })
-            .map(|(city, (_, pos, _))| (city, *pos))
+            .filter(|row| row.at.plane == at.plane && Some(row.owner) == owner)
+            .map(|row| (row.city, row.at))
             .collect();
         nearby.into_iter().any(|(city, pos)| {
             if !self.city_has_effect(city, crate::spell::city::CityEffect::NaturesEye) {

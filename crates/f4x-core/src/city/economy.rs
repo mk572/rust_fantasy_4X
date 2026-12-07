@@ -581,35 +581,21 @@ impl<'a> Economy<'a> {
 
     /// All cities with their positions, oldest first.
     pub fn cities(&self) -> Vec<(hecs::Entity, CityInfo, Position)> {
-        let mut out: Vec<_> = self
-            .ecs
-            .query::<(&City, &Position, &Owner)>()
-            .iter()
-            .filter_map(|(e, (c, p, o))| {
-                let owner = crate::player::id_of(self.ecs, o.0)?;
-                Some((
-                    e,
-                    CityInfo {
-                        name: c.name.clone(),
-                        owner,
-                    },
-                    *p,
-                ))
+        let mut rows = self.city_rows().into_owned();
+        rows.sort_by_key(|row| row.key);
+        rows.into_iter()
+            .filter_map(|row| {
+                let owner = crate::player::id_of(self.ecs, row.owner)?;
+                let name = self.ecs.get::<&City>(row.city).ok()?.name.clone();
+                Some((row.city, CityInfo { name, owner }, row.at))
             })
-            .collect();
-        let units = self.units();
-        out.sort_by_cached_key(|(e, ..)| (units.serial_of(*e), e.id()));
-        out
+            .collect()
     }
 
     /// Where the cities of every player stand (no names, no owners, no order): for a test of the
     /// squares round them.
     pub fn city_positions(&self) -> Vec<Position> {
-        self.ecs
-            .query::<(&City, &Position)>()
-            .iter()
-            .map(|(_, (_, p))| *p)
-            .collect()
+        self.city_rows().iter().map(|row| row.at).collect()
     }
 
     /// The cities `keep` accepts (given the owner and the position), with owner and position,
@@ -619,42 +605,34 @@ impl<'a> Economy<'a> {
         &self,
         keep: impl Fn(PlayerId, Position) -> bool,
     ) -> Vec<(hecs::Entity, PlayerId, Position)> {
-        let mut out: Vec<_> = self
-            .ecs
-            .query::<(&City, &Position, &Owner)>()
+        let rows = self.city_rows();
+        let mut out: Vec<_> = rows
             .iter()
-            .filter_map(|(e, (_, p, o))| {
-                let owner = crate::player::id_of(self.ecs, o.0)?;
-                keep(owner, *p).then_some((e, owner, *p))
+            .filter_map(|row| {
+                let owner = crate::player::id_of(self.ecs, row.owner)?;
+                keep(owner, row.at).then_some((row.key, row.city, owner, row.at))
             })
             .collect();
-        let units = self.units();
-        out.sort_by_cached_key(|(e, ..)| (units.serial_of(*e), e.id()));
-        out
+        out.sort_by_key(|&(key, ..)| key);
+        out.into_iter()
+            .map(|(_, city, owner, at)| (city, owner, at))
+            .collect()
     }
 
     /// The cities of one player with their positions, oldest first: what `cities` gives for one
     /// owner, without the names and without looking up every city's owner.
     pub fn cities_of(&self, owner: PlayerId) -> Vec<(hecs::Entity, Position)> {
-        let Some(player) = self
-            .ecs
-            .query::<&PlayerId>()
-            .iter()
-            .find(|(_, id)| **id == owner)
-            .map(|(e, _)| e)
-        else {
+        let Some(player) = crate::player::find_entity(self.ecs, owner) else {
             return Vec::new();
         };
-        let mut out: Vec<_> = self
-            .ecs
-            .query::<(&City, &Position, &Owner)>()
+        let rows = self.city_rows();
+        let mut out: Vec<_> = rows
             .iter()
-            .filter(|(_, (_, _, o))| o.0 == player)
-            .map(|(e, (_, p, _))| (e, *p))
+            .filter(|row| row.owner == player)
+            .map(|row| (row.key, row.city, row.at))
             .collect();
-        let units = self.units();
-        out.sort_by_cached_key(|(e, _)| (units.serial_of(*e), e.id()));
-        out
+        out.sort_by_key(|&(key, ..)| key);
+        out.into_iter().map(|(_, city, at)| (city, at)).collect()
     }
 
     /// Tiles a city at `at` works, with whether another city works each too.
