@@ -145,19 +145,11 @@ impl World {
         path: &[Position],
         to: Position,
     ) -> bool {
-        let mut count: Vec<(Position, usize)> =
-            path.iter().filter(|&&p| p != to).map(|&p| (p, 0)).collect();
-        if count.is_empty() {
-            return false;
-        }
-        for (_, (_, at)) in self.ecs.query::<(&crate::unit::Unit, &Position)>().iter() {
-            if let Some((_, n)) = count.iter_mut().find(|(p, _)| p == at) {
-                *n += 1;
-            }
-        }
-        count
-            .iter()
-            .any(|&(p, n)| n + units.len() > self.tile_limit(p))
+        // The occupancy index counts the units of a square; no pass over every unit.
+        let view = self.units();
+        path.iter()
+            .filter(|&&p| p != to)
+            .any(|&p| view.units_at(p).len() + units.len() > self.tile_limit(p))
     }
 
     /// Every square on the stack's plane that it can walk to from where it stands (the squares

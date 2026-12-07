@@ -226,7 +226,7 @@ test the owner and the sailing movement on those few. Prove it by equal saves of
 **959. `path_crosses_full_square` through the occupancy index.** Found by the review for task 903, 7 December 2026.
 `unit/pathing.rs` walks every unit in the world once for each ordered move and does a linear `find` over the path squares for
 each. Count the units of each path square with `units_at` instead (cost: the path length, not the unit count). Same proof as
-the other speed steps: equal saves, timed.
+the other speed steps: equal saves, timed. Done 7 December 2026 like 958: saves equal, 25.4 s for 40 turns before and after (below the 1% bar); kept for longer soaks and bigger games.
 
 **960. `full_squares` from the occupancy index.** Found by the review for task 903, 7 December 2026. `Economy::full_squares`
 (`unit/movement.rs`) counts every unit on the map, and each path search of a walking stack (`pathing/grid.rs`) asks it. The
