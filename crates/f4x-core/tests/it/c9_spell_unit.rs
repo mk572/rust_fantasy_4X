@@ -1,6 +1,6 @@
 //! Class 9, the spell: the instant spells cast on a unit (`spell/special.rs`, `unit/mutation.rs`,
-//! `spell/temp_effect.rs`): Chaos Channels and the lasting changes it leaves, Nature's Cures, Plane Shift and
-//! Black Wind.
+//! `spell/temp_effect.rs`): Chaos Channels and the lasting changes it leaves, Nature's Cures, Plane Shift,
+//! Black Wind and Stasis.
 
 use crate::support::{around, content, text, worlds};
 use f4x_core::map::{Plane, Position};
@@ -314,4 +314,91 @@ fn black_wind_strikes_only_the_square_and_takes_whole_figures() {
         let after: Vec<u32> = elsewhere.iter().map(|&u| hits(&w, u)).collect();
         assert_eq!(after, kept, "{name}: a unit elsewhere was struck");
     }
+}
+
+// ---- Stasis ---------------------------------------------------------------------------------------
+
+/// The chance a unit with `resistance` breaks free of Stasis at a turn change.
+fn freeing_chance(w: &World, resistance: i32) -> f32 {
+    let battle = &w.content().rules.battle;
+    1.0 - battle.resistance_failure_chance(resistance, battle.freeing_modifier)
+}
+
+#[test]
+fn stasis_holds_the_enemy_units_of_a_square_a_turn_and_then_frees_each_as_its_resistance_says() {
+    let (name, mut w, p) = casters().remove(0);
+    let other = w.wizards()[1];
+    // Spell 68, stasis.
+    let stasis = 68;
+    // Of the units that can be held, the one whose chance to break free is nearest an even one.
+    let mut best: Option<(f32, Position, hecs::Entity)> = None;
+    let units: Vec<UnitId> = w
+        .content()
+        .rules
+        .units
+        .defs()
+        .iter()
+        .filter(|d| d.kind != UnitKind::Hero)
+        .map(|d| UnitId::new(d.num))
+        .collect();
+    for unit in units {
+        let Some((at, u)) = beside_home(&mut w, other, unit) else {
+            continue;
+        };
+        let chance = freeing_chance(
+            &w,
+            w.units().unit_resistance_against(u, Some(Realm::Sorcery)),
+        );
+        if chance > 0.0 && chance < 1.0 {
+            let off = (chance - 0.5).abs();
+            if best.is_none_or(|(b, ..)| off < (b - 0.5).abs()) {
+                best = Some((chance, at, u));
+            }
+        }
+    }
+    let (chance, at, unit) = best.expect("a unit that can break free");
+    let rounds = 300;
+    let (mut rolls, mut freed) = (0, 0);
+    for _ in 0..rounds {
+        let events = cast_at(&mut w, p, stasis, Target::Tile(at));
+        assert_eq!(refusal(&events), None, "{name}: {events:?}");
+        assert!(w.unit_in_stasis(unit), "{name}: not held");
+        // The turn after the cast holds it whatever it rolls, with no moves.
+        let events = w.start_player_turn(other, 1);
+        assert!(w.unit_in_stasis(unit), "{name}: freed at once: {events:?}");
+        assert_eq!(w.units().unit_moves_left(unit), HalfInt::ZERO, "{name}");
+        let refused = w.apply(Command::MoveStack {
+            units: vec![unit],
+            to: w.economy().cities_of(other)[0].1,
+        });
+        assert!(refusal(&refused).is_some(), "{name}: a held unit moved");
+        // Then it rolls each turn; once free it moves in that same turn.
+        loop {
+            rolls += 1;
+            let events = w.start_player_turn(other, 1);
+            if !w.unit_in_stasis(unit) {
+                freed += 1;
+                assert!(
+                    events
+                        .iter()
+                        .any(|e| matches!(e, Event::StasisEnded { unit: u } if *u == unit)),
+                    "{name}: {events:?}"
+                );
+                assert_eq!(
+                    w.units().unit_moves_left(unit),
+                    w.units().unit_max_moves(unit),
+                    "{name}"
+                );
+                break;
+            }
+            assert_eq!(w.units().unit_moves_left(unit), HalfInt::ZERO, "{name}");
+        }
+    }
+    let rate = freed as f32 / rolls as f32;
+    // Within a margin a fair draw leaves only once in many thousand runs.
+    let margin = 4.0 * (chance * (1.0 - chance) / rolls as f32).sqrt();
+    assert!(
+        (rate - chance).abs() < margin,
+        "{name}: freed {rate} of the turns, chance {chance}"
+    );
 }

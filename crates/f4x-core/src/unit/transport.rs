@@ -5,6 +5,8 @@
 //! moving with a ship they share a square (or city) with. Passengers ride at no cost and
 //! follow the ship; stepping from a ship onto land is an ordinary move and unloads them. A
 //! passenger left at sea without a ship drowns.
+//!
+//! Tests: `tests/it/c9_voyage.rs`, `tests/it/c9_unit.rs` (ships lost and let go).
 
 use crate::city::economy::Economy;
 use crate::map::terrain::TerrainClass;

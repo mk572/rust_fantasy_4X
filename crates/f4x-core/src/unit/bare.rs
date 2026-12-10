@@ -4,6 +4,8 @@
 //! take dispelled spells off a living one, by itself; the world makes the same change to the
 //! overland unit only when the battle is over. The facts are gathered through the ordinary readers
 //! of the unit, with this lens on, so that there is one way to work a unit out.
+//!
+//! Tests: `f4x-battle` `c9_facts.rs` (the units a battle is given).
 
 use std::cell::RefCell;
 

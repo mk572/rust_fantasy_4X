@@ -1,5 +1,6 @@
 //! Class 9, the unit: what a player sees when a unit walks, flies, swims or sails, runs out of moves, is
-//! refilled at the turn and is hurt and healed. The costs are worked out here from the content (the
+//! refilled at the turn and is hurt and healed; why a stack finds no way, a party's pace, and the
+//! turn's experience and healing. The costs are worked out here from the content (the
 //! terrain table, the movement type of the unit) and compared with what the game charges.
 
 use crate::support::{around, worlds};
@@ -7,8 +8,9 @@ use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::rules::unit_flag::UnitFlag;
-use f4x_core::rules::UnitId;
+use f4x_core::rules::{Ability, Stat, UnitId, UnitKind};
 use f4x_core::unit::movement::MoveError;
+use f4x_core::unit::pathing::failure::{Blocker, NoPath};
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
@@ -483,4 +485,412 @@ fn a_ship_let_go_at_sea_drifts_ashore_and_lands_everyone_on_a_full_square() {
         tried += 1;
     }
     assert!(tried > 0, "no world had a shore to try");
+}
+
+// ---- why a stack has no way, and how fast a party goes ----------------------------------------------
+
+/// The square at the middle of a stretch of open land laid out for a test: every square within
+/// `reach` of it grassland, with no city, unit or feature, on the plane of the first city.
+fn laid_field(w: &mut Table, reach: i32) -> Option<Position> {
+    let plane = w.economy().cities()[0].2.plane;
+    let map = w.map().expect("a map");
+    let (width, height) = (map.width() as i32, map.height() as i32);
+    let block = |at: Position| -> Vec<Position> {
+        (-reach..=reach)
+            .flat_map(|dx| {
+                (-reach..=reach).map(move |dy| Position {
+                    x: (at.x as i32 + dx).rem_euclid(width) as u32,
+                    y: (at.y as i32 + dy) as u32,
+                    plane,
+                })
+            })
+            .collect()
+    };
+    let middle = (reach..height - reach)
+        .flat_map(|y| {
+            (0..width).map(move |x| Position {
+                x: x as u32,
+                y: y as u32,
+                plane,
+            })
+        })
+        .find(|&at| {
+            block(at).iter().all(|&q| {
+                w.units().units_at(q).is_empty()
+                    && w.economy().city_at(q).is_none()
+                    && w.economy().feature_entity_at(q).is_none()
+            })
+        })?;
+    let grass = w
+        .content()
+        .terrains
+        .first_of_class(TerrainClass::Grassland, plane)
+        .expect("grassland");
+    for q in block(middle) {
+        w.scenario_set_terrain(q, grass);
+    }
+    Some(middle)
+}
+
+fn shifted(w: &World, at: Position, dx: i32, dy: i32) -> Position {
+    let width = w.map().expect("a map").width() as i32;
+    Position {
+        x: (at.x as i32 + dx).rem_euclid(width) as u32,
+        y: (at.y as i32 + dy) as u32,
+        plane: at.plane,
+    }
+}
+
+#[test]
+fn a_stack_with_no_way_is_told_why_the_target_the_full_squares_or_where_it_is_cut_off() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let Some(start) = laid_field(&mut w, 4) else {
+            continue;
+        };
+        tried += 1;
+        let walker = make_plain(&mut w, p, start, MovementType::Walking).expect("a walker");
+        let ocean = w
+            .content()
+            .terrains
+            .first_of_class(TerrainClass::Ocean, start.plane)
+            .expect("ocean");
+        let why = |w: &World, to| {
+            assert!(
+                w.find_path(&[walker], to).is_none(),
+                "{name}: a way to {to:?}"
+            );
+            w.why_no_path(&[walker], to)
+        };
+        assert_eq!(w.why_no_path(&[], start), NoPath::NoUnits, "{name}");
+        assert_eq!(
+            w.why_no_path(&[walker], start),
+            NoPath::AlreadyThere,
+            "{name}"
+        );
+        let across = Position {
+            plane: match start.plane {
+                Plane::Arcanus => Plane::Myrror,
+                Plane::Myrror => Plane::Arcanus,
+            },
+            ..start
+        };
+        assert_eq!(why(&w, across), NoPath::OtherPlane, "{name}");
+        // The target: water, and a square full of the player's own units.
+        let target = shifted(&w, start, 3, 0);
+        w.scenario_set_terrain(target, ocean);
+        assert_eq!(why(&w, target), NoPath::Target(Blocker::Water), "{name}");
+        let grass = w
+            .content()
+            .terrains
+            .first_of_class(TerrainClass::Grassland, start.plane)
+            .expect("grassland");
+        w.scenario_set_terrain(target, grass);
+        let limit = w.max_tile();
+        let unit = w
+            .units()
+            .unit_def(walker)
+            .map(|d| UnitId::new(d.num))
+            .expect("a kind");
+        let crowd: Vec<hecs::Entity> = (0..limit)
+            .filter_map(|_| {
+                w.apply(Command::CreateUnit {
+                    owner: p,
+                    pos: target,
+                    unit,
+                })
+                .iter()
+                .find_map(|e| match e {
+                    Event::UnitCreated { unit, .. } => Some(*unit),
+                    _ => None,
+                })
+            })
+            .collect();
+        assert_eq!(crowd.len(), limit, "{name}");
+        let full = Blocker::Full {
+            present: limit as u32,
+            limit: limit as u32,
+        };
+        assert_eq!(w.blocker_at(&[walker], target), Some(full), "{name}");
+        // (The search itself does not ask whether the target has room: only the reason does.)
+        assert_eq!(
+            w.why_no_path(&[walker], target),
+            NoPath::Target(full),
+            "{name}"
+        );
+        // Water all round the target but one square, and that one full: a way only through it.
+        for &u in &crowd {
+            w.scenario_remove_unit(u);
+        }
+        let gap = shifted(&w, target, -1, 0);
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                let q = shifted(&w, target, dx, dy);
+                if q != target && q != gap {
+                    w.scenario_set_terrain(q, ocean);
+                }
+            }
+        }
+        for _ in 0..limit {
+            w.apply(Command::CreateUnit {
+                owner: p,
+                pos: gap,
+                unit,
+            });
+        }
+        assert_eq!(why(&w, target), NoPath::OnlyThroughFullSquares, "{name}");
+        // The gap closed by water too: cut off, with the water beyond the last square reached.
+        for u in w.units().units_at(gap) {
+            w.scenario_remove_unit(u);
+        }
+        w.scenario_set_terrain(gap, ocean);
+        match why(&w, target) {
+            NoPath::CutOff {
+                stopped, beyond, ..
+            } => {
+                assert!(
+                    w.find_path(&[walker], stopped).is_some() || stopped == start,
+                    "{name}"
+                );
+                let (square, blocker) = beyond.expect("what stopped it");
+                assert_eq!(blocker, Blocker::Water, "{name}: {square:?}");
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+    assert!(tried > 0, "no world had open land");
+}
+
+#[test]
+fn a_party_goes_as_fast_as_its_slowest_unit_unless_one_of_them_carries_the_stack() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let Some(at) = laid_field(&mut w, 1) else {
+            continue;
+        };
+        tried += 1;
+        let walker = make_plain(&mut w, p, at, MovementType::Walking).expect("a walker");
+        let flier = make_plain(&mut w, p, at, MovementType::Flying).expect("a flier");
+        let abilities = w.content().rules.config.abilities.clone();
+        let carrier_kind = w
+            .content()
+            .rules
+            .units
+            .defs()
+            .iter()
+            .find(|d| {
+                abilities
+                    .stack_carriers
+                    .iter()
+                    .any(|&a| d.abilities.contains(&Ability::new(a)))
+            })
+            .map(|d| UnitId::new(d.num))
+            .expect("a unit that carries a stack");
+        let carrier = w
+            .apply(Command::CreateUnit {
+                owner: p,
+                pos: at,
+                unit: carrier_kind,
+            })
+            .iter()
+            .find_map(|e| match e {
+                Event::UnitCreated { unit, .. } => Some(*unit),
+                _ => None,
+            })
+            .expect("room for the carrier");
+        let units = w.units();
+        let (slow, fast) = (units.unit_mobility(walker), units.unit_mobility(flier));
+        assert_eq!(units.party_mobility(&[]), 0.0, "{name}");
+        assert_eq!(units.party_mobility(&[walker]), slow, "{name}");
+        assert_eq!(
+            units.party_mobility(&[walker, flier]),
+            slow.min(fast),
+            "{name}: the slowest sets the pace"
+        );
+        // Flying makes a unit quicker than its moves alone.
+        let moves = |u| units.unit_stat(u, Stat::Moves) as f32;
+        if abilities.flying_movement_pct > 100 {
+            assert!(fast > moves(flier), "{name}");
+        }
+        // A unit that carries the stack lifts the walker to the pace of a flier of its moves.
+        let flying = abilities.flying_movement_pct as f32 / 100.0;
+        let carried = units.party_mobility(&[walker, carrier]);
+        assert!(carried >= slow.min(units.unit_mobility(carrier)), "{name}");
+        assert!(
+            carried
+                >= (flying * moves(walker))
+                    .min(flying * moves(carrier))
+                    .min(units.unit_mobility(carrier).max(flying * moves(carrier))),
+            "{name}: {carried}"
+        );
+        if flying * moves(walker) > slow && units.unit_mobility(carrier) > slow {
+            assert!(carried > slow, "{name}: carried no faster");
+        }
+    }
+    assert!(tried > 0, "no world had open land");
+}
+
+// ---- the turn's experience and healing ------------------------------------------------------------
+
+/// A unit of `kind` for `owner` on `at`.
+fn make(w: &mut Table, owner: PlayerId, at: Position, kind: UnitId) -> Option<hecs::Entity> {
+    w.apply(Command::CreateUnit {
+        owner,
+        pos: at,
+        unit: kind,
+    })
+    .iter()
+    .find_map(|e| match e {
+        Event::UnitCreated { unit, .. } => Some(*unit),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_living_normal_unit_gains_the_turns_experience_up_to_the_last_level_and_a_creature_none() {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let home = w.economy().cities_of(p)[0].1;
+        let rules = w.content().rules.clone();
+        let per_turn = rules.config.renown.xp_per_turn;
+        let soldier = rules
+            .units
+            .defs()
+            .iter()
+            .find(|d| d.kind == UnitKind::Normal && d.level_path.is_some())
+            .expect("a normal unit");
+        let cap = soldier
+            .level_path
+            .and_then(|path| rules.level_paths.get(path).levels.last().map(|l| l.xp))
+            .expect("levels");
+        let unit = make(&mut w, p, home, UnitId::new(soldier.num)).expect("room");
+        let creature = rules
+            .units
+            .defs()
+            .iter()
+            .find(|d| d.kind == UnitKind::Summoned)
+            .map(|d| UnitId::new(d.num))
+            .expect("a creature");
+        let beast = make(&mut w, p, home, creature).expect("room");
+        let xp = |w: &World, u| w.units().unit_experience(u);
+        let (before, beast_before) = (xp(&w, unit), xp(&w, beast));
+        w.start_player_turn(p, 2);
+        assert_eq!(xp(&w, unit), before + per_turn, "{name}");
+        assert_eq!(
+            xp(&w, beast),
+            beast_before,
+            "{name}: a creature learns nothing"
+        );
+        w.scenario_set_experience(unit, cap);
+        w.start_player_turn(p, 3);
+        assert_eq!(xp(&w, unit), cap, "{name}: no more than the last level");
+    }
+}
+
+/// The mean of what `unit`, hurt by `wound` each time, mends in `turns` turn changes of `p`.
+fn mean_heal(w: &mut Table, p: PlayerId, unit: hecs::Entity, wound: u32, turns: u32) -> f32 {
+    let mut mended = 0;
+    for round in 0..turns {
+        w.scenario_set_hurt(unit, wound);
+        let events = w.start_player_turn(p, round + 2);
+        assert!(
+            w.units().unit_position(unit).is_some(),
+            "the unit is gone: {events:?}"
+        );
+        let (left, max) = w.units().unit_hits(unit);
+        let healed = wound - (max - left);
+        assert!(healed >= 1, "a hurt unit mends at least a point");
+        mended += healed;
+    }
+    mended as f32 / turns as f32
+}
+
+#[test]
+fn a_hurt_unit_mends_faster_in_its_city_than_in_the_field_and_faster_with_a_healer() {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let home = w.economy().cities_of(p)[0].1;
+        // The normal unit with the most hit points, so that the rates differ by whole points.
+        let kinds: Vec<UnitId> = w
+            .content()
+            .rules
+            .units
+            .defs()
+            .iter()
+            .filter(|d| d.kind == UnitKind::Normal && d.movement == MovementType::Walking)
+            .map(|d| UnitId::new(d.num))
+            .collect();
+        let mut best: Option<(u32, hecs::Entity)> = None;
+        for kind in kinds {
+            let Some(u) = make(&mut w, p, home, kind) else {
+                continue;
+            };
+            let max = w.units().unit_hits(u).1;
+            if w.units().unit_is_healer(u)
+                || w.units().unit_is_death(u)
+                || w.units()
+                    .unit_has_ability(u, Ability::new(55 /* regeneration */))
+            {
+                w.scenario_remove_unit(u);
+                continue;
+            }
+            if best.is_none_or(|(m, _)| max > m) {
+                if let Some((_, old)) = best {
+                    w.scenario_remove_unit(old);
+                }
+                best = Some((max, u));
+            } else {
+                w.scenario_remove_unit(u);
+            }
+        }
+        let (max, unit) = best.expect("a normal unit");
+        let wound = max - 1;
+        let turns = 60;
+        let in_city = mean_heal(&mut w, p, unit, wound, turns);
+        let field = open_neighbours(&w, home)
+            .into_iter()
+            .find(|&q| w.economy().city_at(q).is_none())
+            .expect("a square beside the city");
+        let grass = w
+            .content()
+            .terrains
+            .first_of_class(TerrainClass::Grassland, field.plane)
+            .expect("grassland");
+        w.scenario_set_terrain(field, grass);
+        w.cheat_move_unit(unit, field);
+        let in_field = mean_heal(&mut w, p, unit, wound, turns);
+        assert!(
+            in_city > in_field,
+            "{name}: {in_city} in the city, {in_field} in the field"
+        );
+        // A healer in the stack adds to what it mends.
+        let all: Vec<UnitId> = w
+            .content()
+            .rules
+            .units
+            .defs()
+            .iter()
+            .map(|d| UnitId::new(d.num))
+            .collect();
+        let mut healer = None;
+        for k in all {
+            let Some(u) = make(&mut w, p, field, k) else {
+                continue;
+            };
+            if w.units().unit_is_healer(u) {
+                healer = Some(u);
+                break;
+            }
+            w.scenario_remove_unit(u);
+        }
+        let healer = healer.expect("a healer");
+        let helped = mean_heal(&mut w, p, unit, wound, turns);
+        assert!(
+            helped > in_field,
+            "{name}: {helped} with a healer, {in_field} without"
+        );
+        assert!(w.units().unit_hits(healer).0 > 0, "{name}");
+    }
 }

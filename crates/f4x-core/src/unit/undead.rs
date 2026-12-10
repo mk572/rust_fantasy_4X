@@ -20,7 +20,7 @@
 //! suffers Holy Word and Dispel Evil as the undead do. It is not a unit made undead for the
 //! upkeep (it keeps its gold and food cost, as in the original) or Holy Arms and Crusade.
 //!
-//! Tests: in turn/tests.rs and spell/wizard/tests.rs.
+//! Tests: `tests/it/c9_spell_strike.rs`, `tests/it/c9_spell_unit.rs`; the risen dead of a battle in `tests/it/c9_battle.rs`.
 
 use crate::unit::{Unit, UnitView};
 use crate::world::World;

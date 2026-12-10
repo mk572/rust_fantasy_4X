@@ -8,6 +8,8 @@
 //!
 //! It runs after every command (`World::execute`), so whatever put the units there is covered
 //! without each of them knowing.
+//!
+//! Tests: `tests/it/c6_tile.rs`; `f4x-master` `tile.rs`.
 
 use std::collections::HashMap;
 

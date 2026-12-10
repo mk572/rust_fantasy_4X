@@ -13,6 +13,8 @@
 //! Every living normal unit and hero also gains 1 xp each turn, up to the last level experience
 //! gives (Elite; a hero's Demi-god): `Do_All_Units_XP_Check` in the original. Creatures and the
 //! undead gain none. A won battle gives xp too (`battle/spoils.rs`).
+//!
+//! Tests: `tests/it/c9_unit.rs` (the turn's point and its cap), `tests/it/c9_battle.rs` (a won battle).
 
 use crate::map::Position;
 use crate::player::PlayerId;

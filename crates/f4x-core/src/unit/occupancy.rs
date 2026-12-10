@@ -7,6 +7,8 @@
 //! [`crate::world::World::put`], `World::strip`, `World::spawn_unit` and
 //! `World::despawn_with_spells`, which tell the index; a load builds it afresh. Test builds and
 //! `F4X_CHECK_SQUARES=1` compare every answer with a scan of all units, so a hole shows there.
+//!
+//! Tests: the comparison above, in the test builds of every test.
 
 use crate::fast::FastMap;
 use crate::map::Position;

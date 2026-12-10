@@ -8,7 +8,7 @@
 //! unless magic carries the whole stack (pathfinding, wind walking), so it matters only when a fast
 //! strike party is wanted; a scout is chosen by it first. The numbers are a first draft.
 //!
-//! Tests: below.
+//! Tests: `tests/it/c9_unit.rs` (a party's pace).
 
 use crate::rules::{Ability, AbilityRules, MovementType, Stat, UnitDef};
 

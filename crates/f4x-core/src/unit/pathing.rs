@@ -1,6 +1,6 @@
 //! Finding routes for stacks (A* over the tile grid, using the slowest unit's cost).
 //!
-//! Tests: in unit/movement/tests.rs (`paths_go_around_water_...`, `a_square_has_eight_neighbours_...`, `a_walker_reaches_...`, `a_path_takes_as_many_turns_...`).
+//! Tests: `tests/it/c9_turn.rs` (go-to orders), `tests/it/c9_unit.rs` (why there is no way), `tests/it/c9_path.rs` (the grid search).
 
 pub mod failure;
 pub(crate) mod grid;

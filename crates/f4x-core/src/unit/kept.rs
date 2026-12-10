@@ -22,6 +22,8 @@
 //! here (it writes the unit tasks only, and skips the pause). The cities themselves (square, owner) are
 //! in the world's city index (`city/index.rs`, tasks 966 and 967), not here. Dev and test builds, and
 //! `F4X_CHECK_CITIES=1`, work every hit out again and panic when the kept one differs.
+//!
+//! Tests: the comparison above, in the test builds of every test.
 
 use crate::city::economy::CityEconomy;
 use crate::fast::FastMap;

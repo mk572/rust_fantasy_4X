@@ -3,7 +3,7 @@
 //! After that, each turn it rolls a resistance check at -5 and is freed if it resists (help topic
 //! 554 says -3).
 //!
-//! Tests: in spell/wizard/tests.rs.
+//! Tests: `tests/it/c9_spell_unit.rs`.
 
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};

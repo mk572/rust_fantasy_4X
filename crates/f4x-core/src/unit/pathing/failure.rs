@@ -2,7 +2,7 @@
 //! the log says "the target is water" or "cut off at (12, 7), a lair on (13, 7)" and not only
 //! "impassable".
 //!
-//! Tests: at the bottom of this file, on the shipped rules.
+//! Tests: `tests/it/c9_unit.rs`, on the shipped rules.
 
 use crate::map::Position;
 use crate::unit::pathing::grid::Known;

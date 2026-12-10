@@ -7,6 +7,8 @@
 //! `unit/undead.rs`, `unit/experience.rs`, `spell/global_enchantment.rs`), each an `impl UnitView` block. What changes units
 //! is a function over `&mut hecs::World` (`spawn`, `experience::gain_xp`, the temporary effects).
 //! `World` has thin methods that make a handle and ask it (`World::units`).
+//!
+//! Tests: `tests/it/c9_unit.rs` and the other class 9 modules that move, hurt and remove units.
 
 pub(crate) mod bare;
 pub mod bridge_walk;

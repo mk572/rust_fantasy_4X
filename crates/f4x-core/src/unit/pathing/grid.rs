@@ -3,7 +3,7 @@
 //! them for a stack. The rules of a step stay in `unit/movement.rs`; this only asks them once for
 //! every square.
 //!
-//! Tests: at the bottom of this file, on the real maps of a few seeds against the step costs.
+//! Tests: through the paths of `tests/it/c9_turn.rs` and `tests/it/c9_unit.rs`; the search itself in `tests/it/c9_path.rs`.
 
 use std::cell::RefCell;
 use std::rc::Rc;

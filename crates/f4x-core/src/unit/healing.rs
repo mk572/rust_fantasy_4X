@@ -2,7 +2,7 @@
 //! healers helping. `healing` works out who mends by how much from the unit and city rules and
 //! the generator; `World::heal_units` applies it.
 //!
-//! Tests: in unit/healing/tests.rs.
+//! Tests: `tests/it/c9_unit.rs` (in a city, in the field, with a healer), `tests/it/c9_spell_unit.rs` and `tests/it/c9_spell_global.rs` (the healing spells).
 
 use crate::city::economy::Economy;
 use crate::rules::Ability;

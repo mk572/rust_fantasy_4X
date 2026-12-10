@@ -3,7 +3,7 @@
 //! Costs are in moves, a road step half a move. A unit with moves left may always take a step, even when
 //! the step costs more than it has left (it just ends with none).
 //!
-//! Tests: in unit/movement/tests.rs.
+//! Tests: `tests/it/c9_unit.rs`, `tests/it/c9_city.rs` (the gates).
 
 use crate::city::economy::Economy;
 use crate::map::terrain::TerrainClass;
