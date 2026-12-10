@@ -1,4 +1,4 @@
-//! Class 9, diplomacy: meeting, proposals and their answers, treaties, war and peace, gifts.
+//! Class 9, diplomacy: meeting, proposals and their answers, treaties, war and peace, gifts, trades, threats.
 
 use crate::support::{another_city, around, content, state, text, worlds};
 use f4x_core::diplomacy::{
@@ -7,7 +7,7 @@ use f4x_core::diplomacy::{
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
-use f4x_core::rules::UnitId;
+use f4x_core::rules::{Realm, SpellId, UnitId};
 use f4x_core::world::save::Snapshot;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
@@ -1824,6 +1824,256 @@ fn the_unit_a_giver_picked_is_kept_in_a_save() {
             copy.units().unit_owner(picked),
             Some(b),
             "{name}: the pick goes"
+        );
+    }
+}
+
+// ---- spells given and traded, open trades, threats ---------------------------------------------
+
+/// Arcane spells, which any wizard's books allow, that neither `a` nor `b` knows yet.
+fn unknown_arcane(w: &World, a: PlayerId, b: PlayerId) -> Vec<SpellId> {
+    let knows = |p: PlayerId, s: SpellId| w.wizard(p).is_some_and(|m| m.knows(s));
+    w.content()
+        .rules
+        .spells
+        .defs()
+        .iter()
+        .filter(|d| d.realm == Realm::Arcane)
+        .map(|d| SpellId::new(d.num))
+        .filter(|&s| !knows(a, s) && !knows(b, s))
+        .collect()
+}
+
+fn knows(w: &World, p: PlayerId, spell: SpellId) -> bool {
+    w.wizard(p).is_some_and(|m| m.knows(spell))
+}
+
+#[test]
+fn a_spell_given_is_learned_by_the_receiver_and_kept_by_the_giver() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let spells = unknown_arcane(&w, a, b);
+        let (spell, unknown) = (spells[0], spells[1]);
+        w.cheat_learn_spell(a, spell);
+        let give = |spell| D::GiveSpell {
+            from: a,
+            to: b,
+            spell,
+        };
+        let events = w.apply(Command::Diplomacy(give(spell)));
+        assert!(
+            events.iter().any(|e| matches!(e,
+                Event::Diplomacy(DiplomacyEvent::SpellGiven { from, to, spell: s })
+                    if (*from, *to, *s) == (a, b, spell))),
+            "{name}: {events:?}"
+        );
+        assert!(knows(&w, b, spell) && knows(&w, a, spell), "{name}");
+        // Neither a spell the receiver knows nor one the giver lacks can be given.
+        for wrong in [spell, unknown] {
+            let before = state(&w);
+            assert_eq!(
+                run(&mut w, give(wrong)),
+                Some(DiplomacyError::SpellUnavailable),
+                "{name}: {wrong:?}"
+            );
+            assert_eq!(state(&w), before, "{name}: {wrong:?}");
+        }
+        assert_eq!(
+            run(
+                &mut w,
+                D::GiveSpell {
+                    from: a,
+                    to: a,
+                    spell
+                }
+            ),
+            Some(DiplomacyError::SameWizard),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_trade_hands_each_side_its_part_and_only_what_can_be_handed_over_is_offered() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let spells = unknown_arcane(&w, a, b);
+        let (mine, theirs, third) = (spells[0], spells[1], spells[2]);
+        w.cheat_learn_spell(a, mine);
+        w.cheat_learn_spell(b, theirs);
+        let propose = |give, get| D::Propose {
+            from: a,
+            to: b,
+            kind: ProposalKind::Trade { give, get },
+        };
+        let accept = D::Answer {
+            player: b,
+            from: a,
+            accept: true,
+        };
+        // A swap of two spells.
+        assert_eq!(
+            run(&mut w, propose(Goods::spell(mine), Goods::spell(theirs))),
+            None,
+            "{name}"
+        );
+        assert_eq!(run(&mut w, accept.clone()), None, "{name}");
+        for p in [a, b] {
+            assert!(knows(&w, p, mine) && knows(&w, p, theirs), "{name}: {p:?}");
+        }
+        // A spell for gold.
+        w.cheat_learn_spell(a, third);
+        w.treasury_mut(b).expect("a treasury").gold = HalfInt::from_int(100);
+        let held = (gold(&w, a), gold(&w, b));
+        assert_eq!(
+            run(&mut w, propose(Goods::spell(third), Goods::gold(30))),
+            None,
+            "{name}"
+        );
+        assert_eq!(run(&mut w, accept), None, "{name}");
+        assert!(knows(&w, b, third), "{name}");
+        let paid = HalfInt::from_int(30);
+        assert_eq!(
+            (gold(&w, a), gold(&w, b)),
+            (held.0 + paid, held.1 - paid),
+            "{name}"
+        );
+        // What nobody can hand over is no trade: gold for gold, nothing for nothing, a spell the
+        // receiver knows, one the giver lacks, one the receiver's books do not allow, more gold
+        // than the treasury holds.
+        let locked = w
+            .content()
+            .rules
+            .spells
+            .defs()
+            .iter()
+            .find(|d| d.realm != Realm::Arcane)
+            .map(|d| (SpellId::new(d.num), d.realm))
+            .expect("a spell of a realm");
+        w.cheat_learn_spell(a, locked.0);
+        w.cheat_set_books(b, locked.1, 0);
+        w.treasury_mut(a).expect("a treasury").gold = HalfInt::from_int(10);
+        for (give, get) in [
+            (Goods::gold(5), Goods::gold(10)),
+            (Goods::NONE, Goods::NONE),
+            (Goods::spell(mine), Goods::gold(1)),
+            (Goods::gold(1), Goods::spell(spells[3])),
+            (Goods::spell(locked.0), Goods::gold(1)),
+            (Goods::gold(11), Goods::spell(theirs)),
+            (Goods::gold(-1), Goods::spell(theirs)),
+        ] {
+            assert_eq!(
+                run(&mut w, propose(give, get)),
+                Some(DiplomacyError::NotAllowed),
+                "{name}: {give:?} for {get:?}"
+            );
+        }
+        // Nor is anything traded in a war.
+        w.declare_war(a, b);
+        w.cheat_learn_spell(a, spells[3]);
+        assert_eq!(
+            run(&mut w, propose(Goods::spell(spells[3]), Goods::gold(1))),
+            Some(DiplomacyError::NotAllowed),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn an_open_trade_is_answered_with_a_counter_and_never_agreed_as_it_stands() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let spell = unknown_arcane(&w, a, b)[0];
+        w.cheat_learn_spell(a, spell);
+        w.treasury_mut(b).expect("a treasury").gold = HalfInt::from_int(100);
+        // What would you give for this?
+        let open = ProposalKind::Trade {
+            give: Goods::spell(spell),
+            get: Goods::NONE,
+        };
+        let propose = D::Propose {
+            from: a,
+            to: b,
+            kind: open,
+        };
+        assert_eq!(run(&mut w, propose), None, "{name}");
+        let accept = |player, from| D::Answer {
+            player,
+            from,
+            accept: true,
+        };
+        assert_eq!(
+            run(&mut w, accept(b, a)),
+            Some(DiplomacyError::NotAllowed),
+            "{name}: an open trade is no deal"
+        );
+        assert!(!knows(&w, b, spell), "{name}");
+        let counter = |kind| D::Counter {
+            player: b,
+            from: a,
+            kind,
+        };
+        // A trade is answered with a trade, nothing else.
+        assert_eq!(
+            run(&mut w, counter(asking(Deal::Pact, 10))),
+            Some(DiplomacyError::NotAllowed),
+            "{name}"
+        );
+        let offer = ProposalKind::Trade {
+            give: Goods::gold(20),
+            get: Goods::spell(spell),
+        };
+        assert_eq!(run(&mut w, counter(offer)), None, "{name}");
+        let held = (gold(&w, a), gold(&w, b));
+        assert_eq!(run(&mut w, accept(a, b)), None, "{name}");
+        assert!(knows(&w, b, spell), "{name}");
+        let paid = HalfInt::from_int(20);
+        assert_eq!(
+            (gold(&w, a), gold(&w, b)),
+            (held.0 + paid, held.1 - paid),
+            "{name}"
+        );
+        assert_eq!(w.diplomacy.proposals(), [], "{name}: settled");
+    }
+}
+
+#[test]
+fn a_threatened_wizard_that_yields_leaves_the_threatener_in_peace_and_one_that_refuses_does_not() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        let threaten = |from, to| D::Propose {
+            from,
+            to,
+            kind: ProposalKind::Threat,
+        };
+        let answer = |player, from, accept| D::Answer {
+            player,
+            from,
+            accept,
+        };
+        let at_peace = |w: &World, p, o| PlayerView::new(w, p).peace_period_with(o);
+        assert!(!at_peace(&w, b, a), "{name}: no peace before");
+        assert_eq!(run(&mut w, threaten(a, b)), None, "{name}");
+        assert_eq!(run(&mut w, answer(b, a, false)), None, "{name}");
+        assert!(!at_peace(&w, b, a), "{name}: refused");
+        assert_eq!(run(&mut w, threaten(a, b)), None, "{name}");
+        assert_eq!(run(&mut w, answer(b, a, true)), None, "{name}");
+        assert!(at_peace(&w, b, a), "{name}: yielded");
+        assert!(
+            !at_peace(&w, a, b),
+            "{name}: the threatener promised nothing"
+        );
+        assert_eq!(
+            w.treaty(a, b),
+            Treaty::None,
+            "{name}: no treaty comes of it"
+        );
+        // A wizard at war is fought, not threatened.
+        w.declare_war(a, b);
+        assert_eq!(
+            run(&mut w, threaten(a, b)),
+            Some(DiplomacyError::NotAllowed),
+            "{name}"
         );
     }
 }

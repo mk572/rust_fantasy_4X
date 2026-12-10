@@ -24,7 +24,7 @@
 //! defender too), and the unit appears at the receiver's summoning circle ([`unit_delivery`]). A
 //! hero is still traded by its creation number and appears in the receiver's city closest to it.
 //!
-//! Tests: `tests/it/c9_diplomacy.rs` (unit lots), the AI's in `f4x-ai/src/trade/tests.rs`.
+//! Tests: `tests/it/c9_diplomacy.rs` (spells, gold, open trades and unit lots), the AI's in `f4x-ai/src/trade/tests.rs`.
 
 use serde::{Deserialize, Serialize};
 

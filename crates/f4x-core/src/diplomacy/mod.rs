@@ -15,7 +15,7 @@
 //! (`with_diplomacy`) and has thin methods for the other modules and the
 //! crates around. Tests of the rules run on a real game.
 //!
-//! Tests: in diplomacy/tests.rs.
+//! Tests: `tests/it/c9_diplomacy.rs`; the trade and research pacts in `diplomacy/pact_tests.rs`.
 
 #[cfg(test)]
 mod pact_tests;
