@@ -1,8 +1,9 @@
 //! Class 9, the spell: what a wizard's global enchantments do to the rest of the game
 //! (`spell/global_enchantment.rs` and the code that asks it): Herb Mastery, Wind Mastery, Doom Mastery, Just
-//! Cause, Planar Seal, Holy Arms, Charm of Life and Detect Magic. The others have their tests with what they
-//! act on (Crusade, Eternal Night, Awareness, Nature Awareness, Time Stop, the world spells of
-//! `c9_spell_strike`).
+//! Cause, Planar Seal, Holy Arms, Charm of Life, Detect Magic, and the counters Suppress Magic, Life Force and
+//! Tranquility (`spell/dispel.rs`). The others have their tests with what they act on (Crusade, Eternal Night,
+//! Awareness, Nature Awareness, Time Stop, the world spells of `c9_spell_strike`); Aura of Majesty is read by
+//! the AI's opinions alone.
 
 use crate::support::{around, worlds};
 use f4x_core::city::production::ProductionItem;
@@ -316,5 +317,116 @@ fn detect_magic_shows_its_keeper_what_the_others_cast_and_nobody_else() {
             w.detect_magic_view(other).is_empty(),
             "{name}: the rival sees too"
         );
+    }
+}
+
+#[test]
+fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realms_they_guard() {
+    use f4x_def::rules::{CastContext, Duration, SpellTarget};
+    let (name, base, p, other) = rivals().remove(0);
+    let (city, _) = base.economy().cities_of(p)[0];
+    // One lasting spell on a wizard's own city for each realm that has one: cast, then turned off again.
+    let mut by_realm: Vec<(Realm, SpellId)> = Vec::new();
+    for d in base.content().rules.spells.defs() {
+        if d.target == SpellTarget::OwnCity
+            && d.duration == Duration::Permanent
+            && d.contexts.contains(&CastContext::Overland)
+            // A Spell Ward is aimed at a city and a realm.
+            && !f4x_core::spell::city::CityEffect::SpellWard.is_in(d)
+            && !by_realm.iter().any(|&(r, _)| r == d.realm)
+        {
+            by_realm.push((d.realm, SpellId::new(d.num)));
+        }
+    }
+    assert!(by_realm.len() >= 3, "{name}: city spells of {by_realm:?}");
+    let e = base.content().rules.config.spell_effects.clone();
+    // Spells 79, suppress_magic (every realm); 156, life_force (`life_force_realms`); 157, tranquility
+    // (`tranquility_realms`).
+    // `None`: every realm.
+    let guards: Vec<(u16, Option<Vec<Realm>>)> = vec![
+        (79, None),
+        (156, Some(e.life_force_realms.clone())),
+        (157, Some(e.tranquility_realms.clone())),
+    ];
+    let tries = 60;
+    for (guard, covers) in guards {
+        let mut w = rivals().remove(0).1;
+        w.scenario_add_global(other, SpellId::new(guard));
+        w.scenario_add_global(p, SpellId::new(guard));
+        let mut covered = 0;
+        for &(realm, spell) in &by_realm {
+            let mut stopped = 0;
+            for _ in 0..tries {
+                w.cheat_learn_spell(p, spell);
+                w.scenario_casting_with(p, spell, 0, 0);
+                let events = w.apply(Command::ResolveCast {
+                    player: p,
+                    target: Target::City(city),
+                });
+                assert_eq!(
+                    refusal(&events),
+                    None,
+                    "{name}: spell {spell:?}: {events:?}"
+                );
+                let suppressed = events.iter().find_map(|e| match e {
+                    Event::SpellSuppressed { by, counter, .. } => Some((*by, *counter)),
+                    _ => None,
+                });
+                match suppressed {
+                    Some(who) => {
+                        assert_eq!(who, (other, SpellId::new(guard)), "{name}: stopped by");
+                        stopped += 1;
+                    }
+                    None => {
+                        w.apply(Command::TurnOffCitySpell {
+                            player: p,
+                            city,
+                            spell,
+                        });
+                    }
+                }
+            }
+            if covers.as_ref().is_none_or(|r| r.contains(&realm)) {
+                assert!(
+                    stopped > 0,
+                    "{name}: {guard} let {tries} casts of {realm:?} through"
+                );
+                covered += 1;
+            } else {
+                assert_eq!(stopped, 0, "{name}: {guard} stopped a spell of {realm:?}");
+            }
+        }
+        assert!(
+            covered > 0,
+            "{name}: {guard} guards no realm of the city spells"
+        );
+        // The keeper's own casts are never stopped by it: the rival casts the same spells on its own city.
+        let (theirs, _) = w.economy().cities_of(other)[0];
+        w.treasury_mut(other).expect("a treasury").mana = HalfInt::from_int(100_000);
+        w.apply(Command::TurnOffSpell {
+            player: p,
+            spell: SpellId::new(guard),
+        });
+        for &(_, spell) in &by_realm {
+            for _ in 0..tries / 4 {
+                w.cheat_learn_spell(other, spell);
+                w.scenario_casting_with(other, spell, 0, 0);
+                let events = w.apply(Command::ResolveCast {
+                    player: other,
+                    target: Target::City(theirs),
+                });
+                assert!(
+                    !events
+                        .iter()
+                        .any(|e| matches!(e, Event::SpellSuppressed { .. })),
+                    "{name}: {guard} stopped its own keeper's spell"
+                );
+                w.apply(Command::TurnOffCitySpell {
+                    player: other,
+                    city: theirs,
+                    spell,
+                });
+            }
+        }
     }
 }

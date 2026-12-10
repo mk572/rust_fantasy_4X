@@ -13,7 +13,8 @@
 //! Counter Magic (a battlefield reserve, `battle::Battle::counter_magic_stops`) and
 //! nightshade (`city/nightshade.rs`). Spell Blast cancels the spell another wizard is casting.
 //!
-//! Tests: `tests/it/c9_spell.rs`.
+//! Tests: `tests/it/c9_spell.rs`, and the counters of Suppress Magic, Life Force and Tranquility in
+//! `tests/it/c9_spell_global.rs`.
 
 use crate::world::rng::GameRng;
 use rand::Rng;
