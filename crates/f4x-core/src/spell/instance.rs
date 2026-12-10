@@ -8,6 +8,9 @@
 //! ([`World::despawn_with_spells`], used wherever a unit, city or feature is removed) and when its
 //! caster is defeated ([`World::despawn_spells_of`]). Queries come back oldest first, so that
 //! anything the player or the AI can see happens in a fixed order.
+//!
+//! Tests: `tests/it/c9_spell.rs` (a lasting spell takes hold, is turned off, dispelled, given up) and the save
+//! round trips of `tests/it/c4_persist.rs`.
 
 use crate::player::PlayerId;
 use crate::rules::SpellId;

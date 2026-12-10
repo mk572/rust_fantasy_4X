@@ -3,6 +3,8 @@
 //! The spells are spell instances with the target `Global` (`spell/instance.rs`); the code that cares asks here. Plain stat changes come
 //! from the spell's own passive rules (with a condition such as "normal units"); the rest is
 //! recognised by spell id.
+//!
+//! Tests: `tests/it/c9_spell_global.rs`.
 
 use crate::player::PlayerId;
 use crate::rules::effects::{Effect, Trigger};
