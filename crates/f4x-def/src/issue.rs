@@ -338,12 +338,12 @@ impl ContentError {
             E::IntegerOutOfBounds => IssueKind::OutOfRange,
             _ => IssueKind::Corrupt,
         };
-        let kind = if ends_at(text, &e.position) {
+        let kind = if ends_at(text, &e.span.end) {
             IssueKind::Corrupt
         } else {
             kind
         };
-        let at = format!("line {}, column {}", e.position.line, e.position.col);
+        let at = format!("line {}, column {}", e.span.end.line, e.span.end.col);
         ContentError::new(vec![ContentIssue::new(file, at, kind).with([message])])
     }
 
