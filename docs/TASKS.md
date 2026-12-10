@@ -40,6 +40,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
 | 956 | Medium | AI | Check whether the AI's exceptions to "reads only its view, acts only through its seat" are necessary: `controller.rs`, `offer::answer_resales`, `gateway::send` for another player |
 | 970 | Medium | AI | Settlers and magic spirits wait for orders for more than `plan_timeout_turns` rounds in the played games: find out whether that is right (no site, no node) or a gap (found by task 922) |
+| 972 | Medium | Battle | A single-target battle spell (Disintegrate, Banish, Word of Death, Warp Lightning, also Holy Word) takes a unit it did not target from full to 0 in the deep run of the spell sweep: a bug or a gap in the checker |
 
 ## Descriptions
 
@@ -201,3 +202,14 @@ settlers of every race (types 53, 62, 82, 87, 151) and magic spirits (154) in th
 Find out for each case why: no site left (then a settler could join a city or be dismissed), no open node (a
 spirit could be dismissed or kept as a garrison), or a gap in the dispatcher. If the waiting is right, say so in
 `docs/ai-design.md`; if not, give them a task. Then let the bound in `c6_plans.rs` cover all units, not only soldiers.
+
+**972. A single-target spell takes down a unit it did not target.** Found 10 December 2026 during the
+`rand` 0.10 upgrade; there before it too. The deep run of the battle spell sweep
+(`F4X_DEEP=1 cargo nextest run -p f4x-battle --test it every_battle_spell_does_what_its_kind_says`,
+`crates/f4x-battle/tests/it/c10_magic.rs`) fails with `unit N, not a target, went from H to 0` for
+Disintegrate, and before the upgrade for Banish, Holy Word, Word of Death and Warp Lightning, in a few cases of
+the matrix after 40 or 80 commands of random play (e.g. attackers `[53]` vs defenders `[21]`, seed 683; `[23]` vs
+`[125]`, seed 3971). The normal run passes. Find what takes the other unit down in the same step: a real effect
+of the cast that the checker in `effect_problems` does not know (a unit bound to the target, such as a summoned
+or a carried one, or the battle ending), or a spell that hits more than its aim. A bug is fixed in the battle; a
+rightful effect is taught to the checker. Then the deep run of the sweep passes.
