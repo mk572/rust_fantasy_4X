@@ -16,7 +16,7 @@ pub use crate::issue::{ContentError, ContentIssue, Element, IssueKind, Outcome};
 
 pub fn parse_terrains(src: &str) -> Result<Terrains, ContentError> {
     let defs: Vec<TerrainDef> =
-        ron::from_str(src).map_err(|e| ContentError::parse("terrain.ron", &e))?;
+        ron::from_str(src).map_err(|e| ContentError::parse("terrain.ron", src, &e))?;
     let problems = validate_terrains(&defs);
     if problems.is_empty() {
         Ok(Terrains::new(defs))
@@ -84,7 +84,7 @@ pub(crate) fn id_problem(file: &str, kind: &str, id: &str) -> Option<ContentIssu
 
 pub fn parse_features(src: &str) -> Result<Features, ContentError> {
     let defs: Vec<FeatureDef> =
-        ron::from_str(src).map_err(|e| ContentError::parse("features.ron", &e))?;
+        ron::from_str(src).map_err(|e| ContentError::parse("features.ron", src, &e))?;
     let problems = validate_features(&defs);
     if problems.is_empty() {
         Ok(Features::new(defs))
@@ -190,7 +190,7 @@ fn read_list<T: serde::de::DeserializeOwned>(path: Option<&Path>) -> Result<Vec<
         return Ok(Vec::new());
     };
     let text = std::fs::read_to_string(path).map_err(|e| ContentError::io(path, &e))?;
-    ron::from_str(&text).map_err(|e| ContentError::parse(&path.display().to_string(), &e))
+    ron::from_str(&text).map_err(|e| ContentError::parse(&path.display().to_string(), &text, &e))
 }
 
 /// The value of a step that worked; the issues of one that did not go to `issues`.
@@ -315,7 +315,7 @@ pub fn load_settings(dirs: &[&Path]) -> Result<SettingsDef, ContentError> {
     // The file states every setting; one it leaves out is not filled from a built-in (only a save
     // from before the setting existed is: `settings::with_fallback`).
     let (read, gaps) = crate::settings::collecting_gaps(|| ron::from_str::<SettingsDef>(&text));
-    let settings = read.map_err(|e| ContentError::parse("rules_settings.ron", &e))?;
+    let settings = read.map_err(|e| ContentError::parse("rules_settings.ron", &text, &e))?;
     if !gaps.is_empty() {
         return Err(ContentError::new(
             gaps.into_iter()

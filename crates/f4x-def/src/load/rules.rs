@@ -32,7 +32,8 @@ fn read(dirs: &[&Path], name: &str) -> Result<String, ContentError> {
 }
 
 fn parse<T: serde::de::DeserializeOwned>(dirs: &[&Path], name: &str) -> Result<T, ContentError> {
-    ron::from_str(&read(dirs, name)?).map_err(|e| ContentError::parse(name, &e))
+    let text = read(dirs, name)?;
+    ron::from_str(&text).map_err(|e| ContentError::parse(name, &text, &e))
 }
 
 /// The registry of the rows of a file; the problem is noted when the rows cannot make one.

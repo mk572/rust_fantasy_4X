@@ -305,7 +305,9 @@ impl ContentError {
     }
 
     /// A file whose text does not read as its type. The place is the line and column the parser gives.
-    pub fn parse(file: &str, e: &ron::error::SpannedError) -> Self {
+    /// An error where the text ends (nothing but blanks after it) is a file cut off, whatever the
+    /// parser expected there.
+    pub fn parse(file: &str, text: &str, e: &ron::error::SpannedError) -> Self {
         use ron::error::Error as E;
         let message = e.code.to_string();
         let kind = match &e.code {
@@ -335,6 +337,11 @@ impl ContentError {
             E::Message(m) if m.starts_with("invalid value") => IssueKind::OutOfRange,
             E::IntegerOutOfBounds => IssueKind::OutOfRange,
             _ => IssueKind::Corrupt,
+        };
+        let kind = if ends_at(text, &e.position) {
+            IssueKind::Corrupt
+        } else {
+            kind
         };
         let at = format!("line {}, column {}", e.position.line, e.position.col);
         ContentError::new(vec![ContentIssue::new(file, at, kind).with([message])])
@@ -367,3 +374,13 @@ impl fmt::Display for ContentError {
 }
 
 impl std::error::Error for ContentError {}
+
+/// Whether nothing but blanks follows `at` (line and column counted from 1) in `text`.
+fn ends_at(text: &str, at: &ron::error::Position) -> bool {
+    let mut lines = text.lines().skip(at.line.saturating_sub(1));
+    let Some(line) = lines.next() else {
+        return true;
+    };
+    let rest: String = line.chars().skip(at.col.saturating_sub(1)).collect();
+    rest.trim().is_empty() && lines.all(|l| l.trim().is_empty())
+}

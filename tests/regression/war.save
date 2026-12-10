@@ -1,4 +1,4 @@
-// f4x save, version 6, game 0.0.8, checksum a2fae17fc1f39063
+// f4x save, version 6, game 0.0.8, checksum e488dd43677a1468
 (
     version: 6,
     game_version: "0.0.8",
@@ -13,7 +13,7 @@
         players: [(0), (1), (100), (101), (102), (103), (104), (105), (106), (107), (108), (109), (110), (111), (112), (113), (255)],
         reactions: [],
         attacks: [],
-),
+    ),
     world: (
         version: 6,
         game_version: "0.0.8",
@@ -37,12 +37,12 @@
             personalities: [(0, Chaotic), (1, Peaceful)],
             objectives: [(0, Perfectionist), (1, Expansionist)],
             proposals: [],
-),
+        ),
         events: (
             last_event: 22,
             quiet: 5,
             ongoing: [],
-),
+        ),
         threat: (
             raider_clock: 15,
             monster_clock: 0,
@@ -77,7 +77,7 @@
             offers: [],
             defeated: false,
             defeated_by: None,
-), (
+        ), (
             id: 1,
             gold: 452.5,
             mana: 160,
@@ -88,7 +88,7 @@
             offers: [],
             defeated: false,
             defeated_by: None,
-), (
+        ), (
             id: 100,
             gold: 179,
             mana: 0,
@@ -123,7 +123,7 @@
             offers: [],
             defeated: false,
             defeated_by: None,
-), (
+        ), (
             id: 103,
             gold: 230,
             mana: 220,
@@ -134,7 +134,7 @@
             offers: [],
             defeated: false,
             defeated_by: None,
-), (
+        ), (
             id: 104,
             gold: 185,
             mana: 0,
@@ -156,7 +156,7 @@
             offers: [],
             defeated: false,
             defeated_by: None,
-), (
+        ), (
             id: 106,
             gold: 215,
             mana: 0,
@@ -179,7 +179,7 @@
             offers: [],
             defeated: false,
             defeated_by: None,
-), (
+        ), (
             id: 108,
             gold: 211,
             mana: 0,
@@ -214,7 +214,7 @@
             offers: [],
             defeated: false,
             defeated_by: None,
-), (
+        ), (
             id: 111,
             gold: 210,
             mana: 120,
@@ -305,177 +305,177 @@
         heroes: [(
             serial: 503,
             state: Free,
-            hero: (kind: 0, name: "dwarf", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: Normal, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 0, name: "dwarf", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: Normal, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 504,
             state: Free,
-            hero: (kind: 1, name: "barbarian", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: Normal, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 1, name: "barbarian", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: Normal, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 505,
             state: Free,
-            hero: (kind: 2, name: "sage", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: Normal, lucky: false, charmed: false, noble: false, female: false), casting_skill: 2, spells: [42, 48]),
+            hero: (kind: 2, name: "sage", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: Normal, lucky: false, charmed: false, noble: false, female: false), casting_skill: 2, spells: [42, 48]),
             xp: 0,
         ), (
             serial: 506,
             state: Free,
-            hero: (kind: 3, name: "dervish", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: true, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 3, name: "dervish", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: true, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 507,
             state: Free,
-            hero: (kind: 4, name: "beastmaster", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 1, spells: [2]),
+            hero: (kind: 4, name: "beastmaster", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 1, spells: [2]),
             xp: 0,
         ), (
             serial: 508,
             state: Free,
-            hero: (kind: 5, name: "bard", abilities: (leadership: Normal, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: true), casting_skill: 1, spells: [46, 53]),
+            hero: (kind: 5, name: "bard", abilities: (leadership: Normal, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: true), casting_skill: 1, spells: [46, 53]),
             xp: 0,
         ), (
             serial: 509,
             state: Free,
-            hero: (kind: 6, name: "orc_warrior", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 6, name: "orc_warrior", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 510,
             state: Free,
-            hero: (kind: 7, name: "healer", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: true), casting_skill: 3, spells: [125]),
+            hero: (kind: 7, name: "healer", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: true), casting_skill: 3, spells: [125]),
             xp: 0,
         ), (
             serial: 511,
             state: Free,
-            hero: (kind: 8, name: "huntress", abilities: (leadership: None, legendary: None, blademaster: Normal, armsmaster: Normal, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: true), casting_skill: 0, spells: []),
+            hero: (kind: 8, name: "huntress", abilities: (leadership: r#None, legendary: r#None, blademaster: Normal, armsmaster: Normal, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: true), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 512,
             state: Free,
-            hero: (kind: 9, name: "thief", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: Normal, sage: None, lucky: false, charmed: true, noble: false, female: true), casting_skill: 0, spells: []),
+            hero: (kind: 9, name: "thief", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: Normal, sage: r#None, lucky: false, charmed: true, noble: false, female: true), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 513,
             state: Free,
-            hero: (kind: 10, name: "druid", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 2, spells: [13, 22, 5]),
+            hero: (kind: 10, name: "druid", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 2, spells: [13, 22, 5]),
             xp: 0,
         ), (
             serial: 514,
             state: Free,
-            hero: (kind: 11, name: "war_monk", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: Super, sage: None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 11, name: "war_monk", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: Super, sage: r#None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 515,
             state: Free,
-            hero: (kind: 12, name: "warrior_mage", abilities: (leadership: None, legendary: None, blademaster: Normal, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 1, spells: [86, 88, 94]),
+            hero: (kind: 12, name: "warrior_mage", abilities: (leadership: r#None, legendary: r#None, blademaster: Normal, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 1, spells: [86, 88, 94]),
             xp: 0,
         ), (
             serial: 516,
             state: Free,
-            hero: (kind: 13, name: "magician", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: Normal, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: true, female: false), casting_skill: 3, spells: [83, 96, 90, 109]),
+            hero: (kind: 13, name: "magician", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: Normal, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: true, female: false), casting_skill: 3, spells: [83, 96, 90, 109]),
             xp: 0,
         ), (
             serial: 517,
             state: Free,
-            hero: (kind: 14, name: "assassin", abilities: (leadership: None, legendary: None, blademaster: Normal, armsmaster: Normal, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 14, name: "assassin", abilities: (leadership: r#None, legendary: r#None, blademaster: Normal, armsmaster: Normal, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 518,
             state: Free,
-            hero: (kind: 15, name: "wind_mage", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: true, noble: false, female: false), casting_skill: 2, spells: [47, 44]),
+            hero: (kind: 15, name: "wind_mage", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: true, noble: false, female: false), casting_skill: 2, spells: [47, 44]),
             xp: 0,
         ), (
             serial: 519,
             state: Free,
-            hero: (kind: 16, name: "ranger", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: Normal, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 1, spells: [2, 7]),
+            hero: (kind: 16, name: "ranger", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: Normal, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 1, spells: [2, 7]),
             xp: 0,
         ), (
             serial: 520,
             state: Free,
-            hero: (kind: 17, name: "draconian", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: Normal, constitution: None, might: Normal, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 17, name: "draconian", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: Normal, constitution: r#None, might: Normal, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 521,
             state: Free,
-            hero: (kind: 18, name: "witch", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: Super, lucky: false, charmed: true, noble: false, female: true), casting_skill: 3, spells: [169, 170, 174, 172]),
+            hero: (kind: 18, name: "witch", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: Super, lucky: false, charmed: true, noble: false, female: true), casting_skill: 3, spells: [169, 170, 174, 172]),
             xp: 0,
         ), (
             serial: 522,
             state: Free,
-            hero: (kind: 19, name: "golden_one", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 2, spells: []),
+            hero: (kind: 19, name: "golden_one", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 2, spells: []),
             xp: 0,
         ), (
             serial: 523,
             state: Free,
-            hero: (kind: 20, name: "ninja", abilities: (leadership: None, legendary: None, blademaster: Normal, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: Normal, sage: None, lucky: false, charmed: true, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 20, name: "ninja", abilities: (leadership: r#None, legendary: r#None, blademaster: Normal, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: Normal, sage: r#None, lucky: false, charmed: true, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 524,
             state: Free,
-            hero: (kind: 21, name: "rogue", abilities: (leadership: Normal, legendary: Super, blademaster: None, armsmaster: Normal, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 21, name: "rogue", abilities: (leadership: Normal, legendary: Super, blademaster: r#None, armsmaster: Normal, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 525,
             state: Free,
-            hero: (kind: 22, name: "amazon", abilities: (leadership: None, legendary: None, blademaster: Normal, armsmaster: None, constitution: None, might: Normal, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: true, charmed: true, noble: false, female: true), casting_skill: 0, spells: []),
+            hero: (kind: 22, name: "amazon", abilities: (leadership: r#None, legendary: r#None, blademaster: Normal, armsmaster: r#None, constitution: r#None, might: Normal, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: true, charmed: true, noble: false, female: true), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 526,
             state: Free,
-            hero: (kind: 23, name: "warlock", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: true, noble: false, female: false), casting_skill: 5, spells: [91, 101, 104]),
+            hero: (kind: 23, name: "warlock", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: true, noble: false, female: false), casting_skill: 5, spells: [91, 101, 104]),
             xp: 0,
         ), (
             serial: 527,
             state: Free,
-            hero: (kind: 24, name: "unknown", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: Normal, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: Normal, sage: Normal, lucky: false, charmed: false, noble: true, female: false), casting_skill: 2, spells: []),
+            hero: (kind: 24, name: "unknown", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: Normal, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: Normal, sage: Normal, lucky: false, charmed: false, noble: true, female: false), casting_skill: 2, spells: []),
             xp: 0,
         ), (
             serial: 528,
             state: Free,
-            hero: (kind: 25, name: "illusionist", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: true, noble: false, female: true), casting_skill: 4, spells: [50, 53, 67]),
+            hero: (kind: 25, name: "illusionist", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: true, noble: false, female: true), casting_skill: 4, spells: [50, 53, 67]),
             xp: 0,
         ), (
             serial: 529,
             state: Free,
-            hero: (kind: 26, name: "swordsman", abilities: (leadership: Normal, legendary: Normal, blademaster: None, armsmaster: Normal, constitution: Normal, might: Normal, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: true, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 26, name: "swordsman", abilities: (leadership: Normal, legendary: Normal, blademaster: r#None, armsmaster: Normal, constitution: Normal, might: Normal, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: true, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 530,
             state: Free,
-            hero: (kind: 27, name: "priestess", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: Normal, prayermaster: Super, agility: None, sage: None, lucky: false, charmed: true, noble: true, female: true), casting_skill: 4, spells: [134, 125, 140, 150]),
+            hero: (kind: 27, name: "priestess", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: Normal, prayermaster: Super, agility: r#None, sage: r#None, lucky: false, charmed: true, noble: true, female: true), casting_skill: 4, spells: [134, 125, 140, 150]),
             xp: 0,
         ), (
             serial: 531,
             state: Free,
-            hero: (kind: 28, name: "paladin", abilities: (leadership: None, legendary: Super, blademaster: None, armsmaster: None, constitution: None, might: Super, arcane_power: None, prayermaster: Normal, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 28, name: "paladin", abilities: (leadership: r#None, legendary: Super, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: Super, arcane_power: r#None, prayermaster: Normal, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 532,
             state: Free,
-            hero: (kind: 29, name: "black_knight", abilities: (leadership: Normal, legendary: Normal, blademaster: Normal, armsmaster: None, constitution: Normal, might: Normal, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 29, name: "black_knight", abilities: (leadership: Normal, legendary: Normal, blademaster: Normal, armsmaster: r#None, constitution: Normal, might: Normal, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 533,
             state: Free,
-            hero: (kind: 30, name: "elven_archer", abilities: (leadership: None, legendary: None, blademaster: Super, armsmaster: None, constitution: None, might: None, arcane_power: None, prayermaster: None, agility: Normal, sage: None, lucky: true, charmed: false, noble: false, female: true), casting_skill: 1, spells: [41, 56]),
+            hero: (kind: 30, name: "elven_archer", abilities: (leadership: r#None, legendary: r#None, blademaster: Super, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: Normal, sage: r#None, lucky: true, charmed: false, noble: false, female: true), casting_skill: 1, spells: [41, 56]),
             xp: 0,
         ), (
             serial: 534,
             state: Free,
-            hero: (kind: 31, name: "knight", abilities: (leadership: Super, legendary: Super, blademaster: Normal, armsmaster: None, constitution: Normal, might: None, arcane_power: None, prayermaster: None, agility: None, sage: None, lucky: false, charmed: false, noble: true, female: false), casting_skill: 0, spells: []),
+            hero: (kind: 31, name: "knight", abilities: (leadership: Super, legendary: Super, blademaster: Normal, armsmaster: r#None, constitution: Normal, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: true, female: false), casting_skill: 0, spells: []),
             xp: 0,
         ), (
             serial: 535,
             state: Free,
-            hero: (kind: 32, name: "necromancer", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: None, might: None, arcane_power: Normal, prayermaster: Normal, agility: None, sage: None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 4, spells: [162, 165, 195, 182]),
+            hero: (kind: 32, name: "necromancer", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: Normal, prayermaster: Normal, agility: r#None, sage: r#None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 4, spells: [162, 165, 195, 182]),
             xp: 0,
         ), (
             serial: 536,
             state: Free,
-            hero: (kind: 33, name: "chaos_warrior", abilities: (leadership: None, legendary: None, blademaster: None, armsmaster: None, constitution: Super, might: None, arcane_power: Normal, prayermaster: Normal, agility: None, sage: None, lucky: false, charmed: false, noble: true, female: false), casting_skill: 3, spells: []),
+            hero: (kind: 33, name: "chaos_warrior", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: Super, might: r#None, arcane_power: Normal, prayermaster: Normal, agility: r#None, sage: r#None, lucky: false, charmed: false, noble: true, female: false), casting_skill: 3, spells: []),
             xp: 0,
         ), (
             serial: 537,
             state: Free,
-            hero: (kind: 34, name: "chosen", abilities: (leadership: Super, legendary: None, blademaster: Normal, armsmaster: None, constitution: Normal, might: Super, arcane_power: None, prayermaster: Normal, agility: None, sage: None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 5, spells: [128, 125, 126, 141]),
+            hero: (kind: 34, name: "chosen", abilities: (leadership: Super, legendary: r#None, blademaster: Normal, armsmaster: r#None, constitution: Normal, might: Super, arcane_power: r#None, prayermaster: Normal, agility: r#None, sage: r#None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 5, spells: [128, 125, 126, 141]),
             xp: 0,
         )],
         units: [(
@@ -3415,7 +3415,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 438,
             name: "barbarian_city_00",
             owner: 1,
@@ -3432,7 +3432,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 441,
             name: "halfling_city_02",
             owner: 106,
@@ -3449,7 +3449,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 444,
             name: "lizardman_city_03",
             owner: 110,
@@ -3466,7 +3466,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 445,
             name: "nomad_city_04",
             owner: 111,
@@ -3483,7 +3483,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 448,
             name: "high_elf_city_05",
             owner: 107,
@@ -3500,7 +3500,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 449,
             name: "halfling_city_06",
             owner: 106,
@@ -3517,7 +3517,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 450,
             name: "nomad_city_07",
             owner: 111,
@@ -3534,7 +3534,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 451,
             name: "orc_city_08",
             owner: 112,
@@ -3551,7 +3551,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 454,
             name: "klackon_city_09",
             owner: 109,
@@ -3568,7 +3568,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 457,
             name: "high_men_city_10",
             owner: 108,
@@ -3585,7 +3585,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 460,
             name: "lizardman_city_11",
             owner: 110,
@@ -3602,7 +3602,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 463,
             name: "klackon_city_12",
             owner: 109,
@@ -3619,7 +3619,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 466,
             name: "barbarian_city_13",
             owner: 100,
@@ -3636,7 +3636,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 469,
             name: "high_elf_city_14",
             owner: 107,
@@ -3653,7 +3653,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 472,
             name: "high_elf_city_15",
             owner: 107,
@@ -3670,7 +3670,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 473,
             name: "barbarian_city_16",
             owner: 100,
@@ -3687,7 +3687,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 476,
             name: "beastmen_city_17",
             owner: 101,
@@ -3704,7 +3704,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 479,
             name: "troll_city_18",
             owner: 113,
@@ -3721,7 +3721,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 482,
             name: "beastmen_city_19",
             owner: 101,
@@ -3738,7 +3738,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 483,
             name: "dark_elf_city_20",
             owner: 102,
@@ -3755,7 +3755,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 485,
             name: "draconian_city_21",
             owner: 103,
@@ -3772,7 +3772,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 486,
             name: "dwarven_city_22",
             owner: 104,
@@ -3789,7 +3789,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 489,
             name: "dark_elf_city_23",
             owner: 102,
@@ -3806,7 +3806,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 491,
             name: "beastmen_city_24",
             owner: 101,
@@ -3823,7 +3823,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 492,
             name: "draconian_city_25",
             owner: 103,
@@ -3840,7 +3840,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 493,
             name: "beastmen_city_26",
             owner: 101,
@@ -3857,7 +3857,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 494,
             name: "dark_elf_city_27",
             owner: 102,
@@ -3874,7 +3874,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 496,
             name: "dark_elf_city_28",
             owner: 102,
@@ -3891,7 +3891,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 498,
             name: "troll_city_29",
             owner: 113,
@@ -3908,7 +3908,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 499,
             name: "dwarven_city_30",
             owner: 104,
@@ -3925,7 +3925,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-), (
+        ), (
             serial: 502,
             name: "dark_elf_city_31",
             owner: 102,
@@ -3942,7 +3942,7 @@
             conquered: None,
             sold_building: None,
             autobuild: None,
-)],
+        )],
         features: [(
             serial: 1,
             feature: Some(1),
@@ -4598,6 +4598,6 @@
         items: [],
         spells: [],
         battle: None,
-),
+    ),
     plans: [],
 )

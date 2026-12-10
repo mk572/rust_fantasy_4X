@@ -360,7 +360,8 @@ fn other_ways_a_text_can_be_spelled_are_still_the_same_content() {
 fn a_row_with_a_field_of_the_wrong_type_is_refused_and_names_the_file() {
     for (file, from, to) in [
         ("units.ron", "cost: ", "cost: \"x\", old: "),
-        ("units.ron", "num: ", "num: -"),
+        // "-1" before the first number makes it negative even when it is 0 ("-0" is 0).
+        ("units.ron", "num: ", "num: -1"),
         ("spells.ron", "cost: ", "cost: 1.5, old: "),
         ("races.ron", "units: [", "units: [\"a\", "),
         ("items.ron", "slot: ", "slot: Nonsense, old: "),
