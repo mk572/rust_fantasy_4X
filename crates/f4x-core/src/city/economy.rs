@@ -10,6 +10,8 @@
 //! Units: population is in citizens ("figures", 1000 people each) with a fractional part
 //! in tens of people; growth is in tens of people per turn; food in whole food; production
 //! and gold in whole points.
+//!
+//! Tests: `tests/it/c9_city.rs`.
 
 use crate::spell::city::CityEffect;
 use crate::spell::global_enchantment::GlobalEffect;

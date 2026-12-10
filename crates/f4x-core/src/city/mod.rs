@@ -1,4 +1,6 @@
 //! Cities: ECS entities placed on the map, with founding rules.
+//!
+//! Tests: `tests/it/c9_city.rs`.
 
 pub mod autobuild;
 pub mod conquest;

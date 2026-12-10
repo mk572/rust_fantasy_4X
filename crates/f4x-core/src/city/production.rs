@@ -5,6 +5,8 @@
 //! and what the auto-builder picks (`city/autobuild.rs`). They need only the world, the map, the
 //! content and the players. `World` makes the changes that need more (the owner's gold, the new
 //! unit, the treasury for the Vizier).
+//!
+//! Tests: `tests/it/c9_city.rs`, `tests/it/c9_queue.rs`.
 
 use crate::world::rng::GameRng;
 use f4x_def::half_int::HalfInt;

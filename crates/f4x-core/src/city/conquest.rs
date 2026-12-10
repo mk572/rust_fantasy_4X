@@ -19,7 +19,7 @@
 //!
 //! [`Command::RazeCity`]: crate::world::Command::RazeCity
 //!
-//! Tests: in city/conquest/tests.rs.
+//! Tests: `tests/it/c9_conquest.rs`.
 
 use crate::city::economy::{Buildings, Economy, Population};
 use crate::city::production::{Production, ProductionItem};

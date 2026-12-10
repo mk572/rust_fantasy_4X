@@ -6,7 +6,7 @@
 //! added, so the lines always sum to the figure; what no line explains (a computer wizard's
 //! difficulty bonus, a cap) is the last line, [`Item::Adjustment`].
 //!
-//! Tests: below.
+//! Tests: `tests/it/c9_city.rs` (where a city's figures come from).
 
 use super::*;
 use crate::rules::{BuildingId, RaceId, SpellId};

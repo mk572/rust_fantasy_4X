@@ -12,7 +12,7 @@
 //! Both belong to the wizard who cast them: a gate that outlived its caster's ownership of the
 //! city does nothing for the city's new owner.
 //!
-//! Tests: in tests/it/city_gate.rs, on the shipped content.
+//! Tests: `tests/it/c9_city.rs` (the gates).
 
 use crate::city::economy::Economy;
 use crate::map::Position;

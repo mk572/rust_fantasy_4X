@@ -6,7 +6,7 @@
 //! function of those two and the game's random numbers, so it is tested on fixed cities. The
 //! scripted and learning AI set plans through the same data.
 //!
-//! Tests: in city/autobuild/tests.rs.
+//! Tests: `tests/it/c9_city.rs` (the choice), `tests/it/c9_queue.rs` (the plan beside the queue).
 
 use crate::world::rng::GameRng;
 use f4x_def::half_int::HalfInt;

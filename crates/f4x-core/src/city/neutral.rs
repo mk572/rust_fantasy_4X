@@ -9,7 +9,7 @@
 //! cannot pay for is disbanded. Monsters, lair guards and the undead raised for them stay with the
 //! shared `player::MONSTERS`.
 //!
-//! Tests: in `f4x_newgame::neutral`, which places the cities of a new world.
+//! Tests: `tests/it/c9_city.rs` (one city founded); where they go in `f4x_newgame::neutral`.
 
 use crate::world::rng::GameRng;
 use f4x_def::half_int::HalfInt;

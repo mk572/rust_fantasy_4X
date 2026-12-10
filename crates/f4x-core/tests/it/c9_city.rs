@@ -1,11 +1,19 @@
 //! Class 9, the city: what a player sees of one. A city grows and starves, builds and buys, sells
-//! a building and renames itself. The numbers come from the shipped content and the game's own
+//! a building and renames itself. Where its figures come from, the auto-builder's choice, a neutral
+//! city's start and the gates. The numbers come from the shipped content and the game's own
 //! tallies (`city_economy`); the rules the outcomes are checked against are written here from
 //! the content, not read back from the code that keeps them.
 
+use f4x_core::city::autobuild::{choose, AutoBuild, BuildPlan, CityFacts, Focus, Mix};
+use f4x_core::city::economy::{Item, Line, Resource};
+use f4x_core::city::gate::{ASTRAL_GATE, EARTH_GATE, GATE};
 use f4x_core::city::production::{ProductionError, ProductionItem};
+use f4x_core::map::{Plane, Position};
+use f4x_core::player::race_player::race_player_id;
 use f4x_core::player::PlayerId;
-use f4x_core::rules::{BuildingId, UnitId};
+use f4x_core::rules::effects::Effect;
+use f4x_core::rules::{BuildingId, RaceId, SpellId, Stat, UnitId};
+use f4x_core::unit::movement::MoveError;
 use f4x_core::world::save::Snapshot;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
@@ -829,4 +837,722 @@ fn a_square_of_a_city_area_is_shared_when_another_city_works_it_too() {
         }
     }
     assert!(shared > 0, "no test world has a shared square");
+}
+
+// ---- where a city's figures come from ------------------------------------------------------------
+
+/// The resources a city makes, with the figure of each that the city's economy shows.
+fn figures(w: &World, city: hecs::Entity) -> Vec<(Resource, HalfInt, HalfInt)> {
+    let eco = w.economy().city_economy(city).expect("a city");
+    vec![
+        (
+            Resource::Food,
+            eco.food,
+            HalfInt::from_int(eco.figures as i32),
+        ),
+        (Resource::Production, eco.production, HalfInt::ZERO),
+        (Resource::Gold, eco.gold, eco.gold_upkeep),
+        (Resource::Power, eco.mana, HalfInt::ZERO),
+        (
+            Resource::Research,
+            HalfInt::from_int(eco.research),
+            HalfInt::ZERO,
+        ),
+    ]
+}
+
+/// Check the breakdowns of every city of `w`: each sums to the city's figure, names what is taken
+/// off it, has one line per source and none of nothing. A city of a player with no difficulty
+/// bonus has no line the sources leave unexplained. Returns the lines of `watch`.
+fn check_breakdowns(name: &str, w: &World, watch: Option<hecs::Entity>) -> Vec<(Resource, Line)> {
+    let mut seen = Vec::new();
+    let all: Vec<_> = w.economy().cities().into_iter().map(|c| c.0).collect();
+    for city in all {
+        let owner = w.economy().city_owner(city).expect("an owner");
+        let computer = w.is_wizard(owner) && w.human() != Some(owner);
+        for (resource, total, upkeep) in figures(w, city) {
+            let b = w
+                .economy()
+                .city_breakdown(city, resource)
+                .expect("a breakdown");
+            assert_eq!(b.resource, resource, "{name}");
+            assert_eq!((b.total, b.upkeep), (total, upkeep), "{name}: {resource:?}");
+            let sum: HalfInt = b.lines.iter().map(|l| l.amount).sum();
+            assert_eq!(sum, total, "{name}: {resource:?} {:?}", b.lines);
+            for (i, l) in b.lines.iter().enumerate() {
+                assert_ne!(l.amount, HalfInt::ZERO, "{name}: {resource:?} {l:?}");
+                assert!(
+                    b.lines[i + 1..].iter().all(|o| o.item != l.item),
+                    "{name}: {resource:?} {:?} twice",
+                    l.item
+                );
+                if let Item::Building(building) = l.item {
+                    assert!(
+                        w.city_buildings(city).contains(&building),
+                        "{name}: a line for {building:?}, not built"
+                    );
+                }
+            }
+            if !computer {
+                assert!(
+                    b.lines.iter().all(|l| l.item != Item::Adjustment),
+                    "{name}: {resource:?} of {owner:?} unexplained: {:?}",
+                    b.lines
+                );
+            }
+            if Some(city) == watch {
+                seen.extend(b.lines.iter().map(|&l| (resource, l)));
+            }
+        }
+        for resource in [Resource::Mana, Resource::Skill] {
+            assert!(
+                w.economy().city_breakdown(city, resource).is_none(),
+                "{name}: a city makes no {resource:?}"
+            );
+        }
+    }
+    seen
+}
+
+#[test]
+fn a_citys_figures_are_the_sum_of_their_sources_and_only_a_difficulty_bonus_is_left_unexplained() {
+    for (name, mut w) in worlds() {
+        let p = wizards(&w)[0];
+        // The first wizard is the human: no difficulty bonus.
+        w.set_human(Some(p));
+        w.apply_wizard_settings();
+        check_breakdowns(&name, &w, None);
+        // With every building, each that adds to a figure has its line, and a city making trade
+        // goods has a line for the gold they bring.
+        let city = cities_of(&w, p)[0];
+        let ids: Vec<BuildingId> = w
+            .content()
+            .rules
+            .buildings
+            .defs()
+            .iter()
+            .map(|d| BuildingId::new(d.num))
+            .collect();
+        for b in ids {
+            w.scenario_set_building(city, b, true);
+        }
+        w.apply(Command::SetProduction {
+            city,
+            item: ProductionItem::TradeGoods,
+        });
+        let lines = check_breakdowns(&name, &w, Some(city));
+        for resource in [Resource::Production, Resource::Gold, Resource::Research] {
+            assert!(
+                lines
+                    .iter()
+                    .any(|(r, l)| *r == resource && matches!(l.item, Item::Building(_))),
+                "{name}: no building adds to {resource:?}: {lines:?}"
+            );
+        }
+        let made = w.economy().city_economy(city).expect("a city").production;
+        if made > HalfInt::ZERO {
+            assert!(
+                lines
+                    .iter()
+                    .any(|(r, l)| *r == Resource::Gold && l.item == Item::TradeGoods),
+                "{name}: {lines:?}"
+            );
+        }
+    }
+}
+
+// ---- the auto-builder's choice ---------------------------------------------------------------------
+
+/// What a building's rows change `stat` by.
+fn building_changes(w: &World, b: BuildingId, stat: Stat) -> Vec<HalfInt> {
+    w.content()
+        .rules
+        .buildings
+        .get(b)
+        .effects
+        .iter()
+        .filter_map(|e| match e.effect {
+            Effect::Modify { stat: s, value, .. } if s == stat => Some(value),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Every plan the dialog and the AI can set: each mix, focus and settler choice.
+fn plans() -> Vec<BuildPlan> {
+    let mut out = Vec::new();
+    for mix in [Mix::Both, Mix::Units, Mix::Buildings] {
+        for primary in Focus::choosable().chain([Focus::Balanced]) {
+            for settlers in [false, true] {
+                out.push(BuildPlan {
+                    mix,
+                    primary,
+                    settlers,
+                    eager_settlers: settlers,
+                    ..BuildPlan::default()
+                });
+            }
+        }
+    }
+    out
+}
+
+/// The facts of every wizard's city in every world: one entry per city.
+fn city_facts() -> Vec<(String, Table, Vec<CityFacts>)> {
+    let out: Vec<_> = worlds()
+        .into_iter()
+        .map(|(name, w)| {
+            let facts: Vec<CityFacts> = wizards(&w)
+                .into_iter()
+                .flat_map(|p| cities_of(&w, p).into_iter().map(move |c| (c, p)))
+                .filter_map(|(c, p)| w.autobuild_facts(c, p))
+                .collect();
+            (name, w, facts)
+        })
+        .collect();
+    assert!(out.iter().any(|(_, _, f)| !f.is_empty()), "no city builds");
+    out
+}
+
+fn pick(w: &World, plan: BuildPlan, f: &CityFacts) -> ProductionItem {
+    choose(w.content(), &AutoBuild::new(plan), f, &mut |n| n.min(1))
+}
+
+#[test]
+fn the_auto_builder_picks_only_what_the_city_may_build_and_its_plan_allows() {
+    for (name, w, all) in city_facts() {
+        for base in all {
+            let most = w.economy().max_city_size();
+            for f in [
+                base.clone(),
+                CityFacts {
+                    defenders: 0,
+                    figures: most,
+                    ..base.clone()
+                },
+                CityFacts {
+                    rebels: base.figures,
+                    ..base.clone()
+                },
+                CityFacts {
+                    net_gold: HalfInt::from_int(-100),
+                    ..base.clone()
+                },
+                CityFacts {
+                    buildable: Vec::new(),
+                    possible: Vec::new(),
+                    ..base.clone()
+                },
+                CityFacts {
+                    units: Vec::new(),
+                    ..base.clone()
+                },
+            ] {
+                for plan in plans() {
+                    match pick(&w, plan, &f) {
+                        ProductionItem::Building(b) => {
+                            assert!(f.buildable.contains(&b), "{name}: {b:?} {plan:?}");
+                            assert_ne!(plan.mix, Mix::Units, "{name}: {b:?}");
+                        }
+                        ProductionItem::Unit(u) => {
+                            assert!(f.units.contains(&u), "{name}: {u:?} {plan:?}");
+                            assert_ne!(plan.mix, Mix::Buildings, "{name}: {u:?}");
+                        }
+                        ProductionItem::Housing | ProductionItem::TradeGoods => {}
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_auto_builder_fills_the_garrison_then_calms_unrest_then_minds_the_gold_then_settles() {
+    for (name, w, all) in city_facts() {
+        for base in all {
+            let rules = &w.content().rules;
+            let unit = |item| match item {
+                ProductionItem::Unit(u) => Some(rules.units.get(u)),
+                _ => None,
+            };
+            let plan = BuildPlan::default();
+            let buildings = BuildPlan {
+                mix: Mix::Buildings,
+                ..plan
+            };
+            let rich = HalfInt::from_int(1000);
+            // An empty garrison in a city big enough to need one: a fighter, unless units are off.
+            let most = w.economy().max_city_size();
+            let bare = CityFacts {
+                defenders: 0,
+                figures: most,
+                net_gold: rich,
+                ..base.clone()
+            };
+            if base.units.iter().any(|&u| rules.units.get(u).is_fighter()) {
+                let first = unit(pick(&w, plan, &bare));
+                assert!(first.is_some_and(|d| d.is_fighter()), "{name}: {first:?}");
+                assert!(unit(pick(&w, buildings, &bare)).is_none(), "{name}");
+            }
+            // A full garrison and rebels: a building that calms them, when one is open.
+            let manned = CityFacts {
+                defenders: most,
+                net_gold: rich,
+                ..base.clone()
+            };
+            let calms = |b: BuildingId| {
+                building_changes(&w, b, Stat::CityUnrest)
+                    .iter()
+                    .any(|&v| v < HalfInt::ZERO)
+            };
+            // Every building that calms is open (the choice asks only the facts), and the plan
+            // is after gold, which none of them serves first.
+            let mut open = base.buildable.clone();
+            for d in rules.buildings.defs() {
+                let b = BuildingId::new(d.num);
+                if calms(b) && !open.contains(&b) {
+                    open.push(b);
+                }
+            }
+            let unrest = CityFacts {
+                rebels: 1,
+                buildable: open,
+                ..manned.clone()
+            };
+            let for_gold = BuildPlan {
+                primary: Focus::Gold,
+                ..buildings
+            };
+            assert!(unrest.buildable.iter().any(|&b| calms(b)), "{name}");
+            let got = pick(&w, for_gold, &unrest);
+            assert!(
+                matches!(got, ProductionItem::Building(b) if calms(b)),
+                "{name}: {got:?}"
+            );
+            // Short of gold: a building that adds gold, or trade goods.
+            let pays = |b: BuildingId| {
+                building_changes(&w, b, Stat::CityGold)
+                    .iter()
+                    .any(|&v| v > HalfInt::ZERO)
+            };
+            let poor = CityFacts {
+                net_gold: HalfInt::ZERO,
+                ..manned.clone()
+            };
+            let got = pick(&w, plan, &poor);
+            assert!(
+                matches!(got, ProductionItem::TradeGoods)
+                    || matches!(got, ProductionItem::Building(b) if pays(b)),
+                "{name}: {got:?}"
+            );
+            let broke = CityFacts {
+                net_gold: HalfInt::from_int(-100),
+                ..manned.clone()
+            };
+            assert_eq!(pick(&w, plan, &broke), ProductionItem::TradeGoods, "{name}");
+            // Settlers where there are open sites and none on the way, under a plan that wants them.
+            let settling = BuildPlan {
+                settlers: true,
+                eager_settlers: true,
+                min_settler_pop: 1,
+                ..plan
+            };
+            let room = CityFacts {
+                open_sites: 1,
+                settlers_near: 0,
+                ..manned.clone()
+            };
+            if base.units.iter().any(|&u| rules.units.get(u).is_settler()) {
+                let got = unit(pick(&w, settling, &room));
+                assert!(got.is_some_and(|d| d.is_settler()), "{name}: {got:?}");
+                let crowded = CityFacts {
+                    settlers_near: 1,
+                    ..room.clone()
+                };
+                let got = unit(pick(&w, settling, &crowded));
+                assert!(!got.is_some_and(|d| d.is_settler()), "{name}: {got:?}");
+                let got = unit(pick(&w, plan, &room));
+                assert!(
+                    !got.is_some_and(|d| d.is_settler()),
+                    "{name}: no settlers asked"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_auto_builder_keeps_both_sides_even_and_ends_its_list_with_housing_or_trade_goods() {
+    for (name, w, all) in city_facts() {
+        for base in all {
+            let most = w.economy().max_city_size();
+            let f = CityFacts {
+                defenders: most,
+                net_gold: HalfInt::from_int(1000),
+                ..base.clone()
+            };
+            let behind = |units: u32, buildings: u32| AutoBuild {
+                spent_units: units,
+                spent_buildings: buildings,
+                ..AutoBuild::new(BuildPlan::default())
+            };
+            let choice = |auto: AutoBuild| choose(w.content(), &auto, &f, &mut |n| n.min(1));
+            let has_building = matches!(
+                choice(AutoBuild::new(BuildPlan {
+                    mix: Mix::Buildings,
+                    ..BuildPlan::default()
+                })),
+                ProductionItem::Building(_)
+            );
+            let has_unit = matches!(
+                choice(AutoBuild::new(BuildPlan {
+                    mix: Mix::Units,
+                    ..BuildPlan::default()
+                })),
+                ProductionItem::Unit(_)
+            );
+            if has_building && has_unit {
+                assert!(
+                    matches!(choice(behind(0, 10)), ProductionItem::Unit(_)),
+                    "{name}: units behind"
+                );
+                assert!(
+                    matches!(choice(behind(10, 0)), ProductionItem::Building(_)),
+                    "{name}: buildings behind"
+                );
+            }
+            // Nothing left to build: housing where the city can grow and the plan cares for
+            // population, trade goods otherwise.
+            let done = CityFacts {
+                buildable: Vec::new(),
+                possible: Vec::new(),
+                figures: 1,
+                max_size: most,
+                ..f.clone()
+            };
+            let only = |primary| BuildPlan {
+                mix: Mix::Buildings,
+                primary,
+                ..BuildPlan::default()
+            };
+            assert_eq!(
+                pick(&w, only(Focus::Population), &done),
+                ProductionItem::Housing,
+                "{name}"
+            );
+            assert_eq!(
+                pick(&w, only(Focus::Magic), &done),
+                ProductionItem::TradeGoods,
+                "{name}"
+            );
+            let full = CityFacts {
+                figures: most,
+                ..done.clone()
+            };
+            assert_eq!(
+                pick(&w, only(Focus::Population), &full),
+                ProductionItem::TradeGoods,
+                "{name}: no room to grow"
+            );
+        }
+    }
+}
+
+// ---- a neutral city -------------------------------------------------------------------------------
+
+#[test]
+fn a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for_and_a_garrison_it_pays(
+) {
+    for (name, mut w) in worlds() {
+        // The biggest cities the settings allow, on the land that feeds the most: every starting
+        // building comes into question.
+        w.scenario_change_settings(|s| {
+            s.world.neutral_city_size_bonus = u8::MAX;
+            *s = (*s).normalised();
+        });
+        let map = w.map().expect("a map");
+        let (width, height) = (map.width(), map.height());
+        let mut sites: Vec<Position> = Plane::all()
+            .flat_map(|plane| {
+                (0..height).flat_map(move |y| (0..width).map(move |x| Position { plane, x, y }))
+            })
+            .collect();
+        sites.sort_by_key(|&p| std::cmp::Reverse(w.economy().site_max_size(p)));
+        let races: Vec<RaceId> = w.content().rules.races.iter().map(|(r, _)| r).collect();
+        let starting: Vec<BuildingId> = w
+            .content()
+            .rules
+            .config
+            .starting_buildings
+            .iter()
+            .map(|&(_, b)| b)
+            .collect();
+        let rounds = 3;
+        let mut founded = 0;
+        for pos in sites {
+            if founded == rounds * races.len() {
+                break;
+            }
+            if w.can_found_city(pos).is_err() {
+                continue;
+            }
+            let race = races[founded % races.len()];
+            founded += 1;
+            let names: Vec<String> = w.economy().cities().into_iter().map(|c| c.1.name).collect();
+            let held = w.economy().site_max_size(pos).max(1);
+            let (world, rng) = w.world_and_rng();
+            let city = world.found_neutral_city(pos, race, rng);
+            let owner = w.economy().city_owner(city).expect("an owner");
+            assert_eq!(owner, race_player_id(race), "{name}: {race:?}");
+            assert!(w.is_neutral_player(owner), "{name}");
+            assert_eq!(w.economy().city_race(city), Some(race), "{name}");
+            let own = w.city_name(city).expect("a name");
+            assert!(!names.contains(&own), "{name}: {own} twice");
+            let eco = w.economy().city_economy(city).expect("a city");
+            assert!(
+                (1..=held).contains(&eco.figures),
+                "{name}: {} people where the land holds {held}",
+                eco.figures
+            );
+            let built = w.city_buildings(city);
+            for &b in &built {
+                let def = w.content().rules.buildings.get(b);
+                assert!(starting.contains(&b), "{name}: {}", def.id);
+                assert!(def.buildable_by(race), "{name}: {} of {race:?}", def.id);
+                assert!(
+                    def.requires.iter().all(|r| built.contains(r)),
+                    "{name}: {} without what it needs",
+                    def.id
+                );
+            }
+            let garrison = w.units().units_at(pos);
+            let race_units = &w.content().rules.races.get(race).units;
+            for &u in &garrison {
+                let def = w.units().unit_def(u).expect("a unit");
+                assert_eq!(w.units().unit_owner(u), Some(owner), "{name}");
+                assert!(def.is_fighter(), "{name}: {}", def.id);
+                assert!(
+                    race_units.contains(&UnitId::new(def.num)),
+                    "{name}: {} is not of {race:?}",
+                    def.id
+                );
+            }
+            if !garrison.is_empty() {
+                // The city starts with the fewest farmers that feed its people; the race's own
+                // turn sets them, and with them set the race feeds and pays its soldiers.
+                w.balance_farmers(owner);
+                let budget = w.budget(owner);
+                assert!(
+                    budget.food_upkeep <= budget.food_surplus && budget.net_gold() >= HalfInt::ZERO,
+                    "{name}: a garrison the race cannot keep: {budget:?}"
+                );
+            }
+            assert!(
+                w.economy().city_production(city).item.is_some(),
+                "{name}: it builds nothing"
+            );
+        }
+        assert_eq!(
+            founded,
+            rounds * races.len(),
+            "{name}: no room for every race"
+        );
+    }
+}
+
+// ---- the gates ------------------------------------------------------------------------------------
+
+/// A spell of the content with the gate hook of `kind`.
+fn gate_spell(w: &World, kind: &str) -> SpellId {
+    w.content()
+        .rules
+        .spells
+        .defs()
+        .iter()
+        .find(|d| d.hook_args(GATE).is_some_and(|a| a == [kind]))
+        .map(|d| SpellId::new(d.num))
+        .unwrap_or_else(|| panic!("no {kind} gate in the content"))
+}
+
+/// A soldier of the city's race made in the city, with nothing that lets it cross planes itself.
+fn soldier_in(w: &mut Table, owner: PlayerId, city: hecs::Entity) -> hecs::Entity {
+    let pos = w.city_position(city).expect("a square");
+    let race = w.economy().city_race(city).expect("a race");
+    let unit = w.content().rules.races.get(race).units[0];
+    w.apply(Command::CreateUnit { owner, pos, unit })
+        .iter()
+        .find_map(|e| match e {
+            Event::UnitCreated { unit, .. } => Some(*unit),
+            _ => None,
+        })
+        .expect("room for a soldier")
+}
+
+fn gate_refusal(events: &[Event]) -> Option<MoveError> {
+    events.iter().find_map(|e| match e {
+        Event::Rejected(Rejection::Move(m)) => Some(*m),
+        _ => None,
+    })
+}
+
+#[test]
+fn an_earth_gate_takes_a_stack_to_another_gated_city_of_its_wizard_for_one_move() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let ids = wizards(&w);
+        let (p, rival) = (ids[0], ids[1]);
+        let home = cities_of(&w, p)[0];
+        let Some(town) = crate::support::another_city(&mut w, p, 4) else {
+            continue;
+        };
+        tried += 1;
+        let to = w.city_position(town).expect("a square");
+        let gate = gate_spell(&w, EARTH_GATE);
+        let soldier = soldier_in(&mut w, p, home);
+        let go = |w: &mut Table| {
+            gate_refusal(&w.apply(Command::EarthGate {
+                units: vec![soldier],
+                to,
+            }))
+        };
+        // A gate at one end only is no way through.
+        w.scenario_enchant_city(home, gate, p);
+        assert_eq!(go(&mut w), Some(MoveError::NoGate), "{name}");
+        w.scenario_enchant_city(town, gate, p);
+        let from = w.city_position(home).expect("a square");
+        assert_eq!(
+            gate_refusal(&w.apply(Command::EarthGate {
+                units: vec![soldier],
+                to: from,
+            })),
+            Some(MoveError::NoGate),
+            "{name}: to where it stands"
+        );
+        let moves = w.units().unit_moves_left(soldier);
+        assert!(moves > HalfInt::ZERO, "{name}: a fresh unit moves");
+        assert_eq!(go(&mut w), None, "{name}");
+        assert_eq!(w.units().unit_position(soldier), Some(to), "{name}");
+        assert_eq!(
+            w.units().unit_moves_left(soldier),
+            (moves - HalfInt::from_int(1)).max(HalfInt::ZERO),
+            "{name}: one move"
+        );
+        // Back again only while it has a move left.
+        if w.units().unit_moves_left(soldier) == HalfInt::ZERO {
+            assert_eq!(
+                gate_refusal(&w.apply(Command::EarthGate {
+                    units: vec![soldier],
+                    to: from,
+                })),
+                Some(MoveError::NoMovesLeft),
+                "{name}"
+            );
+        }
+        // A gate belongs to its caster and works in the caster's own cities: the rival who takes
+        // two gated towns has no use of the gates, nor of its own gate in a city it does not hold.
+        let Some(third) = crate::support::another_city(&mut w, p, 4) else {
+            continue;
+        };
+        w.scenario_enchant_city(third, gate, p);
+        w.cheat_remove_unit(soldier);
+        w.capture_city(town, rival);
+        w.capture_city(third, rival);
+        // Taking a city ends the loser's spells on it; the gates of another caster are put back
+        // by hand to see that they still do nothing for the city's owner.
+        for city in [town, third] {
+            w.scenario_enchant_city(city, gate, p);
+        }
+        let theirs = soldier_in(&mut w, rival, town);
+        let to_third = w.city_position(third).expect("a square");
+        let through = |w: &mut Table, to| {
+            gate_refusal(&w.apply(Command::EarthGate {
+                units: vec![theirs],
+                to,
+            }))
+        };
+        assert_eq!(
+            through(&mut w, to_third),
+            Some(MoveError::NoGate),
+            "{name}: the caster's gates"
+        );
+        for city in [town, home] {
+            w.scenario_enchant_city(city, gate, rival);
+        }
+        assert_eq!(
+            through(&mut w, from),
+            Some(MoveError::NoGate),
+            "{name}: a gate in another's city"
+        );
+        w.scenario_enchant_city(third, gate, rival);
+        assert_eq!(through(&mut w, to_third), None, "{name}: its own gates");
+    }
+    assert!(tried > 0, "no world had room for a second city");
+}
+
+/// The first wizard's home city with a soldier in it and the square across on the other plane laid
+/// with grassland; none where a city or a feature stands across.
+fn astral_setup(w: &mut Table) -> Option<(PlayerId, hecs::Entity, hecs::Entity, Position)> {
+    let p = wizards(w)[0];
+    let home = cities_of(w, p)[0];
+    let from = w.city_position(home)?;
+    let across = Position {
+        plane: match from.plane {
+            Plane::Arcanus => Plane::Myrror,
+            Plane::Myrror => Plane::Arcanus,
+        },
+        ..from
+    };
+    if w.economy().city_at(across).is_some() || w.economy().feature_id_at(across).is_some() {
+        return None;
+    }
+    let grass = w
+        .content()
+        .terrains
+        .first_of_class(TerrainClass::Grassland, across.plane)
+        .expect("grassland");
+    w.scenario_set_terrain(across, grass);
+    let soldier = soldier_in(w, p, home);
+    Some((p, home, soldier, across))
+}
+
+#[test]
+fn an_astral_gate_lets_a_stack_change_plane_in_its_city_unless_a_city_stands_across() {
+    let mut tried = 0;
+    for ((name, mut w), (_, mut closed)) in worlds().into_iter().zip(worlds()) {
+        let Some((p, home, soldier, across)) = astral_setup(&mut w) else {
+            continue;
+        };
+        tried += 1;
+        let shift = |w: &mut Table, soldier| {
+            gate_refusal(&w.apply(Command::ShiftPlane {
+                units: vec![soldier],
+            }))
+        };
+        assert_eq!(
+            shift(&mut w, soldier),
+            Some(MoveError::CannotShiftPlane),
+            "{name}"
+        );
+        let gate = gate_spell(&w, ASTRAL_GATE);
+        w.scenario_enchant_city(home, gate, p);
+        assert_eq!(shift(&mut w, soldier), None, "{name}");
+        assert_eq!(w.units().unit_position(soldier), Some(across), "{name}");
+        // A city across the gate closes it, even one of the wizard's own.
+        let (p, home, soldier, across) = astral_setup(&mut closed).expect("the same world");
+        closed.scenario_enchant_city(home, gate, p);
+        let founded = closed.apply(Command::FoundCity {
+            owner: p,
+            pos: across,
+            name: "Across".to_owned(),
+            race: None,
+            population: 1,
+        });
+        assert_eq!(refusal(&founded), None, "{name}");
+        assert_eq!(
+            shift(&mut closed, soldier),
+            Some(MoveError::CannotShiftPlane),
+            "{name}: a city across"
+        );
+    }
+    assert!(tried > 0, "no world had open land across a home city");
 }

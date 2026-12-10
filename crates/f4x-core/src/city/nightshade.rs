@@ -6,6 +6,8 @@
 //! the buildings below and used when a spell is cast at the city (`Spells129.c`). Its
 //! mid-turn dispel of the city's own bad enchantments (`CTY_NightshadeDispel`) is an empty
 //! stub there and is not modelled.
+//!
+//! Tests: `tests/it/c9_spell_city.rs` (Nightshade).
 
 use crate::city::economy::Population;
 use crate::player::PlayerId;

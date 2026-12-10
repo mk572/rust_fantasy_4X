@@ -2,7 +2,7 @@
 //! functions over the people and the random numbers ([`grow_population`], [`outpost_step`],
 //! [`outpost_shrink_chance`]); the `World` side reads the city and applies the result.
 //!
-//! Tests: in city/growth/tests.rs.
+//! Tests: `tests/it/c9_city.rs`, `tests/it/c9_turn.rs`.
 
 use crate::city::economy::{Buildings, CityRace, Economy, Farmers, Population};
 use crate::city::production::{Production, ProductionItem};

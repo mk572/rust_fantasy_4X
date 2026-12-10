@@ -1,7 +1,8 @@
 //! Class 9, the spell: the city spells whose effects are more than stat changes (`spell/city.rs`): Wall of
-//! Stone, Spell Ward, Consecration, Chaos Rift and Evil Presence.
+//! Stone, Spell Ward, Consecration, Chaos Rift and Evil Presence; and the Nightshade that turns curses away.
 
 use crate::support::worlds;
+use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
 use f4x_core::rules::{BuildingId, Realm, SpellId, UnitKind};
@@ -10,7 +11,7 @@ use f4x_core::wizard::magic::MagicError;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
-use f4x_def::rules::SpellTarget;
+use f4x_def::rules::{Duration, SpellTarget};
 
 /// The most turns a test waits for a drawn outcome to come up once.
 const TRIES: usize = 300;
@@ -283,4 +284,84 @@ fn evil_presence_takes_the_power_of_the_temples_unless_their_owner_knows_death_m
         w.cheat_set_books(other, Realm::Death, 1);
         assert_eq!(power(&w), before, "{name}: the owner knows death magic");
     }
+}
+
+// ---- Nightshade ---------------------------------------------------------------------------------
+
+/// How often `curse`, cast by `p` at `city` `casts` times, fizzles. Each that takes hold is turned
+/// off again.
+fn fizzle_rate(w: &mut Table, p: PlayerId, city: hecs::Entity, curse: u16, casts: u32) -> f32 {
+    let mut fizzles = 0;
+    for _ in 0..casts {
+        let events = cast_at(w, p, curse, Target::City(city));
+        assert_eq!(refusal(&events), None, "{events:?}");
+        if fizzled(&events) {
+            fizzles += 1;
+        } else {
+            w.apply(Command::TurnOffCitySpell {
+                player: p,
+                city,
+                spell: SpellId::new(curse),
+            });
+        }
+    }
+    fizzles as f32 / casts as f32
+}
+
+#[test]
+fn nightshade_by_a_building_that_uses_it_turns_a_curse_away_as_often_as_its_strength_says() {
+    let (name, mut w, p, other) = rivals().remove(0);
+    let (city, at) = w.economy().cities_of(other)[0];
+    let plant = w
+        .content()
+        .features
+        .id_numbered(16 /* nightshade */)
+        .expect("nightshade in the content");
+    let effects = &w.content().rules.config.spell_effects;
+    let users: Vec<BuildingId> = effects
+        .nightshade_buildings
+        .iter()
+        .map(|&b| BuildingId::new(b))
+        .collect();
+    let per_plant = effects.nightshade_strength;
+    for &b in &users {
+        w.scenario_set_building(city, b, false);
+    }
+    let area: Vec<Position> = w
+        .economy()
+        .city_area(at)
+        .into_iter()
+        .map(|(q, _)| q)
+        .filter(|&q| q != at)
+        .collect();
+    for &q in area.iter().take(2) {
+        assert!(w.cheat_set_feature(q, Some(plant)), "{name}");
+    }
+    let plants = area
+        .iter()
+        .filter(|&&q| w.economy().feature_id_at(q) == Some(plant))
+        .count() as u32;
+    assert!(plants >= 2, "{name}");
+    // A lasting curse: one that strikes at once may knock the building down.
+    let curse = city_curses(&w)
+        .into_iter()
+        .map(|(n, _)| n)
+        .find(|&n| w.content().rules.spells.get(SpellId::new(n)).duration == Duration::Permanent)
+        .expect("a lasting curse");
+    // Without a building that uses them the plants do nothing.
+    assert_eq!(w.nightshade_count(city), 0, "{name}");
+    assert_eq!(fizzle_rate(&mut w, p, city, curse, 50), 0.0, "{name}");
+    w.scenario_set_building(city, users[0], true);
+    assert_eq!(w.nightshade_count(city), plants, "{name}");
+    // The chance is the plants' strength over it and the spell's dispel difficulty.
+    let strength = plants * per_plant;
+    let difficulty = w.dispel_difficulty(SpellId::new(curse), Some(p));
+    let odds = (u64::from(strength) * 100 / u64::from(strength + difficulty)) as f32 / 100.0;
+    let casts = 400;
+    let margin = 4.0 * (0.25 / casts as f32).sqrt();
+    let rate = fizzle_rate(&mut w, p, city, curse, casts);
+    assert!(
+        (rate - odds).abs() < margin,
+        "{name}: fizzled {rate} of the times, odds {odds}"
+    );
 }

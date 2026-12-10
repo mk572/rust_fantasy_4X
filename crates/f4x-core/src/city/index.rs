@@ -8,6 +8,8 @@
 //! The index is not saved; it is built afresh from the cities at each round end
 //! (`World::end_round`) and on a load. Test builds and `F4X_CHECK_SQUARES=1` compare every answer
 //! with a scan of all cities.
+//!
+//! Tests: the comparison of test builds above; `tests/it/c9_city.rs` founds, takes and razes cities.
 
 use crate::city::City;
 use crate::fast::FastMap;
