@@ -11,7 +11,7 @@
 //!   a battle starts at the city (`battle/world.rs`).
 //! - **Chaos Rift**: see [`World::process_chaos_rifts`].
 //!
-//! Tests: in spell/city/tests.rs.
+//! Tests: `tests/it/c9_spell_city.rs`.
 
 use crate::city::economy::{Buildings, Economy};
 use crate::city::production::ProductionItem;
