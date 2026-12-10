@@ -29,7 +29,12 @@ use crate::world::{Event, World};
 impl UnitView<'_> {
     /// Every hero of the game, in the order of the hero types.
     pub fn all_heroes(&self) -> Vec<hecs::Entity> {
-        let mut out: Vec<hecs::Entity> = self.ecs.query::<&Hero>().iter().map(|(e, _)| e).collect();
+        let mut out: Vec<hecs::Entity> = self
+            .ecs
+            .query::<(hecs::Entity, &Hero)>()
+            .iter()
+            .map(|(e, _)| e)
+            .collect();
         out.sort_by_key(|&e| self.ecs.get::<&Hero>(e).map_or(usize::MAX, |h| h.kind));
         out
     }
@@ -249,7 +254,11 @@ impl World {
         }
         self.serve_hero(entity, player, pos)?;
         // Nobody else is offered this hero now.
-        for (_, offers) in self.ecs.query::<&mut crate::player::Offers>().iter() {
+        for (_, offers) in self
+            .ecs
+            .query::<(hecs::Entity, &mut crate::player::Offers)>()
+            .iter()
+        {
             offers.0.retain(
                 |o| !matches!(o, crate::player::offer::Offer::Hero { kind: k, .. } if *k == kind),
             );

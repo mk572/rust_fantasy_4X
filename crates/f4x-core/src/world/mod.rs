@@ -428,7 +428,7 @@ impl World {
 
     /// Hand a unit or city to a player: its [`player::Owner`] becomes the player's entity.
     pub(crate) fn set_owner(&mut self, thing: hecs::Entity, player: player::PlayerId) {
-        if self.ecs.satisfies::<&unit::Unit>(thing) == Ok(true) {
+        if self.ecs.satisfies::<&unit::Unit>(thing) {
             self.change_sides(thing, player, unit::ledger::Departure::ChangedSides);
         } else if let Some(owner) = self.player_entity(player) {
             // A city that changes hands loses its build queue.
@@ -498,7 +498,7 @@ impl World {
     /// The human wizard, whose defeat ends the game at once.
     pub fn human(&self) -> Option<player::PlayerId> {
         self.ecs
-            .query::<(&player::PlayerId, &player::PlayerKind)>()
+            .query::<(hecs::Entity, (&player::PlayerId, &player::PlayerKind))>()
             .iter()
             .find(|(_, (_, k))| k.is_human())
             .map(|(_, (&id, _))| id)
@@ -509,7 +509,7 @@ impl World {
     pub fn set_human(&mut self, human: Option<player::PlayerId>) {
         for (_, (&id, kind)) in self
             .ecs
-            .query_mut::<(&player::PlayerId, &mut player::PlayerKind)>()
+            .query_mut::<(hecs::Entity, (&player::PlayerId, &mut player::PlayerKind))>()
         {
             if let player::PlayerKind::Wizard { human: h } = kind {
                 *h = Some(id) == human;

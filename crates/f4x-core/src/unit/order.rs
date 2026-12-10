@@ -173,7 +173,7 @@ impl World {
     pub(crate) fn end_orders_on_sight(&mut self, events: &mut Vec<Event>) {
         let mut watchers: Vec<hecs::Entity> = self
             .ecs
-            .query::<&ArmyLedger>()
+            .query::<(hecs::Entity, &ArmyLedger)>()
             .iter()
             .flat_map(|(_, ledger)| {
                 ledger

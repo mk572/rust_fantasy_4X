@@ -46,7 +46,11 @@ impl World {
     /// of the watch above, and of the tests.
     pub fn crowded_anywhere(&self) -> Vec<Position> {
         let mut count: HashMap<Position, usize> = HashMap::new();
-        for (_, (_, at)) in self.ecs.query::<(&crate::unit::Unit, &Position)>().iter() {
+        for (_, (_, at)) in self
+            .ecs
+            .query::<(hecs::Entity, (&crate::unit::Unit, &Position))>()
+            .iter()
+        {
             *count.entry(*at).or_default() += 1;
         }
         let mut over: Vec<Position> = count

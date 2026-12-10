@@ -70,7 +70,7 @@ impl crate::world::World {
     /// the human is known.
     pub fn apply_wizard_settings(&mut self) {
         let ai = self.settings.ai;
-        for (_, (_, bonus, kind)) in self.ecs.query_mut::<(
+        for (_, bonus, kind) in self.ecs.query_mut::<(
             &PlayerId,
             &mut crate::player::Bonus,
             Option<&crate::player::PlayerKind>,

@@ -429,11 +429,7 @@ impl World {
         let Some(site) = self.map.as_ref().and_then(|m| m.feature_entity(pos)) else {
             return false;
         };
-        if !self
-            .ecs
-            .satisfies::<&crate::feature::lair::Lair>(site)
-            .unwrap_or(false)
-        {
+        if !self.ecs.satisfies::<&crate::feature::lair::Lair>(site) {
             return false;
         }
         self.despawn_feature(site);

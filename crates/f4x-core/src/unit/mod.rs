@@ -236,7 +236,7 @@ impl<'a> UnitView<'a> {
     /// The entity with this creation number, if it is still alive.
     pub fn entity_of_serial(&self, serial: Serial) -> Option<hecs::Entity> {
         self.ecs
-            .query::<&Serial>()
+            .query::<(hecs::Entity, &Serial)>()
             .iter()
             .find(|(_, s)| **s == serial)
             .map(|(e, _)| e)
@@ -834,7 +834,7 @@ impl<'a> UnitView<'a> {
             None => {
                 let mut out: Vec<_> = self
                     .ecs
-                    .query::<(&Unit, &Position)>()
+                    .query::<(hecs::Entity, (&Unit, &Position))>()
                     .iter()
                     .filter(|(_, (_, p))| **p == pos)
                     .map(|(e, _)| e)
@@ -847,12 +847,21 @@ impl<'a> UnitView<'a> {
 
     /// All units, in no particular order (for callers that filter before they sort).
     pub fn unsorted_units(&self) -> Vec<hecs::Entity> {
-        self.ecs.query::<&Unit>().iter().map(|(e, _)| e).collect()
+        self.ecs
+            .query::<(hecs::Entity, &Unit)>()
+            .iter()
+            .map(|(e, _)| e)
+            .collect()
     }
 
     /// All units, in a stable order.
     pub fn all_units(&self) -> Vec<hecs::Entity> {
-        let mut out: Vec<_> = self.ecs.query::<&Unit>().iter().map(|(e, _)| e).collect();
+        let mut out: Vec<_> = self
+            .ecs
+            .query::<(hecs::Entity, &Unit)>()
+            .iter()
+            .map(|(e, _)| e)
+            .collect();
         self.sort_by_serial(&mut out);
         out
     }

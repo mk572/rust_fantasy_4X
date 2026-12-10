@@ -877,7 +877,7 @@ impl World {
         use crate::item::entity::HeldBy;
         let mut items: Vec<MagicItemSave> = self
             .ecs
-            .query::<(&crate::item::Item, &HeldBy, &Serial)>()
+            .query::<(hecs::Entity, (&crate::item::Item, &HeldBy, &Serial))>()
             .iter()
             .map(|(_, (item, by, serial))| MagicItemSave {
                 serial: serial.0,
@@ -931,16 +931,12 @@ impl World {
     fn feature_saves(&self) -> Vec<FeatureSave> {
         let mut found: Vec<(Serial, hecs::Entity)> = self
             .ecs
-            .query::<&Serial>()
+            .query::<(hecs::Entity, &Serial)>()
             .iter()
             .filter(|(e, _)| {
                 self.ecs
                     .satisfies::<&crate::feature::entity::TerrainFeature>(*e)
-                    .unwrap_or(false)
-                    || self
-                        .ecs
-                        .satisfies::<&crate::feature::entity::Volcano>(*e)
-                        .unwrap_or(false)
+                    || self.ecs.satisfies::<&crate::feature::entity::Volcano>(*e)
             })
             .map(|(e, s)| (*s, e))
             .collect();
@@ -1974,7 +1970,7 @@ impl Snapshot {
                 HeldSave::Hero(unit, slot) => {
                     let found = world
                         .ecs
-                        .query::<&Serial>()
+                        .query::<(hecs::Entity, &Serial)>()
                         .iter()
                         .find(|(_, s)| s.0 == unit)
                         .map(|(e, _)| e);
@@ -2115,7 +2111,7 @@ impl Snapshot {
         }
         let by_serial: std::collections::HashMap<u64, hecs::Entity> = world
             .ecs
-            .query::<&Serial>()
+            .query::<(hecs::Entity, &Serial)>()
             .iter()
             .map(|(e, s)| (s.0, e))
             .collect();
@@ -2162,19 +2158,16 @@ impl Snapshot {
                     )?)
                 }
                 SpellTargetSave::City(n) => SpellTarget::City(on(n, "a city", &|e| {
-                    has(e, &|w, e| w.satisfies::<&City>(e).unwrap_or(false))
+                    has(e, &|w, e| w.satisfies::<&City>(e))
                 })?),
                 SpellTargetSave::Unit(n) => SpellTarget::Unit(on(n, "a unit", &|e| {
-                    has(e, &|w, e| w.satisfies::<&Unit>(e).unwrap_or(false))
+                    has(e, &|w, e| w.satisfies::<&Unit>(e))
                 })?),
                 SpellTargetSave::Feature(n) => SpellTarget::Feature(on(n, "a feature", &|e| {
                     has(e, &|w, e| {
-                        w.satisfies::<&Position>(e).unwrap_or(false)
-                            && (w
-                                .satisfies::<&crate::feature::entity::TerrainFeature>(e)
-                                .unwrap_or(false)
-                                || w.satisfies::<&crate::feature::entity::Volcano>(e)
-                                    .unwrap_or(false))
+                        w.satisfies::<&Position>(e)
+                            && (w.satisfies::<&crate::feature::entity::TerrainFeature>(e)
+                                || w.satisfies::<&crate::feature::entity::Volcano>(e))
                     })
                 })?),
             };

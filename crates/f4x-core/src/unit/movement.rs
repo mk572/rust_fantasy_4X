@@ -475,7 +475,7 @@ impl Economy<'_> {
         // A mover that is no player (no entity) owns nothing: every unit is another's.
         let mut out: crate::fast::FastSet<Position> = self
             .ecs
-            .query::<(&Unit, &Position, &crate::player::Owner)>()
+            .query::<(hecs::Entity, (&Unit, &Position, &crate::player::Owner))>()
             .iter()
             .filter(|(_, (_, _, o))| mine != Some(o.0))
             .map(|(_, (_, p, _))| *p)

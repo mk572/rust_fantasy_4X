@@ -216,7 +216,7 @@ impl<'a> Spells<'a> {
     /// The cast a wizard is paying for, if any.
     pub fn cast_of(&self, caster: hecs::Entity) -> Option<hecs::Entity> {
         self.ecs
-            .query::<(&Owed, &Caster)>()
+            .query::<(hecs::Entity, (&Owed, &Caster))>()
             .iter()
             .find(|(_, (_, c))| c.0 == caster)
             .map(|(e, _)| e)
@@ -265,7 +265,7 @@ impl<'a> Spells<'a> {
                 .any(|&i| self.ecs.get::<&SpellCast>(i).is_ok_and(|c| c.def == def));
         }
         self.ecs
-            .query::<(&SpellCast, &SpellTarget)>()
+            .query::<(hecs::Entity, (&SpellCast, &SpellTarget))>()
             .iter()
             .any(|(_, (cast, t))| cast.def == def && *t == target)
     }
@@ -291,7 +291,7 @@ impl<'a> Spells<'a> {
     ) -> Vec<hecs::Entity> {
         let mut found: Vec<(Serial, hecs::Entity)> = self
             .ecs
-            .query::<(&SpellCast, &Caster, &SpellTarget, &Serial)>()
+            .query::<(hecs::Entity, (&SpellCast, &Caster, &SpellTarget, &Serial))>()
             .iter()
             .filter(|(_, (cast, caster, target, _))| keep(cast.def, caster.0, **target))
             .map(|(e, (.., serial))| (*serial, e))

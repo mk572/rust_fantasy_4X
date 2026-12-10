@@ -320,7 +320,7 @@ impl World {
         };
         let marked: Vec<hecs::Entity> = self
             .ecs
-            .query::<(&City, &Conquered)>()
+            .query::<(hecs::Entity, (&City, &Conquered))>()
             .iter()
             .filter(|(_, (_, c))| c.0 == taker)
             .map(|(e, _)| e)

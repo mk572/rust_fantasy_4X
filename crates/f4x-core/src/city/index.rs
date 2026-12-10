@@ -42,7 +42,10 @@ impl CityIndex {
     /// The index of every city of `ecs`.
     pub(crate) fn build(ecs: &hecs::World) -> Self {
         let mut index = CityIndex::default();
-        for (city, (_, at, owner)) in ecs.query::<(&City, &Position, &Owner)>().iter() {
+        for (city, (_, at, owner)) in ecs
+            .query::<(hecs::Entity, (&City, &Position, &Owner))>()
+            .iter()
+        {
             index.founded(ecs, city, *at, owner.0);
         }
         index
@@ -112,7 +115,7 @@ impl CityIndex {
         let city = self.squares.get(&at).copied();
         if crate::unit::occupancy::checking() {
             let scan = ecs
-                .query::<(&City, &Position)>()
+                .query::<(hecs::Entity, (&City, &Position))>()
                 .iter()
                 .find(|(_, (_, p))| **p == at)
                 .map(|(e, _)| e);
@@ -133,7 +136,7 @@ impl CityIndex {
 
 /// Every city with its square and owner, by a query of the cities.
 pub(crate) fn scan_rows(ecs: &hecs::World) -> Vec<CityRow> {
-    ecs.query::<(&City, &Position, &Owner)>()
+    ecs.query::<(hecs::Entity, (&City, &Position, &Owner))>()
         .iter()
         .map(|(city, (_, at, o))| CityRow {
             city,

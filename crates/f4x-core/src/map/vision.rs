@@ -79,7 +79,7 @@ impl Economy<'_> {
         let mut met: Vec<(hecs::Entity, Option<(PlayerId, u64)>)> = Vec::new();
         let standing: Vec<(hecs::Entity, u64, Position)> =
             self.ecs
-                .query::<(&Owner, &Position)>()
+                .query::<(hecs::Entity, (&Owner, &Position))>()
                 .with::<&Unit>()
                 .iter()
                 .filter_map(|(unit, (owner, &at))| {
@@ -409,7 +409,7 @@ impl crate::world::World {
     pub(crate) fn end_patrols_on_sight(&mut self) {
         let mut patrols: Vec<hecs::Entity> = self
             .ecs
-            .query::<&Standby>()
+            .query::<(hecs::Entity, &Standby)>()
             .iter()
             .filter(|(_, s)| **s == Standby::Patrol)
             .map(|(unit, _)| unit)

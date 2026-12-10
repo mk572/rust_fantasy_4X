@@ -51,7 +51,7 @@ impl World {
     ) -> Vec<Event> {
         let mut held: Vec<(hecs::Entity, Stasis)> = self
             .ecs
-            .query::<&Stasis>()
+            .query::<(hecs::Entity, &Stasis)>()
             .iter()
             .map(|(e, s)| (e, *s))
             .filter(|&(e, _)| self.units().unit_owner(e) == Some(player))

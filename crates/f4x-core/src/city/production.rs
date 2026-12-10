@@ -712,7 +712,7 @@ impl World {
     pub(crate) fn reopen_sales(&mut self, player: crate::player::PlayerId) {
         let sold: Vec<hecs::Entity> = self
             .ecs
-            .query::<(&City, &SoldBuilding)>()
+            .query::<(hecs::Entity, (&City, &SoldBuilding))>()
             .iter()
             .map(|(e, _)| e)
             .filter(|&e| self.economy().city_owner(e) == Some(player))

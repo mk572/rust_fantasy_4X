@@ -82,7 +82,7 @@ impl World {
             let mut c = c.borrow_mut();
             c.to_serial.clear();
             c.to_entity.clear();
-            for (e, s) in self.ecs.query::<&Serial>().iter() {
+            for (e, s) in self.ecs.query::<(hecs::Entity, &Serial)>().iter() {
                 c.to_serial.insert(e, s.0);
                 c.to_entity.insert(s.0, e);
             }

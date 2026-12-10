@@ -677,7 +677,7 @@ impl<'a> Economy<'a> {
     /// of them made or sorted: the answer does not depend on the order.
     fn others_keep_curses(&self, owner: Option<PlayerId>) -> (bool, bool) {
         let (mut armageddon, mut wasting) = (false, false);
-        for (player, &id) in self.ecs.query::<&PlayerId>().iter() {
+        for (player, &id) in self.ecs.query::<(hecs::Entity, &PlayerId)>().iter() {
             if id == crate::player::MONSTERS || Some(id) == owner {
                 continue;
             }
@@ -1521,7 +1521,7 @@ impl<'a> Economy<'a> {
             // A view over a bare `hecs::World`: one city per square, no list to build and sort.
             None => self
                 .ecs
-                .query::<(&City, &Position)>()
+                .query::<(hecs::Entity, (&City, &Position))>()
                 .iter()
                 .find(|(_, (_, p))| **p == pos)
                 .map(|(e, _)| e),

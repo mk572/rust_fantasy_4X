@@ -187,7 +187,7 @@ impl<'a> ItemView<'a> {
     pub fn held(&self, by: impl Fn(HeldBy) -> bool) -> Vec<(Entity, Item)> {
         let mut found: Vec<(Serial, Entity, Item)> = self
             .ecs
-            .query::<(&Item, &HeldBy, &Serial)>()
+            .query::<(hecs::Entity, (&Item, &HeldBy, &Serial))>()
             .iter()
             .filter(|(_, (_, h, _))| by(**h))
             .map(|(e, (i, _, s))| (*s, e, i.clone()))
@@ -263,7 +263,7 @@ impl<'a> ItemView<'a> {
     /// How many items `by` selects.
     pub fn count_held(&self, by: impl Fn(HeldBy) -> bool) -> usize {
         self.ecs
-            .query::<&HeldBy>()
+            .query::<(hecs::Entity, &HeldBy)>()
             .iter()
             .filter(|(_, h)| by(**h))
             .count()

@@ -208,7 +208,11 @@ impl<'a> Economy<'a> {
     /// for the register of `Economy::hostile_squares`.
     pub(crate) fn build_guarded_lair_squares(&self) -> crate::fast::FastSet<Position> {
         let mut out = crate::fast::FastSet::default();
-        for (e, (lair, at)) in self.ecs.query::<(&Lair, &Position)>().iter() {
+        for (e, (lair, at)) in self
+            .ecs
+            .query::<(hecs::Entity, (&Lair, &Position))>()
+            .iter()
+        {
             if !lair.intact || self.guards_of(*at).is_empty() {
                 continue;
             }
@@ -226,7 +230,7 @@ impl<'a> Economy<'a> {
     fn entities_with<C: hecs::Component>(&self) -> Vec<Entity> {
         let mut found: Vec<(Serial, Entity)> = self
             .ecs
-            .query::<(&C, &Serial)>()
+            .query::<(hecs::Entity, (&C, &Serial))>()
             .iter()
             .map(|(e, (_, s))| (*s, e))
             .collect();
@@ -252,7 +256,7 @@ impl<'a> Economy<'a> {
     pub fn node_covering(&self, at: Position) -> Option<NodeInfo> {
         let mut covering: Vec<(Serial, Entity)> = self
             .ecs
-            .query::<(&Node, &Position, &Serial)>()
+            .query::<(hecs::Entity, (&Node, &Position, &Serial))>()
             .iter()
             .filter(|(_, (n, p, _))| p.plane == at.plane && n.aura.contains(&(at.x, at.y)))
             .map(|(e, (_, _, s))| (*s, e))
@@ -326,7 +330,11 @@ impl<'a> Economy<'a> {
     /// The squares of the towers, nodes and encounter sites; a tower is on both planes.
     pub fn site_squares(&self) -> Vec<Position> {
         let mut found = Vec::new();
-        for (e, (f, pos)) in self.ecs.query::<(&TerrainFeature, &Position)>().iter() {
+        for (e, (f, pos)) in self
+            .ecs
+            .query::<(hecs::Entity, (&TerrainFeature, &Position))>()
+            .iter()
+        {
             let _ = e;
             found.push(*pos);
             if self.content.features.get(f.0).map(|d| d.kind) == Some(FeatureKind::Tower) {
@@ -351,7 +359,7 @@ impl<'a> Economy<'a> {
     /// The player whose volcano stands on a square.
     pub fn volcano_at(&self, at: Position) -> Option<PlayerId> {
         let e = self.feature_entity_at(at)?;
-        if !self.ecs.satisfies::<&Volcano>(e).unwrap_or(false) {
+        if !self.ecs.satisfies::<&Volcano>(e) {
             return None;
         }
         owner_of(self.ecs, e)
@@ -433,7 +441,7 @@ impl World {
             return;
         };
         // The guards of a site go with it.
-        if self.ecs.satisfies::<&Lair>(entity).unwrap_or(false) {
+        if self.ecs.satisfies::<&Lair>(entity) {
             let hiding: Vec<Entity> = self
                 .units()
                 .units_at(at)
@@ -473,13 +481,12 @@ impl World {
     pub(crate) fn despawn_all_features(&mut self) {
         let found: Vec<Entity> = self
             .ecs
-            .query::<()>()
+            .query::<(hecs::Entity, ())>()
             .with::<&Position>()
             .iter()
             .map(|(e, ())| e)
             .filter(|&e| {
-                self.ecs.satisfies::<&TerrainFeature>(e).unwrap_or(false)
-                    || self.ecs.satisfies::<&Volcano>(e).unwrap_or(false)
+                self.ecs.satisfies::<&TerrainFeature>(e) || self.ecs.satisfies::<&Volcano>(e)
             })
             .collect();
         for e in found {

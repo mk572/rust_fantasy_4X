@@ -221,7 +221,7 @@ pub fn find_entity(ecs: &hecs::World, id: PlayerId) -> Option<hecs::Entity> {
         return Some(e);
     }
     let found = ecs
-        .query::<&PlayerId>()
+        .query::<(hecs::Entity, &PlayerId)>()
         .iter()
         .find(|(_, &p)| p == id)
         .map(|(e, _)| e);
@@ -240,7 +240,7 @@ pub fn component<C: hecs::Component>(ecs: &hecs::World, id: PlayerId) -> Option<
 /// are made).
 pub fn ids(ecs: &hecs::World) -> Vec<PlayerId> {
     let mut ids: Vec<PlayerId> = ecs
-        .query::<&PlayerId>()
+        .query::<(hecs::Entity, &PlayerId)>()
         .iter()
         .map(|(_, &p)| p)
         .filter(|&p| p != MONSTERS)

@@ -131,7 +131,7 @@ impl Economy<'_> {
         let serial = units.serial_of(ship);
         let mut out: Vec<_> = self
             .ecs
-            .query::<&Aboard>()
+            .query::<(hecs::Entity, &Aboard)>()
             .iter()
             .filter(|(_, a)| a.0 == serial)
             .map(|(e, _)| e)
@@ -218,7 +218,7 @@ impl Economy<'_> {
     pub fn bridge_squares(&self, owner: PlayerId) -> crate::fast::FastSet<Position> {
         let units = self.units();
         self.ecs
-            .query::<(&crate::unit::Unit, &Position, &Bridge)>()
+            .query::<(hecs::Entity, (&crate::unit::Unit, &Position, &Bridge))>()
             .iter()
             .filter(|&(u, _)| units.unit_owner(u) == Some(owner) && self.is_ship(u))
             .map(|(_, (_, p, _))| *p)
@@ -247,7 +247,7 @@ impl Economy<'_> {
             Some(p) => vec![p],
             None => self
                 .ecs
-                .query::<&PlayerId>()
+                .query::<(hecs::Entity, &PlayerId)>()
                 .iter()
                 .map(|(_, p)| *p)
                 .collect(),
@@ -388,7 +388,7 @@ impl World {
     pub(crate) fn sail_marooned(&mut self, player: crate::player::PlayerId) -> Vec<Event> {
         let mut ships: Vec<hecs::Entity> = self
             .ecs
-            .query::<&Marooned>()
+            .query::<(hecs::Entity, &Marooned)>()
             .iter()
             .map(|(e, _)| e)
             .filter(|&e| self.units().unit_owner(e) == Some(player))
@@ -517,7 +517,7 @@ impl World {
     pub(crate) fn unload_in_ports(&mut self, player: crate::player::PlayerId) {
         let aboard: Vec<hecs::Entity> = self
             .ecs
-            .query::<&Aboard>()
+            .query::<(hecs::Entity, &Aboard)>()
             .iter()
             .map(|(e, _)| e)
             .filter(|&e| self.units().unit_owner(e) == Some(player))

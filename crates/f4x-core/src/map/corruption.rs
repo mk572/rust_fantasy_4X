@@ -117,7 +117,7 @@ impl World {
     pub(crate) fn process_purify(&mut self, player: crate::player::PlayerId) -> Vec<Event> {
         let mut workers: Vec<hecs::Entity> = self
             .ecs
-            .query::<&PurifyWork>()
+            .query::<(hecs::Entity, &PurifyWork)>()
             .iter()
             .map(|(e, _)| e)
             .filter(|&e| self.units().unit_owner(e) == Some(player))

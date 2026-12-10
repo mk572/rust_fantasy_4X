@@ -122,7 +122,7 @@ impl World {
         }
         let mut hurt: Vec<hecs::Entity> = self
             .ecs
-            .query::<(&crate::unit::Unit, &Hurt)>()
+            .query::<(hecs::Entity, (&crate::unit::Unit, &Hurt))>()
             .iter()
             .filter(|(_, (_, h))| h.0 > 0)
             .map(|(e, _)| e)

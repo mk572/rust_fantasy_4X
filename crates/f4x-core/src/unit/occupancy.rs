@@ -29,7 +29,7 @@ impl Occupancy {
     /// The index of every unit of `ecs`.
     pub(crate) fn build(ecs: &hecs::World) -> Self {
         let mut squares: FastMap<Position, Vec<(Key, hecs::Entity)>> = FastMap::default();
-        for (e, (_, at)) in ecs.query::<(&Unit, &Position)>().iter() {
+        for (e, (_, at)) in ecs.query::<(hecs::Entity, (&Unit, &Position))>().iter() {
             squares.entry(*at).or_default().push((key(ecs, e), e));
         }
         for bucket in squares.values_mut() {
@@ -51,7 +51,7 @@ impl Occupancy {
         if let Some(from) = from.filter(|&f| f != to) {
             self.removed(entity, from);
         }
-        if !ecs.satisfies::<&Unit>(entity).unwrap_or(false) {
+        if !ecs.satisfies::<&Unit>(entity) {
             return;
         }
         let k = key(ecs, entity);
@@ -80,7 +80,7 @@ impl Occupancy {
             .unwrap_or_default();
         if checking() {
             let mut scan: Vec<hecs::Entity> = ecs
-                .query::<(&Unit, &Position)>()
+                .query::<(hecs::Entity, (&Unit, &Position))>()
                 .iter()
                 .filter(|(_, (_, p))| **p == at)
                 .map(|(e, _)| e)
@@ -124,7 +124,7 @@ impl Occupancy {
 /// The counts of a scan of every unit.
 pub(crate) fn scan_counts(ecs: &hecs::World) -> FastMap<Position, usize> {
     let mut count: FastMap<Position, usize> = FastMap::default();
-    for (_, (_, p)) in ecs.query::<(&Unit, &Position)>().iter() {
+    for (_, (_, p)) in ecs.query::<(hecs::Entity, (&Unit, &Position))>().iter() {
         *count.entry(*p).or_default() += 1;
     }
     count

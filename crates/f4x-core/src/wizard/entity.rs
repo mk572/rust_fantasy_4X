@@ -179,9 +179,9 @@ pub fn player_name(ecs: &hecs::World, id: PlayerId) -> String {
         &crate::world::serial::Serial,
     )>()
     .iter()
-    .filter(|(_, (_, o, _))| crate::player::id_of(ecs, o.0) == Some(id))
-    .min_by_key(|(_, (_, _, s))| s.0)
-    .map(|(_, (c, _, _))| c.name.clone())
+    .filter(|(_, o, _)| crate::player::id_of(ecs, o.0) == Some(id))
+    .min_by_key(|(_, _, s)| s.0)
+    .map(|(c, _, _)| c.name.clone())
     .unwrap_or_default()
 }
 

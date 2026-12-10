@@ -101,7 +101,7 @@ pub fn world_problems(w: &World) -> Vec<String> {
     {
         use crate::item::entity::{slots_of, HeldBy, ItemSlots, PlayerItems};
         let items = w.items();
-        for (item, by) in w.ecs.query::<&HeldBy>().iter() {
+        for (item, by) in w.ecs.query::<(hecs::Entity, &HeldBy)>().iter() {
             if let Some(p) = by.player() {
                 let list = items.player_items(p);
                 let named = match *by {
@@ -128,7 +128,7 @@ pub fn world_problems(w: &World) -> Vec<String> {
         }
         for (player, list) in w
             .ecs
-            .query::<(&PlayerItems, &crate::player::PlayerId)>()
+            .query::<(hecs::Entity, (&PlayerItems, &crate::player::PlayerId))>()
             .iter()
             .map(|(_, (l, p))| (*p, l.clone()))
             .collect::<Vec<_>>()
@@ -149,7 +149,7 @@ pub fn world_problems(w: &World) -> Vec<String> {
                 }
             }
         }
-        for (hero, slots) in w.ecs.query::<&ItemSlots>().iter() {
+        for (hero, slots) in w.ecs.query::<(hecs::Entity, &ItemSlots)>().iter() {
             for (slot, item) in slots.items() {
                 if w.ecs.get::<&HeldBy>(item).map(|h| *h).ok() != Some(HeldBy::Hero(hero, slot)) {
                     say(
