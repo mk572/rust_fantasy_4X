@@ -1,6 +1,6 @@
 //! Class 9, the heroes: one individual of each type in the game, what is rolled for it, who may
-//! hire it and at what price, what it adds while it serves, and what becomes of it and its items
-//! when it leaves the army.
+//! hire it and at what price, the spells that bring one in, what it adds while it serves, and what
+//! becomes of it and its items when it leaves the army.
 
 use crate::support::{around, content, text, worlds};
 use f4x_battle::battle::{BattleCommand, Side};
@@ -837,4 +837,147 @@ fn the_heroes_survive_a_save_in_every_state() -> Result<(), Box<dyn std::error::
         assert_eq!(back.units().raisable_heroes(), vec![1], "{name}");
     }
     Ok(())
+}
+
+// ---- the spells that bring a hero in ----
+
+/// `p` casts spell `number` on `target`, paid at once; a spell with no target takes effect as the turn ends.
+fn cast_hero_spell(
+    w: &mut Table,
+    p: PlayerId,
+    number: u16,
+    target: Option<f4x_core::rules::exec::Target>,
+) -> Vec<Event> {
+    let spell = f4x_core::rules::SpellId::new(number);
+    w.cheat_learn_spell(p, spell);
+    w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(100_000);
+    w.scenario_casting_with(p, spell, 0, 0);
+    match target {
+        Some(target) => w.apply(Command::ResolveCast { player: p, target }),
+        None => w.end_player_turn(p),
+    }
+}
+
+/// A computer wizard of the game.
+fn computer(w: &World) -> PlayerId {
+    w.wizards()
+        .into_iter()
+        .find(|&p| w.human() != Some(p))
+        .expect("a computer wizard")
+}
+
+fn joined(events: &[Event], p: PlayerId) -> Option<(hecs::Entity, usize)> {
+    events.iter().find_map(|e| match e {
+        Event::HeroJoined { player, unit, kind } if *player == p => Some((*unit, *kind)),
+        _ => None,
+    })
+}
+
+#[test]
+fn summon_hero_and_summon_champion_bring_a_free_hero_of_their_class_to_the_circle() {
+    for (name, mut w) in worlds() {
+        let p = computer(&w);
+        let circle = w.summon_point(p).expect("a summoning circle");
+        // Spell 208, summon_hero: one of the first `HEROES` types; spell 212, summon_champion: a champion.
+        for (spell, types) in [(208, 0..HEROES), (212, HEROES..HEROES + kind::CHAMPIONS)] {
+            let events = cast_hero_spell(&mut w, p, spell, None);
+            let (unit, kind) =
+                joined(&events, p).unwrap_or_else(|| panic!("{name}: spell {spell}: {events:?}"));
+            assert!(
+                types.contains(&kind),
+                "{name}: spell {spell} brought type {kind}"
+            );
+            assert_eq!(state_of(&w, kind), HeroState::Serving, "{name}");
+            assert_eq!(w.units().unit_owner(unit), Some(p), "{name}");
+            assert_eq!(w.units().unit_position(unit), Some(circle), "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_summoned_hero_is_offered_to_the_human_wizard_instead_of_joining() {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        w.set_human(Some(p));
+        // Spell 208, summon_hero.
+        let events = cast_hero_spell(&mut w, p, 208, None);
+        assert_eq!(joined(&events, p), None, "{name}: joined unasked");
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, Event::HeroSummoned { player, .. } if *player == p)),
+            "{name}: {events:?}"
+        );
+        assert!(
+            w.offers(p).iter().any(|o| matches!(
+                o,
+                f4x_core::player::offer::Offer::Summoned {
+                    champion: false,
+                    ..
+                }
+            )),
+            "{name}: no offer"
+        );
+    }
+}
+
+#[test]
+fn incarnation_brings_torin_once_and_finds_nobody_while_he_serves() {
+    for (name, mut w) in worlds() {
+        let p = computer(&w);
+        let torin = f4x_core::spell::hero::torin(&w.content().rules);
+        // Spell 142, incarnation.
+        let events = cast_hero_spell(&mut w, p, 142, None);
+        assert_eq!(
+            joined(&events, p).map(|(_, k)| k),
+            Some(torin),
+            "{name}: {events:?}"
+        );
+        let blocked = w
+            .units()
+            .hero_spell_blocked(p, f4x_core::rules::SpellId::new(142));
+        assert_eq!(
+            blocked,
+            Some(HeroError::NotAvailable),
+            "{name}: Torin serves already"
+        );
+    }
+}
+
+#[test]
+fn resurrection_raises_the_dead_hero_chosen_and_never_torin_or_a_living_one() {
+    use f4x_core::rules::exec::Target;
+    for (name, mut w) in worlds() {
+        let p = computer(&w);
+        let at = fortress(&w, p);
+        let fallen = join(&mut w, p, at, 0);
+        w.scenario_set_experience(fallen, 40);
+        w.cheat_slay_unit(fallen);
+        let torin = f4x_core::spell::hero::torin(&w.content().rules);
+        let dead_torin = join(&mut w, p, at, torin);
+        w.cheat_slay_unit(dead_torin);
+        assert_eq!(
+            w.units().raisable_heroes(),
+            vec![0],
+            "{name}: Torin is not raisable"
+        );
+        // Spell 133, resurrection: on a living hero and on Torin the spell finds nobody.
+        for k in [1, torin] {
+            let events = cast_hero_spell(&mut w, p, 133, Some(Target::Hero(k)));
+            assert_eq!(
+                joined(&events, p),
+                None,
+                "{name}: hero {k} rose: {events:?}"
+            );
+        }
+        let events = cast_hero_spell(&mut w, p, 133, Some(Target::Hero(0)));
+        let (unit, kind) = joined(&events, p).unwrap_or_else(|| panic!("{name}: {events:?}"));
+        assert_eq!(kind, 0, "{name}");
+        assert_eq!(state_of(&w, 0), HeroState::Serving, "{name}");
+        assert_eq!(
+            w.units().hero_xp(unit),
+            40,
+            "{name}: came back without what it learned"
+        );
+    }
 }

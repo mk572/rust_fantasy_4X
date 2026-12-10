@@ -6,6 +6,8 @@
 //! Resurrection needs the wizard to choose which dead hero returns: the hero is the spell's
 //! target (`Target::Hero`), given with the cast when it takes effect at once, or when the cost
 //! has been paid over turns (`Command::ResolveCast`), as for any spell that wants a target.
+//!
+//! Tests: `tests/it/c9_hero.rs`.
 
 use crate::hero::kind::{self, Class, Standing, HEROES};
 use crate::hero::{HeroError, HeroState};
