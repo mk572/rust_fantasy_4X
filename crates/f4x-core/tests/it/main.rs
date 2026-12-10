@@ -28,6 +28,7 @@ mod c9_rules;
 mod c9_spell;
 mod c9_spell_city;
 mod c9_spell_strike;
+mod c9_spell_unit;
 mod c9_task;
 mod c9_task_walk;
 mod c9_threat;

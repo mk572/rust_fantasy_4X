@@ -4,6 +4,8 @@
 //! They last until the bearer is gone (the original has no timed effects). Units read them
 //! through `modifiers_shared` and `unit_abilities`, cities through `city_modifiers`. Cities have
 //! no abilities, so granting or removing one there does nothing.
+//!
+//! Tests: `tests/it/c9_spell_unit.rs` (the mutations of Chaos Channels, the only ones the content makes).
 
 use crate::rules::effects::{Condition, Effect, Trigger};
 use crate::rules::exec::Target;

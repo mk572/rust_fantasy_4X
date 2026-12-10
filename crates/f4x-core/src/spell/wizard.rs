@@ -5,7 +5,7 @@
 //! Where the original's help and code disagree the code is followed, except Subversion (see
 //! `docs/archive/help-vs-implementation-conflicts.md`, rows B30 to B33).
 //!
-//! Tests: at the end of this file and in `tests/it/c9_spell_strike.rs`.
+//! Tests: at the end of this file, `tests/it/c9_spell_strike.rs` and (Black Wind) `tests/it/c9_spell_unit.rs`.
 
 use crate::player::PlayerId;
 use crate::rules::unit_flag::UnitFlag;

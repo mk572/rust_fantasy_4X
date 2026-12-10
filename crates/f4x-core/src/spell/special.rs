@@ -2,8 +2,8 @@
 //! Word of Recall, Plane Shift and Floating Island. Each is a hook the spell runs; the targets they
 //! accept are checked by `check_target` in `spell/cast.rs`.
 //!
-//! Tests: `tests/it/c9_map.rs` (Transmute, Earth Lore, Floating Island) and `tests/it/c9_spell.rs` (Word of
-//! Recall).
+//! Tests: `tests/it/c9_map.rs` (Transmute, Earth Lore, Floating Island), `tests/it/c9_spell_unit.rs` (Nature's
+//! Cures, Plane Shift) and `tests/it/c9_spell.rs` (Word of Recall).
 
 use crate::map::{Plane, Position};
 

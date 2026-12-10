@@ -8,7 +8,7 @@
 //! (`spell/temp_effect.rs`), so they are saved and read by every stat; the marker ability
 //! [`MUTATED`] makes the unit a creature of chaos (`UnitView::unit_realm`).
 //!
-//! Tests: in spell/wizard/tests.rs.
+//! Tests: `tests/it/c9_spell_unit.rs`.
 
 use crate::rules::Ability;
 use crate::rules::{ModOp, Modifier, MovementType, Source, Stat, UnitKind};
