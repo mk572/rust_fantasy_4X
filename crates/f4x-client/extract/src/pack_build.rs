@@ -37,10 +37,13 @@ pub struct Picture {
 
 /// Decode PNG bytes to 8-bit RGBA: `(width, height, bytes)`.
 pub fn decode_png(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
-    let mut decoder = png::Decoder::new(bytes);
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().map_err(|e| e.to_string())?;
-    let mut buf = vec![0; reader.output_buffer_size()];
+    let size = reader
+        .output_buffer_size()
+        .ok_or("PNG too large to decode in memory")?;
+    let mut buf = vec![0; size];
     let info = reader.next_frame(&mut buf).map_err(|e| e.to_string())?;
     let (width, h) = (info.width as usize, info.height as usize);
     let data = &buf[..info.buffer_size()];
@@ -78,8 +81,8 @@ pub fn encode_png(
     let mut enc = png::Encoder::new(&mut out, w as u32, h as u32);
     enc.set_color(png::ColorType::Rgba);
     enc.set_depth(png::BitDepth::Eight);
-    enc.set_compression(png::Compression::Best);
-    enc.set_filter(png::FilterType::Paeth);
+    enc.set_deflate_compression(png::DeflateCompression::Level(9));
+    enc.set_filter(png::Filter::Paeth);
     if let Some((keyword, text)) = text {
         enc.add_text_chunk(keyword.to_string(), text)
             .map_err(|e| e.to_string())?;

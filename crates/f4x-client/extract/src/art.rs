@@ -172,8 +172,8 @@ pub(crate) fn write_png(path: &Path, w: usize, h: usize, rgba: &[u8]) -> Result<
     let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w as u32, h as u32);
     enc.set_color(png::ColorType::Rgba);
     enc.set_depth(png::BitDepth::Eight);
-    enc.set_compression(png::Compression::Best);
-    enc.set_filter(png::FilterType::Paeth);
+    enc.set_deflate_compression(png::DeflateCompression::Level(9));
+    enc.set_filter(png::Filter::Paeth);
     enc.write_header()
         .and_then(|mut wr| wr.write_image_data(rgba))
         .map_err(|e| format!("{}: {e}", path.display()))

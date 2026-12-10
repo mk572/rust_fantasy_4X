@@ -10,4 +10,4 @@ description = "Seeded VGA-style procedural stone texture generator"
 
 [dependencies]
 macroquad = "0.4"
-png = "0.17"
+png = "0.18"
