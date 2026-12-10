@@ -3,6 +3,8 @@
 //! A volcano is a mountain square with a volcano entity on it (`feature::entity`), owned by the
 //! wizard who raised it; the owner gets one point of magic power per volcano each turn. Change Terrain turns a volcano back into
 //! plain mountains.
+//!
+//! Tests: `tests/it/c9_map.rs`, and the power of a volcano in `tests/it/c9_feature.rs`.
 
 use rand::Rng;
 

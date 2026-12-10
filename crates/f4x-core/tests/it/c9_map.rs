@@ -1,6 +1,7 @@
-//! Class 9, the map: roads and the engineers who build them, corrupted land, what a player has
-//! explored and sees, and the survey of a city site. The terrain, spells, units and buildings are
-//! the content's.
+//! Class 9, the map: roads and the engineers who build them, corrupted land, the spells that change a
+//! square (Change Terrain, Raise Volcano, Transmute, Enchant Road, Earth Lore, Floating Island), what a player
+//! has explored and sees, and the survey of a city site. The terrain, spells, units and buildings are the
+//! content's.
 
 use crate::support::{around, content, state, text, worlds};
 use f4x_core::feature::def::FeatureKind;
@@ -746,6 +747,275 @@ fn change_terrain_turns_a_volcano_into_mountains() {
         let class = change(&mut w, p, q, &name);
         assert_eq!(class, TerrainClass::Mountains, "{name}");
         assert!(w.economy().volcano_at(q).is_none(), "{name}");
+    }
+}
+
+// ---- Raise Volcano, Transmute, Enchant Road, Earth Lore, Floating Island ----
+
+#[test]
+fn a_volcano_rises_on_low_land_for_its_caster_and_is_refused_on_heights_rivers_and_sites() {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        w.cheat_reveal(p);
+        let mut free = squares(&w, Plane::Arcanus).filter(|&q| bare(&w, q) && !river(&w, q));
+        let (low, high, hill) = (
+            free.next().expect("a bare square"),
+            free.next().expect("a bare square"),
+            free.next().expect("a bare square"),
+        );
+        lay(&mut w, high, TerrainClass::Mountains);
+        lay(&mut w, hill, TerrainClass::Hills);
+        let wet = Plane::all()
+            .flat_map(|plane| squares(&w, plane))
+            .find(|&q| river(&w, q) && bare(&w, q))
+            .expect("a river");
+        let site = w.economy().nodes()[0].pos;
+        for (q, why) in [
+            (high, TargetError::VolcanoOnMountain),
+            (hill, TargetError::VolcanoOnHill),
+            (wet, TargetError::VolcanoOnRiver),
+            (site, TargetError::VolcanoOnSite),
+        ] {
+            let before = w.economy().terrain_class_at(q);
+            let events = cast(&mut w, p, 98 /* raise_volcano */, Target::Tile(q));
+            assert_eq!(
+                refusal(&events),
+                Some(&Rejection::Magic(
+                    f4x_core::wizard::magic::MagicError::Target(why)
+                )),
+                "{name}: {q:?}"
+            );
+            assert_eq!(w.economy().terrain_class_at(q), before, "{name}: {q:?}");
+            assert_eq!(w.economy().volcano_at(q), None, "{name}: {q:?}");
+        }
+        let events = cast(&mut w, p, 98 /* raise_volcano */, Target::Tile(low));
+        assert_eq!(refusal(&events), None, "{name}: {events:?}");
+        assert_eq!(
+            w.economy().terrain_class_at(low),
+            Some(TerrainClass::Mountains),
+            "{name}"
+        );
+        assert_eq!(
+            w.economy().volcano_at(low),
+            Some(p),
+            "{name}: whose volcano"
+        );
+    }
+}
+
+#[test]
+fn a_volcano_under_a_city_tells_the_buildings_that_fell_and_one_at_sea_sinks_the_ships() {
+    for (name, mut w) in worlds() {
+        let (p, other) = (w.wizards()[0], w.wizards()[1]);
+        w.cheat_reveal(p);
+        // A rival city on low land with no river, and every building of the content, so that some fall.
+        let (city, home) = w
+            .economy()
+            .cities()
+            .into_iter()
+            .filter(|(_, c, q)| c.owner != p && !river(&w, *q))
+            .map(|(c, _, q)| (c, q))
+            .next()
+            .expect("a rival city off the rivers");
+        lay(&mut w, home, TerrainClass::Grassland);
+        let all: Vec<BuildingId> = w.content().rules.buildings.iter().map(|(b, _)| b).collect();
+        for b in all {
+            w.scenario_set_building(city, b, true);
+        }
+        let before = w.city_buildings(city).len() as u32;
+        let events = cast(&mut w, p, 98 /* raise_volcano */, Target::Tile(home));
+        assert_eq!(refusal(&events), None, "{name}: {events:?}");
+        let told = events
+            .iter()
+            .find_map(|e| match e {
+                Event::BuildingsCollapsed { city: c, count } if *c == city => Some(*count),
+                _ => None,
+            })
+            .unwrap_or(0);
+        assert_eq!(w.city_buildings(city).len() as u32, before - told, "{name}");
+
+        // A ship on the open sea.
+        let ship = w
+            .content()
+            .rules
+            .units
+            .defs()
+            .iter()
+            .find(|d| d.movement == f4x_core::rules::MovementType::Sailing)
+            .map(|d| d.num)
+            .expect("a ship in the content");
+        let sea = squares(&w, Plane::Arcanus)
+            .find(|&q| {
+                w.economy().terrain_class_at(q) == Some(TerrainClass::Ocean)
+                    && w.units().units_at(q).is_empty()
+                    && w.check_raise_volcano(q).is_ok()
+            })
+            .expect("open sea");
+        let boat = create(&mut w, other, sea, ship);
+        cast(&mut w, p, 98 /* raise_volcano */, Target::Tile(sea));
+        assert_eq!(
+            w.economy().terrain_class_at(sea),
+            Some(TerrainClass::Mountains),
+            "{name}"
+        );
+        assert!(
+            w.units().unit_def(boat).is_none(),
+            "{name}: the ship stays on a mountain"
+        );
+    }
+}
+
+#[test]
+fn transmute_turns_a_mineral_into_the_one_its_row_names_and_is_refused_on_one_with_none() {
+    let (name, mut w) = worlds().remove(0);
+    let p = w.wizards()[0];
+    w.cheat_reveal(p);
+    let q = squares(&w, Plane::Arcanus)
+        .find(|&q| bare(&w, q) && !river(&w, q))
+        .expect("a bare square");
+    let rows: Vec<(u16, Option<u16>)> = w
+        .content()
+        .features
+        .defs()
+        .iter()
+        .filter(|d| d.kind == FeatureKind::Mineral)
+        .map(|d| (d.num, d.transmute))
+        .collect();
+    let (mut changed, mut refused) = (0, 0);
+    for (from, to) in rows {
+        let id = w.content().features.id_numbered(from).expect("a mineral");
+        assert!(w.cheat_set_feature(q, Some(id)), "{name}: mineral {from}");
+        let events = cast(&mut w, p, 18 /* transmute */, Target::Tile(q));
+        match to {
+            Some(to) => {
+                assert_eq!(refusal(&events), None, "{name}: mineral {from}: {events:?}");
+                let made = w.economy().feature_id_at(q).expect("a mineral");
+                assert_eq!(
+                    w.content().features.get(made).map(|d| d.num),
+                    Some(to),
+                    "{name}"
+                );
+                changed += 1;
+            }
+            None => {
+                assert_eq!(
+                    refusal(&events),
+                    Some(&Rejection::Magic(
+                        f4x_core::wizard::magic::MagicError::Target(
+                            TargetError::NothingToTransmute
+                        )
+                    )),
+                    "{name}: mineral {from}"
+                );
+                assert_eq!(w.economy().feature_id_at(q), Some(id), "{name}");
+                refused += 1;
+            }
+        }
+    }
+    assert!(
+        changed > 0 && refused > 0,
+        "{name}: {changed} changed, {refused} refused"
+    );
+}
+
+#[test]
+fn enchant_road_enchants_every_road_within_its_reach_and_no_road_beyond() {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        w.cheat_reveal(p);
+        let home = w.economy().cities_of(p)[0].1;
+        // `spell_effects.enchant_road_radius`.
+        let reach = w.content().rules.config.spell_effects.enchant_road_radius as i32;
+        // A road from the city out past the reach.
+        let width = w.map().expect("a map").width();
+        for dx in 0..=(reach as u32 + 2) {
+            w.scenario_set_road(at(home.plane, (home.x + dx) % width, home.y), true);
+        }
+        let events = cast(&mut w, p, 55 /* enchant_road */, Target::Tile(home));
+        assert_eq!(refusal(&events), None, "{name}: {events:?}");
+        let map = w.map().expect("a map");
+        let grid = map.plane(home.plane);
+        let width = map.width() as i32;
+        let mut enchanted = 0;
+        for q in squares(&w, home.plane) {
+            let dx = (q.x as i32 - home.x as i32).abs();
+            let dx = dx.min(width - dx);
+            let near = dx <= reach && (q.y as i32 - home.y as i32).abs() <= reach;
+            let (x, y) = (q.x as i32, q.y as i32);
+            let want = near && grid.has_road(x, y);
+            assert_eq!(grid.has_enchanted_road(x, y), want, "{name}: {q:?}");
+            enchanted += usize::from(want);
+        }
+        assert!(enchanted > 0, "{name}: the city has no road");
+    }
+}
+
+#[test]
+fn earth_lore_explores_the_block_its_setting_names_around_the_square() {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let unknown = squares(&w, Plane::Myrror)
+            .find(|&q| {
+                !w.is_explored(p, q) && q.y > 10 && q.y + 10 < w.map().expect("a map").height()
+            })
+            .expect("an unexplored square");
+        // `spell_effects.earth_lore_width` and `earth_lore_height`: the block.
+        let e = &w.content().rules.config.spell_effects;
+        let (width, height) = (e.earth_lore_width as i32, e.earth_lore_height as i32);
+        let events = cast(&mut w, p, 10 /* earth_lore */, Target::Tile(unknown));
+        assert_eq!(refusal(&events), None, "{name}: {events:?}");
+        assert!(w.is_explored(p, unknown), "{name}: the square itself");
+        let block = squares(&w, Plane::Myrror)
+            .filter(|q| {
+                (q.x as i32 - unknown.x as i32).abs() < width / 2
+                    && (q.y as i32 - unknown.y as i32).abs() < height / 2
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            block.iter().all(|&q| w.is_explored(p, q)),
+            "{name}: part of the block is unknown"
+        );
+        let far = squares(&w, Plane::Myrror)
+            .filter(|&q| !w.is_explored(p, q))
+            .count();
+        assert!(far > 0, "{name}: the whole plane was explored");
+    }
+}
+
+#[test]
+fn a_floating_island_is_raised_on_water_for_its_caster_and_refused_on_land() {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        w.cheat_reveal(p);
+        // `spell_effects.floating_island`: the unit the spell makes.
+        let island = UnitId::new(w.content().rules.config.spell_effects.floating_island);
+        let sea = squares(&w, Plane::Arcanus)
+            .find(|&q| {
+                w.economy().terrain_class_at(q) == Some(TerrainClass::Ocean)
+                    && w.units().units_at(q).is_empty()
+            })
+            .expect("open sea");
+        let land = squares(&w, Plane::Arcanus)
+            .find(|&q| bare(&w, q))
+            .expect("land");
+        let events = cast(&mut w, p, 43 /* floating_island */, Target::Tile(land));
+        assert_eq!(
+            refusal(&events),
+            Some(&Rejection::Magic(
+                f4x_core::wizard::magic::MagicError::Target(TargetError::NotWater)
+            )),
+            "{name}"
+        );
+        let events = cast(&mut w, p, 43 /* floating_island */, Target::Tile(sea));
+        assert_eq!(refusal(&events), None, "{name}: {events:?}");
+        let made = w.units().units_at(sea);
+        assert_eq!(made.len(), 1, "{name}");
+        assert_eq!(w.units().unit_owner(made[0]), Some(p), "{name}");
+        assert_eq!(
+            w.units().unit_def(made[0]).map(|d| d.num),
+            Some(island.num()),
+            "{name}"
+        );
     }
 }
 
