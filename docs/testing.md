@@ -44,7 +44,8 @@ Each crate with `.ron` files has a `content.sha256` and a test that holds the fi
   `crates/f4x-core/tests/saves/fresh_w<wizards>_s<seed>.save` (its generator beside it, `.rng`). The
   test `fixtures` of `f4x-newgame` keeps the files equal to what `new_game` makes; when it fails,
   refresh them with `F4X_REFRESH_FIXTURES=1 cargo test -p f4x-newgame --test it fixtures` and run the
-  tests of core again (a test that depends on a seed's map may need a look). A test of the generators
+  tests of core again (a test that then fails depends on the seed's map, which it must not: rewrite it,
+  `rust_coding_rules.md`, "Any seed passes"). A test of the generators
   or of `new_game` itself lives in `f4x-newgame`.
 - A test that writes files takes its folder from `f4x_def::testdir::TestDir::new("label")`
   (`f4x_core::testdir` re-exports it).

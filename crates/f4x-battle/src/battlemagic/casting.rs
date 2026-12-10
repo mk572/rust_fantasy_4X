@@ -18,7 +18,7 @@ use f4x_def::rules::realm::Realm;
 use f4x_def::rules::stats::Modifier;
 use f4x_def::rules::unit_effect::{UnitEffect, UnitEffects};
 use f4x_def::rules::{Ability, Rules, SpellId};
-use rand::RngCore;
+use rand::Rng;
 
 use super::caster::BattleCaster;
 use super::error::SpellError;
@@ -40,7 +40,7 @@ pub fn damage_unit_with_spell(
     strength: i32,
     traits: &DamageTraits,
     nature: AttackNature,
-    rng: &mut dyn RngCore,
+    rng: &mut dyn Rng,
 ) -> Option<Damage> {
     let mut state = unit.defender_state(rules, bonus);
     let dmg = damage_state_with_spell(rules, &mut state, strength, traits, nature, rng)?;
@@ -58,7 +58,7 @@ pub fn damage_state_with_spell(
     strength: i32,
     traits: &DamageTraits,
     nature: AttackNature,
-    rng: &mut dyn RngCore,
+    rng: &mut dyn Rng,
 ) -> Option<Damage> {
     // A spell is a ranged attack: Righteousness, a type immunity or magic immunity turn it away.
     if state.immunities.has(DamageType::Magic)
@@ -145,7 +145,7 @@ impl Battle {
         own_half
             && self.map.enter_cost(cell, false).is_some()
             && !self.map.is_shut_tower(cell)
-            && self.unit_at(cell).is_none()
+            && !self.is_occupied(cell)
     }
 
     /// A free summoning square for `side`, nearest its edge first (for an AI, or a default).
@@ -246,7 +246,7 @@ impl Battle {
         nature: AttackNature,
     ) -> Option<Damage> {
         let bonus = self.field_bonus_for(&self.units[target]);
-        let rng: &mut dyn RngCore = &mut self.rng;
+        let rng: &mut dyn Rng = &mut self.rng;
         damage_unit_with_spell(
             &self.content.rules,
             &mut self.units[target],
@@ -260,8 +260,8 @@ impl Battle {
 
     /// A die of `sides` sides, from the battle's own generator: one to `sides`.
     pub fn roll(&mut self, sides: u32) -> u32 {
-        use rand::Rng;
-        self.rng.gen_range(1..=sides.max(1))
+        use rand::RngExt;
+        self.rng.random_range(1..=sides.max(1))
     }
 
     /// Each figure of the unit must pass a resistance check against `realm` (with `modifier`
@@ -290,7 +290,7 @@ impl Battle {
                 Damage::default()
             }
         } else {
-            let rng: &mut dyn RngCore = &mut self.rng;
+            let rng: &mut dyn Rng = &mut self.rng;
             let mut total = Damage::default();
             for _ in 0..state.figures {
                 if state.resistance_failure(&self.content.rules.battle, Some(realm), modifier, rng)
@@ -331,7 +331,7 @@ impl Battle {
             return None;
         }
         let mut state = unit.defender_state(&self.content.rules, self.field_bonus_for(unit));
-        let rng: &mut dyn RngCore = &mut self.rng;
+        let rng: &mut dyn Rng = &mut self.rng;
         let amount = state.resistance_failure(
             &self.content.rules.battle,
             Some(Realm::Death),

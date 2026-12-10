@@ -14,7 +14,7 @@ use crate::map::Position;
 use crate::player::MONSTERS;
 use crate::rules::{Realm, UnitId};
 use crate::unit::Unit;
-use crate::world::rng::{GameRng, RngCore};
+use crate::world::rng::{GameRng, Rng};
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
 use f4x_def::settings::MONSTER_START_TURN;

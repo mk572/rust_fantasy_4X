@@ -216,10 +216,15 @@ mod tests {
             let change = w
                 .square_change(P0, spell(&w, num)?, at)
                 .ok_or(format!("no change of {num}"))?;
-            // Raise Volcano's new mineral is not previewed: the test takes it away.
+            // Raise Volcano's new mineral is not previewed: the test takes it away (only there: the
+            // other spells keep the square's mineral, a forest's wild game say).
             let settle = move |world: &mut World| {
-                if let Some(m) = world.map.as_mut() {
-                    m.plane_mut(at.plane).set_mineral(at.x, at.y, None);
+                if num == 98
+                /* raise_volcano */
+                {
+                    if let Some(m) = world.map.as_mut() {
+                        m.plane_mut(at.plane).set_mineral(at.x, at.y, None);
+                    }
                 }
             };
             preview_holds(

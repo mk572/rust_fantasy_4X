@@ -31,7 +31,7 @@ use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{Ability, BattleRules, SpellId};
 use f4x_def::settings::MeleeVsFliers;
-use rand::RngCore;
+use rand::Rng;
 
 use crate::attack::{self, Damage, Fighter};
 use crate::battlemagic::field::Field;
@@ -858,14 +858,14 @@ impl Battle {
     }
 
     pub fn roll_wall_falls(&mut self, ranged: bool) -> bool {
-        use rand::Rng;
+        use rand::RngExt;
         let wall = &self.content.rules.battle.city_wall;
         let percent = if ranged {
             wall.crush_ranged_percent
         } else {
             wall.crush_melee_percent
         };
-        self.rng.gen_range(1..=100) <= percent
+        self.rng.random_range(1..=100) <= percent
     }
 
     /// The defence a unit being hit gains from the city's walls: against attacks from outside
@@ -1277,7 +1277,7 @@ impl Battle {
         // Which immunity, if any, will stop the blows of each side (for the log).
         let stopped_def = d.state.immunities.stopped_by(a.melee.types());
         let stopped_att = a.state.immunities.stopped_by(d.melee.types());
-        let rng: &mut dyn RngCore = &mut self.rng;
+        let rng: &mut dyn Rng = &mut self.rng;
         let out = attack::melee_exchange(&self.content.rules.battle, &mut a, &mut d, rng);
         let mut events = vec![BattleEvent::Attacked {
             attacker: att,
@@ -1362,7 +1362,7 @@ impl Battle {
             if volley > 0 && (self.units[att].ammo <= 0 || state.figures == 0) {
                 break;
             }
-            let rng: &mut dyn RngCore = &mut self.rng;
+            let rng: &mut dyn Rng = &mut self.rng;
             let d = attack::ranged_attack(
                 &self.content.rules.battle,
                 &shooter,

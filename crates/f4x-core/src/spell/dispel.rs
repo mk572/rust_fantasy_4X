@@ -16,7 +16,7 @@
 //! Tests: in spell/dispel/tests.rs.
 
 use crate::world::rng::GameRng;
-use rand::RngCore;
+use rand::Rng;
 
 use crate::map::Position;
 use crate::player::PlayerId;
@@ -214,7 +214,7 @@ impl World {
         strength: u32,
         by: PlayerId,
         guarded_by_lock: bool,
-        rng: &mut dyn RngCore,
+        rng: &mut dyn Rng,
     ) -> (Spells, Spells) {
         let lock = self.content.rules.spells.id_numbered(54) /* spell_lock */;
         if guarded_by_lock {
@@ -254,7 +254,7 @@ impl World {
         who: Target,
         strength: u32,
         by: PlayerId,
-        rng: &mut dyn RngCore,
+        rng: &mut dyn Rng,
         gone: &mut Vec<Event>,
     ) -> u32 {
         match who {
@@ -286,7 +286,7 @@ impl World {
         target: SpellTarget,
         strength: u32,
         by: PlayerId,
-        rng: &mut dyn RngCore,
+        rng: &mut dyn Rng,
         gone: &mut Vec<Event>,
     ) -> u32 {
         let on_unit = matches!(target, SpellTarget::Unit(_));
@@ -315,7 +315,7 @@ impl World {
     /// Dispel an enchanted road on the square, against the difficulty of Enchant Road. The
     /// road keeps no caster, so any dispel may attack it (the original's cannot be dispelled
     /// at all; divergence 27). Myrror's roads are magic by the plane and stay so.
-    fn dispel_road(&mut self, at: Position, strength: u32, rng: &mut dyn RngCore) -> u32 {
+    fn dispel_road(&mut self, at: Position, strength: u32, rng: &mut dyn Rng) -> u32 {
         let enchanted = self.map.as_ref().is_some_and(|m| {
             m.plane(at.plane)
                 .has_enchanted_road(at.x as i32, at.y as i32)
@@ -339,7 +339,7 @@ impl World {
     }
 
     /// Dispel a warped node on the square, against the cost of Warp Node.
-    fn dispel_node(&mut self, at: Position, strength: u32, rng: &mut dyn RngCore) -> u32 {
+    fn dispel_node(&mut self, at: Position, strength: u32, rng: &mut dyn Rng) -> u32 {
         let warp = self
             .content
             .rules
@@ -369,7 +369,7 @@ impl World {
         instance: hecs::Entity,
         strength: u32,
         steal: bool,
-        rng: &mut dyn RngCore,
+        rng: &mut dyn Rng,
     ) -> Option<bool> {
         let spells = self.spells();
         if spells.target(instance)? != SpellTarget::Global {

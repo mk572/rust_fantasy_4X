@@ -25,7 +25,7 @@ use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_effect::{UnitEffect, UnitEffects};
 use f4x_def::rules::SpellId;
 use f4x_def::rules::{BattleRules, CombatDie};
-use rand::{Rng, RngCore};
+use rand::{Rng, RngExt};
 
 use crate::resistance::resistance_failure;
 use crate::special::SpecialAttacks;
@@ -127,13 +127,7 @@ impl DefenderState {
 
     /// The blows one roll of `defense` stops: Invulnerability stops more
     /// (`invulnerability_block`).
-    fn blocks(
-        &self,
-        defense: i32,
-        eldritch: bool,
-        rules: &BattleRules,
-        rng: &mut dyn RngCore,
-    ) -> i32 {
+    fn blocks(&self, defense: i32, eldritch: bool, rules: &BattleRules, rng: &mut dyn Rng) -> i32 {
         let invulnerable = self.effects.contains(UnitEffect::Invulnerability);
         let eldritch = if eldritch {
             rules.to_hit.eldritch_block_penalty
@@ -163,7 +157,7 @@ impl DefenderState {
         rules: &BattleRules,
         realm: Option<Realm>,
         modifier: i32,
-        rng: &mut dyn RngCore,
+        rng: &mut dyn Rng,
     ) -> i32 {
         let resistance = effective_resistance(self.resistance, &self.immunities, realm);
         resistance_failure(rules, resistance, modifier, rng)
@@ -262,10 +256,10 @@ pub fn kill_figure(def: &mut DefenderState) -> Damage {
 }
 
 /// Dice that succeed (`CombatDie`).
-pub fn roll_successes(die: CombatDie, dice: i32, pluses: i32, rng: &mut dyn RngCore) -> i32 {
+pub fn roll_successes(die: CombatDie, dice: i32, pluses: i32, rng: &mut dyn Rng) -> i32 {
     let lowest = die.lowest_success(pluses);
     (0..dice.max(0))
-        .filter(|_| rng.gen_range(1..=die.sides.max(1)) >= lowest)
+        .filter(|_| rng.random_range(1..=die.sides.max(1)) >= lowest)
         .count() as i32
 }
 
@@ -329,7 +323,7 @@ pub fn process_attack(
     attacker: &Combatant,
     figures: u32,
     def: &mut DefenderState,
-    rng: &mut dyn RngCore,
+    rng: &mut dyn Rng,
 ) -> Damage {
     let mut total = Damage::default();
     let sp = &attacker.special;
@@ -465,7 +459,7 @@ pub fn process_attack(
         && total.points > 0
         && def.resistance_failure(rules, Some(Realm::Death), 0, rng) > 0
     {
-        total.mana_lost = rng.gen_range(rules.power_drain_min..=rules.power_drain_max);
+        total.mana_lost = rng.random_range(rules.power_drain_min..=rules.power_drain_max);
     }
     // What a creator of undead deals, apart from what the touches destroy, can raise the dead.
     if sp.create_undead && !def.immunities.has(DamageType::Magic) {
@@ -494,7 +488,7 @@ pub fn spell_attack(
     attacker: &Combatant,
     volley: Volley,
     def: &mut DefenderState,
-    rng: &mut dyn RngCore,
+    rng: &mut dyn Rng,
 ) -> Damage {
     if attacker.strength <= 0 || def.figures == 0 {
         return Damage::default();
@@ -502,7 +496,7 @@ pub fn spell_attack(
     let Some(defense) = def.defense_versus(attacker, rules) else {
         return Damage::default();
     };
-    let blow = |strength: i32, rng: &mut dyn RngCore| {
+    let blow = |strength: i32, rng: &mut dyn Rng| {
         // A sleeper takes the full strength of every blow.
         if def.takes_doom(attacker) {
             strength
@@ -581,7 +575,7 @@ pub fn melee_exchange(
     rules: &BattleRules,
     att: &mut Fighter,
     def: &mut Fighter,
-    rng: &mut dyn RngCore,
+    rng: &mut dyn Rng,
 ) -> Exchange {
     let mut out = Exchange::default();
     // Thrown weapons and breath go first, with every figure the attacker has. Haste does them
@@ -682,7 +676,7 @@ fn feared_once(
     cache: &mut Option<u32>,
     attacker: &Combatant,
     def: &DefenderState,
-    rng: &mut dyn RngCore,
+    rng: &mut dyn Rng,
 ) -> u32 {
     *cache.get_or_insert_with(|| feared_figures(rules, attacker, def, rng))
 }
@@ -694,7 +688,7 @@ fn feared_figures(
     rules: &BattleRules,
     attacker: &Combatant,
     def: &DefenderState,
-    rng: &mut dyn RngCore,
+    rng: &mut dyn Rng,
 ) -> u32 {
     if !attacker.fear || def.immunities.has(DamageType::Death) {
         return 0;
@@ -710,7 +704,7 @@ pub fn ranged_attack(
     attacker: &Combatant,
     figures: u32,
     def: &mut DefenderState,
-    rng: &mut dyn RngCore,
+    rng: &mut dyn Rng,
 ) -> Damage {
     process_attack(rules, attacker, figures, def, rng)
 }

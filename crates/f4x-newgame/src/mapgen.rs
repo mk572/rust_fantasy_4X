@@ -3,7 +3,7 @@
 //! Integer-only value noise (no floats) so a seed gives the same map on every
 //! platform. Noise wraps horizontally so the world has no seam.
 
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;
 
 mod original;
@@ -313,8 +313,8 @@ fn generate_plane(
             cap[(row * w + x) as usize] = true;
         }
         for row in [1, h - 2] {
-            if rng.gen_range(0..4) == 0 {
-                for k in 0..rng.gen_range(0..4) {
+            if rng.random_range(0..4) == 0 {
+                for k in 0..rng.random_range(0..4) {
                     cap[(row * w + (x + k).min(w - 1)) as usize] = true;
                 }
             }
@@ -381,7 +381,7 @@ fn generate_plane(
                 .get(x as i32, y as i32)
                 .is_some_and(|t| t == grass || t == forest);
             if cap[i]
-                || (from_pole < pole_band && open && rng.gen_range(1..=TUNDRA_REACH) > from_pole)
+                || (from_pole < pole_band && open && rng.random_range(1..=TUNDRA_REACH) > from_pole)
             {
                 grid.set(x, y, tundra);
             }
@@ -422,7 +422,7 @@ fn place_rivers(
         })
         .collect();
     for i in (1..sources.len()).rev() {
-        sources.swap(i, rng.gen_range(0..=i));
+        sources.swap(i, rng.random_range(0..=i));
     }
     sources.truncate((land / 80).max(1));
     for (sx, sy) in sources {
@@ -510,8 +510,8 @@ fn place_lakes(grid: &mut Grid, ocean: TerrainId, steep: [TerrainId; 2], rng: &m
     while placed < want && tries > 0 {
         tries -= 1;
         let (x, y) = (
-            rng.gen_range(0..w),
-            rng.gen_range(2..h.saturating_sub(2).max(3)),
+            rng.random_range(0..w),
+            rng.random_range(2..h.saturating_sub(2).max(3)),
         );
         let quiet = (-2i32..=2).all(|dy| {
             (-2i32..=2).all(|dx| {
@@ -547,7 +547,9 @@ fn noise_field(rng: &mut Pcg64Mcg, w: u32, h: u32, base_freq: u32, octaves: u32)
         let weight = 1 << (octaves - 1 - o);
         // Cells are square: `freq` cells span the width, so y needs freq*h/w of them.
         let rows = (freq as u64 * h as u64 / w as u64) as u32 + 2;
-        let lattice: Vec<i32> = (0..freq * rows).map(|_| rng.gen_range(0..=255)).collect();
+        let lattice: Vec<i32> = (0..freq * rows)
+            .map(|_| rng.random_range(0..=255))
+            .collect();
         let at = |ix: u32, iy: u32| lattice[(iy * freq + ix % freq) as usize];
         for y in 0..h {
             let yf = (y as u64 * freq as u64 * 256 / w as u64) as u32;

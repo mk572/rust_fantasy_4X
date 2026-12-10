@@ -493,7 +493,7 @@ fn fallback_name(
     else {
         return (format!("rival_{k}"), Default::default());
     };
-    list[rand::Rng::gen_range(rng, 0..list.len())].clone()
+    list[rand::RngExt::random_range(rng, 0..list.len())].clone()
 }
 
 /// Whether the wizard has the Myrran retort (and so starts on Myrror).

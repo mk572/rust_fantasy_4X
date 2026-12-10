@@ -20,7 +20,7 @@ use f4x_battle::testutil::{
 use f4x_battle::Side;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::SpellId;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;
 
 use crate::support::{cut, matrix, play_limit};
@@ -318,8 +318,8 @@ fn effect_problems(
     out
 }
 
-/// The battles the spells are cast in: those of the matrix at their start and at a few points of
-/// their play.
+/// The battles the spells are cast in: those of the matrix at their start, on the defender's first
+/// turn and at a few points of their play.
 fn situations() -> Vec<(String, Battle, StubWorld)> {
     let mut out = Vec::new();
     for case in cut(matrix()).into_iter().step_by(4) {
@@ -339,6 +339,16 @@ fn situations() -> Vec<(String, Battle, StubWorld)> {
             b.clone(),
             world.clone(),
         ));
+        // The defender's first turn too, so that what only a defender casts (a city's walls) has its
+        // situation whatever the dice of the plays below.
+        let mut theirs = b.clone();
+        if act(&mut theirs, &world, BattleCommand::EndTurn).is_ok() && theirs.winner.is_none() {
+            out.push((
+                format!("{} on the defender's first turn", case.describe()),
+                theirs,
+                world.clone(),
+            ));
+        }
         let limit = play_limit(&b);
         let mut n = 0;
         let mut later = Vec::new();
@@ -374,7 +384,7 @@ fn every_battle_spell_does_what_its_kind_says_at_every_aim_the_battle_accepts() 
                 continue;
             };
             let picked: Vec<SpellAim> = (0..aims.len().min(2))
-                .map(|_| aims[rng.gen_range(0..aims.len())])
+                .map(|_| aims[rng.random_range(0..aims.len())])
                 .collect();
             for aim in picked {
                 let mut after = b.clone();
@@ -667,8 +677,8 @@ fn vortices_are_made_on_free_squares_and_steered_once_a_turn_to_a_neighbour_on_t
             "two squares"
         );
         let to = (
-            from.0 + rng.gen_range(-1..=1),
-            from.1 + rng.gen_range(-1..=1),
+            from.0 + rng.random_range(-1..=1),
+            from.1 + rng.random_range(-1..=1),
         );
         let mine = b.active == b.vortices[index].owner;
         let result = b.apply(BattleCommand::MoveVortex { index, to });

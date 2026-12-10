@@ -334,7 +334,7 @@ macro_rules! drawing_ops {
 
             /// The next value of the test's generator.
             pub fn next_u64(&mut self) -> u64 {
-                $crate::world::rng::RngCore::next_u64(self.world_and_rng().1)
+                $crate::world::rng::Rng::next_u64(self.world_and_rng().1)
             }
         }
     };

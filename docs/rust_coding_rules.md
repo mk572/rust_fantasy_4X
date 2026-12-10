@@ -206,6 +206,12 @@ A test fails when it panics or when it returns `Err`; both are fine. Choose by w
 - **Behaviour, not implementation.** Assert what a user or a caller can observe (events, state), so a
   refactor does not break the test.
 - **Deterministic.** Seed every random generator; no wall-clock time.
+- **Any seed passes.** The seed makes a failure reproducible; it is not what the test checks. Assert
+  what holds for every seed and every random generator: a property of the result, a sum over many
+  seeds, or a situation built on purpose (a unit that cannot die, a battle that cannot end). A test
+  that fails when the generator, the seed or the order of draws changes tests the wrong thing; when
+  one does, rewrite it, never pick a seed that passes. Recorded plays (golden files) are the one
+  exception: they are refreshed on purpose.
 - **Isolated files.** A test that writes files uses a folder unique per process and per call, removed
   afterwards, never a fixed name in the temp folder: two test runs at the same time must not share it.
 - **Fast.** A unit test runs in milliseconds. Build the setup once per test (not once per loop

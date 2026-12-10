@@ -2,8 +2,9 @@
 //! (`docs/f4x-battle-test-design.md`, class 7: the thresholds as a rule).
 
 use std::collections::VecDeque;
+use std::convert::Infallible;
 
-use rand::RngCore;
+use rand::TryRng;
 
 /// Hands out the values it was given, in order. Running out is a mistake of the test: it panics,
 /// naming how many values were drawn.
@@ -14,7 +15,7 @@ pub struct ScriptedRng {
 }
 
 impl ScriptedRng {
-    /// The rolls `faces` (each from 1) of a die of `sides` sides drawn as `rng.gen_range(1..=sides)`
+    /// The rolls `faces` (each from 1) of a die of `sides` sides drawn as `rng.random_range(1..=sides)`
     /// draws an `i32`: the value whose widening multiply by the range lands on the face, with no
     /// rejection.
     pub fn faces(sides: i32, faces: &[i32]) -> ScriptedRng {
@@ -60,24 +61,22 @@ impl ScriptedRng {
     }
 }
 
-impl RngCore for ScriptedRng {
-    fn next_u32(&mut self) -> u32 {
-        self.next() as u32
+impl TryRng for ScriptedRng {
+    type Error = Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Infallible> {
+        Ok(self.next() as u32)
     }
 
-    fn next_u64(&mut self) -> u64 {
-        self.next()
+    fn try_next_u64(&mut self) -> Result<u64, Infallible> {
+        Ok(self.next())
     }
 
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Infallible> {
         for chunk in dest.chunks_mut(8) {
             let v = self.next().to_le_bytes();
             chunk.copy_from_slice(&v[..chunk.len()]);
         }
-    }
-
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand::Error> {
-        self.fill_bytes(dest);
         Ok(())
     }
 }

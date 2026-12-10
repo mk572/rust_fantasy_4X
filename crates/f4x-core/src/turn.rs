@@ -11,7 +11,7 @@ use crate::player::PlayerId;
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
-use rand::RngCore as _;
+use rand::Rng as _;
 use rand::SeedableRng;
 
 impl World {

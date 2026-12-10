@@ -1,7 +1,7 @@
 //! The dice of resistance and dispelling.
 
 use f4x_def::rules::BattleRules;
-use rand::{Rng, RngCore};
+use rand::{Rng, RngExt};
 
 /// A resistance check: roll the resistance die (`resistance_die`) against the resistance plus the
 /// spell's modifier (negative for a spell that is hard to resist). Returns by how much the roll beat
@@ -10,9 +10,9 @@ pub fn resistance_failure(
     rules: &BattleRules,
     resistance: i32,
     modifier: i32,
-    rng: &mut dyn RngCore,
+    rng: &mut dyn Rng,
 ) -> i32 {
-    let roll = rng.gen_range(1..=rules.resistance_die.max(1));
+    let roll = rng.random_range(1..=rules.resistance_die.max(1));
     (roll - (resistance + modifier)).max(0)
 }
 
@@ -24,12 +24,7 @@ pub fn failure_chance(rules: &BattleRules, resistance: i32, modifier: i32) -> f3
 
 /// Whether a dispel of `strength` beats something of `difficulty`: a roll of 1 to `dispel_die` at or
 /// under `dispel_die * strength / (strength + difficulty)`.
-pub fn dispel_roll(
-    rules: &BattleRules,
-    strength: u32,
-    difficulty: u32,
-    rng: &mut dyn RngCore,
-) -> bool {
+pub fn dispel_roll(rules: &BattleRules, strength: u32, difficulty: u32, rng: &mut dyn Rng) -> bool {
     if strength == 0 {
         return false;
     }

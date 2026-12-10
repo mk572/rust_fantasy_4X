@@ -4,7 +4,7 @@
 
 use crate::rules::Ability;
 use f4x_battle::resistance::resistance_failure;
-use rand::RngCore;
+use rand::Rng;
 
 use crate::map::Position;
 use crate::player::PlayerId;
@@ -260,7 +260,7 @@ impl EffectHost for WorldHost<'_> {
         )
     }
 
-    fn rng(&mut self) -> &mut dyn RngCore {
+    fn rng(&mut self) -> &mut dyn Rng {
         &mut *self.rng
     }
 

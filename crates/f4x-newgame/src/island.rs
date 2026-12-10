@@ -15,7 +15,7 @@ use std::collections::HashSet;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Map, Plane, Position};
 use f4x_def::content::Content;
-use rand::Rng;
+use rand::RngExt;
 use rand_pcg::Pcg64Mcg;
 
 /// The fewest squares of land a mass holding a tower, a node or a start town gets: a three by
@@ -117,7 +117,7 @@ pub fn land_near(map: &Map, content: &Content, at: Position) -> usize {
 pub fn growth(
     map: &Map,
     content: &Content,
-    rng: &mut impl Rng,
+    rng: &mut impl RngExt,
     at: Position,
     taken: &dyn Fn(i32, i32) -> bool,
 ) -> Vec<(u32, u32)> {
@@ -155,7 +155,7 @@ pub fn growth(
         if frontier.is_empty() {
             break;
         }
-        let pick = frontier[rng.gen_range(0..frontier.len())];
+        let pick = frontier[rng.random_range(0..frontier.len())];
         land.insert(pick);
         added.push(pick);
         near += usize::from(within(&pick));

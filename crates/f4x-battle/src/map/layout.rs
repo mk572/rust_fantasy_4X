@@ -26,7 +26,7 @@ use crate::rng::random;
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::battle_number::MovementRules;
 use f4x_def::rules::SceneryRules;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 
 /// The original's field: 21 by 22 cells. The generator below is the original's, on these cells,
 /// with the same random draws; [`generate`] then lays the rest of the bigger field round it.
@@ -357,7 +357,7 @@ fn scatter_patches(
     count: i32,
     span: i32,
     base: i32,
-    rng: &mut impl Rng,
+    rng: &mut impl RngExt,
 ) {
     for _ in 0..count {
         let start_x = random(rng, W) - 1;
@@ -376,7 +376,7 @@ fn scatter_patches(
 
 /// `Build_Road_Network`: a road walked in from each side the overland road leaves by, then the
 /// pieces each cell needs.
-fn build_roads(site: Site, roads_in: &[bool; 9], rng: &mut impl Rng) -> Vec<u8> {
+fn build_roads(site: Site, roads_in: &[bool; 9], rng: &mut impl RngExt) -> Vec<u8> {
     let mut roads = vec![0u8; (W * H) as usize];
     let city = site != Site::Open;
     if roads_in[4] {
@@ -595,7 +595,7 @@ fn build_roads(site: Site, roads_in: &[bool; 9], rng: &mut impl Rng) -> Vec<u8> 
 /// original starts the first kind at (7, 20), outside the band, so most of it is never seen, and
 /// the second on the field's last row, where it ends after a step; ours starts them at (6, 15)
 /// and at the band's top edge (`x + y == 11`).
-fn carve_river(group: &mut [u8], rivers: &[bool; 9], rng: &mut impl Rng) {
+fn carve_river(group: &mut [u8], rivers: &[bool; 9], rng: &mut impl RngExt) {
     if !rivers[4] {
         return;
     }
@@ -1036,11 +1036,11 @@ fn merge_dirt(group: &mut [u8]) {
 }
 
 /// `Set_Terrain_Tile_Types`: the picture of every cell. Cells outside the grid count as grass.
-pub fn tile_types(group: &[u8], rng: &mut impl Rng) -> Vec<u8> {
+pub fn tile_types(group: &[u8], rng: &mut impl RngExt) -> Vec<u8> {
     tile_types_on(group, Grid::ORIGINAL, rng)
 }
 
-fn tile_types_on(group: &[u8], grid: Grid, rng: &mut impl Rng) -> Vec<u8> {
+fn tile_types_on(group: &[u8], grid: Grid, rng: &mut impl RngExt) -> Vec<u8> {
     let mut tiles = vec![0u8; grid.cells()];
     for y in 0..grid.h {
         for x in 0..grid.w {
@@ -1049,7 +1049,7 @@ fn tile_types_on(group: &[u8], grid: Grid, rng: &mut impl Rng) -> Vec<u8> {
             let (ul, ur, dl, dr) = (g(-1, -1), g(1, -1), g(-1, 1), g(1, 1));
             let centre = g(0, 0);
             let pair =
-                |base: i32, rng: &mut dyn rand::RngCore| (base + 1 + rng.gen_range(0..2)) as u8;
+                |base: i32, rng: &mut dyn rand::Rng| (base + 1 + rng.random_range(0..2)) as u8;
             tiles[grid.at(x, y)] = match centre {
                 GRASS => {
                     if right == DIRT {
@@ -1246,7 +1246,7 @@ impl Scatter<'_> {
 }
 
 /// How many trees the original lays on a field of this ground (its first draw).
-fn tree_count_of(set: Set, rng: &mut impl Rng) -> i32 {
+fn tree_count_of(set: Set, rng: &mut impl RngExt) -> i32 {
     match set {
         Set::Plains | Set::Hills | Set::Tundra => random(rng, 20),
         Set::Desert => random(rng, 10),
@@ -1263,7 +1263,7 @@ fn scatter_trees(
     roads: &[u8],
     cost: &mut [Option<HalfInt>],
     movement: &MovementRules,
-    rng: &mut impl Rng,
+    rng: &mut impl RngExt,
 ) -> Vec<Prop> {
     let count = tree_count_of(set, rng);
     let at = Scatter {
@@ -1285,7 +1285,7 @@ fn place_trees(
     roads: &[u8],
     cost: &mut [Option<HalfInt>],
     at: &Scatter,
-    rng: &mut impl Rng,
+    rng: &mut impl RngExt,
 ) -> Vec<Prop> {
     let grid = at.grid;
     let mut trees = Vec::new();
@@ -1354,7 +1354,7 @@ fn dearer(cost: &mut Option<HalfInt>, movement: &MovementRules) {
 }
 
 /// How many rocks the original lays on a field of this ground (its first draw).
-fn rock_count_of(set: Set, rng: &mut impl Rng) -> i32 {
+fn rock_count_of(set: Set, rng: &mut impl RngExt) -> i32 {
     match set {
         Set::Plains | Set::Hills => random(rng, 5) - 1,
         Set::Desert => random(rng, 8) - 1,
@@ -1372,7 +1372,7 @@ fn scatter_rocks(
     roads: &[u8],
     cost: &mut [Option<HalfInt>],
     movement: &MovementRules,
-    rng: &mut impl Rng,
+    rng: &mut impl RngExt,
 ) -> Vec<Prop> {
     let count = rock_count_of(set, rng);
     let at = Scatter {
@@ -1393,7 +1393,7 @@ fn place_rocks(
     roads: &[u8],
     cost: &mut [Option<HalfInt>],
     at: &Scatter,
-    rng: &mut impl Rng,
+    rng: &mut impl RngExt,
 ) -> Vec<Prop> {
     let grid = at.grid;
     let mut rocks = Vec::new();
@@ -1427,7 +1427,7 @@ fn place_rocks(
 /// The houses of a city (`Generate_Combat_Map`, `clt_City`): twelve for a city of twelve
 /// citizens or more, one for each citizen otherwise at random places, none on the wall's
 /// corners when it is walled.
-fn houses_of(spec: &Spec, rng: &mut impl Rng) -> Vec<House> {
+fn houses_of(spec: &Spec, rng: &mut impl RngExt) -> Vec<House> {
     let mut houses = Vec::new();
     if spec.site != Site::City {
         return houses;
@@ -1440,7 +1440,7 @@ fn houses_of(spec: &Spec, rng: &mut impl Rng) -> Vec<House> {
     let corner = |i: i32, j: i32| (i == 0 || i == 3) && (j == 0 || j == 3);
     // The fortress stands on the structure square, which is the city area's cell (1, 1).
     let fortress = spec.structure == Structure::Fortress;
-    let picture = |rng: &mut dyn rand::RngCore| (style * 5 + rng.gen_range(0..5)) as u8;
+    let picture = |rng: &mut dyn rand::Rng| (style * 5 + rng.random_range(0..5)) as u8;
     // A city fills the area from twelve citizens; a fortress city has one cell less, so eleven do.
     if spec.population >= 12 - u32::from(fortress) {
         for j in 0..4 {
@@ -1478,11 +1478,13 @@ fn houses_of(spec: &Spec, rng: &mut impl Rng) -> Vec<House> {
 
 /// The original's field for `spec` on its 21 by 22 cells, with `rng` standing in for its seeded
 /// `Random`, and the kind of ground of each cell.
-fn generate_original(spec: &Spec, rng: &mut impl Rng) -> (Layout, Vec<u8>) {
+fn generate_original(spec: &Spec, rng: &mut impl RngExt) -> (Layout, Vec<u8>) {
     let n = Grid::ORIGINAL.cells();
     if spec.set == Set::Water {
         // All ocean; a Floating Island's deck is marked in the road layer.
-        let tiles: Vec<u8> = (0..n).map(|_| (48 + rng.gen_range(0..4)) as u8).collect();
+        let tiles: Vec<u8> = (0..n)
+            .map(|_| (48 + rng.random_range(0..4)) as u8)
+            .collect();
         let group = vec![OCEAN; n];
         let mut roads = vec![0u8; n];
         let decks = island_decks(spec.attacker_island, spec.defender_island);
@@ -1590,7 +1592,7 @@ fn generate_original(spec: &Spec, rng: &mut impl Rng) -> (Layout, Vec<u8>) {
 /// 24 by 24 field round them (task 735). The cells the original does not have get the ground of
 /// the nearest cell of the original mirrored outwards, and scenery drawn from a second stream of
 /// random numbers seeded from the original's field, so nothing is taken from `rng`.
-pub fn generate(spec: &Spec, rng: &mut impl Rng) -> Layout {
+pub fn generate(spec: &Spec, rng: &mut impl RngExt) -> Layout {
     let (original, group) = generate_original(spec, rng);
     expand(spec, original, &group)
 }
@@ -1651,7 +1653,9 @@ fn expand(spec: &Spec, original: Layout, group: &[u8]) -> Layout {
         .collect();
     // The pictures: the original's where it has a cell.
     let mut tiles = if spec.set == Set::Water {
-        (0..n).map(|_| (48 + rng.gen_range(0..4)) as u8).collect()
+        (0..n)
+            .map(|_| (48 + rng.random_range(0..4)) as u8)
+            .collect()
     } else {
         tile_types_on(&wide, grid, &mut rng)
     };

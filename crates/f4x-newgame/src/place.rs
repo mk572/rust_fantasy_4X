@@ -4,7 +4,7 @@
 //!
 //! Tests: below, on maps made from the shipped content.
 
-use rand::Rng;
+use rand::RngExt;
 use rand_pcg::Pcg64Mcg;
 
 use crate::mapgen::{GenError, GenParams};
@@ -226,11 +226,11 @@ fn place_random_sites(
     while placed < want && tries < want * 100 {
         tries += 1;
         let plane = Plane::all()
-            .nth(rng.gen_range(0..2))
+            .nth(rng.random_range(0..2))
             .unwrap_or(Plane::Arcanus);
         let (x, y) = (
-            rng.gen_range(SITE_MARGIN..w - SITE_MARGIN),
-            rng.gen_range(SITE_MARGIN..h - SITE_MARGIN),
+            rng.random_range(SITE_MARGIN..w - SITE_MARGIN),
+            rng.random_range(SITE_MARGIN..h - SITE_MARGIN),
         );
         let Some(id) = site_here(rng, map, placed_features, &taken, plane, x, y) else {
             continue;
@@ -296,8 +296,8 @@ fn place_towers(
         let mut found = false;
         for _ in 0..200 {
             let pos = (
-                rng.gen_range(0..w),
-                rng.gen_range(POLE_MARGIN..h - POLE_MARGIN),
+                rng.random_range(0..w),
+                rng.random_range(POLE_MARGIN..h - POLE_MARGIN),
             );
             if apart(&spots, pos) {
                 spots.push(pos);
@@ -496,7 +496,7 @@ fn candidates(
 
 fn shuffle<T>(rng: &mut Pcg64Mcg, v: &mut [T]) {
     for i in (1..v.len()).rev() {
-        v.swap(i, rng.gen_range(0..=i));
+        v.swap(i, rng.random_range(0..=i));
     }
 }
 
@@ -505,7 +505,7 @@ fn pick(rng: &mut Pcg64Mcg, weights: &[(FeatureId, u32)]) -> Option<FeatureId> {
     if total == 0 {
         return None;
     }
-    let mut roll = rng.gen_range(0..total);
+    let mut roll = rng.random_range(0..total);
     for &(id, w) in weights {
         if roll < w {
             return Some(id);

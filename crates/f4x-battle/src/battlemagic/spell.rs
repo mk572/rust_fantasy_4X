@@ -186,7 +186,7 @@ impl Battle {
             &self.content.rules,
             self.field_bonus_for(&self.units[target]),
         );
-        let rng: &mut dyn rand::RngCore = &mut self.rng;
+        let rng: &mut dyn rand::Rng = &mut self.rng;
         let rules = &self.content.rules.battle;
         state.resistance_failure(rules, realm, modifier - self.save_penalty, rng) > 0
     }

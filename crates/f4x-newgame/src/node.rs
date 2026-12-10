@@ -5,7 +5,7 @@
 //!
 //! Tests: below.
 
-use rand::Rng;
+use rand::RngExt;
 use rand_pcg::Pcg64Mcg;
 
 use crate::place::Placed;
@@ -44,7 +44,7 @@ fn make_aura(
             }
         }
         while aura.len() < usize::from(power) && !ring.is_empty() {
-            let i = rng.gen_range(0..ring.len());
+            let i = rng.random_range(0..ring.len());
             aura.push(ring.swap_remove(i));
         }
     }
@@ -79,8 +79,8 @@ pub fn generate_nodes(
         }
         for (x, y, realm) in found {
             let power: u8 = match plane {
-                Plane::Arcanus => 5 + rng.gen_range(0..6),
-                Plane::Myrror => 10 + rng.gen_range(0..11),
+                Plane::Arcanus => 5 + rng.random_range(0..6),
+                Plane::Myrror => 10 + rng.random_range(0..11),
             };
             let aura = make_aura(rng, map, plane, x, y, power);
             nodes.push((

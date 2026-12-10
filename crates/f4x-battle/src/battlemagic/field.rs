@@ -10,7 +10,7 @@ use f4x_def::rules::effects::DamageTraits;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{Ability, SpellDef, SpellId};
-use rand::{Rng, RngCore};
+use rand::{Rng, RngExt};
 
 use crate::attack::{unblockable, Damage};
 use crate::battle::{Battle, BattleEvent};
@@ -355,7 +355,7 @@ impl Battle {
         let rules = self.rules().fields.call_lightning;
         let mut bolts = self
             .rng
-            .gen_range(rules.least_bolts as i32..=rules.most_bolts as i32);
+            .random_range(rules.least_bolts as i32..=rules.most_bolts as i32);
         let mut tries = 0;
         let traits = DamageTraits {
             armor_piercing: true,
@@ -364,11 +364,11 @@ impl Battle {
         let nature = AttackNature::magical(Realm::Nature, &[DamageType::Lightning]);
         while bolts > 0 && tries < rules.tries && !self.units.is_empty() {
             tries += 1;
-            let id = self.rng.gen_range(0..self.units.len());
+            let id = self.rng.random_range(0..self.units.len());
             let u = &self.units[id];
             if u.side == caster
                 || !u.is_active()
-                || self.rng.gen_range(1..=rules.one_in.max(1) as i32) != 1
+                || self.rng.random_range(1..=rules.one_in.max(1) as i32) != 1
             {
                 continue;
             }
@@ -392,7 +392,7 @@ impl Battle {
                 continue;
             }
             let mut state = u.defender_state(&self.content.rules, self.field_bonus_for(u));
-            let rng: &mut dyn RngCore = &mut self.rng;
+            let rng: &mut dyn Rng = &mut self.rng;
             let battle = &self.content.rules.battle;
             let mut lost = Damage::default();
             for _ in 0..state.figures {
@@ -432,7 +432,7 @@ impl Battle {
             if terror && !self.field_spares(&self.units[id], Field::Terror) {
                 let state = self.units[id]
                     .defender_state(&self.content.rules, self.field_bonus_for(&self.units[id]));
-                let rng: &mut dyn RngCore = &mut self.rng;
+                let rng: &mut dyn Rng = &mut self.rng;
                 let battle = &self.content.rules.battle;
                 let modifier = battle.fields.terror_modifier;
                 if state.resistance_failure(battle, Some(Realm::Death), modifier, rng) > 0 {
@@ -499,7 +499,7 @@ impl Battle {
         {
             return None;
         }
-        let act = match self.rng.gen_range(0..4) {
+        let act = match self.rng.random_range(0..4) {
             0 => Confusion::Idle,
             1 => Confusion::Wandered,
             2 => Confusion::Seized,
@@ -515,7 +515,7 @@ impl Battle {
                 })
                 .collect();
             if !free.is_empty() {
-                let to = free[self.rng.gen_range(0..free.len())];
+                let to = free[self.rng.random_range(0..free.len())];
                 self.units[id].cell = to;
             }
         }

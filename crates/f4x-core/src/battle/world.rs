@@ -11,7 +11,7 @@ use crate::unit::Hurt;
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
-use rand::RngCore as _;
+use rand::Rng as _;
 
 use super::{Battle, BattleCommand, BattleError, Side, Status};
 use f4x_battle::battle::outcome::{BattleOutcome, Raised, UnitOutcome};
@@ -173,7 +173,7 @@ impl World {
         strength: i32,
         traits: &crate::rules::effects::DamageTraits,
         nature: f4x_def::rules::attack_nature::AttackNature,
-        rng: &mut dyn rand::RngCore,
+        rng: &mut dyn rand::Rng,
     ) -> bool {
         let Some(mut state) = self.overland_defender(unit) else {
             return false;

@@ -194,7 +194,7 @@ mod tests {
         self, DIRT, GRASS, H, MAX_CGX_WALL, MAX_CGY_WALL, MIN_CGX_WALL, MIN_CGY_WALL,
         ROUGH as ROUGH_GROUND,
     };
-    use rand::{Rng, SeedableRng};
+    use rand::{RngExt, SeedableRng};
 
     #[test]
     fn a_quarter_turn_maps_cells_to_cells_and_four_of_them_are_none() {
@@ -324,7 +324,7 @@ mod tests {
         for y in 4..=17 {
             for x in 4..=17 {
                 group[(y * W + x) as usize] =
-                    [GRASS, ROUGH_GROUND, DIRT, layout::RIVER][rng.gen_range(0..4)];
+                    [GRASS, ROUGH_GROUND, DIRT, layout::RIVER][rng.random_range(0..4)];
             }
         }
         group

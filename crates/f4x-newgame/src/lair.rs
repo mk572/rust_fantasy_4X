@@ -7,7 +7,7 @@
 //!
 //! Tests: below.
 
-use rand::Rng;
+use rand::RngExt;
 use rand_pcg::Pcg64Mcg;
 
 use crate::mapgen::GenParams;
@@ -121,7 +121,7 @@ pub fn generate_lairs(
     }
     let mut order: Vec<usize> = (0..sites.len()).collect();
     for i in (1..order.len()).rev() {
-        order.swap(i, rng.gen_range(0..=i));
+        order.swap(i, rng.random_range(0..=i));
     }
     let strong_count = (params.strong_sites as usize).min(sites.len());
     let strong: Vec<bool> = {

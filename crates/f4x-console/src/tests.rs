@@ -3067,8 +3067,10 @@ fn animate_dead_raises_a_fallen_unit_of_the_wizard_as_undead() {
     assert_eq!(u.resurrected, Some(f4x_battle::Resurrection::Animated));
     let entity = w.active_battle().expect("a battle is on").sources
         [u.source.expect("the fighter has a source")];
-    // The overland unit is left alone in the fight, and undead for good once it is over.
+    // The overland unit is left alone in the fight, and undead for good once it is over (a safe
+    // flight, so that no unit is lost on the way, whatever the dice).
     assert!(!w.units().unit_is_undead(entity));
+    w.scenario_set_safe_flee(true);
     let r = cast(&mut w, "bflee");
     assert!(r.ok, "{}", r.text());
     assert!(w.battle().is_none(), "the battle is over");

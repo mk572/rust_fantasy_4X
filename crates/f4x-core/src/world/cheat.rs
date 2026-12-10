@@ -366,7 +366,7 @@ impl World {
     ) -> Result<(), String> {
         use crate::feature::def::FeatureKind;
         use crate::feature::lair::create;
-        use rand::{RngCore, SeedableRng};
+        use rand::{Rng, SeedableRng};
         let def = self
             .content
             .features

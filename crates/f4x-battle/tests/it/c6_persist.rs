@@ -12,7 +12,7 @@ use f4x_battle::rng::GameRng;
 use f4x_battle::testutil::{content, random_play, reseeded, scripted, spell_id, Case, StubWorld};
 use f4x_def::rules::SpellId;
 use f4x_def::settings::MeleeVsFliers;
-use rand::{Rng, RngCore, SeedableRng};
+use rand::{Rng, RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;
 
 use crate::support::{cut, matrix, play_limit};
@@ -127,7 +127,7 @@ fn a_battle_saved_at_any_point_goes_on_as_the_one_that_was_not() {
         }
         let points = f4x_def::testdir::sample(played.before.len(), 3);
         for _ in 0..points {
-            let k = rng.gen_range(0..played.before.len());
+            let k = rng.random_range(0..played.before.len());
             let kept = played.before[k].clone();
             let loaded = saved_and_loaded(&kept);
             assert!(
@@ -302,7 +302,7 @@ fn a_cut_or_edited_save_is_refused_or_read_and_never_panics() {
         .map(|(i, _)| i)
         .collect();
     for _ in 0..f4x_def::testdir::sample(5000, 300) {
-        let at = digits[rng.gen_range(0..digits.len())];
+        let at = digits[rng.random_range(0..digits.len())];
         let end = text[at..]
             .find(|c: char| !c.is_ascii_digit())
             .map_or(text.len(), |e| at + e);
@@ -318,7 +318,7 @@ fn a_cut_or_edited_save_is_refused_or_read_and_never_panics() {
         texts.push(format!(
             "{}{}{}",
             &text[..at],
-            with[rng.gen_range(0..with.len())],
+            with[rng.random_range(0..with.len())],
             &text[end..]
         ));
     }
@@ -351,7 +351,7 @@ fn the_generator_resumes_its_stream_from_its_seed_and_draws() {
                         rng.next_u32();
                     }
                     _ => {
-                        rng.gen_range(1..=10);
+                        rng.random_range(1..=10);
                     }
                 }
             }

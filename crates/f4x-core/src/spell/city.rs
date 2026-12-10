@@ -22,7 +22,7 @@ use crate::rules::SpellId;
 use crate::spell::target_error::TargetError;
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
-use rand::RngCore as _;
+use rand::Rng as _;
 
 /// The hook of the city enchantments the engine reads by effect: casting only enchants the city.
 /// Its arguments are the [`CityEffect`]s the spell gives; a spell with rules of its own (stat

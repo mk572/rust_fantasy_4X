@@ -6,7 +6,7 @@ use crate::battlemagic::field::Field;
 use crate::side::Side;
 use f4x_def::settings::MeleeVsFliers;
 use f4x_def::testdir::{deep, spread};
-use rand::seq::SliceRandom;
+use rand::seq::IndexedRandom;
 use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
 use strum::IntoEnumIterator;
@@ -143,8 +143,8 @@ pub fn matrix() -> Vec<Case> {
 }
 
 fn rng_range(rng: &mut Pcg64Mcg, n: usize) -> usize {
-    use rand::Rng;
-    rng.gen_range(1..=n.max(1))
+    use rand::RngExt;
+    rng.random_range(1..=n.max(1))
 }
 
 /// A ship of the content (the first unit that sails).

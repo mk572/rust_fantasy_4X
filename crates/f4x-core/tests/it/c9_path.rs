@@ -4,7 +4,7 @@
 
 use f4x_core::path_grid::{Cost, Costs, PathGrid, PathGridError, Road, Searcher, Square};
 use f4x_def::testdir::sample;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashSet};
@@ -21,15 +21,15 @@ struct Plane {
 }
 
 fn random_rivers(rng: &mut Pcg64Mcg, n: usize) -> Vec<bool> {
-    let share = rng.gen_range(0..40);
-    (0..n).map(|_| rng.gen_range(0..100) < share).collect()
+    let share = rng.random_range(0..40);
+    (0..n).map(|_| rng.random_range(0..100) < share).collect()
 }
 
 fn random_roads(rng: &mut Pcg64Mcg, n: usize) -> Vec<Road> {
-    let road_share = rng.gen_range(0..60);
-    let magic = rng.gen_bool(0.3);
+    let road_share = rng.random_range(0..60);
+    let magic = rng.random_bool(0.3);
     (0..n)
-        .map(|_| match rng.gen_range(0..100) {
+        .map(|_| match rng.random_range(0..100) {
             r if r >= road_share => Road::None,
             _ if magic => Road::Enchanted,
             r if r % 5 == 0 => Road::Enchanted,
@@ -41,17 +41,17 @@ fn random_roads(rng: &mut Pcg64Mcg, n: usize) -> Vec<Road> {
 /// The costs of one random walker: the squares it cannot enter, what each costs to enter and
 /// to enter along a road.
 fn random_costs(rng: &mut Pcg64Mcg, n: usize) -> Costs {
-    let blocked = rng.gen_range(0..40);
+    let blocked = rng.random_range(0..40);
     let mut costs = Costs {
         enter: vec![None; n],
         by_road: vec![None; n],
         by_enchanted_road: vec![None; n],
     };
     for i in 0..n {
-        if rng.gen_range(0..100) >= blocked {
-            costs.enter[i] = Some(Cost::HALF * rng.gen_range(1..=8));
-            costs.by_road[i] = Some(Cost::HALF * rng.gen_range(0..=3));
-            costs.by_enchanted_road[i] = Some(Cost::HALF * rng.gen_range(0..=2));
+        if rng.random_range(0..100) >= blocked {
+            costs.enter[i] = Some(Cost::HALF * rng.random_range(1..=8));
+            costs.by_road[i] = Some(Cost::HALF * rng.random_range(0..=3));
+            costs.by_enchanted_road[i] = Some(Cost::HALF * rng.random_range(0..=2));
         }
     }
     costs
@@ -63,7 +63,7 @@ fn random_plane(seed: u64, width: u32, height: u32, diagonal_extra: bool) -> Pla
     let roads = random_roads(&mut rng, n);
     let costs = random_costs(&mut rng, n);
     let stops = (0..n as Square)
-        .filter(|_| rng.gen_range(0..100) < 6)
+        .filter(|_| rng.random_range(0..100) < 6)
         .collect();
     let rivers = random_rivers(&mut rng, n);
     let grid = PathGrid::new(width, height, costs.clone(), roads.clone(), diagonal_extra)

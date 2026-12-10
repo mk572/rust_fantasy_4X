@@ -5,7 +5,7 @@
 //! Tests: in spell/wizard/tests.rs.
 
 use crate::rules::damage_type::DamageType;
-use rand::RngCore as _;
+use rand::Rng as _;
 use rand::SeedableRng;
 
 use crate::map::{Plane, Position};

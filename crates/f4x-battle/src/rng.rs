@@ -6,13 +6,15 @@
 //! loaded game replays that many values from the seed to resume the stream
 //! ([`GameRng::resume`]).
 
-use rand::{Error, Rng, RngCore, SeedableRng};
+use std::convert::Infallible;
+
+use rand::{Rng, RngExt, SeedableRng, TryRng};
 use rand_pcg::Pcg64Mcg;
 use serde::{Deserialize, Serialize};
 
 /// A `n` below 1 is a roll of 1, so a table that is empty or a content value of 0 never panics.
-pub fn random(rng: &mut impl Rng, n: i32) -> i32 {
-    rng.gen_range(1..=n.max(1))
+pub fn random(rng: &mut impl RngExt, n: i32) -> i32 {
+    rng.random_range(1..=n.max(1))
 }
 
 /// What is written of a generator: where it started and how far it has gone.
@@ -90,20 +92,22 @@ impl GameRng {
     }
 }
 
-impl RngCore for GameRng {
-    fn next_u32(&mut self) -> u32 {
+impl TryRng for GameRng {
+    type Error = Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Infallible> {
         self.draws += 1;
-        self.inner.next_u32()
+        Ok(self.inner.next_u32())
     }
 
-    fn next_u64(&mut self) -> u64 {
+    fn try_next_u64(&mut self) -> Result<u64, Infallible> {
         self.draws += 1;
-        self.inner.next_u64()
+        Ok(self.inner.next_u64())
     }
 
     /// Bytes are made of whole values, each counted (the inner generator fills them the same way,
     /// so the bytes are the ones it would give).
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Infallible> {
         let (whole, rest) = dest.as_chunks_mut::<8>();
         for chunk in whole {
             *chunk = self.next_u64().to_le_bytes();
@@ -115,10 +119,6 @@ impl RngCore for GameRng {
             let n = rest.len();
             rest.copy_from_slice(&self.next_u32().to_le_bytes()[..n]);
         }
-    }
-
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Error> {
-        self.fill_bytes(dest);
         Ok(())
     }
 }

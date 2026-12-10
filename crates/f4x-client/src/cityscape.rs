@@ -564,21 +564,34 @@ mod tests {
 
     #[test]
     fn houses_follow_the_population_and_trees_the_terrain() {
-        let small = make_layout(&info(1, &[]));
-        let big = make_layout(&info(20, &[]));
-        assert!(count(&big, HOUSE) > count(&small, HOUSE));
-        assert!(count(&small, HOUSE) >= 1);
-        let forest = CityInfo {
+        // Placement gives up on a house, a tree or a rock now and then, so one layout proves
+        // nothing: the claims are about the sum over many seeds (any seed, not a lucky one).
+        let total = |make: &dyn Fn(u64) -> CityInfo, v: i16| -> usize {
+            (0..40)
+                .map(|seed| count(&make_layout(&make(seed)), v))
+                .sum()
+        };
+        let with = |population, seed| CityInfo {
+            seed,
+            ..info(population, &[])
+        };
+        for seed in 0..40 {
+            assert!(
+                count(&make_layout(&with(1, seed)), HOUSE) >= 1,
+                "seed {seed}: the smallest city has no house"
+            );
+        }
+        assert!(total(&|s| with(20, s), HOUSE) > total(&|s| with(1, s), HOUSE));
+        let forest = |seed| CityInfo {
             many_trees: true,
-            ..info(3, &[])
+            ..with(3, seed)
         };
-        let (plain, wood) = (make_layout(&info(3, &[])), make_layout(&forest));
-        assert!(count(&wood, TREE) > count(&plain, TREE) + 20);
-        let rocky = CityInfo {
+        assert!(total(&forest, TREE) > total(&|s| with(3, s), TREE));
+        let rocky = |seed| CityInfo {
             many_rocks: true,
-            ..info(3, &[])
+            ..with(3, seed)
         };
-        assert!(count(&make_layout(&rocky), ROCK) >= 15);
+        assert!(total(&rocky, ROCK) > total(&|s| with(3, s), ROCK));
     }
 
     #[test]

@@ -12,8 +12,8 @@ use f4x_battle::testutil::{
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::stats::Stat;
 use f4x_def::rules::{Ability, SpellId};
-use rand::seq::SliceRandom;
-use rand::{Rng, SeedableRng};
+use rand::seq::IndexedRandom;
+use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;
 
 use crate::support::{cut, matrix, play_battle_and_check, play_limit};
@@ -73,18 +73,27 @@ fn fuzzed(b: &Battle, rng: &mut Pcg64Mcg, spells: &[SpellId]) -> BattleCommand {
             units,
             units + 1,
             usize::MAX,
-            rng.gen_range(0..units.max(1)),
+            rng.random_range(0..units.max(1)),
         ]
         .choose(rng)
         .expect("not empty")
     };
     let coord = |rng: &mut Pcg64Mcg| -> i32 {
-        *[i32::MIN, -1, 0, 11, 23, 24, i32::MAX, rng.gen_range(-2..26)]
-            .choose(rng)
-            .expect("not empty")
+        *[
+            i32::MIN,
+            -1,
+            0,
+            11,
+            23,
+            24,
+            i32::MAX,
+            rng.random_range(-2..26),
+        ]
+        .choose(rng)
+        .expect("not empty")
     };
     let cell = |rng: &mut Pcg64Mcg| (coord(rng), coord(rng));
-    let aim = |rng: &mut Pcg64Mcg| match rng.gen_range(0..4) {
+    let aim = |rng: &mut Pcg64Mcg| match rng.random_range(0..4) {
         0 => SpellAim::None,
         1 => SpellAim::Unit(unit(rng)),
         2 => SpellAim::Tile(cell(rng)),
@@ -92,17 +101,17 @@ fn fuzzed(b: &Battle, rng: &mut Pcg64Mcg, spells: &[SpellId]) -> BattleCommand {
             unit(rng),
             f4x_def::map::Position {
                 plane: f4x_def::map::Plane::Arcanus,
-                x: rng.gen_range(0..=u32::MAX),
-                y: rng.gen_range(0..=u32::MAX),
+                x: rng.random_range(0..=u32::MAX),
+                y: rng.random_range(0..=u32::MAX),
             },
         ),
     };
     let mana = |rng: &mut Pcg64Mcg| -> u32 {
-        *[0, 1, u32::MAX, 1 << 31, rng.gen_range(0..200)]
+        *[0, 1, u32::MAX, 1 << 31, rng.random_range(0..200)]
             .choose(rng)
             .expect("not empty")
     };
-    match rng.gen_range(0..14) {
+    match rng.random_range(0..14) {
         0 => BattleCommand::Move {
             unit: unit(rng),
             to: cell(rng),
@@ -130,7 +139,7 @@ fn fuzzed(b: &Battle, rng: &mut Pcg64Mcg, spells: &[SpellId]) -> BattleCommand {
         },
         6 => BattleCommand::UnitCast {
             unit: unit(rng),
-            spell: SpellId::new(rng.gen_range(0..=u16::MAX)),
+            spell: SpellId::new(rng.random_range(0..=u16::MAX)),
             aim: aim(rng),
             mana: mana(rng),
         },

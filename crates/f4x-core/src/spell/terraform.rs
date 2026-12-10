@@ -4,7 +4,7 @@
 //! wizard who raised it; the owner gets one point of magic power per volcano each turn. Change Terrain turns a volcano back into
 //! plain mountains.
 
-use rand::RngCore;
+use rand::Rng;
 
 use crate::city::economy::Buildings;
 use crate::feature::def::FeatureKind;
@@ -105,7 +105,7 @@ impl World {
         &mut self,
         owner: PlayerId,
         at: Position,
-        rng: &mut dyn RngCore,
+        rng: &mut dyn Rng,
     ) -> Vec<Event> {
         if self.check_raise_volcano(at).is_err() {
             return Vec::new();
@@ -126,7 +126,7 @@ impl World {
         &mut self,
         owner: PlayerId,
         at: Position,
-        rng: &mut dyn RngCore,
+        rng: &mut dyn Rng,
     ) -> Vec<Event> {
         if !self.can_armageddon_volcano(at) {
             return Vec::new();
@@ -142,7 +142,7 @@ impl World {
         &mut self,
         owner: PlayerId,
         at: Position,
-        rng: &mut dyn RngCore,
+        rng: &mut dyn Rng,
         armageddon: bool,
     ) -> Vec<Event> {
         // Everything that can refuse is looked at before the map is touched: a volcano of a
@@ -244,7 +244,7 @@ impl World {
         &mut self,
         city: hecs::Entity,
         caster: PlayerId,
-        rng: &mut dyn RngCore,
+        rng: &mut dyn Rng,
     ) -> Vec<Event> {
         let Some(spell) = self.content.rules.spells.id_numbered(120)
         /* armageddon */
@@ -310,7 +310,7 @@ impl World {
     }
 
     /// Each turn every volcano has a small chance of cooling into plain mountains.
-    pub(crate) fn cool_volcanoes(&mut self, rng: &mut dyn RngCore) {
+    pub(crate) fn cool_volcanoes(&mut self, rng: &mut dyn Rng) {
         for (at, _) in self.economy().volcanoes() {
             if rng.next_u32() % 100 < self.content.rules.config.spell_effects.cool_percent {
                 self.remove_volcano(at);

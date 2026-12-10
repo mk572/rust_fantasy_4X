@@ -9,7 +9,7 @@
 //! Tests: `tests/it/c9_rules.rs`.
 
 use crate::rules::{Ability, UnitId};
-use rand::RngCore;
+use rand::Rng;
 
 use super::damage_type::DamageTypes;
 use super::effects::{Effect, EffectRule, TargetSel, Trigger};
@@ -117,7 +117,7 @@ pub trait EffectHost {
     fn resistance_failure(&mut self, resistance: i32, modifier: i32) -> i32;
     /// The random numbers of the rules being run. The host owns the stream (the game's own, in
     /// play), so the executor and the hooks it calls draw from one generator.
-    fn rng(&mut self) -> &mut dyn RngCore;
+    fn rng(&mut self) -> &mut dyn Rng;
 }
 
 /// What happened when a rule ran, for the event log and tests.

@@ -16,7 +16,7 @@ use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::{Ability, BattleRules};
 use f4x_def::settings::MeleeVsFliers;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;
 
 fn rules() -> BattleRules {
@@ -177,7 +177,7 @@ fn every_blow_of_every_shipped_unit_spends_its_damage_front_figure_first_and_los
         for seed in 0..4 {
             let att = b.now(0).expect("the attacker");
             let mut state = b.now(1).expect("the defender").defender_state(r);
-            state.front_damage = rng.gen_range(0..state.hits.max(1));
+            state.front_damage = rng.random_range(0..state.hits.max(1));
             let was = state.clone();
             let mut dice = GameRng::new(seed);
             let combatant = att.melee_combatant(r, false);
@@ -222,10 +222,10 @@ fn with_the_same_rolls_more_attack_never_does_less_and_more_defence_never_lets_m
     let sides = r.combat_die.sides;
     let mut rng = Pcg64Mcg::seed_from_u64(70);
     for _ in 0..f4x_def::testdir::sample(5000, 400) {
-        let hit: Vec<i32> = (0..12).map(|_| rng.gen_range(1..=sides)).collect();
-        let block: Vec<i32> = (0..12).map(|_| rng.gen_range(1..=sides)).collect();
-        let (s, d) = (rng.gen_range(0..11), rng.gen_range(0..11));
-        let (h, b) = (rng.gen_range(-4..5), rng.gen_range(-4..5));
+        let hit: Vec<i32> = (0..12).map(|_| rng.random_range(1..=sides)).collect();
+        let block: Vec<i32> = (0..12).map(|_| rng.random_range(1..=sides)).collect();
+        let (s, d) = (rng.random_range(0..11), rng.random_range(0..11));
+        let (h, b) = (rng.random_range(-4..5), rng.random_range(-4..5));
         let base = scripted_damage(s, h, d, b, &hit, &block);
         assert!(
             scripted_damage(s + 1, h, d, b, &hit, &block) >= base,

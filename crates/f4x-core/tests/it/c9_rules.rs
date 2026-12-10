@@ -15,7 +15,7 @@ use f4x_core::rules::stats::{Modifier, Source, Stat};
 use f4x_core::rules::{Ability, UnitId};
 use f4x_core::world::rng::GameRng;
 use f4x_def::rules::Rules;
-use rand::RngCore;
+use rand::Rng;
 use std::collections::BTreeSet;
 
 const ME: PlayerId = PlayerId(1);
@@ -118,7 +118,7 @@ impl EffectHost for Host {
     fn resistance_failure(&mut self, _resistance: i32, _modifier: i32) -> i32 {
         i32::from(!self.resists)
     }
-    fn rng(&mut self) -> &mut dyn RngCore {
+    fn rng(&mut self) -> &mut dyn Rng {
         &mut self.rng
     }
 }

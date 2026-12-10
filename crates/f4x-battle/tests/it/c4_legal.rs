@@ -40,11 +40,11 @@ fn every_command(b: &Battle) -> Vec<BattleCommand> {
 /// One command that could be written, at random: of a unit (or one past the end), at a target or a
 /// square of the field.
 fn random_command(b: &Battle, rng: &mut Pcg64Mcg) -> BattleCommand {
-    use rand::Rng;
-    let unit = rng.gen_range(0..=b.units.len());
-    let target = rng.gen_range(0..=b.units.len());
-    let cell = (rng.gen_range(0..GRID_W), rng.gen_range(0..GRID_H));
-    match rng.gen_range(0..8) {
+    use rand::RngExt;
+    let unit = rng.random_range(0..=b.units.len());
+    let target = rng.random_range(0..=b.units.len());
+    let cell = (rng.random_range(0..GRID_W), rng.random_range(0..GRID_H));
+    match rng.random_range(0..8) {
         0 => BattleCommand::Move { unit, to: cell },
         1 => BattleCommand::Attack { unit, target },
         2 => BattleCommand::Shoot { unit, target },

@@ -587,34 +587,51 @@ fn a_vortex_does_nothing_to_a_magic_immune_unit() -> TestResult {
 #[test]
 fn an_invisible_unit_shows_after_it_attacks_until_its_next_turn_and_to_those_who_see_through(
 ) -> TestResult {
-    let mut b = battle_of(
-        &[(104 /* high_men_spearmen */, (3, 10))],
-        &[(167 /* night_stalker */, (5, 10))],
-        1,
-    );
-    b.apply(BattleCommand::EndTurn)
+    // Whatever the dice: a second spearman far off keeps the battle going if the strike kills the
+    // first.
+    for seed in 0..f4x_def::testdir::sample(64, 8) as u64 {
+        let mut b = battle_of(
+            &[
+                (104 /* high_men_spearmen */, (3, 10)),
+                (104 /* high_men_spearmen */, (0, 0)),
+            ],
+            &[(167 /* night_stalker */, (5, 10))],
+            seed,
+        );
+        let stalker = 2;
+        b.apply(BattleCommand::EndTurn)
+            .map_err(|e| format!("{e:?}"))?;
+        // The night stalker walks up to the spearman and strikes it.
+        b.apply(BattleCommand::Move {
+            unit: stalker,
+            to: (4, 10),
+        })
         .map_err(|e| format!("{e:?}"))?;
-    // The night stalker walks up to the spearman and strikes it.
-    b.apply(BattleCommand::Move {
-        unit: 1,
-        to: (4, 10),
-    })
-    .map_err(|e| format!("{e:?}"))?;
-    b.apply(BattleCommand::Attack { unit: 1, target: 0 })
+        b.apply(BattleCommand::Attack {
+            unit: stalker,
+            target: 0,
+        })
         .map_err(|e| format!("{e:?}"))?;
-    assert!(b.units[1].revealed);
-    b.units[0].cell = (3, 3); // out of reach of its square, so only the strike shows it
-    assert!(b.seen_by(Side::Attacker, 1), "seen after attacking");
-    b.apply(BattleCommand::EndTurn)
-        .map_err(|e| format!("{e:?}"))?;
-    assert!(b.seen_by(Side::Attacker, 1), "still seen on the enemy turn");
-    b.apply(BattleCommand::EndTurn)
-        .map_err(|e| format!("{e:?}"))?;
-    assert!(
-        !b.units[1].revealed,
-        "hidden again when its own turn begins"
-    );
-    assert!(!b.seen_by(Side::Attacker, 1));
+        assert!(b.units[stalker].revealed, "seed {seed}");
+        b.units[0].cell = (3, 3); // out of reach of its square, so only the strike shows it
+        assert!(
+            b.seen_by(Side::Attacker, stalker),
+            "seed {seed}: seen after attacking"
+        );
+        b.apply(BattleCommand::EndTurn)
+            .map_err(|e| format!("{e:?}"))?;
+        assert!(
+            b.seen_by(Side::Attacker, stalker),
+            "seed {seed}: still seen on the enemy turn"
+        );
+        b.apply(BattleCommand::EndTurn)
+            .map_err(|e| format!("{e:?}"))?;
+        assert!(
+            !b.units[stalker].revealed,
+            "seed {seed}: hidden again when its own turn begins"
+        );
+        assert!(!b.seen_by(Side::Attacker, stalker), "seed {seed}");
+    }
     // Skeletons are immune to illusions: they see it from the start.
     let b = battle_of(
         &[(165 /* skeletons */, (3, 10))],

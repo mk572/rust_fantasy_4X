@@ -151,7 +151,7 @@ impl World {
 
     /// Each turn every corrupted square has a small chance of healing by itself (whoever
     /// corrupted it: the spell, a unit, Call the Void or Great Wasting).
-    pub(crate) fn fade_corruption(&mut self, rng: &mut dyn rand::RngCore) {
+    pub(crate) fn fade_corruption(&mut self, rng: &mut dyn rand::Rng) {
         let Some(map) = self.map.as_mut() else {
             return;
         };

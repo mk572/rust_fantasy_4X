@@ -20,7 +20,7 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::rules::battle_number::MovementRules;
 use f4x_def::rules::DeploymentRules;
 use layout::{Layout, Look, Set, Spec};
-use rand::Rng;
+use rand::RngExt;
 
 use crate::unit::BattleUnit;
 
@@ -371,7 +371,7 @@ impl BattleMap {
     pub fn generate(
         terrain: Option<TerrainClass>,
         movement: MovementRules,
-        rng: &mut impl Rng,
+        rng: &mut impl RngExt,
     ) -> Self {
         let spec = Spec::open(set_of(terrain), movement);
         Self::from_layout(layout::generate(&spec, rng))

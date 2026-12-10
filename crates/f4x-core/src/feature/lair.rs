@@ -12,7 +12,7 @@
 //! Tests: `tests/it/c9_feature.rs`.
 
 use crate::world::rng::GameRng;
-use rand::{Rng, RngCore, SeedableRng};
+use rand::{Rng, RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;
 use serde::{Deserialize, Serialize};
 
@@ -51,7 +51,11 @@ pub fn candidates(content: &Content, realm: Realm) -> Vec<(UnitId, i32)> {
 /// the kinds a winner has no use for. Gold and mana are always of use; an item only when `items`
 /// has room (at most that many, and each of 300 or more); no spell, book, retort or prisoner.
 /// Returns the gold, the mana and the values of the items.
-pub(crate) fn reroll_hoard(rng: &mut impl Rng, value: i32, items: usize) -> (u32, u32, Vec<u32>) {
+pub(crate) fn reroll_hoard(
+    rng: &mut impl RngExt,
+    value: i32,
+    items: usize,
+) -> (u32, u32, Vec<u32>) {
     let mut loot = value;
     let (mut gold, mut mana) = (0, 0);
     let mut made = Vec::new();
@@ -59,19 +63,19 @@ pub(crate) fn reroll_hoard(rng: &mut impl Rng, value: i32, items: usize) -> (u32
         if loot < 50 {
             break;
         }
-        match rng.gen_range(0..15) {
+        match rng.random_range(0..15) {
             0 | 1 => {
-                let price = rng.gen_range(1..=20) * 10;
+                let price = rng.random_range(1..=20) * 10;
                 loot -= 200;
                 gold += price.min(loot.max(0) + 200) as u32 / 10 * 10;
             }
             2 | 3 => {
-                let price = rng.gen_range(1..=20) * 10;
+                let price = rng.random_range(1..=20) * 10;
                 loot -= 200;
                 mana += price.min(loot.max(0) + 200) as u32 / 10 * 10;
             }
             4..=8 if made.len() < items && loot >= 300 => {
-                let price = (300 + rng.gen_range(1..=27) * 100).min(loot) / 10 * 10;
+                let price = (300 + rng.random_range(1..=27) * 100).min(loot) / 10 * 10;
                 loot -= price;
                 made.push(price as u32);
             }

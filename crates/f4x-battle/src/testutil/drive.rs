@@ -8,8 +8,8 @@
 use f4x_def::rules::defs::CastContext;
 use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::SpellId;
-use rand::seq::SliceRandom;
-use rand::{Rng, SeedableRng};
+use rand::seq::IndexedRandom;
+use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;
 
 use super::stub::StubWorld;
@@ -261,20 +261,20 @@ pub fn random_play(
 /// A command for the side to play, picked at random.
 fn pick(b: &Battle, world: &StubWorld, spells: &[SpellId], rng: &mut Pcg64Mcg) -> BattleCommand {
     // Now and then a spell of the wizard.
-    if rng.gen_ratio(1, 8) && b.check_caster().is_ok() {
+    if rng.random_ratio(1, 8) && b.check_caster().is_ok() {
         let spell = *spells.choose(rng).expect("the content has battle spells");
         let aims = wizard_aims(b, world, spell);
         if let Some(&aim) = aims.choose(rng) {
-            let mana = rng.gen_range(0..=b.content.rules.spells.get(spell).cost * 3);
+            let mana = rng.random_range(0..=b.content.rules.spells.get(spell).cost * 3);
             return BattleCommand::Cast { spell, aim, mana };
         }
     }
     // Now and then a spell of a unit, or a demon.
-    if rng.gen_ratio(1, 6) {
+    if rng.random_ratio(1, 6) {
         let casts = b.legal_unit_casts();
         if let Some((unit, cast)) = casts.choose(rng) {
             let aim = *cast.aims.choose(rng).expect("a legal cast has an aim");
-            let mana = rng.gen_range(cast.least_mana..=cast.most_mana);
+            let mana = rng.random_range(cast.least_mana..=cast.most_mana);
             return BattleCommand::UnitCast {
                 unit: *unit,
                 spell: cast.spell,
@@ -292,7 +292,7 @@ fn pick(b: &Battle, world: &StubWorld, spells: &[SpellId], rng: &mut Pcg64Mcg) -
         }
     }
     let legal = b.legal_commands();
-    if rng.gen_ratio(1, 400) {
+    if rng.random_ratio(1, 400) {
         return BattleCommand::Flee;
     }
     let strikes: Vec<&BattleCommand> = legal
@@ -307,16 +307,16 @@ fn pick(b: &Battle, world: &StubWorld, spells: &[SpellId], rng: &mut Pcg64Mcg) -
             )
         })
         .collect();
-    if !strikes.is_empty() && rng.gen_ratio(3, 4) {
+    if !strikes.is_empty() && rng.random_ratio(3, 4) {
         return (*strikes.choose(rng).expect("not empty")).clone();
     }
     let moves: Vec<&BattleCommand> = legal
         .iter()
         .filter(|c| matches!(c, BattleCommand::Move { .. }))
         .collect();
-    if !moves.is_empty() && rng.gen_ratio(2, 3) {
+    if !moves.is_empty() && rng.random_ratio(2, 3) {
         // Mostly the move that comes nearest an enemy.
-        if rng.gen_ratio(3, 4) {
+        if rng.random_ratio(3, 4) {
             let enemies: Vec<_> = b.active_units(b.active.other()).map(|u| u.cell).collect();
             let near = |c: &&BattleCommand| match *c {
                 BattleCommand::Move { to, .. } => {
@@ -335,7 +335,7 @@ fn pick(b: &Battle, world: &StubWorld, spells: &[SpellId], rng: &mut Pcg64Mcg) -
         .filter(|c| !matches!(c, BattleCommand::Flee))
         .collect();
     // The turn ends when the side has nothing better to do, or by chance.
-    if rng.gen_ratio(1, 3) || rest.len() <= 1 {
+    if rng.random_ratio(1, 3) || rest.len() <= 1 {
         return BattleCommand::EndTurn;
     }
     (*rest.choose(rng).expect("not empty")).clone()
