@@ -332,7 +332,9 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   run the same soak (`--snapshots-every 20`) with a binary of each version and compare the saves with `diff -w`
   after `sed 's/r#None/None/g'`. A pin test checks the same way against the old pin file with the digest text
   given that `replace`. ron 0.9 also reads `-0` into an unsigned field, and an error where a file is cut off
-  names what it expected instead of the end of the file (`ContentError::parse` checks the end itself).
+  names what it expected instead of the end of the file (`ContentError::parse` checks the end itself). ron 0.12 writes
+  very small floats in exponent notation (`-9.536743e-7`), which moves an AI plan pin; dump the plan texts of
+  both versions to compare.
 
 - **A content change moves the fingerprint of every save in the tests; do not rebuild the regression
   saves for it.** `F4X_REFRESH_FIXTURES=1` (the core's fresh games) changes only the fingerprint, but
