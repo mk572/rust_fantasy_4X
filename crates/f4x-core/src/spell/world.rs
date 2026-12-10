@@ -2,7 +2,7 @@
 //! Storm, Great Wasting and Armageddon (once a turn, while kept going), Call the Void, and
 //! Nature's Wrath (when another wizard casts a death or chaos spell).
 //!
-//! Tests: in spell/wizard/tests.rs.
+//! Tests: `tests/it/c9_spell_strike.rs`.
 
 use crate::rules::damage_type::DamageType;
 use rand::Rng as _;
