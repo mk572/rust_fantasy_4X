@@ -2,7 +2,7 @@
 //! in `OverSpel.c`, `Questionable_Spell_Cast` in `SBookScr.c`): a spell the unit or city has
 //! already, one it is not cumulative with, and one the unit's own ability makes pointless.
 //!
-//! Tests: in spell/stacking/tests.rs.
+//! Tests: `tests/it/c9_spell.rs`.
 use crate::rules::exec::Target;
 use crate::rules::{Duration, SpellId, SpellTarget};
 use crate::wizard::magic::MagicError;

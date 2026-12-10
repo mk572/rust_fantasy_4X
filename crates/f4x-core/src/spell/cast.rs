@@ -1,6 +1,6 @@
 //! Casting overland spells: targets, the effect host over the ECS, and lasting spells.
 //!
-//! Tests: in rules/exec/tests.rs, wizard/magic_world/tests.rs and spell/wizard/tests.rs.
+//! Tests: `tests/it/c9_spell.rs` and `tests/it/c9_spell_strike.rs`.
 
 use crate::rules::Ability;
 use f4x_battle::resistance::resistance_failure;
