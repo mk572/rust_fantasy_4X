@@ -15,7 +15,7 @@ hecs = { version = "0.11", features = ["serde"] }
 rand = { version = "0.10", default-features = false }
 rand_pcg = "0.10"
 serde = { version = "1", features = ["derive"] }
-ron = "0.9"
+ron = "0.10"
 strum = { version = "0.28", features = ["derive"] }
 macroquad = { version = "0.4", default-features = false, features = ["audio"] }
 png = { version = "0.18", default-features = false }
