@@ -1,4 +1,5 @@
-//! Class 9, the spell: what the content says a spell may be cast on, and what casting costs.
+//! Class 9, the spell: what the content says a spell may be cast on, what casting and keeping it costs,
+//! what the wizard gives up when the mana runs short, and how dispels fare.
 //!
 //! The matrix is every spell of the shipped content against every kind of target the world has (an own
 //! unit, an enemy unit, an own city, an enemy city, an empty square, the caster, another wizard): a spell
@@ -1475,4 +1476,177 @@ fn the_preview_of_a_city_spell_gives_the_experience_its_recruits_start_with_once
         }
         assert!(raised > 0, "{name}: no city spell trains recruits");
     }
+}
+
+/// How often a plain Disenchant Area (spell 204, no extra mana) of `p` takes `spell` of `other` off its city,
+/// in `casts` tries.
+fn dispel_rate(w: &mut Table, p: PlayerId, other: PlayerId, spell: SpellId, casts: u32) -> f32 {
+    use f4x_core::spell::instance::SpellTarget as On;
+    let (city, at) = w.economy().cities_of(other)[0];
+    let mut removed = 0;
+    for _ in 0..casts {
+        if !w.spells().has(On::City(city), spell) {
+            w.scenario_enchant_city(city, spell, other);
+        }
+        let events = cast_at(w, p, 204 /* disenchant_area */, Target::Tile(at), 0);
+        assert_eq!(refusal(&events), None, "{events:?}");
+        removed += u32::from(!w.spells().has(On::City(city), spell));
+    }
+    removed as f32 / casts as f32
+}
+
+#[test]
+fn a_dispel_succeeds_as_often_as_its_odds_say_and_the_retorts_move_them() {
+    let (name, mut w, p, other) = rivals().remove(0);
+    let spell = city_spells(&w, 1)[0];
+    let (archmage, runemaster) = (
+        Retort::new(10 /* archmage */),
+        Retort::new(14 /* runemaster */),
+    );
+    for (who, retort) in [(other, archmage), (p, runemaster)] {
+        w.cheat_set_retort(who, retort, false);
+    }
+    let dispel = SpellId::new(204 /* disenchant_area */);
+    let casts = 400;
+    // Each rate within a margin of its odds that a fair draw leaves only once in many thousand runs.
+    let margin = 4.0 * (0.25 / casts as f32).sqrt();
+    let mut measured = Vec::new();
+    for (who, retort) in [
+        (None, archmage),
+        (Some(other), archmage),
+        (Some(p), runemaster),
+    ] {
+        if let Some(who) = who {
+            w.cheat_set_retort(who, retort, true);
+        }
+        let odds = w.dispel_odds(p, dispel, spell, other);
+        let rate = dispel_rate(&mut w, p, other, spell, casts);
+        assert!(
+            (rate - odds).abs() < margin,
+            "{name}: {retort:?} on {who:?}: dispelled {rate} of the times, odds {odds}"
+        );
+        measured.push(odds);
+        if let Some(who) = who {
+            w.cheat_set_retort(who, retort, false);
+        }
+    }
+    // The holder's Archmage makes the spell harder to dispel, the caster's Runemaster easier.
+    assert!(
+        measured[1] < measured[0] && measured[0] < measured[2],
+        "{name}: odds plain, against an archmage, by a runemaster: {measured:?}"
+    );
+}
+
+#[test]
+fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_not_pay_for() {
+    use f4x_core::spell::cast::UpkeepKind;
+    let (name, mut w, p, other) = rivals().remove(0);
+    // The lasting global spells of the content that cost upkeep, and a creature of a summoning spell
+    // (spell 6, war_bears).
+    let held: Vec<SpellId> = w
+        .content()
+        .rules
+        .spells
+        .defs()
+        .iter()
+        .filter(|d| {
+            d.contexts.contains(&CastContext::Overland)
+                && d.target == SpellTarget::None
+                && d.upkeep > 0
+                && d.num != 80 /* time_stop */
+                && d.duration == f4x_def::rules::Duration::Permanent
+        })
+        .map(|d| SpellId::new(d.num))
+        .collect();
+    for &s in &held {
+        w.scenario_add_global(p, s);
+    }
+    let bears = w
+        .content()
+        .rules
+        .spells
+        .get(SpellId::new(6))
+        .effects
+        .iter()
+        .find_map(|r| match r.effect {
+            Effect::Summon { unit, .. } => Some(unit),
+            _ => None,
+        })
+        .expect("war bears summon a unit");
+    let home = w.economy().cities_of(p)[0].1;
+    let events = w.apply(Command::CreateUnit {
+        owner: p,
+        pos: home,
+        unit: bears,
+    });
+    let creature = events
+        .iter()
+        .find_map(|e| match e {
+            Event::UnitCreated { unit, .. } => Some(*unit),
+            _ => None,
+        })
+        .expect("the creature");
+    w.treasury_mut(p).expect("a treasury").mana = HalfInt::ZERO;
+    let short = w.upkeep_shortfall(p).expect("short of mana");
+    let line = |kind| short.lines.iter().find(|l| l.kind == kind).map(|l| l.mana);
+    let creature_upkeep = line(UpkeepKind::Unit(creature)).expect("the creature costs upkeep");
+    assert!(creature_upkeep > HalfInt::ZERO, "{name}");
+    // A spell the turn change would not give up first: the wizard's choice, not the default.
+    let default = short.default_release();
+    let chosen = held
+        .iter()
+        .map(|&s| UpkeepKind::Global(s))
+        .find(|k| line(*k).is_some() && default.first() != Some(k))
+        .expect("a spell the turn change would not give up first");
+
+    // Something the wizard does not pay for: refused, nothing given up.
+    let theirs = w.units().player_units(other)[0];
+    let before = state(&w);
+    let events = w.apply(Command::ReleaseUpkeep {
+        player: p,
+        items: vec![UpkeepKind::Unit(theirs)],
+    });
+    assert_eq!(
+        refusal(&events),
+        Some(Rejection::Magic(MagicError::NotAvailable)),
+        "{name}: {events:?}"
+    );
+    assert_eq!(
+        state(&w),
+        before,
+        "{name}: a refused release changed the game"
+    );
+
+    let events = w.apply(Command::ReleaseUpkeep {
+        player: p,
+        items: vec![UpkeepKind::Unit(creature), chosen],
+    });
+    assert_eq!(refusal(&events), None, "{name}: {events:?}");
+    assert!(
+        w.units().unit_def(creature).is_none(),
+        "{name}: the creature stayed"
+    );
+    let UpkeepKind::Global(gone) = chosen else {
+        unreachable!("chosen among the globals")
+    };
+    assert!(!w.has_global(p, gone), "{name}: the chosen spell stayed");
+    let kept = held
+        .iter()
+        .filter(|&&s| s != gone && w.has_global(p, s))
+        .count();
+    let had = short
+        .lines
+        .iter()
+        .filter(|l| matches!(l.kind, UpkeepKind::Global(_)))
+        .count();
+    assert_eq!(kept, had - 1, "{name}: more than the choice was given up");
+    let owed = w
+        .upkeep_shortfall(p)
+        .expect("still short with the rest kept")
+        .owed;
+    assert_eq!(
+        owed,
+        short.owed - creature_upkeep - line(chosen).expect("a line"),
+        "{name}"
+    );
 }

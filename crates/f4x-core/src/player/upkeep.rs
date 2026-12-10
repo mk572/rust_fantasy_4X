@@ -5,7 +5,7 @@
 //! before ending the turn, and answers with `Command::ReleaseUpkeep`: what is released goes
 //! at once, so the turn change finds the reserve enough (or drops only what is still short).
 //!
-//! Tests: in wizard/magic_world/tests.rs.
+//! Tests: `tests/it/c9_spell.rs`.
 
 use crate::player::PlayerId;
 use crate::spell::cast::{UpkeepItem, UpkeepKind};
