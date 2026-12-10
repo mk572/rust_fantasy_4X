@@ -8,7 +8,7 @@
 //! The chances, the prices and the AI's answers are plain functions, so they are tested without
 //! a game. Where this differs from the original: `docs/divergences.md`, section 11.
 //!
-//! Tests: in player/offer/tests.rs.
+//! Tests: `tests/it/c9_player.rs` (what is offered, hired and turned down); what the computer accepts in `f4x-ai` `offer.rs`.
 
 use crate::world::rng::GameRng;
 use f4x_def::half_int::HalfInt;

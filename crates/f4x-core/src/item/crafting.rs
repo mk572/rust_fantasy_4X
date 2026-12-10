@@ -5,6 +5,8 @@
 //! and [`build`] makes the [`Item`]. The rules are those of `ItemMake.c` (design in
 //! `docs/heroes-items-design.md` section 3.3). `World::craft_item` (below) starts the casting; the
 //! item waits with the cast in progress until the spell has been paid for, then goes to the armory.
+//!
+//! Tests: `tests/it/c9_item.rs` (designs, crafting at once and over turns).
 
 use crate::rules::ItemPowerId;
 use crate::rules::SpellId;

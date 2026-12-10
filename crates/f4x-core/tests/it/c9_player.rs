@@ -1,4 +1,5 @@
-//! Class 9, the player: the treasury (alchemy, taxes) and the offers a wizard is made.
+//! Class 9, the player: the treasury (alchemy, taxes) and the offers a wizard is made: the mercenaries
+//! drawn for it and what they cost.
 
 use crate::support::{content, state, text, worlds};
 use f4x_core::map::Position;
@@ -524,5 +525,119 @@ fn the_income_at_a_power_split_is_the_income_once_that_split_is_set_and_asking_c
                 }
             }
         }
+    }
+}
+
+#[test]
+fn a_company_offered_is_drawn_from_the_races_of_the_wizards_planes_at_the_price_its_size_and_level_set(
+) {
+    use f4x_core::player::offer::{
+        ai_accepts_mercenaries, mercenary_level, mercenary_pool, mercenary_price, OfferKind,
+    };
+    use f4x_core::rules::Stat;
+    for (name, mut w) in worlds() {
+        let p = wizards(&w)[0];
+        let rules = w.content().rules.clone();
+        let offer_rules = rules.config.offer.clone();
+        let first = offer_rules.first_turn;
+        w.treasury_mut(p).expect("a treasury").gold = HalfInt::from_int(1_000_000);
+        // Too early, nothing is offered, whatever the gold.
+        for _ in 0..20 {
+            assert_eq!(
+                w.cheat_offer(p, OfferKind::Mercenaries, first - 1),
+                None,
+                "{name}"
+            );
+        }
+        let planes = {
+            let units = w.units();
+            let mut on = (false, false);
+            let places = units
+                .player_units(p)
+                .into_iter()
+                .filter_map(|u| units.unit_position(u))
+                .chain(w.economy().cities_of(p).into_iter().map(|(_, at)| at));
+            for at in places {
+                match at.plane {
+                    f4x_core::map::Plane::Arcanus => on.0 = true,
+                    f4x_core::map::Plane::Myrror => on.1 = true,
+                }
+            }
+            on
+        };
+        let pool: Vec<u16> = mercenary_pool(&rules, planes.0, planes.1)
+            .iter()
+            .map(|d| d.num)
+            .collect();
+        assert!(!pool.is_empty(), "{name}");
+        let percent = w
+            .wizard(p)
+            .map(|m| m.stat(&rules, Stat::HireCostPercent, 100))
+            .expect("a wizard");
+        // A fame so high that the lowest roll gives the top level: every company is of it.
+        let top = mercenary_level(100, 0);
+        let fame = (0..1000)
+            .find(|&f| mercenary_level(1, f) == top)
+            .expect("a fame that gives the top level");
+        for (fame, only_top) in [(0, false), (fame, true)] {
+            w.set_fame(p, fame);
+            let mut offered = 0;
+            for _ in 0..40 {
+                let Some(offer) = w.cheat_offer(p, OfferKind::Mercenaries, first) else {
+                    continue;
+                };
+                let Offer::Mercenaries {
+                    unit,
+                    count,
+                    level,
+                    price,
+                } = offer
+                else {
+                    panic!("{name}: {offer:?}");
+                };
+                assert!(
+                    pool.contains(&unit.num()),
+                    "{name}: {unit:?} is not for hire"
+                );
+                assert!(level >= 1 && level <= top, "{name}: level {level}");
+                assert!(count >= 1, "{name}");
+                if only_top {
+                    assert_eq!(level, top, "{name}: fame {fame}");
+                }
+                // Its race lives on a plane the wizard stands on.
+                let def = rules.units.get(unit);
+                let myrror = def.race.map(|r| rules.races.get(r).myrror).expect("a race");
+                assert!(if myrror { planes.1 } else { planes.0 }, "{name}: {unit:?}");
+                let cost = def.cost;
+                assert_eq!(
+                    price,
+                    mercenary_price(cost, level, count, percent),
+                    "{name}"
+                );
+                offered += 1;
+            }
+            assert!(offered > 0, "{name}: no company offered");
+        }
+        // Without the gold to pay, no company is offered.
+        w.set_fame(p, 0);
+        w.treasury_mut(p).expect("a treasury").gold = HalfInt::ZERO;
+        for _ in 0..20 {
+            assert_eq!(
+                w.cheat_offer(p, OfferKind::Mercenaries, first),
+                None,
+                "{name}"
+            );
+        }
+        // The computer hires from its own first turn, for at most half its gold.
+        let ai_first = offer_rules.ai_first_turn;
+        let gold = HalfInt::from_int(200);
+        assert!(ai_accepts_mercenaries(&offer_rules, ai_first, 100, gold));
+        assert!(!ai_accepts_mercenaries(&offer_rules, ai_first, 101, gold));
+        assert!(!ai_accepts_mercenaries(
+            &offer_rules,
+            ai_first - 1,
+            100,
+            gold
+        ));
     }
 }

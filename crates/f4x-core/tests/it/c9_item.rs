@@ -1,5 +1,6 @@
 //! Class 9, items: the armory (the vault), the item screen's moves, the slots of a hero,
-//! the price of carrying an item to a hero far away, the anvil and the sale.
+//! the price of carrying an item to a hero far away, the anvil and the sale, and the items found (the
+//! merchant's, a lair's, an event's).
 
 use crate::support::{around, state, worlds};
 use f4x_core::item::armory::{ItemError, ItemSpot, Placed, Spot};
@@ -777,4 +778,98 @@ fn an_older_saves_award_list_loads_into_the_free_vault_slots_after_the_vault_ite
         f4x_core::check::world_problems(&loaded),
         Vec::<String>::new()
     );
+}
+
+// ---- the items the merchant, the lairs and the events hand out ------------------------------------
+
+#[test]
+fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one_rolled_from_plain_powers(
+) {
+    use f4x_core::item::make::{make_item, Grade};
+    use std::collections::BTreeSet;
+    let (_, mut w) = worlds().remove(0);
+    let rules = w.content().rules.clone();
+    let item_rules = rules.config.item.clone();
+    let rng = &mut w.rng;
+    let values = [0, 100, 300, 1000, 3000];
+    for grade in [Grade::Any, Grade::Enchant, Grade::Artifact] {
+        for value in values {
+            let mut taken = Vec::new();
+            let mut prefabs = BTreeSet::new();
+            for _ in 0..200 {
+                let item = make_item(rng, &rules, grade, value, &mut taken);
+                match item.prefab {
+                    Some(id) => {
+                        // A prefab item is given once a game, of the grade and value asked.
+                        assert!(prefabs.insert(id), "{id:?} given twice");
+                        assert!(taken.contains(&id));
+                        let def = rules.items.get(id);
+                        assert_eq!(item, Item::from_def(def));
+                        match grade {
+                            Grade::Any => {}
+                            Grade::Enchant => assert!(!def.flag, "{id:?}"),
+                            Grade::Artifact => assert!(def.flag, "{id:?}"),
+                        }
+                        if value != 0 {
+                            assert!(def.cost <= value && value / 2 <= def.cost, "{id:?}");
+                        }
+                    }
+                    None => {
+                        // A rolled one: plain powers the kind may carry, of the grade's cost, one
+                        // of each group: each figure at most what one such power gives.
+                        let max_cost = match grade {
+                            Grade::Enchant => Craft::EnchantItem.max_power_cost(&rules),
+                            _ => item_rules.random_max_power_cost,
+                        };
+                        let best = rules
+                            .item_powers
+                            .defs()
+                            .iter()
+                            .filter(|d| {
+                                d.bonus.is_some()
+                                    && d.kinds.contains(&item.kind)
+                                    && d.cost <= max_cost
+                            })
+                            .map(|d| {
+                                let mut one = design_of(&item);
+                                one.powers = vec![f4x_def::rules::ItemPowerId::new(d.num)];
+                                figures(&crafting::build(&one, &rules))
+                            })
+                            .fold([0; 7], |a, b| std::array::from_fn(|k| a[k].max(b[k])));
+                        let got = figures(&item);
+                        assert!(got.iter().any(|&f| f > 0), "{item:?}");
+                        for k in 0..7 {
+                            assert!(got[k] <= best[k], "{item:?}: figure {k} over {best:?}");
+                        }
+                    }
+                }
+            }
+            assert_eq!(prefabs.len(), taken.len());
+        }
+    }
+}
+
+/// A design of the item's kind and picture, with its powers.
+fn design_of(item: &Item) -> ItemDesign {
+    ItemDesign {
+        name: String::new(),
+        kind: item.kind,
+        icon: item.icon,
+        powers: item.powers.clone(),
+        charges: item.charges,
+    }
+}
+
+/// The figures an item adds, in half points.
+fn figures(item: &Item) -> [i32; 7] {
+    let b = &item.bonus;
+    [
+        b.attack * 2,
+        b.to_hit * 2,
+        b.defense * 2,
+        b.moves.raw(),
+        b.resistance * 2,
+        b.spell_skill * 2,
+        b.spell_save * 2,
+    ]
 }

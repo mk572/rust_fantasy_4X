@@ -8,7 +8,7 @@
 //! [`forget`] for the one despawn outside `World`) keep the two sides equal;
 //! `check::world_problems` compares them.
 //!
-//! Tests: in item/armory.rs and hero/world.rs.
+//! Tests: `tests/it/c9_item.rs`, `tests/it/c9_hero.rs`.
 
 use hecs::Entity;
 

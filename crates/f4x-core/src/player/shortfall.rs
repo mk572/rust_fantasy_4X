@@ -11,7 +11,7 @@
 //! choice (`World::item_overflow`). A ship let go with passengers aboard turns neutral and sails
 //! for the nearest free shore (`transport::Marooned`).
 //!
-//! Tests: in player/shortfall/tests.rs.
+//! Tests: `tests/it/c9_turn.rs`, `tests/it/c9_unit.rs` (a ship let go at sea).
 
 use crate::item::armory::{ItemError, ItemSpot};
 use crate::item::Item;

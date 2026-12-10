@@ -8,7 +8,7 @@
 //! [`PlayerKind`](crate::player::PlayerKind), which no rule reads from the number (task 908). The
 //! monsters' owner stays a player of its own.
 //!
-//! Tests: in tests/it.
+//! Tests: `tests/it/c9_diplomacy.rs` (a dormant race), `tests/it/c9_conquest.rs` and `tests/it/c9_event.rs` (cities that go neutral), `tests/it/c9_city.rs` (a neutral city founded).
 
 use crate::player::{PlayerId, PlayerKind, MONSTERS};
 use crate::rules::RaceId;

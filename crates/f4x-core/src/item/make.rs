@@ -3,6 +3,8 @@
 //! of the 250 prefab items or, when none suits, one rolled from the plain bonuses. The wizard's
 //! books play no part: they only limit what a wizard may craft. Where this differs from the
 //! original (the value test, the books, the power count): `docs/divergences.md`, section 10.
+//!
+//! Tests: `tests/it/c9_item.rs` (an item found); the merchant's offer in `tests/it/c9_player.rs`.
 
 use super::crafting::{self, ItemDesign};
 use super::Item;

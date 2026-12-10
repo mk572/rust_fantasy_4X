@@ -4,7 +4,7 @@
 //! gathers the figures from the cities and the troops and applies the result. The taxes and
 //! farmers that balance an independent city's books are here too.
 //!
-//! Tests: in player/finance/tests.rs.
+//! Tests: `tests/it/c9_player.rs` (taxes, the budget), `tests/it/c9_turn.rs` (who is let go), `tests/it/c9_city.rs` (an independent city's books).
 
 use crate::city::economy::{Farmers, Population};
 use crate::player::{PlayerId, Tax};

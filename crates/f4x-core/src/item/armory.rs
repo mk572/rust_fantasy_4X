@@ -7,6 +7,8 @@
 //! The items are entities held by [`HeldBy`] (`item/entity.rs`); [`Armory`] is the
 //! vault read as one value (`ItemView::armory`), which the move rules look at,
 //! and `World::move_item` and `World::give_item` are what the commands call.
+//!
+//! Tests: `tests/it/c9_item.rs`.
 
 use serde::{Deserialize, Serialize};
 

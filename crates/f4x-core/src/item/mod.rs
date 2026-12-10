@@ -13,6 +13,8 @@
 //!
 //! The rules are those of the original (`COMBINIT.c:Battle_Unit_Item_Stats`, `ItemScrn.c`):
 //! design in `docs/heroes-items-design.md` sections 2.1, 3.1 and 3.4.
+//!
+//! Tests: `tests/it/c9_item.rs`, `tests/it/c9_hero.rs`; what items add in battle in `f4x-battle`.
 
 pub mod armory;
 pub mod crafting;
