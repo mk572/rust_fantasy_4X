@@ -1,11 +1,21 @@
-//! Class 9, the wizard: what is researched and learned, the split of the power base.
+//! Class 9, the wizard: the making of a wizard, what is researched and learned, the split of the power base, what
+//! the retorts do.
 
-use crate::support::{content, worlds};
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::support::{content, state, worlds};
+use f4x_core::item::crafting::CRAFT_ITEM;
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
-use f4x_core::wizard::magic::MagicError;
+use f4x_core::rules::effects::{Condition, Effect, SpellTag};
+use f4x_core::rules::{Rarity, Realm, SpellDef, SpellId, Stat, BOOK_REALMS};
+use f4x_core::wizard::magic::{spells_of, MagicError, Retort};
+use f4x_core::wizard::{BuildError, WizardBuild, PICKS};
 use f4x_core::world::rng::GameRng;
+use f4x_core::world::setting::SpellLibraryDef;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
+use f4x_def::half_int::HalfInt;
 
 fn wizards(w: &World) -> Vec<PlayerId> {
     w.player_ids()
@@ -220,4 +230,359 @@ fn a_banished_wizard_whose_return_was_ended_begins_it_again_at_the_turns_end() {
             "{name}: not casting the Spell of Return: {casting:?}"
         );
     }
+}
+
+// ---- the making of a wizard ---------------------------------------------------------------------
+
+/// The retort whose row gives fame at the start, with that fame.
+fn famous(w: &World) -> (Retort, i32) {
+    w.content()
+        .rules
+        .retorts
+        .iter()
+        .find_map(|(r, def)| {
+            def.effects.iter().find_map(|e| match e.effect {
+                Effect::Modify {
+                    stat: Stat::StartingFame,
+                    value,
+                    ..
+                } if def.requires.is_empty() => Some((r, value.floor())),
+                _ => None,
+            })
+        })
+        .expect("a retort that gives fame")
+}
+
+/// A build of `books` and `retorts` (not ready-made, no chosen spells).
+fn build(books: &[(Realm, u8)], retorts: &[Retort]) -> WizardBuild {
+    WizardBuild {
+        books: books.iter().copied().filter(|&(_, n)| n > 0).collect(),
+        retorts: retorts.iter().copied().collect(),
+        ..WizardBuild::default()
+    }
+}
+
+fn books_of(w: &World, p: PlayerId) -> BTreeMap<Realm, u8> {
+    w.wizard(p).expect("a wizard").books()
+}
+
+#[test]
+fn a_wizard_is_made_of_a_build_that_spends_every_pick_and_has_what_it_picked() {
+    let (name, mut w) = worlds().remove(0);
+    let p = wizards(&w)[0];
+    let rules = w.content().rules.clone();
+    let (fame_retort, fame) = famous(&w);
+    let cost = rules.retorts.get(fame_retort).cost;
+    let (r1, r2, r3) = (BOOK_REALMS[0], BOOK_REALMS[1], BOOK_REALMS[2]);
+    let books = PICKS - cost;
+    let (b1, b2) = (books.div_ceil(2), books / 2);
+    let with_fame = build(&[(r1, b1), (r2, b2)], &[fame_retort]);
+    let plain = build(&[(r1, b1), (r2, b2 + cost)], &[]);
+    for b in [&with_fame, &plain] {
+        assert_eq!(w.check_wizard_build(b), Ok(()), "{name}: {b:?}");
+    }
+    assert_eq!(w.create_wizard(p, &plain), Ok(()), "{name}");
+    assert_eq!(books_of(&w, p), plain.books, "{name}");
+    assert_eq!(w.wizard(p).expect("a wizard").fame(), 0, "{name}: no fame");
+    let plain_skill = w.wizard(p).expect("a wizard").skill_points();
+    assert!(plain_skill > 0, "{name}: books give casting skill");
+    assert_eq!(w.create_wizard(p, &with_fame), Ok(()), "{name}");
+    let made = w.wizard(p).expect("a wizard");
+    assert_eq!(made.books(), with_fame.books, "{name}");
+    assert_eq!(made.retorts(), with_fame.retorts, "{name}");
+    assert_eq!(made.fame(), fame, "{name}: the retort's fame");
+    // Fewer books, less skill.
+    assert!(made.skill_points() < plain_skill, "{name}");
+    // What it knows: the start of each realm it has books in, what every wizard and its retorts
+    // know, and nothing else; as many of each rarity as the library's row for its books says.
+    let library = &w.content().settings.spell_library;
+    let given: Vec<_> = library
+        .always_known
+        .iter()
+        .chain(library.retort_known.get(&fame_retort).into_iter().flatten())
+        .copied()
+        .collect();
+    let known = made.known();
+    for &s in &known {
+        let def = rules.spells.get(s);
+        assert!(
+            given.contains(&s) || made.books().contains_key(&def.realm),
+            "{name}: {} known",
+            def.id
+        );
+    }
+    for (&realm, &n) in &made.books() {
+        let row = SpellLibraryDef::row(&library.known, n);
+        let common = known
+            .iter()
+            .filter(|&&s| {
+                let def = rules.spells.get(s);
+                def.realm == realm && def.rarity == Rarity::Common && !given.contains(&s)
+            })
+            .count();
+        let pool = spells_of(w.content(), realm, Rarity::Common).len();
+        assert_eq!(
+            common,
+            usize::from(row.common).min(pool),
+            "{name}: {realm:?}"
+        );
+    }
+    // A chosen common spell is known; the books leave room for so many and of their realms only.
+    let unchosen = spells_of(w.content(), r1, Rarity::Common)
+        .into_iter()
+        .find(|s| !known.contains(s))
+        .expect("a common spell left to choose");
+    let room = with_fame.spell_choices_of(library, r1, Rarity::Common);
+    assert!(room > 0, "{name}: {b1} books choose nothing");
+    let chosen = WizardBuild {
+        spells: vec![unchosen],
+        ..with_fame.clone()
+    };
+    assert_eq!(w.create_wizard(p, &chosen), Ok(()), "{name}");
+    assert!(w.wizard(p).expect("a wizard").knows(unchosen), "{name}");
+    let foreign = spells_of(w.content(), r3, Rarity::Common)[0];
+    let too_many: Vec<SpellId> = spells_of(w.content(), r1, Rarity::Common)
+        .into_iter()
+        .take(room + 1)
+        .collect();
+    let bad = *too_many.last().expect("spells");
+    for (spells, wrong) in [
+        (vec![foreign], foreign),
+        (vec![unchosen, unchosen], unchosen),
+        (too_many, bad),
+    ] {
+        let b = WizardBuild {
+            spells,
+            ..with_fame.clone()
+        };
+        let before = state(&w);
+        assert_eq!(
+            w.create_wizard(p, &b),
+            Err(BuildError::BadSpell(wrong)),
+            "{name}"
+        );
+        assert_eq!(state(&w), before, "{name}: a refused build changes nothing");
+    }
+}
+
+#[test]
+fn a_build_that_breaks_the_pick_rules_is_refused_and_a_ready_made_one_is_not() {
+    let (name, mut w) = worlds().remove(0);
+    let p = wizards(&w)[0];
+    let rules = w.content().rules.clone();
+    let settings = w.settings().wizards;
+    let (r1, r2) = (BOOK_REALMS[0], BOOK_REALMS[1]);
+    let free: Vec<Retort> = rules
+        .retorts
+        .iter()
+        .filter(|(_, d)| d.requires.is_empty() && !d.needs_heroes)
+        .map(|(r, _)| r)
+        .collect();
+    let needy = rules
+        .retorts
+        .iter()
+        .find(|(_, d)| !d.requires.is_empty())
+        .map(|(r, _)| r)
+        .expect("a retort that needs books");
+    let first = free[0];
+    let first_cost = rules.retorts.get(first).cost;
+    let split = |total: u8| [(r1, total.div_ceil(2)), (r2, total / 2)];
+    let over = rules.config.wizard.max_retorts + 1;
+    let all: Vec<Retort> = rules.retorts.iter().map(|(r, _)| r).take(over).collect();
+    assert_eq!(all.len(), over, "{name}: too few retorts in the rules");
+    let per_realm = settings.max_books_per_realm;
+    let total = settings.max_books_total;
+    for (b, why) in [
+        (
+            build(&split(PICKS - 1), &[]),
+            BuildError::UnspentPicks { left: 1 },
+        ),
+        (
+            build(&split(PICKS), &[first]),
+            BuildError::TooManyPicks {
+                spent: PICKS + first_cost,
+            },
+        ),
+        (build(&split(PICKS), &all), BuildError::TooManyRetorts),
+        (
+            build(&[(r1, 1)], &[needy]),
+            BuildError::RetortNotAvailable(needy),
+        ),
+        (
+            build(&[(r1, per_realm + 1)], &[]),
+            BuildError::TooManyBooks(r1),
+        ),
+        (
+            build(
+                &[
+                    (r1, per_realm.min(total)),
+                    (r2, total + 1 - per_realm.min(total)),
+                ],
+                &[],
+            ),
+            BuildError::TooManyBooksInAll,
+        ),
+    ] {
+        assert_eq!(w.check_wizard_build(&b), Err(why.clone()), "{name}: {b:?}");
+        let before = state(&w);
+        assert_eq!(w.create_wizard(p, &b), Err(why), "{name}");
+        assert_eq!(state(&w), before, "{name}");
+    }
+    // Every ready-made wizard of the rules may be made, whatever it spends; one with its books cut
+    // to fewer than it had must spend its picks again.
+    for def in rules.wizards.defs() {
+        let made = w.preset_build(def.num).expect("a ready-made wizard");
+        assert!(made.preset, "{name}: {}", def.num);
+        assert_eq!(w.check_wizard_build(&made), Ok(()), "{name}: {}", def.num);
+        let most = made.books.values().copied().max().unwrap_or(0);
+        let mut cut = made.clone();
+        assert!(!cut.trim_books(most), "{name}: nothing above its most");
+        assert!(cut.preset, "{name}");
+        if most > 1 {
+            assert!(cut.trim_books(most - 1), "{name}");
+            assert!(!cut.preset, "{name}: {}", def.num);
+            assert_eq!(cut.books.values().copied().max(), Some(most - 1), "{name}");
+        }
+    }
+}
+
+// ---- what the retorts do ------------------------------------------------------------------------
+
+/// Whether `condition` of a retort's row holds for the spell `def`.
+fn holds(condition: &Condition, def: &SpellDef) -> bool {
+    match condition {
+        Condition::Always => true,
+        Condition::RealmIs(realm) => def.realm == *realm,
+        Condition::SpellIs(SpellTag::Summoning) => def
+            .effects
+            .iter()
+            .any(|r| matches!(r.effect, Effect::Summon { .. })),
+        Condition::SpellIs(SpellTag::Crafting) => def.has_hook(CRAFT_ITEM),
+        other => panic!("a retort condition the test does not know: {other:?}"),
+    }
+}
+
+/// For each retort and stat its row changes by spell: the condition and the percent.
+fn by_spell(w: &World, stat: Stat) -> Vec<(Retort, Condition, i32)> {
+    w.content()
+        .rules
+        .retorts
+        .iter()
+        .flat_map(|(r, def)| {
+            def.effects.iter().filter_map(move |e| match e.effect {
+                Effect::Modify { stat: s, value, .. } if s == stat => {
+                    Some((r, e.condition.clone(), value.floor()))
+                }
+                _ => None,
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn each_retort_cuts_the_cost_and_speeds_the_research_of_the_spells_its_row_names_and_no_other() {
+    let (name, mut w) = worlds().remove(0);
+    let p = wizards(&w)[0];
+    for r in w.wizard(p).expect("a wizard").retorts() {
+        w.cheat_set_retort(p, r, false);
+    }
+    let rules = w.content().rules.clone();
+    let cost_rows = by_spell(&w, Stat::SpellCostPercent);
+    let research_rows = by_spell(&w, Stat::ResearchIncome);
+    assert!(!cost_rows.is_empty() && !research_rows.is_empty(), "{name}");
+    let read = |w: &World| -> Vec<(i32, i32)> {
+        let sheet = w.wizard(p).expect("a wizard");
+        rules
+            .spells
+            .defs()
+            .iter()
+            .map(|d| {
+                let s = SpellId::new(d.num);
+                (
+                    w.casting_cost_with_extra(p, s, 0),
+                    sheet.research_bonus(&rules, d),
+                )
+            })
+            .collect()
+    };
+    let before = read(&w);
+    let retorts: BTreeSet<Retort> = cost_rows
+        .iter()
+        .chain(&research_rows)
+        .map(|&(r, _, _)| r)
+        .collect();
+    for retort in retorts {
+        w.cheat_set_retort(p, retort, true);
+        let after = read(&w);
+        for (i, def) in rules.spells.defs().iter().enumerate() {
+            let ((cost, bonus), (new_cost, new_bonus)) = (before[i], after[i]);
+            let cut = cost_rows
+                .iter()
+                .find(|(r, c, _)| *r == retort && holds(c, def));
+            match cut {
+                // A cut of less than one mana is none.
+                Some(&(_, _, percent)) if cost * percent.abs() >= 100 => {
+                    assert!(new_cost < cost, "{name}: {retort:?} on {}", def.id)
+                }
+                Some(_) => assert!(new_cost <= cost, "{name}: {retort:?} on {}", def.id),
+                None => assert_eq!(new_cost, cost, "{name}: {retort:?} on {}", def.id),
+            }
+            let faster = research_rows
+                .iter()
+                .any(|(r, c, _)| *r == retort && holds(c, def));
+            if faster {
+                assert!(new_bonus > bonus, "{name}: {retort:?} on {}", def.id);
+            } else {
+                assert_eq!(new_bonus, bonus, "{name}: {retort:?} on {}", def.id);
+            }
+        }
+        w.cheat_set_retort(p, retort, false);
+    }
+}
+
+#[test]
+fn a_retort_that_adds_to_the_mana_income_adds_to_the_mana_share_and_nothing_else() {
+    let (name, mut w) = worlds().remove(0);
+    let p = wizards(&w)[0];
+    for r in w.wizard(p).expect("a wizard").retorts() {
+        w.cheat_set_retort(p, r, false);
+    }
+    let focus = w
+        .content()
+        .rules
+        .retorts
+        .iter()
+        .find(|(_, d)| {
+            d.effects.iter().any(|e| {
+                matches!(
+                    e.effect,
+                    Effect::Modify {
+                        stat: Stat::ManaIncome,
+                        ..
+                    }
+                )
+            })
+        })
+        .map(|(r, _)| r)
+        .expect("a retort that adds mana");
+    w.apply(Command::SetPowerSplit {
+        player: p,
+        mana: 100,
+        research: 0,
+        skill: 0,
+    });
+    let income = |w: &World| PlayerView::new(w, p).income();
+    let plain = income(&w);
+    assert!(
+        plain.split.mana > HalfInt::ZERO,
+        "{name}: no power to share"
+    );
+    w.cheat_set_retort(p, focus, true);
+    let focused = income(&w);
+    assert!(focused.split.mana > plain.split.mana, "{name}");
+    assert_eq!(
+        (focused.power_base, focused.split.skill, focused.research),
+        (plain.power_base, plain.split.skill, plain.research),
+        "{name}"
+    );
 }

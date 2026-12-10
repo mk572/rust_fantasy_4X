@@ -1,7 +1,7 @@
 //! What a wizard's retorts do to one spell, read from the rules: the `effects` of each retort's
 //! row in `retorts.ron`, under a condition on the spell (its realm, whether it summons or crafts).
 //!
-//! Tests: below.
+//! Tests: `tests/it/c9_wizard.rs` (cost and research by spell, the mana share), `tests/it/c9_spell.rs` (dispels, upkeep), `tests/it/c9_player.rs` (alchemy), `tests/it/c9_hero.rs` (hire cost).
 
 use std::collections::BTreeSet;
 

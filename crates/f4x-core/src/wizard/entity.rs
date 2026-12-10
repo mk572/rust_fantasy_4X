@@ -3,7 +3,7 @@
 //! other with [`PlayerLink`] and [`crate::player::WizardLink`]. A player without a wizard (the
 //! monsters' owner, an independent city's player) has no [`WizardLink`](crate::player::WizardLink).
 //!
-//! Tests: in wizard/tests.rs.
+//! Tests: `tests/it/c9_wizard.rs`, `tests/it/c9_world.rs` (the cheats).
 
 use crate::player::{PlayerId, BANNER_CHOICES, PORTRAITS};
 use crate::rules::RaceId;

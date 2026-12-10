@@ -1,6 +1,8 @@
 //! A wizard's personality and objective, as the original's `Init_Magic_Personalities_Objectives`
 //! draws them at game start (`INITGAME.c`). The personality steers diplomacy; the
 //! objective is recorded and shown on a rival's wizard sheet.
+//!
+//! Tests: drawn by `f4x-newgame` (`c5_algorithms`); core only keeps them.
 
 use serde::{Deserialize, Serialize};
 

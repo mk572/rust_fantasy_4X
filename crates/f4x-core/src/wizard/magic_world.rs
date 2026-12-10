@@ -3,7 +3,7 @@
 //! change, and the glue to the wizard's sheet (`wizard/sheet.rs`), which holds the wizard's components and their rules.
 //! Spell resolution is in `spell/cast.rs`, `spell/dispel.rs` and `spell/city.rs`.
 //!
-//! Tests: in wizard/magic_world/tests.rs.
+//! Tests: `tests/it/c9_wizard.rs`, `tests/it/c9_magic.rs`, `tests/it/c9_spell.rs`.
 
 use crate::player::PlayerId;
 use crate::rules::{CastContext, Realm, SpellId};

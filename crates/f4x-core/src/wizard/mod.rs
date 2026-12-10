@@ -6,7 +6,7 @@
 //! spells to start with; with eleven (all the picks) it knows all ten common spells and chooses two
 //! uncommon and one rare.
 //!
-//! Tests: in wizard/tests.rs.
+//! Tests: `tests/it/c9_wizard.rs` (the making of a wizard); the new game's limits in `f4x-newgame` `c4_pick_rules`.
 
 pub mod astrology;
 pub mod entity;

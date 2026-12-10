@@ -3,13 +3,14 @@
 //!
 //! Each world has the first wizard take cities of the second, who has the fortress city and a second city.
 
+use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::SpellId;
 use f4x_core::wizard::fortress::FortressError;
 use f4x_core::world::testutil::Table;
-use f4x_core::world::{Command, Event, World};
+use f4x_core::world::{Command, Event, Rejection, World};
 
-use crate::support::worlds;
+use crate::support::{state, worlds};
 use f4x_def::half_int::HalfInt;
 
 struct Fall {
@@ -488,6 +489,100 @@ fn finishing_the_spell_of_mastery_is_recorded_at_once_and_scores_it_for_the_cast
                 * won.percent
                 / 100,
             "{}: the total is not the sum",
+            f.name
+        );
+    }
+}
+
+fn place_refusal(w: &mut Table, player: PlayerId, pos: Position) -> Option<FortressError> {
+    w.apply(Command::PlaceFortress {
+        player,
+        pos,
+        name: String::new(),
+        race: None,
+        population: 1,
+    })
+    .iter()
+    .find_map(|e| match e {
+        Event::Rejected(Rejection::Fortress(why)) => Some(*why),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_banished_wizard_returns_to_a_city_of_its_own_with_the_fortress_the_circle_and_its_race() {
+    for mut f in falls() {
+        let pos = |w: &World, city| w.city_position(city).expect("a city square");
+        // The town it returns to is of another race than its fortress city.
+        let first = f.w.economy().city_race(f.capital);
+        let other =
+            f.w.content()
+                .rules
+                .races
+                .iter()
+                .map(|(id, _)| id)
+                .find(|&r| Some(r) != first)
+                .expect("another race");
+        let home = crate::support::another_city_of(&mut f.w, f.b, 4, Some(other)).expect("room");
+        let town = pos(&f.w, home);
+        f.town = home;
+        // A wizard with a fortress neither places another nor returns.
+        assert_eq!(
+            place_refusal(&mut f.w, f.b, town),
+            Some(FortressError::NotAllowed),
+            "{}",
+            f.name
+        );
+        assert_eq!(
+            f.w.return_to_fortress(f.b, f.town)
+                .expect_err("not banished"),
+            FortressError::WrongState,
+            "{}",
+            f.name
+        );
+        f.w.capture_city(f.capital, f.a);
+        assert!(
+            f.w.wizard(f.b).expect("a wizard").is_banished(),
+            "{}",
+            f.name
+        );
+        // Banished, it places no fortress: it returns, and only to a city of its own.
+        assert_eq!(
+            place_refusal(&mut f.w, f.b, town),
+            Some(FortressError::NotAllowed),
+            "{}",
+            f.name
+        );
+        let before = state(&f.w);
+        assert_eq!(
+            f.w.return_to_fortress(f.b, f.capital)
+                .expect_err("the winner's"),
+            FortressError::NotYourCity,
+            "{}",
+            f.name
+        );
+        assert_eq!(state(&f.w), before, "{}", f.name);
+        let events = f.w.return_to_fortress(f.b, f.town).expect("returns");
+        assert!(
+            told(
+                &events,
+                |e| matches!(e, Event::WizardReturned { player, pos }
+                if *player == f.b && *pos == town)
+            ),
+            "{}: {events:?}",
+            f.name
+        );
+        let wizard = f.w.wizard(f.b).expect("a wizard");
+        assert!(!wizard.is_banished(), "{}", f.name);
+        assert_eq!(wizard.fortress(), Some(town), "{}", f.name);
+        assert_eq!(wizard.summon_circles(), [town], "{}", f.name);
+        assert_eq!(wizard.capital_race(), Some(other), "{}", f.name);
+        assert_eq!(f.w.economy().fortress_city(f.b), Some(f.town), "{}", f.name);
+        // Back, it does not return twice.
+        assert_eq!(
+            f.w.return_to_fortress(f.b, f.town).expect_err("returned"),
+            FortressError::WrongState,
+            "{}",
             f.name
         );
     }

@@ -5,7 +5,7 @@
 //! moved by a spell. When the fortress city is taken the wizard is banished and starts casting the
 //! Spell of Return, which puts the fortress in a city of their choice.
 //!
-//! Tests: in wizard/fortress/tests.rs.
+//! Tests: `tests/it/c9_conquest.rs` (the fall, the return, placing), `tests/it/c9_spell.rs` (moving the fortress and the circles).
 
 use crate::city::economy::{CityRace, Economy};
 use crate::city::FoundCityError;

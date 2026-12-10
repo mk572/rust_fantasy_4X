@@ -2,7 +2,7 @@
 //! original's `Record_History` and `Astrologer_*` in `CITYCALC.c`. The Astrologer screen shows
 //! the three scores, the History screen the power over the turns.
 //!
-//! Tests: in wizard/astrology/tests.rs.
+//! Tests: `tests/it/c9_magic.rs`, `tests/it/c9_knowledge.rs` (who sees the table).
 
 use f4x_def::half_int::HalfInt;
 use std::collections::BTreeMap;

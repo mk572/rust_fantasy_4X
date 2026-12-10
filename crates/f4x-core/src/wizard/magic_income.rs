@@ -3,7 +3,7 @@
 //! make, the split of the power, the research income and the mana upkeep. `World`
 //! gives the view through [`WorldIncome`]; tests give a fake one, so none of this needs a world.
 //!
-//! Tests: in wizard/magic_income/tests.rs.
+//! Tests: `tests/it/c9_magic.rs`, `tests/it/c9_wizard.rs` (the retorts' shares), `tests/it/c9_spell.rs` (upkeep).
 
 use crate::map::Plane;
 use crate::player::PlayerId;

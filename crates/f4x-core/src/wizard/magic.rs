@@ -6,7 +6,7 @@
 //! content and the random numbers. What needs the world (power from the cities,
 //! the upkeep items, resolving a spell, the turn change) is in `wizard/magic_world.rs`.
 //!
-//! Tests: below.
+//! Tests: `tests/it/c9_wizard.rs`, `tests/it/c9_spell.rs`.
 
 use f4x_def::half_int::HalfInt;
 use std::collections::BTreeSet;

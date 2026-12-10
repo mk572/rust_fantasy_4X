@@ -7,7 +7,7 @@
 //! Formulas follow the original game's code (see `docs/magic.md` for the list and for where this
 //! differs).
 //!
-//! Tests: in wizard/sheet/tests.rs.
+//! Tests: `tests/it/c9_wizard.rs`, `tests/it/c9_spell.rs`.
 
 use f4x_def::half_int::HalfInt;
 use std::collections::{BTreeMap, BTreeSet};

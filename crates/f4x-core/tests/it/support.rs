@@ -42,8 +42,19 @@ pub fn another_city(
     owner: f4x_core::player::PlayerId,
     population: u32,
 ) -> Option<hecs::Entity> {
-    let (first, at) = w.economy().cities_of(owner).first().copied()?;
+    let first = w.economy().cities_of(owner).first().copied()?.0;
     let race = w.economy().city_race(first);
+    another_city_of(w, owner, population, race)
+}
+
+/// [`another_city`] of the race `race`.
+pub fn another_city_of(
+    w: &mut Table,
+    owner: f4x_core::player::PlayerId,
+    population: u32,
+    race: Option<f4x_core::rules::RaceId>,
+) -> Option<hecs::Entity> {
+    let at = w.economy().cities_of(owner).first().copied()?.1;
     for dx in -6i32..=6 {
         for dy in -6i32..=6 {
             let (x, y) = (at.x as i32 + dx, at.y as i32 + dy);

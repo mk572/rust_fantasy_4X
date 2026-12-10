@@ -2,7 +2,7 @@
 //! spell being cast. `World` finds the wizard and passes what it alone knows (whether the Spell of
 //! Return is cast).
 //!
-//! Tests: in wizard/magic_command/tests.rs.
+//! Tests: `tests/it/c9_player.rs` (alchemy), `tests/it/c9_spell.rs` (giving up a cast).
 
 use crate::player::Treasury;
 use crate::wizard::magic::MagicError;
