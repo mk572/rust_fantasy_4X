@@ -92,6 +92,21 @@ cover changes:
   - `a_wizard_alone_on_an_island_builds_a_ship_and_finds_the_world`: a unit lands on other land of its plane,
     in the game of the first ten with the smallest home land of its own.
 
+## The deep run's time
+
+The deep run (`scripts/test_deep.sh`) took 44.6 minutes on 11 December 2026 with 12,650 s of processor time on ten
+cores: half the cores were idle, a sweep ran its cases one after another to the end, and the AI tests played their
+games twice (a lock taken as dead, `KNOWLEDGE.md`). What keeps it short:
+
+- **A sweep whose cases stand alone runs them on every core** with `f4x_def::testdir::par_map`: each case has its own
+  world or battle and its own dice, the results come back in the order of the cases, and the first failing case in
+  that order is the one reported. Cases that draw from one shared generator draw in the loop's order and run the rest
+  in parallel (`c6_persist::a_battle_saved_at_any_point...`).
+- **The longest tests start first**: `.config/nextest.toml` gives them a priority, so the run does not end with one
+  long test started last. A test that grows long in the deep run joins a group there.
+- **The floor is one game of the AI's cut**: `c4_persist::a_game_saved_and_loaded_every_round...` takes 571 s with the
+  machine to itself; the whole run cannot be shorter.
+
 ## Soaks and AI comparisons
 
 Soaks are `f4x-tools soak`, started through `scripts/cool_run.sh --all-cores` with at most 8 jobs. A change of the

@@ -1,0 +1,21 @@
+# nextest's settings for this workspace (https://nexte.st/docs/configuration/).
+#
+# The longest tests start first: the run then ends when the longest is done, not when one that
+# started last is. The order is by their time in the deep run (`scripts/test_deep.sh`), where a game
+# of the AI's cut sets the end; the normal run keeps the same order. A test that grows long in the
+# deep run joins a group here (`docs/testing.md`, "The deep run's time").
+
+# The AI's own plays of the cut (each plays the games again, in a way of its own) and the shared
+# play they wait for.
+[[profile.default.overrides]]
+filter = 'package(f4x-ai) & (test(/^c4_persist::/) | test(/^c6_plans::/) | test(/^c1_seat::the_games_are_their_commands$/) | test(/^c8_diplomacy::/) | test(/^c3_robust::/) | test(/^c2_refusal::/))'
+priority = 100
+
+# The sweeps over every setting, every battle and every command.
+[[profile.default.overrides]]
+filter = 'test(/matrix::the_game_holds_under_every_value_of_every_rule_setting$/) | test(/c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix$/) | test(/c6_persist::a_battle_saved_at_any_point_goes_on_as_the_one_that_was_not$/)'
+priority = 90
+
+[[profile.default.overrides]]
+filter = 'test(/refusal::a_refused_command_leaves_no_trace_in_the_replay_or_the_undo_history$/) | test(/c1_refusal::a_refused_command_changes_nothing$/) | (package(f4x-ai) & (test(/^without::/) | test(/^c5_battle::/))) | (package(f4x-battle) & (test(/^c10_magic::/) | test(/^c5_input::/) | test(/^c11_end::/) | test(/^c2_invariant::/))) | test(/c2_loading::a_number_made_fractional/)'
+priority = 80

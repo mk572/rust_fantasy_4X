@@ -36,7 +36,8 @@ pub(crate) fn sources(dir: &Path) -> Vec<PathBuf> {
 /// would leave the two apart.
 #[test]
 fn the_games_are_their_commands() {
-    for game in played() {
+    // Each game replays on its own, so they run on every core, failing as the loop did.
+    f4x_def::testdir::par_map(played(), |game| {
         let replay = game.replay.as_ref().unwrap_or_else(|| {
             panic!(
                 "{}: the record broke (a command that cannot be written)",
@@ -51,7 +52,7 @@ fn the_games_are_their_commands() {
             "{}: the game played again from its commands differs from the game played",
             game.name
         );
-    }
+    });
 }
 
 /// The state the AI may keep outside its `Ai`: the levers read once from the environment, and

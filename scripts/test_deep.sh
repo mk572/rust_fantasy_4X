@@ -2,7 +2,7 @@
 # The deep test run: the tests that sweep a range, every world, every damage, with every value
 # (F4X_DEEP=1; the normal run tries the ends and the default), optionally the mutation tests.
 #
-#   scripts/test_deep.sh                 every test of the workspace, deep (about four minutes)
+#   scripts/test_deep.sh                 every test of the workspace, deep (tens of minutes; docs/testing.md)
 #   scripts/test_deep.sh FILTER...       only the tests whose name matches, for finding where one breaks
 #   scripts/test_deep.sh --mutants CRATE FILE...   cargo-mutants on the given source files of CRATE
 #                                        (hours; runs under scripts/cool_run.sh; output in /tmp/mutants-CRATE)

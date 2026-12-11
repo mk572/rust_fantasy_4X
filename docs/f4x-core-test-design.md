@@ -325,14 +325,15 @@ sweeps a range does not run every value there: two sizes of the same test.
 
 - **Normal:** the lowest value, the highest and the default of a range (`f4x_def::testdir::spread`), one world of
   the four, a sample of the damages, a stride through the commands (`sample`).
-- **Deep:** every value, every world, every damage (`F4X_DEEP=1`, `scripts/test_deep.sh`, about four minutes). Run
+- **Deep:** every value, every world, every damage (`F4X_DEEP=1`, `scripts/test_deep.sh`, tens of minutes: `docs/testing.md`, "The deep run's time"). Run
   it when a normal run breaks and the breaking point is wanted, and now and then before a release. A sweep's failure
   message names the value, and the matrix's says to rerun deep.
 - **Mutation tests** (`scripts/test_deep.sh --mutants CRATE FILE...`) are not part of either: they take hours,
   run under `cool_run.sh`, and are run on the files a class of tests was written for, to see what the tests
   miss. The missed mutants that matter become tests; the equivalent ones are left.
 - A new sweep: take the values from `spread(range, &default)` and its breadth from `deep()` / `sample(all, normal)`;
-  never `for v in range` over a range of more than a handful of values.
+  never `for v in range` over a range of more than a handful of values. Cases that stand alone run through
+  `testdir::par_map`.
 
 `F4X_ATTACKS=n` still sets the number of numbers attacked in the content loading tests, for any count.
 

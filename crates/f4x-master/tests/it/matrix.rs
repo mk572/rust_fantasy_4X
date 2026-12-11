@@ -193,40 +193,58 @@ fn the_game_holds_under_every_value_of_every_rule_setting() {
     let (line, pairs) = rule_pairs(&full);
     assert!(pairs.len() > 30, "only {} settings were read", pairs.len());
     let choices = choices();
+    // Every case loads on its own and plays on its own (its world, a clone of the dice), so they
+    // run on every core (`par_map`), in the order of the loop they replace.
+    let tried: Vec<(String, Vec<String>)> = pairs
+        .iter()
+        .map(|(name, value)| (name.clone(), others(value, &choices)))
+        .collect();
+    let edit = |name: &str, other: &str| {
+        let value = &pairs.iter().find(|(n, _)| n == name).expect("a setting").1;
+        let edited_line =
+            line.replacen(&format!("{name}: {value}"), &format!("{name}: {other}"), 1);
+        full.replacen(&line, &edited_line, 1)
+    };
+    let load = |name: &str, other: &str| {
+        let edited = edit(name, other);
+        std::panic::catch_unwind(|| Snapshot::from_text(&edited).and_then(|s| s.restore(content())))
+            .unwrap_or_else(|_| panic!("loading panicked with {name}: {other}"))
+    };
+    let each: Vec<(String, String)> = tried
+        .iter()
+        .flat_map(|(name, others)| others.iter().map(|o| (name.clone(), o.clone())))
+        .collect();
+    let loads = f4x_def::testdir::par_map(&each, |(name, other)| load(name, other).is_ok());
     let mut without_value = Vec::new();
-    let mut played = 0;
-    for (name, value) in &pairs {
-        let mut ok = Vec::new();
-        for other in others(value, &choices) {
-            let edited_line =
-                line.replacen(&format!("{name}: {value}"), &format!("{name}: {other}"), 1);
-            let edited = full.replacen(&line, &edited_line, 1);
-            let loaded = std::panic::catch_unwind(|| {
-                Snapshot::from_text(&edited).and_then(|s| s.restore(content()))
-            })
-            .unwrap_or_else(|_| panic!("loading panicked with {name}: {other}"));
-            if let Ok(world) = loaded {
-                ok.push((other, world));
-            }
-        }
-        let accepted = ok.len();
+    let mut to_play = Vec::new();
+    let mut at = 0;
+    for (name, others) in &tried {
+        let ok: Vec<&String> = others
+            .iter()
+            .zip(&loads[at..at + others.len()])
+            .filter(|(_, &loaded)| loaded)
+            .map(|(o, _)| o)
+            .collect();
+        at += others.len();
         // The ends of what the game accepts, in the normal run; every value in the deep run.
         let last = ok.len().saturating_sub(1);
-        for (i, (other, world)) in ok.into_iter().enumerate() {
+        for (i, other) in ok.iter().enumerate() {
             if deep() || i == 0 || i == last {
-                played += 1;
-                play(
-                    Table::new(world, w.rng.clone()),
-                    &format!(
-                        "{name}: {other} (F4X_DEEP=1 tries every value, to find where it breaks)"
-                    ),
-                );
+                to_play.push((name.clone(), (*other).clone()));
             }
         }
-        if accepted == 0 {
+        if ok.is_empty() {
             without_value.push(name.clone());
         }
     }
+    let played = to_play.len();
+    f4x_def::testdir::par_map(&to_play, |(name, other)| {
+        let world = load(name, other).expect("it loaded before");
+        play(
+            Table::new(world, w.rng.clone()),
+            &format!("{name}: {other} (F4X_DEEP=1 tries every value, to find where it breaks)"),
+        );
+    });
     assert!(played >= pairs.len(), "only {played} settings were played");
     assert!(
         without_value.is_empty(),

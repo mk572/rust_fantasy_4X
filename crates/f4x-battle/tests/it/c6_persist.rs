@@ -120,14 +120,23 @@ fn the_same_case_and_commands_give_the_same_battle_twice_beside_another_and_on_a
 #[test]
 fn a_battle_saved_at_any_point_goes_on_as_the_one_that_was_not() {
     let mut rng = Pcg64Mcg::seed_from_u64(6);
-    for case in cut(matrix()).into_iter().step_by(2) {
-        let played = play(&case, 6);
-        if played.before.is_empty() {
-            continue;
+    let cases: Vec<Case> = cut(matrix()).into_iter().step_by(2).collect();
+    // The cases play on every core (`par_map`), a chunk at a time (each play keeps the battle at
+    // every step); the save points are drawn from the one generator in the order of the cases.
+    let chunk = 4 * std::thread::available_parallelism().map_or(1, |n| n.get());
+    for cases in cases.chunks(chunk) {
+        let played = f4x_def::testdir::par_map(cases, |case| play(case, 6));
+        let mut checks = Vec::new();
+        for (case, played) in cases.iter().zip(&played) {
+            if played.before.is_empty() {
+                continue;
+            }
+            let points = f4x_def::testdir::sample(played.before.len(), 3);
+            for _ in 0..points {
+                checks.push((case, played, rng.random_range(0..played.before.len())));
+            }
         }
-        let points = f4x_def::testdir::sample(played.before.len(), 3);
-        for _ in 0..points {
-            let k = rng.random_range(0..played.before.len());
+        f4x_def::testdir::par_map(&checks, |&(case, played, k)| {
             let kept = played.before[k].clone();
             let loaded = saved_and_loaded(&kept);
             assert!(
@@ -154,7 +163,7 @@ fn a_battle_saved_at_any_point_goes_on_as_the_one_that_was_not() {
                 "{} step {k}: the replay is not the play",
                 case.describe()
             );
-        }
+        });
     }
 }
 

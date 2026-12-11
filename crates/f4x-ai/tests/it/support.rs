@@ -351,8 +351,10 @@ fn shared() -> Vec<Played> {
     std::fs::create_dir_all(&dir).expect("the record's folder");
     let record = dir.join(format!("{}.ron", key()));
     let lock = record.with_extension("lock");
-    // A lock older than this belongs to a process that died while playing.
-    let stale = Duration::from_secs(600);
+    // The player keeps its lock fresh (`play_holding`); a lock not touched for this long belongs to
+    // a process that died while playing. (A fixed age was too short for the deep run's games: the
+    // others took the lock of a live player and played them again.)
+    let stale = Duration::from_secs(60);
     loop {
         if let Some(games) = read(&record) {
             return games;
@@ -363,7 +365,7 @@ fn shared() -> Vec<Played> {
             .open(&lock)
         {
             Ok(_) => {
-                let games = play_all(|spec| play(spec, |_, _| {}));
+                let games = play_holding(&lock);
                 write(&dir, &record, &games);
                 let _ = std::fs::remove_file(&lock);
                 return games;
@@ -374,6 +376,36 @@ fn shared() -> Vec<Played> {
             Err(_) => std::thread::sleep(Duration::from_millis(200)),
         }
     }
+}
+
+/// The games of the cut played while the lock is touched every few seconds, so that the processes
+/// waiting for the record see that its player is alive.
+fn play_holding(lock: &Path) -> Vec<Played> {
+    let done = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            let mut since = Duration::ZERO;
+            while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(200));
+                since += Duration::from_millis(200);
+                if since >= Duration::from_secs(5) {
+                    since = Duration::ZERO;
+                    if let Ok(f) = std::fs::OpenOptions::new().write(true).open(lock) {
+                        let _ = f.set_modified(SystemTime::now());
+                    }
+                }
+            }
+        });
+        // Stops the toucher also when a game panics, or the scope would wait for it for ever.
+        struct Stop<'a>(&'a std::sync::atomic::AtomicBool);
+        impl Drop for Stop<'_> {
+            fn drop(&mut self) {
+                self.0.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+        let _stop = Stop(&done);
+        play_all(|spec| play(spec, |_, _| {}))
+    })
 }
 
 /// What the record is valid for: this test binary as built, the content's files, the rounds.

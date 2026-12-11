@@ -107,8 +107,11 @@ fn list_problems(b: &Battle, rng: &mut Pcg64Mcg, all: bool) -> Vec<String> {
 
 #[test]
 fn the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix() {
-    let mut found = Vec::new();
-    for case in cut(matrix()) {
+    // Each case plays with its own generator, so the cases run on every core (`par_map`); what each
+    // found is put together in the order of the cases, the first 40 kept as the loop kept them.
+    let cases = cut(matrix());
+    let per_case = f4x_def::testdir::par_map(&cases, |case| {
+        let mut found = Vec::new();
         let (mut b, _) = case.build();
         let world = StubWorld::sourced(&b);
         let mut rng = Pcg64Mcg::seed_from_u64(case.seed);
@@ -128,7 +131,9 @@ fn the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix() {
             step += 1;
             check(after, step, &mut rng);
         });
-    }
+        found
+    });
+    let found: Vec<String> = per_case.into_iter().flatten().take(40).collect();
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 

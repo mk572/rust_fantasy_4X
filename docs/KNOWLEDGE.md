@@ -39,6 +39,12 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
   compares the game with a loaded copy finds the human's cities making half as much again in the
   original. Call `apply_wizard_settings` after `set_human` (`f4x-master` `support::field`, found in
   task 867).
+- **A lock that expires by age must outlast the longest holder** (11 December 2026). The AI tests share their
+  played games through a record and a lock file (`f4x-ai` `support::shared`); a lock older than 600 s counted as
+  dead, but the deep run's games take longer, so the waiting processes took a live lock and played the same games
+  again. The player now touches the lock every 5 s and a lock untouched for 60 s is dead. One sweep test that runs
+  its cases in a loop also ended the deep run by itself (the master matrix, 1,416 s alone at the end):
+  `testdir::par_map` runs independent cases on every core (`docs/testing.md`, "The deep run's time").
 
 ## The model
 

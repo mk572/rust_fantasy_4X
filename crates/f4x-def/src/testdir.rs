@@ -67,6 +67,46 @@ pub fn sample(n: usize, normal: usize) -> usize {
     }
 }
 
+/// `f` of each item, worked out on every core, the results in the order of the items. For a sweep
+/// whose cases do not depend on each other (each its own seed, its own world): it gives what the
+/// loop gives, sooner. A case that panics does not stop the others; once all are done, the panic of
+/// the first such case in the order of the items goes on, so the failure is the one the loop would
+/// have stopped at (the messages of later ones are printed too).
+pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let workers = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(items.len());
+    if workers <= 1 {
+        return items.iter().map(f).collect();
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut done: Vec<(usize, std::thread::Result<R>)> = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..workers)
+            .map(|_| {
+                s.spawn(|| {
+                    let mut mine = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = items.get(i) else {
+                            return mine;
+                        };
+                        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(item)));
+                        mine.push((i, r));
+                    }
+                })
+            })
+            .collect();
+        threads
+            .into_iter()
+            .flat_map(|t| t.join().expect("a worker catches its cases' panics"))
+            .collect()
+    });
+    done.sort_by_key(|(i, _)| *i);
+    done.into_iter()
+        .map(|(_, r)| r.unwrap_or_else(|p| std::panic::resume_unwind(p)))
+        .collect()
+}
+
 static COUNTER: AtomicU32 = AtomicU32::new(0);
 
 /// An empty, new folder in the temp folder, removed again when this is dropped. It derefs to
