@@ -3,7 +3,7 @@
 //! Tests: `tests/it/c9_spell.rs` and `tests/it/c9_spell_strike.rs`.
 
 use crate::rules::Ability;
-use f4x_battle::resistance::resistance_failure;
+use f4x_def::rules::resistance::resistance_failure;
 use rand::Rng;
 
 use crate::map::Position;

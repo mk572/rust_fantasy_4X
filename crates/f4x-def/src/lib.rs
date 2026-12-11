@@ -21,6 +21,7 @@ pub mod load;
 pub mod map;
 pub mod names;
 pub mod quarter_int;
+pub mod rng;
 pub mod rules;
 pub mod settings;
 pub mod table;

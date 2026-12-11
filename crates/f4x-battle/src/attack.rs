@@ -27,8 +27,8 @@ use f4x_def::rules::SpellId;
 use f4x_def::rules::{BattleRules, CombatDie};
 use rand::{Rng, RngExt};
 
-use crate::resistance::resistance_failure;
 use crate::special::SpecialAttacks;
+use f4x_def::rules::resistance::resistance_failure;
 
 /// The numbers an attacker brings to one attack.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

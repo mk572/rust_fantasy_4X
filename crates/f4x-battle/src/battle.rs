@@ -37,7 +37,7 @@ use crate::attack::{self, Damage, Fighter};
 use crate::battlemagic::field::Field;
 use crate::battlemagic::vortex;
 use crate::map::{distance, in_city_area, BattleMap, Pos};
-use crate::rng::GameRng;
+use f4x_def::rng::GameRng;
 
 pub use crate::battlemagic::caster::{BattleCaster, SpellAim};
 pub use crate::battlemagic::error::SpellError;
@@ -486,7 +486,7 @@ impl Battle {
         let reserve = &mut self.counter_magic[side.other().index()];
         let strength = *reserve;
         *reserve = reserve.saturating_sub(drain);
-        crate::resistance::dispel_roll(
+        f4x_def::rules::resistance::dispel_roll(
             &self.content.rules.battle,
             strength,
             difficulty,
@@ -504,7 +504,7 @@ impl Battle {
         if realm == Some(node) {
             return false;
         }
-        crate::resistance::dispel_roll(
+        f4x_def::rules::resistance::dispel_roll(
             &self.content.rules.battle,
             self.content.rules.battle.node_counter_strength,
             difficulty,

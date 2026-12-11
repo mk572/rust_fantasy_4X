@@ -173,7 +173,7 @@ impl Battle {
         };
         let state = unit.defender_state(&self.content.rules, self.field_bonus_for(unit));
         let resistance = effective_resistance(state.resistance, &state.immunities, realm);
-        crate::resistance::failure_chance(
+        f4x_def::rules::resistance::failure_chance(
             &self.content.rules.battle,
             resistance,
             modifier - self.save_penalty,

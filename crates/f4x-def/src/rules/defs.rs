@@ -1116,7 +1116,7 @@ pub struct BattleRules {
 
 impl BattleRules {
     /// The chance that a resistance check fails: a roll of the resistance die over `resistance`
-    /// and `modifier` (`f4x_battle::resistance::resistance_failure` makes the roll).
+    /// and `modifier` (`resistance::resistance_failure` makes the roll).
     pub fn resistance_failure_chance(&self, resistance: i32, modifier: i32) -> f32 {
         let die = self.resistance_die.max(1);
         (die - (resistance + modifier).clamp(0, die)) as f32 / die as f32

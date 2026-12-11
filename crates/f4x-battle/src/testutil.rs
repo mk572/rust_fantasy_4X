@@ -29,9 +29,9 @@ use crate::attack::{Combatant, DefenderState};
 use crate::battle::Battle;
 use crate::battlemagic::caster::{range_percent, BattleCaster};
 use crate::map::{BattleMap, Pos};
-use crate::rng::GameRng;
 use crate::side::Side;
 use crate::unit::BattleUnit;
+use f4x_def::rng::GameRng;
 
 pub use case::{Case, Ground};
 pub use check::{battle_problems, step_problems, Problem};

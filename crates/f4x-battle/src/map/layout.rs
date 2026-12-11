@@ -22,8 +22,8 @@
 //! land units on.
 
 use super::{GRID_H, GRID_W};
-use crate::rng::random;
 use f4x_def::half_int::HalfInt;
+use f4x_def::rng::random;
 use f4x_def::rules::battle_number::MovementRules;
 use f4x_def::rules::SceneryRules;
 use rand::{RngExt, SeedableRng};

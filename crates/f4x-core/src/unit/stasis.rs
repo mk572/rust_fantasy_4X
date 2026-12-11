@@ -8,8 +8,8 @@
 
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
-use f4x_battle::resistance::resistance_failure;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::resistance::resistance_failure;
 
 /// A unit held in stasis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

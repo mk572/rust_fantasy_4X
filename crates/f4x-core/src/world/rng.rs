@@ -2,6 +2,6 @@
 //!
 //! Tests: none, because it only re-exports.
 
-pub use f4x_battle::rng::{random, GameRng};
+pub use f4x_def::rng::{random, GameRng};
 /// For whoever draws raw values from a [`GameRng`].
 pub use rand::Rng;

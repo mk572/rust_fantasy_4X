@@ -101,7 +101,7 @@ pub struct BattleUnit {
     /// Chaos Channels gave the unit this mutation in the battle: the world gives the overland
     /// unit the same one at the outcome.
     #[serde(default)]
-    pub mutation: Option<crate::battlemagic::mutate::Mutation>,
+    pub mutation: Option<f4x_def::rules::mutation::Mutation>,
     /// The lasting spells of its overland unit that a Dispel in the battle took off, and who cast
     /// each: the world takes them off at the outcome.
     #[serde(default)]
@@ -788,22 +788,22 @@ impl BattleUnit {
         self.ranged_kind == RangedKind::Magic && (self.hero_caster || self.is_caster(rules))
     }
 
-    /// The kind of the unit's weapon shot, if it has one (`crate::weapon::weapon_shot_of`).
+    /// The kind of the unit's weapon shot, if it has one (`f4x_def::rules::weapon::weapon_shot_of`).
     pub fn weapon_shot(&self, rules: &Rules) -> Option<RangedKind> {
-        crate::weapon::weapon_shot_of(&self.abilities, rules)
+        f4x_def::rules::weapon::weapon_shot_of(&self.abilities, rules)
     }
 
-    /// The attack of the unit's weapon shot, if it has one (`crate::weapon::weapon_attack_of`).
+    /// The attack of the unit's weapon shot, if it has one (`f4x_def::rules::weapon::weapon_attack_of`).
     pub fn weapon_attack<'a>(
         &self,
         rules: &'a Rules,
     ) -> Option<&'a f4x_def::rules::damage_type::AbilityAttack> {
-        crate::weapon::weapon_attack_of(&self.abilities, rules)
+        f4x_def::rules::weapon::weapon_attack_of(&self.abilities, rules)
     }
 
     /// Whether an ability makes the unit a spell caster (not a hero with casting skill).
     pub fn is_caster(&self, rules: &Rules) -> bool {
-        crate::weapon::caster_mana_of(&self.abilities, rules) > 0
+        f4x_def::rules::weapon::caster_mana_of(&self.abilities, rules) > 0
     }
 
     /// Use up one shot (and the mana it costs a caster).

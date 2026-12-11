@@ -19,7 +19,7 @@ Related documents: [`rules-framework.md`](rules-framework.md) (the rules layer),
 
 ## 2. Workspace layout
 ```
-crates/f4x-def/      the static definitions, their loaders and cross-reference validation (RON); `content/` is the shipped rules data
+crates/f4x-def/      the static definitions, their loaders and cross-reference validation (RON); `content/` is the shipped rules data; the rules both the battle and the world use (`GameRng`, the resistance and dispel dice, a unit's weapon kind, the chaos mutations)
 crates/f4x-battle/   the tactical battle (reads f4x-def): the rules and the field of a fight; core builds on it, and the elements of the battle move down from core into it step by step
 crates/f4x-core/     the world (reads f4x-def and f4x-battle): what is in it and what can be done in it; no I/O but save files, no rendering, never depends on the client
 crates/f4x-newgame/  what runs once per game: map generator, placement of nodes, lairs and neutral cities, the wizards and their start (uses f4x-core's public API)

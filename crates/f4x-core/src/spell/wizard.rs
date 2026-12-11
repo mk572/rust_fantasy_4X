@@ -14,9 +14,9 @@ use crate::spell::target_error::TargetError;
 use crate::wizard::magic::{base_casting_skill, skill_points_for};
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
-use f4x_battle::resistance::resistance_failure;
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::resistance::resistance_failure;
 
 /// The hook of the spells aimed straight at an opponent wizard.
 pub const WIZARD_EFFECT: &str = "wizard_effect";

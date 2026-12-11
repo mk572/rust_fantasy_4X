@@ -20,8 +20,10 @@ pub mod ids;
 pub mod immunity;
 pub mod lair;
 pub mod lever;
+pub mod mutation;
 pub mod realm;
 pub mod registry;
+pub mod resistance;
 pub mod resource;
 pub mod retort_stat;
 pub mod side_bonus;
@@ -31,6 +33,7 @@ pub mod target_error;
 pub mod unit_effect;
 pub mod unit_estimate;
 pub mod unit_flag;
+pub mod weapon;
 
 pub use combat_die::CombatDie;
 pub use defs::*;

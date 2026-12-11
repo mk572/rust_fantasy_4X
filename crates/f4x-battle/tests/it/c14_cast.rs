@@ -142,7 +142,7 @@ fn a_dispel_takes_off_the_overland_spells_the_facts_name_and_the_outcome_says_wh
     let mut taken = 0;
     for seed in 0..20 {
         let mut b = duel_knowing(&[dispel], 0);
-        b.rng = f4x_battle::rng::GameRng::new(seed);
+        b.rng = f4x_def::rng::GameRng::new(seed);
         StubWorld::sourced(&b).install(&mut b);
         let caster = b.player_of(Side::Defender);
         let mut without = std::collections::BTreeMap::new();
@@ -197,7 +197,7 @@ fn chaos_channels_mutates_a_unit_by_the_battles_dice_and_names_it_for_the_outcom
     let mut seen = std::collections::BTreeSet::new();
     for seed in 0..40 {
         let mut b = duel_knowing(&[spell], 0);
-        b.rng = f4x_battle::rng::GameRng::new(seed);
+        b.rng = f4x_def::rng::GameRng::new(seed);
         StubWorld::sourced(&b).install(&mut b);
         b.cast(spell, SpellAim::Unit(0), 0).expect("a cast");
         let u = &b.units[0];

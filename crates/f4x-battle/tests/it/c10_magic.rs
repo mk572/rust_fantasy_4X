@@ -11,7 +11,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use f4x_battle::battle::{Battle, BattleCommand, BattleError, BattleEvent, SpellAim, SpellError};
 use f4x_battle::battlemagic::spell_type::{CityWall, SpellType};
-use f4x_battle::resistance::dispel_chance;
 use f4x_battle::testutil::drive::{aim_candidates, check_wizard_spell, wizard_aims};
 use f4x_battle::testutil::{
     act, battle_problems, battle_spells, content, random_play, step_problems, Case, Ground,
@@ -19,6 +18,7 @@ use f4x_battle::testutil::{
 };
 use f4x_battle::Side;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::resistance::dispel_chance;
 use f4x_def::rules::SpellId;
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;

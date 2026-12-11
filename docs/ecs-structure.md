@@ -113,7 +113,7 @@ state: diplomacy, a wizard's magic, the battle engine, the map and fog, the modi
 5. **What a domain wants changed outside itself comes back as outcomes**, not as writes:
    diplomacy leaves `Outcome::Gold` and `Outcome::Spell` in its context, and `World` applies
    them. Events are returned the same way.
-6. **Random numbers come from a `GameRng`** that the caller passes in (`world/rng.rs`). It is the
+6. **Random numbers come from a `GameRng`** that the caller passes in (`f4x-def`'s `rng.rs`, re-exported by core's `world/rng.rs`). It is the
    `Game`'s (`f4x-master`), not a field of `World`: each operation that draws takes `&mut GameRng` as
    its last argument and hands it on to the domain.
 

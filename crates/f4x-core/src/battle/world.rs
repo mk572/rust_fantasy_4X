@@ -139,7 +139,9 @@ impl BattleStartError {
     }
 }
 
-pub use f4x_battle::weapon::{caster_mana_of, ranged_kind_of, weapon_attack_of, weapon_shot_of};
+pub use f4x_def::rules::weapon::{
+    caster_mana_of, ranged_kind_of, weapon_attack_of, weapon_shot_of,
+};
 
 impl World {
     /// Is a battle being fought? (The game holds it: `f4x-master`'s `Game::battle`.)

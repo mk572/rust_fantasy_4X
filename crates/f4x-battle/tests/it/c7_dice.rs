@@ -5,15 +5,15 @@
 use f4x_battle::attack::{
     melee_exchange, process_attack, spell_attack, Combatant, DefenderState, Fighter, Mode, Volley,
 };
-use f4x_battle::resistance::{dispel_chance, dispel_roll, resistance_failure};
-use f4x_battle::rng::GameRng;
 use f4x_battle::special::SpecialAttacks;
 use f4x_battle::testutil::dice::ScriptedRng;
 use f4x_battle::testutil::{content, every_unit, face_to_face};
+use f4x_def::rng::GameRng;
 use f4x_def::rules::attack_nature::AttackNature;
 use f4x_def::rules::damage_type::DamageType;
 use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::resistance::{dispel_chance, dispel_roll, resistance_failure};
 use f4x_def::rules::{Ability, BattleRules};
 use f4x_def::settings::MeleeVsFliers;
 use rand::{RngExt, SeedableRng};
@@ -110,7 +110,7 @@ fn a_resistance_check_fails_by_what_the_roll_beats_the_resistance() {
             }
             // The chance the content states is the share of faces that fail.
             let fails = (1..=die).filter(|&f| f > resistance + modifier).count() as f32;
-            let chance = f4x_battle::resistance::failure_chance(&r, resistance, modifier);
+            let chance = f4x_def::rules::resistance::failure_chance(&r, resistance, modifier);
             assert!(
                 (chance - fails / die as f32).abs() < 1e-6,
                 "{resistance} {modifier:+}"

@@ -14,9 +14,9 @@ use f4x_def::rules::SpellId;
 use super::field::Field;
 use super::spell_type::{warp_mods, SpellType};
 use crate::battle::{Battle, BattleEvent};
-use crate::resistance::dispel_roll;
 use crate::side::Side;
 use crate::unit::{BattleUnit, Lasting, Sheet};
+use f4x_def::rules::resistance::dispel_roll;
 
 /// A lasting spell a dispel meets, with how hard it is to dispel.
 #[derive(Debug, Clone)]

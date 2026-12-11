@@ -31,7 +31,7 @@ use f4x_def::rules::{Ability, MovementType, Rules, SpellId, UnitDef, UnitKind};
 
 use super::sheet::WizardSheet;
 use super::BattleUnit;
-use crate::weapon::{caster_mana_of, ranged_kind_of, weapon_shot_of};
+use f4x_def::rules::weapon::{caster_mana_of, ranged_kind_of, weapon_shot_of};
 
 /// What a unit fights with now.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

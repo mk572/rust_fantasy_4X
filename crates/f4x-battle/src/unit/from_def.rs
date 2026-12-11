@@ -11,7 +11,7 @@ use f4x_def::rules::{MovementType, Rules, UnitId};
 
 use super::{BattleUnit, Sheet, UnitCasting};
 use crate::side::Side;
-use crate::weapon::ranged_kind_of;
+use f4x_def::rules::weapon::ranged_kind_of;
 
 impl BattleUnit {
     /// A fresh unit of this kind: its definition's numbers with what its own abilities and its

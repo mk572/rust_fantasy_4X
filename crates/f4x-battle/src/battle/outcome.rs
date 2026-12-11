@@ -48,7 +48,7 @@ pub struct UnitOutcome {
     /// and lasting spells are gone, and an animated unit is undead.
     pub resurrected: Option<Resurrection>,
     /// Chaos Channels mutated it in the battle.
-    pub mutation: Option<crate::battlemagic::mutate::Mutation>,
+    pub mutation: Option<f4x_def::rules::mutation::Mutation>,
     /// The lasting spells on its overland unit that a Dispel in the battle took off.
     pub dispelled: Vec<(f4x_def::rules::SpellId, PlayerId)>,
     /// Where a hero taken off the field by Recall Hero goes, if the spell named a place.

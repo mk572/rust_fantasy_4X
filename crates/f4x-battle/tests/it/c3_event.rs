@@ -95,7 +95,7 @@ fn a_creature_still_bound_at_the_end_is_destroyed_with_a_death() {
     // The unit may resist: try seeds until it is bound.
     for seed in 0..50 {
         let mut c = b.clone();
-        c.rng = f4x_battle::rng::GameRng::new(seed);
+        c.rng = f4x_def::rng::GameRng::new(seed);
         if act(&mut c, &world, bind.clone()).is_ok() && c.units[1].bound_from.is_some() {
             b = c;
             break;

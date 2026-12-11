@@ -11,12 +11,12 @@
 //!
 //! Tests: at the end of this file.
 
-use f4x_battle::resistance::failure_chance;
 use f4x_def::rules::attack_nature::AttackNature;
 use f4x_def::rules::damage_type::DamageType;
 use f4x_def::rules::effects::{DamageTraits, Effect, TargetSel};
 use f4x_def::rules::global_effect::GlobalEffect;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::resistance::failure_chance;
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{BuildingId, SpellId, UnitKind};
 

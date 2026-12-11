@@ -7,30 +7,12 @@
 //! Tests: `tests/it/c14_cast.rs`, `c1_refusal.rs`; `f4x-core`'s `c9_battle.rs`.
 
 use f4x_def::id::PlayerId;
+use f4x_def::rules::mutation::Mutation;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::{Ability, ModOp, Modifier, MovementType, Source, SpellId, Stat};
 
 use crate::battle::{Battle, BattleEvent};
 use crate::side::Side;
-
-/// What Chaos Channels gave a unit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Mutation {
-    Armor,
-    Wings,
-    Breath,
-}
-
-impl Mutation {
-    /// The ability that names this mutation on a unit, for the unit sheet.
-    pub fn marker(self, rules: &f4x_def::rules::MutationRules) -> Ability {
-        Ability::new(match self {
-            Mutation::Armor => rules.armor_marker,
-            Mutation::Wings => rules.wings_marker,
-            Mutation::Breath => rules.breath_marker,
-        })
-    }
-}
 
 impl Battle {
     /// The mutations that suit the unit: wings not for a flier or a ship, breath only for a unit

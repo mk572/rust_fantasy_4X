@@ -888,7 +888,7 @@ fn a_walkers_melee_against_a_flier_follows_the_setting_and_the_flier_hits_back()
 
 #[test]
 fn ranged_abilities_map_to_battle_kinds() {
-    use f4x_battle::weapon::ranged_kind_of;
+    use f4x_def::rules::weapon::ranged_kind_of;
     let rules = &shipped().rules;
     assert_eq!(
         ranged_kind_of(&[Ability::new(3 /* bow */)], rules),

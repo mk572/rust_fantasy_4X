@@ -27,8 +27,8 @@ use crate::spell::instance::SpellTarget;
 use crate::spell::target_error::TargetError;
 use crate::wizard::magic::MagicError;
 use crate::world::{DispelSite, Event, World};
-pub use f4x_battle::resistance::dispel_roll;
 pub use f4x_def::rules::counter_effect::{CounterEffect, COUNTER_EFFECT};
+pub use f4x_def::rules::resistance::dispel_roll;
 
 /// Enchantments with the wizard who cast each.
 pub(crate) type Spells = Vec<(SpellId, PlayerId)>;
@@ -177,7 +177,7 @@ impl World {
             return 1.0;
         }
         self.dispel_strength(by, spell, 0).map_or(0.0, |s| {
-            f4x_battle::resistance::dispel_chance(
+            f4x_def::rules::resistance::dispel_chance(
                 &self.content.rules.battle,
                 s,
                 self.dispel_difficulty(held, Some(caster)),

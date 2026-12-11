@@ -17,7 +17,7 @@ use crate::unit::UnitView;
 use crate::world::rng::GameRng;
 use crate::world::World;
 
-pub use f4x_battle::Mutation;
+pub use f4x_def::rules::mutation::Mutation;
 
 impl UnitView<'_> {
     /// Whether the unit has been mutated by chaos.

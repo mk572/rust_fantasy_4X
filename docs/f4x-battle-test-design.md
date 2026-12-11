@@ -184,7 +184,7 @@ Guard:
 
 ### 7. The dice and the arithmetic
 
-`attack.rs`, `resistance.rs`, `special.rs` are the rules of the fight as numbers (`docs/combat.md` section 2). The
+`attack.rs`, `special.rs` and `f4x-def`'s `rules/resistance.rs` (the dice of resistance and dispelling, which the overland spells roll too) are the rules of the fight as numbers (`docs/combat.md` section 2). The
 ways they fail: an off-by-one in a threshold, a bonus applied twice or on the wrong roll, damage that overflows a
 figure and is lost instead of passed on, a fresh defence roll missing for the next figure, a rounding of halves,
 an overflow at the ends, the exchange order wrong (thrown and breath, first strike, the reply).

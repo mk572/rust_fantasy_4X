@@ -1,6 +1,6 @@
 //! The dice of resistance and dispelling.
 
-use f4x_def::rules::BattleRules;
+use crate::rules::BattleRules;
 use rand::{Rng, RngExt};
 
 /// A resistance check: roll the resistance die (`resistance_die`) against the resistance plus the

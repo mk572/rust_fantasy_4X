@@ -383,6 +383,8 @@ name = "f4x-def"
 version = "0.0.8"
 dependencies = [
  "f4x-def",
+ "rand",
+ "rand_pcg",
  "ron",
  "serde",
  "sha2",
