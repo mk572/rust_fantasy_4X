@@ -38,13 +38,13 @@ pub fn run(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)], events:
                     .filter(|&u| is_fighter(&view, u))
                     .collect();
                 // On their way: the ones that hold the role and are not in the city yet.
-                let coming: Vec<hecs::Entity> = view
-                    .my_units()
+                let coming: Vec<hecs::Entity> = tasks
+                    .roles
+                    .members(Role::Reinforce)
                     .into_iter()
-                    .filter(|&u| {
-                        tasks.roles.target_of(view.serial_of(u), Role::Reinforce) == Some(city)
-                            && view.own_position(u) != Some(city)
-                    })
+                    .filter(|&s| tasks.roles.target_of(s, Role::Reinforce) == Some(city))
+                    .filter_map(|s| view.my_unit(s))
+                    .filter(|&u| view.own_position(u) != Some(city))
                     .collect();
                 let held: f32 = fighters
                     .iter()

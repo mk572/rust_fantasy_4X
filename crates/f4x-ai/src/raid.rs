@@ -300,11 +300,8 @@ pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         }
         let (over, there, idle) = {
             let view = game.view();
-            let alive: Vec<_> = view
-                .my_units()
-                .into_iter()
-                .filter(|&u| members.contains(&view.serial_of(u)))
-                .collect();
+            // `musters` lists the members in serial order, as the units are.
+            let alive: Vec<_> = members.iter().filter_map(|&s| view.my_unit(s)).collect();
             let mut there: Vec<_> = alive
                 .iter()
                 .copied()

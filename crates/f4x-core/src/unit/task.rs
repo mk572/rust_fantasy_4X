@@ -713,6 +713,15 @@ impl Registry {
         self.map.get(&serial).and_then(|a| a.boarding)
     }
 
+    /// The units that board their ship at `tile`, in serial order.
+    pub fn boarding_at(&self, tile: Position) -> Vec<Serial> {
+        self.map
+            .iter()
+            .filter(|(_, a)| a.boarding == Some(tile))
+            .map(|(s, _)| *s)
+            .collect()
+    }
+
     /// The units tied to the ship (`with`), in serial order.
     pub fn tied_with(&self, ship: Serial) -> Vec<Serial> {
         self.map

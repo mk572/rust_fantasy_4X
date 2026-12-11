@@ -525,10 +525,11 @@ fn move_worth(view: &PlayerView, spell: SpellId, kind: Kind, target: Option<Targ
             })
             .unwrap_or_default(),
         Some(Target::Tile(_)) => {
+            // In serial order (`needing`), as the units are.
             let waiting = view.tasks().roles.waiting_for_ship();
-            view.my_units()
+            waiting
                 .into_iter()
-                .filter(|&u| waiting.iter().any(|&(s, _)| s == view.serial_of(u)))
+                .filter_map(|(s, _)| view.my_unit(s))
                 .collect()
         }
         _ => Vec::new(),

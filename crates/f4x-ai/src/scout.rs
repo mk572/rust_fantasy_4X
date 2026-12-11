@@ -168,10 +168,11 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 /// no scout's place and says nothing about whether the search is over.
 pub(crate) fn search_scouts(ai: &Ai, view: &PlayerView) -> Vec<hecs::Entity> {
     let tasks = view.tasks();
-    let mut list: Vec<hecs::Entity> = view
-        .my_units()
+    let mut list: Vec<hecs::Entity> = tasks
+        .roles
+        .scouting()
         .into_iter()
-        .filter(|&u| tasks.roles.is_scouting(view.serial_of(u)))
+        .filter_map(|s| view.my_unit(s))
         .filter(|&u| ai.sea_scouting || !is_ship(view, u))
         .collect();
     view.sort_by_serial(&mut list);
@@ -427,14 +428,12 @@ pub(crate) fn recall_spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<
     let (ships, serials): (Vec<hecs::Entity>, Vec<Serial>) = {
         let view = game.view();
         let tasks = view.tasks();
-        view.my_units()
+        tasks
+            .roles
+            .members(crate::roles::Role::Scout)
             .into_iter()
-            .filter(|&u| {
-                is_ship(&view, u)
-                    && tasks.roles.is(view.serial_of(u), crate::roles::Role::Scout)
-                    && view.passengers_of(u).is_empty()
-            })
-            .map(|u| (u, view.serial_of(u)))
+            .filter_map(|s| Some((view.my_unit(s)?, s)))
+            .filter(|&(u, _)| is_ship(&view, u) && view.passengers_of(u).is_empty())
             .unzip()
     };
     if ships.is_empty() {
@@ -454,13 +453,12 @@ pub(crate) fn spare_ships(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>)
         let out: Vec<hecs::Entity> = {
             let view = game.view();
             let tasks = view.tasks();
-            let mut out: Vec<hecs::Entity> = view
-                .my_units()
+            let mut out: Vec<hecs::Entity> = tasks
+                .roles
+                .members(crate::roles::Role::Scout)
                 .into_iter()
-                .filter(|&u| {
-                    is_ship(&view, u)
-                        && tasks.roles.is(view.serial_of(u), crate::roles::Role::Scout)
-                })
+                .filter_map(|s| view.my_unit(s))
+                .filter(|&u| is_ship(&view, u))
                 .collect();
             view.sort_by_serial(&mut out);
             out
@@ -514,15 +512,12 @@ fn board(ai: &mut Ai, game: &mut Seat, ship: hecs::Entity, at: Position) -> Vec<
     let (party, taken, carried, ship_serial, in_city) = {
         let view = game.view();
         let tasks = view.tasks();
-        let mut party: Vec<hecs::Entity> = view
-            .my_units()
+        let mut party: Vec<hecs::Entity> = tasks
+            .roles
+            .members(crate::roles::Role::SeaParty)
             .into_iter()
-            .filter(|&u| {
-                tasks
-                    .roles
-                    .is(view.serial_of(u), crate::roles::Role::SeaParty)
-                    && view.own_position(u) == Some(at)
-            })
+            .filter_map(|s| view.my_unit(s))
+            .filter(|&u| view.own_position(u) == Some(at))
             .collect();
         let carried: Vec<Serial> = party.iter().map(|&u| view.serial_of(u)).collect();
         let in_city = view.city_at(at).is_some();
@@ -607,12 +602,13 @@ fn put_ashore(ai: &mut Ai, game: &mut Seat, ship_at: Position, events: &mut Vec<
     let (rider, shore) = {
         let view = game.view();
         let tasks = view.tasks();
-        let Some(rider) = view.my_units().into_iter().find(|&u| {
-            tasks
-                .roles
-                .is(view.serial_of(u), crate::roles::Role::SeaParty)
-                && view.own_position(u) == Some(ship_at)
-        }) else {
+        let Some(rider) = tasks
+            .roles
+            .members(crate::roles::Role::SeaParty)
+            .into_iter()
+            .filter_map(|s| view.my_unit(s))
+            .find(|&u| view.own_position(u) == Some(ship_at))
+        else {
             return false;
         };
         let shore = (-1i32..=1)

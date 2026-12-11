@@ -287,14 +287,11 @@ pub(crate) fn places_at(
     world: &World,
     tile: Position,
 ) -> usize {
-    let walking = view
-        .my_units()
+    let walking = roles
+        .boarding_at(tile)
         .into_iter()
-        .filter(|&u| {
-            walks_to(view, u, tile)
-                && view.own_position(u) != Some(tile)
-                && roles.boarding_of(view.serial_of(u)) == Some(tile)
-        })
+        .filter_map(|s| view.my_unit(s))
+        .filter(|&u| walks_to(view, u, tile) && view.own_position(u) != Some(tile))
         .count();
     world
         .max_tile()
@@ -317,9 +314,10 @@ pub(crate) fn behind_full_squares(world: &World, units: &[hecs::Entity], tile: P
 
 /// Whether a unit of the group stands at `at`.
 pub(crate) fn any_at(view: &PlayerView, group: &[Serial], at: Position) -> bool {
-    view.my_units()
-        .into_iter()
-        .any(|u| view.own_position(u) == Some(at) && group.contains(&view.serial_of(u)))
+    group
+        .iter()
+        .filter_map(|&s| view.my_unit(s))
+        .any(|u| view.own_position(u) == Some(at))
 }
 
 /// A landing for `city`: the land square nearest to it (by steps over land) that touches the sea,

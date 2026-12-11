@@ -269,10 +269,12 @@ struct Need {
 impl Need {
     fn of(ai: &Ai, view: &PlayerView, round: u32, target: Position) -> Self {
         let tasks = view.tasks();
-        let marching: Vec<hecs::Entity> = view
-            .my_units()
+        let marching: Vec<hecs::Entity> = tasks
+            .roles
+            .members(Role::March)
             .into_iter()
-            .filter(|&u| tasks.roles.objective_of(view.serial_of(u), Role::March) == Some(target))
+            .filter(|&s| tasks.roles.objective_of(s, Role::March) == Some(target))
+            .filter_map(|s| view.my_unit(s))
             .collect();
         let wanted = crate::war_plan::strength_wanted(view, &ai.city_memory, round, target);
         // In the win phase the wizard sends every free soldier it has, up to a full party:
@@ -341,9 +343,12 @@ fn gather(
     let stragglers: Vec<hecs::Entity> = {
         let view = game.view();
         let tasks = view.tasks();
-        view.my_units()
+        tasks
+            .roles
+            .members(Role::March)
             .into_iter()
-            .filter(|&u| tasks.roles.objective_of(view.serial_of(u), Role::March) == Some(target))
+            .filter(|&s| tasks.roles.objective_of(s, Role::March) == Some(target))
+            .filter_map(|s| view.my_unit(s))
             .filter(|&u| !view.unit_has_order(u))
             .filter(|&u| {
                 view.own_position(u)

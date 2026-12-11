@@ -206,11 +206,12 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
     let ship = {
         let view = game.view();
         let tasks = view.tasks();
-        let mut free: Vec<(u32, hecs::Entity)> = view
-            .my_units()
+        let mut free: Vec<(u32, hecs::Entity)> = tasks
+            .roles
+            .members(Role::TransportFree)
             .into_iter()
+            .filter_map(|s| view.my_unit(s))
             .filter(|&u| is_ship(&view, u))
-            .filter(|&u| tasks.roles.is(view.serial_of(u), Role::TransportFree))
             .filter(|&u| view.passengers_of(u).is_empty())
             .filter_map(|u| {
                 let d = crate::view::distance(&view, view.own_position(u)?, square)?;

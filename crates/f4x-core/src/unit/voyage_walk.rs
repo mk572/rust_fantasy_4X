@@ -309,10 +309,14 @@ impl World {
     ) -> bool {
         let (units, shore) = {
             let view = PlayerView::new(self, player);
-            let units: Vec<hecs::Entity> = view
-                .my_units()
+            // Oldest first, as the units are, whatever the order of the group.
+            let mut serials = group.to_vec();
+            serials.sort();
+            serials.dedup();
+            let units: Vec<hecs::Entity> = serials
                 .into_iter()
-                .filter(|&u| group.contains(&view.serial_of(u)) && view.own_position(u) == Some(at))
+                .filter_map(|s| view.my_unit(s))
+                .filter(|&u| view.own_position(u) == Some(at))
                 .collect();
             (units, shore_of(&view, at, dest))
         };

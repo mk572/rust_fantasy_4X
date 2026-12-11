@@ -384,9 +384,12 @@ pub(crate) fn release_scouts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Even
     let ships: Vec<hecs::Entity> = {
         let view = game.view();
         let tasks = view.tasks();
-        view.my_units()
+        tasks
+            .roles
+            .scouting()
             .into_iter()
-            .filter(|&u| is_ship(&view, u) && tasks.roles.is_scouting(view.serial_of(u)))
+            .filter_map(|s| view.my_unit(s))
+            .filter(|&u| is_ship(&view, u))
             .collect()
     };
     if ships.is_empty() {
