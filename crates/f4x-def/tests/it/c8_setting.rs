@@ -270,3 +270,20 @@ fn a_kept_shipped_set_follows_the_content_and_a_players_own_stays() {
     rec.set.name = "Mine".into();
     assert_eq!(rec.current_set(def()), rec.set);
 }
+
+/// The arcane cap stops one below the content's research slots, on the screen and in the check: a
+/// cap of every slot caps nothing.
+#[test]
+fn the_arcane_cap_stops_one_below_the_research_slots() {
+    let rules = &shipped().rules;
+    let slots = rules.config.wizard.research_slots;
+    let most = slots - 1;
+    let Kind::Num { max, .. } = row("arcane_cap").kind_in(rules) else {
+        panic!("the arcane cap is a number");
+    };
+    assert_eq!(usize::try_from(max).expect("a count"), most);
+    let cap = |n: usize| u8::try_from(n).expect("a cap");
+    let problem = |n| f4x_def::settings::arcane_cap_problem(cap(n), rules, "f", "at");
+    assert_eq!(problem(most), None);
+    assert!(problem(slots).is_some());
+}

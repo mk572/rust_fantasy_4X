@@ -598,3 +598,26 @@ fn the_original_generator_makes_the_land_it_may_be_asked_for_on_every_size() {
         }
     }
 }
+
+/// A game whose arcane cap reaches the content's research slots is refused, by name.
+#[test]
+fn an_arcane_cap_of_every_research_slot_is_refused() {
+    let mut settings = standard().settings();
+    settings.rules.arcane_candidate_cap =
+        u8::try_from(content().rules.config.wizard.research_slots).expect("a cap");
+    let spec = NewGame {
+        settings,
+        all_ai: true,
+        ..Default::default()
+    };
+    let Err(NewGameError::Settings(issues)) = new_game(content(), &spec) else {
+        panic!("a cap of every slot was taken");
+    };
+    assert!(
+        issues.iter().any(|i| i
+            .detail
+            .first()
+            .is_some_and(|d| d.ends_with("arcane_candidate_cap"))),
+        "{issues:?}"
+    );
+}

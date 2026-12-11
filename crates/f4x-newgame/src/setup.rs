@@ -124,7 +124,13 @@ pub fn gen_params(settings: &GameSettings) -> GenParams {
 pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), NewGameError> {
     // The content may be that of the game being played, with its settings written into it.
     let content = content.as_loaded();
-    let problems = spec.settings.validate();
+    let mut problems = spec.settings.validate();
+    problems.extend(f4x_def::settings::arcane_cap_problem(
+        spec.settings.rules.arcane_candidate_cap,
+        &content.rules,
+        "settings",
+        "rules",
+    ));
     if !problems.is_empty() {
         return Err(NewGameError::Settings(problems));
     }

@@ -90,9 +90,30 @@ pub struct Row {
     pub open: fn(&GameSettings) -> bool,
     /// A closed row reads as nothing (off, or none), whatever the record keeps.
     pub zero_when_closed: bool,
+    /// The highest value, when the content decides it (the arcane cap: below the research
+    /// slots); [`Row::kind_in`] puts it in the kind.
+    pub most_by: Option<fn(&crate::rules::Rules) -> i32>,
 }
 
 impl Row {
+    /// The kind of the row under `rules`: its highest value is the content's when it has one.
+    pub fn kind_in(&self, rules: &crate::rules::Rules) -> Kind {
+        match (self.kind, self.most_by) {
+            (
+                Kind::Num {
+                    min, step, suffix, ..
+                },
+                Some(most),
+            ) => Kind::Num {
+                min,
+                max: most(rules),
+                step,
+                suffix,
+            },
+            (kind, _) => kind,
+        }
+    }
+
     /// The value the settings are played with: a closed switch or count reads as zero.
     pub fn shown(&self, s: &GameSettings) -> i32 {
         if self.zero_when_closed && !(self.open)(s) {
@@ -170,6 +191,7 @@ fn row(
         set,
         open: |_| true,
         zero_when_closed: false,
+        most_by: None,
     }
 }
 
@@ -789,14 +811,19 @@ pub fn rows() -> Vec<Row> {
             |s| s.rules.spell_binding_always_succeeds.into(),
             |s, v| s.rules.spell_binding_always_succeeds = v != 0,
         ),
-        num(
-            Tab::Magic,
-            "custom.arcane_cap",
-            (0, 20, 1),
-            "",
-            |s| s.rules.arcane_candidate_cap.into(),
-            |s, v| s.rules.arcane_candidate_cap = v as u8,
-        ),
+        // A set file may name any cap; the content's research slots limit it on the screen and
+        // when a game is made or loaded (`settings::arcane_cap_most`).
+        Row {
+            most_by: Some(|rules| i32::from(crate::settings::arcane_cap_most(rules))),
+            ..num(
+                Tab::Magic,
+                "custom.arcane_cap",
+                (0, i32::from(u8::MAX), 1),
+                "",
+                |s| s.rules.arcane_candidate_cap.into(),
+                |s, v| s.rules.arcane_candidate_cap = v as u8,
+            )
+        },
         flag(
             Tab::Magic,
             "custom.multiple_summoning_circles",

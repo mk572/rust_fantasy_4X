@@ -238,7 +238,7 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
         return Err(ContentError::new(issues.into_vec()));
     };
     check_feature_references(&features, &rules)?;
-    check_spell_library(&settings.spell_library, &rules)?;
+    check_spell_library(&settings, &rules)?;
     Ok(Content {
         terrains,
         features,
@@ -271,11 +271,30 @@ fn check_feature_references(
 }
 
 fn check_spell_library(
-    library: &crate::settings::SpellLibraryDef,
+    settings: &crate::settings::SettingsDef,
     rules: &crate::rules::Rules,
 ) -> Result<(), ContentError> {
     const F: &str = "rules_settings.ron";
+    let library = &settings.spell_library;
     let mut problems = Issues::new();
+    // The arcane cap of every level and every setting set stays below the research slots.
+    let mut caps = vec![("spell_library".to_string(), library.arcane_candidate_cap)];
+    for d in 0..settings.levels.len() as u8 {
+        let level = crate::settings::GameSettings::for_difficulty(settings, d);
+        caps.push((format!("level {d}"), level.rules.arcane_candidate_cap));
+    }
+    for set in &settings.setting_sets {
+        let made = set.settings(settings, crate::settings::DEFAULT_DIFFICULTY);
+        caps.push((
+            format!("setting set {:?}", set.id),
+            made.rules.arcane_candidate_cap,
+        ));
+    }
+    for (at, cap) in caps {
+        if let Some(p) = crate::settings::arcane_cap_problem(cap, rules, F, &at) {
+            problems.push(p);
+        }
+    }
     let spells = library
         .always_known
         .iter()

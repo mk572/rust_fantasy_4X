@@ -101,7 +101,10 @@ Research against the wiki and ReMoM:
   book allows up to uncommon, two up to rare; arcane needs none. Conquest and the exchange between
   wizards give only such spells (`Get_Differential_Spell_List`, `Calc_Spell_Value`).
 - **Patch 1.40 cap** (`spell_library.arcane_candidate_cap`, 0 = off, the patch uses 4): while another
-  realm has something to research, at most that many arcane spells are on offer at once.
+  realm has something to research, at most that many arcane spells are on offer at once. It is at
+  most one less than the research slots (`config.wizard.research_slots`, 8): a cap of every slot
+  caps nothing. The settings screen stops there, and the content, a new game and a loaded save are
+  checked against it (`settings::arcane_cap_most`).
 - Starting spells are saved with the wizard (`starting_spells`, defaults to none, so old saves still
   load and count all their spells for the cost of the Spell of Mastery).
 

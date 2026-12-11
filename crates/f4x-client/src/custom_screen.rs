@@ -298,9 +298,9 @@ impl CustomPage {
         self.take(new);
     }
 
-    /// Step the value of a row.
-    pub(crate) fn change(&mut self, row: &Row, back: bool) {
-        let v = stepped(row.kind, (row.get)(&self.work), back);
+    /// Step the value of a row of `kind` (`Row::kind_in`: the content may set its highest value).
+    pub(crate) fn change(&mut self, row: &Row, kind: Kind, back: bool) {
+        let v = stepped(kind, (row.get)(&self.work), back);
         (row.set)(&mut self.work, v);
         self.green.retain(|&id| id != row.id);
     }
@@ -610,7 +610,8 @@ impl CustomPage {
             }
         }
         if let Some((row, back)) = clicked {
-            self.change(&row, back);
+            let kind = row.kind_in(&app.game.content().as_loaded().rules);
+            self.change(&row, kind, back);
         }
         if let Some(place) = dropdown {
             self.dropdown(app, at, place, &def, input);
@@ -743,7 +744,8 @@ impl CustomPage {
             }
         }
         if let Some((row, back)) = clicked {
-            self.change(&row, back);
+            let kind = row.kind_in(&app.game.content().as_loaded().rules);
+            self.change(&row, kind, back);
         }
     }
 
@@ -1135,7 +1137,7 @@ mod tests {
     fn a_changed_row_is_red_and_the_set_stays_applied() {
         let mut p = page();
         assert!(p.own_changes(def()).is_empty());
-        p.change(&row("max_tile"), false);
+        p.change(&row("max_tile"), row("max_tile").kind, false);
         assert_eq!(p.active, shipped_set("v131"));
         assert_eq!(p.own_changes(def()), ["max_tile"]);
         assert_eq!(mark_of(&p, "max_tile"), Mark::Red);
@@ -1195,9 +1197,9 @@ mod tests {
         let mut p = page();
         p.set_difficulty(5, def());
         assert_eq!(mark_of(&p, "gold_you"), Mark::Green);
-        p.change(&row("gold_you"), false);
+        p.change(&row("gold_you"), row("gold_you").kind, false);
         assert_eq!(mark_of(&p, "gold_you"), Mark::Red);
-        p.change(&row("gold_you"), true);
+        p.change(&row("gold_you"), row("gold_you").kind, true);
         assert_eq!(mark_of(&p, "gold_you"), Mark::None);
     }
 
@@ -1206,8 +1208,8 @@ mod tests {
         let dir = TestDir::new("custom-page-save");
         let mut p = page();
         p.dir = dir.join("sets");
-        p.change(&row("max_tile"), false);
-        p.change(&row("map_width"), false);
+        p.change(&row("max_tile"), row("max_tile").kind, false);
+        p.change(&row("map_width"), row("map_width").kind, false);
         let made = p.work;
         p.save_set("My Rules", def())?;
         assert_eq!(p.active.name, "My Rules");

@@ -41,7 +41,7 @@ need a rework, not a switch. The base food of a farmer and production of a worke
 (`f4x_def::rules::FARMER_FOOD` and `WORKER_PRODUCTION`, 2 each; a race may name its own in
 `races.ron`); they were settings until 12 December 2026. A setting's range stops where the game
 design stops making sense, even if the code would cope (`min_city_distance` 2 to 5, the ships at most
-`MAX_SHIP_CAPACITY`).
+`MAX_SHIP_CAPACITY`, the arcane cap one less than the research slots).
 
 **The base screen is task 94's screen.** It has two parts: the **game** part (this design, saved
 with the game) and the **presentation** part (volume, animation and message speeds, "show enemy

@@ -464,8 +464,9 @@ pub struct RuleSettings {
     #[serde(default = "fb_combat_forecast")]
     pub combat_forecast: bool,
     /// Patch 1.40 of the original: at most this many arcane spells on offer at once while another
-    /// realm has spells to research. 0 is off, as in the original game. A new game takes the
-    /// content's choice; it is saved with the game.
+    /// realm has spells to research. 0 is off, as in the original game; at most one less than the
+    /// research slots of the content ([`arcane_cap_most`]), as a cap of all of them caps nothing.
+    /// A new game takes the content's choice; it is saved with the game.
     #[serde(default = "fb_arcane_candidate_cap")]
     pub arcane_candidate_cap: u8,
     /// How many land units a Trireme carries, from the original's 2 up to `MAX_SHIP_CAPACITY`
@@ -716,6 +717,29 @@ fn fb_half_upkeep() -> bool {
 
 fn fb_combat_forecast() -> bool {
     fallback("combat_forecast", |g| g.rules.combat_forecast)
+}
+
+/// The highest `arcane_candidate_cap` the content allows: one less than its research slots
+/// (`config.wizard.research_slots`); a cap of every slot would cap nothing.
+pub fn arcane_cap_most(rules: &crate::rules::Rules) -> u8 {
+    u8::try_from(rules.config.wizard.research_slots.saturating_sub(1)).unwrap_or(u8::MAX)
+}
+
+/// An `arcane_candidate_cap` above [`arcane_cap_most`], as an `OutOfRange` issue of `file` at `at`.
+pub fn arcane_cap_problem(
+    cap: u8,
+    rules: &crate::rules::Rules,
+    file: &str,
+    at: &str,
+) -> Option<crate::issue::ContentIssue> {
+    let most = arcane_cap_most(rules);
+    (cap > most).then(|| {
+        crate::issue::ContentIssue::new(file, at, crate::issue::IssueKind::OutOfRange).with([
+            "rules.arcane_candidate_cap".to_string(),
+            cap.to_string(),
+            format!("0 to {most} (one less than the research slots)"),
+        ])
+    })
 }
 
 fn fb_arcane_candidate_cap() -> u8 {
@@ -1694,12 +1718,6 @@ impl GameSettings {
             "0 to 10".into(),
         );
         check(
-            self.rules.arcane_candidate_cap <= 20,
-            "rules.arcane_candidate_cap",
-            &self.rules.arcane_candidate_cap,
-            "0 to 20".into(),
-        );
-        check(
             (MONSTER_START_EARLIEST..=MONSTER_START_TURN).contains(&self.world.monster_start_turn),
             "world.monster_start_turn",
             &self.world.monster_start_turn,
@@ -1786,7 +1804,6 @@ impl GameSettings {
             .world
             .start_reveal_radius
             .clamp(HalfInt::ZERO, HalfInt::from_int(10));
-        self.rules.arcane_candidate_cap = self.rules.arcane_candidate_cap.min(20);
         self.world.monster_start_turn = self
             .world
             .monster_start_turn

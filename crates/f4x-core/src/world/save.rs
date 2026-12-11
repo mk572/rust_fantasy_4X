@@ -1499,6 +1499,12 @@ impl Snapshot {
             issue.at = format!("settings: {}", issue.at);
             issues.push(issue);
         }
+        issues.extend(f4x_def::settings::arcane_cap_problem(
+            self.settings.rules.arcane_candidate_cap,
+            &content.rules,
+            "save",
+            "settings: rules",
+        ));
         if check == ContentCheck::Strict
             && !self.content.is_empty()
             && !content.fingerprint.is_empty()
