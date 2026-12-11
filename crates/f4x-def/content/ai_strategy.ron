@@ -623,6 +623,14 @@
         forgive_plans: 3,
         // With this many times the cities it wants, a wizard is in the winning phase.
         win_cities_times: 2,
+        // Boldness rises from 0 at early_turn to 1 at late_turn, for every player (wizards and
+        // races alike): at full boldness an attack on a player wants this share less of
+        // attack_force ...
+        late_force_cut: 0.15,
+        // ... a city near a foe keeps this share less of what it keeps beyond its peace garrison ...
+        late_garrison_cut: 0.5,
+        // ... and war is declared at this much less enemy value (diplomacy_b.declare).
+        late_declare_cut: 10,
     ),
     // What the two groups below share: power, the leader, factors and self-interest (statecraft.rs). Overrides: AIS_DIPLO_<NAME>.
     diplomacy: (

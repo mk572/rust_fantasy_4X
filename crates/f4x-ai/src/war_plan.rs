@@ -59,7 +59,7 @@ pub(crate) fn strength_wanted(
     turn: u32,
     target: Position,
 ) -> f32 {
-    let force = view.levers().attack.attack_force;
+    let force = crate::phase::attack_force(view, turn);
     let margin = view.levers().attack.march_margin;
     crate::military::expected_defence(view, memory, turn, target) * force + margin
 }

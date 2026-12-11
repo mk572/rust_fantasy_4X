@@ -583,7 +583,7 @@ fn fight(
             .collect();
         // Only those that can go where the defenders stand count: land units not onto the sea.
         let band = party(&view, &view.attackers_reaching(&fit, target.square));
-        let needed = theirs * view.levers().attack.attack_force;
+        let needed = theirs * crate::phase::attack_force(&view, game.round());
         if band.is_empty()
             || !game.view().can_attack_onto(&band, target.square)
             || stack_strength(&view, &band) < needed

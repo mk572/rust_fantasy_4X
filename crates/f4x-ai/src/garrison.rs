@@ -55,8 +55,12 @@ pub fn wanted_strength(view: &PlayerView, at: Position, round: u32) -> f32 {
 /// does not keep in a city with no enemy near it. The autobuilder counts the same.
 pub fn wanted_share(view: &PlayerView, at: Position, round: u32) -> f32 {
     let wanted = garrison_wanted(view, at);
-    if wanted != base_garrison(view, at) {
-        return wanted as f32;
+    let base = base_garrison(view, at);
+    if wanted != base {
+        // Late in the game a city near a foe keeps less of what the border asks beyond its peace
+        // garrison (`late_garrison_cut`), so more soldiers march.
+        let cut = view.levers().planning.late_garrison_cut * crate::phase::boldness(view, round);
+        return wanted as f32 - cut * wanted.saturating_sub(base) as f32;
     }
     // While the wizard builds up, a city with no enemy near it holds the share of its defence the
     // phase gives; above one soldier the share is rounded down to whole soldiers: the two units a

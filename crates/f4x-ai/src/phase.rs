@@ -50,6 +50,21 @@ pub fn goal(view: &PlayerView) -> Goal {
     }
 }
 
+/// How bold the player is late in the game (the user, 11 December 2026): 0 until `early_turn`,
+/// rising to 1 at `late_turn`. The same for wizards and races.
+pub fn boldness(view: &PlayerView, round: u32) -> f32 {
+    let k = view.levers().planning;
+    let span = k.late_turn.saturating_sub(k.early_turn).max(1) as f32;
+    (round.saturating_sub(k.early_turn) as f32 / span).clamp(0.0, 1.0)
+}
+
+/// The force an attack on a player wants, over what it expects to meet: `attack_force`, less
+/// `late_force_cut` of it at full [`boldness`].
+pub fn attack_force(view: &PlayerView, round: u32) -> f32 {
+    let cut = view.levers().planning.late_force_cut * boldness(view, round);
+    view.levers().attack.attack_force * (1.0 - cut)
+}
+
 /// The phase the wizard is in.
 pub fn phase(view: &PlayerView, round: u32) -> Phase {
     let wanted = crate::objective::traits(view).cities_wanted;

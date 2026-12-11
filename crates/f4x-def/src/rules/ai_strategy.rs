@@ -347,6 +347,9 @@ levers!(
         scout_timeout_turns: u32,
         forgive_plans: u32,
         win_cities_times: usize,
+        late_force_cut: f32,
+        late_garrison_cut: f32,
+        late_declare_cut: i32,
     }
 );
 
@@ -799,6 +802,8 @@ const AT_MOST_ONE: &[&str] = &[
     "military_share",
     "shared_share",
     "neutral_share",
+    "late_force_cut",
+    "late_garrison_cut",
     "tall_below",
     "wide_above",
     "no_limit",
