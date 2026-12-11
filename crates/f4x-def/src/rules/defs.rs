@@ -27,6 +27,14 @@ pub struct PlaneWeight {
     pub myrror: u32,
 }
 
+/// The food each farmer grows, for a race that names no value of its own (`RaceDef::farmer_food`;
+/// halflings: 3). Fixed on purpose, no setting: the growth, the prices and the AI's plans are all
+/// made for it, so another base would need a rework of the game, not a switch.
+pub const FARMER_FOOD: HalfInt = HalfInt::from_int(2);
+/// The production each worker makes, for a race that names no value of its own
+/// (`RaceDef::worker_production`; dwarves and klackons: 3). Fixed on purpose, as [`FARMER_FOOD`].
+pub const WORKER_PRODUCTION: HalfInt = HalfInt::from_int(2);
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RaceDef {
@@ -55,11 +63,11 @@ pub struct RaceDef {
     /// Applied to every city of the race.
     #[serde(default)]
     pub effects: Vec<EffectRule>,
-    /// Food each farmer of the race grows; absent is the base of the settings (`farmer_food`).
+    /// Food each farmer of the race grows; absent is the base, [`FARMER_FOOD`].
     #[serde(default)]
     pub farmer_food: Option<HalfInt>,
     /// Production per worker of the race, as an amount (2 is two, 1.5 one and a half); absent is
-    /// the base of the settings (`worker_production`).
+    /// the base, [`WORKER_PRODUCTION`].
     #[serde(default)]
     pub worker_production: Option<HalfInt>,
     /// Mana per citizen, as an amount (1 is one per citizen, 0.5 half).

@@ -498,20 +498,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.rules.mix_neutral_races.into(),
             |s, v| s.rules.mix_neutral_races = v != 0,
         ),
-        row(
-            Tab::Race,
-            "custom.farmer_food",
-            Kind::Half { min: 0, max: 20 },
-            |s| s.rules.farmer_food.raw(),
-            |s, v| s.rules.farmer_food = HalfInt::from_raw(v),
-        ),
-        row(
-            Tab::Race,
-            "custom.worker_production",
-            Kind::Half { min: 0, max: 20 },
-            |s| s.rules.worker_production.raw(),
-            |s, v| s.rules.worker_production = HalfInt::from_raw(v),
-        ),
         // Map
         num(
             Tab::Map,

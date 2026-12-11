@@ -38,9 +38,11 @@ pub const NEUTRAL_CITIES_PER_PLANE: u32 = 15;
 pub const DEFAULT_MAX_CITY_SIZE: u8 = 25;
 pub const MAX_CITY_SIZE_RANGE: std::ops::RangeInclusive<u8> = 5..=40;
 /// The least distance between two cities (the larger of the two steps along a row and a column),
-/// and the range of the `min_city_distance` setting.
+/// and the range of the `min_city_distance` setting: from 2 (no two cities side by side) to 5
+/// (no two worked areas share a square, `AREA_RADIUS` 2 in `f4x-core`); a wider spacing only
+/// wastes land, so the game does not offer it.
 pub const DEFAULT_MIN_CITY_DISTANCE: u8 = 4;
-pub const MIN_CITY_DISTANCE_RANGE: std::ops::RangeInclusive<u8> = 1..=8;
+pub const MIN_CITY_DISTANCE_RANGE: std::ops::RangeInclusive<u8> = 2..=5;
 /// The first turn on which a random event may happen.
 pub const DEFAULT_EVENT_START_TURN: u8 = 6;
 pub const EVENT_START_TURN_RANGE: std::ops::RangeInclusive<u8> = 1..=50;
@@ -443,7 +445,8 @@ pub struct RuleSettings {
     /// the growth tables and the art to cope: see `docs/game-settings.md`.
     #[serde(default = "fb_max_city_size")]
     pub max_city_size: u8,
-    /// The least distance between two cities, 1 to 8 (the default is 4: three squares between).
+    /// The least distance between two cities, 2 to 5 (`MIN_CITY_DISTANCE_RANGE`; the default is 4:
+    /// three squares between).
     #[serde(default = "fb_min_city_distance")]
     pub min_city_distance: u8,
     /// Most units one side fights with in a battle, from 1 to `MAX_STACK` (nine in every rule
@@ -500,14 +503,6 @@ pub struct RuleSettings {
     /// Off: they affect an illusion-immune unit; the immunity still sees through illusion attacks.
     #[serde(default = "fb_illusion_immunity_protects")]
     pub illusion_immunity_protects: bool,
-    /// The food each farmer grows (the original: 2). A race that names its own `farmer_food` in
-    /// `races.ron` (halflings: 3) keeps it.
-    #[serde(default = "fb_farmer_food")]
-    pub farmer_food: HalfInt,
-    /// The production each worker makes (the original: 2). A race that names its own
-    /// `worker_production` in `races.ron` (dwarves and klackons: 3) keeps it.
-    #[serde(default = "fb_worker_production")]
-    pub worker_production: HalfInt,
     /// Patch 1.50 (note 251): a Miner's Guild adds half to the unit-cost saving of iron and coal,
     /// as it does to the gold and mana of the other minerals. Off (the original): it doubles the
     /// saving, iron 5 to 10 percent and coal 10 to 20.
@@ -729,21 +724,6 @@ fn fb_arcane_candidate_cap() -> u8 {
 
 fn fb_ban_life_and_death() -> bool {
     fallback("ban_life_and_death", |g| g.rules.ban_life_and_death)
-}
-
-/// The base food of a farmer when nothing says otherwise.
-pub const DEFAULT_FARMER_FOOD: HalfInt = HalfInt::from_int(2);
-/// The base production of a worker when nothing says otherwise.
-pub const DEFAULT_WORKER_PRODUCTION: HalfInt = HalfInt::from_int(2);
-/// The most a farmer may grow or a worker make as a base value.
-pub const FARMER_WORKER_MOST: HalfInt = HalfInt::from_int(10);
-
-fn fb_farmer_food() -> HalfInt {
-    fallback("farmer_food", |g| g.rules.farmer_food)
-}
-
-fn fb_worker_production() -> HalfInt {
-    fallback("worker_production", |g| g.rules.worker_production)
 }
 
 fn fb_walls_cover_city() -> bool {
@@ -1713,17 +1693,6 @@ impl GameSettings {
             &self.world.start_reveal_radius,
             "0 to 10".into(),
         );
-        for (name, v) in [
-            ("rules.farmer_food", self.rules.farmer_food),
-            ("rules.worker_production", self.rules.worker_production),
-        ] {
-            check(
-                (HalfInt::ZERO..=FARMER_WORKER_MOST).contains(&v),
-                name,
-                &v,
-                format!("0 to {FARMER_WORKER_MOST}"),
-            );
-        }
         check(
             self.rules.arcane_candidate_cap <= 20,
             "rules.arcane_candidate_cap",
@@ -1818,14 +1787,6 @@ impl GameSettings {
             .start_reveal_radius
             .clamp(HalfInt::ZERO, HalfInt::from_int(10));
         self.rules.arcane_candidate_cap = self.rules.arcane_candidate_cap.min(20);
-        self.rules.farmer_food = self
-            .rules
-            .farmer_food
-            .clamp(HalfInt::ZERO, FARMER_WORKER_MOST);
-        self.rules.worker_production = self
-            .rules
-            .worker_production
-            .clamp(HalfInt::ZERO, FARMER_WORKER_MOST);
         self.world.monster_start_turn = self
             .world
             .monster_start_turn

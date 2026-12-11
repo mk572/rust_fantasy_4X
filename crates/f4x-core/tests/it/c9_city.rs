@@ -1572,3 +1572,65 @@ fn an_astral_gate_lets_a_stack_change_plane_in_its_city_unless_a_city_stands_acr
     }
     assert!(tried > 0, "no world had open land across a home city");
 }
+
+/// The farmers' and the workers' line of a city's breakdown is their number times their race's own
+/// value (halflings grow more food, dwarves and klackons make more) or, for a race with none, the
+/// fixed base (`rules::FARMER_FOOD`, `rules::WORKER_PRODUCTION`).
+#[test]
+fn farmers_and_workers_yield_their_races_value_or_the_base() {
+    let line = |w: &Table, city, resource, item| {
+        w.economy()
+            .city_breakdown(city, resource)
+            .expect("a breakdown")
+            .lines
+            .iter()
+            .filter(|l: &&Line| l.item == item)
+            .map(|l| l.amount)
+            .fold(HalfInt::ZERO, |a, b| a + b)
+    };
+    let (mut own, mut base) = (0, 0);
+    for (name, w) in worlds() {
+        let cities: Vec<hecs::Entity> = w.economy().cities().into_iter().map(|c| c.0).collect();
+        for city in cities {
+            let race = w
+                .content()
+                .rules
+                .races
+                .get(w.city_race(city).expect("a race"))
+                .clone();
+            let eco = w.economy().city_economy(city).expect("an economy");
+            for (resource, item, count, race_own, fixed) in [
+                (
+                    Resource::Food,
+                    Item::Farmers,
+                    eco.farmers as i32,
+                    race.farmer_food,
+                    f4x_def::rules::FARMER_FOOD,
+                ),
+                (
+                    Resource::Production,
+                    Item::Workers,
+                    eco.workers as i32,
+                    race.worker_production,
+                    f4x_def::rules::WORKER_PRODUCTION,
+                ),
+            ] {
+                if count == 0 {
+                    continue;
+                }
+                if race_own.is_some() {
+                    own += 1;
+                } else {
+                    base += 1;
+                }
+                assert_eq!(
+                    line(&w, city, resource, item),
+                    race_own.unwrap_or(fixed) * count,
+                    "{name}: {} {item:?}",
+                    race.id
+                );
+            }
+        }
+    }
+    assert!(own > 0 && base > 0, "own values {own}, the base {base}");
+}

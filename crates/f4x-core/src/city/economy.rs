@@ -236,11 +236,6 @@ pub struct Economy<'a> {
     pub(crate) max_battle_side: usize,
     /// A miners' guild adds half to iron and coal, not double (`RuleSettings::miners_guild_half_ore`).
     pub(crate) miners_half_ore: bool,
-    /// The food of a farmer of a race with no value of its own (`RuleSettings::farmer_food`).
-    pub(crate) base_farmer_food: HalfInt,
-    /// The production of a worker of a race with no value of its own
-    /// (`RuleSettings::worker_production`).
-    pub(crate) base_worker_production: HalfInt,
     /// For a path search: the squares where this player has a ship with a free place, worked
     /// out once, so the search need not look for ships at every sea square.
     pub(crate) ship_room: Option<(PlayerId, &'a crate::fast::FastSet<Position>)>,
@@ -303,8 +298,6 @@ impl<'a> Economy<'a> {
             min_city_distance: u32::from(f4x_def::settings::DEFAULT_MIN_CITY_DISTANCE),
             max_battle_side: crate::unit::MAX_STACK,
             miners_half_ore: false,
-            base_farmer_food: f4x_def::settings::DEFAULT_FARMER_FOOD,
-            base_worker_production: f4x_def::settings::DEFAULT_WORKER_PRODUCTION,
             ship_room: None,
             own_cities: None,
             supposed: None,
@@ -441,24 +434,18 @@ impl<'a> Economy<'a> {
         self
     }
 
-    /// The same view with the game's base food of a farmer and production of a worker.
-    pub fn with_base_yields(mut self, farmer_food: HalfInt, worker_production: HalfInt) -> Self {
-        self.base_farmer_food = farmer_food;
-        self.base_worker_production = worker_production;
-        self
-    }
-
     /// The food each farmer of `race` grows (a city with no race: the base): the race's own
-    /// value, else the setting.
+    /// value, else `rules::FARMER_FOOD`.
     pub fn farmer_food(&self, race: Option<&RaceDef>) -> HalfInt {
         race.and_then(|r| r.farmer_food)
-            .unwrap_or(self.base_farmer_food)
+            .unwrap_or(f4x_def::rules::FARMER_FOOD)
     }
 
-    /// The production each worker of `race` makes (a city with no race: the base).
+    /// The production each worker of `race` makes (a city with no race: the base): the race's
+    /// own value, else `rules::WORKER_PRODUCTION`.
     pub fn worker_production(&self, race: Option<&RaceDef>) -> HalfInt {
         race.and_then(|r| r.worker_production)
-            .unwrap_or(self.base_worker_production)
+            .unwrap_or(f4x_def::rules::WORKER_PRODUCTION)
     }
 
     /// The same view with the game's rule for a miners' guild on iron and coal.
@@ -1603,10 +1590,6 @@ impl World {
                 self.settings.rules.min_city_distance.into(),
             )
             .with_miners_half_ore(self.settings.rules.miners_guild_half_ore)
-            .with_base_yields(
-                self.settings.rules.farmer_food,
-                self.settings.rules.worker_production,
-            )
     }
 
     /// What the city would make with a lasting spell it does not have counted as cast (task 875):

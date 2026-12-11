@@ -191,11 +191,11 @@ fn a_file_name_is_made_of_the_sets_name() {
 fn a_file_without_a_name_takes_its_files_name_and_a_bad_one_is_refused() {
     let dir = TestDir::new("c8-set-bad");
     let path = dir.join("halves.ron");
-    std::fs::write(&path, "(changes: {\"farmer_food\": 2.5})").expect("written");
+    std::fs::write(&path, "(changes: {\"start_reveal_radius\": 2.5})").expect("written");
     let set = SettingSet::load(&path).expect("loads");
     assert_eq!((set.id.as_str(), set.name.as_str()), ("halves", "halves"));
     assert_eq!(
-        (row("farmer_food").get)(&set.settings(def(), 2)),
+        (row("start_reveal_radius").get)(&set.settings(def(), 2)),
         5,
         "halves"
     );
@@ -207,7 +207,7 @@ fn a_file_without_a_name_takes_its_files_name_and_a_bad_one_is_refused() {
         "(changes: {\"max_tile\": true})",
         "(changes: {\"heroes\": 1})",
         "(changes: {\"spell_of_return\": \"some\"})",
-        "(changes: {\"farmer_food\": 2.25})",
+        "(changes: {\"start_reveal_radius\": 2.25})",
         "(chnges: {})",
     ] {
         std::fs::write(&path, bad).expect("written");

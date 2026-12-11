@@ -110,8 +110,6 @@
     "custom.spell_binding_always_succeeds": "Spell Binding always succeeds",
     "custom.cavalry_halberdier_abilities": "Cavalry have First Strike and halberdiers Negate First Strike (all races)",
     "custom.multiple_summoning_circles": "Several summoning circles (summoning asks where)",
-    "custom.farmer_food": "Food of a farmer (races with their own keep it)",
-    "custom.worker_production": "Production of a worker (races with their own keep it)",
     "custom.roads_at_start": "Roads between neutral cities",
     "custom.river_roads": "Moving along a river costs half a move, as on a road",
     "custom.mix_neutral_races": "Independent cities of both planes' races on each plane",
