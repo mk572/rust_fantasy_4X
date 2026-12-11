@@ -39,10 +39,16 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
 | 956 | Medium | AI | Check whether the AI's exceptions to "reads only its view, acts only through its seat" are necessary: `controller.rs`, `offer::answer_resales`, `gateway::send` for another player |
 | 970 | Medium | AI | Settlers and magic spirits wait for orders for more than `plan_timeout_turns` rounds in the played games: find out whether that is right (no site, no node) or a gap (found by task 922) |
-| 972 | Medium | Battle | A single-target battle spell (Disintegrate, Banish, Word of Death, Warp Lightning, also Holy Word) takes a unit it did not target from full to 0 in the deep run of the spell sweep: a bug or a gap in the checker |
 | 974 | Low | Core | A unit that steps onto a full ship of its owner is refused with "no room", not as impassable |
 | 975 | Low | Testing | The aliases written beside numbers in the code are checked by a test, not only by `scripts/check_id_aliases.py` run by hand |
 | 976 | Medium | Battle / Rules | Review whether a unit taken by Possession or Creature Binding is destroyed at the end of a battle: today only when its taker wins, which punishes winning |
+| 977 | Medium | Battle / Rules | Wall of Stone cast in a battle raises a wall on a square a unit stands on: decide where the unit goes, and the checker follows |
+| 978 | Low | Battle / Testing | The test matrix's Islands ground deploys a ship without a deck on its side's island (land); decide what the Islands case is for |
+| 979 | High | Core / Master | `ReleaseUpkeep` is recorded with raw entity ids (`UpkeepKind` has no stable refs): a replay or undo can let go of another unit or spell |
+| 980 | Low | AI / Testing | `c4_persist`'s older-save test sends a command after the round in which the game ended, and the game refuses it (`GameOver`) |
+| 981 | Low | AI / Testing | `c3_robust`'s ceiling on what a turn sends counts the battle orders of both sides, which grow with the battles fought, not with what the player holds |
+| 982 | Medium | AI / Core | A raid loops on a site whose guards stand on it in the open: `EnterSite` is refused (`NoSite`, the step is an attack) and the `GoTo` stops before them, every round |
+| 983 | Low | AI | A city the AI takes and razes in the same turn stays in its list of threatened cities until its next turn |
 
 ## Descriptions
 
@@ -197,20 +203,9 @@ reason in `gateway.rs` and `docs/f4x-ai-test-design.md`. Tests that build a worl
 **970. Units that wait for orders for over a hundred rounds.** Found by task 922, 7 December 2026. The checker of
 `c6_plans.rs` bounds the wait of a soldier at `plan_timeout_turns`; the deep run (`F4X_DEEP=1`, 300 rounds) shows
 settlers of every race (types 53, 62, 82, 87, 151) and magic spirits (154) in the role `AwaitingOrders` for over that.
-Find out for each case why: no site left (then a settler could join a city or be dismissed), no open node (a
+The deep run of 11 December 2026 shows soldiers too: two Dwarven Halberdiers (77) of player 104 in "the most wizards, the largest map" stand alone outside its cities at Myrror (27, 49) and (28, 49), three squares from two of them, for over 100 rounds. Find out for each case why: no site left (then a settler could join a city or be dismissed), no open node (a
 spirit could be dismissed or kept as a garrison), or a gap in the dispatcher. If the waiting is right, say so in
 `docs/ai-design.md`; if not, give them a task. Then let the bound in `c6_plans.rs` cover all units, not only soldiers.
-
-**972. A single-target spell takes down a unit it did not target.** Found 10 December 2026 during the
-`rand` 0.10 upgrade; there before it too. The deep run of the battle spell sweep
-(`F4X_DEEP=1 cargo nextest run -p f4x-battle --test it every_battle_spell_does_what_its_kind_says`,
-`crates/f4x-battle/tests/it/c10_magic.rs`) fails with `unit N, not a target, went from H to 0` for
-Disintegrate, and before the upgrade for Banish, Holy Word, Word of Death and Warp Lightning, in a few cases of
-the matrix after 40 or 80 commands of random play (e.g. attackers `[53]` vs defenders `[21]`, seed 683; `[23]` vs
-`[125]`, seed 3971). The normal run passes. Find what takes the other unit down in the same step: a real effect
-of the cast that the checker in `effect_problems` does not know (a unit bound to the target, such as a summoned
-or a carried one, or the battle ending), or a spell that hits more than its aim. A bug is fixed in the battle; a
-rightful effect is taught to the checker. Then the deep run of the sweep passes.
 
 **974. A full ship says "no room".** Found by task 778 (11 December 2026, `c6_setting`,
 `a_ship_carries_as_many_units_as_its_setting`): a land unit that steps onto a sea square where its owner's ship is full is
@@ -238,4 +233,54 @@ taker loses, a draw by the turn limit, a flight). Two findings of the deep run o
 a bound unit that Confusion lends back to its owner for a turn has `bound_from` equal to its side, and if the battle
 ends in that turn the end judges the binding by the lent side and sends the unit "home" to its taker (`c2_invariant`,
 case attackers `[98]` vs defenders `[78]`, seed 2438); and the checker of task 972 counts the end's destruction of a
-bound unit as the spell's doing. Settle the rule first, so that both follow it. *Needs:* nothing.
+bound unit as the spell's doing. For now the original's rule stays (the user, 11 December 2026), and both are settled under it: the end judges a taken unit by its taker, and the checker knows the end's destruction (task 972). A change of the rule revisits them. *Needs:* nothing.
+
+**977. Wall of Stone on an occupied wall site.** Found by the deep run of 11 December 2026 (`c2_invariant`,
+`c10_magic`): Wall of Stone cast in a battle at a city raises every wall site, and `BattleMap::raise_walls` leaves a unit
+that stands on a site where it is (a square it may not enter), so the checker reports `square: unit N stands on (11, 9)`
+(cases attackers `[161, 38, 184, 64]` vs defenders `[130, 24, 61, 192]`, flying city, seed 6148914691236517205; and
+attackers `[163, 44, 122, 25]` vs `[3, 188, 62, 101]`, seed 1, after 80 commands). `docs/combat.md` still lists Wall of
+Stone in battle as not done. Decide the rule (no wall on an occupied site, the unit pushed to a free square, or the
+unit may stay on the wall), write it in `docs/combat.md`, and make `raise_walls` and the checker agree. *Needs:* nothing.
+
+**978. The Islands case of the test matrix.** Found by the deep run of 11 December 2026 (`c2_invariant`, case
+attackers `[19, 57, 107, 95]` vs defenders `[64, 39, 5, 38]` on Islands, seed 6148914691236517205): `Case::build`
+keeps only the units that may fight at sea on Islands ground, so here the defender's warship (38) alone, and
+`place_side` puts it, with no deck (decks are made for `Ground::Sea` only), on its side's island, which is land. The
+game never builds such a battle (`attacker_island`/`defender_island` are set by the tests only). Decide what the
+Islands case is for (land units on the islands, ships on the water) and build it so; the checker stays. *Needs:* nothing.
+
+**979. `ReleaseUpkeep` in records.** Found by the deep run of 11 December 2026 (`c1_seat::the_games_are_their_commands`,
+"the easiest level": the replay parts from the play in round 204, a skeleton let go at another square). The command's
+`items` are `UpkeepKind`s whose `hecs::Entity` fields (`City`, `UnitSpell`, `Unit`) are written raw, not as creation
+numbers through `world::stable_ref` as every other entity in a command, so a replay, an undo or a save of the command
+log names other entities. Give `UpkeepKind` the stable refs (and look for other nested types of `Command` that hold an
+entity), with a test that a recorded `ReleaseUpkeep` replays to the same game. Then the deep run of `c1_seat` passes.
+*Needs:* nothing.
+
+**980. `c4_persist` after the end of a game.** Found by the deep run of 11 December 2026: in
+`plans_with_the_tasks_of_an_older_save_play_as_the_straight_one` the callback after each round sends `Command::Task`
+also after the round in which the game ended ("the hardest level" ends in round 85, "the smallest map" in 264, "2
+wizards" in 266), and the game refuses it with `GameOver`, so the test's assertion fails. Treat a game that is over as
+the last round (as `done == rounds()` does). *Needs:* nothing.
+
+**981. What `c3_robust` counts as a turn's commands.** Found by the deep run of 11 December 2026: "4 wizards", player 101,
+round 163: 91 entries against a ceiling of 90, but 69 of them are battle orders (40 of its own, 29 of player 102's
+defenders played by the battle brain inside the call; two `AutoResolve`s) and 22 its bookkeeping.
+`a_turn_sends_no_more_than_its_player_holds_can_call_for` reads `Call::sent`, the growth of the record. Count the
+player's own commands without the battle orders (or bound the battle orders by the battles fought) and keep the ceiling
+for what it was set for. *Needs:* nothing.
+
+**982. A raid that loops on a site with its guards in the open.** Found by the deep run of 11 December 2026
+(`c2_refusal::no_command_is_refused_two_rounds_running`): in "the easiest level", from round 223 to the end, player 0's
+three Nomad Griffins at Arcanus (37, 11) raid the Mysterious Cave at (38, 10). Two monster Night Stalkers stand on the
+site and are not hiding, so the stack's step is an attack (`Entry::Hostile`), `World::enter_site` refuses with
+`NoSite`, and `assault::assault`'s fallback `GoTo` stops in front of them: 140 refusals. Find out how guards come to
+stand on their site in the open (a core rule or a gap) and what the AI should do then (attack the stack, or drop the
+target). *Needs:* nothing.
+
+**983. A razed city in the threatened list.** Found by the deep run of 11 December 2026 (`c6_plans`, "4 wizards",
+player 102): the AI takes player 0's city at Myrror (28, 23) by a `MoveStack`, the turn's threat check marks it
+threatened, and the AI razes it later in the same turn; `Ai::threatened` keeps it until the next turn, and the check at
+the end of the turn finds a threatened square that is not its city. Drop a razed (or lost) city from the list when it
+goes. *Needs:* nothing.

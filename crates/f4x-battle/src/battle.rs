@@ -775,6 +775,11 @@ impl Battle {
         }
         if winner.is_some() {
             for u in &mut self.units {
+                // A unit Confusion lent to the other side for this turn goes back first: a taken
+                // unit that is lent back to its owner is still its taker's.
+                if let Some(owner) = u.turned_from.take() {
+                    u.side = owner;
+                }
                 // A unit still taken by Possession or Creature Binding is destroyed when its taker
                 // wins, and goes back to its owner when its taker loses (ReMoM `End_Of_Combat`).
                 if u.is_active() && u.bound_from.is_some() && winner == Some(u.side) {
@@ -783,7 +788,7 @@ impl Battle {
                     u.damage_kinds[2] = u.damage_kinds[2].max(1);
                     died.push(u.id);
                 }
-                if let Some(owner) = u.turned_from.take().or_else(|| u.bound_from.take()) {
+                if let Some(owner) = u.bound_from.take() {
                     u.side = owner;
                 }
             }

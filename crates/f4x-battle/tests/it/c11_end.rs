@@ -63,7 +63,8 @@ fn at_the_end_every_unit_is_settled_as_the_rules_say() {
             if v.turned_from.is_some() || v.bound_from.is_some() {
                 fail("still lent");
             }
-            let owner = u.turned_from.or(u.bound_from).unwrap_or(u.side);
+            // Its owner: the side that took it is not, nor the side Confusion lent it to.
+            let owner = u.bound_from.or(u.turned_from).unwrap_or(u.side);
             if v.side != owner {
                 fail("not back with its owner");
             }
@@ -77,7 +78,8 @@ fn at_the_end_every_unit_is_settled_as_the_rules_say() {
             // Taken by Possession or Creature Binding: destroyed if its taker won (home if not:
             // the case made by hand below, as one taken by the loser may fall or flee in the last command).
             let taken = u.is_active() && u.bound_from.is_some();
-            if taken && u.side == won && v.status != Status::Dead {
+            let taker = u.turned_from.unwrap_or(u.side);
+            if taken && taker == won && v.status != Status::Dead {
                 fail("still taken by the winner at the end and not destroyed");
             }
         }
@@ -336,7 +338,43 @@ fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
     q.turn = q.rules().turn_limit + 1;
     q.check_winner();
     assert_eq!(q.winner, Some(Side::Defender));
-    for b in [&l, &q] {
+    // Taken by the attacker and lent back to its owner by Confusion for this turn: still the
+    // attacker's. The attacker wins: it is destroyed; the attacker loses (the turn limit): it goes
+    // home standing.
+    let lent_back = |mut t: Battle| {
+        t.units[2].bound_from = Some(Side::Defender);
+        t.units[2].turned_from = Some(Side::Attacker);
+        t.units[2].side = Side::Defender;
+        t
+    };
+    let mut r = lent_back(b.clone());
+    for id in [3, 4] {
+        r.units[id].kill();
+        r.units[id].status = Status::Dead;
+    }
+    r.check_winner();
+    assert_eq!(r.winner, Some(Side::Attacker));
+    let u = &r.units[2];
+    assert!(
+        u.status == Status::Dead
+            && u.side == Side::Defender
+            && u.turned_from.is_none()
+            && u.bound_from.is_none(),
+        "{u:?}"
+    );
+    // The binding dispelled while it is lent back: it is home and stays there.
+    let mut d = lent_back(b.clone());
+    d.return_unit(2);
+    let u = &d.units[2];
+    assert!(
+        u.side == Side::Defender && u.turned_from.is_none() && u.bound_from.is_none(),
+        "{u:?}"
+    );
+    let mut s = lent_back(b.clone());
+    s.turn = s.rules().turn_limit + 1;
+    s.check_winner();
+    assert_eq!(s.winner, Some(Side::Defender));
+    for b in [&l, &q, &s] {
         let u = &b.units[2];
         assert!(
             u.is_active()

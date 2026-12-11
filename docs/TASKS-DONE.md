@@ -800,6 +800,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 966 | Core | A city index (square to city) kept by the world, for `city_at` and the box scan of `foreign_owners_near` (done) |
 | 967 | Core | The city index also holds each city's owner (rows of city, square, owner): `city_rows` reads it, then the scans of cities by owner (done) |
 | 971 | AI | (done) A soldier waits for orders for 101 rounds in the deep play of the 2-wizard game: it is the spare its city keeps on purpose (`late_spare`), so the checker bounds only soldiers in the field |
+| 972 | Battle | (done) A single-target battle spell (Disintegrate, Banish, Word of Death, Warp Lightning, also Holy Word) takes a unit it did not target from full to 0 in the deep run of the spell sweep: a bug or a gap in the checker |
 | 973 | Core | One way to found a city, whoever owns it: the neutral city stops balancing its own farmers and taxes, and its farmers no longer fall back to the minimum after its garrison is sized (done) |
 
 ## Descriptions
@@ -1910,6 +1911,19 @@ Done: the city (44,30) held two fighters, the garrison and this swordsman, and i
 `garrison.late_spare` (1), so the swordsman is the spare the city keeps on purpose; `thin_out` lets it go in the
 `Win` phase. Nothing in the AI is wrong. The checker (`c6_plans.rs`) now bounds only soldiers in the field, and the
 deep run is green.
+
+**972. A single-target spell takes down a unit it did not target (done).** Found 10 December 2026 during the
+`rand` 0.10 upgrade; there before it too. The deep run of the battle spell sweep
+(`F4X_DEEP=1 cargo nextest run -p f4x-battle --test it every_battle_spell_does_what_its_kind_says`,
+`crates/f4x-battle/tests/it/c10_magic.rs`) fails with `unit N, not a target, went from H to 0` for
+Disintegrate, and before the upgrade for Banish, Holy Word, Word of Death and Warp Lightning, in a few cases of
+the matrix after 40 or 80 commands of random play (e.g. attackers `[53]` vs defenders `[21]`, seed 683; `[23]` vs
+`[125]`, seed 3971). The normal run passes. Find what takes the other unit down in the same step: a real effect
+of the cast that the checker in `effect_problems` does not know (a unit bound to the target, such as a summoned
+or a carried one, or the battle ending), or a spell that hits more than its aim. A bug is fixed in the battle; a
+rightful effect is taught to the checker. Then the deep run of the sweep passes. Done 11 December 2026: a gap in the checker. In every case of the deep run the cast kills its target, that ends
+the battle, and the end destroys a unit still taken by the winner (Creature Binding; `check_winner`, ReMoM
+`End_Of_Combat`); `effect_problems` now knows that effect. The sweep's deep run still fails on Wall of Stone (task 977).
 
 **973. One way to found a city, whoever owns it (done).** Asked for by the user, 11 December 2026, after task 778 found that
 `found_neutral_city` (`city/neutral.rs`) sizes the new city's garrison by balancing its owner's farmers and taxes, then puts

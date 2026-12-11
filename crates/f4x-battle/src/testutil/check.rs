@@ -61,8 +61,14 @@ pub fn battle_problems(b: &Battle) -> Vec<Problem> {
                 format!("unit {i} says it is {}", u.id),
             );
         }
-        for (what, from) in [("turned_from", u.turned_from), ("bound_from", u.bound_from)] {
-            if from == Some(u.side) {
+        // A taken unit belongs to its taker, the side it fights on unless Confusion has lent it
+        // (back to its owner, too) for this turn.
+        let taker = u.turned_from.unwrap_or(u.side);
+        for (what, from, of) in [
+            ("turned_from", u.turned_from, u.side),
+            ("bound_from", u.bound_from, taker),
+        ] {
+            if from == Some(of) {
                 problem(
                     &mut out,
                     "lent",

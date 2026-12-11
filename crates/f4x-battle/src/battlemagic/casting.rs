@@ -372,10 +372,12 @@ impl Battle {
         u.attacked = true;
     }
 
-    /// Take a bound unit back to the side it belongs to.
+    /// Take a bound unit back to the side it belongs to. One that Confusion has lent back to its
+    /// owner for this turn is home already and stays there.
     pub fn return_unit(&mut self, target: usize) {
         let u = &mut self.units[target];
         if let Some(owner) = u.bound_from.take() {
+            u.turned_from = None;
             u.side = owner;
             u.end_moves();
             u.attacked = true;

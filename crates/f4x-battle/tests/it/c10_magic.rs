@@ -66,6 +66,15 @@ fn effect_problems(
         })
     };
     let units = 0..before.units.len();
+    // A cast that ends the battle destroys every unit still taken (Possession, Creature Binding)
+    // by the winner (`check_winner`, ReMoM `End_Of_Combat`; task 976): that is the end's doing.
+    let ended_taken = |u: usize| {
+        let (was, now) = (&before.units[u], &after.units[u]);
+        was.is_active()
+            && was.bound_from.is_some()
+            && after.winner == Some(was.turned_from.unwrap_or(was.side))
+            && now.status == f4x_battle::unit::Status::Dead
+    };
     match kind {
         SpellType::Damage { all, .. } | SpellType::Slay { all, .. } => {
             let targets: BTreeSet<usize> = if *all {
@@ -78,7 +87,7 @@ fn effect_problems(
                 if targets.contains(&u) && now > was {
                     fail(format!("unit {u} gained {} hit points", now - was));
                 }
-                if !targets.contains(&u) && now != was {
+                if !targets.contains(&u) && now != was && !ended_taken(u) {
                     fail(format!("unit {u}, not a target, went from {was} to {now}"));
                 }
             }
