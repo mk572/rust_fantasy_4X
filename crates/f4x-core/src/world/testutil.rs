@@ -97,11 +97,25 @@ impl Table {
     }
 
     pub fn apply(&mut self, command: Command) -> Vec<Event> {
-        // A battle's commands are played by the holder of the battle, not by the world.
-        if let Command::Battle(command) = command {
-            return self
-                .battle_command(command)
-                .unwrap_or_else(|e| vec![Event::Rejected(crate::world::Rejection::Battle(e))]);
+        // A battle's commands are played by the holder of the battle, not by the world; one the
+        // caster confirmed (`Command::Anyway`) is played confirmed, as the game does.
+        let battle_order = match &command {
+            Command::Battle(order) => Some((order.clone(), false)),
+            Command::Anyway(inner) => match &**inner {
+                Command::Battle(order) => Some((order.clone(), true)),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some((order, confirmed)) = battle_order {
+            return crate::battle::world::play_battle(
+                &mut self.world,
+                &mut self.battle,
+                order,
+                confirmed,
+                &mut self.rng,
+            )
+            .unwrap_or_else(|e| vec![Event::Rejected(crate::world::Rejection::Battle(e))]);
         }
         // As the game does, one that auto-resolves a battle is fought out.
         let fights = matches!(

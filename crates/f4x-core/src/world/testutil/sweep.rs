@@ -270,6 +270,35 @@ pub fn commands(w: &World) -> Vec<Command> {
             spell: s,
         });
     }
+    // What the caster confirmed (`Command::Anyway`): a lasting spell aimed at a unit or a city
+    // that has it already, or that it would do nothing to, goes on; the rest is as without.
+    let own: Vec<hecs::Entity> = all
+        .iter()
+        .copied()
+        .filter(|&u| w.units().unit_owner(u) == Some(wizard))
+        .take(3)
+        .collect();
+    for &s in spells.iter().step_by(9) {
+        let aims = own
+            .iter()
+            .chain(&units)
+            .map(|&u| crate::rules::exec::Target::Unit(u))
+            .chain(cities.iter().map(|&c| crate::rules::exec::Target::City(c)));
+        for target in aims.map(Some).chain([None]) {
+            out.push(Command::Anyway(Box::new(Command::CastSpell {
+                player: wizard,
+                spell: s,
+                target,
+                extra: 0,
+            })));
+        }
+    }
+    out.push(Command::Anyway(Box::new(Command::Anyway(Box::new(
+        Command::TurnOffSpell {
+            player: wizard,
+            spell: spells[0],
+        },
+    )))));
     out.push(Command::ResolveCast {
         player: wizard,
         target: crate::rules::exec::Target::Player(wizard),
