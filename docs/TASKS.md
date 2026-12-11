@@ -45,6 +45,12 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 978 | Low | Battle / Testing | The test matrix's Islands ground deploys a ship without a deck on its side's island (land); decide what the Islands case is for |
 | 984 | Medium | Battle / Rules | Battles with a flying ship on land: how a ship with Flight (or Wraith Form) deploys and fights, what it carries, and what happens when it loses the spell there |
 | 985 | Medium | Battle / Rules | Fliers over squares blocked at ground level: whether a flier may stop on one, and what happens when it is grounded or loses flight there |
+| 989 | Medium | Tests | Speed up the deep `c1_seat::the_games_are_their_commands` (710 s): replaying every game of the shared play from its commands |
+| 990 | Medium | Tests | Speed up the deep `c8_diplomacy::every_proposal_is_answered_in_the_call_the_same_way_each_time` (697 s) |
+| 991 | Medium | Tests | Speed up the deep `c8_diplomacy::a_defeated_wizard_is_never_answered_nor_approached` (689 s) |
+| 992 | Medium | Tests | Speed up the deep `c4_persist::the_same_game_played_again_is_the_same_game` (679 s): a second play of every game of the cut |
+| 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
+| 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
 
 ## Descriptions
 
@@ -256,3 +262,34 @@ a flier that stands there when it is grounded (Web, the `Grounds` flag: `may_sta
 it only on a walkable square) or loses Flight; then make the movement, the AI's choice of squares and the checker
 agree, with tests. Task 904 (flying split from floating) is about the same moment over water; settle the two together
 or say which comes first. *Needs:* nothing.
+
+**989. Speed up the deep `c1_seat::the_games_are_their_commands`.** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its 710 s include the wait for the
+shared play (`support::played`, the 7 games of the cut, 300 rounds deep; the largest map takes 147 s alone) and then a
+replay of every game from its recorded commands (`par_map`). Find out how the time splits between the two, and what a
+replay spends its time on (the replay plays the whole game again, battles and all). *Needs:* nothing.
+
+**990. Speed up the deep `c8_diplomacy::every_proposal_is_answered_in_the_call_the_same_way_each_time`.** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its
+697 s include the wait for the shared play; then, for every game, every pair of players and every kind of proposal it
+copies the end state twice, has the AI answer in each, and once more through the plans' text (`Ai::from_text`). Find
+out how many cases a deep run makes and what a case costs (the copies of the world, the answer). *Needs:* nothing.
+
+**991. Speed up the deep `c8_diplomacy::a_defeated_wizard_is_never_answered_nor_approached`.** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its 689 s
+include the wait for the shared play; then, for every game and pair with a pact to propose, it defeats the one player
+in a copy and plays a whole turn of every other AI there. Find out how many cases it makes and what a case costs.
+*Needs:* nothing.
+
+**992. Speed up the deep `c4_persist::the_same_game_played_again_is_the_same_game`.** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its 679 s are a
+second play of every game of the cut (`beside`), compared entry by entry with the shared play: it costs a whole shared
+play by itself. Find whether the second play can be shorter or shared with another test that plays the cut again
+(`a_game_saved_and_loaded_every_round_plays_as_the_straight_one` and the older-save test play it too) without losing
+what it proves. *Needs:* nothing.
+
+**993. Speed up the deep `matrix::the_game_holds_under_every_value_of_every_rule_setting` (`f4x-master`).** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its
+640 s load a saved world once for every value of every rule setting (every value in the deep run, the ends in the
+normal one), then play each loaded case (`par_map`). Find what a case costs and which settings make the most cases.
+*Needs:* nothing.
+
+**994. Speed up the deep `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix`
+(`f4x-battle`).** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its 398 s play every battle of the matrix at random and, in the deep run, check the whole
+legal list against `apply` at the start and every 25th step (`list_problems` with `all`). Find what one full check
+costs and how many cases and steps the deep run makes. *Needs:* nothing.
