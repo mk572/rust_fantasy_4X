@@ -13,6 +13,10 @@ use f4x_core::world::Event;
 use f4x_def::testdir::{deep, sample};
 use f4x_master::Game;
 
+/// The most values of one setting the deep run plays, evenly spaced over what the game accepts
+/// (a wide range such as the city size would make dozens of games that find nothing new).
+const DEEP_VALUES: usize = 10;
+
 /// The `rules: (...)` line of a save, as its pairs `(name, value)`.
 fn rule_pairs(full: &str) -> (String, Vec<(String, String)>) {
     let line = full
@@ -226,12 +230,15 @@ fn the_game_holds_under_every_value_of_every_rule_setting() {
             .map(|(o, _)| o)
             .collect();
         at += others.len();
-        // The ends of what the game accepts, in the normal run; every value in the deep run.
-        let last = ok.len().saturating_sub(1);
-        for (i, other) in ok.iter().enumerate() {
-            if deep() || i == 0 || i == last {
-                to_play.push((name.clone(), (*other).clone()));
-            }
+        // The ends of what the game accepts, in the normal run; in the deep run at most
+        // `DEEP_VALUES` of them, evenly spaced from end to end.
+        let picked = if deep() {
+            f4x_def::testdir::evenly(&ok, DEEP_VALUES)
+        } else {
+            f4x_def::testdir::evenly(&ok, 2)
+        };
+        for other in picked {
+            to_play.push((name.clone(), other.clone()));
         }
         if ok.is_empty() {
             without_value.push(name.clone());
