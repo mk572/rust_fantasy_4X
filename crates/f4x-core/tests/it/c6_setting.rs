@@ -386,7 +386,7 @@ fn a_ship_carries_as_many_units_as_its_setting() {
             };
             assert_eq!(aboard, capacity, "{name}: ship {ship} under {capacity}");
             // A full ship is told as impassable, the reason of a sea with no ship; "no room" is only
-            // told for land units sailing out in a ship's stack (reported 11 December 2026).
+            // told for land units sailing out in a ship's stack (task 974).
             assert!(
                 matches!(
                     refusal,

@@ -18,9 +18,10 @@ is "for every unit, every city, every seed". Nobody could say what was *not* tes
 
 So the method is a clean sweep, not a port:
 
-1. All 1165 tests were **removed** in one commit (22 November 2026). The old files are kept for reference, git-ignored,
-   in `reference/f4x-core-before-test-rebuild/` (the whole `src` and `tests/it`). The test helpers stay
-   (`world/testutil.rs`).
+1. All 1165 tests were **removed** in one commit (22 November 2026, `d7224b78`): the old files are read with
+   `git show d7224b78^:crates/f4x-core/<path>` (a git-ignored copy in `reference/f4x-core-before-test-rebuild/`
+   was kept for a while). The test helpers stay (`world/testutil.rs`). Where each old file's needs are now:
+   "Old tests and new", below.
 2. A test comes back **only for a need**: a way the crate can fail that this document names. The old names are the
    checklist of what the game once cared about, read for needs, not copied. Where several old tests say one thing
    they come back as one; where a test pins a rule it comes back reading that rule from the shipped content, or not
@@ -228,6 +229,52 @@ Names follow the project's singular rule.
 3. Classes 6, 7, 8.
 4. The subsystems of class 9, biggest risk first (turn, city, unit, spell, battle), each with a mutation pass.
 5. Mapping table of old tests to new ones, and the findings, added to this document as they come.
+
+## Old tests and new
+
+By file, as the old suite stood before `d7224b78` (the paths of the time: `game/` is now `world/`). A row
+names the modules that hold the needs of the old file now; the old tests were read for needs, so one module
+answers many files and no old test has a twin. Modules without a crate are `f4x-core`'s `tests/it/`.
+
+| Old file (tests) | Now |
+|---|---|
+| `battle/tests.rs` (138), `battle/ability_tests.rs` (14), `battle/immunity/tests.rs` (17) | the fight moved to `f4x-battle` (tasks 938 to 941; `f4x-battle-test-design.md`); here `c9_battle`: how one starts, who is in it, what its end changes |
+| `city/economy.rs` (9), `city/economy/breakdown.rs` (2), `city/growth/tests.rs` (8), `city/mod.rs` (6), `city/production.rs` (7) | `c9_city`, `c9_queue`, `c6_setting` (farmers, workers, Settlers) |
+| `city/autobuild/tests.rs` (19), `tests/it/autobuild.rs` (2) | `c9_city` (the auto-builder's choice) |
+| `city/conquest/tests.rs` (6), `game/endgame.rs` (2) | `c9_conquest` |
+| `city/nightshade.rs` (5), `spell/city/tests.rs` (15) | `c9_spell_city` |
+| `tests/it/city_gate.rs` (6) | `c9_city` (the Earth and Astral Gates) |
+| `diplomacy/tests.rs` (71) | `c9_diplomacy`; the pacts in `diplomacy/pact_tests.rs` |
+| `feature/lair/create.rs` (8), `feature/lair/tests.rs` (29), `feature/node.rs` (6), `tests/it/features.rs` (2) | `c9_feature`; Transmute in `c9_map` |
+| `game/access.rs` (8), `game/cheat.rs` (6), `game/actor/tests.rs` (1) | `c9_world` (whose command, the cheats); the `scenario_*` setters serve every module |
+| `game/save/tests.rs` (37), `game/save/file.rs` (4), `game/replay/tests.rs` (7), `game/undo.rs` (8) | `c4_persist`; `f4x-master` `persist`, `save`, `replay`, `undo`, `convert` |
+| `game/tests.rs` (6) | `c6_setting`, `c3` of `f4x-master` (`determinism`); the cavalry setting in `f4x-master` `matrix` |
+| `game/view.rs` (2), `player/view.rs` (4) | `c9_knowledge` |
+| `hero/game.rs` (17), `hero/kind.rs` (1), `hero/mod.rs` (1), `spell/hero.rs` (15) | `c9_hero` |
+| `hook.rs` (4) | `c9_hook` |
+| `item/armory.rs` (15), `item/crafting.rs` (14), `item/make.rs` (5), `item/mod.rs` (10), `tests/it/shipped_content.rs` (5) | `c9_item`, `c9_hero` (the heroes rolled); what is a fact of the content alone, `f4x-def` |
+| `map/corruption/tests.rs` (9), `map/road/tests.rs` (12), `map/start_road.rs` (1), `map/survey/tests.rs` (3), `map/fog.rs` (5), `map/vision.rs` (7), `map/mod.rs` (2), `spell/terraform.rs` (8) | `c9_map`; the plane's wrap in `c9_path` |
+| `path_grid.rs` (10), `unit/pathing.rs` (1), `unit/pathing/grid.rs` (3) | `c9_path`; why a stack finds no way in `c9_unit` |
+| `player/finance/tests.rs` (16), `player/shortfall/tests.rs` (9) | `c9_player`, `c9_turn` (a treasury that cannot pay), `c9_spell` (what a wizard gives up) |
+| `player/offer/tests.rs` (18) | `c9_player` (the mercenaries); what the computer accepts, `f4x-ai` `offer.rs` |
+| `player/race_player/tests.rs` (12) | `c9_city` (a neutral city's player), `c9_conquest`, `c4_persist` |
+| `rules/exec/tests.rs` (10) | `c9_rules` |
+| `spell/dispel/tests.rs` (28), `spell/stacking/tests.rs` (15), `tests/it/stacking.rs` (1), `spell/instance.rs` (4) | `c9_spell` |
+| `spell/global_enchantment.rs` (12) | `c9_spell_global` |
+| `spell/special.rs` (8), `spell/temp_effect.rs` (7) | `c9_spell_unit` |
+| `spell/wizard/tests.rs` (44) | `c9_spell_strike`, `c9_spell` |
+| `threat/monster.rs` (3), `threat/tests.rs` (24) | `c9_threat` |
+| `turn/tests.rs` (75) | `c9_turn`; what needs turns to pass, `f4x-master` |
+| `unit/crowding/tests.rs` (4) | `c6_tile` |
+| `unit/experience.rs` (6), `unit/healing/tests.rs` (6), `unit/mobility.rs` (5), `unit/mod.rs` (5), `unit/movement/tests.rs` (57) | `c9_unit`, `c9_order` |
+| `unit/transport.rs` (25) | `c9_voyage`, `c9_unit`, `c6_setting` (the ship capacities) |
+| `wizard/tests.rs` (24), `wizard/sheet/tests.rs` (15), `wizard/retort.rs` (4), `wizard/fortress/tests.rs` (40) | `c9_wizard`, `c9_conquest` (the fortress lost) |
+| `wizard/magic.rs` (10), `wizard/magic_command/tests.rs` (4), `wizard/magic_game/tests.rs` (25), `wizard/magic_income/tests.rs` (6), `wizard/astrology/tests.rs` (3) | `c9_magic`, `c9_spell` |
+| `world_event/tests.rs` (17), `world_event/game/tests.rs` (20) | `c9_event` |
+| `tests/it/ability_number.rs` (1) | no test: `scripts/check_id_aliases.py` checks every alias written beside a number, abilities among them, when it is run; `f4x-def` `c5_coupling` holds the two abilities the content helpers name |
+| `tests/it/version.rs` (1) | `c4_persist` (it came back on 11 December 2026, after it was found missing) |
+
+New, with no old file: classes 1 to 8 (`c1_refusal` to `c8_drift`), `c9_ledger`, `c9_task`, `c9_task_walk`.
 
 ## Findings
 

@@ -10,6 +10,7 @@
 //! cities, the cities of others on squares it has explored, the units on squares it sees now,
 //! the terrain, lairs and nodes of explored squares). A handle that comes out of a list (a unit
 //! or a city) may then be asked about freely, as a player may look at a unit it sees.
+//! Tests: `tests/it/c9_knowledge.rs`, and the modules of class 9 that read through a player's view.
 
 use crate::rules::Ability;
 

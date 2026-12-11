@@ -475,3 +475,22 @@ fn a_save_from_before_the_guards_were_units_gives_each_lair_its_guards_as_hiding
             .is_some_and(|h| h.0 >= 3)));
     }
 }
+
+/// The version a save carries is the workspace's (`Cargo.toml`), and the documents that state it say
+/// the same, so that nobody reading them is told a stale number.
+#[test]
+fn the_docs_state_the_version_the_saves_carry() {
+    let version = f4x_core::world::save::GAME_VERSION;
+    assert_eq!(version, env!("CARGO_PKG_VERSION"));
+    assert!(saved()
+        .lines()
+        .next()
+        .is_some_and(|l| l.contains(&format!("game {version},"))));
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let line = format!("**Version: {version}**");
+    for file in ["CLAUDE.md", "README.md", "docs/ecs-structure.md"] {
+        let text =
+            std::fs::read_to_string(root.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+        assert!(text.contains(&line), "{file} must hold the line `{line}`");
+    }
+}

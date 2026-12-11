@@ -3,6 +3,7 @@
 //! (`f4x_newgame::lair`); a ruin left by a rampage is made in `threat/monster.rs`.
 //!
 //! Differences from the original are listed in `docs/lairs.md`.
+//! Tests: `tests/it/c9_feature.rs` (who guards a site and what it holds).
 
 use rand_pcg::Pcg64Mcg;
 

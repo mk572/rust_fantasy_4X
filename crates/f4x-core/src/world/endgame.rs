@@ -4,6 +4,7 @@
 //! The world keeps the facts: who is defeated and by whom, and who has completed the Spell of
 //! Mastery. Whether the game is over, and who won, is the game's to say (`f4x-master`). A defeated
 //! wizard's belongings are cleared away here (`aftermath`).
+//! Tests: `tests/it/c9_conquest.rs` (defeat, the end of the game and the score).
 
 use serde::{Deserialize, Serialize};
 

@@ -35,6 +35,9 @@ Each crate with `.ron` files has a `content.sha256` and a test that holds the fi
 - `f4x-core` is the world and `f4x-master` the game: a test that needs turns to pass, replays or undo
   is a test of `f4x-master` (`tests/it/`). See `f4x-core-test-design.md`, "What core can and cannot
   use".
+- The integration tests of `f4x-core` are one module per failure class and subsystem
+  (`c<class>_<subsystem>.rs`, `f4x-core-test-design.md`, "Structure"); the old suite's files and where
+  their needs are now: "Old tests and new" there.
 - Integration tests of `f4x-core` build situations with `Command`s, `cheat_*` and the `scenario_*`
   setters of `world/access.rs` (add a `scenario_*` setter when one is missing).
   `scripts/classify_core_tests.py` lists the unit tests of core that need only the public API.

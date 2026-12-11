@@ -371,11 +371,12 @@ log refer to them, and a race that returns finds what it had.
   optional in the text, so no version bump was needed. Every problem of a load is reported together
   (`LoadError::Content`).
 - A battle in progress is the world's `battle` field (`battle/save.rs`).
-- **Versions.** The first line of a save is `// f4x save, version 5, game 0.0.8, checksum <hex>`. The
+- **Versions.** The first line of a save is `// f4x save, version 6, game 0.0.8, checksum <hex>`. The
   loader reads the `version` and `game_version` fields before the rest and refuses a file of
   another layout, or a game version outside `OLDEST_COMPATIBLE_VERSION..=GAME_VERSION` (`save.rs`), with a plain message that names the versions. Saves of
   version 4 (game versions 0.0.2 to 0.0.7) are converted when they are read (`f4x-master`,
-  `convert.rs`, to be retired by task 823). A replay is checked the same way, through the save it
+  `convert.rs`, to be retired by task 823); those of version 5 and before wrote realms by number, and
+  are read so (`REALMS_BY_NUMBER_UP_TO`). A replay is checked the same way, through the save it
   starts from; older replays are refused.
 - **Checksum.** The checksum is a hash (FNV-1a, 64 bits) of the text after the first line. A save
   whose text no longer matches it, or that has none, still loads; `Snapshot::integrity(text)` says

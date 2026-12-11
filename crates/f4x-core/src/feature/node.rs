@@ -4,6 +4,7 @@
 //! Myrror). Each owned node gives `power * (strength + 1) / 2` mana power, doubled by the
 //! owner's mastery of its realm and again by Node Mastery; a warped node costs five instead.
 //! `strength` is the game's node setting: 0 weak, 1 normal, 2 powerful.
+//! Tests: `tests/it/c9_feature.rs` (melding and node power).
 
 use crate::rules::{Ability, Realm};
 use crate::world::rng::GameRng;

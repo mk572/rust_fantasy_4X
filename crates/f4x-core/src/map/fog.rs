@@ -1,6 +1,7 @@
 //! What each player has explored: four corner bits per square. Visibility is derived on demand from
 //! where units and cities stand; exploration is remembered, for every player (the AI's too) and
 //! plane apart.
+//! Tests: `tests/it/c9_map.rs` (what a player has explored), `tests/it/c9_knowledge.rs`.
 
 use std::collections::BTreeMap;
 

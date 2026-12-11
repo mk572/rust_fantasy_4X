@@ -2,6 +2,7 @@
 //! plane of the map as it is ([`Grid`]), or as it would be with one square changed by a land spell
 //! ([`Changed`]), so the economy can preview the spell on the one square without a copy of the
 //! world.
+//! Tests: the previews at the end of `spell/suppose.rs`.
 
 use super::{FeatureId, Grid, Position, TerrainId};
 use crate::player::PlayerId;

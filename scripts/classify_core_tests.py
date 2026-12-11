@@ -69,7 +69,7 @@ def functions(text):
 def test_part(path, text):
     if path.name in ("testutil.rs",):
         return ""
-    if path.name == "tests.rs" or "tests" in path.parts[-2:-1]:
+    if path.name == "tests.rs" or path.name.endswith("_tests.rs") or "tests" in path.parts[-2:-1]:
         return text
     i = text.find("#[cfg(test)]")
     return text[i:] if i >= 0 else ""

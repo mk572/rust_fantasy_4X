@@ -677,6 +677,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 772 | Testing | (done) Rebuild the `f4x-core` tests from need after removing the old ones (`docs/f4x-core-test-design.md`) (the `f4x-core` part of 719) |
 | 775 | Core | (done) Remove the core's diplomacy relation table (`Pair.visible/default`, `Stance`, `change_relations` and its callers): the core only emits events (`docs/diplomacy.md` 9.2) *Needs:* 780, 782, 783, 784 |
 | 776 | AI | (done) The AI declares war before it attacks a wizard it has a pact or alliance with (the game refuses the attack otherwise); remove the client's old treaty question |
+| 778 | Testing | The rest of the `f4x-core` test rebuild: class 6 leftovers, the sweep gaps, housekeeping (`docs/f4x-core-test-design.md`) (done) |
 | 779 | AI | (done) Diplomacy system B only: system A is removed, B rates every proposal and handles the human like any wizard (`docs/ai-diplomacy-b.md`) |
 | 780 | AI | (done) The AI keeps its own opinion of every player (`Opinion` in `Memory`) and applies the table's formula and starting values; the AI's own reads use it *Needs:* 779 |
 | 782 | Core | (done) New core events carrying the facts an opinion needs (battle losses, destroyed wizard with its winner, fortress taken, enchantment divisor, Subversion, failed assault); the AI applies them *Needs:* 780 |
@@ -798,6 +799,46 @@ original task numbers. Newest work is merged in ascending order by number.
 | 971 | AI | (done) A soldier waits for orders for 101 rounds in the deep play of the 2-wizard game: it is the spare its city keeps on purpose (`late_spare`), so the checker bounds only soldiers in the field |
 
 ## Descriptions
+
+**778. The rest of the `f4x-core` test rebuild (done).** Asked for by the user, 23 November 2026: not to be finished the same day, so it is written down here (the plan stays `docs/f4x-core-test-design.md`; this task replaces the open part of 772). Done so far: classes 1 to 8, and the class 9 modules `c9_battle`, `c9_city`, `c9_conquest`, `c9_diplomacy`, `c9_event`, `c9_feature`, `c9_hero`, `c9_hook`, `c9_item`, `c9_knowledge`, `c9_ledger`, `c9_magic`, `c9_map`, `c9_order`, `c9_path`, `c9_player`, `c9_queue`, `c9_rules`, `c9_spell`, `c9_spell_city`, `c9_spell_global`, `c9_spell_strike`, `c9_spell_unit`, `c9_task`, `c9_task_walk`, `c9_threat`, `c9_turn`, `c9_unit`, `c9_voyage`, `c9_wizard` and `c9_world`. Each module is `c9_<subsystem>.rs` listed in `tests/it/main.rs`, reading rules from the shipped content (`docs/rust_coding_rules.md`); the old tests, in git at `d7224b78^`, are the checklist of needs.
+
+**Coverage, 28 November 2026** (not measured again since; tasks 829 and 933 to 957 changed much of the code, and the battle moved out of core, so the battle row no longer means what it did) (`cargo llvm-cov nextest --workspace --exclude f4x-learn -E FILTER`, test helpers left out). Lines of `f4x-core` run, in percent, by its own tests (326), with those of `f4x-master` (434 together), and by all tests of the workspace (2318). *Core before* is the review of the same day, before feature, map, path grid, world event, threat, hero, rules, hooks and the world's commands and cheats got their tests. A line that is run is not thereby checked: the last two columns come largely from plays that assert nothing about the subsystem.
+
+| Subsystem | Lines | Core before | Core | + master | All |
+|---|---|---|---|---|---|
+| player | 2015 | 47 | 48 | 58 | 91 |
+| battle | 2229 | 53 | 54 | 55 | 77 |
+| spell | 3497 | 54 | 62 | 62 | 66 |
+| diplomacy | 1430 | 66 | 66 | 67 | 86 |
+| city | 3229 | 69 | 71 | 77 | 82 |
+| unit | 4441 | 71 | 72 | 74 | 89 |
+| wizard | 2208 | 71 | 74 | 86 | 90 |
+| item | 1077 | 65 | 77 | 77 | 80 |
+| world | 3597 | 70 | 80 | 86 | 89 |
+| hook | 93 | 0 | 85 | 85 | 85 |
+| feature | 1263 | 40 | 86 | 88 | 90 |
+| rules | 143 | 32 | 90 | 90 | 90 |
+| path grid | 428 | 72 | 91 | 91 | 93 |
+| turn | 196 | 91 | 91 | 92 | 93 |
+| hero | 464 | 55 | 92 | 93 | 95 |
+| map | 1359 | 58 | 92 | 95 | 96 |
+| threat (`threat.rs` too) | 686 | 20 | 95 | 95 | 96 |
+| checkers (`check.rs`) | 278 | 95 | 95 | 95 | 95 |
+| world event | 768 | 14 | 98 | 98 | 98 |
+| **all of `f4x-core`** | 29427 | 60 | 73 | 76 | 85 |
+
+`f4x-master` (the game, saves, replay, undo, the conversion of old saves) is run to 93 % by its own and core's tests, 95 % by all: it needs nothing from this task.
+
+**Left open by the modules of 28 November:** that `hook::problems` reports a bad hook (it takes a changed rule set, which tests do not make). The wounds a lair keeps and the cleared nodes were settled by task 829 (`keep_lair_wounds` is gone, no test is ignored).
+
+**Next**, in this order. Named first: the behaviour with no test of its own; after it, what core's own tests never run.
+1. **Battle**: settled by the move of the battle out of `World` (tasks 938, 940, 941): the fight is `f4x-battle`'s, started by `f4x-master`. Each item of 28 November now has a test: heroes' fame (`c9_battle`, `f4x-battle` `c11_end`), Zombie Mastery (`c11_end`), the drained dead rising (`c9_battle`), Word of Recall with several circles (`c9_spell`), the mana budget of an auto-resolve (`f4x-battle` `c13_casting`), the units' own casts, raising and animating dead (`c10_magic`, `c11_end`), Call Chaos (`c13_battle`), dispels in battle (`c14_cast`), the restore of a saved battle (`f4x-master` `persist`). A battle on the sea where nobody can fight is left to task 821, item (4).
+2. **Spell**: settled, 10 December 2026. Each item of 28 November now has a test: `ReleaseUpkeep` by choice and the summoned creatures' upkeep (`c9_spell`), the chance of a dispel measured against its odds with Archmage and Runemaster (`c9_spell`), stacking (`c9_spell`, before), the effects of the global enchantments (`c9_spell_global`, with Suppress Magic, Life Force and Tranquility), the city spells with Wall of Stone and the wards (`c9_spell_city`), terraforming (`c9_map`), the hero spells (`c9_hero`), the temporary effects, which only Chaos Channels makes (`c9_spell_unit`), the wizard spells and the world spells (`c9_spell_strike`). Every file of `spell/` has its `Tests:` line. Not tested: Armageddon's volcano under a city (`devastate_city`), which a test cannot aim; Aura of Majesty, read by the AI's opinions alone. Coverage not measured again.
+3. **Wizard, diplomacy, city, unit, player, item**: settled, 11 December 2026. Each item of 28 November now has a test: the creation of a wizard, its fame and the pick rules (`c9_wizard`), what each retort row does to the cost, the research and the mana share (`c9_wizard`), a Channeler's upkeep (`c9_spell`, before), the fortress moved by the Spell of Return (`c9_conquest`); trades and counters, `GiveSpell`, threats (`c9_diplomacy`), proposals that lapse (`c9_diplomacy`, before); the city's figures against `city/economy/breakdown.rs`, the autobuilder's choice, founding a neutral city, the Earth and Astral Gates, Nightshade (`c9_city`, `c9_spell_city`); why a stack has no way, a party's pace, the turn's experience and healing (`c9_unit`), Stasis (`c9_spell_unit`); the mercenaries offered (`c9_player`), what the computer accepts (`f4x-ai` `offer.rs`, before); the items found (`c9_item`). Every file of `wizard/`, `diplomacy/`, `city/`, `unit/`, `player/` and `item/` has its `Tests:` line. Not tested: the objectives, which `f4x-newgame` draws and core only keeps. Found on the way, 11 December 2026: Magic Immunity did not protect from Stasis, a unit in stasis acted from its second turn of a battle, `GiveSpell` did not ask the receiver's books, and the peace a yielded threat buys was in code and shorter than the original's; all four fixed the same day (`c9_spell_unit`, `f4x-battle` `c13_battle`, `c9_diplomacy`). A new neutral city's farmers fall back to the minimum after its garrison is sized: task 973. Coverage not measured again.
+4. **Class 6 leftovers**: settled, 11 December 2026. `half_upkeep`, `settlers_cost_citizen`, the ship capacities (`trireme_capacity`, `galley_capacity`), `farmer_food` and `worker_production` each have a behaviour test in `c6_setting` (`walls_cover_city` has its test in `f4x-battle` `c13_wall`). For it `scenario_change_settings` now writes the settings that live in the content (half upkeep, the ship capacities) into the game's copy, as a new game does. Found on the way: a unit stepping onto a full ship is refused as impassable, not with "no room".
+5. **Sweep gaps**: settled, 11 December 2026. The sweep of `c1_refusal` makes `Anyway` (casts at units, cities and nothing, confirmed); `Battle` has a sweep of its own with a battle going, which checks the battle and the world after each refused order. For it the test table plays `Anyway(Battle(..))` confirmed, as the game does. `world_problems` is not extended: what the tests of 10 and 11 December found were wrong outcomes (Stasis, a gift, a peace's length, a refusal's reason), not a state a check could catch; the earlier modules were not looked over again for this.
+6. **Housekeeping**: settled, 11 December 2026. The table "Old tests and new" in `docs/f4x-core-test-design.md` (by old file, read from git at `d7224b78`, the `reference/` copy being gone); `docs/testing.md` points to it; `scripts/classify_core_tests.py` counts the `*_tests.rs` files too; every file of core has its `Tests:` line; the `f4x-core` part of task 719 is closed. Found on the way: the test of the version stated in the docs had not come back (back in `c4_persist`), the stated save version was stale (`docs/ecs-structure.md`), two empty stray files were tracked (`battle/.!…`, removed), and no test checks the aliases beside numbers any more (task 975); the full ship's refusal is task 974.
+Not here: the mutation passes (task 774, after this), the long AI plays with the checkers (tasks 770 and the `f4x-ai` side of the design), more units per side (773). Each module is finished when its tests pass in the normal run, the deep run (`scripts/test_deep.sh`) and clippy, and it is committed on its own. *Needs:* nothing.
 
 **818. Start games from a seed in the UI (done).** The map seed is a command-line option today (`--seed N`); the Game settings
 screen only shows it (task 148). Let the player type or paste a seed on the new-game settings, so a map can be shared and

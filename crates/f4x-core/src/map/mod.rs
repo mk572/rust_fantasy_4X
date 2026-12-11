@@ -1,4 +1,5 @@
 //! Two-plane tile map. The world wraps horizontally and is bounded vertically.
+//! Tests: `tests/it/c9_map.rs`, `tests/it/c9_path.rs` (the plane wraps east and west).
 
 pub mod corruption;
 pub mod fog;

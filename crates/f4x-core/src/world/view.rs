@@ -2,6 +2,7 @@
 //! can see, how much an army costs. The questions answer in plain data, so a domain takes a
 //! `&World` that it only reads and never an entity or a component of its own. Tests of a domain
 //! build a real game (`world/testutil.rs`) and run on it.
+//! Tests: `tests/it/c9_diplomacy.rs` (who is out of diplomacy), `tests/it/c9_map.rs` (foreign sightings).
 
 use crate::map::Position;
 use crate::player::PlayerId;

@@ -1,5 +1,6 @@
 //! What a player can see right now (as opposed to merely having explored), worked out by the
 //! `Economy` handle (world, map, content, players) without a `World`.
+//! Tests: `tests/it/c9_map.rs` (what a player sees), `tests/it/c9_knowledge.rs`.
 
 use crate::city::economy::Economy;
 use crate::fast::FastMap;

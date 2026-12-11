@@ -42,6 +42,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 970 | Medium | AI | Settlers and magic spirits wait for orders for more than `plan_timeout_turns` rounds in the played games: find out whether that is right (no site, no node) or a gap (found by task 922) |
 | 972 | Medium | Battle | A single-target battle spell (Disintegrate, Banish, Word of Death, Warp Lightning, also Holy Word) takes a unit it did not target from full to 0 in the deep run of the spell sweep: a bug or a gap in the checker |
 | 973 | Medium | Core | One way to found a city, whoever owns it: the neutral city stops balancing its own farmers and taxes, and its farmers no longer fall back to the minimum after its garrison is sized |
+| 974 | Low | Core | A unit that steps onto a full ship of its owner is refused with "no room", not as impassable |
+| 975 | Low | Testing | The aliases written beside numbers in the code are checked by a test, not only by `scripts/check_id_aliases.py` run by hand |
 
 ## Descriptions
 
@@ -226,3 +228,18 @@ the buildings and the garrison as its inputs; the owner sets its farmers and tax
 sized against the budget the city has once its farmers feed it, without leaving them changed. The test
 `a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for_and_a_garrison_it_pays` (`c9_city`) then
 checks the budget without balancing the farmers itself. *Needs:* nothing.
+
+**974. A full ship says "no room".** Found by task 778 (11 December 2026, `c6_setting`,
+`a_ship_carries_as_many_units_as_its_setting`): a land unit that steps onto a sea square where its owner's ship is full is
+refused with `MoveError::Impassable` (`unit/movement.rs`, `step_entry`), the reason of a sea with no ship. "No room"
+(`MoveError::NoRoom`) is told only when land units sail out in a ship's stack. Tell "no room" when a ship of the owner
+stands there; mind that `order.rs` keeps an order refused for "no room" for another try, so a standing order that meets
+a full ship would then wait instead of failing (decide which is meant), and that path searches ask `step_entry` for
+every sea square (no slower for them). The test then asks for `NoRoom`. *Needs:* nothing.
+
+**975. The aliases beside numbers checked by a test.** Found by task 778 (11 December 2026): the old test
+`every_written_ability_number_has_the_alias_of_abilities_ron` (removed with the old suite, `d7224b78`) failed when an
+`Ability::new(N /* alias */)` in core, the AI or the client named another ability than its comment. Since then only
+`scripts/check_id_aliases.py` checks this, wider (buildings, units, spells, realms and more), when someone runs it. Make
+it a test (the checks of the script, in Rust, over the sources of the crates), so a wrong alias fails the suite.
+*Needs:* nothing.

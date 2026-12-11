@@ -1,5 +1,6 @@
 //! A world in a file: a crash-safe write and the checksum check on reading. A saved game is a
 //! world together with the game's own state, and `f4x-master` reads and writes it.
+//! Tests: `f4x-master` `tests/it/save.rs` (the game's save and load go through it).
 
 use std::fmt;
 use std::path::Path;

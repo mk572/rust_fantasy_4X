@@ -1,6 +1,7 @@
 //! Hash maps and sets for the hot paths: squares and entities are looked up millions of times a
 //! game, and the standard hasher is built to resist attacks that these tables do not face. The
 //! order of these tables is never read (the games are deterministic and must stay so).
+//! Tests: none of its own: every lookup of a square runs it, and `f4x-master` `tests/it/determinism.rs` catches an order that is read.
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
