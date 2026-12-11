@@ -189,6 +189,9 @@ pub struct Played {
     pub refused: Vec<Refused>,
     /// The round before and after each round played, and whether the game was over after it.
     pub rounds: Vec<(u32, u32, bool)>,
+    /// What the checker of the plans (`c6_plans.rs`) found after each AI's turn, as
+    /// "game, round N: problem".
+    pub plan_problems: Vec<String>,
 }
 
 /// The world as a save writes it, and how many numbers the game has drawn: what the players'
@@ -203,6 +206,8 @@ pub fn end_text(game: &Game) -> String {
 struct Watched<'a> {
     inner: Box<dyn Controller + 'a>,
     calls: Rc<RefCell<Vec<Call>>>,
+    /// The game's name and what the checker of the plans finds after each turn played.
+    checked: (&'static str, Rc<RefCell<Vec<String>>>),
 }
 
 impl Watched<'_> {
@@ -254,12 +259,36 @@ impl Watched<'_> {
 }
 
 impl Controller for Watched<'_> {
+    /// The turn, and once it is done the check of the plans the AI keeps (`c6_plans.rs`), read
+    /// from the game as it stands at the end of that turn.
+    #[allow(clippy::disallowed_methods)]
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        self.watch(Asked::Play, seat, |c, s| c.play(s, events))
+        let status = self.watch(Asked::Play, seat, |c, s| c.play(s, events));
+        if status == Status::Done {
+            let round = seat.game_mut().round();
+            let (name, found) = &self.checked;
+            for (_, text) in self.inner.plans() {
+                for line in crate::c6_plans::problems_of(&text, seat.game_mut()) {
+                    found
+                        .borrow_mut()
+                        .push(format!("{name}, round {round}: {line}"));
+                }
+            }
+        }
+        status
     }
 
     fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
         self.watch(Asked::React, seat, |c, s| c.react(s, events))
+    }
+
+    // The AI fights its own battles, as in a game (`AiController`).
+    fn defers_fights(&self) -> bool {
+        self.inner.defers_fights()
+    }
+
+    fn fight(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        self.inner.fight(seat, events)
     }
 
     fn plans(&self) -> Vec<(PlayerId, String)> {
@@ -273,7 +302,12 @@ impl Controller for Watched<'_> {
 
 /// One round of `game` with these AIs, every computer player's controller watched: the seats of
 /// `f4x_ai::seats`, each in a watcher.
-pub fn watched_round(game: &mut Game, ais: &mut [Ai], calls: &Rc<RefCell<Vec<Call>>>) {
+pub fn watched_round(
+    game: &mut Game,
+    ais: &mut [Ai],
+    calls: &Rc<RefCell<Vec<Call>>>,
+    checked: &(&'static str, Rc<RefCell<Vec<String>>>),
+) {
     let mut by_player: std::collections::BTreeMap<PlayerId, &mut Ai> =
         ais.iter_mut().map(|ai| (ai.player, ai)).collect();
     let seats: Vec<PlayerSeat> = game
@@ -287,6 +321,7 @@ pub fn watched_round(game: &mut Game, ais: &mut [Ai], calls: &Rc<RefCell<Vec<Cal
             let watched = Watched {
                 inner,
                 calls: Rc::clone(calls),
+                checked: (checked.0, Rc::clone(&checked.1)),
             };
             PlayerSeat::new(p, Box::new(watched))
         })
@@ -303,6 +338,7 @@ pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Pl
     game.start_recording();
     let mut refused = Vec::new();
     let calls = Rc::new(RefCell::new(Vec::new()));
+    let checked = (spec.name, Rc::new(RefCell::new(Vec::new())));
     let mut played = Vec::new();
     for _ in 0..rounds() {
         if game.game_over().is_some() {
@@ -313,7 +349,7 @@ pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Pl
         for ai in &mut ais {
             ai.record_refusals(true);
         }
-        watched_round(&mut game, &mut ais, &calls);
+        watched_round(&mut game, &mut ais, &calls, &checked);
         played.push((before, game.round(), game.game_over().is_some()));
         for ai in &mut ais {
             refused.extend(ai.take_refusals().into_iter().map(|r| Refused {
@@ -327,6 +363,7 @@ pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Pl
         between(&mut game, &mut ais);
     }
     let calls = calls.borrow().clone();
+    let plan_problems = checked.1.borrow().clone();
     Played {
         name: spec.name.to_string(),
         replay: game.replay_so_far().ok(),
@@ -335,6 +372,7 @@ pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Pl
         calls,
         refused,
         rounds: played,
+        plan_problems,
     }
 }
 

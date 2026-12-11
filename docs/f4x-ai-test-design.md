@@ -393,7 +393,7 @@ that stays without a task beyond a bound read from the levers fails it.
 
 *Built (7 December 2026, task 922, `c6_plans.rs`):* the checker reads the plans as the text a save keeps
 (`Ai::to_text`) and the ledger as its own text, so it needs no accessor on `Ai`; it runs at the end of each
-player's own turn (a controller around the AI's), not after the round, because the site book and the threatened
+player's own turn (the shared play's controller around the AI's, `support::Watched`), not after the round, because the site book and the threatened
 list are made in the AI's turn and another player's move later in the round makes them old. Two rules are
 stated for that: a site that is a city is a problem only while the book agrees with the world on how many cities
 there are (a book made earlier is made anew on the AI's next turn, `SiteBook::refreshed`); the bound for a
@@ -538,7 +538,9 @@ The integration tests are `crates/f4x-ai/tests/it/`, one test program:
 The cut is played once for each build of the test binary and each content: nextest runs every test in a process
 of its own, so a `OnceLock` alone would play it again in each. The first process plays it and writes the record
 (`target/tmp/ai_played/`, keyed by the binary and the content's fingerprint); the others wait for it and read it.
-Class 10 plays games of its own (longer, at fixed checkpoints) and keeps its pins.
+The shared play lets the AIs fight their own battles (`Watched` hands `defers_fights` and `fight` on, as in a game)
+and runs the checker of class 6 after each AI's turn (`Played::plan_problems`), so `c6_plans` plays no game of its
+own. Class 10 plays games of its own (longer, at fixed checkpoints) and keeps its pins.
 
 In `src`, the decision tests of class 11 stay inline, on `testworld`. The command recorder, `plan_problems`, the
 play matrix's games and `testworld` itself move to `src/testutil.rs` behind a `testutil` feature, so that

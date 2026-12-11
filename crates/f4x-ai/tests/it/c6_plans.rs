@@ -3,7 +3,7 @@
 //! [`plan_problems`] is the independent checker: it reads the plans of an AI as the text a save
 //! keeps (`Ai::to_text`, not its fields) and the game as the host sees it, and says what the plans
 //! cannot mean. Each rule has a negative test that breaks a plan on purpose. The checker runs
-//! after every round of the games of the cut.
+//! after every AI's turn of the shared play of the cut (`support::Watched`).
 
 use std::collections::BTreeMap;
 
@@ -17,14 +17,7 @@ use f4x_core::unit::task::Role;
 use f4x_def::id::Serial;
 use f4x_master::Game;
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use f4x_ai::{computer_ais, AiController};
-use f4x_core::world::Event;
-use f4x_master::{Controller, Master, Pass, PlayerSeat, Seat, Status, Until};
-
-use crate::support::{cut, play, rounds, start, Spec};
+use crate::support::{cut, play, played};
 
 /// A position or nothing, as the plans write it.
 type Square = Option<Position>;
@@ -276,7 +269,7 @@ pub fn plan_problems(ai: &Ai, game: &Game) -> Vec<String> {
 
 /// [`plan_problems`] of plans as the text a save keeps.
 #[allow(clippy::disallowed_methods)]
-fn problems_of(text: &str, game: &Game) -> Vec<String> {
+pub(crate) fn problems_of(text: &str, game: &Game) -> Vec<String> {
     let (plans, tasks) = read(text, game);
     let view = PlayerView::new(game, plans.player);
     let planning = &game.content().rules.ai_strategy.planning;
@@ -338,117 +331,29 @@ fn read(text: &str, game: &Game) -> (Plans, Tasks) {
     (plans, tasks)
 }
 
-/// A controller that checks the plans of the one it hands the turn to, once its turn is over: the
-/// plans are the AI's, as its controller gives them for a save.
-struct Checked<'a> {
-    inner: Box<dyn Controller + 'a>,
-    found: Rc<RefCell<Vec<String>>>,
-    game: &'static str,
-}
-
-impl Controller for Checked<'_> {
-    /// The checker is the host's side: it reads the game around the AI's turn.
-    #[allow(clippy::disallowed_methods)]
-    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        let status = self.inner.play(seat, events);
-        if status == Status::Done {
-            let round = seat.game_mut().round();
-            for (_, text) in self.inner.plans() {
-                for line in problems_of(&text, seat.game_mut()) {
-                    self.found
-                        .borrow_mut()
-                        .push(format!("{}, round {round}: {line}", self.game));
-                }
-            }
-        }
-        status
-    }
-
-    fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        self.inner.react(seat, events)
-    }
-
-    fn defers_fights(&self) -> bool {
-        self.inner.defers_fights()
-    }
-
-    fn fight(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        self.inner.fight(seat, events)
-    }
-
-    fn plans(&self) -> Vec<(PlayerId, String)> {
-        self.inner.plans()
-    }
-
-    fn notice(&mut self, game: &Game, events: &[Event]) {
-        self.inner.notice(game, events);
-    }
-}
-
-/// `spec` played for [`rounds`], the plans of each AI checked at the end of its turn.
-fn play_checked(spec: &Spec) -> Vec<String> {
-    let mut game = start(spec);
-    let mut ais = computer_ais(&game);
-    let found = Rc::new(RefCell::new(Vec::new()));
-    for _ in 0..rounds() {
-        if game.game_over().is_some() {
-            break;
-        }
-        let mut by_player: std::collections::BTreeMap<PlayerId, &mut Ai> =
-            ais.iter_mut().map(|ai| (ai.player, ai)).collect();
-        let seats: Vec<PlayerSeat> = game
-            .turn_players()
-            .iter()
-            .map(|&p| {
-                let inner: Box<dyn Controller> = match by_player.remove(&p) {
-                    Some(ai) => Box::new(AiController(ai)),
-                    None => Box::new(Pass),
-                };
-                let checked = Checked {
-                    inner,
-                    found: Rc::clone(&found),
-                    game: spec.name,
-                };
-                PlayerSeat::new(p, Box::new(checked))
-            })
-            .collect();
-        Master::new(seats).run(&mut game, Until::Rounds(1));
-    }
-    let found = found.borrow().clone();
-    found
-}
-
-/// The games of the cut: the plans are sound at the end of every turn.
+/// The games of the cut: the plans are sound at the end of every turn. The shared play runs the
+/// checker after each AI's turn (`support::Watched`), so the games are played once for every test
+/// of the cut.
 #[test]
 fn the_plans_are_sound_after_every_turn() {
-    let specs = cut();
-    std::thread::scope(|s| {
-        let threads: Vec<_> = specs
-            .iter()
-            .map(|spec| s.spawn(|| play_checked(spec)))
-            .collect();
-        let found: Vec<String> = threads
-            .into_iter()
-            .flat_map(|t| t.join().expect("a game played"))
-            .collect();
-        // Each problem once, from the round it began (a unit that waits is found every round).
-        let mut first: Vec<String> = Vec::new();
-        for line in &found {
-            let (game, rest) = line.split_once(", round ").unwrap_or(("", line));
-            let rest = rest.split_once(": ").map_or(rest, |(_, r)| r);
-            let key = rest.split(" has waited").next().unwrap_or(rest);
-            if !first.iter().any(|f| f.contains(key) && f.starts_with(game)) {
-                first.push(line.clone());
-            }
+    let found: Vec<&String> = played().iter().flat_map(|g| &g.plan_problems).collect();
+    // Each problem once, from the round it began (a unit that waits is found every round).
+    let mut first: Vec<&String> = Vec::new();
+    for &line in &found {
+        let (game, rest) = line.split_once(", round ").unwrap_or(("", line));
+        let rest = rest.split_once(": ").map_or(rest, |(_, r)| r);
+        let key = rest.split(" has waited").next().unwrap_or(rest);
+        if !first.iter().any(|f| f.contains(key) && f.starts_with(game)) {
+            first.push(line);
         }
-        assert!(
-            found.is_empty(),
-            "{} problems, {} distinct: {:#?}",
-            found.len(),
-            first.len(),
-            &first[..first.len().min(25)]
-        );
-    });
+    }
+    assert!(
+        found.is_empty(),
+        "{} problems, {} distinct: {:#?}",
+        found.len(),
+        first.len(),
+        &first[..first.len().min(25)]
+    );
 }
 
 /// The negative tests: a sound set of plans, and each rule broken on purpose.

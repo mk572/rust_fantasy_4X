@@ -128,7 +128,11 @@ fn plans_with_the_tasks_of_an_older_save_play_as_the_straight_one() {
                 // their tasks back. The host puts them back where the straight game keeps them
                 // (task 980); their plans still hold them, so the plans are not compared.
                 for ai in ais.iter() {
-                    let empty = *game.world().player_tasks(ai.player) == Tasks::default();
+                    // A player defeated in that round lost its tasks with its last city, as in
+                    // the straight game: they are not put back.
+                    let gone = f4x_core::player::view::PlayerView::new(game.world(), ai.player)
+                        .out_of_diplomacy();
+                    let empty = !gone && *game.world().player_tasks(ai.player) == Tasks::default();
                     if let Some(tasks) = taken.get(&ai.player).filter(|_| empty) {
                         let command = Command::Task {
                             player: ai.player,
