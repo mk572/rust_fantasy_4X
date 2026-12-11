@@ -178,7 +178,7 @@ peace and exchange types are never passed to the test for proposals.
 |---|---|---|---|
 | Wizard Pact | relation > 10, else automatic no | 75 | status 1, hostility 0 |
 | Alliance | relation > 50 | 125 | status 2 |
-| Peace Treaty | (at war) | 60 | status 0, relation +40 (a typo adds it twice), peace duration `7 + Random(6)` turns for each of the two (the original: for the human only), hostile city curses between the two cancelled, both re-evaluate hostility in `15 + Random(10)` turns; patience falls by 20 more |
+| Peace Treaty | (at war) | 60 | status 0, relation +40 (a typo adds it twice), peace duration `7 + Random(6)` turns for each of the two (the original: for the human only; ours: `peace_turns` of `rules.ron`), hostile city curses between the two cancelled, both re-evaluate hostility in `15 + Random(10)` turns; patience falls by 20 more |
 | War on a third wizard | not the human themself | 150 + the AI's relation to the third (or, if the human is allied with both: yes half the time, `Random(8) < 5`) | the AI declares war on the third wizard |
 | Break alliance with a third | relation to the human > 24 else "maybe" | 175 + the AI's relation to the third | the AI breaks its treaties with the third |
 
@@ -186,7 +186,7 @@ peace and exchange types are never passed to the test for proposals.
 Random(100)` with a threat that is `±100` if one side has no army. The human loses `Random(15)`
 relation, the treaty patience becomes -120, and the AI's reaction is: below 0 it declares war;
 0-89 it refuses; 90-199 it pays `25 * (2..9)` gold (at most its reserve) and promises peace for
-`Random(15)` turns; 200 or more it gives a spell instead (and the same peace). Ten patience
+`Random(15) + 5` turns; 200 or more it gives a spell instead (and the same peace). Ten patience
 decays are applied after any threat.
 
 **Break treaty:** `Break_Treaties` (§6), no test.
@@ -438,7 +438,7 @@ loss `-Random(5)` and a warning, a second step of nothing, and a third step `-5`
 - *The human's threat (`Threaten to Attack`, `ProposalKind::Threat`):* the AI scores `hidden + relation + mood + threat
   + Random(100) + Random(100)`; below 0 it declares war, 0 to 89 it refuses, 90 to 199 it pays `25 * (2..9)` gold (at
   most it has) and yields, 200 or more it gives a spell and yields. A wizard that yields leaves the human alone
-  `Random(15)` turns; the human loses `Random(15)` relation and the patience falls to -120 either way.
+  `Random(15) + 5` turns (ReMoM `DIPLOMAC.c`; ours: `threat_peace_turns` of `rules.ron`); the human loses `Random(15)` relation and the patience falls to -120 either way.
 
 Between AI wizards (`negotiate`, in `play_turn`): for each wizard met, with chance `1 / (15 - 2 * difficulty)`, the
 score of section 7 step 4 decides an alliance (above 150 with relation above 50), a pact (above 110, relation above

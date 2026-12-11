@@ -1187,3 +1187,33 @@ fn merging_battle() -> Battle {
         1,
     )
 }
+
+#[test]
+fn a_unit_brought_in_stasis_neither_moves_nor_acts_on_any_turn_of_the_battle() {
+    // Ours far from theirs; theirs held in Stasis.
+    let mut b = battle_of(
+        &[(104 /* high_men_spearmen */, (3, 5))],
+        &[(104 /* high_men_spearmen */, (17, 5))],
+        3,
+    );
+    b.units[1].in_stasis = true;
+    let to = (16, 5);
+    for turn in 0..4 {
+        // The attacker's turn ends; the held unit's side begins.
+        b.apply(BattleCommand::EndTurn).expect("the turn ends");
+        assert_eq!(b.active, Side::Defender);
+        let held = &b.units[1];
+        assert_eq!(held.moves_left, HalfInt::ZERO, "turn {turn}");
+        assert!(!held.can_attack(), "turn {turn}");
+        assert_eq!(
+            b.apply(BattleCommand::Move { unit: 1, to }),
+            Err(BattleError::NoMovesLeft),
+            "turn {turn}"
+        );
+        b.apply(BattleCommand::EndTurn).expect("the turn ends");
+    }
+    // The same unit not held moves on its side's turn.
+    b.units[1].in_stasis = false;
+    b.apply(BattleCommand::EndTurn).expect("the turn ends");
+    assert!(b.apply(BattleCommand::Move { unit: 1, to }).is_ok());
+}

@@ -468,11 +468,14 @@ impl Battle {
                 });
             }
             events.extend(self.regenerate(id));
+            // A sleeper (Black Sleep, or Stasis brought into the battle) neither moves nor acts.
             if self.units[id]
-                .enchantments
-                .contains(&SpellId::new(165) /* black_sleep */)
+                .effects(&self.content.rules)
+                .contains(f4x_def::rules::unit_effect::UnitEffect::BlackSleep)
             {
-                self.units[id].attacked = true;
+                let u = &mut self.units[id];
+                u.end_moves();
+                u.attacked = true;
             }
             events.extend(self.confusion(id));
         }

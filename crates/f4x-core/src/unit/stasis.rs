@@ -1,7 +1,8 @@
-//! Stasis: every enemy unit on a map square is paralysed. The unit cannot move or, in a battle, act
-//! (it is treated as asleep, as under Black Sleep) for at least the turn that follows the cast.
-//! After that, each turn it rolls a resistance check at -5 and is freed if it resists (help topic
-//! 554 says -3).
+//! Stasis: every enemy unit on a map square is paralysed, but those immune to what the spell harms
+//! with (Magic Immunity). The unit cannot move or, in a battle, act on any of its turns (it is
+//! treated as asleep, as under Black Sleep) for at least the turn that follows the cast. After
+//! that, each turn it rolls a resistance check at -5 and is freed if it resists (help topic 554
+//! says -3). The differences from the original: `docs/divergences.md` section 18.
 //!
 //! Tests: `tests/it/c9_spell_unit.rs`.
 
@@ -25,16 +26,18 @@ impl World {
         self.ecs.get::<&Stasis>(unit).is_ok()
     }
 
-    /// Stasis on one unit of the chosen square: enemy units only, and not those that Magic
-    /// Immunity protects. Returns whether the unit is held now.
+    /// Stasis (`spell`) on one unit of the chosen square: enemy units only, and not those immune
+    /// to what the spell harms with (its `harm_types`: Magic Immunity among them). Returns whether
+    /// the unit is held now.
     pub(crate) fn put_in_stasis(
         &mut self,
         unit: hecs::Entity,
         caster: crate::player::PlayerId,
+        spell: crate::rules::SpellId,
     ) -> bool {
         if self.units().unit_owner(unit) == Some(caster)
             || self.unit_in_stasis(unit)
-            || self.units().unit_protected_from(unit, Some(Realm::Sorcery))
+            || self.spell_spares_unit(unit, spell)
         {
             return false;
         }

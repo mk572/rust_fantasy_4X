@@ -528,7 +528,10 @@ Decided 16 October 2026, from ReMoM's `AdvsrScr.c`, `Surveyor.c`, `REPORT.c`, `S
 - Original: the combat code never reads the stasis flag, and the wiki says a unit in stasis moves and
   fights as normal in a battle (it stays frozen on the overland map after it). The help only says the
   spell "paralyzes" the units.
-- Ours: a unit in stasis does nothing in a battle, as if asleep.
+- Ours: a unit in stasis does nothing in a battle, on any of its turns, as if asleep: it has no moves
+  and cannot attack (until 11 December 2026 only its first turn was held). A unit with Magic Immunity
+  is not put in stasis (the spell's `harm_types` are Magic and the Sorcery realm); neither the help nor
+  the wiki says so, the owner's ruling.
 
 **Time Stop (spell 80).**
 - Original: the help says time stops for the enemy wizards, their troops and spells, and only the caster

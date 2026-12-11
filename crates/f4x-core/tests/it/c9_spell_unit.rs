@@ -402,3 +402,40 @@ fn stasis_holds_the_enemy_units_of_a_square_a_turn_and_then_frees_each_as_its_re
         "{name}: freed {rate} of the turns, chance {chance}"
     );
 }
+
+#[test]
+fn stasis_passes_over_a_unit_with_magic_immunity_and_holds_the_others_on_its_square() {
+    let (name, mut w, p) = casters().remove(0);
+    let other = w.wizards()[1];
+    let kinds = |immune: bool| -> Vec<UnitId> {
+        w.content()
+            .rules
+            .units
+            .defs()
+            .iter()
+            .filter(|d| {
+                d.kind != UnitKind::Hero
+                    && d.abilities.contains(&Ability::new(40 /* magic_immunity */)) == immune
+            })
+            .map(|d| UnitId::new(d.num))
+            .collect()
+    };
+    let (immune, plain) = (kinds(true), kinds(false));
+    assert!(!immune.is_empty(), "{name}: no unit has magic immunity");
+    let (at, held) = plain
+        .iter()
+        .find_map(|&k| beside_home(&mut w, other, k))
+        .expect("a plain unit beside the city");
+    let spared = immune
+        .iter()
+        .find_map(|&k| create(&mut w, other, at, k))
+        .expect("an immune unit on the same square");
+    // Spell 68, stasis.
+    let events = cast_at(&mut w, p, 68, Target::Tile(at));
+    assert_eq!(refusal(&events), None, "{name}: {events:?}");
+    assert!(w.unit_in_stasis(held), "{name}: the plain unit is not held");
+    assert!(
+        !w.unit_in_stasis(spared),
+        "{name}: magic immunity did not protect"
+    );
+}

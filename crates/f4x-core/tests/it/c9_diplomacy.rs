@@ -1868,8 +1868,21 @@ fn a_spell_given_is_learned_by_the_receiver_and_kept_by_the_giver() {
             "{name}: {events:?}"
         );
         assert!(knows(&w, b, spell) && knows(&w, a, spell), "{name}");
-        // Neither a spell the receiver knows nor one the giver lacks can be given.
-        for wrong in [spell, unknown] {
+        // Neither a spell the receiver knows, nor one the giver lacks, nor one the receiver's
+        // books do not allow can be given.
+        let (locked, realm) = w
+            .content()
+            .rules
+            .spells
+            .defs()
+            .iter()
+            .filter(|d| d.realm != Realm::Arcane)
+            .map(|d| (SpellId::new(d.num), d.realm))
+            .find(|&(s, _)| !knows(&w, b, s))
+            .expect("a spell of a realm the receiver lacks");
+        w.cheat_learn_spell(a, locked);
+        w.cheat_set_books(b, realm, 0);
+        for wrong in [spell, unknown, locked] {
             let before = state(&w);
             assert_eq!(
                 run(&mut w, give(wrong)),
@@ -2075,5 +2088,63 @@ fn a_threatened_wizard_that_yields_leaves_the_threatener_in_peace_and_one_that_r
             Some(DiplomacyError::NotAllowed),
             "{name}"
         );
+    }
+}
+
+/// The rounds `p` leaves `o` alone, counted round end by round end.
+fn rounds_left_alone(w: &mut Table, p: PlayerId, o: PlayerId) -> u32 {
+    let mut rounds = 0;
+    while PlayerView::new(w, p).peace_period_with(o) {
+        w.end_round();
+        rounds += 1;
+        assert!(rounds < 1000, "a peace without end");
+    }
+    rounds
+}
+
+#[test]
+fn the_peace_after_a_war_or_a_yielded_threat_lasts_as_many_rounds_as_the_content_says() {
+    let (name, mut w, ids) = met().remove(0);
+    let (a, b) = (ids[0], ids[1]);
+    let rules = w.content().rules.config.diplomacy.clone();
+    let tries = 40;
+    for (what, (base, dice)) in [
+        ("threat", rules.threat_peace_turns),
+        ("peace", rules.peace_turns),
+    ] {
+        let mut seen = Vec::new();
+        for _ in 0..tries {
+            if what == "threat" {
+                let threat = D::Propose {
+                    from: a,
+                    to: b,
+                    kind: ProposalKind::Threat,
+                };
+                assert_eq!(run(&mut w, threat), None, "{name}");
+            } else {
+                w.declare_war(a, b);
+                let peace = D::Propose {
+                    from: a,
+                    to: b,
+                    kind: ProposalKind::Peace,
+                };
+                assert_eq!(run(&mut w, peace), None, "{name}");
+            }
+            let yes = D::Answer {
+                player: b,
+                from: a,
+                accept: true,
+            };
+            assert_eq!(run(&mut w, yes), None, "{name}: {what}");
+            let rounds = rounds_left_alone(&mut w, b, a);
+            assert!(
+                rounds > base && rounds <= base + dice,
+                "{name}: {what}: {rounds} rounds, not {base} and a die of {dice}"
+            );
+            seen.push(rounds);
+        }
+        // The die is rolled: not the same length every time.
+        let (low, high) = (seen.iter().min(), seen.iter().max());
+        assert!(low < high, "{name}: {what}: always {low:?}");
     }
 }

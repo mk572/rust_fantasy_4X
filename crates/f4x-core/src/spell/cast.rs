@@ -331,11 +331,15 @@ impl EffectHost for WorldHost<'_> {
             }
         }
         if hook == crate::spell::unit_effect::UNIT_EFFECT {
+            let spell = match ctx.source {
+                Source::Spell(spell) => Some(spell),
+                _ => None,
+            };
             for effect in args
                 .iter()
                 .filter_map(|a| crate::spell::unit_effect::UnitEffect::named(a))
             {
-                self.unit_effect(effect, who, ctx.owner);
+                self.unit_effect(effect, who, ctx.owner, spell);
             }
         }
         if hook == crate::spell::wizard::WIZARD_EFFECT {
@@ -478,6 +482,7 @@ impl WorldHost<'_> {
         effect: crate::spell::unit_effect::UnitEffect,
         who: Target,
         player: PlayerId,
+        spell: Option<SpellId>,
     ) {
         use crate::spell::unit_effect::UnitEffect as U;
         let Target::Unit(unit) = who else {
@@ -501,7 +506,9 @@ impl WorldHost<'_> {
                 }
             }
             U::Stasis => {
-                self.world.put_in_stasis(unit, player);
+                if let Some(spell) = spell {
+                    self.world.put_in_stasis(unit, player, spell);
+                }
             }
             _ => {}
         }

@@ -1572,6 +1572,13 @@ pub struct DiplomacyRules {
     pub research_pact_percent: i32,
     /// and this much percent more for each spell book of a realm both hold.
     pub research_pact_book_percent: i32,
+    /// The turns in which each of two wizards that make peace leaves the other alone: the first
+    /// number plus one roll of a die of the second's sides (see ReMoM `DIPLOMAC.c`,
+    /// `Declare_Peace`).
+    pub peace_turns: (u32, u32),
+    /// The same for a wizard that yields to a threat, who leaves the threatener alone (see ReMoM
+    /// `DIPLOMAC.c`, the answers to a threat).
+    pub threat_peace_turns: (u32, u32),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

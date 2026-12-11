@@ -871,8 +871,9 @@ impl Diplomacy {
         rng: &mut GameRng,
     ) {
         self.start_treaty(ctx, a, b, Treaty::None);
+        let (base, dice) = ctx.view.content().rules.config.diplomacy.peace_turns;
         for (kept, other) in [(a, b), (b, a)] {
-            let turns = 7 + rng.roll(6);
+            let turns = base + rng.roll(dice);
             self.stance_mut(other, kept).peace_duration = turns;
         }
         ctx.out.push(Outcome::DropCityCurses { a, b });
@@ -1163,7 +1164,8 @@ impl Diplomacy {
             }
             ProposalKind::Threat => {
                 // The yielding wizard leaves the threatener alone for a while.
-                let turns = rng.roll(15);
+                let (base, dice) = ctx.view.content().rules.config.diplomacy.threat_peace_turns;
+                let turns = base + rng.roll(dice);
                 self.stance_mut(p.to, p.from).peace_duration = turns;
             }
             ProposalKind::Demand { gold } => ctx.out.push(Outcome::Gold {
@@ -1261,8 +1263,8 @@ impl Diplomacy {
         spell: SpellId,
     ) -> Result<(), DiplomacyError> {
         self.check_gift(ctx.view, from, to)?;
-        let has = |p: PlayerId| ctx.view.wizard(p).is_some_and(|m| m.knows(spell));
-        if !has(from) || has(to) {
+        // The rule of a trade: the giver knows it, the receiver does not and its books allow it.
+        if !trade::can_hand_over(ctx.view, from, to, trade::Goods::spell(spell)) {
             return Err(DiplomacyError::SpellUnavailable);
         }
         ctx.out.push(Outcome::Spell { player: to, spell });
