@@ -523,6 +523,17 @@ impl Ai {
             }
         }
         self.memory.put().notice(self.player, view, round, events);
+        self.forget_lost_threats(view);
+    }
+
+    /// A city marked threatened that is no longer the player's (razed, or taken) leaves the list
+    /// at once, not at the next threat check (task 983).
+    fn forget_lost_threats(&mut self, view: &PlayerView) {
+        if self.threatened.is_empty() {
+            return;
+        }
+        let mine: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
+        self.threatened.retain(|p| mine.contains(p));
     }
 
     pub fn new(player: PlayerId) -> Self {
@@ -801,6 +812,7 @@ impl Ai {
             return;
         }
         raze::run(self, game, events);
+        self.forget_lost_threats(&game.view());
         economy::cities(self, game, events);
         road::build_engineer(self, game, events);
         shortfall::run(self, game, events);
@@ -1343,6 +1355,18 @@ mod send_tests {
     use f4x_core::unit::movement::MoveError;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn a_square_marked_threatened_that_is_no_city_of_the_player_leaves_the_list_when_it_hears_of_it(
+    ) {
+        let w = game(COAST_CITY, 8 /* high_men */);
+        let coast = at(COAST_CITY.0, COAST_CITY.1);
+        let gone = at(5, 9);
+        let mut ai = Ai::new(P0);
+        ai.threatened = vec![gone, coast];
+        ai.notice(&PlayerView::new(&w, P0), w.round(), &[]);
+        assert_eq!(ai.threatened, vec![coast]);
+    }
 
     #[test]
     fn a_command_that_goes_through_is_ok_and_a_refused_one_says_which_rule() {

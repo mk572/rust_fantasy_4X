@@ -43,10 +43,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 976 | Medium | Battle / Rules | Review whether a unit taken by Possession or Creature Binding is destroyed at the end of a battle: today only when its taker wins, which punishes winning |
 | 977 | Medium | Battle / Rules | Wall of Stone cast in a battle raises a wall on a square a unit stands on: decide where the unit goes, and the checker follows |
 | 978 | Low | Battle / Testing | The test matrix's Islands ground deploys a ship without a deck on its side's island (land); decide what the Islands case is for |
-| 983 | Low | AI | A city the AI takes and razes in the same turn stays in its list of threatened cities until its next turn |
 | 984 | Medium | Battle / Rules | Battles with a flying ship on land: how a ship with Flight (or Wraith Form) deploys and fights, what it carries, and what happens when it loses the spell there |
 | 985 | Medium | Battle / Rules | Fliers over squares blocked at ground level: whether a flier may stop on one, and what happens when it is grounded or loses flight there |
-| 987 | Medium | AI | Soldiers that wait for orders over a hundred rounds while their player is at war (the neutral dwarves, a wizard's minotaurs): why no war job takes them |
 
 ## Descriptions
 
@@ -241,12 +239,6 @@ keeps only the units that may fight at sea on Islands ground, so here the defend
 game never builds such a battle (`attacker_island`/`defender_island` are set by the tests only). Decide what the
 Islands case is for (land units on the islands, ships on the water) and build it so; the checker stays. *Needs:* nothing.
 
-**983. A razed city in the threatened list.** Found by the deep run of 11 December 2026 (`c6_plans`, "4 wizards",
-player 102): the AI takes player 0's city at Myrror (28, 23) by a `MoveStack`, the turn's threat check marks it
-threatened, and the AI razes it later in the same turn; `Ai::threatened` keeps it until the next turn, and the check at
-the end of the turn finds a threatened square that is not its city. Drop a razed (or lost) city from the list when it
-goes. *Needs:* nothing.
-
 **984. A flying ship in a battle on land.** Asked for by the user, 11 December 2026. A ship fights on land only when
 Flight or Wraith Form lets it move there (`World::is_landlocked_ship` in `crates/f4x-core/src/battle/facts.rs`;
 `UnitFacts::landlocked_ship`); then it joins the battle as a unit, and decks are laid out only for a fight at sea.
@@ -264,11 +256,3 @@ a flier that stands there when it is grounded (Web, the `Grounds` flag: `may_sta
 it only on a walkable square) or loses Flight; then make the movement, the AI's choice of squares and the checker
 agree, with tests. Task 904 (flying split from floating) is about the same moment over water; settle the two together
 or say which comes first. *Needs:* nothing.
-
-**987. Soldiers that wait while at war.** Found by the deep run of `c6_plans` on 11 December 2026 (task 986 bounds the
-wait only at war): in "the most wizards, the largest map" eleven Dwarven Hammerhands (79) of player 104, the neutral
-dwarves (`race_player.rs`), first at rounds 220 to 295, and two Beastmen Minotaurs (56) of wizard 5 (rounds 289 and
-291) await orders for over `plan_timeout_turns` outside their cities while their player is at war. Find out for each
-why no war job (`war.rs`, `raid.rs`, `perimeter.rs`) takes them: no target the war plan accepts (a neutral race's
-`neutral_share`), an enemy out of reach (another landmass or plane), or a gap; then give them a job or say in
-`docs/ai-design.md` why they wait. Then the deep run of `c6_plans` passes. *Needs:* nothing.

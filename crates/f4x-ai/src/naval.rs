@@ -341,13 +341,16 @@ pub(crate) fn declare_war_on_city(
 }
 
 /// With no new ground in walking reach of any scout and no enemy city known, a ship looks for the
-/// rest of the world: the first coastal city builds one, and it scouts like any scout.
+/// rest of the world: the first coastal city builds one, and it scouts like any scout. No enemy
+/// city known is no city of a rival wizard, or no city of anyone the player may attack (a player
+/// at war with foes it has never seen looks for them, task 987).
 fn sea_scout(ai: &mut Ai, game: &mut Seat) {
     let view = game.view();
-    let nothing_known = !view
-        .known_cities()
-        .iter()
-        .any(|&(_, o, _)| view.is_rival_wizard(o));
+    let known = view.known_cities();
+    let nothing_known = !known.iter().any(|&(_, o, _)| view.is_rival_wizard(o))
+        || !known
+            .iter()
+            .any(|&(_, o, _)| o != ai.player && crate::attack::may_target(&view, o));
     if ai.naval.is_some()
         || ai.campaign.is_some()
         || !ai.nothing_on_foot
@@ -406,6 +409,7 @@ mod tests {
     use super::*;
     use crate::testworld::{
         at, build, game, plant_forest, spawn, spawn_tower, COAST_CITY, ENEMY_CITY, INLAND_CITY, P0,
+        P1,
     };
     use f4x_core::map::terrain::TerrainClass;
     use f4x_core::world::World;
@@ -583,6 +587,22 @@ mod tests {
         let mut ai = Ai::new(P0);
         sea_scout(&mut ai, &mut Seat::new(&mut fresh, P0));
         assert!(!ai.sea_scouting, "land scouting is not over");
+    }
+
+    #[test]
+    fn a_ship_scouts_while_the_only_rival_known_is_one_it_may_not_attack() {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        spawn(&mut w, P0, port(), 36 /* galley */, 1);
+        w.reveal_map(P0);
+        w.make_contact(P0, P1);
+        w.start_treaty(P0, P1, f4x_core::diplomacy::Treaty::Pact);
+        let mut ai = Ai::new(P0);
+        ai.nothing_on_foot = true;
+        sea_scout(&mut ai, &mut Seat::new(&mut w, P0));
+        assert!(
+            ai.sea_scouting,
+            "a city of a partner under a pact is no enemy found"
+        );
     }
 
     #[test]

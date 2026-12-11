@@ -921,7 +921,11 @@ raid, an escort) holds a role and may be full; `c6_plans.rs` checks that no full
 unit awaiting orders that stays. At peace a unit with no job may wait as long as the peace lasts (a
 city that wants a defender gets one by `reinforce.rs`), and a settler whose site went to another
 waits for the next (the user, 11 December 2026, task 986); at war `c6_plans.rs` bounds the wait of
-every other unit at `plan_timeout_turns`. The soak shows
+every other unit at `plan_timeout_turns`. The bound holds in a war with a foe of which the player
+knows a city: a war with foes never seen gives the soldiers no job, and they wait while the sea
+scout looks for them (it sails when no rival wizard's city is known or no city the player may
+attack, task 987). A spirit with no node to meld that no other job takes waits in the nearest city
+it can walk to (`meld::go_home`), not in the field. The soak shows
 `units adrift (no role)`, and `unit-turns waiting for a ship` (units tagged for a ship that has not
 taken them aboard, summed over turns; task 647). `troops landed` and `cities by sea` count from the
 unit moves and captures, so they read the same under the tag-based landings. The bridges (task 738) show as `ship-turns held as a bridge` (ships that hold the post of a bridge, on their way or parked, summed over turns) and `unit-turns waiting for a bridge` (units tagged `Crossing::Bridge` that no walk leads over yet); both zero means no bridge was ever asked for.

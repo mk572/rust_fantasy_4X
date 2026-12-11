@@ -807,7 +807,9 @@ original task numbers. Newest work is merged in ascending order by number.
 | 980 | AI / Testing | (done) `c4_persist`'s older-save test sends a command after the round in which the game ended, and the game refuses it (`GameOver`) |
 | 981 | AI / Testing | (done) `c3_robust`'s ceiling on what a turn sends counts the battle orders of both sides, which grow with the battles fought, not with what the player holds |
 | 982 | AI / Core | (done) A raid loops on a site whose guards stand on it in the open: `EnterSite` is refused (`NoSite`, the step is an attack) and the `GoTo` stops before them, every round |
+| 983 | AI | (done) A city the AI takes and razes in the same turn stays in its list of threatened cities until its next turn |
 | 986 | AI | (done) Soldiers that wait at peace for over a hundred rounds, and settlers whose sites are gone: decide what they do, then bound the wait of every unit in `c6_plans` |
+| 987 | AI | (done) Soldiers that wait for orders over a hundred rounds while their player is at war (the neutral dwarves, a wizard's minotaurs): why no war job takes them |
 | 988 | AI | (done) The neutral race players play as if to win like the wizards (only the magic differs): remove the wizard-only filters of the AI's wars, targets and phases |
 
 ## Descriptions
@@ -2017,6 +2019,16 @@ site: the game names the defenders (`AttackRequested`), as it would to a player,
 is enough (`attack_force`) or marks the site as a loss (`site_losses`). Test
 `an_unseen_stack_on_a_site_is_fought_when_the_force_is_enough`; `docs/ai-design.md`; the deep run passes.
 
+**983. A razed city in the threatened list (done).** Found by the deep run of 11 December 2026 (`c6_plans`, "4 wizards",
+player 102): the AI takes player 0's city at Myrror (28, 23) by a `MoveStack`, the turn's threat check marks it
+threatened, and the AI razes it later in the same turn; `Ai::threatened` keeps it until the next turn, and the check at
+the end of the turn finds a threatened square that is not its city. Drop a razed (or lost) city from the list when it
+goes. *Needs:* nothing.
+*Done:* `Ai::forget_lost_threats` drops every square that is no city of the player from `threatened` when the AI is
+told of events (`Ai::notice`) and after its razing at the end of its turn. Test
+`a_square_marked_threatened_that_is_no_city_of_the_player_leaves_the_list_when_it_hears_of_it`; the deep run of
+`c6_plans` passes.
+
 **986. What waiting units do when no job wants them (done).** Left by task 970, 11 December 2026. The deep run of `c6_plans`
 (`F4X_DEEP=1`) still finds soldiers awaiting orders for over `plan_timeout_turns`: in "the most wizards, the largest map"
 eleven of type 79 of player 104 and three of player 5 (types 46 and 56); in the game of task 970 two Dwarven
@@ -2030,6 +2042,21 @@ bound in `c6_plans.rs` cover all units, not only soldiers. *Needs:* the user's d
 defender gets one by `reinforce.rs`) and that settlers are kept. `c6_plans.rs` bounds the wait of every unit but a
 settler and a spare in its city, and only while the player is at war; `docs/ai-design.md` section 13 says so. The deep
 run then finds units that wait at war: task 987.
+
+**987. Soldiers that wait while at war (done).** Found by the deep run of `c6_plans` on 11 December 2026 (task 986 bounds the
+wait only at war): in "the most wizards, the largest map" eleven Dwarven Hammerhands (79) of player 104, the neutral
+dwarves (`race_player.rs`), first at rounds 220 to 295, and two Beastmen Minotaurs (56) of wizard 5 (rounds 289 and
+291) await orders for over `plan_timeout_turns` outside their cities while their player is at war. Find out for each
+why no war job (`war.rs`, `raid.rs`, `perimeter.rs`) takes them: no target the war plan accepts (a neutral race's
+`neutral_share`), an enemy out of reach (another landmass or plane), or a gap; then give them a job or say in
+`docs/ai-design.md` why they wait. Then the deep run of `c6_plans` passes. *Needs:* nothing.
+*Done:* three causes. Unit 154 is the magic spirit: with no node to meld it stood in the field; now it walks to the
+nearest city with room (`meld::go_home`). The neutral dwarves stood on 27 squares of Myrror at war with wizard 0, of
+whom they knew no city: no war job had a target. Their sea scout sailed only while no rival wizard's city was known;
+now it also sails while no city the player may attack is known (`naval::sea_scout`), and the checker bounds the wait
+at war only in a war with a foe of which a city is known. The checker counts a square as full with the units that stay
+(one with an order walks on). Tests for the spirit and the sea scout; `docs/ai-design.md` section 13; the deep run of
+`c6_plans` passes.
 
 **988. The race players play to win (done).** Stated by the user, 11 December 2026: the neutral player of a race
 (`race_player.rs`, numbers from `FIRST_RACE_PLAYER`) tries to win like everyone else; the only difference from a

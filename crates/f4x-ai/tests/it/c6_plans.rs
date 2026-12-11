@@ -125,8 +125,9 @@ struct Owned {
 /// What the host sees of the game when it checks.
 struct Facts<'a> {
     round: u32,
-    /// Whether the player is at war: at peace a unit with no job may wait as long as the peace
-    /// lasts (task 986; a city that wants a defender gets one by `reinforce.rs`).
+    /// Whether the player is at war with a foe of which it knows a city: at peace a unit with no
+    /// job may wait as long as the peace lasts (task 986; a city that wants a defender gets one by
+    /// `reinforce.rs`), and in a war with foes it has not found, until they are found (task 987).
     at_war: bool,
     /// The most units a square holds.
     max_tile: usize,
@@ -221,8 +222,8 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
             ));
         }
     }
-    // At war, a unit without a task stays so for no longer than a plan may stand: a settler, and
-    // a spare in a city, may wait longer.
+    // At war with a foe of which a city is known, a unit without a task stays so for no longer than
+    // a plan may stand: a settler, and a spare in a city, may wait longer.
     for (serial, held) in tasks.roles.map.iter().filter(|_| facts.at_war) {
         let waited = facts.round.saturating_sub(held.since);
         let afield = facts
@@ -238,9 +239,10 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
         }
     }
     // A full square holds no unit that awaits orders where it stands: idle units leave room for
-    // the walks of the others (task 970, `crowd.rs`).
+    // the walks of the others (task 970, `crowd.rs`). Full is full with the units that stay: one
+    // with an order walks on (a unit that came this turn with no move left leaves next turn).
     let mut on: BTreeMap<(u8, i32, i32), Vec<Serial>> = BTreeMap::new();
-    for (serial, owned) in &facts.owned {
+    for (serial, owned) in facts.owned.iter().filter(|(_, o)| o.stays) {
         if let Some(at) = owned.at {
             on.entry((at.plane as u8, at.y as i32, at.x as i32))
                 .or_default()
@@ -283,7 +285,12 @@ fn problems_of(text: &str, game: &Game) -> Vec<String> {
     let facts = Facts {
         round: game.round(),
         max_tile: view.max_tile(),
-        at_war: !view.foes_at_war().is_empty(),
+        // A war with a foe of which no city is known gives the soldiers no job: they wait for
+        // the search (the sea scout) to find one (task 987).
+        at_war: {
+            let foes = view.foes_at_war();
+            view.known_cities().iter().any(|(_, o, _)| foes.contains(o))
+        },
         plan_timeout: planning.plan_timeout_turns,
         scout_timeout: planning.scout_timeout_turns,
         owned: view

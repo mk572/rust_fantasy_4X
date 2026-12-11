@@ -54,6 +54,54 @@ pub(crate) fn spirit_wanted(ai: &Ai, view: &PlayerView, round: u32) -> bool {
         .any(|n| n.owner != Some(ai.player) && !n.warped && raided.contains(&n.pos))
 }
 
+/// Send an idle spirit outside the cities to the nearest own city it can walk to with room for it.
+fn go_home(
+    ai: &Ai,
+    game: &mut Seat,
+    spirit: hecs::Entity,
+    here: Position,
+    events: &mut Vec<Event>,
+) {
+    let home = {
+        let view = game.view();
+        let idle = view
+            .tasks()
+            .roles
+            .role_of(view.serial_of(spirit))
+            .is_none_or(|r| r == Role::AwaitingOrders);
+        if !idle || view.unit_has_order(spirit) || view.city_at(here).is_some() {
+            return;
+        }
+        let max = view.max_tile();
+        let held = |p: Position| {
+            view.my_units()
+                .into_iter()
+                .filter(|&u| view.own_position(u) == Some(p))
+                .count()
+        };
+        let mut cities: Vec<(u32, Position)> = view
+            .my_cities()
+            .into_iter()
+            .map(|(_, p)| p)
+            .filter(|&p| p.plane == here.plane && held(p) < max)
+            .filter(|&p| view.can_reach(&[spirit], p))
+            .filter_map(|p| Some((view.distance(here, p)?, p)))
+            .collect();
+        cities.sort_by_key(|&(d, p)| (d, p.y, p.x));
+        cities.first().map(|&(_, p)| p)
+    };
+    if let Some(to) = home {
+        ai.order(
+            game,
+            Command::GoTo {
+                units: vec![spirit],
+                to,
+            },
+            events,
+        );
+    }
+}
+
 /// One turn of the spirits.
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let spirits: Vec<hecs::Entity> = {
@@ -77,8 +125,10 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             )
         };
         let Some(here) = here else { continue };
-        // With no node to go to the spirit is left to the others (a scout, say).
+        // With no node to go to the spirit is left to the others (a scout, say); one that nobody
+        // takes waits in the nearest city it can walk to, not in the field (task 987).
         if nodes.is_empty() && !ai.tasks(game).roles.is(serial, Role::Meld) {
+            go_home(ai, game, spirit, here, events);
             continue;
         }
         if ai.write(game).claim(serial, Role::Meld, None).is_err() {
@@ -261,6 +311,25 @@ mod tests {
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let serial = PlayerView::new(&w, P0).serial_of(spirit);
         assert!(!ai.tasks(&w).roles.has_role(serial));
+        assert!(
+            !PlayerView::new(&w, P0).unit_has_order(spirit),
+            "in a city it stays"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_spirit_with_no_open_node_out_in_the_field_goes_to_a_city() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let city = at(COAST_CITY.0, COAST_CITY.1);
+        let spirit = spawn(&mut w, P0, at(COAST_CITY.0 - 2, COAST_CITY.1), 154, 1)[0];
+        let mut ai = Ai::new(P0);
+        run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        let view = PlayerView::new(&w, P0);
+        assert!(
+            view.own_position(spirit) == Some(city) || view.unit_has_order(spirit),
+            "the spirit is in the city or on its way"
+        );
         Ok(())
     }
 }
