@@ -38,13 +38,13 @@ pub(crate) fn lifetime_mana(view: &PlayerView, spell: SpellId, more: f32) -> f32
 /// free), the worth at the level a hero comes at, times `hero_prospect` (a hero gains experience
 /// and carries items). `None` for a spell that brings no hero.
 fn summoned_hero(view: &PlayerView, def: &SpellDef) -> Option<(f32, f32)> {
-    use f4x_core::hero::kind::{unit_of, CHAMPIONS, HEROES};
+    use f4x_core::hero::kind::{kinds_of, unit_of, Class};
     use f4x_core::spell::hero::{torin, HeroSummon};
     let rules = &view.content().rules;
     let kinds: Vec<usize> = match HeroSummon::of(def)? {
-        HeroSummon::Hero => (0..HEROES).collect(),
-        HeroSummon::Champion => (HEROES..HEROES + CHAMPIONS).collect(),
-        HeroSummon::Torin => vec![torin(rules)],
+        HeroSummon::Hero => kinds_of(rules, Class::Hero),
+        HeroSummon::Champion => kinds_of(rules, Class::Champion),
+        HeroSummon::Torin => torin(rules).into_iter().collect(),
         HeroSummon::Resurrection => return None,
     };
     let units: Vec<&f4x_def::rules::UnitDef> = kinds

@@ -95,7 +95,9 @@ stores (0 = "Hero", 8 = "Demi-God"); the original's formulas read `Level + 1`.
 ### 2.2 Heroes
 
 - **35 hero types** (`UNITTYPE.c` rows 0 to 34, cost 100 to 600, upkeep 0 to 10 gold). 0 to 23 are heroes, 24 to
-  33 champions (`Pick_Random_Hero`), 34 is Torin the Chosen, who is summoned by Incarnation only.
+  33 champions (`Pick_Random_Hero`), 34 is Torin the Chosen, who is summoned by Incarnation only. Ours
+  reads this from the `class` of each row of `heroes.ron` (`Hero`, `Champion`, `Unique`), so the draws
+  follow the file and not a count in the code.
 - **A roster per wizard.** (Ours: one set of hero entities for the game, see the note at the top.) At game start `Init_Heroes` (`INITGAME.c`) gives every wizard its own
   record for each of the 35 types: ability flags, casting skill and four innate spells from the
   premade table (`NewGame.c:_hero_premade_table`: picks count, pick type, fixed abilities, skill,
@@ -109,7 +111,8 @@ stores (0 = "Hero", 8 = "Demi-God"); the original's formulas read `Level + 1`.
   good (Disintegrate and the like); other negatives: see 2.4. Hire price is
   `cost + level * cost / 4`, half for a Charismatic wizard (`HIRE.c:Hire_Hero_Popup`). A hero is
   only offered when `(cost - 100) / 10 < fame` (`NEXTTURN.c:Pick_Random_Hero`), and the priestess
-  and paladin need a life book, the black knight and necromancer a death book.
+  and paladin need a life book, the black knight and necromancer a death book (ours: the `books` of
+  the hero's row in `heroes.ron`).
 - **Six at most.** `NUM_HEROES = 6` slots; every spell and offer checks `Hero_Slot_Open`. (Ours has no limit: `divergences.md`.)
 - **Names.** `NAMES.LBX` has 200 names of 13 characters, read at `player * 35 + type` for the
   computer wizards. The human wizard names a hero at hire (`GUI_InHeroNaming`).
@@ -241,7 +244,7 @@ made. It holds `Hero` (the abilities and spells that were rolled, the name), `Ex
 `HeroState`: `Free` (offered, summoned or hired by anyone), `Serving` (it has the unit components
 and an `Owner`), `Dead` (Resurrection brings it back) or `Gone` (Disintegrate, Banish and the like).
 The hero type is the index into `Rules::hero_templates`; `kind::pick` takes a `Standing` (fame and
-life and death books) and a `Class`; `Fate` is `Slain` / `Released` / `Gone`. Dead, free and gone are
+the books in each realm) and a `Class`, and draws among `kind::kinds_of` that class; `Fate` is `Slain` / `Released` / `Gone`. Dead, free and gone are
 separate states instead of the original's level coding (2.4). The old roster functions became:
 `roll` (`kind::roll`), `candidates` and `pick` (`kind::pick`), `hire_cost`, `on_hired`
 (`World::spawn_hero`), `on_dead` (`World::remove_unit`), `dead` (`Units::raisable_heroes`).

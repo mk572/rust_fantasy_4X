@@ -4,7 +4,7 @@
 
 use crate::support::{around, content, text, worlds};
 use f4x_battle::battle::{BattleCommand, Side};
-use f4x_core::hero::kind::{self, Class, Standing, HEROES};
+use f4x_core::hero::kind::{self, Class, Standing};
 use f4x_core::hero::{Hero, HeroAbilities, HeroError, HeroState, Tier};
 use f4x_core::item::armory::{ItemSpot, Placed};
 use f4x_core::item::Item;
@@ -286,9 +286,17 @@ fn fame_books_and_state_decide_who_can_be_offered() {
         // Heroes and champions are drawn from their own halves.
         let heroes = picks(&mut w, 200, true, Class::Hero);
         let champions = picks(&mut w, 200, true, Class::Champion);
-        assert!(heroes.iter().all(|&k| k < HEROES), "{name}: {heroes:?}");
+        let rules = w.content().rules.clone();
+        let (hero_kinds, champion_kinds) = (
+            kind::kinds_of(&rules, Class::Hero),
+            kind::kinds_of(&rules, Class::Champion),
+        );
         assert!(
-            !champions.is_empty() && champions.iter().all(|&k| k >= HEROES),
+            heroes.iter().all(|k| hero_kinds.contains(k)),
+            "{name}: {heroes:?}"
+        );
+        assert!(
+            !champions.is_empty() && champions.iter().all(|k| champion_kinds.contains(k)),
             "{name}: {champions:?}"
         );
         // With no champion free, a champion's summoning takes whoever is.
@@ -298,14 +306,13 @@ fn fame_books_and_state_decide_who_can_be_offered() {
         }
         let rest = picks(&mut w, 200, true, Class::Champion);
         assert!(
-            !rest.is_empty() && rest.iter().all(|&k| k < HEROES),
+            !rest.is_empty() && rest.iter().all(|k| hero_kinds.contains(k)),
             "{name}: {rest:?}"
         );
         // Nobody who serves, lies dead or is gone is picked.
         let standing = Standing {
             fame: 200,
-            life_books: 1,
-            death_books: 1,
+            books: [1; 6],
         };
         let rules = &w.content().rules;
         for state in [HeroState::Serving, HeroState::Dead, HeroState::Gone] {
@@ -328,8 +335,7 @@ fn fame_books_and_state_decide_who_can_be_offered() {
 fn a_free_pick_finds_the_last_hero_left() {
     let standing = Standing {
         fame: 0,
-        life_books: 1,
-        death_books: 1,
+        books: [1; 6],
     };
     for (name, w) in worlds() {
         let rules = &w.content().rules;
@@ -878,8 +884,12 @@ fn summon_hero_and_summon_champion_bring_a_free_hero_of_their_class_to_the_circl
     for (name, mut w) in worlds() {
         let p = computer(&w);
         let circle = w.summon_point(p).expect("a summoning circle");
-        // Spell 208, summon_hero: one of the first `HEROES` types; spell 212, summon_champion: a champion.
-        for (spell, types) in [(208, 0..HEROES), (212, HEROES..HEROES + kind::CHAMPIONS)] {
+        // Spell 208, summon_hero: a type of class Hero; spell 212, summon_champion: a champion.
+        let rules = w.content().rules.clone();
+        for (spell, types) in [
+            (208, kind::kinds_of(&rules, Class::Hero)),
+            (212, kind::kinds_of(&rules, Class::Champion)),
+        ] {
             let events = cast_hero_spell(&mut w, p, spell, None);
             let (unit, kind) =
                 joined(&events, p).unwrap_or_else(|| panic!("{name}: spell {spell}: {events:?}"));
@@ -925,7 +935,7 @@ fn a_summoned_hero_is_offered_to_the_human_wizard_instead_of_joining() {
 fn incarnation_brings_torin_once_and_finds_nobody_while_he_serves() {
     for (name, mut w) in worlds() {
         let p = computer(&w);
-        let torin = f4x_core::spell::hero::torin(&w.content().rules);
+        let torin = f4x_core::spell::hero::torin(&w.content().rules).expect("a unique hero");
         // Spell 142, incarnation.
         let events = cast_hero_spell(&mut w, p, 142, None);
         assert_eq!(
@@ -953,7 +963,7 @@ fn resurrection_raises_the_dead_hero_chosen_and_never_torin_or_a_living_one() {
         let fallen = join(&mut w, p, at, 0);
         w.scenario_set_experience(fallen, 40);
         w.cheat_slay_unit(fallen);
-        let torin = f4x_core::spell::hero::torin(&w.content().rules);
+        let torin = f4x_core::spell::hero::torin(&w.content().rules).expect("a unique hero");
         let dead_torin = join(&mut w, p, at, torin);
         w.cheat_slay_unit(dead_torin);
         assert_eq!(

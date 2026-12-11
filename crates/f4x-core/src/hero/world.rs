@@ -139,8 +139,7 @@ impl UnitView<'_> {
         let magic = self.wizard(player);
         Standing {
             fame: self.fame(player),
-            life_books: magic.as_ref().map_or(0, |m| m.books_in(Realm::Life)),
-            death_books: magic.as_ref().map_or(0, |m| m.books_in(Realm::Death)),
+            books: Realm::ALL.map(|realm| magic.as_ref().map_or(0, |m| m.books_in(realm))),
         }
     }
 

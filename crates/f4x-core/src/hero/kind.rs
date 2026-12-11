@@ -7,24 +7,40 @@
 
 use crate::hero::{Hero, HeroAbilities, HeroState, Tier};
 use crate::rules::Ability;
-use crate::rules::{HeroTemplate, PickType, Rules, UnitId};
+use crate::rules::{HeroClass, HeroTemplate, PickType, Realm, Rules, UnitId};
 use crate::world::rng::GameRng;
 use f4x_def::names::NameBundle;
 
-/// The hero types before the champions, and the champions after them (`Pick_Random_Hero`):
-/// Torin the Chosen is the last type and only Incarnation summons him.
-pub const HEROES: usize = 24;
-pub const CHAMPIONS: usize = 10;
-
-/// Which heroes `pick` draws from (`hero_type_class`).
+/// Which heroes `pick` draws from (`hero_type_class`): by the `class` of their rows in `heroes.ron`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Class {
-    /// Any of the 34 (Torin excluded).
+    /// Any hero or champion (not a unique hero such as Torin, whom only his own spell brings).
     Any,
-    /// One of the first 24.
+    /// One of the heroes.
     Hero,
-    /// One of the 10 champions; if none is available, any.
+    /// One of the champions; if none is available, any.
     Champion,
+}
+
+impl Class {
+    fn takes(self, class: HeroClass) -> bool {
+        match self {
+            Class::Any => matches!(class, HeroClass::Hero | HeroClass::Champion),
+            Class::Hero => class == HeroClass::Hero,
+            Class::Champion => class == HeroClass::Champion,
+        }
+    }
+}
+
+/// The hero types a draw of `class` is made from, in the order of `heroes.ron`.
+pub fn kinds_of(rules: &Rules, class: Class) -> Vec<usize> {
+    rules
+        .hero_templates
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| class.takes(t.class))
+        .map(|(k, _)| k)
+        .collect()
 }
 
 /// The hero type of a unit: the unit's own number, which is also its row among
@@ -178,18 +194,24 @@ pub fn roll_one(
     }
 }
 
-/// What `pick` needs to know of the wizard.
+/// What `pick` needs to know of the wizard: its fame and its books, by realm
+/// ([`Realm::index`]).
 #[derive(Debug, Clone, Copy)]
 pub struct Standing {
     pub fame: i32,
-    pub life_books: i32,
-    pub death_books: i32,
+    pub books: [i32; Realm::ALL.len()],
+}
+
+impl Standing {
+    pub fn books_in(&self, realm: Realm) -> i32 {
+        self.books[realm.index()]
+    }
 }
 
 /// Whether the hero type `kind` can be offered to the wizard now (`states` is the state of each
-/// type, in order): free, within its fame, and
-/// the books it needs (the priestess and paladin a life book, the black knight and the
-/// necromancer a death book).
+/// type, in order): free, within its fame, and with a book of each realm of its `books` in
+/// `heroes.ron` (the priestess and paladin a life book, the black knight and the necromancer a
+/// death book).
 pub fn can_offer(rules: &Rules, states: &[HeroState], kind: usize, standing: &Standing) -> bool {
     let (Some(state), Some(unit)) = (states.get(kind), unit_of(rules, kind)) else {
         return false;
@@ -198,11 +220,11 @@ pub fn can_offer(rules: &Rules, states: &[HeroState], kind: usize, standing: &St
         return false;
     }
     let def = rules.units.get(unit);
-    let id = def.id.as_str();
-    if matches!(id, "priestess" | "paladin") && standing.life_books <= 0 {
-        return false;
-    }
-    if matches!(id, "black_knight" | "necromancer") && standing.death_books <= 0 {
+    let needs = rules
+        .hero_templates
+        .get(kind)
+        .map_or(&[][..], |t| &t.books[..]);
+    if needs.iter().any(|&realm| standing.books_in(realm) <= 0) {
         return false;
     }
     let offer = &rules.config.offer;
@@ -228,12 +250,8 @@ pub fn pick(
     };
     if zero_cost {
         let eligible = |class| -> Vec<usize> {
-            let range = match class {
-                Class::Any => 0..HEROES + CHAMPIONS,
-                Class::Hero => 0..HEROES,
-                Class::Champion => HEROES..HEROES + CHAMPIONS,
-            };
-            range
+            kinds_of(rules, class)
+                .into_iter()
                 .filter(|&k| can_offer(rules, states, k, standing))
                 .collect()
         };
@@ -249,13 +267,13 @@ pub fn pick(
         // The loop body always runs once, even when the attempts are used up.
         loop {
             attempts += 1;
-            let kind = match class {
-                Class::Any => rng.roll(34) - 1,
-                Class::Hero => rng.roll(HEROES as u32) - 1,
-                Class::Champion => HEROES as u32 - 1 + rng.roll(CHAMPIONS as u32),
-            } as usize;
-            if can_offer(rules, states, kind, standing) {
-                return Some(kind);
+            // One draw among the types of the class, as the original's `Random` of their count.
+            let kinds = kinds_of(rules, class);
+            if !kinds.is_empty() {
+                let kind = kinds[rng.roll(kinds.len() as u32) as usize - 1];
+                if can_offer(rules, states, kind, standing) {
+                    return Some(kind);
+                }
             }
             if attempts >= rules.config.offer.hero_tries {
                 break;

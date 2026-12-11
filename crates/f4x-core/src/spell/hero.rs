@@ -9,7 +9,7 @@
 //!
 //! Tests: `tests/it/c9_hero.rs`.
 
-use crate::hero::kind::{self, Class, Standing, HEROES};
+use crate::hero::kind::{self, Class, Standing};
 use crate::hero::{HeroError, HeroState};
 use crate::map::Position;
 use crate::player::offer::Offer;
@@ -40,9 +40,13 @@ impl HeroSummon {
     }
 }
 
-/// Torin the Chosen, the last hero type: only Incarnation brings him.
-pub fn torin(rules: &crate::rules::Rules) -> usize {
-    rules.hero_templates.len().saturating_sub(1)
+/// Torin the Chosen, whom only Incarnation brings: the hero of class `Unique` in `heroes.ron`
+/// (the first, should there be more), if there is one.
+pub fn torin(rules: &crate::rules::Rules) -> Option<usize> {
+    rules
+        .hero_templates
+        .iter()
+        .position(|t| t.class == crate::rules::HeroClass::Unique)
 }
 
 impl UnitView<'_> {
@@ -55,21 +59,25 @@ impl UnitView<'_> {
             ..self.hero_standing(player)
         };
         let rules = &self.content.rules;
-        let mut range = match class {
-            Class::Hero => 0..HEROES,
-            Class::Champion | Class::Any => 0..torin(rules),
+        // A champion's summoning falls back on any hero.
+        let class = if class == Class::Champion {
+            Class::Any
+        } else {
+            class
         };
-        range.any(|k| kind::can_offer(rules, &states, k, &standing))
+        kind::kinds_of(rules, class)
+            .into_iter()
+            .any(|k| kind::can_offer(rules, &states, k, &standing))
     }
 
     /// The dead heroes Resurrection can raise, whoever's they were: every dead one but Torin, whom only Incarnation
     /// brings back (`Cast_Resurrection` lists types 0 to 33).
     pub fn raisable_heroes(&self) -> Vec<usize> {
-        let last = torin(&self.content.rules);
+        let unique = torin(&self.content.rules);
         self.hero_states()
             .into_iter()
             .enumerate()
-            .filter(|&(k, state)| state == HeroState::Dead && k != last)
+            .filter(|&(k, state)| state == HeroState::Dead && Some(k) != unique)
             .map(|(k, _)| k)
             .collect()
     }
@@ -101,7 +109,7 @@ impl UnitView<'_> {
             Some(HeroSummon::Hero) => self.hero_summonable(player, Class::Hero),
             Some(HeroSummon::Champion) => self.hero_summonable(player, Class::Champion),
             Some(HeroSummon::Torin) => matches!(
-                record(torin(&self.content.rules)),
+                torin(&self.content.rules).and_then(record),
                 Some(HeroState::Free | HeroState::Dead)
             ),
             Some(HeroSummon::Resurrection) | None => true,
@@ -186,7 +194,7 @@ impl World {
         let kind = match summon {
             Some(HeroSummon::Hero) => pick(Class::Hero),
             Some(HeroSummon::Champion) => pick(Class::Champion),
-            Some(HeroSummon::Torin) => Some(torin(&self.content.rules)),
+            Some(HeroSummon::Torin) => torin(&self.content.rules),
             Some(HeroSummon::Resurrection) => {
                 // Nobody to raise if the hero is not dead any more: the spell is lost, with a warning.
                 let dead = self.units().raisable_heroes();

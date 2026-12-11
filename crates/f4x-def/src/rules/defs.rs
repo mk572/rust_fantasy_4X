@@ -323,6 +323,23 @@ pub struct HeroTemplate {
     /// For the messages that name the hero (`docs/text.md`).
     #[serde(default)]
     pub gender: crate::text::Gender,
+    /// Which draws can bring the hero: an offer or Summon Hero, Summon Champion, or only a spell of
+    /// its own (Incarnation).
+    pub class: HeroClass,
+    /// The realms a wizard needs at least one book of to be offered or to summon the hero.
+    #[serde(default)]
+    pub books: Vec<Realm>,
+}
+
+/// The draws a hero type takes part in (`Pick_Random_Hero`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HeroClass {
+    /// Drawn for an offer, a freed prisoner and Summon Hero.
+    Hero,
+    /// Drawn for an offer, a freed prisoner and Summon Champion.
+    Champion,
+    /// Drawn by nothing: only a spell of its own brings it (Torin the Chosen, Incarnation).
+    Unique,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -152,7 +152,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 860 | Low | Learn | Repair the learning tool (`tools/f4x-learn`): it does not compile against the current game |
 | 861 | Medium | AI | Soak and tune the diplomacy numbers (`diplomacy_b` levers) |
 | 951 | Low | Core / AI / Lairs | Cities the monster player conquers and holds (for a future mod) *Needs:* 829 |
-| 976 | Low | Core / Def | The rule numbers task 833 left in the code: the multipliers of named effects, the sight radii, the spells a wizard's books allow, the astrologer, the hero counts and book needs |
+| 976 | Low | Core / Def | The rule numbers task 833 left in the code: the multipliers of named effects, the sight radii, the spells a wizard's books allow, the astrologer |
 
 ## Descriptions
 
@@ -812,6 +812,5 @@ The escort walk (`escort.rs`, the `ai.walk` at the end of the settlers' and spir
 - The sight radii (`map::fog::sight_for`): a flier's 2, a city's 2.5 (`map/vision.rs` `CITY_SIGHT`), what a captured city, a rebellion (3) and a won battle show.
 - The rarities a wizard's books allow (`WizardView::books_allow`: one book uncommon, two rare), which ten callers read without the rules.
 - The astrologer's report (`wizard/astrology.rs`): its divisors and caps, also read for the victims of the random events.
-- The hero types by count (`hero/kind.rs` `HEROES`, `CHAMPIONS`, the `Random(34)` draw) and the books a hero needs by unit id (`"priestess" | "paladin"`, `"black_knight" | "necromancer"`).
 - A ship with no `deck` in `units.ron` gets 3 by 7 (`battle/facts.rs`), and a unit's overland enchantments count in a battle only up to four.
 *Needs:* nothing.
