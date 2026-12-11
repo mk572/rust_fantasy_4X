@@ -6,10 +6,11 @@
 //! changes its owner in `World::set_owner`, and leaves it when it is removed
 //! (`World::despawn_with_spells`).
 //! The index is not saved; it is built afresh from the cities at each round end
-//! (`World::end_round`) and on a load. Test builds and `F4X_CHECK_SQUARES=1` compare every answer
-//! with a scan of all cities.
+//! (`World::end_round`) and on a load. `check::world_problems` compares the whole index with one
+//! built afresh (`city-index`); `F4X_CHECK_SQUARES=1` compares every answer with a scan of all
+//! cities.
 //!
-//! Tests: the comparison of test builds above; `tests/it/c9_city.rs` founds, takes and razes cities.
+//! Tests: `world_problems` and its negative test in `check.rs`; `tests/it/c9_city.rs` founds, takes and razes cities.
 
 use crate::city::City;
 use crate::fast::FastMap;
@@ -97,7 +98,8 @@ impl CityIndex {
         }
     }
 
-    /// Every city with its square and owner, in no order; in test builds checked against a scan.
+    /// Every city with its square and owner, in no order; with `F4X_CHECK_SQUARES` checked against
+    /// a scan.
     pub(crate) fn rows(&self, ecs: &hecs::World) -> &[CityRow] {
         if crate::unit::occupancy::checking() {
             let mut kept = self.rows.clone();
@@ -112,7 +114,7 @@ impl CityIndex {
         &self.rows
     }
 
-    /// The city on `at`; in test builds checked against a scan of all cities.
+    /// The city on `at`; with `F4X_CHECK_SQUARES` checked against a scan of all cities.
     pub(crate) fn at(&self, ecs: &hecs::World, at: Position) -> Option<hecs::Entity> {
         let city = self.squares.get(&at).copied();
         if crate::unit::occupancy::checking() {
@@ -129,10 +131,48 @@ impl CityIndex {
         city
     }
 
-    /// Whether the index has `entity` on `at` (for `check::world_problems`).
+    /// Where the index differs from one built afresh from the cities: the city on a square, the
+    /// list of cities, or where a city is in the list (for `check::world_problems`).
     #[cfg(any(test, feature = "testutil"))]
-    pub(crate) fn knows(&self, entity: hecs::Entity, at: Position) -> bool {
-        self.squares.get(&at) == Some(&entity)
+    pub(crate) fn differences(&self, ecs: &hecs::World) -> Vec<String> {
+        let fresh = CityIndex::build(ecs);
+        let mut out = Vec::new();
+        let mut squares: Vec<Position> = self
+            .squares
+            .keys()
+            .chain(fresh.squares.keys())
+            .copied()
+            .collect();
+        squares.sort_by_key(|p| (p.plane as u8, p.y, p.x));
+        squares.dedup();
+        for at in squares {
+            let (kept, there) = (self.squares.get(&at), fresh.squares.get(&at));
+            if kept != there {
+                out.push(format!(
+                    "at {at:?} it lists {kept:?}, the city there is {there:?}"
+                ));
+            }
+        }
+        let mut scan = scan_rows(ecs);
+        scan.sort_by_key(|r| r.key);
+        let mut kept = self.rows.clone();
+        kept.sort_by_key(|r| r.key);
+        for r in kept.iter().filter(|r| !scan.contains(r)) {
+            out.push(format!("it lists {r:?}, no such city"));
+        }
+        for r in scan.iter().filter(|r| !kept.contains(r)) {
+            out.push(format!("it lacks {r:?}"));
+        }
+        let slots_hold = self.slot.len() == self.rows.len()
+            && self
+                .rows
+                .iter()
+                .enumerate()
+                .all(|(i, r)| self.slot.get(&r.city) == Some(&i));
+        if !slots_hold {
+            out.push(format!("its slots {:?} do not match its rows", self.slot));
+        }
+        out
     }
 }
 

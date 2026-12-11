@@ -244,6 +244,12 @@ correctly on the replayed position and did nothing in the game).
   (seed 25, turns 201 to 280 from its turn-200 snapshot): `units_at` is 0.6% of the time and the allocation
   in it 0.1%, under the 1% bar. A slice would also need the index to keep the entities apart from their
   sort keys, and the scan used when there is no index has nothing to borrow.
+- **A self-check on every answer of an index made the tests slow (12 December 2026).** The square and
+  city indexes compared each answer with a scan of every unit or city in test builds: two thirds of
+  the largest AI test game (10 wizards, 90 by 60, 300 rounds: 411 s alone). A missed update lives
+  until the round end, so one comparison of the whole index with one built afresh in `world_problems`
+  (run turn after turn by the tests) finds the same holes: 147 s. Check an index at checkpoints, not on
+  every answer; keep the per-answer check behind a switch (`F4X_CHECK_SQUARES`).
 - **Task 903 (7 December 2026), steps found and not found.** Found: `Battle::preview_spell_damage` cloned the
   unit 24 times and each clone derived its stats again (`set_from` clears the memo): it now copies one
   `DefenderState` (p0 of the 5-wizard bench 47 to 38 ms a turn, saves equal). Not worth it (under 1%, dropped):

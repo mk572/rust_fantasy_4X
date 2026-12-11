@@ -65,14 +65,6 @@ pub fn world_problems(w: &World) -> Vec<String> {
             Some(at) if on_map(at) => *per_square.entry(at).or_default() += 1,
             at => say("unit-square", format!("{u:?} stands at {at:?}")),
         }
-        if let Some(at) = units.unit_position(u) {
-            if !w.occupancy.knows(u, at) {
-                say(
-                    "unit-index",
-                    format!("{u:?} at {at:?} is not in the square index"),
-                );
-            }
-        }
         if !serials.insert(units.serial_of(u)) {
             say("serial", format!("{u:?} shares its creation number"));
         }
@@ -178,12 +170,6 @@ pub fn world_problems(w: &World) -> Vec<String> {
         if !city_squares.insert(at) {
             say("city-twice", format!("two cities at {at:?}"));
         }
-        if !w.city_index.knows(city, at) {
-            say(
-                "city-index",
-                format!("{} at {at:?} is not in the city index", info.name),
-            );
-        }
         if economy.terrain_class_at(at) == Some(crate::map::terrain::TerrainClass::Ocean) {
             say(
                 "city-sea",
@@ -250,6 +236,14 @@ pub fn world_problems(w: &World) -> Vec<String> {
     }
     // The ledgers: each player's lists its units and no others.
     bad.extend(army_problems(w));
+    // The indexes of squares and cities: a missed update lives until the round end, so one
+    // comparison with an index built afresh finds it (`unit/occupancy.rs`, `city/index.rs`).
+    for d in w.occupancy.differences(&w.ecs) {
+        bad.push(format!("unit-index: {d}"));
+    }
+    for d in w.city_index.differences(&w.ecs) {
+        bad.push(format!("city-index: {d}"));
+    }
 
     bad
 }
@@ -392,6 +386,16 @@ mod tests {
             .insert_one(u, Position { x: at.x + 1, ..at })
             .expect("the unit");
         only(&w, "unit-index");
+    }
+
+    #[test]
+    fn a_city_moved_past_the_city_index_is_found() {
+        let mut w = world();
+        let (city, _, at) = w.economy().cities().remove(0);
+        w.ecs
+            .insert_one(city, Position { x: at.x + 1, ..at })
+            .expect("the city");
+        only(&w, "city-index");
     }
 
     #[test]

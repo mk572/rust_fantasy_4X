@@ -5,10 +5,12 @@
 //! ([`Occupancy::build`], `World::end_round`). Only units are in it, and an answer is read from it
 //! without a look at the ECS. Every way a unit gets a square or loses it goes through
 //! [`crate::world::World::put`], `World::strip`, `World::spawn_unit` and
-//! `World::despawn_with_spells`, which tell the index; a load builds it afresh. Test builds and
-//! `F4X_CHECK_SQUARES=1` compare every answer with a scan of all units, so a hole shows there.
+//! `World::despawn_with_spells`, which tell the index; a load builds it afresh. A hole lasts until
+//! the round end, so `check::world_problems` compares the whole index with one built afresh
+//! (`unit-index`); `F4X_CHECK_SQUARES=1` compares every answer with a scan of all units.
 //!
-//! Tests: the comparison above, in the test builds of every test.
+//! Tests: `world_problems`, which the scripted plays and the AI test games run turn after turn;
+//! its negative test in `check.rs`.
 
 use crate::fast::FastMap;
 use crate::map::Position;
@@ -114,12 +116,36 @@ impl Occupancy {
         out
     }
 
-    /// Whether the index has `entity` on `at` (for `check::world_problems`).
+    /// The squares where the index differs from one built afresh from the units (a unit missing,
+    /// one left behind, or the order of a square), by square (for `check::world_problems`).
     #[cfg(any(test, feature = "testutil"))]
-    pub(crate) fn knows(&self, entity: hecs::Entity, at: Position) -> bool {
-        self.squares
-            .get(&at)
-            .is_some_and(|b| b.iter().any(|&(_, e)| e == entity))
+    pub(crate) fn differences(&self, ecs: &hecs::World) -> Vec<String> {
+        let fresh = Occupancy::build(ecs);
+        let units = |o: &Occupancy, at| -> Vec<hecs::Entity> {
+            o.squares
+                .get(&at)
+                .map(|b| b.iter().map(|&(_, e)| e).collect())
+                .unwrap_or_default()
+        };
+        let mut squares: Vec<Position> = self
+            .squares
+            .keys()
+            .chain(fresh.squares.keys())
+            .copied()
+            .collect();
+        squares.sort_by_key(|p| (p.plane as u8, p.y, p.x));
+        squares.dedup();
+        squares
+            .into_iter()
+            .filter(|&at| units(self, at) != units(&fresh, at))
+            .map(|at| {
+                format!(
+                    "at {at:?} it lists {:?}, the units are {:?}",
+                    units(self, at),
+                    units(&fresh, at)
+                )
+            })
+            .collect()
     }
 }
 
@@ -132,9 +158,10 @@ pub(crate) fn scan_counts(ecs: &hecs::World) -> FastMap<Position, usize> {
     count
 }
 
-/// Whether every answer of the index is compared with a scan of all units: always in test and
-/// dev builds, and with `F4X_CHECK_SQUARES` set in a release build (slow).
+/// Whether every answer of the index is compared with a scan of all units: with
+/// `F4X_CHECK_SQUARES` set (slow; for soaks). Tests compare the whole index instead, in
+/// `check::world_problems`: a scan for each answer took two thirds of a long AI test game.
 pub(crate) fn checking() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    cfg!(debug_assertions) || *ON.get_or_init(|| std::env::var_os("F4X_CHECK_SQUARES").is_some())
+    *ON.get_or_init(|| std::env::var_os("F4X_CHECK_SQUARES").is_some())
 }

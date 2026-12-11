@@ -468,12 +468,14 @@ a unit gets a square or loses it goes through `World::put` (a `Position` or a `U
 which tell the index; the loader builds it afresh once the units are in. `UnitView` and `Economy` use
 it when made by `World::units()` and `World::economy()`; a view over a bare `hecs::World` (a battle,
 a free function) looks at every unit as before.
-- It is not saved. In test and dev builds every `units_at` answer is compared with a scan of all units
-  (release builds with `F4X_CHECK_SQUARES=1`), and `world_problems` reports a unit missing from it
-  (`unit-index`).
+- It is not saved. `world_problems` compares the whole index with one built afresh from the units
+  (`unit-index`: a unit missing, one left behind, a square's order); the tests run it turn after turn.
+  With `F4X_CHECK_SQUARES=1` every `units_at` answer is also compared with a scan of all units (slow,
+  for soaks; in test builds it took two thirds of a long AI test game).
 - **Cities** (`city/index.rs`, task 966): `World::city_index` holds the city on each square, for `Economy::city_at`.
   A city never moves: it enters in `found_city` and the loader, leaves in `despawn_with_spells`, and the index is built
-  afresh at each round end; checked like the unit index (`city-index` in `world_problems`).
+  afresh at each round end; checked like the unit index (`city-index` in `world_problems`: the city on each square, the list,
+  where each city is in the list).
 
 ### 3.14 What a computer wizard's turn keeps of the cities
 
