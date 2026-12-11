@@ -494,3 +494,103 @@ fn the_docs_state_the_version_the_saves_carry() {
         assert!(text.contains(&line), "{file} must hold the line `{line}`");
     }
 }
+
+/// The `.rs` files under `dir`.
+fn rust_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    let mut folders = vec![dir.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).expect("a folder") {
+            let path = entry.expect("an entry").path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// The fields of a type that serde writes (`#[derive(.. Serialize ..)]`) that hold a `hecs`
+/// entity raw: each as "file: type: line".
+fn raw_entity_fields(path: &std::path::Path, text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("#[derive(") {
+        let derive = &rest[at..];
+        let Some(end) = derive.find(")]") else { break };
+        rest = &derive[end..];
+        if !derive[..end].contains("Serialize") {
+            continue;
+        }
+        // The type's body: from its first brace or parenthesis to the one that closes it.
+        let Some(open) = rest.find(['{', '(', ';']) else {
+            break;
+        };
+        let close = match rest.as_bytes()[open] {
+            b'{' => b'}',
+            b'(' => b')',
+            _ => continue,
+        };
+        let name = rest[..open]
+            .split_whitespace()
+            .last()
+            .unwrap_or("?")
+            .to_owned();
+        let mut depth = 0;
+        let mut stop = open;
+        for (i, b) in rest.bytes().enumerate().skip(open) {
+            if b == rest.as_bytes()[open] {
+                depth += 1;
+            } else if b == close {
+                depth -= 1;
+                if depth == 0 {
+                    stop = i;
+                    break;
+                }
+            }
+        }
+        let lines: Vec<&str> = rest[open..stop]
+            .lines()
+            .map(|l| l.split("//").next().unwrap_or("").trim())
+            .filter(|l| !l.is_empty())
+            .collect();
+        for (i, line) in lines.iter().enumerate() {
+            let named = line
+                .split(|c: char| !c.is_alphanumeric() && c != '_')
+                .any(|w| w == "Entity");
+            let said = |l: &str| l.contains("stable_ref") || l.contains("serde(skip");
+            if named && !said(line) && !(i > 0 && said(lines[i - 1])) {
+                found.push(format!("{}: {name}: {line}", path.display()));
+            }
+        }
+        rest = &rest[stop..];
+    }
+    found
+}
+
+/// A command, a save and a replay name a unit, a city or any other entity by its creation number,
+/// never by its `hecs` id, which a loaded game does not share (task 979): every field of a type
+/// that serde writes that holds an entity goes through `world::stable_ref` (or is skipped).
+#[test]
+fn a_written_type_names_an_entity_only_by_its_creation_number() {
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut raw = Vec::new();
+    let mut seen = 0;
+    for folder in std::fs::read_dir(&crates).expect("the crates") {
+        let src = folder.expect("a crate").path().join("src");
+        if !src.is_dir() {
+            continue;
+        }
+        for path in rust_files(&src) {
+            let text = std::fs::read_to_string(&path).expect("a source file");
+            seen += text.matches("stable_ref::").count();
+            raw.extend(raw_entity_fields(&path, &text));
+        }
+    }
+    // The scan finds the fields that are written the right way, so it reads the code at all.
+    assert!(seen > 10, "the scan found only {seen} uses of stable_ref");
+    assert!(raw.is_empty(), "entities written raw:\n{}", raw.join("\n"));
+}

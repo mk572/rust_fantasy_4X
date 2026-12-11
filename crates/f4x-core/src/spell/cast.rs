@@ -20,13 +20,20 @@ use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 use f4x_def::rules::realm::Realm;
 
-/// Something a wizard pays mana for every turn.
+/// Something a wizard pays mana for every turn. It is written (in `Command::ReleaseUpkeep`) with
+/// creation numbers for its city or unit (`world::stable_ref`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum UpkeepKind {
     Global(SpellId),
-    City(hecs::Entity, SpellId),
-    UnitSpell(hecs::Entity, SpellId),
-    Unit(hecs::Entity),
+    City(
+        #[serde(with = "crate::world::stable_ref::one")] hecs::Entity,
+        SpellId,
+    ),
+    UnitSpell(
+        #[serde(with = "crate::world::stable_ref::one")] hecs::Entity,
+        SpellId,
+    ),
+    Unit(#[serde(with = "crate::world::stable_ref::one")] hecs::Entity),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

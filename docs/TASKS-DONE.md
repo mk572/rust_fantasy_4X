@@ -802,6 +802,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 971 | AI | (done) A soldier waits for orders for 101 rounds in the deep play of the 2-wizard game: it is the spare its city keeps on purpose (`late_spare`), so the checker bounds only soldiers in the field |
 | 972 | Battle | (done) A single-target battle spell (Disintegrate, Banish, Word of Death, Warp Lightning, also Holy Word) takes a unit it did not target from full to 0 in the deep run of the spell sweep: a bug or a gap in the checker |
 | 973 | Core | One way to found a city, whoever owns it: the neutral city stops balancing its own farmers and taxes, and its farmers no longer fall back to the minimum after its garrison is sized (done) |
+| 979 | Core / Master | (done) `ReleaseUpkeep` is recorded with raw entity ids (`UpkeepKind` has no stable refs): a replay or undo can let go of another unit or spell |
 
 ## Descriptions
 
@@ -1944,3 +1945,13 @@ farmers put back) `pays_its_way`. `balance_taxes` is gone. The neutral city pick
 is founded (`Economy::can_build_unit_at`, the unit check of `can_build` for a city not yet founded). The `c9_city` test
 checks that founding left the farmers at the minimum and the tax rate as it was, and that `fed_budget` pays. The fresh
 games, the regression saves and the master pins (`cities`, `tally`, `players`, `units`) moved with it.
+
+**979. `ReleaseUpkeep` in records (done).** Found by the deep run of 11 December 2026 (`c1_seat::the_games_are_their_commands`,
+"the easiest level": the replay parts from the play in round 204, a skeleton let go at another square). The command's
+`items` are `UpkeepKind`s whose `hecs::Entity` fields (`City`, `UnitSpell`, `Unit`) are written raw, not as creation
+numbers through `world::stable_ref` as every other entity in a command, so a replay, an undo or a save of the command
+log names other entities. Give `UpkeepKind` the stable refs (and look for other nested types of `Command` that hold an
+entity), with a test that a recorded `ReleaseUpkeep` replays to the same game. Then the deep run of `c1_seat` passes.
+*Needs:* nothing. Done 11 December 2026: `UpkeepKind`'s entities go through `stable_ref::one`, the only nested type of
+`Command` that wrote them raw; `replay.rs` replays a released upkeep, and `c4_persist.rs` scans every crate for a type
+serde writes that holds an entity raw.

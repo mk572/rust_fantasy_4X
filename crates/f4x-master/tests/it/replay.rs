@@ -210,3 +210,77 @@ fn an_auto_resolved_battle_is_replayed_command_by_command_and_with_no_brain() {
         assert!(!f.game.in_battle());
     }
 }
+
+/// A released upkeep names its unit by creation number (task 979): a replay starts from a loaded
+/// game, whose entities are not numbered as the recorded game's were.
+#[test]
+fn a_released_upkeep_names_its_unit_by_creation_number_and_plays_again() {
+    use f4x_core::spell::cast::UpkeepKind;
+    use f4x_def::rules::effects::Effect;
+    use f4x_def::rules::SpellId;
+    for (name, mut game) in games() {
+        let p = game.player_ids()[0];
+        // The creature of a summoning spell (spell 6, war_bears).
+        let bears = game
+            .world()
+            .content()
+            .rules
+            .spells
+            .get(SpellId::new(6))
+            .effects
+            .iter()
+            .find_map(|r| match r.effect {
+                Effect::Summon { unit, .. } => Some(unit),
+                _ => None,
+            })
+            .expect("war bears summon a unit");
+        let home = game.world().economy().cities_of(p)[0].1;
+        let create = |game: &mut f4x_master::Game| {
+            game.command(Command::CreateUnit {
+                owner: p,
+                pos: home,
+                unit: bears,
+            })
+            .iter()
+            .find_map(|e| match e {
+                Event::UnitCreated { unit, .. } => Some(*unit),
+                _ => None,
+            })
+            .expect("a creature")
+        };
+        // One dismissed first, so that the entity ids of this game and of a loaded one differ.
+        let first = create(&mut game);
+        game.command(Command::DismissUnit { unit: first });
+        let creature = create(&mut game);
+        let serial = game.world().units().serial_of(creature).0;
+        game.start_recording();
+        let events = game.command(Command::ReleaseUpkeep {
+            player: p,
+            items: vec![UpkeepKind::Unit(creature)],
+        });
+        assert!(
+            game.units().unit_def(creature).is_none(),
+            "{name}: the creature stayed: {events:?}"
+        );
+        let replay = game.stop_recording().expect("a recording");
+        let written: Vec<&str> = replay
+            .entries
+            .iter()
+            .filter_map(|e| match e {
+                Entry::Command(_, c) if c.starts_with("ReleaseUpkeep") => Some(c.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            written,
+            [format!(
+                "ReleaseUpkeep(player:({}),items:[Unit({serial})])",
+                p.0
+            )],
+            "{name}"
+        );
+        let replay = Replay::from_text(&replay.to_text().expect("writes")).expect("reads");
+        let (played, _) = replay.play(content(), usize::MAX).expect("plays");
+        assert_eq!(text(played.world()), text(game.world()), "{name}");
+    }
+}

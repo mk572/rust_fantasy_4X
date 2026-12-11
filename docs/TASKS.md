@@ -44,7 +44,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 976 | Medium | Battle / Rules | Review whether a unit taken by Possession or Creature Binding is destroyed at the end of a battle: today only when its taker wins, which punishes winning |
 | 977 | Medium | Battle / Rules | Wall of Stone cast in a battle raises a wall on a square a unit stands on: decide where the unit goes, and the checker follows |
 | 978 | Low | Battle / Testing | The test matrix's Islands ground deploys a ship without a deck on its side's island (land); decide what the Islands case is for |
-| 979 | High | Core / Master | `ReleaseUpkeep` is recorded with raw entity ids (`UpkeepKind` has no stable refs): a replay or undo can let go of another unit or spell |
 | 980 | Low | AI / Testing | `c4_persist`'s older-save test sends a command after the round in which the game ended, and the game refuses it (`GameOver`) |
 | 981 | Low | AI / Testing | `c3_robust`'s ceiling on what a turn sends counts the battle orders of both sides, which grow with the battles fought, not with what the player holds |
 | 982 | Medium | AI / Core | A raid loops on a site whose guards stand on it in the open: `EnterSite` is refused (`NoSite`, the step is an attack) and the `GoTo` stops before them, every round |
@@ -251,14 +250,6 @@ keeps only the units that may fight at sea on Islands ground, so here the defend
 `place_side` puts it, with no deck (decks are made for `Ground::Sea` only), on its side's island, which is land. The
 game never builds such a battle (`attacker_island`/`defender_island` are set by the tests only). Decide what the
 Islands case is for (land units on the islands, ships on the water) and build it so; the checker stays. *Needs:* nothing.
-
-**979. `ReleaseUpkeep` in records.** Found by the deep run of 11 December 2026 (`c1_seat::the_games_are_their_commands`,
-"the easiest level": the replay parts from the play in round 204, a skeleton let go at another square). The command's
-`items` are `UpkeepKind`s whose `hecs::Entity` fields (`City`, `UnitSpell`, `Unit`) are written raw, not as creation
-numbers through `world::stable_ref` as every other entity in a command, so a replay, an undo or a save of the command
-log names other entities. Give `UpkeepKind` the stable refs (and look for other nested types of `Command` that hold an
-entity), with a test that a recorded `ReleaseUpkeep` replays to the same game. Then the deep run of `c1_seat` passes.
-*Needs:* nothing.
 
 **980. `c4_persist` after the end of a game.** Found by the deep run of 11 December 2026: in
 `plans_with_the_tasks_of_an_older_save_play_as_the_straight_one` the callback after each round sends `Command::Task`

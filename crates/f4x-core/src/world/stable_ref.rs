@@ -1,10 +1,12 @@
 //! Commands as text. A [`Command`] names units and cities by `hecs` entity, and entity ids are not
 //! the same after a load, so a command written down carries creation numbers
 //! ([`crate::world::serial::Serial`]) in their place and is resolved against the world it is read
-//! into. The `one` and `many` helpers do that for the entity fields of [`Command`]; the replays of
-//! a game (`f4x-master`) are written with them.
+//! into. The `one` and `many` helpers do that for the entity fields of [`Command`] and of every type
+//! it holds (and of any other type serde writes); the replays of a game (`f4x-master`) are written
+//! with them.
 //!
-//! Tests: in f4x-master/tests/it/replay.rs.
+//! Tests: in f4x-master/tests/it/replay.rs; f4x-core/tests/it/c4_persist.rs checks that no type
+//! serde writes holds an entity raw.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
