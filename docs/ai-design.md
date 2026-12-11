@@ -662,7 +662,7 @@ that does not improve the soak or the mirrored fights is reverted and noted in t
 ## 11. What was built, and what it taught
 
 Written after steps 0 to 7 and 9 to 11. Each finding below was found by looking at a soak game,
-not guessed; the fixes are small and each has a test (`crates/f4x-ai/tests/it/behaviour.rs`, the
+not guessed; the fixes are small and each has a test (`crates/f4x-ai/tests/it/c9_capability.rs`, the
 unit tests in `wizardry.rs` and `f4x-ai/src/battle/order.rs`, `tools/f4x-learn/tests/it/mirror.rs`).
 
 ### 11.1 Strategic AI

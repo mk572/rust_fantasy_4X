@@ -32,7 +32,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 904 | Low | Rules | Flying split from floating: a flier that cannot use its wings (a web, sleep) over water crashes, a floater does not |
 | 905 | Medium | Code | Signs and bounds: unsigned types for amounts the rules keep at 0 or above, checked spending, the clippy cast lints, crate by crate from `f4x-battle` |
 | 909 | Medium | Console / Client / Tools | The console as the human's UI and a cheat sheet: player commands go as the human through a host shared by the client and `f4x-tools console`; cheats write the world, `as` moves the human's seat |
-| 925 | Low | AI | AI tests, class 9: the five whole-game capabilities moved from `behaviour.rs` to `c9_capability.rs`, still ignored, listed in `docs/testing.md` |
 | 926 | Medium | AI | AI tests, class 11: the decision tests reviewed against the design's rules; those a class replaces removed, with a table of successors |
 | 927 | Low | AI | AI tests: a mutation pass on the guards (`lib.rs`, `plan_clock.rs`, `roles.rs`, `dispatch.rs`, `battle/order.rs`, `battle/cast.rs`), survivors in the guards as findings |
 | 936 | Medium | AI / Core | Settling across planes: a settler walks through a tower to a site on the other plane, so that Myrror (or Arcanus) is settled from the other side too; found by task 931 |
@@ -138,10 +137,6 @@ The work:
    player commands order another player's units goes (`bypassed`): playing another wizard is `as`, changing its
    things is a cheat.
 3. **The console's tests** run their games through the shared host.
-
-**925. AI tests, class 9: whole-game capabilities.** `docs/f4x-ai-test-design.md`, class 9. The five ignored tests
-of `behaviour.rs` move to `c9_capability.rs`, stay ignored, and are listed in `docs/testing.md`. Each asserts only
-that the capability happens within a bound read from the game.
 
 **926. AI tests, class 11: the decision tests reviewed.** `docs/f4x-ai-test-design.md`, class 11 and "What a test
 here may not do". The decision tests (mostly inline on `testworld`) reviewed against the rules; those a class

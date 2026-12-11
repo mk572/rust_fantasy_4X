@@ -477,11 +477,12 @@ A few things the AI must be able to do at all:
 - cast the Spell of Mastery and win;
 - find the world by ship from an island;
 - cast Earth Lore and see more;
-- stop making settlers when it has enough cities;
 - scout further than the garrison walks.
 
-These are the five ignored tests of `behaviour.rs` today. They stay ignored (slow), are run when the AI changes,
-and are listed in `docs/testing.md`. Each asserts only that the capability happens within a bound read from the
+These are the four ignored tests of `tests/it/c9_capability.rs`, moved from `behaviour.rs` (task 925). A fifth,
+that the AI stops making settlers once it has the cities its objective wants, was dropped: the AI settles on while
+there is ground for a city (`economy.rs`), so the rule it guarded is gone. They stay ignored (slow), are run when
+the AI changes, and are listed in `docs/testing.md`. Each asserts only that the capability happens within a bound read from the
 game, never how well.
 
 ### 10. A change moves the AI's play without being seen
@@ -555,7 +556,7 @@ play matrix's games and `testworld` itself move to `src/testutil.rs` behind a `t
    *Built 5 December 2026,* from the cut played deep; findings 912 to 918.
 5. Classes 5 and 6 (`plan_problems` with its negative tests); then 7 and 8 (tasks 921 to 924). What step 3
    leaves is task 920.
-6. Class 9, moved from `behaviour.rs` (task 925).
+6. Class 9, moved from `behaviour.rs` (task 925). *Built 11 December 2026.*
 7. Class 11: the existing tests reviewed against the rules above. Those replaced are removed, with a table of
    successors (task 926).
 8. A mutation pass (task 927) (`scripts/test_deep.sh --mutants`), with its findings below:

@@ -760,6 +760,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 922 | AI | (done) AI tests, class 6: `plan_problems` (an independent checker of the plans) with a negative test per rule, run after every turn of the played games; units adrift bounded (`c6_plans.rs`) |
 | 923 | AI | (done) AI tests, class 7: every lever read, every spell, building and unit given a kind or named, the value functions' properties, numbers by alias (`c7_coupling.rs`) |
 | 924 | AI | (done) AI tests, class 8: diplomacy answers (answered in the call, the same state the same answer, nothing core refuses, memory through a save, nothing to the defeated) (`c8_diplomacy.rs`) |
+| 925 | AI | AI tests, class 9: the whole-game capabilities moved from `behaviour.rs` to `c9_capability.rs`, still ignored, listed in `docs/testing.md` (done) |
 | 928 | AI | (done) The deep run of the AI tests and a `soak-versus` after tasks 912 to 919 and 924, which were each confirmed by a targeted test only |
 | 929 | AI | (done) A turn sends about 25 bookkeeping commands whatever the player holds, many changing nothing (`ReleaseMany` of no unit, `TidyMusters` several times): found by the AI tests' class 3 |
 | 930 | AI | (done) A banished wizard's attack job declares war, which core refuses (`Diplomacy(Banished)`, 45 times in one game): found by the AI tests' class 2 |
@@ -1447,6 +1448,12 @@ tests its own.
 Done: `c8_diplomacy.rs` (three tests over the cut played to its end) and the core test
 `the_proposals_of_a_defeated_wizard_lapse`. Found: a proposal of a wizard defeated while it waited stayed open,
 and the AI answered it (`NotWizards`); core now lets it lapse on the defeat (`diplomacy.md`, "Out of diplomacy").
+
+**925. AI tests, class 9: whole-game capabilities (done).** `docs/f4x-ai-test-design.md`, class 9. The five ignored tests
+of `behaviour.rs` move to `c9_capability.rs`, stay ignored, and are listed in `docs/testing.md`. Each asserts only
+that the capability happens within a bound read from the game. Done 11 December 2026: four moved, their bounds
+read from the game (the start's view, Earth Lore's block, other land reached; the island game is chosen by its
+map, not by a seed); the settler cap test dropped, as the AI settles on while there is ground (asked for by the user).
 
 **928. The deep run and a soak after the AI test findings (done).** Status, 6 December 2026: tasks 912, 913, 916 to 919
 and 924 were each confirmed by a test that fails without its fix (and 919 by the deep game of the task 912 commit

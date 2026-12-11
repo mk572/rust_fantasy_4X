@@ -77,6 +77,21 @@ answer function (`Input::dismisses`, `ui::hit`). Examples:
 `yes_to_the_quit_question_quits_and_no_does_not` (`menu_screen.rs`), the answer tests of
 `sell_prompt.rs`.
 
+## Ignored tests
+
+Tests that play whole games are too slow for the normal run and carry `#[ignore]`. Run them when what they
+cover changes:
+
+- `crates/f4x-ai/tests/it/c9_capability.rs`, the AI's whole-game capabilities (`f4x-ai-test-design.md`,
+  class 9): `cargo test -p f4x-ai --test it c9_ -- --ignored`, when the AI changes. Each asserts that the
+  capability happens within a bound read from the game:
+  - `scouts_find_far_more_of_the_map_than_the_garrison_walks`: more than twice the squares seen at the start;
+  - `a_wizard_that_knows_the_spell_of_mastery_casts_it_and_wins`: the game ends with its Spell of Mastery;
+  - `a_wizard_that_knows_earth_lore_casts_it_and_sees_far_more`: more than half of the spell's block
+    (`earth_lore_width` by `earth_lore_height`) above the same game without it;
+  - `a_wizard_alone_on_an_island_builds_a_ship_and_finds_the_world`: a unit lands on other land of its plane,
+    in the game of the first ten with the smallest home land of its own.
+
 ## Soaks and AI comparisons
 
 Soaks are `f4x-tools soak`, started through `scripts/cool_run.sh --all-cores` with at most 8 jobs. A change of the
