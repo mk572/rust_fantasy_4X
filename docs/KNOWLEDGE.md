@@ -224,6 +224,11 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
   mostly from `PlayerView::city_economy`), `units_at` 3%. After 902 (216 to 88 ms a turn) the city
   economy is 13%, and no single thing stands out: path searches 13%, `end_orders_on_sight` 8%, unit
   modifiers 9%, the battle AI's casts 5% (task 903).
+- **A borrowed answer from the square index is not worth it (11 December 2026).** `Occupancy::units_on`
+  copies a square's units into a new `Vec`; a slice or iterator was proposed. Profile of a 5-wizard game
+  (seed 25, turns 201 to 280 from its turn-200 snapshot): `units_at` is 0.6% of the time and the allocation
+  in it 0.1%, under the 1% bar. A slice would also need the index to keep the entities apart from their
+  sort keys, and the scan used when there is no index has nothing to borrow.
 - **Task 903 (7 December 2026), steps found and not found.** Found: `Battle::preview_spell_damage` cloned the
   unit 24 times and each clone derived its stats again (`set_from` clears the memo): it now copies one
   `DefenderState` (p0 of the 5-wizard bench 47 to 38 ms a turn, saves equal). Not worth it (under 1%, dropped):
