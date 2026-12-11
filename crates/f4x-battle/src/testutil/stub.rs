@@ -68,8 +68,6 @@ impl StubWorld {
                 hero_caster: u.hero_caster,
                 hero_name: u.hero_name.clone(),
                 casting: u.casting.clone(),
-                sails: u.sails,
-                swims: u.swims,
                 in_stasis: false,
                 realm: u.realm,
                 undead: u.undead,

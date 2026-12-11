@@ -32,8 +32,6 @@ fn unit(number: u16, side: Side) -> UnitFacts {
         hero_caster: false,
         hero_name: String::new(),
         casting: Default::default(),
-        sails: false,
-        swims: false,
         in_stasis: false,
         realm: None,
         undead: false,

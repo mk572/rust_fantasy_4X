@@ -407,8 +407,6 @@ impl World {
             hero_caster: hero.as_ref().is_some_and(|h| h.casting_skill > 0),
             hero_name: hero.as_ref().map(|h| h.name.clone()).unwrap_or_default(),
             casting,
-            sails: def.movement == MovementType::Sailing,
-            swims: def.movement == MovementType::Swimming,
             in_stasis: self.unit_in_stasis(unit),
             realm: view.unit_realm(unit),
             undead: view.unit_counts_as_undead(unit),

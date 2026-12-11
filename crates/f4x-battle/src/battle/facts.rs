@@ -14,7 +14,7 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::id::PlayerId;
 use f4x_def::map::{Position, TerrainClass};
 use f4x_def::rules::realm::Realm;
-use f4x_def::rules::{SpellId, UnitId};
+use f4x_def::rules::{MovementType, SpellId, UnitId};
 use f4x_def::settings::RuleSettings;
 
 use super::setup::{hull_cells, place_side, Placement};
@@ -39,8 +39,6 @@ pub struct UnitFacts {
     pub hero_caster: bool,
     pub hero_name: String,
     pub casting: UnitCasting,
-    pub sails: bool,
-    pub swims: bool,
     pub in_stasis: bool,
     pub realm: Option<Realm>,
     pub undead: bool,
@@ -236,8 +234,9 @@ impl UnitFacts {
         built.hero_caster = self.hero_caster;
         built.hero_name = self.hero_name.clone();
         built.casting = self.casting.clone();
-        built.sails = self.sails;
-        built.swims = self.swims;
+        let movement = content.rules.units.get(self.unit_id).movement;
+        built.sails = movement == MovementType::Sailing;
+        built.swims = movement == MovementType::Swimming;
         built.in_stasis = self.in_stasis;
         // A unit held in Stasis cannot act: it is as if asleep.
         built.attacked = built.in_stasis;
