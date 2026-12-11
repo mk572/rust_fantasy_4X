@@ -289,6 +289,16 @@ what it proves. *Needs:* nothing.
 normal one), then play each loaded case (`par_map`). Find what a case costs and which settings make the most cases.
 *Needs:* nothing.
 
+Done so far (12 December 2026): the ranges of the rule settings were cut to what the design allows
+(`min_city_distance` 2 to 5, the arcane cap below the research slots, `farmer_food` and `worker_production` no
+settings any more), and the deep run plays at most 10 values of a setting, evenly spaced (`testdir::evenly`).
+Alone, deep: 179 to 110 s. Left to look at, by profile first: (1) the loads: the deep run still loads a whole
+save for every number from 0 to 100 and 255 of each numeric setting, only to learn which values the game takes;
+the range could be read from the validator instead of tried; (2) the refused commands: each case sends every
+second command of the sweep (`step_by(2)` in the deep run) and writes the whole game as text twice per command
+(`state()` before and after) to see that a refusal changed nothing; fewer commands, or a cheaper comparison than
+the full text, would cut most of a case.
+
 **994. Speed up the deep `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix`
 (`f4x-battle`).** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its 398 s play every battle of the matrix at random and, in the deep run, check the whole
 legal list against `apply` at the start and every 25th step (`list_problems` with `all`). Find what one full check
