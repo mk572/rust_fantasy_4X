@@ -874,7 +874,7 @@ impl<'a> UnitView<'a> {
     }
 
     /// The unit's upkeep of one kind: `full`, or half of it for a basic troop of the setting
-    /// `half_upkeep` (`docs/divergences.md`).
+    /// `half_upkeep` (`docs/game-settings.md`).
     fn upkeep_share(&self, unit: hecs::Entity, full: HalfInt) -> HalfInt {
         let half = &self.content.settings.half_upkeep;
         let basic = half.enabled

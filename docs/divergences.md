@@ -795,12 +795,6 @@ immunity** protects against Terror. The other differences listed there are kept 
   and 5 from a node, tower or lair (the original keeps 4, 5 and 4), or on the best square within two
   squares of it. It stops at 15 for every 2400 squares or at the last row, so the cities lie in the
   middle belt of the map (`f4x-tools start-stats` counts what a game gets).
-- **Half upkeep for basic troops** (user's choice, inspired by the Caster of Magic mod; 24 October
-  2026): spearmen and swordsmen of every race cost half the food and half the gold, in halves
-  (`HalfInt`): a unit whose row says 1 food and 1 gold costs ½ of each (11 December 2026, the user's
-  ruling; until then about every second one cost nothing and the others paid in full, from the time
-  upkeep was whole numbers). `half_upkeep` in `crates/f4x-def/content/rules_settings.ron`
-  (`enabled: true` turns it on; since 30 October 2026 it is off, so the AI learns on the original's rules; `units` names the troops).
 - **No limit on the number of units** (decided by the user, 24 October 2026, task 144): the
   original's unit table holds `MAX_UNIT_COUNT` entries, so production stops and says "Maximum number
   of units exceeded" (`NEXTTURN.c`, message 66) when it is full. Ours has no such table: the only
