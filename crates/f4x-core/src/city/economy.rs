@@ -11,7 +11,7 @@
 //! in tens of people; growth is in tens of people per turn; food in whole food; production
 //! and gold in whole points.
 //!
-//! Tests: `tests/it/c9_city.rs`.
+//! Tests: `tests/it/c9_city.rs`, `tests/it/c6_setting.rs` (the settings of farmers, workers, settlers).
 
 use crate::spell::city::CityEffect;
 use crate::spell::global_enchantment::GlobalEffect;

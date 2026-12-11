@@ -290,12 +290,14 @@ impl World {
         }
     }
 
-    /// Scenario setup: change the game's settings (a test world is made with the defaults).
+    /// Scenario setup: change the game's settings (a test world is made with the defaults), and
+    /// write those the rules read from the content into the game's copy, as a new game does.
     pub fn scenario_change_settings(
         &mut self,
         change: impl FnOnce(&mut crate::world::setting::GameSettings),
     ) {
         change(&mut self.settings);
+        self.apply_content_settings();
     }
 
     /// Wound a unit by this many hit points (over all figures), as a scenario sets it up.

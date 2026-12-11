@@ -2,6 +2,7 @@
 //! it, and read by the rules through [`World::settings`](crate::world::World::settings)
 //! (`docs/game-settings.md`). The records and the figures are data in `f4x-def`
 //! (`f4x_def::settings`); here is the code that applies them to a game.
+//! Tests: `tests/it/c6_setting.rs` (what each setting does), `tests/it/c4_persist.rs` (out of range).
 
 pub use f4x_def::settings::*;
 
@@ -11,11 +12,17 @@ use f4x_def::half_int::HalfInt;
 impl crate::world::World {
     /// Copy the settings that the rules read from the content (half upkeep, the arcane spell
     /// cap) into this game's own copy of the content, so a game keeps the choices it was made or
-    /// saved with. The copy remembers the content it came from (`Content::as_loaded`). Called
+    /// saved with. The copy remembers the content it came from (`Content::as_loaded`) and is
+    /// made from it again each time, so a second call starts from the loaded content. Called
     /// when a game is made and when one is loaded, after `set_content`.
     pub(crate) fn apply_content_settings(&mut self) {
         let rules = self.settings.rules;
-        let loaded = std::sync::Arc::clone(&self.content);
+        let loaded = self
+            .content
+            .loaded
+            .clone()
+            .unwrap_or_else(|| std::sync::Arc::clone(&self.content));
+        self.content = std::sync::Arc::new((*loaded).clone());
         let content = std::sync::Arc::make_mut(&mut self.content);
         content.loaded = Some(loaded);
         let targets = content.rules.config.targets.clone();
