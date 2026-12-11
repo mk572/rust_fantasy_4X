@@ -156,10 +156,10 @@ fn the_most_units_on_a_square_follows_its_setting() {
 }
 
 /// `half_upkeep`: with the setting off every unit pays the upkeep of its row; with it on a basic
-/// troop of the setting's list pays nothing when its serial number is odd, and every other unit
-/// still pays in full.
+/// troop of the setting's list pays half its food and half its gold, and every other unit still
+/// pays in full.
 #[test]
-fn half_upkeep_frees_every_second_basic_troop_and_no_other_unit() {
+fn half_upkeep_halves_the_food_and_gold_of_the_basic_troops_and_of_no_other_unit() {
     use f4x_core::rules::{UnitId, UnitKind};
     let (name, mut w) = worlds().remove(0);
     let player = w.wizards()[0];
@@ -182,7 +182,7 @@ fn half_upkeep_frees_every_second_basic_troop_and_no_other_unit() {
         .expect("a normal unit the setting does not list");
     let mut made = Vec::new();
     for unit in [UnitId::new(104 /* high_men_spearmen */), other] {
-        for _ in 0..4 {
+        for _ in 0..2 {
             w.apply(Command::CreateUnit {
                 owner: player,
                 pos: at,
@@ -199,29 +199,25 @@ fn half_upkeep_frees_every_second_basic_troop_and_no_other_unit() {
     let full: Vec<_> = made.iter().map(|&(u, _)| upkeep(&w, u)).collect();
     for (&(u, _), &(food, gold)) in made.iter().zip(&full) {
         let row = w.units().unit_def(u).expect("a unit").upkeep;
-        assert_eq!((food, gold), (row.food, gold), "{name}: {u:?} pays its row");
+        assert_eq!(food, row.food, "{name}: {u:?} eats its row");
         assert!(
-            gold > HalfInt::ZERO,
+            food > HalfInt::ZERO && gold > HalfInt::ZERO,
             "{name}: {u:?} costs nothing to begin with"
         );
     }
     w.scenario_change_settings(|s| s.rules.half_upkeep = true);
-    let mut free = 0;
-    for (&(u, unlisted), &paid) in made.iter().zip(&full) {
-        let odd = !w.units().serial_of(u).0.is_multiple_of(2);
-        let expected = if odd && !unlisted {
-            (HalfInt::ZERO, HalfInt::ZERO)
+    for (&(u, unlisted), &(food, gold)) in made.iter().zip(&full) {
+        let expected = if unlisted {
+            (food, gold)
         } else {
-            paid
+            (food.half(), gold.half())
         };
         assert_eq!(
             upkeep(&w, u),
             expected,
             "{name}: {u:?}, unlisted {unlisted}"
         );
-        free += usize::from(expected.1 == HalfInt::ZERO);
     }
-    assert_eq!(free, 2, "{name}: two of four troops in a row are free");
 }
 
 /// `settlers_cost_citizen`: Settlers are refused to a city of one citizen and take a citizen when
