@@ -710,6 +710,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 849 | AI | (done) Raids start from the site: closest first, soldiers from up to 30 squares away *Needs:* 848 |
 | 862 | AI | Aim land spells only at the squares a city works (done) |
 | 863 | AI | A sea scout's landing party is not released before it has left the ship (done) |
+| 864 | Rules | Sawmill needs a forest and the Miners' Guild hills or mountains in the city's area (done) |
 | 866 | Tests | ~~The test suite of `f4x-battle`, rebuilt from `docs/f4x-battle-test-design.md`~~ (done) |
 | 867 | Client | Save during a battle: the player can save from the battle screen, and a game saved in a battle goes on exactly from there (done) |
 | 868 | AI / Rules | A unit's worth from the measured ratings alone: the stat formula of `battle::power` goes everywhere (done) |
@@ -916,6 +917,8 @@ Docs: `docs/lairs.md`, `docs/ecs-structure.md`, `docs/design.md` section 8 (the 
 - Check whether anything in it is still wanted for modding support (task 788; compare `docs/archive/crate-layout-plan-c copy.md`). What is wanted goes into task 788 as text. Then tag the branch, so that its commits are kept, and delete it.
 *Needs:* nothing.
 - **Done (4 December 2026):** the user dropped the branch: it was deleted on GitHub without a tag and nothing was carried into task 788, as modding is to be rethought separately.
+
+**864. Terrain needed by the Sawmill and the Miners' Guild (done).** Noticed on 29 November 2026 while the AI was taught Change Terrain. The wiki (`reference/wiki`, "Town Building") has the Sawmill need a forest and the Miners' Guild hills or mountains in the city's area; ours asks for neither (`buildings.ron` knows only `coastal`). Check the rule in ReMoM (does a volcano or a node count, and a river square?), name the terrain in the building's content, refuse the building where it is missing with a text key, and show it where the building's other requirements are shown. As in the wiki, a built one stays and allows its follow-ups when the terrain is gone later. The AI reads the same rule; its Change Terrain already keeps the last forest, hills and mountains of a city. *Needs:* nothing. Done 4 December 2026: `terrain` in `buildings.ron` (a nature node counts for the Sawmill, a chaos node for the Miners' Guild, `divergences.md` 57), the refusal `WrongTerrain` with its text, the AI's forge and naval skip what the land forbids.
 
 **866. ~~The test suite of `f4x-battle`.~~ (done)** Asked for by the user, 4 December 2026. Build the suite that
 `docs/f4x-battle-test-design.md` describes, in its order of work: the test helpers (stub world, the two
