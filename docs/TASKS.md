@@ -42,6 +42,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 972 | Medium | Battle | A single-target battle spell (Disintegrate, Banish, Word of Death, Warp Lightning, also Holy Word) takes a unit it did not target from full to 0 in the deep run of the spell sweep: a bug or a gap in the checker |
 | 974 | Low | Core | A unit that steps onto a full ship of its owner is refused with "no room", not as impassable |
 | 975 | Low | Testing | The aliases written beside numbers in the code are checked by a test, not only by `scripts/check_id_aliases.py` run by hand |
+| 976 | Medium | Battle / Rules | Review whether a unit taken by Possession or Creature Binding is destroyed at the end of a battle: today only when its taker wins, which punishes winning |
 
 ## Descriptions
 
@@ -225,3 +226,16 @@ every sea square (no slower for them). The test then asks for `NoRoom`. *Needs:*
 `scripts/check_id_aliases.py` checks this, wider (buildings, units, spells, realms and more), when someone runs it. Make
 it a test (the checks of the script, in Rust, over the sources of the crates), so a wrong alias fails the suite.
 *Needs:* nothing.
+
+**976. Taken units at the end of a battle.** Asked for by the user, 11 December 2026. A unit taken by Possession or
+Creature Binding is destroyed at the end of the battle if its taker won, and goes back to its owner if its taker lost
+(`Battle::check_winner` in `crates/f4x-battle/src/battle.rs`, `docs/combat.md` "Possession and Creature Binding at the
+end", after ReMoM `End_Of_Combat`). That puts the winner at a disadvantage: the side that loses the battle keeps its
+unit, the side that wins makes its owner lose it. Decide the rule by design.md's priorities (play, logic, balance before
+the original): for example destroyed whoever wins, back to the owner whoever wins, or the original's rule as a rule
+setting. Change `check_winner`, `docs/combat.md` and `docs/divergences.md`, with a test of each outcome (taker wins,
+taker loses, a draw by the turn limit, a flight). Two findings of the deep run of 11 December 2026 touch the same code:
+a bound unit that Confusion lends back to its owner for a turn has `bound_from` equal to its side, and if the battle
+ends in that turn the end judges the binding by the lent side and sends the unit "home" to its taker (`c2_invariant`,
+case attackers `[98]` vs defenders `[78]`, seed 2438); and the checker of task 972 counts the end's destruction of a
+bound unit as the spell's doing. Settle the rule first, so that both follow it. *Needs:* nothing.
