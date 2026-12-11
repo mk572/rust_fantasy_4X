@@ -316,7 +316,9 @@ impl World {
             self.player(player).is_some_and(|p| p.is_defeated()),
         )?;
         self.can_found_city(pos).map_err(FortressError::Found)?;
-        let city = self.spawn_city(player, pos, name, race, population);
+        let city = self.found_city(crate::city::growth::Founding::bare(
+            player, pos, name, race, population,
+        ));
         if let Some(mut w) = self.wizard_mut(player) {
             place_at(&mut w, pos);
         }

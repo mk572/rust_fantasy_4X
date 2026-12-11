@@ -472,7 +472,7 @@ a free function) looks at every unit as before.
   (release builds with `F4X_CHECK_SQUARES=1`), and `world_problems` reports a unit missing from it
   (`unit-index`).
 - **Cities** (`city/index.rs`, task 966): `World::city_index` holds the city on each square, for `Economy::city_at`.
-  A city never moves: it enters in `spawn_city` and the loader, leaves in `despawn_with_spells`, and the index is built
+  A city never moves: it enters in `found_city` and the loader, leaves in `despawn_with_spells`, and the index is built
   afresh at each round end; checked like the unit index (`city-index` in `world_problems`).
 
 ### 3.14 What a computer wizard's turn keeps of the cities

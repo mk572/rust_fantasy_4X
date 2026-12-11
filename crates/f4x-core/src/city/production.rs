@@ -190,7 +190,6 @@ impl Economy<'_> {
             .get::<&CityRace>(city)
             .map(|r| r.0)
             .map_err(|_| ProductionError::NotACity)?;
-        let race = rules.races.get(race_id);
         let built = self.built_after(city, earlier)?;
         match item {
             ProductionItem::TradeGoods | ProductionItem::Housing => Ok(()),
@@ -211,32 +210,47 @@ impl Economy<'_> {
                 self.requirements_met(&built, &def.requires)
             }
             ProductionItem::Unit(u) => {
-                let def = rules.units.get(u);
-                let allowed = match def.kind {
-                    UnitKind::Normal => race.units.contains(&u),
-                    UnitKind::Fantastic => true,
-                    UnitKind::Hero | UnitKind::Summoned => false,
-                };
-                if !allowed {
-                    return Err(ProductionError::WrongRace);
-                }
-                if def.movement == crate::rules::MovementType::Sailing
-                    && !self.city_is_coastal(city)
-                {
-                    return Err(ProductionError::NotCoastal);
-                }
-                if self.costs_a_citizen(u)
-                    && self
-                        .ecs
-                        .get::<&super::economy::Population>(city)
-                        .map_or(0, |p| p.figures)
-                        < 2
-                {
-                    return Err(ProductionError::TooSmall);
-                }
-                self.requirements_met(&built, &def.requires)
+                let at = self
+                    .ecs
+                    .get::<&Position>(city)
+                    .map(|p| *p)
+                    .map_err(|_| ProductionError::NotACity)?;
+                let figures = self
+                    .ecs
+                    .get::<&super::economy::Population>(city)
+                    .map_or(0, |p| p.figures);
+                self.can_build_unit_at(race_id, at, figures, &built, u)
             }
         }
+    }
+
+    /// Whether a city of `race` at `at` with `figures` citizens and the buildings `built` could
+    /// make unit `u`: [`Economy::can_build`] for a unit, asked also of a city not yet founded.
+    pub(crate) fn can_build_unit_at(
+        &self,
+        race: crate::rules::RaceId,
+        at: Position,
+        figures: u32,
+        built: &[BuildingId],
+        u: crate::rules::UnitId,
+    ) -> Result<(), ProductionError> {
+        let rules = &self.content.rules;
+        let def = rules.units.get(u);
+        let allowed = match def.kind {
+            UnitKind::Normal => rules.races.get(race).units.contains(&u),
+            UnitKind::Fantastic => true,
+            UnitKind::Hero | UnitKind::Summoned => false,
+        };
+        if !allowed {
+            return Err(ProductionError::WrongRace);
+        }
+        if def.movement == crate::rules::MovementType::Sailing && !self.site_is_coastal(at) {
+            return Err(ProductionError::NotCoastal);
+        }
+        if self.costs_a_citizen(u) && figures < 2 {
+            return Err(ProductionError::TooSmall);
+        }
+        self.requirements_met(built, &def.requires)
     }
 
     /// The city's buildings and those among `earlier`.
@@ -361,7 +375,14 @@ impl Economy<'_> {
     }
 
     pub fn city_is_coastal(&self, city: hecs::Entity) -> bool {
-        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+        self.ecs
+            .get::<&Position>(city)
+            .is_ok_and(|p| self.site_is_coastal(*p))
+    }
+
+    /// Whether a square has an ocean square beside it (or is one).
+    pub(crate) fn site_is_coastal(&self, at: Position) -> bool {
+        let Some(map) = self.map else {
             return false;
         };
         let grid = map.plane(at.plane);

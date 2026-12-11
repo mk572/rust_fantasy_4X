@@ -1300,6 +1300,9 @@ fn a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for
             founded += 1;
             let names: Vec<String> = w.economy().cities().into_iter().map(|c| c.1.name).collect();
             let held = w.economy().site_max_size(pos).max(1);
+            let tax = w
+                .player_component::<f4x_core::player::Tax>(race_player_id(race))
+                .map(|t| t.0);
             let (world, rng) = w.world_and_rng();
             let city = world.found_neutral_city(pos, race, rng);
             let owner = w.economy().city_owner(city).expect("an owner");
@@ -1337,13 +1340,24 @@ fn a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for
                     def.id
                 );
             }
+            // Founding sets no farmers and no taxes for the race: the city starts with the fewest
+            // farmers that feed its people, and the race's own turn sets them and its taxes.
+            assert_eq!(
+                w.city_farmers(city),
+                w.economy().city_min_farmers(city),
+                "{name}: the farmers were set for the race"
+            );
+            assert_eq!(
+                w.player_component::<f4x_core::player::Tax>(owner)
+                    .map(|t| t.0),
+                tax,
+                "{name}: the taxes were set for the race"
+            );
             if !garrison.is_empty() {
-                // The city starts with the fewest farmers that feed its people; the race's own
-                // turn sets them, and with them set the race feeds and pays its soldiers.
-                w.balance_farmers(owner);
-                let budget = w.budget(owner);
+                // With its farmers and taxes set the race feeds and pays its soldiers.
+                let budget = w.fed_budget(owner);
                 assert!(
-                    budget.food_upkeep <= budget.food_surplus && budget.net_gold() >= HalfInt::ZERO,
+                    budget.pays_its_way(),
                     "{name}: a garrison the race cannot keep: {budget:?}"
                 );
             }

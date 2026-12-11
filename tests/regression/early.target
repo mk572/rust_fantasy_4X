@@ -1,23 +1,23 @@
 turn 18
 draws 5363
 cities 20
-units 355
+units 347
 spells 0
 items 0
 player 0 cities 1 citizens 5 buildings 3 units 2 hits 16/16 squares x 92 y 62 spells 11 gold 280.5 mana 59.5
 player 1 cities 1 citizens 5 buildings 3 units 2 hits 14/14 squares x 22 y 40 spells 11 gold 371 mana 59.5
 player 100 cities 0 citizens 0 buildings 0 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 150 mana 0
-player 101 cities 3 citizens 17 buildings 11 units 3 hits 36/36 squares x 81 y 63 spells 0 gold 255 mana 137
-player 102 cities 1 citizens 6 buildings 4 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 158 mana 89
-player 103 cities 2 citizens 11 buildings 8 units 2 hits 12/12 squares x 79 y 32 spells 0 gold 167 mana 127.5
-player 104 cities 2 citizens 8 buildings 6 units 1 hits 18/18 squares x 12 y 11 spells 0 gold 175.5 mana 0
-player 105 cities 2 citizens 7 buildings 5 units 2 hits 12/12 squares x 70 y 24 spells 0 gold 192.5 mana 0
+player 101 cities 3 citizens 18 buildings 11 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 242 mana 139
+player 102 cities 1 citizens 6 buildings 4 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 232.5 mana 87
+player 103 cities 2 citizens 11 buildings 8 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 235 mana 127.5
+player 104 cities 2 citizens 8 buildings 6 units 1 hits 18/18 squares x 12 y 11 spells 0 gold 288.5 mana 0
+player 105 cities 2 citizens 7 buildings 5 units 1 hits 6/6 squares x 35 y 12 spells 0 gold 201 mana 0
 player 106 cities 1 citizens 7 buildings 4 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 176.5 mana 0
 player 107 cities 0 citizens 0 buildings 0 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 150 mana 0
 player 108 cities 0 citizens 0 buildings 0 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 150 mana 0
 player 109 cities 2 citizens 9 buildings 7 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 193.5 mana 0
-player 110 cities 2 citizens 11 buildings 8 units 3 hits 36/36 squares x 101 y 22 spells 0 gold 151 mana 0
+player 110 cities 2 citizens 11 buildings 8 units 1 hits 12/12 squares x 28 y 5 spells 0 gold 169 mana 0
 player 111 cities 2 citizens 8 buildings 6 units 3 hits 18/18 squares x 132 y 75 spells 0 gold 175.5 mana 51
 player 112 cities 1 citizens 5 buildings 3 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 186.5 mana 0
 player 113 cities 0 citizens 0 buildings 0 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 150 mana 0
-kinds beastmen_halberdiers 3, draconian_halberdiers 2, dwarven_halberdiers 1, gnoll_swordsmen 2, halfling_spearmen 1, halfling_swordsmen 1, lizardman_halberdiers 3, nomad_spearmen 1, nomad_swordsmen 4
+kinds dwarven_halberdiers 1, gnoll_swordsmen 1, halfling_spearmen 1, halfling_swordsmen 1, lizardman_halberdiers 1, nomad_spearmen 1, nomad_swordsmen 4

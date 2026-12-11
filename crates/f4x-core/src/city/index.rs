@@ -2,7 +2,7 @@
 //! query every city (tasks 966 and 967, the city counterpart of `unit/occupancy.rs`): the city on
 //! each square, and every city with its square and owner.
 //!
-//! A city never moves: it enters the index when it is founded (`World::spawn_city`) or loaded,
+//! A city never moves: it enters the index when it is founded (`World::found_city`) or loaded,
 //! changes its owner in `World::set_owner`, and leaves it when it is removed
 //! (`World::despawn_with_spells`).
 //! The index is not saved; it is built afresh from the cities at each round end

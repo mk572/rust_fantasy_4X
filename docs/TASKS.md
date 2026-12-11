@@ -41,7 +41,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 956 | Medium | AI | Check whether the AI's exceptions to "reads only its view, acts only through its seat" are necessary: `controller.rs`, `offer::answer_resales`, `gateway::send` for another player |
 | 970 | Medium | AI | Settlers and magic spirits wait for orders for more than `plan_timeout_turns` rounds in the played games: find out whether that is right (no site, no node) or a gap (found by task 922) |
 | 972 | Medium | Battle | A single-target battle spell (Disintegrate, Banish, Word of Death, Warp Lightning, also Holy Word) takes a unit it did not target from full to 0 in the deep run of the spell sweep: a bug or a gap in the checker |
-| 973 | Medium | Core | One way to found a city, whoever owns it: the neutral city stops balancing its own farmers and taxes, and its farmers no longer fall back to the minimum after its garrison is sized |
 | 974 | Low | Core | A unit that steps onto a full ship of its owner is refused with "no room", not as impassable |
 | 975 | Low | Testing | The aliases written beside numbers in the code are checked by a test, not only by `scripts/check_id_aliases.py` run by hand |
 
@@ -216,18 +215,6 @@ the matrix after 40 or 80 commands of random play (e.g. attackers `[53]` vs defe
 of the cast that the checker in `effect_problems` does not know (a unit bound to the target, such as a summoned
 or a carried one, or the battle ending), or a spell that hits more than its aim. A bug is fixed in the battle; a
 rightful effect is taught to the checker. Then the deep run of the sweep passes.
-
-**973. One way to found a city, whoever owns it.** Asked for by the user, 11 December 2026, after task 778 found that
-`found_neutral_city` (`city/neutral.rs`) sizes the new city's garrison by balancing its owner's farmers and taxes, then puts
-the farmers back to the city's minimum, so a new neutral city does not pay for the garrison it was given until the race's
-player sets its farmers on its turn. Every founding ends in `spawn_city` (a settler's outpost, `Command::FoundCity`, the
-wizard's capital in `wizard/fortress.rs`, the neutral city), but the neutral one adds steps of its own: a size, the starting
-buildings by size, a garrison sized to the budget, and taxes and farmers set by core for the owner (`docs/design.md`
-section 8: core decides nothing for a player). Make one founding function that every owner goes through, with the size,
-the buildings and the garrison as its inputs; the owner sets its farmers and taxes as any player does. The garrison is
-sized against the budget the city has once its farmers feed it, without leaving them changed. The test
-`a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for_and_a_garrison_it_pays` (`c9_city`) then
-checks the budget without balancing the farmers itself. *Needs:* nothing.
 
 **974. A full ship says "no room".** Found by task 778 (11 December 2026, `c6_setting`,
 `a_ship_carries_as_many_units_as_its_setting`): a land unit that steps onto a sea square where its owner's ship is full is

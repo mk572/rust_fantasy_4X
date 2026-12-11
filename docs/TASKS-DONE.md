@@ -797,6 +797,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 966 | Core | A city index (square to city) kept by the world, for `city_at` and the box scan of `foreign_owners_near` (done) |
 | 967 | Core | The city index also holds each city's owner (rows of city, square, owner): `city_rows` reads it, then the scans of cities by owner (done) |
 | 971 | AI | (done) A soldier waits for orders for 101 rounds in the deep play of the 2-wizard game: it is the spare its city keeps on purpose (`late_spare`), so the checker bounds only soldiers in the field |
+| 973 | Core | One way to found a city, whoever owns it: the neutral city stops balancing its own farmers and taxes, and its farmers no longer fall back to the minimum after its garrison is sized (done) |
 
 ## Descriptions
 
@@ -1892,3 +1893,23 @@ Done: the city (44,30) held two fighters, the garrison and this swordsman, and i
 `garrison.late_spare` (1), so the swordsman is the spare the city keeps on purpose; `thin_out` lets it go in the
 `Win` phase. Nothing in the AI is wrong. The checker (`c6_plans.rs`) now bounds only soldiers in the field, and the
 deep run is green.
+
+**973. One way to found a city, whoever owns it (done).** Asked for by the user, 11 December 2026, after task 778 found that
+`found_neutral_city` (`city/neutral.rs`) sizes the new city's garrison by balancing its owner's farmers and taxes, then puts
+the farmers back to the city's minimum, so a new neutral city does not pay for the garrison it was given until the race's
+player sets its farmers on its turn. Every founding ends in `spawn_city` (a settler's outpost, `Command::FoundCity`, the
+wizard's capital in `wizard/fortress.rs`, the neutral city), but the neutral one adds steps of its own: a size, the starting
+buildings by size, a garrison sized to the budget, and taxes and farmers set by core for the owner (`docs/design.md`
+section 8: core decides nothing for a player). Make one founding function that every owner goes through, with the size,
+the buildings and the garrison as its inputs; the owner sets its farmers and taxes as any player does. The garrison is
+sized against the budget the city has once its farmers feed it, without leaving them changed. The test
+`a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for_and_a_garrison_it_pays` (`c9_city`) then
+checks the budget without balancing the farmers itself. *Needs:* nothing.
+*Done 11 December 2026:* every founding (settler, `Command::FoundCity`, the fortress, the scenario helper, the neutral
+city) calls `World::found_city` (`city/growth.rs`) with a `Founding`: owner, square, name, race, population, buildings
+and garrison. It gives the city the fewest farmers that feed its people and keeps the garrison's soldiers in order while
+`World::fed_budget` (`player/finance.rs`: the budget once the farmers feed everyone, at the tax rate that pays, with the
+farmers put back) `pays_its_way`. `balance_taxes` is gone. The neutral city picks its buildings and garrison before it
+is founded (`Economy::can_build_unit_at`, the unit check of `can_build` for a city not yet founded). The `c9_city` test
+checks that founding left the farmers at the minimum and the tax rate as it was, and that `fed_budget` pays. The fresh
+games, the regression saves and the master pins (`cities`, `tally`, `players`, `units`) moved with it.

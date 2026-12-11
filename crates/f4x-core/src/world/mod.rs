@@ -843,7 +843,9 @@ impl World {
                 population,
             } => match self.can_found_city(pos) {
                 Ok(()) => {
-                    let city = self.spawn_city(owner, pos, name, race, population);
+                    let city = self.found_city(city::growth::Founding::bare(
+                        owner, pos, name, race, population,
+                    ));
                     vec![Event::CityFounded { city, pos }]
                 }
                 Err(e) => vec![Event::Rejected(Rejection::FoundCity(e))],
@@ -1079,7 +1081,7 @@ impl World {
             .copied();
         unit::ledger::record(&self.ecs, unit, unit::ledger::Departure::UsedUp);
         self.despawn_with_spells(unit);
-        let city = self.spawn_city(owner, pos, name, race, 0);
+        let city = self.found_city(city::growth::Founding::bare(owner, pos, name, race, 0));
         vec![Event::CityFounded { city, pos }]
     }
 

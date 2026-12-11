@@ -412,7 +412,13 @@ impl World {
         race: Option<crate::rules::RaceId>,
         figures: u32,
     ) -> hecs::Entity {
-        self.spawn_city(owner, pos, name.into(), race, figures)
+        self.found_city(crate::city::growth::Founding::bare(
+            owner,
+            pos,
+            name.into(),
+            race,
+            figures,
+        ))
     }
 
     /// Set the moves a unit has left.

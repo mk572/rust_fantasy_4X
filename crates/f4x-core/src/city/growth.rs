@@ -150,15 +150,21 @@ impl World {
         true
     }
 
-    /// Found a city (or outpost, with no population) with all its economic components.
-    pub(crate) fn spawn_city(
-        &mut self,
-        owner: PlayerId,
-        pos: Position,
-        name: String,
-        race: Option<crate::rules::RaceId>,
-        figures: u32,
-    ) -> hecs::Entity {
+    /// Found a city (or outpost, with no population) with all its economic components: every
+    /// city of every owner starts here. It starts with the buildings of `founding` and with its
+    /// garrison, in order, as long as the owner's budget, with its farmers feeding everyone,
+    /// pays for each soldier ([`World::fed_budget`]). Its farmers are the fewest that feed its
+    /// people; the owner sets them, and its taxes, as any player does (design.md section 8).
+    pub(crate) fn found_city(&mut self, founding: Founding) -> hecs::Entity {
+        let Founding {
+            owner,
+            pos,
+            name,
+            race,
+            population: figures,
+            buildings,
+            garrison,
+        } = founding;
         let serial = self.take_serial();
         let city = self.ecs.spawn((
             serial,
@@ -174,7 +180,7 @@ impl World {
                 },
             },
             Farmers(0),
-            Buildings::default(),
+            Buildings(buildings),
             Production {
                 item: Some(ProductionItem::Housing),
                 progress: HalfInt::ZERO,
@@ -197,7 +203,48 @@ impl World {
             let sight = self.economy().city_sight(city);
             self.explore(owner, pos, sight);
         }
+        for unit in garrison {
+            let soldier = self.spawn_unit(owner, pos, unit);
+            if !self.fed_budget(owner).pays_its_way() {
+                self.despawn_with_spells(soldier);
+                break;
+            }
+        }
         city
+    }
+}
+
+/// What a new city starts with ([`World::found_city`]).
+pub(crate) struct Founding {
+    pub owner: PlayerId,
+    pub pos: Position,
+    pub name: String,
+    pub race: Option<crate::rules::RaceId>,
+    /// Its citizens; none for an outpost.
+    pub population: u32,
+    pub buildings: Vec<crate::rules::BuildingId>,
+    /// The soldiers it is given, in order, as many as its owner can keep.
+    pub garrison: Vec<crate::rules::UnitId>,
+}
+
+impl Founding {
+    /// A city with its people and nothing else.
+    pub(crate) fn bare(
+        owner: PlayerId,
+        pos: Position,
+        name: String,
+        race: Option<crate::rules::RaceId>,
+        population: u32,
+    ) -> Founding {
+        Founding {
+            owner,
+            pos,
+            name,
+            race,
+            population,
+            buildings: Vec::new(),
+            garrison: Vec::new(),
+        }
     }
 }
 

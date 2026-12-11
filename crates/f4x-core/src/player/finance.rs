@@ -7,7 +7,7 @@
 //! Tests: `tests/it/c9_player.rs` (taxes, the budget), `tests/it/c9_turn.rs` (who is let go), `tests/it/c9_city.rs` (an independent city's books).
 
 use crate::city::economy::{Farmers, Population};
-use crate::player::{PlayerId, Tax};
+use crate::player::PlayerId;
 use crate::rules::Ability;
 use crate::rules::UnitKind;
 use crate::world::{Event, World};
@@ -73,6 +73,11 @@ impl Budget {
     /// Net change in gold.
     pub fn net_gold(&self) -> HalfInt {
         self.city_gold - self.building_upkeep + self.noble_gold + self.food_gold - self.unit_upkeep
+    }
+
+    /// Whether the cities feed the troops and the treasury loses nothing each turn.
+    pub fn pays_its_way(&self) -> bool {
+        self.food_upkeep <= self.food_surplus && self.net_gold() >= HalfInt::ZERO
     }
 
     /// The treasury from the player's cities and troops (in `player_units` order) and fame,
@@ -175,30 +180,36 @@ pub fn settle(t: &Budget, gold: HalfInt, fame: i32, troops: &[Troop]) -> Settlem
 }
 
 impl World {
-    /// Set the tax rate to the lowest that leaves the treasury no worse off each turn, or to the
-    /// best there is when none does. How an independent city is run; wizards choose their own.
-    pub(crate) fn balance_taxes(&mut self, player: PlayerId) {
+    /// The budget of `player` once its farmers feed its people and army
+    /// ([`World::balance_farmers`]) and its tax rate is the lowest that leaves the treasury no
+    /// worse off each turn, or the one that earns the most when none does. Nothing in the game
+    /// changes: the farmers are put back as they were. How a new city sizes its garrison
+    /// (`World::found_city`); the player sets its own farmers and taxes.
+    pub fn fed_budget(&mut self, player: PlayerId) -> Budget {
+        let farmers: Vec<(hecs::Entity, u32)> = self
+            .economy()
+            .cities_of(player)
+            .into_iter()
+            .map(|(c, _)| (c, self.ecs.get::<&Farmers>(c).map_or(0, |f| f.0)))
+            .collect();
+        self.balance_farmers(player);
         let rates = self.content.rules.config.tax_unrest_percent.len() as u8;
-        let Some(start) = self.player_component::<Tax>(player).map(|t| t.0) else {
-            return;
-        };
-        let mut best = (HalfInt::from_raw(i32::MIN), start);
+        let mut best: Option<Budget> = None;
         for rate in 0..rates {
-            if let Some(t) = self.player_component_mut::<Tax>(player) {
-                t.0 = rate;
-            }
-            let net = self.budget(player).net_gold();
-            if net >= HalfInt::ZERO {
-                best = (net, rate);
+            let budget = self.budget_at_tax(player, rate);
+            if budget.net_gold() >= HalfInt::ZERO {
+                best = Some(budget);
                 break;
             }
-            if net > best.0 {
-                best = (net, rate);
+            if best.is_none_or(|b| budget.net_gold() > b.net_gold()) {
+                best = Some(budget);
             }
         }
-        if let Some(t) = self.player_component_mut::<Tax>(player) {
-            t.0 = best.1;
+        let best = best.unwrap_or_else(|| self.budget(player));
+        for (city, f) in farmers {
+            self.put(city, Farmers(f));
         }
+        best
     }
 
     /// Put just enough citizens on farms that the player's cities feed their citizens

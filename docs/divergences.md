@@ -74,8 +74,9 @@ Decided with task 31; code in `f4x-newgame/src/neutral.rs`, `city/neutral.rs`, `
 - **They pay upkeep.** The original gives a neutral garrison free upkeep. Ours pay food and
   gold like anyone's, which is design.md section 8 applied.
 - **Weaker starting garrisons because of that.** The garrison is cut at generation to what the
-  city can feed and pay for (`make_neutral_city`), so neutral cities hold somewhat fewer units
-  than the original's. They keep them for at least 60 turns (tested on two seeds).
+  city can feed and pay for once its farmers feed it (`World::found_city`, the founding every city
+  goes through; the race's player sets the farmers and taxes on its own turn), so neutral cities
+  hold somewhat fewer units than the original's. They keep them for at least 60 turns (tested on two seeds).
 - **Every race has one neutral player** (task 522, changed 14 November 2026; it was one player for
   each city). Ids from 100 plus the race's number (`player/race_player.rs`), all the race's cities on
   both planes, one treasury that starts with a computer wizard's gold, made when a city of the race

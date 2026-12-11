@@ -15,7 +15,7 @@ use crate::world::rng::GameRng;
 use f4x_def::half_int::HalfInt;
 use std::collections::VecDeque;
 
-use crate::city::economy::{Buildings, Farmers};
+use crate::city::growth::Founding;
 use crate::city::production::{Production, ProductionItem};
 use crate::map::terrain::TerrainClass;
 use crate::map::{Plane, Position};
@@ -123,7 +123,6 @@ impl World {
         population = population.min(self.economy().site_max_size(pos).max(1));
         let name = self.unused_city_name(race);
         let owner = self.race_player(race);
-        let city = self.spawn_city(owner, pos, name, Some(race), population);
 
         let rules = &self.content.rules;
         let level = population.saturating_sub(2);
@@ -158,32 +157,25 @@ impl World {
                 break;
             }
         }
-        self.put(city, Buildings(built));
 
-        // Taxes first: the rate decides how many citizens rebel and so how much food there is.
-        self.balance_taxes(owner);
-        let (melee, ranged) = self.best_garrison_units(city);
+        let (melee, ranged) = self.best_garrison_units(race, pos, population, &built);
         let count = (population / 4).min(self.max_battle_side() as u32);
         // A race without a ranged soldier doubles its melee ones (and dark elves, with no melee
-        // ones, get half a garrison).
-        let wanted = (0..count)
+        // ones, get half a garrison). The city pays its garrison like anyone, in food and in gold
+        // (it has no free upkeep), so it keeps only as many as its land and taxes support.
+        let garrison = (0..count)
             .filter_map(|_| melee)
-            .chain((0..count).filter_map(|_| ranged.or(melee)));
-        // The city pays its garrison like anyone, in food and in gold (it has no free upkeep), so
-        // it keeps only as many soldiers as its land and taxes support.
-        for u in wanted {
-            let soldier = self.spawn_unit(owner, pos, u);
-            self.balance_farmers(owner);
-            self.balance_taxes(owner);
-            let t = self.budget(owner);
-            if t.food_upkeep > t.food_surplus || t.net_gold() < HalfInt::ZERO {
-                self.despawn_with_spells(soldier);
-                break;
-            }
-        }
-        self.balance_taxes(owner);
-        let farmers = self.economy().city_min_farmers(city);
-        self.put(city, Farmers(farmers));
+            .chain((0..count).filter_map(|_| ranged.or(melee)))
+            .collect();
+        let city = self.found_city(Founding {
+            owner,
+            pos,
+            name,
+            race: Some(race),
+            population,
+            buildings: built,
+            garrison,
+        });
         let item = self.autobuild_choice(city, owner, rng);
         self.put(
             city,
@@ -195,20 +187,16 @@ impl World {
         city
     }
 
-    /// The last (best) melee soldier and the last ranged soldier of the city's race that it has
-    /// the buildings for.
+    /// The last (best) melee soldier and the last ranged soldier of `race` that a city at `at`
+    /// with `figures` citizens and the buildings `built` could make.
     fn best_garrison_units(
         &self,
-        city: hecs::Entity,
+        race: RaceId,
+        at: Position,
+        figures: u32,
+        built: &[crate::rules::BuildingId],
     ) -> (Option<crate::rules::UnitId>, Option<crate::rules::UnitId>) {
         let rules = &self.content.rules;
-        let Ok(race) = self
-            .ecs
-            .get::<&crate::city::economy::CityRace>(city)
-            .map(|r| r.0)
-        else {
-            return (None, None);
-        };
         let (mut melee, mut ranged) = (None, None);
         for &id in &rules.races.get(race).units {
             let def = rules.units.get(id);
@@ -218,7 +206,7 @@ impl World {
             if !def.is_fighter()
                 || self
                     .economy()
-                    .can_build(city, ProductionItem::Unit(id))
+                    .can_build_unit_at(race, at, figures, built, id)
                     .is_err()
             {
                 continue;
