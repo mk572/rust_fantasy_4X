@@ -379,7 +379,8 @@ pub fn lot_worth(view: &World, holder: PlayerId, lot: UnitLot) -> i32 {
     let rules = &view.content().rules;
     let def = rules.units.get(lot.unit);
     let cost = def.cost as i32;
-    let made = cost + cost * i32::from(lot.level) / 4;
+    let per_level = rules.config.trade.unit_level_percent;
+    let made = cost + cost * i32::from(lot.level) * per_level / 100;
     unit_cost_worth(
         view,
         holder,
@@ -429,10 +430,11 @@ fn hero_worth(view: &World, holder: PlayerId, serial: Serial) -> i32 {
     )
 }
 
-/// What a unit of this base cost is worth with the level and experience it has: a quarter of the
-/// cost for every level (the hire price of a hero grows the same way) and the part of the next
-/// quarter its points towards the next level make up.
+/// What a unit of this base cost is worth with the level and experience it has: `unit_level_percent`
+/// of the cost (a quarter) for every level, and the part of the next level's share its points
+/// towards the next level make up.
 pub fn veteran_cost(view: &World, unit: hecs::Entity, base: i32) -> i32 {
+    let per_level = view.content().rules.config.trade.unit_level_percent;
     let Some(path) = view.units().unit_level_path(unit) else {
         return base;
     };
@@ -444,9 +446,9 @@ pub fn veteran_cost(view: &World, unit: hecs::Entity, base: i32) -> i32 {
     let part = path.levels.get(level + 1).map_or(0, |next| {
         let from = path.levels[level].xp;
         let span = next.xp.saturating_sub(from).max(1);
-        (xp.saturating_sub(from).min(span) as i32) * (base / 4) / span as i32
+        (xp.saturating_sub(from).min(span) as i32) * (base * per_level / 100) / span as i32
     });
-    base + base * level as i32 / 4 + part
+    base + base * level as i32 * per_level / 100 + part
 }
 
 /// A unit of this production cost to `holder`.

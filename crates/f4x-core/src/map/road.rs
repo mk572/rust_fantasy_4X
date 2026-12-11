@@ -6,7 +6,6 @@
 //!
 //! Tests: `tests/it/c9_map.rs`.
 
-use crate::map::terrain::TerrainClass;
 use crate::map::Position;
 use crate::rules::Stat;
 use crate::spell::target_error::TargetError;
@@ -14,9 +13,6 @@ use crate::unit::ledger;
 use crate::unit::movement::MoveError;
 use crate::unit::Order;
 use crate::world::{Event, World};
-
-/// Turns a river adds to the road on its square: the bridge.
-pub const RIVER_BRIDGE_TURNS: u8 = 2;
 
 /// A stack of engineers at work.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -61,18 +57,13 @@ impl World {
         if grid.has_road(at.x as i32, at.y as i32) {
             return Some(0);
         }
-        let ground = match self.economy().terrain_class_at(at)? {
-            TerrainClass::Ocean => return None,
-            TerrainClass::Grassland => 3,
-            TerrainClass::Desert => 4,
-            TerrainClass::Forest | TerrainClass::Hills | TerrainClass::Tundra => 6,
-            TerrainClass::Mountains | TerrainClass::Swamp => 8,
-            TerrainClass::SorceryNode => 4,
-            TerrainClass::NatureNode | TerrainClass::ChaosNode => 5,
-        };
-        // A river needs a bridge: two turns more.
+        // The turns by the kind of land and for a bridge are `work` of `rules.ron`; water, or a
+        // kind of land it does not list, takes no road.
+        let work = &self.content.rules.config.work;
+        let class = self.economy().terrain_class_at(at)?;
+        let (_, ground) = *work.road_turns.iter().find(|&&(c, _)| c == class)?;
         let bridge = if grid.has_river(at.x as i32, at.y as i32) {
-            RIVER_BRIDGE_TURNS
+            work.bridge_turns
         } else {
             0
         };
@@ -89,11 +80,17 @@ impl World {
                 if base == 0 {
                     return 0;
                 }
-                let endurance =
-                    self.units().unit_enchantments(u).iter().any(|&(s, _)| {
-                        s == crate::rules::SpellId::new(123)
-                    } /* endurance */);
-                base + u32::from(endurance)
+                let work = &self.content.rules.config.work;
+                let endurance = self
+                    .units()
+                    .unit_enchantments(u)
+                    .iter()
+                    .any(|&(s, _)| s.num() == work.endurance);
+                if endurance {
+                    base + work.endurance_construction
+                } else {
+                    base
+                }
             })
             .sum()
     }

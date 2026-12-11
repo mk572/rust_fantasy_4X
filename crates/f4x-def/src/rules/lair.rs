@@ -164,6 +164,20 @@ pub struct LairRules {
     pub special_double_min: i32,
     pub special_double_sure: i32,
     pub special_min: i32,
+    /// The value a winner cannot use is paid out again from the table; what the table cannot pay
+    /// (too little for it) comes as gold, this percent of the value.
+    pub unused_gold_percent: i32,
+    /// A spell from a hoard is at most this rarity (1 common to 4 very rare) for a wizard with 1, 2,
+    /// 3 or more books of the realm (the last for more), and at most `arcane_rarity_cap` for arcane.
+    pub spell_rarity_caps: Vec<i32>,
+    pub arcane_rarity_cap: i32,
+    /// A pick of a book or retort is a book when `Random(100)` is at most this (and the wizard has
+    /// room for both).
+    pub book_percent: u32,
+    /// A book or retort pick that gave nothing pays an item of this value instead, or this much
+    /// mana when the hoard has no room for an item.
+    pub wasted_pick_item: u32,
+    pub wasted_pick_mana: u32,
     /// What patch 1.50 changes, used by the settings `stronger_lairs` and `treasure_patch_150`.
     pub patch_150: Patch150Rules,
     /// How strong guards that nobody has seen look, in percent of their true strength: one of

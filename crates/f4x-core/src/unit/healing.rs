@@ -27,7 +27,7 @@ pub(crate) fn healing(
         .filter_map(|&u| units.unit_position(u))
         .collect();
     let mut healed_by_healer: Vec<hecs::Entity> = Vec::new();
-    // Stacks that contain a healer get an extra fifth of their hit points back.
+    // Stacks that contain a healer get an extra share (`heal_healer`) of their hit points back.
     for &unit in &all {
         let Some(at) = units.unit_position(unit).filter(|p| wounded_at.contains(p)) else {
             continue;
@@ -68,24 +68,26 @@ pub(crate) fn healing(
             out.push((unit, 0));
             continue;
         }
+        // The field's rate, a city's, or the best of the city's healing buildings (`city` of
+        // `rules.ron`).
+        let rules = &economy.content.rules.config.city;
         let divisor = match city {
-            Some(c)
-                if economy.city_has_building(
-                    c,
-                    crate::rules::BuildingId::new(10), /* animists_guild */
-                ) =>
-            {
-                6
-            }
-            Some(_) => 10,
-            None => 20,
-        };
+            Some(c) => rules
+                .heal_buildings
+                .iter()
+                .filter(|&&(b, _)| economy.city_has_building(c, crate::rules::BuildingId::new(b)))
+                .map(|&(_, d)| d)
+                .min()
+                .unwrap_or(rules.heal_city),
+            None => rules.heal_field,
+        }
+        .max(1);
         let mut heal = max / divisor;
         if rng.roll(divisor) <= max % divisor {
             heal += 1;
         }
         if healed_by_healer.contains(&unit) {
-            heal += max / 5;
+            heal += max / rules.heal_healer.max(1);
         }
         out.push((unit, hurt.saturating_sub(heal.max(1))));
     }

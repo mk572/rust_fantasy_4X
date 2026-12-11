@@ -121,9 +121,9 @@ impl Item {
         self.powers.contains(&power)
     }
 
-    /// What the anvil gives for it: half its value in mana (help 246).
-    pub fn anvil_mana(&self) -> i32 {
-        (self.cost / 2) as i32
+    /// What the anvil gives for it: `anvil_percent` of its value in mana (half; help 246).
+    pub fn anvil_mana(&self, rules: &f4x_def::rules::ItemRules) -> i32 {
+        (self.cost * rules.anvil_percent / 100) as i32
     }
 
     /// The lasting spells its powers put on the hero that carries it (the original turns them

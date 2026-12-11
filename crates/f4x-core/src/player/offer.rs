@@ -25,7 +25,7 @@ use crate::rules::{MovementType, Rules, Stat, UnitDef, UnitId, UnitKind};
 use crate::unit::Experience;
 use crate::world::{Event, World};
 
-use f4x_def::rules::OfferRules;
+use f4x_def::rules::{OfferChance, OfferRules};
 
 // The first turns of the offers, the most a chance can be and the computer wizards' bonus are
 // `offer` of `rules.ron`.
@@ -112,21 +112,23 @@ impl OfferError {
     }
 }
 
-/// The chance in percent of an offer: `base + fame / per`, changed by the wizard's `percent` (200
-/// for a Famous wizard, 100 normally; `OfferChancePercent`), at most `max_chance`.
-pub fn offer_chance(rules: &OfferRules, base: i32, per: i32, fame: i32, percent: i32) -> i32 {
-    let chance = (base + fame / per) * percent / 100;
+/// The chance in percent of an offer: `base + fame / per` (`chance` of `rules.ron`), changed by the
+/// wizard's `percent` (200 for a Famous wizard, 100 normally; `OfferChancePercent`), at most
+/// `max_chance`.
+pub fn offer_chance(rules: &OfferRules, chance: OfferChance, fame: i32, percent: i32) -> i32 {
+    let chance = (chance.base + fame / chance.fame_per.max(1)) * percent / 100;
     chance.min(rules.max_chance)
 }
 
 /// The merchant's chance.
 pub fn item_chance(rules: &OfferRules, fame: i32, percent: i32) -> i32 {
-    offer_chance(rules, 2, 25, fame, percent)
+    offer_chance(rules, rules.item_chance, fame, percent)
 }
 
 /// The mercenaries' chance; the computer wizards get `ai_bonus` more.
 pub fn mercenary_chance(rules: &OfferRules, fame: i32, percent: i32, computer: bool) -> i32 {
-    offer_chance(rules, 1, 20, fame, percent) + if computer { rules.ai_bonus } else { 0 }
+    offer_chance(rules, rules.mercenary_chance, fame, percent)
+        + if computer { rules.ai_bonus } else { 0 }
 }
 
 /// The hero's chance: the computer wizards get ten more, and the chance is divided by
@@ -138,34 +140,34 @@ pub fn hero_chance(
     computer: bool,
     heroes: usize,
 ) -> i32 {
-    let chance =
-        offer_chance(rules, 3, 25, fame, percent) + if computer { rules.ai_bonus } else { 0 };
+    let chance = offer_chance(rules, rules.hero_chance, fame, percent)
+        + if computer { rules.ai_bonus } else { 0 };
     chance / ((heroes as i32 + 1) / 2 + 1)
 }
 
-/// The level of a mercenary company from a `Random(100)` roll: above 90 (with fame added) level 3,
-/// above 60 level 2, else level 1.
-pub fn mercenary_level(roll: i32, fame: i32) -> u8 {
-    match roll + fame {
-        91.. => 3,
-        61..=90 => 2,
-        _ => 1,
-    }
+/// How many of `steps` (rising) a roll reaches: 0 below the first.
+fn steps_reached(steps: &[i32], roll: i32) -> u32 {
+    steps.iter().filter(|&&s| roll >= s).count() as u32
 }
 
-/// The size of a company from a `Random(100)` roll: above 90 three units, above 60 two.
-pub fn mercenary_count(roll: i32, fame: i32) -> u32 {
-    match roll + fame {
-        91.. => 3,
-        61..=90 => 2,
-        _ => 1,
-    }
+/// The level of a mercenary company from a `Random(100)` roll with the fame added: level 1, one
+/// more for each of `mercenary_level_from` the sum reaches (61 and 91: level 2 and 3).
+pub fn mercenary_level(rules: &OfferRules, roll: i32, fame: i32) -> u8 {
+    (1 + steps_reached(&rules.mercenary_level_from, roll + fame)) as u8
 }
 
-/// What the company costs in all: `cost * (3 + level) / 2` a unit, times the wizard's `percent`
-/// (50 for a Charismatic wizard, 100 normally; `HireCostPercent`).
-pub fn mercenary_price(cost: u32, level: u8, count: u32, percent: i32) -> i32 {
-    let price = (cost as i32 * (3 + i32::from(level)) / 2) * count as i32;
+/// The size of a company from a `Random(100)` roll with the fame added: one unit, one more for each
+/// of `mercenary_count_from` the sum reaches.
+pub fn mercenary_count(rules: &OfferRules, roll: i32, fame: i32) -> u32 {
+    1 + steps_reached(&rules.mercenary_count_from, roll + fame)
+}
+
+/// What the company costs in all: `mercenary_price_percent` of a unit's cost, plus
+/// `mercenary_level_percent` for each level, a unit (150 and 50: `cost * (3 + level) / 2`), times
+/// the wizard's `percent` (50 for a Charismatic wizard, 100 normally; `HireCostPercent`).
+pub fn mercenary_price(rules: &OfferRules, cost: u32, level: u8, count: u32, percent: i32) -> i32 {
+    let share = rules.mercenary_price_percent + rules.mercenary_level_percent * i32::from(level);
+    let price = (cost as i32 * share / 100) * count as i32;
     price * percent / 100
 }
 
@@ -434,9 +436,10 @@ impl World {
         }
         let def = pool[rng.roll(pool.len() as u32) as usize - 1];
         let (id, cost) = (UnitId::new(def.num), def.cost);
-        let level = mercenary_level(rng.roll(100) as i32, fame);
-        let count = mercenary_count(rng.roll(100) as i32, fame);
-        let price = mercenary_price(cost, level, count, percent);
+        let offer = &self.content.rules.config.offer;
+        let level = mercenary_level(offer, rng.roll(100) as i32, fame);
+        let count = mercenary_count(offer, rng.roll(100) as i32, fame);
+        let price = mercenary_price(offer, cost, level, count, percent);
         self.summon_point(player)?;
         (HalfInt::from_int(price) <= gold).then_some(Offer::Mercenaries {
             unit: id,
@@ -633,7 +636,7 @@ impl World {
         from: crate::item::armory::Spot,
     ) -> Result<Vec<Event>, crate::item::armory::ItemError> {
         let item = self.take_item_to_sell(player, from)?;
-        let price = item.anvil_mana();
+        let price = item.anvil_mana(&self.content.rules.config.item);
         if let Some(treasury) = self.treasury_mut(player) {
             treasury.gold += price;
         }

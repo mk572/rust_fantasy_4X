@@ -256,7 +256,8 @@ impl World {
             .economy()
             .city_has_effect(city, crate::spell::city::CityEffect::Pestilence)
         {
-            let dead = (1..after).filter(|_| rng.roll(10) == 1).count() as u32;
+            let die = self.content.rules.config.city.pestilence_die;
+            let dead = (1..after).filter(|_| rng.roll(die) == 1).count() as u32;
             after -= dead;
             self.change_population(city, |p| p.figures = after);
         }

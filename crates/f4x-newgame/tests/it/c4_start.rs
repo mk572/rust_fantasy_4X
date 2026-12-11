@@ -13,7 +13,7 @@ use f4x_core::wizard::retort_available;
 use f4x_core::world::World;
 use f4x_def::half_int::HalfInt;
 use f4x_newgame::neutral::{FORTRESS_CLEARANCE, SITE_CLEARANCE};
-use f4x_newgame::setup::{parse_retort, MIN_START_SIZE};
+use f4x_newgame::setup::parse_retort;
 
 fn class_at(w: &World, c: &f4x_def::content::Content, p: Position) -> Option<TerrainClass> {
     let id = w.map()?.plane(p.plane).get(p.x as i32, p.y as i32)?;
@@ -94,13 +94,13 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
                 }
                 // A start on land that feeds less than the least is the last resort, and right only
                 // when no square of the plane that can take a city feeds that many.
-                if w.economy().site_max_size(at) < MIN_START_SIZE {
+                let least = w.content().rules.config.wizard.min_start_size;
+                if w.economy().site_max_size(at) < least {
                     if let Some(better) = (0..map.height())
                         .flat_map(|y| (0..width).map(move |x| (x, y)))
                         .map(|(x, y)| Position { x, y, ..at })
                         .find(|&p| {
-                            w.can_found_city(p).is_ok()
-                                && w.economy().site_max_size(p) >= MIN_START_SIZE
+                            w.can_found_city(p).is_ok() && w.economy().site_max_size(p) >= least
                         })
                     {
                         say(

@@ -63,6 +63,18 @@
     special_double_min: 3000,
     special_double_sure: 2000,
     special_min: 1000,
+    // What a winner cannot use (a prisoner, a spell or book for a non-wizard, a spell nobody can
+    // learn, an item nobody carries) is valued at the prices above and paid again from the gold, mana
+    // and item slots of the table; a value too small for it pays this percent of itself as gold.
+    unused_gold_percent: 25,
+    // The highest rarity of a spell from a hoard for 1, 2, and 3 or more books of its realm; arcane.
+    spell_rarity_caps: [2, 3, 4],
+    arcane_rarity_cap: 3,
+    // A pick of a book or retort is a book when Random(100) is at most this.
+    book_percent: 75,
+    // A book or retort pick that gave nothing: an item of this value, or this much mana.
+    wasted_pick_item: 1200,
+    wasted_pick_mana: 1000,
 
     // Patch 1.50 (`docs/lairs.md`), used by the settings `stronger_lairs` and `treasure_patch_150`.
     // How strong the guards of a site look to a player that has not seen them, in percent of

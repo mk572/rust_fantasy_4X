@@ -92,10 +92,11 @@ impl World {
             self.settings.events.frequency,
             self.settings.events.start_turn,
         );
-        if !fires(pressure, rng.roll(512)) {
+        let rules = self.content.rules.config.events;
+        if !fires(pressure, rng.roll(rules.pressure_die)) {
             return None;
         }
-        for _ in 0..5 {
+        for _ in 0..rules.draw_tries {
             let Some(kind) = EventKind::from_roll(rng.roll(EventKind::count())) else {
                 continue;
             };
@@ -133,7 +134,7 @@ impl World {
             && self
                 .player(victim)
                 .map_or(HalfInt::ZERO, |p| p.treasury().gold)
-                < 100
+                < self.content.rules.config.events.piracy_min_gold
         {
             return None;
         }
@@ -196,7 +197,7 @@ impl World {
                 a.power + a.research + a.strength
             })
             .collect();
-        let weights = victim_weights(&powers, good);
+        let weights = victim_weights(&self.content.rules.config.events, &powers, good);
         let total: i32 = weights.iter().sum();
         if total < 1 {
             return None;
@@ -401,7 +402,9 @@ impl World {
                 let gold = self
                     .player(victim)
                     .map_or(HalfInt::ZERO, |p| p.treasury().gold);
-                let take = pirates_take(gold.floor(), rng.roll(21)).min(gold.floor());
+                let rules = self.content.rules.config.events;
+                let take = pirates_take(&rules, gold.floor(), rng.roll(rules.pirates_die))
+                    .min(gold.floor());
                 if let Some(t) = self.treasury_mut(victim) {
                     t.gold = (t.gold - take).max(HalfInt::ZERO);
                 }
@@ -423,7 +426,8 @@ impl World {
                 self.make_city_neutral(city, victim);
             }
             EventKind::Donation => {
-                let gold = donation(rng.roll(100));
+                let rules = self.content.rules.config.events;
+                let gold = donation(&rules, rng.roll(rules.donation_die));
                 if let Some(t) = self.treasury_mut(victim) {
                     t.gold += gold;
                 }
@@ -572,8 +576,9 @@ impl World {
         notice: &mut EventNotice,
     ) -> bool {
         let kind = EventKind::Plague;
+        let rules = self.content.rules.config.events;
         let figures = self.ecs.get::<&Population>(city).map_or(0, |p| p.figures);
-        if rng.roll(10) < figures && figures > 2 {
+        if rng.roll(rules.plague_die) < figures && figures > rules.plague_least {
             self.set_figures(city, figures - 1);
         }
         if fresh {
@@ -583,11 +588,11 @@ impl World {
             return true;
         }
         let turns = self.events.get(kind).map_or(0, |l| l.turns);
-        let mut over = flat_end(rng.roll(20), turns);
+        let mut over = flat_end(&rules, rng.roll(rules.end_die), turns);
         self.events.age(kind);
-        if self.ecs.get::<&Population>(city).map_or(0, |p| p.figures) < 2 {
+        if self.ecs.get::<&Population>(city).map_or(0, |p| p.figures) < rules.plague_least {
             over = true;
-            self.set_figures(city, 2);
+            self.set_figures(city, rules.plague_least);
         }
         if over {
             self.events.end(kind);
@@ -613,7 +618,8 @@ impl World {
             return true;
         }
         let turns = self.events.get(kind).map_or(0, |l| l.turns);
-        let over = flat_end(rng.roll(20), turns);
+        let rules = self.content.rules.config.events;
+        let over = flat_end(&rules, rng.roll(rules.end_die), turns);
         self.events.age(kind);
         if over {
             self.events.end(kind);
@@ -635,7 +641,8 @@ impl World {
             return true;
         }
         let turns = self.events.get(kind).map_or(0, |l| l.turns);
-        let over = world_end(rng.roll(20), turns);
+        let rules = self.content.rules.config.events;
+        let over = world_end(&rules, rng.roll(rules.end_die), turns);
         self.events.age(kind);
         if over {
             self.events.end(kind);

@@ -70,12 +70,11 @@ impl World {
                         .is_some_and(|d| d.class == TerrainClass::Ocean)
             })
         });
-        survey.gold_percent = match (grid.has_river(at.x as i32, at.y as i32), coast) {
-            (false, false) => 0,
-            (false, true) => 10,
-            (true, false) => 20,
-            (true, true) => 30,
-        };
+        survey.gold_percent = crate::city::economy::site_trade(
+            &self.content.rules.config.city,
+            grid.has_river(at.x as i32, at.y as i32),
+            coast,
+        );
         survey
     }
 }

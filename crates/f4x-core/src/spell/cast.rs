@@ -1203,7 +1203,7 @@ impl World {
                     )
                 })
             {
-                mana = mana * 3 / 2;
+                mana = mana * self.content.rules.config.wizard.undead_upkeep_percent / 100;
             }
             mana = crate::wizard::magic::unit_upkeep(mana, unit_percent);
             if mana > 0 {

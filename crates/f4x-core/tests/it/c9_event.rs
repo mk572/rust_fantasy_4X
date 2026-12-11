@@ -15,6 +15,7 @@ use f4x_core::world_event::{
     world_end, EventKind, EventNotice, Voice,
 };
 use f4x_def::half_int::HalfInt;
+use f4x_def::rules::EventRules;
 use f4x_def::testdir::{deep, sample};
 
 struct Game {
@@ -157,20 +158,25 @@ fn the_pressure_grows_with_the_quiet_turns_and_the_settings() {
         assert_eq!(scaled_pressure(0, percent, F::Double), 0);
     }
     // No pressure never fires; a roll of one fires with any; the higher the likelier.
-    for roll in 1..=512 {
+    let die = content().rules.config.events.pressure_die;
+    for roll in 1..=die {
         assert!(!fires(0, roll));
-        assert!(fires(512, roll));
+        assert!(fires(die, roll));
         assert!(!fires(roll - 1, roll));
     }
 }
 
 #[test]
 fn good_events_favour_the_weak_and_bad_ones_the_strong() {
+    let rules = content().rules.config.events;
     let powers = [20, 80, 300, 900, 0];
     for good in [false, true] {
-        let weights = victim_weights(&powers, good);
+        let weights = victim_weights(&rules, &powers, good);
         assert!(weights.iter().all(|&w| w >= 0), "{weights:?}");
-        assert!(weights.iter().sum::<i32>() <= 500, "{weights:?}");
+        assert!(
+            weights.iter().sum::<i32>() <= rules.weight_most,
+            "{weights:?}"
+        );
         for (a, &pa) in powers.iter().enumerate() {
             for (b, &pb) in powers.iter().enumerate() {
                 if pa < pb {
@@ -197,7 +203,11 @@ fn good_events_favour_the_weak_and_bad_ones_the_strong() {
 
 #[test]
 fn a_lasting_event_ends_only_after_its_first_turns_a_world_event_ever_likelier() {
-    let ends = |turns, end: fn(u32, u32) -> bool| (1..=20).filter(|&r| end(r, turns)).count();
+    let rules = content().rules.config.events;
+    let die = rules.end_die;
+    let ends = |turns, end: fn(&EventRules, u32, u32) -> bool| {
+        (1..=die).filter(|&r| end(&rules, r, turns)).count()
+    };
     let first = (0..40).find(|&t| ends(t, flat_end) > 0).expect("it ends");
     assert!(first > 0, "a plague can end the turn it starts");
     assert_eq!((0..40).find(|&t| ends(t, world_end) > 0), Some(first));
@@ -208,23 +218,31 @@ fn a_lasting_event_ends_only_after_its_first_turns_a_world_event_ever_likelier()
             "{turns}"
         );
     }
-    assert_eq!(ends(40, world_end), 20, "a world event ends in the end");
-    assert!(ends(40, flat_end) < 20);
+    assert_eq!(
+        ends(40, world_end),
+        die as usize,
+        "a world event ends in the end"
+    );
+    assert!(ends(40, flat_end) < die as usize);
 }
 
 #[test]
 fn pirates_take_a_share_of_the_gold_and_a_donation_brings_some() {
+    let rules = content().rules.config.events;
     for gold in [100, 105, 999, 12_345] {
-        for roll in 1..=21 {
-            let taken = pirates_take(gold, roll);
+        for roll in 1..=rules.pirates_die {
+            let taken = pirates_take(&rules, gold, roll);
             assert!(taken >= 0 && taken <= gold, "{gold} {roll}: {taken}");
             assert_eq!(taken % 10, 0, "{gold} {roll}");
-            assert!(taken <= pirates_take(gold, roll + 1), "{gold} {roll}");
+            assert!(
+                taken <= pirates_take(&rules, gold, roll + 1),
+                "{gold} {roll}"
+            );
         }
     }
-    for roll in 1..100 {
-        assert!(donation(roll) > 0);
-        assert!(donation(roll) < donation(roll + 1));
+    for roll in 1..rules.donation_die {
+        assert!(donation(&rules, roll) > 0);
+        assert!(donation(&rules, roll) < donation(&rules, roll + 1));
     }
 }
 
@@ -250,6 +268,7 @@ fn every_event_is_known_by_its_roll_and_its_name() {
 
 #[test]
 fn a_donation_pays_the_wizard_what_the_notice_says() {
+    let rules = content().rules.config.events;
     for mut g in games() {
         let before = gold(&g.w, g.p);
         let told = happen(&mut g.w, EventKind::Donation, g.p);
@@ -257,7 +276,7 @@ fn a_donation_pays_the_wizard_what_the_notice_says() {
         assert_eq!(told.player, Some(g.p), "{}", g.name);
         assert_eq!(gold(&g.w, g.p) - before, told.number, "{}", g.name);
         assert!(
-            (donation(1)..=donation(100)).contains(&told.number),
+            (donation(&rules, 1)..=donation(&rules, rules.donation_die)).contains(&told.number),
             "{}: {}",
             g.name,
             told.number
@@ -267,12 +286,14 @@ fn a_donation_pays_the_wizard_what_the_notice_says() {
 
 #[test]
 fn piracy_takes_part_of_the_gold_and_leaves_a_pauper_alone() {
+    let rules = content().rules.config.events;
     for mut g in games() {
         set_gold(&mut g.w, g.p, 1000);
         let told = happen(&mut g.w, EventKind::Piracy, g.p);
         assert_eq!(1000 - gold(&g.w, g.p), told.number, "{}", g.name);
         assert!(
-            (pirates_take(1000, 1)..=pirates_take(1000, 21)).contains(&told.number),
+            (pirates_take(&rules, 1000, 1)..=pirates_take(&rules, 1000, rules.pirates_die))
+                .contains(&told.number),
             "{}: {}",
             g.name,
             told.number

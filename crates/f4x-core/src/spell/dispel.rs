@@ -501,14 +501,16 @@ impl World {
             None => self.dispel_difficulty(spell, Some(caster)),
         };
         for (holder, guard) in holders {
-            let chance =
-                250 * u64::from(
+            let die = self.content.rules.config.spell_effects.suppress_magic_die;
+            let chance = u64::from(die)
+                * u64::from(
                     self.content
                         .rules
                         .config
                         .spell_effects
                         .suppress_magic_strength,
-                ) / u64::from(
+                )
+                / u64::from(
                     self.content
                         .rules
                         .config
@@ -516,7 +518,7 @@ impl World {
                         .suppress_magic_strength
                         + difficulty,
                 );
-            if u64::from(rng.roll(250)) <= chance {
+            if u64::from(rng.roll(die)) <= chance {
                 return Some((holder, guard));
             }
         }

@@ -4,9 +4,6 @@
 //!
 //! Tests: below, and in setup/original.rs for the rolled fortress sites.
 
-/// The least maximum population of a fortress's land, kept through every pass but the last.
-pub const MIN_START_SIZE: u32 = 5;
-
 use f4x_def::half_int::HalfInt;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -691,7 +688,7 @@ fn start_player(
             (10, 1, need),
             // Last, any distance but still land that feeds five (1.60: a starting city always
             // has a maximum population of at least 5); only then anywhere at all.
-            (0, 0, MIN_START_SIZE),
+            (0, 0, world.content().rules.config.wizard.min_start_size),
             (0, 0, 0),
         ]
     };

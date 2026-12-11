@@ -109,23 +109,28 @@ impl World {
             })
             .sum();
         let conquests = self.banished_wizards(player).len();
+        let score = self.content.rules.config.score;
         let time = if self
             .wizard(player)
             .is_some_and(|wizard| wizard.fortress().is_some())
             && mastery_by.is_none_or(|id| id == player)
         {
-            2000 - round as i32 * 2
+            score.time_from - round as i32 * score.time_per_turn
         } else {
             0
         };
         Score {
             spells: self.wizard(player).map_or(0, |wizard| wizard.known().len()) as i32,
-            townsfolk: (townsfolk / 2) as i32,
+            townsfolk: (townsfolk / score.townsfolk_per_point.max(1)) as i32,
             people: townsfolk as i32,
-            conquests: conquests as i32 * 50,
-            fame: self.fame(player) * 2,
+            conquests: conquests as i32 * score.conquest,
+            fame: self.fame(player) * score.fame_points,
             time,
-            mastery: if mastery_by == Some(player) { 250 } else { 0 },
+            mastery: if mastery_by == Some(player) {
+                score.mastery
+            } else {
+                0
+            },
             percent: i32::from(self.settings.scoring.score_percent),
         }
     }

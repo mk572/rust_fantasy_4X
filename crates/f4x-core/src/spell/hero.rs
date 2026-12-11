@@ -51,7 +51,7 @@ impl UnitView<'_> {
     pub fn hero_summonable(&self, player: PlayerId, class: Class) -> bool {
         let states = self.hero_states();
         let standing = Standing {
-            fame: 200,
+            fame: i32::MAX,
             ..self.hero_standing(player)
         };
         let rules = &self.content.rules;

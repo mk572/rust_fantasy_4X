@@ -208,8 +208,9 @@ impl World {
             return (0, 0, 0);
         };
         let width = self.map.as_ref().map_or(1, |m| m.width()) as i32;
-        for dy in -2i32..=2 {
-            for dx in -2i32..=2 {
+        let r = self.content.rules.config.spell_effects.void_radius;
+        for dy in -r..=r {
+            for dx in -r..=r {
                 let y = at.y as i32 + dy;
                 if y < 0 || y >= self.map.as_ref().map_or(0, |m| m.height()) as i32 {
                     continue;

@@ -31,9 +31,6 @@ crate::hook::effect_enum! {
     Subversion = "subversion",
 }
 
-/// The die of the percent of casting skill Cruel Unminding takes.
-const UNMINDING_DIE: u32 = 10;
-
 /// The hook of the spells that strike a city: the argument says which.
 pub const CITY_STRIKE: &str = "city_strike";
 
@@ -77,13 +74,15 @@ impl World {
         e.drain_rolls as f32 * (e.drain_die as f32 + 1.0) / 2.0
     }
 
-    /// The skill Cruel Unminding takes on average from a wizard of casting skill `skill`.
-    pub fn expected_unminding(skill: i32) -> f32 {
-        (skill as f32 * (UNMINDING_DIE as f32 + 1.0) / 2.0 / 100.0).max(1.0)
+    /// The skill Cruel Unminding takes on average from a wizard of casting skill `skill`, with the
+    /// die of the rules (`unminding_die`).
+    pub fn expected_unminding(rules: &crate::rules::Rules, skill: i32) -> f32 {
+        let die = rules.config.spell_effects.unminding_die;
+        (skill as f32 * (die as f32 + 1.0) / 2.0 / 100.0).max(1.0)
     }
 
-    /// Cruel Unminding: the victim permanently loses 1 to 10 percent of their casting skill (at
-    /// least a point). Returns the skill lost.
+    /// Cruel Unminding: the victim permanently loses 1 to `unminding_die` (10) percent of their
+    /// casting skill (at least a point). Returns the skill lost.
     pub(crate) fn cruel_unminding(&mut self, victim: PlayerId, rng: &mut GameRng) -> i32 {
         let Some((mut wizard, rules)) = self.wizard_mut_with_rules(victim) else {
             return 0;
@@ -92,7 +91,7 @@ impl World {
             .view()
             .stat(rules, crate::rules::Stat::CastingSkill, 0);
         let skill = wizard.view().casting_skill(rules);
-        let lost = (skill * rng.roll(UNMINDING_DIE) as i32 / 100).max(1);
+        let lost = (skill * rng.roll(rules.config.spell_effects.unminding_die) as i32 / 100).max(1);
         // The extra points the retorts give are not part of what the spell eats into.
         let target = (skill - lost - bonus).max(0);
         let mut sheet = wizard.get_mut::<crate::wizard::sheet::Skill>();
@@ -433,7 +432,7 @@ mod tests {
             (drain - want_drain).abs() < want_drain * 0.05,
             "{drain} {want_drain}"
         );
-        let want_unmind = crate::world::World::expected_unminding(skill);
+        let want_unmind = crate::world::World::expected_unminding(&w.content.rules, skill);
         assert!(
             (unmind - want_unmind).abs() < want_unmind * 0.15 + 0.5,
             "{unmind} {want_unmind} (skill {skill})"

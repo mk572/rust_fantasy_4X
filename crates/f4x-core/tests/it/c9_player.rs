@@ -575,9 +575,9 @@ fn a_company_offered_is_drawn_from_the_races_of_the_wizards_planes_at_the_price_
             .map(|m| m.stat(&rules, Stat::HireCostPercent, 100))
             .expect("a wizard");
         // A fame so high that the lowest roll gives the top level: every company is of it.
-        let top = mercenary_level(100, 0);
+        let top = mercenary_level(&offer_rules, 100, 0);
         let fame = (0..1000)
-            .find(|&f| mercenary_level(1, f) == top)
+            .find(|&f| mercenary_level(&offer_rules, 1, f) == top)
             .expect("a fame that gives the top level");
         for (fame, only_top) in [(0, false), (fame, true)] {
             w.set_fame(p, fame);
@@ -611,7 +611,7 @@ fn a_company_offered_is_drawn_from_the_races_of_the_wizards_planes_at_the_price_
                 let cost = def.cost;
                 assert_eq!(
                     price,
-                    mercenary_price(cost, level, count, percent),
+                    mercenary_price(&offer_rules, cost, level, count, percent),
                     "{name}"
                 );
                 offered += 1;

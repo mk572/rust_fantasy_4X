@@ -15,6 +15,7 @@ use crate::player::PlayerId;
 use crate::rules::Realm;
 use crate::world::serial::Serial;
 use crate::world::setting::EventFrequency;
+use f4x_def::rules::EventRules;
 
 /// The eighteen events, numbered as in `EVENTS.LBX`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, strum::EnumIter)]
@@ -345,7 +346,7 @@ pub struct LastingSave {
 /// The pressure after `waited` quiet turns, for a game whose level counts `percent` of the turns
 /// waited (`events.pressure_percent`: 50 on Intro up to 100 on Impossible, so a harder level has
 /// events more often), with the game's event frequency: halved or doubled. An event is drawn with
-/// the chance of this out of 512.
+/// the chance of this out of `events.pressure_die` of `rules.ron`.
 pub fn scaled_pressure(waited: u32, percent: u16, frequency: EventFrequency) -> u32 {
     let percent = u32::from(percent);
     let (num, den) = match frequency {
@@ -356,20 +357,26 @@ pub fn scaled_pressure(waited: u32, percent: u16, frequency: EventFrequency) -> 
     waited * num / den
 }
 
-/// Whether an event is drawn: a roll of 1 to 512 not over the pressure.
-pub fn fires(pressure: u32, roll_512: u32) -> bool {
-    roll_512 <= pressure
+/// Whether an event is drawn: a roll of 1 to `events.pressure_die` not over the pressure.
+pub fn fires(pressure: u32, roll: u32) -> bool {
+    roll <= pressure
 }
 
 /// Each wizard's weight for being the victim (`Get_Event_Victim`): the strong for a bad event,
-/// the weak (600 less the power, at least 0) for a good one, all halved until they add up to
-/// 500 or less.
-pub fn victim_weights(powers: &[i32], good: bool) -> Vec<i32> {
+/// the weak (`good_weight_from` less the power, at least 0) for a good one, all halved until they
+/// add up to `weight_most` or less.
+pub fn victim_weights(rules: &EventRules, powers: &[i32], good: bool) -> Vec<i32> {
     let mut weights: Vec<i32> = powers
         .iter()
-        .map(|&p| if good { (600 - p).max(0) } else { p })
+        .map(|&p| {
+            if good {
+                (rules.good_weight_from - p).max(0)
+            } else {
+                p
+            }
+        })
         .collect();
-    while weights.iter().sum::<i32>() > 500 {
+    while weights.iter().sum::<i32>() > rules.weight_most && weights.iter().any(|&w| w > 0) {
         for w in &mut weights {
             *w /= 2;
         }
@@ -389,28 +396,30 @@ pub fn pick_victim(weights: &[i32], roll: i32) -> Option<usize> {
     None
 }
 
-/// Whether a plague or a population boom ends: a 1 on a d20, once it has gone on over three
-/// turns.
-pub fn flat_end(roll_20: u32, turns: u32) -> bool {
-    roll_20 == 1 && turns > 3
+/// Whether a plague or a population boom ends: a 1 on the roll of `Random(end_die)` (a d20), once
+/// it has gone on over `end_after` turns.
+pub fn flat_end(rules: &EventRules, roll: u32, turns: u32) -> bool {
+    roll == 1 && turns > rules.end_after
 }
 
-/// Whether a moon, a conjunction or Mana Short ends: the roll of a d20 not over two less than
-/// the turns it has gone on, once that is over three, so the chance climbs with its age.
-pub fn world_end(roll_20: u32, turns: u32) -> bool {
-    turns > 3 && i64::from(roll_20) <= i64::from(turns) - 2
+/// Whether a moon, a conjunction or Mana Short ends: the roll of `Random(end_die)` not over
+/// `world_end_less` less than the turns it has gone on, once that is over `end_after`, so the
+/// chance climbs with its age.
+pub fn world_end(rules: &EventRules, roll: u32, turns: u32) -> bool {
+    turns > rules.end_after && i64::from(roll) <= i64::from(turns) - i64::from(rules.world_end_less)
 }
 
-/// The gold the pirates take: 30 to 50 percent of the reserve (the roll is of 1 to 21), in
-/// tens.
-pub fn pirates_take(gold: i32, roll_21: u32) -> i32 {
-    let loss = gold * (29 + roll_21 as i32) / 100;
+/// The gold the pirates take: `pirates_base` plus the roll (of 1 to `pirates_die`) percent of the
+/// reserve (30 to 50), in tens.
+pub fn pirates_take(rules: &EventRules, gold: i32, roll: u32) -> i32 {
+    let loss = gold * (rules.pirates_base + roll as i32) / 100;
     loss - loss % 10
 }
 
-/// The gold of a donation: 100 more than five times a roll of 1 to 100.
-pub fn donation(roll_100: u32) -> i32 {
-    100 + roll_100 as i32 * 5
+/// The gold of a donation: `donation_base` more than `donation_step` times the roll (of 1 to
+/// `donation_die`).
+pub fn donation(rules: &EventRules, roll: u32) -> i32 {
+    rules.donation_base + roll as i32 * rules.donation_step
 }
 
 /// How an event's message addresses the player: the index within the event's seven lines of

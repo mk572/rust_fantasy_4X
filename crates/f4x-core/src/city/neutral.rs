@@ -114,9 +114,10 @@ impl World {
     ) -> hecs::Entity {
         let d = u32::from(self.difficulty());
         let bonus = u32::from(self.settings.world.neutral_city_size_bonus);
-        let mut population = 1 + bonus + rng.roll(4);
-        if d > 2 && rng.roll(5) == 1 {
-            population = bonus + rng.roll(10);
+        let size = self.content.rules.config.city.neutral;
+        let mut population = size.base + bonus + rng.roll(size.die);
+        if d >= size.big_from_difficulty && rng.roll(size.big_chance_die) == 1 {
+            population = bonus + rng.roll(size.big_die);
         }
         // No more people than the land holds (1.60: neutral cities respect the terrain's
         // maximum population).
@@ -159,7 +160,8 @@ impl World {
         }
 
         let (melee, ranged) = self.best_garrison_units(race, pos, population, &built);
-        let count = (population / 4).min(self.max_battle_side() as u32);
+        let count =
+            (population / size.citizens_per_defender.max(1)).min(self.max_battle_side() as u32);
         // A race without a ranged soldier doubles its melee ones (and dark elves, with no melee
         // ones, get half a garrison). The city pays its garrison like anyone, in food and in gold
         // (it has no free upkeep), so it keeps only as many as its land and taxes support.

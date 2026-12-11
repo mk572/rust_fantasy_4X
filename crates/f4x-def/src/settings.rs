@@ -922,7 +922,7 @@ pub enum EventFrequency {
 pub struct EventSettings {
     pub random_events: bool,
     /// The percent of the turns waited since the last event that count as pressure: the chance of
-    /// an event in a turn is the pressure over 512 (`world_event::scaled_pressure`).
+    /// an event in a turn is the pressure over `events.pressure_die` of `rules.ron` (512; `world_event::scaled_pressure`).
     pub pressure_percent: u16,
     #[serde(default = "fb_frequency")]
     pub frequency: EventFrequency,

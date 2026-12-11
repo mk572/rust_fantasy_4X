@@ -506,9 +506,6 @@ fn key(a: PlayerId, b: PlayerId) -> (u8, u8) {
     (a.0.min(b.0), a.0.max(b.0))
 }
 
-/// The squares of a plane of a medium map, which the city allowance below is counted for.
-const ORIGINAL_PLANE_SQUARES: i32 = 60 * 40;
-
 /// The land size of the game: 0 small, 1 medium, 2 large.
 fn land_size(view: &World) -> i32 {
     let land = view.settings.basic.land_percent;
@@ -521,12 +518,15 @@ fn land_size(view: &World) -> i32 {
     }
 }
 
-/// The cities a wizard may hold before the others take it amiss (`(landsize + 1) * 3` on a medium
-/// map, more on a larger one, in step with its land).
+/// The cities a wizard may hold before the others take it amiss (`(landsize + 1) *
+/// cities_per_land` on a map of the reference size, more on a larger one, in step with its land;
+/// at least `cities_per_land`).
 fn city_allowance(view: &World) -> i32 {
     let basic = &view.settings.basic;
+    let per_land = view.content.rules.config.diplomacy.cities_per_land;
     let squares = i32::from(basic.map_width) * i32::from(basic.map_height);
-    ((land_size(view) + 1) * 3 * squares / ORIGINAL_PLANE_SQUARES).max(3)
+    let reference = f4x_def::settings::REFERENCE_AREA as i32;
+    ((land_size(view) + 1) * per_land * squares / reference).max(per_land)
 }
 
 impl Diplomacy {

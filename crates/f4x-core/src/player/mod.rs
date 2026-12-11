@@ -79,10 +79,11 @@ impl Treasury {
     }
 }
 
+/// An empty treasury: what a player nobody knows of has.
 impl Default for Treasury {
     fn default() -> Self {
         Self {
-            gold: HalfInt::from_int(100),
+            gold: HalfInt::ZERO,
             mana: HalfInt::ZERO,
         }
     }
@@ -182,10 +183,14 @@ pub const BANNER_CHOICES: u8 = 10;
 pub fn bundle(
     id: PlayerId,
     tax: u8,
+    gold: i32,
 ) -> (PlayerId, Treasury, Tax, Bonus, History, Offers, ArmyLedger) {
     (
         id,
-        Treasury::default(),
+        Treasury {
+            gold: HalfInt::from_int(gold),
+            mana: HalfInt::ZERO,
+        },
         Tax(tax),
         Bonus::default(),
         History::default(),
@@ -197,14 +202,8 @@ pub fn bundle(
 /// A new player for a test world with no game: the start tax rate of the shipped rules.
 #[cfg(test)]
 pub fn test_bundle(id: PlayerId) -> (PlayerId, Treasury, Tax, Bonus, History, Offers, ArmyLedger) {
-    bundle(
-        id,
-        f4x_def::testdir::shipped()
-            .rules
-            .config
-            .wizard
-            .start_tax_rate,
-    )
+    let wizard = &f4x_def::testdir::shipped().rules.config.wizard;
+    bundle(id, wizard.start_tax_rate, wizard.start_gold)
 }
 
 /// The player entity with this id. The world has no index of its own (`World` keeps one), so this

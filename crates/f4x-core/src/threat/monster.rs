@@ -33,7 +33,14 @@ impl World {
     /// The turn from which monsters leave their lairs: the setting on Average and harder, the
     /// original's 50 on Intro and Easy (patch 1.40 sets 40 only above Easy).
     pub(crate) fn monster_first_turn(&self) -> u32 {
-        if self.difficulty() >= 2 {
+        if self.difficulty()
+            >= self
+                .content
+                .rules
+                .config
+                .threat
+                .monster_setting_from_difficulty
+        {
             u32::from(self.settings.world.monster_start_turn)
         } else {
             u32::from(MONSTER_START_TURN)
@@ -58,7 +65,12 @@ impl World {
             return Vec::new();
         }
         self.threat.monster_clock += rng.roll(d + 1);
-        if self.threat.monster_clock < 50u32.saturating_sub(5 * d) {
+        let threat = &self.content.rules.config.threat;
+        if self.threat.monster_clock
+            < threat
+                .monster_clock_base
+                .saturating_sub(threat.monster_clock_step * d)
+        {
             return Vec::new();
         }
         self.threat.monster_clock = 0;
@@ -92,7 +104,9 @@ impl World {
         let Some(exile_square) = self.adjacent_free_square(zone.pos) else {
             return Vec::new();
         };
-        let mut budget = ((rng.roll(d + 1) + rng.roll(d + 1)) * round / 5) as i32;
+        let threat = &self.content.rules.config.threat;
+        let mut budget = ((rng.roll(d + 1) + rng.roll(d + 1)) * round
+            / threat.monster_budget_turns.max(1)) as i32;
         // On a landmass that holds a computer wizard's cities and none of the human's the budget is
         // halved.
         let human = self.human();
@@ -100,7 +114,7 @@ impl World {
         let human_here = cities.iter().any(|&(o, p)| Some(o) == human && on_land(p));
         let ai_here = cities.iter().any(|&(o, p)| Some(o) != human && on_land(p));
         if ai_here && !human_here {
-            budget /= 2;
+            budget = budget * threat.ai_land_budget_percent / 100;
         }
         let list = self.monster_list(budget, realm, rng);
         if list.is_empty() {
@@ -261,7 +275,9 @@ impl World {
             .map(|b| b.0.clone())
             .unwrap_or_default();
         // A rampage is hard on a city: 50 percent are added to the losses of both kinds.
+        let city_rules = &self.content.rules.config.city;
         let toll = crate::city::conquest::fighting_toll(
+            (city_rules.citizen_toll, city_rules.building_toll),
             citizens,
             city_damage + self.content.rules.config.threat.rampage_damage,
             &built,
@@ -279,7 +295,8 @@ impl World {
         );
         self.change_population(city, |p| p.figures -= toll.citizens_lost);
         let ruins = self.content.features.id_numbered(18) /* ruins */;
-        let ruined = rng.roll(2) == 2
+        let die = self.content.rules.config.threat.ruins_die;
+        let ruined = rng.roll(die) == die
             && !self.economy().is_fortress_city(city)
             && self.settings.world.lairs_enabled;
         let (Some(feature), true) = (ruins, ruined) else {
@@ -309,7 +326,7 @@ impl World {
             }
         }
         kinds.sort_by_key(|(id, _)| std::cmp::Reverse(rules.units.get(*id).cost));
-        kinds.truncate(2);
+        kinds.truncate(rules.config.threat.ruin_guard_kinds);
         for &m in monsters {
             self.despawn_with_spells(m);
         }

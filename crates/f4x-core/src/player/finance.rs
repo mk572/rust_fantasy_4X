@@ -82,7 +82,12 @@ impl Budget {
 
     /// The treasury from the player's cities and troops (in `player_units` order) and fame,
     /// which pays part of the troops' gold.
-    pub fn compute(cities: &[CityYield], troops: &[Troop], fame: i32) -> Budget {
+    pub fn compute(
+        rules: &f4x_def::rules::WizardRules,
+        cities: &[CityYield],
+        troops: &[Troop],
+        fame: i32,
+    ) -> Budget {
         let mut t = Budget::default();
         for city in cities {
             t.city_gold += city.gold;
@@ -90,12 +95,14 @@ impl Budget {
             let excess = (city.food - HalfInt::from_int(city.figures)).max(HalfInt::ZERO);
             t.food_surplus += excess;
         }
-        t.noble_gold =
-            HalfInt::from_int(10 * troops.iter().filter(|u| u.noble_hero).count() as i32);
+        t.noble_gold = HalfInt::from_int(
+            rules.noble_hero_gold * troops.iter().filter(|u| u.noble_hero).count() as i32,
+        );
         t.food_upkeep = troops.iter().map(|u| u.food).sum();
-        // The empire's spare food is sold at two for one gold once the army has eaten: only the
-        // total is rounded (to a half gold).
-        t.food_gold = ((t.food_surplus - t.food_upkeep) / 2).max(HalfInt::ZERO);
+        // The empire's spare food is sold at `food_per_gold` for one gold once the army has eaten:
+        // only the total is rounded (to a half gold).
+        t.food_gold =
+            ((t.food_surplus - t.food_upkeep) / rules.food_per_gold.max(1)).max(HalfInt::ZERO);
         t.unit_upkeep = (troops.iter().map(|u| u.gold).sum::<HalfInt>() - HalfInt::from_int(fame))
             .max(HalfInt::ZERO);
         t
@@ -347,7 +354,12 @@ impl World {
             .filter_map(|(city, _)| self.city_yield_of(city))
             .collect();
         let fame = self.fame(player);
-        Budget::compute(&cities, &self.troops(player), fame)
+        Budget::compute(
+            &self.content.rules.config.wizard,
+            &cities,
+            &self.troops(player),
+            fame,
+        )
     }
 
     /// [`World::budget`] as it would be with `player`'s tax rate at `rate` (the rate as the
@@ -374,7 +386,12 @@ impl World {
                 })
             })
             .collect();
-        Budget::compute(&cities, &self.troops(player), self.fame(player))
+        Budget::compute(
+            &self.content.rules.config.wizard,
+            &cities,
+            &self.troops(player),
+            self.fame(player),
+        )
     }
 
     /// [`World::budget`] while a player's cities build (`turn.rs`), asked for the sake of the
@@ -427,7 +444,12 @@ impl World {
             }
         }
         let yields: Vec<CityYield> = parts.cities.iter().map(|(_, y)| *y).collect();
-        let budget = Budget::compute(&yields, &parts.troops, self.fame(player));
+        let budget = Budget::compute(
+            &self.content.rules.config.wizard,
+            &yields,
+            &parts.troops,
+            self.fame(player),
+        );
         if check_budget() {
             assert_eq!(
                 budget,

@@ -67,7 +67,7 @@ impl World {
     /// Power one node yields to its owner this turn.
     pub fn node_power(&self, node: &NodeInfo) -> i32 {
         if node.warped {
-            return -5;
+            return self.content.rules.config.node.warped_power;
         }
         let mut power =
             i32::from(node.power) * (i32::from(self.settings.basic.magic_strength) + 1) / 2;
@@ -104,7 +104,7 @@ impl World {
 
     /// Meld a spirit into the node the stack stands on. The spirit is used up; a Guardian
     /// Spirit is preferred and leaves the node guarded. Against a rival's guarded node the
-    /// meld succeeds one time in four, and the spirit dies either way.
+    /// meld succeeds by `node.rival_guarded_meld_percent`, and the spirit dies either way.
     pub fn meld(
         &mut self,
         units: &[hecs::Entity],
@@ -151,7 +151,7 @@ impl World {
             None => true,
             Some(o) if o == owner => true,
             Some(_) if !node.guardian => true,
-            Some(_) => rng.roll(100) <= 25,
+            Some(_) => rng.roll(100) <= self.content.rules.config.node.rival_guarded_meld_percent,
         };
         crate::unit::ledger::record(&self.ecs, melder, crate::unit::ledger::Departure::UsedUp);
         self.despawn_with_spells(melder);

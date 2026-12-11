@@ -5,8 +5,8 @@
 
 use crate::support::{around, content, state, text, worlds};
 use f4x_core::feature::def::FeatureKind;
-use f4x_core::map::corruption::{PurifyError, PURIFY_TURNS};
-use f4x_core::map::road::{RoadError, RIVER_BRIDGE_TURNS};
+use f4x_core::map::corruption::PurifyError;
+use f4x_core::map::road::RoadError;
 use f4x_core::map::start_road::path_wrap;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
@@ -159,7 +159,7 @@ fn a_river_adds_its_bridge_to_the_work() {
         assert!(c.w.cheat_set_river(p, true), "{}", c.name);
         assert_eq!(
             c.w.turns_to_build_road(p),
-            Some(plain + RIVER_BRIDGE_TURNS),
+            Some(plain + c.w.content().rules.config.work.bridge_turns),
             "{}",
             c.name
         );
@@ -534,7 +534,8 @@ fn a_purifier_cleans_its_square_in_its_turns_and_gives_up_when_moved() {
         assert!(w.is_corrupted(q), "{name}");
         let events = purify(&mut w, vec![spearmen, shaman]);
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
-        for turn in 1..PURIFY_TURNS {
+        let purify_turns = w.content().rules.config.work.purify_turns;
+        for turn in 1..purify_turns {
             next_turn(&mut w, p);
             assert!(w.is_corrupted(q), "{name}: clean after {turn} turns");
         }
@@ -555,7 +556,7 @@ fn a_purifier_cleans_its_square_in_its_turns_and_gives_up_when_moved() {
         w.cheat_move_unit(shaman, aside);
         next_turn(&mut w, p);
         w.cheat_move_unit(shaman, q);
-        for _ in 0..PURIFY_TURNS {
+        for _ in 0..purify_turns {
             next_turn(&mut w, p);
         }
         assert!(

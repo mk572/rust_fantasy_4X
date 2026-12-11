@@ -13,9 +13,6 @@ use crate::spell::target_error::TargetError;
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 
-/// Turns a purifying unit works on one square.
-pub const PURIFY_TURNS: u8 = 3;
-
 /// A unit cleansing the square it stands on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PurifyWork {
@@ -106,7 +103,7 @@ impl World {
                 u,
                 PurifyWork {
                     at,
-                    left: PURIFY_TURNS,
+                    left: self.content.rules.config.work.purify_turns,
                 },
             );
         }
@@ -210,8 +207,14 @@ impl World {
                 .into_iter()
                 .map(|(p, _)| p)
                 .collect();
+            let effects = &self.content.rules.config.spell_effects;
+            let (purify_die, desert_die, volcano_die) = (
+                effects.gaia_purify_die,
+                effects.gaia_desert_die,
+                effects.gaia_volcano_die,
+            );
             for p in area {
-                if self.is_corrupted(p) && (consecrated || rng.roll(5) == 1) {
+                if self.is_corrupted(p) && (consecrated || rng.roll(purify_die) == 1) {
                     events.extend(self.purify_square(p));
                 }
                 if !blessed {
@@ -219,10 +222,10 @@ impl World {
                 }
                 let has_volcano = self.economy().volcano_at(p).is_some();
                 match self.economy().terrain_class_at(p) {
-                    Some(TerrainClass::Desert) if rng.roll(10) == 1 => {
+                    Some(TerrainClass::Desert) if rng.roll(desert_die) == 1 => {
                         events.extend(self.set_class(p, TerrainClass::Grassland));
                     }
-                    Some(TerrainClass::Mountains) if has_volcano && rng.roll(10) == 1 => {
+                    Some(TerrainClass::Mountains) if has_volcano && rng.roll(volcano_die) == 1 => {
                         self.remove_volcano(p);
                         events.extend(self.set_class(p, TerrainClass::Hills));
                     }

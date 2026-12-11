@@ -9,7 +9,6 @@ use crate::city::production::{Production, ProductionItem};
 use crate::city::City;
 use crate::map::Position;
 use crate::player::PlayerId;
-use crate::spell::city::CityEffect;
 use crate::world::rng::GameRng;
 use crate::world::World;
 use f4x_def::half_int::HalfInt;
@@ -36,16 +35,15 @@ pub(crate) fn grow_population(mut pop: Population, delta_tens: i32, cap: u32) ->
     pop
 }
 
-/// The chance (percent) that an outpost loses people in a turn: 5, and more for each curse on
-/// it. `enchanted` says whether the outpost has the enchantment of that name.
-pub(crate) fn outpost_shrink_chance(enchanted: impl Fn(CityEffect) -> bool) -> i32 {
-    let mut shrink = 5;
-    for (spell, extra) in [
-        (CityEffect::EvilPresence, 5),
-        (CityEffect::Pestilence, 10),
-        (CityEffect::Famine, 10),
-        (CityEffect::ChaosRift, 10),
-    ] {
+/// The chance (percent) that an outpost loses people in a turn: `shrink_percent`, and more for
+/// each curse of `curse_shrink` on it. `enchanted` says whether the outpost has that spell (by
+/// number) on it.
+pub(crate) fn outpost_shrink_chance(
+    rules: &f4x_def::rules::OutpostRules,
+    enchanted: impl Fn(u16) -> bool,
+) -> i32 {
+    let mut shrink = rules.shrink_percent;
+    for &(spell, extra) in &rules.curse_shrink {
         if enchanted(spell) {
             shrink += extra;
         }
@@ -65,8 +63,8 @@ pub(crate) enum OutpostTurn {
 // The tens of people a new outpost starts with and at which it becomes a city of one are `outpost` of
 // `rules.ron`.
 
-/// One turn of an outpost: by chance it gains up to three tens of people, and by another chance
-/// it loses up to two; at `outpost.city_tens` it becomes a city of one. The draws are in this
+/// One turn of an outpost: by chance it gains up to `gain_die` tens of people, and by another
+/// chance it loses up to `loss_die`; at `outpost.city_tens` it becomes a city of one. The draws are in this
 /// order. An outpost left with no people is not changed here: see [`World::grow_outpost`].
 pub(crate) fn outpost_step(
     rules: &f4x_def::rules::OutpostRules,
@@ -76,10 +74,10 @@ pub(crate) fn outpost_step(
     rng: &mut GameRng,
 ) -> Population {
     if rng.roll(100) as i32 <= grow {
-        pop.tens += rng.roll(3);
+        pop.tens += rng.roll(rules.gain_die);
     }
     if rng.roll(100) as i32 <= shrink {
-        pop.tens = pop.tens.saturating_sub(rng.roll(2));
+        pop.tens = pop.tens.saturating_sub(rng.roll(rules.loss_die));
     }
     if pop.tens >= rules.city_tens {
         pop.figures = 1;
@@ -110,7 +108,10 @@ impl World {
             return OutpostTurn::Stays;
         }
         let grow = self.economy().outpost_growth_chance(city);
-        let shrink = outpost_shrink_chance(|effect| self.economy().city_has_effect(city, effect));
+        let spells = self.spells().city_enchantments(city);
+        let shrink = outpost_shrink_chance(&self.content.rules.config.outpost, |n| {
+            spells.iter().any(|&(s, _)| s.num() == n)
+        });
         let pop = self
             .ecs
             .get::<&Population>(city)
@@ -257,7 +258,8 @@ impl Economy<'_> {
             return 0;
         };
         let race = self.ecs.get::<&CityRace>(city).ok().map(|r| r.0);
-        let mut grow = race.map_or(10, |r| {
+        let outpost = &self.content.rules.config.outpost;
+        let mut grow = race.map_or(outpost.raceless_growth, |r| {
             i32::from(self.content.rules.races.get(r).outpost_growth)
         });
         if let Some(grid) = self.map.map(|m| m.plane(at.plane)) {
@@ -274,12 +276,11 @@ impl Economy<'_> {
                 }
             }
         }
-        let enchanted = |effect: CityEffect| self.city_has_effect(city, effect);
-        if enchanted(CityEffect::GaiasBlessing) {
-            grow += 20;
-        }
-        if enchanted(CityEffect::StreamOfLife) {
-            grow += 10;
+        let spells = self.city_spells(city);
+        for &(spell, extra) in &outpost.spell_growth {
+            if spells.iter().any(|&(s, _)| s.num() == spell) {
+                grow += extra;
+            }
         }
         // A computer wizard's difficulty bonus.
         let owner = self.city_owner(city);

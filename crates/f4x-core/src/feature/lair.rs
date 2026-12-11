@@ -49,42 +49,61 @@ pub fn candidates(content: &Content, realm: Realm) -> Vec<(UnitId, i32)> {
 
 /// What the loot a winner cannot use turns into: the hoard's own table over `value`, without
 /// the kinds a winner has no use for. Gold and mana are always of use; an item only when `items`
-/// has room (at most that many, and each of 300 or more); no spell, book, retort or prisoner.
-/// Returns the gold, the mana and the values of the items.
+/// has room (at most that many, and each of `item_min` or more); no spell, book, retort or
+/// prisoner. The table, the prices and the least value are those of `lairs.ron`. Returns the
+/// gold, the mana and the values of the items.
 pub(crate) fn reroll_hoard(
+    rules: &crate::rules::lair::LairRules,
     rng: &mut impl RngExt,
     value: i32,
     items: usize,
 ) -> (u32, u32, Vec<u32>) {
+    use crate::rules::lair::HoardKind;
+    let total: u32 = rules.hoard.iter().map(|&(_, w)| w).sum();
     let mut loot = value;
     let (mut gold, mut mana) = (0, 0);
     let mut made = Vec::new();
+    // A bound on the rounds of the table, against a table that never pays.
     for _ in 0..2000 {
-        if loot < 50 {
+        if loot < rules.min_loot || total == 0 {
             break;
         }
-        match rng.random_range(0..15) {
-            0 | 1 => {
-                let price = rng.random_range(1..=20) * 10;
-                loot -= 200;
-                gold += price.min(loot.max(0) + 200) as u32 / 10 * 10;
+        let mut slot = rng.random_range(0..total);
+        let kind = rules.hoard.iter().find_map(|&(kind, w)| {
+            if slot < w {
+                Some(kind)
+            } else {
+                slot -= w;
+                None
             }
-            2 | 3 => {
-                let price = rng.random_range(1..=20) * 10;
-                loot -= 200;
-                mana += price.min(loot.max(0) + 200) as u32 / 10 * 10;
+        });
+        match kind {
+            Some(HoardKind::Gold) => {
+                let price = rng.random_range(1..=rules.coin_rolls) * rules.coin_step;
+                loot -= rules.coin_cost;
+                gold += price.min(loot.max(0) + rules.coin_cost) as u32 / 10 * 10;
             }
-            4..=8 if made.len() < items && loot >= 300 => {
-                let price = (300 + rng.random_range(1..=27) * 100).min(loot) / 10 * 10;
+            Some(HoardKind::Mana) => {
+                let price = rng.random_range(1..=rules.coin_rolls) * rules.coin_step;
+                loot -= rules.coin_cost;
+                mana += price.min(loot.max(0) + rules.coin_cost) as u32 / 10 * 10;
+            }
+            Some(HoardKind::Item) if made.len() < items && loot >= rules.item_min => {
+                let price = (rules.item_base
+                    + rng.random_range(1..=rules.item_rolls) * rules.item_step)
+                    .min(loot)
+                    / 10
+                    * 10;
                 loot -= price;
                 made.push(price as u32);
             }
             _ => {}
         }
     }
-    // A value too small for the table pays out as gold, so that nothing is lost to the roll.
+    // A value too small for the table pays out as gold (`unused_gold_percent` of it), so that
+    // nothing is lost to the roll.
     if gold + mana == 0 && made.is_empty() {
-        gold = (value.max(0) / 4) as u32;
+        gold = (value.max(0) * rules.unused_gold_percent / 100) as u32;
     }
     (gold, mana, made)
 }
@@ -202,11 +221,12 @@ pub(crate) fn award_spell(
     while !realms.is_empty() {
         let r = rng.roll(realms.len() as u32) as usize - 1;
         let realm = realms.remove(r);
-        let cap = match (realm, wizard.view().books_in(realm)) {
-            (Realm::Arcane, _) => 3,
-            (_, 1) => 2,
-            (_, 2) => 3,
-            _ => 4,
+        let caps = &content.rules.lairs.spell_rarity_caps;
+        let cap = if realm == Realm::Arcane {
+            content.rules.lairs.arcane_rarity_cap
+        } else {
+            let books = wizard.view().books_in(realm).max(1) as usize;
+            caps.get(books - 1).or(caps.last()).copied().unwrap_or(1)
         };
         let first = rarity.min(cap);
         for step in (first..=cap).chain((1..first).rev()) {
@@ -269,7 +289,7 @@ pub(crate) fn award_special(
         } else if wizard.view().total_books() > books_limit {
             true
         } else {
-            rng.roll(100) > 75
+            rng.roll(100) > rules.lairs.book_percent
         };
         if wants_retort {
             let (view, books) = (wizard.view(), wizard.view().books());
@@ -432,18 +452,21 @@ impl World {
         };
         let pos = lair.pos;
         let wizard = self.wizard(player).is_some();
+        // What a winner cannot use is valued at the hoard's own prices (`lairs.ron`).
+        let content = std::sync::Arc::clone(&self.content);
+        let lair_rules = &content.rules.lairs;
         let mut unused = 0i32;
         let mut prisoner = false;
         if lair.prisoner {
             prisoner = self.can_free_prisoner(player);
             if !prisoner {
-                unused += 1000;
+                unused += lair_rules.prisoner_cost;
             }
         }
         if !wizard {
             unused += match lair.special {
-                1..=4 => i32::from(lair.special) * i32::from(lair.special) * 50,
-                5 | 6 => 3000,
+                1..=4 => i32::from(lair.special) * i32::from(lair.special) * lair_rules.spell_cost,
+                5 | 6 => lair_rules.special_cost,
                 _ => 0,
             };
             lair.special = 0;
@@ -453,7 +476,7 @@ impl World {
         if wizard && matches!(lair.special, 1..=4) {
             spell = self.award_lair_spell(player, lair.special, rng);
             if spell.is_none() {
-                unused += i32::from(lair.special) * i32::from(lair.special) * 50;
+                unused += i32::from(lair.special) * i32::from(lair.special) * lair_rules.spell_cost;
             }
             lair.special = 0;
         }
@@ -467,11 +490,11 @@ impl World {
         }
         if unused > 0 {
             let room = if has_hero {
-                3 - lair.items.len().min(3)
+                lair_rules.max_items - lair.items.len().min(lair_rules.max_items)
             } else {
                 0
             };
-            let (gold, mana, items) = reroll_hoard(rng, unused, room);
+            let (gold, mana, items) = reroll_hoard(lair_rules, rng, unused, room);
             lair.gold += gold;
             lair.mana += mana;
             lair.items.extend(items);
@@ -542,22 +565,25 @@ impl World {
         if !loot.books.is_empty() || !gifted.is_empty() {
             self.refill_research(player, rng);
         }
-        // A book or retort pick that gave nothing pays an item worth 1200 instead (one for the
-        // hoard), or 1000 mana when the hoard already has three items (the original writes the
+        // A book or retort pick that gave nothing pays an item worth `wasted_pick_item` instead (one
+        // for the hoard), or `wasted_pick_mana` when the hoard is full of items (the original writes the
         // item past the end of its list: ReMoM marks it a bug) or the game has no items.
         if wasted > 0 {
-            if heroes && items.len() < 3 {
+            let lair_rules = &self.content.rules.lairs;
+            if heroes && items.len() < lair_rules.max_items {
+                let value = lair_rules.wasted_pick_item;
                 items.push(make_item(
                     rng,
                     &self.content.rules,
                     Grade::Any,
-                    1200,
+                    value,
                     &mut self.prefab_taken,
                 ));
             } else {
-                loot.mana += 1000;
+                let mana = lair_rules.wasted_pick_mana;
+                loot.mana += mana;
                 if let Some(t) = self.treasury_mut(player) {
-                    t.mana += 1000;
+                    t.mana += mana as i32;
                 }
             }
         }

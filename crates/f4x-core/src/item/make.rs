@@ -41,7 +41,7 @@ const KINDS: &[ItemKind] = &[
 
 /// Make an item (`Make_Item`). `value` is the worth asked for (0 for no preference). A prefab item is found by up to fifty draws among the
 /// 250, each prefab item once a game (`taken` lists the ones given out); its cost has to lie
-/// between half of `value` and `value` when one is given. When none is found, a random item is
+/// between `prefab_least_percent` of `value` (half) and `value` when one is given. When none is found, a random item is
 /// rolled.
 pub fn make_item(
     rng: &mut GameRng,
@@ -61,7 +61,8 @@ pub fn make_item(
             Grade::Enchant => def.flag,
             Grade::Artifact => !def.flag,
         };
-        let out_of_range = value != 0 && (def.cost > value || value / 2 > def.cost);
+        let least = value * rules.config.item.prefab_least_percent / 100;
+        let out_of_range = value != 0 && (def.cost > value || least > def.cost);
         let id = ItemId::new(def.num);
         if taken.contains(&id) || wrong_grade || out_of_range {
             continue;

@@ -327,7 +327,7 @@ impl<'a> Wizard<'a> {
     }
 
     /// What researching `spell` costs this wizard. The Spell of Mastery's cost is its listed
-    /// 60,000 less half the research cost of every spell gained since the start (the original
+    /// 60,000 less `mastery_gained_percent` (half) of the research cost of every spell gained since the start (the original
     /// takes that off as each spell is gained; the starting ones do not count, as the wiki
     /// says), and 3,000 less for a wizard with eleven books of one realm (the wiki; in the
     /// original the test needs eleven in all five realms, so it never applies). Any other
@@ -345,7 +345,7 @@ impl<'a> Wizard<'a> {
         let gained: i32 = self.component::<KnownSpells>().map_or(0, |k| {
             k.known
                 .difference(&k.starting)
-                .map(|&s| spells.get(s).research_cost as i32 / 2)
+                .map(|&s| spells.get(s).research_cost as i32 * rule.mastery_gained_percent / 100)
                 .sum()
         });
         let full_realm = crate::rules::BOOK_REALMS
@@ -534,7 +534,10 @@ impl<'a> WizardMut<'a> {
         let retorts = Retorts(retorts.iter().copied().collect());
         let stat = |s, base| crate::wizard::retort::stat(rules, &retorts.0, s, base);
         let bonus = stat(crate::rules::Stat::CastingSkill, 0);
-        let target = stat(crate::rules::Stat::StartingSkill, 2 * total);
+        let target = stat(
+            crate::rules::Stat::StartingSkill,
+            rules.config.wizard.skill_per_book * total,
+        );
         let points = skill_points_for(target, bonus);
         let fame = stat(crate::rules::Stat::StartingFame, 0);
         *self.get_mut::<Books>() = sheet;
@@ -561,7 +564,10 @@ impl<'a> WizardMut<'a> {
         let retorts = Retorts(retorts);
         let stat = |s, base| crate::wizard::retort::stat(rules, &retorts.0, s, base);
         let bonus = stat(crate::rules::Stat::CastingSkill, 0);
-        let target = stat(crate::rules::Stat::StartingSkill, 2 * total);
+        let target = stat(
+            crate::rules::Stat::StartingSkill,
+            rules.config.wizard.skill_per_book * total,
+        );
         let points = skill_points_for(target, bonus);
         *self.get_mut::<Books>() = books;
         *self.get_mut::<Retorts>() = retorts;

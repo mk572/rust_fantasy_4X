@@ -389,7 +389,7 @@ impl<'a> PlayerView<'a> {
     /// What Cruel Unminding takes on average, cast with the player's casting power
     /// (`World::expected_unminding`).
     pub fn expected_unminding(&self) -> f32 {
-        World::expected_unminding(self.casting_power())
+        World::expected_unminding(&self.content().rules, self.casting_power())
     }
 
     /// The mana Drain Power takes on average (`World::expected_drain`).

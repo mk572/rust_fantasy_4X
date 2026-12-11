@@ -964,6 +964,16 @@ pub struct RulesConfig {
     pub offer: OfferRules,
     /// The growth of an outpost.
     pub outpost: OutpostRules,
+    /// A city's economy, buying and selling, conquest, healing and the neutral cities.
+    pub city: CityRules,
+    /// Roads and purifying.
+    pub work: WorkRules,
+    /// The magic nodes.
+    pub node: NodeRules,
+    /// The random events.
+    pub events: EventRules,
+    /// The final score.
+    pub score: ScoreRules,
     /// Raiders, monsters and the big events of the world.
     pub threat: ThreatRules,
     /// The fewest defenders a city wants: `(from figures, defenders)` pairs in rising order of
@@ -1275,6 +1285,19 @@ pub struct SpellEffectRules {
     /// Wind Mastery: the movement in percent of the keeper's ships and fliers, and of the others'.
     pub wind_mastery_own_percent: i32,
     pub wind_mastery_other_percent: i32,
+    /// The die of the chance Suppress Magic takes against a spell: `Random(suppress_magic_die)` not
+    /// over its share of the strength against the difficulty.
+    pub suppress_magic_die: u32,
+    /// Cruel Unminding takes `Random(unminding_die)` percent of the casting skill.
+    pub unminding_die: u32,
+    /// Call the Void reaches this many squares around its city (corners included).
+    pub void_radius: i32,
+    /// Gaia's Blessing, each turn on every square of its city's area: purifies a corrupted one 1
+    /// time in `gaia_purify_die` (Consecration always), turns a desert to grassland 1 time in
+    /// `gaia_desert_die` and a volcano to hills 1 time in `gaia_volcano_die`.
+    pub gaia_purify_die: u32,
+    pub gaia_desert_die: u32,
+    pub gaia_volcano_die: u32,
     /// Charm of Life: the percent of a figure's hits it adds.
     pub charm_of_life_percent: i32,
     /// The levels Crusade adds.
@@ -1456,6 +1479,14 @@ pub struct ItemRules {
     pub many_random_powers: usize,
     pub other_random_powers: usize,
     pub many_power_kinds: Vec<ItemKind>,
+    /// A plain power (a stat bonus) on a miscellaneous item costs this many times its price; each
+    /// charge of a spell costs this many times the spell's.
+    pub misc_plain_factor: u32,
+    pub charge_cost_factor: u32,
+    /// The anvil gives this percent of an item's value in mana.
+    pub anvil_percent: u32,
+    /// A prefab item given for a value costs at least this percent of it.
+    pub prefab_least_percent: u32,
     /// How many draws the search for a prefab item and for a random item's powers gets.
     pub search_tries: u32,
 }
@@ -1483,6 +1514,22 @@ impl ItemRules {
 pub struct WizardRules {
     /// The tax rate everyone starts with: a gold for each citizen.
     pub start_tax_rate: u8,
+    /// The gold every player starts with (a wizard's is then set by the settings).
+    pub start_gold: i32,
+    /// The least maximum population of a fortress's land when the map is made, kept through every
+    /// pass of the search for a start but the last.
+    pub min_start_size: u32,
+    /// The Spell of Mastery costs this percent of the research cost of every spell gained since the
+    /// start less.
+    pub mastery_gained_percent: i32,
+    /// A new wizard's casting skill: this much for each book (before the retorts).
+    pub skill_per_book: i32,
+    /// The mana upkeep of a summoned or fantastic creature made undead, in percent of its own.
+    pub undead_upkeep_percent: i32,
+    /// A Noble hero brings this much gold a turn; the empire's spare food sells at this many for a
+    /// gold.
+    pub noble_hero_gold: i32,
+    pub food_per_gold: i32,
     /// Citizens in the capital at the start, how many of them farm, and its buildings.
     pub capital_figures: u32,
     pub capital_farmers: u32,
@@ -1519,6 +1566,8 @@ pub struct WizardRules {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct TradeRules {
+    /// A unit is worth its cost and this percent more for each level.
+    pub unit_level_percent: i32,
     /// What one more book in the realm of a spell adds to its worth, and the books that count.
     pub spell_book_pct: i32,
     pub spell_book_cap: i32,
@@ -1552,6 +1601,9 @@ pub struct ForecastRules {
 pub struct DiplomacyRules {
     /// What Subversion takes off every other wizard's relation to its target.
     pub subversion_penalty: i32,
+    /// The cities a wizard may hold before the others take it amiss, for each step of the land
+    /// size (small, medium, large) on a map of the reference size.
+    pub cities_per_land: i32,
     /// The most messages a negotiation takes: the offer and the counters that follow it.
     pub max_rounds: u8,
     /// A pact needs a relation above `pact_relation`, an alliance above `alliance_relation`.
@@ -1594,6 +1646,33 @@ pub struct OfferRules {
     pub ai_bonus: i32,
     /// A merchant sells an item for this many times its cost.
     pub item_price_markup: u32,
+    /// The chance of each offer: `base + fame / fame_per` percent, before the wizard's percent.
+    pub item_chance: OfferChance,
+    pub mercenary_chance: OfferChance,
+    pub hero_chance: OfferChance,
+    /// A company is level 1 and one unit, one more for each of these a `Random(100)` roll with the
+    /// fame added reaches (rising).
+    pub mercenary_level_from: Vec<i32>,
+    pub mercenary_count_from: Vec<i32>,
+    /// A mercenary costs this percent of its unit's cost, and `mercenary_level_percent` more for
+    /// each level.
+    pub mercenary_price_percent: i32,
+    pub mercenary_level_percent: i32,
+    /// A hero costs its unit's cost plus this percent of it for each level its kept experience gives.
+    pub hero_level_percent: i32,
+    /// A hero is offered when `(cost - hero_fame_base) / hero_fame_per` of its unit is below the
+    /// wizard's fame; an offer draws this many hero types before it gives up.
+    pub hero_fame_base: i32,
+    pub hero_fame_per: i32,
+    pub hero_tries: u32,
+}
+
+/// The chance of an offer: `base + fame / fame_per` percent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct OfferChance {
+    pub base: i32,
+    pub fame_per: i32,
 }
 
 /// How thick the scenery of a battle field is, as a percent of what the original lays: the field
@@ -1614,6 +1693,171 @@ pub struct OutpostRules {
     /// new hamlet starts with a head start).
     pub start_tens: u32,
     pub city_tens: u32,
+    /// The chance (percent) that an outpost grows: its race's `outpost_growth` (this for one with
+    /// no race), more for the land, its minerals and these spells on it (spell number, percent).
+    pub raceless_growth: i32,
+    pub spell_growth: Vec<(u16, i32)>,
+    /// The chance (percent) that an outpost loses people, and more for these curses on it.
+    pub shrink_percent: i32,
+    pub curse_shrink: Vec<(u16, i32)>,
+    /// A growing outpost gains `Random(gain_die)` tens, a shrinking one loses `Random(loss_die)`.
+    pub gain_die: u32,
+    pub loss_die: u32,
+}
+
+/// A chance in percent that grows with the damage of a battle: `base + per_damage * damage`, at
+/// most `most`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct DamageChance {
+    pub base: i32,
+    pub per_damage: i32,
+    pub most: i32,
+}
+
+impl DamageChance {
+    pub fn percent(self, damage: i32) -> i32 {
+        (damage * self.per_damage + self.base).min(self.most)
+    }
+}
+
+/// The numbers of a city's economy, of buying and selling, of a conquest and of a neutral city.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct CityRules {
+    /// Gold to finish an item: this many times what is left when nothing is done, when less than
+    /// half of it is done, and otherwise.
+    pub buy_factor: [u32; 3],
+    /// A building sold brings its cost over `sale_divisor`, city walls that over `walls_sale_divisor`
+    /// again (at least 1).
+    pub sale_divisor: u32,
+    pub walls_sale_divisor: u32,
+    /// The minerals in reach take at most this much off a unit's cost: it costs at least this
+    /// percent.
+    pub unit_cost_floor_percent: i32,
+    /// The growth bonus (percent) while a city builds housing: for a city of one; and what these
+    /// buildings add (building number, percent).
+    pub housing_one_citizen: i32,
+    pub housing_buildings: Vec<(u16, i32)>,
+    /// The gold (percent) a city's site adds: on a shore, on a river, at a river mouth.
+    pub shore_trade: i32,
+    pub river_trade: i32,
+    pub river_mouth_trade: i32,
+    /// Two of a city's own soldiers in it calm one rebel.
+    pub police_per_rebel: i32,
+    /// Tens of people that starve for each food the city lacks.
+    pub starve_tens: i64,
+    /// The chance in ten that each citizen but the last dies of Pestilence in a turn: 1 in this.
+    pub pestilence_die: u32,
+    /// A city taken: each citizen but one dies, and each building is wrecked, by a chance that
+    /// grows with the damage of the battle; razing it brings this percent of its buildings' cost;
+    /// keeping it gains the winner its size class less this much fame.
+    pub citizen_toll: DamageChance,
+    pub building_toll: DamageChance,
+    pub razing_loot_percent: u32,
+    pub kept_fame_less: i32,
+    /// A unit heals 1 in `heal_field` of its hits a turn (the rest by chance), 1 in `heal_city` in
+    /// its owner's city, and 1 in the number of a building of the city listed here (building
+    /// number, divisor); a healer next to it adds 1 in `heal_healer`.
+    pub heal_field: u32,
+    pub heal_city: u32,
+    pub heal_buildings: Vec<(u16, u32)>,
+    pub heal_healer: u32,
+    /// The units on a ship that sinks at a shore get to land with this chance (percent): heroes,
+    /// the others.
+    pub sunk_hero_lands_percent: u32,
+    pub sunk_unit_lands_percent: u32,
+    /// A neutral city's citizens: `base + Random(die)` and the setting's bonus; from difficulty
+    /// `big_from_difficulty` one in `big_chance_die` is `Random(big_die)` and the bonus instead. It
+    /// has one defender for each `citizens_per_defender` citizens.
+    pub neutral: NeutralCityRules,
+}
+
+/// How big a new neutral city is and how many defend it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct NeutralCityRules {
+    pub base: u32,
+    pub die: u32,
+    pub big_from_difficulty: u32,
+    pub big_chance_die: u32,
+    pub big_die: u32,
+    pub citizens_per_defender: u32,
+}
+
+/// The final score (`world/endgame.rs`): a point for each known spell, one for each
+/// `townsfolk_per_point` citizens, `conquest` for each wizard banished, `fame_points` for each point
+/// of fame, `mastery` for the Spell of Mastery, and for a wizard who kept the fortress and whom no
+/// other wizard's mastery beat, `time_from` less `time_per_turn` for each turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ScoreRules {
+    pub townsfolk_per_point: u32,
+    pub conquest: i32,
+    pub fame_points: i32,
+    pub mastery: i32,
+    pub time_from: i32,
+    pub time_per_turn: i32,
+}
+
+/// The random events (`world_event`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct EventRules {
+    /// An event comes when `Random(pressure_die)` is not over the pressure; it draws a kind and a
+    /// victim at most `draw_tries` times.
+    pub pressure_die: u32,
+    pub draw_tries: u32,
+    /// A wizard's weight as a victim: its power for a bad event, `good_weight_from` less it (at
+    /// least 0) for a good one, all halved until they add up to `weight_most` or less.
+    pub good_weight_from: i32,
+    pub weight_most: i32,
+    /// A plague or a population boom ends on a 1 of `Random(end_die)` once it has gone on over
+    /// `end_after` turns; a moon, a conjunction or Mana Short when the roll is not over the turns
+    /// less `world_end_less`, once over `end_after`.
+    pub end_die: u32,
+    pub end_after: u32,
+    pub world_end_less: u32,
+    /// Pirates come to a wizard with at least `piracy_min_gold` and take `pirates_base +
+    /// Random(pirates_die)` percent of the gold, in tens.
+    pub piracy_min_gold: i32,
+    pub pirates_base: i32,
+    pub pirates_die: u32,
+    /// A donation: `donation_base + Random(donation_die) * donation_step` gold.
+    pub donation_base: i32,
+    pub donation_die: u32,
+    pub donation_step: i32,
+    /// A plague kills a citizen when `Random(plague_die)` is below the citizens, and the city keeps
+    /// more than `plague_least`; it ends when the city is smaller, which is set back to that.
+    pub plague_die: u32,
+    pub plague_least: u32,
+}
+
+/// The magic nodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct NodeRules {
+    /// A spirit melding with a node a rival holds and guards takes it with this chance (percent).
+    pub rival_guarded_meld_percent: u32,
+    /// The power a warped node gives its owner (a loss).
+    pub warped_power: i32,
+    /// A node's power when the map is made: `base` plus 0 to `spread - 1`, on Arcanus and on Myrror.
+    pub start_power: [(u8, u8); 2],
+}
+
+/// Roads and purifying the land.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct WorkRules {
+    /// The turns one worker needs for a road on each kind of land (water takes none), and more on a
+    /// river square for the bridge.
+    pub road_turns: Vec<(crate::map::TerrainClass, u8)>,
+    pub bridge_turns: u8,
+    /// What a unit under the spell `endurance` (spell number) adds to its road building.
+    pub endurance: u16,
+    pub endurance_construction: u32,
+    /// The turns a unit takes to purify a corrupted square.
+    pub purify_turns: u8,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -1629,6 +1873,30 @@ pub struct ThreatRules {
     pub big_events_from_turn: u32,
     /// Lairs guarded by creatures of these realms (realm numbers) do not send out monsters.
     pub spared_realms: Vec<Realm>,
+    /// From this difficulty on the setting `monster_start_turn` says when monsters leave their
+    /// lairs; below it the setting's default does.
+    pub monster_setting_from_difficulty: u8,
+    /// The monsters' clock goes off at `monster_clock_base` less `monster_clock_step` for each
+    /// difficulty level; their budget is two dice of the difficulty plus one, times the turn over
+    /// `monster_budget_turns`, and `ai_land_budget_percent` of it on a landmass of the computer
+    /// wizards only.
+    pub monster_clock_base: u32,
+    pub monster_clock_step: u32,
+    pub monster_budget_turns: u32,
+    pub ai_land_budget_percent: i32,
+    /// A city monsters rampage through turns to ruins one time in `ruins_die`; the dearest
+    /// `ruin_guard_kinds` kinds of them stay to guard the ruins.
+    pub ruins_die: u32,
+    pub ruin_guard_kinds: usize,
+    /// With no city to send raiders, the raider clock adds this to the monsters' clock.
+    pub no_raider_monster_clock: u32,
+    /// Raiders from a computer wizard's fortress city: this fraction of the count.
+    pub fortress_raiders: (u32, u32),
+    /// Raiders on Myrror before this turn: the count over `myrror_raider_divisor`.
+    pub myrror_raider_until: u32,
+    pub myrror_raider_divisor: u32,
+    /// The level of raiders, from land or sea: one more for each of these turns reached.
+    pub raider_level_from: Vec<u32>,
     /// The alternative raid from the sea (`threat/sea_raid.rs`, setting `sea_raids`).
     #[serde(default)]
     pub sea_raid: SeaRaidRules,

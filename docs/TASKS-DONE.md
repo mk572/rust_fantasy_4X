@@ -696,6 +696,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 830 | Core / AI | The computer player's unit tasks are kept in its army ledger and core does their movement (done) |
 | 831 | AI | A settings file for the strategic AI's levers (`ai_strategy.ron`) (done) |
 | 832 | AI | (done) A settings file for the battle AI's levers (`ai_battle.ron`), with no change of behaviour |
+| 833 | Core / Def | Check the rules outside the battle for numbers that stand in the code, and move them into the content (done) |
 | 834 | Housekeeping | Decide what becomes of the old branch `claude/content-packs-units-buildings` (done) |
 | 835 | AI | Move the tuning numbers written inside the strategic AI's functions into `ai_strategy.ron` (done) |
 | 836 | AI | Strike forces, step 1: one attack module decides and carries out every AI attack, at one threshold (done) |
@@ -909,6 +910,12 @@ save slots do not list it.
 Rampage and ruin work as they do today (`rampage_city`), what becomes of the attacking monsters included.
 
 Docs: `docs/lairs.md`, `docs/ecs-structure.md`, `docs/design.md` section 8 (the monster player's own rules are exceptions to "no special rules for neutral units"), `docs/game-settings.md`, `docs/turn-structure.md`, `docs/ai-design.md`. *Needs:* nothing.
+
+**833. Rule numbers outside the battle (done).** Asked for by the user, 27 November 2026. The rule numbers of the battle are in the content; the rest of the game was not checked for them. Look through `f4x-core`, `f4x-master`, `f4x-newgame` and `f4x-def` for numbers of game rules that stand in the code, numbers written inside functions as well as named constants (`docs/archive/constants-review.md` listed the `const` and `static` items only).
+- A rule number moves into the content (the row it belongs to, or `rules.ron`), where the engine and the AI read the same entry; a copy of it in the AI goes.
+- No change of value: the pinned scripted plays move only in the content fingerprint of their files. Tests read the values from the content.
+- What stays in the code is listed with the reason in `docs/archive/constants-review.md`.
+*Needs:* nothing.
 
 **834. The old content-packs branch (done).** Asked for by the user, 27 November 2026, who did not remember what the branch `claude/content-packs-units-buildings` on GitHub was for or where it came from.
 - **Origin:** three commits by Claude in a cloud session on 10 October 2026 (https://claude.ai/code/session_01WpyE9qiej5kV5RvKuAHhvX).

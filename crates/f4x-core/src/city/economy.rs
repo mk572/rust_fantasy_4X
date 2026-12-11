@@ -750,7 +750,7 @@ impl<'a> Economy<'a> {
                     if armageddon {
                         self.content.rules.config.spell_effects.armageddon_unrest
                     } else {
-                        1
+                        self.content.rules.config.spell_effects.wasting_unrest
                     },
                     Source::Other,
                 ));
@@ -1218,7 +1218,7 @@ impl<'a> Economy<'a> {
                 .count()
                 // A square holds more than a battle side does; the extra units keep no order.
                 .min(self.max_battle_side()) as i32;
-            pacify += police / 2;
+            pacify += police / self.content.rules.config.city.police_per_rebel.max(1);
         }
         // Stream of Life: the citizens are so pleased that unrest disappears (see B8).
         if self.city_has_effect(city, CityEffect::StreamOfLife) {
@@ -1400,24 +1400,33 @@ impl<'a> Economy<'a> {
         // Growth, with a bonus while the city builds housing.
         let housing = match self.ecs.get::<&crate::city::production::Production>(city) {
             Ok(p) if p.item == Some(crate::city::production::ProductionItem::Housing) => {
+                let city_rules = &self.content.rules.config.city;
                 let mut bonus = if figures == 1 {
-                    50
+                    city_rules.housing_one_citizen
                 } else if figures > 1 {
                     (figures as i32 - rebels as i32 - farmers as i32) * 100 / figures as i32
                 } else {
                     0
                 };
-                if has(crate::rules::BuildingId::new(15) /* sawmill */) {
-                    bonus += 10;
-                }
-                if has(crate::rules::BuildingId::new(32) /* builders_hall */) {
-                    bonus += 15;
+                for &(building, extra) in &city_rules.housing_buildings {
+                    if has(crate::rules::BuildingId::new(building)) {
+                        bonus += extra;
+                    }
                 }
                 bonus
             }
             _ => 0,
         };
-        let growth_tens = growth_rate(self.max_city_size, figures, food, max_size, &mods, housing);
+        let city_rules = &self.content.rules.config.city;
+        let growth_tens = growth_rate(
+            city_rules.starve_tens,
+            self.max_city_size,
+            figures,
+            food,
+            max_size,
+            &mods,
+            housing,
+        );
 
         // A computer wizard's difficulty bonuses come last, on the finished figures, as in the
         // original's `Do_City_Calculations`.
@@ -1442,12 +1451,13 @@ impl<'a> Economy<'a> {
             research: of(bonus.research, research),
             mana: crate::player::Bonus::of_half(bonus.mana, mana),
             growth_tens,
-            unit_cost_percent: (100 - cost_reduction).max(50),
+            unit_cost_percent: (100 - cost_reduction)
+                .max(self.content.rules.config.city.unit_cost_floor_percent),
         })
     }
 
-    /// The percent of the gold a site's trade adds: shore 10, river 20, river mouth 30
-    /// (`Square_Gold_Bonus` in the original), the roads and the race, at most `trade_cap_percent`
+    /// The percent of the gold a site's trade adds: shore, river or river mouth ([`site_trade`],
+    /// `Square_Gold_Bonus` in the original), the roads and the race, at most `trade_cap_percent`
     /// for each citizen, and `trade_pact_cap_percent` more for each trade pact of the owner.
     pub(crate) fn site_trade_percent(
         &self,
@@ -1471,12 +1481,8 @@ impl<'a> Economy<'a> {
             })
         });
         let river = grid.has_river(at.x as i32, at.y as i32);
-        (match (river, coast) {
-            (false, false) => 0,
-            (false, true) => 10,
-            (true, false) => 20,
-            (true, true) => 30,
-        } + self.road_trade(city, at, race_id)
+        (site_trade(&self.content.rules.config.city, river, coast)
+            + self.road_trade(city, at, race_id)
             + race.map_or(0, |r| r.trade_percent))
         .min(figures as i32 * self.trade_cap_per_citizen(city))
     }
@@ -1639,6 +1645,17 @@ impl World {
     }
 }
 
+/// The percent of gold a city's site adds by its water (`city` of `rules.ron`): a shore, a river,
+/// both (a river mouth), or nothing.
+pub(crate) fn site_trade(rules: &f4x_def::rules::CityRules, river: bool, coast: bool) -> i32 {
+    match (river, coast) {
+        (false, false) => 0,
+        (false, true) => rules.shore_trade,
+        (true, false) => rules.river_trade,
+        (true, true) => rules.river_mouth_trade,
+    }
+}
+
 /// Population change for a turn, in tens of people (negative when starving or over the limit).
 ///
 /// The original returns zero early for a city at its maximum size and for one at the largest
@@ -1646,6 +1663,7 @@ impl World {
 /// over their limit (drake178's bugs 1 to 3 in `City_Growth_Rate`). Here those cases only stop
 /// growth; shrinking always applies.
 fn growth_rate(
+    starve_tens: i64,
     max_city_size: u32,
     figures: u32,
     food: HalfInt,
@@ -1661,8 +1679,8 @@ fn growth_rate(
     }
     let eaten = HalfInt::from_int(figures as i32);
     if food < eaten {
-        // Five people (tens: 50) starve for each missing food.
-        return (food - eaten).scaled(5, 1).ceil();
+        // `starve_tens` tens of people starve for each missing food.
+        return (food - eaten).scaled(starve_tens, 1).ceil();
     }
     if figures == max_size {
         return 0;

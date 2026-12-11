@@ -583,7 +583,12 @@ impl World {
                 .units()
                 .unit_def(unit)
                 .is_some_and(|d| d.kind == crate::rules::UnitKind::Hero);
-            let percent = if hero { 75 } else { 50 };
+            let city_rules = &self.content.rules.config.city;
+            let percent = if hero {
+                city_rules.sunk_hero_lands_percent
+            } else {
+                city_rules.sunk_unit_lands_percent
+            };
             if let Some(land) = landing.filter(|_| rng.roll(100) <= percent) {
                 self.strip::<Aboard>(unit);
                 self.put(unit, land);

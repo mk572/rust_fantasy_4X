@@ -29,6 +29,7 @@ use crate::rules::BuildingId;
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
+use f4x_def::rules::DamageChance;
 
 /// Marks a city taken this turn by the player it holds, who may still raze it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,9 +47,9 @@ pub fn city_size_class(rules: &crate::rules::Rules, citizens: u32) -> u32 {
 }
 
 /// The fame the loser loses and the winner gains when a city of size class `size` is kept:
-/// the size, and the size less two (not below nothing).
-pub(crate) fn fame_change(size: i32) -> (i32, i32) {
-    (size, (size - 2).max(0))
+/// the size, and the size less `kept_fame_less` (not below nothing).
+pub(crate) fn fame_change(rules: &f4x_def::rules::CityRules, size: i32) -> (i32, i32) {
+    (size, (size - rules.kept_fame_less).max(0))
 }
 
 /// The share of the loser's gold that a city loots: the treasury (not below nothing) times this
@@ -68,11 +69,12 @@ pub(crate) struct Toll {
     pub buildings_lost: u32,
 }
 
-/// The fighting kills citizens and wrecks buildings: every citizen but one dies with a chance of
-/// 10 percent plus twice the city damage (at most 50), and every building dies with a chance of
-/// the damage plus 10 percent (at most 75) unless `destroy` says another building needs it. One
-/// draw per citizen but one, then one per building, in that order.
+/// The fighting kills citizens and wrecks buildings: every citizen but one dies with the chance
+/// `citizen_toll` gives the city damage, and every building with the chance `building_toll` gives
+/// it (`city` of `rules.ron`) unless `destroy` says another building needs it. One draw per
+/// citizen but one, then one per building, in that order.
 pub(crate) fn fighting_toll(
+    (citizen_toll, building_toll): (DamageChance, DamageChance),
     citizens: u32,
     city_damage: u32,
     built: &[BuildingId],
@@ -80,14 +82,14 @@ pub(crate) fn fighting_toll(
     mut destroy: impl FnMut(BuildingId) -> bool,
 ) -> Toll {
     let damage = city_damage as i32;
-    let percent = (damage * 2 + 10).min(50);
+    let percent = citizen_toll.percent(damage);
     let mut citizens_lost = 0;
     for _ in 0..citizens.saturating_sub(1) {
         if rng.roll(100) as i32 <= percent {
             citizens_lost += 1;
         }
     }
-    let chance = (damage + 10).min(75);
+    let chance = building_toll.percent(damage);
     let mut buildings_lost = 0;
     for &b in built {
         if rng.roll(100) as i32 <= chance && destroy(b) {
@@ -100,9 +102,15 @@ pub(crate) fn fighting_toll(
     }
 }
 
-/// The gold razing a city brings: a tenth of the cost of each building.
-pub(crate) fn razing_loot(costs: impl IntoIterator<Item = u32>) -> i32 {
-    costs.into_iter().map(|c| (c / 10) as i32).sum()
+/// The gold razing a city brings: `razing_loot_percent` of the cost of each building.
+pub(crate) fn razing_loot(
+    rules: &f4x_def::rules::CityRules,
+    costs: impl IntoIterator<Item = u32>,
+) -> i32 {
+    costs
+        .into_iter()
+        .map(|c| (c * rules.razing_loot_percent / 100) as i32)
+        .sum()
 }
 
 /// The fame razing a city costs: the size class, as losing it to an enemy does (the wiki's
@@ -200,7 +208,7 @@ impl World {
         }
         self.city_taken_relations(winner, loser);
         let size = city_size_class(&self.content.rules, citizens) as i32;
-        let (fame_lost, fame_gained) = fame_change(size);
+        let (fame_lost, fame_gained) = fame_change(&self.content.rules.config.city, size);
         let loot = self.economy().conquest_loot(city);
         let loser_is_wizard = self.is_wizard(loser);
         if loser_is_wizard {
@@ -221,7 +229,9 @@ impl World {
             .map(|b| b.0.clone())
             .unwrap_or_default();
         let mut lost = Vec::new();
-        let toll = fighting_toll(citizens, city_damage, &built, rng, |b| {
+        let city_rules = &self.content.rules.config.city;
+        let chances = (city_rules.citizen_toll, city_rules.building_toll);
+        let toll = fighting_toll(chances, citizens, city_damage, &built, rng, |b| {
             // The fight spares a building that holds up another, and skips one that is gone.
             let gone =
                 destroy_building(&mut self.ecs, self.map.as_ref(), &self.content, city, b).is_ok();
@@ -296,7 +306,12 @@ impl World {
         let loot = self
             .ecs
             .get::<&Buildings>(city)
-            .map(|b| razing_loot(b.0.iter().map(|&b| rules.buildings.get(b).cost)))
+            .map(|b| {
+                razing_loot(
+                    &rules.config.city,
+                    b.0.iter().map(|&b| rules.buildings.get(b).cost),
+                )
+            })
             .unwrap_or(0);
         let fame_lost = razing_fame_loss(size);
         self.add_fame(player, -fame_lost);

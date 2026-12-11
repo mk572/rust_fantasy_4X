@@ -78,10 +78,9 @@ pub fn generate_nodes(
             }
         }
         for (x, y, realm) in found {
-            let power: u8 = match plane {
-                Plane::Arcanus => 5 + rng.random_range(0..6),
-                Plane::Myrror => 10 + rng.random_range(0..11),
-            };
+            // `base + Random(0..spread)` for the plane (`node.start_power` of `rules.ron`).
+            let (base, spread) = content.rules.config.node.start_power[plane.index()];
+            let power: u8 = base + rng.random_range(0..spread);
             let aura = make_aura(rng, map, plane, x, y, power);
             nodes.push((
                 Position { plane, x, y },

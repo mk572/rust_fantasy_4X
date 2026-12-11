@@ -45,10 +45,12 @@ pub fn level_of(rules: &Rules, unit: UnitId, xp: u32) -> usize {
     rules.xp_level(rules.units.get(unit), xp)
 }
 
-/// The hire price: `cost + level * cost / 4`, `percent` of it (50 for a Charismatic wizard;
-/// `Hire_Hero_Popup`). `level` is the 0-based level the kept experience gives.
-pub fn hire_cost(cost: i32, level: usize, percent: i32) -> i32 {
-    (cost + level as i32 * cost / 4) * percent / 100
+/// The hire price: `cost` plus `hero_level_percent` of it for each level (25: `cost + level *
+/// cost / 4`), `percent` of it (50 for a Charismatic wizard; `Hire_Hero_Popup`). `level` is the
+/// 0-based level the kept experience gives.
+pub fn hire_cost(rules: &Rules, cost: i32, level: usize, percent: i32) -> i32 {
+    let per_level = rules.config.offer.hero_level_percent;
+    (cost + level as i32 * cost * per_level / 100) * percent / 100
 }
 
 /// The 35 heroes of the game, as `Init_Heroes` makes them (once for the game, not for each
@@ -203,7 +205,8 @@ pub fn can_offer(rules: &Rules, states: &[HeroState], kind: usize, standing: &St
     if matches!(id, "black_knight" | "necromancer") && standing.death_books <= 0 {
         return false;
     }
-    (def.cost as i32 - 100) / 10 < standing.fame
+    let offer = &rules.config.offer;
+    (def.cost as i32 - offer.hero_fame_base) / offer.hero_fame_per.max(1) < standing.fame
 }
 
 /// `Pick_Random_Hero`: a random hero type the wizard can be offered, or `None`. `zero_cost`
@@ -218,9 +221,9 @@ pub fn pick(
     zero_cost: bool,
     class: Class,
 ) -> Option<usize> {
-    // The highest cost is 600, so a fame of 200 lets every hero through.
+    // Fame does not matter: the most there is lets every hero through.
     let standing = &Standing {
-        fame: if zero_cost { 200 } else { standing.fame },
+        fame: if zero_cost { i32::MAX } else { standing.fame },
         ..*standing
     };
     if zero_cost {
@@ -254,7 +257,7 @@ pub fn pick(
             if can_offer(rules, states, kind, standing) {
                 return Some(kind);
             }
-            if attempts >= 10 {
+            if attempts >= rules.config.offer.hero_tries {
                 break;
             }
         }

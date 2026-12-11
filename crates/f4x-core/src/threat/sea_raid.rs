@@ -57,12 +57,7 @@ impl World {
         let owner = self.race_player(race);
         let ship = self.spawn_unit(owner, landing.sea, ship);
         self.put(ship, Unpaid);
-        let xp_level = match round {
-            251.. => 3,
-            121.. => 2,
-            41.. => 1,
-            _ => 0,
-        };
+        let xp_level = super::raider::raider_level(&self.content.rules.config.threat, round);
         let mut count = 0;
         for kind in fighters.into_iter().chain(std::iter::once(settler)) {
             let unit = self.spawn_unit(owner, landing.land, kind);

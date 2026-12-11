@@ -113,11 +113,16 @@ fn is_lost(error: ProductionError) -> bool {
     )
 }
 
-/// What a building brings when sold: a third of its cost, city walls half of that, at least 1
-/// (`City_Sell_Building_Value`).
-pub(crate) fn sale_value(cost: u32, walls: bool) -> u32 {
-    let third = cost / 3;
-    (if walls { third / 2 } else { third }).max(1)
+/// What a building brings when sold: its cost over `sale_divisor` (a third), city walls that
+/// over `walls_sale_divisor` again, at least 1 (`City_Sell_Building_Value`).
+pub(crate) fn sale_value(rules: &f4x_def::rules::CityRules, cost: u32, walls: bool) -> u32 {
+    let third = cost / rules.sale_divisor.max(1);
+    (if walls {
+        third / rules.walls_sale_divisor.max(1)
+    } else {
+        third
+    })
+    .max(1)
 }
 
 /// The city has sold this building since the turn began: it may sell one a turn
@@ -403,7 +408,8 @@ impl Economy<'_> {
             ProductionItem::Unit(u) => {
                 let base = rules.units.get(u).cost;
                 let percent = self.city_economy(city).map_or(100, |e| e.unit_cost_percent);
-                base * percent.clamp(50, 100) as u32 / 100
+                let floor = rules.config.city.unit_cost_floor_percent;
+                base * percent.clamp(floor, 100) as u32 / 100
             }
             ProductionItem::TradeGoods | ProductionItem::Housing => 0,
         }
@@ -426,8 +432,8 @@ impl Economy<'_> {
         }
     }
 
-    /// Gold to finish the current item now: four times what is left from scratch, three
-    /// times with less than half of the remainder already done, otherwise twice.
+    /// Gold to finish the current item now: what is left times the first of `buy_factor` from
+    /// scratch, the second with less than half of the remainder already done, otherwise the third.
     pub fn buy_cost(&self, city: hecs::Entity) -> Option<HalfInt> {
         let p = self.city_production(city);
         let item = p.item?;
@@ -438,12 +444,13 @@ impl Economy<'_> {
         if remaining == HalfInt::ZERO {
             return None;
         }
+        let [fresh, begun, most] = self.content.rules.config.city.buy_factor;
         Some(if p.progress == HalfInt::ZERO {
-            remaining * 4
+            remaining * fresh as i32
         } else if p.progress * 2 < remaining {
-            remaining * 3
+            remaining * begun as i32
         } else {
-            remaining * 2
+            remaining * most as i32
         })
     }
 
@@ -579,7 +586,9 @@ impl Economy<'_> {
             return Err(ProductionError::MissingBuilding);
         }
         let def = self.content.rules.buildings.get(building);
-        let cost = sale_value(def.cost, def.num == 35 /* city_walls */);
+        let config = &self.content.rules.config;
+        let walls = def.num == config.spell_effects.city_walls;
+        let cost = sale_value(&config.city, def.cost, walls);
         let owner = self.city_owner(city).ok_or(ProductionError::NotACity)?;
         Ok((owner, cost))
     }

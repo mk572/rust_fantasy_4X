@@ -146,14 +146,14 @@ pub fn cost(design: &ItemDesign, rules: &Rules) -> u32 {
             continue;
         };
         total += if design.kind == ItemKind::Misc && is_plain(power) {
-            power.cost * 2
+            power.cost * rules.config.item.misc_plain_factor
         } else {
             power.cost
         };
     }
     if let Some((spell, count)) = &design.charges {
         if let Some(spell) = rules.spells.try_get(*spell) {
-            total += spell.cost * count * 20;
+            total += spell.cost * count * rules.config.item.charge_cost_factor;
         }
     }
     total

@@ -155,7 +155,7 @@ impl UnitView<'_> {
         let percent = self.wizard(player).map_or(100, |m| {
             m.stat(rules, crate::rules::Stat::HireCostPercent, 100)
         });
-        Some(kind::hire_cost(cost, level, percent))
+        Some(kind::hire_cost(rules, cost, level, percent))
     }
 
     /// The level a hero type would have if hired now.

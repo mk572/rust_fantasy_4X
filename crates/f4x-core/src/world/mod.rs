@@ -335,10 +335,10 @@ impl World {
             self.player_entity(id).is_none(),
             "player {id:?} is made twice"
         );
-        let e = self.ecs.spawn(player::bundle(
-            id,
-            self.content.rules.config.wizard.start_tax_rate,
-        ));
+        let wizard = &self.content.rules.config.wizard;
+        let e = self
+            .ecs
+            .spawn(player::bundle(id, wizard.start_tax_rate, wizard.start_gold));
         let _ = self
             .ecs
             .insert_one(e, player::PlayerKind::Wizard { human: false });
@@ -356,10 +356,10 @@ impl World {
             self.player_entity(id).is_none(),
             "player {id:?} is made twice"
         );
-        let e = self.ecs.spawn(player::bundle(
-            id,
-            self.content.rules.config.wizard.start_tax_rate,
-        ));
+        let wizard = &self.content.rules.config.wizard;
+        let e = self
+            .ecs
+            .spawn(player::bundle(id, wizard.start_tax_rate, wizard.start_gold));
         let _ = self.ecs.insert_one(e, player::PlayerKind::Race(race));
         self.player_index.insert(id, e);
         e

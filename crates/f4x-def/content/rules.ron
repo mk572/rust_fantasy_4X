@@ -11,20 +11,64 @@
     // A player's military strength is its army plus what its cities make in this many turns (every
     // resource alike, `gold_per_rating` a spearman): what it can raise while a war lasts.
     war_turns: 10,
-    trade: (spell_book_pct: 5, spell_book_cap: 8, item_free_slot_pct: 150, item_taken_slot_pct: 100, item_no_user_pct: 50, unit_at_war_pct: 125, gold_per_rating: 10),
+    trade: (unit_level_percent: 25, spell_book_pct: 5, spell_book_cap: 8, item_free_slot_pct: 150, item_taken_slot_pct: 100, item_no_user_pct: 50, unit_at_war_pct: 125, gold_per_rating: 10),
     // The combat forecast: the shares (percent) of the other side's worth below which a side is completely
     // outmatched, much weaker, slightly weaker; turned over they mark the other way.
     forecast: (bands_pct: (33, 60, 85)),
     // A treaty partner's units within `trespass_distance` squares of a city trespass (settlers and engineers
     // do not); each turn of it in a row is a warning, and at `trespass_warnings` the city's owner chooses.
-    diplomacy: (subversion_penalty: 25, max_rounds: 4, pact_relation: 10, alliance_relation: 50, trespass_distance: 2, trespass_warnings: 3,
+    diplomacy: (subversion_penalty: 25, cities_per_land: 3, max_rounds: 4, pact_relation: 10, alliance_relation: 50, trespass_distance: 2, trespass_warnings: 3,
         // Trade: percent of a town's gold, for each citizen. Research: percent of what both partners research.
         trade_cap_percent: 3, trade_pact_cap_percent: 1, trade_pact_percent: 2, research_pact_percent: 3, research_pact_book_percent: 1,
         // Turns left alone after peace, after yielding to a threat: the first number plus a die of the second's sides.
         peace_turns: (7, 6), threat_peace_turns: (5, 15)),
-    offer: (first_turn: 30, ai_first_turn: 50, max_chance: 10, ai_bonus: 10, item_price_markup: 3),
-    outpost: (start_tens: 3, city_tens: 10),
+    // Offers: the chance of the merchant, the mercenaries and a hero (base + fame / fame_per percent); a
+    // company's level and size (one more from each roll-plus-fame reached); a mercenary's price, a hero's
+    // price for each level, and the fame a hero needs ((cost - base) / per below the fame), in tries.
+    offer: (first_turn: 30, ai_first_turn: 50, max_chance: 10, ai_bonus: 10, item_price_markup: 3,
+        item_chance: (base: 2, fame_per: 25), mercenary_chance: (base: 1, fame_per: 20), hero_chance: (base: 3, fame_per: 25),
+        mercenary_level_from: [61, 91], mercenary_count_from: [61, 91], mercenary_price_percent: 150, mercenary_level_percent: 50,
+        hero_level_percent: 25, hero_fame_base: 100, hero_fame_per: 10, hero_tries: 10),
+    // An outpost: its start and the tens at which it is a city of one; its chance to grow without a race and
+    // what spells add (Gaia's Blessing, Stream of Life); its chance to shrink and what curses add (Evil
+    // Presence, Pestilence, Famine, Chaos Rift); the dice of tens gained and lost.
+    outpost: (start_tens: 3, city_tens: 10, raceless_growth: 10, spell_growth: [(29 /* gaias_blessing */, 20), (148 /* stream_of_life */, 10)],
+        shrink_percent: 5, curse_shrink: [(183 /* evil_presence */, 5), (196 /* pestilence */, 10), (189 /* famine */, 10), (110 /* chaos_rift */, 10)],
+        gain_die: 3, loss_die: 2),
+    // A city: buying (times what is left: nothing done, less than half done, else), selling (a third, walls a
+    // sixth), the least a unit costs after minerals, the housing bonus (a city of one; sawmill, builders hall),
+    // the site's trade (shore, river, river mouth), soldiers per rebel calmed, tens starving per food missing,
+    // Pestilence's die; a conquest's toll on citizens and buildings (base + per_damage * damage, at most most),
+    // razing's loot, the fame of keeping it; healing (1 in field, city, a building's number; a healer 1 in
+    // heal_healer more); landing from a sunk ship; a neutral city's size and garrison.
+    city: (buy_factor: (4, 3, 2), sale_divisor: 3, walls_sale_divisor: 2, unit_cost_floor_percent: 50,
+        housing_one_citizen: 50, housing_buildings: [(15 /* sawmill */, 10), (32 /* builders_hall */, 15)],
+        shore_trade: 10, river_trade: 20, river_mouth_trade: 30, police_per_rebel: 2, starve_tens: 5, pestilence_die: 10,
+        citizen_toll: (base: 10, per_damage: 2, most: 50), building_toll: (base: 10, per_damage: 1, most: 75),
+        razing_loot_percent: 10, kept_fame_less: 2,
+        heal_field: 20, heal_city: 10, heal_buildings: [(10 /* animists_guild */, 6)], heal_healer: 5,
+        sunk_hero_lands_percent: 75, sunk_unit_lands_percent: 50,
+        neutral: (base: 1, die: 4, big_from_difficulty: 3, big_chance_die: 5, big_die: 10, citizens_per_defender: 4)),
+    // The final score: citizens per point, points for a banished wizard, a point of fame and the Spell of
+    // Mastery, and for time (from less per turn).
+    score: (townsfolk_per_point: 2, conquest: 50, fame_points: 2, mastery: 250, time_from: 2000, time_per_turn: 2),
+    // The random events: the pressure's die and the tries of a draw; the victims' weights; when one ends (a d20,
+    // after three turns; a world event when the roll is not over the turns less two); piracy, donation, plague.
+    events: (pressure_die: 512, draw_tries: 5, good_weight_from: 600, weight_most: 500, end_die: 20, end_after: 3, world_end_less: 2,
+        piracy_min_gold: 100, pirates_base: 29, pirates_die: 21, donation_base: 100, donation_die: 100, donation_step: 5, plague_die: 10, plague_least: 2),
+    // A rival's guarded node: the chance a spirit melds with it; the power a warped node gives.
+    // A node's power on a new map: base plus 0 to spread - 1, on Arcanus and on Myrror.
+    node: (rival_guarded_meld_percent: 25, warped_power: -5, start_power: ((5, 6), (10, 11))),
+    // Work on the land: a road's turns by land and for a bridge; Endurance's extra road building; purifying.
+    work: (road_turns: [(Grassland, 3), (Desert, 4), (Forest, 6), (Hills, 6), (Tundra, 6), (Mountains, 8), (Swamp, 8), (SorceryNode, 4), (NatureNode, 5), (ChaosNode, 5)],
+        bridge_turns: 2, endurance: 123 /* endurance */, endurance_construction: 1, purify_turns: 3),
+    // Raiders and monsters: the monsters' start setting from Average; their clock (base less step a difficulty
+    // level), budget (turns over this) and its share on the computer wizards' land; ruins and their guards;
+    // the raiders' clock when nobody can raid, their share from a fortress, their count on Myrror, their level.
     threat: (raider_limit: 30, rampage_damage: 40, cheapest_monster: 25, big_events_from_turn: 150, spared_realms: [Life],
+        monster_setting_from_difficulty: 2, monster_clock_base: 50, monster_clock_step: 5, monster_budget_turns: 5, ai_land_budget_percent: 50,
+        ruins_die: 2, ruin_guard_kinds: 2, no_raider_monster_clock: 15, fortress_raiders: (2, 3), myrror_raider_until: 200, myrror_raider_divisor: 2,
+        raider_level_from: [41, 121, 251],
         // The raid from the sea (setting `sea_raids`): the ship by turn, the party's size and strength by turn.
         sea_raid: (chance_percent: 25, ships: [(0, 35 /* trireme */), (120, 36 /* galley */)], parties: [(0, 0, 2, 2), (121, 1, 2, 4), (251, 2, 3, 0)] /* (from turn, base, dice sides, pool of cheapest units; 0 = all): 1d2 of the 2 cheapest, 1d2+1 of the 4 cheapest, 1d3+2 of all */, coast_rolls: 4)),
     // (from this many figures, at least this many defenders)
@@ -42,10 +86,11 @@
     mergeable_realms: [(Death, Chaos), (Death, Nature), (Death, Sorcery), (Life, Chaos), (Life, Nature), (Life, Sorcery), (Sorcery, Chaos), (Sorcery, Nature)],
     // iron ore, coal, silver ore, gold ore, gem, mithril ore, adamantium ore, quork crystal, crysx crystal
     event_ores: [11, 5, 19, 10, 9, 12, 2, 17, 6],
-    // The capital starts with 4 citizens (3 farm) and a smithy, barracks and builders hall; a spell cast
+    // Every player starts with 100 gold (a wizard's then follows the settings); a Noble hero brings 10 gold a
+    // turn, and the empire's spare food sells at 2 for a gold. The capital starts with 4 citizens (3 farm) and a smithy, barracks and builders hall; a spell cast
     // overland costs 5 times its battle price; each book beyond the 7th takes 10 percent off a cost; Evil
     // Omens adds half; a hero's battle mana is (skill + 1) * (level + 1) * 2.5.
-    wizard: (start_tax_rate: 2, capital_figures: 4, capital_farmers: 3, capital_buildings: [8, 3, 32], start_spirit: 154 /* magic_spirit */, start_ship: 35 /* trireme */, max_retorts: 6, research_slots: 8, resign_below_skill: 40, overland_cost_factor: 5, alchemy_percent: 50, evil_omens_percent: 50, book_steps_from: 7, book_step_percent: 10, mastery_discount_books: 11, mastery_discount: 3000, hero_mana_percent: 250),
+    wizard: (start_tax_rate: 2, start_gold: 100, min_start_size: 5, skill_per_book: 2, mastery_gained_percent: 50, undead_upkeep_percent: 150, noble_hero_gold: 10, food_per_gold: 2, capital_figures: 4, capital_farmers: 3, capital_buildings: [8, 3, 32], start_spirit: 154 /* magic_spirit */, start_ship: 35 /* trireme */, max_retorts: 6, research_slots: 8, resign_below_skill: 40, overland_cost_factor: 5, alchemy_percent: 50, evil_omens_percent: 50, book_steps_from: 7, book_step_percent: 10, mastery_discount_books: 11, mastery_discount: 3000, hero_mana_percent: 250),
     // Items: the plain item's cost by kind, the mail's own defence, the limits of a design, the mana to move an item to a hero far away, and the random item.
     item: (
         base_cost: [(Sword, 100), (Mace, 100), (Axe, 100), (Bow, 100), (Staff, 300), (Wand, 200), (Misc, 50), (Shield, 100), (Chainmail, 100), (Platemail, 300)],
@@ -55,6 +100,10 @@
         random_value_base: 700, random_value_step: 100, random_value_steps: 10, random_max_power_cost: 20000,
         enchant_random_powers: 2, many_random_powers: 4, other_random_powers: 3,
         many_power_kinds: [Sword, Mace, Axe, Staff, Wand],
+        // A plain power on a misc item costs double; a charge 20 times the spell; the anvil gives half the value.
+        misc_plain_factor: 2, charge_cost_factor: 20, anvil_percent: 50,
+        // A prefab item for a value costs from this percent of it up to it.
+        prefab_least_percent: 50,
         search_tries: 50,
     ),
     // Abilities by number (abilities.ron): the mobility estimate (percent of the movement rate), the
@@ -91,6 +140,10 @@
         wind_mastery_own_percent: 150, wind_mastery_other_percent: 50,
         // Charm of Life adds this percent of a figure's hits (at least 1); Crusade this many levels.
         charm_of_life_percent: 25, crusade_levels: 1,
+        // Gaia's Blessing on a square of its city's area, one time in: purify, desert to grassland, volcano to hills.
+        gaia_purify_die: 5, gaia_desert_die: 10, gaia_volcano_die: 10,
+        // Suppress Magic's die, Cruel Unminding's die (percent of the skill), Call the Void's reach.
+        suppress_magic_die: 250, unminding_die: 10, void_radius: 2,
         consecration_realms: [Death, Chaos],
         religious_buildings: [22 /* shrine */, 23 /* temple */, 24 /* parthenon */, 25 /* cathedral */],
         city_walls: 35,

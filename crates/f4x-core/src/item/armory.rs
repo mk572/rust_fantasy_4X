@@ -356,7 +356,7 @@ impl World {
     /// mana. Returns the mana gained, or why not (the item stays where it was).
     pub fn scrap_item(&mut self, player: PlayerId, from: Spot) -> Result<(Item, i32), ItemError> {
         let item = self.take_item_to_sell(player, from)?;
-        let mana = item.anvil_mana();
+        let mana = item.anvil_mana(&self.content.rules.config.item);
         if let Some(treasury) = self.treasury_mut(player) {
             treasury.mana += mana;
         }

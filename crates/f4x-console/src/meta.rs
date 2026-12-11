@@ -239,10 +239,11 @@ fn settings(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
     ));
     let e = ctx.game.settings().events;
     if e.random_events {
+        let die = ctx.game.content().rules.config.events.pressure_die as f32;
         let chance = |turns| {
             f4x_core::world_event::scaled_pressure(turns, e.pressure_percent, e.frequency) as f32
                 * 100.0
-                / 512.0
+                / die
         };
         ctx.say(format!(
             "random events on, {:?} frequency: a chance of {:.1}% after 10 quiet turns, {:.1}% after 20, {:.1}% after 40",

@@ -273,7 +273,7 @@ fn the_anvil_pays_half_the_value_in_mana_and_the_item_is_gone() {
         let p = w.wizards()[0];
         let item = items(&w)
             .into_iter()
-            .find(|i| i.anvil_mana() > 0)
+            .find(|i| i.anvil_mana(&w.content().rules.config.item) > 0)
             .expect("a costly item");
         w.give_item(p, item.clone());
         let (m, n) = (mana(&w, p), armory_size(&w, p));
@@ -287,7 +287,11 @@ fn the_anvil_pays_half_the_value_in_mana_and_the_item_is_gone() {
                 .any(|e| matches!(e, Event::ItemScrapped { .. })),
             "{name}: {events:?}"
         );
-        assert_eq!(mana(&w, p), m + item.anvil_mana(), "{name}");
+        assert_eq!(
+            mana(&w, p),
+            m + item.anvil_mana(&w.content().rules.config.item),
+            "{name}"
+        );
         assert_eq!(armory_size(&w, p), n - 1, "{name}");
         let again = w.apply(Command::ScrapItem {
             player: p,
@@ -296,7 +300,7 @@ fn the_anvil_pays_half_the_value_in_mana_and_the_item_is_gone() {
         assert_eq!(item_error(&again), Some(ItemError::Empty), "{name}");
         assert_eq!(
             mana(&w, p),
-            m + item.anvil_mana(),
+            m + item.anvil_mana(&w.content().rules.config.item),
             "{name}: an empty slot paid"
         );
     }
@@ -308,7 +312,7 @@ fn a_sale_pays_gold_at_once_and_the_item_is_offered_on_or_lost() {
         let p = w.wizards()[0];
         let item = items(&w)
             .into_iter()
-            .find(|i| i.anvil_mana() > 0)
+            .find(|i| i.anvil_mana(&w.content().rules.config.item) > 0)
             .expect("a costly item");
         w.give_item(p, item.clone());
         let (gld, n) = (gold(&w, p), armory_size(&w, p));
@@ -320,10 +324,14 @@ fn a_sale_pays_gold_at_once_and_the_item_is_offered_on_or_lost() {
             events
                 .iter()
                 .any(|e| matches!(e, Event::ItemSold { player, gold, .. }
-                if *player == p && *gold == item.anvil_mana())),
+                if *player == p && *gold == item.anvil_mana(&w.content().rules.config.item))),
             "{name}: {events:?}"
         );
-        assert_eq!(gold(&w, p), gld + item.anvil_mana(), "{name}");
+        assert_eq!(
+            gold(&w, p),
+            gld + item.anvil_mana(&w.content().rules.config.item),
+            "{name}"
+        );
         assert_eq!(
             armory_size(&w, p),
             n - 1,

@@ -23,6 +23,15 @@ struct Source {
     ai_fortress: bool,
 }
 
+/// The level of raiders that come on turn `round`: one for each of `raider_level_from` reached.
+pub(super) fn raider_level(threat: &f4x_def::rules::ThreatRules, round: u32) -> usize {
+    threat
+        .raider_level_from
+        .iter()
+        .filter(|&&t| round >= t)
+        .count()
+}
+
 impl World {
     /// Run the raider clock and, when it runs out, raise a party in a random neutral city.
     pub(super) fn make_raiders(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
@@ -49,27 +58,24 @@ impl World {
         }
         let sources = self.raider_sources();
         if sources.is_empty() {
-            self.threat.monster_clock += 15;
+            self.threat.monster_clock += self.content.rules.config.threat.no_raider_monster_clock;
             return Vec::new();
         }
         let source = &sources[rng.roll(sources.len() as u32) as usize - 1];
         let (city, owner, pos) = (source.city, source.owner, source.pos);
         let mut count =
             source.troops.len() as u32 * u32::from(self.settings.world.raider_percent) / 100;
+        let threat = &self.content.rules.config.threat;
         if source.ai_fortress {
-            count = count * 2 / 3;
+            let (part, whole) = threat.fortress_raiders;
+            count = count * part / whole.max(1);
         }
-        if pos.plane == crate::map::Plane::Myrror && round < 200 {
-            count /= 2;
+        if pos.plane == crate::map::Plane::Myrror && round < threat.myrror_raider_until {
+            count /= threat.myrror_raider_divisor.max(1);
         }
         let count = count.max(1) as usize;
         let troops = source.troops.clone();
-        let xp_level = match round {
-            251.. => 3,
-            121.. => 2,
-            41.. => 1,
-            _ => 0,
-        };
+        let xp_level = raider_level(threat, round);
         let mut made = 0;
         for _ in 0..count {
             let kind = troops[rng.roll(troops.len() as u32) as usize - 1];
