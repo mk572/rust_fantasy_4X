@@ -93,7 +93,7 @@ pub(crate) fn threats(view: &PlayerView) -> Vec<(Position, f32)> {
     let mut found = Vec::new();
     for (_, pos) in view.my_cities() {
         let near: f32 = view
-            .enemies_near(pos, radius)
+            .foes_near(pos, radius)
             .iter()
             .map(|(_, units)| fighting_strength(view, units))
             .sum();

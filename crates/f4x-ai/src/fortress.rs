@@ -18,7 +18,7 @@ fn quiet_cities(view: &PlayerView) -> Vec<(hecs::Entity, Position)> {
         .into_iter()
         .filter(|&(c, p)| {
             view.city_economy(c).is_some_and(|e| e.figures > 0)
-                && view.enemies_near(p, radius).is_empty()
+                && view.foes_near(p, radius).is_empty()
         })
         .collect()
 }
@@ -65,7 +65,7 @@ pub(crate) fn circle_target(
         }
         None => {
             let home = view.fortress()?;
-            if !view.rivals_at_war().is_empty() || circles.contains(&home) {
+            if !view.foes_at_war().is_empty() || circles.contains(&home) {
                 return None;
             }
             view.city_at(home)?
@@ -120,7 +120,7 @@ pub(crate) fn move_target(
     let unrest = racial_unrest(view, capital);
     let cost = |from| campaign.map_or(0, |goal| range_cost(view, from, goal));
     let held_cost = cost(here);
-    let war = view.rivals_at_war();
+    let war = view.foes_at_war();
     let front: Vec<Position> = view
         .known_cities()
         .into_iter()

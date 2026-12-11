@@ -217,6 +217,13 @@ Every attack is made of a set of damage types (`f4x-def/src/rules/damage_type.rs
 Astrologer, History, the Mirror, the Diplomat list, the Trade lists, the cities found and the units in sight), read
 by the AI and the client through the same `PlayerView` methods (`player-knowledge.md`).
 
+**The players of the races play to win (the user, 11 December 2026; task 988).** The neutral player of a race is
+played like a wizard in everything but the magic: it expands, makes war, takes cities and keeps its feelings for the
+others. The game is won only by a wizard (`game_end.md`): when no wizard is left, every wizard has lost, and the
+races play with that goal. In the AI, what is about war, threats, targets and expansion counts every player in
+diplomacy (`PlayerView::foes_at_war`, `is_diplomat`); only what needs the wizard (a spell aimed at a wizard, books)
+and what is about the win (the wizards' fortresses, the search for the wizards that must fall) asks for wizards.
+
 **Human and AI follow the same rules (decided 16 October 2026).** An exception for the human or for the AI is allowed only for one of two reasons: an unavoidable limitation (the human plays through the client UI, so a pop-up or a named hero has to wait for an answer; the AI has no screen) or a specific difficulty setting (`game-settings.md`). Everything else, such as who meets the merchant, who is offered mercenaries or heroes, what an offer costs and what it can do, is the same for both. Where the original gives only one side something (its merchant calls on the human only), we give it to both and record the change in `divergences.md`. Where the original's AI bypasses a rule the human must obey, we do not copy that. New rules are written once, in the core, and the AI answers them through ordinary commands.
 
 ## 9. Client and art

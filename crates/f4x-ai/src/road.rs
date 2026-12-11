@@ -276,7 +276,7 @@ fn frontier(
             let view = game.view();
             view.known_cities().into_iter().any(|(_, owner, city)| {
                 owner != me
-                    && view.is_rival_wizard(owner)
+                    && view.is_diplomat(owner)
                     && stretch.iter().any(|&p| {
                         let range = view.levers().engineers.engineer_escort_range;
                         view.distance(p, city).is_some_and(|d| d <= range)

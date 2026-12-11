@@ -145,7 +145,7 @@ pub(crate) fn enemy(ai: &Ai, view: &PlayerView) -> Option<PlayerId> {
             .into_iter()
             .map(|(_, owner, _)| owner)
             .filter(|&o| {
-                view.is_rival_wizard(o) && view.treaty_with(o) == f4x_core::diplomacy::Treaty::War
+                view.is_diplomat(o) && view.treaty_with(o) == f4x_core::diplomacy::Treaty::War
             })
             .min_by_key(|o| o.0)
     })

@@ -119,7 +119,7 @@ pub(crate) fn global_wanted(view: &PlayerView, def: &SpellDef) -> bool {
     match kind {
         GlobalUse::Boon => true,
         GlobalUse::Realm => leans_to(view, def.realm),
-        GlobalUse::War => !view.rivals_at_war().is_empty() && !hurts_own_creatures(view, def),
+        GlobalUse::War => !view.foes_at_war().is_empty() && !hurts_own_creatures(view, def),
         GlobalUse::Against(victims, spare) => {
             view.rival_at_war_has_books(victims)
                 && !view
@@ -191,7 +191,7 @@ pub(crate) fn strike_square(view: &PlayerView, spell: SpellId) -> Option<Target>
             .filter(|&u| is_fighter(view, u))
             .collect();
         let held = fighting_strength(view, &held);
-        for (square, units) in view.enemies_near(city, view.levers().shared.near_city_radius) {
+        for (square, units) in view.foes_near(city, view.levers().shared.near_city_radius) {
             let strength = fighting_strength(view, &units);
             if strength < held * view.levers().attack.strike_share || strength <= 0.0 {
                 continue;
@@ -226,7 +226,7 @@ fn worked_land(view: &PlayerView, city: Position) -> Vec<Position> {
 pub(crate) fn land_curse_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let def = view.spell(spell);
     if TerrainEffect::WarpNode.is_in(def) {
-        let at_war = view.rivals_at_war();
+        let at_war = view.foes_at_war();
         return view
             .nodes()
             .into_iter()
@@ -238,9 +238,7 @@ pub(crate) fn land_curse_target(view: &PlayerView, spell: SpellId) -> Option<Tar
     let mut cities: Vec<(u32, hecs::Entity, Position)> = view
         .known_cities()
         .into_iter()
-        .filter(|&(_, owner, _)| {
-            view.is_rival_wizard(owner) && view.treaty_with(owner) == Treaty::War
-        })
+        .filter(|&(_, owner, _)| view.is_diplomat(owner) && view.treaty_with(owner) == Treaty::War)
         .filter_map(|(c, _, p)| view.city_report(c).map(|r| (r.figures, c, p)))
         .collect();
     cities.sort_by_key(|&(n, c, _)| (std::cmp::Reverse(n), view.serial_of(c)));

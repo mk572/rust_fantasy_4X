@@ -419,7 +419,7 @@ fn in_need(view: &PlayerView, a: &Appraised, spirit: bool, thin: bool) -> bool {
                     && view.my_cities().into_iter().any(|(m, at)| {
                         m == c
                             && !view
-                                .enemies_near(at, view.levers().shared.near_city_radius)
+                                .foes_near(at, view.levers().shared.near_city_radius)
                                 .is_empty()
                     })
             }
@@ -937,7 +937,7 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
                 let mut cities = view.my_cities();
                 cities.sort_by_key(|&(c, p)| {
                     (
-                        view.enemies_near(p, view.levers().shared.near_city_radius)
+                        view.foes_near(p, view.levers().shared.near_city_radius)
                             .is_empty(),
                         Some(p) != fortress,
                         view.serial_of(c),
@@ -1044,7 +1044,7 @@ pub(crate) fn best_circle(view: &PlayerView) -> Option<Position> {
         .into_iter()
         .max_by_key(|&at| {
             (
-                view.enemies_near(at, view.levers().shared.near_city_radius)
+                view.foes_near(at, view.levers().shared.near_city_radius)
                     .len(),
                 std::cmp::Reverse(view.city_at(at).map(|c| view.serial_of(c))),
             )
@@ -1424,7 +1424,7 @@ fn threat_square(view: &PlayerView) -> Option<Position> {
             .filter(|&u| is_fighter(view, u))
             .collect();
         let held = fighting_strength(view, &held);
-        for (square, units) in view.enemies_near(city, view.levers().shared.near_city_radius) {
+        for (square, units) in view.foes_near(city, view.levers().shared.near_city_radius) {
             let strength = fighting_strength(view, &units);
             if strength > held && best.is_none_or(|(b, _)| strength > b) {
                 best = Some((strength, square));
@@ -1455,7 +1455,7 @@ pub(crate) fn curse_city(view: &PlayerView, spell: SpellId) -> Option<hecs::Enti
         .known_cities()
         .into_iter()
         .filter(|&(c, owner, _)| {
-            view.is_rival_wizard(owner)
+            view.is_diplomat(owner)
                 && view.treaty_with(owner) == Treaty::War
                 && !view.city_enchantments(c).contains(&spell)
                 && view.city_report(c).is_some()
@@ -1857,7 +1857,7 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let traits = crate::objective::traits(&view);
         let spirit = crate::meld::spirit_wanted(ai, &view, game.round());
         let priority_spirit = |s: SpellId| spirit && summons_melder(&view, view.spell(s));
-        let thin = !view.rivals_at_war().is_empty() && fighters < army_cap(&view);
+        let thin = !view.foes_at_war().is_empty() && fighters < army_cap(&view);
         // One score (task 877): the turn's appraisal (task 896) gives each spell's worth for its
         // mana at its aim, times `need_multiplier` where it answers a need now and the objective's
         // liking of its sort. The Spell of Mastery goes first.

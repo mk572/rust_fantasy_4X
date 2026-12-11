@@ -808,6 +808,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 981 | AI / Testing | (done) `c3_robust`'s ceiling on what a turn sends counts the battle orders of both sides, which grow with the battles fought, not with what the player holds |
 | 982 | AI / Core | (done) A raid loops on a site whose guards stand on it in the open: `EnterSite` is refused (`NoSite`, the step is an attack) and the `GoTo` stops before them, every round |
 | 986 | AI | (done) Soldiers that wait at peace for over a hundred rounds, and settlers whose sites are gone: decide what they do, then bound the wait of every unit in `c6_plans` |
+| 988 | AI | (done) The neutral race players play as if to win like the wizards (only the magic differs): remove the wizard-only filters of the AI's wars, targets and phases |
 
 ## Descriptions
 
@@ -2029,3 +2030,30 @@ bound in `c6_plans.rs` cover all units, not only soldiers. *Needs:* the user's d
 defender gets one by `reinforce.rs`) and that settlers are kept. `c6_plans.rs` bounds the wait of every unit but a
 settler and a spare in its city, and only while the player is at war; `docs/ai-design.md` section 13 says so. The deep
 run then finds units that wait at war: task 987.
+
+**988. The race players play to win (done).** Stated by the user, 11 December 2026: the neutral player of a race
+(`race_player.rs`, numbers from `FIRST_RACE_PLAYER`) tries to win like everyone else; the only difference from a
+wizard is the magic. Today several parts treat it apart:
+- `PlayerView::rivals_at_war` counts only rival wizards (`is_rival_wizard`), so a race player's wars with other race
+  players do not count anywhere it is read: the war plan's `war` flag (`war_plan.rs`), the phases, the checker of
+  `c6_plans.rs` (task 986), and about forty other reads of `rivals_at_war` and `is_rival_wizard` in `crates/f4x-ai/src`
+  (`war.rs`, `war_plan.rs`, `phase.rs`, `economy.rs`, `city_site.rs`, `raze.rs`, `naval.rs`, `site.rs`, `intent.rs`,
+  `niche.rs`, `road.rs`, and the magic modules, where a wizard-only test is right).
+- The war plan lowers a town of a player that is no wizard (`TargetLevers::neutral_share`, 0.6) and gives the fortress
+  bonus only against wizards (`strategic_bonus`).
+- The game ends when at most one wizard is left (`f4x-master/src/game/end.rs`, `verdict`). That stays (the user, 11
+  December 2026): with no wizard left the game is lost for all wizards, and a race player cannot win; it plays with
+  that goal all the same (`docs/game_end.md` section 1).
+Go through each wizard-only test: keep it where it is about the magic (spells, mana, books, the fortress's spell of
+return), make it hold for every player in diplomacy (`is_diplomat`) where it is about war, targets, expansion or
+winning, and write the rule in `docs/design.md` and `docs/ai-design.md`. Then look again at task 987 (the neutral
+dwarves' soldiers that wait at war). *Needs:* nothing.
+*Done:* `PlayerView::foes_at_war` and `foes_near` (core) count every player in diplomacy at war; the AI's war, threat,
+target, garrison, phase, site and razing code reads them and `is_diplomat` in place of the wizard-only tests. Kept for
+wizards: the spells aimed at a wizard (Spell Blast, the wizard curses), the books (`counter_worth`), and what is about
+the win (`neutral_share` and the fortress bonus of the war plan, the search for the wizards across the sea:
+`naval.rs`, `site::blocked_planes`). The players of the races keep feelings for every partner (`opinion.rs`, `look`).
+`docs/design.md` section 8, `docs/ai-design.md`, `docs/game_end.md`. Soak of 8 games of 200 turns, 4 wizards, against
+the version before: the races were already campaigning (148 cities taken); now they play more defensively (103 taken,
+170 founded against 212, 90 wars against 115), the war logic and the feelings each about half of it. The late-game
+aggressiveness of every player is the follow-up (the user, 11 December 2026).

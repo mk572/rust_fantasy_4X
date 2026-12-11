@@ -47,7 +47,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 984 | Medium | Battle / Rules | Battles with a flying ship on land: how a ship with Flight (or Wraith Form) deploys and fights, what it carries, and what happens when it loses the spell there |
 | 985 | Medium | Battle / Rules | Fliers over squares blocked at ground level: whether a flier may stop on one, and what happens when it is grounded or loses flight there |
 | 987 | Medium | AI | Soldiers that wait for orders over a hundred rounds while their player is at war (the neutral dwarves, a wizard's minotaurs): why no war job takes them |
-| 988 | High | AI | The neutral race players play as if to win like the wizards (only the magic differs): remove the wizard-only filters of the AI's wars, targets and phases |
 
 ## Descriptions
 
@@ -273,21 +272,3 @@ dwarves (`race_player.rs`), first at rounds 220 to 295, and two Beastmen Minotau
 why no war job (`war.rs`, `raid.rs`, `perimeter.rs`) takes them: no target the war plan accepts (a neutral race's
 `neutral_share`), an enemy out of reach (another landmass or plane), or a gap; then give them a job or say in
 `docs/ai-design.md` why they wait. Then the deep run of `c6_plans` passes. *Needs:* nothing.
-
-**988. The race players play to win.** Stated by the user, 11 December 2026: the neutral player of a race
-(`race_player.rs`, numbers from `FIRST_RACE_PLAYER`) tries to win like everyone else; the only difference from a
-wizard is the magic. Today several parts treat it apart:
-- `PlayerView::rivals_at_war` counts only rival wizards (`is_rival_wizard`), so a race player's wars with other race
-  players do not count anywhere it is read: the war plan's `war` flag (`war_plan.rs`), the phases, the checker of
-  `c6_plans.rs` (task 986), and about forty other reads of `rivals_at_war` and `is_rival_wizard` in `crates/f4x-ai/src`
-  (`war.rs`, `war_plan.rs`, `phase.rs`, `economy.rs`, `city_site.rs`, `raze.rs`, `naval.rs`, `site.rs`, `intent.rs`,
-  `niche.rs`, `road.rs`, and the magic modules, where a wizard-only test is right).
-- The war plan lowers a town of a player that is no wizard (`TargetLevers::neutral_share`, 0.6) and gives the fortress
-  bonus only against wizards (`strategic_bonus`).
-- The game ends when at most one wizard is left (`f4x-master/src/game/end.rs`, `verdict`). That stays (the user, 11
-  December 2026): with no wizard left the game is lost for all wizards, and a race player cannot win; it plays with
-  that goal all the same (`docs/game_end.md` section 1).
-Go through each wizard-only test: keep it where it is about the magic (spells, mana, books, the fortress's spell of
-return), make it hold for every player in diplomacy (`is_diplomat`) where it is about war, targets, expansion or
-winning, and write the rule in `docs/design.md` and `docs/ai-design.md`. Then look again at task 987 (the neutral
-dwarves' soldiers that wait at war). *Needs:* nothing.

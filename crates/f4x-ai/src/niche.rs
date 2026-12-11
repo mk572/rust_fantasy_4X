@@ -27,7 +27,7 @@ pub(crate) fn transmute_target(view: &PlayerView, spell: SpellId) -> Option<Targ
     let rivals: Vec<Position> = view
         .known_cities()
         .into_iter()
-        .filter(|&(_, owner, _)| view.is_rival_wizard(owner))
+        .filter(|&(_, owner, _)| view.is_diplomat(owner))
         .map(|(_, _, p)| p)
         .collect();
     let mut cities: Vec<(hecs::Entity, Position)> = view
@@ -163,12 +163,12 @@ pub(crate) fn seal_pays(view: &PlayerView, round: u32) -> bool {
     let rivals: Vec<(f4x_core::player::PlayerId, Plane)> = view
         .known_cities()
         .into_iter()
-        .filter(|&(_, owner, _)| view.is_rival_wizard(owner))
+        .filter(|&(_, owner, _)| view.is_diplomat(owner))
         .map(|(_, owner, p)| (owner, p.plane))
         .collect();
     let shelter =
         crate::phase::phase(view, round) != Phase::Win || crate::phase::goal(view) == Goal::Mastery;
-    let war = view.rivals_at_war().into_iter().any(|r| {
+    let war = view.foes_at_war().into_iter().any(|r| {
         let here = rivals.iter().any(|&(o, p)| o == r && p == home);
         let there = rivals.iter().any(|&(o, p)| o == r && p != home);
         there && (here || shelter)

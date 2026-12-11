@@ -104,7 +104,7 @@ fn defence_part(
         view.distance(at, p)
             .is_some_and(|d| d <= view.levers().shared.rival_range)
     };
-    let mut enemies = view.rivals_at_war();
+    let mut enemies = view.foes_at_war();
     enemies.push(from);
     let theirs = view
         .known_cities()
@@ -191,7 +191,7 @@ pub(crate) fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     for (city, from) in taken {
         let unwanted = {
             let view = game.view();
-            if !view.is_rival_wizard(from) {
+            if !view.is_diplomat(from) {
                 continue;
             }
             let Some(at) = view

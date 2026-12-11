@@ -129,7 +129,7 @@ Not everything in these notes was read; the sections that were are named.
 - **Turn pipeline** (`AI_Next_Turn`, read): per wizard, in this order: strategy and hostility,
   target values for cities and stacks, landmass values, war landmass choice, spell selection and
   casting, gold and mana reserves, colony autobuild, evaluation map, orders, cull; then movement
-  (`AI_Execute_Orders`); then the neutral player (colony autobuild, farmers, destinations, movement; ours: a neutral race player is played by the standard AI, its own `Ai` at its own seat (`AiController`, task 908), with its diplomacy and statecraft and without the wizard's spells and spell trades, and the sites' garrison code is `assault.rs`),
+  (`AI_Execute_Orders`); then the neutral player (colony autobuild, farmers, destinations, movement; ours: a neutral race player is played by the standard AI, its own `Ai` at its own seat (`AiController`, task 908), with its diplomacy, statecraft and feelings for the others and without the wizard's spells and spell trades; it plays to win as a wizard does, and the wars of every player count as wars (`foes_at_war`, `design.md` section 8, task 988), and the sites' garrison code is `assault.rs`),
   then raiders and monsters.
 - **Overland spell choice** (`AI_Spell_Select`, `AI_Select_Spell_Group`, read): eleven category
   weights, one picked by weighted random: nothing, summon, unit enchantment, city enchantment,

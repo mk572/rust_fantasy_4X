@@ -160,7 +160,7 @@ fn defence_worth(view: &PlayerView, city: hecs::Entity, at: Position, spell: Spe
         return 0.0;
     };
     let near = !view
-        .enemies_near(at, view.levers().shared.near_city_radius)
+        .foes_near(at, view.levers().shared.near_city_radius)
         .is_empty();
     let calm = if near {
         1.0
@@ -329,7 +329,7 @@ fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
     }
     let mine = view.my_units();
     let foes: Vec<Vec<hecs::Entity>> = view
-        .rivals_at_war()
+        .foes_at_war()
         .into_iter()
         .map(|f| view.seen_units_of(f))
         .collect();
@@ -398,7 +398,7 @@ fn held_spell_cost(view: &PlayerView, caster: PlayerId, held: SpellId) -> f32 {
         .sum();
     let num = view.spell(held).num;
     let levers = &view.levers().spell_value;
-    let at_war = view.rivals_at_war().contains(&caster);
+    let at_war = view.foes_at_war().contains(&caster);
     let mine = view.my_units();
     let theirs = if at_war {
         view.seen_units_of(caster)
@@ -579,7 +579,7 @@ fn cure_worth(view: &PlayerView, u: hecs::Entity) -> f32 {
 /// wizards at war it holds there, at `harm_weight`.
 fn stasis_worth(view: &PlayerView, at: Position) -> f32 {
     let held: f32 = view
-        .rivals_at_war()
+        .foes_at_war()
         .into_iter()
         .flat_map(|f| view.seen_units_of(f))
         .filter(|&u| view.seen_position(u) == Some(at))
@@ -592,7 +592,7 @@ fn stasis_worth(view: &PlayerView, at: Position) -> f32 {
 /// What Spell Lock on unit `u` is worth while the wizard is at war, in spearmen: `spell_lock_share`
 /// of what the enchantments it guards cost, at `resources_per_rating`.
 fn lock_worth(view: &PlayerView, u: hecs::Entity) -> f32 {
-    if view.rivals_at_war().is_empty() {
+    if view.foes_at_war().is_empty() {
         return 0.0;
     }
     let levers = &view.levers().spell_value;
@@ -690,7 +690,7 @@ fn mastery_worth(view: &PlayerView, spell: SpellId) -> f32 {
     }
     let levers = &view.levers().spell_value;
     if zombies {
-        if view.rivals_at_war().is_empty() {
+        if view.foes_at_war().is_empty() {
             return 0.0;
         }
         return levers.zombies_at_war
@@ -725,7 +725,7 @@ pub(crate) fn global_worth(view: &PlayerView, spell: SpellId) -> f32 {
         .into_iter()
         .map(|(c, _)| city_change(view, c, spell, view.me()))
         .sum();
-    let foes = view.rivals_at_war();
+    let foes = view.foes_at_war();
     let harm: f32 = foes
         .iter()
         .map(|&enemy| {
@@ -797,7 +797,7 @@ fn citizen_output(view: &PlayerView) -> f32 {
 /// wizard at war with it at `harm_weight`, anyone else not at all; a lasting strike's one turn
 /// counts over `upkeep_turns` at `output_time_value`. Nothing for a spell that is no strike.
 pub(crate) fn strike_worth(view: &PlayerView, spell: SpellId, target: Option<Target>) -> f32 {
-    let foes = view.rivals_at_war();
+    let foes = view.foes_at_war();
     let harm = view.levers().spell_value.harm_weight;
     let side = |owner: PlayerId| {
         if owner == view.me() {
@@ -943,7 +943,7 @@ pub(crate) fn land_worth(view: &PlayerView, spell: SpellId, target: Target) -> f
 /// of theirs the power it no longer gives.
 fn foe_land_loss(view: &PlayerView, change: &f4x_core::map::ground::SquareChange) -> f32 {
     let sq = change.at;
-    let foes = view.rivals_at_war();
+    let foes = view.foes_at_war();
     let per = per_output(&view.content().rules);
     let nodes: f32 = view
         .nodes()
@@ -1085,7 +1085,7 @@ pub(crate) fn worth_at(
         // the cost until task 893.
         Kind::WizardCurse if f4x_core::spell::wizard::WizardEffect::Subversion.is_in(def) => {
             match target {
-                Some(Target::Player(victim)) if view.rivals_at_war().contains(&victim) => {
+                Some(Target::Player(victim)) if view.foes_at_war().contains(&victim) => {
                     view.levers().spell_value.subversion_per_wizard
                         * view.met_by_both(victim) as f32
                         / lifetime_mana(view, spell, 0.0)
@@ -1094,7 +1094,7 @@ pub(crate) fn worth_at(
             }
         }
         Kind::PlanarSeal => {
-            if view.rivals_at_war().is_empty() {
+            if view.foes_at_war().is_empty() {
                 0.0
             } else {
                 view.levers().spell_value.planar_seal / lifetime_mana(view, spell, 0.0)
@@ -1128,7 +1128,7 @@ pub(crate) fn worth_at(
         }
         // The curses on a wizard, the unit spells, Dark Rituals and Resurrection (task 893).
         Kind::WizardCurse => match target {
-            Some(Target::Player(victim)) if view.rivals_at_war().contains(&victim) => {
+            Some(Target::Player(victim)) if view.foes_at_war().contains(&victim) => {
                 wizard_curse_worth(view, spell) / lifetime_mana(view, spell, 0.0)
             }
             _ => 0.0,

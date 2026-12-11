@@ -94,7 +94,7 @@ pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)
         .flatten()
         .filter(|&&p| {
             view.volcano_owner(p)
-                .is_some_and(|owner| view.is_rival_wizard(owner))
+                .is_some_and(|owner| view.is_diplomat(owner))
         })
         .map(|&p| Target::Tile(p))
         .find(|&t| view.can_aim(spell, Some(t)));

@@ -115,7 +115,7 @@ pub fn garrison_wanted(view: &PlayerView, at: Position) -> usize {
     let base = base_garrison(view, at);
     let levers = view.levers().garrison;
     let range = view.levers().shared.rival_range;
-    let enemies = view.rivals_at_war();
+    let enemies = view.foes_at_war();
     if enemies.is_empty() {
         return base;
     }

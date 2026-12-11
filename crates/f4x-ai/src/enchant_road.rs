@@ -127,7 +127,7 @@ fn places(view: &PlayerView, fortress: Position) -> Vec<(Position, Position)> {
     let rivals: Vec<Position> = view
         .known_cities()
         .into_iter()
-        .filter(|&(_, owner, _)| view.is_rival_wizard(owner))
+        .filter(|&(_, owner, _)| view.is_diplomat(owner))
         .map(|(_, _, p)| p)
         .collect();
     let mut ranked: Vec<(Rank, u32, Position)> = Vec::new();

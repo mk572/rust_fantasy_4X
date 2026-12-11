@@ -534,7 +534,9 @@ impl Memory {
     /// original rolls a die for most of it; here each rule gives its average, with parts of a point added
     /// up from turn to turn (`Opinion::carry`). Called once a turn.
     pub(crate) fn look(&mut self, view: &PlayerView, me: PlayerId, round: u32) {
-        if self.looked == Some(round) || !view.is_wizard(me) {
+        // Every player in diplomacy keeps its feelings, the players of the races too (task 988).
+        if self.looked == Some(round) || !(view.is_wizard(me) || view.race_of_player(me).is_some())
+        {
             return;
         }
         self.looked = Some(round);
@@ -542,7 +544,7 @@ impl Memory {
         let treaties = view.levers().diplomacy_b;
         let k = &view.levers().opinion;
         let intruders = view.trespassers();
-        for other in view.wizards_known() {
+        for other in view.partners() {
             if other == me || !known::met(view, me, other) {
                 continue;
             }

@@ -123,7 +123,7 @@ pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
     // Neighbours: more cities than the wizard hold it back, fewer invite it out.
     let mine = view.my_cities().len() as f32;
     let theirs: Vec<f32> = view
-        .rivals_at_war()
+        .foes_at_war()
         .into_iter()
         .map(|p| {
             view.known_cities()

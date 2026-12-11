@@ -143,7 +143,7 @@ pub(crate) fn towns(
         .find(|&u| is_fighter(view, u));
     let reach = walker.map(|w| view.reachable(&[w]));
     let mine: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
-    let at_war = view.rivals_at_war();
+    let at_war = view.foes_at_war();
     let mut towns = Vec::new();
     for (city, owner, pos) in known {
         if skip.contains(&pos) || focus.is_some_and(|f| owner != f) {

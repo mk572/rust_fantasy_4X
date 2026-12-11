@@ -370,7 +370,7 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 let item = port_item.or_else(|| {
                     plan.map(|plan| {
                         let rival_near = empire.known.iter().any(|&(_, o, p)| {
-                            view.is_rival_wizard(o)
+                            view.is_diplomat(o)
                                 && view
                                     .distance(pos, p)
                                     .is_some_and(|d| d <= view.levers().shared.rival_range)
@@ -573,7 +573,7 @@ fn plan_for(
     let expanding = all + *settlers_planned < traits.cities_wanted
         || (room && *settlers_planned < more_settlers(&levers, wide));
     let rival_near = known.iter().any(|&(_, o, p)| {
-        view.is_rival_wizard(o)
+        view.is_diplomat(o)
             && view
                 .distance(pos, p)
                 .is_some_and(|d| d <= view.levers().shared.rival_range)

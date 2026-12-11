@@ -251,10 +251,10 @@ pub fn scan(view: &PlayerView) -> Vec<Site> {
         return Vec::new();
     };
     let known = view.known_cities();
-    let at_war = view.rivals_at_war();
+    let at_war = view.foes_at_war();
     let rivals: Vec<(Position, bool)> = known
         .iter()
-        .filter(|&&(_, owner, _)| view.is_rival_wizard(owner))
+        .filter(|&&(_, owner, _)| view.is_diplomat(owner))
         .map(|&(_, owner, p)| (p, at_war.contains(&owner)))
         .collect();
     let mut ground = Ground::of(view);
@@ -355,7 +355,7 @@ fn score(
 /// Does the wizard see an enemy on the site or next to it? Only what it sees counts: the block
 /// ends when the square is seen again without the enemy.
 pub fn enemy_near(view: &PlayerView, at: Position) -> bool {
-    view.sees(at) && !view.enemies_near(at, 1).is_empty()
+    view.sees(at) && !view.foes_near(at, 1).is_empty()
 }
 
 /// A settler without a site: where it stands and the squares it can walk to.

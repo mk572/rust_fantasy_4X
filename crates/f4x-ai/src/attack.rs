@@ -225,7 +225,7 @@ fn may_attack(roles: &Registry, unit: Serial, target: &Target) -> bool {
 /// Whether the garrison of the city at `pos` may go out against the stack on `target`: no other
 /// enemy is near the city that the soldiers who stay could not meet.
 fn city_safe_without(view: &PlayerView, pos: Position, target: Position) -> bool {
-    view.enemies_near(pos, view.levers().shared.near_city_radius)
+    view.foes_near(pos, view.levers().shared.near_city_radius)
         .into_iter()
         .all(|(square, _)| square == target)
 }

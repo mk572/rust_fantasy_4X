@@ -226,6 +226,21 @@ impl<'a> PlayerView<'a> {
         })
     }
 
+    /// The players in diplomacy still in the game that the player is at war with: wizards and the
+    /// players of the races alike (task 988; only the magic sets them apart). What needs the
+    /// wizard itself asks [`PlayerView::rivals_at_war`].
+    pub fn foes_at_war(&self) -> Vec<PlayerId> {
+        self.world
+            .player_ids()
+            .into_iter()
+            .filter(|&p| {
+                self.is_diplomat(p)
+                    && self.world.player(p).is_some_and(|q| !q.is_defeated())
+                    && self.treaty_with(p) == crate::diplomacy::Treaty::War
+            })
+            .collect()
+    }
+
     /// The wizards still in the game that the player is at war with.
     pub fn rivals_at_war(&self) -> Vec<PlayerId> {
         self.world
@@ -1375,7 +1390,23 @@ impl<'a> PlayerView<'a> {
     /// The units of wizards at war with the player on the squares within `radius` of `at` that
     /// it sees now (the units it can make out), as one stack per square.
     pub fn enemies_near(&self, at: Position, radius: i32) -> Vec<(Position, Vec<hecs::Entity>)> {
-        let at_war = self.rivals_at_war();
+        self.units_of_near(&self.rivals_at_war(), at, radius)
+    }
+
+    /// [`PlayerView::enemies_near`] for every player at war with the player
+    /// ([`PlayerView::foes_at_war`]).
+    pub fn foes_near(&self, at: Position, radius: i32) -> Vec<(Position, Vec<hecs::Entity>)> {
+        self.units_of_near(&self.foes_at_war(), at, radius)
+    }
+
+    /// The units of the players `at_war` on the squares within `radius` of `at` that the player
+    /// sees now, as one stack per square.
+    fn units_of_near(
+        &self,
+        at_war: &[PlayerId],
+        at: Position,
+        radius: i32,
+    ) -> Vec<(Position, Vec<hecs::Entity>)> {
         let mut found = Vec::new();
         for dy in -radius..=radius {
             for dx in -radius..=radius {

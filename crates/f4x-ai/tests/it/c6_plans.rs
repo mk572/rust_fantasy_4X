@@ -283,7 +283,7 @@ fn problems_of(text: &str, game: &Game) -> Vec<String> {
     let facts = Facts {
         round: game.round(),
         max_tile: view.max_tile(),
-        at_war: !view.rivals_at_war().is_empty(),
+        at_war: !view.foes_at_war().is_empty(),
         plan_timeout: planning.plan_timeout_turns,
         scout_timeout: planning.scout_timeout_turns,
         owned: view
