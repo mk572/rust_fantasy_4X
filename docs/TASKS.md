@@ -43,13 +43,11 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 976 | Medium | Battle / Rules | Review whether a unit taken by Possession or Creature Binding is destroyed at the end of a battle: today only when its taker wins, which punishes winning |
 | 977 | Medium | Battle / Rules | Wall of Stone cast in a battle raises a wall on a square a unit stands on: decide where the unit goes, and the checker follows |
 | 978 | Low | Battle / Testing | The test matrix's Islands ground deploys a ship without a deck on its side's island (land); decide what the Islands case is for |
-| 980 | Low | AI / Testing | `c4_persist`'s older-save test sends a command after the round in which the game ended, and the game refuses it (`GameOver`) |
-| 981 | Low | AI / Testing | `c3_robust`'s ceiling on what a turn sends counts the battle orders of both sides, which grow with the battles fought, not with what the player holds |
-| 982 | Medium | AI / Core | A raid loops on a site whose guards stand on it in the open: `EnterSite` is refused (`NoSite`, the step is an attack) and the `GoTo` stops before them, every round |
 | 983 | Low | AI | A city the AI takes and razes in the same turn stays in its list of threatened cities until its next turn |
 | 984 | Medium | Battle / Rules | Battles with a flying ship on land: how a ship with Flight (or Wraith Form) deploys and fights, what it carries, and what happens when it loses the spell there |
 | 985 | Medium | Battle / Rules | Fliers over squares blocked at ground level: whether a flier may stop on one, and what happens when it is grounded or loses flight there |
 | 987 | Medium | AI | Soldiers that wait for orders over a hundred rounds while their player is at war (the neutral dwarves, a wizard's minotaurs): why no war job takes them |
+| 988 | High | AI | The neutral race players play as if to win like the wizards (only the magic differs): remove the wizard-only filters of the AI's wars, targets and phases |
 
 ## Descriptions
 
@@ -244,27 +242,6 @@ keeps only the units that may fight at sea on Islands ground, so here the defend
 game never builds such a battle (`attacker_island`/`defender_island` are set by the tests only). Decide what the
 Islands case is for (land units on the islands, ships on the water) and build it so; the checker stays. *Needs:* nothing.
 
-**980. `c4_persist` after the end of a game.** Found by the deep run of 11 December 2026: in
-`plans_with_the_tasks_of_an_older_save_play_as_the_straight_one` the callback after each round sends `Command::Task`
-also after the round in which the game ended ("the hardest level" ends in round 85, "the smallest map" in 264, "2
-wizards" in 266), and the game refuses it with `GameOver`, so the test's assertion fails. Treat a game that is over as
-the last round (as `done == rounds()` does). *Needs:* nothing.
-
-**981. What `c3_robust` counts as a turn's commands.** Found by the deep run of 11 December 2026: "4 wizards", player 101,
-round 163: 91 entries against a ceiling of 90, but 69 of them are battle orders (40 of its own, 29 of player 102's
-defenders played by the battle brain inside the call; two `AutoResolve`s) and 22 its bookkeeping.
-`a_turn_sends_no_more_than_its_player_holds_can_call_for` reads `Call::sent`, the growth of the record. Count the
-player's own commands without the battle orders (or bound the battle orders by the battles fought) and keep the ceiling
-for what it was set for. *Needs:* nothing.
-
-**982. A raid that loops on a site with its guards in the open.** Found by the deep run of 11 December 2026
-(`c2_refusal::no_command_is_refused_two_rounds_running`): in "the easiest level", from round 223 to the end, player 0's
-three Nomad Griffins at Arcanus (37, 11) raid the Mysterious Cave at (38, 10). Two monster Night Stalkers stand on the
-site and are not hiding, so the stack's step is an attack (`Entry::Hostile`), `World::enter_site` refuses with
-`NoSite`, and `assault::assault`'s fallback `GoTo` stops in front of them: 140 refusals. Find out how guards come to
-stand on their site in the open (a core rule or a gap) and what the AI should do then (attack the stack, or drop the
-target). *Needs:* nothing.
-
 **983. A razed city in the threatened list.** Found by the deep run of 11 December 2026 (`c6_plans`, "4 wizards",
 player 102): the AI takes player 0's city at Myrror (28, 23) by a `MoveStack`, the turn's threat check marks it
 threatened, and the AI razes it later in the same turn; `Ai::threatened` keeps it until the next turn, and the check at
@@ -296,3 +273,21 @@ dwarves (`race_player.rs`), first at rounds 220 to 295, and two Beastmen Minotau
 why no war job (`war.rs`, `raid.rs`, `perimeter.rs`) takes them: no target the war plan accepts (a neutral race's
 `neutral_share`), an enemy out of reach (another landmass or plane), or a gap; then give them a job or say in
 `docs/ai-design.md` why they wait. Then the deep run of `c6_plans` passes. *Needs:* nothing.
+
+**988. The race players play to win.** Stated by the user, 11 December 2026: the neutral player of a race
+(`race_player.rs`, numbers from `FIRST_RACE_PLAYER`) tries to win like everyone else; the only difference from a
+wizard is the magic. Today several parts treat it apart:
+- `PlayerView::rivals_at_war` counts only rival wizards (`is_rival_wizard`), so a race player's wars with other race
+  players do not count anywhere it is read: the war plan's `war` flag (`war_plan.rs`), the phases, the checker of
+  `c6_plans.rs` (task 986), and about forty other reads of `rivals_at_war` and `is_rival_wizard` in `crates/f4x-ai/src`
+  (`war.rs`, `war_plan.rs`, `phase.rs`, `economy.rs`, `city_site.rs`, `raze.rs`, `naval.rs`, `site.rs`, `intent.rs`,
+  `niche.rs`, `road.rs`, and the magic modules, where a wizard-only test is right).
+- The war plan lowers a town of a player that is no wizard (`TargetLevers::neutral_share`, 0.6) and gives the fortress
+  bonus only against wizards (`strategic_bonus`).
+- The game ends when at most one wizard is left (`f4x-master/src/game/end.rs`, `verdict`). That stays (the user, 11
+  December 2026): with no wizard left the game is lost for all wizards, and a race player cannot win; it plays with
+  that goal all the same (`docs/game_end.md` section 1).
+Go through each wizard-only test: keep it where it is about the magic (spells, mana, books, the fortress's spell of
+return), make it hold for every player in diplomacy (`is_diplomat`) where it is about war, targets, expansion or
+winning, and write the rule in `docs/design.md` and `docs/ai-design.md`. Then look again at task 987 (the neutral
+dwarves' soldiers that wait at war). *Needs:* nothing.

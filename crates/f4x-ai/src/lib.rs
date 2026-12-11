@@ -1447,6 +1447,70 @@ mod send_tests {
         Ok(())
     }
 
+    /// Guards that came out of hiding after a fight stand on their site in the open; one the force
+    /// cannot see (Invisibility) makes the step onto the site an attack on a stack, which the game
+    /// names: a force that is enough fights it, one that is not reports it (task 982).
+    #[test]
+    #[allow(clippy::disallowed_types)] // the test builds the world, then plays through a seat (task 906)
+    fn an_unseen_stack_on_a_site_is_fought_when_the_force_is_enough() -> TestResult {
+        let stalker_on_site = |w: &mut f4x_master::Game| -> TestResult {
+            crate::testworld::spawn_site(w, at(5, 9), Vec::new(), Vec::new())?;
+            spawn(
+                w,
+                f4x_core::player::MONSTERS,
+                at(5, 9),
+                167, /* night_stalker */
+                1,
+            );
+            Ok(())
+        };
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        stalker_on_site(&mut w)?;
+        let force = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 8);
+        assert!(
+            f4x_core::player::view::PlayerView::new(&w, P0)
+                .hostile_at(at(5, 9))
+                .is_none_or(|u| u.is_empty()),
+            "the stalker is not seen"
+        );
+        let mut ai = Ai::new(P0);
+        let mut events = Vec::new();
+        let left = crate::assault::assault(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            &force,
+            at(5, 9),
+            &mut events,
+        );
+        assert_eq!(left, None);
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, Event::BattleEnded { .. }))
+                || w.battle().is_some(),
+            "a battle is fought: {events:?}"
+        );
+
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        stalker_on_site(&mut w)?;
+        let weak = spawn(&mut w, P0, at(5, 8), 104 /* high_men_spearmen */, 1);
+        let mut ai = Ai::new(P0);
+        let mut events = Vec::new();
+        let left = crate::assault::assault(
+            &mut ai,
+            &mut Seat::new(&mut w, P0),
+            &weak,
+            at(5, 9),
+            &mut events,
+        );
+        assert!(left.is_some(), "{events:?}");
+        assert!(!events
+            .iter()
+            .any(|e| matches!(e, Event::BattleEnded { .. })));
+        assert_eq!(w.units().unit_position(weak[0]), Some(at(5, 8)));
+        Ok(())
+    }
+
     #[test]
     fn the_log_keeps_the_refusal_of_an_assault_on_a_site_with_no_guards() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -1455,7 +1519,7 @@ mod send_tests {
         let mut ai = Ai::new(P0);
         ai.record_refusals(true);
         crate::assault::assault(
-            &ai,
+            &mut ai,
             &mut Seat::new(&mut w, P0),
             &units,
             at(5, 9),

@@ -409,7 +409,12 @@ fn assault_site(
         (band, serials, strength)
     };
     let before = events.len();
-    assault(ai, game, &band, site, events);
+    if let Some(ours) = assault(ai, game, &band, site, events) {
+        // An unseen stack on the site, too strong for the force: a lost try, as a lost battle is.
+        ai.site_losses.retain(|&(p, _)| p != site);
+        ai.site_losses.push((site, ours));
+        return Went::No;
+    }
     let after = After::Assault {
         site,
         force: serials,

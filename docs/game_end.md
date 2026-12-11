@@ -21,6 +21,11 @@ computer wizard still has a fortress or a city, and if none does the human has w
 Mastery ends it through `Spell_Of_Mastery` (the human wins; if a computer wizard casts it, the
 human loses).
 
+When the last wizard falls and no wizard is left, the game ends as a loss for every wizard;
+`GameOver` names whoever took the last city (a race's neutral player, or the monsters). The
+neutral players of the races cannot win, but they play with that goal: they expand, make war and
+take cities as a wizard does, without the magic (the user, 11 December 2026; task 988).
+
 A wizard with a fortress city taken but other cities left is only **banished** (casting the Spell
 of Return, task 15), not defeated. A banished wizard is still a wizard: conquest is not won
 until they too have lost every city.

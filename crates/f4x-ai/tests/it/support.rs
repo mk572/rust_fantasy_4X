@@ -23,6 +23,7 @@ use f4x_core::player::PlayerId;
 use f4x_core::world::Event;
 use f4x_def::settings::{GameSettings, SpellAccess, MAP_HEIGHTS, MAP_WIDTHS, MAX_DIFFICULTY};
 use f4x_def::testdir::{sample, shipped};
+use f4x_master::Entry;
 use f4x_master::{Controller, Game, Master, Pass, PlayerSeat, Replay, Seat, Status, Until};
 use f4x_newgame::setup::{new_game, NewGame};
 
@@ -130,8 +131,11 @@ pub struct Call {
     pub round: u32,
     pub player: PlayerId,
     pub asked: Asked,
-    /// The commands the game took from the call (a refused one leaves the record).
+    /// The commands the game took from the call (a refused one leaves the record), the battle
+    /// orders of both sides of a battle fought in it included.
     pub sent: usize,
+    /// Of those, the player's own, without the battle orders (task 981): what its turn sends.
+    pub own: usize,
     /// The player's units and cities when it was asked.
     pub units: usize,
     pub cities: usize,
@@ -225,11 +229,19 @@ impl Watched<'_> {
         let status = call(self.inner.as_mut(), seat);
         let micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
         let game = seat.game_mut();
+        let own = game
+            .recorded_since(before)
+            .iter()
+            .filter(|e| {
+                matches!(e, Entry::Command(who, text) if *who == player && !text.starts_with("Battle("))
+            })
+            .count();
         self.calls.borrow_mut().push(Call {
             round,
             player,
             asked,
             sent: game.recorded_entries() - before,
+            own,
             units,
             cities,
             defeated,

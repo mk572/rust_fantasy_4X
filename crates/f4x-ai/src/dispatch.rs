@@ -106,7 +106,7 @@ fn restage(ai: &mut Ai, game: &mut Seat) {
             Ok(square) => Some(square),
             // No way: the task keeps the objective itself, which the helper finds no way to
             // either, and the unit is tagged with what it needs to get there.
-            Err(MarchError::Unreachable) => Some(objective),
+            Err(MarchError::Unreachable | MarchError::NoWay) => Some(objective),
             // No square to attack from: the task is given up.
             Err(_) => None,
         };

@@ -145,6 +145,16 @@ impl Game {
         self.recorded()
     }
 
+    /// The entries of the record from the `from`th on: for tests that tell what a player's turn
+    /// sent apart from the battle orders it took part in (`f4x-ai` class 3), without copying the
+    /// record.
+    #[cfg(feature = "testutil")]
+    pub fn recorded_since(&self, from: usize) -> &[Entry] {
+        self.recording
+            .as_ref()
+            .map_or(&[], |r| r.entries.get(from..).unwrap_or(&[]))
+    }
+
     /// What the record holds past its first `kept` entries was taken back.
     pub(super) fn forget_commands_after(&mut self, kept: usize) {
         if let Some(r) = self.recording.as_mut() {

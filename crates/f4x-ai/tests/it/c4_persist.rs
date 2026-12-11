@@ -111,18 +111,40 @@ fn plans_with_the_tasks_of_an_older_save_play_as_the_straight_one() {
     }
 
     // The players out of the game at its end: a player that fell out in the last round gets no turn
-    // to take its tasks back, so its plans still hold them.
+    // to take its tasks back, so its plans still hold them; in a game that ended early, all of them.
     let out: std::sync::Mutex<Vec<(&str, f4x_core::player::PlayerId)>> = Default::default();
     let older = beside(|spec| {
         let mut done = 0;
+        // The tasks each round took out of the ledger, to put back for those that got no turn.
+        let mut taken: std::collections::BTreeMap<f4x_core::player::PlayerId, Tasks> =
+            Default::default();
         play(spec, |game, ais| {
             done += 1;
-            // After the last round the AIs get no turn to take the tasks back into the ledger.
-            if done == rounds() {
+            // After the last round, or the round the game ended in, the AIs get no turn to take
+            // the tasks back into the ledger (and the game takes no more commands, task 980).
+            let over = game.game_over().is_some();
+            if over {
+                // The game ended within a round: those whose turn came after the end never took
+                // their tasks back. The host puts them back where the straight game keeps them
+                // (task 980); their plans still hold them, so the plans are not compared.
+                for ai in ais.iter() {
+                    let empty = *game.world().player_tasks(ai.player) == Tasks::default();
+                    if let Some(tasks) = taken.get(&ai.player).filter(|_| empty) {
+                        let command = Command::Task {
+                            player: ai.player,
+                            change: Change::Import(Box::new(tasks.clone())),
+                        };
+                        let round = game.round();
+                        let (world, rng) = game.world_and_rng();
+                        world.apply(command, round, rng);
+                    }
+                }
+            }
+            if done == rounds() || over {
                 for ai in ais.iter() {
                     let gone = f4x_core::player::view::PlayerView::new(game.world(), ai.player)
                         .out_of_diplomacy();
-                    if gone {
+                    if gone || over {
                         out.lock().expect("the list").push((spec.name, ai.player));
                     }
                 }
@@ -139,6 +161,7 @@ fn plans_with_the_tasks_of_an_older_save_play_as_the_straight_one() {
                 if tasks == Tasks::default() {
                     continue;
                 }
+                taken.insert(player, tasks.clone());
                 let text = ai.to_text().expect("the plans write");
                 let open = text.find('(').expect("a plan is a struct") + 1;
                 let old = format!(

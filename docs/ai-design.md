@@ -882,7 +882,12 @@ of 42, within the noise of this sample.
 6. **Human-only branches in the diplomacy rules** (task 368, decided 31 October 2026, `divergences.md`): the growth penalties for a big army and many cities, the peace duration after a war and the peace patience of a war now hold for every wizard pair; the record of the strongest action (a remark to the human) and Subversion's sparing of the human stay.
 7. **Small refusals left:** `shortfall.rs` sells a building the city lacks (once or twice a game),
    neutral raiders and parties are refused a `GoTo` to a square they cannot reach (two or three a game),
-   an `EnterSite` on an unguarded site is refused once before the fallback walk-in.
+   an `EnterSite` on an unguarded site is refused once before the fallback walk-in. The fallback of a
+   stack beside the site is a step of its own (`MoveStack`), not a standing order (task 982): guards that
+   came out of hiding after a fight stand on the site in the open, and one the stack cannot see
+   (Invisibility) makes the step an attack that the game names (`AttackRequested`, as a human is told);
+   the force fights it when it is enough (`attack_force`), else the try is kept as a lost one
+   (`site_losses`). A standing order stopped in front of the unseen stack every turn.
 8. **Trained AI.** Not retrained. The battle network `run-20261016-v3/best.bpk` still loads and plays;
    `tools/f4x-learn/models-local/battle-v1.bpk` has no shape file and does not. The strategic learned AI is still only
    design.

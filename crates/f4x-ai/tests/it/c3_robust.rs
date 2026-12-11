@@ -65,18 +65,19 @@ const CEILING_FIXED: usize = 68;
 const CEILING_PER_THING: usize = 2;
 
 /// The turn does not grow without bound: no call sends more commands than the ceiling for what
-/// its player holds.
+/// its player holds. The battle orders are not counted (task 981): both sides' orders of a battle
+/// fought in the call go into the record with it, and they grow with the battle, not with the turn.
 #[test]
 fn a_turn_sends_no_more_than_its_player_holds_can_call_for() {
     for game in played() {
         for call in &game.calls {
             let ceiling = CEILING_FIXED + CEILING_PER_THING * (call.units + call.cities);
             assert!(
-                call.sent <= ceiling,
+                call.own <= ceiling,
                 "{}: player {} sent {} commands in round {} ({:?}) with {} units and {} cities",
                 game.name,
                 call.player.0,
-                call.sent,
+                call.own,
                 call.round,
                 call.asked,
                 call.units,

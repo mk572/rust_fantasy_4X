@@ -109,8 +109,19 @@ fn set_off(
     site: Position,
     events: &mut Vec<Event>,
 ) -> bool {
+    set_off_why(ai, game, units, site, events).is_ok()
+}
+
+/// [`set_off`], with why the party did not set off when it did not.
+fn set_off_why(
+    ai: &mut Ai,
+    game: &mut Seat,
+    units: &[hecs::Entity],
+    site: Position,
+    events: &mut Vec<Event>,
+) -> Result<(), assembly::MarchError> {
     match assembly::march(ai, game, Role::Raid, units, site, events) {
-        Ok(()) => true,
+        Ok(()) => Ok(()),
         Err(why) => {
             let near: Vec<(hecs::Entity, Position)> = {
                 let view = game.view();
@@ -124,7 +135,12 @@ fn set_off(
                 // The party attacks only the site it is sent against (`attack.rs`).
                 assembly::take(ai, game, Role::Raid, &[u], p, site);
             }
-            if near.is_empty() && !matches!(why, assembly::MarchError::Unreachable) {
+            if near.is_empty()
+                && !matches!(
+                    why,
+                    assembly::MarchError::Unreachable | assembly::MarchError::NoWay
+                )
+            {
                 let detail = matches!(why, assembly::MarchError::Refused(_))
                     .then(|| assembly::march_detail(&game.view(), units, site));
                 ai.note_failure(
@@ -133,7 +149,11 @@ fn set_off(
                     crate::with_detail(format!("{why:?}"), detail),
                 );
             }
-            !near.is_empty()
+            if near.is_empty() {
+                Err(why)
+            } else {
+                Ok(())
+            }
         }
     }
 }
@@ -235,12 +255,24 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
             together.sort_by_key(|&(p, _)| (distance(&view, p, site), p.y, p.x));
             (able, together)
         };
+        let mut no_way: Vec<hecs::Entity> = Vec::new();
         let gone = together.into_iter().find_map(|(_, mut units)| {
             let view = game.view();
             by_strength(&view, &mut units);
             units.truncate(view.max_battle_side());
-            set_off(ai, game, &units, site, events).then_some(units)
+            match set_off_why(ai, game, &units, site, events) {
+                Ok(()) => Some(units),
+                Err(assembly::MarchError::NoWay) => {
+                    no_way.extend(&units);
+                    None
+                }
+                Err(_) => None,
+            }
         });
+        // The game found no way for a party the planner sent: those soldiers are offered to no
+        // other site this turn (each try claims, stages and releases them again, task 981).
+        free.retain(|u| !no_way.contains(u));
+        let able: Vec<hecs::Entity> = able.into_iter().filter(|u| !no_way.contains(u)).collect();
         let gone = match gone {
             Some(units) => units,
             None => match muster(ai, game, &mut travel, &able, site, square, events) {

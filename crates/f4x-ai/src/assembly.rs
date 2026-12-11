@@ -29,6 +29,9 @@ pub(crate) enum MarchError {
     NoOpenSquare,
     /// There is no way there, on foot or through a gate.
     Unreachable,
+    /// The planner found a way, but the game found none when the walk was ordered (task 981):
+    /// the planner is wrong about these units, and asking it again this turn changes nothing.
+    NoWay,
     /// A way exists but the game refused the order, for the reason given.
     Refused(MoveError),
 }
@@ -54,6 +57,7 @@ pub(crate) fn send(
         Err(SendError::Rejected(Rejection::Move(why)) | SendError::Stopped(why)) => {
             Err(MarchError::Refused(why))
         }
+        Err(SendError::Rejected(Rejection::NoPath(_))) => Err(MarchError::NoWay),
         Err(_) => Err(MarchError::Unreachable),
     }
 }

@@ -804,6 +804,9 @@ original task numbers. Newest work is merged in ascending order by number.
 | 972 | Battle | (done) A single-target battle spell (Disintegrate, Banish, Word of Death, Warp Lightning, also Holy Word) takes a unit it did not target from full to 0 in the deep run of the spell sweep: a bug or a gap in the checker |
 | 973 | Core | One way to found a city, whoever owns it: the neutral city stops balancing its own farmers and taxes, and its farmers no longer fall back to the minimum after its garrison is sized (done) |
 | 979 | Core / Master | (done) `ReleaseUpkeep` is recorded with raw entity ids (`UpkeepKind` has no stable refs): a replay or undo can let go of another unit or spell |
+| 980 | AI / Testing | (done) `c4_persist`'s older-save test sends a command after the round in which the game ended, and the game refuses it (`GameOver`) |
+| 981 | AI / Testing | (done) `c3_robust`'s ceiling on what a turn sends counts the battle orders of both sides, which grow with the battles fought, not with what the player holds |
+| 982 | AI / Core | (done) A raid loops on a site whose guards stand on it in the open: `EnterSite` is refused (`NoSite`, the step is an attack) and the `GoTo` stops before them, every round |
 | 986 | AI | (done) Soldiers that wait at peace for over a hundred rounds, and settlers whose sites are gone: decide what they do, then bound the wait of every unit in `c6_plans` |
 
 ## Descriptions
@@ -1977,6 +1980,41 @@ entity), with a test that a recorded `ReleaseUpkeep` replays to the same game. T
 *Needs:* nothing. Done 11 December 2026: `UpkeepKind`'s entities go through `stable_ref::one`, the only nested type of
 `Command` that wrote them raw; `replay.rs` replays a released upkeep, and `c4_persist.rs` scans every crate for a type
 serde writes that holds an entity raw.
+
+**980. `c4_persist` after the end of a game (done).** Found by the deep run of 11 December 2026: in
+`plans_with_the_tasks_of_an_older_save_play_as_the_straight_one` the callback after each round sends `Command::Task`
+also after the round in which the game ended ("the hardest level" ends in round 85, "the smallest map" in 264, "2
+wizards" in 266), and the game refuses it with `GameOver`, so the test's assertion fails. Treat a game that is over as
+the last round (as `done == rounds()` does). *Needs:* nothing.
+*Done:* the callback treats game over as the last round and sends nothing after it. A game that ends within a round
+leaves the tasks of the players whose turn came after the end out of the ledger (the test took them out, and their turn
+never came to take them back): the test puts them back itself, and counts every player of such a game as one whose plans
+are not compared. The deep run passes.
+
+**981. What `c3_robust` counts as a turn's commands (done).** Found by the deep run of 11 December 2026: "4 wizards", player 101,
+round 163: 91 entries against a ceiling of 90, but 69 of them are battle orders (40 of its own, 29 of player 102's
+defenders played by the battle brain inside the call; two `AutoResolve`s) and 22 its bookkeeping.
+`a_turn_sends_no_more_than_its_player_holds_can_call_for` reads `Call::sent`, the growth of the record. Count the
+player's own commands without the battle orders (or bound the battle orders by the battles fought) and keep the ceiling
+for what it was set for. *Needs:* nothing.
+*Done:* `Call::own` counts the player's own commands without `Battle(` orders (`Game::recorded_since`, testutil). The
+honest count then showed a real waste: on "the hardest level", round 177, player 1 claimed, staged and released the same
+four raiders for six sites in turn (232 commands), because the planner found a way the game did not (`NoPath`).
+`assembly::MarchError::NoWay` names that refusal, and `raid::form` offers those soldiers no other site in the turn. Why
+the planner and the game disagree is not found. The deep run passes.
+
+**982. A raid that loops on a site with its guards in the open (done).** Found by the deep run of 11 December 2026
+(`c2_refusal::no_command_is_refused_two_rounds_running`): in "the easiest level", from round 223 to the end, player 0's
+three Nomad Griffins at Arcanus (37, 11) raid the Mysterious Cave at (38, 10). Two monster Night Stalkers stand on the
+site and are not hiding, so the stack's step is an attack (`Entry::Hostile`), `World::enter_site` refuses with
+`NoSite`, and `assault::assault`'s fallback `GoTo` stops in front of them: 140 refusals. Find out how guards come to
+stand on their site in the open (a core rule or a gap) and what the AI should do then (attack the stack, or drop the
+target). *Needs:* nothing.
+*Done:* the Night Stalkers are invisible (ability 33) and stand in the open after a fight they survived, so the AI's
+view showed the site open. `assault::assault` now takes the step itself (`MoveStack`) when the stack stands beside the
+site: the game names the defenders (`AttackRequested`), as it would to a player, and the AI fights them when its force
+is enough (`attack_force`) or marks the site as a loss (`site_losses`). Test
+`an_unseen_stack_on_a_site_is_fought_when_the_force_is_enough`; `docs/ai-design.md`; the deep run passes.
 
 **986. What waiting units do when no job wants them (done).** Left by task 970, 11 December 2026. The deep run of `c6_plans`
 (`F4X_DEEP=1`) still finds soldiers awaiting orders for over `plan_timeout_turns`: in "the most wizards, the largest map"
