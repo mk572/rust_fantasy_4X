@@ -49,6 +49,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 981 | Low | AI / Testing | `c3_robust`'s ceiling on what a turn sends counts the battle orders of both sides, which grow with the battles fought, not with what the player holds |
 | 982 | Medium | AI / Core | A raid loops on a site whose guards stand on it in the open: `EnterSite` is refused (`NoSite`, the step is an attack) and the `GoTo` stops before them, every round |
 | 983 | Low | AI | A city the AI takes and razes in the same turn stays in its list of threatened cities until its next turn |
+| 984 | Medium | Battle / Rules | Battles with a flying ship on land: how a ship with Flight (or Wraith Form) deploys and fights, what it carries, and what happens when it loses the spell there |
+| 985 | Medium | Battle / Rules | Fliers over squares blocked at ground level: whether a flier may stop on one, and what happens when it is grounded or loses flight there |
 
 ## Descriptions
 
@@ -284,3 +286,21 @@ player 102): the AI takes player 0's city at Myrror (28, 23) by a `MoveStack`, t
 threatened, and the AI razes it later in the same turn; `Ai::threatened` keeps it until the next turn, and the check at
 the end of the turn finds a threatened square that is not its city. Drop a razed (or lost) city from the list when it
 goes. *Needs:* nothing.
+
+**984. A flying ship in a battle on land.** Asked for by the user, 11 December 2026. A ship fights on land only when
+Flight or Wraith Form lets it move there (`World::is_landlocked_ship` in `crates/f4x-core/src/battle/facts.rs`;
+`UnitFacts::landlocked_ship`); then it joins the battle as a unit, and decks are laid out only for a fight at sea.
+Work out and write in `docs/combat.md`, with a test of each: where it deploys, whether the units it carries fight
+(deployed beside it, aboard, or kept out), how it moves and attacks, what happens when Flight is dispelled or it is
+grounded on a land square (it may not stand there: stranded, destroyed, or kept), and what the world does with it and
+its passengers at the end (`apply_battle_outcome`). Follow the original where it is known (ReMoM, cited), else decide
+by design.md's priorities and record a departure in `docs/divergences.md`. *Needs:* nothing.
+
+**985. Fliers over squares blocked at ground level.** Asked for by the user, 11 December 2026. In a battle a flier pays
+the flying cost to enter any square that is not `Cell::Void` (`BattleMap::enter_cost_as`, `enter_cost`), so it may also
+stop on a `Cell::Blocked` square (water in a land battle, an obstacle) that no walker may enter, and it passes the city
+walls (`shut_by_walls`). Decide whether a flier may end its move on such a square or only cross it, and what happens to
+a flier that stands there when it is grounded (Web, the `Grounds` flag: `may_stand` in `testutil/check.rs` then allows
+it only on a walkable square) or loses Flight; then make the movement, the AI's choice of squares and the checker
+agree, with tests. Task 904 (flying split from floating) is about the same moment over water; settle the two together
+or say which comes first. *Needs:* nothing.
