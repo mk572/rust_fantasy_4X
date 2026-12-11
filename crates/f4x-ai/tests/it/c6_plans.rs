@@ -117,11 +117,17 @@ struct Owned {
     /// Whether it stands in a city of its own: the spare a city keeps on purpose (`garrison.late_spare`)
     /// waits there, and `garrison::thin_out` decides when it goes (task 971).
     in_city: bool,
+    /// The land square it stands on; `None` at sea.
+    at: Option<Position>,
+    /// Whether it stays where it is: no order, and no ship it waits for.
+    stays: bool,
 }
 
 /// What the host sees of the game when it checks.
 struct Facts<'a> {
     round: u32,
+    /// The most units a square holds.
+    max_tile: usize,
     plan_timeout: u32,
     scout_timeout: u32,
     /// The units the player has.
@@ -228,6 +234,32 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
             ));
         }
     }
+    // A full square holds no unit that awaits orders where it stands: idle units leave room for
+    // the walks of the others (task 970, `crowd.rs`).
+    let mut on: BTreeMap<(u8, i32, i32), Vec<Serial>> = BTreeMap::new();
+    for (serial, owned) in &facts.owned {
+        if let Some(at) = owned.at {
+            on.entry((at.plane as u8, at.y as i32, at.x as i32))
+                .or_default()
+                .push(*serial);
+        }
+    }
+    for (square, serials) in on.iter().filter(|(_, s)| s.len() >= facts.max_tile) {
+        for serial in serials {
+            let idle = tasks
+                .roles
+                .map
+                .get(serial)
+                .is_some_and(|a| a.role == Role::AwaitingOrders)
+                && facts.owned.get(serial).is_some_and(|o| o.stays);
+            if idle {
+                found.push(format!(
+                    "player {who}: unit {} awaits orders on a full square {square:?}",
+                    serial.0
+                ));
+            }
+        }
+    }
     found
 }
 
@@ -244,8 +276,10 @@ fn problems_of(text: &str, game: &Game) -> Vec<String> {
     let view = PlayerView::new(game, plans.player);
     let planning = &game.content().rules.ai_strategy.planning;
     let explored = |at| view.explored(at);
+    let tasks_now = view.tasks();
     let facts = Facts {
         round: game.round(),
+        max_tile: view.max_tile(),
         plan_timeout: planning.plan_timeout_turns,
         scout_timeout: planning.scout_timeout_turns,
         owned: view
@@ -260,6 +294,15 @@ fn problems_of(text: &str, game: &Game) -> Vec<String> {
                         in_city: view
                             .own_position(u)
                             .is_some_and(|at| view.city_at(at).is_some()),
+                        at: view.own_position(u).filter(|&at| {
+                            view.terrain_class(at)
+                                .is_some_and(|c| c != f4x_core::map::terrain::TerrainClass::Ocean)
+                        }),
+                        stays: !view.unit_has_order(u)
+                            && tasks_now
+                                .roles
+                                .crossing_of(game.units().serial_of(u))
+                                .is_none(),
                     },
                 )
             })
@@ -434,6 +477,7 @@ mod negative {
     fn facts<'a>(explored: &'a dyn Fn(Position) -> bool) -> Facts<'a> {
         Facts {
             round: ROUND,
+            max_tile: 9,
             plan_timeout: 20,
             scout_timeout: 10,
             owned: [
@@ -590,6 +634,48 @@ mod negative {
             &all,
         );
         assert!(!found.iter().any(|l| l.contains("waited")), "{found:?}");
+    }
+
+    /// Idle units that fill a square are found; a full stack with a task, or one on its way, is not.
+    #[test]
+    fn an_idle_unit_on_a_full_square_is_found() {
+        let crowd = |stays: bool| {
+            move |_: &mut Plans, _: &mut Tasks, f: &mut Facts| {
+                f.max_tile = 2;
+                for owned in f.owned.values_mut() {
+                    owned.at = Some(at(3, 3));
+                    owned.stays = stays;
+                }
+            }
+        };
+        let found = broken(crowd(true), &all);
+        assert!(
+            found
+                .iter()
+                .any(|l| l.contains("unit 2 awaits orders on a full square")),
+            "{found:?}"
+        );
+        // Unit 1 raids: it may stand in a full stack.
+        assert!(
+            !found.iter().any(|l| l.contains("unit 1 awaits")),
+            "{found:?}"
+        );
+        let found = broken(crowd(false), &all);
+        assert!(
+            !found.iter().any(|l| l.contains("full square")),
+            "{found:?}"
+        );
+        let found = broken(
+            |p, t, f| {
+                crowd(true)(p, t, f);
+                f.max_tile = 3;
+            },
+            &all,
+        );
+        assert!(
+            !found.iter().any(|l| l.contains("full square")),
+            "{found:?}"
+        );
     }
 
     /// The path from an AI to the checker: plans of an AI of a played game, broken in their text.

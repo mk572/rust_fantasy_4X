@@ -22,6 +22,7 @@ mod builder;
 mod change_terrain;
 mod city_site;
 mod city_value;
+mod crowd;
 mod turn;
 // The host's side: it holds the game and seats each AI at it (`Master`).
 #[allow(clippy::disallowed_types)]

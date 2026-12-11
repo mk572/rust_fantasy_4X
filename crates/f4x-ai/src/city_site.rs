@@ -369,7 +369,8 @@ pub struct Free {
 /// one that can walk there before one that needs a ship), then the next site to the nearest of those
 /// left, down the list. `taken` are the sites of settlers that already have one, `avoid` the sites to
 /// leave out for now. Each result says whether the settler needs a ship for the site (a site over the
-/// sea that it cannot walk to, and only a walker needs a ship: `PlayerView::is_walker`): the settler is then tagged `Crossing::Sea` and the general rule for
+/// sea, or on land the wizard holds but another landmass than the settler's (task 970), that it cannot
+/// walk to, and only a walker needs a ship: `PlayerView::is_walker`): the settler is then tagged `Crossing::Sea` and the general rule for
 /// units waiting for a ship builds one (`economy.rs`, `pickup.rs`).
 pub fn assign(
     view: &PlayerView,
@@ -381,6 +382,9 @@ pub fn assign(
     let mut left: Vec<&Free> = free.iter().collect();
     let mut used: Vec<Position> = taken.to_vec();
     let mut out = Vec::new();
+    // The landmass each settler stands on, worked out when a site asks for it; `None` when it is
+    // larger than the search goes (then no site counts as off it).
+    let mut lands: FastMap<hecs::Entity, Option<FastSet<Position>>> = FastMap::default();
     for site in list {
         if left.is_empty() {
             break;
@@ -394,14 +398,31 @@ pub fn assign(
             continue;
         }
         let walks = |f: &Free| f.at == site.at || f.reach.contains(&site.at);
+        // A land site on another landmass than the settler's (the wizard holds a city there): the
+        // settler crosses by ship as to a site over the sea.
+        let mut elsewhere = Vec::with_capacity(left.len());
+        for f in &left {
+            let off = site.reach == Reach::Land
+                && !walks(f)
+                && lands
+                    .entry(f.unit)
+                    .or_insert_with(|| {
+                        let land = landmass(view, &[f.at]);
+                        (land.len() <= view.levers().city_site.land_limit).then_some(land)
+                    })
+                    .as_ref()
+                    .is_some_and(|land| !land.contains(&site.at));
+            elsewhere.push(off);
+        }
         let cost = |f: &Free| (!walks(f), view.distance(f.at, site.at).unwrap_or(u32::MAX));
-        // A settler that cannot walk to the site takes it only over the sea: a land site that this
-        // settler cannot walk to (it stands on land the site is cut off from) is for another settler.
+        // A settler that cannot walk to the site takes it only by ship: over the sea, or on another
+        // landmass. A land site on the settler's own landmass that it cannot walk to (the way is
+        // blocked) is for another settler.
         // A settler takes only the sites of the plane it stands on: it walks no tower, so one on the
         // other plane could never be reached (task 931: `NoPath(OtherPlane)` each turn).
         let Some(best) = (0..left.len())
             .filter(|&i| left[i].at.plane == site.at.plane)
-            .filter(|&i| walks(left[i]) || site.reach == Reach::Sea)
+            .filter(|&i| walks(left[i]) || site.reach == Reach::Sea || elsewhere[i])
             .min_by_key(|&i| cost(left[i]))
         else {
             continue;
@@ -413,7 +434,7 @@ pub fn assign(
             site.at,
             // Only a walker needs a ship: a swimmer or a flier (by nature, an item or a spell)
             // gets the site like any settler and crosses the water itself.
-            site.reach == Reach::Sea && !walks(settler) && view.is_walker(settler.unit),
+            !walks(settler) && view.is_walker(settler.unit),
         ));
     }
     out
@@ -696,6 +717,57 @@ mod tests {
             "{list:?}"
         );
         assert!(list.iter().all(|s| s.at.plane == Plane::Arcanus));
+    }
+
+    /// A site on land the wizard holds, but on another landmass than the settler's, is reached by
+    /// ship like a site over the sea (task 970: a settler built on an island of its own waited for a
+    /// walker that never came).
+    #[test]
+    fn a_land_site_on_another_landmass_is_given_with_a_ship() {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        w.explore(P0, at(COAST_CITY.0, COAST_CITY.1), HalfInt::from_int(12));
+        for x in [16, 22, 26, 30] {
+            w.explore(P0, at(x, 6), HalfInt::from_int(3));
+        }
+        w.explore(P0, at(ENEMY_CITY.0 + 4, ENEMY_CITY.1), HalfInt::from_int(3));
+        crate::testworld::fill_west(&mut w);
+        // A city of the wizard on the east island makes its sites land sites.
+        let sea_sites: Vec<Position> = scan(&PlayerView::new(&w, P0))
+            .into_iter()
+            .map(|s| s.at)
+            .collect();
+        let east = *sea_sites.first().expect("the east island has room");
+        w.command(f4x_core::world::Command::FoundCity {
+            owner: P0,
+            pos: east,
+            name: "East".into(),
+            race: None,
+            population: 1,
+        });
+        let settler = spawn(
+            &mut w,
+            P0,
+            at(COAST_CITY.0, COAST_CITY.1),
+            111, /* high_men_settlers */
+            1,
+        )[0];
+        let view = PlayerView::new(&w, P0);
+        let land: Vec<Site> = scan(&view)
+            .into_iter()
+            .filter(|s| s.reach == Reach::Land && s.at.x >= east.x.saturating_sub(4))
+            .collect();
+        assert!(!land.is_empty(), "the east island has land sites now");
+        let free = vec![Free {
+            unit: settler,
+            at: at(COAST_CITY.0, COAST_CITY.1),
+            reach: view.reachable(&[settler]),
+        }];
+        let got = assign(&view, &land, &free, &[], &[]);
+        assert_eq!(
+            got.first().map(|&(u, _, ship)| (u, ship)),
+            Some((settler, true)),
+            "{land:?}"
+        );
     }
 
     /// A site over the sea goes to any settler, but only a walker is flagged as needing a ship:

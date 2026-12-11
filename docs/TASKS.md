@@ -38,7 +38,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 947 | Low | Battle | A unit that Chaos Channels mutated in a battle and Raise Dead then brings back in the same fight returns unmutated, and the world never gets the mutation (found by task 945) |
 | 954 | High | Core | The metamorphic test of class 10 (`docs/f4x-core-test-design.md`): two worlds that differ only in what a player cannot see give its `PlayerView` the same answers to every query; a query added to the view and not to the test list fails it |
 | 956 | Medium | AI | Check whether the AI's exceptions to "reads only its view, acts only through its seat" are necessary: `controller.rs`, `offer::answer_resales`, `gateway::send` for another player |
-| 970 | Medium | AI | Settlers and magic spirits wait for orders for more than `plan_timeout_turns` rounds in the played games: find out whether that is right (no site, no node) or a gap (found by task 922) |
 | 974 | Low | Core | A unit that steps onto a full ship of its owner is refused with "no room", not as impassable |
 | 975 | Low | Testing | The aliases written beside numbers in the code are checked by a test, not only by `scripts/check_id_aliases.py` run by hand |
 | 976 | Medium | Battle / Rules | Review whether a unit taken by Possession or Creature Binding is destroyed at the end of a battle: today only when its taker wins, which punishes winning |
@@ -50,6 +49,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 983 | Low | AI | A city the AI takes and razes in the same turn stays in its list of threatened cities until its next turn |
 | 984 | Medium | Battle / Rules | Battles with a flying ship on land: how a ship with Flight (or Wraith Form) deploys and fights, what it carries, and what happens when it loses the spell there |
 | 985 | Medium | Battle / Rules | Fliers over squares blocked at ground level: whether a flier may stop on one, and what happens when it is grounded or loses flight there |
+| 986 | Medium | AI | Soldiers that wait at peace for over a hundred rounds, and settlers whose sites are gone: decide what they do, then bound the wait of every unit in `c6_plans` |
 
 ## Descriptions
 
@@ -201,13 +201,6 @@ can the resale answer be a `Controller` step of the master; who sends a command 
 rule that says the AI may do that, or a shortcut)? Remove what is not needed, and for what stays write down the
 reason in `gateway.rs` and `docs/f4x-ai-test-design.md`. Tests that build a world keep their allow.
 
-**970. Units that wait for orders for over a hundred rounds.** Found by task 922, 7 December 2026. The checker of
-`c6_plans.rs` bounds the wait of a soldier at `plan_timeout_turns`; the deep run (`F4X_DEEP=1`, 300 rounds) shows
-settlers of every race (types 53, 62, 82, 87, 151) and magic spirits (154) in the role `AwaitingOrders` for over that.
-The deep run of 11 December 2026 shows soldiers too: two Dwarven Halberdiers (77) of player 104 in "the most wizards, the largest map" stand alone outside its cities at Myrror (27, 49) and (28, 49), three squares from two of them, for over 100 rounds. Find out for each case why: no site left (then a settler could join a city or be dismissed), no open node (a
-spirit could be dismissed or kept as a garrison), or a gap in the dispatcher. If the waiting is right, say so in
-`docs/ai-design.md`; if not, give them a task. Then let the bound in `c6_plans.rs` cover all units, not only soldiers.
-
 **974. A full ship says "no room".** Found by task 778 (11 December 2026, `c6_setting`,
 `a_ship_carries_as_many_units_as_its_setting`): a land unit that steps onto a sea square where its owner's ship is full is
 refused with `MoveError::Impassable` (`unit/movement.rs`, `step_entry`), the reason of a sea with no ship. "No room"
@@ -295,3 +288,14 @@ a flier that stands there when it is grounded (Web, the `Grounds` flag: `may_sta
 it only on a walkable square) or loses Flight; then make the movement, the AI's choice of squares and the checker
 agree, with tests. Task 904 (flying split from floating) is about the same moment over water; settle the two together
 or say which comes first. *Needs:* nothing.
+
+**986. What waiting units do when no job wants them.** Left by task 970, 11 December 2026. The deep run of `c6_plans`
+(`F4X_DEEP=1`) still finds soldiers awaiting orders for over `plan_timeout_turns`: in "the most wizards, the largest map"
+eleven of type 79 of player 104 and three of player 5 (types 46 and 56); in the game of task 970 two Dwarven
+Halberdiers (77) of player 104 at peace, two squares off their city at Myrror (28, 46), which held nine soldiers and
+wanted one. By task 645 a unit with no job stays where it stands; the checker bounds the wait of a soldier. Decide which
+is right: a soldier with no job walks to an own city that wants a defender (or the nearest with room), or the wait at
+peace is right and the bound leaves it out; and whether the army that piles up at peace is too big
+(`economy.rs`, `idle_army`). Settlers whose sites went to others (players 106 and 107 of "4 wizards", 106 of the
+largest map) wait in their cities with no site left: keep them for a site that may come, or dismiss them. Then let the
+bound in `c6_plans.rs` cover all units, not only soldiers. *Needs:* the user's decision on the soldiers and the settlers.

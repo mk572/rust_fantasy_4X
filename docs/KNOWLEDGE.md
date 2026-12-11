@@ -142,6 +142,15 @@ A new `Command` variant is not enough in `command.rs`, `actor.rs` and `World::ex
 - **A game that is over takes no command**, so a test that ends the game cannot look for a task
   change made after that.
 
+## The base roles change at the end of the AI's turn (task 970)
+
+`roles::audit` at the end of the dispatcher calls `sync`, which works out each city's garrison posts again from the
+soldiers standing in it now: a stack that passed into the city this turn counts, so a spare that held `Garrison` all
+turn can end it `AwaitingOrders`. A step that judges the units by their base role (`crowd.rs`) runs after the audit;
+before it, it sees other roles than the checker at the end of the turn (`c6_plans`). A probe that replays a record to a
+moment and runs one step there shows what the step does; it does not show what the turn did (the same step ran
+correctly on the replayed position and did nothing in the game).
+
 ## Pins and reference games after a content change
 
 - `f4x-master` does not depend on `f4x-ai`: its pinned plays (`tests/pins/drift.txt`) and the

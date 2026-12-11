@@ -239,6 +239,12 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow {
         ai.turn.dispatch = 4;
     }
     crate::roles::audit(ai, game, events);
+    // Last, once every job and attack has moved its units, and on the roles as the audit leaves
+    // them (it works out the garrisons again, with the stacks that passed into a city this turn):
+    // the units no job took do not fill a square (task 970).
+    if ai.player != f4x_core::player::MONSTERS {
+        crate::crowd::run(ai, game, events);
+    }
     ai.turn.dispatch = 0;
     Flow::Done
 }

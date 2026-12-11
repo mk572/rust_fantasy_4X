@@ -799,6 +799,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 965 | Spell | Spell target tests (`can_cast_anywhere`, `spell/world.rs`, `strike.rs`) loop over all units; narrow them to the units that can be a target (done) |
 | 966 | Core | A city index (square to city) kept by the world, for `city_at` and the box scan of `foreign_owners_near` (done) |
 | 967 | Core | The city index also holds each city's owner (rows of city, square, owner): `city_rows` reads it, then the scans of cities by owner (done) |
+| 970 | AI | (done) Settlers and magic spirits wait for orders for more than `plan_timeout_turns` rounds in the played games: find out whether that is right (no site, no node) or a gap (found by task 922) |
 | 971 | AI | (done) A soldier waits for orders for 101 rounds in the deep play of the 2-wizard game: it is the spare its city keeps on purpose (`late_spare`), so the checker bounds only soldiers in the field |
 | 972 | Battle | (done) A single-target battle spell (Disintegrate, Banish, Word of Death, Warp Lightning, also Holy Word) takes a unit it did not target from full to 0 in the deep run of the spell sweep: a bug or a gap in the checker |
 | 973 | Core | One way to found a city, whoever owns it: the neutral city stops balancing its own farmers and taxes, and its farmers no longer fall back to the minimum after its garrison is sized (done) |
@@ -1901,6 +1902,26 @@ each); soaks clean with the four checks. Step 2, done 7 December 2026: each row 
 id), and the scans of cities read the rows and no longer query: `vision_grid`, the Nature's Eye test, `cities`, `city_places`,
 `cities_of`, `city_positions` and the cities of `hostile_set`; the owner is compared as an entity and the sort needs no lookup. No
 per-owner list: the rows are few enough to filter. Saves equal; 22.95 to 22.03 s user for 40 turns (4.0%, three runs each).
+
+**970. Units that wait for orders for over a hundred rounds (done).** Found by task 922, 7 December 2026. The checker of
+`c6_plans.rs` bounds the wait of a soldier at `plan_timeout_turns`; the deep run (`F4X_DEEP=1`, 300 rounds) shows
+settlers of every race (types 53, 62, 82, 87, 151) and magic spirits (154) in the role `AwaitingOrders` for over that.
+The deep run of 11 December 2026 shows soldiers too: two Dwarven Halberdiers (77) of player 104 in "the most wizards, the largest map" stand alone outside its cities at Myrror (27, 49) and (28, 49), three squares from two of them, for over 100 rounds. Find out for each case why: no site left (then a settler could join a city or be dismissed), no open node (a
+spirit could be dismissed or kept as a garrison), or a gap in the dispatcher. If the waiting is right, say so in
+`docs/ai-design.md`; if not, give them a task. Then let the bound in `c6_plans.rs` cover all units, not only soldiers. Done 11 December 2026, from the deep run's games (a probe of their end states and replays):
+- Settlers: every one that waited had been built for a free site, on a landmass it could not walk to. A site counts as
+  "by land" when any city of the wizard stands on its landmass, and `city_site::assign` gave a land site only to a
+  settler that could walk there, so a settler of a city on another island waited, and the sites later went to rivals.
+  A land site on another landmass than the settler's now goes with a ship like a site over the sea
+  (`a_land_site_on_another_landmass_is_given_with_a_ship`). The builder was right: it builds no settler without a free
+  site. (One case read "only through full squares", which the core reports whenever a way exists with the units ignored:
+  here, aboard a ship.)
+- Idle stacks: idle units filled squares to the limit (a city full of spares, nine soldiers awaiting orders beside a
+  city), which stops the wizard's own walks and a city's production. They now never do (`crowd.rs`, at the very end of
+  the turn: the audit works out the garrisons again with the stacks that passed into a city, so before it no spare
+  looked idle); `c6_plans` checks it, and its deep run finds no such square.
+- Spirits: none waited in the deep run of 11 December 2026.
+- What is left (soldiers at peace, settlers whose sites went, the bound for all units) is task 986.
 
 **971. A soldier awaiting orders for over a hundred rounds (done).** Found by task 922, 7 December 2026. In the deep play
 (`F4X_DEEP=1 cargo test -p f4x-ai --test it c6_plans`) of the "2 wizards" game (seed 5), unit 722, a dark elf
