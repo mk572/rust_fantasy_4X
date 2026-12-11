@@ -98,9 +98,7 @@ pub fn run(
         let wanted = to.is_some_and(|to| threats.iter().any(|t| t.square == to));
         let alive = {
             let view = game.view();
-            view.my_units()
-                .into_iter()
-                .any(|u| view.serial_of(u) == serial)
+            view.my_unit(serial).is_some()
         };
         if !wanted || !alive {
             ai.write(game).release(serial, Role::Perimeter);

@@ -682,11 +682,7 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let (gone, unit) = {
         let view = game.view();
         let serial = view.tasks().roles.planar();
-        let unit = serial.and_then(|s| {
-            view.my_units()
-                .into_iter()
-                .find(|&u| view.serial_of(u) == s)
-        });
+        let unit = serial.and_then(|s| view.my_unit(s));
         (serial, unit)
     };
     let Some(tower) = tower else {
@@ -1215,11 +1211,7 @@ mod tests {
             "a way through the tower"
         );
         let view = PlayerView::new(&w, P0);
-        let unit = view
-            .my_units()
-            .into_iter()
-            .find(|&u| view.serial_of(u) == serial)
-            .ok_or("the scout")?;
+        let unit = view.my_unit(serial).ok_or("the scout")?;
         assert!(view.unit_has_order(unit) || view.own_position(unit) == Some(tower));
         Ok(())
     }
@@ -1531,9 +1523,7 @@ mod tests {
             .planar()
             .ok_or("a scout is sent to the tower")?;
         let unit = PlayerView::new(&w, P0)
-            .my_units()
-            .into_iter()
-            .find(|&u| PlayerView::new(&w, P0).serial_of(u) == serial)
+            .my_unit(serial)
             .ok_or("the scout lives")?;
         assert!(PlayerView::new(&w, P0).unit_has_order(unit));
         // Standing on the tower, it goes across.

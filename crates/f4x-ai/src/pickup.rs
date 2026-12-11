@@ -188,9 +188,7 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
     for (ship, at, shore, serials, dest) in plans {
         let capacity = {
             let view = game.view();
-            view.my_units()
-                .into_iter()
-                .find(|&u| view.serial_of(u) == ship)
+            view.my_unit(ship)
                 .map_or(1, |u| game.view().ship_room(u) as usize + serials.len())
         };
         book(ai, game, ship, &serials, capacity, at, shore, dest);
@@ -1176,10 +1174,7 @@ mod tests {
         let ship = ai.tasks(&w).roles.with_of(s).ok_or("a ship")?;
         let ship = {
             let view = PlayerView::new(&w, P0);
-            view.my_units()
-                .into_iter()
-                .find(|&u| view.serial_of(u) == ship)
-                .ok_or("the ship")?
+            view.my_unit(ship).ok_or("the ship")?
         };
         w.apply(P0, Command::DismissUnit { unit: ship });
         tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));

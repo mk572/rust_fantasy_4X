@@ -45,9 +45,8 @@ pub fn walk(
         let view = game.view();
         let guard = ai.tasks(game).roles.escort_of(charge);
         if let Some(escort) = guard.and_then(|e| {
-            view.my_units()
-                .into_iter()
-                .find(|&u| view.serial_of(u) == e && view.own_position(u) == Some(at))
+            view.my_unit(e)
+                .filter(|&u| view.own_position(u) == Some(at))
         }) {
             units.push(escort);
         }
@@ -107,16 +106,12 @@ fn guarded(view: &PlayerView, charge: Serial) -> bool {
     matches!(
         tasks.roles.role_of(charge),
         Some(Role::MoveTo | Role::AwaitingOrders)
-    ) && view
-        .my_units()
-        .into_iter()
-        .find(|&u| view.serial_of(u) == charge)
-        .is_some_and(|u| {
-            needs_escort(view, u)
-                && view
-                    .own_position(u)
-                    .is_some_and(|p| view.city_at(p).is_none())
-        })
+    ) && view.my_unit(charge).is_some_and(|u| {
+        needs_escort(view, u)
+            && view
+                .own_position(u)
+                .is_some_and(|p| view.city_at(p).is_none())
+    })
 }
 
 /// Whether the unit cannot defend itself and is worth a guard when it stands alone in the field:
@@ -209,10 +204,7 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
     };
     let (unit, there) = {
         let view = game.view();
-        let unit = view
-            .my_units()
-            .into_iter()
-            .find(|&u| view.serial_of(u) == escort);
+        let unit = view.my_unit(escort);
         (unit, unit.and_then(|u| view.own_position(u)))
     };
     match (unit, there) {
@@ -336,11 +328,7 @@ mod tests {
             .ok_or("the settler has an escort")?;
         assert_eq!(ai.tasks(&w).roles.role_of(escort), Some(Role::Escort));
         assert_eq!(ai.tasks(&w).roles.with_of(escort), Some(charge));
-        let escort_unit = view
-            .my_units()
-            .into_iter()
-            .find(|&u| view.serial_of(u) == escort)
-            .ok_or("the escort lives")?;
+        let escort_unit = view.my_unit(escort).ok_or("the escort lives")?;
         assert!(view.unit_has_order(settler) && view.unit_has_order(escort_unit));
         // The city keeps the soldiers it wants.
         let city = at(COAST_CITY.0, COAST_CITY.1);

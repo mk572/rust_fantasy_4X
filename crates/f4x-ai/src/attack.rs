@@ -290,10 +290,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow
         let (pos, serials) = pass.rest.remove(0);
         let units: Vec<hecs::Entity> = {
             let view = game.view();
-            serials
-                .iter()
-                .filter_map(|&s| view.unit_of_serial(s))
-                .collect()
+            serials.iter().filter_map(|&s| view.my_unit(s)).collect()
         };
         if units.is_empty() {
             continue;
@@ -475,7 +472,7 @@ fn after_fight(
                 let view = game.view();
                 band.iter()
                     .filter(|&&s| {
-                        view.unit_of_serial(s)
+                        view.my_unit(s)
                             .and_then(|u| view.own_position(u))
                             .is_some_and(|p| p != from)
                     })
@@ -489,7 +486,7 @@ fn after_fight(
             let out: Vec<hecs::Entity> = {
                 let view = game.view();
                 lent.iter()
-                    .filter_map(|&s| view.unit_of_serial(s))
+                    .filter_map(|&s| view.my_unit(s))
                     .filter(|&u| view.own_position(u).is_some_and(|p| p != from))
                     .collect()
             };

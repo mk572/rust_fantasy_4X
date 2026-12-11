@@ -1346,13 +1346,12 @@ fn cross_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     if raises_island(view.spell(spell)) {
         return island_target(view, spell, &waiting);
     }
-    let mine = view.my_units();
     let rules = &view.content().rules;
     let wind = grants_any(rules, view.spell(spell), &[UnitFlag::WindWalking]);
     let mut stands: Vec<(Position, hecs::Entity)> = waiting
         .iter()
         .filter_map(|&(s, _)| {
-            let u = mine.iter().copied().find(|&u| view.serial_of(u) == s)?;
+            let u = view.my_unit(s)?;
             Some((view.own_position(u)?, u))
         })
         .filter(|&(_, u)| view.is_walker_in_stack(u) && !view.unit_enchantments(u).contains(&spell))
@@ -1397,7 +1396,7 @@ fn island_target(
     let mut waiting = waiting.to_vec();
     waiting.sort_by_key(|&(s, _)| s);
     waiting.into_iter().find_map(|(s, to)| {
-        let u = mine.iter().copied().find(|&u| view.serial_of(u) == s)?;
+        let u = view.my_unit(s)?;
         let sea = crate::bridge::strait_between(view, view.own_position(u)?, to)?;
         Some(Target::Tile(sea)).filter(|&t| view.can_aim(spell, Some(t)))
     })

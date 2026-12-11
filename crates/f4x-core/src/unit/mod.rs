@@ -951,6 +951,11 @@ impl<'a> UnitView<'a> {
             .map_or_else(Vec::new, |army| army.living().collect())
     }
 
+    /// The unit of `player` with this creation number, from its army ledger: no search.
+    pub fn player_unit(&self, player: PlayerId, serial: Serial) -> Option<hecs::Entity> {
+        self.army(player)?.unit(serial)
+    }
+
     /// The record of the units that left a player's army, in the order they did.
     pub fn departed_units(&self, player: PlayerId) -> Vec<ledger::DepartedUnit> {
         self.army(player)

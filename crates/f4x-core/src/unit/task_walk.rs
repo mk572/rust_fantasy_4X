@@ -85,10 +85,7 @@ impl World {
         let task = tasks.roles.get(serial)?;
         let of_tied = || {
             let tied = task.with?;
-            view.my_units()
-                .into_iter()
-                .find(|&u| view.serial_of(u) == tied)
-                .and_then(|u| view.own_position(u))
+            view.my_unit(tied).and_then(|u| view.own_position(u))
         };
         match task.role {
             Role::Escort => of_tied(),
@@ -355,10 +352,7 @@ impl World {
             .into_iter()
             .filter(|&e| tasks.roles.crossing_of(e).is_none())
             .filter_map(|e| {
-                let unit = view
-                    .my_units()
-                    .into_iter()
-                    .find(|&u| view.serial_of(u) == e)?;
+                let unit = view.my_unit(e)?;
                 let there = self.task_destination(unit)?;
                 let here = view.own_position(unit)?;
                 (there != here && !view.unit_has_order(unit)).then_some(unit)

@@ -96,11 +96,7 @@ impl World {
                 // by the world's doing (the unit stands where the sea no longer lies between it and
                 // its target: it walked ashore beside the ship) is no fault (task 915).
                 if let Some((tile, ship_serial)) = booking.filter(|_| !over) {
-                    match mine
-                        .iter()
-                        .copied()
-                        .find(|&x| view.serial_of(x) == ship_serial)
-                    {
+                    match view.my_unit(ship_serial) {
                         None => over = true,
                         Some(ship) => {
                             let pos = view.own_position(u);
@@ -190,7 +186,7 @@ impl World {
             // the ship sailed without it).
             let ship_at = |serial: Serial| {
                 let ship = tasks.roles.with_of(serial)?;
-                let ship = mine.iter().copied().find(|&x| view.serial_of(x) == ship)?;
+                let ship = view.my_unit(ship)?;
                 view.own_position(ship)
             };
             for &u in &mine {
@@ -338,11 +334,7 @@ impl World {
     ) {
         let (ship, ship_pos, aboard, total, on_land, drop, idle, free) = {
             let view = PlayerView::new(self, player);
-            let Some(ship) = view
-                .my_units()
-                .into_iter()
-                .find(|&u| view.serial_of(u) == pickup.ship)
-            else {
+            let Some(ship) = view.my_unit(pickup.ship) else {
                 return;
             };
             let ship_pos = view.own_position(ship);
@@ -495,9 +487,7 @@ impl World {
             if idle && self.room_for_one(pickup.sea) {
                 let ship = {
                     let view = PlayerView::new(self, player);
-                    view.my_units()
-                        .into_iter()
-                        .find(|&u| view.serial_of(u) == pickup.ship)
+                    view.my_unit(pickup.ship)
                 };
                 if let Some(ship) = ship {
                     self.helper_walk(player, vec![ship], pickup.sea, round, rng, events);
