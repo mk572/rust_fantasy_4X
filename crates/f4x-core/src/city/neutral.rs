@@ -12,11 +12,9 @@
 //! Tests: `tests/it/c9_city.rs` (one city founded); where they go in `f4x_newgame::neutral`.
 
 use crate::world::rng::GameRng;
-use f4x_def::half_int::HalfInt;
 use std::collections::VecDeque;
 
 use crate::city::growth::Founding;
-use crate::city::production::{Production, ProductionItem};
 use crate::map::terrain::TerrainClass;
 use crate::map::{Plane, Position};
 
@@ -105,7 +103,9 @@ impl World {
             })
     }
 
-    /// One neutral city with its population, buildings and garrison, for the race's player.
+    /// One neutral city with its population, buildings and garrison, for the race's player. It
+    /// starts on what every new city starts on (`World::found_city`); the race's player chooses
+    /// what it builds on its turn.
     pub fn found_neutral_city(
         &mut self,
         pos: Position,
@@ -167,7 +167,7 @@ impl World {
             .filter_map(|_| melee)
             .chain((0..count).filter_map(|_| ranged.or(melee)))
             .collect();
-        let city = self.found_city(Founding {
+        self.found_city(Founding {
             owner,
             pos,
             name,
@@ -175,16 +175,7 @@ impl World {
             population,
             buildings: built,
             garrison,
-        });
-        let item = self.autobuild_choice(city, owner, rng);
-        self.put(
-            city,
-            Production {
-                item: Some(item.unwrap_or(ProductionItem::Housing)),
-                progress: HalfInt::ZERO,
-            },
-        );
-        city
+        })
     }
 
     /// The last (best) melee soldier and the last ranged soldier of `race` that a city at `at`

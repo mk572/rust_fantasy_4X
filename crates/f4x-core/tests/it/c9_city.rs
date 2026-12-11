@@ -1361,9 +1361,11 @@ fn a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for
                     "{name}: a garrison the race cannot keep: {budget:?}"
                 );
             }
-            assert!(
-                w.economy().city_production(city).item.is_some(),
-                "{name}: it builds nothing"
+            // Nor what it builds: it starts on housing, as a city with nothing chosen does.
+            assert_eq!(
+                w.economy().city_production(city).item,
+                Some(ProductionItem::Housing),
+                "{name}: a build was chosen for the race"
             );
         }
         assert_eq!(
