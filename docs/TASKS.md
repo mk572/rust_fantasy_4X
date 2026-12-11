@@ -49,7 +49,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 983 | Low | AI | A city the AI takes and razes in the same turn stays in its list of threatened cities until its next turn |
 | 984 | Medium | Battle / Rules | Battles with a flying ship on land: how a ship with Flight (or Wraith Form) deploys and fights, what it carries, and what happens when it loses the spell there |
 | 985 | Medium | Battle / Rules | Fliers over squares blocked at ground level: whether a flier may stop on one, and what happens when it is grounded or loses flight there |
-| 986 | Medium | AI | Soldiers that wait at peace for over a hundred rounds, and settlers whose sites are gone: decide what they do, then bound the wait of every unit in `c6_plans` |
+| 987 | Medium | AI | Soldiers that wait for orders over a hundred rounds while their player is at war (the neutral dwarves, a wizard's minotaurs): why no war job takes them |
 
 ## Descriptions
 
@@ -289,13 +289,10 @@ it only on a walkable square) or loses Flight; then make the movement, the AI's 
 agree, with tests. Task 904 (flying split from floating) is about the same moment over water; settle the two together
 or say which comes first. *Needs:* nothing.
 
-**986. What waiting units do when no job wants them.** Left by task 970, 11 December 2026. The deep run of `c6_plans`
-(`F4X_DEEP=1`) still finds soldiers awaiting orders for over `plan_timeout_turns`: in "the most wizards, the largest map"
-eleven of type 79 of player 104 and three of player 5 (types 46 and 56); in the game of task 970 two Dwarven
-Halberdiers (77) of player 104 at peace, two squares off their city at Myrror (28, 46), which held nine soldiers and
-wanted one. By task 645 a unit with no job stays where it stands; the checker bounds the wait of a soldier. Decide which
-is right: a soldier with no job walks to an own city that wants a defender (or the nearest with room), or the wait at
-peace is right and the bound leaves it out; and whether the army that piles up at peace is too big
-(`economy.rs`, `idle_army`). Settlers whose sites went to others (players 106 and 107 of "4 wizards", 106 of the
-largest map) wait in their cities with no site left: keep them for a site that may come, or dismiss them. Then let the
-bound in `c6_plans.rs` cover all units, not only soldiers. *Needs:* the user's decision on the soldiers and the settlers.
+**987. Soldiers that wait while at war.** Found by the deep run of `c6_plans` on 11 December 2026 (task 986 bounds the
+wait only at war): in "the most wizards, the largest map" eleven Dwarven Hammerhands (79) of player 104, the neutral
+dwarves (`race_player.rs`), first at rounds 220 to 295, and two Beastmen Minotaurs (56) of wizard 5 (rounds 289 and
+291) await orders for over `plan_timeout_turns` outside their cities while their player is at war. Find out for each
+why no war job (`war.rs`, `raid.rs`, `perimeter.rs`) takes them: no target the war plan accepts (a neutral race's
+`neutral_share`), an enemy out of reach (another landmass or plane), or a gap; then give them a job or say in
+`docs/ai-design.md` why they wait. Then the deep run of `c6_plans` passes. *Needs:* nothing.

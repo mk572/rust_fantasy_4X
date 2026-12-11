@@ -111,9 +111,8 @@ struct Tasks {
 struct Owned {
     /// Its type, for the messages.
     kind: String,
-    /// Whether it fights on land: the units that stay without a task are the soldiers, as the
-    /// roles audit counts them (`roles.rs`).
-    fighter: bool,
+    /// Whether it founds cities: a settler whose site went to another waits for the next (task 986).
+    settler: bool,
     /// Whether it stands in a city of its own: the spare a city keeps on purpose (`garrison.late_spare`)
     /// waits there, and `garrison::thin_out` decides when it goes (task 971).
     in_city: bool,
@@ -126,6 +125,9 @@ struct Owned {
 /// What the host sees of the game when it checks.
 struct Facts<'a> {
     round: u32,
+    /// Whether the player is at war: at peace a unit with no job may wait as long as the peace
+    /// lasts (task 986; a city that wants a defender gets one by `reinforce.rs`).
+    at_war: bool,
     /// The most units a square holds.
     max_tile: usize,
     plan_timeout: u32,
@@ -219,13 +221,14 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
             ));
         }
     }
-    // A unit without a task stays so for no longer than a plan may stand.
-    for (serial, held) in &tasks.roles.map {
+    // At war, a unit without a task stays so for no longer than a plan may stand: a settler, and
+    // a spare in a city, may wait longer.
+    for (serial, held) in tasks.roles.map.iter().filter(|_| facts.at_war) {
         let waited = facts.round.saturating_sub(held.since);
         let afield = facts
             .owned
             .get(serial)
-            .is_some_and(|o| o.fighter && !o.in_city);
+            .is_some_and(|o| !o.settler && !o.in_city);
         if held.role == Role::AwaitingOrders && afield && waited > facts.plan_timeout {
             found.push(format!(
                 "player {who}: unit {} (type {}) has waited for orders {waited} rounds",
@@ -280,6 +283,7 @@ fn problems_of(text: &str, game: &Game) -> Vec<String> {
     let facts = Facts {
         round: game.round(),
         max_tile: view.max_tile(),
+        at_war: !view.rivals_at_war().is_empty(),
         plan_timeout: planning.plan_timeout_turns,
         scout_timeout: planning.scout_timeout_turns,
         owned: view
@@ -290,7 +294,7 @@ fn problems_of(text: &str, game: &Game) -> Vec<String> {
                     game.units().serial_of(u),
                     Owned {
                         kind: format!("{:?}", game.units().unit_kind_id(u)),
-                        fighter: view.unit_def(u).is_some_and(|d| d.is_fighter()),
+                        settler: view.unit_is_settler(u),
                         in_city: view
                             .own_position(u)
                             .is_some_and(|at| view.city_at(at).is_some()),
@@ -478,19 +482,10 @@ mod negative {
         Facts {
             round: ROUND,
             max_tile: 9,
+            at_war: true,
             plan_timeout: 20,
             scout_timeout: 10,
-            owned: [
-                (Serial(1), Owned::default()),
-                (
-                    Serial(2),
-                    Owned {
-                        fighter: true,
-                        ..Owned::default()
-                    },
-                ),
-            ]
-            .into(),
+            owned: [(Serial(1), Owned::default()), (Serial(2), Owned::default())].into(),
             explored,
             own_cities: vec![at(1, 1)],
             cities: vec![at(1, 1), at(5, 5)],
@@ -616,11 +611,19 @@ mod negative {
         assert!(found.iter().any(|l| l.contains("unit 2 (")), "{found:?}");
         let found = broken(|_, _, f| f.round = 99 + 20, &all);
         assert!(!found.iter().any(|l| l.contains("waited")), "{found:?}");
-        // Settlers, spirits and the like are not the soldiers the audit counts (task 970).
+        // A settler waits for a site as long as it takes, and at peace any unit may wait (task 986).
         let found = broken(
             |_, _, f| {
                 f.round = 99 + 21;
-                f.owned.get_mut(&Serial(2)).unwrap().fighter = false;
+                f.owned.get_mut(&Serial(2)).unwrap().settler = true;
+            },
+            &all,
+        );
+        assert!(!found.iter().any(|l| l.contains("waited")), "{found:?}");
+        let found = broken(
+            |_, _, f| {
+                f.round = 99 + 21;
+                f.at_war = false;
             },
             &all,
         );

@@ -804,6 +804,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 972 | Battle | (done) A single-target battle spell (Disintegrate, Banish, Word of Death, Warp Lightning, also Holy Word) takes a unit it did not target from full to 0 in the deep run of the spell sweep: a bug or a gap in the checker |
 | 973 | Core | One way to found a city, whoever owns it: the neutral city stops balancing its own farmers and taxes, and its farmers no longer fall back to the minimum after its garrison is sized (done) |
 | 979 | Core / Master | (done) `ReleaseUpkeep` is recorded with raw entity ids (`UpkeepKind` has no stable refs): a replay or undo can let go of another unit or spell |
+| 986 | AI | (done) Soldiers that wait at peace for over a hundred rounds, and settlers whose sites are gone: decide what they do, then bound the wait of every unit in `c6_plans` |
 
 ## Descriptions
 
@@ -1976,3 +1977,17 @@ entity), with a test that a recorded `ReleaseUpkeep` replays to the same game. T
 *Needs:* nothing. Done 11 December 2026: `UpkeepKind`'s entities go through `stable_ref::one`, the only nested type of
 `Command` that wrote them raw; `replay.rs` replays a released upkeep, and `c4_persist.rs` scans every crate for a type
 serde writes that holds an entity raw.
+
+**986. What waiting units do when no job wants them (done).** Left by task 970, 11 December 2026. The deep run of `c6_plans`
+(`F4X_DEEP=1`) still finds soldiers awaiting orders for over `plan_timeout_turns`: in "the most wizards, the largest map"
+eleven of type 79 of player 104 and three of player 5 (types 46 and 56); in the game of task 970 two Dwarven
+Halberdiers (77) of player 104 at peace, two squares off their city at Myrror (28, 46), which held nine soldiers and
+wanted one. By task 645 a unit with no job stays where it stands; the checker bounds the wait of a soldier. Decide which
+is right: a soldier with no job walks to an own city that wants a defender (or the nearest with room), or the wait at
+peace is right and the bound leaves it out; and whether the army that piles up at peace is too big
+(`economy.rs`, `idle_army`). Settlers whose sites went to others (players 106 and 107 of "4 wizards", 106 of the
+largest map) wait in their cities with no site left: keep them for a site that may come, or dismiss them. Then let the
+bound in `c6_plans.rs` cover all units, not only soldiers. *Needs:* the user's decision on the soldiers and the settlers. Done 11 December 2026: the user decided that waiting at peace is right (a city that wants a
+defender gets one by `reinforce.rs`) and that settlers are kept. `c6_plans.rs` bounds the wait of every unit but a
+settler and a spare in its city, and only while the player is at war; `docs/ai-design.md` section 13 says so. The deep
+run then finds units that wait at war: task 987.

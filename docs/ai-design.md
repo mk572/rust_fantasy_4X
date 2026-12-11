@@ -913,7 +913,10 @@ finishes no unit, so at the end of the turn (after every job and attack, and aft
 worked out the garrisons again with the stacks that passed into a city) the units awaiting orders
 on a full land square step aside to the nearest square with room until it is one below the limit. A stack a job gathers (an army, a
 raid, an escort) holds a role and may be full; `c6_plans.rs` checks that no full square holds a
-unit awaiting orders that stays. The soak shows
+unit awaiting orders that stays. At peace a unit with no job may wait as long as the peace lasts (a
+city that wants a defender gets one by `reinforce.rs`), and a settler whose site went to another
+waits for the next (the user, 11 December 2026, task 986); at war `c6_plans.rs` bounds the wait of
+every other unit at `plan_timeout_turns`. The soak shows
 `units adrift (no role)`, and `unit-turns waiting for a ship` (units tagged for a ship that has not
 taken them aboard, summed over turns; task 647). `troops landed` and `cities by sea` count from the
 unit moves and captures, so they read the same under the tag-based landings. The bridges (task 738) show as `ship-turns held as a bridge` (ships that hold the post of a bridge, on their way or parked, summed over turns) and `unit-turns waiting for a bridge` (units tagged `Crossing::Bridge` that no walk leads over yet); both zero means no bridge was ever asked for.
