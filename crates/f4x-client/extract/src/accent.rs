@@ -744,4 +744,69 @@ mod tests {
             assert_eq!(g.px.len(), g.width * g.height, "{}", g.ch);
         }
     }
+    /// A font whose letters differ in width (3, 4 or 5 columns, the d 8) and have a vertical stroke
+    /// from the second row to the seventh.
+    fn ascii_font() -> Vec<BmGlyph> {
+        (32u8..127)
+            .map(|c| {
+                let width = if c == b'd' { 8 } else { 3 + usize::from(c) % 3 };
+                let stroke = format!("1{}", ".".repeat(width - 1));
+                let blank = ".".repeat(width);
+                let rows: Vec<&str> = std::iter::once(blank.as_str())
+                    .chain(std::iter::repeat_n(stroke.as_str(), 6))
+                    .collect();
+                glyph(char::from(c), &rows)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_drawn_extras_grow_with_the_scale_of_the_font() {
+        let ascii = ascii_font();
+        let from = |c: char, list: &[BmGlyph]| {
+            list.iter()
+                .find(|g| g.ch == c)
+                .unwrap_or_else(|| panic!("no {c}"))
+                .clone()
+        };
+        for scale in [1, 2] {
+            let extra = extra_glyphs(&ascii, scale);
+            let (dash, a, e) = (from('-', &ascii), from('a', &ascii), from('e', &ascii));
+            // The dashes are the hyphen stretched by two and four of the font's pixels.
+            assert_eq!(
+                from('–', &extra).width,
+                dash.width + 2 * scale,
+                "scale {scale}"
+            );
+            assert_eq!(
+                from('—', &extra).width,
+                dash.width + 4 * scale,
+                "scale {scale}"
+            );
+            // A ligature overlaps its letters by one pixel of the font.
+            assert_eq!(
+                from('æ', &extra).width,
+                a.width - scale + e.width,
+                "scale {scale}"
+            );
+            // The bars of ł, Ł, Đ and Ð are three of the font's pixels wide, half way down the stroke.
+            for (ch, base) in [('ł', 'l'), ('Ł', 'L'), ('Đ', 'D'), ('Ð', 'D')] {
+                let (g, b) = (from(ch, &extra), from(base, &ascii));
+                assert_eq!(g.width, b.width.max(3 * scale), "{ch} at scale {scale}");
+                assert!(
+                    (0..3 * scale).all(|c| g.at(3, c) != 0),
+                    "{ch} at scale {scale}: {:?}",
+                    rows(&g)
+                );
+                assert!(g.at(2, 1) == 0 && g.at(4, 1) == 0, "{ch}: {:?}", rows(&g));
+            }
+            // The stroke of đ is a pixel of the font below the top, over its last three of them.
+            let (d, base) = (from('đ', &extra), from('d', &ascii));
+            assert_eq!(d.width, base.width);
+            let first = base.width.saturating_sub(3 * scale);
+            for c in 0..d.width {
+                assert_eq!(d.at(1 + scale, c) != 0, c == 0 || c >= first, "đ col {c}");
+            }
+        }
+    }
 }

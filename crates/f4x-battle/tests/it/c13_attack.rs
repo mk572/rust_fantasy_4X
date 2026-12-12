@@ -844,3 +844,26 @@ fn a_hasted_first_striker_makes_its_second_blow_while_the_counter_kills_it() {
     };
     assert!(total(true) > total(false));
 }
+
+#[test]
+fn damage_counted_all_gone_or_all_drained_is_one_kind_only() {
+    let hurt = Damage {
+        points: 7,
+        kills: 2,
+        healed: 1,
+        drained: 3,
+        gone: 4,
+        mana_lost: 5,
+    };
+    let gone = hurt.all_gone();
+    assert_eq!((gone.gone, gone.drained), (7, 0));
+    let drained = hurt.all_drained();
+    assert_eq!((drained.drained, drained.gone), (7, 0));
+    for d in [gone, drained] {
+        assert_eq!(
+            (d.points, d.kills, d.healed, d.mana_lost),
+            (7, 2, 1, 5),
+            "only the kind of the damage changes"
+        );
+    }
+}

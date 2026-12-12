@@ -316,6 +316,28 @@ fn a_unit_inside_the_unbroken_walls_leaves_only_through_a_gate() {
             );
         }
     }
+    // Nor round a standing corner, on any of the squares that touch it.
+    let reach_all = m.reachable_as(inside, far, walker(), &none);
+    for corner in squares().filter(|&p| m.has_wall(p) && is_wall_corner(p)) {
+        for (dx, dy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] {
+            let beside = (corner.0 + dx, corner.1 + dy);
+            assert!(
+                in_city_area(beside) || !reach_all.contains_key(&beside),
+                "{beside:?} beside the standing corner {corner:?} is reached from inside"
+            );
+        }
+    }
+    // Out by the gate, the unit may not walk on along the outside of a standing wall.
+    let reach = m.reachable_as(inside, far, walker(), &none);
+    for wall in squares().filter(|&p| m.has_wall(p) && !m.is_gate(p)) {
+        for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+            let beside = (wall.0 + dx, wall.1 + dy);
+            assert!(
+                in_city_area(beside) || !reach.contains_key(&beside),
+                "{beside:?} beside the standing wall {wall:?} is reached from inside"
+            );
+        }
+    }
     // With every gate blocked the unbroken walls keep the unit in.
     let gates_blocked = |p: Pos| m.is_gate(p);
     let reach = m.reachable_as(inside, far, walker(), &gates_blocked);

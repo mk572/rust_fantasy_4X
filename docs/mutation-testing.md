@@ -67,7 +67,7 @@ tests; a line-number filter also matched a few neighbours, which are listed unde
 | 3 | `f4x-master/src/lib.rs`: `defers_fights`, the `FlowError` text | **Closed** in `tests/it/turn.rs`. |
 | 4 | `f4x-lang/src/names.rs` `word_table` | **Closed**: a word comes from the language, then the fallback, and a missing one is its key. |
 | 5 | `f4x-console/src/lib.rs`: `Mode::name`, `Reply::text` | **Closed** in `tests.rs`. |
-| 6 | `f4x-battle`: `level_in`, `shut_by_walls`, `vortex_move`, `carve_river`, `first_decks` | **Part.** `level_in`: Crusade (not the undead, not the foe), Heroism and Warlord in `c9_facts.rs` (left: `level < lifted` to `<=`, equivalent). Open: `vortex_move` (`lost.points > 0` to `>=`: needs a hit of a vortex that deals nothing); `carve_river` and `first_decks` (generator arithmetic: only a property of the whole map could see it); `shut_by_walls` (`!self.has_wall(site)`): `steps_off_a_wall` also stops a walker leaving by a standing wall, so the guard may be redundant: confirm, then delete or keep with a comment. |
+| 6 | `f4x-battle`: `level_in`, `shut_by_walls`, `vortex_move`, `carve_river`, `first_decks`, `all_gone`/`all_drained` | **Closed, but for the generator.** `all_gone`/`all_drained` in `c13_attack.rs`; a walker that leaves by the gate may not walk on round the outside of a standing wall or corner (`c13_map.rs`). Left, by decision: `carve_river` and `first_decks` (the generator's wiggle and a placement score: only a property of the whole map could see them, and a test that pins the map is a test of the seed). The first note was: `level_in`: Crusade (not the undead, not the foe), Heroism and Warlord in `c9_facts.rs` (left: `level < lifted` to `<=`, equivalent). Open: `vortex_move` (`lost.points > 0` to `>=`: needs a hit of a vortex that deals nothing); `carve_river` and `first_decks` (generator arithmetic: only a property of the whole map could see it); `shut_by_walls` (`!self.has_wall(site)`): `steps_off_a_wall` also stops a walker leaving by a standing wall, so the guard may be redundant: confirm, then delete or keep with a comment. |
 | 7 | `f4x-def/src/content.rs` `as_loaded` | **Closed** in `c8_setting.rs`. |
 
 ### B. Entry points nobody tests
@@ -75,18 +75,28 @@ tests; a line-number filter also matched a few neighbours, which are listed unde
 | # | Where | Status |
 |---|---|---|
 | 8 | `f4x-setup`: `parse` (every flag), `flow::target` | **Closed** (unit tests in `main.rs` and `flow.rs`). Open: `run` and `main` (they open windows or the terminal): not worth a test. |
-| 9 | `f4x-tools/src/main.rs` | **Part.** `map_counts` is checked against an independent count of the map (squares, rivers, lakes, minerals, landmasses by union-find, placements); `content`, `validate` and the bad command lines of `mapgen` have tests. Left: the `main` dispatch (one arm per subcommand); the `GenParams` fields of `mapgen` and `mapgen_stats` (`original_generator`), which only change what is printed: the function would have to return its text; `map_counts` lines 201 (`+` to `-` in the neighbour offsets, which run over `-1..=1`: equivalent). |
+| 9 | `f4x-tools/src/main.rs` | **Closed but for the dispatch.** `map_counts` is checked against an independent count of the map (squares, rivers, lakes, minerals, landmasses by union-find, placements); `content`, `validate` and the bad command lines of `mapgen` have tests. Left: the `main` dispatch (one arm per subcommand); the `GenParams` fields of `mapgen` and `mapgen_stats` (`original_generator`), which only change what is printed: the function would have to return its text; `map_counts` lines 201 (`+` to `-` in the neighbour offsets, which run over `-1..=1`: equivalent). |
 | 10 | `f4x-client`: `parse_args` (`--craft`), `spell_num`, `building_num`, `Action::index` | **Closed.** Left: `window_conf` (a constant), `shipped`/`message_dir` (paths that depend on the working folder), the main loop, the draw calls of `battle_icon_button` (graphics). |
 | 11 | `f4x-extract`: `BmGlyph::at`, `colour` | **Closed** (`accent.rs`). The `main` dispatch is open like the tools'. |
 
-### C. Likely equivalent mutants (to list in `mutants.toml` with the reason, once confirmed)
+### C. Equivalent mutants
 
-`f4x-battle/src/attack.rs`: `heal_by` lines 202 and 204; `Damage::all_gone` / `all_drained` deleting a field set to 0 anyway; line 333 (`def.figures > 0`). Not yet read through the callers.
+Listed in `.cargo/mutants.toml` with the reason: `DefenderState::heal_by` (`>` to `>=` twice), `BattleUnit::level_in`
+(`<` to `<=`), `Battle::vortex_move` (`>` to `>=`: the crush damage is a positive rule). Not listable (an
+`exclude_re` did not match them): the three `Facts` fields of `BattleUnit::global_modifiers`: no shipped
+global spell has a passive rule, so the facts are never read. Equivalent too, in the code and not
+excludable by name: `map_counts` line 201 (`+` to `-` over the symmetric offsets `-1..=1`), `world_problems`
+"unit-dead" (`most > 0` to `>=`) and `shut_by_walls` lines 523, 528 and 529 (the outward diagonal of a
+corner, which no walker reaches once the squares beside the standing sections are shut) and 479 (the
+fortress branch: a walker inside cannot cross the ring of squares round the city, so the squares beyond it
+are never asked).
 
-### Found on the way (new, open)
+### Found on the way
 
-* `f4x-extract/src/accent.rs` `extra_glyphs`: the `*` of lines 481, 489, 511, 517, 538 and 539 (the geometry of the drawn accents) can change to `+` or `/` with every test passing. A test on a tiny bitmap with a known accent.
-* `f4x-battle/src/unit/stats.rs` `global_modifiers`: the `Facts` fields `abilities`, `realm` and `kind` (lines 231 to 234) can be deleted unseen: no test has a global enchantment that depends on them.
+* `f4x-extract` `extra_glyphs` (the geometry of the drawn accents, ligatures, bars and dashes): **closed**,
+  `the_drawn_extras_grow_with_the_scale_of_the_font` over two scales and a font whose letters differ
+  (all 33 mutants caught).
+* `f4x-battle` `global_modifiers`: equivalent on the shipped content (see C).
 
 ### D. Method findings for the next run
 

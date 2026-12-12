@@ -1,0 +1,15 @@
+# Mutants that change nothing the game can show (docs/mutation-testing.md, "Equivalent mutants").
+# A name is matched whole: `path:line:col: replace ... in Function`; the line numbers move, so the
+# patterns name the replacement and the function.
+exclude_re = [
+    # heal_by: a balance of exactly 0 sets a front damage that is 0 already, and a defender with no
+    # figures never gets here (it returns first), so `figures_max > 0` is always true.
+    "replace > with >= in DefenderState::heal_by",
+    # level_in: at a level equal to the heroism level the lift changes nothing.
+    "replace < with <= in BattleUnit::level_in",
+    # vortex_move: the vortex's crush damage is a positive rule, so a hit never deals 0 points.
+    "replace > with >= in Battle::vortex_move",
+]
+# Not listed: the three `delete field ... from struct Facts` mutants of `BattleUnit::global_modifiers`
+# (no shipped global spell has a passive rule, so the facts are never read; the loop is for mods):
+# an `exclude_re` of cargo-mutants 27 did not match them.
