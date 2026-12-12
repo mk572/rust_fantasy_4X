@@ -739,8 +739,7 @@ fn every_refusal() -> Vec<Refusal> {
         .insert(0, (f4x_def::rules::UnitKind::Normal, true));
     out.push(undead_overland);
     let mut mutated = spearmen();
-    let mark =
-        f4x_def::rules::Ability::new(mutated.content.rules.config.abilities.mutation.mutated);
+    let mark = mutated.content.rules.config.abilities.mutation.mutated;
     mutated.units[0].sheet_mut().abilities.push(mark);
     out.push(refusal(
         "a chaos channels on spearmen mutated already",

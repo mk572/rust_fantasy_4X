@@ -366,8 +366,7 @@ impl Battle {
         if undead {
             return Some(TargetError::Undead);
         }
-        let mutated =
-            f4x_def::rules::Ability::new(self.content.rules.config.abilities.mutation.mutated);
+        let mutated = self.content.rules.config.abilities.mutation.mutated;
         if unit.has(mutated) {
             return Some(TargetError::AlreadyMutated);
         }

@@ -140,12 +140,7 @@ pub fn roll_one(
                 // Arcane Power adds to a magic ranged attack, so a hero without one skips the draw.
                 if abilities.arcane_power != Tier::Super
                     && mage > 0
-                    && rules
-                        .config
-                        .abilities
-                        .magic_ranged
-                        .iter()
-                        .any(|&n| has(Ability::new(n)))
+                    && rules.config.abilities.magic_ranged.iter().any(|&n| has(n))
                 {
                     raise(&mut abilities.arcane_power);
                     spent = true;

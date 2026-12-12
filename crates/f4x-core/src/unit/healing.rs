@@ -75,7 +75,7 @@ pub(crate) fn healing(
             Some(c) => rules
                 .heal_buildings
                 .iter()
-                .filter(|&&(b, _)| economy.city_has_building(c, crate::rules::BuildingId::new(b)))
+                .filter(|&&(b, _)| economy.city_has_building(c, b))
                 .map(|&(_, d)| d)
                 .min()
                 .unwrap_or(rules.heal_city),

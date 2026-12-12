@@ -347,7 +347,7 @@ fn fill_hoard_150(
 
 /// What the patch makes a guard cost, if it changed it.
 fn patched_cost(rules: &LairRules, id: UnitId) -> Option<i32> {
-    let changed = rules.patch_150.costs.iter().find(|(n, _)| *n == id.num());
+    let changed = rules.patch_150.costs.iter().find(|(n, _)| *n == id);
     changed.map(|&(_, cost)| cost)
 }
 

@@ -174,7 +174,7 @@ fn the_roll_spends_exactly_the_picks_of_the_template_on_what_the_hero_may_have()
                 .abilities
                 .magic_ranged
                 .iter()
-                .any(|&n| unit.abilities.contains(&Ability::new(n)))
+                .any(|&n| unit.abilities.contains(&n))
             {
                 assert_eq!(hero.abilities.arcane_power, fixed.arcane_power, "{what}");
             }

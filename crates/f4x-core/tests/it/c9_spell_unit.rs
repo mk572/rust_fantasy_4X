@@ -115,21 +115,14 @@ fn chaos_channels_leaves_a_lasting_mutation_the_content_describes_and_works_once
                     "{name}: unit {unit:?}"
                 ),
                 Mutation::Wings => {
-                    assert!(
-                        w.units().unit_has_ability(u, Ability::new(m.wings_ability)),
-                        "{name}"
-                    );
+                    assert!(w.units().unit_has_ability(u, m.wings_ability), "{name}");
                     assert!(
                         w.units().unit_max_moves(u) >= m.wings_moves,
                         "{name}: unit {unit:?} has wings and fewer moves"
                     );
                 }
                 Mutation::Breath => {
-                    assert!(
-                        w.units()
-                            .unit_has_ability(u, Ability::new(m.breath_ability)),
-                        "{name}"
-                    );
+                    assert!(w.units().unit_has_ability(u, m.breath_ability), "{name}");
                     assert_eq!(
                         w.units().unit_stat(u, Stat::Ranged),
                         m.breath_strength,

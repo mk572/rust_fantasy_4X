@@ -115,7 +115,7 @@ impl World {
             .ships
             .iter()
             .rfind(|&&(from, _)| round >= from)
-            .and_then(|&(_, num)| rules.units.id_numbered(num))
+            .and_then(|&(_, id)| rules.units.try_get(id).map(|_| id))
     }
 
     /// The fighters of the party and its settler. The race's fighters are sorted by cost; the step

@@ -918,7 +918,7 @@ pub struct RulesConfig {
     pub starting_buildings: Vec<(u32, Id<BuildingDef>)>,
     /// The Arcanus races (race numbers) a computer wizard may have above Normal difficulty when
     /// `RuleSettings::limit_ai_races` is on.
-    pub limited_ai_races: Vec<u16>,
+    pub limited_ai_races: Vec<Id<RaceDef>>,
     /// The pairs of realms (realm numbers) a computer wizard's books may be merged in, when the
     /// setting `ai.wizards.consolidate_percent` asks for it, in the order they are tried (ReMoM
     /// `Consolidate_Spell_Book_Realms`, `INITGAME.c`). A coin flip says which of a pair takes the
@@ -1271,7 +1271,7 @@ pub struct SpellEffectRules {
     pub scatter_tries: u32,
     pub sea_percent: u32,
     /// The unit Lycanthropy makes of a normal unit.
-    pub werewolves: u16,
+    pub werewolves: Id<UnitDef>,
     /// Black Wind's and Great Unsummoning's penalty to the resistance roll.
     pub black_wind_modifier: i32,
     pub unsummoning_modifier: i32,
@@ -1288,11 +1288,11 @@ pub struct SpellEffectRules {
     /// The realms whose spells Consecration keeps off the city and the units in it.
     pub consecration_realms: Vec<Realm>,
     /// The buildings whose magic power Evil Presence destroys.
-    pub religious_buildings: Vec<u16>,
+    pub religious_buildings: Vec<Id<BuildingDef>>,
     /// The City Walls building.
-    pub city_walls: u16,
+    pub city_walls: Id<BuildingDef>,
     /// The buildings that allow the use of nightshade, and the dispel strength each plant adds.
-    pub nightshade_buildings: Vec<u16>,
+    pub nightshade_buildings: Vec<Id<BuildingDef>>,
     pub nightshade_strength: u32,
     /// The block Earth Lore explores, in squares, centred on the square aimed at.
     pub earth_lore_width: u32,
@@ -1300,7 +1300,7 @@ pub struct SpellEffectRules {
     /// Enchant Road enchants the roads within this many squares of the square aimed at.
     pub enchant_road_radius: u32,
     /// The unit Floating Island raises.
-    pub floating_island: u16,
+    pub floating_island: Id<UnitDef>,
     /// The realms whose spells Evil Omens makes dearer.
     pub evil_omens_realms: Vec<Realm>,
     /// The realms whose casting shakes the caster's cities under another wizard's Nature's Wrath.
@@ -1316,13 +1316,13 @@ pub struct SpellEffectRules {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct SettingTargets {
-    pub alchemy_retort: u16,
-    pub myrran_retort: u16,
-    pub trireme_unit: u16,
-    pub galley_unit: u16,
+    pub alchemy_retort: Id<RetortDef>,
+    pub myrran_retort: Id<RetortDef>,
+    pub trireme_unit: Id<UnitDef>,
+    pub galley_unit: Id<UnitDef>,
     /// The Miners' Guild, which adds to what the ores of a city's area give
     /// (`miners_guild_half_ore`).
-    pub miners_guild: u16,
+    pub miners_guild: Id<BuildingDef>,
 }
 
 /// Abilities (numbers of `abilities.ron`) the rules treat as a group, and what they are worth.
@@ -1331,19 +1331,19 @@ pub struct SettingTargets {
 pub struct AbilityRules {
     /// What a unit's ability does for how quickly it gets to a square, in percent of its movement
     /// rate (`mobility`): `(ability, percent)`; the best that applies counts, none is multiplied.
-    pub mobility: Vec<(u16, u32)>,
+    pub mobility: Vec<(Id<AbilityDef>, u32)>,
     /// The same for the movement kind of the unit: flying and swimming.
     pub flying_movement_pct: u32,
     pub swimming_movement_pct: u32,
     /// Abilities that carry the whole stack a unit stands in (pathfinding, wind walking).
-    pub stack_carriers: Vec<u16>,
+    pub stack_carriers: Vec<Id<AbilityDef>>,
     /// What an undead unit is immune to, besides what its kind already is.
-    pub undead_immunities: Vec<u16>,
+    pub undead_immunities: Vec<Id<AbilityDef>>,
     /// The magic ranged attacks, the only ones Arcane Power adds to.
-    pub magic_ranged: Vec<u16>,
+    pub magic_ranged: Vec<Id<AbilityDef>>,
     /// The hero abilities that train the stack, and their super forms.
-    pub armsmaster: u16,
-    pub super_armsmaster: u16,
+    pub armsmaster: Id<AbilityDef>,
+    pub super_armsmaster: Id<AbilityDef>,
     pub mutation: MutationRules,
 }
 
@@ -1352,16 +1352,16 @@ pub struct AbilityRules {
 #[serde(deny_unknown_fields)]
 pub struct MutationRules {
     /// The ability that marks a unit as mutated, and the ones that name its mutation.
-    pub mutated: u16,
-    pub armor_marker: u16,
-    pub wings_marker: u16,
-    pub breath_marker: u16,
+    pub mutated: Id<AbilityDef>,
+    pub armor_marker: Id<AbilityDef>,
+    pub wings_marker: Id<AbilityDef>,
+    pub breath_marker: Id<AbilityDef>,
     /// The ability the wings give (flying) and the breath (fire breath).
-    pub wings_ability: u16,
-    pub breath_ability: u16,
+    pub wings_ability: Id<AbilityDef>,
+    pub breath_ability: Id<AbilityDef>,
     /// The thrown-attack ability: a unit with it and a ranged attack of at most
     /// `thrown_most` may still get the breath.
-    pub thrown_ability: u16,
+    pub thrown_ability: Id<AbilityDef>,
     pub thrown_most: i32,
     /// Defence the demon-skin armour adds; whole moves a unit with wings has at least; strength
     /// and ammunition of the fire breath.
@@ -1459,8 +1459,8 @@ pub struct WizardRules {
     pub capital_buildings: Vec<Id<BuildingDef>>,
     /// The Magic Spirit and the ship a wizard starts with when the game's `starting_units`
     /// settings ask for them.
-    pub start_spirit: u16,
-    pub start_ship: u16,
+    pub start_spirit: Id<UnitDef>,
+    pub start_ship: Id<UnitDef>,
     /// The most retorts a wizard has, and how many spells are offered for research at once.
     pub max_retorts: usize,
     pub research_slots: usize,
@@ -1619,10 +1619,10 @@ pub struct OutpostRules {
     /// The chance (percent) that an outpost grows: its race's `outpost_growth` (this for one with
     /// no race), more for the land, its minerals and these spells on it (spell number, percent).
     pub raceless_growth: i32,
-    pub spell_growth: Vec<(u16, i32)>,
+    pub spell_growth: Vec<(Id<SpellDef>, i32)>,
     /// The chance (percent) that an outpost loses people, and more for these curses on it.
     pub shrink_percent: i32,
-    pub curse_shrink: Vec<(u16, i32)>,
+    pub curse_shrink: Vec<(Id<SpellDef>, i32)>,
     /// A growing outpost gains `Random(gain_die)` tens, a shrinking one loses `Random(loss_die)`.
     pub gain_die: u32,
     pub loss_die: u32,
@@ -1661,7 +1661,7 @@ pub struct CityRules {
     /// The growth bonus (percent) while a city builds housing: for a city of one; and what these
     /// buildings add (building number, percent).
     pub housing_one_citizen: i32,
-    pub housing_buildings: Vec<(u16, i32)>,
+    pub housing_buildings: Vec<(Id<BuildingDef>, i32)>,
     /// The gold (percent) a city's site adds: on a shore, on a river, at a river mouth.
     pub shore_trade: i32,
     pub river_trade: i32,
@@ -1684,7 +1684,7 @@ pub struct CityRules {
     /// number, divisor); a healer next to it adds 1 in `heal_healer`.
     pub heal_field: u32,
     pub heal_city: u32,
-    pub heal_buildings: Vec<(u16, u32)>,
+    pub heal_buildings: Vec<(Id<BuildingDef>, u32)>,
     pub heal_healer: u32,
     /// The units on a ship that sinks at a shore get to land with this chance (percent): heroes,
     /// the others.
@@ -1777,7 +1777,7 @@ pub struct WorkRules {
     pub road_turns: Vec<(crate::map::TerrainClass, u8)>,
     pub bridge_turns: u8,
     /// What a unit under the spell `endurance` (spell number) adds to its road building.
-    pub endurance: u16,
+    pub endurance: Id<SpellDef>,
     pub endurance_construction: u32,
     /// The turns a unit takes to purify a corrupted square.
     pub purify_turns: u8,
@@ -1833,7 +1833,7 @@ pub struct SeaRaidRules {
     pub chance_percent: u32,
     /// The ship: `(from turn, unit number)`, in rising order of turn; the last one that has begun
     /// is sent.
-    pub ships: Vec<(u32, u16)>,
+    pub ships: Vec<(u32, Id<UnitDef>)>,
     /// The party's size by turn, in rising order of turn: each step is `(from turn, base, dice,
     /// pool)`. The party has `base` plus one roll of a die of `dice` sides fighters, each rolled
     /// among the `pool` cheapest military units of the race (0: all of them). The last step that

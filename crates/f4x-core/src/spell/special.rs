@@ -70,7 +70,7 @@ impl World {
             return;
         }
         let island = self.content.rules.config.spell_effects.floating_island;
-        if let Some(id) = self.content.rules.units.id_numbered(island) {
+        if let Some(id) = self.content.rules.units.try_get(island).map(|_| island) {
             self.spawn_unit(owner, at, id);
         }
     }

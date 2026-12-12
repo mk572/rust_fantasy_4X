@@ -78,7 +78,7 @@ fn each_setting_adds_its_unit_to_every_wizard_and_nothing_else() -> TestResult {
                 .city_at(at)
                 .is_some_and(|c| full.economy().city_is_coastal(c));
             let (ships, ashore): (Vec<_>, Vec<_>) =
-                added.into_iter().partition(|&(num, _)| num == ship);
+                added.into_iter().partition(|&(num, _)| num == ship.num());
             assert_eq!(
                 ships.len(),
                 usize::from(coastal),
@@ -98,7 +98,7 @@ fn each_setting_adds_its_unit_to_every_wizard_and_nothing_else() -> TestResult {
             }
             assert_eq!(ashore.len(), 2, "seed {seed}, {p:?}: {ashore:?}");
             assert!(ashore.iter().all(|&(_, pos)| pos == at));
-            assert!(ashore.iter().any(|&(num, _)| num == spirit));
+            assert!(ashore.iter().any(|&(num, _)| num == spirit.num()));
             assert!(ashore.iter().any(|&(num, _)| {
                 rules
                     .units

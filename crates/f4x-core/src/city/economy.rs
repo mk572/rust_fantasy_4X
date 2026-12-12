@@ -709,7 +709,7 @@ impl<'a> Economy<'a> {
                         .config
                         .spell_effects
                         .religious_buildings
-                        .contains(&def.num)
+                        .contains(&crate::rules::BuildingId::new(def.num))
                 {
                     found.retain(|m| m.stat != Stat::CityMana);
                 }
@@ -717,7 +717,7 @@ impl<'a> Economy<'a> {
                     .config
                     .spell_effects
                     .religious_buildings
-                    .contains(&def.num)
+                    .contains(&crate::rules::BuildingId::new(def.num))
                 {
                     for m in &found {
                         match m.stat {
@@ -930,10 +930,7 @@ impl<'a> Economy<'a> {
         Some(SquareCtx {
             gaia: self.city_has_effect(city, CityEffect::GaiasBlessing),
             blight_proof,
-            miners: self.city_has_building(
-                city,
-                crate::rules::BuildingId::new(self.content.rules.config.targets.miners_guild),
-            ),
+            miners: self.city_has_building(city, self.content.rules.config.targets.miners_guild),
             dwarf: race.is_some_and(|r| r.double_mining),
             half_ore: self.miners_half_ore,
         })
@@ -1396,7 +1393,7 @@ impl<'a> Economy<'a> {
                     0
                 };
                 for &(building, extra) in &city_rules.housing_buildings {
-                    if has(crate::rules::BuildingId::new(building)) {
+                    if has(building) {
                         bonus += extra;
                     }
                 }

@@ -120,8 +120,10 @@ Rows are referred to by number in the game (`abilities: [9, 45]`, saves, `docs/K
   loader turns every id into the number as the files are read (`rules/ids.rs`: an `Id<T>` is read from a number or from the alias of
   a row of its own kind, the rows of every file merged first, so a row can name one that another mod or the same patch adds), so the
   validators and the engine see numbers only. The shipped files keep numbers. An alias nothing has is a "refers to nothing" issue
-  naming the patch file and the row. **Not everywhere yet:** a field of `rules.ron` and the other records that is a plain number
-  (`city_walls`, `trireme_unit`, `alchemy_retort`, ...) is a number only (task 1008).
+  naming the patch file and the row. The records take ids too: every field of `rules.ron`,
+  `lairs.ron` and `ai_strategy.ron` that names a race, unit, ability, building, retort or spell (`city_walls`, `trireme_unit`,
+  `alchemy_retort`, `armsmaster`, `limited_ai_races`, ...) is an `Id`. **Not yet:** the fields that name a mineral (`event_ores`, a
+  feature's `transmute`) are numbers only (task 1013).
 - `remove` never renumbers (the rule of `content-policy.md` R6): the row is taken out and its number stays empty, and it is never
   given to a row added later (the next number is above every number a row ever had in the layers). The registries already
   hold gaps. A removal is refused when something still refers to the row: the rules are checked without it and each

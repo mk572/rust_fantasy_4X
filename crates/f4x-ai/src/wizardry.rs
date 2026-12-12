@@ -156,9 +156,8 @@ pub(crate) fn lycanthropy_worth(
     u: hecs::Entity,
 ) -> Option<(f32, i32)> {
     let rules = &view.content().rules;
-    let wolf = rules
-        .units
-        .id_numbered(rules.config.spell_effects.werewolves)?;
+    let wolf = rules.config.spell_effects.werewolves;
+    rules.units.try_get(wolf)?;
     let wolf_power = rules.unit_worth(rules.units.get(wolf), 0);
     let cast = crate::spellhelper::lifetime_mana(view, spell, 0.0);
     let power = unit_strength(view, u);
@@ -415,7 +414,7 @@ fn in_need(view: &PlayerView, a: &Appraised, spirit: bool, thin: bool) -> bool {
                     .spell_value
                     .defence_spells
                     .iter()
-                    .any(|d| d.spell == num)
+                    .any(|d| d.spell.num() == num)
                     && view.my_cities().into_iter().any(|(m, at)| {
                         m == c
                             && !view
@@ -984,9 +983,7 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
                     is_fighter(view, u)
                         && !view.unit_has_ability(
                             u,
-                            f4x_core::rules::Ability::new(
-                                view.content().rules.config.abilities.mutation.mutated,
-                            ),
+                            view.content().rules.config.abilities.mutation.mutated,
                         )
                 })
                 .collect();
@@ -1408,8 +1405,8 @@ fn island_upkeep(view: &PlayerView) -> i32 {
     let rules = &view.content().rules;
     rules
         .units
-        .id_numbered(view.content().rules.config.spell_effects.floating_island)
-        .map_or(0, |id| rules.units.get(id).upkeep.mana as i32)
+        .try_get(rules.config.spell_effects.floating_island)
+        .map_or(0, |u| u.upkeep.mana as i32)
 }
 
 /// The square of the strongest enemy stack within `near_city_radius` of an own city that is stronger
@@ -3684,9 +3681,9 @@ mod tests {
                 .my_units()
                 .into_iter()
                 .filter(|&u| {
-                    PlayerView::new(w, P1)
-                        .unit_def(u)
-                        .is_some_and(|d| d.num == w.content().rules.config.spell_effects.werewolves)
+                    PlayerView::new(w, P1).unit_def(u).is_some_and(|d| {
+                        d.num == w.content().rules.config.spell_effects.werewolves.num()
+                    })
                 })
                 .count()
         };

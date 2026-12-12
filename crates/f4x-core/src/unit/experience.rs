@@ -18,7 +18,6 @@
 
 use crate::map::Position;
 use crate::player::PlayerId;
-use crate::rules::Ability;
 use f4x_def::content::Content;
 
 use crate::rules::UnitKind;
@@ -29,9 +28,9 @@ impl UnitView<'_> {
     /// Experience a hero with Armsmaster gives its stack each turn (0 without the ability).
     pub fn armsmaster_xp(&self, hero: hecs::Entity) -> u32 {
         let abilities = &self.content.rules.config.abilities;
-        let tier = if self.unit_has_ability(hero, Ability::new(abilities.super_armsmaster)) {
+        let tier = if self.unit_has_ability(hero, abilities.super_armsmaster) {
             f4x_def::hero::Tier::Super
-        } else if self.unit_has_ability(hero, Ability::new(abilities.armsmaster)) {
+        } else if self.unit_has_ability(hero, abilities.armsmaster) {
             f4x_def::hero::Tier::Normal
         } else {
             return 0;

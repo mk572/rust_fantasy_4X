@@ -16,10 +16,10 @@ pub enum Mutation {
 impl Mutation {
     /// The ability that names this mutation on a unit, for the unit sheet.
     pub fn marker(self, rules: &crate::rules::MutationRules) -> Ability {
-        Ability::new(match self {
+        match self {
             Mutation::Armor => rules.armor_marker,
             Mutation::Wings => rules.wings_marker,
             Mutation::Breath => rules.breath_marker,
-        })
+        }
     }
 }

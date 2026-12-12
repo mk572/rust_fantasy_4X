@@ -538,7 +538,7 @@ fn check_ai_strategy(r: &Rules, p: &mut Issues) {
     const F: &str = "ai_strategy.ron";
     let w = &r.ai_strategy.width;
     for (what, list) in [("wide_races", &w.wide_races), ("tall_races", &w.tall_races)] {
-        for &n in list.iter().filter(|&&n| r.races.by_num(n).is_none()) {
+        for &n in list.iter().filter(|&&n| r.races.try_get(n).is_none()) {
             p.dangling(F, "width", what, "race", n);
         }
     }
@@ -546,7 +546,7 @@ fn check_ai_strategy(r: &Rules, p: &mut Issues) {
         ("wide_retorts", &w.wide_retorts),
         ("tall_retorts", &w.tall_retorts),
     ] {
-        for &n in list.iter().filter(|&&n| r.retorts.id_numbered(n).is_none()) {
+        for &n in list.iter().filter(|&&n| r.retorts.try_get(n).is_none()) {
             p.dangling(F, "width", what, "retort", n);
         }
     }
@@ -557,7 +557,7 @@ fn check_ai_strategy(r: &Rules, p: &mut Issues) {
         .map(|e| ("enchantments", e.spell))
         .chain(o.city_spells.iter().map(|&(n, _)| ("city_spells", n)));
     for (what, n) in spells {
-        if r.spells.id_numbered(n).is_none() {
+        if r.spells.try_get(n).is_none() {
             p.dangling(F, "opinion", what, "spell", n);
         }
     }
@@ -568,7 +568,7 @@ fn check_ai_strategy(r: &Rules, p: &mut Issues) {
         .map(|a| ("army_spells", a.spell))
         .chain(v.defence_spells.iter().map(|d| ("defence_spells", d.spell)));
     for (what, n) in spells {
-        if r.spells.id_numbered(n).is_none() {
+        if r.spells.try_get(n).is_none() {
             p.dangling(F, "spell_value", what, "spell", n);
         }
     }
@@ -693,20 +693,20 @@ fn check_config(r: &Rules, p: &mut Issues) {
         ("start_spirit", c.wizard.start_spirit),
         ("start_ship", c.wizard.start_ship),
     ] {
-        if r.units.id_numbered(u).is_none() {
+        if r.units.try_get(u).is_none() {
             p.dangling(F, "", what, "unit", u);
         }
     }
     let effects = &c.spell_effects;
-    if r.units.id_numbered(effects.floating_island).is_none() {
+    if r.units.try_get(effects.floating_island).is_none() {
         p.dangling(F, "", "floating_island", "unit", effects.floating_island);
     }
-    let guild = crate::rules::BuildingId::new(c.targets.miners_guild);
+    let guild = c.targets.miners_guild;
     if r.buildings.try_get(guild).is_none() {
         p.dangling(F, "", "miners_guild", "building", guild.num());
     }
     for &n in &c.limited_ai_races {
-        if r.races.by_num(n).is_none() {
+        if r.races.try_get(n).is_none() {
             p.dangling(F, "", "limited_ai_races", "race", n);
         }
     }

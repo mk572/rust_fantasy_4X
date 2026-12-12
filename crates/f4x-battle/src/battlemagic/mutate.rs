@@ -27,12 +27,12 @@ impl Battle {
                 rules.units.get(d).movement,
                 MovementType::Flying | MovementType::Sailing
             )
-        }) || u.has(Ability::new(m.wings_ability));
+        }) || u.has(m.wings_ability);
         if !flies {
             options.push(Mutation::Wings);
         }
         let ranged = u.own_ranged;
-        if ranged <= 0 || (u.has(Ability::new(m.thrown_ability)) && ranged <= m.thrown_most) {
+        if ranged <= 0 || (u.has(m.thrown_ability) && ranged <= m.thrown_most) {
             options.push(Mutation::Breath);
         }
         options
@@ -76,8 +76,7 @@ impl Battle {
             return;
         };
         let source = Source::Spell(channels);
-        let grant = |sheet: &mut crate::unit::Sheet, a: u16| {
-            let a = Ability::new(a);
+        let grant = |sheet: &mut crate::unit::Sheet, a: Ability| {
             if !sheet.abilities.contains(&a) {
                 sheet.abilities.push(a);
             }
@@ -109,7 +108,7 @@ impl Battle {
             }
         }
         grant(sheet, m.mutated);
-        grant(sheet, pick.marker(&m).num());
+        grant(sheet, pick.marker(&m));
     }
 
     /// Chaos Channels cast on a unit: the event that names it, if the unit was mutated.

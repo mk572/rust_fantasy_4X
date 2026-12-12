@@ -260,7 +260,7 @@ fn specialty(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<Buildi
                 >= HalfInt::from_int(view.content().rules.buildings.get(b).upkeep_gold as i32)
     };
     // The Miners' Guild adds to what the ores and gems of the city's area give.
-    let guild = BuildingId::new(view.content().rules.config.targets.miners_guild);
+    let guild = view.content().rules.config.targets.miners_guild;
     let miners = startable(guild).then_some(guild);
     let nightshade = || {
         view.content()
@@ -269,7 +269,7 @@ fn specialty(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<Buildi
             .spell_effects
             .nightshade_buildings
             .iter()
-            .map(|&n| BuildingId::new(n))
+            .copied()
             .filter(|&b| startable(b))
             .min_by_key(|&b| (view.content().rules.buildings.get(b).cost, b))
     };
@@ -720,7 +720,7 @@ mod tests {
             .iter()
             .any(|(o, d)| d.requires.contains(&b) && adds_gold(o));
         assert!(
-            adds_gold(b) || opens_gold || b.num() == rules.config.targets.miners_guild,
+            adds_gold(b) || opens_gold || b.num() == rules.config.targets.miners_guild.num(),
             "{}",
             rules.buildings.get(b).id
         );
@@ -804,7 +804,7 @@ mod tests {
         let adds = |x: BuildingId| effect_total(&view, x, &[Stat::CityMana]) > 0.0;
         assert!(
             adds(b)
-                || b.num() == rules.config.targets.miners_guild
+                || b.num() == rules.config.targets.miners_guild.num()
                 || rules
                     .buildings
                     .iter()

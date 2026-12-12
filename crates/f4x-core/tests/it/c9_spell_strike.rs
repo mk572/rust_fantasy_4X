@@ -391,7 +391,7 @@ fn an_earthquake_tells_the_units_and_buildings_the_city_lost_and_spares_the_flie
 fn lycanthropy_makes_a_normal_unit_a_werewolf_and_is_refused_on_heroes_creatures_and_ships() {
     let (name, mut w, p, _) = rivals().remove(0);
     // `spell_effects.werewolves`: what the unit becomes.
-    let werewolves = UnitId::new(w.content().rules.config.spell_effects.werewolves);
+    let werewolves = w.content().rules.config.spell_effects.werewolves;
     let defs: Vec<(UnitId, UnitKind, bool, bool)> = w
         .content()
         .rules

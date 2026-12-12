@@ -587,7 +587,7 @@ impl Economy<'_> {
         }
         let def = self.content.rules.buildings.get(building);
         let config = &self.content.rules.config;
-        let walls = def.num == config.spell_effects.city_walls;
+        let walls = def.num == config.spell_effects.city_walls.num();
         let cost = sale_value(&config.city, def.cost, walls);
         let owner = self.city_owner(city).ok_or(ProductionError::NotACity)?;
         Ok((owner, cost))

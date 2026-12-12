@@ -75,7 +75,7 @@ fn religious_mana(view: &PlayerView, city: hecs::Entity) -> i32 {
                 .config
                 .spell_effects
                 .religious_buildings
-                .contains(&b.num)
+                .contains(&f4x_def::rules::BuildingId::new(b.num))
         })
         .flat_map(|b| &b.effects)
         .map(|r| match &r.effect {

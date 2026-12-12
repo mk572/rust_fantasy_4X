@@ -204,9 +204,7 @@ fn chaos_channels_mutates_a_unit_by_the_battles_dice_and_names_it_for_the_outcom
         let m = u.mutation.expect("a normal unit is mutated");
         seen.insert(format!("{m:?}"));
         assert_eq!(u.realm, Some(f4x_def::rules::realm::Realm::Chaos));
-        assert!(u.has(f4x_def::rules::Ability::new(
-            rules.config.abilities.mutation.mutated
-        )));
+        assert!(u.has(rules.config.abilities.mutation.mutated));
         assert_eq!(
             b.outcome(rules).unit(0).expect("a source").mutation,
             Some(m)

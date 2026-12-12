@@ -296,3 +296,66 @@ fn record_patches_note_the_field_they_both_set_down_to_the_struct_field() {
     assert_eq!(at, ["casting_range.base", "upkeep_turns"], "{notes:?}");
     assert!(notes.iter().all(|n| n.file == "rules.ron"));
 }
+
+#[test]
+fn the_rows_rules_ron_names_may_be_written_as_ids() {
+    let root = TestDir::new("c11-config");
+    let s = shipped();
+    let c = &s.rules.config;
+    let r = &s.rules;
+    let building = |b: f4x_def::rules::BuildingId| format!("\"{}\"", r.buildings.get(b).id);
+    let unit = |u: f4x_def::rules::UnitId| format!("\"{}\"", r.units.get(u).id);
+    let retort =
+        |x: f4x_def::rules::Id<f4x_def::rules::RetortDef>| format!("\"{}\"", r.retorts.get(x).id);
+    let ability = |a: f4x_def::rules::Ability| format!("\"{}\"", r.abilities.get(a).id);
+    let buildings: Vec<String> = c
+        .spell_effects
+        .religious_buildings
+        .iter()
+        .map(|&b| building(b))
+        .collect();
+    let patch = format!(
+        "Patch(
+            targets: (miners_guild: {}, trireme_unit: {}, galley_unit: {}, alchemy_retort: {}, myrran_retort: {}),
+            spell_effects: (city_walls: {}, floating_island: {}, religious_buildings: [{}]),
+            abilities: (armsmaster: {}, stack_carriers: [{}]),
+            wizard: (start_spirit: {}),
+        )",
+        building(c.targets.miners_guild),
+        unit(c.targets.trireme_unit),
+        unit(c.targets.galley_unit),
+        retort(c.targets.alchemy_retort),
+        retort(c.targets.myrran_retort),
+        building(c.spell_effects.city_walls),
+        unit(c.spell_effects.floating_island),
+        buildings.join(", "),
+        ability(c.abilities.armsmaster),
+        c.abilities
+            .stack_carriers
+            .iter()
+            .map(|&a| ability(a))
+            .collect::<Vec<_>>()
+            .join(", "),
+        unit(c.wizard.start_spirit),
+    );
+    let m = layer(&root, "m", &[("rules.ron", &patch)]);
+    let loaded = load(&[&m]).expect("loads");
+    assert_eq!(
+        loaded.rules.config, *c,
+        "ids name the rows the numbers named"
+    );
+    // An id no row has is refused naming the patch file.
+    let bad = layer(
+        &root,
+        "bad",
+        &[(
+            "rules.ron",
+            "Patch(targets: (miners_guild: \"no_such_building\"))",
+        )],
+    );
+    let found = issues(load(&[&bad]));
+    assert!(
+        found.iter().any(|i| i.file.ends_with("rules.ron")),
+        "{found:?}"
+    );
+}

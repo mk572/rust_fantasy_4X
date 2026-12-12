@@ -76,10 +76,10 @@ impl World {
     /// Whether the city may be given walls by Wall of Stone: it has none (a city with walls
     /// built or replaced is refused).
     pub fn check_raise_wall_of_stone(&self, city: hecs::Entity) -> Result<(), TargetError> {
-        if self.economy().city_has_building(
-            city,
-            crate::rules::BuildingId::new(self.content.rules.config.spell_effects.city_walls),
-        ) {
+        if self
+            .economy()
+            .city_has_building(city, self.content.rules.config.spell_effects.city_walls)
+        {
             return Err(TargetError::Walled);
         }
         Ok(())
@@ -87,8 +87,7 @@ impl World {
 
     /// Wall of Stone: the city gets City Walls.
     pub(crate) fn wall_of_stone(&mut self, city: hecs::Entity) -> Vec<Event> {
-        let walls =
-            crate::rules::BuildingId::new(self.content.rules.config.spell_effects.city_walls);
+        let walls = self.content.rules.config.spell_effects.city_walls;
         if self.check_raise_wall_of_stone(city).is_err() {
             return Vec::new();
         }

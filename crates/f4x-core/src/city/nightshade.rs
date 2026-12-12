@@ -11,7 +11,6 @@
 
 use crate::city::economy::Population;
 use crate::player::PlayerId;
-use crate::rules::BuildingId;
 use crate::rules::{SpellId, SpellTarget};
 use crate::world::rng::GameRng;
 use crate::world::World;
@@ -31,7 +30,7 @@ impl World {
         }
         let allowed = (self.content.rules.config.spell_effects.nightshade_buildings)
             .iter()
-            .any(|&b| self.economy().has_building(city, BuildingId::new(b)));
+            .any(|&b| self.economy().has_building(city, b));
         let Some(plant) = self.content.features.id_numbered(16)
         /* nightshade */
         else {

@@ -394,7 +394,7 @@ fn a_sea_raid_lands_fighters_and_a_settler_with_a_ship_beside_them_all_free() {
                     let at = w.units().unit_position(u).expect("a square");
                     let kind = w.units().unit_kind_id(u).expect("a kind");
                     let d = rules.units.get(kind);
-                    if d.num == ship {
+                    if d.num == ship.num() {
                         ships += 1;
                         assert!(around(&w, l.at).contains(&at), "{what}: the ship");
                         assert_eq!(

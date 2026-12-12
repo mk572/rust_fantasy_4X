@@ -85,7 +85,7 @@ impl World {
                     .units()
                     .unit_enchantments(u)
                     .iter()
-                    .any(|&(s, _)| s.num() == work.endurance);
+                    .any(|&(s, _)| s == work.endurance);
                 if endurance {
                     base + work.endurance_construction
                 } else {

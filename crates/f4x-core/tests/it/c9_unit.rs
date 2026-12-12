@@ -684,7 +684,7 @@ fn a_party_goes_as_fast_as_its_slowest_unit_unless_one_of_them_carries_the_stack
                 abilities
                     .stack_carriers
                     .iter()
-                    .any(|&a| d.abilities.contains(&Ability::new(a)))
+                    .any(|&a| d.abilities.contains(&a))
             })
             .map(|d| UnitId::new(d.num))
             .expect("a unit that carries a stack");

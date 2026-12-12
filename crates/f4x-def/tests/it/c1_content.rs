@@ -828,14 +828,20 @@ fn the_numbers_the_strategic_ai_keeps_for_rows_of_other_files_must_name_rows() {
     let refuse = |target: &str, change: fn(&mut StrategyAiRules)| {
         refused_as::<StrategyAiRules>("ai_strategy.ron", IssueKind::Dangling, Some(target), change)
     };
-    refuse("race", |s| s.width.wide_races.push(NOWHERE));
-    refuse("race", |s| s.width.tall_races.push(NOWHERE));
-    refuse("retort", |s| s.width.wide_retorts.push(NOWHERE));
-    refuse("retort", |s| s.width.tall_retorts.push(NOWHERE));
-    refuse("spell", |s| s.opinion.enchantments[0].spell = NOWHERE);
-    refuse("spell", |s| s.opinion.city_spells[0].0 = NOWHERE);
-    refuse("spell", |s| s.spell_value.army_spells[0].spell = NOWHERE);
-    refuse("spell", |s| s.spell_value.defence_spells[0].spell = NOWHERE);
+    refuse("race", |s| s.width.wide_races.push(Id::new(NOWHERE)));
+    refuse("race", |s| s.width.tall_races.push(Id::new(NOWHERE)));
+    refuse("retort", |s| s.width.wide_retorts.push(Id::new(NOWHERE)));
+    refuse("retort", |s| s.width.tall_retorts.push(Id::new(NOWHERE)));
+    refuse("spell", |s| {
+        s.opinion.enchantments[0].spell = Id::new(NOWHERE)
+    });
+    refuse("spell", |s| s.opinion.city_spells[0].0 = Id::new(NOWHERE));
+    refuse("spell", |s| {
+        s.spell_value.army_spells[0].spell = Id::new(NOWHERE)
+    });
+    refuse("spell", |s| {
+        s.spell_value.defence_spells[0].spell = Id::new(NOWHERE)
+    });
 }
 
 #[test]
@@ -1052,13 +1058,13 @@ fn the_numbers_rules_ron_keeps_for_rows_of_other_files_must_name_rows() {
         c.starting_buildings.push((1, Id::new(NOWHERE)))
     });
     refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("race"), |c| {
-        c.limited_ai_races.push(NOWHERE)
+        c.limited_ai_races.push(Id::new(NOWHERE))
     });
     refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("unit"), |c| {
-        c.wizard.start_spirit = NOWHERE
+        c.wizard.start_spirit = Id::new(NOWHERE)
     });
     refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("unit"), |c| {
-        c.wizard.start_ship = NOWHERE
+        c.wizard.start_ship = Id::new(NOWHERE)
     });
     refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("feature"), |c| {
         c.event_ores.push(NOWHERE)

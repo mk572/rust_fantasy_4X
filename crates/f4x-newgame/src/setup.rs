@@ -375,7 +375,13 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
                     .filter(|n| {
                         !limited
                             || world.human() == Some(PlayerId(k as u8))
-                            || world.content().rules.config.limited_ai_races.contains(n)
+                            || world
+                                .content()
+                                .rules
+                                .config
+                                .limited_ai_races
+                                .iter()
+                                .any(|r| r.num() == *n)
                     })
                     .collect();
                 let free: Vec<u16> = all.iter().copied().filter(|r| !races.contains(r)).collect();
@@ -587,7 +593,10 @@ fn launch_start_ship(world: &mut World, player: PlayerId, rng: &mut GameRng) {
         }
     }
     let rules = &world.content().rules;
-    let ship = rules.units.id_numbered(rules.config.wizard.start_ship);
+    let ship = rules
+        .units
+        .try_get(rules.config.wizard.start_ship)
+        .map(|_| rules.config.wizard.start_ship);
     if let (Some((_, pos)), Some(unit)) = (best, ship) {
         world.apply(
             Command::CreateUnit {
@@ -642,7 +651,12 @@ fn start_player(
         );
     }
     if extra.magic_spirit {
-        army.extend(rules.units.id_numbered(rules.config.wizard.start_spirit));
+        army.extend(
+            rules
+                .units
+                .try_get(rules.config.wizard.start_spirit)
+                .map(|_| rules.config.wizard.start_spirit),
+        );
     }
     let buildings: Vec<_> = world
         .content()
@@ -834,21 +848,26 @@ mod tests {
         let limited = arcanus_races(3, true)?;
         assert!(!limited.is_empty());
         assert!(
-            limited
+            limited.iter().all(|n| content
+                .rules
+                .config
+                .limited_ai_races
                 .iter()
-                .all(|n| content.rules.config.limited_ai_races.contains(n)),
+                .any(|r| r.num() == *n)),
             "{limited:?}"
         );
         assert!(arcanus_races(3, false)?.iter().any(|n| !content
             .rules
             .config
             .limited_ai_races
-            .contains(n)));
+            .iter()
+            .any(|r| r.num() == *n)));
         assert!(arcanus_races(2, true)?.iter().any(|n| !content
             .rules
             .config
             .limited_ai_races
-            .contains(n)));
+            .iter()
+            .any(|r| r.num() == *n)));
         Ok(())
     }
 

@@ -156,7 +156,7 @@ fn city_lift(view: &PlayerView, city: hecs::Entity, spell: SpellId, caster: Play
 fn defence_worth(view: &PlayerView, city: hecs::Entity, at: Position, spell: SpellId) -> f32 {
     let levers = &view.levers().spell_value;
     let num = view.spell(spell).num;
-    let Some(row) = levers.defence_spells.iter().find(|d| d.spell == num) else {
+    let Some(row) = levers.defence_spells.iter().find(|d| d.spell.num() == num) else {
         return 0.0;
     };
     let near = !view
@@ -322,7 +322,7 @@ fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
         .spell_value
         .army_spells
         .iter()
-        .filter(|a| a.spell == num)
+        .filter(|a| a.spell.num() == num)
         .collect();
     if rows.is_empty() {
         return 0.0;
@@ -408,7 +408,7 @@ fn held_spell_cost(view: &PlayerView, caster: PlayerId, held: SpellId) -> f32 {
     let army: f32 = levers
         .army_spells
         .iter()
-        .filter(|a| a.spell == num)
+        .filter(|a| a.spell.num() == num)
         .map(|a| {
             -a.rivals * group_power(view, &mine, a.units)
                 + levers.harm_weight * a.share * group_power(view, &theirs, a.units)
@@ -1559,7 +1559,7 @@ mod tests {
             .spells
             .iter()
             .filter(|(_, d)| f4x_core::spell::city::defends_in_battle(d))
-            .filter(|(_, d)| !levers.defence_spells.iter().any(|r| r.spell == d.num))
+            .filter(|(_, d)| !levers.defence_spells.iter().any(|r| r.spell.num() == d.num))
             .map(|(_, d)| d.id.as_str())
             .collect();
         assert!(
@@ -2007,7 +2007,7 @@ mod tests {
             .first()
             .ok_or("an army spell")?
             .spell;
-        let spell = SpellId::new(num);
+        let spell = num;
         let before = global_worth(&view, spell);
         spawn(
             &mut w,

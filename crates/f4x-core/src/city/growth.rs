@@ -40,7 +40,7 @@ pub(crate) fn grow_population(mut pop: Population, delta_tens: i32, cap: u32) ->
 /// number) on it.
 pub(crate) fn outpost_shrink_chance(
     rules: &f4x_def::rules::OutpostRules,
-    enchanted: impl Fn(u16) -> bool,
+    enchanted: impl Fn(f4x_def::rules::SpellId) -> bool,
 ) -> i32 {
     let mut shrink = rules.shrink_percent;
     for &(spell, extra) in &rules.curse_shrink {
@@ -110,7 +110,7 @@ impl World {
         let grow = self.economy().outpost_growth_chance(city);
         let spells = self.spells().city_enchantments(city);
         let shrink = outpost_shrink_chance(&self.content.rules.config.outpost, |n| {
-            spells.iter().any(|&(s, _)| s.num() == n)
+            spells.iter().any(|&(s, _)| s == n)
         });
         let pop = self
             .ecs
@@ -278,7 +278,7 @@ impl Economy<'_> {
         }
         let spells = self.city_spells(city);
         for &(spell, extra) in &outpost.spell_growth {
-            if spells.iter().any(|&(s, _)| s.num() == spell) {
+            if spells.iter().any(|&(s, _)| s == spell) {
                 grow += extra;
             }
         }

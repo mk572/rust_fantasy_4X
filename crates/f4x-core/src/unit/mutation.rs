@@ -10,7 +10,6 @@
 //!
 //! Tests: `tests/it/c9_spell_unit.rs`.
 
-use crate::rules::Ability;
 use crate::rules::{ModOp, Modifier, MovementType, Source, Stat, UnitKind};
 use crate::spell::target_error::TargetError;
 use crate::unit::UnitView;
@@ -22,10 +21,7 @@ pub use f4x_def::rules::mutation::Mutation;
 impl UnitView<'_> {
     /// Whether the unit has been mutated by chaos.
     pub fn unit_is_mutated(&self, unit: hecs::Entity) -> bool {
-        self.unit_has_ability(
-            unit,
-            Ability::new(self.content.rules.config.abilities.mutation.mutated),
-        )
+        self.unit_has_ability(unit, self.content.rules.config.abilities.mutation.mutated)
     }
 }
 
@@ -55,14 +51,13 @@ impl World {
         let flies = units
             .unit_def(unit)
             .is_some_and(|d| matches!(d.movement, MovementType::Flying | MovementType::Sailing))
-            || units.unit_has_ability(unit, Ability::new(rules.wings_ability));
+            || units.unit_has_ability(unit, rules.wings_ability);
         if !flies {
             options.push(Mutation::Wings);
         }
         let ranged = units.unit_stat(unit, Stat::Ranged);
         if ranged <= 0
-            || (units.unit_has_ability(unit, Ability::new(rules.thrown_ability))
-                && ranged <= rules.thrown_most)
+            || (units.unit_has_ability(unit, rules.thrown_ability) && ranged <= rules.thrown_most)
         {
             options.push(Mutation::Breath);
         }
@@ -94,14 +89,14 @@ impl World {
                 Modifier::new(Stat::Defense, ModOp::Add, rules.armor_defense, source),
             ),
             Mutation::Wings => {
-                self.grant_temp_ability(who, Ability::new(rules.wings_ability));
+                self.grant_temp_ability(who, rules.wings_ability);
                 self.add_temp_modifier(
                     who,
                     Modifier::new(Stat::Moves, ModOp::Min, rules.wings_moves, source),
                 );
             }
             Mutation::Breath => {
-                self.grant_temp_ability(who, Ability::new(rules.breath_ability));
+                self.grant_temp_ability(who, rules.breath_ability);
                 for (stat, op, value) in [
                     (Stat::Ranged, ModOp::Set, rules.breath_strength),
                     (Stat::Ammo, ModOp::Min, rules.breath_ammo),
@@ -110,7 +105,7 @@ impl World {
                 }
             }
         }
-        self.grant_temp_ability(who, Ability::new(rules.mutated));
+        self.grant_temp_ability(who, rules.mutated);
         self.grant_temp_ability(who, pick.marker(&rules));
         Some(())
     }

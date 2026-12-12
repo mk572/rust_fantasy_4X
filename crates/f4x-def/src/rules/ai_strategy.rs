@@ -3,6 +3,7 @@
 //!
 //! Tests: at the end of this file; the shipped file's refusals in `tests/it/c1_content.rs`.
 
+use super::{Id, RaceDef, RetortDef, SpellDef};
 use serde::{Deserialize, Serialize};
 
 use super::lever::{allows, levers, wanted, Lever, OverrideError};
@@ -595,7 +596,7 @@ levers!(
 #[serde(deny_unknown_fields)]
 pub struct DefenceSpell {
     /// The spell's number.
-    pub spell: u16,
+    pub spell: Id<SpellDef>,
     pub share: f32,
     #[serde(default)]
     pub threatened_only: bool,
@@ -607,7 +608,7 @@ pub struct DefenceSpell {
 #[serde(deny_unknown_fields)]
 pub struct ArmySpell {
     /// The spell's number.
-    pub spell: u16,
+    pub spell: Id<SpellDef>,
     pub units: ArmyScope,
     /// What it changes for the caster's units of the group, a share of their worth (negative
     /// for a loss).
@@ -635,7 +636,7 @@ pub enum ArmyScope {
 #[serde(deny_unknown_fields)]
 pub struct EnchantmentFeeling {
     /// The spell's number.
-    pub spell: u16,
+    pub spell: Id<SpellDef>,
     pub value: i32,
     /// Only a wizard with a book of one of these realms minds (any wizard when empty).
     #[serde(default)]
@@ -667,13 +668,13 @@ levers!(
     }
     lists {
         /// Races whose strength is in the field.
-        wide_races: Vec<u16>,
+        wide_races: Vec<Id<RaceDef>>,
         /// Races whose strength is in building and magic.
-        tall_races: Vec<u16>,
+        tall_races: Vec<Id<RaceDef>>,
         /// Retorts that favour spreading out (heroes, armies, summons).
-        wide_retorts: Vec<u16>,
+        wide_retorts: Vec<Id<RetortDef>>,
         /// Retorts that favour building up (research, mana, gold, items).
-        tall_retorts: Vec<u16>,
+        tall_retorts: Vec<Id<RetortDef>>,
         /// The realms of the fighter.
         wide_realms: Vec<super::Realm>,
         /// The realms of the builder.
@@ -755,7 +756,7 @@ levers!(
         /// What an overland enchantment does to the feeling for its caster (realms: 0 nature, 2 chaos, 3 life, 4 death). A spell not listed does nothing.
         enchantments: Vec<EnchantmentFeeling>,
         /// What a curse on a city does to its owner's feeling for the caster: the spell and the value.
-        city_spells: Vec<(u16, i32)>,
+        city_spells: Vec<(Id<SpellDef>, i32)>,
     }
 );
 

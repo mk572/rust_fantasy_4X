@@ -240,7 +240,7 @@ impl World {
             .content
             .rules
             .units
-            .id_numbered(self.content.rules.config.spell_effects.werewolves)
+            .try_get(self.content.rules.config.spell_effects.werewolves)
             .is_none()
         {
             return Err(TargetError::WrongTarget);
@@ -261,7 +261,8 @@ impl World {
             .content
             .rules
             .units
-            .id_numbered(self.content.rules.config.spell_effects.werewolves)?;
+            .try_get(self.content.rules.config.spell_effects.werewolves)
+            .map(|_| self.content.rules.config.spell_effects.werewolves)?;
         let from = self.ecs.get::<&crate::unit::Unit>(unit).ok()?.0;
         self.put(unit, crate::unit::Unit(to));
         self.strip::<crate::unit::Experience>(unit);

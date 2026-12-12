@@ -127,7 +127,10 @@ fn with_a_new_hero() -> Result<Content, Box<dyn std::error::Error>> {
         "(add: [(unit: \"mod_hero\", picks: 1, pick_type: Any, abilities: [], casting_skill: 1, spells: [], gender: Feminine, class: Hero)])",
     )?;
     let shipped_path = shipped_dir();
-    Ok(load_content_layers(&[layer.as_path(), shipped_path.as_path()])?)
+    Ok(load_content_layers(&[
+        layer.as_path(),
+        shipped_path.as_path(),
+    ])?)
 }
 
 #[test]

@@ -10,7 +10,7 @@ use f4x_core::player::view::PlayerView;
 pub(crate) use f4x_core::unit::voyage::landing;
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event};
-use f4x_def::rules::{BuildingId, Rules};
+use f4x_def::rules::{BuildingId, Rules, UnitId};
 
 use crate::view::{is_coastal, is_fighter, is_ship};
 use crate::Ai;
@@ -36,16 +36,16 @@ pub struct Plan {
 pub fn port_item(view: &PlayerView, city: hecs::Entity, big: bool) -> Option<ProductionItem> {
     let rules = &view.content().rules;
     let can = |i: &ProductionItem| view.can_build(city, *i).is_ok();
-    let unit = |num: u16| {
+    let unit = |id: UnitId| {
         rules
             .units
-            .id_numbered(num)
-            .map(ProductionItem::Unit)
+            .try_get(id)
+            .map(|_| ProductionItem::Unit(id))
             .filter(can)
     };
     // What a ship asks for in a city, and what those buildings ask for in turn.
-    let needs = |num: u16| {
-        let first = rules.units.id_numbered(num);
+    let needs = |id: UnitId| {
+        let first = rules.units.try_get(id).map(|_| id);
         first.map_or_else(Vec::new, |u| chain(rules, &rules.units.get(u).requires))
     };
     let (galley, trireme) = (
@@ -68,8 +68,8 @@ pub fn port_item(view: &PlayerView, city: hecs::Entity, big: bool) -> Option<Pro
     }
     let yard = rules
         .units
-        .id_numbered(galley)
-        .and_then(|u| rules.units.get(u).requires.first().copied());
+        .try_get(galley)
+        .and_then(|u| u.requires.first().copied());
     let yard_possible = yard.is_some_and(|y| {
         !matches!(
             view.can_build(city, ProductionItem::Building(y)),
@@ -107,7 +107,7 @@ fn chain(rules: &Rules, wanted: &[BuildingId]) -> Vec<BuildingId> {
 pub(crate) fn is_trireme(view: &PlayerView, item: ProductionItem) -> bool {
     let rules = &view.content().rules;
     matches!(item, ProductionItem::Unit(u)
-        if rules.units.id_numbered(rules.config.targets.trireme_unit) == Some(u))
+        if u == rules.config.targets.trireme_unit)
 }
 
 /// The AI's ships, oldest first.

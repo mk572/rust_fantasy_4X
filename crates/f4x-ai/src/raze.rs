@@ -15,7 +15,6 @@ use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::wizard::objective::Personality;
 use f4x_core::world::{Command, Event};
-use f4x_def::rules::BuildingId;
 
 use crate::view::{is_fighter, stack_strength};
 use crate::Ai;
@@ -120,7 +119,7 @@ fn defence_part(
     if mine == 0 {
         part += k.alone;
     }
-    let walls = BuildingId::new(view.content().rules.config.spell_effects.city_walls);
+    let walls = view.content().rules.config.spell_effects.city_walls;
     if view.city_buildings(city).contains(&walls) {
         part -= k.walls;
     }
@@ -393,7 +392,11 @@ mod tests {
         assert!(large < small, "{small} then {large}");
         // On a small city, so that the size has not reached the most it can say.
         t.w.scenario_set_citizens(t.city, 2);
-        t.w.scenario_set_building(t.city, BuildingId::new(24 /* parthenon */), true);
+        t.w.scenario_set_building(
+            t.city,
+            f4x_def::rules::BuildingId::new(24 /* parthenon */),
+            true,
+        );
         assert!(t.parts()?.size < small);
         Ok(())
     }
@@ -404,7 +407,7 @@ mod tests {
         let home = Taken::new(Personality::Ruthless, 8 /* high_men */, HOME)?;
         let open = far.parts()?.defence;
         assert!(open > home.parts()?.defence);
-        let walls = BuildingId::new(far.w.content().rules.config.spell_effects.city_walls);
+        let walls = far.w.content().rules.config.spell_effects.city_walls;
         far.w.scenario_set_building(far.city, walls, true);
         assert!(far.parts()?.defence < open);
         Ok(())

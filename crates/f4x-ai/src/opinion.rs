@@ -679,7 +679,7 @@ fn enchantment_reaction(view: &PlayerView, spell: u16, me: PlayerId) -> Option<(
             .any(|&r| view.mirror(me).is_some_and(|m| m.books_in(r) > 0))
     };
     let found = view.levers().opinion.enchantments.iter().find(|e| {
-        e.spell == spell
+        e.spell.num() == spell
             && (e.with_books.is_empty() || has_books(&e.with_books))
             && !has_books(&e.without_books)
     })?;
@@ -702,7 +702,7 @@ fn bad_city_spell(view: &PlayerView, spell: u16) -> Option<i32> {
         .opinion
         .city_spells
         .iter()
-        .find(|&&(n, _)| n == spell)
+        .find(|&&(n, _)| n.num() == spell)
         .map(|&(_, value)| value)
 }
 
@@ -1160,12 +1160,12 @@ mod tests {
             let k = levers(&w);
             k.city_spells
                 .iter()
-                .find(|&&(s, _)| s == n)
+                .find(|&&(s, _)| s.num() == n)
                 .map(|&(_, v)| v)
                 .or_else(|| {
                     k.enchantments
                         .iter()
-                        .find(|e| e.spell == n)
+                        .find(|e| e.spell.num() == n)
                         .map(|e| e.value)
                 })
                 .expect("a spell the levers list")

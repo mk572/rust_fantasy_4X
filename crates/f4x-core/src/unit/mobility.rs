@@ -28,7 +28,7 @@ pub fn unit_mobility(
     let by_ability = rules
         .mobility
         .iter()
-        .filter(|&&(n, _)| has(Ability::new(n)))
+        .filter(|&&(n, _)| has(n))
         .map(|&(_, p)| percent(p));
     let by_movement = match movement {
         MovementType::Flying => Some(percent(rules.flying_movement_pct)),
@@ -74,5 +74,5 @@ pub fn party_mobility(members: &[(f32, i32)], carried: bool, flying: f32) -> f32
 
 /// Whether the unit has an ability that carries the stack it stands in (pathfinding, wind walking).
 pub fn carries_stack(has: impl Fn(Ability) -> bool, rules: &AbilityRules) -> bool {
-    rules.stack_carriers.iter().any(|&n| has(Ability::new(n)))
+    rules.stack_carriers.iter().any(|&n| has(n))
 }

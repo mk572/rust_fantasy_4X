@@ -76,7 +76,7 @@ fn wall_of_stone_gives_a_city_walls_once() {
     for (name, mut w, p, _) in rivals() {
         let (city, _) = w.economy().cities_of(p)[0];
         // `spell_effects.city_walls`: the building Wall of Stone raises.
-        let walls = BuildingId::new(w.content().rules.config.spell_effects.city_walls);
+        let walls = w.content().rules.config.spell_effects.city_walls;
         w.scenario_set_building(city, walls, false);
         // Spell 3, wall_of_stone.
         let events = cast_at(&mut w, p, 3, Target::City(city));
@@ -268,7 +268,7 @@ fn evil_presence_takes_the_power_of_the_temples_unless_their_owner_knows_death_m
             .religious_buildings
             .clone()
         {
-            w.scenario_set_building(city, BuildingId::new(b), true);
+            w.scenario_set_building(city, b, true);
         }
         w.cheat_set_books(other, Realm::Death, 0);
         let power = |w: &World| w.economy().city_economy(city).expect("a city").mana;
@@ -318,11 +318,7 @@ fn nightshade_by_a_building_that_uses_it_turns_a_curse_away_as_often_as_its_stre
         .id_numbered(16 /* nightshade */)
         .expect("nightshade in the content");
     let effects = &w.content().rules.config.spell_effects;
-    let users: Vec<BuildingId> = effects
-        .nightshade_buildings
-        .iter()
-        .map(|&b| BuildingId::new(b))
-        .collect();
+    let users: Vec<BuildingId> = effects.nightshade_buildings.to_vec();
     let per_plant = effects.nightshade_strength;
     for &b in &users {
         w.scenario_set_building(city, b, false);

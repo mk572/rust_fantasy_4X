@@ -298,7 +298,7 @@ pub fn dangling(c: &Content) -> Vec<String> {
     }
     for n in &r.config.limited_ai_races {
         need(
-            r.races.by_num(*n).is_some(),
+            r.races.try_get(*n).is_some(),
             format!("config.limited_ai_races: race {n}"),
         );
     }

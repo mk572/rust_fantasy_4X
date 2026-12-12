@@ -8,6 +8,7 @@
 //!
 //! Tests: in feature/lair/tests.rs.
 
+use super::{Id, UnitDef};
 use serde::{Deserialize, Serialize};
 
 /// `base + step * Random(rolls)`: a budget rolled once. `Random(n)` is `1..=n`.
@@ -71,7 +72,7 @@ pub struct Patch150Rules {
     /// The share of the budget the guards get, by the game's difficulty level 0 to 5 (percent).
     pub guard_percent: Vec<i32>,
     /// The creature costs the patch changed: unit number and cost.
-    pub costs: Vec<(u16, i32)>,
+    pub costs: Vec<(Id<UnitDef>, i32)>,
     /// Treasure: the guards' value is the budget (the second kind at its full cost, no reverse
     /// of the difficulty), times this percent for each plane, plus `bonus`.
     pub second_share: i32,

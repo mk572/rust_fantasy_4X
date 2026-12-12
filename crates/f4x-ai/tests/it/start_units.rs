@@ -34,21 +34,19 @@ fn the_ai_uses_its_starting_units() -> TestResult {
     let mut game = Game::from(new_game(shipped(), &spec)?);
     let players = [PlayerId(0), PlayerId(1)];
     // The starting units by serial number, with where they started.
-    let tracked = |game: &Game, p: PlayerId| -> Vec<(u16, Serial, Position)> {
-        let units = game.units();
-        units
-            .player_units(p)
-            .into_iter()
-            .filter_map(|u| {
-                let def = units.unit_def(u)?;
-                (def.num == spirit || def.num == ship || def.is_settler()).then_some((
-                    def.num,
-                    units.serial_of(u),
-                    units.unit_position(u)?,
-                ))
-            })
-            .collect()
-    };
+    let tracked =
+        |game: &Game, p: PlayerId| -> Vec<(u16, Serial, Position)> {
+            let units = game.units();
+            units
+                .player_units(p)
+                .into_iter()
+                .filter_map(|u| {
+                    let def = units.unit_def(u)?;
+                    (def.num == spirit.num() || def.num == ship.num() || def.is_settler())
+                        .then_some((def.num, units.serial_of(u), units.unit_position(u)?))
+                })
+                .collect()
+        };
     let before: Vec<_> = players.iter().map(|&p| tracked(&game, p)).collect();
     let mut ais = computer_ais(&game);
     let mut moved = std::collections::BTreeSet::new();

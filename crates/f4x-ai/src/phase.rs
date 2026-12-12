@@ -90,9 +90,8 @@ pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
     let k = &view.levers().width;
     let mut w: f32 = k.start;
     if let Some(m) = view.wizard() {
-        let rules = &view.content().rules;
         if let Some(race) = m.capital_race() {
-            let num = rules.races.get(race).num;
+            let num = race;
             if k.wide_races.contains(&num) {
                 w += k.race;
             } else if k.tall_races.contains(&num) {
@@ -100,7 +99,7 @@ pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
             }
         }
         for retort in m.retorts() {
-            let num = rules.retorts.get(retort).num;
+            let num = retort;
             if k.wide_retorts.contains(&num) {
                 w += k.retort;
             } else if k.tall_retorts.contains(&num) {

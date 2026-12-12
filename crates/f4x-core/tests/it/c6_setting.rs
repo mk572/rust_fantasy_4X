@@ -295,7 +295,7 @@ fn a_ship_carries_as_many_units_as_its_setting() {
                 });
                 *w.units().all_units().last().expect("the new unit")
             };
-            create(&mut w, sea, ship);
+            create(&mut w, sea, ship.num());
             let mut aboard = 0;
             let refusal = loop {
                 let u = create(&mut w, land, 104 /* high_men_spearmen */);

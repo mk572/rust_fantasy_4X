@@ -989,7 +989,7 @@ fn a_floating_island_is_raised_on_water_for_its_caster_and_refused_on_land() {
         let p = w.wizards()[0];
         w.cheat_reveal(p);
         // `spell_effects.floating_island`: the unit the spell makes.
-        let island = UnitId::new(w.content().rules.config.spell_effects.floating_island);
+        let island = w.content().rules.config.spell_effects.floating_island;
         let sea = squares(&w, Plane::Arcanus)
             .find(|&q| {
                 w.economy().terrain_class_at(q) == Some(TerrainClass::Ocean)
