@@ -535,3 +535,190 @@ fn a_record_patch_with_no_record_under_it_is_refused() {
         .iter()
         .any(|i| i.kind == IssueKind::Missing && i.file.ends_with("rules.ron")));
 }
+
+// ---- the files keyed by `unit` and `realm` (task 1006) ----
+
+/// The template of a shipped hero, to model the one a test adds.
+fn model_template() -> &'static f4x_def::rules::HeroTemplate {
+    shipped()
+        .rules
+        .hero_templates
+        .first()
+        .expect("a hero template")
+}
+
+/// A hero unit under a new id, written as the row of a patch.
+fn new_hero_unit(id: &str) -> String {
+    let hero = shipped()
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|u| u.num == model_template().unit.num())
+        .expect("the unit of the template");
+    row_as(id, hero)
+}
+
+fn new_hero_files(id: &str) -> [(String, String); 2] {
+    [
+        ("units.ron".into(), format!("(add: [{}])", new_hero_unit(id))),
+        (
+            "heroes.ron".into(),
+            format!(
+                "(add: [(unit: \"{id}\", picks: 0, pick_type: Warrior, abilities: [], casting_skill: 0, spells: [], gender: Feminine, class: Hero)])"
+            ),
+        ),
+    ]
+}
+
+fn layer_of(root: &TestDir, name: &str, files: &[(String, String)]) -> PathBuf {
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
+    layer(root, name, &files)
+}
+
+#[test]
+fn a_mod_adds_a_hero_with_its_unit_and_its_template() {
+    let root = TestDir::new("c10-hero-add");
+    let m = layer_of(&root, "m", &new_hero_files("added_hero"));
+    let c = load(&[&m]).expect("loads");
+    let s = shipped();
+    assert_eq!(
+        c.rules.hero_templates.len(),
+        s.rules.hero_templates.len() + 1
+    );
+    // The shipped templates keep their rows (a saved hero's type is its row).
+    assert_eq!(
+        c.rules.hero_templates[..s.rules.hero_templates.len()],
+        s.rules.hero_templates[..]
+    );
+    let added = c.rules.hero_templates.last().expect("the added template");
+    let unit = c.rules.units.get(added.unit);
+    assert_eq!(unit.id, "added_hero");
+    assert_eq!(added.gender, f4x_def::text::Gender::Feminine);
+}
+
+#[test]
+fn a_hero_template_is_changed_by_its_unit_as_a_number_or_as_an_id() {
+    let root = TestDir::new("c10-hero-change");
+    let s = shipped();
+    let first = &s.rules.hero_templates[0];
+    let second = &s.rules.hero_templates[1];
+    let id = &s.rules.units.get(second.unit).id;
+    let m = layer(
+        &root,
+        "m",
+        &[(
+            "heroes.ron",
+            &format!(
+                "(change: [(unit: {}, casting_skill: {}), (unit: \"{id}\", casting_skill: {})])",
+                first.unit.num(),
+                first.casting_skill + 1,
+                second.casting_skill + 1
+            ),
+        )],
+    );
+    let c = load(&[&m]).expect("loads");
+    assert_eq!(
+        c.rules.hero_templates[0].casting_skill,
+        first.casting_skill + 1
+    );
+    assert_eq!(
+        c.rules.hero_templates[1].casting_skill,
+        second.casting_skill + 1
+    );
+    // Nothing else of the templates moved.
+    assert_eq!(c.rules.hero_templates[0].spells, first.spells);
+    assert_eq!(c.rules.hero_templates[2..], s.rules.hero_templates[2..]);
+}
+
+#[test]
+fn a_hero_whose_template_is_removed_is_missing_it() {
+    let root = TestDir::new("c10-hero-remove");
+    let unit = model_template().unit.num();
+    let m = layer(
+        &root,
+        "m",
+        &[("heroes.ron", &format!("(remove: [{unit}])"))],
+    );
+    let found = issues(load(&[&m]));
+    assert!(
+        found
+            .iter()
+            .any(|i| i.file == "heroes.ron" && i.kind == IssueKind::Missing),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_mistake_in_a_hero_patch_names_the_patch_file_and_the_unit() {
+    let root = TestDir::new("c10-hero-mistakes");
+    let unit = model_template().unit.num();
+    let cases: Vec<(String, String, IssueKind)> = vec![
+        (
+            "(change: [(unit: \"nobody\", picks: 1)])".into(),
+            "change".into(),
+            IssueKind::Missing,
+        ),
+        (
+            format!("(add: [(unit: {unit}, picks: 0, pick_type: Warrior, abilities: [], casting_skill: 0, spells: [], class: Hero)])"),
+            format!("add[{unit}]"),
+            IssueKind::Duplicate,
+        ),
+        (
+            format!("(remove: [{unit}, {unit}])"),
+            format!("remove[{unit}]"),
+            IssueKind::Duplicate,
+        ),
+        (
+            "(remove: [60000])".into(),
+            "remove[60000]".into(),
+            IssueKind::Dangling,
+        ),
+    ];
+    for (i, (patch, at, kind)) in cases.iter().enumerate() {
+        let m = layer(&root, &format!("m{i}"), &[("heroes.ron", patch)]);
+        let found = issues(load(&[&m]));
+        assert!(
+            found
+                .iter()
+                .any(|f| f.file.ends_with("heroes.ron") && f.at == *at && f.kind == *kind),
+            "{patch}: {found:?}"
+        );
+    }
+}
+
+#[test]
+fn a_realm_row_is_changed_by_its_realm_and_cannot_be_removed() {
+    let root = TestDir::new("c10-realm");
+    let s = shipped();
+    let first = &s.rules.realms.defs()[0];
+    let color = (first.color.0 ^ 1, first.color.1, first.color.2);
+    let m = layer(
+        &root,
+        "m",
+        &[(
+            "realms.ron",
+            &format!("(change: [(realm: {:?}, color: {color:?})])", first.realm),
+        )],
+    );
+    let c = load(&[&m]).expect("loads");
+    assert_eq!(c.rules.realms.defs()[0].color, color);
+    assert_eq!(
+        c.rules.realms.defs()[0].default_spells,
+        first.default_spells
+    );
+    assert_eq!(c.rules.realms.defs()[1..], s.rules.realms.defs()[1..]);
+    let m = layer(
+        &root,
+        "gone",
+        &[("realms.ron", &format!("(remove: [{:?}])", first.realm))],
+    );
+    let found = issues(load(&[&m]));
+    assert!(
+        found.iter().any(|i| i.file == "realms.ron"),
+        "a realm without its row is refused: {found:?}"
+    );
+}

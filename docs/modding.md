@@ -85,8 +85,14 @@ result of the one below. A field in `change` is written **whole, as it is writte
 an issue naming the patch file and `change[id]` or `add[id]`.
 
 Patchable tables (rows with an `id` and a `num`): `races`, `units`, `abilities`, `buildings`, `spells`, `items`, `item_powers`,
-`level_paths`, `retorts`, `wizards`, `terrain`, `features`. `heroes.ron` and `realms.ron` have no ids: they stay whole-file for now (a unit that is a hero needs a template in `heroes.ron`, so a new hero comes with
-a complete `heroes.ron`; patching them is task 1006).
+`level_paths`, `retorts`, `wizards`, `terrain`, `features`. 
+Two tables have another key and no `num` (task 1006). `heroes.ron` is keyed by `unit`, written as a number or as the id of the unit in
+quotes (the same row whichever way a patch writes it); `realms.ron` by `realm` (`Nature`). `change` and `remove` name the row by that key;
+`add` gives a complete row, keyed the same way, and puts it **last**. A hero's type is its row among the templates, so a hero a mod adds
+comes after the game's and the others keep their types. A new hero is two rows of two files: its unit in `units.ron` and its template in
+`heroes.ron`; a hero unit without a template, or a template whose unit is gone, is a `Missing` or `Dangling` issue naming `heroes.ron`.
+The realms are a closed list that every realm has a row of: a mod changes a realm's row (its colour, its default spells) and cannot
+add or remove one (the check of `realms.ron` refuses it).
 
 A file that is **one record** (`rules.ron`, `battle.ron`, `lairs.ron`, `ai_strategy.ron`, `ai_battle.ron`, `rules_settings.ron`,
 `unit_estimate.ron`) is patched by a file that begins with the word `Patch`:

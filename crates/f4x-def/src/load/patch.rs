@@ -86,17 +86,46 @@ impl Merged {
 
     /// The alias and number of every row.
     pub(super) fn aliases(&self) -> Vec<(String, u16)> {
-        complete_rows(&self.text)
+        complete_rows(&self.text, &BY_ID)
             .map(|rows| rows.into_iter().map(|r| (r.id, r.num)).collect())
             .unwrap_or_default()
     }
 }
+
+/// How the rows of a file are told apart: the field that names a row and what is given to it.
+/// A table of definitions is keyed by `id` and numbered by the loader. `heroes.ron` is keyed by `unit`
+/// and `realms.ron` by `realm`: those rows have no number, and the key stays in the row.
+pub(super) struct Keying<'a> {
+    /// The field that names the row.
+    pub field: &'a str,
+    /// Whether the rows carry a `num` the loader gives to a row that is added.
+    pub numbered: bool,
+    /// The key as the text of the value is written: the same row whatever way it is written (a unit
+    /// as a number or as its id in quotes). `None` when the text names nothing.
+    pub canon: &'a dyn Fn(&str) -> Option<String>,
+}
+
+/// The keying of the tables of definitions: an `id` in quotes, and a `num`.
+pub(super) const BY_ID: Keying<'static> = Keying {
+    field: "id",
+    numbered: true,
+    canon: &|t| unquote(t),
+};
 
 /// The text of a table file, merged over its layers (`dirs`, the highest first): the file of the
 /// lowest layer, then what each higher layer replaces or patches. With one layer that is the file
 /// as it is. The rows are not read as their type yet ([`Merged::check`]): an id in a row may be an
 /// alias of a row of another file.
 pub(super) fn merge_table(dirs: &[&Path], name: &str) -> Result<Merged, ContentError> {
+    merge_keyed(dirs, name, &BY_ID)
+}
+
+/// [`merge_table`] for a file whose rows are keyed another way.
+pub(super) fn merge_keyed(
+    dirs: &[&Path],
+    name: &str,
+    keying: &Keying<'_>,
+) -> Result<Merged, ContentError> {
     let layers: Vec<PathBuf> = dirs
         .iter()
         .rev()
@@ -137,7 +166,7 @@ pub(super) fn merge_table(dirs: &[&Path], name: &str) -> Result<Merged, ContentE
             }
         };
         if !is_patch(&text) {
-            match complete_rows(&text) {
+            match complete_rows(&text, keying) {
                 Ok(new) => {
                     next = next.max(highest(&new));
                     rows = new;
@@ -155,6 +184,7 @@ pub(super) fn merge_table(dirs: &[&Path], name: &str) -> Result<Merged, ContentE
                 touched: &mut touched,
                 last: &mut last,
                 name,
+                keying,
             };
             apply(&text, &file, &mut done);
         }
@@ -246,6 +276,7 @@ struct Done<'a> {
     touched: &'a mut Vec<Touched>,
     last: &'a mut HashMap<(String, String), String>,
     name: &'a str,
+    keying: &'a Keying<'a>,
 }
 
 fn apply(text: &str, file: &str, done: &mut Done<'_>) {
@@ -256,6 +287,7 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
         touched,
         last,
         name: file_name,
+        keying,
     } = done;
     let parts = match fields(text) {
         Ok((_, f)) => f,
@@ -291,8 +323,8 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
                 continue;
             }
         };
-        let Some(id) = take_id(&mut given) else {
-            issues.missing(file, "change", "id");
+        let Some(id) = take_key(&mut given, keying) else {
+            issues.missing(file, "change", keying.field);
             continue;
         };
         let at = format!("change[{id}]");
@@ -305,7 +337,7 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
             issues.dangling(file, &at, "change", "row", &id);
             continue;
         };
-        if given.iter().any(|(k, _)| *k == "num") {
+        if keying.numbered && given.iter().any(|(k, _)| *k == "num") {
             issues.conflict(
                 file,
                 &at,
@@ -317,6 +349,10 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
             continue;
         };
         for (key, value) in given {
+            if key == keying.field {
+                // The row is named by it: a patch names the row the way it likes (a unit by number or id).
+                continue;
+            }
             note_set(last, file_name, format!("{id}.{key}"), file);
             match have.iter_mut().find(|(k, _)| *k == key) {
                 Some(slot) => slot.1 = value,
@@ -333,17 +369,19 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
 
     let mut gone: Vec<String> = Vec::new();
     for text in &remove {
-        let id = unquote(text);
+        let id = (keying.canon)(text);
         let at = format!("remove[{}]", id.as_deref().unwrap_or(text));
         let Some(id) = id else {
-            issues.out_of_range(file, &at, "remove", text, "the id of a row, in quotes");
+            issues.out_of_range(file, &at, "remove", text, "the id of a row");
             continue;
         };
         if gone.contains(&id) {
             issues.duplicate(file, &at, "row in remove", &id);
         } else if let Some(i) = rows.iter().position(|r| r.id == id) {
             let row = rows.remove(i);
-            REMOVED.with(|r| r.borrow_mut().push((file_name.to_string(), row.num)));
+            if keying.numbered {
+                REMOVED.with(|r| r.borrow_mut().push((file_name.to_string(), row.num)));
+            }
             gone.push(id);
         } else {
             issues.dangling(file, &at, "remove", "row", &id);
@@ -358,12 +396,12 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
                 continue;
             }
         };
-        let Some(id) = take_id(&mut given) else {
-            issues.missing(file, "add", "id");
+        let Some(id) = take_key(&mut given, keying) else {
+            issues.missing(file, "add", keying.field);
             continue;
         };
         let at = format!("add[{id}]");
-        if given.iter().any(|(k, _)| *k == "num") {
+        if keying.numbered && given.iter().any(|(k, _)| *k == "num") {
             issues.conflict(
                 file,
                 &at,
@@ -375,13 +413,17 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
             issues.duplicate(file, &at, "row id", &id);
             continue;
         }
-        let Ok(num) = u16::try_from(**next) else {
-            issues.out_of_range(file, &at, "num", **next, "at most 65535");
-            continue;
-        };
-        **next += 1;
-        let quoted = format!("\"{id}\"");
-        let mut all = vec![("num", num.to_string()), ("id", quoted)];
+        let mut num = 0;
+        let mut all = Vec::new();
+        if keying.numbered {
+            let Ok(n) = u16::try_from(**next) else {
+                issues.out_of_range(file, &at, "num", **next, "at most 65535");
+                continue;
+            };
+            num = n;
+            **next += 1;
+            all = vec![("num", num.to_string()), ("id", format!("\"{id}\""))];
+        }
         all.extend(given.into_iter().map(|(k, v)| (k, v.to_string())));
         let text = build_owned(name, &all);
         touched.push(Touched {
@@ -393,10 +435,15 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
     }
 }
 
-/// The id out of the fields, taken from them; `None` when there is none or it is not a plain string.
-fn take_id<'a>(given: &mut Vec<(&'a str, &'a str)>) -> Option<String> {
-    let at = given.iter().position(|(k, _)| *k == "id")?;
-    unquote(given.remove(at).1)
+/// The key of a row out of its fields; `None` when there is none or it names nothing. A numbered
+/// row's `id` is taken out of the fields (the loader writes it again); another key stays in the row.
+fn take_key<'a>(given: &mut Vec<(&'a str, &'a str)>, keying: &Keying<'_>) -> Option<String> {
+    let at = given.iter().position(|(k, _)| *k == keying.field)?;
+    let key = (keying.canon)(given[at].1);
+    if keying.numbered {
+        given.remove(at);
+    }
+    key
 }
 
 /// The text of a string literal without escapes: `"dwarf"` is `dwarf`.
@@ -420,21 +467,24 @@ fn build_owned(name: &str, given: &[(&str, String)]) -> String {
 }
 
 /// The rows of a complete file.
-fn complete_rows(text: &str) -> Result<Vec<Row>, String> {
+fn complete_rows(text: &str, keying: &Keying<'_>) -> Result<Vec<Row>, String> {
     let (_, list) = elements(text)?;
     list.into_iter()
         .map(|row| {
             let (_, f) = fields(row)?;
             let id = f
                 .iter()
-                .find(|(k, _)| *k == "id")
-                .and_then(|(_, v)| unquote(v))
-                .ok_or("a row has no id")?;
-            let num = f
-                .iter()
-                .find(|(k, _)| *k == "num")
-                .and_then(|(_, v)| v.trim().parse().ok())
-                .ok_or_else(|| format!("the row {id} has no number"))?;
+                .find(|(k, _)| *k == keying.field)
+                .and_then(|(_, v)| (keying.canon)(v))
+                .ok_or_else(|| format!("a row has no {}", keying.field))?;
+            let num = if keying.numbered {
+                f.iter()
+                    .find(|(k, _)| *k == "num")
+                    .and_then(|(_, v)| v.trim().parse().ok())
+                    .ok_or_else(|| format!("the row {id} has no number"))?
+            } else {
+                0
+            };
             Ok(Row {
                 id,
                 num,

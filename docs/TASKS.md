@@ -51,7 +51,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 992 | Medium | Tests | Speed up the deep `c4_persist::the_same_game_played_again_is_the_same_game` (679 s): a second play of every game of the cut |
 | 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
-| 1006 | Medium | Content / Modding | Patches for the files whose rows have another key: `heroes.ron` (by `unit`), `realms.ron` (by `realm`), so a mod adds a hero with its template *Needs:* 999 |
 | 1008 | Low | Content / Modding | The plain-number references of `rules.ron` and the other records (`city_walls`, `trireme_unit`, `alchemy_retort`, ...) become typed ids, so a mod may write an id there too *Needs:* 999 |
 | 1012 | Low | Client / Modding | Loading a save with its mods (1003) and turning mods on or off apply at once: content, pictures, sounds and text are read again, with no restart *Needs:* 1004 |
 
@@ -307,8 +306,6 @@ the full text, would cut most of a case.
 (`f4x-battle`).** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its 398 s play every battle of the matrix at random and, in the deep run, check the whole
 legal list against `apply` at the start and every 25th step (`list_problems` with `all`). Find what one full check
 costs and how many cases and steps the deep run makes. *Needs:* nothing.
-
-**1006. Patches for the other row files.** `docs/modding.md` "The patch". `heroes.ron` rows are keyed by `unit` (a number: a mod's patch names the unit by id once 999 resolves ids) and `realms.ron` by `realm` (a closed enum, so change only). A new hero unit needs its template (the loader says "its hero template" is missing); today a mod that adds one ships `heroes.ron` whole. Decide for each file what `add` and `remove` mean. (The unit ratings and efficiency are no content any more, task 1007: every unit is rated by the estimate.) *Needs:* 999.
 
 **1008. Typed ids in the records.** `RulesConfig` (`rules.ron`) and some other records name rows of the tables by a plain `u16` (`city_walls`, `floating_island`, `trireme_unit`, `galley_unit`, `miners_guild`, `alchemy_retort`, `myrran_retort`, `religious_buildings`, `nightshade_buildings`, `limited_ai_races`, `event_ores`, ...), so only a number can be written there and a mod that points one at a row it adds has to guess the number. Turn them into `Id<T>` of the kind they name (`rules/ids.rs`) so an alias works there too (task 999); the users in `f4x-core`, `f4x-ai` and the client read `.num()` where they read the number. Check `crates/f4x-def/tests/it/c5_coupling.rs` for the ones the code asks for by number. *Needs:* 999.
 

@@ -11,7 +11,7 @@ use crate::rules::{
     Stat, UnitDef, UnitKind, WizardDef,
 };
 
-use super::patch::{merge_table, Merged};
+use super::patch::{merge_keyed, merge_table, Keying, Merged};
 use super::{id_problem, ContentError};
 use crate::issue::{ContentIssue, Element, IssueKind, Issues};
 use crate::rules::ids::Aliases;
@@ -97,6 +97,51 @@ fn merge_tables(dirs: &[&Path], issues: &mut Issues) -> Merges {
     out
 }
 
+/// The files whose rows are keyed by another field than `id` (`patch.rs`, `Keying`), merged like the
+/// tables: `heroes.ron` by `unit` (a number or the id of a unit) and `realms.ron` by `realm`. The
+/// heroes may be left out.
+fn merge_keyed_tables(dirs: &[&Path], aliases: &Aliases, merges: &mut Merges, issues: &mut Issues) {
+    let units = aliases.get(crate::rules::ids::kind_of::<UnitDef>());
+    let unit = |t: &str| -> Option<String> {
+        let t = t.trim();
+        if let Ok(n) = t.parse::<u16>() {
+            return Some(n.to_string());
+        }
+        let alias = t.strip_prefix('"')?.strip_suffix('"')?;
+        units?.get(alias).map(|n| n.to_string())
+    };
+    let realm = |t: &str| -> Option<String> {
+        let t = t.trim();
+        (!t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+            .then(|| t.to_string())
+    };
+    let by_unit = Keying {
+        field: "unit",
+        numbered: false,
+        canon: &unit,
+    };
+    let by_realm = Keying {
+        field: "realm",
+        numbered: false,
+        canon: &realm,
+    };
+    for (name, keying, optional) in [
+        ("heroes.ron", &by_unit, true),
+        ("realms.ron", &by_realm, false),
+    ] {
+        if optional && find(dirs, name).is_none() {
+            merges.insert(name, Merged::empty());
+            continue;
+        }
+        match merge_keyed(dirs, name, keying) {
+            Ok(m) => {
+                merges.insert(name, m);
+            }
+            Err(e) => issues.extend_error(e),
+        }
+    }
+}
+
 /// The aliases of the rows of each kind of definition that others refer to.
 fn aliases_of(merges: &Merges) -> Aliases {
     use crate::rules::ids::kind_of;
@@ -138,35 +183,24 @@ fn table_into<T: serde::de::DeserializeOwned>(
     }
 }
 
-/// A file that may be left out: the type's default when it is not there.
-fn optional<T: serde::de::DeserializeOwned + Default>(
-    dirs: &[&Path],
-    name: &str,
-    issues: &mut Issues,
-) -> Option<T> {
-    if find(dirs, name).is_some() {
-        parse_into(dirs, name, issues)
-    } else {
-        Some(T::default())
-    }
-}
-
 /// Load and validate every rules file. Each file comes from the first of `dirs` that has it,
 /// so a local directory can replace single files of the committed one.
 pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
     let dir = dirs;
     // Every file is read and parsed, and every failure is kept: the player sees all of them at once.
     let mut issues = Issues::new();
-    let merges = merge_tables(dir, &mut issues);
+    let mut merges = merge_tables(dir, &mut issues);
+    let aliases = aliases_of(&merges);
+    merge_keyed_tables(dir, &aliases, &mut merges, &mut issues);
     // From here every id a file writes may be an alias (`ids.rs`).
-    let _aliases = crate::rules::ids::install_aliases(aliases_of(&merges));
+    let _aliases = crate::rules::ids::install_aliases(aliases);
     let races = table_into::<RaceDef>(&merges, "races.ron", &mut issues);
-    let hero_templates = optional::<Vec<HeroTemplate>>(dir, "heroes.ron", &mut issues);
+    let hero_templates = table_into::<HeroTemplate>(&merges, "heroes.ron", &mut issues);
     let wizards = table_into::<WizardDef>(&merges, "wizards.ron", &mut issues);
     let units = table_into::<UnitDef>(&merges, "units.ron", &mut issues);
     let abilities = table_into::<AbilityDef>(&merges, "abilities.ron", &mut issues);
     let buildings = table_into::<BuildingDef>(&merges, "buildings.ron", &mut issues);
-    let realms = parse_into::<Vec<RealmDef>>(dir, "realms.ron", &mut issues);
+    let realms = table_into::<RealmDef>(&merges, "realms.ron", &mut issues);
     let retorts = table_into::<RetortDef>(&merges, "retorts.ron", &mut issues);
     let spells = table_into::<SpellDef>(&merges, "spells.ron", &mut issues);
     let items = table_into::<ItemDef>(&merges, "items.ron", &mut issues);
@@ -755,19 +789,10 @@ fn check_hero_templates(r: &Rules, p: &mut Issues) {
         return;
     }
     let mut seen = HashSet::new();
-    for (row, t) in r.hero_templates.iter().enumerate() {
+    for t in &r.hero_templates {
         let who = format!("hero template for unit {}", t.unit.num());
         match r.units.try_get(t.unit) {
-            Some(u) if u.kind == UnitKind::Hero => {
-                // The hero type is the number of the hero's unit, so the row is that number.
-                if usize::from(u.num) != row {
-                    p.conflict(
-                        F,
-                        &who,
-                        format!("it is row {row} but its unit is numbered {}", u.num),
-                    );
-                }
-            }
+            Some(u) if u.kind == UnitKind::Hero => {}
             Some(_) => p.conflict(F, &who, "the unit is not a Hero unit"),
             None => p.dangling(F, &who, "unit", "unit", t.unit.num()),
         }

@@ -98,3 +98,68 @@ fn a_game_with_the_example_mod_is_played_saved_and_loaded_back_with_the_mod_only
     assert_eq!(refused(other), ["mod example"]);
     Ok(())
 }
+
+/// A mod that adds a hero: its unit (a copy of a shipped hero's row) and its template.
+fn with_a_new_hero() -> Result<Content, Box<dyn std::error::Error>> {
+    let shipped = f4x_def::testdir::shipped();
+    let model = shipped
+        .rules
+        .hero_templates
+        .first()
+        .ok_or("no hero template")?;
+    let unit = shipped.rules.units.get(model.unit);
+    let text = std::fs::read_to_string(shipped_dir().join("units.ron"))?;
+    let start = format!("(num: {}, id: \"{}\", ", unit.num, unit.id);
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with(&start))
+        .ok_or("the hero's row")?;
+    let row = line
+        .trim_end_matches(',')
+        .replacen(&start, "(id: \"mod_hero\", ", 1);
+    let dir = TestDir::new("mod_hero");
+    let layer = dir.join("content");
+    std::fs::create_dir_all(&layer)?;
+    std::fs::write(layer.join("units.ron"), format!("(add: [{row}])"))?;
+    std::fs::write(
+        layer.join("heroes.ron"),
+        "(add: [(unit: \"mod_hero\", picks: 1, pick_type: Any, abilities: [], casting_skill: 1, spells: [], gender: Feminine, class: Hero)])",
+    )?;
+    let shipped_path = shipped_dir();
+    Ok(load_content_layers(&[layer.as_path(), shipped_path.as_path()])?)
+}
+
+#[test]
+fn a_hero_a_mod_adds_is_made_with_the_game_found_by_its_unit_and_played() -> TestResult {
+    use f4x_core::hero::kind::{kind_of, unit_of};
+    let content = with_a_new_hero()?;
+    let rules = &content.rules;
+    let unit = rules
+        .units
+        .defs()
+        .iter()
+        .find(|u| u.id == "mod_hero")
+        .ok_or("no new hero unit")?;
+    let id = f4x_def::rules::UnitId::new(unit.num);
+    let kind = kind_of(rules, id).ok_or("no type for the new hero")?;
+    assert_eq!(kind, rules.hero_templates.len() - 1);
+    assert_eq!(unit_of(rules, kind), Some(id));
+    let spec = NewGame {
+        seed: 9,
+        all_ai: true,
+        ..NewGame::with_wizards(3)
+    };
+    let mut game = Game::from(new_game(&content, &spec)?);
+    assert!(
+        game.units().hero_entity(kind).is_some(),
+        "the new hero is one of the game's heroes"
+    );
+    let mut ais = computer_ais(&game);
+    for _ in 0..sample(40, 15) {
+        play_round(&mut game, &mut ais);
+        let problems = world_problems(&game);
+        assert!(problems.is_empty(), "round {}: {problems:?}", game.round());
+    }
+    Ok(())
+}

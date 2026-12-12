@@ -43,17 +43,16 @@ pub fn kinds_of(rules: &Rules, class: Class) -> Vec<usize> {
         .collect()
 }
 
-/// The hero type of a unit: the unit's own number, which is also its row among
-/// `Rules::hero_templates` (the data check keeps them equal).
+/// The hero type of a unit: its row among `Rules::hero_templates` (a mod may add a hero, whose unit
+/// has any number).
 pub fn kind_of(rules: &Rules, unit: UnitId) -> Option<usize> {
-    let kind = usize::from(unit.num());
-    (rules.hero_templates.get(kind)?.unit == unit).then_some(kind)
+    rules.hero_templates.iter().position(|t| t.unit == unit)
 }
 
-/// The unit definition of a hero type: the unit with that number.
+/// The unit definition of a hero type: the unit of its template.
 pub fn unit_of(rules: &Rules, kind: usize) -> Option<UnitId> {
-    let id = rules.units.id_numbered(u16::try_from(kind).ok()?)?;
-    (rules.hero_templates.get(kind)?.unit == id).then_some(id)
+    let unit = rules.hero_templates.get(kind)?.unit;
+    rules.units.try_get(unit).map(|_| unit)
 }
 
 /// The 0-based experience level `xp` gives a unit on its level path.

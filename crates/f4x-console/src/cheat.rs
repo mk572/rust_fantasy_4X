@@ -669,7 +669,7 @@ fn feature(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     Ok(())
 }
 
-/// The hero type a hero's id or number names (a hero type is also its unit's number).
+/// The hero type a hero's id or number names (its row among the hero templates).
 fn hero_kind(ctx: &Ctx, text: &str) -> Result<usize, ConsoleError> {
     let rules = &ctx.game.content().rules;
     let unit = resolve(&rules.units, text, |d| &d.id, "hero")?;
