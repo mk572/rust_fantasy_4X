@@ -1,10 +1,9 @@
-//! Row-level degrade (`docs/content-policy.md`, R6): a bad row of the wizards, the unit ratings, the
-//! unit efficiencies or the premade items is dropped, the game plays without it, and the load says so.
+//! Row-level degrade (`docs/content-policy.md`, R6): a bad row of the wizards or the premade items is dropped, the game plays without it, and the load says so.
 //! Everything else stays a refusal.
 
 use crate::support::*;
 use f4x_def::content::Content;
-use f4x_def::issue::{ContentIssue, Element, IssueKind, Outcome};
+use f4x_def::issue::{ContentIssue, Element, Outcome};
 use f4x_def::rules::*;
 use f4x_def::testdir::shipped;
 use serde::{de::DeserializeOwned, Serialize};
@@ -139,67 +138,15 @@ fn a_bad_effect_on_an_item_drops_the_item() {
 }
 
 #[test]
-fn a_bad_rating_or_efficiency_row_is_dropped_the_others_stay() {
-    let ratings = shipped().rules.ratings.units.len();
-    let first = shipped().rules.ratings.units[0].num;
-    let bad: [Breaker<UnitRatings>; 5] = [
-        ("a unit that does not exist", |r| r.units[0].num = NOWHERE),
-        ("no numbers", |r| r.units[0].levels.clear()),
-        ("a negative number", |r| r.units[0].levels[0] = -1.0),
-        ("not a number", |r| r.units[0].levels[0] = f32::NAN),
-        ("zero", |r| r.units[0].levels[0] = 0.0),
-    ];
-    for (what, change) in bad {
-        let (content, _) = degrades::<UnitRatings>("unit_ratings.ron", Element::Rating, change);
-        assert_eq!(content.rules.ratings.units.len(), ratings - 1, "{what}");
-        assert!(
-            content
-                .rules
-                .ratings
-                .units
-                .iter()
-                .all(|r| r.num != first && r.num != NOWHERE),
-            "{what}"
-        );
-    }
-    // A number twice: the second row goes, the first stays.
-    let (content, issues) = degrades::<UnitRatings>("unit_ratings.ron", Element::Rating, |r| {
-        r.units[1].num = r.units[0].num
-    });
-    assert!(
-        issues.iter().any(|i| i.kind == IssueKind::Duplicate),
-        "{issues:#?}"
-    );
-    assert_eq!(content.rules.ratings.units.len(), ratings - 1);
-    assert_eq!(content.rules.ratings.units[0].num, first);
-
-    let eff = shipped().rules.efficiency.units.len();
-    let bad: [Breaker<UnitEfficiencies>; 4] = [
-        ("a unit that does not exist", |r| r.units[0].num = NOWHERE),
-        ("a cost of zero", |r| r.units[0].cost = 0.0),
-        ("not a number", |r| r.units[0].per_100 = f32::NAN),
-        ("a number twice", |r| r.units[1].num = r.units[0].num),
-    ];
-    for (what, change) in bad {
-        let (content, _) =
-            degrades::<UnitEfficiencies>("unit_efficiency.ron", Element::Efficiency, change);
-        assert_eq!(content.rules.efficiency.units.len(), eff - 1, "{what}");
-    }
-}
-
-#[test]
 fn what_is_not_a_row_of_a_degradable_file_still_refuses_the_game() {
     // The hero factor is no row.
     let dir = copy_of_shipped("c7-factor");
-    edit::<UnitRatings>(&dir, "unit_ratings.ron", |r| r.hero_factor = 0.0);
+    edit::<f4x_def::rules::unit_estimate::UnitEstimate>(&dir, "unit_estimate.ron", |r| {
+        r.hero_factor = 0.0
+    });
     assert!(load(&dir).is_err());
     // A file that cannot be read as its type has no row to drop.
-    for file in [
-        "wizards.ron",
-        "unit_ratings.ron",
-        "unit_efficiency.ron",
-        "items.ron",
-    ] {
+    for file in ["wizards.ron", "items.ron"] {
         let dir = copy_of_shipped("c7-file");
         let text = read(&dir, file);
         write(&dir, file, &text[..text.len() / 2]);

@@ -159,7 +159,7 @@ casts. A different seed set gives different rolls, so the table is one sample of
 
 Units with no attack, and those that cannot enter a plain battle, are left out and listed. About
 16,000 pairs a level take a few minutes on four threads: run it through `scripts/cool_run.sh`.
-It is where the unit strength measure comes from (`unit_ratings.ron`, `--ratings`); a
+It is where the unit strength measure comes from (`crates/f4x-tools/reference/unit_ratings.ron`, `--ratings`); a
 wipeout or a stalemate bounds the ratio, it does not measure it.
 
 ## Spell effects (`duel spells`, task 705)

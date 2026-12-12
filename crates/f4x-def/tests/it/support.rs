@@ -284,18 +284,6 @@ pub fn dangling(c: &Content) -> Vec<String> {
             );
         }
     }
-    for x in r
-        .ratings
-        .units
-        .iter()
-        .map(|u| u.num)
-        .chain(r.efficiency.units.iter().map(|u| u.num))
-    {
-        need(
-            r.units.by_num(x).is_some(),
-            format!("rating or efficiency row: unit {x}"),
-        );
-    }
     for b in &r.config.autobuild_order {
         need(
             r.buildings.try_get(*b).is_some(),

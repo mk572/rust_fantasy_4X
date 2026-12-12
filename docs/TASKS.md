@@ -59,7 +59,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1003 | Medium | Core / Modding | A save records the mod list with each mod's hash; a load with a missing or different mod is an issue with the list of what differs, and the player is offered to load with the save's list *Needs:* 996, 997 |
 | 1004 | Medium | Client / Modding | The mods screen in the start menu (list, order, on/off, notes and issues per mod) and `settings/mods.ron`; texts as keys *Needs:* 996, 1003 |
 | 1005 | Medium | Tools / Docs | `f4x-tools validate` of a mod or a list, `f4x-tools mod new`, the example mod in `mods-example/` as a test, `docs/modding.md` brought to what is built, a modder's reference (the effect primitives, `CUSTOM_HOOKS`, the format of every patchable file), the version bump to 0.1.0 *Needs:* 997, 998, 1000, 1001, 1002, 1003, 1004 |
-| 1006 | Medium | Content / Modding | Patches for the files whose rows have another key: `heroes.ron` (by `unit`), `realms.ron` (by `realm`), the rows of `unit_ratings.ron` and `unit_efficiency.ron` (by `id`), so a mod adds a hero or a unit with its template and rating *Needs:* 999 |
+| 1006 | Medium | Content / Modding | Patches for the files whose rows have another key: `heroes.ron` (by `unit`), `realms.ron` (by `realm`), so a mod adds a hero with its template *Needs:* 999 |
 
 ## Descriptions
 
@@ -76,8 +76,9 @@ Then render it so (`render`, the loop events repeated, or a song the game loops 
 the warning.
 
 **869. Ratings for the ships.** Asked for by the user, 4 December 2026. The trireme, the galley, the warship and the
-floating island have no row in `unit_ratings.ron`; since task 868 they are worth nothing in a fight. Measure them at
-sea with the ladder (`f4x-tools duel ladder`, which fights on open ground today) and add their rows, once sea battles
+floating island have no measured rating and no estimate; since task 868 they are worth nothing in a fight. Measure them at
+sea with the ladder (`f4x-tools duel ladder`, which fights on open ground today), add their rows to the reference
+ratings (`crates/f4x-tools/reference/unit_ratings.ron`) and refit the estimate, once sea battles
 have had more work. *Needs:* more work on sea battles.
 
 **870. What a unit buff is worth, measured.** Asked for by the user, 4 December 2026. The AI weighs a buff on one
@@ -329,4 +330,4 @@ costs and how many cases and steps the deep run makes. *Needs:* nothing.
 
 **1005. Tools, example mod, docs and the version.** `f4x-tools validate` takes a mod folder or list and prints the issues of the merged result; `f4x-tools mod new <id>`; `mods-example/` holds a small mod (a changed unit, an added unit with art and a name in two languages, a removed building) that a test loads over the shipped content, plays, saves and loads back; one test per decision of `docs/modding.md`. Write the modder's reference in `docs/modding-reference.md`: the extension surface (the effect primitives and conditions of `f4x-def`, the `CUSTOM_HOOKS` of `f4x-core`) and the format of every patchable file; update `docs/modding.md`, `docs/design.md` section 5, `docs/content-policy.md` R7, `README.md`, `docs/scripts.md`, and move the version to 0.1.0 (`Cargo.toml`, the line in `CLAUDE.md`, README, `docs/ecs-structure.md`; the test keeps them equal). *Needs:* 997, 998, 1000, 1001, 1002, 1003, 1004.
 
-**1006. Patches for the other row files.** `docs/modding.md` "The patch". `heroes.ron` rows are keyed by `unit` (a number: a mod's patch names the unit by id once 999 resolves ids), `realms.ron` by `realm` (a closed enum, so change only), the ratings and efficiency rows by `id` inside their `units` list. A new hero unit needs its template (the loader says "its hero template" is missing), a new unit wants a rating and an efficiency row; today a mod that adds one ships those files whole. Decide for each file what `add` and `remove` mean. *Needs:* 999.
+**1006. Patches for the other row files.** `docs/modding.md` "The patch". `heroes.ron` rows are keyed by `unit` (a number: a mod's patch names the unit by id once 999 resolves ids) and `realms.ron` by `realm` (a closed enum, so change only). A new hero unit needs its template (the loader says "its hero template" is missing); today a mod that adds one ships `heroes.ron` whole. Decide for each file what `add` and `remove` mean. (The unit ratings and efficiency are no content any more, task 1007: every unit is rated by the estimate.) *Needs:* 999.

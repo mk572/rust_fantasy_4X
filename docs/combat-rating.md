@@ -17,21 +17,23 @@ about 95 in 100.
 
 The outcome tables of the runs are archived in `duel-out/` (local, not committed; see `duel.md`).
 
-`crates/f4x-def/content/unit_ratings.ron` (`Rules::ratings`, optional):
+**The game rates every unit by the estimate** (below), the shipped ones too. The ladder's measured ratings are the
+tool's reference, not game content: `crates/f4x-tools/reference/unit_ratings.ron` (read by `f4x-tools`, never by the
+game; `reference.rs`), with the rating per resource worked out of them beside it
+(`reference/unit_efficiency.ron`, read by nothing). Moving them out of the game's content (task 1007) means a unit a
+mod adds or changes is rated like every other unit, with no table to keep up and no stale row.
 
 ```
 (
-    hero_factor: 1.0,
     units: [ (num: 104, id: "high_men_spearmen", levels: [1.00, 1.81, 2.41, 9.18]), ... ],
 )
 ```
 
 - One row per unit that fights (180 of 196; settlers, ships and units with no attack have none).
-  `Rules::combat_rating(unit_def, level)` returns the row's number for the experience level (from
-  0, as `UnitView::unit_level`), a level past the last number taking the last, and a hero's times
-  `hero_factor`; a unit with no row of its own (a mod's; a row counts only for the unit with its `id`) has
-  the estimate below, and only a ship has neither (`None`). `Rules::unit_worth` is the same in the AI's scale and 0 for
-  a unit with neither (the ships until task 869).
+  `Rules::combat_rating(unit_def, level)` returns the estimate for the experience level (from 0, as
+  `UnitView::unit_level`), a level past the last taking the last, and a hero's times `hero_factor`
+  (`unit_estimate.ron`); only a ship has none (`None`). `Rules::unit_worth` is the same in the AI's scale and 0 for a
+  unit with none (the ships until task 869).
 - `levels` holds levels 1 to 6 for a normal unit (Recruit to Champion) and 1 to 9 for a hero, one
   number for a creature, which does not level (the run of 20 November 2026, `duel-out/2026-11-20-ladder-2`,
   archived in `reference/ladder-2026-11-20.zip`; cross-level fights fit one scale over all levels).
@@ -42,8 +44,8 @@ The outcome tables of the runs are archived in `duel-out/` (local, not committed
   spells were off in the fights; unit spells on.
 - Regenerate after a change of the units, abilities, spells or battle rules: run the ladder
   (`scripts/ladder_run.py`, or `duel ladder --levels 1-9`, `--cross 1-9`), then
-  `duel ladder --combine 1-9 --ratings crates/f4x-def/content/unit_ratings.ron`, and
-  `python3 scripts/ron_hashes.py --update`. The tables themselves (`target/ladder/`) are local and not
+  `duel ladder --combine 1-9 --ratings crates/f4x-tools/reference/unit_ratings.ron`, then refit the estimate (below),
+  and `python3 scripts/ron_hashes.py --update`. The tables themselves (`target/ladder/`) are local and not
   committed. A full run takes about three hours on four threads (`scripts/cool_run.sh`).
 
 - The header of the file lists the SHA-256 of the rule files the ratings were made for (units, abilities,
@@ -51,17 +53,18 @@ The outcome tables of the runs are archived in `duel-out/` (local, not committed
   reference to see whether they changed since; **nothing checks it** (a changed unit is a reason to run the
   ladder again, not a failing test).
 
-- **Efficiency** (`crates/f4x-def/content/unit_efficiency.ron`, `Rules::efficiency.row(num)`, optional):
-  the rating per resource, for choosing garrisons, what to build and what to hire. The rating is
+- **Efficiency** (`crates/f4x-tools/reference/unit_efficiency.ron`, reference data of the tool): the rating per
+  resource, for choosing garrisons, what to build and what to hire. The rating is
   averaged over the measured levels (a creature's is flat, a hero's has its factor), the cost is the
   base cost plus `upkeep_turns` turns of upkeep (`rules.ron`, the one horizon of task 874; the file
   records the number it was made with) with gold, food and mana counting alike (the half-upkeep setting is
   not applied); `per_100` is rating per 100 resources and `relative` that over a High Men spearman's
-  (1.71). Regenerate with `duel ladder --efficiency crates/f4x-def/content/unit_efficiency.ron` after the
-  ratings (without `--levels`, or it fights the ladder again into `--out`). The garrison choice (`builder.rs`
-  `recruit_efficiency`) works the same cost out itself (`autobuild::lifetime_cost`), so a mod's unit with no row
-  is weighed too. **Garrison caveat:** only normal units and heroes calm unrest (half a rebel each, as in the
-  original); fantastic units defend but do not police, so a garrison chosen for unrest cannot use them.
+  (1.71). Regenerate with `duel ladder --efficiency crates/f4x-tools/reference/unit_efficiency.ron` (without
+  `--levels`, or it fights the ladder again into `--out`; it reads the measured ratings, `--measured FILE` for
+  another file). The game does not read it: the garrison choice (`builder.rs` `recruit_efficiency`) works the same
+  cost out itself (`autobuild::lifetime_cost`) from the estimate, so a mod's unit is weighed too. **Garrison caveat:**
+  only normal units and heroes calm unrest (half a rebel each, as in the original); fantastic units defend but do
+  not police, so a garrison chosen for unrest cannot use them.
 
 What the numbers show that the old formula did not: the level jump. High Men spearmen are worth
 1.0, 1.8, 2.4 and 9.2 at recruit, regular, veteran and elite, as the wiki says of Elites ("double the
@@ -72,14 +75,13 @@ engineers, a fighter bought at 80 for a rating of 0.5).
 
 ## The estimate (task 899)
 
-A unit the ladder has not measured, a mod's, still needs a worth, or the AI never builds, fears or
-values it. Such a unit is worth an **estimate from its stats and abilities** (`Rules::estimated_rating`,
-`rules/unit_estimate.rs`) when it has no row whose `id` is its own. The worth of every unit at every level, measured
-or estimated, is worked out **once when the content is loaded** (`Rules::resolve_worth`, into `Rules::worth` by unit
-number) and `Rules::combat_rating` only looks it up: nothing is estimated in play (a
-mod that renumbers or changes a unit and keeps the shipped `unit_ratings.ron` does not inherit a stale
-rating that way; a mod that keeps the id and changes the stats still does). Ships get none: the ladder
-measured nothing at sea (task 869).
+Every unit needs a worth, or the AI never builds, fears or values it, and a unit a mod adds or changes has
+no measured row. Every unit is therefore worth an **estimate from its stats and abilities**
+(`Rules::estimated_rating`, `rules/unit_estimate.rs`, `unit_estimate.ron`), the shipped ones too (since task 1007; before it
+the shipped units had their measured rows and only a mod's units were estimated, a difference of x1.15 at the median and
+x2.7 at the worst that the AI now lives with). The worth of every unit at every level is worked out **once when the
+content is loaded** (`Rules::resolve_worth`, into `Rules::worth` by unit number) and `Rules::combat_rating` only looks
+it up: nothing is estimated in play. Ships get none: the ladder measured nothing at sea (task 869).
 
 **The model.** The log of the rating is a weighted sum of inputs (`Term`), so a rating is a product of
 factors, and the inputs are worked out from the unit at its level as the battle sees it (its own stats,
@@ -110,8 +112,8 @@ battle uses too):
   `fixed`, factors set by the project owner for abilities too rare to measure (doom gaze x4, invisibility
   x2.5); the fit keeps them and fits the rest around them.
 
-**The fit.** `f4x-tools duel ladder --estimate crates/f4x-def/content/unit_estimate.ron` (after the ratings, like
-`--efficiency`, then `python3 scripts/ron_hashes.py --update`): every measured level of every rated unit is a
+**The fit.** `f4x-tools duel ladder --estimate crates/f4x-def/content/unit_estimate.ron` (it reads the measured ratings of
+`crates/f4x-tools/reference/unit_ratings.ron`, or `--measured FILE`; then `python3 scripts/ron_hashes.py --update`): every measured level of every rated unit is a
 row of its own (no level input: a level is its stats), a ridge regression (`f4x-tools/src/estimate.rs`)
 on inputs brought to a common size, so an ability few units have cannot take all of their error. It reports
 how far off a unit is when the fit has not seen it (all its levels held out), and the units furthest off.
@@ -163,7 +165,7 @@ long a unit takes to reach a fight) or about price and upkeep. Every user combin
 and does not read it as the value of a unit: the builder already does (`raw_profiles`: offence is the
 power with a bonus for speed, defence the power alone, both over the square root of the lifetime cost);
 a raid weighs the speed of the party; a garrison never weighs speed (its job is to not move) but does weigh upkeep and
-policing (`unit_efficiency.ron` is the rating over the cost, still blind to speed); a trade offer prices
+policing (the efficiency, `reference/unit_efficiency.ron`, is the rating over the cost, still blind to speed); a trade offer prices
 a unit by the gold it costs to make as well as by the rating. Replacing the measure (task 720) changes
 the combat factor in these combinations and leaves the others where they are.
 
@@ -173,17 +175,17 @@ the combat factor in these combinations and leaves the others where they are.
   and abilities of its level alone (an item, a spell or a rolled ability raises it, a curse lowers it).
   It is still the strength **at full health** (callers that care about wounds, such as the battle
   AI's `worth`, count the hit points left themselves). `def_power(def, rules)` is the rating at the
-  first level; a unit with no row keeps the old formula (`def_formula`).
+  first level; a unit with no estimate keeps the old formula (`def_formula`).
 - **The formula goes (task 868, 4 December 2026).** The stat formula ignored how special abilities
   interact, so it went from the code: `unit_power` is the rating of the unit's level (`Rules::unit_worth`)
-  times `UnitRatings::carried_factor`, placeholder shares in `unit_ratings.ron` for each item (+0.15,
+  times `UnitEstimate::carried_factor`, placeholder shares in `unit_estimate.ron` for each item (+0.15,
   task 724 measures them), each lasting spell of the unit's own side (+0.10) and each curse (-0.10; task
   870 measures the spells); `unit_power_with_spell` counts the spell as one more lasting spell, Heroism
-  as the rating of the level it gives. A unit with no row is worth nothing (the ships until task 869).
+  as the rating of the level it gives. A unit with no estimate is worth nothing (the ships until task 869).
   `def_power` is `Rules::unit_worth(def, 0)`. The battle AI weighs a unit the same way, times the share of
   its hit points it has left (`Battle::unit_worth`, task 871); `battle::strength` is gone too.
 - **The scale.** The AI's thresholds were tuned to the old numbers, and mostly compare a strength with a
-  strength, so for a while `power_scale` (105 in `unit_ratings.ron` after the run of 20 November, 69.2
+  strength, so for a while `power_scale` (105 in the old `unit_ratings.ron` after the run of 20 November, 69.2
   before it: the median of the old formula over the level 1 rating of the units that are not heroes) put a
   typical unit where it was. The ratings change the *ratios between* units, which is the point (an elite
   spearman is nine times a recruit; a great drake is worth 250 spearmen, the old formula gave about a

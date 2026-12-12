@@ -19,7 +19,8 @@ Status: decided by the owner on 22 November 2026 (R6 and the granularity); not b
   `effects.rs`, `feature.rs`, `lair.rs`, `damage_type.rs`, `help.rs`, `stats.rs`, `map.rs`.
 - Seven files are "optional" and silently fall back to a Rust copy of their numbers: `heroes`, `wizards`,
   `unit_ratings`, `unit_efficiency`, `battle`, `lairs`, `rules_settings`. The Rust copy and the shipped
-  file can drift apart; nothing notices.
+  file can drift apart; nothing notices. (Task 1007 took the ratings and the efficiency out of the game's
+  content: they are the ladder tool's reference now, and every unit is rated by `unit_estimate.ron`.)
 - `ContentError` is three strings (`Io`, `Parse`, `Invalid(Vec<String>)`) with no severity and no structure.
 - The client prints a load error to stderr and `exit(1)`s (`f4x-client/src/main.rs`); a window never shows it.
   Help loading uses `unwrap_or_default` and hides the error.
@@ -103,7 +104,6 @@ which row was dropped and why. Every other row of every other file is Refuse.
 | Element | Dropped row means |
 |---|---|
 | `wizards.ron` | that ready-made wizard is not offered |
-| `unit_ratings.ron`, `unit_efficiency.ron` | that unit has no rating / no efficiency figure |
 | Help text, help picture | that topic is missing / has no picture |
 | Premade named items (`items.ron` rows) | that item does not exist in this game |
 

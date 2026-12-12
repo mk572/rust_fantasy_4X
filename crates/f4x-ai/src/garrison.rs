@@ -259,7 +259,7 @@ mod tests {
     ) -> TestResult {
         let mut w = two_cities()?;
         let inland = at(INLAND_CITY.0, INLAND_CITY.1);
-        let spearmen = spawn(&mut w, P0, inland, 104 /* high_men_spearmen */, 6);
+        let spearmen = spawn(&mut w, P0, inland, 104 /* high_men_spearmen */, 8);
         let paladin = spawn(&mut w, P0, inland, 113 /* high_men_paladins */, 1)[0];
         w.set_round(250);
         let all: Vec<hecs::Entity> = spearmen.iter().copied().chain([paladin]).collect();

@@ -24,7 +24,9 @@ use f4x_core::world::{Command, Event, World};
 use f4x_def::content::Content;
 use f4x_def::names::NameBundle;
 
-pub const USAGE: &str = "usage: f4x-tools duel ladder [--levels 1-9|N,N,..] [--units N,N,..] [--normal] [--cross LO-HI|A,B] [--prior DIR] [--combine LO-HI] [--ratings FILE] [--efficiency FILE] [--estimate FILE] [--seeds N] [--jobs N] [--out DIR] [--report] [--content DIR]
+use crate::reference::{Ratings, RATINGS};
+
+pub const USAGE: &str = "usage: f4x-tools duel ladder [--levels 1-9|N,N,..] [--units N,N,..] [--normal] [--cross LO-HI|A,B] [--prior DIR] [--combine LO-HI] [--ratings FILE] [--measured FILE] [--efficiency FILE] [--estimate FILE] [--seeds N] [--jobs N] [--out DIR] [--report] [--content DIR]
   Fights every unit against every other at each experience level (1 is a recruit or a plain hero,
   9 a Demi-God; a normal unit stops at 6, a fantastic unit has no levels) and writes, per level
   into DIR (default target/ladder): ladder_L.csv (every pair), ladder_L_rank.csv (the fitted strength
@@ -34,10 +36,13 @@ pub const USAGE: &str = "usage: f4x-tools duel ladder [--levels 1-9|N,N,..] [--u
   higher level (cross_A_B.csv, kept if there); --prior DIR starts each pair's ladder at its result in
   the ladder_L.csv and cross_A_B.csv files of an earlier run, and ends a series whose first two
   fights confirm a wipeout (or a stalemate) there; --combine 1-4 fits one worth for every unit at every level
-  from ladder_L.csv and cross_A_B.csv into ladder_levels.csv; --efficiency FILE writes the rating
-  per resource of every rated unit (unit_efficiency.ron, from the rating file and the unit rows);
-  --estimate FILE fits the estimate of a unit with no rating to the ratings (unit_estimate.ron, keeping
-  its hand-set parts) and reports how far off a unit is when the fit has not seen it;
+  from ladder_L.csv and cross_A_B.csv into ladder_levels.csv; --ratings FILE writes the
+  measured ratings (the tool's reference, crates/f4x-tools/reference/unit_ratings.ron); --efficiency FILE
+  writes the rating per resource of every measured unit (reference/unit_efficiency.ron, from the
+  measured ratings and the unit rows); --estimate FILE fits the estimate (unit_estimate.ron, which the
+  game rates every unit by, keeping its hand-set parts) to the measured ratings and reports how far off
+  a unit is when the fit has not seen it; --measured FILE reads the measured ratings from FILE instead
+  of the reference file, for --efficiency and --estimate;
   --report builds the other files from the ladder_L.csv of an earlier run
   without fighting. --seeds is the fights of a step (default 10, even), --jobs the threads (default 4).";
 
@@ -1323,17 +1328,11 @@ fn combine_levels(
     if let Some(path) = ratings {
         let mut sorted: Vec<u16> = set;
         sorted.sort_unstable();
-        // The placeholder shares are not measured here: they are written through as the rules have
-        // them (tasks 724 and 870).
-        let ratings = &content.rules.ratings;
         let mut ron = format!(
-            "// What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the\n// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/duel.md`). `levels` is the worth at\n// experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a\n// creature, which does not level); a higher level takes the last number. It is a rough guide, a\n// few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases\n// (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the\n// game rolls for a hero (no items), so `hero_factor` is 1.\n// Written by `f4x-tools duel ladder --combine {}-{} --ratings FILE`; no unit of the settler kind.\n{}(\n    hero_factor: 1.0,\n    // Placeholders until measured: what each item a hero carries (task 724), each lasting spell of the\n    // unit's own side and each curse of another side (task 870) add to or take from a unit's worth, as\n    // shares of its rating.\n    item_share: {},\n    spell_share: {},\n    curse_share: {},\n    units: [\n",
+            "// What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the\n// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/duel.md`). `levels` is the worth at\n// experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a\n// creature, which does not level); a higher level takes the last number. It is a rough guide, a\n// few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases\n// (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the\n// game rolls for a hero (no items).\n// Reference data of the tool, not game content: the game rates every unit by `unit_estimate.ron`,\n// which `f4x-tools duel ladder --estimate FILE` fits to these rows.\n// Written by `f4x-tools duel ladder --combine {}-{} --ratings FILE`; no unit of the settler kind.\n{}(\n    units: [\n",
             range[0],
             range[range.len() - 1],
             made_for(content_dir),
-            ratings.item_share,
-            ratings.spell_share,
-            ratings.curse_share
         );
         for u in sorted {
             let values: Vec<String> = if levels_up(content, u) {
@@ -1362,16 +1361,18 @@ fn combine_levels(
 /// The efficiency file: for every rated unit the rating (averaged over the measured levels, a
 /// hero's with its factor) over the base cost plus `upkeep_turns` turns of upkeep (`RulesConfig`),
 /// gold, food and mana counting alike (the half-upkeep setting of the basic troops is not applied).
-fn write_efficiency(content: &Content, path: &Path) -> Result<(), String> {
+fn write_efficiency(content: &Content, ratings: &Ratings, path: &Path) -> Result<(), String> {
     let rules = &content.rules;
     let turns = rules.config.upkeep_turns;
     let rated = |num: u16| -> Option<(String, f64, f64)> {
         let (_, def) = rules.units.iter().find(|(_, u)| u.num == num)?;
-        let row = rules.ratings.row(num)?;
-        let avg = (0..row.levels.len())
-            .filter_map(|l| rules.combat_rating(def, l))
-            .map(f64::from)
-            .sum::<f64>()
+        let row = ratings.row_of(num, &def.id)?;
+        let factor = if def.kind == f4x_def::rules::UnitKind::Hero {
+            f64::from(rules.estimate.hero_factor)
+        } else {
+            1.0
+        };
+        let avg = row.levels.iter().map(|&v| f64::from(v)).sum::<f64>() * factor
             / row.levels.len() as f64;
         let upkeep = def.upkeep.gold.as_f32() + def.upkeep.food.as_f32() + def.upkeep.mana as f32;
         let cost = f64::from(def.cost) + f64::from(turns) * f64::from(upkeep);
@@ -1380,9 +1381,9 @@ fn write_efficiency(content: &Content, path: &Path) -> Result<(), String> {
     let (_, pawn_rating, pawn_cost) = rated(PAWN).ok_or("the pawn has no rating")?;
     let pawn = pawn_rating / pawn_cost * 100.0;
     let mut ron = format!(
-        "// What a unit's rating buys per resource: the rating (`unit_ratings.ron`, averaged over the measured\n// levels, a hero's with its factor) over the base cost plus {turns} turns of upkeep, gold, food and\n// mana counting alike (the half-upkeep setting is not applied). `per_100` is rating per 100 resources,\n// `relative` that over a High Men spearman's. Made by `f4x-tools duel ladder --efficiency FILE`; a\n// rough guide, for garrisons, what to build and what to hire.\n(\n    upkeep_turns: {turns},\n    units: [\n"
+        "// What a unit's rating buys per resource: the rating (the measured `unit_ratings.ron`, averaged over the\n// levels, a hero's with its factor) over the base cost plus {turns} turns of upkeep, gold, food and\n// mana counting alike (the half-upkeep setting is not applied). `per_100` is rating per 100 resources,\n// `relative` that over a High Men spearman's. Made by `f4x-tools duel ladder --efficiency FILE`; a\n// rough guide.\n// Reference data of the tool, not game content: nothing reads it.\n(\n    upkeep_turns: {turns},\n    units: [\n"
     );
-    let mut nums: Vec<u16> = rules.ratings.units.iter().map(|r| r.num).collect();
+    let mut nums: Vec<u16> = ratings.units.iter().map(|r| r.num).collect();
     nums.sort_unstable();
     for num in nums {
         let Some((id, rating, cost)) = rated(num) else {
@@ -1468,7 +1469,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let (mut cross, mut combine) = (None::<Vec<usize>>, None::<Vec<usize>>);
     let (mut ratings, mut efficiency, mut prior_dir) =
         (None::<PathBuf>, None::<PathBuf>, None::<PathBuf>);
-    let mut estimate = None::<PathBuf>;
+    let (mut estimate, mut measured) = (None::<PathBuf>, PathBuf::from(RATINGS));
     let (mut levels, mut units, mut seeds, mut jobs) =
         (vec![1usize], Vec::<u16>::new(), 10u64, 4usize);
     let (mut out, mut dir) = (
@@ -1499,6 +1500,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "--ratings" => ratings = Some(PathBuf::from(value("--ratings")?)),
             "--efficiency" => efficiency = Some(PathBuf::from(value("--efficiency")?)),
             "--estimate" => estimate = Some(PathBuf::from(value("--estimate")?)),
+            "--measured" => measured = PathBuf::from(value("--measured")?),
             "--content" => dir = value("--content")?.into(),
             other => return Err(format!("unknown option {other:?}\n{USAGE}")),
         }
@@ -1646,11 +1648,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if let Some(range) = &combine {
         combine_levels(&content, &dir, range, &out, ratings.as_deref())?;
     }
-    if let Some(path) = &efficiency {
-        write_efficiency(&content, path)?;
-    }
-    if let Some(path) = &estimate {
-        crate::estimate::write_estimate(&content, path)?;
+    if efficiency.is_some() || estimate.is_some() {
+        let ratings = Ratings::load(&measured)?;
+        if let Some(path) = &efficiency {
+            write_efficiency(&content, &ratings, path)?;
+        }
+        if let Some(path) = &estimate {
+            crate::estimate::write_estimate(&content, &ratings, path)?;
+        }
     }
     if levels.len() > 1 {
         let mut text = String::from("unit,name,kind");

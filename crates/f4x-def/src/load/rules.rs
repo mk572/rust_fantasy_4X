@@ -121,10 +121,7 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
     let item_powers = table_into::<ItemPowerDef>(dir, "item_powers.ron", &mut issues);
     let level_paths = table_into::<LevelPathDef>(dir, "level_paths.ron", &mut issues);
     let config = parse_into::<RulesConfig>(dir, "rules.ron", &mut issues);
-    let ratings = optional::<crate::rules::UnitRatings>(dir, "unit_ratings.ron", &mut issues);
-    let efficiency =
-        optional::<crate::rules::UnitEfficiencies>(dir, "unit_efficiency.ron", &mut issues);
-    let estimate = optional::<crate::rules::unit_estimate::UnitEstimate>(
+    let estimate = parse_into::<crate::rules::unit_estimate::UnitEstimate>(
         dir,
         "unit_estimate.ron",
         &mut issues,
@@ -166,6 +163,7 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
         Some(lairs),
         Some(ai_strategy),
         Some(ai_battle),
+        Some(estimate),
     ) = (
         config,
         races,
@@ -182,6 +180,7 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
         lairs,
         ai_strategy,
         ai_battle,
+        estimate,
     )
     else {
         return Err(ContentError::new(issues.into_vec()));
@@ -203,9 +202,7 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
         wizards: wizards.unwrap_or_default(),
         retorts,
         hero_templates: hero_templates.unwrap_or_default(),
-        ratings: ratings.unwrap_or_default(),
-        efficiency: efficiency.unwrap_or_default(),
-        estimate: estimate.unwrap_or_default(),
+        estimate,
         battle,
         lairs,
         ai_strategy,
@@ -229,8 +226,6 @@ struct Parts {
     wizards: Vec<WizardDef>,
     retorts: Vec<RetortDef>,
     hero_templates: Vec<HeroTemplate>,
-    ratings: crate::rules::UnitRatings,
-    efficiency: crate::rules::UnitEfficiencies,
     estimate: crate::rules::unit_estimate::UnitEstimate,
     battle: crate::rules::BattleRules,
     lairs: crate::rules::lair::LairRules,
@@ -242,8 +237,6 @@ struct Parts {
 fn element_of(file: &str) -> Option<Element> {
     match file {
         "wizards.ron" => Some(Element::Wizard),
-        "unit_ratings.ron" => Some(Element::Rating),
-        "unit_efficiency.ron" => Some(Element::Efficiency),
         "items.ron" => Some(Element::Item),
         _ => None,
     }
@@ -323,20 +316,6 @@ fn assemble(mut parts: Parts) -> Result<Rules, ContentError> {
         |i| i.num,
         &mut degraded,
     );
-    out_of_order(
-        "unit_ratings.ron",
-        Element::Rating,
-        &mut parts.ratings.units,
-        |r| r.num,
-        &mut degraded,
-    );
-    out_of_order(
-        "unit_efficiency.ron",
-        Element::Efficiency,
-        &mut parts.efficiency.units,
-        |r| r.num,
-        &mut degraded,
-    );
     let parts = &parts;
     let rules = build(parts, &dropped)?;
     let found = validate_rules(&rules);
@@ -403,12 +382,6 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
     if !problems.is_empty() {
         return Err(ContentError::new(problems.into_vec()));
     }
-    let mut ratings = p.ratings.clone();
-    ratings.units.retain(|r| keep(Element::Rating, r.num));
-    let mut efficiency = p.efficiency.clone();
-    efficiency
-        .units
-        .retain(|r| keep(Element::Efficiency, r.num));
     let mut rules = Rules {
         config: p.config.clone(),
         races,
@@ -423,8 +396,6 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
         wizards,
         retorts,
         hero_templates: p.hero_templates.clone(),
-        ratings,
-        efficiency,
         estimate: p.estimate.clone(),
         worth: Vec::new(),
         sight_unmodified: false,
@@ -675,86 +646,23 @@ fn check_config(r: &Rules, p: &mut Issues) {
     }
 }
 
-/// The unit ratings: rows in the order of the unit numbers, each for a unit that exists, with at
-/// least one positive number.
-fn check_ratings(r: &Rules, p: &mut Issues) {
-    let positive = |v: &f32| v.is_finite() && *v > 0.0;
-    let unit_exists = |num: u16| r.units.iter().any(|(_, u)| u.num == num);
-    const E: &str = "unit_efficiency.ron";
-    for w in r.efficiency.units.windows(2) {
-        if w[0].num >= w[1].num {
-            p.row(Some(w[1].num));
-            p.duplicate(
-                E,
-                format!("unit {}", w[1].num),
-                "the unit number (a row is out of order or twice)",
-                w[1].num,
-            );
-            p.row(None);
-        }
-    }
-    for row in &r.efficiency.units {
-        p.row(Some(row.num));
-        let at = format!("unit {}", row.num);
-        if !unit_exists(row.num) {
-            p.dangling(E, &at, "num", "unit", row.num);
-        }
-        for (field, v) in [
-            ("rating", row.rating),
-            ("cost", row.cost),
-            ("per_100", row.per_100),
-            ("relative", row.relative),
-        ] {
-            if !positive(&v) {
-                p.out_of_range(E, &at, field, v, "a number above 0");
-            }
-        }
-    }
-    p.row(None);
-    const R: &str = "unit_ratings.ron";
-    // Without a file of ratings there is nothing the factor multiplies.
-    if !r.ratings.units.is_empty() && !positive(&r.ratings.hero_factor) {
-        p.out_of_range(
-            R,
-            "",
-            "hero_factor",
-            r.ratings.hero_factor,
-            "a number above 0",
-        );
-    }
-    for w in r.ratings.units.windows(2) {
-        if w[0].num >= w[1].num {
-            p.row(Some(w[1].num));
-            p.duplicate(
-                R,
-                format!("unit {}", w[1].num),
-                "the unit number (a row is out of order or twice)",
-                w[1].num,
-            );
-            p.row(None);
-        }
-    }
-    for row in &r.ratings.units {
-        p.row(Some(row.num));
-        let at = format!("unit {}", row.num);
-        if !unit_exists(row.num) {
-            p.dangling(R, &at, "num", "unit", row.num);
-        }
-        if row.levels.is_empty() {
-            p.missing(R, &at, "levels");
-        }
-        for v in row.levels.iter().filter(|v| !positive(v)) {
-            p.out_of_range(R, &at, "levels", v, "numbers above 0");
-        }
-    }
-    p.row(None);
-}
-
 /// The unit estimate: abilities that exist, factors above 0, finite weights, and something to
 /// count shots with when there are weights.
 fn check_estimate(r: &Rules, p: &mut Issues) {
     const F: &str = "unit_estimate.ron";
     let e = &r.estimate;
+    if !(e.hero_factor.is_finite() && e.hero_factor > 0.0) {
+        p.out_of_range(F, "", "hero_factor", e.hero_factor, "a number above 0");
+    }
+    for (field, v) in [
+        ("item_share", e.item_share),
+        ("spell_share", e.spell_share),
+        ("curse_share", e.curse_share),
+    ] {
+        if !(v.is_finite() && v >= 0.0) {
+            p.out_of_range(F, "", field, v, "a number of 0 or more");
+        }
+    }
     let ability_exists = |a: crate::rules::Ability| r.abilities.try_get(a).is_some();
     let lists = [
         ("ignored", &e.ignored),
@@ -936,7 +844,6 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     check_wizards(r, &mut p);
     check_items(r, &mut p);
     check_hero_templates(r, &mut p);
-    check_ratings(r, &mut p);
     check_estimate(r, &mut p);
     check_config(r, &mut p);
 

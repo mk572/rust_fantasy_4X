@@ -13,6 +13,8 @@ use f4x_def::content::Content;
 use f4x_def::rules::unit_estimate::{Term, UnitEstimate, Weight};
 use f4x_def::rules::{MovementType, Rules, UnitKind};
 
+use crate::reference::Ratings;
+
 /// The ridge penalty of every input but the bias, on inputs brought to a common size (the stat
 /// inputs to a standard deviation of one, the ability inputs to a largest value of one): it keeps
 /// an ability that few units have from taking all of their error.
@@ -45,26 +47,30 @@ fn stat_like(t: Term) -> bool {
 }
 
 /// The median resistance of the rated units, the reference of the figure-killing input.
-fn median_resistance(rules: &Rules) -> Option<i32> {
-    let mut r: Vec<i32> = rated(rules)
+fn median_resistance(rules: &Rules, ratings: &Ratings) -> Option<i32> {
+    let mut r: Vec<i32> = rated(rules, ratings)
         .map(|u| u.stat(f4x_def::rules::Stat::Resistance) as i32)
         .collect();
     r.sort_unstable();
     r.get(r.len() / 2).copied()
 }
 
-/// The units with a measured row of their own that fight on land.
-fn rated(rules: &Rules) -> impl Iterator<Item = &f4x_def::rules::UnitDef> {
-    rules.units.iter().map(|(_, u)| u).filter(|u| {
-        u.movement != MovementType::Sailing
-            && rules.ratings.row(u.num).is_some_and(|r| r.id == u.id)
-    })
+/// The units with a measured row that fight on land.
+fn rated<'a>(
+    rules: &'a Rules,
+    ratings: &'a Ratings,
+) -> impl Iterator<Item = &'a f4x_def::rules::UnitDef> {
+    rules
+        .units
+        .iter()
+        .map(|(_, u)| u)
+        .filter(|u| u.movement != MovementType::Sailing && ratings.row_of(u.num, &u.id).is_some())
 }
 
-fn rows(rules: &Rules) -> Vec<Row> {
+fn rows(rules: &Rules, ratings: &Ratings) -> Vec<Row> {
     let mut out = Vec::new();
-    for u in rated(rules) {
-        let Some(row) = rules.ratings.row(u.num) else {
+    for u in rated(rules, ratings) {
+        let Some(row) = ratings.row(u.num) else {
             continue;
         };
         for (level, &value) in row.levels.iter().enumerate() {
@@ -287,12 +293,12 @@ fn accuracy(errors: &[f64]) -> String {
     )
 }
 
-/// Fit the estimate to the ratings of `content` and write it to `path`.
-pub fn write_estimate(content: &Content, path: &Path) -> Result<(), String> {
+/// Fit the estimate of the units of `content` to the measured `ratings` and write it to `path`.
+pub fn write_estimate(content: &Content, ratings: &Ratings, path: &Path) -> Result<(), String> {
     let mut rules = content.rules.clone();
     rules.estimate.reference_resistance =
-        median_resistance(&rules).ok_or("no rated unit to fit the estimate to")?;
-    let rows = rows(&rules);
+        median_resistance(&rules, ratings).ok_or("no rated unit to fit the estimate to")?;
+    let rows = rows(&rules, ratings);
     if rows.is_empty() {
         return Err("no rated unit to fit the estimate to".into());
     }
@@ -301,7 +307,7 @@ pub fn write_estimate(content: &Content, path: &Path) -> Result<(), String> {
     println!(
         "the estimate, held out by unit ({} rows of {} units): {all}",
         rows.len(),
-        rated(&rules).count()
+        rated(&rules, ratings).count()
     );
     for (name, kind) in [
         ("normal", Some(UnitKind::Normal)),
@@ -388,13 +394,22 @@ fn ron_text(rules: &Rules, accuracy: &str) -> String {
             .collect::<String>()
     };
     let mut s = String::from(
-        "// The estimate of a unit's combat rating from its stats and abilities, for a unit with no row in\n\
-         // unit_ratings.ron of its own (a mod's): the log of the rating is the sum of the weights times the\n\
-         // inputs (`Rules::estimate_inputs`, `docs/combat-rating.md` \"The estimate\", task 899).\n\
+        "// The estimate of a unit's combat rating from its stats and abilities, for every unit (the game\n\
+         // rates no unit by a table of its own, so a mod's units are rated like the shipped ones): the log of\n\
+         // the rating is the sum of the weights times the inputs (`Rules::estimate_inputs`,\n\
+         // `docs/combat-rating.md`, section The estimate, task 899).\n\
          // `weights` and `reference_resistance` are written by `f4x-tools duel ladder --estimate FILE` from the\n\
-         // ratings; the rest is kept by hand and the fit works around it.\n",
+         // measured ratings (`crates/f4x-tools/reference/unit_ratings.ron`); the rest is kept by hand and the\n\
+         // fit works around it.\n",
     );
     s += &format!("// Held out by unit when it was fitted: {accuracy}.\n(\n");
+    s += "    // What a hero is worth beyond its estimate (the ladder fought heroes with the abilities and spells\n    // the game rolls for one, no items).\n";
+    s += &format!("    hero_factor: {:?},\n", e.hero_factor);
+    s += "    // Placeholders until measured: what each item a hero carries (task 724), each lasting spell of the\n    // unit's own side and each curse of another side (task 870) add to or take from a unit's worth, as\n    // shares of its rating.\n";
+    s += &format!(
+        "    item_share: {:?},\n    spell_share: {:?},\n    curse_share: {:?},\n",
+        e.item_share, e.spell_share, e.curse_share
+    );
     s += "    // The most shots of a ranged attack that count.\n";
     s += &format!("    shot_cap: {},\n", e.shot_cap);
     s += "    // The resistance the kill chance of a figure-killing ability is worked out against.\n";
@@ -455,8 +470,12 @@ mod tests {
         let content = crate::testutil::shipped();
         let rules = &content.rules;
         let mut fitted_rules = rules.clone();
-        fitted_rules.estimate.reference_resistance = median_resistance(rules).unwrap();
-        let rows = rows(&fitted_rules);
+        let ratings = Ratings::load(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("reference/unit_ratings.ron"),
+        )
+        .unwrap();
+        fitted_rules.estimate.reference_resistance = median_resistance(rules, &ratings).unwrap();
+        let rows = rows(&fitted_rules, &ratings);
         let fitted = fit(&rows);
         assert!(fitted.weights.iter().all(|w| w.weight.is_finite()));
         fitted_rules.estimate.weights = fitted.weights;
@@ -466,7 +485,7 @@ mod tests {
         let (_, spearmen) = rules
             .units
             .iter()
-            .find(|(_, u)| rules.ratings.row(u.num).is_some_and(|r| r.id == u.id))
+            .find(|(_, u)| ratings.row_of(u.num, &u.id).is_some())
             .unwrap();
         fitted_rules.estimate = back;
         let est = fitted_rules.estimated_rating(spearmen, 0).unwrap();

@@ -316,7 +316,7 @@ correctly on the replayed position and did nothing in the game).
 
 ## Fitting to the measured ratings (task 899)
 
-- A fit to `unit_ratings.ron` learns the ladder's blind spots with it: one unit against one never shows what
+- A fit to the measured ratings (`f4x-tools/reference/unit_ratings.ron`) learns the ladder's blind spots with it: one unit against one never shows what
   a unit does for its side (Leadership, Prayermaster, Holy Bonus beyond the bearer, Healing), so such an
   ability gets no input rather than a learned near-zero weight. Same for walls (wall crusher).
 - A hero's fixed abilities, picks, casting skill and spells are in `heroes.ron`, not in its `units.ron` row;

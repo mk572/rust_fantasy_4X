@@ -67,8 +67,6 @@ impl IssueKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Element {
     Wizard,
-    Rating,
-    Efficiency,
     Help,
     Item,
 }

@@ -78,14 +78,9 @@ const REQUIRED: &[&str] = &[
     "ai_strategy.ron",
     "ai_battle.ron",
     "rules_settings.ron",
-];
-const OPTIONAL: &[&str] = &[
-    "heroes.ron",
-    "wizards.ron",
-    "unit_ratings.ron",
-    "unit_efficiency.ron",
     "unit_estimate.ron",
 ];
+const OPTIONAL: &[&str] = &["heroes.ron", "wizards.ron"];
 
 fn mentions_file(e: &ContentError, file: &str) -> bool {
     e.mentions(file)

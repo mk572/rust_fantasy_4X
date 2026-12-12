@@ -3,6 +3,7 @@
 // mana counting alike (the half-upkeep setting is not applied). `per_100` is rating per 100 resources,
 // `relative` that over a High Men spearman's. Made by `f4x-tools duel ladder --efficiency FILE`; a
 // rough guide, for garrisons, what to build and what to hire.
+// Reference data of the tool, not game content: nothing reads it.
 (
     upkeep_turns: 100,
     units: [

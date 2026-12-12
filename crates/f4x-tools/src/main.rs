@@ -13,6 +13,7 @@ mod hero_duel;
 mod ladder;
 mod metrics;
 mod queries;
+mod reference;
 mod report;
 mod soak;
 mod spell_duel;

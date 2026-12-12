@@ -74,8 +74,7 @@ result of the one below. A field in `change` is written **whole, as it is writte
 an issue naming the patch file and `change[id]` or `add[id]`.
 
 Patchable tables (rows with an `id` and a `num`): `races`, `units`, `abilities`, `buildings`, `spells`, `items`, `item_powers`,
-`level_paths`, `retorts`, `wizards`, `terrain`, `features`. `heroes.ron` and `realms.ron` have no ids and the ratings files are not
-rows of their own: they stay whole-file for now (a unit that is a hero needs a template in `heroes.ron`, so a new hero comes with
+`level_paths`, `retorts`, `wizards`, `terrain`, `features`. `heroes.ron` and `realms.ron` have no ids: they stay whole-file for now (a unit that is a hero needs a template in `heroes.ron`, so a new hero comes with
 a complete `heroes.ron`; patching them is task 1006).
 
 For a file that is one record (`rules.ron`, `battle.ron`, `lairs.ron`, the AI files, `rules_settings.ron`) the mod gives the
@@ -140,8 +139,9 @@ last check. A mod can be turned off for new games only; an old save always asks 
 - A shipped example mod lives in `mods-example/` and is a test: it is loaded on top of the shipped content, a game is
   played, a save is loaded back, and each decision above is checked by a test that builds a throwaway mod folder.
 - The existing tests of `f4x-def` keep reading the shipped content alone (a test never reads a mod).
-- A mod can break the AI's assumptions (design.md section 8: the AI plays like a human with the same data); the
-  estimate for units the ladder has not measured (`unit_estimate.ron`, task 899) is what rates a mod's new units.
+- A mod can break the AI's assumptions (design.md section 8: the AI plays like a human with the same data); every unit, the shipped ones too, is rated by the
+  estimate from its stats and abilities (`unit_estimate.ron`, tasks 899 and 1007), so a mod's new or changed units are rated with no
+  table to keep; the ladder's measured ratings are the tool's reference (`crates/f4x-tools/reference/`).
 
 ## Not in this work
 

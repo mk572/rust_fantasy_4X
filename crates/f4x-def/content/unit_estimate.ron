@@ -1,10 +1,21 @@
-// The estimate of a unit's combat rating from its stats and abilities, for a unit with no row in
-// unit_ratings.ron of its own (a mod's): the log of the rating is the sum of the weights times the
-// inputs (`Rules::estimate_inputs`, `docs/combat-rating.md` "The estimate", task 899).
+// The estimate of a unit's combat rating from its stats and abilities, for every unit (the game
+// rates no unit by a table of its own, so a mod's units are rated like the shipped ones): the log of
+// the rating is the sum of the weights times the inputs (`Rules::estimate_inputs`,
+// `docs/combat-rating.md`, section The estimate, task 899).
 // `weights` and `reference_resistance` are written by `f4x-tools duel ladder --estimate FILE` from the
-// ratings; the rest is kept by hand and the fit works around it.
+// measured ratings (`crates/f4x-tools/reference/unit_ratings.ron`); the rest is kept by hand and the
+// fit works around it.
 // Held out by unit when it was fitted: median x1.15, 75% x1.29, 90% x1.50, worst x2.7.
 (
+    // What a hero is worth beyond its estimate (the ladder fought heroes with the abilities and spells
+    // the game rolls for one, no items).
+    hero_factor: 1.0,
+    // Placeholders until measured: what each item a hero carries (task 724), each lasting spell of the
+    // unit's own side and each curse of another side (task 870) add to or take from a unit's worth, as
+    // shares of its rating.
+    item_share: 0.15,
+    spell_share: 0.1,
+    curse_share: 0.1,
     // The most shots of a ranged attack that count.
     shot_cap: 10,
     // The resistance the kill chance of a figure-killing ability is worked out against.

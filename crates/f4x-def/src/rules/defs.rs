@@ -214,105 +214,6 @@ pub enum PickType {
     Any,
 }
 
-/// What a unit is worth in a fight, in High Men spearmen: the unit combat rating, the fit of
-/// `f4x-tools duel ladder` over real battles (task 655, `docs/duel.md`; `unit_ratings.ron`). A
-/// recruit High Men spearman is 1, and two units of 50 are worth one of 100: a rough guide to
-/// trades, army size and who would win, not a promise (rock-paper-scissors cases of immunities and
-/// special attacks overturn it, and spells, terrain and walls swing a real battle).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-pub struct UnitRatings {
-    /// What a hero is worth beyond its table row: the rows were fought without the abilities,
-    /// spells and items the game rolls for a hero, so a hero's rating is its row times this.
-    pub hero_factor: f32,
-    /// What each item a hero carries adds to its worth, as a share of its rating. A placeholder
-    /// until it is measured (task 724).
-    pub item_share: f32,
-    /// What each lasting spell of its own side adds to a unit's worth, as a share of its rating
-    /// (Heroism is in the unit's level instead). A placeholder until it is measured (task 870).
-    pub spell_share: f32,
-    /// What each lasting spell of another side (a curse) takes from a unit's worth, as a share of
-    /// its rating. A placeholder until it is measured (task 870).
-    pub curse_share: f32,
-    /// One row per unit, in the order of the unit numbers.
-    #[serde(default)]
-    pub units: Vec<UnitRating>,
-}
-
-/// The rating of one unit at its experience levels.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct UnitRating {
-    /// The unit's number.
-    pub num: u16,
-    /// The alias for human editing.
-    pub id: String,
-    /// The worth at experience level 1, 2, ... (a unit that does not level up has one number); a
-    /// level beyond the last number takes the last.
-    pub levels: Vec<f32>,
-}
-
-impl UnitRatings {
-    /// What a unit's rating is multiplied by for what it carries beyond its level: `items` items,
-    /// `spells` lasting spells of its own side and `curses` of another side. Never below 0.
-    pub fn carried_factor(&self, items: usize, spells: usize, curses: usize) -> f32 {
-        (1.0 + self.item_share * items as f32 + self.spell_share * spells as f32
-            - self.curse_share * curses as f32)
-            .max(0.0)
-    }
-
-    /// The row of the unit with this number.
-    pub fn row(&self, num: u16) -> Option<&UnitRating> {
-        self.units
-            .binary_search_by_key(&num, |r| r.num)
-            .ok()
-            .map(|i| &self.units[i])
-    }
-}
-
-/// What a unit's rating buys per resource: the unit combat rating over what the unit costs to
-/// have (`unit_efficiency.ron`, made from `unit_ratings.ron` and the unit rows by `f4x-tools duel
-/// ladder --efficiency FILE`): for choosing garrisons, what to build, what to hire. A rough guide
-/// like the ratings it is made from.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-pub struct UnitEfficiencies {
-    /// The turns of upkeep that count beside the base cost (100).
-    pub upkeep_turns: u32,
-    /// One row per unit with a rating and a cost, in the order of the unit numbers.
-    #[serde(default)]
-    pub units: Vec<UnitEfficiency>,
-}
-
-/// The efficiency of one unit.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct UnitEfficiency {
-    /// The unit's number.
-    pub num: u16,
-    /// The alias for human editing.
-    pub id: String,
-    /// The rating, averaged over the levels that were measured (a creature's is flat), a hero's
-    /// with its factor.
-    pub rating: f32,
-    /// The base cost plus `upkeep_turns` turns of upkeep, gold, food and mana counting alike.
-    pub cost: f32,
-    /// Rating per 100 resources of cost.
-    pub per_100: f32,
-    /// `per_100` over that of a High Men spearman (1 is as good a buy as a spearman).
-    pub relative: f32,
-}
-
-impl UnitEfficiencies {
-    /// The row of the unit with this number.
-    pub fn row(&self, num: u16) -> Option<&UnitEfficiency> {
-        self.units
-            .binary_search_by_key(&num, |r| r.num)
-            .ok()
-            .map(|i| &self.units[i])
-    }
-}
-
 /// How a hero type starts in each wizard's game (`NewGame.c:_hero_premade_table`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1603,7 +1504,7 @@ pub struct TradeRules {
     pub item_no_user_pct: i32,
     /// A unit to a wizard at war.
     pub unit_at_war_pct: i32,
-    /// What one spearman of combat rating (`unit_ratings.ron`) is worth in gold: a unit is worth
+    /// What one spearman of combat rating (the estimate) is worth in gold: a unit is worth
     /// at least its rating times this, whatever it cost to make (the median unit cost per spearman
     /// of the rating file is about ten). 0 leaves a unit at its cost.
     #[serde(default)]
@@ -2037,18 +1938,12 @@ impl Rules {
 
     /// The combat rating of a unit at an experience level (from 0; the level of
     /// `UnitView::unit_level`; a level past the last one known takes the last): its worth in High
-    /// Men spearmen, looked up in [`Self::worth`]. `None` for a unit with neither a measured rating
-    /// nor an estimate (the ships until task 869).
+    /// Men spearmen, looked up in [`Self::worth`]. `None` for a unit with no estimate (the ships until task 869).
     pub fn combat_rating(&self, unit: &UnitDef, level: usize) -> Option<f32> {
         let levels = self.worth.get(usize::from(unit.num))?;
         levels.get(level).or_else(|| levels.last()).copied()
     }
 
-    /// Work out [`Self::worth`] for every unit, once, when the content is loaded (and again after
-    /// a change of the units, the ratings or the estimate): the levels of its row in
-    /// `unit_ratings.ron` if the row is its own (the same `id`; a mod's unit under a shipped
-    /// number does not inherit a rating that way), else its estimate at every level of its path
-    /// ([`Self::estimated_rating`], task 899); a hero's times the hero factor.
     /// Whether no row of the content but a unit's own base stats names the stat `Sight` (a stat
     /// modifier of it could only come from a row that does, and the rows are all that makes one).
     /// Reads the debug text of the rows, so it errs towards `false`: the word `Sight` on its own
@@ -2080,25 +1975,25 @@ impl Rules {
         })
     }
 
+    /// Work out [`Self::worth`] for every unit, once, when the content is loaded (and again after a
+    /// change of the units or the estimate): its estimate at every level of its path
+    /// ([`Self::estimated_rating`], task 899), a hero's times the hero factor. Every unit is
+    /// estimated, the shipped ones too, so a unit a mod adds or changes is worth what its stats and
+    /// abilities say; the measured ratings of the ladder are the tool's reference
+    /// (`crates/f4x-tools/reference/`), not content.
     pub fn resolve_worth(&mut self) {
         let mut worth: Vec<Vec<f32>> = Vec::new();
         for (_, unit) in self.units.iter() {
-            let mut levels: Vec<f32> = match self.ratings.row(unit.num).filter(|r| r.id == unit.id)
-            {
-                Some(row) => row.levels.clone(),
-                None => {
-                    let count = unit
-                        .level_path
-                        .and_then(|p| self.level_paths.try_get(p))
-                        .map_or(1, |p| p.level_count().max(1));
-                    (0..count)
-                        .map_while(|l| self.estimated_rating(unit, l))
-                        .collect()
-                }
-            };
+            let count = unit
+                .level_path
+                .and_then(|p| self.level_paths.try_get(p))
+                .map_or(1, |p| p.level_count().max(1));
+            let mut levels: Vec<f32> = (0..count)
+                .map_while(|l| self.estimated_rating(unit, l))
+                .collect();
             if unit.kind == UnitKind::Hero {
                 for v in &mut levels {
-                    *v *= self.ratings.hero_factor;
+                    *v *= self.estimate.hero_factor;
                 }
             }
             let at = usize::from(unit.num);
@@ -2245,15 +2140,11 @@ pub struct Rules {
     pub retorts: Registry<RetortDef>,
     /// The starting record of each hero type, in the order of the hero units (optional).
     pub hero_templates: Vec<HeroTemplate>,
-    /// The unit combat ratings (`unit_ratings.ron`, optional): what each unit is worth in a fight.
-    pub ratings: UnitRatings,
-    /// What the ratings buy per resource (`unit_efficiency.ron`, optional).
-    pub efficiency: UnitEfficiencies,
-    /// The estimate of the rating of a unit with no row (`unit_estimate.ron`, optional; task 899).
+    /// The estimate of the combat rating of a unit, from its stats and abilities, and the shares for
+    /// what a unit carries (`unit_estimate.ron`, optional; task 899).
     pub estimate: super::unit_estimate::UnitEstimate,
     /// What each unit is worth in a fight at each level (from 0), in spearmen, by unit number: its
-    /// measured rating or its estimate, a hero's times the hero factor; empty for a unit with
-    /// neither. Worked out once when the content is loaded ([`Self::resolve_worth`]), so that
+    /// estimate, a hero's times the hero factor; empty for a unit with none (a ship). Worked out once when the content is loaded ([`Self::resolve_worth`]), so that
     /// [`Self::combat_rating`] only looks it up.
     pub worth: Vec<Vec<f32>>,
     /// Whether no definition of the content can change the sight of a unit: the stat `Sight`

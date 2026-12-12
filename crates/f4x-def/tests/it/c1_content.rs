@@ -744,17 +744,28 @@ fn a_hero_template_that_does_not_match_its_hero_is_refused() {
     });
 }
 
-// ---- ratings and efficiency ----
+// ---- the estimate ----
 
 #[test]
 fn a_hero_factor_that_is_not_above_zero_is_refused() {
-    refused::<UnitRatings>("unit_ratings.ron", "unit_ratings", |r| r.hero_factor = 0.0);
-    refused::<UnitRatings>("unit_ratings.ron", "unit_ratings", |r| {
+    use f4x_def::rules::unit_estimate::UnitEstimate;
+    refused::<UnitEstimate>("unit_estimate.ron", "hero_factor", |r| r.hero_factor = 0.0);
+    refused::<UnitEstimate>("unit_estimate.ron", "hero_factor", |r| {
         r.hero_factor = f32::NAN
     });
-    refused::<UnitRatings>("unit_ratings.ron", "unit_ratings", |r| {
+    refused::<UnitEstimate>("unit_estimate.ron", "hero_factor", |r| {
         r.hero_factor = f32::INFINITY
     });
+}
+
+#[test]
+fn a_share_for_what_a_unit_carries_below_zero_is_refused() {
+    use f4x_def::rules::unit_estimate::UnitEstimate;
+    refused::<UnitEstimate>("unit_estimate.ron", "item_share", |r| r.item_share = -0.1);
+    refused::<UnitEstimate>("unit_estimate.ron", "spell_share", |r| {
+        r.spell_share = f32::NAN
+    });
+    refused::<UnitEstimate>("unit_estimate.ron", "curse_share", |r| r.curse_share = -1.0);
 }
 
 // ---- the other files of the rules ----

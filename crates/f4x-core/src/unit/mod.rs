@@ -723,8 +723,8 @@ impl<'a> UnitView<'a> {
     /// measured combat rating of its definition at its experience level (`Rules::unit_worth`; the
     /// level holds Heroism, Warlord and Crusade), times what it carries beyond that level: its
     /// items, the lasting spells of its own side and the curses of another
-    /// (`UnitRatings::carried_factor`, placeholders until tasks 724 and 870 measure them). A unit
-    /// with no rating row is worth nothing. Kept for a computer wizard's turn (see `unit::kept`).
+    /// (`UnitEstimate::carried_factor`, placeholders until tasks 724 and 870 measure them). A unit
+    /// with no estimate (a ship) is worth nothing. Kept for a computer wizard's turn (see `unit::kept`).
     pub fn unit_power(&self, unit: hecs::Entity) -> f32 {
         if let Some(kept) = kept::power(self.ecs, unit) {
             if kept::checking() {
@@ -744,7 +744,7 @@ impl<'a> UnitView<'a> {
         let rules = &self.content.rules;
         let (items, spells, curses) = self.carried(unit);
         rules.unit_worth(def, self.unit_level(unit))
-            * rules.ratings.carried_factor(items, spells, curses)
+            * rules.estimate.carried_factor(items, spells, curses)
     }
 
     /// What a unit carries beyond its level, for its worth: its items, the lasting spells of its
@@ -813,11 +813,11 @@ impl<'a> UnitView<'a> {
             return now;
         }
         let (items, spells, curses) = self.carried(unit);
-        let before = rules.ratings.carried_factor(items, spells, curses);
+        let before = rules.estimate.carried_factor(items, spells, curses);
         if before <= 0.0 {
             return now;
         }
-        now * rules.ratings.carried_factor(items, spells + 1, curses) / before
+        now * rules.estimate.carried_factor(items, spells + 1, curses) / before
     }
 
     /// How many units stand on each occupied square.

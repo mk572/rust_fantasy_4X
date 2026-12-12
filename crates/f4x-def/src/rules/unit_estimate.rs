@@ -1,6 +1,7 @@
-//! An estimate of a unit's combat rating from its stats and abilities, for a unit that the ladder
-//! has not measured (a mod's): `unit_estimate.ron`, fitted to the measured ratings
-//! (`unit_ratings.ron`) by `f4x-tools duel ladder --estimate FILE`. The log of the rating is a sum
+//! An estimate of a unit's combat rating from its stats and abilities: `unit_estimate.ron`, fitted to
+//! the ratings the ladder measured (the tool's reference, `crates/f4x-tools/reference/unit_ratings.ron`)
+//! by `f4x-tools duel ladder --estimate FILE`. The game rates every unit this way, so a unit a mod
+//! adds or changes is rated like the shipped ones. The log of the rating is a sum
 //! of weighted inputs ([`Term`]): the attack and toughness of the unit at its level with their
 //! squares and products, what a hero brings, and the abilities by the parts of their definition.
 //! `docs/combat-rating.md`, "The estimate"; task 899.
@@ -18,6 +19,18 @@ use super::{Ability, MovementType, Rules, UnitDef, UnitKind};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct UnitEstimate {
+    /// What a hero is worth beyond its estimate (the rows were fought without the abilities, spells
+    /// and items the game rolls for a hero): a hero's rating is its estimate times this.
+    pub hero_factor: f32,
+    /// What each item a hero carries adds to its worth, as a share of its rating. A placeholder
+    /// until it is measured (task 724).
+    pub item_share: f32,
+    /// What each lasting spell of its own side adds to a unit's worth, as a share of its rating
+    /// (Heroism is in the unit's level instead). A placeholder until it is measured (task 870).
+    pub spell_share: f32,
+    /// What each lasting spell of another side (a curse) takes from a unit's worth, as a share of
+    /// its rating. A placeholder until it is measured (task 870).
+    pub curse_share: f32,
     /// The most shots of a ranged attack that count (a unit with more fires them in no battle
     /// the ladder fought).
     pub shot_cap: u32,
@@ -39,6 +52,16 @@ pub struct UnitEstimate {
     /// The fitted weights; an input with no weight counts nothing.
     #[serde(default)]
     pub weights: Vec<Weight>,
+}
+
+impl UnitEstimate {
+    /// What a unit's rating is multiplied by for what it carries beyond its level: `items` items,
+    /// `spells` lasting spells of its own side and `curses` of another side. Never below 0.
+    pub fn carried_factor(&self, items: usize, spells: usize, curses: usize) -> f32 {
+        (1.0 + self.item_share * items as f32 + self.spell_share * spells as f32
+            - self.curse_share * curses as f32)
+            .max(0.0)
+    }
 }
 
 /// A factor on the rating set by hand for each unit with the ability.
@@ -398,81 +421,78 @@ mod tests {
         crate::testdir::shipped().rules.clone()
     }
 
-    /// A unit that fights on land and has a measured row of its own.
+    /// A unit that fights on land.
     fn rated(r: &Rules) -> UnitDef {
         r.units
             .iter()
             .map(|(_, u)| u)
-            .find(|u| {
-                u.movement != MovementType::Sailing
-                    && r.ratings.row(u.num).is_some_and(|row| row.id == u.id)
-            })
-            .expect("a rated unit")
+            .find(|u| u.movement != MovementType::Sailing)
+            .expect("a unit on land")
             .clone()
     }
 
     #[test]
-    fn every_shipped_row_of_ratings_is_for_the_unit_with_its_id() {
+    fn every_unit_on_land_is_worth_its_estimate_at_every_level_and_the_last_past_them() {
         let r = rules();
-        for row in &r.ratings.units {
-            let unit = r.units.iter().find(|(_, u)| u.num == row.num);
-            assert_eq!(
-                unit.map(|(_, u)| u.id.as_str()),
-                Some(row.id.as_str()),
-                "row {}",
-                row.num
-            );
-        }
-    }
-
-    #[test]
-    fn a_unit_with_no_row_of_its_own_is_worth_its_estimate() {
-        let mut r = rules();
-        let unit = rated(&r);
-        r.ratings.units.retain(|row| row.num != unit.num);
-        r.resolve_worth();
-        let est = r.estimated_rating(&unit, 0).expect("an estimate");
-        assert!(est.is_finite() && est > 0.0, "{est}");
-        assert_eq!(r.combat_rating(&unit, 0), Some(est));
-    }
-
-    #[test]
-    fn a_row_counts_only_for_the_unit_with_its_id() {
-        let mut r = rules();
-        let unit = rated(&r);
-        for row in r.ratings.units.iter_mut().filter(|row| row.num == unit.num) {
-            row.id = format!("{}_of_another_game", row.id);
-        }
-        r.resolve_worth();
-        assert_eq!(r.combat_rating(&unit, 0), r.estimated_rating(&unit, 0));
-    }
-
-    #[test]
-    fn the_loaded_rules_hold_the_measured_rating_of_every_rated_unit_at_every_level() {
-        let r = rules();
-        for (_, unit) in r.units.iter() {
-            let Some(row) = r.ratings.row(unit.num) else {
-                continue;
-            };
+        for (_, unit) in r
+            .units
+            .iter()
+            .filter(|(_, u)| u.movement != MovementType::Sailing)
+        {
             let factor = if unit.kind == UnitKind::Hero {
-                r.ratings.hero_factor
+                r.estimate.hero_factor
             } else {
                 1.0
             };
-            for (level, &v) in row.levels.iter().enumerate() {
+            let count = unit
+                .level_path
+                .and_then(|p| r.level_paths.try_get(p))
+                .map_or(1, |p| p.level_count().max(1));
+            for level in 0..count {
+                let est = r.estimated_rating(unit, level).expect("an estimate");
+                assert!(est.is_finite() && est > 0.0, "{} {est}", unit.id);
                 assert_eq!(
                     r.combat_rating(unit, level),
-                    Some(v * factor),
+                    Some(est * factor),
                     "{}",
                     unit.id
                 );
             }
-            // A level past the last measured one takes the last.
             assert_eq!(
-                r.combat_rating(unit, row.levels.len()),
-                row.levels.last().map(|v| v * factor)
+                r.combat_rating(unit, count),
+                r.combat_rating(unit, count - 1),
+                "{}",
+                unit.id
             );
         }
+    }
+
+    #[test]
+    fn a_changed_unit_is_worth_what_its_new_stats_say() {
+        let mut r = rules();
+        let unit = rated(&r);
+        let before = r.combat_rating(&unit, 0).expect("a rating");
+        r.units
+            .by_num_mut(unit.num)
+            .expect("the unit")
+            .stats
+            .insert(Stat::Melee, crate::half_int::HalfInt::from_int(40));
+        r.resolve_worth();
+        let after = r.combat_rating(&unit, 0).expect("a rating");
+        assert!(after > before, "{before} -> {after}");
+    }
+
+    #[test]
+    fn the_carried_factor_adds_the_shares_and_never_goes_below_zero() {
+        let e = UnitEstimate {
+            item_share: 0.5,
+            spell_share: 0.25,
+            curse_share: 0.5,
+            ..UnitEstimate::default()
+        };
+        assert_eq!(e.carried_factor(0, 0, 0), 1.0);
+        assert_eq!(e.carried_factor(2, 1, 0), 2.25);
+        assert_eq!(e.carried_factor(0, 0, 9), 0.0);
     }
 
     #[test]

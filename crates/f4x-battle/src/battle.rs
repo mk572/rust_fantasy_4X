@@ -1198,7 +1198,7 @@ impl Battle {
     }
 
     /// What a unit is worth in the fight as it stands: the measured rating of its level
-    /// (`Rules::unit_worth`) times what it carries beyond that level (`UnitRatings::carried_factor`:
+    /// (`Rules::unit_worth`) times what it carries beyond that level (`UnitEstimate::carried_factor`:
     /// its items, the lasting spells of its own side, overland and in this battle, and the curses
     /// of the other side; Heroism is in the level), times the share of its hit points it has left.
     /// Nothing for a unit with no rating row or no definition. The unit need not be on the field (the
@@ -1233,7 +1233,7 @@ impl Battle {
             }
         }
         let factor = rules
-            .ratings
+            .estimate
             .carried_factor(u.sheet().items as usize, spells, curses);
         let health = (u.hit_points().max(0) as f32 / u.max_hit_points().max(1) as f32).min(1.0);
         rules.unit_worth(def, u.level()) * factor * health

@@ -4,7 +4,9 @@
 // creature, which does not level); a higher level takes the last number. It is a rough guide, a
 // few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases
 // (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the
-// game rolls for a hero (no items), so `hero_factor` is 1.
+// game rolls for a hero (no items).
+// Reference data of the tool, not game content: the game rates every unit by `unit_estimate.ron`,
+// which `f4x-tools duel ladder --estimate FILE` fits to these rows.
 // Written by `f4x-tools duel ladder --combine 1-9 --ratings FILE`; no unit of the settler kind.
 // Made for these rule files (SHA-256 as `content.sha256` records them; a different hash means the
 // ratings may be stale; nothing checks it):
@@ -15,13 +17,6 @@
 //   spells.ron  33c2cdf4971f7d896664a55e56f16de653f8673997a1dcbad556dc79bf180534
 //   units.ron  0631f6354c56ba3cdc4e44d4d41e887803aa0a1ea5ade28436a2e181adea8081
 (
-    hero_factor: 1.0,
-    // Placeholders until measured: what each item a hero carries (task 724), each lasting spell of the
-    // unit's own side and each curse of another side (task 870) add to or take from a unit's worth, as
-    // shares of its rating.
-    item_share: 0.15,
-    spell_share: 0.10,
-    curse_share: 0.10,
     units: [
         (num: 0, id: "dwarf", levels: [2.78, 4.70, 8.29, 12.7, 16.4, 28.9, 35.0, 47.5, 66.8]),
         (num: 1, id: "barbarian", levels: [2.63, 4.60, 8.84, 13.8, 18.1, 32.5, 38.7, 50.7, 69.1]),
