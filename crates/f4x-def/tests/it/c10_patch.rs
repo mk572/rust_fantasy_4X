@@ -368,3 +368,170 @@ fn a_patch_with_no_rows_under_it_is_refused() {
     assert!(e.issues.iter().any(|i| i.kind == IssueKind::Missing));
     let _ = (root, m);
 }
+
+// ---- the files that are one record ----
+
+#[test]
+fn a_record_patch_merges_a_struct_field_by_field_and_replaces_anything_else_whole() {
+    let root = TestDir::new("c10-record");
+    let c0 = &shipped().rules.config;
+    let patch = format!(
+        "Patch(\n    // a struct on both sides: only `base` moves\n    casting_range: (base: {}),\n    upkeep_turns: {},\n)",
+        c0.casting_range.base + 1,
+        c0.upkeep_turns + 1
+    );
+    let m = layer(&root, "m", &[("rules.ron", &patch)]);
+    let c = load(&[&m]).expect("loads");
+    let r = &c.rules.config;
+    assert_eq!(r.casting_range.base, c0.casting_range.base + 1);
+    assert_eq!(
+        r.casting_range.step, c0.casting_range.step,
+        "the rest of the struct stays"
+    );
+    assert_eq!(r.casting_range.beyond, c0.casting_range.beyond);
+    assert_eq!(r.upkeep_turns, c0.upkeep_turns + 1);
+    let mut expected = c0.clone();
+    expected.casting_range.base += 1;
+    expected.upkeep_turns += 1;
+    assert_eq!(*r, expected, "no other field moved");
+}
+
+#[test]
+fn a_list_in_a_record_patch_is_replaced_whole() {
+    let root = TestDir::new("c10-record-list");
+    let c0 = &shipped().rules.config;
+    let mut beyond = c0.casting_range.beyond.clone();
+    beyond.pop();
+    let list: Vec<String> = beyond.iter().map(|n| n.to_string()).collect();
+    let patch = format!("Patch(casting_range: (beyond: [{}]))", list.join(", "));
+    let m = layer(&root, "m", &[("rules.ron", &patch)]);
+    let c = load(&[&m]).expect("loads");
+    assert_eq!(c.rules.config.casting_range.beyond, beyond);
+}
+
+#[test]
+fn the_other_record_files_are_patched_too() {
+    let root = TestDir::new("c10-records");
+    let s = shipped();
+    let m = layer(
+        &root,
+        "m",
+        &[
+            (
+                "battle.ron",
+                &format!("Patch(wall_defence: {})", s.rules.battle.wall_defence + 1),
+            ),
+            (
+                "lairs.ron",
+                &format!("Patch(max_guards: {})", s.rules.lairs.max_guards - 1),
+            ),
+            (
+                "rules_settings.ron",
+                &format!(
+                    "Patch(myrror_fortress_power: {})",
+                    s.settings.myrror_fortress_power + 1
+                ),
+            ),
+            (
+                "unit_estimate.ron",
+                &format!(
+                    "Patch(hero_factor: {:?})",
+                    s.rules.estimate.hero_factor + 1.0
+                ),
+            ),
+        ],
+    );
+    let c = load(&[&m]).expect("loads");
+    assert_eq!(c.rules.battle.wall_defence, s.rules.battle.wall_defence + 1);
+    assert_eq!(c.rules.lairs.max_guards, s.rules.lairs.max_guards - 1);
+    assert_eq!(
+        c.settings.myrror_fortress_power,
+        s.settings.myrror_fortress_power + 1
+    );
+    assert_eq!(
+        c.rules.estimate.hero_factor,
+        s.rules.estimate.hero_factor + 1.0
+    );
+    assert_eq!(c.rules.estimate.weights, s.rules.estimate.weights);
+}
+
+#[test]
+fn a_record_patch_applies_over_a_lower_patch_and_a_complete_file_replaces_the_record() {
+    let root = TestDir::new("c10-record-layers");
+    let c0 = &shipped().rules.config;
+    let a = layer(
+        &root,
+        "a",
+        &[(
+            "rules.ron",
+            &format!("Patch(upkeep_turns: {})", c0.upkeep_turns + 1),
+        )],
+    );
+    let b = layer(
+        &root,
+        "b",
+        &[(
+            "rules.ron",
+            &format!("Patch(upkeep_turns: {})", c0.upkeep_turns + 5),
+        )],
+    );
+    let c = load(&[&a, &b]).expect("loads");
+    assert_eq!(
+        c.rules.config.upkeep_turns,
+        c0.upkeep_turns + 5,
+        "the later mod wins"
+    );
+    let c = load(&[&b, &a]).expect("loads");
+    assert_eq!(c.rules.config.upkeep_turns, c0.upkeep_turns + 1);
+    // A complete file in the middle: what the patch below it gave is gone, a patch above it applies.
+    let whole = std::fs::read_to_string(shipped_dir().join("rules.ron")).expect("rules");
+    let w = layer(&root, "w", &[("rules.ron", &whole)]);
+    let c = load(&[&a, &w]).expect("loads");
+    assert_eq!(c.rules.config.upkeep_turns, c0.upkeep_turns);
+    let c = load(&[&w, &b]).expect("loads");
+    assert_eq!(c.rules.config.upkeep_turns, c0.upkeep_turns + 5);
+}
+
+#[test]
+fn a_mistake_in_a_record_patch_names_the_patch_file_and_the_field() {
+    let root = TestDir::new("c10-record-mistakes");
+    let cases: Vec<(&str, &str, IssueKind)> = vec![
+        (
+            "Patch(no_such_field: 1)",
+            "no_such_field",
+            IssueKind::UnknownKey,
+        ),
+        (
+            "Patch(upkeep_turns: \"many\")",
+            "upkeep_turns",
+            IssueKind::WrongType,
+        ),
+        (
+            "Patch(casting_range: (no_such: 1))",
+            "casting_range",
+            IssueKind::UnknownKey,
+        ),
+        ("Patch(upkeep_turns: 5", "", IssueKind::Corrupt),
+    ];
+    for (n, (patch, at, kind)) in cases.iter().enumerate() {
+        let m = layer(&root, &format!("m{n}"), &[("rules.ron", patch)]);
+        let found = one(load(&[&m]));
+        assert_eq!(found.kind, *kind, "{patch}: {found:?}");
+        assert!(
+            found.file.ends_with("rules.ron") && found.file.contains(&format!("m{n}")),
+            "{found:?}"
+        );
+        assert_eq!(found.at, *at, "{patch}");
+    }
+}
+
+#[test]
+fn a_record_patch_with_no_record_under_it_is_refused() {
+    let root = TestDir::new("c10-record-nobase");
+    let m = layer(&root, "m", &[("rules.ron", "Patch(upkeep_turns: 5)")]);
+    let e = f4x_def::load::load_content(&m).expect_err("refused");
+    assert!(e
+        .issues
+        .iter()
+        .any(|i| i.kind == IssueKind::Missing && i.file.ends_with("rules.ron")));
+}

@@ -311,19 +311,28 @@ fn check_spell_library(
 /// Read `rules_settings.ron` from the first of `dirs` that has it. The file is required: a content
 /// without it is refused (`docs/content-policy.md`, R1); one that is there must parse and be in range.
 pub fn load_settings(dirs: &[&Path]) -> Result<SettingsDef, ContentError> {
-    let Some(path) = dirs
+    // Merged over the layers (`patch.rs`); a layer that is not there is the file missing.
+    if !dirs
         .iter()
-        .map(|d| d.join("rules_settings.ron"))
-        .find(|p| rules::is_there(p))
-    else {
+        .any(|d| rules::is_there(&d.join("rules_settings.ron")))
+    {
         return Err(ContentError::new(vec![ContentIssue::new(
             "rules_settings.ron",
             "",
             IssueKind::Missing,
         )
         .with(["the file"])]));
-    };
-    let text = std::fs::read_to_string(&path).map_err(|e| ContentError::io(&path, &e))?;
+    }
+    let text = patch::read_record(
+        dirs,
+        "rules_settings.ron",
+        |t| {
+            crate::settings::collecting_gaps(|| ron::from_str::<SettingsDef>(t))
+                .0
+                .map(|_| ())
+        },
+        ContentError::parse,
+    )?;
     // The file states every setting; one it leaves out is not filled from a built-in (only a save
     // from before the setting existed is: `settings::with_fallback`).
     let (read, gaps) = crate::settings::collecting_gaps(|| ron::from_str::<SettingsDef>(&text));

@@ -19,6 +19,12 @@
 //! The parts apply in the order change, remove, add. Layers apply from the lowest (the game's file)
 //! to the highest.
 //!
+//! A file that is one record (`rules.ron`, `battle.ron`, `lairs.ron`, the AI files, `rules_settings.ron`,
+//! `unit_estimate.ron`) is patched by a file that begins with the word `Patch`: the fields it gives are
+//! merged into the record, a field that is a struct on both sides (`casting_range: (base: 12)`) field by
+//! field, anything else (a number, a list, a map, an option, a tuple) replaced whole. A file of a higher
+//! layer that does not begin with `Patch` is a complete file and replaces the record.
+//!
 //! Tests: `tests/it/c10_patch.rs`.
 
 use super::rules::is_there;
@@ -476,4 +482,117 @@ fn skip_raw_string(b: &[u8], i: usize) -> Result<usize, String> {
         .position(|w| w == end.as_slice())
         .map(|p| j + 1 + p + end.len())
         .ok_or_else(|| "a raw string is never closed".into())
+}
+
+// ---- records ----
+
+/// The text of a record file, merged over its layers (`dirs`, the highest first): the file of the
+/// lowest layer, then each higher layer's file when it is complete, or its fields merged in when it
+/// is a `Patch(..)`. With one layer that is the file as it is. `check` reads a text as the record's
+/// own type, to find which field of a patch is wrong.
+pub(super) fn read_record(
+    dirs: &[&Path],
+    name: &str,
+    check: impl Fn(&str) -> Result<(), ron::error::SpannedError>,
+    parse_error: impl Fn(&str, &str, &ron::error::SpannedError) -> ContentError,
+) -> Result<String, ContentError> {
+    let layers: Vec<PathBuf> = dirs
+        .iter()
+        .rev()
+        .map(|d| d.join(name))
+        .filter(|p| is_there(p))
+        .collect();
+    let read = |path: &Path| std::fs::read_to_string(path).map_err(|e| ContentError::io(path, &e));
+    let Some(first) = layers.first() else {
+        let path = dirs.first().map_or_else(|| name.into(), |d| d.join(name));
+        return Err(ContentError::io(
+            &path,
+            &std::io::Error::from(std::io::ErrorKind::NotFound),
+        ));
+    };
+    let mut text = read(first)?;
+    if is_record_patch(&text) {
+        let mut issues = Issues::new();
+        issues.missing(
+            &first.display().to_string(),
+            "",
+            "the record to patch: the game's file",
+        );
+        return Err(ContentError::new(issues.into_vec()));
+    }
+    let mut issues = Issues::new();
+    for path in &layers[1..] {
+        let file = path.display().to_string();
+        let layer = match read(path) {
+            Ok(l) => l,
+            Err(e) => {
+                issues.extend_error(e);
+                continue;
+            }
+        };
+        if !is_record_patch(&layer) {
+            text = layer;
+            continue;
+        }
+        let given = match fields(&layer) {
+            Ok((_, g)) => g,
+            Err(e) => {
+                issues.corrupt(&file, "", e);
+                continue;
+            }
+        };
+        for (key, value) in given {
+            let Ok((record, have)) = fields(&text) else {
+                issues.corrupt(&file, key, "the record cannot be cut into fields");
+                break;
+            };
+            let old = have.iter().find(|(k, _)| *k == key).map(|(_, v)| *v);
+            let new = old.map_or_else(|| value.to_string(), |o| merge_value(o, value));
+            let mut kept: Vec<(&str, String)> =
+                have.iter().map(|(k, v)| (*k, (*v).to_string())).collect();
+            match kept.iter_mut().find(|(k, _)| *k == key) {
+                Some(slot) => slot.1 = new,
+                None => kept.push((key, new)),
+            }
+            let merged = build_owned(record, &kept);
+            match check(&merged) {
+                Ok(()) => text = merged,
+                Err(e) => {
+                    let mut found = parse_error(&file, &merged, &e);
+                    for i in &mut found.issues {
+                        i.at = key.to_string();
+                    }
+                    issues.extend_error(found);
+                }
+            }
+        }
+    }
+    issues.into_result(text)
+}
+
+/// Whether the file is a patch of a record: it begins with the word `Patch`.
+fn is_record_patch(text: &str) -> bool {
+    let b = text.as_bytes();
+    let at = skip_trivia(b, 0);
+    text[at..].starts_with("Patch")
+        && b.get(at + 5)
+            .is_none_or(|c| !c.is_ascii_alphanumeric() && *c != b'_')
+}
+
+/// `patch` laid over `base`: field by field when both are structs of the same name, else `patch`.
+fn merge_value(base: &str, patch: &str) -> String {
+    let (Ok((bn, bf)), Ok((pn, pf))) = (fields(base), fields(patch)) else {
+        return patch.to_string();
+    };
+    if bn != pn || bf.is_empty() || pf.is_empty() {
+        return patch.to_string();
+    }
+    let mut out: Vec<(&str, String)> = bf.iter().map(|(k, v)| (*k, v.to_string())).collect();
+    for (key, value) in pf {
+        match out.iter_mut().find(|(k, _)| *k == key) {
+            Some(slot) => slot.1 = merge_value(&slot.1, value),
+            None => out.push((key, value.to_string())),
+        }
+    }
+    build_owned(bn, &out)
 }

@@ -25,14 +25,15 @@ pub(super) fn is_there(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
-fn read(dirs: &[&Path], name: &str) -> Result<String, ContentError> {
-    let path = find(dirs, name)
-        .unwrap_or_else(|| dirs.first().map_or_else(|| name.into(), |d| d.join(name)));
-    std::fs::read_to_string(&path).map_err(|e| ContentError::io(&path, &e))
-}
-
+/// A file that is one record (or a list that a higher layer replaces whole), merged over its layers
+/// (`patch.rs`): the first layer that has it, then what each higher layer replaces or patches.
 fn parse<T: serde::de::DeserializeOwned>(dirs: &[&Path], name: &str) -> Result<T, ContentError> {
-    let text = read(dirs, name)?;
+    let text = super::patch::read_record(
+        dirs,
+        name,
+        |t| ron::from_str::<T>(t).map(|_| ()),
+        ContentError::parse,
+    )?;
     ron::from_str(&text).map_err(|e| ContentError::parse(name, &text, &e))
 }
 

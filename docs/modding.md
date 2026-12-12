@@ -77,8 +77,20 @@ Patchable tables (rows with an `id` and a `num`): `races`, `units`, `abilities`,
 `level_paths`, `retorts`, `wizards`, `terrain`, `features`. `heroes.ron` and `realms.ron` have no ids: they stay whole-file for now (a unit that is a hero needs a template in `heroes.ron`, so a new hero comes with
 a complete `heroes.ron`; patching them is task 1006).
 
-For a file that is one record (`rules.ron`, `battle.ron`, `lairs.ron`, the AI files, `rules_settings.ron`) the mod gives the
-fields it changes, nested as in the file (task 998).
+A file that is **one record** (`rules.ron`, `battle.ron`, `lairs.ron`, `ai_strategy.ron`, `ai_battle.ron`, `rules_settings.ron`,
+`unit_estimate.ron`) is patched by a file that begins with the word `Patch`:
+
+```ron
+Patch(
+    upkeep_turns: 60,                  // a number, a list, a map, an option, a tuple: replaced whole
+    casting_range: (base: 12),         // a struct on both sides: merged field by field, the rest stays
+)
+```
+
+A file of a higher layer that does not begin with `Patch` is a complete file and replaces the record (the layer below it,
+patches included, is gone). A field that does not exist or has the wrong type is an issue naming the patch file and the
+top-level field. Lists and maps of a record are replaced whole; a list of rows inside a record (the levels of `rules_settings.ron`)
+has no patch of its own.
 
 ### Numbers
 

@@ -51,7 +51,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 992 | Medium | Tests | Speed up the deep `c4_persist::the_same_game_played_again_is_the_same_game` (679 s): a second play of every game of the cut |
 | 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
-| 998 | High | Content / Modding | Patches for the one-record files (`rules.ron`, `battle.ron`, `lairs.ron`, the AI files, `rules_settings.ron`) by nested field; `mode: Replace` for a whole file *Needs:* 996 |
 | 999 | High | Content / Modding | A mod's rows refer to other rows by id; the loader resolves them to numbers before validation; issues name mod, file and path, and the note for two mods changing one field *Needs:* 997 |
 | 1000 | Medium | Client / Modding | One asset lookup through the active mods' `assets/` (art, sprite packs, audio, fonts) before `assets-local`; a missing asset of a mod's row is a named Degrade *Needs:* 996 |
 | 1001 | Medium | Lang / Modding | Mod text merged by key over `text/<lang>`, names keyed by row id, a new language folder, help and event sentences; a row with no name is an issue *Needs:* 997 |
@@ -313,8 +312,6 @@ the full text, would cut most of a case.
 (`f4x-battle`).** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its 398 s play every battle of the matrix at random and, in the deep run, check the whole
 legal list against `apply` at the start and every 25th step (`list_problems` with `all`). Find what one full check
 costs and how many cases and steps the deep run makes. *Needs:* nothing.
-
-**998. Patches for the one-record files.** The files that are one struct (`rules.ron`, `battle.ron`, `lairs.ron`, `ai_strategy.ron`, `ai_battle.ron`, `rules_settings.ron`, `unit_estimate.ron`): the mod gives the fields it changes, nested as in the file; a list or map is replaced whole, a field that is a table of rows takes the patch of 997. `mode: Replace` takes a complete file (a total conversion of that file) and still has to be valid alone. *Needs:* 996.
 
 **999. References by id and conflict notes.** A mod's row writes `abilities: ["flying"]`, `race: "dwarf"`; the loader turns every id into the number before the validators run, so the validators and the engine see numbers only. Two mods changing the same field of the same row: the later wins, and the note names both. *Needs:* 997.
 
