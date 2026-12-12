@@ -92,7 +92,7 @@ fn wrap_line(line: &str, width: f32, size: f32) -> Vec<String> {
 }
 
 /// `line` cut into rows of which `fits` accepts each, at spaces where it can.
-fn wrap_by(line: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
+pub(crate) fn wrap_by(line: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
     let mut rows = Vec::new();
     let mut row = String::new();
     for word in line.split_inclusive(' ') {

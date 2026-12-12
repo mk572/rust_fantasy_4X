@@ -12,9 +12,8 @@ composed from the closed set in `f4x-def` (`docs/design.md` section 5), and new 
 
 Built (task 996, `crates/f4x-def/src/modding.rs`): the manifest, the checked list of mods in load order and the layer folders
 of each kind of file; `f4x-client --mod DIR` (repeatable) builds the list, and the issue screen names the mod a file came from.
-A mod's `content/` files still replace whole files of the game: the patches (tasks 997, 998) and the other kinds of folder
-(tasks 1000 to 1002) are not read yet. The list of mods is given on the command line; `mods/` discovery and `settings/mods.ron`
-come with the mods screen (task 1004).
+The mods are found in `mods/` and turned on in the mods screen of the start menu (task 1004, `mods_screen.rs`); `--mod DIR`
+(repeatable) adds mods after those.
 
 ## Decisions
 
@@ -51,6 +50,17 @@ mods/<mod id>/
 
 Where mods are searched: `mods/` beside the game's data folder and `--mod DIR` (repeatable, in the order given). The
 choice of active mods and their order is kept in `settings/mods.ron` (not in `saves/`), edited on a start-menu screen.
+
+### The mods screen
+
+The start menu's *Mods* lists the folders of `mods/` that have a `mod.ron` (a manifest that does not read is listed too, with the
+reason): the mods that are on come first in load order, the others after them. A click on the chosen row or *On / off* (Space)
+switches it, *Up* and *Down* (or the arrow keys to choose) move it; the later a mod, the more it wins. The manifest's
+description and author of the chosen mod are shown, and under them what is wrong with the list as it stands: the manifest
+problems, the content problems with the mod each file came from, and the fields two mods set (the notes of task 999). OK keeps the choice in
+`settings/mods.ron` (`(active: ["id", ...])`, the ids in load order); Cancel or Esc leaves it. The choice is read when the
+client starts, so **a change applies when the game starts again**; the folders found are also what *Load with its mods*
+(task 1003) looks a save's mods up in.
 
 ## The patch
 
@@ -165,8 +175,7 @@ Both are plain `change` patches by row id with the ids of abilities written as a
 | `cavalry_halberdier_abilities` | the orc cavalry gets First Strike, the beastmen, dark elf, draconian, dwarven, high elf, Klackon and orc halberdiers get Negate First Strike (the other cavalry and halberdiers have them in their rows) | the setting `cavalry_halberdier_abilities`, its `targets` lists in `rules.ron` and its code in `apply_content_settings` |
 
 What the move changed: the effect is in the rows, so every reader sees it (the unit screens, the estimate, the AI, the battle) with no
-special case in `f4x-core`; a game chooses its mods when it is made (the list is on the command line, `--mod mods/half_upkeep`) and
-no longer by a switch inside the game, until the mods screen (task 1004) and the record in the save (task 1003); the rule set "MK's mod"
+special case in `f4x-core`; a game's mods are chosen on the mods screen (or `--mod mods/half_upkeep`), recorded in its save, and no longer a switch inside the game; the rule set "MK's mod"
 (`rules_settings.ron`) no longer turns the two on. Tests: `crates/f4x-def/tests/it/c12_shipped_mods.rs` (each mod loads over the
 shipped content, changes what it says and nothing else, the two together do what each does in either order) and
 `crates/f4x-ai/tests/it/mods.rs` (the AIs play on with every shipped mod on).

@@ -15,6 +15,8 @@ use f4x_extract::wizard_art::WizardArt;
 use crate::art::Art;
 use crate::view::App;
 
+/// The mods of the game (`mods/`).
+pub(crate) const MODS: &str = "../../mods";
 pub(crate) const CONTENT: &str = "../f4x-def/content";
 /// The client's own tables (`crates/f4x-client/content`).
 pub(crate) const CLIENT_CONTENT: &str = "content";
@@ -118,6 +120,7 @@ impl App {
         )
         .expect("a new game starts on the shipped content");
         app.content_dir = PathBuf::from(CONTENT);
+        app.mods_root = PathBuf::from(MODS);
         app.autosave = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/saves/autosave.save");
         app
     }

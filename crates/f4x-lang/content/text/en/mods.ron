@@ -1,0 +1,13 @@
+// The mods screen of the start menu (`docs/modding.md`).
+{
+    "mods.title": "Mods",
+    "mods.none": "No mods were found in the mods folder.",
+    "mods.on": "[on] ",
+    "mods.off": "[off]",
+    "mods.by": "By {author}",
+    "mods.restart": "A change applies when the game starts again. Mods lower in the list win.",
+    "mods.up": "Up",
+    "mods.down": "Down",
+    "mods.switch": "On / off",
+    "mods.note": "{file}, {at}: set by {earlier} and by {later}, which wins",
+}

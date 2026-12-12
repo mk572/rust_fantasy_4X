@@ -166,6 +166,7 @@ enum Entry {
     New,
     Settings,
     Language,
+    Mods,
     Fame,
     Quit,
 }
@@ -190,7 +191,7 @@ impl App {
 
     /// A text-free plank button (`plank_button_art`) at `at` with the label of text key `key`; it
     /// moves a pixel while held and fades when disabled. True when clicked.
-    fn plank_button(
+    pub(crate) fn plank_button(
         &mut self,
         lay: &Layout,
         at: (f32, f32),
@@ -226,6 +227,7 @@ impl Page for MainMenuPage {
             Entry::New,
             Entry::Settings,
             Entry::Language,
+            Entry::Mods,
             Entry::Fame,
             Entry::Quit,
         ]);
@@ -255,6 +257,7 @@ impl Page for MainMenuPage {
                 Entry::New => ("menu.new_game", KeyCode::N),
                 Entry::Settings => ("menu.settings", KeyCode::S),
                 Entry::Language => ("menu.language", KeyCode::G),
+                Entry::Mods => ("menu.mods", KeyCode::M),
                 Entry::Fame => ("menu.hall_of_fame", KeyCode::H),
                 Entry::Quit => ("menu.quit", KeyCode::Q),
             };
@@ -295,6 +298,7 @@ impl Page for MainMenuPage {
                 app.open_settings();
             }
             Some(Entry::Language) => app.open_language_list(),
+            Some(Entry::Mods) => app.open_mods_screen(),
             Some(Entry::Fame) => app.open_hall_of_fame(),
             Some(Entry::Quit) => app.modals.open(QuitAsk("menu.quit_question")),
             None => {}

@@ -80,6 +80,7 @@ mod map_slide;
 mod menu_bar_art;
 mod menu_screen;
 mod modal;
+mod mods_screen;
 mod neutral_art;
 mod newgame_button_art;
 mod newgame_flow;
@@ -777,23 +778,33 @@ async fn main() {
     // The mods, then the content: each mod's `content/` folder, the last mod first, then the shipped
     // one. Every problem of every manifest and file is shown at once, with the layer each came from.
     // (The mods' client data and text are read by tasks 1001 and 1002.)
-    let mods =
-        match f4x_def::modding::ModList::load(&options.mod_dirs, f4x_def::modding::GAME_VERSION) {
-            Ok(m) => m,
-            Err(e) => {
-                let rows = issue_screen::rows(&e.issues, &texts, |file| {
-                    issue_screen::unloaded_mod_layer(file, &texts)
-                });
-                issue_screen::stop(
-                    &texts,
-                    automated,
-                    "content_issue.title_start_refused",
-                    "content_issue.intro_refused",
-                    rows,
-                )
-                .await
-            }
-        };
+    // The mods the player turned on (`settings/mods.ron`, the screen of the start menu), then the ones
+    // given with `--mod`, which load after them.
+    let mods_root = shipped(mods_screen::FOLDER);
+    let found_mods = mods_screen::discover(&mods_root);
+    let mod_dirs: Vec<PathBuf> = mods_screen::dirs_of(
+        &found_mods,
+        &mods_screen::saved(Path::new(mods_screen::FILE)),
+    )
+    .into_iter()
+    .chain(options.mod_dirs.iter().cloned())
+    .collect();
+    let mods = match f4x_def::modding::ModList::load(&mod_dirs, f4x_def::modding::GAME_VERSION) {
+        Ok(m) => m,
+        Err(e) => {
+            let rows = issue_screen::rows(&e.issues, &texts, |file| {
+                issue_screen::unloaded_mod_layer(file, &texts)
+            });
+            issue_screen::stop(
+                &texts,
+                automated,
+                "content_issue.title_start_refused",
+                "content_issue.intro_refused",
+                rows,
+            )
+            .await
+        }
+    };
     let shipped_content = shipped(f4x_def::SHIPPED_CONTENT);
     let mod_content = mods.layers(f4x_def::modding::Part::Content);
     let content_dirs: Vec<&Path> = mod_content
@@ -945,8 +956,13 @@ async fn main() {
     };
     app.help = help;
     app.lang_dirs = lang_dirs.clone();
-    app.mod_pool = options.mod_dirs.clone();
+    app.mod_pool = found_mods
+        .iter()
+        .map(|f| f.dir.clone())
+        .chain(options.mod_dirs.iter().cloned())
+        .collect();
     app.content_dir = shipped_content.clone();
+    app.mods_root = mods_root.clone();
     // The mods' keys are defaults: they come after the game's and before the player's own.
     let key_folders: Vec<&Path> = layers
         .iter()

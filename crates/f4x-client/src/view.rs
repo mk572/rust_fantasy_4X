@@ -205,6 +205,8 @@ pub struct App {
     pub(crate) mod_pool: Vec<std::path::PathBuf>,
     /// The game's own `content/` folder, under the mods' ones.
     pub(crate) content_dir: std::path::PathBuf,
+    /// The folder the mods are looked for in (`mods_screen.rs`).
+    pub(crate) mods_root: std::path::PathBuf,
     /// Heroes died and their items were awarded: the warning box comes before the item screen.
     pub(crate) item_pool_warning: bool,
     /// The full-screen scenes waiting to be played, oldest first (`end_scene.rs`), and whether the
@@ -442,6 +444,7 @@ impl App {
             lang_dirs: Vec::new(),
             mod_pool: Vec::new(),
             content_dir: std::path::PathBuf::from(f4x_def::SHIPPED_CONTENT),
+            mods_root: std::path::PathBuf::from(crate::mods_screen::FOLDER),
             item_pool_warning: false,
             build_in: None,
             end_scenes: Default::default(),

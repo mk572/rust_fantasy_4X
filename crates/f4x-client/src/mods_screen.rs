@@ -1,0 +1,474 @@
+//! The mods the player turns on: the folders found in `mods/`, the choice kept in
+//! `settings/mods.ron` (the active mods' ids in load order) and the screen that edits it
+//! (`docs/modding.md` "The mods screen"). The client reads the choice when it starts, so a change
+//! applies at the next start.
+//!
+//! Tests: below.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::font::{Ink, Style};
+use crate::font_ramp;
+use crate::frame::Layout;
+use crate::input::Input;
+use crate::modal::Modal;
+use crate::text::{Args, Texts};
+use crate::view::App;
+use f4x_def::modding::{ModList, ModManifest, Part, GAME_VERSION, MANIFEST};
+use macroquad::prelude::*;
+
+/// The player's choice, kept beside the other settings.
+pub(crate) const FILE: &str = "settings/mods.ron";
+
+/// The folder the mods are looked for in, next to the game's own `crates/`.
+pub(crate) const FOLDER: &str = "mods";
+
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Choice {
+    /// The ids of the mods that are on, in load order (the last wins).
+    #[serde(default)]
+    active: Vec<String>,
+}
+
+/// The ids the player turned on, in order; none when there is no file or it cannot be read.
+pub(crate) fn saved(path: &Path) -> Vec<String> {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| ron::from_str::<Choice>(&t).ok())
+        .map(|c| c.active)
+        .unwrap_or_default()
+}
+
+/// Keep the choice.
+pub(crate) fn remember(path: &Path, active: &[String]) -> std::io::Result<()> {
+    let text = ron::ser::to_string_pretty(
+        &Choice {
+            active: active.to_vec(),
+        },
+        ron::ser::PrettyConfig::default(),
+    )
+    .map_err(std::io::Error::other)?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(path, text)
+}
+
+/// A folder of `mods/` with a manifest, whether the manifest reads or not.
+#[derive(Debug, Clone)]
+pub(crate) struct Found {
+    /// The folder's name, which a good manifest repeats as its id.
+    pub id: String,
+    pub dir: PathBuf,
+    /// The manifest, or what is wrong with reading it.
+    pub manifest: Result<ModManifest, String>,
+}
+
+impl Found {
+    /// The name to show: the manifest's, else the folder's.
+    pub fn name(&self) -> &str {
+        self.manifest.as_ref().map_or(&self.id, |m| &m.name)
+    }
+}
+
+/// The mods found under `root`, by folder name.
+pub(crate) fn discover(root: &Path) -> Vec<Found> {
+    let mut found: Vec<Found> = std::fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|e| e.path().join(MANIFEST).is_file())
+        .filter_map(|e| {
+            let dir = e.path();
+            let id = e.file_name().into_string().ok()?;
+            let manifest = std::fs::read_to_string(dir.join(MANIFEST))
+                .map_err(|e| e.to_string())
+                .and_then(|t| ron::from_str::<ModManifest>(&t).map_err(|e| e.to_string()));
+            Some(Found { id, dir, manifest })
+        })
+        .collect();
+    found.sort_by(|a, b| a.id.cmp(&b.id));
+    found
+}
+
+/// The folders of the ids that are found, in the order of `active`.
+pub(crate) fn dirs_of(found: &[Found], active: &[String]) -> Vec<PathBuf> {
+    active
+        .iter()
+        .filter_map(|id| found.iter().find(|f| &f.id == id))
+        .map(|f| f.dir.clone())
+        .collect()
+}
+
+/// What is wrong with turning on `dirs`, and what two of them set to the same thing, as lines of
+/// words: the manifests are checked, then the content is loaded with them.
+pub(crate) fn report(dirs: &[PathBuf], content_dir: &Path, texts: &Texts) -> Vec<String> {
+    let line = |r: crate::issue_screen::Row| format!("{}: {}", r.place, r.sentence);
+    let mods = match ModList::load(dirs, GAME_VERSION) {
+        Ok(m) => m,
+        Err(e) => {
+            let rows = crate::issue_screen::rows(&e.issues, texts, |f| {
+                crate::issue_screen::unloaded_mod_layer(f, texts)
+            });
+            return rows.into_iter().map(line).collect();
+        }
+    };
+    let layers = mods.layers(Part::Content);
+    let content_dirs: Vec<&Path> = layers
+        .iter()
+        .map(PathBuf::as_path)
+        .chain([content_dir])
+        .collect();
+    match f4x_def::load::load_content_layers(&content_dirs) {
+        Err(e) => crate::issue_screen::rows(&e.issues, texts, |f| {
+            crate::issue_screen::layer_name(f, &mods, texts)
+        })
+        .into_iter()
+        .map(line)
+        .collect(),
+        Ok(content) => content
+            .notes
+            .iter()
+            .map(|n| {
+                let who = |path: &str| crate::issue_screen::layer_name(path, &mods, texts);
+                texts.get(
+                    "mods.note",
+                    &Args::new()
+                        .text("file", n.file.clone())
+                        .text("at", n.at.clone())
+                        .text("earlier", who(&n.earlier))
+                        .text("later", who(&n.later)),
+                )
+            })
+            .collect(),
+    }
+}
+
+impl App {
+    /// Open the screen of the mods over the start menu.
+    pub(crate) fn open_mods_screen(&mut self) {
+        let root = self.mods_root.clone();
+        let found = discover(&root);
+        let on = saved(Path::new(FILE));
+        self.modals.open(ModsList::new(found, &on));
+        // The folders the game has at hand for a save's own mods (`load_with_saved_mods`).
+        for f in discover(&root) {
+            if !self.mod_pool.contains(&f.dir) {
+                self.mod_pool.push(f.dir);
+            }
+        }
+    }
+}
+
+/// The box with the mods: a click switches one on or off, Up and Down move the one chosen in the
+/// order, OK keeps the choice and Cancel leaves it.
+pub(crate) struct ModsList {
+    found: Vec<Found>,
+    /// The ids in the order shown: the mods that are on first, in load order, then the others.
+    order: Vec<String>,
+    on: HashSet<String>,
+    selected: usize,
+    /// What is wrong with the list as it is now (`report`); worked out again after each change.
+    problems: Vec<String>,
+    checked: bool,
+}
+
+impl ModsList {
+    fn new(found: Vec<Found>, on: &[String]) -> Self {
+        let on: Vec<String> = on
+            .iter()
+            .filter(|id| found.iter().any(|f| &f.id == *id))
+            .cloned()
+            .collect();
+        let mut order = on.clone();
+        order.extend(
+            found
+                .iter()
+                .filter(|f| !on.contains(&f.id))
+                .map(|f| f.id.clone()),
+        );
+        ModsList {
+            found,
+            order,
+            on: on.into_iter().collect(),
+            selected: 0,
+            problems: Vec::new(),
+            checked: false,
+        }
+    }
+
+    /// The ids that are on, in load order.
+    fn active(&self) -> Vec<String> {
+        self.order
+            .iter()
+            .filter(|id| self.on.contains(*id))
+            .cloned()
+            .collect()
+    }
+
+    fn toggle(&mut self) {
+        if let Some(id) = self.order.get(self.selected).cloned() {
+            if !self.on.remove(&id) {
+                self.on.insert(id);
+            }
+            self.checked = false;
+        }
+    }
+
+    fn move_by(&mut self, step: isize) {
+        let to = self.selected as isize + step;
+        if (0..self.order.len() as isize).contains(&to) {
+            self.order.swap(self.selected, to as usize);
+            self.selected = to as usize;
+            self.checked = false;
+        }
+    }
+
+    fn found(&self, id: &str) -> Option<&Found> {
+        self.found.iter().find(|f| f.id == id)
+    }
+}
+
+impl Modal for ModsList {
+    fn kind(&self) -> &'static str {
+        "mods"
+    }
+
+    fn covers_screen(&self) -> bool {
+        true
+    }
+
+    fn frame(mut self: Box<Self>, app: &mut App, input: &Input) -> Option<Box<dyn Modal>> {
+        if !self.checked {
+            let dirs = dirs_of(&self.found, &self.active());
+            self.problems = report(&dirs, &app.content_dir, &app.texts);
+            self.checked = true;
+        }
+        clear_background(BLACK);
+        let lay = Layout::new();
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        let line = app.art.text_height(4) + 3.0;
+        let width = 300.0;
+        let say = |app: &mut App, ink, text: &str, y: f32| {
+            app.draw_styled(
+                view,
+                &Style::inked(4, Ink::Set(ink)).shadow(),
+                text,
+                10.0,
+                y,
+            );
+        };
+        let title = app.text("mods.title");
+        say(app, font_ramp::MENU_WORD_HOVER, &title, 6.0);
+        if self.order.is_empty() {
+            let none = app.text("mods.none");
+            say(app, font_ramp::NOTIFY_TEXT, &none, 6.0 + 2.0 * line);
+        }
+        if input.key_pressed(KeyCode::Down) && self.selected + 1 < self.order.len() {
+            self.selected += 1;
+        }
+        if input.key_pressed(KeyCode::Up) && self.selected > 0 {
+            self.selected -= 1;
+        }
+        if input.key_pressed(KeyCode::Space) {
+            self.toggle();
+        }
+        let rows_shown = 8;
+        let first = (self.selected + 1).saturating_sub(rows_shown);
+        let mut clicked = None;
+        for (n, id) in self.order.iter().enumerate().skip(first).take(rows_shown) {
+            let y = 6.0 + line * (2 + n - first) as f32;
+            let hit = crate::ui::hit(lay.rect((10.0, y, width, line)), true, input);
+            let on = self.on.contains(id);
+            let lit = hit.hovered() || n == self.selected;
+            let ink = if lit {
+                font_ramp::MENU_WORD_HOVER
+            } else {
+                font_ramp::NOTIFY_TEXT
+            };
+            let name = self.found(id).map_or(id.as_str(), Found::name).to_string();
+            let version = self
+                .found(id)
+                .and_then(|f| f.manifest.as_ref().ok())
+                .map(|m| m.version.clone())
+                .unwrap_or_default();
+            let mark = app.text(if on { "mods.on" } else { "mods.off" });
+            say(app, ink, &format!("{mark}  {name} {version}"), y);
+            if hit.clicked() {
+                clicked = Some(n);
+            }
+        }
+        if let Some(n) = clicked {
+            if n == self.selected {
+                self.toggle();
+            }
+            self.selected = n;
+        }
+        // What the mod chosen says about itself, and what is wrong with the list.
+        let mut y = 6.0 + line * (3 + rows_shown) as f32;
+        let text_lines = |app: &App, text: &str| {
+            crate::console_screen::wrap_by(text, |t| app.art.text_width(4, t) <= width)
+        };
+        let mut about = Vec::new();
+        if let Some(f) = self.order.get(self.selected).and_then(|id| self.found(id)) {
+            match &f.manifest {
+                Ok(m) => {
+                    about.push(m.description.clone());
+                    if !m.author.is_empty() {
+                        about
+                            .push(app.text_with("mods.by", &Args::new().text("author", &m.author)));
+                    }
+                }
+                Err(why) => about.push(why.clone()),
+            }
+        }
+        for text in about {
+            for l in text_lines(app, &text) {
+                say(app, font_ramp::NOTIFY_TEXT, &l, y);
+                y += line;
+            }
+        }
+        for text in self.problems.clone() {
+            for l in text_lines(app, &text) {
+                if y > 168.0 {
+                    break;
+                }
+                say(app, crate::font_ramp::MENU_WORD_HOVER, &l, y);
+                y += line;
+            }
+        }
+        let hint = app.text("mods.restart");
+        say(app, font_ramp::NOTIFY_TEXT, &hint, 170.0);
+        let up = app.plank_button(&lay, (10.0, 184.0), 38, "mods.up", self.selected > 0, input);
+        let down = app.plank_button(
+            &lay,
+            (52.0, 184.0),
+            38,
+            "mods.down",
+            self.selected + 1 < self.order.len(),
+            input,
+        );
+        let switch = app.plank_button(&lay, (94.0, 184.0), 48, "mods.switch", true, input);
+        let cancel = app.slab_button(
+            &lay,
+            (crate::action_button_art::Slab::No, "ui.button_cancel"),
+            (190.0, 182.0),
+            input,
+        );
+        let ok = app.slab_button(
+            &lay,
+            (crate::action_button_art::Slab::Yes, "ui.button_ok"),
+            (250.0, 182.0),
+            input,
+        );
+        if up {
+            self.move_by(-1);
+        }
+        if down {
+            self.move_by(1);
+        }
+        if switch {
+            self.toggle();
+        }
+        if ok.clicked() {
+            if let Err(e) = remember(Path::new(FILE), &self.active()) {
+                eprintln!("could not remember the mods: {e}");
+            }
+            return None;
+        }
+        if cancel.clicked() || input.key_pressed(KeyCode::Escape) {
+            return None;
+        }
+        Some(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use f4x_def::testdir::{TestDir, TestResult};
+
+    fn make(root: &TestDir, id: &str, extra: &str) -> TestResult {
+        let dir = root.join(id);
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(
+            dir.join(MANIFEST),
+            format!(
+                "(id: \"{id}\", name: \"Mod {id}\", version: \"1.0.0\", game: \">=0.0.1\"{extra})"
+            ),
+        )?;
+        Ok(())
+    }
+
+    #[test]
+    fn the_choice_is_kept_in_order_and_a_missing_file_is_no_mods() -> TestResult {
+        let dir = TestDir::new("mods_choice");
+        let file = dir.join("settings/mods.ron");
+        assert!(saved(&file).is_empty());
+        remember(&file, &["b".into(), "a".into()])?;
+        assert_eq!(saved(&file), ["b", "a"]);
+        std::fs::write(&file, "nonsense")?;
+        assert!(saved(&file).is_empty(), "a file that does not read is none");
+        Ok(())
+    }
+
+    #[test]
+    fn the_folders_with_a_manifest_are_found_by_name_and_a_bad_manifest_is_still_listed(
+    ) -> TestResult {
+        let root = TestDir::new("mods_found");
+        make(&root, "zeta", "")?;
+        make(&root, "alpha", "")?;
+        std::fs::create_dir_all(root.join("broken"))?;
+        std::fs::write(root.join("broken").join(MANIFEST), "(id:")?;
+        std::fs::create_dir_all(root.join("nothing"))?;
+        let found = discover(root.as_ref());
+        let ids: Vec<_> = found.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(ids, ["alpha", "broken", "zeta"]);
+        assert_eq!(found[0].name(), "Mod alpha");
+        assert!(found[1].manifest.is_err());
+        assert_eq!(found[1].name(), "broken");
+        let dirs = dirs_of(&found, &["zeta".into(), "gone".into(), "alpha".into()]);
+        assert_eq!(dirs, [found[2].dir.clone(), found[0].dir.clone()]);
+        Ok(())
+    }
+
+    #[test]
+    fn the_list_puts_the_active_mods_first_and_moves_and_switches_them() -> TestResult {
+        let root = TestDir::new("mods_list");
+        for id in ["a", "b", "c"] {
+            make(&root, id, "")?;
+        }
+        let mut list = ModsList::new(discover(root.as_ref()), &["c".into(), "gone".into()]);
+        assert_eq!(list.order, ["c", "a", "b"]);
+        assert_eq!(list.active(), ["c"]);
+        list.selected = 1;
+        list.toggle();
+        assert_eq!(list.active(), ["c", "a"]);
+        list.move_by(-1);
+        assert_eq!((list.order[0].as_str(), list.selected), ("a", 0));
+        assert_eq!(list.active(), ["a", "c"], "the order is the load order");
+        list.move_by(-1);
+        assert_eq!(list.selected, 0, "the top stays");
+        Ok(())
+    }
+
+    #[test]
+    fn the_report_names_what_two_mods_set_to_the_same_field_and_what_a_mod_gets_wrong() {
+        let texts = crate::test_app::shipped::texts();
+        let content = std::path::PathBuf::from(crate::test_app::CONTENT);
+        let found = discover(Path::new(crate::test_app::MODS));
+        let ids: Vec<String> = found.iter().map(|f| f.id.clone()).collect();
+        let all = report(&dirs_of(&found, &ids), &content, texts);
+        let none = report(&[], &content, texts);
+        assert!(none.is_empty(), "the game alone is fine: {none:?}");
+        // The shipped mods are made to go together (`docs/modding.md`).
+        assert!(all.is_empty(), "{all:?}");
+        let root = TestDir::new("mods_report");
+        make(&root, "x", ", requires: [(\"missing\", \">=1.0.0\")]").expect("made");
+        let bad = report(&[root.join("x")], &content, texts);
+        assert!(!bad.is_empty());
+    }
+}
