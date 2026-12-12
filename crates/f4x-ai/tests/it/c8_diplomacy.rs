@@ -233,3 +233,56 @@ fn a_defeated_wizard_is_never_answered_nor_approached() {
     }
     assert!(tried > 0, "no wizards of the cut met: nobody was defeated");
 }
+
+/// What a wizard feels about another is what it was set to, and each feeling is its own (the
+/// opposite direction and the other wizards are not moved).
+#[test]
+fn a_feeling_set_is_the_feeling_read_and_moves_no_other() {
+    let mut checked = 0;
+    for game in played() {
+        let (end, ais) = at_end(game);
+        for (other, me) in pairs(&end) {
+            let ai = ai_of(&ais, me);
+            let view = PlayerView::new(&end, me);
+            let others: Vec<_> = end
+                .player_ids()
+                .into_iter()
+                .filter(|&p| p != me && p != other && end.is_wizard(p))
+                .collect();
+            let before: Vec<_> = others.iter().map(|&p| ai.feeling(&view, p)).collect();
+            for to in [-60, 0, 45] {
+                ai.set_feeling(&view, other, to);
+                assert_eq!(
+                    ai.feeling(&view, other),
+                    to,
+                    "{}: {me:?} about {other:?}",
+                    game.name
+                );
+            }
+            let after: Vec<_> = others.iter().map(|&p| ai.feeling(&view, p)).collect();
+            assert_eq!(before, after, "{}: {me:?}: the others moved", game.name);
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "no wizards of the cut met");
+}
+
+/// The last order sent on a thread is kept for the report of a panic: none before any, and after an
+/// answer to a proposal it is that command.
+#[test]
+fn the_last_order_sent_is_kept_for_the_report_of_a_panic() {
+    assert_eq!(f4x_ai::last_order(), None, "a thread that sent nothing");
+    for game in played() {
+        let (end, ais) = at_end(game);
+        for (from, to) in pairs(&end) {
+            let Some(mut asked) = proposed(&end, from, to, ProposalKind::Pact) else {
+                continue;
+            };
+            answer(&mut ai_of(&ais, to), &mut asked);
+            let last = f4x_ai::last_order().expect("the answer sent a command");
+            assert!(last.contains("Diplomacy"), "{last}");
+            return;
+        }
+    }
+    panic!("no proposal of the cut could be made");
+}

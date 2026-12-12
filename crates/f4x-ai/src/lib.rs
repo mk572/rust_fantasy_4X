@@ -1390,6 +1390,31 @@ mod send_tests {
     }
 
     #[test]
+    fn a_step_into_the_sea_is_refused_with_the_square_and_what_blocks_it() {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        // The west island's southern shore is row 10; row 11 is sea.
+        let units = spawn(&mut w, P0, at(5, 10), 113 /* high_men_paladins */, 1);
+        let sea = at(5, 11);
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        let mut events = Vec::new();
+        let step = Command::MoveStack { units, to: sea };
+        let sent = ai.send(&mut Seat::new(&mut w, P0), step, &mut events);
+        assert!(matches!(sent, Err(SendError::Rejected(_))), "{sent:?}");
+        let refusals = ai.take_refusals();
+        assert_eq!(refusals.len(), 1, "{refusals:?}");
+        let (reason, detail) = refusals[0]
+            .reason
+            .split_once(DETAIL_SEPARATOR)
+            .unwrap_or_else(|| panic!("no detail in {:?}", refusals[0].reason));
+        assert!(!reason.is_empty(), "{reason:?}");
+        assert!(
+            detail.contains(&format!("({}, {})", sea.x, sea.y)),
+            "the detail names the square: {detail:?}"
+        );
+    }
+
+    #[test]
     fn the_tasks_in_the_plans_of_an_older_save_go_into_the_army_ledger() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let units = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 1);

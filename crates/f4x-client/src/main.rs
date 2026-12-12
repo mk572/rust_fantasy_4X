@@ -1312,6 +1312,37 @@ mod tests {
     }
 
     #[test]
+    fn the_craft_flag_takes_the_two_spells_that_make_items() -> Result<(), String> {
+        use f4x_core::item::crafting::Craft;
+        assert_eq!(
+            parse(&["--craft", "enchant"])?.craft,
+            Some(Craft::EnchantItem)
+        );
+        assert_eq!(
+            parse(&["--craft", "artifact"])?.craft,
+            Some(Craft::CreateArtifact)
+        );
+        assert!(parse(&["--craft", "other"]).is_err());
+        assert!(parse(&["--craft"]).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_spell_or_building_typed_by_its_alias_is_found_by_its_number() {
+        let app = App::for_test();
+        let rules = &app.game.content().rules;
+        assert!(!rules.spells.is_empty() && !rules.buildings.is_empty());
+        for (_, d) in rules.spells.iter() {
+            assert_eq!(spell_num(&app, &d.id), Some(d.num), "{}", d.id);
+        }
+        for (_, d) in rules.buildings.iter() {
+            assert_eq!(building_num(&app, &d.id), Some(d.num), "{}", d.id);
+        }
+        assert_eq!(spell_num(&app, "no_such_spell"), None);
+        assert_eq!(building_num(&app, "no_such_building"), None);
+    }
+
+    #[test]
     fn a_bad_argument_says_what_is_wrong() {
         assert_eq!(
             parse(&["--seed"]).err(),

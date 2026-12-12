@@ -437,6 +437,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn each_button_has_its_own_place_in_the_cache_but_ok_and_cancel_share_the_done_one() {
+        assert_eq!(Action::Ok.index(), Action::Done.index());
+        assert_eq!(Action::Cancel.index(), Action::Done.index());
+        let own: Vec<Action> = Action::iter()
+            .filter(|a| !matches!(a, Action::Ok | Action::Cancel))
+            .collect();
+        let mut places: Vec<usize> = own.iter().map(|a| a.index()).collect();
+        places.sort_unstable();
+        places.dedup();
+        assert_eq!(places.len(), own.len(), "two buttons share a picture");
+        // Every place has an up picture, and the cache holds one per place.
+        assert!(places.iter().all(|&i| i < UP.len()));
+        assert_eq!(places.len(), UP.len(), "a picture no button shows");
+    }
+
+    #[test]
     fn the_pictures_are_33_by_9_and_the_build_font_has_the_serif_i() {
         for bytes in UP.iter().chain(LOCKED.iter()) {
             // A PNG's header holds the size at bytes 16 to 24.

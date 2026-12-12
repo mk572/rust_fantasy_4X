@@ -51,6 +51,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 992 | Medium | Tests | Speed up the deep `c4_persist::the_same_game_played_again_is_the_same_game` (679 s): a second play of every game of the cut |
 | 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
+| 995 | Medium | Tests | Close the gaps the first mutation run found (`docs/mutation-testing.md`, "Improvements found"): tests for the rules with none, the small tool entry points, the equivalent mutants listed *Needs:* nothing |
 
 ## Descriptions
 
@@ -303,3 +304,5 @@ the full text, would cut most of a case.
 (`f4x-battle`).** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its 398 s play every battle of the matrix at random and, in the deep run, check the whole
 legal list against `apply` at the start and every 25th step (`list_problems` with `all`). Find what one full check
 costs and how many cases and steps the deep run makes. *Needs:* nothing.
+
+**995. Close the gaps the first mutation run found.** From the night run of 12 December 2026 (task 755, 539 of about 51,000 mutants, the first files of each crate): the missed mutants and what they hide are in `docs/mutation-testing.md`, "Improvements found" (A: rules with no test, B: entry points and tools nobody tests, C: likely equivalent mutants). For each item of A and B decide: add a test on the shipped rules (`docs/rust_coding_rules.md`), delete the dead code, or list it as equivalent with the reason (C, after reading the callers). Check a missed mutant of a lower crate against `cargo mutants --test-workspace=true` first (a default run only uses the crate's own tests). Do not make a test that enforces a score, and none on the unit ratings. Update the table of that document as items close. Larger samples of the crates are task 755. *Done on 12 December 2026:* A1 to A5 and A7, B8 to B11 (the testable parts), and `level_in` of A6, each checked by running its mutants again. *Left:* the open lines of A6, B (the `main` dispatches, printed-only fields, `window_conf`), the equivalent mutants of C to read and list in `mutants.toml`, and the two new findings (`extra_glyphs`, `global_modifiers`). *Needs:* nothing.

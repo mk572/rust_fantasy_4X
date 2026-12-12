@@ -572,6 +572,31 @@ mod tests {
     }
 
     #[test]
+    fn a_glyph_reads_clear_outside_its_grid_and_its_pixels_inside() {
+        let g = glyph('x', &["12", "3."]);
+        assert_eq!(
+            (g.at(0, 0), g.at(0, 1), g.at(1, 0), g.at(1, 1)),
+            (1, 2, 3, 0)
+        );
+        assert_eq!((g.at(2, 0), g.at(0, 2), g.at(5, 5)), (0, 0, 0));
+        assert_eq!(g.extent(), Some((0, 1)));
+        assert_eq!(glyph('y', &["..", "7."]).extent(), Some((1, 1)));
+        assert_eq!(glyph('z', &["..", ".."]).extent(), None);
+    }
+
+    #[test]
+    fn the_colour_of_a_glyph_is_the_one_most_of_it_has() {
+        assert_eq!(glyph('a', &["344", "4.3", "33."]).colour(), 3);
+        assert_eq!(glyph('b', &["344", "4.4", "33."]).colour(), 4);
+        // The colour is the low four bits of a pixel.
+        let mut g = glyph('c', &["22", "5."]);
+        g.px[2] = 0x25;
+        g.px[0] = 0x32;
+        assert_eq!(g.colour(), 2);
+        assert_eq!(g.px.len(), 4);
+    }
+
+    #[test]
     fn dots_go_over_a_letter_with_room_and_the_glyph_grows_when_there_is_none() {
         let a = glyph('a', &[".....", ".....", ".111.", "1...1"]);
         let umlaut = with_mark(&a, 'ä', Mark::Diaeresis, 1);

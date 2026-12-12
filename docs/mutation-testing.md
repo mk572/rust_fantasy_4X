@@ -1,0 +1,107 @@
+# Mutation testing: runs and improvements
+
+Task 755 (the runs) and task 995 (closing the gaps found). `cargo-mutants` 27.1.0 (installed). Nothing in the
+code or the tests was changed by these runs: they are testing and documentation only.
+
+## How a run is made
+
+```
+cargo mutants -p CRATE --jobs 4 --minimum-test-timeout 60 --output OUT -- --lib --bins --tests
+```
+
+through `scripts/cool_run.sh` (plain mode, efficiency cores, as the overnight rule says) and `timeout` for a
+time slice per crate. A crate with no library target takes `--bins --tests`. `--features testutil` is not
+needed (every baseline passed without it). Ignored (slow) tests do not run. The run copies the source
+tree per job and builds it from scratch: **the first build costs 5 to 7 minutes in plain mode** (the baseline,
+`f4x-core` 413 s, `f4x-def` 449 s, `f4x-client` 450 s), and each mutant of a big crate then costs a rebuild
+of the crate and the test run (`f4x-core` and `f4x-ai` tests take 113 to 120 s in plain mode, `f4x-master`
+113 s).
+
+Two things learned that decide how a later run is made:
+
+* **cargo-mutants 27.1.0 did not shuffle**: the mutants run in file order, so a time slice covers the first
+  files of a crate, not a random sample. A later run picks its sample with `--shard K/N --sharding round-robin`
+  (an even spread over every file) or names files with `--file` / `--re` (`~/projects/KNOWLEDGE_BASE.md`, 5
+  December 2026).
+* **A mutant is tested by the tests of its own crate only** (the default of `-p`). A rule of `f4x-def` or
+  `f4x-core` that only the tests of a crate above it catch shows as *missed* here. Check a missed mutant of a
+  lower crate against `--test-workspace=true` before writing a test for it.
+
+## The run of 12 December 2026 (02:21 to 08:47, one night)
+
+A first look, not the end of the task: **539 of about 51,000 mutants** (1%), and only the first file or two of
+each crate. The slices were 40 min (`f4x-battle`) to 8 min; `f4x-core` managed 36 mutants in 75 minutes because
+every one of them rebuilds the largest crate and then runs its 2-minute tests.
+
+| Crate | Mutants in all | Tested | Caught | Missed | Timed out | Unviable | Files reached |
+|---|---|---|---|---|---|---|---|
+| `f4x-battle` | 4117 | 136 | 121 | 5 | 8 | 2 | `attack.rs` |
+| `f4x-def` | 2053 | 11 | 10 | 1 | 0 | 0 | `content_hash.rs`, `content.rs` |
+| `f4x-core` | 11306 | 36 | 29 | 7 | 0 | 0 | `check.rs` |
+| `f4x-ai` | 6655 | 35 | 26 | 6 | 0 | 3 | `lib.rs` |
+| `f4x-master` | 432 | 6 | 0 | 2 | 0 | 4 | `lib.rs` |
+| `f4x-newgame` | 1522 | 76 | 75 | 0 | 1 | 0 | `computer_wizard.rs` |
+| `f4x-setup` | 212 | 22 | 8 | 12 | 0 | 2 | `flow.rs`, `main.rs` |
+| `f4x-lang` | 243 | 21 | 12 | 3 | 0 | 6 | `names.rs` |
+| `f4x-console` | 650 | 21 | 15 | 3 | 0 | 3 | `lib.rs` |
+| `f4x-tools` | 2371 | 61 | 0 | 61 | 0 | 0 | `main.rs` |
+| `f4x-client` | 21693 | 65 | 4 | 57 | 0 | 4 | `action_button_art.rs`, `main.rs` |
+| `f4x-extract` (`crates/f4x-client/extract`) | 1953 | 49 | 22 | 25 | 0 | 2 | `accent.rs`, `main.rs` |
+
+A timed-out mutant counts as found (the tests hang on it). Raw results of the run: `target/mutants-755/CRATE/mutants.out/`
+(`missed.txt`, `caught.txt`, `timeout.txt`, `unviable.txt`; `target/` is not committed), the driver
+`target/mutants-755/run.sh`, the log `run.log`.
+
+## Improvements found
+
+Sorted by what the missed mutants hide. **Status** is task 995's, 12 December 2026: every closed item was
+checked by running the mutants it names again against the new test (`--re` on the mutant, the crate's own
+tests; a line-number filter also matched a few neighbours, which are listed under "Found on the way").
+
+### A. A rule with no test
+
+| # | Where | Status |
+|---|---|---|
+| 1 | `f4x-core/src/check.rs` `world_problems` (7 missed) | **Closed.** Tests in `check.rs`: a world with no map and no unit; a unit on the first square past each edge is found and one on the edge is not; an owner the world does not list; exactly the sanity limit of units on a square is no problem; a vault item, a hero's item, an item being crafted and one on offer are no problem. Left: `check.rs:73` (`most > 0` to `>=` in "unit-dead") is equivalent as long as no unit has 0 hit points at most. |
+| 2 | `f4x-ai/src/lib.rs`: `last_order`, `Ai::feeling`, the refused-move detail | **Closed.** `c8_diplomacy.rs`: a feeling that was set is the one read and moves no other; the last order is the answer just sent. `send_tests`: a step into the sea is refused with the square in its detail. |
+| 3 | `f4x-master/src/lib.rs`: `defers_fights`, the `FlowError` text | **Closed** in `tests/it/turn.rs`. |
+| 4 | `f4x-lang/src/names.rs` `word_table` | **Closed**: a word comes from the language, then the fallback, and a missing one is its key. |
+| 5 | `f4x-console/src/lib.rs`: `Mode::name`, `Reply::text` | **Closed** in `tests.rs`. |
+| 6 | `f4x-battle`: `level_in`, `shut_by_walls`, `vortex_move`, `carve_river`, `first_decks` | **Part.** `level_in`: Crusade (not the undead, not the foe), Heroism and Warlord in `c9_facts.rs` (left: `level < lifted` to `<=`, equivalent). Open: `vortex_move` (`lost.points > 0` to `>=`: needs a hit of a vortex that deals nothing); `carve_river` and `first_decks` (generator arithmetic: only a property of the whole map could see it); `shut_by_walls` (`!self.has_wall(site)`): `steps_off_a_wall` also stops a walker leaving by a standing wall, so the guard may be redundant: confirm, then delete or keep with a comment. |
+| 7 | `f4x-def/src/content.rs` `as_loaded` | **Closed** in `c8_setting.rs`. |
+
+### B. Entry points nobody tests
+
+| # | Where | Status |
+|---|---|---|
+| 8 | `f4x-setup`: `parse` (every flag), `flow::target` | **Closed** (unit tests in `main.rs` and `flow.rs`). Open: `run` and `main` (they open windows or the terminal): not worth a test. |
+| 9 | `f4x-tools/src/main.rs` | **Part.** `map_counts` is checked against an independent count of the map (squares, rivers, lakes, minerals, landmasses by union-find, placements); `content`, `validate` and the bad command lines of `mapgen` have tests. Left: the `main` dispatch (one arm per subcommand); the `GenParams` fields of `mapgen` and `mapgen_stats` (`original_generator`), which only change what is printed: the function would have to return its text; `map_counts` lines 201 (`+` to `-` in the neighbour offsets, which run over `-1..=1`: equivalent). |
+| 10 | `f4x-client`: `parse_args` (`--craft`), `spell_num`, `building_num`, `Action::index` | **Closed.** Left: `window_conf` (a constant), `shipped`/`message_dir` (paths that depend on the working folder), the main loop, the draw calls of `battle_icon_button` (graphics). |
+| 11 | `f4x-extract`: `BmGlyph::at`, `colour` | **Closed** (`accent.rs`). The `main` dispatch is open like the tools'. |
+
+### C. Likely equivalent mutants (to list in `mutants.toml` with the reason, once confirmed)
+
+`f4x-battle/src/attack.rs`: `heal_by` lines 202 and 204; `Damage::all_gone` / `all_drained` deleting a field set to 0 anyway; line 333 (`def.figures > 0`). Not yet read through the callers.
+
+### Found on the way (new, open)
+
+* `f4x-extract/src/accent.rs` `extra_glyphs`: the `*` of lines 481, 489, 511, 517, 538 and 539 (the geometry of the drawn accents) can change to `+` or `/` with every test passing. A test on a tiny bitmap with a known accent.
+* `f4x-battle/src/unit/stats.rs` `global_modifiers`: the `Facts` fields `abilities`, `realm` and `kind` (lines 231 to 234) can be deleted unseen: no test has a global enchantment that depends on them.
+
+### D. Method findings for the next run
+
+13. The sample of a night is 1% and file-ordered. The next run should shard (`--shard K/N --sharding
+    round-robin`, one shard per night is about 1% of a big crate) or go file by file where a task already knows
+    a weak spot (task 927 does this for the AI guards). A full `f4x-battle` (4117) at plain priority is about
+    8 nights; at `--short` priority it is about 9 mutants a minute with 4 jobs (a 1/200 probe: 21 mutants,
+    2 min 15 s after a 45 s baseline).
+14. The first build per crate is the largest single cost of a run (5 to 7 minutes in plain mode, four times
+    for four jobs). `--copy-target` or a shared `CARGO_TARGET_DIR` per job would cut it; not tried.
+15. Task 755 asks for `scripts/mutants.py` with a comparison table: not written. The drivers of the night
+    run and of this check are small shell loops (`target/mutants-755/run.sh`, `target/mutants-995/verify*.sh`).
+16. A `--re` with a line number also matches the same number as a column of other lines, and a line moves when a
+    test or a `derive` is added above it: filter by `--file` and the function name (`in Type::name$`).
+17. `--test-workspace=true` on a core mutant is too slow to use as a recheck (every mutant timed out at 138 s
+    with the whole workspace's tests): recheck a core mutant with the crate's own tests and look at its callers.
+18. The test `c8_coupling::every_number_the_tests_name_is_the_row_of_its_comment` of `f4x-battle` reads a
+    `NNN /* alias */` as a unit, spell or ability only: a retort number takes a plain line comment.

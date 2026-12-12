@@ -280,6 +280,12 @@ mod tests {
     }
 
     #[test]
+    fn the_pictures_go_into_the_assets_folder_inside_the_data_folder() {
+        let data = Path::new("some").join("data");
+        assert_eq!(target(&data), data.join(install::ASSETS));
+    }
+
+    #[test]
     fn a_wrong_folder_is_explained_and_the_next_one_is_taken() {
         let wrong = temp("wrong");
         let right = temp("right");

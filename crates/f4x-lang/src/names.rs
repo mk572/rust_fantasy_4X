@@ -639,6 +639,24 @@ mod tests {
     }
 
     #[test]
+    fn a_common_word_is_the_languages_over_the_fallbacks_and_a_missing_one_is_its_key() -> TestResult
+    {
+        let dir = TestDir::new("names_words");
+        std::fs::create_dir_all(dir.join("text/en/name"))?;
+        std::fs::create_dir_all(dir.join("text/de/name"))?;
+        std::fs::write(
+            dir.join("text/en/name/word.ron"),
+            r#"{ "a.one": "One", "a.two": "Two" }"#,
+        )?;
+        std::fs::write(dir.join("text/de/name/word.ron"), r#"{ "a.one": "Eins" }"#)?;
+        let names = Names::load(&[&dir], "de")?;
+        assert_eq!(names.word("a.one").text, "Eins");
+        assert_eq!(names.word("a.two").text, "Two");
+        assert_eq!(names.word("a.none").text, "a.none");
+        Ok(())
+    }
+
+    #[test]
     fn a_terrain_or_feature_with_no_name_is_a_problem() -> TestResult {
         let content = f4x_def::testdir::shipped();
         let mut names = Names::load(&[Path::new("content")], "en")?;

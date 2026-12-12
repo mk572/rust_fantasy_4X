@@ -378,6 +378,109 @@ mod tests {
     }
 
     #[test]
+    fn a_game_with_no_map_and_no_unit_holds() {
+        assert_eq!(world_problems(&World::new()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_unit_on_the_first_square_past_an_edge_is_found_and_one_on_the_edge_is_not() {
+        let mut w = world();
+        let u = some_unit(&w);
+        let at = w.units().unit_position(u).expect("a square");
+        let (width, height) = {
+            let map = w.map().expect("a map");
+            (map.width(), map.height())
+        };
+        for (past, edge) in [
+            (Position { x: width, ..at }, Position { x: width - 1, ..at }),
+            (
+                Position { y: height, ..at },
+                Position {
+                    y: height - 1,
+                    ..at
+                },
+            ),
+        ] {
+            w.ecs.insert_one(u, past).expect("the unit");
+            let bad = world_problems(&w);
+            assert!(
+                bad.iter().any(|b| b.starts_with("unit-square:")),
+                "{past:?}: {bad:#?}"
+            );
+            w.ecs.insert_one(u, edge).expect("the unit");
+            let bad = world_problems(&w);
+            assert!(
+                !bad.iter().any(|b| b.starts_with("unit-square:")),
+                "{edge:?}: {bad:#?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_unit_owned_by_a_player_the_world_does_not_list_is_found() {
+        let mut w = world();
+        let u = some_unit(&w);
+        let stranger = w.ecs.spawn((crate::player::PlayerId(99),));
+        w.put(u, Owner(stranger));
+        let bad = world_problems(&w);
+        assert!(bad.iter().any(|b| b.starts_with("unit-owner:")), "{bad:#?}");
+    }
+
+    #[test]
+    fn a_square_with_as_many_units_as_the_limit_allows_is_no_problem() {
+        let mut w = world();
+        let u = some_unit(&w);
+        let (owner, at) = (
+            w.units().unit_owner(u).expect("owner"),
+            w.units().unit_position(u).expect("square"),
+        );
+        let kind = w.units().unit_kind_id(u).expect("a kind");
+        while w.units().units_at(at).len() < crate::unit::TILE_SANITY_LIMIT {
+            w.spawn_unit(owner, at, kind);
+        }
+        assert_eq!(w.units().units_at(at).len(), crate::unit::TILE_SANITY_LIMIT);
+        let bad = world_problems(&w);
+        assert!(!bad.iter().any(|b| b.starts_with("tile-room:")), "{bad:#?}");
+    }
+
+    #[test]
+    fn an_item_in_a_vault_and_one_in_a_heros_slot_are_no_problem() {
+        use crate::item::armory::ItemSpot;
+        let mut w = world();
+        let p = w.wizards()[0];
+        let def = &w.content().rules.items.defs()[0];
+        w.give_item(p, crate::item::Item::from_def(def));
+        assert_eq!(world_problems(&w), Vec::<String>::new(), "in the vault");
+        let kinds: Vec<usize> = w
+            .units()
+            .all_heroes()
+            .into_iter()
+            .filter_map(|e| w.ecs.get::<&crate::hero::Hero>(e).ok().map(|h| h.kind))
+            .collect();
+        let hero = kinds
+            .into_iter()
+            .find_map(|kind| w.cheat_hire_hero(p, kind, None).ok())
+            .expect("a hero can be hired");
+        let placed = w
+            .move_item(p, ItemSpot::Vault(0), ItemSpot::Hero(hero, 0), false)
+            .is_ok();
+        assert!(placed, "no unit of the wizard can carry an item");
+        assert_eq!(world_problems(&w), Vec::<String>::new(), "on a hero");
+    }
+
+    #[test]
+    fn an_item_being_crafted_and_one_on_offer_are_no_problem() {
+        use crate::item::entity::HeldBy;
+        let mut w = world();
+        let p = w.wizards()[0];
+        for by in [HeldBy::Crafting(p), HeldBy::Offered(p)] {
+            let item = crate::item::Item::from_def(&w.content().rules.items.defs()[0]);
+            w.spawn_item(item, by);
+            assert_eq!(world_problems(&w), Vec::<String>::new(), "{by:?}");
+        }
+    }
+
+    #[test]
     fn a_unit_moved_past_the_square_index_is_found() {
         let mut w = world();
         let u = some_unit(&w);

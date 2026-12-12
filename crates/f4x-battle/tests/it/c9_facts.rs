@@ -338,3 +338,109 @@ fn a_dead_unit_comes_back_as_the_facts_kept_for_it() {
         assert_eq!(out.unit(0).expect(name).resurrected, Some(how), "{name}");
     }
 }
+
+/// Crusade lifts the experience level of its wizard's normal units and heroes by the levels the rules
+/// give it, and leaves the undead, the creatures and the other side's units alone.
+#[test]
+fn crusade_lifts_the_normal_units_of_its_wizard_but_not_their_undead_nor_the_foe() {
+    let n = numbers();
+    let rules = &content().rules;
+    let cap = |b: &Battle, i: usize| {
+        let id = b.units[i].unit_id.expect("a unit of the content");
+        let path = rules.units.get(id).level_path.expect("a unit with levels");
+        rules.level_paths.get(path).level_count().saturating_sub(1)
+    };
+    let mut f = facts(&[n[0], n[1]], &[n[2]]);
+    f.attackers.units[1].undead = true;
+    let plain = Battle::from_facts(&f).battle;
+    f.attackers.wizard = WizardSheet {
+        globals: vec![spell_id(158 /* crusade */)],
+        ..Default::default()
+    };
+    let held = Battle::from_facts(&f).battle;
+    let lift = rules.config.spell_effects.crusade_levels;
+    assert!(lift > 0, "Crusade lifts by no level");
+    for i in 0..plain.units.len() {
+        let fighters = Battle::from_facts(&f).fighters;
+        let (which, k) = fighters[i];
+        let lifted = which == Side::Attacker && !f.attackers.units[k].undead;
+        let normal = matches!(
+            rules
+                .units
+                .get(plain.units[i].unit_id.expect("a unit"))
+                .kind,
+            f4x_def::rules::UnitKind::Normal | f4x_def::rules::UnitKind::Hero
+        );
+        let expected = if lifted && normal {
+            (plain.units[i].level() + lift).min(cap(&plain, i))
+        } else {
+            plain.units[i].level()
+        };
+        assert_eq!(held.units[i].level(), expected, "unit {i} ({which:?})");
+    }
+    assert!(
+        (0..held.units.len()).any(|i| held.units[i].level() > plain.units[i].level()),
+        "no unit of the three was lifted: the test shows nothing"
+    );
+}
+
+/// The level of a unit of the facts with its sheet and its wizard as given and as they are in `plain`.
+fn levels(f: &BattleFacts) -> Vec<usize> {
+    Battle::from_facts(f)
+        .battle
+        .units
+        .iter()
+        .map(|u| u.level())
+        .collect()
+}
+
+/// The last level of the path of the first unit of the facts.
+fn last_level(f: &BattleFacts, unit: usize) -> usize {
+    let rules = &content().rules;
+    let id = f.attackers.units[unit].unit_id;
+    let path = rules.units.get(id).level_path.expect("a unit with levels");
+    rules.level_paths.get(path).level_count().saturating_sub(1)
+}
+
+/// Heroism lifts a unit that stands lower to the level the rules name, and one that stands higher
+/// stays where it is.
+#[test]
+fn heroism_lifts_a_low_unit_to_the_level_of_the_rules_and_no_higher_one_down() {
+    let n = numbers();
+    let rules = &content().rules;
+    let lifted = rules.config.renown.heroism_level;
+    let mut f = facts(&[n[0]], &[n[2]]);
+    let cap = last_level(&f, 0);
+    assert!(lifted > 0 && cap > 0, "the rules lift nothing");
+    let plain = levels(&f);
+    f.attackers.units[0]
+        .sheet
+        .enchantments
+        .push(spell_id(130 /* heroism */));
+    assert_eq!(levels(&f)[0], lifted.min(cap), "from level {}", plain[0]);
+    // Plenty of experience puts the unit above the lift: Heroism leaves it there.
+    f.attackers.units[0].sheet.xp = u32::MAX / 2;
+    let high = levels(&f)[0];
+    f.attackers.units[0].sheet.enchantments.clear();
+    assert_eq!(levels(&f)[0], high);
+}
+
+/// A wizard's Warlord lifts every unit that has levels by one, the undead too, up to the last level.
+#[test]
+fn warlord_lifts_the_units_of_its_wizard_by_a_level_and_no_other() {
+    let n = numbers();
+    let rules = &content().rules;
+    let mut f = facts(&[n[0], n[1]], &[n[2]]);
+    f.attackers.units[1].undead = true;
+    let plain = levels(&f);
+    f.attackers.wizard = WizardSheet {
+        // Retort 1 is Warlord (`retorts.ron`).
+        retorts: vec![rules.retorts.id_numbered(1).expect("Warlord")],
+        ..Default::default()
+    };
+    let held = levels(&f);
+    for k in 0..2 {
+        assert_eq!(held[k], (plain[k] + 1).min(last_level(&f, k)), "unit {k}");
+    }
+    assert_eq!(held[2], plain[2], "the other side has no Warlord");
+}

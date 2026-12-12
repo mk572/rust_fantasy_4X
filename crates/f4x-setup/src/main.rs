@@ -19,6 +19,7 @@ use f4x_setup::flow::MusicChoice;
 use f4x_setup::say::Say;
 
 /// What the command line asked for.
+#[derive(Debug)]
 struct Args_ {
     cli: bool,
     game: Option<PathBuf>,
@@ -29,6 +30,7 @@ struct Args_ {
 }
 
 /// What went wrong with the command line (a key and its option), or that help was asked for.
+#[derive(Debug)]
 enum CommandLine {
     Help,
     Unknown(String),
@@ -115,6 +117,77 @@ fn main() -> ExitCode {
                 eprintln!("{message}");
             }
             ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parsed(args: &[&str]) -> Result<Args_, CommandLine> {
+        parse(args.iter().map(|a| a.to_string()))
+    }
+
+    #[test]
+    fn no_option_asks_for_the_windows() {
+        let a = parsed(&[]).expect("no option is fine");
+        assert!(!a.cli && !a.check_only);
+        assert!(a.game.is_none() && a.data.is_none() && a.music.is_none());
+    }
+
+    #[test]
+    fn each_switch_sets_only_its_own_field() {
+        let a = parsed(&["--cli"]).expect("--cli");
+        assert!(a.cli && !a.check_only && a.music.is_none());
+        let a = parsed(&["--check"]).expect("--check");
+        assert!(a.check_only && !a.cli && a.music.is_none());
+        let a = parsed(&["--no-music"]).expect("--no-music");
+        assert_eq!(a.music, Some(MusicChoice::Skip));
+        assert!(!a.cli && !a.check_only);
+        let a = parsed(&["--download-roms"]).expect("--download-roms");
+        assert_eq!(a.music, Some(MusicChoice::Download));
+    }
+
+    #[test]
+    fn a_folder_option_takes_the_next_word_into_its_own_field() {
+        let a = parsed(&["--game", "g"]).expect("--game");
+        assert_eq!(a.game, Some(PathBuf::from("g")));
+        assert!(a.data.is_none() && a.music.is_none());
+        let a = parsed(&["--data", "d"]).expect("--data");
+        assert_eq!(a.data, Some(PathBuf::from("d")));
+        assert!(a.game.is_none() && a.music.is_none());
+        let a = parsed(&["--roms", "r"]).expect("--roms");
+        assert_eq!(a.music, Some(MusicChoice::Folder(PathBuf::from("r"))));
+        assert!(a.game.is_none() && a.data.is_none());
+    }
+
+    #[test]
+    fn options_combine_and_the_last_music_answer_wins() {
+        let a = parsed(&["--cli", "--game", "g", "--no-music", "--download-roms"]).expect("a mix");
+        assert!(a.cli);
+        assert_eq!(a.game, Some(PathBuf::from("g")));
+        assert_eq!(a.music, Some(MusicChoice::Download));
+    }
+
+    #[test]
+    fn a_folder_option_without_its_folder_is_named() {
+        for option in ["--game", "--data", "--roms"] {
+            match parsed(&[option]) {
+                Err(CommandLine::NeedsFolder(o)) => assert_eq!(o, option),
+                _ => panic!("{option} with no folder must name the option"),
+            }
+        }
+    }
+
+    #[test]
+    fn help_and_unknown_options_stop_the_parse() {
+        for option in ["-h", "--help"] {
+            assert!(matches!(parsed(&["--cli", option]), Err(CommandLine::Help)));
+        }
+        match parsed(&["--bogus"]) {
+            Err(CommandLine::Unknown(o)) => assert_eq!(o, "--bogus"),
+            _ => panic!("an unknown option is named"),
         }
     }
 }

@@ -231,3 +231,18 @@ fn a_game_saved_in_a_race_players_turn_needs_a_seat_for_it() {
         Some(FlowError::NoSeat { player: races[0] })
     );
 }
+
+#[test]
+fn a_flow_error_names_the_player_who_has_no_seat() {
+    let said = FlowError::NoSeat {
+        player: f4x_core::player::PlayerId(37),
+    }
+    .to_string();
+    assert!(said.contains("37"), "{said:?}");
+}
+
+#[test]
+fn a_controller_that_says_nothing_of_fights_has_its_battles_fought_at_once() {
+    use f4x_master::{Controller, Pass};
+    assert!(!Pass.defers_fights());
+}

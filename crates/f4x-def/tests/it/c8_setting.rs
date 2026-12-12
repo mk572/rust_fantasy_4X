@@ -287,3 +287,17 @@ fn the_arcane_cap_stops_one_below_the_research_slots() {
     assert_eq!(problem(most), None);
     assert!(problem(slots).is_some());
 }
+
+/// A game's content keeps the content as it was loaded, and `as_loaded` gives that one; content
+/// loaded from files has no other and is its own.
+#[test]
+fn the_content_as_loaded_is_the_one_a_game_keeps_beside_its_own() {
+    let loaded = shipped().clone();
+    assert!(loaded.loaded.is_none());
+    assert!(std::ptr::eq(loaded.as_loaded(), &loaded));
+    let original = std::sync::Arc::new(shipped().clone());
+    let mut game = shipped().clone();
+    game.loaded = Some(std::sync::Arc::clone(&original));
+    assert!(std::ptr::eq(game.as_loaded(), &*original));
+    assert!(!std::ptr::eq(game.as_loaded(), &game));
+}

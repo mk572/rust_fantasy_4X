@@ -3863,3 +3863,41 @@ fn trade_and_research_pacts_are_offered_and_shown_when_in_force() {
     assert!(r.text().contains("in force: trade pact"), "{}", r.text());
     assert!(r.text().contains("in force: research pact"), "{}", r.text());
 }
+
+#[test]
+fn every_mode_is_read_back_from_its_own_name() {
+    let modes = [Mode::ReadOnly, Mode::Legal, Mode::Override];
+    for mode in modes {
+        assert_eq!(Mode::parse(mode.name()), Some(mode), "{mode:?}");
+    }
+    let names: std::collections::HashSet<_> = modes.iter().map(|m| m.name()).collect();
+    assert_eq!(names.len(), modes.len(), "each mode has a name of its own");
+}
+
+#[test]
+fn a_reply_prints_its_lines_and_then_its_error_on_a_line_of_its_own() {
+    let failed = |lines: &[&str]| crate::Reply {
+        ok: false,
+        lines: lines.iter().map(|l| l.to_string()).collect(),
+        events: Vec::new(),
+        error: Some(ConsoleError::Failed("the reason".into())),
+    };
+    let text = failed(&["one", "two"]).text();
+    let printed: Vec<_> = text.lines().collect();
+    assert_eq!(&printed[..2], ["one", "two"]);
+    assert_eq!(printed.len(), 3, "the error is one more line: {text:?}");
+    assert!(printed[2].contains("the reason"), "{text:?}");
+    // With nothing printed before it, the error is the whole text and no empty line leads it.
+    let text = failed(&[]).text();
+    assert!(!text.starts_with('\n'), "{text:?}");
+    assert_eq!(text.lines().count(), 1, "{text:?}");
+    assert!(text.contains("the reason"), "{text:?}");
+    // No error: the lines alone.
+    let quiet = crate::Reply {
+        ok: true,
+        lines: vec!["a".into(), "b".into()],
+        events: Vec::new(),
+        error: None,
+    };
+    assert_eq!(quiet.text(), "a\nb");
+}

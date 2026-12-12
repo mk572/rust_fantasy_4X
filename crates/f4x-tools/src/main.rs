@@ -382,3 +382,185 @@ fn glyph(class: Option<TerrainClass>) -> char {
         None => '?',
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testutil::shipped;
+    use f4x_core::map::Grid;
+
+    /// The 8-connected land of a plane with x wrapping, counted another way than the tool does it:
+    /// by joining the squares that touch (union-find). Gives the number of landmasses, the land
+    /// squares and the size of the largest landmass.
+    fn landmasses(c: &Content, grid: &Grid) -> (f64, f64, f64) {
+        let (w, h) = (grid.width() as i32, grid.height() as i32);
+        let is_land = |x: i32, y: i32| {
+            grid.get(x, y)
+                .and_then(|t| c.terrains.get(t))
+                .is_some_and(|d| d.class != TerrainClass::Ocean)
+        };
+        let mut parent: Vec<usize> = (0..(w * h) as usize).collect();
+        fn root(parent: &mut [usize], mut i: usize) -> usize {
+            while parent[i] != i {
+                parent[i] = parent[parent[i]];
+                i = parent[i];
+            }
+            i
+        }
+        for y in 0..h {
+            for x in 0..w {
+                if !is_land(x, y) {
+                    continue;
+                }
+                for (dx, dy) in [(1, 0), (-1, 1), (0, 1), (1, 1)] {
+                    let (nx, ny) = ((x + dx).rem_euclid(w), y + dy);
+                    if ny < h && is_land(nx, ny) {
+                        let a = root(&mut parent, (y * w + x) as usize);
+                        let b = root(&mut parent, (ny * w + nx) as usize);
+                        parent[a] = b;
+                    }
+                }
+            }
+        }
+        let mut sizes: BTreeMap<usize, f64> = BTreeMap::new();
+        for y in 0..h {
+            for x in 0..w {
+                if is_land(x, y) {
+                    *sizes
+                        .entry(root(&mut parent, (y * w + x) as usize))
+                        .or_default() += 1.0;
+                }
+            }
+        }
+        let land: f64 = sizes.values().sum();
+        let largest = sizes.values().copied().fold(0.0, f64::max);
+        (sizes.len() as f64, land, largest)
+    }
+
+    fn total(n: &BTreeMap<String, f64>, prefix: &str) -> f64 {
+        n.iter()
+            .filter(|(k, _)| k.starts_with(prefix))
+            .map(|(_, v)| v)
+            .sum()
+    }
+
+    #[test]
+    fn the_counts_of_a_generated_map_are_what_the_map_holds() {
+        let c = shipped();
+        for seed in [3, 11] {
+            let g = generate(seed, &GenParams::default(), c).expect("a map");
+            let n = map_counts(c, &g);
+            let (mut squares, mut rivers, mut lakes, mut minerals) = (0.0, 0.0, 0.0, 0.0);
+            let (mut masses, mut largest_share) = (0.0, 0.0);
+            for plane in Plane::all() {
+                let grid = g.map.plane(plane);
+                for y in 0..grid.height() as i32 {
+                    for x in 0..grid.width() as i32 {
+                        squares += 1.0;
+                        rivers += f64::from(u8::from(grid.has_river(x, y)));
+                        lakes += f64::from(u8::from(grid.is_lake(x, y)));
+                        minerals += f64::from(u8::from(
+                            grid.mineral(x, y).and_then(|f| c.features.get(f)).is_some(),
+                        ));
+                    }
+                }
+                let (count, land, largest) = landmasses(c, grid);
+                masses += count;
+                largest_share += 50.0 * largest / land.max(1.0);
+            }
+            assert_eq!(
+                total(&n, "tiles: "),
+                squares,
+                "seed {seed}: a count per square"
+            );
+            assert_eq!(n["rivers"], rivers, "seed {seed}");
+            assert_eq!(n["lakes"], lakes, "seed {seed}");
+            assert_eq!(total(&n, "mineral: "), minerals, "seed {seed}");
+            assert_eq!(n["landmasses"], masses, "seed {seed}");
+            let share = n["largest landmass, % of land (mean of planes)"];
+            assert!(
+                (share - largest_share).abs() < 1e-9,
+                "seed {seed}: {share} against {largest_share}"
+            );
+            let placed = g
+                .placements
+                .iter()
+                .filter(|p| c.features.get(p.feature).is_some())
+                .count() as f64;
+            let kinds = ["Tower: ", "Node: ", "Encounter: ", "Mineral: "];
+            let counted: f64 = kinds.iter().map(|k| total(&n, k)).sum();
+            assert_eq!(counted, placed, "seed {seed}: a count per placement");
+        }
+    }
+
+    #[test]
+    fn a_tile_class_is_counted_under_its_own_name() {
+        let c = shipped();
+        let g = generate(5, &GenParams::default(), c).expect("a map");
+        let n = map_counts(c, &g);
+        let mut by_class: BTreeMap<String, f64> = BTreeMap::new();
+        for plane in Plane::all() {
+            let grid = g.map.plane(plane);
+            for y in 0..grid.height() as i32 {
+                for x in 0..grid.width() as i32 {
+                    if let Some(d) = grid.get(x, y).and_then(|t| c.terrains.get(t)) {
+                        *by_class.entry(format!("tiles: {:?}", d.class)).or_default() += 1.0;
+                    }
+                }
+            }
+        }
+        for (name, count) in &by_class {
+            assert_eq!(n.get(name), Some(count), "{name}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::*;
+    use f4x_def::testdir::TestDir;
+
+    /// A content folder with a terrain file that is no content at all.
+    fn broken() -> (TestDir, String) {
+        let dir = TestDir::new("tools_broken_content");
+        std::fs::write(dir.join("terrain.ron"), "this is not content").expect("a file");
+        let name = dir.to_string_lossy().into_owned();
+        (dir, name)
+    }
+
+    /// The shipped content folder as the commands take it (`content` itself reads a path from the
+    /// repository's root, where the tool is run, and a test runs in its crate's folder).
+    fn shipped_folder() -> String {
+        f4x_def::testdir::shipped_dir()
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    #[test]
+    fn a_content_folder_is_loaded_and_a_broken_one_is_refused() {
+        let shipped = content(Some(&shipped_folder())).expect("the shipped content loads");
+        assert!(!shipped.rules.units.is_empty() && !shipped.terrains.defs().is_empty());
+        let (_dir, name) = broken();
+        assert!(content(Some(&name)).is_err());
+    }
+
+    #[test]
+    fn validate_passes_the_shipped_content_and_fails_a_broken_folder() {
+        assert_eq!(validate(Some(&shipped_folder())), Ok(()));
+        let (_dir, name) = broken();
+        assert!(validate(Some(&name)).is_err());
+    }
+
+    #[test]
+    fn mapgen_needs_a_seed_and_says_which_number_is_not_one() {
+        let say = |args: &[&str]| {
+            mapgen(&args.iter().map(|a| a.to_string()).collect::<Vec<_>>())
+                .expect_err("a bad command line")
+        };
+        assert!(say(&[]).contains("usage"));
+        assert!(say(&["x"]).contains("seed"));
+        assert!(say(&["1", "wide"]).contains("width"));
+        assert!(say(&["1", "60", "tall"]).contains("height"));
+        assert!(say(&["1", "60", "40", "land"]).contains("land%"));
+    }
+}
