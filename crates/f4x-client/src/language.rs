@@ -80,12 +80,16 @@ impl App {
         code: &str,
     ) -> Result<(), String> {
         let texts = load_texts(lang_layers, code)?;
-        let names = Names::load(lang_layers, code)?;
+        let names = Names::load_with(
+            lang_layers,
+            code,
+            &f4x_lang::names::Keys::of(self.game.content()),
+        )?;
         let problems = names.problems(self.game.content());
         if !problems.is_empty() {
             return Err(problems.join("; "));
         }
-        let help = f4x_def::load::load_help(&[lang_layers[0], layers[0]], code)
+        let help = f4x_def::load::load_help(&[lang_layers, &layers[..1]].concat(), code)
             .map_err(|e| e.to_string())
             .and_then(f4x_lang::symbol::expand_help)?;
         let event_texts = crate::event_message::load(message_dir).unwrap_or_default();
@@ -96,9 +100,18 @@ impl App {
         Ok(())
     }
 
+    /// The folders the interface's text comes from, the winner first (the mods', then the game's).
+    fn lang_layers(&self) -> Vec<std::path::PathBuf> {
+        if self.lang_dirs.is_empty() {
+            vec![crate::shipped(f4x_lang::LANG_CONTENT)]
+        } else {
+            self.lang_dirs.clone()
+        }
+    }
+
     /// The switch the menu makes: from the installed folders, and the choice is remembered.
     pub(crate) fn choose_language(&mut self, code: &str) {
-        let lang_layers = [crate::shipped(f4x_lang::LANG_CONTENT)];
+        let lang_layers = self.lang_layers();
         let layers = [crate::shipped(crate::CLIENT_CONTENT)];
         let message = crate::message_dir(code, "event_texts.ron");
         let lang_refs: Vec<&Path> = lang_layers.iter().map(|p| p.as_path()).collect();
@@ -122,7 +135,7 @@ impl App {
 
     /// Open the list of installed languages over the start menu.
     pub(crate) fn open_language_list(&mut self) {
-        let lang_layers = [crate::shipped(f4x_lang::LANG_CONTENT)];
+        let lang_layers = self.lang_layers();
         let refs: Vec<&Path> = lang_layers.iter().map(|p| p.as_path()).collect();
         let choices = installed(&refs);
         let current = self.texts.language().to_string();
@@ -230,6 +243,29 @@ mod tests {
                 name: "xx".into()
             }]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_mod_adds_a_language_and_replaces_a_key_of_the_game() -> TestResult {
+        let own = TestDir::new("mod_language");
+        std::fs::create_dir_all(own.join("text/xx"))?;
+        std::fs::create_dir_all(own.join("text/en"))?;
+        std::fs::write(
+            own.join("text/xx/language.ron"),
+            r#"{ "language.name": "Xish" }"#,
+        )?;
+        std::fs::write(own.join("text/en/mine.ron"), r#"{ "menu.quit": "Leave" }"#)?;
+        let lang = shipped_lang();
+        let layers = [own.as_ref(), lang.as_path()];
+        let found = installed(&layers);
+        assert!(
+            found.iter().any(|l| l.code == "xx" && l.name == "Xish"),
+            "{found:?}"
+        );
+        assert!(found.iter().any(|l| l.code == "en"), "{found:?}");
+        let texts = load_texts(&layers, "en")?;
+        assert_eq!(texts.get("menu.quit", &Args::new()), "Leave");
         Ok(())
     }
 

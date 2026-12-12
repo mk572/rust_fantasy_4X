@@ -805,6 +805,27 @@ async fn main() {
     // tree (`docs/modding.md` "Assets").
     let mod_assets = mods.layers(f4x_def::modding::Part::Assets);
     let mod_art: Vec<PathBuf> = mod_assets.iter().map(|d| d.join("art")).collect();
+    // The mods' text, names and languages go before the game's (`docs/modding.md`). The messages of the
+    // screens above were the game's alone, as the mods were not known yet.
+    let mod_text = mods.layers(f4x_def::modding::Part::Text);
+    let lang_dirs: Vec<PathBuf> = mod_text
+        .iter()
+        .cloned()
+        .chain([lang_content.clone()])
+        .collect();
+    let lang_layers: Vec<&Path> = lang_dirs.iter().map(PathBuf::as_path).collect();
+    let language = language::initial(
+        &lang_layers,
+        language::saved(Path::new(language::FILE)),
+        &settings.language,
+    );
+    let texts = match text::load_texts(&lang_layers, &language) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("could not load the messages of the mods: {e}");
+            std::process::exit(1);
+        }
+    };
     let layer = |file: &str| issue_screen::layer_name(file, &mods, &texts);
     let content = match f4x_def::load::load_content_layers(&content_dirs) {
         Ok(c) => c,
@@ -822,23 +843,25 @@ async fn main() {
     };
     // A help that cannot be read stops the start, as the content does: the game does not go on
     // quietly without it. A bad topic inside a readable help is left out and reported.
-    let (help, help_left_out) =
-        match f4x_def::load::load_help_checked(&[lang_layers[0], layers[0]], &language) {
-            Ok(h) => h,
-            Err(e) => {
-                let rows = issue_screen::rows(&e.issues, &texts, |_| {
-                    texts.get("content_issue.layer_shipped", &f4x_lang::text::Args::new())
-                });
-                issue_screen::stop(
-                    &texts,
-                    automated,
-                    "content_issue.title_start_refused",
-                    "content_issue.intro_refused",
-                    rows,
-                )
-                .await
-            }
-        };
+    let (help, help_left_out) = match f4x_def::load::load_help_checked(
+        &[&lang_layers[..], &layers[..1]].concat(),
+        &language,
+    ) {
+        Ok(h) => h,
+        Err(e) => {
+            let rows = issue_screen::rows(&e.issues, &texts, |_| {
+                texts.get("content_issue.layer_shipped", &f4x_lang::text::Args::new())
+            });
+            issue_screen::stop(
+                &texts,
+                automated,
+                "content_issue.title_start_refused",
+                "content_issue.intro_refused",
+                rows,
+            )
+            .await
+        }
+    };
     let help = match f4x_lang::symbol::expand_help(help) {
         Ok(h) => h,
         Err(e) => {
@@ -905,6 +928,7 @@ async fn main() {
         }
     };
     app.help = help;
+    app.lang_dirs = lang_dirs.clone();
     match hotkeys::Hotkeys::load(&[Path::new(player_files::FOLDER)]) {
         Ok(keys) => app.hotkeys = keys,
         Err(e) => {

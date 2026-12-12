@@ -133,10 +133,14 @@ the active mods' `assets/` folders last-to-first, then the player's own extracte
 
 ## Text and languages
 
-`text/<lang>/*.ron` of a mod is merged key by key over the language's files (`docs/text.md`); `name/*.ron` rows are keyed by
-the id of the row, so a new unit has a name in every language the mod writes, English as the fallback. A mod may add a language
-folder with its `language.ron`; it appears in the Language menu. A row with no name in any language is an issue of the mod.
-Help text and event sentences are merged the same way.
+`text/<lang>/*.ron` of a mod is merged key by key over the language's files (`docs/text.md`): a key of a mod replaces the
+game's, the other keys stay (`f4x_lang::text::load_texts` over the folders, the last mod first). `text/<lang>/name/*.ron` is merged
+row by row; a row is keyed by its number or by the **id** of the row (`"orc_archers": "Orc Archers"`), so a new unit has a name
+without its number being known (`f4x_lang::names::Keys`; an id no row has stops the load, naming the file). The city names of a
+race and the names of a hero unit are keyed the same way (by race, by unit). English is the fallback of every language. A mod
+may add a language folder with its `language.ron`; it appears in the Language menu. A row with no name in any language stops the
+start (`Names::problems`); the mods screen will show it per mod (task 1004).
+Help topics and event sentences are lists, not keys, and are not patched yet (task 1010).
 
 ## Client data
 

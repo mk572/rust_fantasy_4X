@@ -40,7 +40,7 @@ pub fn load_tables(
     let wizards = wizard_art::load_wizard_art(dirs)?;
     let sounds = sound::load_sound(dirs)?;
     let icons = icon_art::load_icon_art(dirs)?;
-    let names = Names::load(lang_dirs, language)?;
+    let names = Names::load_with(lang_dirs, language, &f4x_lang::names::Keys::of(content))?;
     let mut problems = check_spell_art(&spells, rules);
     problems.extend(check_unit_art(&units, rules));
     problems.extend(check_wizard_art(&wizards, rules));

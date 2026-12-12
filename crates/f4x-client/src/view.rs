@@ -197,6 +197,9 @@ pub struct App {
     pub(crate) help: f4x_def::help::Help,
     /// The sentences of the random events (`text/<lang>/message/event_texts.ron`).
     pub(crate) event_texts: Vec<crate::event_message::EventText>,
+    /// The `text/` parents the interface reads, the winner first: the mods' folders, then the shipped
+    /// one. Empty is the shipped one alone.
+    pub(crate) lang_dirs: Vec<std::path::PathBuf>,
     /// Heroes died and their items were awarded: the warning box comes before the item screen.
     pub(crate) item_pool_warning: bool,
     /// The full-screen scenes waiting to be played, oldest first (`end_scene.rs`), and whether the
@@ -431,6 +434,7 @@ impl App {
             queued_research: None,
             help: Default::default(),
             event_texts: Vec::new(),
+            lang_dirs: Vec::new(),
             item_pool_warning: false,
             build_in: None,
             end_scenes: Default::default(),

@@ -94,20 +94,125 @@ pub fn expand_shorts(text: &str, shorts: &BTreeMap<Resource, String>) -> Result<
     Ok(out)
 }
 
-/// The table `text/<lang>/name/<file>.ron` of the first of `dirs` that has it, over the same
-/// table of the fallback language.
-fn table<V: DeserializeOwned>(dirs: &[&Path], lang: &str, file: &str) -> Result<Table<V>, String> {
+/// A row's key in a name file: its number, or the id of the row (`"orc_archers"`), which is how a
+/// mod names a row it added, whose number it cannot know.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum RowKey {
+    Num(u16),
+    Id(String),
+}
+
+impl<'de> serde::Deserialize<'de> for RowKey {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct V;
+        impl serde::de::Visitor<'_> for V {
+            type Value = RowKey;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a number or the id of a row")
+            }
+            fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<RowKey, E> {
+                u16::try_from(v)
+                    .map(RowKey::Num)
+                    .map_err(|_| E::custom(format!("the number {v} is out of range")))
+            }
+            fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<RowKey, E> {
+                u16::try_from(v)
+                    .map(RowKey::Num)
+                    .map_err(|_| E::custom(format!("the number {v} is out of range")))
+            }
+            fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<RowKey, E> {
+                Ok(RowKey::Id(v.to_string()))
+            }
+        }
+        d.deserialize_any(V)
+    }
+}
+
+/// The numbers of the rows of the loaded content by id, per kind of row: what a name file's
+/// `"orc_archers":` key stands for.
+#[derive(Debug, Clone, Default)]
+pub struct Keys(std::collections::HashMap<&'static str, std::collections::HashMap<String, u16>>);
+
+impl Keys {
+    /// The ids of every table of the content's rules.
+    pub fn of(content: &Content) -> Self {
+        let r = &content.rules;
+        let mut all = std::collections::HashMap::new();
+        macro_rules! kind {
+            ($name:literal, $table:expr) => {
+                all.insert(
+                    $name,
+                    $table
+                        .defs()
+                        .iter()
+                        .map(|d| (d.id.clone(), d.num))
+                        .collect(),
+                );
+            };
+        }
+        kind!("unit", r.units);
+        kind!("ability", r.abilities);
+        kind!("building", r.buildings);
+        kind!("race", r.races);
+        kind!("retort", r.retorts);
+        kind!("wizard", r.wizards);
+        kind!("spell", r.spells);
+        kind!("item", r.items);
+        kind!("item_power", r.item_powers);
+        kind!("level_path", r.level_paths);
+        Self(all)
+    }
+
+    /// The kind of row a name file keys: the city names are by race, a hero's by unit.
+    fn kind_of_file(file: &str) -> &str {
+        match file {
+            "city" => "race",
+            "hero" => "unit",
+            other => other,
+        }
+    }
+
+    fn number(&self, file: &str, key: RowKey) -> Result<u16, String> {
+        match key {
+            RowKey::Num(n) => Ok(n),
+            RowKey::Id(id) => self
+                .0
+                .get(Self::kind_of_file(file))
+                .and_then(|ids| ids.get(&id))
+                .copied()
+                .ok_or_else(|| format!("name/{file}.ron: unknown id \"{id}\"")),
+        }
+    }
+}
+
+/// The table `text/<lang>/name/<file>.ron` of every one of `dirs` (the winner first), row by row,
+/// over the same table of the fallback language.
+fn table<V: DeserializeOwned>(
+    dirs: &[&Path],
+    lang: &str,
+    file: &str,
+    keys: &Keys,
+) -> Result<Table<V>, String> {
     let mut all = Table::new();
     for l in [FALLBACK_LANGUAGE, lang] {
         let rel = format!("text/{l}/name/{file}.ron");
-        let Some(path) = dirs.iter().map(|d| d.join(&rel)).find(|p| p.exists()) else {
-            continue;
-        };
-        let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let rows: Table<V> =
-            ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        all.extend(rows);
+        for path in dirs
+            .iter()
+            .rev()
+            .map(|d| d.join(&rel))
+            .filter(|p| p.exists())
+        {
+            let text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let rows: BTreeMap<RowKey, V> =
+                ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+            for (key, row) in rows {
+                let num = keys
+                    .number(file, key)
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+                all.insert(num, row);
+            }
+        }
     }
     Ok(all)
 }
@@ -126,14 +231,18 @@ fn table_by<K: DeserializeOwned + Ord, V: DeserializeOwned>(
     let mut all = BTreeMap::new();
     for l in [FALLBACK_LANGUAGE, lang] {
         let rel = format!("text/{l}/name/{file}.ron");
-        let Some(path) = dirs.iter().map(|d| d.join(&rel)).find(|p| p.exists()) else {
-            continue;
-        };
-        let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let rows: BTreeMap<K, V> =
-            ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        all.extend(rows);
+        for path in dirs
+            .iter()
+            .rev()
+            .map(|d| d.join(&rel))
+            .filter(|p| p.exists())
+        {
+            let text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let rows: BTreeMap<K, V> =
+                ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+            all.extend(rows);
+        }
     }
     Ok(all)
 }
@@ -154,26 +263,33 @@ fn rival_lists(dirs: &[&Path], lang: &str) -> Result<Vec<Vec<(String, Gender)>>,
 }
 
 impl Names {
-    /// The names in `lang`, from the first of `dirs` that has each table.
+    /// The names in `lang`: each table is the rows of every one of `dirs` (a row of an earlier
+    /// directory wins), over the fallback language's. Rows are keyed by number only; a mod's rows
+    /// by id need [`Names::load_with`].
     pub fn load(dirs: &[&Path], lang: &str) -> Result<Self, String> {
+        Self::load_with(dirs, lang, &Keys::default())
+    }
+
+    /// [`Names::load`] where a row may be keyed by its id, as `keys` (of the loaded content) say.
+    pub fn load_with(dirs: &[&Path], lang: &str, keys: &Keys) -> Result<Self, String> {
         Ok(Self {
-            unit: table(dirs, lang, "unit")?,
-            ability: table(dirs, lang, "ability")?,
-            building: table(dirs, lang, "building")?,
-            race: table(dirs, lang, "race")?,
+            unit: table(dirs, lang, "unit", keys)?,
+            ability: table(dirs, lang, "ability", keys)?,
+            building: table(dirs, lang, "building", keys)?,
+            race: table(dirs, lang, "race", keys)?,
             realm: table_by(dirs, lang, "realm")?,
             resource: table_by(dirs, lang, "resource")?,
-            retort: table(dirs, lang, "retort")?,
-            wizard: table(dirs, lang, "wizard")?,
-            spell: table(dirs, lang, "spell")?,
-            item: table(dirs, lang, "item")?,
-            item_power: table(dirs, lang, "item_power")?,
-            terrain: table(dirs, lang, "terrain")?,
-            feature: table(dirs, lang, "feature")?,
+            retort: table(dirs, lang, "retort", keys)?,
+            wizard: table(dirs, lang, "wizard", keys)?,
+            spell: table(dirs, lang, "spell", keys)?,
+            item: table(dirs, lang, "item", keys)?,
+            item_power: table(dirs, lang, "item_power", keys)?,
+            terrain: table(dirs, lang, "terrain", keys)?,
+            feature: table(dirs, lang, "feature", keys)?,
             word: word_table(dirs, lang)?,
-            level_path: table(dirs, lang, "level_path")?,
-            city: table(dirs, lang, "city")?,
-            hero: table(dirs, lang, "hero")?,
+            level_path: table(dirs, lang, "level_path", keys)?,
+            city: table(dirs, lang, "city", keys)?,
+            hero: table(dirs, lang, "hero", keys)?,
             rival: rival_lists(dirs, lang)?,
         })
     }
@@ -669,6 +785,56 @@ mod tests {
         assert!(problems.iter().any(|p| p.contains("terrain 2 has no name")));
         assert!(problems.iter().any(|p| p.contains("feature 1 has no name")));
         assert!(problems.iter().any(|p| p.contains("unknown feature 999")));
+        Ok(())
+    }
+
+    #[test]
+    fn a_mod_names_rows_by_id_over_the_game_row_by_row() -> TestResult {
+        let content = f4x_def::testdir::shipped();
+        let units = content.rules.units.defs();
+        let (first, second) = (&units[0], &units[1]);
+        let game = Path::new("content");
+        let own = TestDir::new("names_mod");
+        std::fs::create_dir_all(own.join("text/en/name"))?;
+        std::fs::create_dir_all(own.join("text/xx/name"))?;
+        std::fs::write(
+            own.join("text/en/name/unit.ron"),
+            format!("{{ \"{}\": \"Renamed\" }}", first.id),
+        )?;
+        std::fs::write(
+            own.join("text/xx/name/unit.ron"),
+            format!("{{ {}: \"Number\" }}", second.num),
+        )?;
+        let keys = Keys::of(content);
+        let names = Names::load_with(&[own.as_ref(), game], "en", &keys)?;
+        let shipped = Names::load(&[game], "en")?;
+        assert_eq!(names.unit(first.num), "Renamed", "the mod's row wins by id");
+        assert_eq!(
+            names.unit(second.num),
+            shipped.unit(second.num),
+            "the rest stays"
+        );
+        // Another language of the mod: a number key works beside the ids, English stays behind it.
+        let xx = Names::load_with(&[own.as_ref(), game], "xx", &keys)?;
+        assert_eq!(xx.unit(second.num), "Number");
+        assert_eq!(xx.unit(first.num), "Renamed");
+        Ok(())
+    }
+
+    #[test]
+    fn an_id_no_row_has_stops_the_load_and_without_the_content_ids_are_not_known() -> TestResult {
+        let content = f4x_def::testdir::shipped();
+        let own = TestDir::new("names_unknown");
+        std::fs::create_dir_all(own.join("text/en/name"))?;
+        std::fs::write(
+            own.join("text/en/name/unit.ron"),
+            r#"{ "no_such_unit": "X" }"#,
+        )?;
+        let game = Path::new("content");
+        let e = Names::load_with(&[own.as_ref(), game], "en", &Keys::of(content))
+            .expect_err("an unknown id");
+        assert!(e.contains("no_such_unit"), "{e}");
+        assert!(Names::load(&[own.as_ref(), game], "en").is_err());
         Ok(())
     }
 
