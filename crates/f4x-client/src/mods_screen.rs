@@ -105,7 +105,12 @@ pub(crate) fn dirs_of(found: &[Found], active: &[String]) -> Vec<PathBuf> {
 
 /// What is wrong with turning on `dirs`, and what two of them set to the same thing, as lines of
 /// words: the manifests are checked, then the content is loaded with them.
-pub(crate) fn report(dirs: &[PathBuf], content_dir: &Path, texts: &Texts) -> Vec<String> {
+pub(crate) fn report(
+    dirs: &[PathBuf],
+    content_dir: &Path,
+    texts: &Texts,
+    assets: Option<(&crate::art::Art, &Path)>,
+) -> Vec<String> {
     let line = |r: crate::issue_screen::Row| format!("{}: {}", r.place, r.sentence);
     let mods = match ModList::load(dirs, GAME_VERSION) {
         Ok(m) => m,
@@ -129,21 +134,32 @@ pub(crate) fn report(dirs: &[PathBuf], content_dir: &Path, texts: &Texts) -> Vec
         .into_iter()
         .map(line)
         .collect(),
-        Ok(content) => content
-            .notes
-            .iter()
-            .map(|n| {
-                let who = |path: &str| crate::issue_screen::layer_name(path, &mods, texts);
-                texts.get(
-                    "mods.note",
-                    &Args::new()
-                        .text("file", n.file.clone())
-                        .text("at", n.at.clone())
-                        .text("earlier", who(&n.earlier))
-                        .text("later", who(&n.later)),
-                )
-            })
-            .collect(),
+        Ok(content) => {
+            let who = |path: &str| crate::issue_screen::layer_name(path, &mods, texts);
+            let mut lines: Vec<String> = content
+                .notes
+                .iter()
+                .map(|n| {
+                    texts.get(
+                        "mods.note",
+                        &Args::new()
+                            .text("file", n.file.clone())
+                            .text("at", n.at.clone())
+                            .text("earlier", who(&n.earlier))
+                            .text("later", who(&n.later)),
+                    )
+                })
+                .collect();
+            if let Some((art, audio_dir)) = assets {
+                let missing = crate::asset_check::missing_assets(&mods, art, audio_dir);
+                lines.extend(
+                    crate::issue_screen::rows(&missing, texts, who)
+                        .into_iter()
+                        .map(line),
+                );
+            }
+            lines
+        }
     }
 }
 
@@ -244,7 +260,12 @@ impl Modal for ModsList {
     fn frame(mut self: Box<Self>, app: &mut App, input: &Input) -> Option<Box<dyn Modal>> {
         if !self.checked {
             let dirs = dirs_of(&self.found, &self.active());
-            self.problems = report(&dirs, &app.content_dir, &app.texts);
+            self.problems = report(
+                &dirs,
+                &app.content_dir,
+                &app.texts,
+                Some((&app.art, &app.audio_dir)),
+            );
             self.checked = true;
         }
         clear_background(BLACK);
@@ -461,14 +482,14 @@ mod tests {
         let content = std::path::PathBuf::from(crate::test_app::CONTENT);
         let found = discover(Path::new(crate::test_app::MODS));
         let ids: Vec<String> = found.iter().map(|f| f.id.clone()).collect();
-        let all = report(&dirs_of(&found, &ids), &content, texts);
-        let none = report(&[], &content, texts);
+        let all = report(&dirs_of(&found, &ids), &content, texts, None);
+        let none = report(&[], &content, texts, None);
         assert!(none.is_empty(), "the game alone is fine: {none:?}");
         // The shipped mods are made to go together (`docs/modding.md`).
         assert!(all.is_empty(), "{all:?}");
         let root = TestDir::new("mods_report");
         make(&root, "x", ", requires: [(\"missing\", \">=1.0.0\")]").expect("made");
-        let bad = report(&[root.join("x")], &content, texts);
+        let bad = report(&[root.join("x")], &content, texts, None);
         assert!(!bad.is_empty());
     }
 }

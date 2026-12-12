@@ -69,6 +69,8 @@ pub enum Element {
     Wizard,
     Help,
     Item,
+    /// A picture or a sound a mod's row names that no layer has: the row plays without it.
+    Asset,
 }
 
 /// What the game does about an issue.

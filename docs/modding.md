@@ -138,8 +138,12 @@ the active mods' `assets/` folders last-to-first, then the player's own extracte
   same folder in a lower layer.
 - Audio: the formats the client already plays plus ogg for music; a mod song replaces the song of the same name.
 - No original-game art or sound is ever in the repository (`docs/local-assets.md`); a mod ships its own.
-- A missing asset a mod's table names (a new unit with no picture) is an issue of the mod, shown on the mods screen; the
-  client's picture for "none" stands in (Degrade, named).
+- A picture or sound that a row of the mod's own client files names (`unit_art.ron`: the sprite sheet and the portrait; `spell_art.ron`:
+  every picture; `sound.ron`: a spell's cast sound, a unit's step and blow) and that no layer has (the mod's `assets/`, the
+  other active mods', the player's tree) is a Missing issue of that mod's file at `unit <id>` or `spell <id>`, with the file looked
+  for (`asset_check::missing_assets`, `Element::Asset`): the row plays without it. The start lists it with the other left-out parts
+  and the mods screen shows it with the mod's other issues. When no sound file is found at all the game is silent and no sound is
+  missed; the pictures of a mod's rows in the content files (`items.ron` and the like) are not looked for yet.
 
 ## Text and languages
 

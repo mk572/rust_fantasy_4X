@@ -824,6 +824,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1007 | Rules / AI / Tools | (done) Rate every unit by the estimate: the measured ratings and efficiency leave the game's content and stay as the ladder tool's reference |
 | 1009 | Content / Modding | (done) The settings `half_upkeep` and `cavalry_halberdier_abilities` become the mods `mods/half_upkeep` and `mods/cavalry_halberdier_abilities` *Needs:* 999 |
 | 1010 | Client / Modding | (done) Event sentences (`event_texts.ron`, by event and voice) of a mod replace the game's by key, not whole-file *Needs:* 997, 1001 |
+| 1011 | Client / Modding | (done) A row a mod adds whose picture or sound no layer has is a Degrade issue of that mod, shown on the mods screen (the client's art and audio lookup of 1000 answers) *Needs:* 1004 |
 
 ## Descriptions
 
@@ -2127,3 +2128,5 @@ aggressiveness of every player is the follow-up (the user, 11 December 2026).
 **1009. The first two mods (done).** Asked for by the user, 12 December 2026, to check that mods work: the settings `half_upkeep` and `cavalry_halberdier_abilities` are gone (the fields of `RuleSettings`, `SettingsDef.half_upkeep`, the Custom rows and their texts, the `targets` lists of `rules.ron`, `upkeep_share` and the code of `apply_content_settings`, the MK set's two entries) and are the mods `mods/half_upkeep` and `mods/cavalry_halberdier_abilities`, patches of `units.ron`. `docs/modding.md` "The mods the game ships"; tests `c12_shipped_mods.rs` (f4x-def) and `mods.rs` (f4x-ai). *Needs:* 999.
 
 **1010. Event sentences from mods (done).** `event_message::load` takes the first file that has the name, so a mod's `event_texts.ron` replaces all of them. Make it layered like the help topics (task 1002): a sentence of a higher layer replaces the one with the same `(event, voice)`, a new one is added. *Needs:* 997, 1001. *Done (12 December 2026):* `event_message::load_layers` (test `layer_tests`); the start and `switch_language` read the text layers.
+
+**1011. Missing assets of a mod (done).** A mod's table row names a picture or a sound that none of the layers has: the client asks its art and audio lookup (task 1000) for each row a mod adds or changes and reports a Degrade issue of that mod (the row is played without the picture, as for the game's own rows); the mods screen shows it with the mod's other issues, and the start lists it like the other degraded rows. *Needs:* 1004. *Done (12 December 2026):* `asset_check::missing_assets` (test `asset_tests`), `Element::Asset`, `Art::has_picture_in`, `Audio::has_sound`; the start tells it and the mods screen lists it.

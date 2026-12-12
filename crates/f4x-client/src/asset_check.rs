@@ -61,6 +61,100 @@ pub fn load_tables(
     }
 }
 
+/// What the rows that the mods add or change in `unit_art.ron`, `spell_art.ron` and `sound.ron` name
+/// and no layer has: a picture of the mods' `assets/art` or the player's tree, a sound of the mods'
+/// `assets/audio` or `audio_dir`. Each is an issue of the mod's file that plays on without it
+/// (`Element::Asset`); sounds are not looked for when no sound file is found at all (a silent game).
+pub fn missing_assets(
+    mods: &f4x_def::modding::ModList,
+    art: &crate::art::Art,
+    audio_dir: &Path,
+) -> Vec<f4x_def::load::ContentIssue> {
+    use crate::audio::{melee_sound, spell_sound, step_sound, Audio};
+    use f4x_def::load::{ContentIssue, IssueKind};
+    use f4x_def::modding::Part;
+    use std::path::PathBuf;
+    let art_dirs: Vec<PathBuf> = mods
+        .layers(Part::Assets)
+        .iter()
+        .map(|d| d.join("art"))
+        .collect();
+    let audio_dirs: Vec<PathBuf> = mods
+        .layers(Part::Assets)
+        .iter()
+        .map(|d| d.join("audio"))
+        .chain([audio_dir.to_path_buf()])
+        .collect();
+    let sounds = Audio::scan(&audio_dirs, SoundTable::default());
+    let mut issues = Vec::new();
+    let mut missing = |file: &Path, at: String, what: String| {
+        issues.push(
+            ContentIssue::new(file.display().to_string(), at, IssueKind::Missing)
+                .with([what])
+                .degrading(f4x_def::issue::Element::Asset),
+        );
+    };
+    for m in mods.mods() {
+        let client = m.part_dir(Part::Client);
+        let dirs = [client.as_path()];
+        let picture = |lbx: &str, entry: usize| {
+            (!art.has_picture_in(&art_dirs, lbx, entry))
+                .then(|| art.picture_file(lbx, entry).display().to_string())
+        };
+        for (file, text) in f4x_extract::layer::read(&dirs, "unit_art.ron").unwrap_or_default() {
+            for u in unit_art::parse_unit_art(&text).unwrap_or_default() {
+                let at = format!("unit {}", u.id);
+                let mut wanted: Vec<(&str, usize)> =
+                    u.art.iter().map(|(l, e)| (l.as_str(), *e)).collect();
+                wanted.extend(u.portrait.map(|p| ("portrait", p)));
+                for (lbx, entry) in wanted {
+                    if let Some(what) = picture(lbx, entry) {
+                        missing(&file, at.clone(), what);
+                    }
+                }
+            }
+        }
+        for (file, text) in f4x_extract::layer::read(&dirs, "spell_art.ron").unwrap_or_default() {
+            let Ok(table) = spell_art::parse_spell_art(&text) else {
+                continue;
+            };
+            let pictures = table
+                .spells
+                .iter()
+                .flat_map(|(id, ps)| ps.iter().map(move |p| (format!("spell {id}"), p)))
+                .chain(table.shared.iter().map(|p| ("shared".to_string(), p)));
+            for (at, p) in pictures {
+                if let Some(what) = picture(&p.lbx, p.entry) {
+                    missing(&file, at, what);
+                }
+            }
+        }
+        if !sounds.has_files() {
+            continue;
+        }
+        for (file, text) in f4x_extract::layer::read(&dirs, "sound.ron").unwrap_or_default() {
+            let Ok(table) = sound::parse_sound(&text) else {
+                continue;
+            };
+            let mut keys = Vec::new();
+            for (id, n) in &table.spells {
+                keys.extend(spell_sound(*n).map(|k| (format!("spell {id}"), k)));
+            }
+            for (id, s) in &table.units {
+                let at = format!("unit {id}");
+                keys.extend(step_sound(s.r#move).map(|k| (at.clone(), k)));
+                keys.extend(melee_sound(s.melee).map(|k| (at.clone(), k)));
+            }
+            for (at, key) in keys {
+                if !sounds.has_sound(key) {
+                    missing(&file, at, crate::audio::sound_name(key));
+                }
+            }
+        }
+    }
+    issues
+}
+
 /// A spell or a realm of the table that the rules do not have.
 pub fn check_spell_art(art: &SpellArt, rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
@@ -222,6 +316,64 @@ mod tests {
         let icons =
             icon_art::parse_icon_art(r#"(items: [], battle_info: {"battle_info.nothing": 42})"#)?;
         assert_eq!(check_icon_art(&icons, rules).len(), 1);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod asset_tests {
+    use super::*;
+    use f4x_def::modding::{ModList, GAME_VERSION, MANIFEST};
+    use f4x_def::testdir::{TestDir, TestResult};
+
+    fn write(dir: &Path, relative: &str, bytes: &[u8]) -> TestResult {
+        let at = dir.join(relative);
+        std::fs::create_dir_all(at.parent().unwrap_or(dir))?;
+        std::fs::write(at, bytes)?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_picture_or_sound_a_mods_row_names_and_no_layer_has_is_an_issue_of_the_mod() -> TestResult {
+        let root = TestDir::new("missing_assets");
+        let m = root.join("m");
+        write(
+            &m,
+            MANIFEST,
+            br#"(id: "m", name: "M", version: "1.0.0", game: ">=0.0.1")"#,
+        )?;
+        write(
+            &m,
+            "client/unit_art.ron",
+            br#"[(id: "a", art: Some(("units1", 0)), portrait: Some(3))]"#,
+        )?;
+        write(&m, "client/sound.ron", br#"(spells: {"x": 5, "y": 6})"#)?;
+        // The picture of the unit is the mod's; the portrait and one sound are nobody's.
+        let png = f4x_extract::pack_build::encode_png(1, 1, &[1, 0, 0, 255], None)?;
+        write(&m, "assets/art/units1/000_00.png", &png)?;
+        let audio = root.join("audio");
+        write(&audio, "soundfx/005_cast.ogg", b"x")?;
+        let mods = ModList::load(std::slice::from_ref(&m), GAME_VERSION)?;
+        let art = crate::App::for_test().art;
+        let issues = missing_assets(&mods, &art, &audio);
+        let found: Vec<_> = issues
+            .iter()
+            .map(|i| (i.at.as_str(), i.detail[0].as_str()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("unit a", "portrait/003_00.png"),
+                ("spell y", "soundfx/006")
+            ]
+        );
+        assert!(issues.iter().all(|i| {
+            i.file.starts_with(&m.display().to_string())
+                && i.outcome == f4x_def::issue::Outcome::Degrade(f4x_def::issue::Element::Asset)
+        }));
+        // With no sound file anywhere the game is silent and no sound is missed.
+        let silent = missing_assets(&mods, &art, &root.join("none"));
+        assert_eq!(silent.len(), 1, "{silent:?}");
         Ok(())
     }
 }

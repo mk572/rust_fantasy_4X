@@ -397,6 +397,18 @@ impl Art {
         self
     }
 
+    /// The file a picture is looked for as, under an art folder.
+    pub fn picture_file(&self, lbx: &str, entry: usize) -> PathBuf {
+        picture_path(&self.placed, lbx, entry, 0)
+    }
+
+    /// Whether the picture `(lbx, entry)` is in one of `mods` (`assets/art` folders, the winner first)
+    /// or in the player's tree.
+    pub fn has_picture_in(&self, mods: &[PathBuf], lbx: &str, entry: usize) -> bool {
+        let path = picture_path(&self.placed, lbx, entry, 0);
+        read_image_at_one_scale_in(mods, &self.dir, &path).is_some()
+    }
+
     /// Whether the table has a wizard for `slot`.
     pub fn has_wizard(&self, slot: u8) -> bool {
         usize::from(slot) < self.wizards.len()

@@ -947,6 +947,7 @@ async fn main() {
         .collect();
     app.content_dir = shipped_content.clone();
     app.mods_root = mods_root.clone();
+    app.audio_dir = options.audio.clone();
     // The mods' keys are defaults: they come after the game's and before the player's own.
     let key_folders: Vec<&Path> = layers
         .iter()
@@ -975,6 +976,21 @@ async fn main() {
                 options.audio.display()
             );
         }
+    }
+    // The pictures and sounds the mods' rows name that no layer has: the rows play without them.
+    let missing = asset_check::missing_assets(&mods, &app.art, &options.audio);
+    if !missing.is_empty() {
+        let rows = issue_screen::rows(&missing, &app.texts, |file| {
+            issue_screen::layer_name(file, &mods, &app.texts)
+        });
+        issue_screen::tell(
+            &app.texts,
+            automated,
+            "content_issue.title_start_degraded",
+            "content_issue.intro_degraded",
+            rows,
+        )
+        .await;
     }
     // The event sentences: the mods' over the game's, in the player's language, or in English where
     // no layer has the language's file.

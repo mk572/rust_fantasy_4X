@@ -67,6 +67,11 @@ pub(crate) fn spell_sound(n: i16) -> Option<Key> {
     }
 }
 
+/// The file a sound is looked for as, `<archive folder>/<entry>`.
+pub(crate) fn sound_name(key: Key) -> String {
+    format!("{}/{:03}", key.0.folder(), key.1)
+}
+
 /// The sound of a unit's step: 0 is silent, 13 is `NEWSOUND` entry 0 (`Reload_Battle_Unit_Move_Sound`).
 pub(crate) fn step_sound(n: u8) -> Option<Key> {
     match n {
@@ -272,6 +277,11 @@ impl Audio {
                 }
             }
         }
+    }
+
+    /// Whether the sound file of `key` was found.
+    pub fn has_sound(&self, key: Key) -> bool {
+        self.files.contains_key(&key)
     }
 
     /// Whether any sound file was found.
