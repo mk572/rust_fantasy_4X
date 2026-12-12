@@ -120,8 +120,8 @@ names an id nothing has, a field the row lacks, or a row twice in one patch is a
 
 ## Assets
 
-Every path the client reads (`assets-local/art`, `assets-local/audio`, sprite packs, fonts) goes through one lookup that tries
-the active mods' `assets/` folders last-to-first, then the player's own extracted assets. A mod's picture replaces by path, so
+Every picture and sound the client reads (`assets-local/art`, `assets-local/audio`, sprite packs; the fonts are embedded in the program and not moddable) goes through one lookup that tries
+the active mods' `assets/` folders last-to-first, then the player's own extracted assets (`Art::with_mods`, `Audio::scan`; a sound is found by archive and number, so `assets/audio/soundfx/002_mine.ogg` replaces entry 2). A mod's picture replaces by path, so
 `assets/art/units/<race>/<unit>.png` is that unit's picture. Rules:
 
 - The mod's pictures are loose PNG files or the sprite packs of `docs/local-assets.md`; a loose file wins over a pack of the

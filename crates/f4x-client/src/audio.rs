@@ -241,11 +241,20 @@ impl Audio {
         opened
     }
 
-    /// Find the files under `dir`: `<archive>/NNN_name.ogg` (or `.wav`). A missing folder gives
-    /// a silent game.
-    pub fn scan(dir: &Path, table: SoundTable) -> Self {
+    /// Find the files under `dirs`, the winner first (the mods' `assets/audio`, then the player's
+    /// own folder): `<archive>/NNN_name.ogg` (or `.wav`). A file of a folder replaces the file of the
+    /// same archive and entry in a folder after it. No folder with files gives a silent game.
+    pub fn scan(dirs: &[PathBuf], table: SoundTable) -> Self {
         let mut audio = Self::silent();
         audio.table = table;
+        for dir in dirs.iter().rev() {
+            audio.scan_one(dir);
+        }
+        audio
+    }
+
+    fn scan_one(&mut self, dir: &Path) {
+        let audio = self;
         for archive in Archive::iter() {
             let Ok(entries) = std::fs::read_dir(dir.join(archive.folder())) else {
                 continue;
@@ -263,7 +272,6 @@ impl Audio {
                 }
             }
         }
-        audio
     }
 
     /// Whether any sound file was found.
@@ -656,11 +664,33 @@ mod tests {
         std::fs::write(dir.join("soundfx/readme.txt"), b"x")?;
         std::fs::write(dir.join("music/104_main_menu.ogg"), b"x")?;
         std::fs::write(dir.join("music/104_main_menu.xmi"), b"x")?;
-        let a = Audio::scan(&dir, SoundTable::default());
+        let a = Audio::scan(&[dir.to_path_buf()], SoundTable::default());
         assert!(a.files.contains_key(&(Archive::SoundFx, 2)));
         assert!(a.files.contains_key(&(Archive::Music, 104)));
         assert_eq!(a.files.len(), 2);
-        assert!(!Audio::scan(&dir.join("none"), SoundTable::default()).has_files());
+        assert!(!Audio::scan(&[dir.join("none")], SoundTable::default()).has_files());
+        Ok(())
+    }
+
+    #[test]
+    fn a_mods_sound_replaces_the_one_of_the_same_entry() -> f4x_def::testdir::TestResult {
+        let root = f4x_def::testdir::TestDir::new("audio-mods");
+        let (own, high) = (root.join("own"), root.join("high"));
+        for d in [&own, &high] {
+            std::fs::create_dir_all(d.join("soundfx"))?;
+        }
+        std::fs::write(own.join("soundfx/002_click.ogg"), b"x")?;
+        std::fs::write(own.join("soundfx/003_other.ogg"), b"x")?;
+        std::fs::write(high.join("soundfx/002_mine.ogg"), b"x")?;
+        let a = Audio::scan(&[high.clone(), own.clone()], SoundTable::default());
+        assert_eq!(
+            a.files.get(&(Archive::SoundFx, 2)),
+            Some(&high.join("soundfx/002_mine.ogg"))
+        );
+        assert_eq!(
+            a.files.get(&(Archive::SoundFx, 3)),
+            Some(&own.join("soundfx/003_other.ogg"))
+        );
         Ok(())
     }
 }

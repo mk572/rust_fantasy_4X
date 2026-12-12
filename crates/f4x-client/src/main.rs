@@ -776,7 +776,7 @@ async fn main() {
     let automated = options.shot.is_some() || options.hear.is_some();
     // The mods, then the content: each mod's `content/` folder, the last mod first, then the shipped
     // one. Every problem of every manifest and file is shown at once, with the layer each came from.
-    // (The mods' client data, text and assets are read by tasks 1000 to 1002.)
+    // (The mods' client data and text are read by tasks 1001 and 1002.)
     let mods =
         match f4x_def::modding::ModList::load(&options.mod_dirs, f4x_def::modding::GAME_VERSION) {
             Ok(m) => m,
@@ -801,6 +801,10 @@ async fn main() {
         .map(PathBuf::as_path)
         .chain([shipped_content.as_path()])
         .collect();
+    // The art and sounds of the mods, the winner first: each is looked up there before the player's own
+    // tree (`docs/modding.md` "Assets").
+    let mod_assets = mods.layers(f4x_def::modding::Part::Assets);
+    let mod_art: Vec<PathBuf> = mod_assets.iter().map(|d| d.join("art")).collect();
     let layer = |file: &str| issue_screen::layer_name(file, &mods, &texts);
     let content = match f4x_def::load::load_content_layers(&content_dirs) {
         Ok(c) => c,
@@ -883,7 +887,8 @@ async fn main() {
             tables.units,
             tables.wizards,
             tables.icons,
-        ),
+        )
+        .with_mods(mod_art),
         if options.seed_given {
             options.seed
         } else {
@@ -909,7 +914,12 @@ async fn main() {
         }
     }
     if !options.mute && options.shot.is_none() {
-        app.audio = audio::Audio::scan(&options.audio, tables.sounds);
+        let sound_dirs: Vec<PathBuf> = mod_assets
+            .iter()
+            .map(|d| d.join("audio"))
+            .chain([options.audio.clone()])
+            .collect();
+        app.audio = audio::Audio::scan(&sound_dirs, tables.sounds);
         if !app.audio.has_files() {
             eprintln!(
                 "no sound files in {}: the game is silent (f4x-extract audio)",

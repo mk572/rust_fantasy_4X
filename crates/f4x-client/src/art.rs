@@ -180,6 +180,8 @@ pub enum FigureEffect {
 
 pub struct Art {
     dir: PathBuf,
+    /// The `assets/art` folders of the active mods that have one, the winner first (task 1000).
+    mods: Vec<PathBuf>,
     /// The parsed metrics of the fonts (no window needed): widths and heights.
     font_data: Vec<FontData>,
     /// The parsed metrics of the symbol font.
@@ -358,6 +360,7 @@ impl Art {
         let placed = parse_placed(&table(&dir.with_file_name("index.tsv")));
         Self {
             dir,
+            mods: Vec::new(),
             placed,
             font_data: FONTS
                 .iter()
@@ -385,6 +388,13 @@ impl Art {
             wizards,
             icons,
         }
+    }
+
+    /// Look pictures up in these folders (`assets/art` of the mods, the winner first) before the
+    /// player's own tree; a picture is read from the first folder that has it.
+    pub fn with_mods(mut self, mods: Vec<PathBuf>) -> Self {
+        self.mods = mods;
+        self
     }
 
     /// Whether the table has a wizard for `slot`.
@@ -505,10 +515,10 @@ impl Art {
     }
 
     fn texture(&mut self, relative: PathBuf) -> Option<&Texture2D> {
-        let (dir, relative_path) = (self.dir.clone(), relative.clone());
+        let (dir, mods, relative_path) = (self.dir.clone(), self.mods.clone(), relative.clone());
         self.textures
             .entry(relative)
-            .or_insert_with(|| load_texture(&dir, &relative_path))
+            .or_insert_with(|| load_texture(&mods, &dir, &relative_path))
             .as_ref()
     }
 
@@ -559,8 +569,11 @@ impl Art {
     pub fn river_overlay(&mut self, terrain_type: usize) -> Option<&Texture2D> {
         if !self.river_overlays.contains_key(&terrain_type) {
             let tex = self.type_tiles.get(terrain_type).and_then(|&tile| {
-                let mut img =
-                    read_image_at_one_scale(&self.dir, &self.tile_path(terrain_type, tile))?;
+                let mut img = read_image_at_one_scale_in(
+                    &self.mods,
+                    &self.dir,
+                    &self.tile_path(terrain_type, tile),
+                )?;
                 for px in img.bytes.as_chunks_mut::<4>().0.iter_mut() {
                     let water = i32::from(px[2]) > i32::from(px[0]) + 40
                         && i32::from(px[2]) > i32::from(px[1]) + 25;
@@ -758,9 +771,13 @@ impl Art {
     /// A picture painted in a banner's shades, where `f4x-extract art` wrote a banner mask for it.
     fn load_painted(&self, lbx: &str, entry: usize, frame: usize, banner: u8) -> Option<Texture2D> {
         let base = picture_base(&self.placed, lbx, entry, frame);
-        let mut img = read_image(&self.dir, Path::new(&format!("{base}.png")))?;
+        let mut img = read_image_in(&self.mods, &self.dir, Path::new(&format!("{base}.png")))?;
         if let Some(shades) = self.banners.get(usize::from(banner)) {
-            if let Some(mask) = read_image(&self.dir, Path::new(&format!("{base}_banner.png"))) {
+            if let Some(mask) = read_image_in(
+                &self.mods,
+                &self.dir,
+                Path::new(&format!("{base}_banner.png")),
+            ) {
                 let rgb = shades.map(|c| [c.r, c.g, c.b].map(|v| (v * 255.0).round() as u8));
                 paint_banner(&mut img.bytes, &mask.bytes, &rgb);
             }
@@ -906,7 +923,11 @@ impl Art {
         mask_frame: usize,
     ) -> Option<Texture2D> {
         let read = |lbx: &str, entry: usize, frame: usize| {
-            read_image(&self.dir, &picture_path(&self.placed, lbx, entry, frame))
+            read_image_in(
+                &self.mods,
+                &self.dir,
+                &picture_path(&self.placed, lbx, entry, frame),
+            )
         };
         let mut img = read(lbx, entry, frame)?;
         let mask = read(mask.0, mask.1, mask_frame)?;
@@ -1096,8 +1117,24 @@ fn enlarged(image: Image, by: usize) -> Image {
     }
 }
 
-fn load_texture(dir: &Path, relative: &Path) -> Option<Texture2D> {
-    let tex = Texture2D::from_image(&read_image(dir, relative)?);
+/// A picture from the first of the mods' art folders that has it, else from `dir`.
+fn read_image_in(mods: &[PathBuf], dir: &Path, relative: &Path) -> Option<Image> {
+    mods.iter()
+        .map(PathBuf::as_path)
+        .chain([dir])
+        .find_map(|d| read_image(d, relative))
+}
+
+/// `read_image_at_one_scale` over the same layers.
+fn read_image_at_one_scale_in(mods: &[PathBuf], dir: &Path, relative: &Path) -> Option<Image> {
+    mods.iter()
+        .map(PathBuf::as_path)
+        .chain([dir])
+        .find_map(|d| read_image_at_one_scale(d, relative))
+}
+
+fn load_texture(mods: &[PathBuf], dir: &Path, relative: &Path) -> Option<Texture2D> {
+    let tex = Texture2D::from_image(&read_image_in(mods, dir, relative)?);
     tex.set_filter(FilterMode::Nearest);
     Some(tex)
 }
@@ -1218,6 +1255,40 @@ mod table_tests {
         let (banners, bad) = parse_banners(&format!("# header\n{good}\n1\tgreen\t1,2,3\n"));
         assert_eq!(banners.len(), 1);
         assert_eq!(bad, vec![3]);
+    }
+}
+
+#[cfg(test)]
+mod mod_layer_tests {
+    use super::*;
+    use f4x_extract::pack_build::encode_png;
+
+    /// A one-pixel picture of colour `red` at `dir/relative`.
+    fn put(dir: &Path, relative: &str, red: u8) -> std::io::Result<()> {
+        let at = dir.join(relative);
+        std::fs::create_dir_all(at.parent().unwrap_or(dir))?;
+        let png = encode_png(1, 1, &[red, 0, 0, 255], None).expect("a picture encodes");
+        std::fs::write(at, png)
+    }
+
+    #[test]
+    fn a_mods_picture_wins_by_path_and_the_rest_come_from_the_players_tree(
+    ) -> f4x_def::testdir::TestResult {
+        let root = f4x_def::testdir::TestDir::new("art-mods");
+        let (own, low, high) = (root.join("own"), root.join("low"), root.join("high"));
+        put(&own, "units/a.png", 1)?;
+        put(&own, "units/b.png", 1)?;
+        put(&own, "units/c.png", 1)?;
+        put(&low, "units/b.png", 2)?;
+        put(&low, "units/c.png", 2)?;
+        put(&high, "units/c.png", 3)?;
+        let mods = [high, low];
+        let red = |name: &str| read_image_in(&mods, &own, Path::new(name)).map(|i| i.bytes[0]);
+        assert_eq!(red("units/a.png"), Some(1), "no mod has it");
+        assert_eq!(red("units/b.png"), Some(2), "the one mod");
+        assert_eq!(red("units/c.png"), Some(3), "the last mod wins");
+        assert_eq!(red("units/none.png"), None);
+        Ok(())
     }
 }
 
