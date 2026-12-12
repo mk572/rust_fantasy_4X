@@ -1,0 +1,6 @@
+// The new unit joins the race's list (a list is replaced whole, so the shipped numbers are written out).
+(
+    change: [
+        (id: "dwarven", units: [76, 77, 78, 79, 80, 81, 82, "dwarven_slingers"]),
+    ],
+)

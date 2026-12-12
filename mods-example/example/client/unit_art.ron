@@ -1,0 +1,4 @@
+// The picture of the new unit: the mod's own file `assets/art/example/000_00.png`.
+[
+    (id: "dwarven_slingers", art: Some(("example", 0)), portrait: None),
+]

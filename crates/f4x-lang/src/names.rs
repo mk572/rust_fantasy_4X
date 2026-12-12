@@ -477,7 +477,23 @@ impl Names {
                     "name: {kind} {n} has no name in text/<language>/name/{file}.ron"
                 ));
             }
-            for n in named.iter().filter(|n| !have.contains(n)) {
+            let table = match file {
+                "unit" | "hero" => "units.ron",
+                "ability" => "abilities.ron",
+                "building" => "buildings.ron",
+                "terrain" => "terrain.ron",
+                "feature" => "features.ron",
+                "race" | "city" => "races.ron",
+                "retort" => "retorts.ron",
+                "wizard" => "wizards.ron",
+                "spell" => "spells.ron",
+                "item" => "items.ron",
+                "item_power" => "item_powers.ron",
+                "level_path" => "level_paths.ron",
+                other => other,
+            };
+            let taken_out = |n: &u16| content.removed.contains(&(table.to_string(), *n));
+            for n in named.iter().filter(|n| !have.contains(n) && !taken_out(n)) {
                 out.push(format!(
                     "name: text/<language>/name/{file}.ron names the unknown {kind} {n}"
                 ));

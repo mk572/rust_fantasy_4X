@@ -394,9 +394,9 @@ realms by number, `f4x_def::rules::read_realms_by_number`). Version 4 saves are 
 are read (`f4x-master/src/convert.rs`, to be retired by task 823). Version 3 saves (names for spells, items
 and powers) are refused with the version message.
 
-**Game version.** The game has one version, the workspace `version` in `Cargo.toml` (now 0.0.8),
+**Game version.** The game has one version, the workspace `version` in `Cargo.toml` (now 0.1.0),
 read as `save::GAME_VERSION`. Every save records it in `game_version` and in the header
-comment (`// f4x save, version 6, game 0.0.8`). A load reads a save or replay when `SAVE_VERSION`
+comment (`// f4x save, version 6, game 0.1.0`). A load reads a save or replay when `SAVE_VERSION`
 matches and its game version lies from `save::OLDEST_COMPATIBLE_VERSION` up to `GAME_VERSION`
 (compared as numbers); the converter reads the older ones, replays excepted. Raise
 `OLDEST_COMPATIBLE_VERSION` when a change makes older files unreadable; leave it when they still

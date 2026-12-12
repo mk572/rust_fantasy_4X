@@ -107,7 +107,7 @@ apart. Layers, rules, generation and differences from the original are in
 - Abilities and spell effects are composed from a small set of effect primitives and conditions (modify stat, grant ability, damage, heal, summon, change terrain, enchant, dispel, custom hook). Stats are a closed enum; content cannot invent stats.
 - A rule the engine cannot express yet uses the `unimplemented` custom hook (`hook.rs`); no shipped spell uses it now, and a count of uses is the to-do list for new primitives.
 - Two content directories, layered: `crates/f4x-def/content/` (the game's rules data, imported from the original's rules and committed) and `content-local/` (help text and preset wizards from the author's own copy; the client reads it first, then `crates/f4x-def/content/` for every file it lacks). The loader's tests read `crates/f4x-def/content/` alone (never `content-local/`), so they run on the data the game has.
-- New content needs no recompilation, which is mod-friendly.
+- New content needs no recompilation, which is mod-friendly: a mod is a folder of `.ron` files and assets laid over the game's own, with patches of rows by id, an ordered list of mods, a record of the list in each save, and a screen in the start menu (`docs/modding.md`, `docs/modding-reference.md`). A mod can use the effect primitives and conditions above and the hooks of `hook.rs`; a rule they cannot express is a change of the game, not a mod.
 
 ## 6. Game flow and systems
 All player and AI actions are `Command` values sent to the game (`Game::apply(player, command)`, `f4x-master`), which refuses what is not the player's to give and passes the rest to `World::apply`; that validates them and returns `Event`s (refusals are events, not panics). Read-only queries take `&self`

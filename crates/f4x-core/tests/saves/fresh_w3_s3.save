@@ -1,7 +1,7 @@
-// f4x save, version 6, game 0.0.8, checksum 33f752044c72bdc4
+// f4x save, version 6, game 0.1.0, checksum 16476a9cfddea067
 (
     version: 6,
-    game_version: "0.0.8",
+    game_version: "0.1.0",
     next_serial: 559,
     settings: (
         basic: (difficulty: 2, opponents: 2, land_percent: 30, magic_strength: 1, map_width: 60, map_height: 40, towers: None, neutral_cities: None, diagonal_extra_cost: false, original_map_generator: true),

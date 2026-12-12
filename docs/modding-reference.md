@@ -1,0 +1,125 @@
+# Modding reference
+
+For the modder who knows the idea (`docs/modding.md`: what a mod is, how patches, assets, text and saves work). This page is the
+list of what a mod may use: the files and their keys, the vocabulary of effects, the hooks the Rust code implements, and the tools.
+A mod is data only: `.ron` files and pictures and sounds. Anything a file can say is below; what no file can say needs a change of
+the game's code and is not a mod (`docs/modding.md` "Not in this work").
+
+## Tools
+
+| Command | What it does |
+|---|---|
+| `f4x-tools mod new <id> [--in DIR]` | makes `mods/<id>/` with a `mod.ron` and an empty `content/` |
+| `f4x-tools validate --mod DIR [--mod DIR ...] [content-dir]` | loads the mods in the order given over the game's content and prints every issue of every manifest and file, then the fields two mods set (the later wins) |
+| `f4x-tools mod hooks` | the hooks of the table below, as the code lists them |
+| `f4x-client --mod DIR` | plays with a mod without turning it on in the mods screen (after the screen's mods) |
+
+The mods screen of the start menu turns mods on and orders them (`settings/mods.ron`); a change applies when the game starts again.
+`mods-example/example/` is a working mod, loaded by a test (`crates/f4x-ai/tests/it/mod_example.rs`), the best place to start.
+
+## Where each kind of file goes
+
+| In the mod | Is laid over | Read as |
+|---|---|---|
+| `mod.ron` | | the manifest: `id`, `name`, `version`, `game`, `author`, `description`, `requires`, `conflicts` |
+| `content/<file>.ron` | `crates/f4x-def/content/<file>.ron` | a patch (below) or a complete file |
+| `client/<file>.ron` | `crates/f4x-client/content/<file>.ron` | the rows the mod adds or replaces |
+| `text/<lang>/...` | `crates/f4x-lang/content/text/<lang>/...` | the keys, names and sentences it sets; a new `<lang>` folder is a new language |
+| `assets/art/...`, `assets/audio/...` | the player's `assets-local/` | a file of the same path or the same archive and entry replaces |
+
+## Content files
+
+A **table** file has rows with a number (`num`) and an id (`id`); a mod patches it with `(change: [...], remove: [...], add: [...])`,
+rows by id, and the loader numbers the rows it adds. The shipped files hold the complete rows, which are the best examples.
+A **record** file (one struct) is patched with `Patch(field: value, ...)`.
+
+| File | Kind | A row is | Defined in |
+|---|---|---|---|
+| `races.ron` | table | `RaceDef` | `f4x-def/src/rules/defs.rs` |
+| `units.ron` | table | `UnitDef` | same |
+| `abilities.ron` | table | `AbilityDef` | same |
+| `buildings.ron` | table | `BuildingDef` | same |
+| `spells.ron` | table | `SpellDef` | same |
+| `items.ron` | table | `ItemDef` | same |
+| `item_powers.ron` | table | `ItemPowerDef` | same |
+| `level_paths.ron` | table | `LevelPathDef` | same |
+| `retorts.ron` | table | `RetortDef` | same |
+| `wizards.ron` | table | `WizardDef` | same |
+| `terrain.ron` | table | `TerrainDef` | `f4x-def/src/map.rs` |
+| `features.ron` | table | `FeatureDef` | `f4x-def/src/feature.rs` |
+| `heroes.ron`, `realms.ron` | whole file only (task 1006) | `HeroDef`, `RealmDef` | `defs.rs` |
+| `rules.ron`, `battle.ron`, `lairs.ron`, `ai_strategy.ron`, `ai_battle.ron`, `rules_settings.ron`, `unit_estimate.ron` | record | | `RulesConfig` and the structs next to it in `defs.rs`, `rules/lair.rs`, `rules/ai_strategy.rs`, `rules/ai_battle.rs`, `settings.rs`, `rules/unit_estimate.rs` |
+
+Every struct says in its doc comments what each field means; a field that does not exist, or has the wrong type, is an issue that
+names the file and the field. Rows refer to other rows by id (`abilities: ["large_shield"]`, `race: Some("dwarven")`), and a list
+that holds the numbers of the shipped rows keeps them (`units: [76, 77, "my_unit"]`). A race lists its units, so a new unit of a
+race is also a `change` of that race's `units` (see the example mod).
+
+### The vocabulary of effects
+
+What an ability, building, spell or item does is a list of `EffectRule` (`f4x-def/src/rules/effects.rs`): `when`
+(`Passive`, `OnCast`), `condition`, `target` and `effect`.
+
+| Part | Choices |
+|---|---|
+| `condition` | `Always`, `RealmIs(realm)`, `KindIs(kind)`, `SpellIs(Summoning \| Crafting)`, `Not(condition)` |
+| `target` | `This`, `Owner`, `AllOwnUnits`, `AllEnemyUnits`, `Tile`, `Chosen`, `UnitsOnChosenSquare` |
+| `effect` | `Modify(stat, op, value, types)`, `GrantAbility(id)`, `Damage(amount, types, resistible, resist_modifier, traits)`, `Heal(n)`, `Slay(realm, modifier, ...)`, `Summon(unit, count)`, `Custom(name, args)` |
+
+### The hooks
+
+`Custom(name: "...", args: [...])` names Rust code. The code lists what it implements (`f4x_core::hook::CUSTOM_HOOKS`); a hook that
+is not on the list, or arguments it does not take, is an issue of the spell. A mod can use a hook with other arguments from the
+same list, and cannot add a hook. The list as `f4x-tools mod hooks` prints it:
+
+```
+unimplemented: no arguments
+craft_item: no arguments
+gate: one of: earth, astral
+heroism: no arguments
+city_effect: one or more of: gaias_blessing, stream_of_life, pestilence, famine, chaos_rift, evil_presence, consecration, natures_eye, dark_rituals, heavenly_light, cloud_of_shadow, flying_fortress, spell_ward
+battlefield: one of: true_light, darkness, warp_reality, black_prayer, wrack, metal_fires, prayer, high_prayer, terror, call_lightning, mass_invisibility, entangle, mana_leak, blur
+terrain_effect: one of: change_terrain, raise_volcano, corruption, enchant_road, warp_node, transmute, earth_lore, floating_island
+global_effect: one or more of: nature_awareness, herb_mastery, natures_wrath, wind_mastery, aura_of_majesty, suppress_magic, time_stop, meteor_storm, great_wasting, chaos_surge, doom_mastery, armageddon, just_cause, planar_seal, holy_arms, life_force, tranquility, crusade, charm_of_life, zombie_mastery, eternal_night, evil_omens, detect_magic, awareness
+battle_effect: one of: call_chaos, animate, raise, warp_wood, earth_to_mud, cracks_call, vortex, disrupt, life_drain
+recall: one of: anyone, hero
+plane_shift: no arguments
+move_building: one of: fortress, summoning_circle
+wizard_effect: one of: drain_power, cruel_unminding, spell_blast, subversion
+unit_effect: one or more of: spell_lock, black_channels, berserk, invulnerability, black_sleep, holds, web, natures_cures, lycanthropy, chaos_channels, black_wind, stasis, warp_creature, possession, creature_binding
+counter_effect: one of: dispel, disjunction, spell_binding, counter_magic, then a number
+summon_hero: one of: hero, champion, torin, resurrection
+city_strike: one of: earthquake, call_the_void
+world_kill: one of: great_unsummoning, death_wish
+spell_of_mastery: no arguments
+spell_of_return: no arguments
+wall: one of: stone, fire, darkness
+```
+
+## Client files (`client/`)
+
+A mod's file lists only the rows it adds or replaces. It is **not** the `change/remove/add` patch: these files have no numbers.
+
+| File | Rows | Merged |
+|---|---|---|
+| `unit_art.ron` | `(id, art: Some((lbx, entry)), portrait)` | by `id`; new ones last. `lbx` is a folder of `assets/art` (`example` is `assets/art/example/000_00.png`) |
+| `wizard_art.ron`, `icon_art.ron` items | by `id` | read by position: list the rows in the order of the content files |
+| `spell_art.ron` | `spells: {id: [pictures]}`, `shared` | a spell's pictures are replaced whole; shared ones are added |
+| `sound.ron` | `spells`, `units`, `global_music` maps | key by key |
+| `client_settings.ron` | `language`, preferences | the fields named |
+| `hotkeys.ron` | | the mods' keys are defaults under the player's |
+| `help_screens.ron` | by `id` | upsert |
+
+## Text (`text/<lang>/`)
+
+Texts are keys (`docs/text.md`); a mod's key replaces the game's. Names are keyed by the row's number or its **id**
+(`name/unit.ron`: `"dwarven_slingers": (text: "Dwarven Slingers", plural: true, short: "Slingers")`); a name of a row a mod removed is
+left alone. Help topics (`help/help.ron`) merge by `index`, event sentences (`message/event_texts.ron`) by `(event, voice)`. A
+language folder the game lacks adds a language, named by `language.name` in its `language.ron`.
+
+## What a load tells
+
+`validate` and the game say the same things, each with the mod and file: a manifest that does not read, a mod for other versions of
+the game, a missing or conflicting mod, an id nothing has, a field that does not exist, a row twice in a patch, a removal something
+still needs, a picture or sound a row names that no layer has (the row plays without it), and a field two mods set (a note: the later
+mod wins). A save made with other mods names each mod that differs; the player may load it with the mods it was made with.

@@ -25,7 +25,7 @@ Status: decided by the owner on 22 November 2026 (R6 and the granularity); not b
 - The client prints a load error to stderr and `exit(1)`s (`f4x-client/src/main.rs`); a window never shows it.
   Help loading uses `unwrap_or_default` and hides the error.
 - The client loads the shipped content only; the mod layers exist for the tools (`load_content_layers`), not for the
-  player.
+  player. (Before the modding work, task 996 to 1005: the client now loads the mods too, R7.)
 - A save is not checked against the content it is loaded into.
 
 ## Rules
@@ -140,7 +140,7 @@ the game then running on values the code holds: the behaviour would differ from 
    `rules_settings.ron` must have all six levels. Still open: a game made by `World::new` and never given content
    plays on the empty rules (tests only; no production path does it).
 
-### R7. Mods (decided: in this work; built: `f4x-client --mod DIR` as often as wanted, `modding.rs`, `issue_screen.rs`; the design is `docs/modding.md`)
+### R7. Mods (decided and built: `modding.rs`, the mods screen, `f4x-client --mod DIR`, `issue_screen.rs`; the design is `docs/modding.md`, the reference `docs/modding-reference.md`)
 
 The client builds the layer list `[each mod's content/ folder, last mod first, shipped folder]` and reports issues
 with the layer the file came from, so the player knows whether the mod or the shipped game is at fault.

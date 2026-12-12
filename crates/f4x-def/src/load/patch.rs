@@ -196,12 +196,20 @@ pub struct ContentNote {
 }
 
 thread_local! {
+    /// The rows taken out by `remove`: the table's file and the number.
+    static REMOVED: std::cell::RefCell<Vec<(String, u16)>> = const { std::cell::RefCell::new(Vec::new()) };
     static NOTES: std::cell::RefCell<Vec<ContentNote>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Forget the notes of an earlier load.
 pub(super) fn clear_notes() {
     NOTES.with(|n| n.borrow_mut().clear());
+    REMOVED.with(|n| n.borrow_mut().clear());
+}
+
+/// The rows this load took out (`Content::removed`).
+pub(super) fn take_removed() -> Vec<(String, u16)> {
+    REMOVED.with(|n| std::mem::take(&mut *n.borrow_mut()))
 }
 
 /// The notes this load made.
@@ -334,7 +342,8 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
         if gone.contains(&id) {
             issues.duplicate(file, &at, "row in remove", &id);
         } else if let Some(i) = rows.iter().position(|r| r.id == id) {
-            rows.remove(i);
+            let row = rows.remove(i);
+            REMOVED.with(|r| r.borrow_mut().push((file_name.to_string(), row.num)));
             gone.push(id);
         } else {
             issues.dangling(file, &at, "remove", "row", &id);

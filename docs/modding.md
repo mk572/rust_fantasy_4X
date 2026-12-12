@@ -1,7 +1,8 @@
 # Modding
 
-Status: design, decided by the owner on 12 December 2026; not built yet (tasks 996 to 1005 in `docs/TASKS.md`; they replace the old task 788, whose scripting question is answered: none).
-The version moves from 0.0.8 to 0.1.0 when the work is done (task 1005).
+Status: built (tasks 996 to 1005 in `docs/TASKS-DONE.md`; they replaced the old task 788, whose scripting question is answered: none),
+decided by the owner on 12 December 2026; the game is version 0.1.0 from this work. The list of what a mod may use, the files and
+the hooks, is `docs/modding-reference.md`; a working mod is `mods-example/example/`.
 
 ## Goal
 
@@ -201,10 +202,14 @@ the active mods. A mod can be turned off for new games only; an old save always 
 
 ## Tools and tests
 
-- `f4x-tools validate` takes a mod folder (or a mod list) and prints the issues of the merged result.
-- `f4x-tools mod new <id>` makes the folder and a manifest.
-- A shipped example mod lives in `mods-example/` and is a test: it is loaded on top of the shipped content, a game is
-  played, a save is loaded back, and each decision above is checked by a test that builds a throwaway mod folder.
+- `f4x-tools validate --mod DIR ...` takes mod folders in load order and prints the issues of the merged result and the fields two
+  mods set (`modcmd.rs`).
+- `f4x-tools mod new <id>` makes the folder and a manifest; `f4x-tools mod hooks` lists the hooks a spell may name.
+- The example mod lives in `mods-example/example/` and is a test: it changes a unit, adds a unit (with a picture, a sound and a name
+  in two languages) and takes a building out; it is loaded on top of the shipped content, a game is played, a save is loaded
+  back with the mod and refused without it (`crates/f4x-ai/tests/it/mod_example.rs`, and the tables and names in
+  `asset_check.rs`). Each decision above has tests in the crate that does it (`c9_modding`, the patch tests of `f4x-def`, the layer
+  tests of the client and `f4x-lang`, `c4_persist`). A name of a row a mod removed is no problem (`Content::removed`).
 - The existing tests of `f4x-def` keep reading the shipped content alone (a test never reads a mod).
 - A mod can break the AI's assumptions (design.md section 8: the AI plays like a human with the same data); every unit, the shipped ones too, is rated by the
   estimate from its stats and abilities (`unit_estimate.ron`, tasks 899 and 1007), so a mod's new or changed units are rated with no

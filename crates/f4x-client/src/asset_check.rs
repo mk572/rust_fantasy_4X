@@ -325,6 +325,7 @@ mod asset_tests {
     use super::*;
     use f4x_def::modding::{ModList, GAME_VERSION, MANIFEST};
     use f4x_def::testdir::{TestDir, TestResult};
+    use std::path::PathBuf;
 
     fn write(dir: &Path, relative: &str, bytes: &[u8]) -> TestResult {
         let at = dir.join(relative);
@@ -374,6 +375,49 @@ mod asset_tests {
         // With no sound file anywhere the game is silent and no sound is missed.
         let silent = missing_assets(&mods, &art, &root.join("none"));
         assert_eq!(silent.len(), 1, "{silent:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn the_example_mod_brings_a_unit_with_a_picture_a_sound_and_a_name_in_two_languages(
+    ) -> TestResult {
+        use f4x_def::modding::Part;
+        let example = f4x_def::testdir::example_mod_dir();
+        let mods = ModList::load(std::slice::from_ref(&example), GAME_VERSION)?;
+        let content_layers = mods.layers(Part::Content);
+        let shipped = Path::new(crate::test_app::CONTENT);
+        let dirs: Vec<&Path> = content_layers
+            .iter()
+            .map(PathBuf::as_path)
+            .chain([shipped])
+            .collect();
+        let content = f4x_def::load::load_content_layers(&dirs)?;
+        let client = example.join("client");
+        let tables = |lang: &str| {
+            load_tables(
+                &[client.as_path(), Path::new(crate::test_app::CLIENT_CONTENT)],
+                &[example.as_path(), Path::new(crate::test_app::LANG_CONTENT)],
+                &content,
+                lang,
+            )
+        };
+        let (en, de) = (tables("en")?, tables("de")?);
+        let num = content
+            .rules
+            .units
+            .defs()
+            .iter()
+            .find(|u| u.id == "dwarven_slingers")
+            .ok_or("no slingers")?
+            .num;
+        assert_eq!(en.names.unit(num), "Dwarven Slingers");
+        assert_eq!(de.names.unit(num), "Zwergische Schleuderer");
+        assert!(en.units.iter().any(|u| u.id == "dwarven_slingers"));
+        assert!(en.sounds.units.contains_key("dwarven_slingers"));
+        // The picture is the mod's own file: nothing is missing, and the art folder of the player is not needed.
+        let art = crate::App::for_test().art;
+        let missing = missing_assets(&mods, &art, &example.join("no_audio"));
+        assert!(missing.is_empty(), "{missing:?}");
         Ok(())
     }
 }

@@ -1,0 +1,10 @@
+// A small mod that does what the modding documents say a mod may do (`docs/modding.md`); a test loads it
+// over the shipped content, plays a game with it and loads the save back (`crates/f4x-master/tests/it/mod_example.rs`).
+(
+    id: "example",
+    name: "Example mod",
+    version: "1.0.0",
+    game: ">=0.0.8",
+    author: "The Fantasy 4X project",
+    description: "Dwarven swordsmen cost 45 gold, the dwarves get a new unit (Dwarven Slingers, with a picture and a name in English and German), and the War College is gone.",
+)

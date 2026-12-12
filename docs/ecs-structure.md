@@ -1,6 +1,6 @@
 # How game state is stored (and how that differs from the original)
 
-**Version: 0.0.8** (`Cargo.toml`). Saves and replays of another version of the game are refused (section 3.9).
+**Version: 0.1.0** (`Cargo.toml`). Saves and replays of another version of the game are refused (section 3.9).
 
 The original game keeps its world in fixed-size arrays of packed records and refers to
 things by array index. This project keeps it as entities with components, typed ids into
@@ -371,7 +371,7 @@ log refer to them, and a race that returns finds what it had.
   optional in the text, so no version bump was needed. Every problem of a load is reported together
   (`LoadError::Content`).
 - A battle in progress is the world's `battle` field (`battle/save.rs`).
-- **Versions.** The first line of a save is `// f4x save, version 6, game 0.0.8, checksum <hex>`. The
+- **Versions.** The first line of a save is `// f4x save, version 6, game 0.1.0, checksum <hex>`. The
   loader reads the `version` and `game_version` fields before the rest and refuses a file of
   another layout, or a game version outside `OLDEST_COMPATIBLE_VERSION..=GAME_VERSION` (`save.rs`), with a plain message that names the versions. Saves of
   version 4 (game versions 0.0.2 to 0.0.7) are converted when they are read (`f4x-master`,

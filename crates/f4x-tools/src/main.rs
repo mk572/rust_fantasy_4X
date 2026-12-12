@@ -12,6 +12,7 @@ mod estimate;
 mod hero_duel;
 mod ladder;
 mod metrics;
+mod modcmd;
 mod queries;
 mod reference;
 mod report;
@@ -34,7 +35,12 @@ use f4x_def::feature::FeatureKind;
 use f4x_newgame::mapgen::{generate, GenParams};
 
 const USAGE: &str = "usage:
-  f4x-tools validate [content-dir]            check content files (default: content)
+  f4x-tools validate [content-dir] [--mod DIR]...
+                                              check content files (default: content); with --mod, the mods
+                                              (in load order, the last wins) are laid over them and the
+                                              issues of the merged result, and the fields two mods set, are told
+  f4x-tools mod hooks                          the Rust hooks a spell's Custom effect may name, with their arguments
+  f4x-tools mod new <id> [--in DIR]           make the folder of a new mod with a manifest (default: mods)
   f4x-tools mapgen <seed> [width height] [land%] [content-dir]
                                               print both planes as ASCII
   f4x-tools mapgen-stats [runs] [content-dir] count tiles, rivers, lakes, landmasses and features over
@@ -74,7 +80,13 @@ const USAGE: &str = "usage:
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
+        Some("validate") if args[1..].iter().any(|a| a == "--mod") => {
+            modcmd::parse_validate(&args[1..])
+                .and_then(|(c, mods)| modcmd::validate_mods(c.as_deref(), &mods))
+                .map(|said| print!("{said}"))
+        }
         Some("validate") => validate(args.get(1)),
+        Some("mod") => mod_command(&args[1..]),
         Some("mapgen") => mapgen(&args[1..]),
         Some("mapgen-stats") => mapgen_stats(&args[1..]),
         Some("start-stats") => start_stats(&args[1..]),
@@ -120,6 +132,26 @@ fn validate(dir: Option<&String>) -> Result<(), String> {
         r.items.len(),
         r.level_paths.len()
     );
+    Ok(())
+}
+
+fn mod_command(args: &[String]) -> Result<(), String> {
+    match args {
+        [new, id] if new == "new" => report_new(PathBuf::from("mods"), id),
+        [new, id, flag, root] if new == "new" && flag == "--in" => {
+            report_new(PathBuf::from(root), id)
+        }
+        [hooks] if hooks == "hooks" => {
+            print!("{}", modcmd::hooks());
+            Ok(())
+        }
+        _ => Err(USAGE.to_string()),
+    }
+}
+
+fn report_new(root: PathBuf, id: &str) -> Result<(), String> {
+    let dir = modcmd::new_mod(&root, id)?;
+    println!("made {}", dir.display());
     Ok(())
 }
 

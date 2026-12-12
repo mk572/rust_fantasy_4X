@@ -1,0 +1,9 @@
+// Changes a unit and adds one. Rows refer to others by id: the race, the abilities and the buildings.
+(
+    change: [
+        (id: "dwarven_swordsmen", cost: 45),
+    ],
+    add: [
+        (id: "dwarven_slingers", kind: Normal, hireable: true, race: Some("dwarven"), cost: 60, upkeep: (gold: 2, food: 1), stats: {Melee: 2, Defense: 2, Resistance: 8, MaxHp: 3, Figures: 6, Moves: 1, Sight: 1.5, Ranged: 3, Ammo: 8}, movement: Walking, abilities: ["large_shield", "mountaineer"], requires: ["barracks", "smithy"], level_path: Some(2)),
+    ],
+)

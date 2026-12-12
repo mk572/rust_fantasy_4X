@@ -1,0 +1,4 @@
+// The sounds of the new unit are the swordsmen's.
+(
+    units: {"dwarven_slingers": (move: 5, melee: 6)},
+)

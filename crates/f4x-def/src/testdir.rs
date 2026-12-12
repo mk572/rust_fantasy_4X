@@ -23,6 +23,11 @@ pub fn mods_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods")
 }
 
+/// The example mod (`mods-example/example` at the root of the workspace), which the tests load.
+pub fn example_mod_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods-example/example")
+}
+
 /// The game's own content folder, loaded by the real loader (checks, names and messages
 /// included), once per test process. Every test in the workspace gets its content here; a test
 /// that needs its own copy (a `World` owns its content) clones it.

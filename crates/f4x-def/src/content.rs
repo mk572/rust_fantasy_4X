@@ -24,6 +24,9 @@ pub struct Content {
     /// What two mods set to the same field, the later one winning (`docs/modding.md`); empty for
     /// content that was not loaded from files. A note, not a problem: the game plays on.
     pub notes: Vec<crate::load::ContentNote>,
+    /// The rows a mod took out (`remove`): the table's file (`buildings.ron`) and the row's number. Their
+    /// names in the language files are left over, not a typo.
+    pub removed: Vec<(String, u16)>,
     /// The content as it was loaded, when this is a game's own copy with the game's settings
     /// written into it; none for loaded content. Read it through [`Content::as_loaded`].
     pub loaded: Option<std::sync::Arc<Content>>,

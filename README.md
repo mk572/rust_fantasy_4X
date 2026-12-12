@@ -1,10 +1,11 @@
 # rust_fantasy_4X
 
-**Version: 0.0.8**
+**Version: 0.1.0**
 
 A fantasy 4X strategy game written in Rust. It starts from a Master of Magic-style design (two planes, wizards and spell-casting, heroes, tactical battles) but is expected to deviate over time. It is a gameplay-inspired reimagining, not a port: no original game IP is committed to this repository: no original art, music, sound or help text, and no original code.
 
 - Design: [`docs/design.md`](docs/design.md), rules layer: [`docs/rules-framework.md`](docs/rules-framework.md), map: [`docs/map-layers.md`](docs/map-layers.md), game flow: [`docs/game-flow.md`](docs/game-flow.md), state storage and ECS: [`docs/ecs-structure.md`](docs/ecs-structure.md), all screens of the original and their status: [`docs/screen_list.md`](docs/screen_list.md), the original's hotkeys: [`docs/hotkeys.md`](docs/hotkeys.md)
+- Modding: a mod is a folder of `.ron` files and assets, no code: [`docs/modding.md`](docs/modding.md), the list of what a mod may use [`docs/modding-reference.md`](docs/modding-reference.md), a working example in `mods-example/example/`; `f4x-tools mod new <id>` starts one.
 - Local-only original assets and data: [`docs/local-assets.md`](docs/local-assets.md), art extraction, palettes and fonts: [`docs/extract-art.md`](docs/extract-art.md), sound and music catalogue: [`docs/sound.md`](docs/sound.md)
 
 ## Run
