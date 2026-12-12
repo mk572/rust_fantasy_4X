@@ -30,6 +30,35 @@ pub fn load(dir: &Path) -> Result<Vec<EventText>, String> {
     ron::from_str(&text).map_err(|e| format!("event_texts.ron: {e}"))
 }
 
+/// The event sentences of the text layers, the winner first (the mods', then the game's): each
+/// layer's `text/<lang>/message/event_texts.ron` is read, the player's language where some layer has
+/// it, else English. A sentence of a higher layer replaces the one with the same `(event, voice)`, a
+/// new one is added after the others.
+pub fn load_layers(layers: &[&Path], lang: &str) -> Result<Vec<EventText>, String> {
+    let file = |code: &str, dir: &Path| dir.join("text").join(code).join("message");
+    let code = [lang, "en"]
+        .into_iter()
+        .find(|c| {
+            layers
+                .iter()
+                .any(|d| file(c, d).join("event_texts.ron").exists())
+        })
+        .unwrap_or("en");
+    let mut out: Vec<EventText> = Vec::new();
+    for dir in layers.iter().rev() {
+        for t in load(&file(code, dir))? {
+            match out
+                .iter_mut()
+                .find(|o| (o.event, o.voice) == (t.event, t.voice))
+            {
+                Some(o) => *o = t,
+                None => out.push(t),
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// The words (`name/word.ron`) of the city size classes, outpost to capital.
 pub(crate) const CITY_SIZE_WORDS: &[&str] = &[
     "city_size.outpost",
@@ -264,6 +293,45 @@ mod tests {
                 rest = &rest[close + 1..];
             }
         }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod layer_tests {
+    use super::*;
+    use f4x_def::testdir::{TestDir, TestResult};
+
+    fn put(dir: &Path, lang: &str, text: &str) -> TestResult {
+        let at = dir.join("text").join(lang).join("message");
+        std::fs::create_dir_all(&at)?;
+        std::fs::write(at.join("event_texts.ron"), text)?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_mods_sentence_replaces_the_one_of_the_same_event_and_voice_and_new_ones_are_added(
+    ) -> TestResult {
+        let game = TestDir::new("event_game");
+        let own = TestDir::new("event_mod");
+        put(
+            game.as_ref(),
+            "en",
+            "[(event: 1, voice: 0, text: \"a\"), (event: 2, voice: 0, text: \"b\")]",
+        )?;
+        put(
+            own.as_ref(),
+            "en",
+            "[(event: 2, voice: 0, text: \"mine\"), (event: 3, voice: 1, text: \"new\")]",
+        )?;
+        let layers = [own.as_ref(), game.as_ref()];
+        let got = load_layers(&layers, "en")?;
+        let texts: Vec<_> = got.iter().map(|t| (t.event, t.text.as_str())).collect();
+        assert_eq!(texts, [(1, "a"), (2, "mine"), (3, "new")]);
+        // A language no layer has the file for falls back to English; one a mod has wins alone.
+        assert_eq!(load_layers(&layers, "xx")?, got);
+        put(own.as_ref(), "xx", "[(event: 9, voice: 0, text: \"x\")]")?;
+        assert_eq!(load_layers(&layers, "xx")?.len(), 1);
         Ok(())
     }
 }

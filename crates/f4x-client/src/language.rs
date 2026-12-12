@@ -76,7 +76,6 @@ impl App {
         &mut self,
         lang_layers: &[&Path],
         layers: &[&Path],
-        message_dir: &Path,
         code: &str,
     ) -> Result<(), String> {
         let texts = load_texts(lang_layers, code)?;
@@ -92,7 +91,7 @@ impl App {
         let help = f4x_def::load::load_help(&[lang_layers, &layers[..1]].concat(), code)
             .map_err(|e| e.to_string())
             .and_then(f4x_lang::symbol::expand_help)?;
-        let event_texts = crate::event_message::load(message_dir).unwrap_or_default();
+        let event_texts = crate::event_message::load_layers(lang_layers, code).unwrap_or_default();
         self.texts = texts;
         self.names = names;
         self.help = help;
@@ -113,10 +112,9 @@ impl App {
     pub(crate) fn choose_language(&mut self, code: &str) {
         let lang_layers = self.lang_layers();
         let layers = [crate::shipped(crate::CLIENT_CONTENT)];
-        let message = crate::message_dir(code, "event_texts.ron");
         let lang_refs: Vec<&Path> = lang_layers.iter().map(|p| p.as_path()).collect();
         let layer_refs: Vec<&Path> = layers.iter().map(|p| p.as_path()).collect();
-        match self.switch_language(&lang_refs, &layer_refs, &message, code) {
+        match self.switch_language(&lang_refs, &layer_refs, code) {
             Ok(()) => {
                 let written = Path::new(FILE)
                     .parent()
@@ -319,12 +317,7 @@ mod tests {
         let lang_layers = [lang.as_path(), dir.as_ref()];
         let mut app = App::for_test();
         assert_eq!(app.text("menu.settings"), "Settings");
-        app.switch_language(
-            &lang_layers,
-            &[client.as_path()],
-            &dir.join("no_events"),
-            "xx",
-        )?;
+        app.switch_language(&lang_layers, &[client.as_path()], "xx")?;
         assert_eq!(app.text("menu.settings"), "Einstellungen");
         assert_eq!(app.names.unit(76), "Zwergische Schwertkämpfer");
 
@@ -332,12 +325,7 @@ mod tests {
         assert_eq!(app.text("menu.quit"), "Quit");
         assert_eq!(app.names.unit(77), "Dwarven Halberdiers");
         // A folder that is not there is English all the way (the list only offers installed ones).
-        app.switch_language(
-            &lang_layers,
-            &[client.as_path()],
-            &dir.join("no_events"),
-            "yy",
-        )?;
+        app.switch_language(&lang_layers, &[client.as_path()], "yy")?;
         assert_eq!(app.text("menu.settings"), "Settings");
         Ok(())
     }
@@ -356,7 +344,7 @@ mod tests {
         );
         let client = std::path::PathBuf::from(crate::test_app::CLIENT_CONTENT);
         let mut app = App::for_test();
-        app.switch_language(&layers, &[client.as_path()], &lang.join("none"), "de")?;
+        app.switch_language(&layers, &[client.as_path()], "de")?;
         assert_eq!(app.text("menu.language"), "Sprache");
         assert_eq!(app.names.race(4), "Zwerg");
         assert_eq!(app.names.race_adjective(4), "zwergisch");

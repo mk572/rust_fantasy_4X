@@ -159,22 +159,6 @@ fn shipped(relative: &str) -> PathBuf {
     f4x_extract::paths::game_file(relative)
 }
 
-/// The folder of the long messages (`event_texts.ron`) that holds `file` for a
-/// language, or the English one.
-fn message_dir(language: &str, file: &str) -> PathBuf {
-    let folder = |lang: &str| {
-        shipped(f4x_lang::LANG_CONTENT)
-            .join("text")
-            .join(lang)
-            .join("message")
-    };
-    [language, "en"]
-        .into_iter()
-        .map(folder)
-        .find(|dir| dir.join(file).exists())
-        .unwrap_or_else(|| folder("en"))
-}
-
 struct Options {
     /// `--data DIR`: the folder of the pictures, sounds and saves, instead of the per-user one.
     data: Option<PathBuf>,
@@ -992,9 +976,9 @@ async fn main() {
             );
         }
     }
-    // The event sentences come from the shipped client content only,
-    // in the player's language, or in English where a language lacks the file.
-    app.event_texts = match event_message::load(&message_dir(&language, "event_texts.ron")) {
+    // The event sentences: the mods' over the game's, in the player's language, or in English where
+    // no layer has the language's file.
+    app.event_texts = match event_message::load_layers(&lang_layers, &language) {
         Ok(texts) => texts,
         Err(e) => {
             issue_screen::stop(

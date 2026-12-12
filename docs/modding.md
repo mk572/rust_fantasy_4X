@@ -150,7 +150,7 @@ without its number being known (`f4x_lang::names::Keys`; an id no row has stops 
 race and the names of a hero unit are keyed the same way (by race, by unit). English is the fallback of every language. A mod
 may add a language folder with its `language.ron`; it appears in the Language menu. A row with no name in any language stops the
 start (`Names::problems`); the mods screen will show it per mod (task 1004).
-Help topics (`text/<lang>/help/help.ron`) are merged by `index`, a topic of a mod replacing the game's of that number. Event sentences are not layered yet (task 1010).
+Help topics (`text/<lang>/help/help.ron`) are merged by `index`, a topic of a mod replacing the game's of that number. Event sentences (`text/<lang>/message/event_texts.ron`) are merged by `(event, voice)` the same way, a mod's sentence replacing the game's; where no layer has a language's file, English is read.
 
 ## Client data
 
