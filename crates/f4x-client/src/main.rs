@@ -177,9 +177,9 @@ fn message_dir(language: &str, file: &str) -> PathBuf {
 struct Options {
     /// `--data DIR`: the folder of the pictures, sounds and saves, instead of the per-user one.
     data: Option<PathBuf>,
-    /// `--mod DIR`: a folder of content files laid over the shipped ones (a file in it hides the
-    /// shipped file of the same name).
-    mod_dir: Option<PathBuf>,
+    /// `--mod DIR`, as often as wanted: the folders of the mods, in load order (the last wins;
+    /// `docs/modding.md`). Each has a `mod.ron`.
+    mod_dirs: Vec<PathBuf>,
     assets: PathBuf,
     seed: u64,
     /// `--seed` was given: every new game uses it. Without it each game gets a seed of its own.
@@ -355,7 +355,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut args = args;
     let mut o = Options {
         data: None,
-        mod_dir: None,
+        mod_dirs: Vec::new(),
         assets: "assets-local/art".into(),
         audio: "assets-local/audio".into(),
         mute: false,
@@ -463,7 +463,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
         let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
         match a.as_str() {
             "--data" => o.data = Some(value("--data")?.into()),
-            "--mod" => o.mod_dir = Some(value("--mod")?.into()),
+            "--mod" => o.mod_dirs.push(value("--mod")?.into()),
             "--assets" => o.assets = value("--assets")?.into(),
             "--audio" => o.audio = value("--audio")?.into(),
             "--mute" => o.mute = true,
@@ -728,7 +728,7 @@ async fn main() {
     let options = match parse_args(std::env::args().skip(1)) {
         Ok(o) => o,
         Err(e) => {
-            eprintln!("{e}\nusage: f4x-client [--data DIR] [--mod DIR] [--assets DIR] [--audio DIR] [--mute] [--art-scale 1|2|4] [--hear ARCHIVE:ENTRY] [--seed N] [--load FILE] [--save FILE] [--shot FILE [--city [--autobuild|--sell|--choose|--choose-unit] [--city-fx LIST]] [--warp-nodes] [--scene win|lose|mastery_lost|conquest|conquest_by_wizard|return|parade] [--shot-after SECONDS] [--magic] [--diplomacy] [--astrologer] [--alchemy] [--wizard N] [--talk MENU [--mood N]] [--spells [--spells-view all|known|overland|battle[,cost]]] [--apprentice] [--research] [--create] [--create-step wizard|portrait|name|picks|spells|race|banner|custom-NAME] [--options] [--custom | --game-settings [--custom-tab TAB|load|save]] [--menu] [--slots] [--settings] [--advisor N [--survey-at X,Y]] [--scroll|--scroll-long] [--quick] [--select] [--armies] [--cities] [--outpost|--outpost-new] [--capital-name] [--unit-list] [--site ask|found|treasure] [--battle-site FEATURE] [--enemy-city] [--score] [--items] [--hall] [--hall-demo] [--warn-box] [--craft enchant|artifact] [--offer KIND] [--event KIND] [--fizzle] [--wrath [--global-by N] [--global-at SECONDS]] [--mastery [--global-by N] [--global-at SECONDS]] [--level-up] [--dispelled city|unit|battle|field] [--built ID] [--learn SPELL [--learn-at SECONDS]] [--turn forward|back [--turn-at SECONDS]] [--global SPELL [--global-by N] [--global-at SECONDS]] [--summon SPELL [--global-by N] [--global-at SECONDS]] [--undead zombies|undead [--global-at SECONDS]] [--square SPELL [--global-at SECONDS]] [--wizard-spell SPELL [--global-by N] [--global-at SECONDS]] [--city-scroll SPELL [--global-by N] [--global-at SECONDS]] [--results won|lost|fled|exhausted|rampage|ruins|raiders|city|raze] [--upkeep] [--extra-mana] [--breakdown food|production|gold|power|research (with --city)] [--wizard-pick] [--global-pick] [--attack-box] [--pick-box] [--crowd (with --city: fourteen units in the city, list scrolled one row)] [--sheet N [--sheet-spell ID [--sheet-ask]]] [--turns N]]");
+            eprintln!("{e}\nusage: f4x-client [--data DIR] [--mod DIR]... [--assets DIR] [--audio DIR] [--mute] [--art-scale 1|2|4] [--hear ARCHIVE:ENTRY] [--seed N] [--load FILE] [--save FILE] [--shot FILE [--city [--autobuild|--sell|--choose|--choose-unit] [--city-fx LIST]] [--warp-nodes] [--scene win|lose|mastery_lost|conquest|conquest_by_wizard|return|parade] [--shot-after SECONDS] [--magic] [--diplomacy] [--astrologer] [--alchemy] [--wizard N] [--talk MENU [--mood N]] [--spells [--spells-view all|known|overland|battle[,cost]]] [--apprentice] [--research] [--create] [--create-step wizard|portrait|name|picks|spells|race|banner|custom-NAME] [--options] [--custom | --game-settings [--custom-tab TAB|load|save]] [--menu] [--slots] [--settings] [--advisor N [--survey-at X,Y]] [--scroll|--scroll-long] [--quick] [--select] [--armies] [--cities] [--outpost|--outpost-new] [--capital-name] [--unit-list] [--site ask|found|treasure] [--battle-site FEATURE] [--enemy-city] [--score] [--items] [--hall] [--hall-demo] [--warn-box] [--craft enchant|artifact] [--offer KIND] [--event KIND] [--fizzle] [--wrath [--global-by N] [--global-at SECONDS]] [--mastery [--global-by N] [--global-at SECONDS]] [--level-up] [--dispelled city|unit|battle|field] [--built ID] [--learn SPELL [--learn-at SECONDS]] [--turn forward|back [--turn-at SECONDS]] [--global SPELL [--global-by N] [--global-at SECONDS]] [--summon SPELL [--global-by N] [--global-at SECONDS]] [--undead zombies|undead [--global-at SECONDS]] [--square SPELL [--global-at SECONDS]] [--wizard-spell SPELL [--global-by N] [--global-at SECONDS]] [--city-scroll SPELL [--global-by N] [--global-at SECONDS]] [--results won|lost|fled|exhausted|rampage|ruins|raiders|city|raze] [--upkeep] [--extra-mana] [--breakdown food|production|gold|power|research (with --city)] [--wizard-pick] [--global-pick] [--attack-box] [--pick-box] [--crowd (with --city: fourteen units in the city, list scrolled one row)] [--sheet N [--sheet-spell ID [--sheet-ask]]] [--turns N]]");
             std::process::exit(2);
         }
     };
@@ -774,16 +774,34 @@ async fn main() {
         return;
     }
     let automated = options.shot.is_some() || options.hear.is_some();
-    // The content: the mod's folder first when one is given, then the shipped one. Every problem of
-    // every file is shown at once, with the folder each file came from.
+    // The mods, then the content: each mod's `content/` folder, the last mod first, then the shipped
+    // one. Every problem of every manifest and file is shown at once, with the layer each came from.
+    // (The mods' client data, text and assets are read by tasks 1000 to 1002.)
+    let mods =
+        match f4x_def::modding::ModList::load(&options.mod_dirs, f4x_def::modding::GAME_VERSION) {
+            Ok(m) => m,
+            Err(e) => {
+                let rows = issue_screen::rows(&e.issues, &texts, |file| {
+                    issue_screen::unloaded_mod_layer(file, &texts)
+                });
+                issue_screen::stop(
+                    &texts,
+                    automated,
+                    "content_issue.title_start_refused",
+                    "content_issue.intro_refused",
+                    rows,
+                )
+                .await
+            }
+        };
     let shipped_content = shipped(f4x_def::SHIPPED_CONTENT);
-    let content_dirs: Vec<&Path> = options
-        .mod_dir
+    let mod_content = mods.layers(f4x_def::modding::Part::Content);
+    let content_dirs: Vec<&Path> = mod_content
         .iter()
         .map(PathBuf::as_path)
         .chain([shipped_content.as_path()])
         .collect();
-    let layer = |file: &str| issue_screen::layer_name(file, options.mod_dir.as_deref(), &texts);
+    let layer = |file: &str| issue_screen::layer_name(file, &mods, &texts);
     let content = match f4x_def::load::load_content_layers(&content_dirs) {
         Ok(c) => c,
         Err(e) => {

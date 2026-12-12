@@ -11,7 +11,7 @@
     "content_issue.intro_load_refused": "The game was not loaded.",
     "content_issue.intro_load_changed": "The game was made with other content files than the ones loaded now. Loading it anyway can break it.",
     "content_issue.intro_load_notes": "The game loaded. Please note:",
-    "content_issue.layer_mod": "mod",
+    "content_issue.layer_mod": "mod {mod}",
     "content_issue.layer_shipped": "game files",
     "content_issue.layer_save": "saved game",
     "content_issue.where": "{layer}, {file}, {at}",

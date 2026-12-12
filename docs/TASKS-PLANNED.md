@@ -102,7 +102,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 781 | Medium | Client | Show the AI's fear and strategic regard besides its friendliness: "Scared", "Pitying", "Plotting", "Cooperative" *Needs:* 784 |
 | 785 | Medium | Spell | Diplomacy review for spells: find spells that should cause a diplomatic reaction and do not; allow beneficial spells on another wizard's cities and units (Gaia's Blessing on an allied city) to improve relations *Needs:* 782 |
 | 787 | Low | Content | Rules changes and new items from the community patch and the Caster of Magic expansion |
-| 788 | Low | Platform | Modding support |
 | 789 | Low | Client | Upscaled graphics |
 | 790 | Low | Options | Hardcore mode |
 | 791 | Low | Client | Battle success hint |
@@ -227,11 +226,11 @@ Check with `examples/situations.rs` and the mirror test. *Needs:* nothing.
 
 **574. Consistent button behaviour: light up on mouse-over, push down on click.** Asked for by the user, 14 November 2026. Every button in the client should react the same way: it lights up while the mouse is over it, and it looks pushed down while the left button is held on it (and clicks on release over it, as `ui::hit` does). Today the screens do it differently. The plain rectangle button (`ui::button`, `ui.rs`) lights up on hover but has no pushed look. The picture button of the original (`pic_button` in `frame.rs`) shows frame 1 while held, but has no hover look. The battle and action-bar buttons (`battle_button`, `menu_bar_art::draw_button`) push the picture down one pixel while held and darken the top row and left column, with no hover look. Many other buttons are drawn and tested by hand around `ui::hit` (about 110 uses). A disabled button neither lights up nor pushes. Plan: (1) **One look.** Decide the light-up (for example a brightened tint of the picture, or a lighter frame for the plain button; no new art needed if it is a tint) and keep the original's pressed look (picture one pixel right and down under a dark top row and left column). (2) **One path.** Put both into `ui::Hit` and a small drawing helper that every button path calls (`ui::button`, `pic_button`, `battle_button`, the menu bar), so a screen cannot forget one; find the hand-drawn buttons with a search for `ui::hit(` and move them. (3) **Test.** A test of the helper for the four states (rest, hover, held, disabled) and that a disabled button never lights up or pushes. (4) **Check** with screenshots of the main map, a city screen, the battle panel and a dialog with the mouse held over a button. Related: task 416 (button extras to decide: hotkey label, disabled-reason tooltip; do them together if both go ahead). *Needs:* nothing.
 
-**577. Mod editor for custom units, spells, items, heroes and wizards.** Asked for by the user, 14 November 2026. A tool to make the content of a mod without writing RON by hand. It works on the content files (`crates/f4x-def/content/`): `units.ron`, `spells.ron`, `items.ron` with `item_powers.ron`, `heroes.ron` and `wizards.ron` first; races, retorts, buildings and abilities later, once these work. task 788 (modding support: a stack of content directories, a manifest, mod-aware saves) is the loading side; this task is the editing side. Plan: (1) **Form.** A local web tool in the style of `scripts/font_editor.py` and `scripts/portrait_cutter.py` (Python standard library server on 127.0.0.1 plus one HTML page), or a `f4x-tools` command if the schema is easier to read from Rust: pick a kind, then a def from a list or "new" (copy of an existing one), and edit its fields in a form made from the schema (numbers, flags, choices of other defs by name, abilities and effects as lists) with the original's shipped values shown beside as the default. (2) **Safe writes.** Read and write the RON without losing comments, order or formatting (decide: edit the text in place by def, or write whole files from the parsed data and accept a reformatting once), assign the next free `num` and a unique `id`, and write into a mod folder (a copy of the content directory today, the mod stack of item 5 later), never into the shipped files unless asked. (3) **Check before save.** Run the same validation as `f4x-tools validate` on the result (unknown ids, cycles, spells with no effects, units no race can build) and show the errors beside the field; a def that fails is not written. (4) **Names and help are text keys**, not strings in the def (`docs/text.md`): the form writes the English text into the mod's text files, and a def without a name is an error. Art (unit pictures, portraits, spell pictures): choose from the pictures the mod ships, and keep the original's art out of the mod (`docs/extract-art.md`); the editor only records the picture's name. (5) **Try it.** A button that starts a short soak on the mod's content (`f4x-tools soak --content DIR`) or the console with the new unit or spell (`spawn`, `learn`), to see that it works. (6) **Docs and tests:** the data formats for modders (`docs/`), tests that a saved def loads back equal and that a bad one is refused. Open questions for the author: how much of the effect language (`rules-framework.md`) the form should cover at first, and whether a def may be edited in place in the shipped files for the author's own balance work. *Needs:* nothing for a first version on a copy of the content directory; item 5 of `PLANNED.md` for mods that load in the game.
+**577. Mod editor for custom units, spells, items, heroes and wizards.** Asked for by the user, 14 November 2026. A tool to make the content of a mod without writing RON by hand. It works on the content files (`crates/f4x-def/content/`): `units.ron`, `spells.ron`, `items.ron` with `item_powers.ron`, `heroes.ron` and `wizards.ron` first; races, retorts, buildings and abilities later, once these work. tasks 996 to 1005 (`docs/modding.md`) (modding support: a stack of content directories, a manifest, mod-aware saves) is the loading side; this task is the editing side. Plan: (1) **Form.** A local web tool in the style of `scripts/font_editor.py` and `scripts/portrait_cutter.py` (Python standard library server on 127.0.0.1 plus one HTML page), or a `f4x-tools` command if the schema is easier to read from Rust: pick a kind, then a def from a list or "new" (copy of an existing one), and edit its fields in a form made from the schema (numbers, flags, choices of other defs by name, abilities and effects as lists) with the original's shipped values shown beside as the default. (2) **Safe writes.** Read and write the RON without losing comments, order or formatting (decide: edit the text in place by def, or write whole files from the parsed data and accept a reformatting once), assign the next free `num` and a unique `id`, and write into a mod folder (a copy of the content directory today, the mod stack of item 5 later), never into the shipped files unless asked. (3) **Check before save.** Run the same validation as `f4x-tools validate` on the result (unknown ids, cycles, spells with no effects, units no race can build) and show the errors beside the field; a def that fails is not written. (4) **Names and help are text keys**, not strings in the def (`docs/text.md`): the form writes the English text into the mod's text files, and a def without a name is an error. Art (unit pictures, portraits, spell pictures): choose from the pictures the mod ships, and keep the original's art out of the mod (`docs/extract-art.md`); the editor only records the picture's name. (5) **Try it.** A button that starts a short soak on the mod's content (`f4x-tools soak --content DIR`) or the console with the new unit or spell (`spawn`, `learn`), to see that it works. (6) **Docs and tests:** the data formats for modders (`docs/`), tests that a saved def loads back equal and that a bad one is refused. Open questions for the author: how much of the effect language (`rules-framework.md`) the form should cover at first, and whether a def may be edited in place in the shipped files for the author's own balance work. *Needs:* nothing for a first version on a copy of the content directory; item 5 of `PLANNED.md` for mods that load in the game.
 
 **578. Eleven-book rebalance option.** Asked for by the user, 14 November 2026; the figures were decided the same day. A wizard who puts all eleven picks into the books of one realm starts with the strongest library in the game: all ten common spells of the realm, two uncommon and one rare spell chosen on the creation screen (`spell_library.known` and `chosen`, row 11, in `rules_settings.ron`), every spell of the realm researchable, and no pick left for a retort. The option makes that start smaller and **removes the realm mastery retorts** (Chaos Mastery, Nature Mastery and Sorcery Mastery: -15% spell cost, +15% research income, +1 dispel strength, a doubling of the node power; each costs one pick and needs four books, `retorts.ron`; Node Mastery is a different retort and stays): what they gave is built into the books instead, as a discount that grows with the number of books in the realm.
 
-**A mod and a setting, not a change of the game.** The rebalance is an option of the rules (a flag in the rules settings, a row under Rules on the Custom screen, `docs/game-settings.md`), off in v1.31 and v1.6, and applies **only to a game started with it on**. The flag is saved with the game, so a game started without it never changes when it is loaded, and one started with it keeps it. The content it changes (the library table row, the retort list, the wizard presets) is chosen by the flag, so the same shape can later be shipped as a mod (task 788, task 577) without a second code path.
+**A mod and a setting, not a change of the game.** The rebalance is an option of the rules (a flag in the rules settings, a row under Rules on the Custom screen, `docs/game-settings.md`), off in v1.31 and v1.6, and applies **only to a game started with it on**. The flag is saved with the game, so a game started without it never changes when it is loaded, and one started with it keeps it. The content it changes (the library table row, the retort list, the wizard presets) is chosen by the flag, so the same shape can later be shipped as a mod (tasks 996 to 1005 (`docs/modding.md`), task 577) without a second code path.
 
 **Decided (14 November 2026):**
 - (a) With 11 books in a realm the wizard starts with **one uncommon spell and no rare** (row 11 of `known` and `chosen`: ten commons, one uncommon, no rare; the other rows stay).
@@ -349,16 +348,6 @@ expansion are not yet gathered here, so the first step is a survey document in `
 what exists, before any code. The importer's conflict rules (`archive/help-vs-implementation-conflicts.md`)
 apply: patch behaviour that fixes a marked bug wins; anything else is an option.
 
-**788. Modding support.** The rules are already data (`crates/f4x-def/content/*.ron`, validated by
-`f4x-tools validate`). Make this a supported feature: load a stack of content directories
-(base, then mods in order, later ones override or extend by id); a mod manifest with name,
-version and dependencies; validation that reports conflicts by id; a list of the engine hooks
-(`CUSTOM_HOOKS`, effect primitives) as the documented extension surface, and a decision on
-scripting (none, or a small embedded language) for effects the data cannot express; mod-aware
-saves that record the active mods and refuse to load without them; a mod picker in the client.
-Document the data formats in `docs/` for modders. Keep IP-protected material (art, music, help text) out of the
-repository.
-
 **789. Upscaled graphics.** The client draws the original's 20x18 tiles and small unit pictures,
 scaled with nearest-neighbour. Add an optional higher-resolution art path: an upscaling step in
 `f4x-tools` (a documented, local-only pipeline, for example a pixel-art upscaler or a
@@ -401,7 +390,7 @@ Unicode and right-to-left and CJK coverage as an extension (the game's names and
 English today but modded content may not be), and a licence check: only fonts under licences
 the project can ship go into the repository (for example an open blackletter pixel-style face
 to stand in for the original's display font), while the original's bitmap fonts stay local.
-Modding support (task 788) should let a mod ship its own fonts and map them to the roles.
+Modding support (tasks 996 to 1005 (`docs/modding.md`)) should let a mod ship its own fonts and map them to the roles.
 
 Chosen candidates for the replacement set (found by the project owner, October 2026): **Cloister
 Black** for city names and other large writing, **Carolingia** for mid-sized text and **Xentype**
@@ -453,7 +442,7 @@ or follow them: decide), store it with the player, and draw it in all three plac
 fortress: the cityscape, the overland city marker (a small flag or badge on the city) and the
 city list. Needs art (task 794 for anything not from the original), a fortress sprite table in
 the content data keyed by realm with the original's tower as the default, and a modding hook
-so a mod can add looks for its own realms (task 788). Closely related to the banners and
+so a mod can add looks for its own realms (tasks 996 to 1005 (`docs/modding.md`)). Closely related to the banners and
 settlement icons by race (task 795).
 
 **797. Map editor.** Edit terrain, rivers, roads, features, nodes, towers, lair guards and treasure,
@@ -596,7 +585,7 @@ not to double what a retort or an enchantment already does, building upkeep chan
 makes the building worth more than its gold, help-text entries written in the local help and
 the plain building descriptions the client shows, the AI's building scores (`f4x-ai`) so it
 builds them for the benefit and not only for the next building, and an option or mod switch
-(task 788) so the original rules stay available.
+(tasks 996 to 1005 (`docs/modding.md`)) so the original rules stay available.
 
 **808. Reduced upkeep costs.** Basic units cost more to keep than they are worth early on, which
 slows the opening and punishes wide armies. Lower the upkeep of the basic units (spearmen,
@@ -659,7 +648,7 @@ first (requested 18 October 2026).
   pick, five sorcery, five chaos and Channeler come to eleven picks again, so the mod gives him the
   original's five sorcery books with no other change. Without the mod he stays as now.
 
-Needs: the data tables above and their loader, the mod switch (task 788: until that exists, a
+Needs: the data tables above and their loader, the mod switch (tasks 996 to 1005 (`docs/modding.md`): until that exists, a
 game setting in `GameSettings`, saved with the game and shown beside the other rule options), the
 new-game screen and the help texts that name the Channeler's cost, the casting range and Lo Pan's
 books (`HELP_CORRECTIONS` for each, since the help states the original's figures), tests on the

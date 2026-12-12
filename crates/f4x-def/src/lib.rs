@@ -19,6 +19,7 @@ pub mod id;
 pub mod issue;
 pub mod load;
 pub mod map;
+pub mod modding;
 pub mod names;
 pub mod quarter_int;
 pub mod rng;

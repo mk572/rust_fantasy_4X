@@ -10,4 +10,5 @@ mod c5_coupling;
 mod c6_behaviour;
 mod c7_degrade;
 mod c8_setting;
+mod c9_modding;
 mod support;

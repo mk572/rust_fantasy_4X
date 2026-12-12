@@ -140,9 +140,9 @@ the game then running on values the code holds: the behaviour would differ from 
    `rules_settings.ron` must have all six levels. Still open: a game made by `World::new` and never given content
    plays on the empty rules (tests only; no production path does it).
 
-### R7. Mods (decided: in this work; built: `f4x-client --mod DIR`, `issue_screen.rs`)
+### R7. Mods (decided: in this work; built: `f4x-client --mod DIR` as often as wanted, `modding.rs`, `issue_screen.rs`; the design is `docs/modding.md`)
 
-The client builds the layer list `[mod folder, shipped folder]` (today only the shipped one) and reports issues
+The client builds the layer list `[each mod's content/ folder, last mod first, shipped folder]` and reports issues
 with the layer the file came from, so the player knows whether the mod or the shipped game is at fault.
 
 ## Consequences for the code (in the order to build them)

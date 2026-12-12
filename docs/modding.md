@@ -1,0 +1,137 @@
+# Modding
+
+Status: design, decided by the owner on 12 December 2026; not built yet (tasks 996 to 1005 in `docs/TASKS.md`; they replace the old task 788, whose scripting question is answered: none).
+The version moves from 0.0.8 to 0.1.0 when the work is done (task 1005).
+
+## Goal
+
+A mod is a **folder of `.ron` files and assets**, no Rust. It can change what is in the game (rows of the content
+tables, the settings, the AI's numbers), what the player sees and hears (art, audio, text, whole languages) and the
+client's data (hotkeys, art tables, colours). It cannot add a rule the engine has no primitive for: effects and abilities are
+composed from the closed set in `f4x-def` (`docs/design.md` section 5), and new logic is a change of the game.
+
+Built (task 996, `crates/f4x-def/src/modding.rs`): the manifest, the checked list of mods in load order and the layer folders
+of each kind of file; `f4x-client --mod DIR` (repeatable) builds the list, and the issue screen names the mod a file came from.
+A mod's `content/` files still replace whole files of the game: the patches (tasks 997, 998) and the other kinds of folder
+(tasks 1000 to 1002) are not read yet. The list of mods is given on the command line; `mods/` discovery and `settings/mods.ron`
+come with the mods screen (task 1004).
+
+## Decisions
+
+1. **Row patches by id.** A mod does not copy `units.ron`; it lists the rows it changes, adds or removes, each by its
+   string `id` (every numbered table has `id` beside `num`).
+2. **Several mods at once**, in an ordered list; a later mod wins over an earlier one and over the shipped game.
+3. **Assets, text, languages and client data** are all moddable (below).
+4. **A save records the mod list and a hash of each mod**; a load with a missing or different mod is an issue, never a silent mix.
+
+## Layout of a mod
+
+```
+mods/<mod id>/
+    mod.ron            manifest
+    content/           patches of the f4x-def content (rules, units, spells, settings ...)
+    client/            the client's data files (hotkeys.ron, unit_art.ron, spell_art.ron, sound.ron, colours)
+    text/<lang>/       player-facing text and names, a new language folder is a new language
+    assets/            art/ and audio/, same paths as under assets-local/
+```
+
+`mod.ron` (names, texts of the mod itself and its version are data, not code):
+
+```ron
+(
+    id: "dark_ages",               // [a-z0-9_], unique, the folder's name
+    name: "Dark Ages",
+    version: "1.2.0",
+    game: ">=0.1.0",               // the game versions it was made for; refused outside it
+    author: "...", description: "...",
+    requires: [("core_fixes", ">=1.0.0")],   // must be active and load before this mod
+    conflicts: ["light_ages"],
+)
+```
+
+Where mods are searched: `mods/` beside the game's data folder and `--mod DIR` (repeatable, in the order given). The
+choice of active mods and their order is kept in `settings/mods.ron` (not in `saves/`), edited on a start-menu screen.
+
+## The patch
+
+A file under `content/` has the same name as the shipped file. For a table file (a list of rows) the mod writes a patch:
+
+```ron
+(
+    change: [ (id: "dwarven_swordsmen", cost: Some(40)) ],            // only the fields given
+    add:    [ ( id: "ogre_shaman", ... a complete row ... ) ],         // numbered by the loader
+    remove: [ "bard" ],                                                // see "Numbers"
+)
+```
+
+For a file that is one record (`rules.ron`, `battle.ron`, `lairs.ron`, the AI files, `rules_settings.ron`) the mod gives the
+fields it changes, nested as in the file; a list or map field is replaced whole unless the field is a table of
+rows (then the patch above applies to it). A mod that ships a **complete** file instead of a patch (`mode: Replace`) is a total
+conversion of that file; it must still be valid on its own.
+
+### Numbers
+
+Rows are referred to by number in the game (`abilities: [9, 45]`, saves, `docs/KNOWLEDGE.md` on numbers). So:
+
+- A shipped row keeps its number whatever the mods do.
+- A row a mod adds gets the next free number of its table, in load order. The same mod list in the same order gives the same
+  numbers, which is why a save records both.
+- A mod's own rows refer to others **by id** (`abilities: ["flying", "ogre_shaman_rage"]`); the loader resolves them to
+  numbers before validation. The shipped files keep numbers.
+- `remove` never renumbers (the rule of `content-policy.md` R6): the row stays, marked absent (not offered, not built, not
+  generated). A removal is refused when something still refers to the row, naming the referrers, as R6 does for a drop.
+
+### Order and conflicts
+
+Shipped game first, then the mods in list order; each patch is applied to the result of the one before. Two mods that change
+the same field of the same row is not an error (the later wins) but is **reported** as a note on the mods screen. A patch that
+names an id nothing has, a field the row lacks, or a row twice in one patch is an issue (Refuse), with the mod, file and path.
+
+## Assets
+
+Every path the client reads (`assets-local/art`, `assets-local/audio`, sprite packs, fonts) goes through one lookup that tries
+the active mods' `assets/` folders last-to-first, then the player's own extracted assets. A mod's picture replaces by path, so
+`assets/art/units/<race>/<unit>.png` is that unit's picture. Rules:
+
+- The mod's pictures are loose PNG files or the sprite packs of `docs/local-assets.md`; a loose file wins over a pack of the
+  same folder in a lower layer.
+- Audio: the formats the client already plays plus ogg for music; a mod song replaces the song of the same name.
+- No original-game art or sound is ever in the repository (`docs/local-assets.md`); a mod ships its own.
+- A missing asset a mod's table names (a new unit with no picture) is an issue of the mod, shown on the mods screen; the
+  client's picture for "none" stands in (Degrade, named).
+
+## Text and languages
+
+`text/<lang>/*.ron` of a mod is merged key by key over the language's files (`docs/text.md`); `name/*.ron` rows are keyed by
+the id of the row, so a new unit has a name in every language the mod writes, English as the fallback. A mod may add a language
+folder with its `language.ron`; it appears in the Language menu. A row with no name in any language is an issue of the mod.
+Help text and event sentences are merged the same way.
+
+## Client data
+
+`client/*.ron` is patched with the same rules as content (rows by `id`, records by field). A mod's hotkeys are defaults under
+the player's own choices (`settings/`), never over them.
+
+## Saves
+
+A save records the active mods in order: id, version and the hash of the mod's files (`content_hash.rs`). A load compares them
+with the active list: a missing mod, a different version or a changed file is an issue with the list of what differs, and the
+player may start the game with that list (a screen offers it) or go back. The existing whole-content fingerprint stays as the
+last check. A mod can be turned off for new games only; an old save always asks for its own list.
+
+## Tools and tests
+
+- `f4x-tools validate` takes a mod folder (or a mod list) and prints the issues of the merged result.
+- `f4x-tools mod new <id>` makes the folder and a manifest.
+- A shipped example mod lives in `mods-example/` and is a test: it is loaded on top of the shipped content, a game is
+  played, a save is loaded back, and each decision above is checked by a test that builds a throwaway mod folder.
+- The existing tests of `f4x-def` keep reading the shipped content alone (a test never reads a mod).
+- A mod can break the AI's assumptions (design.md section 8: the AI plays like a human with the same data); the
+  estimate for units the ladder has not measured (`unit_estimate.ron`, task 899) is what rates a mod's new units.
+
+## Not in this work
+
+- New Rust logic, scripting languages, WASM. (If ever wanted: a separate design, a new task.)
+- Downloading or publishing mods; a mod browser.
+- Mods changing the network or save format.
+- Mods changing the original-asset extraction (`f4x-extract`).

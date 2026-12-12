@@ -8,6 +8,7 @@
 //! Tests: below, for the text of every kind.
 
 use f4x_def::load::{ContentIssue, IssueKind};
+use f4x_def::modding::ModList;
 use f4x_lang::text::{Args, Texts};
 use macroquad::prelude::*;
 
@@ -296,15 +297,28 @@ impl Dialog {
     }
 }
 
-/// The name of the folder a content file is read from: the mod's when it has the file, else the
+/// The name of the folder a content file is read from: the mod that wins and has the file, else the
 /// shipped one (`content_issue.layer_*`).
-pub fn layer_name(file: &str, mod_dir: Option<&std::path::Path>, texts: &Texts) -> String {
-    let key = if mod_dir.is_some_and(|d| d.join(file).exists()) {
-        "content_issue.layer_mod"
-    } else {
-        "content_issue.layer_shipped"
-    };
-    texts.get(key, &Args::new())
+pub fn layer_name(file: &str, mods: &ModList, texts: &Texts) -> String {
+    match mods.owner_of(file) {
+        Some(m) => mod_layer(&m.manifest.name, texts),
+        None => texts.get("content_issue.layer_shipped", &Args::new()),
+    }
+}
+
+/// The layer of an issue of a mod list that did not load: no names are known, so the layer is the
+/// folder the manifest is in.
+pub fn unloaded_mod_layer(file: &str, texts: &Texts) -> String {
+    let path = std::path::Path::new(file);
+    let folder = path.parent().unwrap_or(path);
+    let name = folder
+        .file_name()
+        .map_or_else(|| file.to_string(), |n| n.to_string_lossy().into_owned());
+    mod_layer(&name, texts)
+}
+
+fn mod_layer(name: &str, texts: &Texts) -> String {
+    texts.get("content_issue.layer_mod", &Args::new().text("mod", name))
 }
 
 /// A row for a failure that is not an issue of a content file (a file of the client, the pictures):
