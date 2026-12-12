@@ -22,15 +22,14 @@ pub fn parse_unit_art(src: &str) -> Result<Vec<UnitArt>, String> {
     ron::from_str(src).map_err(|e| format!("unit_art.ron: {e}"))
 }
 
-/// Read `unit_art.ron` from the first of `dirs` that has it and check the table by itself.
+/// Read `unit_art.ron` from every one of `dirs` (a row of a mod replaces the row of the same id, a
+/// new one is added) and check the table by itself.
 pub fn load_unit_art(dirs: &[&Path]) -> Result<Vec<UnitArt>, String> {
-    let path = dirs
-        .iter()
-        .map(|d| d.join("unit_art.ron"))
-        .find(|p| p.exists())
-        .ok_or_else(|| "unit_art.ron: not found".to_string())?;
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let units = parse_unit_art(&text)?;
+    let mut units = Vec::new();
+    for (path, text) in crate::layer::read_needed(dirs, "unit_art.ron")? {
+        let rows = parse_unit_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        crate::layer::upsert(&mut units, rows, |u| &u.id);
+    }
     let problems = validate_unit_art(&units);
     if problems.is_empty() {
         Ok(units)

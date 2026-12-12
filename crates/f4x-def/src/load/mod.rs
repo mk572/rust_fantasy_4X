@@ -159,24 +159,49 @@ pub fn validate_features(defs: &[FeatureDef]) -> Vec<ContentIssue> {
 
 /// Load the game's help: the topics' text in `lang` (`text/<lang>/help/help.ron`, the fallback
 /// language's when a language has no file) and the screens' areas (`help_screens.ron`, no words),
-/// each from the first of `dirs` that has it. The help text is ours: nothing else is read, so the
+/// each from every one of `dirs` (a topic or screen of an earlier directory replaces the one of the
+/// same number below it). The help text is ours: nothing else is read, so the
 /// original's text is never a fallback. Directories without the files give an empty [`Help`].
 pub fn load_help_checked(
     dirs: &[&Path],
     lang: &str,
 ) -> Result<(crate::help::Help, Vec<ContentIssue>), ContentError> {
     use crate::text::FALLBACK_LANGUAGE;
-    let first = |name: &str| {
+    // Every layer that has the file, the game's first: a mod's topic replaces the topic of the same
+    // number, a new one is added; the same for the screens by id.
+    let layers = |name: &str| -> Vec<std::path::PathBuf> {
         dirs.iter()
+            .rev()
             .map(|d| d.join(name))
-            .find(|p| rules::is_there(p))
+            .filter(|p| rules::is_there(p))
+            .collect()
     };
-    let topics_file = first(&format!("text/{lang}/help/help.ron"))
-        .or_else(|| first(&format!("text/{FALLBACK_LANGUAGE}/help/help.ron")));
-    let help = crate::help::Help {
-        topics: read_list(topics_file.as_deref())?,
-        screens: read_list(first("help_screens.ron").as_deref())?,
-    };
+    let mut topic_files = layers(&format!("text/{lang}/help/help.ron"));
+    if topic_files.is_empty() {
+        topic_files = layers(&format!("text/{FALLBACK_LANGUAGE}/help/help.ron"));
+    }
+    let mut topics: Vec<crate::help::HelpTopic> = Vec::new();
+    for file in &topic_files {
+        // Against the layers below only: a number twice in one file is for `repaired` to report.
+        let below = topics.len();
+        for t in read_list::<crate::help::HelpTopic>(Some(file))? {
+            match topics[..below].iter().position(|b| b.index == t.index) {
+                Some(at) => topics[at] = t,
+                None => topics.push(t),
+            }
+        }
+    }
+    let mut screens: Vec<crate::help::HelpScreen> = Vec::new();
+    for file in &layers("help_screens.ron") {
+        let below = screens.len();
+        for t in read_list::<crate::help::HelpScreen>(Some(file))? {
+            match screens[..below].iter().position(|b| b.id == t.id) {
+                Some(at) => screens[at] = t,
+                None => screens.push(t),
+            }
+        }
+    }
+    let help = crate::help::Help { topics, screens };
     // A bad topic, include or picture is left out, and said so: the help is not the game.
     Ok(help.repaired())
 }

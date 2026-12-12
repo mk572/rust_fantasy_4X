@@ -22,6 +22,7 @@ pub mod font_tool;
 pub mod fonts;
 #[cfg(feature = "extract")]
 pub mod image;
+pub mod layer;
 #[cfg(feature = "extract")]
 pub mod lbx;
 #[cfg(feature = "extract")]

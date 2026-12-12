@@ -104,15 +104,14 @@ pub fn parse_wizard_art(src: &str) -> Result<Vec<WizardArt>, String> {
     ron::from_str(src).map_err(|e| format!("wizard_art.ron: {e}"))
 }
 
-/// Read `wizard_art.ron` from the first of `dirs` that has it and check the table by itself.
+/// Read `wizard_art.ron` from every one of `dirs` (a row replaces the row of the same id, a new one
+/// is added last) and check the table by itself.
 pub fn load_wizard_art(dirs: &[&Path]) -> Result<Vec<WizardArt>, String> {
-    let path = dirs
-        .iter()
-        .map(|d| d.join("wizard_art.ron"))
-        .find(|p| p.exists())
-        .ok_or_else(|| "wizard_art.ron: not found".to_string())?;
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let wizards = parse_wizard_art(&text)?;
+    let mut wizards = Vec::new();
+    for (path, text) in crate::layer::read_needed(dirs, "wizard_art.ron")? {
+        let rows = parse_wizard_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        crate::layer::upsert(&mut wizards, rows, |w| &w.id);
+    }
     let problems = validate_wizard_art(&wizards);
     if problems.is_empty() {
         Ok(wizards)

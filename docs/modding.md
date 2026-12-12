@@ -140,12 +140,18 @@ without its number being known (`f4x_lang::names::Keys`; an id no row has stops 
 race and the names of a hero unit are keyed the same way (by race, by unit). English is the fallback of every language. A mod
 may add a language folder with its `language.ron`; it appears in the Language menu. A row with no name in any language stops the
 start (`Names::problems`); the mods screen will show it per mod (task 1004).
-Help topics and event sentences are lists, not keys, and are not patched yet (task 1010).
+Help topics (`text/<lang>/help/help.ron`) are merged by `index`, a topic of a mod replacing the game's of that number. Event sentences are not layered yet (task 1010).
 
 ## Client data
 
-`client/*.ron` is patched with the same rules as content (rows by `id`, records by field). A mod's hotkeys are defaults under
-the player's own choices (`settings/`), never over them.
+`client/*.ron` of a mod lists the rows it adds or replaces; a row it does not name stays as the game has it. A row is found by
+its `id` (`unit_art.ron`, `wizard_art.ron`, the items of `icon_art.ron`), by its key (the maps of `sound.ron`, `icon_art.ron`'s
+`battle_info`, the spells of `spell_art.ron`: a spell's pictures are replaced whole, the `shared` pictures are added) or by its
+number (`help_screens.ron`). `client_settings.ron` names the switches it changes (and may name a language). The items of
+`icon_art.ron` and the wizards of `wizard_art.ron` are read by place, so a mod lists the ones it adds in the order of its rows.
+`hotkeys.ron` of a mod is a default: it goes after the game's and before the player's own in `settings/`, never over them.
+The font colour files are made by tools and are not read when the game runs. (Rows are not removed from these files; a row
+no unit has is never asked for.)
 
 ## The mods the game ships
 

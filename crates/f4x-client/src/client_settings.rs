@@ -28,20 +28,36 @@ impl Default for ClientSettings {
 }
 
 impl ClientSettings {
-    /// Read `client_settings.ron` from the first of `dirs` that has it. The file is optional; one
-    /// that is there must parse.
+    /// Read `client_settings.ron` from every one of `dirs`, the game's first: a switch a mod names
+    /// replaces the game's, and so does the language it names. The file is optional; one that is
+    /// there must parse.
     pub fn load(dirs: &[&Path]) -> Result<Self, String> {
-        let Some(path) = dirs
-            .iter()
-            .map(|d| d.join("client_settings.ron"))
-            .find(|p| p.exists())
-        else {
-            return Ok(Self::default());
-        };
-        let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        ron::from_str(&text).map_err(|e| format!("client_settings.ron: {e}"))
+        let mut all = Self::default();
+        for dir in dirs.iter().rev() {
+            let path = dir.join("client_settings.ron");
+            if !path.exists() {
+                continue;
+            }
+            let text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let layer: Layer =
+                ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+            if !layer.language.is_empty() {
+                all.language = layer.language;
+            }
+            all.preferences.extend(layer.preferences);
+        }
+        Ok(all)
     }
+}
+
+/// One file of `client_settings.ron`: what it names.
+#[derive(serde::Deserialize)]
+struct Layer {
+    #[serde(default)]
+    language: String,
+    #[serde(default)]
+    preferences: BTreeMap<String, bool>,
 }
 
 #[cfg(test)]
@@ -66,6 +82,29 @@ mod tests {
         assert_eq!(ClientSettings::load(&[&over])?.language, "de");
         std::fs::write(over.join("client_settings.ron"), "(language: ")?;
         assert!(ClientSettings::load(&[&over]).is_err());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod layer_tests {
+    use super::*;
+    use f4x_def::testdir::{TestDir, TestResult};
+
+    #[test]
+    fn a_mod_changes_the_switches_it_names_and_leaves_the_rest() -> TestResult {
+        let game = Path::new(crate::test_app::CLIENT_CONTENT);
+        let base = ClientSettings::load(&[game])?;
+        let (name, on) = base.preferences.iter().next().ok_or("no switches")?;
+        let own = TestDir::new("client_settings_mod");
+        std::fs::write(
+            own.join("client_settings.ron"),
+            format!(r#"(preferences: {{"{name}": {}}})"#, !on),
+        )?;
+        let mixed = ClientSettings::load(&[own.as_ref(), game])?;
+        assert_eq!(mixed.preferences[name], !on);
+        assert_eq!(mixed.preferences.len(), base.preferences.len());
+        assert_eq!(mixed.language, base.language);
         Ok(())
     }
 }

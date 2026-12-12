@@ -51,13 +51,12 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 992 | Medium | Tests | Speed up the deep `c4_persist::the_same_game_played_again_is_the_same_game` (679 s): a second play of every game of the cut |
 | 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
-| 1002 | Medium | Client / Modding | The client's data files (`hotkeys`, `unit_art`, `spell_art`, `sound`, colours) patched by the same rules; a mod's hotkeys are defaults under the player's *Needs:* 997 |
 | 1003 | Medium | Core / Modding | A save records the mod list with each mod's hash; a load with a missing or different mod is an issue with the list of what differs, and the player is offered to load with the save's list *Needs:* 996, 997 |
 | 1004 | Medium | Client / Modding | The mods screen in the start menu (list, order, on/off, notes and issues per mod) and `settings/mods.ron`; texts as keys *Needs:* 996, 1003 |
 | 1005 | Medium | Tools / Docs | `f4x-tools validate` of a mod or a list, `f4x-tools mod new`, the example mod in `mods-example/` as a test, `docs/modding.md` brought to what is built, a modder's reference (the effect primitives, `CUSTOM_HOOKS`, the format of every patchable file), the version bump to 0.1.0 *Needs:* 997, 998, 1000, 1001, 1002, 1003, 1004 |
 | 1006 | Medium | Content / Modding | Patches for the files whose rows have another key: `heroes.ron` (by `unit`), `realms.ron` (by `realm`), so a mod adds a hero with its template *Needs:* 999 |
 | 1008 | Low | Content / Modding | The plain-number references of `rules.ron` and the other records (`city_walls`, `trireme_unit`, `alchemy_retort`, ...) become typed ids, so a mod may write an id there too *Needs:* 999 |
-| 1010 | Medium | Client / Modding | Help topics (`help.ron`, by `index`) and event sentences (`event_texts.ron`, by event and voice) of a mod patch the game's by key, row by row, not whole-file *Needs:* 997, 1001 |
+| 1010 | Medium | Client / Modding | Event sentences (`event_texts.ron`, by event and voice) of a mod replace the game's by key, not whole-file *Needs:* 997, 1001 |
 
 ## Descriptions
 
@@ -312,8 +311,6 @@ the full text, would cut most of a case.
 legal list against `apply` at the start and every 25th step (`list_problems` with `all`). Find what one full check
 costs and how many cases and steps the deep run makes. *Needs:* nothing.
 
-**1002. Client data from mods.** `hotkeys.ron`, `unit_art.ron`, `spell_art.ron`, `icon_art.ron`, `wizard_art.ron`, `sound.ron`, `font_colour_*.ron` patched with the rules of 997 and 998. A mod's hotkeys are defaults under the player's choices in `settings/`. `f4x-extract` reads the unit and spell art tables and must keep working on the shipped ones. *Needs:* 997.
-
 **1003. Saves and mods.** `docs/modding.md` "Saves". The snapshot records the active mods in order (id, version, hash of the files, `content_hash.rs`); a load compares with the active list and returns an issue listing what differs (missing, version, changed); the player is offered to load with the save's list (not a refusal). Extends the check of task 767; the content fingerprint stays as the last check. *Needs:* 996, 997.
 
 **1004. The mods screen.** A start-menu entry beside Language and Settings: the mods found, their order, on or off, the manifest's text, the notes (conflicts of 999; missing assets: a row a mod adds whose picture or sound no layer has is a Degrade issue of that mod, found by asking the client's art and audio lookup of 1000) and the issues of each; the choice kept in `settings/mods.ron`; OK on the right, Cancel on the left. All texts are keys (`docs/text.md`), a screen area has a help topic. A change takes effect for the next new game. *Needs:* 996, 1003.
@@ -324,4 +321,4 @@ costs and how many cases and steps the deep run makes. *Needs:* nothing.
 
 **1008. Typed ids in the records.** `RulesConfig` (`rules.ron`) and some other records name rows of the tables by a plain `u16` (`city_walls`, `floating_island`, `trireme_unit`, `galley_unit`, `miners_guild`, `alchemy_retort`, `myrran_retort`, `religious_buildings`, `nightshade_buildings`, `limited_ai_races`, `event_ores`, ...), so only a number can be written there and a mod that points one at a row it adds has to guess the number. Turn them into `Id<T>` of the kind they name (`rules/ids.rs`) so an alias works there too (task 999); the users in `f4x-core`, `f4x-ai` and the client read `.num()` where they read the number. Check `crates/f4x-def/tests/it/c5_coupling.rs` for the ones the code asks for by number. *Needs:* 999.
 
-**1010. Help and event sentences from mods.** `load_help_checked` and `event_message::load` take the first file that has the name, so a mod's `help.ron` replaces the whole help. Make them layers: a topic of a higher layer replaces the one with the same `index`, a new `index` is added; an event sentence by `(event, voice)` the same; `help_screens.ron` stays the game's until 1002. Use the patch rules of 997 where they fit lists. *Needs:* 997, 1001.
+**1010. Event sentences from mods.** `event_message::load` takes the first file that has the name, so a mod's `event_texts.ron` replaces all of them. Make it layered like the help topics (task 1002): a sentence of a higher layer replaces the one with the same `(event, voice)`, a new one is added. *Needs:* 997, 1001.

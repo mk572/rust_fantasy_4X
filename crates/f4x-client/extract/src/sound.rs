@@ -34,18 +34,18 @@ pub fn parse_sound(src: &str) -> Result<SoundTable, String> {
     ron::from_str(src).map_err(|e| format!("sound.ron: {e}"))
 }
 
-/// Read `sound.ron` from the first of `dirs` that has it; content without the file is silent. The ids
-/// are checked against the rules by the client (`asset_check`).
+/// Read `sound.ron` from every one of `dirs`, entry by entry (a mod's sound for a spell or unit
+/// replaces the game's); content without the file is silent. The ids are checked against the rules
+/// by the client (`asset_check`).
 pub fn load_sound(dirs: &[&Path]) -> Result<SoundTable, String> {
-    let Some(path) = dirs
-        .iter()
-        .map(|d| d.join("sound.ron"))
-        .find(|p| p.exists())
-    else {
-        return Ok(SoundTable::default());
-    };
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    parse_sound(&text)
+    let mut all = SoundTable::default();
+    for (path, text) in crate::layer::read(dirs, "sound.ron")? {
+        let layer = parse_sound(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        all.spells.extend(layer.spells);
+        all.units.extend(layer.units);
+        all.global_music.extend(layer.global_music);
+    }
+    Ok(all)
 }
 
 /// Problems the table has by itself: a sound number out of range. Whether the ids name real spells and

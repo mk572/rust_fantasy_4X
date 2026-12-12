@@ -808,6 +808,20 @@ async fn main() {
     // The mods' text, names and languages go before the game's (`docs/modding.md`). The messages of the
     // screens above were the game's alone, as the mods were not known yet.
     let mod_text = mods.layers(f4x_def::modding::Part::Text);
+    // The client's data (`client/` of each mod over the game's own).
+    let client_dirs: Vec<PathBuf> = mods
+        .layers(f4x_def::modding::Part::Client)
+        .into_iter()
+        .chain([client_content.clone()])
+        .collect();
+    let layers: Vec<&Path> = client_dirs.iter().map(PathBuf::as_path).collect();
+    let settings = match client_settings::ClientSettings::load(&layers) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("could not load the client settings: {e}");
+            std::process::exit(1);
+        }
+    };
     let lang_dirs: Vec<PathBuf> = mod_text
         .iter()
         .cloned()
@@ -844,7 +858,7 @@ async fn main() {
     // A help that cannot be read stops the start, as the content does: the game does not go on
     // quietly without it. A bad topic inside a readable help is left out and reported.
     let (help, help_left_out) = match f4x_def::load::load_help_checked(
-        &[&lang_layers[..], &layers[..1]].concat(),
+        &[&lang_layers[..], &layers[..]].concat(),
         &language,
     ) {
         Ok(h) => h,
@@ -929,7 +943,14 @@ async fn main() {
     };
     app.help = help;
     app.lang_dirs = lang_dirs.clone();
-    match hotkeys::Hotkeys::load(&[Path::new(player_files::FOLDER)]) {
+    // The mods' keys are defaults: they come after the game's and before the player's own.
+    let key_folders: Vec<&Path> = layers
+        .iter()
+        .rev()
+        .copied()
+        .chain([Path::new(player_files::FOLDER)])
+        .collect();
+    match hotkeys::Hotkeys::load(&key_folders) {
         Ok(keys) => app.hotkeys = keys,
         Err(e) => {
             eprintln!("{e}; the shipped keys are used");

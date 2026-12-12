@@ -126,16 +126,20 @@ pub fn parse_spell_art(src: &str) -> Result<SpellArt, String> {
     ron::from_str(src).map_err(|e| format!("spell_art.ron: {e}"))
 }
 
-/// Read `spell_art.ron` from the first of `dirs` that has it and check the table by itself; the client
+/// Read `spell_art.ron` from every one of `dirs`: the pictures of a spell a mod lists replace that
+/// spell's, the shared pictures a mod lists are added; then check the table by itself. The client
 /// checks its ids against the rules (`asset_check`).
 pub fn load_spell_art(dirs: &[&Path]) -> Result<SpellArt, String> {
-    let path = dirs
-        .iter()
-        .map(|d| d.join("spell_art.ron"))
-        .find(|p| p.exists())
-        .ok_or_else(|| "spell_art.ron: not found".to_string())?;
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let art = parse_spell_art(&text)?;
+    let mut art = SpellArt::default();
+    for (path, text) in crate::layer::read_needed(dirs, "spell_art.ron")? {
+        let layer = parse_spell_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        for p in layer.shared {
+            if !art.shared.contains(&p) {
+                art.shared.push(p);
+            }
+        }
+        art.spells.extend(layer.spells);
+    }
     let problems = validate_spell_art(&art);
     if problems.is_empty() {
         Ok(art)

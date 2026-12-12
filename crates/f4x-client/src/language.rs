@@ -270,6 +270,39 @@ mod tests {
     }
 
     #[test]
+    fn a_mods_help_topics_and_screens_replace_by_number_and_add_the_new() -> TestResult {
+        let lang = shipped_lang();
+        let client = std::path::PathBuf::from(crate::test_app::CLIENT_CONTENT);
+        let game = f4x_def::load::load_help(&[lang.as_path(), client.as_path()], "en")?;
+        let topic = &game.topics[0];
+        let screen = &game.screens[0];
+        let own = TestDir::new("mod_help");
+        std::fs::create_dir_all(own.join("text/en/help"))?;
+        std::fs::write(
+            own.join("text/en/help/help.ron"),
+            format!(
+                r#"[(index: {}, title: "Mine", text: "Mine."), (index: 60000, title: "New", text: "New.")]"#,
+                topic.index
+            ),
+        )?;
+        std::fs::write(
+            own.join("help_screens.ron"),
+            format!(
+                r#"[(id: {}, name: "Mine", fields: []), (id: 60000, name: "New", fields: [])]"#,
+                screen.id
+            ),
+        )?;
+        let dirs = [own.as_ref(), lang.as_path(), client.as_path()];
+        let mixed = f4x_def::load::load_help(&dirs, "en")?;
+        assert_eq!(mixed.topics.len(), game.topics.len() + 1);
+        assert_eq!(mixed.topics[0].title, "Mine");
+        assert_eq!(mixed.topics[1..game.topics.len()], game.topics[1..]);
+        assert_eq!(mixed.screens.len(), game.screens.len() + 1);
+        assert_eq!(mixed.screens[0].name, "Mine");
+        Ok(())
+    }
+
+    #[test]
     fn switching_the_language_changes_the_messages_and_the_names_at_once() -> TestResult {
         let dir = TestDir::new("language_switch");
         std::fs::create_dir_all(dir.join("text/xx/name"))?;

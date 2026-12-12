@@ -52,15 +52,17 @@ pub fn parse_icon_art(src: &str) -> Result<IconArt, String> {
     }
 }
 
-/// Read `icon_art.ron` from the first of `dirs` that has it.
+/// Read `icon_art.ron` from every one of `dirs`: an item row replaces the row of the same id or is
+/// added last (an item's number is its place, so a mod lists its items in the order of its rows),
+/// and a `battle_info` line replaces the line of the same key.
 pub fn load_icon_art(dirs: &[&Path]) -> Result<IconArt, String> {
-    let path = dirs
-        .iter()
-        .map(|d| d.join("icon_art.ron"))
-        .find(|p| p.exists())
-        .ok_or_else(|| "icon_art.ron: not found".to_string())?;
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    parse_icon_art(&text)
+    let mut all = IconArt::default();
+    for (path, text) in f4x_extract::layer::read_needed(dirs, "icon_art.ron")? {
+        let layer = parse_icon_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        f4x_extract::layer::upsert(&mut all.items, layer.items, |i| &i.id);
+        all.battle_info.extend(layer.battle_info);
+    }
+    Ok(all)
 }
 
 #[cfg(test)]
@@ -76,5 +78,32 @@ mod tests {
         assert_eq!(art.battle_info("k"), Some(44));
         let twice = "(items: [(id: \"a\", icon: 3), (id: \"a\", icon: 4)], battle_info: {})";
         assert!(parse_icon_art(twice).is_err());
+    }
+}
+
+#[cfg(test)]
+mod layer_tests {
+    use super::*;
+    use f4x_def::testdir::{TestDir, TestResult};
+
+    #[test]
+    fn a_mod_replaces_an_item_picture_and_adds_one_after_the_rest() -> TestResult {
+        let game = Path::new(crate::test_app::CLIENT_CONTENT);
+        let base = load_icon_art(&[game])?;
+        let first = &base.items[0].id;
+        let own = TestDir::new("icon_art_mod");
+        std::fs::write(
+            own.join("icon_art.ron"),
+            format!(
+                r#"(items: [(id: "{first}", icon: 5), (id: "a_new_item", icon: 6)], battle_info: {{"a_new_line": 7}})"#
+            ),
+        )?;
+        let mixed = load_icon_art(&[own.as_ref(), game])?;
+        assert_eq!(mixed.items.len(), base.items.len() + 1);
+        assert_eq!(mixed.item(0), Some(5));
+        assert_eq!(mixed.items[base.items.len()].id, "a_new_item");
+        assert_eq!(mixed.battle_info("a_new_line"), Some(7));
+        assert_eq!(mixed.battle_info.len(), base.battle_info.len() + 1);
+        Ok(())
     }
 }
