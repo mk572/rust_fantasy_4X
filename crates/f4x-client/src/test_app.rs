@@ -97,6 +97,11 @@ impl App {
     /// A new game on the shipped content, silent, with an art folder that is not there; its
     /// autosave goes to the tests' folder.
     pub(crate) fn for_test() -> App {
+        Self::for_test_with(shipped::content().clone())
+    }
+
+    /// [`App::for_test`] on other content (the shipped content with some mods, say).
+    pub(crate) fn for_test_with(content: f4x_def::content::Content) -> App {
         let art = Art::load(
             PathBuf::from("no-art-in-tests"),
             shipped::spell_art().clone(),
@@ -105,13 +110,14 @@ impl App {
             shipped::icon_art().clone(),
         );
         let mut app = App::new(
-            shipped::content().clone(),
+            content,
             shipped::names().clone(),
             shipped::texts().clone(),
             art,
             1,
         )
         .expect("a new game starts on the shipped content");
+        app.content_dir = PathBuf::from(CONTENT);
         app.autosave = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/saves/autosave.save");
         app
     }

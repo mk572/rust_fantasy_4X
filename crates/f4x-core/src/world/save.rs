@@ -89,6 +89,36 @@ fn short(fingerprint: &str) -> &str {
     fingerprint.get(..12).unwrap_or(fingerprint)
 }
 
+/// The issue for one difference between the mods of a save and the active ones. Its place is
+/// `mod <id>`, which the client's load dialog knows (`issue_screen.rs`).
+fn mod_issue(d: &f4x_def::modding::ModDifference) -> f4x_def::load::ContentIssue {
+    use f4x_def::load::{ContentIssue, IssueKind};
+    use f4x_def::modding::ModDifference as D;
+    let (at, what) = match d {
+        D::Missing(id) => (
+            format!("mod {id}"),
+            "the game was made with this mod, which is not active".to_string(),
+        ),
+        D::Extra(id) => (
+            format!("mod {id}"),
+            "this mod is active, and the game was made without it".to_string(),
+        ),
+        D::Version(id, saved, now) => (
+            format!("mod {id}"),
+            format!("the game was made with version {saved} of this mod, version {now} is active"),
+        ),
+        D::Changed(id) => (
+            format!("mod {id}"),
+            "the files of this mod are not the ones the game was made with".to_string(),
+        ),
+        D::Order => (
+            "mods".to_string(),
+            "the mods are active in another order than the game was made with".to_string(),
+        ),
+    };
+    ContentIssue::new("save", at, IssueKind::Conflict).with([what])
+}
+
 /// `"0.0.4"` as numbers, to compare versions (`"0.0.10"` is newer than `"0.0.9"`).
 fn version_parts(version: &str) -> Option<Vec<u32>> {
     version.split('.').map(|p| p.parse().ok()).collect()
@@ -106,6 +136,10 @@ pub struct Snapshot {
     /// without it (from before this was written, or content not loaded from files) is not checked.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub content: String,
+    /// The mods the game was made with, in load order (`ModList::records`). A save without it was
+    /// made with no mods.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mods: Vec<f4x_def::modding::ModRecord>,
     /// The rows the game was played without because they were bad (`Rules::degraded`): `(file, row
     /// number)`. A later load says so.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1271,6 +1305,7 @@ impl World {
             next_serial: self.next_serial,
             settings: self.settings,
             content: self.content.fingerprint.clone(),
+            mods: self.content.mods.clone(),
             degraded: self
                 .content
                 .rules
@@ -1505,7 +1540,16 @@ impl Snapshot {
             "save",
             "settings: rules",
         ));
+        // The mods first: what differs is told by mod. The fingerprint of the files is the last check
+        // and says nothing more when the mods already did.
+        let mods_differ = check == ContentCheck::Strict && self.mods != content.mods;
+        if mods_differ {
+            for d in f4x_def::modding::differences(&self.mods, &content.mods) {
+                issues.push(mod_issue(&d));
+            }
+        }
         if check == ContentCheck::Strict
+            && !mods_differ
             && !self.content.is_empty()
             && !content.fingerprint.is_empty()
             && self.content != content.fingerprint

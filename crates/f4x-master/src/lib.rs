@@ -32,8 +32,8 @@ pub use game::end::{self, GameOver};
 pub use game::reaction::{self, Reaction};
 pub use game::replay::{self, Entry, Replay, ReplayError};
 pub use game::save::{
-    self, load_game, save_game, summarize_save, GameState, Loaded, Plans, Restored, SaveFile,
-    SaveSummary,
+    self, load_game, save_game, saved_mods, summarize_save, GameState, Loaded, Plans, Restored,
+    SaveFile, SaveSummary,
 };
 pub use game::step::{self, turn_order, turn_players, Step};
 pub use game::undo::{self, UndoError};

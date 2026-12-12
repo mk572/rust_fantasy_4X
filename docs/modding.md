@@ -173,10 +173,18 @@ shipped content, changes what it says and nothing else, the two together do what
 
 ## Saves
 
-A save records the active mods in order: id, version and the hash of the mod's files (`content_hash.rs`). A load compares them
-with the active list: a missing mod, a different version or a changed file is an issue with the list of what differs, and the
-player may start the game with that list (a screen offers it) or go back. The existing whole-content fingerprint stays as the
-last check. A mod can be turned off for new games only; an old save always asks for its own list.
+A save records the active mods in order (`mods:` in the save, left out when there are none): the id, the version and the hash
+of each mod (`Mod::hash`: the mod's `.ron` files by path and bytes; pictures and sounds are not in it, as they do not change how
+the game plays). A strict load compares them with the active list (`modding::differences`): a missing mod, a mod that is
+active and was not in the game, another version, changed files and another order are each an issue of the save at `mod <id>`
+(or `mods`), all listed together. The whole-content fingerprint stays as the last check and says nothing more when the mods
+already did. A save from before mods has none, and loads where no mod is active.
+
+The list that refuses the load offers three answers: cancel, **load with its mods** and **load anyway** (no check). Loading with
+its mods looks the save's mods up by id among the mod folders the client has at hand (today the ones given with `--mod`; the
+`mods/` discovery of task 1004 widens it), loads the game's content with exactly those, and checks again; what cannot be found
+is told in the list, with nothing more offered. Only the game's content is the save's: pictures, sounds and text stay those of
+the active mods. A mod can be turned off for new games only; an old save always asks for its own list.
 
 ## Tools and tests
 

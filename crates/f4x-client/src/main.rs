@@ -841,7 +841,7 @@ async fn main() {
         }
     };
     let layer = |file: &str| issue_screen::layer_name(file, &mods, &texts);
-    let content = match f4x_def::load::load_content_layers(&content_dirs) {
+    let mut content = match f4x_def::load::load_content_layers(&content_dirs) {
         Ok(c) => c,
         Err(e) => {
             let rows = issue_screen::rows(&e.issues, &texts, layer);
@@ -855,6 +855,8 @@ async fn main() {
             .await
         }
     };
+    // A save records the mods the game is played with.
+    content.mods = mods.records();
     // A help that cannot be read stops the start, as the content does: the game does not go on
     // quietly without it. A bad topic inside a readable help is left out and reported.
     let (help, help_left_out) = match f4x_def::load::load_help_checked(
@@ -943,6 +945,8 @@ async fn main() {
     };
     app.help = help;
     app.lang_dirs = lang_dirs.clone();
+    app.mod_pool = options.mod_dirs.clone();
+    app.content_dir = shipped_content.clone();
     // The mods' keys are defaults: they come after the game's and before the player's own.
     let key_folders: Vec<&Path> = layers
         .iter()
@@ -1282,12 +1286,19 @@ async fn main() {
             if let Some(button) = dialog.frame() {
                 let then = dialog.then.clone();
                 app.issue_dialog = None;
-                if let (issue_screen::Then::LoadAnyway(path), true) = (then, button == 1) {
-                    if let Err(e) =
-                        app.load_checked(&path, f4x_core::world::save::ContentCheck::Ignore)
-                    {
-                        eprintln!("could not load {}: {e}", path.display());
+                let loaded = match (then, button) {
+                    (issue_screen::Then::LoadAnyway(path), 1)
+                    | (issue_screen::Then::LoadWithMods(path), 2) => Some((
+                        app.load_checked(&path, f4x_core::world::save::ContentCheck::Ignore),
+                        path,
+                    )),
+                    (issue_screen::Then::LoadWithMods(path), 1) => {
+                        Some((app.load_with_saved_mods(&path), path))
                     }
+                    _ => None,
+                };
+                if let Some((Err(e), path)) = loaded {
+                    eprintln!("could not load {}: {e}", path.display());
                 }
             }
             next_frame().await;

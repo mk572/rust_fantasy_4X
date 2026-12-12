@@ -221,6 +221,9 @@ pub enum Then {
     Nothing,
     /// Load the save again without the check of the content files.
     LoadAnyway(std::path::PathBuf),
+    /// The mods differ: the player may load the save with the mods it was made with (button 1) or
+    /// without the check (button 2).
+    LoadWithMods(std::path::PathBuf),
 }
 
 /// A list of problems or notes about a load that waits for the player's answer.
@@ -243,12 +246,32 @@ fn load_layer(file: &str, texts: &Texts) -> String {
 
 impl Dialog {
     /// A save that was refused. When the only trouble is content files that are not the ones the
-    /// game was made with, the player may load it anyway.
-    pub fn refused_load(issues: &[ContentIssue], texts: &Texts, path: &std::path::Path) -> Dialog {
+    /// game was made with, the player may load it anyway; when the mods differ, with the save's own
+    /// mods. With `offer` false nothing is offered (the save was just tried with the mods it names).
+    pub fn refused_load(
+        issues: &[ContentIssue],
+        texts: &Texts,
+        path: &std::path::Path,
+        offer: bool,
+    ) -> Dialog {
+        let of_content = |i: &ContentIssue| i.file == "save" && i.at == "content";
+        let of_mods = |i: &ContentIssue| {
+            i.file == "save" && matches!(i.at.split(' ').next(), Some("mod" | "mods"))
+        };
         let only_changed_files =
-            !issues.is_empty() && issues.iter().all(|i| i.file == "save" && i.at == "content");
+            offer && !issues.is_empty() && issues.iter().all(|i| of_content(i) || of_mods(i));
         let get = |key: &str| texts.get(key, &Args::new());
-        let (intro, buttons, then) = if only_changed_files {
+        let (intro, buttons, then) = if only_changed_files && issues.iter().any(of_mods) {
+            (
+                "content_issue.intro_load_mods",
+                vec![
+                    get("content_issue.cancel"),
+                    get("content_issue.load_with_mods"),
+                    get("content_issue.load_anyway"),
+                ],
+                Then::LoadWithMods(path.to_path_buf()),
+            )
+        } else if only_changed_files {
             (
                 "content_issue.intro_load_changed",
                 vec![

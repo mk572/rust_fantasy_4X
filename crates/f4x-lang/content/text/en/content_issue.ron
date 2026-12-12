@@ -10,6 +10,8 @@
     "content_issue.intro_degraded": "The parts listed below are broken and are left out. The rest of the game is whole.",
     "content_issue.intro_load_refused": "The game was not loaded.",
     "content_issue.intro_load_changed": "The game was made with other content files than the ones loaded now. Loading it anyway can break it.",
+    "content_issue.intro_load_mods": "The game was made with other mods than the ones active now. Loading it with its own mods is safe; loading it anyway can break it.",
+    "content_issue.load_with_mods": "Load with its mods",
     "content_issue.intro_load_notes": "The game loaded. Please note:",
     "content_issue.layer_mod": "mod {mod}",
     "content_issue.layer_shipped": "game files",

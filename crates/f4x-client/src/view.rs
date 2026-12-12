@@ -200,6 +200,11 @@ pub struct App {
     /// The `text/` parents the interface reads, the winner first: the mods' folders, then the shipped
     /// one. Empty is the shipped one alone.
     pub(crate) lang_dirs: Vec<std::path::PathBuf>,
+    /// The mod folders the player has at hand, to load a save with the mods it was made with
+    /// (`load_with_saved_mods`). The folders of the active mods at least.
+    pub(crate) mod_pool: Vec<std::path::PathBuf>,
+    /// The game's own `content/` folder, under the mods' ones.
+    pub(crate) content_dir: std::path::PathBuf,
     /// Heroes died and their items were awarded: the warning box comes before the item screen.
     pub(crate) item_pool_warning: bool,
     /// The full-screen scenes waiting to be played, oldest first (`end_scene.rs`), and whether the
@@ -435,6 +440,8 @@ impl App {
             help: Default::default(),
             event_texts: Vec::new(),
             lang_dirs: Vec::new(),
+            mod_pool: Vec::new(),
+            content_dir: std::path::PathBuf::from(f4x_def::SHIPPED_CONTENT),
             item_pool_warning: false,
             build_in: None,
             end_scenes: Default::default(),
@@ -1343,8 +1350,52 @@ impl App {
         path: &Path,
         check: f4x_core::world::save::ContentCheck,
     ) -> Result<(), String> {
-        use f4x_core::world::save::{LoadError, SaveError};
         let content = self.game.content().clone();
+        self.load_with_content(path, content, check, true)
+    }
+
+    /// Load the save with the mods it was made with, taken from the folders at hand
+    /// (`mod_pool`). What cannot be found or is another version is told in the list, with nothing
+    /// more offered.
+    pub(crate) fn load_with_saved_mods(&mut self, path: &Path) -> Result<(), String> {
+        use f4x_def::modding::{ModList, Part, GAME_VERSION};
+        let wanted = f4x_master::saved_mods(path).map_err(|e| e.to_string())?;
+        let dirs: Vec<std::path::PathBuf> = wanted
+            .iter()
+            .filter_map(|r| {
+                self.mod_pool
+                    .iter()
+                    .find(|d| d.file_name().and_then(|n| n.to_str()) == Some(r.id.as_str()))
+            })
+            .cloned()
+            .collect();
+        let mods = ModList::load(&dirs, GAME_VERSION).map_err(|e| e.to_string())?;
+        let shipped = self.content_dir.clone();
+        let layers = mods.layers(Part::Content);
+        let content_dirs: Vec<&Path> = layers
+            .iter()
+            .map(std::path::PathBuf::as_path)
+            .chain([shipped.as_path()])
+            .collect();
+        let mut content =
+            f4x_def::load::load_content_layers(&content_dirs).map_err(|e| e.to_string())?;
+        content.mods = mods.records();
+        self.load_with_content(
+            path,
+            content,
+            f4x_core::world::save::ContentCheck::Strict,
+            false,
+        )
+    }
+
+    fn load_with_content(
+        &mut self,
+        path: &Path,
+        content: f4x_def::content::Content,
+        check: f4x_core::world::save::ContentCheck,
+        offer: bool,
+    ) -> Result<(), String> {
+        use f4x_core::world::save::{LoadError, SaveError};
         // A setting the save does not name is the player's default (`default_game.rs`).
         let loaded = f4x_def::settings::with_fallback(self.default_game.settings, || {
             f4x_master::load_game(path, content, check)
@@ -1356,6 +1407,7 @@ impl App {
                     &e.issues,
                     &self.texts,
                     path,
+                    offer,
                 ));
                 return Err(e.to_string());
             }
@@ -3306,6 +3358,50 @@ mod tests {
         app.load_checked(&path, ContentCheck::Ignore)
             .expect("loads when asked");
         assert!(app.issue_dialog.is_none(), "nothing to tell");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_save_made_with_mods_offers_to_load_with_them_and_does_when_the_player_says_so() {
+        use crate::issue_screen::Then;
+        use f4x_def::modding::{ModList, Part, GAME_VERSION};
+        let mod_dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods/half_upkeep");
+        let mods = ModList::load(std::slice::from_ref(&mod_dir), GAME_VERSION).expect("the mod");
+        let layers = mods.layers(Part::Content);
+        let shipped = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../f4x-def/content");
+        let dirs: Vec<&Path> = layers
+            .iter()
+            .map(std::path::PathBuf::as_path)
+            .chain([shipped.as_path()])
+            .collect();
+        let mut content = f4x_def::load::load_content_layers(&dirs).expect("loads with the mod");
+        content.mods = mods.records();
+        let path = std::env::temp_dir().join(format!("f4x-mods-{}.save", std::process::id()));
+        App::for_test_with(content).save_to(&path);
+
+        // A game without the mod refuses the save and offers its mods.
+        let mut app = App::for_test();
+        let error = app.load_from(&path).expect_err("other mods");
+        assert!(error.contains("half_upkeep"), "{error}");
+        let dialog = app.issue_dialog.take().expect("the list opens");
+        assert_eq!(dialog.then, Then::LoadWithMods(path.clone()));
+        assert_eq!(dialog.view.buttons.len(), 3, "cancel, its mods, anyway");
+
+        // With the mod's folder at hand the save loads with it, and its game has the mod.
+        app.mod_pool = vec![mod_dir];
+        app.load_with_saved_mods(&path)
+            .expect("loads with its mods");
+        assert!(app.issue_dialog.is_none(), "nothing to tell");
+        assert_eq!(app.game.content().mods, mods.records());
+
+        // Without the folder the list says what is missing and offers nothing more.
+        let mut app = App::for_test();
+        let error = app.load_with_saved_mods(&path).expect_err("no folder");
+        assert!(error.contains("half_upkeep"), "{error}");
+        let dialog = app.issue_dialog.take().expect("the list opens");
+        assert_eq!(dialog.then, Then::Nothing);
+        assert_eq!(dialog.view.buttons.len(), 1);
         let _ = std::fs::remove_file(&path);
     }
 

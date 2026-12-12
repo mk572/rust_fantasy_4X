@@ -343,3 +343,85 @@ fn check_together(mods: &[Mod], issues: &mut Issues) {
         }
     }
 }
+
+/// What a save keeps of an active mod: enough to tell at a load whether the mod is the one the game
+/// was made with (`docs/modding.md` "Saves").
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, Deserialize)]
+pub struct ModRecord {
+    pub id: String,
+    pub version: String,
+    /// The hash of the mod's `.ron` files ([`Mod::hash`]).
+    pub hash: String,
+}
+
+impl Mod {
+    /// The hash of the mod's data: every `.ron` file under its folder (the manifest, the content, the
+    /// client's data and the text), by path and bytes. Pictures and sounds are not in it: they change
+    /// how the game looks, never how it plays.
+    pub fn hash(&self) -> String {
+        let files = crate::content_hash::hashes_of(&self.dir).unwrap_or_default();
+        let lines: String = files.iter().map(|(n, h)| format!("{n} {h}\n")).collect();
+        crate::content_hash::hex_of(lines.as_bytes())
+    }
+
+    pub fn record(&self) -> ModRecord {
+        ModRecord {
+            id: self.id().to_string(),
+            version: self.version.to_string(),
+            hash: self.hash(),
+        }
+    }
+}
+
+impl ModList {
+    /// The list as a save keeps it, in load order.
+    pub fn records(&self) -> Vec<ModRecord> {
+        self.0.iter().map(Mod::record).collect()
+    }
+}
+
+/// One way the mods of a save differ from the active ones.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModDifference {
+    /// The game was made with this mod and it is not active.
+    Missing(String),
+    /// The mod is active and the game was made without it.
+    Extra(String),
+    /// Another version of the mod: saved, active.
+    Version(String, String, String),
+    /// The same version with other files.
+    Changed(String),
+    /// The mods are the same but load in another order (the later one wins).
+    Order,
+}
+
+/// What differs between the mods a game was made with (`saved`) and the active ones (`now`); empty
+/// when they are the same.
+pub fn differences(saved: &[ModRecord], now: &[ModRecord]) -> Vec<ModDifference> {
+    let mut out = Vec::new();
+    for s in saved {
+        match now.iter().find(|n| n.id == s.id) {
+            None => out.push(ModDifference::Missing(s.id.clone())),
+            Some(n) if n.version != s.version => out.push(ModDifference::Version(
+                s.id.clone(),
+                s.version.clone(),
+                n.version.clone(),
+            )),
+            Some(n) if n.hash != s.hash => out.push(ModDifference::Changed(s.id.clone())),
+            Some(_) => {}
+        }
+    }
+    for n in now.iter().filter(|n| !saved.iter().any(|s| s.id == n.id)) {
+        out.push(ModDifference::Extra(n.id.clone()));
+    }
+    let ids = |l: &[ModRecord], other: &[ModRecord]| -> Vec<String> {
+        l.iter()
+            .filter(|r| other.iter().any(|o| o.id == r.id))
+            .map(|r| r.id.clone())
+            .collect()
+    };
+    if ids(saved, now) != ids(now, saved) {
+        out.push(ModDifference::Order);
+    }
+    out
+}

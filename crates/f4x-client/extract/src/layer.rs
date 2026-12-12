@@ -48,7 +48,6 @@ pub fn overlay<V>(base: &mut BTreeMap<String, V>, rows: BTreeMap<String, V>) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::testutil::{content_dir, TestResult};
 
     #[test]

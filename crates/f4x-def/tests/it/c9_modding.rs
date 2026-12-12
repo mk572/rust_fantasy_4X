@@ -291,3 +291,76 @@ fn the_same_mod_twice_is_refused() {
     assert_eq!(e.issues[0].kind, IssueKind::Duplicate);
     assert_eq!(e.issues[0].detail, ["mod", "alpha"]);
 }
+
+fn record(id: &str, version: &str, hash: &str) -> f4x_def::modding::ModRecord {
+    f4x_def::modding::ModRecord {
+        id: id.into(),
+        version: version.into(),
+        hash: hash.into(),
+    }
+}
+
+#[test]
+fn the_records_of_a_list_follow_its_order_and_the_hash_follows_the_files() {
+    let root = TestDir::new("c9-records");
+    let (a, b) = (make(&root, "aa", ""), make(&root, "bb", ""));
+    let list = load(&[b.clone(), a.clone()]).expect("loads");
+    let ids: Vec<_> = list.records().into_iter().map(|r| r.id).collect();
+    assert_eq!(ids, ["bb", "aa"]);
+    let before = list.records();
+    assert_eq!(
+        load(&[b.clone(), a.clone()]).expect("loads").records(),
+        before
+    );
+    std::fs::create_dir_all(a.join("content")).expect("folder");
+    std::fs::write(a.join("content").join("units.ron"), "()").expect("file");
+    let after = load(&[b, a]).expect("loads").records();
+    assert_eq!(after[0], before[0], "the other mod is the same");
+    assert_ne!(after[1].hash, before[1].hash, "a new file is another hash");
+    assert_eq!(after[1].version, before[1].version);
+    // Pictures and sounds do not play.
+    let art = root.join("aa").join("assets");
+    std::fs::create_dir_all(&art).expect("folder");
+    std::fs::write(art.join("x.png"), "x").expect("file");
+    let list = load(&[root.join("bb"), root.join("aa")]).expect("loads");
+    assert_eq!(list.records(), after);
+}
+
+#[test]
+fn what_differs_between_the_saved_mods_and_the_active_ones_is_told_by_mod() {
+    use f4x_def::modding::{differences, ModDifference as D};
+    let (a, b, c) = (
+        record("a", "1.0.0", "h1"),
+        record("b", "1.0.0", "h2"),
+        record("c", "1.0.0", "h3"),
+    );
+    assert!(differences(&[], &[]).is_empty());
+    assert!(differences(&[a.clone(), b.clone()], &[a.clone(), b.clone()]).is_empty());
+    assert_eq!(
+        differences(&[a.clone(), b.clone()], std::slice::from_ref(&a)),
+        [D::Missing("b".into())]
+    );
+    assert_eq!(
+        differences(std::slice::from_ref(&a), &[a.clone(), c.clone()]),
+        [D::Extra("c".into())]
+    );
+    let newer = record("a", "1.1.0", "h1");
+    assert_eq!(
+        differences(std::slice::from_ref(&a), &[newer]),
+        [D::Version("a".into(), "1.0.0".into(), "1.1.0".into())]
+    );
+    let edited = record("a", "1.0.0", "other");
+    assert_eq!(
+        differences(std::slice::from_ref(&a), &[edited]),
+        [D::Changed("a".into())]
+    );
+    assert_eq!(
+        differences(&[a.clone(), b.clone()], &[b.clone(), a.clone()]),
+        [D::Order]
+    );
+    // A missing mod and the order of the others are both told.
+    assert_eq!(
+        differences(&[a.clone(), b.clone(), c.clone()], &[c, a]),
+        [D::Missing("b".into()), D::Order]
+    );
+}

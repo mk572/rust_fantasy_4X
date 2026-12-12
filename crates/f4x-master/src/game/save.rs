@@ -227,6 +227,12 @@ pub struct SaveSummary {
     pub finished: bool,
 }
 
+/// The mods a save was made with, in load order (`Snapshot::mods`).
+pub fn saved_mods(path: &Path) -> Result<Vec<f4x_def::modding::ModRecord>, SaveError> {
+    let save = SaveFile::from_text(&read_text(path)?).map_err(SaveError::Load)?;
+    Ok(save.world.mods)
+}
+
 /// Read just enough of a save to describe it.
 pub fn summarize_save(path: &Path) -> Result<SaveSummary, SaveError> {
     let save = SaveFile::from_text(&read_text(path)?).map_err(SaveError::Load)?;

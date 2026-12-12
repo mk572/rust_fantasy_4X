@@ -19,6 +19,8 @@ pub struct Content {
     /// The fingerprint of the files this was loaded from (`content_hash::fingerprint_of`); empty for
     /// content that was not loaded from files. A save carries it.
     pub fingerprint: String,
+    /// The active mods in load order, as a save keeps them (`ModList::records`); empty for no mods.
+    pub mods: Vec<crate::modding::ModRecord>,
     /// What two mods set to the same field, the later one winning (`docs/modding.md`); empty for
     /// content that was not loaded from files. A note, not a problem: the game plays on.
     pub notes: Vec<crate::load::ContentNote>,

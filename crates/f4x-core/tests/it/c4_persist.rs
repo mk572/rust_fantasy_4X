@@ -594,3 +594,40 @@ fn a_written_type_names_an_entity_only_by_its_creation_number() {
     assert!(seen > 10, "the scan found only {seen} uses of stable_ref");
     assert!(raw.is_empty(), "entities written raw:\n{}", raw.join("\n"));
 }
+
+#[test]
+fn a_save_keeps_the_mods_it_was_made_with_and_a_load_with_other_mods_is_refused_by_mod() {
+    let record = |id: &str, hash: &str| f4x_def::modding::ModRecord {
+        id: id.into(),
+        version: "1.0.0".into(),
+        hash: hash.into(),
+    };
+    let mut made_with = content();
+    made_with.mods = vec![record("alpha", "h1"), record("beta", "h2")];
+    let mut snapshot = Snapshot::from_text(&saved()).expect("reads");
+    snapshot.mods = made_with.mods.clone();
+    // A game made with mods writes them into its save.
+    let world = snapshot
+        .clone()
+        .restore(made_with.clone())
+        .expect("the same mods load");
+    assert_eq!(world.snapshot().mods, made_with.mods);
+    // The mods are told by mod, and the fingerprint says nothing more.
+    let mut other = made_with.clone();
+    other.mods = vec![record("alpha", "changed")];
+    let Err(LoadError::Content(e)) = snapshot.clone().restore(other.clone()) else {
+        panic!("other mods loaded")
+    };
+    let at: Vec<_> = e.issues.iter().map(|i| i.at.as_str()).collect();
+    assert_eq!(at, ["mod alpha", "mod beta"], "{e:?}");
+    // No mods at all is a difference too, and the player may load it anyway.
+    other.mods.clear();
+    assert!(snapshot.clone().restore(other.clone()).is_err());
+    snapshot
+        .restore_with(other, ContentCheck::Ignore)
+        .expect("the player chose to load it");
+    // A save made with no mods names none and loads into none.
+    let plain = Snapshot::from_text(&saved()).expect("reads");
+    assert!(plain.mods.is_empty());
+    assert!(!saved().contains("mods:"), "an empty list is not written");
+}

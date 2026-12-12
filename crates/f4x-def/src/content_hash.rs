@@ -17,6 +17,11 @@ use std::path::Path;
 /// The name of the record, in the crate's folder.
 pub const RECORD: &str = "content.sha256";
 
+/// The SHA-256 of `bytes` as lower-case hex.
+pub fn hex_of(bytes: &[u8]) -> String {
+    hex(bytes)
+}
+
 fn hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()

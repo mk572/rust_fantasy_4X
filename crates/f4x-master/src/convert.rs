@@ -151,6 +151,7 @@ pub(crate) fn from_old(text: &str, game_version: &str) -> Result<SaveFile, LoadE
         next_serial: old.next_serial,
         settings: old.settings,
         content: old.content,
+        mods: Vec::new(),
         degraded: old.degraded,
         mastery: old
             .game_over
