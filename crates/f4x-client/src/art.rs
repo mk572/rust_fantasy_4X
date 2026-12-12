@@ -390,6 +390,11 @@ impl Art {
         }
     }
 
+    /// The player's tree of pictures.
+    pub fn dir(&self) -> &std::path::Path {
+        &self.dir
+    }
+
     /// Look pictures up in these folders (`assets/art` of the mods, the winner first) before the
     /// player's own tree; a picture is read from the first folder that has it.
     pub fn with_mods(mut self, mods: Vec<PathBuf>) -> Self {

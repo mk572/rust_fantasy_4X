@@ -121,6 +121,8 @@ impl App {
         .expect("a new game starts on the shipped content");
         app.content_dir = PathBuf::from(CONTENT);
         app.mods_root = PathBuf::from(MODS);
+        app.client_dir = PathBuf::from(CLIENT_CONTENT);
+        app.lang_dir = PathBuf::from(LANG_CONTENT);
         app.autosave = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/saves/autosave.save");
         app
     }

@@ -51,8 +51,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 992 | Medium | Tests | Speed up the deep `c4_persist::the_same_game_played_again_is_the_same_game` (679 s): a second play of every game of the cut |
 | 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
-| 1012 | Low | Client / Modding | Loading a save with its mods (1003) and turning mods on or off apply at once: content, pictures, sounds and text are read again, with no restart *Needs:* 1004 |
-| 1013 | Low | Content / Modding | The mineral numbers of `rules.ron` (`event_ores`) and of the features (`transmute`) become ids, so a mod may write the id of a mineral there *Needs:* 1008 |
 
 ## Descriptions
 
@@ -306,7 +304,3 @@ the full text, would cut most of a case.
 (`f4x-battle`).** Found by the deep run of 12 December 2026 (`scripts/test_deep.sh` through `scripts/cool_run.sh --short`, 946 s in all, every test in parallel, so a time includes waiting for the CPU); the goal is a whole deep run of about 5 minutes. Profile it first (`sample`, `docs/KNOWLEDGE.md`, "Speed and caches"), alone and in the run; its 398 s play every battle of the matrix at random and, in the deep run, check the whole
 legal list against `apply` at the start and every 25th step (`list_problems` with `all`). Find what one full check
 costs and how many cases and steps the deep run makes. *Needs:* nothing.
-
-**1012. Mods without a restart.** The mods screen keeps the choice and the client reads everything at start. Make the start's steps (content, names, texts, help, art, audio, client data) one function of a mod list that can run again, so that the screen's OK and *Load with its mods* (task 1003) apply the list at once, with the old state kept when the new one does not load (as `switch_language` does). *Needs:* 1004.
-
-**1013. Ids for minerals.** `event_ores` (`rules.ron`) and `transmute` (`features.ron`) name rows of `features.ron` by a plain `u16`, because the features are read before the rules and have no aliases (`load/mod.rs`; `FeatureId` is a number of the map). Merge `features.ron` first (as the tables of `rules.rs` are), install its aliases for both reads and make the two fields ids of the feature kind. *Needs:* 1008.

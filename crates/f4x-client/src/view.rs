@@ -203,6 +203,15 @@ pub struct App {
     /// The mod folders the player has at hand, to load a save with the mods it was made with
     /// (`load_with_saved_mods`). The folders of the active mods at least.
     pub(crate) mod_pool: Vec<std::path::PathBuf>,
+    /// The client's own tables, the language files: the folders the mods' layers go over.
+    pub(crate) client_dir: std::path::PathBuf,
+    pub(crate) lang_dir: std::path::PathBuf,
+    /// The mod folders of the command line (`--mod`), which load after the chosen ones.
+    pub(crate) cli_mods: Vec<std::path::PathBuf>,
+    /// The mod folders the game is played with now, in load order.
+    pub(crate) active_mods: Vec<std::path::PathBuf>,
+    /// Whether sounds are played (`--mute` and the screenshot runs turn them off).
+    pub(crate) sound_on: bool,
     /// The game's own `content/` folder, under the mods' ones.
     pub(crate) content_dir: std::path::PathBuf,
     /// The player's folder of sounds, under the mods' (`asset_check::missing_assets`).
@@ -445,6 +454,11 @@ impl App {
             event_texts: Vec::new(),
             lang_dirs: Vec::new(),
             mod_pool: Vec::new(),
+            client_dir: std::path::PathBuf::from(crate::CLIENT_CONTENT),
+            lang_dir: std::path::PathBuf::from(f4x_lang::LANG_CONTENT),
+            cli_mods: Vec::new(),
+            active_mods: Vec::new(),
+            sound_on: false,
             content_dir: std::path::PathBuf::from(f4x_def::SHIPPED_CONTENT),
             audio_dir: std::path::PathBuf::new(),
             mods_root: std::path::PathBuf::from(crate::mods_screen::FOLDER),
@@ -491,7 +505,7 @@ impl App {
     }
 
     /// A game of `world` with a person at it, who may take orders back.
-    fn played((world, rng): (World, GameRng)) -> Game {
+    pub(crate) fn played((world, rng): (World, GameRng)) -> Game {
         let mut game = Game::new(world, rng);
         game.set_undo(true);
         game.set_battle_brain(Some(f4x_ai::battle::brain()));
@@ -499,7 +513,7 @@ impl App {
     }
 
     /// A new game from the options and the human wizard; `race` is an index into the races.
-    fn new_game(
+    pub(crate) fn new_game(
         seed: u64,
         options: &OptionsState,
         content: &Content,
@@ -1360,11 +1374,12 @@ impl App {
         self.load_with_content(path, content, check, true)
     }
 
-    /// Load the save with the mods it was made with, taken from the folders at hand
-    /// (`mod_pool`). What cannot be found or is another version is told in the list, with nothing
-    /// more offered.
+    /// Load the save with the mods it was made with, taken from the folders at hand (`mod_pool`): the
+    /// game is played with those mods from now on (`apply_mods`: content, pictures, sounds and text),
+    /// the choice of `settings/mods.ron` stays as it was. What cannot be found or is another version
+    /// is told in the list, with nothing more offered. A save that does not load after all leaves the
+    /// mods as they were.
     pub(crate) fn load_with_saved_mods(&mut self, path: &Path) -> Result<(), String> {
-        use f4x_def::modding::{ModList, Part, GAME_VERSION};
         let wanted = f4x_master::saved_mods(path).map_err(|e| e.to_string())?;
         let dirs: Vec<std::path::PathBuf> = wanted
             .iter()
@@ -1375,23 +1390,21 @@ impl App {
             })
             .cloned()
             .collect();
-        let mods = ModList::load(&dirs, GAME_VERSION).map_err(|e| e.to_string())?;
-        let shipped = self.content_dir.clone();
-        let layers = mods.layers(Part::Content);
-        let content_dirs: Vec<&Path> = layers
-            .iter()
-            .map(std::path::PathBuf::as_path)
-            .chain([shipped.as_path()])
-            .collect();
-        let mut content =
-            f4x_def::load::load_content_layers(&content_dirs).map_err(|e| e.to_string())?;
-        content.mods = mods.records();
-        self.load_with_content(
+        let before = self.active_mods.clone();
+        self.apply_mods(dirs)?;
+        let content = self.game.content().clone();
+        let loaded = self.load_with_content(
             path,
             content,
             f4x_core::world::save::ContentCheck::Strict,
             false,
-        )
+        );
+        if loaded.is_err() && before != self.active_mods {
+            if let Err(e) = self.apply_mods(before) {
+                eprintln!("could not go back to the mods that were on: {e}");
+            }
+        }
+        loaded
     }
 
     fn load_with_content(

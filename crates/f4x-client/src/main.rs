@@ -118,6 +118,7 @@ mod spell_sight;
 mod spellbook;
 mod square_anim;
 mod start_menu_art;
+mod startup;
 mod step_view;
 mod summon_scene;
 mod surveyor;
@@ -759,11 +760,9 @@ async fn main() {
         return;
     }
     let automated = options.shot.is_some() || options.hear.is_some();
-    // The mods, then the content: each mod's `content/` folder, the last mod first, then the shipped
-    // one. Every problem of every manifest and file is shown at once, with the layer each came from.
-    // (The mods' client data and text are read by tasks 1001 and 1002.)
     // The mods the player turned on (`settings/mods.ron`, the screen of the start menu), then the ones
-    // given with `--mod`, which load after them.
+    // given with `--mod`, which load after them. Everything they change is read in one step
+    // (`startup.rs`), the same one the mods screen runs again to apply a change at once.
     let mods_root = shipped(mods_screen::FOLDER);
     let found_mods = mods_screen::discover(&mods_root);
     let mod_dirs: Vec<PathBuf> = mods_screen::dirs_of(
@@ -773,122 +772,24 @@ async fn main() {
     .into_iter()
     .chain(options.mod_dirs.iter().cloned())
     .collect();
-    let mods = match f4x_def::modding::ModList::load(&mod_dirs, f4x_def::modding::GAME_VERSION) {
-        Ok(m) => m,
-        Err(e) => {
-            let rows = issue_screen::rows(&e.issues, &texts, |file| {
-                issue_screen::unloaded_mod_layer(file, &texts)
-            });
-            issue_screen::stop(
-                &texts,
-                automated,
-                "content_issue.title_start_refused",
-                "content_issue.intro_refused",
-                rows,
-            )
-            .await
-        }
-    };
     let shipped_content = shipped(f4x_def::SHIPPED_CONTENT);
-    let mod_content = mods.layers(f4x_def::modding::Part::Content);
-    let content_dirs: Vec<&Path> = mod_content
-        .iter()
-        .map(PathBuf::as_path)
-        .chain([shipped_content.as_path()])
-        .collect();
-    // The art and sounds of the mods, the winner first: each is looked up there before the player's own
-    // tree (`docs/modding.md` "Assets").
-    let mod_assets = mods.layers(f4x_def::modding::Part::Assets);
-    let mod_art: Vec<PathBuf> = mod_assets.iter().map(|d| d.join("art")).collect();
-    // The mods' text, names and languages go before the game's (`docs/modding.md`). The messages of the
-    // screens above were the game's alone, as the mods were not known yet.
-    let mod_text = mods.layers(f4x_def::modding::Part::Text);
-    // The client's data (`client/` of each mod over the game's own).
-    let client_dirs: Vec<PathBuf> = mods
-        .layers(f4x_def::modding::Part::Client)
-        .into_iter()
-        .chain([client_content.clone()])
-        .collect();
-    let layers: Vec<&Path> = client_dirs.iter().map(PathBuf::as_path).collect();
-    let settings = match client_settings::ClientSettings::load(&layers) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("could not load the client settings: {e}");
-            std::process::exit(1);
+    let env = startup::Env {
+        client: client_content.clone(),
+        lang: lang_content.clone(),
+        content: shipped_content.clone(),
+        audio: options.audio.clone(),
+    };
+    let loaded = match startup::load(&env, &mod_dirs, &texts) {
+        Ok(l) => l,
+        Err(failed) => {
+            issue_screen::stop(&texts, automated, failed.title, failed.intro, failed.rows).await
         }
     };
-    let lang_dirs: Vec<PathBuf> = mod_text
-        .iter()
-        .cloned()
-        .chain([lang_content.clone()])
-        .collect();
-    let lang_layers: Vec<&Path> = lang_dirs.iter().map(PathBuf::as_path).collect();
-    let language = language::initial(
-        &lang_layers,
-        language::saved(Path::new(language::FILE)),
-        &settings.language,
-    );
-    let texts = match text::load_texts(&lang_layers, &language) {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("could not load the messages of the mods: {e}");
-            std::process::exit(1);
-        }
-    };
-    let layer = |file: &str| issue_screen::layer_name(file, &mods, &texts);
-    let mut content = match f4x_def::load::load_content_layers(&content_dirs) {
-        Ok(c) => c,
-        Err(e) => {
-            let rows = issue_screen::rows(&e.issues, &texts, layer);
-            issue_screen::stop(
-                &texts,
-                automated,
-                "content_issue.title_start_refused",
-                "content_issue.intro_refused",
-                rows,
-            )
-            .await
-        }
-    };
-    // A save records the mods the game is played with.
-    content.mods = mods.records();
-    // A help that cannot be read stops the start, as the content does: the game does not go on
-    // quietly without it. A bad topic inside a readable help is left out and reported.
-    let (help, help_left_out) = match f4x_def::load::load_help_checked(
-        &[&lang_layers[..], &layers[..]].concat(),
-        &language,
-    ) {
-        Ok(h) => h,
-        Err(e) => {
-            let rows = issue_screen::rows(&e.issues, &texts, |_| {
-                texts.get("content_issue.layer_shipped", &f4x_lang::text::Args::new())
-            });
-            issue_screen::stop(
-                &texts,
-                automated,
-                "content_issue.title_start_refused",
-                "content_issue.intro_refused",
-                rows,
-            )
-            .await
-        }
-    };
-    let help = match f4x_lang::symbol::expand_help(help) {
-        Ok(h) => h,
-        Err(e) => {
-            eprintln!("could not load the help: {e}");
-            std::process::exit(1);
-        }
-    };
-    let left_out: Vec<_> = content
-        .rules
-        .degraded
-        .iter()
-        .chain(&help_left_out)
-        .cloned()
-        .collect();
-    if !left_out.is_empty() {
-        let rows = issue_screen::rows(&left_out, &texts, layer);
+    let mods = &loaded.mods;
+    let texts = loaded.texts.clone();
+    let layer = |file: &str| issue_screen::layer_name(file, mods, &texts);
+    if !loaded.degraded.is_empty() {
+        let rows = issue_screen::rows(&loaded.degraded, &texts, layer);
         issue_screen::tell(
             &texts,
             automated,
@@ -898,36 +799,25 @@ async fn main() {
         )
         .await;
     }
-    let tables = match asset_check::load_tables(&layers, &lang_layers, &content, &language) {
-        Ok(tables) => tables,
-        Err(e) => {
-            issue_screen::stop(
-                &texts,
-                automated,
-                "content_issue.title_other",
-                "content_issue.intro_refused",
-                vec![issue_screen::plain_row(e.clone())],
-            )
-            .await
-        }
+    let seed = if options.seed_given {
+        options.seed
+    } else {
+        view::fresh_seed()
     };
+    let art = art::Art::load(
+        options.assets.clone(),
+        loaded.tables.spells.clone(),
+        loaded.tables.units.clone(),
+        loaded.tables.wizards.clone(),
+        loaded.tables.icons.clone(),
+    )
+    .with_mods(loaded.mod_art.clone());
     let mut app = match App::new(
-        content,
-        tables.names,
+        loaded.content.clone(),
+        loaded.tables.names.clone(),
         texts,
-        art::Art::load(
-            options.assets,
-            tables.spells,
-            tables.units,
-            tables.wizards,
-            tables.icons,
-        )
-        .with_mods(mod_art),
-        if options.seed_given {
-            options.seed
-        } else {
-            view::fresh_seed()
-        },
+        art,
+        seed,
     ) {
         Ok(mut app) => {
             app.seed_fixed = options.seed_given;
@@ -938,8 +828,6 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    app.help = help;
-    app.lang_dirs = lang_dirs.clone();
     app.mod_pool = found_mods
         .iter()
         .map(|f| f.dir.clone())
@@ -948,34 +836,19 @@ async fn main() {
     app.content_dir = shipped_content.clone();
     app.mods_root = mods_root.clone();
     app.audio_dir = options.audio.clone();
-    // The mods' keys are defaults: they come after the game's and before the player's own.
-    let key_folders: Vec<&Path> = layers
-        .iter()
-        .rev()
-        .copied()
-        .chain([Path::new(player_files::FOLDER)])
-        .collect();
-    match hotkeys::Hotkeys::load(&key_folders) {
-        Ok(keys) => app.hotkeys = keys,
-        Err(e) => {
-            eprintln!("{e}; the shipped keys are used");
-            let line = app.text_with("log.hotkeys_failed", &text::Args::new().text("why", e));
-            app.log.push(line);
-        }
-    }
-    if !options.mute && options.shot.is_none() {
-        let sound_dirs: Vec<PathBuf> = mod_assets
-            .iter()
-            .map(|d| d.join("audio"))
-            .chain([options.audio.clone()])
-            .collect();
-        app.audio = audio::Audio::scan(&sound_dirs, tables.sounds);
-        if !app.audio.has_files() {
-            eprintln!(
-                "no sound files in {}: the game is silent (f4x-extract audio)",
-                options.audio.display()
-            );
-        }
+    app.client_dir = client_content.clone();
+    app.lang_dir = lang_content.clone();
+    app.cli_mods = options.mod_dirs.clone();
+    app.sound_on = !options.mute && options.shot.is_none();
+    // The rest of what the mods change: the help, the keys, the sounds, the event sentences, the
+    // settings' defaults.
+    let mods = loaded.mods.clone();
+    app.install(loaded, mod_dirs, true);
+    if app.sound_on && !app.audio.has_files() {
+        eprintln!(
+            "no sound files in {}: the game is silent (f4x-extract audio)",
+            options.audio.display()
+        );
     }
     // The pictures and sounds the mods' rows name that no layer has: the rows play without them.
     let missing = asset_check::missing_assets(&mods, &app.art, &options.audio);
@@ -992,29 +865,6 @@ async fn main() {
         )
         .await;
     }
-    // The event sentences: the mods' over the game's, in the player's language, or in English where
-    // no layer has the language's file.
-    app.event_texts = match event_message::load_layers(&lang_layers, &language) {
-        Ok(texts) => texts,
-        Err(e) => {
-            issue_screen::stop(
-                &app.texts,
-                automated,
-                "content_issue.title_other",
-                "content_issue.intro_refused",
-                vec![issue_screen::plain_row(format!("event_texts.ron: {e}"))],
-            )
-            .await
-        }
-    };
-    match preferences::Preferences::from_defaults(&settings.preferences) {
-        Ok(base) => app.prefs = base,
-        Err(e) => {
-            eprintln!("could not load the client settings: {e}");
-            std::process::exit(1);
-        }
-    }
-    app.prefs = preferences::Preferences::load(Path::new(preferences::FILE), app.prefs.clone());
     if let Some(rec) =
         f4x_def::settings::DefaultGame::load(Path::new(f4x_def::settings::DEFAULT_GAME_FILE))
     {

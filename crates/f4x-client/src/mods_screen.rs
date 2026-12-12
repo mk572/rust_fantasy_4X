@@ -168,7 +168,12 @@ impl App {
     pub(crate) fn open_mods_screen(&mut self) {
         let root = self.mods_root.clone();
         let found = discover(&root);
-        let on = saved(Path::new(FILE));
+        // The mods the game is played with now (a save loaded with its own mods may differ from the file).
+        let on: Vec<String> = self
+            .active_mods
+            .iter()
+            .filter_map(|d| d.file_name().and_then(|n| n.to_str()).map(str::to_string))
+            .collect();
         self.modals.open(ModsList::new(found, &on));
         // The folders the game has at hand for a save's own mods (`load_with_saved_mods`).
         for f in discover(&root) {
@@ -395,7 +400,17 @@ impl Modal for ModsList {
             self.toggle();
         }
         if ok.clicked() {
-            if let Err(e) = remember(Path::new(FILE), &self.active()) {
+            let ids = self.active();
+            let dirs = app.mod_dirs_for(&ids);
+            if dirs != app.active_mods {
+                if let Err(why) = app.apply_mods(dirs) {
+                    // What is playing stays as it is; the list says why it did not load.
+                    self.problems = vec![why];
+                    self.checked = true;
+                    return Some(self);
+                }
+            }
+            if let Err(e) = remember(Path::new(FILE), &ids) {
                 eprintln!("could not remember the mods: {e}");
             }
             return None;

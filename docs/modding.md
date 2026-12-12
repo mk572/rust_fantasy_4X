@@ -58,9 +58,12 @@ The start menu's *Mods* lists the folders of `mods/` that have a `mod.ron` (a ma
 reason): the mods that are on come first in load order, the others after them. A click on the chosen row or *On / off* (Space)
 switches it, *Up* and *Down* (or the arrow keys to choose) move it; the later a mod, the more it wins. The manifest's
 description and author of the chosen mod are shown, and under them what is wrong with the list as it stands: the manifest
-problems, the content problems with the mod each file came from, and the fields two mods set (the notes of task 999). OK keeps the choice in
-`settings/mods.ron` (`(active: ["id", ...])`, the ids in load order); Cancel or Esc leaves it. The choice is read when the
-client starts, so **a change applies when the game starts again**; the folders found are also what *Load with its mods*
+problems, the content problems with the mod each file came from, and the fields two mods set (the notes of task 999). OK applies the
+choice **at once** (`startup.rs`: the content, the texts and names, the help, the client's tables, the event sentences, the pictures'
+and sounds' folders and the keys are read again for the new list, and a new game is made from the new content) and keeps it in
+`settings/mods.ron` (`(active: ["id", ...])`, the ids in load order); Cancel or Esc leaves it. If the new list does not load, nothing
+changes and the screen says why. The game that was left for the menu is in the auto-save. The list shows the mods the game is played with now, which after
+*Load with its mods* may differ from the file; the file is what the next start uses. The folders found are also what *Load with its mods*
 (task 1003) looks a save's mods up in.
 
 ## The patch
@@ -123,7 +126,7 @@ Rows are referred to by number in the game (`abilities: [9, 45]`, saves, `docs/K
   naming the patch file and the row. The records take ids too: every field of `rules.ron`,
   `lairs.ron` and `ai_strategy.ron` that names a race, unit, ability, building, retort or spell (`city_walls`, `trireme_unit`,
   `alchemy_retort`, `armsmaster`, `limited_ai_races`, ...) is an `Id`. **Not yet:** the fields that name a mineral (`event_ores`, a
-  feature's `transmute`) are numbers only (task 1013).
+  feature's `transmute`) are numbers only.
 - `remove` never renumbers (the rule of `content-policy.md` R6): the row is taken out and its number stays empty, and it is never
   given to a row added later (the next number is above every number a row ever had in the layers). The registries already
   hold gaps. A removal is refused when something still refers to the row: the rules are checked without it and each
@@ -203,10 +206,9 @@ active and was not in the game, another version, changed files and another order
 already did. A save from before mods has none, and loads where no mod is active.
 
 The list that refuses the load offers three answers: cancel, **load with its mods** and **load anyway** (no check). Loading with
-its mods looks the save's mods up by id among the mod folders the client has at hand (today the ones given with `--mod`; the
-`mods/` discovery of task 1004 widens it), loads the game's content with exactly those, and checks again; what cannot be found
-is told in the list, with nothing more offered. Only the game's content is the save's: pictures, sounds and text stay those of
-the active mods. A mod can be turned off for new games only; an old save always asks for its own list.
+its mods looks the save's mods up by id among the mod folders the client has at hand (`mods/` and the ones given with `--mod`),
+plays with exactly those from then on (everything a mod changes, as the mods screen does), and checks again; what cannot be found
+is told in the list, with nothing more offered. A save that does not load after all leaves the mods as they were. A mod can be turned off for new games only; an old save always asks for its own list.
 
 ## Tools and tests
 

@@ -5,7 +5,7 @@
     "mods.on": "[on] ",
     "mods.off": "[off]",
     "mods.by": "By {author}",
-    "mods.restart": "A change applies when the game starts again. Mods lower in the list win.",
+    "mods.restart": "OK plays with the mods as listed and starts a new game; the game that was left is in the auto-save. Mods lower in the list win.",
     "mods.up": "Up",
     "mods.down": "Down",
     "mods.switch": "On / off",
