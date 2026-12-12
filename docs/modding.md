@@ -99,8 +99,12 @@ Rows are referred to by number in the game (`abilities: [9, 45]`, saves, `docs/K
 - A shipped row keeps its number whatever the mods do.
 - A row a mod adds gets the next free number of its table, in load order. The same mod list in the same order gives the same
   numbers, which is why a save records both.
-- A mod's own rows refer to others **by id** (`abilities: ["flying", "ogre_shaman_rage"]`); the loader resolves them to
-  numbers before validation. The shipped files keep numbers.
+- A mod's own rows refer to others **by id** (`abilities: ["flying", "ogre_shaman_rage"]`, `race: Some("dwarf")`); the
+  loader turns every id into the number as the files are read (`rules/ids.rs`: an `Id<T>` is read from a number or from the alias of
+  a row of its own kind, the rows of every file merged first, so a row can name one that another mod or the same patch adds), so the
+  validators and the engine see numbers only. The shipped files keep numbers. An alias nothing has is a "refers to nothing" issue
+  naming the patch file and the row. **Not everywhere yet:** a field of `rules.ron` and the other records that is a plain number
+  (`city_walls`, `trireme_unit`, `cavalry_units`, ...) is a number only (task 1008).
 - `remove` never renumbers (the rule of `content-policy.md` R6): the row is taken out and its number stays empty, and it is never
   given to a row added later (the next number is above every number a row ever had in the layers). The registries already
   hold gaps. A removal is refused when something still refers to the row: the rules are checked without it and each
@@ -109,7 +113,9 @@ Rows are referred to by number in the game (`abilities: [9, 45]`, saves, `docs/K
 ### Order and conflicts
 
 Shipped game first, then the mods in list order; each patch is applied to the result of the one before. Two mods that change
-the same field of the same row is not an error (the later wins) but is **reported** as a note on the mods screen. A patch that
+the same field of the same row is not an error (the later wins) but is **reported**: the loaded content carries a note for each
+(`Content::notes`: the file, `row_id.field` or the path of a record's field, the earlier and the later layer's file), which the mods
+screen shows (task 1004). A complete file between the two forgets what was set below it. A patch that
 names an id nothing has, a field the row lacks, or a row twice in one patch is an issue (Refuse), with the mod, file and path.
 
 ## Assets

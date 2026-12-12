@@ -30,6 +30,7 @@
 use super::rules::is_there;
 use crate::issue::{ContentError, IssueKind, Issues};
 use serde::de::DeserializeOwned;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// The keys of a struct's fields with the text of each value.
@@ -43,13 +44,59 @@ struct Row {
     text: String,
 }
 
+/// A row a patch changed or added, to be read as its own type once the aliases are known.
+#[derive(Debug, Clone)]
+struct Touched {
+    file: String,
+    at: String,
+    text: String,
+}
+
+/// The text of a table file merged over its layers, and the rows its patches touched.
+#[derive(Debug, Clone)]
+pub(super) struct Merged {
+    /// The complete file: `[` the rows `]`.
+    pub text: String,
+    touched: Vec<Touched>,
+}
+
+impl Merged {
+    /// A file with no rows.
+    pub(super) fn empty() -> Self {
+        Merged {
+            text: "[]".into(),
+            touched: Vec::new(),
+        }
+    }
+
+    /// Read each touched row as `T`: a mistake names the patch file and `change[id]` or `add[id]`.
+    pub(super) fn check<T: DeserializeOwned>(&self) -> Result<(), ContentError> {
+        let mut issues = Issues::new();
+        for t in &self.touched {
+            if let Err(e) = ron::from_str::<T>(&t.text) {
+                let mut found = ContentError::parse(&t.file, &t.text, &e);
+                for i in &mut found.issues {
+                    i.at = t.at.clone();
+                }
+                issues.extend_error(found);
+            }
+        }
+        issues.into_result(())
+    }
+
+    /// The alias and number of every row.
+    pub(super) fn aliases(&self) -> Vec<(String, u16)> {
+        complete_rows(&self.text)
+            .map(|rows| rows.into_iter().map(|r| (r.id, r.num)).collect())
+            .unwrap_or_default()
+    }
+}
+
 /// The text of a table file, merged over its layers (`dirs`, the highest first): the file of the
 /// lowest layer, then what each higher layer replaces or patches. With one layer that is the file
-/// as it is. `T` is the type of a row, to read the rows a patch touched one by one.
-pub(super) fn read_table<T: DeserializeOwned>(
-    dirs: &[&Path],
-    name: &str,
-) -> Result<String, ContentError> {
+/// as it is. The rows are not read as their type yet ([`Merged::check`]): an id in a row may be an
+/// alias of a row of another file.
+pub(super) fn merge_table(dirs: &[&Path], name: &str) -> Result<Merged, ContentError> {
     let layers: Vec<PathBuf> = dirs
         .iter()
         .rev()
@@ -67,11 +114,17 @@ pub(super) fn read_table<T: DeserializeOwned>(
     if layers.len() == 1 {
         let text = read(first)?;
         if !is_patch(&text) {
-            return Ok(text);
+            return Ok(Merged {
+                text,
+                touched: Vec::new(),
+            });
         }
     }
     let mut issues = Issues::new();
     let mut rows: Vec<Row> = Vec::new();
+    let mut touched: Vec<Touched> = Vec::new();
+    // Who last set a field of a row, to tell the player when two mods set the same one.
+    let mut last: HashMap<(String, String), String> = HashMap::new();
     // The next number to give: above every number a row ever had, so a removed number is not reused.
     let mut next: u32 = 0;
     for (i, path) in layers.iter().enumerate() {
@@ -88,20 +141,88 @@ pub(super) fn read_table<T: DeserializeOwned>(
                 Ok(new) => {
                     next = next.max(highest(&new));
                     rows = new;
+                    last.clear();
                 }
                 Err(e) => issues.corrupt(&file, "", e),
             }
         } else if i == 0 {
             issues.missing(&file, "", "the rows to patch: the game's file");
         } else {
-            apply::<T>(&text, &file, &mut rows, &mut next, &mut issues);
+            let mut done = Done {
+                rows: &mut rows,
+                next: &mut next,
+                issues: &mut issues,
+                touched: &mut touched,
+                last: &mut last,
+                name,
+            };
+            apply(&text, &file, &mut done);
         }
     }
     if !issues.is_empty() {
         return Err(ContentError::new(issues.into_vec()));
     }
     let body: Vec<&str> = rows.iter().map(|r| r.text.as_str()).collect();
-    Ok(format!("[\n{}\n]\n", body.join(",\n")))
+    Ok(Merged {
+        text: format!("[\n{}\n]\n", body.join(",\n")),
+        touched,
+    })
+}
+
+/// The text of a table file merged over its layers and checked as rows of type `T`, for the files
+/// whose rows name no other file's rows.
+pub(super) fn read_table<T: DeserializeOwned>(
+    dirs: &[&Path],
+    name: &str,
+) -> Result<String, ContentError> {
+    let merged = merge_table(dirs, name)?;
+    merged.check::<T>()?;
+    Ok(merged.text)
+}
+
+// ---- what two mods did to the same field ----
+
+/// A field two mods set: the later one wins, and the earlier one is named so that the player can see it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContentNote {
+    /// The content file (`units.ron`).
+    pub file: String,
+    /// Where: `row_id.field` of a table, the path of the field of a record.
+    pub at: String,
+    /// The layer's file that set it first, as a path.
+    pub earlier: String,
+    /// The layer's file that set it after, which wins.
+    pub later: String,
+}
+
+thread_local! {
+    static NOTES: std::cell::RefCell<Vec<ContentNote>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Forget the notes of an earlier load.
+pub(super) fn clear_notes() {
+    NOTES.with(|n| n.borrow_mut().clear());
+}
+
+/// The notes this load made.
+pub(super) fn take_notes() -> Vec<ContentNote> {
+    NOTES.with(|n| std::mem::take(&mut *n.borrow_mut()))
+}
+
+/// Note that `later` set `at` of `name`, when another file set it before.
+fn note_set(last: &mut HashMap<(String, String), String>, name: &str, at: String, later: &str) {
+    if let Some(earlier) = last.insert((name.to_string(), at.clone()), later.to_string()) {
+        if earlier != later {
+            NOTES.with(|n| {
+                n.borrow_mut().push(ContentNote {
+                    file: name.to_string(),
+                    at,
+                    earlier,
+                    later: later.to_string(),
+                })
+            });
+        }
+    }
 }
 
 /// One above the highest number of the rows (0 for none).
@@ -109,13 +230,25 @@ fn highest(rows: &[Row]) -> u32 {
     rows.iter().map(|r| u32::from(r.num) + 1).max().unwrap_or(0)
 }
 
-fn apply<T: DeserializeOwned>(
-    text: &str,
-    file: &str,
-    rows: &mut Vec<Row>,
-    next: &mut u32,
-    issues: &mut Issues,
-) {
+/// What a patch works on.
+struct Done<'a> {
+    rows: &'a mut Vec<Row>,
+    next: &'a mut u32,
+    issues: &'a mut Issues,
+    touched: &'a mut Vec<Touched>,
+    last: &'a mut HashMap<(String, String), String>,
+    name: &'a str,
+}
+
+fn apply(text: &str, file: &str, done: &mut Done<'_>) {
+    let Done {
+        rows,
+        next,
+        issues,
+        touched,
+        last,
+        name: file_name,
+    } = done;
     let parts = match fields(text) {
         Ok((_, f)) => f,
         Err(e) => return issues.corrupt(file, "", e),
@@ -141,8 +274,6 @@ fn apply<T: DeserializeOwned>(
             Err(e) => issues.corrupt(file, *key, e),
         }
     }
-    let mut touched: Vec<(String, String, String)> = Vec::new();
-
     let mut seen: Vec<String> = Vec::new();
     for text in &change {
         let (_, mut given) = match fields(text) {
@@ -178,13 +309,18 @@ fn apply<T: DeserializeOwned>(
             continue;
         };
         for (key, value) in given {
+            note_set(last, file_name, format!("{id}.{key}"), file);
             match have.iter_mut().find(|(k, _)| *k == key) {
                 Some(slot) => slot.1 = value,
                 None => have.push((key, value)),
             }
         }
         row.text = build(row_name, &have);
-        touched.push((at, id, row.text.clone()));
+        touched.push(Touched {
+            file: file.to_string(),
+            at,
+            text: row.text.clone(),
+        });
     }
 
     let mut gone: Vec<String> = Vec::new();
@@ -230,27 +366,21 @@ fn apply<T: DeserializeOwned>(
             issues.duplicate(file, &at, "row id", &id);
             continue;
         }
-        let Ok(num) = u16::try_from(*next) else {
-            issues.out_of_range(file, &at, "num", *next, "at most 65535");
+        let Ok(num) = u16::try_from(**next) else {
+            issues.out_of_range(file, &at, "num", **next, "at most 65535");
             continue;
         };
-        *next += 1;
+        **next += 1;
         let quoted = format!("\"{id}\"");
         let mut all = vec![("num", num.to_string()), ("id", quoted)];
         all.extend(given.into_iter().map(|(k, v)| (k, v.to_string())));
         let text = build_owned(name, &all);
-        touched.push((at, id.clone(), text.clone()));
+        touched.push(Touched {
+            file: file.to_string(),
+            at,
+            text: text.clone(),
+        });
         rows.push(Row { id, num, text });
-    }
-
-    for (at, _, text) in touched {
-        if let Err(e) = ron::from_str::<T>(&text) {
-            let mut found = ContentError::parse(file, &text, &e);
-            for i in &mut found.issues {
-                i.at = at.clone();
-            }
-            issues.extend_error(found);
-        }
     }
 }
 
@@ -521,6 +651,7 @@ pub(super) fn read_record(
         return Err(ContentError::new(issues.into_vec()));
     }
     let mut issues = Issues::new();
+    let mut last: HashMap<(String, String), String> = HashMap::new();
     for path in &layers[1..] {
         let file = path.display().to_string();
         let layer = match read(path) {
@@ -532,6 +663,7 @@ pub(super) fn read_record(
         };
         if !is_record_patch(&layer) {
             text = layer;
+            last.clear();
             continue;
         }
         let given = match fields(&layer) {
@@ -547,7 +679,14 @@ pub(super) fn read_record(
                 break;
             };
             let old = have.iter().find(|(k, _)| *k == key).map(|(_, v)| *v);
-            let new = old.map_or_else(|| value.to_string(), |o| merge_value(o, value));
+            let mut set = Vec::new();
+            let new = match old {
+                Some(o) => merge_value(o, value, key, &mut set),
+                None => {
+                    set.push(key.to_string());
+                    value.to_string()
+                }
+            };
             let mut kept: Vec<(&str, String)> =
                 have.iter().map(|(k, v)| (*k, (*v).to_string())).collect();
             match kept.iter_mut().find(|(k, _)| *k == key) {
@@ -556,7 +695,12 @@ pub(super) fn read_record(
             }
             let merged = build_owned(record, &kept);
             match check(&merged) {
-                Ok(()) => text = merged,
+                Ok(()) => {
+                    text = merged;
+                    for at in set {
+                        note_set(&mut last, name, at, &file);
+                    }
+                }
                 Err(e) => {
                     let mut found = parse_error(&file, &merged, &e);
                     for i in &mut found.issues {
@@ -580,18 +724,25 @@ fn is_record_patch(text: &str) -> bool {
 }
 
 /// `patch` laid over `base`: field by field when both are structs of the same name, else `patch`.
-fn merge_value(base: &str, patch: &str) -> String {
+/// `set` collects the paths (`casting_range.base`) of the fields the patch gave, `path` being where
+/// `base` is.
+fn merge_value(base: &str, patch: &str, path: &str, set: &mut Vec<String>) -> String {
     let (Ok((bn, bf)), Ok((pn, pf))) = (fields(base), fields(patch)) else {
+        set.push(path.to_string());
         return patch.to_string();
     };
     if bn != pn || bf.is_empty() || pf.is_empty() {
+        set.push(path.to_string());
         return patch.to_string();
     }
     let mut out: Vec<(&str, String)> = bf.iter().map(|(k, v)| (*k, v.to_string())).collect();
     for (key, value) in pf {
         match out.iter_mut().find(|(k, _)| *k == key) {
-            Some(slot) => slot.1 = merge_value(&slot.1, value),
-            None => out.push((key, value.to_string())),
+            Some(slot) => slot.1 = merge_value(&slot.1, value, &format!("{path}.{key}"), set),
+            None => {
+                set.push(format!("{path}.{key}"));
+                out.push((key, value.to_string()))
+            }
         }
     }
     build_owned(bn, &out)

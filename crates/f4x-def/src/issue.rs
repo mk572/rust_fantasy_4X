@@ -336,6 +336,7 @@ impl ContentError {
                 IssueKind::UnknownKey
             }
             E::Message(m) if m.starts_with("missing field") => IssueKind::Missing,
+            E::Message(m) if m.starts_with("unknown id") => IssueKind::Dangling,
             E::Message(m) if m.starts_with("duplicate field") => IssueKind::Duplicate,
             E::Message(m) if m.starts_with("invalid type") => IssueKind::WrongType,
             E::Message(m) if m.starts_with("invalid value") => IssueKind::OutOfRange,

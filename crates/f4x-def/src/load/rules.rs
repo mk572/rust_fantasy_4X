@@ -11,8 +11,10 @@ use crate::rules::{
     Stat, UnitDef, UnitKind, WizardDef,
 };
 
+use super::patch::{merge_table, Merged};
 use super::{id_problem, ContentError};
 use crate::issue::{ContentIssue, Element, IssueKind, Issues};
+use crate::rules::ids::Aliases;
 
 /// The first of `dirs` that has the file `name`.
 fn find(dirs: &[&Path], name: &str) -> Option<std::path::PathBuf> {
@@ -60,33 +62,79 @@ fn parse_into<T: serde::de::DeserializeOwned>(
     }
 }
 
-/// A file of rows, merged over its layers (`patch.rs`): the rows, or the issues that say why not.
+/// The table files that hold rows with an `id` and a `num`, merged over their layers (`patch.rs`)
+/// before any row is read as its type: an id a row writes may be the alias of a row of another file.
+/// The wizards may be left out.
+const TABLE_FILES: [&str; 10] = [
+    "races.ron",
+    "wizards.ron",
+    "units.ron",
+    "abilities.ron",
+    "buildings.ron",
+    "retorts.ron",
+    "spells.ron",
+    "items.ron",
+    "item_powers.ron",
+    "level_paths.ron",
+];
+
+type Merges = std::collections::HashMap<&'static str, Merged>;
+
+fn merge_tables(dirs: &[&Path], issues: &mut Issues) -> Merges {
+    let mut out = Merges::new();
+    for name in TABLE_FILES {
+        if name == "wizards.ron" && find(dirs, name).is_none() {
+            out.insert(name, Merged::empty());
+            continue;
+        }
+        match merge_table(dirs, name) {
+            Ok(m) => {
+                out.insert(name, m);
+            }
+            Err(e) => issues.extend_error(e),
+        }
+    }
+    out
+}
+
+/// The aliases of the rows of each kind of definition that others refer to.
+fn aliases_of(merges: &Merges) -> Aliases {
+    use crate::rules::ids::kind_of;
+    let mut all = Aliases::new();
+    let mut add = |kind: &'static str, file: &str| {
+        if let Some(m) = merges.get(file) {
+            all.insert(kind, m.aliases().into_iter().collect());
+        }
+    };
+    add(kind_of::<RaceDef>(), "races.ron");
+    add(kind_of::<UnitDef>(), "units.ron");
+    add(kind_of::<AbilityDef>(), "abilities.ron");
+    add(kind_of::<BuildingDef>(), "buildings.ron");
+    add(kind_of::<RetortDef>(), "retorts.ron");
+    add(kind_of::<SpellDef>(), "spells.ron");
+    add(kind_of::<ItemDef>(), "items.ron");
+    add(kind_of::<ItemPowerDef>(), "item_powers.ron");
+    add(kind_of::<LevelPathDef>(), "level_paths.ron");
+    all
+}
+
+/// The rows of a merged table file as their type: the rows, or the issues that say why not.
 fn table_into<T: serde::de::DeserializeOwned>(
-    dirs: &[&Path],
+    merges: &Merges,
     name: &str,
     issues: &mut Issues,
 ) -> Option<Vec<T>> {
-    let parsed = super::patch::read_table::<T>(dirs, name)
-        .and_then(|text| ron::from_str(&text).map_err(|e| ContentError::parse(name, &text, &e)));
+    // A file that could not be merged has its issues already.
+    let merged = merges.get(name)?;
+    let parsed = merged.check::<T>().and_then(|()| {
+        ron::from_str(&merged.text).map_err(|e| ContentError::parse(name, &merged.text, &e))
+    });
     match parsed {
         Ok(v) => Some(v),
         Err(e) => {
             issues.extend_error(e);
             None
         }
-    }
-}
-
-/// A file of rows that may be left out: no rows when it is not there.
-fn optional_table<T: serde::de::DeserializeOwned>(
-    dirs: &[&Path],
-    name: &str,
-    issues: &mut Issues,
-) -> Option<Vec<T>> {
-    if find(dirs, name).is_some() {
-        table_into(dirs, name, issues)
-    } else {
-        Some(Vec::new())
     }
 }
 
@@ -109,18 +157,21 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
     let dir = dirs;
     // Every file is read and parsed, and every failure is kept: the player sees all of them at once.
     let mut issues = Issues::new();
-    let races = table_into::<RaceDef>(dir, "races.ron", &mut issues);
+    let merges = merge_tables(dir, &mut issues);
+    // From here every id a file writes may be an alias (`ids.rs`).
+    let _aliases = crate::rules::ids::install_aliases(aliases_of(&merges));
+    let races = table_into::<RaceDef>(&merges, "races.ron", &mut issues);
     let hero_templates = optional::<Vec<HeroTemplate>>(dir, "heroes.ron", &mut issues);
-    let wizards = optional_table::<WizardDef>(dir, "wizards.ron", &mut issues);
-    let units = table_into::<UnitDef>(dir, "units.ron", &mut issues);
-    let abilities = table_into::<AbilityDef>(dir, "abilities.ron", &mut issues);
-    let buildings = table_into::<BuildingDef>(dir, "buildings.ron", &mut issues);
+    let wizards = table_into::<WizardDef>(&merges, "wizards.ron", &mut issues);
+    let units = table_into::<UnitDef>(&merges, "units.ron", &mut issues);
+    let abilities = table_into::<AbilityDef>(&merges, "abilities.ron", &mut issues);
+    let buildings = table_into::<BuildingDef>(&merges, "buildings.ron", &mut issues);
     let realms = parse_into::<Vec<RealmDef>>(dir, "realms.ron", &mut issues);
-    let retorts = table_into::<RetortDef>(dir, "retorts.ron", &mut issues);
-    let spells = table_into::<SpellDef>(dir, "spells.ron", &mut issues);
-    let items = table_into::<ItemDef>(dir, "items.ron", &mut issues);
-    let item_powers = table_into::<ItemPowerDef>(dir, "item_powers.ron", &mut issues);
-    let level_paths = table_into::<LevelPathDef>(dir, "level_paths.ron", &mut issues);
+    let retorts = table_into::<RetortDef>(&merges, "retorts.ron", &mut issues);
+    let spells = table_into::<SpellDef>(&merges, "spells.ron", &mut issues);
+    let items = table_into::<ItemDef>(&merges, "items.ron", &mut issues);
+    let item_powers = table_into::<ItemPowerDef>(&merges, "item_powers.ron", &mut issues);
+    let level_paths = table_into::<LevelPathDef>(&merges, "level_paths.ron", &mut issues);
     let config = parse_into::<RulesConfig>(dir, "rules.ron", &mut issues);
     let estimate = parse_into::<crate::rules::unit_estimate::UnitEstimate>(
         dir,

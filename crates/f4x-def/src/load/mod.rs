@@ -3,6 +3,8 @@
 mod patch;
 pub mod rules;
 
+pub use patch::ContentNote;
+
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -214,6 +216,7 @@ pub fn load_content(dir: &Path) -> Result<Content, ContentError> {
 /// has it (the game puts its local directory before the committed `content/`).
 pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
     // Every file gets its turn, so one run reports the problems of all of them.
+    patch::clear_notes();
     let mut issues = crate::issue::Issues::new();
     let terrains = step_of(
         patch::read_table::<TerrainDef>(dirs, "terrain.ron").and_then(|t| parse_terrains(&t)),
@@ -238,6 +241,7 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
         rules,
         settings,
         fingerprint: crate::content_hash::fingerprint_of(dirs),
+        notes: patch::take_notes(),
         loaded: None,
     })
 }

@@ -10,7 +10,7 @@ use f4x_def::testdir::{shipped, shipped_dir, TestDir};
 use std::path::PathBuf;
 
 /// A folder with the given files, as a layer over the shipped content.
-fn layer(root: &TestDir, name: &str, files: &[(&str, &str)]) -> PathBuf {
+pub(crate) fn layer(root: &TestDir, name: &str, files: &[(&str, &str)]) -> PathBuf {
     let dir = root.join(name);
     std::fs::create_dir_all(&dir).expect("folder");
     for (file, text) in files {
@@ -20,14 +20,14 @@ fn layer(root: &TestDir, name: &str, files: &[(&str, &str)]) -> PathBuf {
 }
 
 /// The shipped content under the layers, the last layer highest.
-fn load(layers: &[&PathBuf]) -> Result<Content, ContentError> {
+pub(crate) fn load(layers: &[&PathBuf]) -> Result<Content, ContentError> {
     let shipped = shipped_dir();
     let mut dirs: Vec<&std::path::Path> = layers.iter().rev().map(|d| d.as_path()).collect();
     dirs.push(&shipped);
     load_content_layers(&dirs)
 }
 
-fn issues(result: Result<Content, ContentError>) -> Vec<ContentIssue> {
+pub(crate) fn issues(result: Result<Content, ContentError>) -> Vec<ContentIssue> {
     result.expect_err("refused").issues
 }
 
@@ -275,7 +275,7 @@ fn comments_strings_and_brackets_inside_a_patch_do_not_confuse_the_cut() {
     assert_eq!(c.rules.units.by_num(u.num).expect("row").cost, u.cost + 2);
 }
 
-fn one(result: Result<Content, ContentError>) -> ContentIssue {
+pub(crate) fn one(result: Result<Content, ContentError>) -> ContentIssue {
     let mut found = issues(result);
     assert_eq!(found.len(), 1, "{found:?}");
     found.remove(0)
