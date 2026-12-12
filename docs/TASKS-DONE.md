@@ -811,6 +811,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 986 | AI | (done) Soldiers that wait at peace for over a hundred rounds, and settlers whose sites are gone: decide what they do, then bound the wait of every unit in `c6_plans` |
 | 987 | AI | (done) Soldiers that wait for orders over a hundred rounds while their player is at war (the neutral dwarves, a wizard's minotaurs): why no war job takes them |
 | 988 | AI | (done) The neutral race players play as if to win like the wizards (only the magic differs): remove the wizard-only filters of the AI's wars, targets and phases |
+| 995 | Tests | Close the gaps the first mutation run found (`docs/mutation-testing.md`, "Improvements found"): tests for the rules with none, the small tool entry points, the equivalent mutants listed (done) *Needs:* nothing |
 
 ## Descriptions
 
@@ -2084,3 +2085,5 @@ the win (`neutral_share` and the fortress bonus of the war plan, the search for 
 the version before: the races were already campaigning (148 cities taken); now they play more defensively (103 taken,
 170 founded against 212, 90 wars against 115), the war logic and the feelings each about half of it. The late-game
 aggressiveness of every player is the follow-up (the user, 11 December 2026).
+
+**995. Close the gaps the first mutation run found (done).** From the night run of 12 December 2026 (task 755, 539 of about 51,000 mutants, the first files of each crate): the missed mutants and what they hide are in `docs/mutation-testing.md`, "Improvements found" (A: rules with no test, B: entry points and tools nobody tests, C: likely equivalent mutants). For each item of A and B decide: add a test on the shipped rules (`docs/rust_coding_rules.md`), delete the dead code, or list it as equivalent with the reason (C, after reading the callers). Check a missed mutant of a lower crate against `cargo mutants --test-workspace=true` first (a default run only uses the crate's own tests). Do not make a test that enforces a score, and none on the unit ratings. Update the table of that document as items close. Larger samples of the crates are task 755. *Done on 12 December 2026:* every item of `docs/mutation-testing.md` A and B that a test can reach, each checked by running its mutants again; the equivalent mutants are in `.cargo/mutants.toml` and section C; the new findings are closed or equivalent. *Left by decision (the document says why):* the `main` dispatches and `run` of the tools, setup and extractor, `window_conf`, printed-only fields of `mapgen`/`mapgen_stats`, the draw calls of the client, and the generator's `carve_river` and `first_decks`. *Needs:* nothing.
