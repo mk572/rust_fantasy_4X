@@ -1,5 +1,6 @@
 //! Loading and validation of game content files.
 
+mod patch;
 pub mod rules;
 
 use std::collections::HashSet;
@@ -212,22 +213,14 @@ pub fn load_content(dir: &Path) -> Result<Content, ContentError> {
 /// Like [`load_content`], with several directories: each file is read from the first one that
 /// has it (the game puts its local directory before the committed `content/`).
 pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
-    let read = |name: &str| {
-        let path = dirs
-            .iter()
-            .map(|d| d.join(name))
-            .find(|p| rules::is_there(p))
-            .unwrap_or_else(|| dirs.first().map_or_else(|| name.into(), |d| d.join(name)));
-        std::fs::read_to_string(&path).map_err(|e| ContentError::io(&path, &e))
-    };
     // Every file gets its turn, so one run reports the problems of all of them.
     let mut issues = crate::issue::Issues::new();
     let terrains = step_of(
-        read("terrain.ron").and_then(|t| parse_terrains(&t)),
+        patch::read_table::<TerrainDef>(dirs, "terrain.ron").and_then(|t| parse_terrains(&t)),
         &mut issues,
     );
     let features = step_of(
-        read("features.ron").and_then(|t| parse_features(&t)),
+        patch::read_table::<FeatureDef>(dirs, "features.ron").and_then(|t| parse_features(&t)),
         &mut issues,
     );
     let settings = step_of(load_settings(dirs), &mut issues);

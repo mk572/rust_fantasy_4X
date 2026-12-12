@@ -2,6 +2,7 @@
 //!
 //! One test program for the crate (one module per class), so the crate links once.
 
+mod c10_patch;
 mod c1_content;
 mod c2_loading;
 mod c3_drift;

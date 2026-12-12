@@ -1,0 +1,370 @@
+//! Row patches of the table files (`docs/modding.md`, "The patch"; task 997): a layer's file that
+//! begins with `(` changes, removes and adds rows by id. Assertions are on the loaded rows and on what
+//! an issue names (file, place, kind), never on a sentence.
+
+use f4x_def::content::Content;
+use f4x_def::issue::{ContentError, ContentIssue, IssueKind};
+use f4x_def::load::load_content_layers;
+use f4x_def::rules::UnitDef;
+use f4x_def::testdir::{shipped, shipped_dir, TestDir};
+use std::path::PathBuf;
+
+/// A folder with the given files, as a layer over the shipped content.
+fn layer(root: &TestDir, name: &str, files: &[(&str, &str)]) -> PathBuf {
+    let dir = root.join(name);
+    std::fs::create_dir_all(&dir).expect("folder");
+    for (file, text) in files {
+        std::fs::write(dir.join(file), text).expect("file");
+    }
+    dir
+}
+
+/// The shipped content under the layers, the last layer highest.
+fn load(layers: &[&PathBuf]) -> Result<Content, ContentError> {
+    let shipped = shipped_dir();
+    let mut dirs: Vec<&std::path::Path> = layers.iter().rev().map(|d| d.as_path()).collect();
+    dirs.push(&shipped);
+    load_content_layers(&dirs)
+}
+
+fn issues(result: Result<Content, ContentError>) -> Vec<ContentIssue> {
+    result.expect_err("refused").issues
+}
+
+fn units_of(c: &Content) -> Vec<&UnitDef> {
+    c.rules.units.defs().iter().collect()
+}
+
+/// A unit that has a level path (to change an `Option` field).
+fn unit_with_path() -> &'static UnitDef {
+    shipped()
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|u| u.level_path.is_some())
+        .expect("a unit with a level path")
+}
+
+/// The text of a shipped row as a new row: without its number, under another id.
+fn row_as(id_new: &str, from: &UnitDef) -> String {
+    let text = std::fs::read_to_string(shipped_dir().join("units.ron")).expect("units");
+    let start = format!("(num: {}, id: \"{}\", ", from.num, from.id);
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with(&start))
+        .expect("the row's line");
+    let body = line.trim_end_matches(',').replacen(&start, "(", 1);
+    body.replacen('(', &format!("(id: \"{id_new}\", "), 1)
+}
+
+/// A unit that needs no hero template, race or building: the model of the units the tests add.
+fn model_unit() -> &'static UnitDef {
+    shipped()
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|u| u.hero.is_none() && u.race.is_none() && u.requires.is_empty())
+        .expect("a unit of no race and no building")
+}
+
+fn add_unit(id: &str) -> String {
+    format!("(add: [{}])", row_as(id, model_unit()))
+}
+
+#[test]
+fn a_change_replaces_the_fields_it_gives_and_nothing_else() {
+    let root = TestDir::new("c10-change");
+    let u = &shipped().rules.units.defs()[5];
+    let patch = format!("(change: [(id: \"{}\", cost: {})])", u.id, u.cost + 7);
+    let m = layer(&root, "m", &[("units.ron", &patch)]);
+    let c = load(&[&m]).expect("loads");
+    let changed = c.rules.units.by_num(u.num).expect("the row");
+    assert_eq!(changed.cost, u.cost + 7);
+    let mut expected = u.clone();
+    expected.cost += 7;
+    assert_eq!(*changed, expected, "no other field moved");
+    let before = units_of(shipped());
+    let after = units_of(&c);
+    assert_eq!(before.len(), after.len());
+    for (a, b) in before.iter().zip(&after) {
+        assert!(a.num == u.num || a == b, "{} moved", a.id);
+    }
+}
+
+#[test]
+fn a_field_is_given_whole_as_it_is_written_in_the_file_an_option_included() {
+    let root = TestDir::new("c10-option");
+    let u = unit_with_path();
+    let m = layer(
+        &root,
+        "m",
+        &[(
+            "units.ron",
+            &format!("(change: [(id: \"{}\", level_path: None)])", u.id),
+        )],
+    );
+    let c = load(&[&m]).expect("loads");
+    assert_eq!(c.rules.units.by_num(u.num).expect("row").level_path, None);
+    // A field the row left out is added by a change.
+    let bare = shipped()
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|u| !u.never_built)
+        .expect("a unit");
+    let m = layer(
+        &root,
+        "n",
+        &[(
+            "units.ron",
+            &format!("(change: [(id: \"{}\", never_built: true)])", bare.id),
+        )],
+    );
+    // (it may be refused by the rules, but not by the patch)
+    match load(&[&m]) {
+        Ok(c) => assert!(c.rules.units.by_num(bare.num).expect("row").never_built),
+        Err(e) => assert!(e
+            .issues
+            .iter()
+            .all(|i| !i.file.ends_with("units.ron") || !i.at.starts_with("change"))),
+    }
+}
+
+#[test]
+fn an_added_row_is_numbered_after_the_highest_and_the_next_mod_after_it() {
+    let root = TestDir::new("c10-add");
+    let last = shipped().rules.units.defs().last().expect("units").num;
+    let a = layer(&root, "a", &[("units.ron", &add_unit("added_a"))]);
+    let b = layer(&root, "b", &[("units.ron", &add_unit("added_b"))]);
+    let c = load(&[&a, &b]).expect("loads");
+    let find = |id: &str| {
+        c.rules
+            .units
+            .defs()
+            .iter()
+            .find(|u| u.id == id)
+            .map(|u| u.num)
+    };
+    assert_eq!(find("added_a"), Some(last + 1));
+    assert_eq!(find("added_b"), Some(last + 2));
+    // The other order numbers them the other way: the number follows the load order.
+    let c = load(&[&b, &a]).expect("loads");
+    let find = |id: &str| {
+        c.rules
+            .units
+            .defs()
+            .iter()
+            .find(|u| u.id == id)
+            .map(|u| u.num)
+    };
+    assert_eq!(find("added_b"), Some(last + 1));
+    assert_eq!(find("added_a"), Some(last + 2));
+    // The shipped rows keep their numbers.
+    for u in shipped().rules.units.defs() {
+        assert_eq!(c.rules.units.by_num(u.num).map(|d| &d.id), Some(&u.id));
+    }
+}
+
+#[test]
+fn a_removed_row_is_gone_and_the_others_keep_their_numbers_and_its_number_is_not_given_again() {
+    let root = TestDir::new("c10-remove");
+    let last = shipped().rules.units.defs().last().expect("units").num;
+    let a = layer(&root, "a", &[("units.ron", &add_unit("added_a"))]);
+    let b = layer(&root, "b", &[("units.ron", "(remove: [\"added_a\"])")]);
+    let c = layer(&root, "c", &[("units.ron", &add_unit("added_c"))]);
+    let loaded = load(&[&a, &b, &c]).expect("loads");
+    assert!(
+        loaded.rules.units.by_num(last + 1).is_none(),
+        "the number stays empty"
+    );
+    assert!(loaded.rules.units.defs().iter().all(|u| u.id != "added_a"));
+    let new = loaded
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|u| u.id == "added_c")
+        .expect("added");
+    assert_eq!(new.num, last + 2, "a removed number is not used again");
+    for u in shipped().rules.units.defs() {
+        assert_eq!(loaded.rules.units.by_num(u.num).map(|d| &d.id), Some(&u.id));
+    }
+}
+
+#[test]
+fn a_row_something_refers_to_cannot_be_removed() {
+    let root = TestDir::new("c10-referred");
+    let id = &shipped().rules.abilities.defs()[0].id;
+    let m = layer(
+        &root,
+        "m",
+        &[("abilities.ron", &format!("(remove: [\"{id}\"])"))],
+    );
+    let found = issues(load(&[&m]));
+    assert!(
+        found.iter().any(|i| i.kind == IssueKind::Dangling),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_complete_file_in_a_higher_layer_replaces_the_rows_and_a_patch_above_it_applies_to_those() {
+    let root = TestDir::new("c10-complete");
+    let text = std::fs::read_to_string(shipped_dir().join("units.ron")).expect("units");
+    let u = &shipped().rules.units.defs()[5];
+    let a = layer(&root, "a", &[("units.ron", &text)]);
+    let b = layer(
+        &root,
+        "b",
+        &[(
+            "units.ron",
+            &format!("(change: [(id: \"{}\", cost: {})])", u.id, u.cost + 1),
+        )],
+    );
+    let c = load(&[&a, &b]).expect("loads");
+    assert_eq!(c.rules.units.by_num(u.num).expect("row").cost, u.cost + 1);
+}
+
+#[test]
+fn terrain_and_feature_rows_are_patched_too() {
+    let root = TestDir::new("c10-others");
+    let t = &shipped().terrains.defs()[0];
+    let f = &shipped().features.defs()[0];
+    let m = layer(
+        &root,
+        "m",
+        &[
+            (
+                "terrain.ron",
+                &format!(
+                    "(change: [(id: \"{}\", move_cost: {})])",
+                    t.id,
+                    t.move_cost + 1
+                ),
+            ),
+            ("features.ron", "(change: [])"),
+        ],
+    );
+    let c = load(&[&m]).expect("loads");
+    let changed = c
+        .terrains
+        .defs()
+        .iter()
+        .find(|d| d.id == t.id)
+        .expect("row");
+    assert_eq!(changed.move_cost, t.move_cost + 1);
+    assert_eq!(c.features.defs().len(), shipped().features.defs().len());
+    let _ = f;
+}
+
+#[test]
+fn comments_strings_and_brackets_inside_a_patch_do_not_confuse_the_cut() {
+    let root = TestDir::new("c10-trivia");
+    let u = &shipped().rules.units.defs()[5];
+    let patch = format!(
+        "// a patch, with commas, (brackets] and \"quotes\"\n(\n  /* block /* nested */ , ) */\n  change: [\n    (id: \"{}\", // why, because\n     cost: {} // trailing, comment\n    ,),\n  ],\n  remove: [],\n)\n",
+        u.id,
+        u.cost + 2
+    );
+    let m = layer(&root, "m", &[("units.ron", &patch)]);
+    let c = load(&[&m]).expect("loads");
+    assert_eq!(c.rules.units.by_num(u.num).expect("row").cost, u.cost + 2);
+}
+
+fn one(result: Result<Content, ContentError>) -> ContentIssue {
+    let mut found = issues(result);
+    assert_eq!(found.len(), 1, "{found:?}");
+    found.remove(0)
+}
+
+#[test]
+fn a_mistake_in_a_patch_names_the_patch_file_the_section_and_the_row() {
+    let root = TestDir::new("c10-mistakes");
+    let u = &shipped().rules.units.defs()[5];
+    let add = row_as("fresh", model_unit());
+    let cases: Vec<(String, String, IssueKind)> = vec![
+        (
+            "(change: [(id: \"nobody\", cost: 1)])".into(),
+            "change[nobody]".to_string(),
+            IssueKind::Dangling,
+        ),
+        (
+            "(remove: [\"nobody\"])".into(),
+            "remove[nobody]".to_string(),
+            IssueKind::Dangling,
+        ),
+        (
+            format!(
+                "(change: [(id: \"{0}\", cost: 1), (id: \"{0}\", cost: 2)])",
+                u.id
+            ),
+            format!("change[{}]", u.id),
+            IssueKind::Duplicate,
+        ),
+        (
+            format!("(change: [(id: \"{}\", num: 9)])", u.id),
+            format!("change[{}]", u.id),
+            IssueKind::Conflict,
+        ),
+        (
+            format!("(remove: [\"{0}\", \"{0}\"])", u.id),
+            format!("remove[{}]", u.id),
+            IssueKind::Duplicate,
+        ),
+        (
+            format!("(add: [{}, {}])", add, add),
+            "add[fresh]".to_string(),
+            IssueKind::Duplicate,
+        ),
+        (
+            format!("(add: [{}])", add.replacen("(id:", "(num: 5, id:", 1)),
+            "add[fresh]".to_string(),
+            IssueKind::Conflict,
+        ),
+        (
+            format!("(change: [(id: \"{}\", no_such_field: 1)])", u.id),
+            format!("change[{}]", u.id),
+            IssueKind::UnknownKey,
+        ),
+        (
+            "(change: [], nonsense: [])".into(),
+            "nonsense".to_string(),
+            IssueKind::UnknownKey,
+        ),
+        (
+            "(change: [(cost: 1)])".into(),
+            "change".into(),
+            IssueKind::Missing,
+        ),
+        ("(change: [".into(), "".into(), IssueKind::Corrupt),
+    ];
+    for (n, (patch, at, kind)) in cases.iter().enumerate() {
+        let m = layer(&root, &format!("m{n}"), &[("units.ron", patch)]);
+        let found = one(load(&[&m]));
+        assert_eq!(found.kind, *kind, "{patch}: {found:?}");
+        assert!(
+            found.file.ends_with("units.ron") && found.file.contains(&format!("m{n}")),
+            "{found:?}"
+        );
+        assert!(
+            found.at.starts_with(at) || found.at == *at,
+            "{patch}: {} vs {at}",
+            found.at
+        );
+    }
+}
+
+#[test]
+fn a_patch_with_no_rows_under_it_is_refused() {
+    let root = TestDir::new("c10-nobase");
+    let m = layer(&root, "m", &[("rows.ron", "(change: [])")]);
+    // Only this one layer has the file: nothing to patch.
+    let dir = m.clone();
+    let e = f4x_def::load::load_content(&dir).expect_err("refused");
+    assert!(e.issues.iter().any(|i| i.kind == IssueKind::Missing));
+    let _ = (root, m);
+}

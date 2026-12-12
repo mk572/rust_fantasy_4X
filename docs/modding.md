@@ -54,20 +54,32 @@ choice of active mods and their order is kept in `settings/mods.ron` (not in `sa
 
 ## The patch
 
-A file under `content/` has the same name as the shipped file. For a table file (a list of rows) the mod writes a patch:
+A file under `content/` has the same name as the shipped file. A layer's file is read by its first character:
+
+- `[` is a **complete** file: its rows replace all the rows so far (what a mod's file always did).
+- `(` is a **patch** of a table file:
 
 ```ron
 (
-    change: [ (id: "dwarven_swordsmen", cost: Some(40)) ],            // only the fields given
-    add:    [ ( id: "ogre_shaman", ... a complete row ... ) ],         // numbered by the loader
-    remove: [ "bard" ],                                                // see "Numbers"
+    change: [ (id: "dwarven_swordsmen", cost: 40, level_path: None) ],   // the fields given replace the row's
+    remove: [ "bard" ],                                                 // see "Numbers"
+    add:    [ (id: "ogre_shaman", cost: 90, ... a complete row without num ... ) ],
 )
 ```
 
+The three parts are optional and apply in the order change, remove, add; the layers apply from the game's file up, each over the
+result of the one below. A field in `change` is written **whole, as it is written in the file** and replaces the row's field
+(a list or a map is replaced as a whole, an `Option` is written `Some(..)` or `None`); a field the row left out is added. `id` and
+`num` cannot be changed. A row is read as its own type after the merge, so a field that does not exist or a value of the wrong type is
+an issue naming the patch file and `change[id]` or `add[id]`.
+
+Patchable tables (rows with an `id` and a `num`): `races`, `units`, `abilities`, `buildings`, `spells`, `items`, `item_powers`,
+`level_paths`, `retorts`, `wizards`, `terrain`, `features`. `heroes.ron` and `realms.ron` have no ids and the ratings files are not
+rows of their own: they stay whole-file for now (a unit that is a hero needs a template in `heroes.ron`, so a new hero comes with
+a complete `heroes.ron`; patching them is task 1006).
+
 For a file that is one record (`rules.ron`, `battle.ron`, `lairs.ron`, the AI files, `rules_settings.ron`) the mod gives the
-fields it changes, nested as in the file; a list or map field is replaced whole unless the field is a table of
-rows (then the patch above applies to it). A mod that ships a **complete** file instead of a patch (`mode: Replace`) is a total
-conversion of that file; it must still be valid on its own.
+fields it changes, nested as in the file (task 998).
 
 ### Numbers
 
@@ -78,8 +90,10 @@ Rows are referred to by number in the game (`abilities: [9, 45]`, saves, `docs/K
   numbers, which is why a save records both.
 - A mod's own rows refer to others **by id** (`abilities: ["flying", "ogre_shaman_rage"]`); the loader resolves them to
   numbers before validation. The shipped files keep numbers.
-- `remove` never renumbers (the rule of `content-policy.md` R6): the row stays, marked absent (not offered, not built, not
-  generated). A removal is refused when something still refers to the row, naming the referrers, as R6 does for a drop.
+- `remove` never renumbers (the rule of `content-policy.md` R6): the row is taken out and its number stays empty, and it is never
+  given to a row added later (the next number is above every number a row ever had in the layers). The registries already
+  hold gaps. A removal is refused when something still refers to the row: the rules are checked without it and each
+  reference to nothing is an issue naming the row that refers.
 
 ### Order and conflicts
 

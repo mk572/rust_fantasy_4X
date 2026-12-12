@@ -51,7 +51,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 992 | Medium | Tests | Speed up the deep `c4_persist::the_same_game_played_again_is_the_same_game` (679 s): a second play of every game of the cut |
 | 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
-| 997 | High | Content / Modding | Row patches for the table files (`change` / `add` / `remove` by id), numbers given to added rows in load order, `remove` never renumbers and is refused while referred to *Needs:* 996 |
 | 998 | High | Content / Modding | Patches for the one-record files (`rules.ron`, `battle.ron`, `lairs.ron`, the AI files, `rules_settings.ron`) by nested field; `mode: Replace` for a whole file *Needs:* 996 |
 | 999 | High | Content / Modding | A mod's rows refer to other rows by id; the loader resolves them to numbers before validation; issues name mod, file and path, and the note for two mods changing one field *Needs:* 997 |
 | 1000 | Medium | Client / Modding | One asset lookup through the active mods' `assets/` (art, sprite packs, audio, fonts) before `assets-local`; a missing asset of a mod's row is a named Degrade *Needs:* 996 |
@@ -60,6 +59,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1003 | Medium | Core / Modding | A save records the mod list with each mod's hash; a load with a missing or different mod is an issue with the list of what differs, and the player is offered to load with the save's list *Needs:* 996, 997 |
 | 1004 | Medium | Client / Modding | The mods screen in the start menu (list, order, on/off, notes and issues per mod) and `settings/mods.ron`; texts as keys *Needs:* 996, 1003 |
 | 1005 | Medium | Tools / Docs | `f4x-tools validate` of a mod or a list, `f4x-tools mod new`, the example mod in `mods-example/` as a test, `docs/modding.md` brought to what is built, a modder's reference (the effect primitives, `CUSTOM_HOOKS`, the format of every patchable file), the version bump to 0.1.0 *Needs:* 997, 998, 1000, 1001, 1002, 1003, 1004 |
+| 1006 | Medium | Content / Modding | Patches for the files whose rows have another key: `heroes.ron` (by `unit`), `realms.ron` (by `realm`), the rows of `unit_ratings.ron` and `unit_efficiency.ron` (by `id`), so a mod adds a hero or a unit with its template and rating *Needs:* 999 |
 
 ## Descriptions
 
@@ -313,8 +313,6 @@ the full text, would cut most of a case.
 legal list against `apply` at the start and every 25th step (`list_problems` with `all`). Find what one full check
 costs and how many cases and steps the deep run makes. *Needs:* nothing.
 
-**997. Row patches for the table files.** `docs/modding.md` "The patch" and "Numbers". `change` (fields given), `add` (a complete row, numbered by the loader after the highest number, in load order), `remove` (the row stays, marked absent, never renumbers; refused while something refers to it, naming the referrers, as `content-policy.md` R6). Patch errors (an id nothing has, a field the row lacks, a row twice) are Refuse issues with mod, file and path. Decide first how `Option` fields are patched (`Some(x)` and clearing). *Needs:* 996.
-
 **998. Patches for the one-record files.** The files that are one struct (`rules.ron`, `battle.ron`, `lairs.ron`, `ai_strategy.ron`, `ai_battle.ron`, `rules_settings.ron`, `unit_estimate.ron`): the mod gives the fields it changes, nested as in the file; a list or map is replaced whole, a field that is a table of rows takes the patch of 997. `mode: Replace` takes a complete file (a total conversion of that file) and still has to be valid alone. *Needs:* 996.
 
 **999. References by id and conflict notes.** A mod's row writes `abilities: ["flying"]`, `race: "dwarf"`; the loader turns every id into the number before the validators run, so the validators and the engine see numbers only. Two mods changing the same field of the same row: the later wins, and the note names both. *Needs:* 997.
@@ -330,3 +328,5 @@ costs and how many cases and steps the deep run makes. *Needs:* nothing.
 **1004. The mods screen.** A start-menu entry beside Language and Settings: the mods found, their order, on or off, the manifest's text, the notes (conflicts of 999, missing assets) and the issues of each; the choice kept in `settings/mods.ron`; OK on the right, Cancel on the left. All texts are keys (`docs/text.md`), a screen area has a help topic. A change takes effect for the next new game. *Needs:* 996, 1003.
 
 **1005. Tools, example mod, docs and the version.** `f4x-tools validate` takes a mod folder or list and prints the issues of the merged result; `f4x-tools mod new <id>`; `mods-example/` holds a small mod (a changed unit, an added unit with art and a name in two languages, a removed building) that a test loads over the shipped content, plays, saves and loads back; one test per decision of `docs/modding.md`. Write the modder's reference in `docs/modding-reference.md`: the extension surface (the effect primitives and conditions of `f4x-def`, the `CUSTOM_HOOKS` of `f4x-core`) and the format of every patchable file; update `docs/modding.md`, `docs/design.md` section 5, `docs/content-policy.md` R7, `README.md`, `docs/scripts.md`, and move the version to 0.1.0 (`Cargo.toml`, the line in `CLAUDE.md`, README, `docs/ecs-structure.md`; the test keeps them equal). *Needs:* 997, 998, 1000, 1001, 1002, 1003, 1004.
+
+**1006. Patches for the other row files.** `docs/modding.md` "The patch". `heroes.ron` rows are keyed by `unit` (a number: a mod's patch names the unit by id once 999 resolves ids), `realms.ron` by `realm` (a closed enum, so change only), the ratings and efficiency rows by `id` inside their `units` list. A new hero unit needs its template (the loader says "its hero template" is missing), a new unit wants a rating and an efficiency row; today a mod that adds one ships those files whole. Decide for each file what `add` and `remove` mean. *Needs:* 999.

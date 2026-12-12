@@ -59,6 +59,36 @@ fn parse_into<T: serde::de::DeserializeOwned>(
     }
 }
 
+/// A file of rows, merged over its layers (`patch.rs`): the rows, or the issues that say why not.
+fn table_into<T: serde::de::DeserializeOwned>(
+    dirs: &[&Path],
+    name: &str,
+    issues: &mut Issues,
+) -> Option<Vec<T>> {
+    let parsed = super::patch::read_table::<T>(dirs, name)
+        .and_then(|text| ron::from_str(&text).map_err(|e| ContentError::parse(name, &text, &e)));
+    match parsed {
+        Ok(v) => Some(v),
+        Err(e) => {
+            issues.extend_error(e);
+            None
+        }
+    }
+}
+
+/// A file of rows that may be left out: no rows when it is not there.
+fn optional_table<T: serde::de::DeserializeOwned>(
+    dirs: &[&Path],
+    name: &str,
+    issues: &mut Issues,
+) -> Option<Vec<T>> {
+    if find(dirs, name).is_some() {
+        table_into(dirs, name, issues)
+    } else {
+        Some(Vec::new())
+    }
+}
+
 /// A file that may be left out: the type's default when it is not there.
 fn optional<T: serde::de::DeserializeOwned + Default>(
     dirs: &[&Path],
@@ -78,18 +108,18 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
     let dir = dirs;
     // Every file is read and parsed, and every failure is kept: the player sees all of them at once.
     let mut issues = Issues::new();
-    let races = parse_into::<Vec<RaceDef>>(dir, "races.ron", &mut issues);
+    let races = table_into::<RaceDef>(dir, "races.ron", &mut issues);
     let hero_templates = optional::<Vec<HeroTemplate>>(dir, "heroes.ron", &mut issues);
-    let wizards = optional::<Vec<WizardDef>>(dir, "wizards.ron", &mut issues);
-    let units = parse_into::<Vec<UnitDef>>(dir, "units.ron", &mut issues);
-    let abilities = parse_into::<Vec<AbilityDef>>(dir, "abilities.ron", &mut issues);
-    let buildings = parse_into::<Vec<BuildingDef>>(dir, "buildings.ron", &mut issues);
+    let wizards = optional_table::<WizardDef>(dir, "wizards.ron", &mut issues);
+    let units = table_into::<UnitDef>(dir, "units.ron", &mut issues);
+    let abilities = table_into::<AbilityDef>(dir, "abilities.ron", &mut issues);
+    let buildings = table_into::<BuildingDef>(dir, "buildings.ron", &mut issues);
     let realms = parse_into::<Vec<RealmDef>>(dir, "realms.ron", &mut issues);
-    let retorts = parse_into::<Vec<RetortDef>>(dir, "retorts.ron", &mut issues);
-    let spells = parse_into::<Vec<SpellDef>>(dir, "spells.ron", &mut issues);
-    let items = parse_into::<Vec<ItemDef>>(dir, "items.ron", &mut issues);
-    let item_powers = parse_into::<Vec<ItemPowerDef>>(dir, "item_powers.ron", &mut issues);
-    let level_paths = parse_into::<Vec<LevelPathDef>>(dir, "level_paths.ron", &mut issues);
+    let retorts = table_into::<RetortDef>(dir, "retorts.ron", &mut issues);
+    let spells = table_into::<SpellDef>(dir, "spells.ron", &mut issues);
+    let items = table_into::<ItemDef>(dir, "items.ron", &mut issues);
+    let item_powers = table_into::<ItemPowerDef>(dir, "item_powers.ron", &mut issues);
+    let level_paths = table_into::<LevelPathDef>(dir, "level_paths.ron", &mut issues);
     let config = parse_into::<RulesConfig>(dir, "rules.ron", &mut issues);
     let ratings = optional::<crate::rules::UnitRatings>(dir, "unit_ratings.ron", &mut issues);
     let efficiency =

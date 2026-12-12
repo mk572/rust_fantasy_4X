@@ -228,6 +228,12 @@ impl Issues {
         self.push(ContentIssue::new(file, at, IssueKind::Missing).with([field]));
     }
 
+    /// Text that is not the format at all, found by something other than the RON parser; `message`
+    /// says what.
+    pub fn corrupt(&mut self, file: &str, at: impl Into<String>, message: impl Into<String>) {
+        self.push(ContentIssue::new(file, at, IssueKind::Corrupt).with([message.into()]));
+    }
+
     /// Values that are each fine and contradict each other; the sentence says how.
     pub fn conflict(&mut self, file: &str, at: impl Into<String>, sentence: impl Into<String>) {
         self.push(ContentIssue::new(file, at, IssueKind::Conflict).with([sentence.into()]));
