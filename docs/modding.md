@@ -104,7 +104,7 @@ Rows are referred to by number in the game (`abilities: [9, 45]`, saves, `docs/K
   a row of its own kind, the rows of every file merged first, so a row can name one that another mod or the same patch adds), so the
   validators and the engine see numbers only. The shipped files keep numbers. An alias nothing has is a "refers to nothing" issue
   naming the patch file and the row. **Not everywhere yet:** a field of `rules.ron` and the other records that is a plain number
-  (`city_walls`, `trireme_unit`, `cavalry_units`, ...) is a number only (task 1008).
+  (`city_walls`, `trireme_unit`, `alchemy_retort`, ...) is a number only (task 1008).
 - `remove` never renumbers (the rule of `content-policy.md` R6): the row is taken out and its number stays empty, and it is never
   given to a row added later (the next number is above every number a row ever had in the layers). The registries already
   hold gaps. A removal is refused when something still refers to the row: the rules are checked without it and each
@@ -142,6 +142,24 @@ Help text and event sentences are merged the same way.
 
 `client/*.ron` is patched with the same rules as content (rows by `id`, records by field). A mod's hotkeys are defaults under
 the player's own choices (`settings/`), never over them.
+
+## The mods the game ships
+
+`mods/` at the root of the workspace holds the mods the game ships. The first two were settings until task 1009 (the Custom screen had
+a switch for each; a mod is the same change as a patch of `units.ron` and needs no code, which made them the first test of the mod system).
+Both are plain `change` patches by row id with the ids of abilities written as aliases:
+
+| Mod | What it does | What it replaced |
+|---|---|---|
+| `half_upkeep` | the 27 spearmen and swordsmen rows (`kind: Normal`, id ending `_spearmen` or `_swordsmen`) get half their food and gold upkeep, in halves (3 gold becomes 1.5) | the setting `half_upkeep` and `UnitView::upkeep_share` |
+| `cavalry_halberdier_abilities` | the orc cavalry gets First Strike, the beastmen, dark elf, draconian, dwarven, high elf, Klackon and orc halberdiers get Negate First Strike (the other cavalry and halberdiers have them in their rows) | the setting `cavalry_halberdier_abilities`, its `targets` lists in `rules.ron` and its code in `apply_content_settings` |
+
+What the move changed: the effect is in the rows, so every reader sees it (the unit screens, the estimate, the AI, the battle) with no
+special case in `f4x-core`; a game chooses its mods when it is made (the list is on the command line, `--mod mods/half_upkeep`) and
+no longer by a switch inside the game, until the mods screen (task 1004) and the record in the save (task 1003); the rule set "MK's mod"
+(`rules_settings.ron`) no longer turns the two on. Tests: `crates/f4x-def/tests/it/c12_shipped_mods.rs` (each mod loads over the
+shipped content, changes what it says and nothing else, the two together do what each does in either order) and
+`crates/f4x-ai/tests/it/mods.rs` (the AIs play on with every shipped mod on).
 
 ## Saves
 

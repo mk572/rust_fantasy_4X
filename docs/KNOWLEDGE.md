@@ -417,7 +417,7 @@ correctly on the replayed position and did nothing in the game).
 
 - **A game's content is its own changed copy; choices for the next game read `as_loaded()`.**
   `World::apply_content_settings` writes settings into the world's content (retort costs, unit
-  capacities, `half_upkeep`, which also seeds a new game's default settings). `set_content` and
+  capacities and the other settings it names). `set_content` and
   `new_game` take the loaded content back out of such a copy, so a new or loaded game starts clean.
   Code that reads the content for a game that does not exist yet (the new-game screens, console
   `new`) must call `content().as_loaded()` itself.

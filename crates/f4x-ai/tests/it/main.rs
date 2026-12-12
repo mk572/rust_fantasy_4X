@@ -11,6 +11,7 @@ mod c6_plans;
 mod c7_coupling;
 mod c8_diplomacy;
 mod c9_capability;
+mod mods;
 mod neutral_race;
 mod rounds;
 mod ships;

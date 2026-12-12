@@ -26,7 +26,6 @@ impl crate::world::World {
         let content = std::sync::Arc::make_mut(&mut self.content);
         content.loaded = Some(loaded);
         let targets = content.rules.config.targets.clone();
-        content.settings.half_upkeep.enabled = rules.half_upkeep;
         content.settings.spell_library.arcane_candidate_cap = rules.arcane_candidate_cap;
         content.settings.spell_library.heroes_off = !self.settings.world.heroes_enabled;
         // Adamant Alchemy: the retort costs two picks, for the creation screen, the computer
@@ -52,22 +51,6 @@ impl crate::world::World {
                     crate::rules::Stat::Transport,
                     HalfInt::from_int(i32::from(capacity)),
                 );
-            }
-        }
-        // Cavalry strike first and halberdiers negate it, whatever their rows say.
-        if rules.cavalry_halberdier_abilities {
-            for (list, ability) in [
-                (&targets.cavalry_units, targets.first_strike),
-                (&targets.halberdier_units, targets.negate_first_strike),
-            ] {
-                let ability = crate::rules::Ability::new(ability);
-                for &num in list {
-                    if let Some(unit) = content.rules.units.by_num_mut(num) {
-                        if !unit.abilities.contains(&ability) {
-                            unit.abilities.push(ability);
-                        }
-                    }
-                }
             }
         }
     }

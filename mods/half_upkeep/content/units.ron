@@ -1,0 +1,35 @@
+// Half the food and gold upkeep for the basic troops of every race: the spearmen and the swordsmen.
+//
+// Upkeep is counted in halves, so a unit that cost 1 gold and 1 food costs 0.5 and 0.5, and one that cost
+// 3 gold costs 1.5. Each row's `upkeep` is replaced as written.
+(
+    change: [
+        (id: "barbarian_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "barbarian_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "beastmen_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "beastmen_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "dark_elf_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "dark_elf_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "draconian_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "draconian_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "dwarven_swordsmen", upkeep: (gold: 1, food: 0.5)),
+        (id: "gnoll_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "gnoll_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "halfling_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "halfling_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "high_elf_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "high_elf_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "high_men_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "high_men_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "klackon_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "klackon_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "lizardman_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "lizardman_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "nomad_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "nomad_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "orc_spearmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "orc_swordsmen", upkeep: (gold: 0.5, food: 0.5)),
+        (id: "troll_spearmen", upkeep: (gold: 1, food: 0.5)),
+        (id: "troll_swordsmen", upkeep: (gold: 1.5, food: 0.5)),
+    ],
+)

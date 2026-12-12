@@ -753,12 +753,6 @@ pub fn rows() -> Vec<Row> {
         ),
         flag(
             Tab::Economy,
-            "custom.half_upkeep",
-            |s| s.rules.half_upkeep.into(),
-            |s, v| s.rules.half_upkeep = v != 0,
-        ),
-        flag(
-            Tab::Economy,
             "custom.miners_guild_half_ore",
             |s| s.rules.miners_guild_half_ore.into(),
             |s, v| s.rules.miners_guild_half_ore = v != 0,
@@ -913,12 +907,6 @@ pub fn rows() -> Vec<Row> {
             |s, v| s.rules.combat_forecast = v != 0,
         ),
         // Unit
-        flag(
-            Tab::Unit,
-            "custom.cavalry_halberdier_abilities",
-            |s| s.rules.cavalry_halberdier_abilities.into(),
-            |s, v| s.rules.cavalry_halberdier_abilities = v != 0,
-        ),
         num(
             Tab::Unit,
             "custom.trireme_capacity",

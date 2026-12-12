@@ -873,30 +873,13 @@ impl<'a> UnitView<'a> {
         self.unit_owner(unit) != Some(crate::player::MONSTERS)
     }
 
-    /// The unit's upkeep of one kind: `full`, or half of it for a basic troop of the setting
-    /// `half_upkeep` (`docs/game-settings.md`).
-    fn upkeep_share(&self, unit: hecs::Entity, full: HalfInt) -> HalfInt {
-        let half = &self.content.settings.half_upkeep;
-        let basic = half.enabled
-            && self.unit_def(unit).is_some_and(|d| {
-                d.kind == UnitKind::Normal
-                    && half.units.iter().any(|u| d.id.ends_with(&format!("_{u}")))
-            });
-        if basic {
-            full.half()
-        } else {
-            full
-        }
-    }
-
-    /// Food a unit eats per turn: the `food` of its row in the unit table, half of it for a basic
-    /// troop under the half-upkeep setting, or nothing when it is undead or unpaid.
+    /// Food a unit eats per turn: the `food` of its row in the unit table, or nothing when it is
+    /// undead or unpaid.
     pub fn unit_food(&self, unit: hecs::Entity) -> HalfInt {
         if self.unit_is_undead(unit) || self.unit_is_unpaid(unit) || !self.pays_upkeep(unit) {
             return HalfInt::ZERO;
         }
-        let food = self.unit_def(unit).map_or(HalfInt::ZERO, |d| d.upkeep.food);
-        self.upkeep_share(unit, food)
+        self.unit_def(unit).map_or(HalfInt::ZERO, |d| d.upkeep.food)
     }
 
     /// Food these units eat together per turn.
@@ -914,8 +897,7 @@ impl<'a> UnitView<'a> {
         self.ecs.get::<&Unpaid>(unit).is_ok()
     }
 
-    /// Gold a unit costs per turn (heroes with the noble trait cost nothing; a basic troop half
-    /// under the half-upkeep setting).
+    /// Gold a unit costs per turn (heroes with the noble trait cost nothing).
     pub fn unit_gold_upkeep(&self, unit: hecs::Entity) -> HalfInt {
         let Some(def) = self.unit_def(unit) else {
             return HalfInt::ZERO;
@@ -930,7 +912,6 @@ impl<'a> UnitView<'a> {
             }
             _ => HalfInt::ZERO,
         };
-        let gold = self.upkeep_share(unit, gold);
         // A computer wizard's difficulty cuts its units' upkeep.
         let cut = self
             .unit_owner(unit)

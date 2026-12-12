@@ -392,7 +392,11 @@ pub struct PerLevel {
 
 impl PerLevel {
     pub fn at(self, level: usize) -> i32 {
-        (level as i32 + self.level_offset) * self.numerator / self.denominator.max(1)
+        // Saturating: a file may hold any number, and a validator reads this.
+        (level as i32)
+            .saturating_add(self.level_offset)
+            .saturating_mul(self.numerator)
+            / self.denominator.max(1)
     }
 }
 
@@ -1307,9 +1311,8 @@ pub struct SpellEffectRules {
 }
 
 /// The rows a setting of the game changes: the retorts that cost two picks under Adamant Alchemy
-/// and 2-Pick Myrran, the ships whose capacity the player sets, and the cavalry and halberdier
-/// units that the setting `cavalry_halberdier_abilities` gives First Strike and Negate First
-/// Strike (numbers of `retorts.ron`, `units.ron` and `abilities.ron`).
+/// and 2-Pick Myrran and the ships whose capacity the player sets (numbers of `retorts.ron`,
+/// `units.ron` and `buildings.ron`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct SettingTargets {
@@ -1320,12 +1323,6 @@ pub struct SettingTargets {
     /// The Miners' Guild, which adds to what the ores of a city's area give
     /// (`miners_guild_half_ore`).
     pub miners_guild: u16,
-    /// The cavalry units: the setting gives each of them `first_strike`.
-    pub cavalry_units: Vec<u16>,
-    /// The halberdier units: the setting gives each of them `negate_first_strike`.
-    pub halberdier_units: Vec<u16>,
-    pub first_strike: u16,
-    pub negate_first_strike: u16,
 }
 
 /// Abilities (numbers of `abilities.ron`) the rules treat as a group, and what they are worth.

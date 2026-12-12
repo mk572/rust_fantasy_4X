@@ -1,0 +1,7 @@
+(
+    id: "cavalry_halberdier_abilities",
+    name: "Cavalry and halberdier abilities",
+    version: "1.0.0",
+    game: ">=0.0.8",
+    description: "Every cavalry unit has First Strike and every halberdier unit has Negate First Strike, whatever the unit rows say. In the original the orc cavalry lacks First Strike and the halberdiers of six races lack Negate First Strike.",
+)

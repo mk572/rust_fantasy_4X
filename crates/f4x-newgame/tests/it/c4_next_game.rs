@@ -13,11 +13,9 @@ fn changing() -> NewGame {
         ..NewGame::default()
     };
     let rules = &mut spec.settings.rules;
-    rules.half_upkeep = !rules.half_upkeep;
     rules.arcane_candidate_cap += 1;
     rules.adamant_alchemy = true;
     rules.two_pick_myrran = true;
-    rules.cavalry_halberdier_abilities = true;
     rules.trireme_capacity += 1;
     rules.galley_capacity += 1;
     spec.settings.world.heroes_enabled = false;

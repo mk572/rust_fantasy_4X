@@ -1,0 +1,17 @@
+// Cavalry strike first and halberdiers negate it, whatever the unit row says.
+//
+// The rows of the game give First Strike to every cavalry unit but the orc cavalry, and Negate First
+// Strike to the halberdiers of the gnolls, lizardmen and trolls only. This patch adds the ability to the
+// rows that lack it (the new ability goes at the end of the row's list; a list is replaced whole).
+(
+    change: [
+        (id: "orc_cavalry", abilities: ["cavalry", "first_strike"]),
+        (id: "beastmen_halberdiers", abilities: ["negate_first_strike"]),
+        (id: "dark_elf_halberdiers", abilities: ["drow_bolt", "negate_first_strike"]),
+        (id: "draconian_halberdiers", abilities: ["flying", "fire_breath", "negate_first_strike"]),
+        (id: "dwarven_halberdiers", abilities: ["mountaineer", "negate_first_strike"]),
+        (id: "high_elf_halberdiers", abilities: ["forester", "negate_first_strike"]),
+        (id: "klackon_halberdiers", abilities: ["negate_first_strike"]),
+        (id: "orc_halberdiers", abilities: ["negate_first_strike"]),
+    ],
+)

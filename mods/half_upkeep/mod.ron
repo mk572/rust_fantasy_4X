@@ -1,0 +1,7 @@
+(
+    id: "half_upkeep",
+    name: "Half upkeep for basic troops",
+    version: "1.0.0",
+    game: ">=0.0.8",
+    description: "Spearmen and swordsmen of every race cost half the food and half the gold. A divergence inspired by the Caster of Magic mod.",
+)

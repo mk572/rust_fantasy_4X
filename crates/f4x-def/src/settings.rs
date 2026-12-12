@@ -454,10 +454,6 @@ pub struct RuleSettings {
     /// stops at this number too.
     #[serde(default = "default_max_battle_side")]
     pub max_battle_side: usize,
-    /// Half the food and gold upkeep for the basic troops (`SettingsDef::half_upkeep` lists
-    /// them). A new game takes the content's choice; it is saved with the game.
-    #[serde(default = "fb_half_upkeep")]
-    pub half_upkeep: bool,
     /// The question before an attack says how the two sides compare by their combat ratings
     /// ("The enemy is slightly stronger", `rules::forecast`). Off by default: it tells the
     /// player more than the original does. Saved with the game.
@@ -597,13 +593,6 @@ pub struct RuleSettings {
     /// v1.6.
     #[serde(default = "fb_ban_life_and_death")]
     pub ban_life_and_death: bool,
-    /// Every cavalry unit has First Strike and every halberdier unit has Negate First Strike,
-    /// whatever its own row says (`rules.ron` `targets` lists them). Off (the shipped rows): the
-    /// rows as they are, where the orc cavalry lacks First Strike and the halberdiers of six
-    /// races lack Negate First Strike. The setting only adds the ability, it never takes one
-    /// away. Off in v1.31 and v1.6, on in MK's mod.
-    #[serde(default = "fb_cavalry_halberdier_abilities")]
-    pub cavalry_halberdier_abilities: bool,
     /// Who may research and cast the Spell of Mastery (the spell that wins the game). All: every
     /// wizard. Human only: the AI wizards never get it. Off: nobody does, and a game is won by
     /// conquest only.
@@ -711,10 +700,6 @@ fn fb_melee_vs_fliers() -> MeleeVsFliers {
     fallback("melee_vs_fliers", |g| g.rules.melee_vs_fliers)
 }
 
-fn fb_half_upkeep() -> bool {
-    fallback("half_upkeep", |g| g.rules.half_upkeep)
-}
-
 fn fb_combat_forecast() -> bool {
     fallback("combat_forecast", |g| g.rules.combat_forecast)
 }
@@ -802,12 +787,6 @@ fn fb_color_wheel_relations() -> bool {
 
 fn fb_defeat_loot() -> bool {
     fallback("defeat_loot", |g| g.rules.defeat_loot)
-}
-
-fn fb_cavalry_halberdier_abilities() -> bool {
-    fallback("cavalry_halberdier_abilities", |g| {
-        g.rules.cavalry_halberdier_abilities
-    })
 }
 
 fn fb_multiple_summoning_circles() -> bool {
@@ -1087,18 +1066,6 @@ pub const MAX_OPPONENTS: u8 = 9;
 /// (`crowding`): the original's 4800 squares for five wizards is 960 each.
 pub const MIN_SQUARES_PER_PLAYER: u32 = 900;
 
-/// Which troops cost half the upkeep, and whether they do. Upkeep is whole food and gold for
-/// each unit, so about every second unit costs nothing: the ones with an even serial number pay
-/// (the number is the order the game made the units in, kept for each unit for good).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-pub struct HalfUpkeep {
-    pub enabled: bool,
-    /// The units, by their id without the race (`spearmen` for `high_elf_spearmen`), so the
-    /// setting does not depend on the language.
-    pub units: Vec<String>,
-}
-
 /// `crates/f4x-def/content/rules_settings.ron`: the difficulty levels, the defaults of the new-game choices, the
 /// map and land sizes and the spell library. The file is required and has every level.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -1108,9 +1075,6 @@ pub struct SettingsDef {
     pub new_game: BasicSettings,
     /// The most computer wizards a new game can have, 1 to [`MAX_OPPONENTS`].
     pub max_opponents: u8,
-    /// Half the food and gold upkeep for the basic troops (a divergence inspired by the Caster of
-    /// Magic mod). Off when the file has no such entry.
-    pub half_upkeep: HalfUpkeep,
     /// The mana the fortress adds to the power base when it stands on Myrror (the original's
     /// five; the setting `two_pick_myrran` takes it to zero in a game).
     pub myrror_fortress_power: i32,
@@ -1438,7 +1402,6 @@ impl GameSettings {
                 },
                 ..Self::default()
             };
-            game.rules.half_upkeep = def.half_upkeep.enabled;
             game.rules.arcane_candidate_cap = def.spell_library.arcane_candidate_cap;
             return game;
         };
@@ -1451,7 +1414,6 @@ impl GameSettings {
             ai: level.ai,
             world: level.world,
             rules: RuleSettings {
-                half_upkeep: def.half_upkeep.enabled,
                 arcane_candidate_cap: def.spell_library.arcane_candidate_cap,
                 ..level.rules
             },
