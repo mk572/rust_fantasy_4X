@@ -211,3 +211,74 @@ pub(crate) fn flat(index: u8) -> usize {
         other => panic!("{other}"),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// The names the ron file lists, in order: a ramp is set 16 plus its position.
+    fn ramp_names() -> Vec<String> {
+        let ron = include_str!("../content/font_colour_ramps.ron");
+        ron.split("(name: \"")
+            .skip(1)
+            .filter_map(|part| part.split('"').next())
+            .map(str::to_string)
+            .collect()
+    }
+
+    #[test]
+    fn each_name_is_the_set_its_ramp_has_in_the_file_and_none_is_missing() {
+        let names = ramp_names();
+        assert!(names.len() > 50, "{} ramps read", names.len());
+        let source = include_str!("font_ramp.rs");
+        let mut seen = std::collections::BTreeSet::new();
+        for line in source
+            .lines()
+            .filter(|l| l.starts_with("pub(crate) const "))
+        {
+            let rest = line.trim_start_matches("pub(crate) const ");
+            let (name, number) = rest.split_once(": usize = ").expect("a const of usize");
+            let number: usize = number.trim_end_matches(';').parse().expect("a number");
+            if name == "COUNT" {
+                assert_eq!(
+                    number,
+                    names.len(),
+                    "COUNT is the number of ramps the file has"
+                );
+                continue;
+            }
+            assert!(
+                seen.insert(number),
+                "{name}: the number {number} is named twice"
+            );
+            let position = number
+                .checked_sub(16)
+                .expect("after the original's 16 sets");
+            let wanted = names
+                .get(position)
+                .unwrap_or_else(|| panic!("{name}: set {number} is past the file"));
+            assert_eq!(name.to_lowercase(), *wanted, "set {number}");
+        }
+        assert_eq!(
+            seen.len(),
+            names.len(),
+            "a ramp of the file has no name in the code"
+        );
+    }
+
+    #[test]
+    fn a_ramp_gives_fifteen_colours() {
+        let ron = include_str!("../content/font_colour_ramps.ron");
+        for part in ron.split("(name: \"").skip(1) {
+            let colours = part
+                .split("colours: [")
+                .nth(1)
+                .and_then(|c| c.split("])").next())
+                .unwrap_or("");
+            assert_eq!(
+                colours.matches('(').count(),
+                15,
+                "{}",
+                part.split('"').next().unwrap_or("")
+            );
+        }
+    }
+}

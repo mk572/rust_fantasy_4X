@@ -1,6 +1,9 @@
 //! The item crafting screen's buttons without their lettering (`scripts/button_text_free.py`):
 //! one blank 31 by 13 tab for the ten kinds (`assets/button/tab.png`) and the OK (`craft_ok.png`). The font engine draws the labels from text keys.
+//!
+//! Tests: none of its own, because it only draws; both crafting screens are opened, drawn and clicked by `suite/c1_control` and `suite/c2_leave`.
 
+use crate::gfx::Texture2D;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 

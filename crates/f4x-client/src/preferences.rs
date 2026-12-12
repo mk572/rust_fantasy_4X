@@ -134,6 +134,9 @@ pub(crate) struct Preferences {
     /// The scale of the art (1, 2 or 4; `crate::resolution`): 320x200, 640x400 or 1280x800
     /// pictures for the same screen layout. Read at start-up.
     pub art_scale: u8,
+    /// The `key=value` lines of the file this version does not know (a newer version wrote them):
+    /// kept, and written back, so that going back and forth between versions loses nothing.
+    unknown: Vec<String>,
 }
 
 /// The volumes a game starts with.
@@ -147,6 +150,7 @@ impl Default for Preferences {
             music_volume: MUSIC_VOLUME,
             effects_volume: EFFECTS_VOLUME,
             art_scale: 1,
+            unknown: Vec::new(),
         }
     }
 }
@@ -197,6 +201,8 @@ impl Preferences {
                 }
                 if let Some(&p) = PREFS.iter().find(|p| p.key() == key.trim()) {
                     prefs.set(p, value.trim() == "1");
+                } else if !matches!(key.trim(), "music_volume" | "effects_volume" | "art_scale") {
+                    prefs.unknown.push(line.trim().to_string());
                 }
             }
         }
@@ -217,6 +223,9 @@ impl Preferences {
             ("art_scale", self.art_scale),
         ] {
             text += &format!("{}={}\n", key, value);
+        }
+        for line in &self.unknown {
+            text += &format!("{line}\n");
         }
         std::fs::write(path, text)
     }
@@ -248,7 +257,15 @@ mod tests {
         let mut text = std::fs::read_to_string(&path)?;
         text.push_str("nonsense=1\njunk\n");
         std::fs::write(&path, text)?;
-        assert_eq!(Preferences::load(&path, Preferences::default()), p);
+        let loaded = Preferences::load(&path, Preferences::default());
+        assert_eq!(loaded.unknown, ["nonsense=1"]);
+        assert_eq!(
+            Preferences {
+                unknown: Vec::new(),
+                ..loaded
+            },
+            p
+        );
         assert_eq!(
             Preferences::load(&dir.join("gone.txt"), Preferences::default()),
             Preferences::default()

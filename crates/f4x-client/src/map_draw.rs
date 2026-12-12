@@ -1,3 +1,6 @@
+use crate::gfx::{
+    draw_rectangle, draw_texture_ex, get_screen_data, get_time, screen_dpi_scale, Texture2D,
+};
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Grid, Plane};
 use f4x_core::player::PlayerId;

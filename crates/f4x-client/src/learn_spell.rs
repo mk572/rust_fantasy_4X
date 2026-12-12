@@ -6,6 +6,7 @@
 //! Tests: below. When a click or key ends a scene and when the decoding is over is `phase`, the
 //! realm of the familiar is `strongest`; the drawing is left to the screenshots.
 
+use crate::gfx::{clear_background, get_time};
 use crate::input::Input;
 use crate::text::Args;
 use f4x_def::rules::{Realm, SpellId};

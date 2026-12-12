@@ -7,6 +7,7 @@
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{draw_texture_ex, get_time};
 use crate::input::Input;
 use crate::text::{Args, Term, Texts};
 use f4x_core::feature::lair::Loot;

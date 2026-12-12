@@ -138,6 +138,12 @@ impl ModalStack {
             .find_map(|m| m.music())
     }
 
+    /// The kinds that are open or waiting, for the tests that count what was reached.
+    #[cfg(test)]
+    pub(crate) fn kinds(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.open.iter().chain(&self.waiting).map(|m| m.kind())
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.open.is_empty() && self.waiting.is_empty()
     }

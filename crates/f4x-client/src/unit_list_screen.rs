@@ -6,6 +6,7 @@
 
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::draw_triangle;
 use crate::input::Input;
 use crate::modal::{keep, Modal};
 use crate::text::Args;

@@ -13,6 +13,7 @@
 use crate::action_button_art::Action;
 use crate::font::Style;
 use crate::frame::Layout;
+use crate::gfx::draw_rectangle;
 use crate::input::Input;
 use crate::scroll::{self, Window};
 use crate::ui;

@@ -5,6 +5,9 @@
 //! off screen for its shape, and each pixel of it takes its colour from a sheen picture; the pixels
 //! beside it form the light and dark edges. That picture is kept per text.
 
+use crate::gfx::{
+    clear_background, draw_texture_ex, render_target, set_camera, set_default_camera, Texture2D,
+};
 use macroquad::prelude::*;
 use std::cell::RefCell;
 
@@ -119,12 +122,7 @@ pub(crate) fn sheen_text(
     let (w, h) = (size.x as u32, size.y as u32);
     let target = render_target(w, h);
     target.texture.set_filter(FilterMode::Nearest);
-    set_camera(&Camera2D {
-        zoom: vec2(2.0 / size.x, 2.0 / size.y),
-        target: size / 2.0,
-        render_target: Some(target.clone()),
-        ..Default::default()
-    });
+    set_camera(vec2(2.0 / size.x, 2.0 / size.y), size / 2.0, &target);
     clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
     let (lx, ly) = label_at;
     app.draw_styled_in(

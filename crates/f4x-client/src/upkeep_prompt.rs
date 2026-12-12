@@ -5,6 +5,7 @@
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{draw_rectangle, draw_texture_ex, Texture2D};
 use crate::input::Input;
 use crate::text::{Args, Texts};
 use f4x_core::player::shortfall::{ItemOverflow, TreasuryShortfall};

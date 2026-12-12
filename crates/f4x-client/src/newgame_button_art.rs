@@ -2,6 +2,7 @@
 //! plate (`assets/button/wood_64.png` for the wide ones, `wood_30.png`, cut from it, for the small
 //! OK of the creation steps; `scripts/button_text_free.py`).
 
+use crate::gfx::{draw_texture_ex, Texture2D};
 use macroquad::prelude::*;
 use std::cell::RefCell;
 

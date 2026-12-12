@@ -60,6 +60,7 @@ mod frame;
 mod frame_cache;
 mod game_over_screen;
 mod gem;
+mod gfx;
 mod global_pick;
 mod global_spell;
 mod hall_of_fame;
@@ -120,6 +121,8 @@ mod square_anim;
 mod start_menu_art;
 mod startup;
 mod step_view;
+#[cfg(test)]
+mod suite;
 mod summon_scene;
 mod surveyor;
 mod temp_effect_view;
@@ -145,6 +148,7 @@ mod wrath_scene;
 
 use std::path::{Path, PathBuf};
 
+use crate::gfx::{get_screen_data, get_time};
 use input::Input;
 use macroquad::prelude::*;
 
@@ -778,6 +782,7 @@ async fn main() {
         lang: lang_content.clone(),
         content: shipped_content.clone(),
         audio: options.audio.clone(),
+        player: PathBuf::from("."),
     };
     let loaded = match startup::load(&env, &mod_dirs, &texts) {
         Ok(l) => l,

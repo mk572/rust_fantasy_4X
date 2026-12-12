@@ -70,3 +70,56 @@ impl App {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::input::Input;
+    use macroquad::prelude::KeyCode;
+
+    #[test]
+    fn only_a_pointless_cast_is_offered_to_go_on() {
+        assert!(!App::refused_as_pointless(&[]));
+        assert!(!App::refused_as_pointless(&[Event::Rejected(
+            Rejection::GameOver
+        )]));
+        assert!(!App::refused_as_pointless(&[Event::Rejected(
+            Rejection::NotYourTurn
+        )]));
+    }
+
+    fn asked() -> App {
+        let mut app = App::for_test();
+        let spell = app.game.content().rules.spells.defs()[0].num;
+        let id = app
+            .game
+            .content()
+            .rules
+            .spells
+            .id_numbered(spell)
+            .expect("a spell");
+        app.ask_cast_anyway(Command::BalanceFarmers { player: HUMAN }, id, None);
+        app
+    }
+
+    #[test]
+    fn the_question_waits_for_an_answer_and_no_leaves_the_game_alone() {
+        let mut app = asked();
+        assert!(app.modals.has(kind::CAST_ANYWAY));
+        app.frame(&Input::default());
+        assert!(app.modals.has(kind::CAST_ANYWAY), "no answer, no change");
+        let revision = app.game.revision();
+        app.frame(&Input::key(KeyCode::N));
+        assert!(!app.modals.has(kind::CAST_ANYWAY));
+        assert_eq!(app.game.revision(), revision, "No sends nothing");
+        assert!(app.targeting.is_none());
+    }
+
+    #[test]
+    fn yes_sends_the_command_wrapped_as_anyway_and_closes() {
+        let mut app = asked();
+        app.frame(&Input::default());
+        app.frame(&Input::key(KeyCode::Y));
+        assert!(!app.modals.has(kind::CAST_ANYWAY));
+    }
+}

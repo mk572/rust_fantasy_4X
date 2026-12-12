@@ -6,6 +6,7 @@
 
 use crate::font::{rgb, Style};
 use crate::frame::Layout;
+use crate::gfx::get_time;
 use crate::input::Input;
 use crate::modal::{keep, Modal};
 use crate::text::Args;

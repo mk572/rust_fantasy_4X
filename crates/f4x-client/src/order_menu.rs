@@ -120,7 +120,7 @@ impl Modal for ChargeMenu {
 
 impl App {
     /// The orders the selected units can be given.
-    fn order_choices(&self) -> Vec<Choice> {
+    pub(crate) fn order_choices(&self) -> Vec<Choice> {
         let units = self.game.units();
         let any = |test: &dyn Fn(hecs::Entity) -> bool| self.selection.iter().any(|&u| test(u));
         let mut choices = vec![Choice::GoTo, Choice::Scout];

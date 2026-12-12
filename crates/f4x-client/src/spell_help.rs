@@ -2,6 +2,7 @@
 //! pop-up's) with its name and picture, what the wizard can know about it
 //! (`World::spell_facts`) and the text of its help topic.
 
+use crate::gfx::draw_texture_ex;
 use f4x_core::spell::facts::{SpellAimedAt, SpellFacts, SpellKind, SpellLearn};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::effects::Effect;

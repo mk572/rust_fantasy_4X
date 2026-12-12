@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::frame::Layout;
+use crate::gfx::{draw_rectangle, draw_texture_ex, screen_height, screen_width};
 use crate::spell_fx::{self, SpellFx};
 use battle_anim::{BOLT_FRAME, SPELL_FRAME};
 use f4x_def::rules::effects::Effect;

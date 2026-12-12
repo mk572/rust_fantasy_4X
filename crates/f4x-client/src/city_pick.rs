@@ -7,6 +7,7 @@
 //! Tests: below. What the keys and a click decide is `decide`, which rows show is `window`; the
 //! drawing is left to the screenshots.
 
+use crate::gfx::{draw_rectangle, draw_rectangle_lines, screen_height, screen_width};
 use crate::input::Input;
 use crate::modal::{keep, Modal};
 use crate::ui::{self, GOLD};

@@ -5,6 +5,7 @@
 //! click leaves. Positions are the original's, measured from the panel's top-left.
 
 use crate::font::Style;
+use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;

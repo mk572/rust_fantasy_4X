@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use crate::font::Style;
+use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::modal::Modal;
 use crate::page::Page;
@@ -174,14 +175,18 @@ enum Entry {
 impl App {
     pub fn open_main_menu(&mut self) {
         self.menu.can_continue = self.autosave.exists();
-        self.menu.slots = (0..SLOTS).map(|n| Slot::read(&slot_path(n))).collect();
+        self.menu.slots = (0..SLOTS)
+            .map(|n| Slot::read(&self.player_dir.join(slot_path(n))))
+            .collect();
         self.menu.message.clear();
         self.open_page(Screen::MainMenu, MainMenuPage);
     }
 
     /// Open the save slots; `from_menu` when reached from the start menu.
     pub fn open_slots(&mut self, from_menu: bool) {
-        self.menu.slots = (0..SLOTS).map(|n| Slot::read(&slot_path(n))).collect();
+        self.menu.slots = (0..SLOTS)
+            .map(|n| Slot::read(&self.player_dir.join(slot_path(n))))
+            .collect();
         self.menu.selected = None;
         self.menu.from_menu = from_menu;
         self.menu.confirm_overwrite = false;
@@ -436,7 +441,7 @@ impl Page for SlotsPage {
             app.open_settings();
         } else if load {
             if let Some(n) = selected {
-                match app.load_from(&slot_path(n)) {
+                match app.load_from(&app.player_dir.join(slot_path(n))) {
                     Ok(()) => {
                         app.log.push(
                             app.text_with("menu.loaded_slot", &Args::new().count("slot", n + 1)),
@@ -455,8 +460,9 @@ impl Page for SlotsPage {
                     app.menu.confirm_overwrite = true;
                 } else {
                     app.menu.confirm_overwrite = false;
-                    app.save_to(&slot_path(n));
-                    app.menu.slots[n] = Slot::read(&slot_path(n));
+                    let file = app.player_dir.join(slot_path(n));
+                    app.save_to(&file);
+                    app.menu.slots[n] = Slot::read(&file);
                     if !app.menu.slots[n].loadable() {
                         app.menu.message = app.text("menu.could_not_save");
                     } else {

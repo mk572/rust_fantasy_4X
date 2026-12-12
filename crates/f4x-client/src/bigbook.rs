@@ -4,6 +4,7 @@
 //! does, on the original's open-book picture (`scroll.lbx`).
 
 use crate::font::{rgb, Effect, Style};
+use crate::gfx::{clear_background, draw_rectangle, get_time};
 use crate::input::Input;
 use crate::modal::{keep, kind, priority, Modal};
 use crate::page::Page;

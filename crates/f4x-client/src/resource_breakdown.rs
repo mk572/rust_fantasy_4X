@@ -10,6 +10,7 @@
 
 use crate::font::Style;
 use crate::frame::{Align, Layout};
+use crate::gfx::{draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::view::App;
@@ -224,5 +225,53 @@ impl App {
             heading(self, &net, &self.signed(b.total - b.upkeep), y);
         }
         (!closing).then_some(window)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_lines_of_every_resource_of_every_city_add_up_and_read_in_words() {
+        let app = App::for_test();
+        let mut rows = 0;
+        for (city, ..) in app.game.economy().cities() {
+            for resource in Resource::CITY_ROWS {
+                let Some(b) = app.game.economy().city_breakdown(city, resource) else {
+                    continue;
+                };
+                let sum = b.lines.iter().fold(HalfInt::ZERO, |acc, l| acc + l.amount);
+                assert_eq!(sum, b.total, "{resource:?}: the lines are not the figure");
+                let title = app.breakdown_resource(resource);
+                assert!(
+                    !title.is_empty() && !title.contains('{') && !title.starts_with("breakdown."),
+                    "{title:?}"
+                );
+                for (label, amount, loss) in app.breakdown_rows(&b) {
+                    rows += 1;
+                    assert!(
+                        !label.is_empty()
+                            && !label.contains('{')
+                            && !label.starts_with("breakdown."),
+                        "{label:?}"
+                    );
+                    assert!(
+                        amount.starts_with('+') || amount.starts_with('-'),
+                        "{amount:?}"
+                    );
+                    assert_eq!(loss, amount.starts_with('-'));
+                }
+            }
+        }
+        assert!(rows > 20, "only {rows} rows were looked at");
+    }
+
+    #[test]
+    fn a_sign_is_always_there_and_halves_read_as_halves() {
+        let app = App::for_test();
+        assert_eq!(app.signed(HalfInt::ZERO), "+0");
+        assert!(app.signed(HalfInt::from_raw(3)).starts_with('+'));
+        assert!(app.signed(-HalfInt::from_raw(3)).starts_with('-'));
     }
 }

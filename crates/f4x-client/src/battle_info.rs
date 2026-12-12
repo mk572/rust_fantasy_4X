@@ -4,6 +4,9 @@
 
 use crate::font::{Effect, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{
+    draw_rectangle, draw_rectangle_lines, draw_texture_ex, screen_height, screen_width,
+};
 use crate::input::Input;
 use crate::text::Args;
 use f4x_core::battle::info::{BattleInfo, InfoItem};

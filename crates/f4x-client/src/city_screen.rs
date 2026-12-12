@@ -2,6 +2,10 @@
 
 use crate::font::{rgb, Effect, Style};
 use crate::frame::Disabled;
+use crate::gfx::{
+    clear_background, clip, draw_rectangle, draw_rectangle_lines, draw_texture_ex, draw_triangle,
+    get_time, screen_dpi_scale, screen_height, screen_width, Texture2D,
+};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
@@ -1009,8 +1013,6 @@ impl App {
         };
         // Clip to the window.
         let r = lay.rect(x0, y0, 205.0, 96.0);
-        let mut gl = unsafe { get_internal_gl() };
-        gl.flush();
         let dpi = screen_dpi_scale();
         let _ = dpi;
         if !self.city_pic(lay, "cityscap", if myrror { 8 } else { 0 }, frame, x0, y0) {
@@ -1220,8 +1222,7 @@ impl App {
                 self.city_pic(lay, "cityscap", entry, frame, x0, y0 + 84.0);
             }
         }
-        gl.flush();
-        gl.quad_gl.scissor(None);
+        clip(None);
 
         // The name of the building under the mouse.
         self.help_ui.building = None;

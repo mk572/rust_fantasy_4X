@@ -10,6 +10,7 @@
 
 use crate::font::Style;
 use crate::frame::{Align, Layout};
+use crate::gfx::{draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::modal::Modal;
 use crate::scroll::{self, Window};
@@ -282,7 +283,12 @@ impl Modal for WizardPick {
             let (id, standing) = rivals[n];
             let at = slot_at(slot);
             let rect = app.draw_rival_gem(&lay, id, standing, at);
-            let who = app.game.player(id).map_or_else(String::new, |p| p.name());
+            // A wizard not met stays a grey gem with no name: the name is what the player has not learned.
+            let who = if standing == Standing::Unmet {
+                String::new()
+            } else {
+                app.game.player(id).map_or_else(String::new, |p| p.name())
+            };
             app.draw_styled(
                 view,
                 &Style::nearest(1, WHITE).align(Align::Center),

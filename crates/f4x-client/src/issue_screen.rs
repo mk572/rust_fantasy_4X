@@ -7,6 +7,10 @@
 //!
 //! Tests: below, for the text of every kind.
 
+use crate::gfx::{
+    clear_background, draw_rectangle, draw_rectangle_lines, mouse_wheel, screen_height,
+    screen_width,
+};
 use f4x_def::load::{ContentIssue, IssueKind};
 use f4x_def::modding::ModList;
 use f4x_lang::text::{Args, Texts};

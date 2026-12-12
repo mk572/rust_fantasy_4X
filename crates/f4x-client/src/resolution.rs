@@ -10,6 +10,7 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
+use crate::gfx::Texture2D;
 use macroquad::prelude::*;
 
 /// The width of the design grid, in squares.

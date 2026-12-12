@@ -9,6 +9,7 @@
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{clear_background, draw_texture_ex, draw_triangle, Texture2D};
 use crate::input::Input;
 use crate::page::Page;
 use crate::panel_button_art::Panel;

@@ -9,6 +9,7 @@
 use crate::audio::Track;
 use crate::font::{rgb, Style};
 use crate::frame::Layout;
+use crate::gfx::{draw_texture_ex, get_time};
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;

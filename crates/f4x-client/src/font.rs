@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use crate::gfx::BmFont;
 use macroquad::prelude::*;
 use macroquad_bitmap_font_engine as bm;
 
@@ -213,11 +214,11 @@ fn engine_align(align: Align) -> bm::Align {
 }
 
 thread_local! {
-    static FONTS: RefCell<HashMap<usize, Rc<bm::BmFont>>> = RefCell::new(HashMap::new());
+    static FONTS: RefCell<HashMap<usize, Rc<BmFont>>> = RefCell::new(HashMap::new());
 }
 
 /// A font style as a BMFont of the embedded files, made on first use and shared by every screen.
-pub(crate) fn shared_font(style: usize) -> Rc<bm::BmFont> {
+pub(crate) fn shared_font(style: usize) -> Rc<BmFont> {
     FONTS.with(|fonts| {
         fonts
             .borrow_mut()
@@ -228,18 +229,18 @@ pub(crate) fn shared_font(style: usize) -> Rc<bm::BmFont> {
 }
 
 thread_local! {
-    static SYMBOLS: Rc<bm::BmFont> = Rc::new(crate::art::load_symbol_font());
+    static SYMBOLS: Rc<BmFont> = Rc::new(crate::art::load_symbol_font());
 }
 
 /// The symbol font (`f4x_extract::symbol_font`), made on first use.
-pub(crate) fn symbol_font() -> Rc<bm::BmFont> {
+pub(crate) fn symbol_font() -> Rc<BmFont> {
     SYMBOLS.with(Rc::clone)
 }
 
 const PLAIN_STYLE: usize = 5;
 
 /// The scale of the plain font that comes closest to a text `size` in window pixels.
-fn plain_scale(font: &bm::BmFont, size: f32) -> f32 {
+fn plain_scale(font: &BmFont, size: f32) -> f32 {
     (size / font.line_height).round().max(1.0)
 }
 
@@ -353,7 +354,7 @@ impl App {
     /// other metrics, such as the kerned face of the menu bar's labels).
     pub(crate) fn draw_styled_in(
         &mut self,
-        font: &bm::BmFont,
+        font: &BmFont,
         view: (f32, f32, f32),
         style: &Style,
         text: &str,
@@ -391,7 +392,7 @@ impl App {
 /// One line drawn by the font engine (`macroquad_bitmap_font_engine`) from `font`, in the ink
 /// asked for. Returns the width in the original's pixels.
 fn draw_line_in(
-    font: &bm::BmFont,
+    font: &BmFont,
     (ox, oy, s): (f32, f32, f32),
     style: &Style,
     ink: Ink,
@@ -427,7 +428,7 @@ fn draw_line_in(
 /// A line that holds symbols: the letters as [`draw_line_in`] draws them, the symbols in the symbol
 /// font in their own colours and with no shadow or outline, standing on the letters' base line.
 fn draw_runs(
-    font: &bm::BmFont,
+    font: &BmFont,
     (ox, oy, s): (f32, f32, f32),
     style: &Style,
     ink: Ink,

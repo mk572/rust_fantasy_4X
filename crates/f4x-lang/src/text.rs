@@ -309,6 +309,16 @@ pub enum Entry {
     },
 }
 
+/// The arguments an entry reads, by the way it reads them (`Entry::reads`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reads {
+    pub counts: std::collections::BTreeSet<String>,
+    pub genders: std::collections::BTreeSet<String>,
+    pub terms: std::collections::BTreeSet<String>,
+    /// Every `{name}` of a text, whatever else reads the name.
+    pub in_text: std::collections::BTreeSet<String>,
+}
+
 /// The fields of an entry that has forms.
 #[derive(PartialEq, Eq, Hash)]
 enum Key {
@@ -509,6 +519,72 @@ impl Entry {
         out
     }
 
+    /// What the entry reads from its arguments, by how it reads them: a count (`Count`, `Pick`), a
+    /// gender (`Gender`), a term's plural tag (`Number`), or only as text in a placeholder.
+    pub fn reads(&self) -> Reads {
+        fn in_text(t: &str, out: &mut std::collections::BTreeSet<String>) {
+            let mut rest = t;
+            while let Some(open) = rest.find('{') {
+                if rest[open..].starts_with("{{") {
+                    rest = &rest[open + 2..];
+                    continue;
+                }
+                let Some(close) = rest[open..].find('}') else {
+                    return;
+                };
+                let name = &rest[open + 1..open + close];
+                out.insert(name.split(':').next().unwrap_or(name).to_string());
+                rest = &rest[open + close + 1..];
+            }
+        }
+        fn walk(e: &Entry, r: &mut Reads) {
+            match e {
+                Entry::Text(t) => in_text(t, &mut r.in_text),
+                Entry::Count {
+                    by,
+                    zero,
+                    one,
+                    few,
+                    many,
+                    other,
+                } => {
+                    r.counts.insert(by.clone());
+                    for f in [zero, one, few, many].into_iter().flatten() {
+                        walk(f, r);
+                    }
+                    walk(other, r);
+                }
+                Entry::Pick { by, lines } => {
+                    r.counts.insert(by.clone());
+                    lines.iter().for_each(|l| walk(l, r));
+                }
+                Entry::Number {
+                    by,
+                    singular,
+                    plural,
+                } => {
+                    r.terms.insert(by.clone());
+                    walk(singular, r);
+                    walk(plural, r);
+                }
+                Entry::Gender {
+                    by,
+                    masculine,
+                    feminine,
+                    neuter,
+                } => {
+                    r.genders.insert(by.clone());
+                    for f in [masculine, feminine, neuter] {
+                        walk(f, r);
+                    }
+                }
+            }
+        }
+        let mut r = Reads::default();
+        walk(self, &mut r);
+        r
+    }
+
     fn render(&self, lang: &str, args: &Args, out: &mut String) {
         match self {
             Entry::Text(t) => substitute(lang, t, args, out),
@@ -663,6 +739,25 @@ impl Texts {
     /// The language's code (`en`), for what renders a term outside a message.
     pub fn language(&self) -> &str {
         &self.lang
+    }
+
+    /// The keys the language itself writes (not the fallback's), for a test that walks them all.
+    pub fn own_keys(&self) -> impl Iterator<Item = &str> {
+        let own = if self.lang == self.fallback_lang {
+            &self.fallback
+        } else {
+            &self.entries
+        };
+        own.keys().map(String::as_str)
+    }
+
+    /// The entry the language itself writes for the key (not the fallback's).
+    pub fn own_entry(&self, key: &str) -> Option<&Entry> {
+        if self.lang == self.fallback_lang {
+            self.fallback.get(key)
+        } else {
+            self.entries.get(key)
+        }
     }
 
     /// Whether the language itself (not only the fallback) has a message for the key.

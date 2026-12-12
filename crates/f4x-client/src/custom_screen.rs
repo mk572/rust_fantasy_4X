@@ -12,6 +12,7 @@ use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
 use crate::frame::Align;
 use crate::frame::Layout;
+use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::page::Page;
 use crate::setting_set_box::{Answer, SetBox};
@@ -808,7 +809,7 @@ impl CustomPage {
                 set: self.active.clone(),
                 settings: self.work,
             };
-            if let Err(why) = rec.save(std::path::Path::new(f4x_def::settings::DEFAULT_GAME_FILE)) {
+            if let Err(why) = rec.save(&app.player_dir.join(f4x_def::settings::DEFAULT_GAME_FILE)) {
                 let args = Args::new().text("why", why);
                 app.log.push(app.text_with("settings.save_failed", &args));
             }

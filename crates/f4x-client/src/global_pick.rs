@@ -10,6 +10,7 @@
 
 use crate::font::Style;
 use crate::frame::{Align, Layout};
+use crate::gfx::{draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::modal::Modal;
 use crate::scroll::{self, Window};

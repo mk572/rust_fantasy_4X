@@ -7,6 +7,7 @@
 //! steps keep the choice clicked until OK confirms it.
 
 use crate::font::{Ink, Style};
+use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines, get_time};
 use crate::input::Input;
 use crate::newgame_button_art::Board;
 use crate::page::Page;

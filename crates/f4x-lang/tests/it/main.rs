@@ -2,3 +2,4 @@
 
 mod content_hash;
 mod core_text;
+mod render;

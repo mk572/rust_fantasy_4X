@@ -7,6 +7,7 @@
 //! is the panel alone. Positions are the original's, from the panel's top-left (`UnitStat.c`).
 
 use crate::font::Style;
+use crate::gfx::{clear_background, draw_rectangle, draw_texture_ex};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;

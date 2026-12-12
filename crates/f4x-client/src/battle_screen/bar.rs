@@ -7,6 +7,7 @@ use super::*;
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
 use crate::frame::Layout;
+use crate::gfx::{draw_rectangle, draw_texture_ex, get_time};
 use crate::input::Input;
 use f4x_battle::UnitNow;
 use f4x_core::rules::unit_flag::UnitFlag;

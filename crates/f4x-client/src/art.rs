@@ -4,11 +4,13 @@ use crate::icon_art::IconArt;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use crate::gfx::BmFont;
+use crate::gfx::Texture2D;
 use f4x_extract::spell_art::{Role, SpellArt};
 use f4x_extract::unit_art::UnitArt;
 use f4x_extract::wizard_art::{WizardArt, WizardPictures};
 use macroquad::prelude::*;
-use macroquad_bitmap_font_engine::{self as bm, BmFont, FontData};
+use macroquad_bitmap_font_engine::{self as bm, FontData};
 
 pub const TILE_W: f32 = 20.0;
 pub const TILE_H: f32 = 18.0;

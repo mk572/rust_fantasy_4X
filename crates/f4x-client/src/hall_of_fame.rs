@@ -7,6 +7,7 @@ use std::path::Path;
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
@@ -116,7 +117,7 @@ impl App {
     /// Show the table; `from_menu` returns to the start menu, otherwise the game has ended and
     /// the start menu follows too (the original goes back to it).
     pub(crate) fn open_hall_of_fame(&mut self) {
-        let table = load(Path::new(FILE)).unwrap_or_else(|why| {
+        let table = load(&self.player_dir.join(FILE)).unwrap_or_else(|why| {
             let line = self.text_with("hall.read_failed", &Args::new().text("why", why));
             self.log.push(line);
             Vec::new()

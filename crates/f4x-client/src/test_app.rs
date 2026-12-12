@@ -104,8 +104,27 @@ impl App {
 
     /// [`App::for_test`] on other content (the shipped content with some mods, say).
     pub(crate) fn for_test_with(content: f4x_def::content::Content) -> App {
+        Self::for_test_in(content, PathBuf::from("no-art-in-tests"))
+    }
+
+    /// [`App::for_test`] with the author's extracted art (`assets-local/art`, git-ignored), whose
+    /// pictures give the screens the rectangles their buttons have. `None` where the art is not
+    /// there, and the test says it was skipped.
+    pub(crate) fn for_test_with_art() -> Option<App> {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets-local/art");
+        dir.is_dir()
+            .then(|| Self::for_test_in(shipped::content().clone(), dir))
+    }
+
+    /// [`App::for_test`] with the art in `dir` (a folder with nothing in it, or with files that are no pictures).
+    pub(crate) fn for_test_with_art_dir(dir: PathBuf) -> App {
+        Self::for_test_in(shipped::content().clone(), dir)
+    }
+
+    fn for_test_in(content: f4x_def::content::Content, art_dir: PathBuf) -> App {
+        crate::gfx::headless::on();
         let art = Art::load(
-            PathBuf::from("no-art-in-tests"),
+            art_dir,
             shipped::spell_art().clone(),
             shipped::unit_art().clone(),
             shipped::wizard_art().clone(),
@@ -124,6 +143,10 @@ impl App {
         app.client_dir = PathBuf::from(CLIENT_CONTENT);
         app.lang_dir = PathBuf::from(LANG_CONTENT);
         app.autosave = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/saves/autosave.save");
+        // Every file of the player's goes to a folder of the test's own, never the working folder.
+        let dir = f4x_def::testdir::TestDir::new("client-player");
+        app.player_dir = dir.to_path_buf();
+        app.test_dir = Some(dir);
         app
     }
 }
@@ -186,5 +209,17 @@ mod tests {
         let mut app = App::for_test();
         assert!(!app.resign_answer(&Input::key(KeyCode::Y)));
         assert_eq!(app.game.player(HUMAN).and_then(|p| p.defeated_by()), None);
+    }
+}
+
+#[cfg(test)]
+mod spike {
+    use super::*;
+    #[test]
+    fn spike_frame() {
+        let mut app = App::for_test();
+        app.frame(&crate::input::Input::default());
+        let draws = crate::gfx::headless::take_draws();
+        eprintln!("{} draws", draws.len());
     }
 }

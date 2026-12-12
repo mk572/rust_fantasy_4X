@@ -2,7 +2,7 @@
 
 How the general rules of [`rust_coding_rules.md`](rust_coding_rules.md) apply here. The test and
 lint commands are in `CLAUDE.md`; the design of the tests of single crates is in
-`f4x-core-test-design.md`, `f4x-def-test-design.md`, `f4x-newgame-test-design.md`, `f4x-battle-test-design.md` and `f4x-ai-test-design.md`.
+`f4x-core-test-design.md`, `f4x-def-test-design.md`, `f4x-newgame-test-design.md`, `f4x-battle-test-design.md`, `f4x-ai-test-design.md` and `f4x-client-test-design.md`.
 
 ## The shipped content
 
@@ -66,7 +66,19 @@ set-up rebuild the saves with `F4X_REFRESH_REGRESSION=saves` (it rewrites the ta
 
 ## UI tests of the client
 
-The seams: `App::for_test()` (`test_app.rs`: the shipped content and a new game, no art),
+A frame runs with no window (`src/gfx.rs`, `f4x-client-test-design.md` "Status"): `App::for_test()` turns on the
+headless mode, in which every draw is recorded, the clock and the window are the test's (`gfx::headless::set_time`,
+`set_screen`, `take_draws`), and textures and fonts have their real sizes and metrics. So a test can call
+`app.frame(&Input::key(..))` and read `app.screen`, `app.modals` and what was drawn. The new classes of tests are in
+`crates/f4x-client/src/suite/` (`support.rs` has `app()`, `frame()` and the `OPENERS` table of every screen and
+prompt). A client file takes macroquad's drawing, clock and window calls from `crate::gfx`, not from the prelude:
+`clippy.toml` forbids the originals. A test app keeps the player's files in a folder of its own (`App::player_dir`).
+The suite has one module per class of `f4x-client-test-design.md` (`c1_control` to `c13_time`); the text classes
+are `f4x-lang/tests/it/render.rs` and `f4x-client/tests/it/args.rs`. Three of them run long in the deep cut
+(`F4X_DEEP=1`: `c1_control` with the art, about four minutes; `c3_command` and `c13_time`, about two each); the art
+tests use the author's local `assets-local/art` and print `SKIPPED` where it is not there.
+
+The older seams: `App::for_test()` (`test_app.rs`: the shipped content and a new game, no art),
 `Input::key(..)` and `Input::click(..)` build one frame by hand, `frame::window_size()` gives tests a
 fixed window, and `App::modals` shows which prompts are open. To test a prompt, split its `frame` into
 the part that draws and asks (`confirmation_box`, `notify2_box`, which need a window) and a method

@@ -1,5 +1,8 @@
 use crate::action_button_art::Action;
 use crate::font::Style;
+use crate::gfx::{
+    draw_rectangle, draw_texture_ex, get_time, screen_height, screen_width, Texture2D,
+};
 use crate::input::Input;
 use crate::text::Args;
 use f4x_core::map::Position;
@@ -40,11 +43,8 @@ pub(crate) enum Disabled {
     Frame(usize),
 }
 
-/// The window's size; the tests, which have no window, get a fixed one.
+/// The window's size; in a test it is the test's (`gfx::headless::set_screen`, 1280 by 720 to begin with).
 pub fn window_size() -> (f32, f32) {
-    #[cfg(test)]
-    return (1280.0, 720.0);
-    #[cfg(not(test))]
     (screen_width(), screen_height())
 }
 

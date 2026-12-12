@@ -8,6 +8,7 @@
 
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::clear_background;
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
@@ -597,7 +598,9 @@ impl Page for CraftUi {
         if ui.spells.is_some() {
             app.craft_spell_list(&lay, ui, input);
         }
-        if ui.give_up {
+        // (A question asked by this very frame waits for the next: Escape asks it, and the same key
+        // would answer it No.)
+        if ui.give_up && busy {
             let question = app.text("craft.give_up");
             match app.confirm_box(&question, input) {
                 Some(true) => {

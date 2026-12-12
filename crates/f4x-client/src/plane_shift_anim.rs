@@ -6,6 +6,10 @@
 //!
 //! Tests: in this file.
 
+use crate::gfx::{
+    clear_background, clip, draw_texture_ex, get_time, render_target, screen_dpi_scale, set_camera,
+    set_default_camera,
+};
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
@@ -86,12 +90,11 @@ impl App {
         let (w, h) = (t.x.ceil() as u32, t.y.ceil() as u32);
         let target = render_target(w, h);
         target.texture.set_filter(FilterMode::Nearest);
-        set_camera(&Camera2D {
-            zoom: vec2(2.0 / w as f32, 2.0 / h as f32),
-            target: vec2(w as f32 / 2.0, h as f32 / 2.0),
-            render_target: Some(target.clone()),
-            ..Default::default()
-        });
+        set_camera(
+            vec2(2.0 / w as f32, 2.0 / h as f32),
+            vec2(w as f32 / 2.0, h as f32 / 2.0),
+            &target,
+        );
         clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
         crate::map_draw::draw_square(
             &self.game,
@@ -106,10 +109,8 @@ impl App {
         );
         self.draw_stack_icon(Vec2::ZERO, t, &anim.units, false);
         set_default_camera();
-        let mut gl = unsafe { get_internal_gl() };
-        gl.flush();
         let dpi = screen_dpi_scale();
-        gl.quad_gl.scissor(Some((
+        clip(Some((
             (r.x * dpi) as i32,
             (r.y * dpi) as i32,
             (r.w * dpi) as i32,
@@ -125,8 +126,7 @@ impl App {
                 ..Default::default()
             },
         );
-        gl.flush();
-        gl.quad_gl.scissor(None);
+        clip(None);
         Some(anim)
     }
 }

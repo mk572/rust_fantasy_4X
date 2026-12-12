@@ -2,20 +2,22 @@
 //! pictures of gold lettering; here the font engine draws them from text keys in the blackletter
 //! (style 4) with the colour sets `font_ramp::MENU_WORD` (the lettering) and `MENU_WORD_HOVER` (the
 //! word under the mouse), a dark shadow down and to the right, and the font's kerning.
+//!
+//! Tests: none of its own, because it only draws; the start menu is opened, drawn and clicked by `suite/c1_control` and `suite/c2_leave`.
 
 use crate::font::{rgb, Style};
 use crate::font_ramp::{MENU_WORD, MENU_WORD_HOVER};
 use crate::frame::Layout;
+use crate::gfx::BmFont;
 use crate::view::App;
-use macroquad_bitmap_font_engine as bm;
 use std::cell::RefCell;
 use std::rc::Rc;
 
 /// Style 4 with the menu bar's kerning less the pair "am" (`assets/button/kerning_word.fnt`): the
 /// start menu's pictures set it open in "Game" and "Fame".
-fn word_font() -> Rc<bm::BmFont> {
+fn word_font() -> Rc<BmFont> {
     thread_local! {
-        static FACE: RefCell<Option<Rc<bm::BmFont>>> = const { RefCell::new(None) };
+        static FACE: RefCell<Option<Rc<BmFont>>> = const { RefCell::new(None) };
     }
     FACE.with(|face| {
         face.borrow_mut()
@@ -26,7 +28,7 @@ fn word_font() -> Rc<bm::BmFont> {
                     include_str!("../assets/button/kerning_word.fnt")
                 );
                 Rc::new(
-                    bm::BmFont::from_bytes(&fnt, include_bytes!("../assets/fonts/style4.png"))
+                    BmFont::from_bytes(&fnt, include_bytes!("../assets/fonts/style4.png"))
                         .expect("the start menu's font loads"),
                 )
             })

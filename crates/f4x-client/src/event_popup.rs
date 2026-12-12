@@ -10,6 +10,7 @@
 
 use crate::event_message::compose;
 use crate::font::Style;
+use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::text::{Args, Term};
 use f4x_core::world::DispelSite;

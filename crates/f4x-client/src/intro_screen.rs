@@ -11,6 +11,7 @@
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{clear_background, get_time};
 use crate::input::Input;
 use crate::page::Page;
 use macroquad::prelude::*;

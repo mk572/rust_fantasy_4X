@@ -2,9 +2,11 @@
 //! pictures (`scripts/button_text_free.py`, files `assets/button/city_<name>.png`). The label is a
 //! text key drawn over the picture by the font engine in the 5 px font (style 1). The pressed look
 //! is the up picture moved a pixel (`menu_bar_art::draw_button`).
+//!
+//! Tests: none of its own, because it only draws; the city screen that shows the buttons is opened, drawn and clicked by `suite/c1_control` and `suite/c2_leave`.
 
+use crate::gfx::{BmFont, Texture2D};
 use macroquad::prelude::*;
-use macroquad_bitmap_font_engine as bm;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -70,15 +72,15 @@ fn texture(which: Wood) -> Texture2D {
     })
 }
 
-fn label_font() -> Rc<bm::BmFont> {
+fn label_font() -> Rc<BmFont> {
     thread_local! {
-        static FACE: RefCell<Option<Rc<bm::BmFont>>> = const { RefCell::new(None) };
+        static FACE: RefCell<Option<Rc<BmFont>>> = const { RefCell::new(None) };
     }
     FACE.with(|face| {
         face.borrow_mut()
             .get_or_insert_with(|| {
                 Rc::new(
-                    bm::BmFont::from_bytes(
+                    BmFont::from_bytes(
                         include_str!("../assets/button/wood.fnt"),
                         include_bytes!("../assets/button/wood.png"),
                     )

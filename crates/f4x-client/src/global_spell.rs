@@ -5,6 +5,7 @@
 //! "You have completed casting..." under it.
 
 use crate::font::{rgb, Effect, Style};
+use crate::gfx::{draw_texture_ex, get_time};
 use crate::input::Input;
 use crate::text::Args;
 use f4x_core::player::PlayerId;

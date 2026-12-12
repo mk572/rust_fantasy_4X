@@ -24,6 +24,8 @@ pub(crate) struct Env {
     pub content: PathBuf,
     /// The sound files of the player's tree.
     pub audio: PathBuf,
+    /// The player's own files (`settings/`, `saves/`): the working folder when played.
+    pub player: PathBuf,
 }
 
 /// What a load that failed says: the title and intro of the screen and its rows.
@@ -129,7 +131,7 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
     let lang_layers: Vec<&Path> = lang_dirs.iter().map(PathBuf::as_path).collect();
     let language = crate::language::initial(
         &lang_layers,
-        crate::language::saved(Path::new(crate::language::FILE)),
+        crate::language::saved(&env.player.join(crate::language::FILE)),
         &settings.language,
     );
     let texts = crate::text::load_texts(&lang_layers, &language)
@@ -194,6 +196,7 @@ impl App {
             lang: self.lang_dir.clone(),
             content: self.content_dir.clone(),
             audio: self.audio_dir.clone(),
+            player: self.player_dir.clone(),
         }
     }
 
@@ -230,9 +233,9 @@ impl App {
         self.options = options;
         self.default_game = default_game;
         self.game = crate::revised::Revised::new(Self::played(world));
-        if let Some(rec) =
-            f4x_def::settings::DefaultGame::load(Path::new(f4x_def::settings::DEFAULT_GAME_FILE))
-        {
+        if let Some(rec) = f4x_def::settings::DefaultGame::load(
+            &self.player_dir.join(f4x_def::settings::DEFAULT_GAME_FILE),
+        ) {
             self.apply_default_game(rec);
         }
         Ok(())
@@ -273,11 +276,12 @@ impl App {
             self.audio = crate::audio::Audio::scan(&sound_dirs, tables.sounds);
         }
         // The mods' keys are defaults: they come after the game's and before the player's own.
+        let own_keys = self.player_dir.join(crate::player_files::FOLDER);
         let key_folders: Vec<&Path> = layers
             .iter()
             .rev()
             .copied()
-            .chain([Path::new(crate::player_files::FOLDER)])
+            .chain([own_keys.as_path()])
             .collect();
         match crate::hotkeys::Hotkeys::load(&key_folders) {
             Ok(keys) => self.hotkeys = keys,
@@ -291,8 +295,10 @@ impl App {
             }
         }
         if let Ok(base) = crate::preferences::Preferences::from_defaults(&settings.preferences) {
-            self.prefs =
-                crate::preferences::Preferences::load(Path::new(crate::preferences::FILE), base);
+            self.prefs = crate::preferences::Preferences::load(
+                &self.player_dir.join(crate::preferences::FILE),
+                base,
+            );
         }
         self.active_mods = dirs;
     }

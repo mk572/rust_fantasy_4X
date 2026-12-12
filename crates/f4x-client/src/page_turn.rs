@@ -4,6 +4,9 @@
 //! (`Scale_Bitmap` and `Shear_Bitmap_Y`). The leaf is composed in an off-screen picture and
 //! drawn a column at a time, each lifted by the curve.
 
+use crate::gfx::{
+    clear_background, draw_texture_ex, get_time, render_target, set_camera, set_default_camera,
+};
 use crate::input::Input;
 use macroquad::prelude::*;
 
@@ -277,12 +280,11 @@ impl App {
         let (pw, ph) = ((w * k).ceil() as u32, (h * k).ceil() as u32);
         let target = render_target(pw, ph);
         target.texture.set_filter(FilterMode::Nearest);
-        set_camera(&Camera2D {
-            zoom: vec2(2.0 / pw as f32, 2.0 / ph as f32),
-            target: vec2(pw as f32 / 2.0, ph as f32 / 2.0),
-            render_target: Some(target.clone()),
-            ..Default::default()
-        });
+        set_camera(
+            vec2(2.0 / pw as f32, 2.0 / ph as f32),
+            vec2(pw as f32 / 2.0, ph as f32 / 2.0),
+            &target,
+        );
         clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
         let page_lay = Layout {
             scale: k,

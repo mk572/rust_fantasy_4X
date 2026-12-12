@@ -7,6 +7,7 @@
 //! Tests: none, because it only draws and needs a window.
 
 use crate::font::Style;
+use crate::gfx::clear_background;
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;

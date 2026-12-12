@@ -302,3 +302,112 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gold(n: i32) -> Goods {
+        Goods {
+            gold: n,
+            ..Goods::NONE
+        }
+    }
+
+    #[test]
+    fn a_counter_turns_the_offer_round() {
+        let offer = Proposal {
+            from: PlayerId(1),
+            to: HUMAN,
+            kind: ProposalKind::Trade {
+                give: gold(100),
+                get: gold(30),
+            },
+            round: 0,
+        };
+        let draft = Draft::answering(offer);
+        assert_eq!((draft.give, draft.ask), (gold(30), gold(100)));
+        assert!(draft.counter);
+        assert_eq!(
+            draft.kind(),
+            ProposalKind::Trade {
+                give: gold(30),
+                get: gold(100)
+            }
+        );
+        let other = Proposal {
+            kind: ProposalKind::Peace,
+            ..offer
+        };
+        let draft = Draft::answering(other);
+        assert_eq!((draft.give, draft.ask), (Goods::NONE, Goods::NONE));
+        assert_eq!(draft.deal, Some(Deal::Peace));
+    }
+
+    #[test]
+    fn a_priced_deal_and_a_war_price_keep_what_they_are_about() {
+        let mut draft = Draft::default();
+        draft.add(Side::Ask, gold(50));
+        draft.deal = Some(Deal::Alliance);
+        assert!(matches!(
+            draft.kind(),
+            ProposalKind::Priced {
+                deal: Deal::Alliance,
+                ..
+            }
+        ));
+        draft.war = Some(PlayerId(3));
+        assert_eq!(
+            draft.kind(),
+            ProposalKind::WarPrice {
+                third: PlayerId(3),
+                price: gold(50)
+            }
+        );
+    }
+
+    #[test]
+    fn adding_replaces_the_category_and_keeps_the_rest() {
+        let mut draft = Draft::default();
+        draft.add(Side::Give, gold(25));
+        draft.add(Side::Give, gold(100));
+        assert_eq!(
+            draft.side(Side::Give).gold,
+            100,
+            "the same category is replaced"
+        );
+        draft.add(
+            Side::Give,
+            Goods {
+                spell: None,
+                ..Goods::NONE
+            },
+        );
+        assert_eq!(
+            draft.side(Side::Give).gold,
+            100,
+            "an empty add changes nothing"
+        );
+        assert_eq!(draft.side(Side::Ask), Goods::NONE);
+    }
+
+    #[test]
+    fn the_gold_steps_rise_and_every_category_has_a_row_text() {
+        let app = App::for_test();
+        let steps = app.gold_steps();
+        assert!(steps.windows(2).all(|w| w[0] < w[1]) && steps[0] > 0);
+        for cat in Cat::ALL {
+            let line = app.text(cat.key());
+            assert!(!line.is_empty() && line != cat.key(), "{cat:?}");
+        }
+        assert!(app.can_pick(HUMAN, PlayerId(1), Cat::Gold));
+    }
+
+    #[test]
+    fn goods_are_told_in_words_with_nothing_left_over() {
+        let app = App::for_test();
+        let said = app.goods_text(gold(125));
+        assert!(said.contains("125") && !said.contains('{'), "{said:?}");
+        assert!(!app.goods_text(Goods::NONE).contains('{'));
+    }
+}

@@ -4,6 +4,7 @@
 //! drawn over it by the font engine in style 4, in the original's dark brown. Widths 38, 39, 40 and 58 serve the
 //! Load, Save, Quit, Ok and Settings buttons; the label is kerned as the original's lettering is.
 
+use crate::gfx::Texture2D;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 

@@ -12,6 +12,7 @@
 use crate::audio::{music, Track};
 use crate::font::{rgb, Effect, Style};
 use crate::frame::Layout;
+use crate::gfx::get_time;
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;

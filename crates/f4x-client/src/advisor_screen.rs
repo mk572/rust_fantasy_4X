@@ -10,6 +10,7 @@
 
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{clear_background, draw_line, draw_rectangle};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;

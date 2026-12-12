@@ -9,6 +9,7 @@
 
 use crate::font::Style;
 use crate::frame::Layout;
+use crate::gfx::{draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::text::Args;
 use crate::ui;

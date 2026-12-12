@@ -4,8 +4,8 @@
 //! dimmed one). The label is a text key drawn over the picture by the font engine in the 5 px
 //! font (style 0), so the buttons can be translated.
 
+use crate::gfx::{draw_rectangle, draw_texture_ex, BmFont, Texture2D};
 use macroquad::prelude::*;
-use macroquad_bitmap_font_engine as bm;
 use std::cell::RefCell;
 use std::rc::Rc;
 use strum::IntoEnumIterator;
@@ -150,9 +150,9 @@ pub(crate) fn next_turn_styles() -> [Style; 2] {
 
 /// The font of the labels: style 0, with the serif "I" of the Build picture's lettering for Build
 /// (`scripts/button_label_font.py`).
-fn label_font(action: Action) -> Rc<bm::BmFont> {
+fn label_font(action: Action) -> Rc<BmFont> {
     thread_local! {
-        static SERIF: RefCell<Option<Rc<bm::BmFont>>> = const { RefCell::new(None) };
+        static SERIF: RefCell<Option<Rc<BmFont>>> = const { RefCell::new(None) };
     }
     if action != Action::Build {
         return crate::font::shared_font(0);
@@ -161,7 +161,7 @@ fn label_font(action: Action) -> Rc<bm::BmFont> {
         face.borrow_mut()
             .get_or_insert_with(|| {
                 Rc::new(
-                    bm::BmFont::from_bytes(
+                    BmFont::from_bytes(
                         include_str!("../assets/button/label.fnt"),
                         include_bytes!("../assets/button/label.png"),
                     )
@@ -306,15 +306,15 @@ impl App {
     }
 }
 
-fn battle_font() -> Rc<bm::BmFont> {
+fn battle_font() -> Rc<BmFont> {
     thread_local! {
-        static FONT: RefCell<Option<Rc<bm::BmFont>>> = const { RefCell::new(None) };
+        static FONT: RefCell<Option<Rc<BmFont>>> = const { RefCell::new(None) };
     }
     FONT.with(|font| {
         font.borrow_mut()
             .get_or_insert_with(|| {
                 Rc::new(
-                    bm::BmFont::from_bytes(
+                    BmFont::from_bytes(
                         include_str!("../assets/button/battle_label.fnt"),
                         include_bytes!("../assets/button/battle_label.png"),
                     )

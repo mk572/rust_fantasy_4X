@@ -2,8 +2,8 @@
 //! Plane) without their labels. The label is a text key, drawn over the picture by the font engine,
 //! so the menu bar can be translated.
 
+use crate::gfx::{draw_rectangle, draw_texture_ex, BmFont, Texture2D};
 use macroquad::prelude::*;
-use macroquad_bitmap_font_engine as bm;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -100,9 +100,9 @@ pub(crate) fn draw_button(
 /// its print routine does (`assets/button/kerning.fnt`). The original draws its own text without
 /// kerning (`Print_Character`: width plus spacing), so the rest of the game keeps the plain font;
 /// only these pictures' lettering was tighter, and this face reproduces it.
-pub(crate) fn label_font() -> Rc<bm::BmFont> {
+pub(crate) fn label_font() -> Rc<BmFont> {
     thread_local! {
-        static FACE: RefCell<Option<Rc<bm::BmFont>>> = const { RefCell::new(None) };
+        static FACE: RefCell<Option<Rc<BmFont>>> = const { RefCell::new(None) };
     }
     FACE.with(|face| {
         face.borrow_mut()
@@ -113,7 +113,7 @@ pub(crate) fn label_font() -> Rc<bm::BmFont> {
                     include_str!("../assets/button/kerning.fnt")
                 );
                 Rc::new(
-                    bm::BmFont::from_bytes(&fnt, include_bytes!("../assets/fonts/style4.png"))
+                    BmFont::from_bytes(&fnt, include_bytes!("../assets/fonts/style4.png"))
                         .expect("the menu bar's font loads"),
                 )
             })

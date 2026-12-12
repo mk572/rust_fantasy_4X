@@ -8,6 +8,7 @@
 use crate::audio::{music, Track};
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{clear_background, draw_rectangle_lines};
 use crate::input::Input;
 use crate::modal::{keep, Modal};
 use crate::page::Page;

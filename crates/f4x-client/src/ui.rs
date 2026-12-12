@@ -1,5 +1,6 @@
 //! Small immediate-mode widgets and shared colours.
 
+use crate::gfx::{draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use macroquad::prelude::*;
 

@@ -7,6 +7,7 @@
 use crate::action_button_art::Action;
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{draw_rectangle, draw_texture_ex, get_time};
 use crate::input::Input;
 use crate::text::Args;
 use crate::ui;

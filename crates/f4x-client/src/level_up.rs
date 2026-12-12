@@ -6,6 +6,7 @@
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
+use crate::gfx::draw_texture_ex;
 use crate::input::Input;
 use crate::text::Args;
 use macroquad::prelude::*;

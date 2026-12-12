@@ -5,6 +5,7 @@
 //! or Esc goes on: the score is entered in the Hall of Fame and the table is shown.
 
 use crate::font::{rgb, Style};
+use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::{Args, Texts};
@@ -209,7 +210,8 @@ impl Page for GameOverPage {
                 race,
                 score: total,
             };
-            app.keep_score(std::path::Path::new(hall_of_fame::FILE), entry);
+            let table = app.player_dir.join(hall_of_fame::FILE);
+            app.keep_score(&table, entry);
             // The log keeps who won and how.
             let winner = app.wizard_arg(Args::new(), "winner", over.winner);
             let (title, reason) = headline(app.texts(), over.winner == HUMAN, over.kind, winner);

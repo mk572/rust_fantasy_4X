@@ -4,6 +4,7 @@
 //! Animations off, as the original does. A rival's cast shows with Enemy Spells on and the
 //! square explored.
 
+use crate::gfx::{draw_texture_ex, get_time};
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;

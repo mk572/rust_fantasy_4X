@@ -8,6 +8,9 @@
 //! its caption on black and runs as long.
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{
+    clear_background, clip, draw_texture_ex, get_time, screen_dpi_scale, screen_height, Texture2D,
+};
 use crate::input::Input;
 use crate::text::Args;
 use f4x_core::player::PlayerId;
@@ -647,19 +650,17 @@ impl App {
 }
 
 fn clip_to_screen(lay: &Layout, on: bool) {
-    let mut gl = unsafe { get_internal_gl() };
-    gl.flush();
     if on {
         let r = lay.rect(crate::resolution::SCREEN);
         let dpi = screen_dpi_scale();
-        gl.quad_gl.scissor(Some((
+        clip(Some((
             (r.x * dpi) as i32,
             ((screen_height() - r.y - r.h) * dpi) as i32,
             (r.w * dpi) as i32,
             (r.h * dpi) as i32,
         )));
     } else {
-        gl.quad_gl.scissor(None);
+        clip(None);
     }
 }
 

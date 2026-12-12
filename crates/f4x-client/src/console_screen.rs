@@ -1,6 +1,7 @@
 //! The text console in the client (backquote key): the same `f4x_console::Console` every other front end
 //! uses, with an input line, scrollback and a command history.
 
+use crate::gfx::{clear_background, draw_rectangle, get_time, screen_height, screen_width};
 use crate::input::Input;
 use crate::page::Page;
 use f4x_console::{Access, Console, Mode};

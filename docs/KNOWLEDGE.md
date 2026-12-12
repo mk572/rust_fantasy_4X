@@ -521,3 +521,16 @@ correctly on the replayed position and did nothing in the game).
   three runs of each binary instead. A soak from a snapshot writes a save only at the turns `--snapshots-every` names
   (it writes none without it, and an old output directory keeps its old saves): pass `--snapshots-every 20`, use a new
   `--out`, and compare every save with `cmp`. Three steps of task 903 were first "proved" against a stale save.
+
+- **Macroquad has no headless mode; the client's `src/gfx.rs` is the seam (12 December 2026).** Macroquad keeps its
+  context in a private `static mut`, filled only when its window starts; every `draw_*`, `Texture2D` and
+  `screen_width()` panics without it (and `#[macroquad::test]` opens a real window). The client therefore takes those
+  calls from `crate::gfx`, which has the same names and, after `gfx::headless::on()`, records instead of drawing.
+  Shadowing by name made the change cheap: an explicit `use crate::gfx::draw_rectangle;` beats the prelude's glob, so no
+  call site changed. `crates/f4x-client/clippy.toml` (`disallowed-methods`) keeps the seam whole: a new file that calls
+  `macroquad::shapes::draw_rectangle` fails clippy. The font engine's `BmFont` needs a texture to be built, so
+  `gfx::BmFont` keeps only the glyph data when headless (same measures, no drawing). A rename that matters: a local
+  variable called `clip` shadows the function `clip`.
+- **A client test that sends keys to a screen can write the player's files.** Settings, the hall of fame, the language
+  and the mods were saved to paths relative to the working folder. `App::player_dir` is the root now; `for_test` gives
+  each app a folder of its own. A new file the client writes goes under `app.player_dir`, never a bare path.

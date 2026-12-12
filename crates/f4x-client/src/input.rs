@@ -46,7 +46,7 @@ impl Input {
             .flatten();
         Input {
             mouse: mq::mouse_position(),
-            wheel: mq::mouse_wheel(),
+            wheel: crate::gfx::mouse_wheel(),
             buttons_pressed: BUTTONS
                 .iter()
                 .copied()

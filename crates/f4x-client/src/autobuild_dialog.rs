@@ -1,6 +1,7 @@
 //! The dialog that sets a city's auto-builder plan (docs/auto-builder.md), opened from the
 //! city screen. Left-click a row for the next value, right-click for the previous one.
 
+use crate::gfx::draw_rectangle;
 use crate::input::Input;
 use crate::text::{Args, Texts};
 use crate::ui;

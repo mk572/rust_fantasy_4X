@@ -8,6 +8,7 @@
 
 use crate::font::Style;
 use crate::frame::{Align, Layout};
+use crate::gfx::{draw_rectangle, draw_rectangle_lines, get_time};
 use crate::input::Input;
 use crate::modal::Modal;
 use crate::ui::{self, GOLD};

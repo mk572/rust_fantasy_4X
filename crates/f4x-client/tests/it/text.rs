@@ -10,7 +10,7 @@ use f4x_def::testdir::TestResult;
 /// A literal like "hall.txt" is a file name, not a key.
 const FILE_EXTENSIONS: &[&str] = &["ron", "txt", "png", "json"];
 
-fn root() -> PathBuf {
+pub(crate) fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
@@ -42,7 +42,7 @@ fn written() -> Result<Vec<Area>, Box<dyn Error>> {
     Ok(areas)
 }
 
-fn sources(dir: &Path, out: &mut Vec<PathBuf>) -> TestResult {
+pub(crate) fn sources(dir: &Path, out: &mut Vec<PathBuf>) -> TestResult {
     for entry in std::fs::read_dir(dir)? {
         let path = entry?.path();
         if path.is_dir() {
@@ -181,6 +181,8 @@ const EXEMPT_FRAGMENTS: &[&str] = &[
     "saves/slot",
     // test_app.rs, compiled for tests only: where a test's autosave goes.
     "tests/saves",
+    // test_app.rs: the author's extracted art, for the tests that click through the screens.
+    "assets-local/art",
     "{year:04}",
     // first_run.rs: a file name, a folder and the AppleScript that shows the (texted) question.
     "Fantasy 4X Setup.app",
@@ -200,7 +202,10 @@ fn the_client_holds_no_message_in_its_code() -> TestResult {
             .ok_or("a source file has no name")?
             .to_string_lossy()
             .into_owned();
-        if EXEMPT_FILES.contains(&name.as_str()) {
+        // `src/suite/` is compiled for tests only (`mod suite` under `cfg(test)`): fixtures, not messages.
+        if EXEMPT_FILES.contains(&name.as_str())
+            || file.components().any(|c| c.as_os_str() == "suite")
+        {
             continue;
         }
         let src = std::fs::read_to_string(&file)?;

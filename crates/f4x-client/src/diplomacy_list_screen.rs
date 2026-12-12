@@ -14,6 +14,7 @@
 //! Tests: the rows and the colours, in this file.
 
 use crate::font::{rgb, Ink, Style};
+use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::page::Page;
 use crate::panel_button_art::Panel;

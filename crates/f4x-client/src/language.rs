@@ -116,10 +116,11 @@ impl App {
         let layer_refs: Vec<&Path> = layers.iter().map(|p| p.as_path()).collect();
         match self.switch_language(&lang_refs, &layer_refs, code) {
             Ok(()) => {
-                let written = Path::new(FILE)
+                let file = self.player_dir.join(FILE);
+                let written = file
                     .parent()
                     .map_or(Ok(()), std::fs::create_dir_all)
-                    .and_then(|()| std::fs::write(FILE, format!("{code}\n")));
+                    .and_then(|()| std::fs::write(&file, format!("{code}\n")));
                 if let Err(e) = written {
                     eprintln!("could not remember the language: {e}");
                 }

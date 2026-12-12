@@ -7,6 +7,7 @@
 //! the picks step is laid out our way.
 
 use crate::create_screen::CreateState;
+use crate::gfx::{draw_rectangle, draw_rectangle_lines, draw_texture_ex};
 use crate::input::Input;
 use crate::text::{Args, Texts};
 use crate::ui;

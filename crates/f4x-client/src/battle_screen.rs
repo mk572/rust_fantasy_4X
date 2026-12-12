@@ -9,10 +9,13 @@
 use f4x_core::spell::unit_effect::UnitEffect;
 use f4x_def::rules::Ability;
 use std::collections::{HashMap, VecDeque};
-use std::path::Path;
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{
+    clear_background, clip, draw_circle, draw_line, draw_rectangle, draw_texture_ex, draw_triangle,
+    get_frame_time, get_time, screen_dpi_scale, screen_width,
+};
 use crate::input::Input;
 use crate::page::Page;
 use crate::spellbook::BookUi;
@@ -1527,10 +1530,10 @@ impl App {
     /// load. True when the battle screen is left (the slots, or a loaded game).
     fn battle_game_keys(&mut self, input: &Input) -> bool {
         if self.hotkeys.pressed("quick_save", input) {
-            self.save_to(Path::new(QUICKSAVE));
+            self.save_to(&self.player_dir.join(QUICKSAVE));
         }
         if self.hotkeys.pressed("quick_load", input) {
-            if let Err(e) = self.load_from(Path::new(QUICKSAVE)) {
+            if let Err(e) = self.load_from(&self.player_dir.join(QUICKSAVE)) {
                 self.log
                     .push(self.text_with("log.load_failed", &Args::new().text("why", e)));
             }
@@ -2247,18 +2250,16 @@ impl App {
     ) {
         clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
         let (scale, ox, oy) = Self::battle_view(ui.scroll);
-        let mut gl = unsafe { get_internal_gl() };
-        gl.flush();
         let dpi = screen_dpi_scale();
         // The field is drawn over the whole width of the window: a turned field is wider than the
         // original's 320 pixels, and a window wider than that has room for it.
-        let mut clip = Layout::new().rect((0.0, 0.0, crate::resolution::DESIGN_W, 164.0));
-        (clip.x, clip.w) = (0.0, screen_width());
-        gl.quad_gl.scissor(Some((
-            (clip.x * dpi) as i32,
-            (clip.y * dpi) as i32,
-            (clip.w * dpi) as i32,
-            (clip.h * dpi) as i32,
+        let mut clip_rect = Layout::new().rect((0.0, 0.0, crate::resolution::DESIGN_W, 164.0));
+        (clip_rect.x, clip_rect.w) = (0.0, screen_width());
+        clip(Some((
+            (clip_rect.x * dpi) as i32,
+            (clip_rect.y * dpi) as i32,
+            (clip_rect.w * dpi) as i32,
+            (clip_rect.h * dpi) as i32,
         )));
         let turn = ui.turn;
         let at = |pos: Pos| -> (f32, f32) {
@@ -2471,8 +2472,7 @@ impl App {
             }
         }
         self.draw_aiming(ui, battle, hovered, (ox, oy, scale));
-        gl.flush();
-        gl.quad_gl.scissor(None);
+        clip(None);
         self.draw_battle_panel(ui, battle, my_turn, hovered, input);
         self.draw_spell_overlay(ui);
         if my_turn && ui.spell_list {

@@ -6,6 +6,7 @@
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{clip, get_frame_time, get_time, screen_dpi_scale};
 use crate::input::Input;
 use crate::text::Args;
 use f4x_core::world::{Event, LossCause};
@@ -435,19 +436,15 @@ impl App {
     pub(crate) fn clipped(&mut self, orig: (f32, f32, f32, f32), draw: impl FnOnce(&mut Self)) {
         let lay = Layout::new();
         let r = lay.rect(orig);
-        let mut gl = unsafe { get_internal_gl() };
-        gl.flush();
         let dpi = screen_dpi_scale();
-        gl.quad_gl.scissor(Some((
+        clip(Some((
             (r.x * dpi) as i32,
             (r.y * dpi) as i32,
             (r.w * dpi) as i32,
             (r.h * dpi) as i32,
         )));
         draw(self);
-        let mut gl = unsafe { get_internal_gl() };
-        gl.flush();
-        gl.quad_gl.scissor(None);
+        clip(None);
     }
 }
 

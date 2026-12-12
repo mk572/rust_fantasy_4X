@@ -7,6 +7,7 @@
 use super::*;
 use crate::font::Style;
 use crate::frame::Layout;
+use crate::gfx::{draw_rectangle, draw_texture_ex};
 use crate::input::Input;
 use crate::ui;
 use crate::unit_sheet::special_picture;

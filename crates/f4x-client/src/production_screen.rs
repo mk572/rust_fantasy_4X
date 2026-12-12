@@ -10,6 +10,7 @@
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
+use crate::gfx::clear_background;
 use crate::input::Input;
 use crate::queue_draft::{self, Change, Question};
 use crate::scroll::Window;

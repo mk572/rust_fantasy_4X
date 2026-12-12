@@ -11,6 +11,7 @@
 use crate::audio::{diplomacy_entry, Track};
 use crate::diplomacy_trade::{Cat, Draft, Side};
 use crate::font::Style;
+use crate::gfx::{clear_background, draw_rectangle, get_time, screen_height, screen_width};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;

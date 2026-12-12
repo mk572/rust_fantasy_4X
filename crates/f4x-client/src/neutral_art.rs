@@ -3,6 +3,7 @@
 //! `scripts/neutral_art.py`). The diplomacy screen shows the portrait; the gem and the hall
 //! picture are the sizes of a wizard's `lilwiz` and `halofam` pictures.
 
+use crate::gfx::{draw_texture_ex, Texture2D};
 use macroquad::prelude::*;
 use std::cell::RefCell;
 use std::collections::HashMap;

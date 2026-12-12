@@ -5,6 +5,7 @@
 //! Tests: below. What the keys and a click pick is `decide`, the command the pick sends is
 //! `raise_command`; the drawing is left to the screenshots.
 
+use crate::gfx::{draw_rectangle, draw_rectangle_lines, screen_height, screen_width};
 use crate::input::Input;
 use crate::text::Args;
 use f4x_core::world::Command;

@@ -7,6 +7,7 @@
 
 use crate::font::Style;
 use crate::font_ramp;
+use crate::gfx::{clear_background, draw_rectangle, get_time};
 use crate::input::Input;
 use crate::page::Page;
 use crate::panel_button_art::Panel;

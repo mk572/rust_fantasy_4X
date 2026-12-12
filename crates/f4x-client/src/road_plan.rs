@@ -4,6 +4,7 @@
 //! a right-click leave the mode.
 
 use crate::font::Style;
+use crate::gfx::{draw_line, get_time, screen_width};
 use crate::input::Input;
 use crate::text::Args;
 use f4x_core::map::Position;

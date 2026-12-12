@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::font::{Ink, Style};
 use crate::font_ramp;
 use crate::frame::Layout;
+use crate::gfx::clear_background;
 use crate::input::Input;
 use crate::modal::Modal;
 use crate::text::{Args, Texts};
@@ -410,7 +411,7 @@ impl Modal for ModsList {
                     return Some(self);
                 }
             }
-            if let Err(e) = remember(Path::new(FILE), &ids) {
+            if let Err(e) = remember(&app.player_dir.join(FILE), &ids) {
                 eprintln!("could not remember the mods: {e}");
             }
             return None;

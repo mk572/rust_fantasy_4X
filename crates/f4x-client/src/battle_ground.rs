@@ -9,6 +9,7 @@
 //! (the cell's top-left plus (14, 0), plus the offset inside the cell for trees and rocks) and
 //! the shift of its anchor from the picture's top-left.
 
+use crate::gfx::{draw_rectangle, draw_texture_ex, get_time};
 use f4x_battle::battle::Battle;
 use f4x_battle::map::layout::{self, Set, Site, Structure, W};
 use f4x_battle::map::{cg_of, pos_of_cg, Pos, Wall, GRID_H, GRID_W};

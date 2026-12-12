@@ -5,6 +5,7 @@
 //! slides and draws each moving unit part of the way along its step until the slide is over.
 //! The original takes five or six screen flips a step; ours takes `STEP_SECONDS`.
 
+use crate::gfx::get_time;
 use f4x_core::map::Position;
 use f4x_core::world::Event;
 use macroquad::prelude::*;

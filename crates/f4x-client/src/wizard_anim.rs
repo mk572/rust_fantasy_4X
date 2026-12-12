@@ -4,6 +4,7 @@
 //! cast shows with Enemy Spells on, Detect Magic and contact, as the other overland scenes do.
 
 use crate::frame::Layout;
+use crate::gfx::{clear_background, get_time};
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;

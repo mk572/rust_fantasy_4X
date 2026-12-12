@@ -456,7 +456,7 @@ impl App {
     }
 
     /// What should be playing now: a short piece while its box is up, else the screen's music.
-    fn want_music(&mut self) -> Option<Track> {
+    pub(crate) fn want_music(&mut self) -> Option<Track> {
         if self.game.in_battle() || matches!(self.screen, Screen::Battle) {
             return self.combat_track();
         }

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use crate::font::{rgb, Ink};
 use crate::font_ramp;
 use crate::frame::{Align, Layout};
+use crate::gfx::{draw_rectangle, screen_width};
 use crate::input::Input;
 use crate::text::Args;
 use crate::ui;

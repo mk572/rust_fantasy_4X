@@ -8,6 +8,7 @@
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
@@ -288,8 +289,8 @@ impl App {
         });
     }
 
-    fn save_preferences(&mut self) {
-        if let Err(e) = self.prefs.save(std::path::Path::new(FILE)) {
+    pub(crate) fn save_preferences(&mut self) {
+        if let Err(e) = self.prefs.save(&self.player_dir.join(FILE)) {
             let args = Args::new().text("why", e.to_string());
             self.log.push(self.text_with("settings.save_failed", &args));
         }

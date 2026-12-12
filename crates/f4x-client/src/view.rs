@@ -17,6 +17,10 @@ use f4x_newgame::mapgen::GenParams;
 use f4x_newgame::setup::{self, NewGame};
 
 use crate::font::Style;
+use crate::gfx::{
+    clear_background, clip, draw_rectangle, draw_rectangle_lines, draw_texture_ex, get_frame_time,
+    get_time, screen_dpi_scale, screen_height, screen_width,
+};
 use crate::input::Input;
 use f4x_core::wizard::WizardBuild;
 use f4x_core::world::{Command, Event, World};
@@ -185,6 +189,13 @@ pub struct App {
     pub(crate) turn_events: Option<Vec<Event>>,
     /// The file each round is saved to, which Continue loads: [`AUTOSAVE`], except in tests.
     pub(crate) autosave: std::path::PathBuf,
+    /// The folder the player's own files (`settings/`, the hall of fame, the language and mods
+    /// they chose) are read from and written to: the working folder, except in tests, which get
+    /// a folder of their own so that no test writes the player's files (design, class 7).
+    pub(crate) player_dir: std::path::PathBuf,
+    /// Keeps the tests' folder until the app is dropped.
+    #[cfg(test)]
+    pub(crate) test_dir: Option<f4x_def::testdir::TestDir>,
     /// Where `f4x-master` is in the round (the human's turn, or a rival's, waiting for a defence).
     pub(crate) master_state: f4x_master::State,
     /// What the seats remember between calls into the master.
@@ -444,6 +455,9 @@ impl App {
             borders: Default::default(),
             turn_events: None,
             autosave: std::path::PathBuf::from(AUTOSAVE),
+            player_dir: std::path::PathBuf::from("."),
+            #[cfg(test)]
+            test_dir: None,
             master_state: f4x_master::State {
                 phase: f4x_master::Phase::Acting(HUMAN),
             },
@@ -2513,10 +2527,10 @@ impl App {
             self.undo_last();
         }
         if self.hotkeys.pressed("quick_save", input) {
-            self.save_to(Path::new(QUICKSAVE));
+            self.save_to(&self.player_dir.join(QUICKSAVE));
         }
         if self.hotkeys.pressed("quick_load", input) {
-            if let Err(e) = self.load_from(Path::new(QUICKSAVE)) {
+            if let Err(e) = self.load_from(&self.player_dir.join(QUICKSAVE)) {
                 self.log
                     .push(self.text_with("log.load_failed", &Args::new().text("why", e)));
             }
@@ -2835,10 +2849,8 @@ impl App {
         let anim = (get_time() * 2.5) as usize;
 
         // Clip the map to its viewport.
-        let mut gl = unsafe { get_internal_gl() };
-        gl.flush();
         let dpi = screen_dpi_scale();
-        gl.quad_gl.scissor(Some((
+        clip(Some((
             (r.x * dpi) as i32,
             (r.y * dpi) as i32,
             (r.w * dpi) as i32,
@@ -2920,8 +2932,7 @@ impl App {
             self.draw_styled((0.0, 0.0, k), &Style::outlined(1).center(), &name, cx, cy);
         }
         self.draw_units(&screen_of, &visible, width, t);
-        gl.flush();
-        gl.quad_gl.scissor(None);
+        clip(None);
     }
 
     /// The cities of `plane`, each with its owner.

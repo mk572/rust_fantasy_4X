@@ -11,6 +11,10 @@
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
+use crate::gfx::{
+    clear_background, draw_line, draw_rectangle, draw_rectangle_lines, draw_texture_ex,
+    draw_triangle, get_screen_data, get_time, screen_height, screen_width, Texture2D,
+};
 use crate::input::Input;
 use macroquad::prelude::*;
 

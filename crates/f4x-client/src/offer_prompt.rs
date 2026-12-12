@@ -9,6 +9,7 @@
 //! the screenshots.
 
 use crate::font::{rgb, Style};
+use crate::gfx::draw_rectangle;
 use crate::input::Input;
 use crate::text::Args;
 use f4x_core::player::offer::Offer;

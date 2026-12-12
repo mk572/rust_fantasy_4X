@@ -8,6 +8,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::gfx::{draw_texture_ex, show_mouse};
 use crate::input::Input;
 use macroquad::prelude::*;
 

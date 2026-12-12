@@ -3,6 +3,7 @@
 //! credits when the menu is left alone; the start menu has no entry for it (`--credits` shows it). A click or Esc
 //! leaves, and so does the end of the roll.
 
+use crate::gfx::{clear_background, get_time};
 use macroquad::prelude::*;
 
 use crate::font::Style;
