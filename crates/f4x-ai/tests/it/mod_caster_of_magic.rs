@@ -15,6 +15,9 @@ use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
 use f4x_def::load::load_content_layers;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
+use f4x_def::rules::attack_nature::{AttackNature, Mode};
+use f4x_def::rules::immunity::Immunities;
+use f4x_def::rules::realm::Realm;
 use f4x_def::testdir::{mods_dir, shipped_dir};
 use f4x_newgame::setup::{new_game, NewGame};
 
@@ -176,6 +179,23 @@ fn a_unit_with_pathfinding_pays_a_whole_move_for_every_step_off_a_road() -> Test
             costs.iter().all(|&c| c >= HalfInt::from_int(1)),
             "ability {ability}: {costs:?}"
         );
+    }
+    Ok(())
+}
+
+#[test]
+fn magic_immunity_stops_magic_and_no_longer_breath() -> TestResult {
+    let content = with_mod()?;
+    let immune = [Ability::new(40 /* magic_immunity */)];
+    let breath = [Ability::new(20 /* fire_breath */)];
+    for (rules, stopped) in [
+        (&f4x_def::testdir::shipped().rules, true),
+        (&content.rules, false),
+    ] {
+        let immunities = Immunities::of(&immune, &[], rules);
+        let fire = AttackNature::of_unit_attack(Mode::ThrownOrBreath, &breath, false, false, rules);
+        assert_eq!(immunities.meets(fire.types), stopped);
+        assert!(immunities.meets(AttackNature::magical(Realm::Chaos, &[]).types));
     }
     Ok(())
 }

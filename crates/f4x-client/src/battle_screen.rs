@@ -462,6 +462,7 @@ fn damage_type_key(t: DamageType) -> &'static str {
         DamageType::DeathRealm => "battle.type_death_realm",
         DamageType::ArcaneRealm => "battle.type_arcane_realm",
         DamageType::Doom => "battle.type_doom",
+        DamageType::Breath => "battle.type_breath",
     }
 }
 

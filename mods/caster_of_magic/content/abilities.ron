@@ -17,6 +17,8 @@
         (id: "invisibility", miss_percent: 20),
         (id: "armsmaster", hero_xp_most: 2),
         (id: "super_armsmaster", hero_xp_most: 2),
+        // Magic Immunity no longer stops breath.
+        (id: "magic_immunity", defence: [(against: [Magic], without: [Breath], effect: Immune), (against: [NatureRealm, SorceryRealm, ChaosRealm, LifeRealm, DeathRealm, ArcaneRealm], effect: ResistanceBonus(30))]),
         (id: "large_shield", defence: [(with: [Ranged], effect: DefenceBonus(3))]),
         (id: "weapon_immunity", defence: [(against: [MundaneWeapon], effect: DefenceBonus(8))]),
     ],

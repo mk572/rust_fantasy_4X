@@ -337,11 +337,9 @@ mod adds its abilities. A new ability without a measured value gets a fallback v
 abilities (measuring: task 1020). Abilities Caster of Magic changed: a bug fix goes into the game as it is; a change of the design is
 a value on the ability's row in `abilities.ron` (today's behaviour in the base game), which the mod patches. In the mod already: the
 hero abilities' per-level values, Large Shield, Weapon Immunity, Regeneration, Immolation, Noble, Holy Bonus on ranged attacks,
-Invisibility, Armsmaster, the First Strike cap, a whole move for Pathfinding and
-Non-Corporeal (Healer's 20% and Leadership matched already). Left of the changes: Magic Immunity not stopping breath (breath needs
-its own damage type), heroes ignoring Weapon Immunity, the Cold and Death Immunity wording (no rule given), sleepers not raised
-and raised units not regenerating, Create Outpost, Wind Walking's least speed, and a weapon's ability counting for that weapon's
-attacks only. *Needs:* nothing.
+Invisibility, Armsmaster, Magic Immunity letting breath through, a weapon's abilities bound to its attacks, the First Strike cap, a whole move for Pathfinding and
+Non-Corporeal (Healer's 20% and Leadership matched already). Left of the changes: heroes ignoring Weapon Immunity, the Cold and Death Immunity wording (no rule given), sleepers not raised
+and raised units not regenerating, Create Outpost, Wind Walking's least speed. *Needs:* nothing.
 
 **1020. Measure the value of the new Caster of Magic abilities.** The abilities of task 1019 start with a fallback value. Measure each
 with the duel engine and put the measured value in its place; this takes long runs (`scripts/cool_run.sh`). *Needs:* 1019.

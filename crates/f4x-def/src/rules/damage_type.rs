@@ -44,6 +44,9 @@ pub enum DamageType {
     /// (`DefenceEffect::BecomesDoom`). Only a nullifying immunity (magic immunity, Righteousness)
     /// still stops it.
     Doom,
+    /// A dragon's fire, a lightning breath: added to what the breath abilities are made of, so
+    /// that a rule can tell breath from other magic.
+    Breath,
 }
 
 impl DamageType {
@@ -85,7 +88,8 @@ impl DamageType {
             | DamageType::Illusion
             | DamageType::Melee
             | DamageType::Ranged
-            | DamageType::Doom => return None,
+            | DamageType::Doom
+            | DamageType::Breath => return None,
         })
     }
 }
@@ -192,8 +196,9 @@ pub enum DefenceEffect {
 
 /// What an ability or a lasting spell does against some attacks (`defence` in `abilities.ron` and
 /// `spells.ron`). It matches an attack that has any of the types in `against` (every attack when
-/// that is empty) and all of the types in `with`: Elemental Armor is against chaos or nature,
-/// a large shield with ranged.
+/// that is empty), all of the types in `with` and none of those in `without`: Elemental Armor
+/// is against chaos or nature, a large shield with ranged, a magic immunity that lets breath
+/// through is against magic without breath.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DefenceRule {
@@ -201,6 +206,8 @@ pub struct DefenceRule {
     pub against: DamageTypes,
     #[serde(default)]
     pub with: DamageTypes,
+    #[serde(default)]
+    pub without: DamageTypes,
     pub effect: DefenceEffect,
 }
 
@@ -209,6 +216,7 @@ impl DefenceRule {
     pub fn matches(&self, attack: DamageTypes) -> bool {
         (self.against.is_empty() || self.against.intersects(attack))
             && attack.contains_all(self.with)
+            && !attack.intersects(self.without)
     }
 }
 
