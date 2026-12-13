@@ -195,3 +195,47 @@ fn the_check_of_the_missions_gives_up_a_target_that_is_none_and_sends_on_a_lost_
         assert!(set_out(&w, marcher, from), "{name}");
     }
 }
+
+#[test]
+fn a_unit_sent_to_the_other_plane_waits_there_for_a_way_between_planes() {
+    use f4x_core::map::Plane;
+    use f4x_core::unit::task::Crossing;
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let (unit, serial) = create(&mut w, p);
+        let here = w.units().unit_position(unit).expect("a square");
+        // The square straight above or below it, on the other plane.
+        let other = if here.plane == Plane::Arcanus {
+            Plane::Myrror
+        } else {
+            Plane::Arcanus
+        };
+        claim(
+            &mut w,
+            p,
+            serial,
+            Role::March,
+            Some(Position {
+                plane: other,
+                ..here
+            }),
+        );
+        // The march that lost its walk is sent on, and no walk leads over the planes: it is tagged.
+        check(
+            &mut w,
+            p,
+            Check::Missions {
+                unfit_sites: Vec::new(),
+            },
+        );
+        assert_eq!(
+            w.player_tasks(p).roles.crossing_of(serial),
+            Some(Crossing::Plane),
+            "{name}"
+        );
+        assert!(
+            w.player_tasks(p).roles.is(serial, Role::March),
+            "{name}: it keeps its task"
+        );
+    }
+}

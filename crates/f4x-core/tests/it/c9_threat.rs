@@ -942,3 +942,24 @@ fn the_monsters_are_at_war_with_everyone_and_pay_no_upkeep() {
         assert_eq!(w.units().unit_food(ours), HalfInt::ZERO, "{name}");
     }
 }
+
+#[test]
+fn a_sea_raid_lands_on_the_coast_whichever_square_the_dice_pick() {
+    // Many games, so that the dice pick squares of the whole coast list, its first and its last too.
+    let games = sample(150, 40);
+    let mut landed = 0;
+    for skip in 0..games {
+        let (w, found) = landings(skip, 1, 2);
+        for l in found {
+            let free = w.economy().terrain_class_at(l.at);
+            assert!(
+                free.is_some(),
+                "round {}: a landing off the map at {:?}",
+                l.round,
+                l.at
+            );
+            landed += 1;
+        }
+    }
+    assert!(landed > 0, "no sea raid landed in {games} games");
+}

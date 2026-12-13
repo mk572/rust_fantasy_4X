@@ -1710,3 +1710,59 @@ fn every_focus_is_found_again_by_the_word_the_console_takes_for_it() {
     }
     assert_eq!(Focus::parse("no such focus"), None);
 }
+
+#[test]
+fn the_exploration_focus_keeps_a_third_of_the_cities_in_engineers_and_other_focuses_a_quarter() {
+    let (mut with, mut without) = (0, 0);
+    for (name, w, all) in city_facts() {
+        let rules = &w.content().rules;
+        let engineer = |u: f4x_core::rules::UnitId| {
+            rules.units.get(u).stat(f4x_core::rules::Stat::Construction) > 0.0
+        };
+        let normal: Vec<f4x_core::rules::UnitId> = rules
+            .units
+            .defs()
+            .iter()
+            .filter(|d| d.kind == f4x_core::rules::UnitKind::Normal)
+            .map(|d| f4x_core::rules::UnitId::new(d.num))
+            .collect();
+        assert!(normal.iter().any(|&u| engineer(u)), "{name}: no engineer");
+        for base in all {
+            // Seven cities want three engineers by a third and two by a quarter, and the player
+            // has two. Nothing else comes first: a garrison, no rebels, gold, no settlers.
+            let f = CityFacts {
+                defenders: 99,
+                rebels: 0,
+                net_gold: HalfInt::from_int(1000),
+                engineers: 2,
+                cities: 7,
+                units: normal.clone(),
+                ..base.clone()
+            };
+            for (primary, found) in [
+                (Focus::Exploration, &mut with),
+                (Focus::Magic, &mut without),
+            ] {
+                let plan = BuildPlan {
+                    mix: Mix::Units,
+                    primary,
+                    settlers: false,
+                    ..BuildPlan::default()
+                };
+                for k in 0..60u32 {
+                    let item = choose(w.content(), &AutoBuild::new(plan), &f, &mut |n| {
+                        (u64::from(k) * u64::from(n) / 60 + 1).min(u64::from(n)) as u32
+                    });
+                    if matches!(item, ProductionItem::Unit(u) if engineer(u)) {
+                        *found += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        with > 0,
+        "the exploration focus never builds the third engineer"
+    );
+    assert_eq!(without, 0, "a focus that does not explore built one");
+}

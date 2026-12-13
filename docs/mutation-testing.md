@@ -129,10 +129,18 @@ turns away a rival's square spell on the keeper's city and never the keeper's ow
 the `reroll_hoard` that the mutant is in). Found dead: `World::near_city_of` is reached only through
 `pick_squares(.., spare_cities = true)`, and both callers pass `false`; the parameter and the function could go (a
 design call, not done). Not shown by any test yet: `reroll_hoard` (reached only when a winner takes a lair's loot with
-no use for its items: a battle at a lair, then a look at the winner's vault), `research_pool` (`cap > 0` with the
-setting at its default 0: needs a fresh game made with the setting), `spell_shows_units` (a hidden guard seen across
-the seam of the map from a Nature's Eye city), `send_on`, `sail_marooned`, `sea_raid_landing`, `building_score`,
-`ranked_units`, `event_victim` (`total < 1`).
+no use for its items: a battle at a lair, then a look at the winner's vault; a loot item's cost lies between half the
+value asked and the value, but the value is not told), `research_pool` (`cap > 0` with the setting at its default 0:
+needs a fresh game made with the setting), `spell_shows_units` (a hidden guard seen across the seam of the map from a
+Nature's Eye city), `sail_marooned` (a marooned ship: made by a shortfall at sea, or by editing a saved game's unit row),
+`building_score` (`||` of the food need: a starving city and a granary, a plan that picks it), `event_victim`
+(`total < 1`).
+
+*Fifth batch*: `c9_threat` (sea raids over many games, so that the dice reach the whole coast list: an index past
+its end panics; kills `sea_raid_landing`'s `-` to `/`), `c9_city` (the exploration focus keeps a third of the cities in
+engineers, other focuses a quarter: kills `ranked_units`' `exp > 0.0`), `c9_task_walk` (a march to the other plane is
+tagged as waiting for a way between planes; kills `send_on`'s `!=`). A single-unit `WalkTasks` that is refused
+is rolled back whole, so the tag a refused walk sets is kept only by a check (`Check::Missions`) or a turn.
 
 *Left from the 48*, to read by hand or to rerun on the new tests: the 25 or so of the "depends on the workspace" group
 (`set_status`, `start_cast`, `retorts`, `PlayerView` accessors, `delivery_square`, `ward_turns_away`, `near_city_of`,
