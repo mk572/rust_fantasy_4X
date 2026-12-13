@@ -6,6 +6,50 @@
 
 use f4x_def::rules::{Realm, Resource};
 
+/// The symbols of a unit's figures: its attacks by kind and weapon, armour, resistance, hit points and
+/// movement.
+pub mod stat {
+    pub const MELEE: char = '\u{2694}';
+    pub const MELEE_MAGIC: char = '\u{1F5E1}';
+    pub const MELEE_MITHRIL: char = '\u{1F52A}';
+    pub const MELEE_ADAMANTIUM: char = '\u{1FA93}';
+    pub const BOLT: char = '\u{26A1}';
+    pub const BOW: char = '\u{1F3F9}';
+    pub const ROCK: char = '\u{1FAA8}';
+    pub const BREATH: char = '\u{1F409}';
+    pub const THROWN: char = '\u{1FA83}';
+    pub const ARMOR: char = '\u{1F6E1}';
+    pub const HITS: char = '\u{2764}';
+    pub const RESIST: char = '\u{271A}';
+    pub const WALK: char = '\u{1F97E}';
+    pub const FLY: char = '\u{1FABD}';
+    pub const SWIM: char = '\u{1F30A}';
+
+    /// Each symbol with the one for a figure that a bonus gave, drawn in gold.
+    pub const BONUS: &[(char, char)] = &[
+        (MELEE, '\u{E000}'),
+        (MELEE_MAGIC, '\u{E001}'),
+        (MELEE_MITHRIL, '\u{E002}'),
+        (MELEE_ADAMANTIUM, '\u{E003}'),
+        (BOLT, '\u{E004}'),
+        (BOW, '\u{E005}'),
+        (ROCK, '\u{E006}'),
+        (BREATH, '\u{E007}'),
+        (THROWN, '\u{E008}'),
+        (ARMOR, '\u{E009}'),
+        (HITS, '\u{E00A}'),
+        (RESIST, '\u{E00B}'),
+    ];
+
+    /// The gold symbol of `symbol`; a symbol that has none stays itself.
+    pub fn bonus(symbol: char) -> char {
+        BONUS
+            .iter()
+            .find(|&&(plain, _)| plain == symbol)
+            .map_or(symbol, |&(_, gold)| gold)
+    }
+}
+
 /// A symbol's name in the markup and its character: a resource's is [`Resource::symbol`] (power
 /// and casting skill have none of their own, they are drawn with mana's), a realm's [`Realm::symbol`], each named by its
 /// alias.
@@ -28,6 +72,33 @@ pub const SYMBOLS: &[(&str, char)] = &[
     ("life", Realm::Life.symbol()),
     ("death", Realm::Death.symbol()),
     ("arcane", Realm::Arcane.symbol()),
+    ("melee", stat::MELEE),
+    ("melee_magic", stat::MELEE_MAGIC),
+    ("melee_mithril", stat::MELEE_MITHRIL),
+    ("melee_adamantium", stat::MELEE_ADAMANTIUM),
+    ("bolt", stat::BOLT),
+    ("bow", stat::BOW),
+    ("rock", stat::ROCK),
+    ("breath", stat::BREATH),
+    ("thrown", stat::THROWN),
+    ("armor", stat::ARMOR),
+    ("hits", stat::HITS),
+    ("resist", stat::RESIST),
+    ("walk", stat::WALK),
+    ("fly", stat::FLY),
+    ("swim", stat::SWIM),
+    ("melee_bonus", '\u{E000}'),
+    ("melee_magic_bonus", '\u{E001}'),
+    ("melee_mithril_bonus", '\u{E002}'),
+    ("melee_adamantium_bonus", '\u{E003}'),
+    ("bolt_bonus", '\u{E004}'),
+    ("bow_bonus", '\u{E005}'),
+    ("rock_bonus", '\u{E006}'),
+    ("breath_bonus", '\u{E007}'),
+    ("thrown_bonus", '\u{E008}'),
+    ("armor_bonus", '\u{E009}'),
+    ("hits_bonus", '\u{E00A}'),
+    ("resist_bonus", '\u{E00B}'),
 ];
 
 /// The character of the symbol called `name`.

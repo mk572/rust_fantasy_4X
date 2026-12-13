@@ -51,6 +51,34 @@ pub const SYMBOL_GLYPHS: &[SymbolGlyph] = &[
     g('\u{2625}', "spells", 7, 2, 6),      /* life */
     g('\u{1F480}', "spells", 8, 2, 6),     /* death */
     g('\u{25C9}', "spells", 9, 2, 6),      /* arcane */
+    // The unit's figure symbols (`Draw_Unit_StatFigs`): `unitview` 13 on, the gold ones 35 on.
+    g('\u{2694}', "unitview", 13, 0, 9),  /* melee */
+    g('\u{1F5E1}', "unitview", 16, 0, 9), /* melee_magic */
+    g('\u{1F52A}', "unitview", 15, 0, 9), /* melee_mithril */
+    g('\u{1FA93}', "unitview", 17, 0, 9), /* melee_adamantium */
+    g('\u{26A1}', "unitview", 14, 0, 9),  /* bolt */
+    g('\u{1F3F9}', "unitview", 18, 0, 9), /* bow */
+    g('\u{1FAA8}', "unitview", 19, 0, 9), /* rock */
+    g('\u{1F409}', "unitview", 20, 0, 9), /* breath */
+    g('\u{1FA83}', "unitview", 21, 0, 9), /* thrown */
+    g('\u{1F6E1}', "unitview", 22, 0, 9), /* armor */
+    g('\u{2764}', "unitview", 23, 0, 9),  /* hits */
+    g('\u{271A}', "unitview", 27, 0, 9),  /* resist */
+    g('\u{1F97E}', "unitview", 24, 0, 9), /* walk */
+    g('\u{1FABD}', "unitview", 25, 0, 9), /* fly */
+    g('\u{1F30A}', "unitview", 26, 0, 9), /* swim */
+    g('\u{E000}', "unitview", 35, 0, 9),  /* melee, bonus */
+    g('\u{E001}', "unitview", 38, 0, 9),  /* melee_magic, bonus */
+    g('\u{E002}', "unitview", 37, 0, 9),  /* melee_mithril, bonus */
+    g('\u{E003}', "unitview", 39, 0, 9),  /* melee_adamantium, bonus */
+    g('\u{E004}', "unitview", 36, 0, 9),  /* bolt, bonus */
+    g('\u{E005}', "unitview", 40, 0, 9),  /* bow, bonus */
+    g('\u{E006}', "unitview", 41, 0, 9),  /* rock, bonus */
+    g('\u{E007}', "unitview", 42, 0, 9),  /* breath, bonus */
+    g('\u{E008}', "unitview", 43, 0, 9),  /* thrown, bonus */
+    g('\u{E009}', "unitview", 44, 0, 9),  /* armor, bonus */
+    g('\u{E00A}', "unitview", 45, 0, 9),  /* hits, bonus */
+    g('\u{E00B}', "unitview", 49, 0, 9),  /* resist, bonus */
 ];
 
 /// An atlas: width, height and RGBA bytes.

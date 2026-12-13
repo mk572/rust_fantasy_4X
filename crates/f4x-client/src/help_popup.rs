@@ -16,6 +16,7 @@ use crate::gfx::{
     draw_triangle, get_screen_data, get_time, screen_height, screen_width, Texture2D,
 };
 use crate::input::Input;
+use f4x_lang::symbol::stat;
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -106,12 +107,12 @@ const MELEE_TOPIC: u16 = 383;
 
 /// The help topic of the weapon a melee icon shows (`unitview` stat icon 0 sword, 3 magic,
 /// 2 mithril, 4 adamantium): Sword, Magic Weapon, Mithril Weapon, Adamantium Weapon.
-fn weapon_topic(icon: usize) -> Option<u16> {
+fn weapon_topic(icon: char) -> Option<u16> {
     match icon {
-        0 => Some(384),
-        3 => Some(385),
-        2 => Some(386),
-        4 => Some(762),
+        stat::MELEE => Some(384),
+        stat::MELEE_MAGIC => Some(385),
+        stat::MELEE_MITHRIL => Some(386),
+        stat::MELEE_ADAMANTIUM => Some(762),
         _ => None,
     }
 }

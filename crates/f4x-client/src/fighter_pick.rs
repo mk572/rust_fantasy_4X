@@ -215,7 +215,12 @@ impl App {
                     x,
                     y + 7.0,
                 );
-                self.draw_pic(&lay, "unitview", 13 + icon, 0, x + 1.0, y + 5.0);
+                self.draw_symbols(
+                    view,
+                    icon.encode_utf8(&mut [0; 4]),
+                    (x + 1.0, y + 5.0),
+                    None,
+                );
             }
             // The abilities, as the icons of the unit sheet.
             let mut k = 0;

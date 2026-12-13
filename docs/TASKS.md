@@ -364,6 +364,6 @@ original's numbering belongs to `f4x-extract` alone. Also in the code today: `EN
 `unit_sheet.rs`, the hero's Lucky picture, and building pictures by building number. A mod then adds rows and drops in files
 under its own names, without entry numbers the original does not use. *Needs:* nothing.
 Spells (their lasting-spell icons and curse animations included), units, hero portraits, items, wizards, buildings,
-abilities and the battle information have their tables. Left in the code: the stat symbols and the list-line icons of
-`unit_sheet.rs` (level, quiver, to hit, construction, scouting, undead, a hero's Lucky, Merging), the city's wards and
+abilities and the battle information have their tables. The stat symbols are glyphs of the symbol font. Left in
+the code: the list-line icons of `unit_sheet.rs` (level, quiver, to hit, construction, scouting, undead, a hero's Lucky, Merging), the city's wards and
 blessings in `cityscape.rs` and the battle's enchantment strip in `battle_screen/bar.rs`.

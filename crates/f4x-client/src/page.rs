@@ -36,7 +36,7 @@ pub(crate) trait Page {
     fn start_test_turn(&mut self, _app: &mut App, _forward: bool, _seconds: f64) {}
 
     /// The icon of the weapon the open unit sheet shows, which picks the melee help topic.
-    fn melee_icon(&self) -> Option<usize> {
+    fn melee_icon(&self) -> Option<char> {
         None
     }
 

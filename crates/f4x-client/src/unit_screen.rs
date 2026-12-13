@@ -14,6 +14,7 @@ use crate::text::Args;
 use crate::ui;
 use f4x_battle::battle::Battle;
 use f4x_core::world::Command;
+use f4x_lang::symbol::stat;
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -299,7 +300,7 @@ impl App {
             self.draw_stat_icon(
                 lay,
                 sheet.move_icon,
-                false,
+                (false, false),
                 px + ox + 84.0 + 8.0 * i as f32,
                 py + moves_y - 2.0,
             );
@@ -464,19 +465,24 @@ impl App {
         }
     }
 
-    /// One 9 by 8 stat icon (`unitview` 13 on, gold ones 35 on).
-    fn draw_stat_icon(&mut self, lay: &Layout, icon: usize, gold: bool, x: f32, y: f32) {
-        let entry = if gold { 35 + icon } else { 13 + icon };
-        self.draw_pic(lay, "unitview", entry, 0, x, y);
+    /// One figure symbol of a stat row, in gold for a bonus; `dark` for one a curse took away.
+    fn draw_stat_icon(
+        &mut self,
+        lay: &Layout,
+        icon: char,
+        (gold, dark): (bool, bool),
+        x: f32,
+        y: f32,
+    ) {
+        let symbol = if gold { stat::bonus(icon) } else { icon };
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        let tint = dark.then(|| Color::new(0.45, 0.45, 0.45, 1.0));
+        self.draw_symbols(view, symbol.encode_utf8(&mut [0; 4]), (x, y), tint);
     }
 
-    fn draw_cell(&mut self, lay: &Layout, icon: usize, cell: Cell, x: f32, y: f32) {
+    fn draw_cell(&mut self, lay: &Layout, icon: char, cell: Cell, x: f32, y: f32) {
         let (cx, cy) = (x + cell.x as f32, y + cell.y as f32);
-        self.draw_stat_icon(lay, icon, cell.gold, cx, cy);
-        if cell.dark {
-            let r = lay.rect((cx, cy, 9.0, 8.0));
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.0, 0.0, 0.0, 0.55));
-        }
+        self.draw_stat_icon(lay, icon, (cell.gold, cell.dark), cx, cy);
     }
 
     /// The up and down arrows of the abilities list (`unitview` 3 and 4); true when clicked.
@@ -664,7 +670,7 @@ impl SheetUi {
 }
 
 impl Page for SheetUi {
-    fn melee_icon(&self) -> Option<usize> {
+    fn melee_icon(&self) -> Option<char> {
         Some(self.sheet.melee.icon)
     }
 

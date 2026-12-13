@@ -12,6 +12,7 @@ use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_def::rules::Ability;
 use f4x_def::rules::SpellId;
 use f4x_def::rules::{MovementType, Stat, UnitKind};
+use f4x_lang::symbol::stat;
 
 use crate::view::App;
 
@@ -28,7 +29,8 @@ pub(crate) enum Source {
 /// icons for what a curse took away (drawn darkened).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Row {
-    pub icon: usize,
+    /// The figure symbol of the row (`f4x_lang::symbol::stat`).
+    pub icon: char,
     pub value: i32,
     pub gold: i32,
     pub grey: i32,
@@ -36,7 +38,7 @@ pub(crate) struct Row {
 
 impl Row {
     /// A stat now `value` that was `base` before bonuses and curses.
-    pub fn stat(icon: usize, value: i32, base: i32) -> Self {
+    pub fn stat(icon: char, value: i32, base: i32) -> Self {
         Self {
             icon,
             value: value.max(0),
@@ -108,7 +110,7 @@ pub(crate) struct Sheet {
     pub figures: u32,
     pub water: bool,
     pub moves: u32,
-    pub move_icon: usize,
+    pub move_icon: char,
     /// Gold, mana and food upkeep (the map sheet).
     pub upkeep: Option<SheetUpkeep>,
     /// Damage on the front figure (the battle sheet).
@@ -137,19 +139,19 @@ pub(crate) fn special_picture(index: usize) -> (&'static str, usize) {
     }
 }
 
-/// The stat-icon number of the melee row for a weapon quality (0 normal, 1 magic, 2 mithril,
+/// The symbol of the melee row for a weapon quality (0 normal, 1 magic, 2 mithril,
 /// 3 adamantium).
-pub(crate) fn melee_icon(quality: u8) -> usize {
+pub(crate) fn melee_icon(quality: u8) -> char {
     match quality {
-        1 => 3,
-        2 => 2,
-        3 => 4,
-        _ => 0,
+        1 => stat::MELEE_MAGIC,
+        2 => stat::MELEE_MITHRIL,
+        3 => stat::MELEE_ADAMANTIUM,
+        _ => stat::MELEE,
     }
 }
 
-/// The stat-icon number of the ranged row for a unit's abilities.
-pub(crate) fn ranged_icon(abilities: &[Ability]) -> usize {
+/// The symbol of the ranged row for a unit's abilities.
+pub(crate) fn ranged_icon(abilities: &[Ability]) -> char {
     let has = |a: Ability| abilities.contains(&a);
     if has(Ability::new(20 /* fire_breath */))
         || has(Ability::new(37 /* lightning_breath */))
@@ -157,13 +159,13 @@ pub(crate) fn ranged_icon(abilities: &[Ability]) -> usize {
         || has(Ability::new(15 /* death_gaze */))
         || has(Ability::new(46 /* doom_gaze */))
     {
-        7
+        stat::BREATH
     } else if has(Ability::new(69 /* thrown */)) {
-        8
+        stat::THROWN
     } else if has(Ability::new(57 /* rock_throwing */)) || has(Ability::new(59 /* sling */)) {
-        6
+        stat::ROCK
     } else if has(Ability::new(3 /* bow */)) {
-        5
+        stat::BOW
     } else if [
         Ability::new(22 /* fireball_attack */), // fireball attack
         Ability::new(36 /* lightning_bolt */),  // lightning bolt
@@ -179,9 +181,9 @@ pub(crate) fn ranged_icon(abilities: &[Ability]) -> usize {
     .iter()
     .any(|&a| has(a))
     {
-        1
+        stat::BOLT
     } else {
-        5
+        stat::BOW
     }
 }
 
@@ -196,7 +198,7 @@ pub(crate) fn quiver_name(texts: &Texts, abilities: &[Ability], ammo: i32) -> Op
         "unit.quiver_arrow"
     } else if has(Ability::new(59 /* sling */)) {
         "unit.quiver_bullet"
-    } else if !caster && ranged_icon(abilities) == 1 {
+    } else if !caster && ranged_icon(abilities) == stat::BOLT {
         "unit.quiver_spell"
     } else {
         return None;
@@ -658,12 +660,12 @@ pub(crate) fn figure_spot(count: usize, index: usize) -> (i32, i32) {
     row[index.min(row.len() - 1)]
 }
 
-/// The movement icon for a unit's movement type.
-fn move_icon_of(movement: MovementType) -> usize {
+/// The movement symbol for a unit's movement type.
+fn move_icon_of(movement: MovementType) -> char {
     match movement {
-        MovementType::Walking => 11,
-        MovementType::Flying => 12,
-        MovementType::Swimming | MovementType::Sailing => 13,
+        MovementType::Walking => stat::WALK,
+        MovementType::Flying => stat::FLY,
+        MovementType::Swimming | MovementType::Sailing => stat::SWIM,
     }
 }
 
@@ -797,11 +799,11 @@ impl App {
             ),
             ranged: (ranged > 0)
                 .then(|| Row::stat(ranged_icon(&abilities), ranged, base(Stat::Ranged))),
-            defense: Row::stat(9, stat(Stat::Defense), base(Stat::Defense)),
-            resist: Row::stat(14, stat(Stat::Resistance), base(Stat::Resistance)),
+            defense: Row::stat(stat::ARMOR, stat(Stat::Defense), base(Stat::Defense)),
+            resist: Row::stat(stat::RESIST, stat(Stat::Resistance), base(Stat::Resistance)),
             hits: Row {
                 grey: 0,
-                ..Row::stat(10, hp, base(Stat::MaxHp))
+                ..Row::stat(stat::HITS, hp, base(Stat::MaxHp))
             },
             hurt: front,
             specials,
@@ -935,11 +937,11 @@ impl App {
             melee: Row::stat(melee_icon(0), stat(Stat::Melee), base(Stat::Melee)),
             ranged: (ranged > 0)
                 .then(|| Row::stat(ranged_icon(abilities), ranged, base(Stat::Ranged))),
-            defense: Row::stat(9, stat(Stat::Defense), base(Stat::Defense)),
-            resist: Row::stat(14, stat(Stat::Resistance), base(Stat::Resistance)),
+            defense: Row::stat(stat::ARMOR, stat(Stat::Defense), base(Stat::Defense)),
+            resist: Row::stat(stat::RESIST, stat(Stat::Resistance), base(Stat::Resistance)),
             hits: Row {
                 grey: 0,
-                ..Row::stat(10, stat(Stat::MaxHp).max(1), base(Stat::MaxHp))
+                ..Row::stat(stat::HITS, stat(Stat::MaxHp).max(1), base(Stat::MaxHp))
             },
             hurt: 0,
             specials,
@@ -1031,7 +1033,7 @@ impl App {
             water: matches!(def.movement, MovementType::Sailing | MovementType::Swimming),
             moves: u.moves.floor().max(0) as u32,
             move_icon: if u.flag(UnitFlag::Flies) {
-                12
+                stat::FLY
             } else {
                 move_icon_of(def.movement)
             },
@@ -1040,11 +1042,11 @@ impl App {
             melee: Row::stat(melee_icon(u.weapon_quality), now.melee(), base(Stat::Melee)),
             ranged: (now.ranged() > 0)
                 .then(|| Row::stat(ranged_icon(&u.abilities), now.ranged(), base(Stat::Ranged))),
-            defense: Row::stat(9, now.defense(), base(Stat::Defense)),
-            resist: Row::stat(14, now.resistance(), base(Stat::Resistance)),
+            defense: Row::stat(stat::ARMOR, now.defense(), base(Stat::Defense)),
+            resist: Row::stat(stat::RESIST, now.resistance(), base(Stat::Resistance)),
             hits: Row {
                 grey: 0,
-                ..Row::stat(10, u.hits, base(Stat::MaxHp))
+                ..Row::stat(stat::HITS, u.hits, base(Stat::MaxHp))
             },
             hurt: u.front_damage,
             specials,
@@ -1086,7 +1088,7 @@ mod tests {
 
     #[test]
     fn a_stat_row_marks_the_bonus_icons_gold_and_leaves_a_gap_after_five() {
-        let row = Row::stat(0, 7, 5);
+        let row = Row::stat(stat::MELEE, 7, 5);
         let cells = stat_cells(row, 15);
         assert_eq!(cells.len(), 7);
         assert_eq!(cells[0].x, 0);
@@ -1098,15 +1100,15 @@ mod tests {
 
     #[test]
     fn a_curse_leaves_darkened_icons_and_a_long_row_wraps_to_a_second_one() {
-        let curse = Row::stat(0, 3, 5);
+        let curse = Row::stat(stat::MELEE, 3, 5);
         let cells = stat_cells(curse, 15);
         assert_eq!(cells.len(), 5);
         assert!(cells[3].dark && cells[4].dark && !cells[2].dark);
-        let long = stat_cells(Row::stat(0, 20, 20), 15);
+        let long = stat_cells(Row::stat(stat::MELEE, 20, 20), 15);
         assert_eq!(long.len(), 20);
         assert_eq!((long[15].x, long[15].y), (3, 2));
         // More than two rows are cut off.
-        assert_eq!(stat_cells(Row::stat(0, 40, 40), 15).len(), 30);
+        assert_eq!(stat_cells(Row::stat(stat::MELEE, 40, 40), 15).len(), 30);
     }
 
     #[test]
@@ -1428,13 +1430,19 @@ mod tests {
 
     #[test]
     fn the_weapon_and_ranged_icons_follow_the_unit() {
-        assert_eq!(melee_icon(0), 0);
-        assert_eq!(melee_icon(2), 2);
+        assert_eq!(melee_icon(0), stat::MELEE);
+        assert_eq!(melee_icon(2), stat::MELEE_MITHRIL);
         // bow, fire breath, rock throwing, ice bolt
-        assert_eq!(ranged_icon(&[Ability::new(3 /* bow */)]), 5);
-        assert_eq!(ranged_icon(&[Ability::new(20 /* fire_breath */)]), 7);
-        assert_eq!(ranged_icon(&[Ability::new(57 /* rock_throwing */)]), 6);
-        assert_eq!(ranged_icon(&[Ability::new(29 /* ice_bolt */)]), 1);
+        assert_eq!(ranged_icon(&[Ability::new(3 /* bow */)]), stat::BOW);
+        assert_eq!(
+            ranged_icon(&[Ability::new(20 /* fire_breath */)]),
+            stat::BREATH
+        );
+        assert_eq!(
+            ranged_icon(&[Ability::new(57 /* rock_throwing */)]),
+            stat::ROCK
+        );
+        assert_eq!(ranged_icon(&[Ability::new(29 /* ice_bolt */)]), stat::BOLT);
     }
 
     #[test]
