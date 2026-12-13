@@ -568,6 +568,8 @@ pub struct Fighter {
     pub thrown: Option<Combatant>,
     pub first_strike: bool,
     pub negate_first_strike: bool,
+    /// The most damage of the first strike that is felt before the counter-attack (0: all).
+    pub first_strike_most: i32,
     /// Haste: the attacker's thrown and breath attacks and its melee blows are made twice in
     /// the one exchange, and a hasted defender strikes back twice. Gazes and fear are made once.
     pub hasted: bool,
@@ -621,6 +623,9 @@ pub fn melee_exchange(
     let mut att_feared = None;
     let mut def_feared = None;
     let first_strike = att.first_strike && !def.negate_first_strike;
+    // Figures the defender still strikes back with, when the first blow's damage comes in part
+    // only after the counter-attack.
+    let mut late = 0;
     if first_strike && def.state.figures > 0 {
         let figures = att.state.figures.saturating_sub(feared_once(
             rules,
@@ -629,9 +634,15 @@ pub fn melee_exchange(
             &att.state,
             rng,
         ));
+        let before = (def.state.figures, def.state.front_damage);
         let d = process_attack(rules, &att.melee, figures, &mut def.state, rng);
         att.state.heal_overflow(d.healed);
         out.dealt += d;
+        let most = att.first_strike_most;
+        if most > 0 && d.points > most {
+            let lost = ((before.1 + most) / def.state.hits.max(1)) as u32;
+            late = before.0.saturating_sub(lost);
+        }
     }
     // The defender strikes back with the figures it has left, less those the attacker frightens;
     // a hasted defender strikes back twice. What the attacker has left before this is what a
@@ -640,8 +651,9 @@ pub fn melee_exchange(
     let before_counter = att.state.figures;
     let counters = if def.hasted { 2 } else { 1 };
     for _ in 0..counters {
-        if def.state.figures > 0 && att.state.figures > 0 {
-            let figures = def.state.figures.saturating_sub(feared_once(
+        let standing = def.state.figures.max(late);
+        if standing > 0 && att.state.figures > 0 {
+            let figures = standing.saturating_sub(feared_once(
                 rules,
                 &mut def_feared,
                 &att.melee,
@@ -749,6 +761,27 @@ mod tests {
             front_damage: 0,
             ..DefenderState::default()
         }
+    }
+
+    #[test]
+    fn a_capped_first_strike_leaves_the_defender_figures_to_strike_back_with() {
+        let taken = |first_strike_most: i32| {
+            let side = |strength: i32, first_strike: bool| Fighter {
+                melee: combatant(strength, 7),
+                thrown: None,
+                first_strike,
+                negate_first_strike: false,
+                first_strike_most,
+                hasted: false,
+                state: def(4, 2, 0),
+            };
+            let (mut att, mut def) = (side(20, true), side(20, false));
+            melee_exchange(&rules(), &mut att, &mut def, &mut rng(1))
+        };
+        let (all, capped) = (taken(0), taken(1));
+        assert_eq!(all.taken.points, 0, "wiped out before it can answer");
+        assert!(capped.taken.points > 0);
+        assert_eq!(capped.dealt, all.dealt, "the damage itself is not cut");
     }
 
     fn combatant(strength: i32, to_hit: i32) -> Combatant {

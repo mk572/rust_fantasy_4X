@@ -383,6 +383,12 @@ pub struct AbilityDef {
     /// Armsmaster: the most experience a hero of the stack gets from it a turn (0: heroes get none).
     #[serde(default)]
     pub hero_xp_most: u32,
+    /// Pathfinding, Non-Corporeal: a step the ability makes easy costs a whole move, not half.
+    #[serde(default)]
+    pub full_move_step: bool,
+    /// First Strike: the most damage dealt before the defender strikes back (0: no limit).
+    #[serde(default)]
+    pub first_blow_most: i32,
     /// What the ability sets on its unit in a battle.
     #[serde(default)]
     pub flags: Vec<super::unit_flag::UnitFlag>,

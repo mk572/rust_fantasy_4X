@@ -59,6 +59,8 @@ pub struct Stats {
     pub abilities: Vec<Ability>,
     /// Of those, the ones an item or a lasting spell gives.
     pub granted: Vec<Ability>,
+    /// Of those, the ones a weapon alone gives ([`super::sheet::WeaponAbility`]).
+    pub weapon_bound: Vec<super::sheet::WeaponAbility>,
     /// The ids of its lasting spells: overland and of this battle.
     pub enchantments: Vec<SpellId>,
     /// A hero's Leadership and Prayermaster at its level, 0 for anything else.
@@ -85,6 +87,8 @@ impl Stats {
         self.hits = comp(Stat::MaxHp, self.hits).max(1);
         self.moves = compute_half(Stat::Moves, self.moves, mods).max(HalfInt::ZERO);
         for g in grants {
+            // A spell gives it to every attack, whatever weapon also does.
+            self.weapon_bound.retain(|b| b.ability != *g);
             if !self.abilities.contains(g) {
                 self.abilities.push(*g);
             }
@@ -347,6 +351,7 @@ impl BattleUnit {
         s.ranged_kind = sheet.ranged_kind;
         s.abilities = sheet.abilities.clone();
         s.granted = sheet.granted.clone();
+        s.weapon_bound = sheet.weapon_bound.clone();
         s.enchantments = sheet.enchantments.clone();
         s.flags = sheet.flags;
         if let Some(rules) = rules {

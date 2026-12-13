@@ -55,6 +55,7 @@ fn fighter(figures: u32, hits: i32, melee: Combatant) -> Fighter {
         thrown: None,
         first_strike: false,
         negate_first_strike: false,
+        first_strike_most: 0,
         hasted: false,
         state: def(figures, hits, 0),
     }
@@ -424,6 +425,7 @@ fn a_melee_exchange_heals_a_life_stealer() {
         thrown: None,
         first_strike: false,
         negate_first_strike: false,
+        first_strike_most: 0,
         hasted: false,
         state: DefenderState {
             front_damage: 3,
@@ -435,6 +437,7 @@ fn a_melee_exchange_heals_a_life_stealer() {
         thrown: None,
         first_strike: false,
         negate_first_strike: false,
+        first_strike_most: 0,
         hasted: false,
         state: soft(50, 100, 4),
     };
@@ -627,6 +630,7 @@ fn fear_keeps_figures_from_striking_back() {
         thrown: None,
         first_strike: false,
         negate_first_strike: false,
+        first_strike_most: 0,
         hasted: false,
         state: def(6, 100, 0),
     };
@@ -670,6 +674,7 @@ fn a_fearsome_defender_frightens_the_attackers_figures_too() {
         thrown: None,
         first_strike: false,
         negate_first_strike: false,
+        first_strike_most: 0,
         hasted: false,
         state: def(6, 100, 0),
     };
@@ -866,4 +871,33 @@ fn damage_counted_all_gone_or_all_drained_is_one_kind_only() {
             "only the kind of the damage changes"
         );
     }
+}
+
+#[test]
+fn a_weapons_ability_counts_for_the_attacks_of_that_weapon_and_no_others() {
+    use f4x_battle::unit::sheet::WeaponAbility;
+    use f4x_battle::unit::FieldBonus;
+
+    let content = f4x_battle::testutil::content();
+    let life_steal = f4x_def::rules::Ability::new(35 /* life_steal */);
+    let mut unit =
+        f4x_battle::testutil::unit_as(104 /* high_men_spearmen */, f4x_battle::Side::Attacker);
+    let mut sheet = unit.sheet().clone();
+    sheet.abilities.push(life_steal);
+    sheet.weapon_bound.push(WeaponAbility {
+        ability: life_steal,
+        melee: true,
+        thrown: false,
+        ranged: false,
+    });
+    unit.set_sheet(sheet);
+    unit.bind(&content);
+    let steals = |mode| {
+        unit.combatant(mode, 3, 0, &content.rules, false, FieldBonus::default())
+            .special
+            .life_steal
+    };
+    assert!(steals(Mode::Melee));
+    assert!(!steals(Mode::Ranged));
+    assert!(!steals(Mode::ThrownOrBreath));
 }

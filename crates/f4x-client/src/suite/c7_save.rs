@@ -74,7 +74,8 @@ fn a_damaged_save_is_refused_and_the_game_stays() {
         must_refuse_and_keep(&mut app, &dir, &good[..cut], &format!("cut at {cut}"));
     }
     // A newer version of the format loads nothing.
-    let text = String::from_utf8_lossy(&good).replace("version: 6", "version: 99");
+    let written = format!("version: {}", f4x_core::world::save::SAVE_VERSION);
+    let text = String::from_utf8_lossy(&good).replace(&written, "version: 99");
     must_refuse_and_keep(&mut app, &dir, text.as_bytes(), "a newer save version");
     // A directory where the file should be.
     let folder = dir.join("folder.save");

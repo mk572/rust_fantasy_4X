@@ -1,17 +1,18 @@
 //! The rules the Caster of Magic mod switches on through its ability rows (`abilities.ron`): an
 //! invisible unit is missed by chance instead of being harder to hit by distance, and an Armsmaster
-//! trains the other heroes of its square too.
+//! trains the other heroes of its square too, First Strike is capped and an easy step costs a whole move.
 
 use std::sync::Arc;
 
 use f4x_battle::battle::content_ref::ContentRef;
 use f4x_battle::testutil::face_to_face;
 use f4x_core::hero::{kind, Tier};
-use f4x_core::rules::{Ability, UnitId, UnitKind};
+use f4x_core::rules::{Ability, MovementType, UnitId, UnitKind};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event};
 use f4x_def::content::Content;
+use f4x_def::half_int::HalfInt;
 use f4x_def::load::load_content_layers;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
 use f4x_def::testdir::{mods_dir, shipped_dir};
@@ -114,5 +115,67 @@ fn an_armsmaster_trains_the_other_heroes_of_its_square_up_to_its_limit() -> Test
     assert_eq!(after[0], before[0] + per_turn, "not itself");
     assert_eq!(after[1], before[1] + per_turn + most, "a hero");
     assert_eq!(after[2], before[2] + per_turn + gain, "a soldier");
+    Ok(())
+}
+
+#[test]
+fn a_unit_with_pathfinding_pays_a_whole_move_for_every_step_off_a_road() -> TestResult {
+    let content = with_mod()?;
+    let spec = NewGame {
+        seed: 5,
+        all_ai: true,
+        ..NewGame::with_wizards(2)
+    };
+    let (world, rng) = new_game(&content, &spec)?;
+    let mut w = Table::new(world, rng);
+    let player = w.wizards()[0];
+    let home = w.economy().cities_of(player)[0].1;
+    // A Non-Corporeal unit has its own ability; Pathfinding is shared by the stack.
+    let walkers = [
+        (49 /* non_corporeal */, false),
+        (31 /* illusion_immunity: any such walker */, true),
+    ];
+    for (ability, pathfinding) in walkers {
+        let walker = w
+            .content()
+            .rules
+            .units
+            .defs()
+            .iter()
+            .find(|d| {
+                d.abilities.contains(&Ability::new(ability)) && d.movement == MovementType::Walking
+            })
+            .map(|d| UnitId::new(d.num))
+            .ok_or("no unit with the ability")?;
+        let made = w.apply(Command::CreateUnit {
+            owner: player,
+            pos: home,
+            unit: walker,
+        });
+        let unit = made
+            .iter()
+            .find_map(|e| match e {
+                Event::UnitCreated { unit, .. } => Some(*unit),
+                _ => None,
+            })
+            .ok_or("no room")?;
+        let economy = w.economy();
+        let mut traits = economy.stack_traits(&[unit]);
+        traits.pathfinding |= pathfinding;
+        let costs: Vec<_> = [(0, 1), (1, 0), (2, 1), (1, 2)]
+            .into_iter()
+            .filter_map(|(dx, dy)| {
+                let mut to = home;
+                to.x = (to.x + dx).checked_sub(1)?;
+                to.y = (to.y + dy).checked_sub(1)?;
+                economy.step_cost(unit, home, to, traits).ok()
+            })
+            .collect();
+        assert!(!costs.is_empty(), "ability {ability}: nowhere to step");
+        assert!(
+            costs.iter().all(|&c| c >= HalfInt::from_int(1)),
+            "ability {ability}: {costs:?}"
+        );
+    }
     Ok(())
 }

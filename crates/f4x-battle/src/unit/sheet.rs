@@ -6,6 +6,7 @@
 //!
 //! Tests: `tests/it/c2_invariant.rs` over the matrix; `f4x-core`'s `c9_battle.rs`.
 
+use crate::attack::Mode;
 use std::collections::BTreeMap;
 
 use f4x_def::half_int::HalfInt;
@@ -30,6 +31,9 @@ pub struct Sheet {
     pub abilities: Vec<Ability>,
     /// Of those, the ones an item or a lasting spell gives (`SpecialAttacks::of_unit`).
     pub granted: Vec<Ability>,
+    /// Of those, the ones a weapon alone gives, with the attacks they count for.
+    #[serde(default)]
+    pub weapon_bound: Vec<WeaponAbility>,
     /// The ids of the lasting spells it has overland.
     pub enchantments: Vec<SpellId>,
     /// How many items it carries (a hero), for its worth (`Battle::unit_worth`).
@@ -43,6 +47,26 @@ pub struct Sheet {
     pub hero: Option<HeroSheet>,
     /// The side of the wizard it belongs to, whatever side it fights on.
     pub home: Side,
+}
+
+/// An ability a unit has from its weapon alone, and the attacks that weapon makes: it counts
+/// for those only (a sword's Life Steal for the melee blows, not for an arrow).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct WeaponAbility {
+    pub ability: Ability,
+    pub melee: bool,
+    pub thrown: bool,
+    pub ranged: bool,
+}
+
+impl WeaponAbility {
+    pub fn counts_for(&self, mode: Mode) -> bool {
+        match mode {
+            Mode::Melee => self.melee,
+            Mode::ThrownOrBreath => self.thrown,
+            Mode::Ranged => self.ranged,
+        }
+    }
 }
 
 /// What a hero is, besides its unit: the rolled abilities and the casting skill.
@@ -62,6 +86,7 @@ impl Sheet {
             modifiers: Vec::new(),
             abilities: Vec::new(),
             granted: Vec::new(),
+            weapon_bound: Vec::new(),
             enchantments: Vec::new(),
             items: 0,
             flags: UnitFlags::NONE,

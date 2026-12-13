@@ -1269,6 +1269,10 @@ impl Battle {
             thrown: u.thrown_combatant(rules, self.magic_immunity_exceptions),
             first_strike: u.flag(UnitFlag::FirstStrike),
             negate_first_strike: u.flag(UnitFlag::NegatesFirstStrike),
+            first_strike_most: rules
+                .abilities
+                .by_num(23 /* first_strike */)
+                .map_or(0, |a| a.first_blow_most),
             hasted: u.is_hasted(),
             state: u.defender_state(rules),
         }

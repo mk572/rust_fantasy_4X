@@ -50,7 +50,15 @@ use crate::world::World;
 /// that has a number in the content (spells, items, powers, abilities, prefab items) by that number.
 /// Version 5 keeps the round, the end of the game and the plans out of the world
 /// (`docs/turn-structure.md` 10.8). Version 6 writes realms by name (`Nature`), not by number.
-pub const SAVE_VERSION: u32 = 6;
+pub const SAVE_VERSION: u32 = 7;
+
+/// The last save version that wrote moves as half-moves.
+pub const MOVES_IN_HALVES_UP_TO: u32 = 6;
+
+/// Whether a save of this layout version is read.
+fn is_read(version: u32) -> bool {
+    (REALMS_BY_NUMBER_UP_TO..=SAVE_VERSION).contains(&version)
+}
 
 /// The last save version that wrote realms by number: such a file is read with
 /// [`read_save_body`], which reads them so.
@@ -60,7 +68,9 @@ pub const REALMS_BY_NUMBER_UP_TO: u32 = 5;
 /// as that version wrote them.
 pub fn read_save_body<T>(version: u32, read: impl FnOnce() -> T) -> T {
     if version <= REALMS_BY_NUMBER_UP_TO {
-        crate::rules::read_realms_by_number(read)
+        crate::rules::read_realms_by_number(|| f4x_def::half_int::read_moves_in_halves(read))
+    } else if version <= MOVES_IN_HALVES_UP_TO {
+        f4x_def::half_int::read_moves_in_halves(read)
     } else {
         read()
     }
@@ -655,8 +665,8 @@ pub struct UnitSave {
     /// Weapon quality (`unit::WeaponQuality`).
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub weapon: u8,
-    /// The moves left, saved as half-moves, the form older saves have.
-    #[serde(with = "f4x_def::half_int::raw")]
+    /// The moves left, in squares.
+    #[serde(with = "f4x_def::half_int::saved_moves")]
     pub moves: HalfInt,
     #[serde(
         default,
@@ -1406,8 +1416,9 @@ pub fn with_setting_fallback<T>(
 /// Refuse a save or replay of another save layout, or of a game version outside
 /// `OLDEST_COMPATIBLE_VERSION..=GAME_VERSION`.
 pub fn check_versions(version: u32, game_version: &str) -> Result<(), LoadError> {
-    // A version 5 save differs only in its realm numbers, which `read_save_body` reads.
-    if version != SAVE_VERSION && version != REALMS_BY_NUMBER_UP_TO {
+    // Versions 5 and 6 differ only in how realms and moves are written, which `read_save_body`
+    // reads.
+    if !is_read(version) {
         return Err(LoadError::Version {
             found: version,
             supported: SAVE_VERSION,
@@ -1599,7 +1610,7 @@ impl Snapshot {
         self,
         content: std::sync::Arc<Content>,
     ) -> Result<(World, Option<crate::battle::world::ActiveBattle>), LoadError> {
-        if self.version != SAVE_VERSION && self.version != REALMS_BY_NUMBER_UP_TO {
+        if !is_read(self.version) {
             return Err(LoadError::Version {
                 found: self.version,
                 supported: SAVE_VERSION,
@@ -1683,7 +1694,16 @@ impl Snapshot {
                     },
                     Tax(p.tax_rate),
                     History(p.history),
-                    Offers(p.offers),
+                    Offers({
+                        use crate::player::offer::Offer;
+                        let mut offers = p.offers;
+                        for offer in &mut offers {
+                            if let Offer::Item { item, .. } | Offer::Resale { item, .. } = offer {
+                                refreshed(item, &world.content.rules)?;
+                            }
+                        }
+                        offers
+                    }),
                 ),
             );
             tasks.push((entity, p.tasks));
@@ -2042,7 +2062,9 @@ impl Snapshot {
                 HeldSave::Crafting(p) => HeldBy::Crafting(player(p)?),
                 HeldSave::Offered(p) => HeldBy::Offered(player(p)?),
             };
-            world.spawn_item_with(serial, i.item, held);
+            let mut item = i.item;
+            refreshed(&mut item, &world.content.rules)?;
+            world.spawn_item_with(serial, item, held);
         }
         let mut cities = self.cities;
         cities.sort_by_key(|c| c.serial);
@@ -2274,6 +2296,15 @@ impl Snapshot {
             .transpose()?;
         Ok((world, battle))
     }
+}
+
+/// Fill in a saved reference to a prefab item.
+fn refreshed(item: &mut crate::item::Item, rules: &crate::rules::Rules) -> Result<(), LoadError> {
+    if item.refresh(rules) {
+        return Ok(());
+    }
+    let num = item.prefab.map_or(0, |id| id.num());
+    Err(LoadError::UnknownId("item", num.to_string()))
 }
 
 fn restore_map(m: MapSave, content: &Content) -> Result<Map, LoadError> {

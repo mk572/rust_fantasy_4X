@@ -2,7 +2,7 @@
 //! the price of carrying an item to a hero far away, the anvil and the sale, and the items found (the
 //! merchant's, a lair's, an event's).
 
-use crate::support::{around, state, worlds};
+use crate::support::{around, content, state, text, worlds};
 use f4x_core::item::armory::{ItemError, ItemSpot, Placed, Spot};
 use f4x_core::item::Item;
 use f4x_core::map::Position;
@@ -959,4 +959,96 @@ fn a_hero_carrying_an_item_has_its_bonus_in_the_stats() {
         }
     }
     assert!(checked > 0, "no item with a bonus was carried");
+}
+
+#[test]
+fn a_swords_attack_ability_is_the_heros_for_its_melee_blows_only() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let Some(home) = w.wizard(p).and_then(|m| m.fortress()) else {
+            continue;
+        };
+        let Some(hero) = hero_at(&mut w, p, home) else {
+            continue;
+        };
+        let rules = w.content().rules.clone();
+        let own = w.units().unit_abilities(hero);
+        let Some(slot) = w
+            .units()
+            .unit_def(hero)
+            .and_then(|d| d.hero.as_ref())
+            .and_then(|h| h.kind.slots().iter().position(|s| s.fits(ItemKind::Sword)))
+        else {
+            continue;
+        };
+        let Some(sword) = items(&w).into_iter().find(|i| {
+            i.kind == ItemKind::Sword
+                && i.granted_abilities(&rules).iter().any(|a| !own.contains(a))
+        }) else {
+            continue;
+        };
+        let given: Vec<_> = sword
+            .granted_abilities(&rules)
+            .into_iter()
+            .filter(|a| !own.contains(a))
+            .collect();
+        w.give_item(p, sword);
+        let events = move_item(
+            &mut w,
+            p,
+            ItemSpot::Vault(0),
+            ItemSpot::Hero(hero, slot),
+            true,
+        );
+        assert_eq!(item_error(&events), None, "{name}");
+        tried += 1;
+        let bound = w.units().unit_weapon_abilities(hero);
+        for ability in given {
+            assert!(
+                bound
+                    .iter()
+                    .any(|b| b.ability == ability && b.melee && !b.ranged && !b.thrown),
+                "{name}: {ability:?} in {bound:?}"
+            );
+        }
+        assert!(
+            bound.iter().all(|b| !own.contains(&b.ability)),
+            "{name}: {bound:?}"
+        );
+    }
+    assert!(tried > 0);
+}
+
+#[test]
+fn a_prefab_item_is_saved_as_a_reference_and_comes_back_whole_with_its_charges() {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let rules = w.content().rules.clone();
+        let def = rules
+            .items
+            .defs()
+            .iter()
+            .find(|d| d.charges.is_some())
+            .expect("an item with charges");
+        let mut item = Item::from_def(def);
+        if let Some((_, left)) = item.charges.as_mut() {
+            *left -= 1;
+        }
+        w.give_item(p, item.clone());
+        let saved = text(&w);
+        assert!(saved.contains("prefab: Some("), "{name}");
+        assert!(
+            !saved.contains("powers: ["),
+            "{name}: the item written whole"
+        );
+        let back = f4x_core::world::save::Snapshot::from_text(&saved)
+            .and_then(|s| s.restore(content()))
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(
+            back.items().armory(p).vault[0].as_ref(),
+            Some(&item),
+            "{name}"
+        );
+    }
 }

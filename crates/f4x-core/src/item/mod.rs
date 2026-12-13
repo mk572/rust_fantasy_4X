@@ -44,8 +44,8 @@ pub struct ItemBonus {
     pub attack: i32,
     pub to_hit: i32,
     pub defense: i32,
-    /// Whole moves. Saved as half-moves, the form older saves have.
-    #[serde(with = "f4x_def::half_int::raw")]
+    /// Squares.
+    #[serde(with = "f4x_def::half_int::saved_moves")]
     pub moves: HalfInt,
     pub resistance: i32,
     pub spell_skill: i32,
@@ -53,24 +53,33 @@ pub struct ItemBonus {
     pub spell_save: i32,
 }
 
-/// A magic item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// A magic item. A copy of a prefab item is saved as a reference to it (its number and the
+/// charges left) and filled in from the content when the save is loaded ([`Item::refresh`]).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Item {
+    #[serde(default)]
     pub name: String,
+    /// Absent from a reference.
+    #[serde(default = "unread_kind")]
     pub kind: ItemKind,
     /// The item's value in gold: what the anvil and the merchants go by.
+    #[serde(default)]
     pub cost: u32,
     /// The picture, an entry of the original's `ITEMS.LBX`, of an item a wizard made or one found
     /// at random. A copy of a prefab item has none (0): the client's table `item_art.ron` says
     /// which picture the prefab has.
     #[serde(default)]
     pub icon: u16,
+    #[serde(default)]
     pub bonus: ItemBonus,
     /// The special powers (numbers in `item_powers.ron`).
+    #[serde(default)]
     pub powers: Vec<ItemPowerId>,
     /// The spell the hero can cast from the item, and how many times.
+    #[serde(default)]
     pub charges: Option<(SpellId, u32)>,
     /// The prefab item this is a copy of; `None` for one made by a wizard or at random.
+    #[serde(default)]
     pub prefab: Option<ItemId>,
     /// The parts of the default name of an item made without one: a language puts
     /// them in its own order. `name` is empty then.
@@ -78,7 +87,53 @@ pub struct Item {
     pub made: Option<crafting::MadeName>,
 }
 
+/// The kind of a reference until it is filled in.
+fn unread_kind() -> ItemKind {
+    ItemKind::Misc
+}
+
+impl Serialize for Item {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        if self.prefab.is_some() {
+            let mut out = s.serialize_struct("Item", 2)?;
+            out.serialize_field("charges", &self.charges)?;
+            out.serialize_field("prefab", &self.prefab)?;
+            return out.end();
+        }
+        let mut out = s.serialize_struct("Item", 9)?;
+        out.serialize_field("name", &self.name)?;
+        out.serialize_field("kind", &self.kind)?;
+        out.serialize_field("cost", &self.cost)?;
+        out.serialize_field("icon", &self.icon)?;
+        out.serialize_field("bonus", &self.bonus)?;
+        out.serialize_field("powers", &self.powers)?;
+        out.serialize_field("charges", &self.charges)?;
+        out.serialize_field("prefab", &self.prefab)?;
+        out.serialize_field("made", &self.made)?;
+        out.end()
+    }
+}
+
 impl Item {
+    /// Fill a copy of a prefab item in from the content; its charges are its own. Nothing for an
+    /// item of its own. `false` if the content has no such prefab.
+    #[must_use]
+    pub fn refresh(&mut self, rules: &Rules) -> bool {
+        let Some(id) = self.prefab else {
+            return true;
+        };
+        let Some(def) = rules.items.id_numbered(id.num()) else {
+            return false;
+        };
+        let def = rules.items.get(def);
+        *self = Item {
+            charges: self.charges,
+            ..Item::from_def(def)
+        };
+        true
+    }
+
     /// A copy of a prefab item of the content.
     pub fn from_def(def: &ItemDef) -> Item {
         let mut bonus = ItemBonus {
@@ -137,9 +192,8 @@ impl Item {
     }
 
     /// The abilities the item gives its carrier: a shield gives the large shield, and the attack
-    /// powers give the matching special attack (`Item_Powers_To_Attack_Attributes`). The original
-    /// puts an attack power on the melee or the ranged attack by the kind of the item; here the
-    /// carrier has it for both.
+    /// powers give the matching special attack (`Item_Powers_To_Attack_Attributes`). A weapon's
+    /// counts only for the attacks the weapon makes ([`Self::weapon_attacks`]).
     pub fn granted_abilities(&self, rules: &Rules) -> Vec<Ability> {
         let mut out: Vec<Ability> = Vec::new();
         if self.kind == ItemKind::Shield {
@@ -153,6 +207,16 @@ impl Item {
             }
         }
         out
+    }
+
+    /// The attacks a weapon makes, as (melee, thrown, ranged); `None` for what is no weapon.
+    pub fn weapon_attacks(&self) -> Option<(bool, bool, bool)> {
+        match self.kind {
+            ItemKind::Sword | ItemKind::Mace => Some((true, false, false)),
+            ItemKind::Axe => Some((true, true, false)),
+            ItemKind::Bow | ItemKind::Staff | ItemKind::Wand => Some((false, false, true)),
+            ItemKind::Misc | ItemKind::Shield | ItemKind::Chainmail | ItemKind::Platemail => None,
+        }
     }
 
     /// Does the item's attack bonus count for the hero's melee attack?

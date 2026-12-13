@@ -116,18 +116,40 @@ impl HalfInt {
     }
 }
 
-/// Serde adapter (`#[serde(with = "f4x_def::half_int::raw")]`) that writes a [`HalfInt`] as its
-/// doubled count, the form of an amount a save kept in halves before `HalfInt` existed: the
-/// moves of a unit are saved in half-moves, so saves of older versions still load.
-pub mod raw {
+thread_local! {
+    /// Whether moves are read as half-moves ([`read_moves_in_halves`]).
+    static IN_HALVES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `read` with the moves of a save read as half-moves: for a save written before they were
+/// saved in squares (save version 6 and older).
+pub fn read_moves_in_halves<T>(read: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            IN_HALVES.with(|b| b.set(self.0));
+        }
+    }
+    let _restore = Restore(IN_HALVES.with(|b| b.replace(true)));
+    read()
+}
+
+/// Serde adapter (`#[serde(with = "f4x_def::half_int::saved_moves")]`) for moves in a save:
+/// written as every other amount (squares, `.5` for a half), and read as half-moves from an
+/// old save.
+pub mod saved_moves {
     use super::HalfInt;
 
     pub fn serialize<S: serde::Serializer>(value: &HalfInt, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_i32(value.raw())
+        serde::Serialize::serialize(value, s)
     }
 
     pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<HalfInt, D::Error> {
-        <i32 as serde::Deserialize>::deserialize(d).map(HalfInt::from_raw)
+        if super::IN_HALVES.with(std::cell::Cell::get) {
+            <i32 as serde::Deserialize>::deserialize(d).map(HalfInt::from_raw)
+        } else {
+            serde::Deserialize::deserialize(d)
+        }
     }
 }
 

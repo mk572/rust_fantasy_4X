@@ -75,8 +75,10 @@ fn a_restored_old_save_has_a_player_for_every_race_and_lists_who_plays() {
 #[test]
 fn a_converted_save_is_written_and_read_as_a_save_of_this_version() {
     let file = SaveFile::from_text(OLD).expect("converts");
-    let again = SaveFile::from_text(&file.to_text().expect("writes")).expect("reads");
-    assert_eq!(again, file);
+    // Compared as written: a prefab item is read back as a reference until the game is restored.
+    let text = file.to_text().expect("writes");
+    let again = SaveFile::from_text(&text).expect("reads");
+    assert_eq!(again.to_text().expect("writes"), text);
 }
 
 #[test]

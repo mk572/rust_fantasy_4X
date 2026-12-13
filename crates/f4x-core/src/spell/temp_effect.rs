@@ -14,6 +14,7 @@ use crate::rules::SpellId;
 use crate::rules::{Ability, ModOp, Modifier, Source, Stat};
 use crate::unit::UnitView;
 use crate::world::World;
+use f4x_battle::unit::sheet::WeaponAbility;
 use f4x_def::rules::immunity::effective_resistance;
 use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::realm::Realm;
@@ -131,6 +132,61 @@ impl<'a> UnitView<'a> {
     /// The unit's abilities now: its own, those its lasting spells grant (Magic Immunity,
     /// Guardian Wind), plus temporary grants, minus temporary removals. Temporary effects apply
     /// in the order they were added, so a later grant restores what an earlier removal took.
+    /// The abilities the unit has from its weapons alone, with the attacks each counts for: not
+    /// its own, nor one a spell or another item gives too.
+    pub fn unit_weapon_abilities(&self, unit: hecs::Entity) -> Vec<WeaponAbility> {
+        let carried = self.items().carried(unit);
+        let mut out: Vec<WeaponAbility> = Vec::new();
+        let mut elsewhere: Vec<Ability> = Vec::new();
+        for (_, item) in &carried {
+            let abilities = item.granted_abilities(&self.content.rules);
+            let Some((melee, thrown, ranged)) = item.weapon_attacks() else {
+                elsewhere.extend(abilities);
+                continue;
+            };
+            for ability in abilities {
+                match out.iter_mut().find(|b| b.ability == ability) {
+                    Some(b) => {
+                        b.melee |= melee;
+                        b.thrown |= thrown;
+                        b.ranged |= ranged;
+                    }
+                    None => out.push(WeaponAbility {
+                        ability,
+                        melee,
+                        thrown,
+                        ranged,
+                    }),
+                }
+            }
+        }
+        if out.is_empty() {
+            return out;
+        }
+        if let Some(def) = self.unit_def(unit) {
+            elsewhere.extend(def.abilities.iter().copied());
+        }
+        if let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) {
+            elsewhere.extend(hero.abilities.ids());
+        }
+        let spells = crate::spell::instance::Spells::new(self.ecs)
+            .unit_enchantments(unit)
+            .into_iter()
+            .map(|(s, _)| s)
+            .chain(self.items().spells(unit));
+        for spell in spells {
+            for rule in &self.content.rules.spells.get(spell).effects {
+                if let (Trigger::Passive, Condition::Always, Effect::GrantAbility(a)) =
+                    (rule.when, &rule.condition, &rule.effect)
+                {
+                    elsewhere.push(*a);
+                }
+            }
+        }
+        out.retain(|b| !elsewhere.contains(&b.ability));
+        out
+    }
+
     pub fn unit_abilities(&self, unit: hecs::Entity) -> Vec<Ability> {
         self.abilities_shared(unit).as_ref().clone()
     }

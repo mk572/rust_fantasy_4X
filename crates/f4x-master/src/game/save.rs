@@ -131,7 +131,9 @@ impl SaveFile {
         let header: Header = ron::from_str(text).map_err(|e| parse_error(e.code))?;
         with_setting_fallback(|| {
             if convert::is_old(header.version) {
-                return convert::from_old(text, &header.game_version);
+                return read_save_body(header.version, || {
+                    convert::from_old(text, &header.game_version)
+                });
             }
             check_versions(header.version, &header.game_version)?;
             read_save_body(header.version, || ron::from_str(text).map_err(parse_error))

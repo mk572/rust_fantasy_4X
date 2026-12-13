@@ -302,7 +302,7 @@ impl Economy<'_> {
         // Half a move onto any square, water too (a ship with Wraith Form crosses land), and no
         // road helps or hinders it.
         if flags.non_corporeal {
-            return Ok(StepEntry::Flat(ROAD_MOVE));
+            return Ok(StepEntry::Flat(self.easy_step(49 /* non_corporeal */)));
         }
         if stack_flies
             || def.movement == MovementType::Flying
@@ -339,7 +339,7 @@ impl Economy<'_> {
         }
         let mut cost = HalfInt::from_int(i32::from(terrain.move_cost).max(1));
         if flags.pathfinder || traits.pathfinding {
-            cost = cost.min(ROAD_MOVE);
+            cost = cost.min(self.easy_step(50 /* pathfinding */));
         }
         if (flags.forester || traits.forester) && terrain.class.is_forest() {
             cost = cost.min(FULL_MOVE);
@@ -350,6 +350,22 @@ impl Economy<'_> {
             cost = cost.min(FULL_MOVE);
         }
         Ok(StepEntry::Land(cost))
+    }
+
+    /// What a step that the ability makes easy costs: half a move, or a whole one where its row
+    /// says so (`full_move_step`).
+    fn easy_step(&self, ability: u16) -> HalfInt {
+        let full = self
+            .content
+            .rules
+            .abilities
+            .by_num(ability)
+            .is_some_and(|a| a.full_move_step);
+        if full {
+            FULL_MOVE
+        } else {
+            ROAD_MOVE
+        }
     }
 
     /// The unit of the stack that carries it through the air (Wind Walking), if any.

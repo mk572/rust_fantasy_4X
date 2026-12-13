@@ -835,6 +835,20 @@ impl BattleUnit {
         }
     }
 
+    /// The abilities that count for an attack of kind `mode`: all but a weapon's that makes
+    /// another kind of attack.
+    pub fn abilities_for(&self, mode: Mode) -> Vec<Ability> {
+        self.abilities
+            .iter()
+            .copied()
+            .filter(|&a| {
+                self.weapon_bound
+                    .iter()
+                    .all(|b| b.ability != a || b.counts_for(mode))
+            })
+            .collect()
+    }
+
     pub fn special_attacks(&self) -> SpecialAttacks {
         SpecialAttacks::of_unit(&self.abilities, &self.granted, self.special_level)
     }
@@ -849,9 +863,13 @@ impl BattleUnit {
         magic_exceptions: bool,
         bonus: FieldBonus,
     ) -> Combatant {
-        let special = self.special_attacks();
+        let abilities = self.abilities_for(mode);
+        let has = |n: u16| abilities.contains(&Ability::new(n));
+        let special = SpecialAttacks::of_unit(&abilities, &self.granted, self.special_level);
         // Doom damage that an item or a spell gives is weaker.
-        let strength = if self.granted.contains(&Ability::new(101 /* doom_damage */)) {
+        let strength = if has(101 /* doom_damage */)
+            && self.granted.contains(&Ability::new(101 /* doom_damage */))
+        {
             strength * rules.battle.touches.given_doom_percent / 100
         } else {
             strength
@@ -869,16 +887,16 @@ impl BattleUnit {
             },
             nature: AttackNature::of_unit_attack(
                 mode,
-                &self.abilities,
+                &abilities,
                 self.flag(UnitFlag::MagicalWeapon) || bonus.magical,
                 magic_exceptions,
                 rules,
             ),
             special,
-            eldritch: self.has(Ability::new(19 /* eldritch_weapon */))
+            eldritch: has(19 /* eldritch_weapon */)
                 && (mode == Mode::Melee || self.weapon_shot(rules).is_some()),
-            immolation: self.has(Ability::new(32 /* immolation */)),
-            fear: self.has(Ability::new(8 /* cause_fear */)),
+            immolation: has(32 /* immolation */),
+            fear: has(8 /* cause_fear */),
         }
     }
 

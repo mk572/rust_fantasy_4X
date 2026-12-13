@@ -1,6 +1,6 @@
-// f4x save, version 6, game 0.1.0, checksum 2ab23a58d0d9bebf
+// f4x save, version 7, game 0.1.0, checksum d595e9eac9f94ff1
 (
-    version: 6,
+    version: 7,
     game_version: "0.1.0",
     game: (
         rng: (
@@ -15,7 +15,7 @@
         attacks: [],
     ),
     world: (
-        version: 6,
+        version: 7,
         game_version: "0.1.0",
         next_serial: 585,
         settings: (
@@ -29,7 +29,7 @@
             starting_units: (settler: false, magic_spirit: false, trireme: false),
             console_cheats: true,
         ),
-        content: "3739a1883ce7437ee8d6ee8d03be5cb35d4e6f928d321f978d86c72db73c177d",
+        content: "61939b537a81202dc48522407f08f627222caa72834487923555717592fa8639",
         human: None,
         diplomacy: (
             pairs: [],
@@ -486,7 +486,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 7, y: 5),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 3,
@@ -494,7 +494,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 7, y: 5),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 4,
@@ -502,7 +502,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 7, y: 5),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 5,
@@ -510,7 +510,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 7, y: 5),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 6,
@@ -518,7 +518,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 7, y: 5),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 7,
@@ -526,7 +526,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 7, y: 5),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 10,
@@ -534,7 +534,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 12, y: 6),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 11,
@@ -542,7 +542,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 12, y: 6),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 12,
@@ -550,7 +550,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 12, y: 6),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 14,
@@ -558,7 +558,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 10, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 15,
@@ -566,7 +566,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 10, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 16,
@@ -574,7 +574,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 10, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 17,
@@ -582,7 +582,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 10, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 18,
@@ -590,7 +590,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 10, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 20,
@@ -598,7 +598,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 30, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 21,
@@ -606,7 +606,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 30, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 22,
@@ -614,7 +614,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 30, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 23,
@@ -622,7 +622,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 30, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 25,
@@ -630,7 +630,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 8, y: 9),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 26,
@@ -638,7 +638,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 8, y: 9),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 27,
@@ -646,7 +646,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 8, y: 9),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 28,
@@ -654,7 +654,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 8, y: 9),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 29,
@@ -662,7 +662,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 8, y: 9),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 30,
@@ -670,7 +670,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 8, y: 9),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 31,
@@ -678,7 +678,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 8, y: 9),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 32,
@@ -686,7 +686,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 8, y: 9),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 34,
@@ -694,7 +694,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 34, y: 9),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 35,
@@ -702,7 +702,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 34, y: 9),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 36,
@@ -710,7 +710,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 34, y: 9),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 39,
@@ -718,7 +718,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 17, y: 10),
             xp: 0,
-            moves: 5,
+            moves: 2.5,
             hiding: true,
         ), (
             serial: 41,
@@ -726,7 +726,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 10),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 42,
@@ -734,7 +734,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 10),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 43,
@@ -742,7 +742,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 10),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 44,
@@ -750,7 +750,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 10),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 45,
@@ -758,7 +758,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 10),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 47,
@@ -766,7 +766,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 13, y: 11),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 48,
@@ -774,7 +774,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 13, y: 11),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 50,
@@ -782,7 +782,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 11),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 51,
@@ -790,7 +790,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 11),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 53,
@@ -798,7 +798,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 46, y: 11),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 54,
@@ -806,7 +806,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 46, y: 11),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 55,
@@ -814,7 +814,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 46, y: 11),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 56,
@@ -822,7 +822,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 46, y: 11),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 58,
@@ -830,7 +830,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 24, y: 13),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 60,
@@ -838,7 +838,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 13),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 61,
@@ -846,7 +846,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 13),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 62,
@@ -854,7 +854,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 13),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 63,
@@ -862,7 +862,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 13),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 65,
@@ -870,7 +870,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 45, y: 14),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 67,
@@ -878,7 +878,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 16, y: 17),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 68,
@@ -886,7 +886,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 16, y: 17),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 69,
@@ -894,7 +894,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 16, y: 17),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 71,
@@ -902,7 +902,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 20, y: 18),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 73,
@@ -910,7 +910,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 33, y: 18),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 75,
@@ -918,7 +918,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 23, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 76,
@@ -926,7 +926,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 23, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 77,
@@ -934,7 +934,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 23, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 78,
@@ -942,7 +942,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 23, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 79,
@@ -950,7 +950,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 23, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 80,
@@ -958,7 +958,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 23, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 82,
@@ -966,7 +966,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 83,
@@ -974,7 +974,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 84,
@@ -982,7 +982,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 85,
@@ -990,7 +990,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 86,
@@ -998,7 +998,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 87,
@@ -1006,7 +1006,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 88,
@@ -1014,7 +1014,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 89,
@@ -1022,7 +1022,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 90,
@@ -1030,7 +1030,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 92,
@@ -1038,7 +1038,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 10, y: 20),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 93,
@@ -1046,7 +1046,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 10, y: 20),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 95,
@@ -1054,7 +1054,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 35, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 96,
@@ -1062,7 +1062,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 35, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 97,
@@ -1070,7 +1070,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 35, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 99,
@@ -1078,7 +1078,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 39, y: 21),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 100,
@@ -1086,7 +1086,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 39, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 101,
@@ -1094,7 +1094,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 39, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 102,
@@ -1102,7 +1102,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 39, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 103,
@@ -1110,7 +1110,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 39, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 104,
@@ -1118,7 +1118,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 39, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 105,
@@ -1126,7 +1126,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 39, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 106,
@@ -1134,7 +1134,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 39, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 107,
@@ -1142,7 +1142,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 39, y: 21),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 109,
@@ -1150,7 +1150,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 15, y: 22),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 110,
@@ -1158,7 +1158,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 15, y: 22),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 111,
@@ -1166,7 +1166,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 15, y: 22),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 112,
@@ -1174,7 +1174,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 15, y: 22),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 113,
@@ -1182,7 +1182,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 15, y: 22),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 115,
@@ -1190,7 +1190,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 22),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 116,
@@ -1198,7 +1198,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 22),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 117,
@@ -1206,7 +1206,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 22),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 118,
@@ -1214,7 +1214,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 29, y: 22),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 120,
@@ -1222,7 +1222,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 22, y: 23),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 121,
@@ -1230,7 +1230,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 22, y: 23),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 122,
@@ -1238,7 +1238,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 22, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 123,
@@ -1246,7 +1246,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 22, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 124,
@@ -1254,7 +1254,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 22, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 125,
@@ -1262,7 +1262,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 22, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 127,
@@ -1270,7 +1270,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 27, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 129,
@@ -1278,7 +1278,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 130,
@@ -1286,7 +1286,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 131,
@@ -1294,7 +1294,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 132,
@@ -1302,7 +1302,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 133,
@@ -1310,7 +1310,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 134,
@@ -1318,7 +1318,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 135,
@@ -1326,7 +1326,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 136,
@@ -1334,7 +1334,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 138,
@@ -1342,7 +1342,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 11, y: 24),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 139,
@@ -1350,7 +1350,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 11, y: 24),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 141,
@@ -1358,7 +1358,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 40, y: 24),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 142,
@@ -1366,7 +1366,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 40, y: 24),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 143,
@@ -1374,7 +1374,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 40, y: 24),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 145,
@@ -1382,7 +1382,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 31, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 146,
@@ -1390,7 +1390,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 31, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 147,
@@ -1398,7 +1398,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 31, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 148,
@@ -1406,7 +1406,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 31, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 149,
@@ -1414,7 +1414,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 31, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 150,
@@ -1422,7 +1422,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 31, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 151,
@@ -1430,7 +1430,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 31, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 153,
@@ -1438,7 +1438,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 47, y: 25),
             xp: 0,
-            moves: 5,
+            moves: 2.5,
             hiding: true,
         ), (
             serial: 154,
@@ -1446,7 +1446,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 47, y: 25),
             xp: 0,
-            moves: 5,
+            moves: 2.5,
             hiding: true,
         ), (
             serial: 156,
@@ -1454,7 +1454,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 17, y: 26),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 157,
@@ -1462,7 +1462,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 17, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 158,
@@ -1470,7 +1470,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 17, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 160,
@@ -1478,7 +1478,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 26),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 161,
@@ -1486,7 +1486,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 26),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 162,
@@ -1494,7 +1494,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 26),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 163,
@@ -1502,7 +1502,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 38, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 165,
@@ -1510,7 +1510,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 25, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 167,
@@ -1518,7 +1518,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 42, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 168,
@@ -1526,7 +1526,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 42, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 169,
@@ -1534,7 +1534,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 42, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 170,
@@ -1542,7 +1542,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 42, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 171,
@@ -1550,7 +1550,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 42, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 172,
@@ -1558,7 +1558,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 42, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 175,
@@ -1566,7 +1566,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 4, y: 29),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 176,
@@ -1574,7 +1574,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 4, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 177,
@@ -1582,7 +1582,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 4, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 178,
@@ -1590,7 +1590,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 4, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 179,
@@ -1598,7 +1598,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 4, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 180,
@@ -1606,7 +1606,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 4, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 181,
@@ -1614,7 +1614,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 4, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 182,
@@ -1622,7 +1622,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 4, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 183,
@@ -1630,7 +1630,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 4, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 185,
@@ -1638,7 +1638,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 40, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 187,
@@ -1646,7 +1646,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 47, y: 29),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 188,
@@ -1654,7 +1654,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 47, y: 29),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 189,
@@ -1662,7 +1662,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 47, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 190,
@@ -1670,7 +1670,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 47, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 191,
@@ -1678,7 +1678,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 47, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 194,
@@ -1686,7 +1686,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 43, y: 30),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 195,
@@ -1694,7 +1694,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 43, y: 30),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 197,
@@ -1702,7 +1702,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 41, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 198,
@@ -1710,7 +1710,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 41, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 201,
@@ -1718,7 +1718,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 12, y: 32),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 202,
@@ -1726,7 +1726,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 12, y: 32),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 203,
@@ -1734,7 +1734,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 12, y: 32),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 204,
@@ -1742,7 +1742,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 12, y: 32),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 205,
@@ -1750,7 +1750,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 12, y: 32),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 206,
@@ -1758,7 +1758,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 12, y: 32),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 208,
@@ -1766,7 +1766,7 @@
             owner: 255,
             pos: (plane: Arcanus, x: 11, y: 34),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 210,
@@ -1774,7 +1774,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 21, y: 5),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 211,
@@ -1782,7 +1782,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 21, y: 5),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 212,
@@ -1790,7 +1790,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 21, y: 5),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 213,
@@ -1798,7 +1798,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 21, y: 5),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 214,
@@ -1806,7 +1806,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 21, y: 5),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 215,
@@ -1814,7 +1814,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 21, y: 5),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 216,
@@ -1822,7 +1822,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 21, y: 5),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 217,
@@ -1830,7 +1830,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 21, y: 5),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 219,
@@ -1838,7 +1838,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 43, y: 5),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 220,
@@ -1846,7 +1846,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 43, y: 5),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 221,
@@ -1854,7 +1854,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 43, y: 5),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 222,
@@ -1862,7 +1862,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 43, y: 5),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 224,
@@ -1870,7 +1870,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 6),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 225,
@@ -1878,7 +1878,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 6),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 226,
@@ -1886,7 +1886,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 6),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 228,
@@ -1894,7 +1894,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 45, y: 7),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 229,
@@ -1902,7 +1902,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 45, y: 7),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 231,
@@ -1910,7 +1910,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 232,
@@ -1918,7 +1918,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 233,
@@ -1926,7 +1926,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 234,
@@ -1934,7 +1934,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 236,
@@ -1942,7 +1942,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 32, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 237,
@@ -1950,7 +1950,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 32, y: 8),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 239,
@@ -1958,7 +1958,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 38, y: 10),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 240,
@@ -1966,7 +1966,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 38, y: 10),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 241,
@@ -1974,7 +1974,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 38, y: 10),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 242,
@@ -1982,7 +1982,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 38, y: 10),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 243,
@@ -1990,7 +1990,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 38, y: 10),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 244,
@@ -1998,7 +1998,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 38, y: 10),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 245,
@@ -2006,7 +2006,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 38, y: 10),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 246,
@@ -2014,7 +2014,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 38, y: 10),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 249,
@@ -2022,7 +2022,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 47, y: 10),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 250,
@@ -2030,7 +2030,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 47, y: 10),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 251,
@@ -2038,7 +2038,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 47, y: 10),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 252,
@@ -2046,7 +2046,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 47, y: 10),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 253,
@@ -2054,7 +2054,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 47, y: 10),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 254,
@@ -2062,7 +2062,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 47, y: 10),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 255,
@@ -2070,7 +2070,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 47, y: 10),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 256,
@@ -2078,7 +2078,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 47, y: 10),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 258,
@@ -2086,7 +2086,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 11),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 259,
@@ -2094,7 +2094,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 11),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 260,
@@ -2102,7 +2102,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 11),
             xp: 0,
-            moves: 1,
+            moves: 0.5,
             hiding: true,
         ), (
             serial: 261,
@@ -2110,7 +2110,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 11),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 263,
@@ -2118,7 +2118,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 21, y: 11),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 265,
@@ -2126,7 +2126,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 32, y: 12),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 266,
@@ -2134,7 +2134,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 32, y: 12),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 267,
@@ -2142,7 +2142,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 32, y: 12),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 268,
@@ -2150,7 +2150,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 32, y: 12),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 269,
@@ -2158,7 +2158,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 32, y: 12),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 270,
@@ -2166,7 +2166,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 32, y: 12),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 271,
@@ -2174,7 +2174,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 32, y: 12),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 273,
@@ -2182,7 +2182,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 10, y: 14),
             xp: 0,
-            moves: 6,
+            moves: 3,
             hiding: true,
         ), (
             serial: 274,
@@ -2190,7 +2190,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 10, y: 14),
             xp: 0,
-            moves: 6,
+            moves: 3,
             hiding: true,
         ), (
             serial: 275,
@@ -2198,7 +2198,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 10, y: 14),
             xp: 0,
-            moves: 6,
+            moves: 3,
             hiding: true,
         ), (
             serial: 276,
@@ -2206,7 +2206,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 10, y: 14),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 277,
@@ -2214,7 +2214,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 10, y: 14),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 279,
@@ -2222,7 +2222,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 13, y: 14),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 282,
@@ -2230,7 +2230,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 26, y: 15),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 283,
@@ -2238,7 +2238,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 26, y: 15),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 284,
@@ -2246,7 +2246,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 26, y: 15),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 285,
@@ -2254,7 +2254,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 26, y: 15),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 286,
@@ -2262,7 +2262,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 26, y: 15),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 287,
@@ -2270,7 +2270,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 26, y: 15),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 288,
@@ -2278,7 +2278,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 26, y: 15),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 289,
@@ -2286,7 +2286,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 26, y: 15),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 290,
@@ -2294,7 +2294,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 26, y: 15),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 292,
@@ -2302,7 +2302,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 16),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 293,
@@ -2310,7 +2310,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 16),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 294,
@@ -2318,7 +2318,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 16),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 295,
@@ -2326,7 +2326,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 16),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 297,
@@ -2334,7 +2334,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 37, y: 16),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 298,
@@ -2342,7 +2342,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 37, y: 16),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 300,
@@ -2350,7 +2350,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 17),
             xp: 0,
-            moves: 3,
+            moves: 1.5,
             hiding: true,
         ), (
             serial: 301,
@@ -2358,7 +2358,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 17),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 302,
@@ -2366,7 +2366,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 17),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 303,
@@ -2374,7 +2374,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 17),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 304,
@@ -2382,7 +2382,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 17),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 305,
@@ -2390,7 +2390,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 17),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 306,
@@ -2398,7 +2398,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 17),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 307,
@@ -2406,7 +2406,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 17),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 308,
@@ -2414,7 +2414,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 17),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 310,
@@ -2422,7 +2422,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 44, y: 17),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 311,
@@ -2430,7 +2430,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 44, y: 17),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 312,
@@ -2438,7 +2438,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 44, y: 17),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 313,
@@ -2446,7 +2446,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 44, y: 17),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 315,
@@ -2454,7 +2454,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 36, y: 18),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 316,
@@ -2462,7 +2462,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 36, y: 18),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 318,
@@ -2470,7 +2470,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 41, y: 18),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 319,
@@ -2478,7 +2478,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 41, y: 18),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 321,
@@ -2486,7 +2486,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 48, y: 18),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 323,
@@ -2494,7 +2494,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 19),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 324,
@@ -2502,7 +2502,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 19),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 325,
@@ -2510,7 +2510,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 19),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 326,
@@ -2518,7 +2518,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 19),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 327,
@@ -2526,7 +2526,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 328,
@@ -2534,7 +2534,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 329,
@@ -2542,7 +2542,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 330,
@@ -2550,7 +2550,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 331,
@@ -2558,7 +2558,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 29, y: 19),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 333,
@@ -2566,7 +2566,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 8, y: 21),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 334,
@@ -2574,7 +2574,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 8, y: 21),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 335,
@@ -2582,7 +2582,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 8, y: 21),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 336,
@@ -2590,7 +2590,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 8, y: 21),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 338,
@@ -2598,7 +2598,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 17, y: 22),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 339,
@@ -2606,7 +2606,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 17, y: 22),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 340,
@@ -2614,7 +2614,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 17, y: 22),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 341,
@@ -2622,7 +2622,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 17, y: 22),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 343,
@@ -2630,7 +2630,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 24, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 344,
@@ -2638,7 +2638,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 24, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 345,
@@ -2646,7 +2646,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 24, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 346,
@@ -2654,7 +2654,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 24, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 347,
@@ -2662,7 +2662,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 24, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 349,
@@ -2670,7 +2670,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 350,
@@ -2678,7 +2678,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 23),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 351,
@@ -2686,7 +2686,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 23),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 352,
@@ -2694,7 +2694,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 23),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 353,
@@ -2702,7 +2702,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 23),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 354,
@@ -2710,7 +2710,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 23),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 355,
@@ -2718,7 +2718,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 23),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 356,
@@ -2726,7 +2726,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 23),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 357,
@@ -2734,7 +2734,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 31, y: 23),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 359,
@@ -2742,7 +2742,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 360,
@@ -2750,7 +2750,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 361,
@@ -2758,7 +2758,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 362,
@@ -2766,7 +2766,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 363,
@@ -2774,7 +2774,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 365,
@@ -2782,7 +2782,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 13, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 366,
@@ -2790,7 +2790,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 13, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 367,
@@ -2798,7 +2798,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 13, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 368,
@@ -2806,7 +2806,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 13, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 370,
@@ -2814,7 +2814,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 371,
@@ -2822,7 +2822,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 372,
@@ -2830,7 +2830,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 373,
@@ -2838,7 +2838,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 374,
@@ -2846,7 +2846,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 375,
@@ -2854,7 +2854,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 376,
@@ -2862,7 +2862,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 25),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 377,
@@ -2870,7 +2870,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 378,
@@ -2878,7 +2878,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 20, y: 25),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 380,
@@ -2886,7 +2886,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 23, y: 26),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 382,
@@ -2894,7 +2894,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 34, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 383,
@@ -2902,7 +2902,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 34, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 384,
@@ -2910,7 +2910,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 34, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 385,
@@ -2918,7 +2918,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 34, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 386,
@@ -2926,7 +2926,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 34, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 387,
@@ -2934,7 +2934,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 34, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 388,
@@ -2942,7 +2942,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 34, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 389,
@@ -2950,7 +2950,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 34, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 390,
@@ -2958,7 +2958,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 34, y: 26),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 392,
@@ -2966,7 +2966,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 27),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 393,
@@ -2974,7 +2974,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 394,
@@ -2982,7 +2982,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 395,
@@ -2990,7 +2990,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 396,
@@ -2998,7 +2998,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 397,
@@ -3006,7 +3006,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 398,
@@ -3014,7 +3014,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 399,
@@ -3022,7 +3022,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 400,
@@ -3030,7 +3030,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 12, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 402,
@@ -3038,7 +3038,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 19, y: 27),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 403,
@@ -3046,7 +3046,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 19, y: 27),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 404,
@@ -3054,7 +3054,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 19, y: 27),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 405,
@@ -3062,7 +3062,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 19, y: 27),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 406,
@@ -3070,7 +3070,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 19, y: 27),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 407,
@@ -3078,7 +3078,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 19, y: 27),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 408,
@@ -3086,7 +3086,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 19, y: 27),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 409,
@@ -3094,7 +3094,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 19, y: 27),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 410,
@@ -3102,7 +3102,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 19, y: 27),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 412,
@@ -3110,7 +3110,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 28),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 413,
@@ -3118,7 +3118,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 28),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 414,
@@ -3126,7 +3126,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 7, y: 28),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 416,
@@ -3134,7 +3134,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 10, y: 28),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 417,
@@ -3142,7 +3142,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 10, y: 28),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 419,
@@ -3150,7 +3150,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 19, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 421,
@@ -3158,7 +3158,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 24, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 422,
@@ -3166,7 +3166,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 24, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 423,
@@ -3174,7 +3174,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 24, y: 29),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 425,
@@ -3182,7 +3182,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 6, y: 30),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 426,
@@ -3190,7 +3190,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 6, y: 30),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 428,
@@ -3198,7 +3198,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 3, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 429,
@@ -3206,7 +3206,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 3, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 430,
@@ -3214,7 +3214,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 3, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 431,
@@ -3222,7 +3222,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 3, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 433,
@@ -3230,7 +3230,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 14, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 434,
@@ -3238,7 +3238,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 14, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 435,
@@ -3246,7 +3246,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 14, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 436,
@@ -3254,7 +3254,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 14, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 438,
@@ -3262,7 +3262,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 52, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 439,
@@ -3270,7 +3270,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 52, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 440,
@@ -3278,7 +3278,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 52, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 441,
@@ -3286,7 +3286,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 52, y: 31),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 443,
@@ -3294,7 +3294,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 55, y: 32),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 444,
@@ -3302,7 +3302,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 55, y: 32),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 445,
@@ -3310,7 +3310,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 55, y: 32),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 446,
@@ -3318,7 +3318,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 55, y: 32),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 447,
@@ -3326,7 +3326,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 55, y: 32),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 448,
@@ -3334,7 +3334,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 55, y: 32),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 450,
@@ -3342,7 +3342,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 17, y: 33),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 451,
@@ -3350,7 +3350,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 17, y: 33),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 452,
@@ -3358,7 +3358,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 17, y: 33),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 453,
@@ -3366,7 +3366,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 17, y: 33),
             xp: 0,
-            moves: 4,
+            moves: 2,
             hiding: true,
         ), (
             serial: 455,
@@ -3374,7 +3374,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 49, y: 34),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 456,
@@ -3382,7 +3382,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 49, y: 34),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 457,
@@ -3390,7 +3390,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 49, y: 34),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 458,
@@ -3398,7 +3398,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 49, y: 34),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 459,
@@ -3406,7 +3406,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 49, y: 34),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 460,
@@ -3414,7 +3414,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 49, y: 34),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 461,
@@ -3422,7 +3422,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 49, y: 34),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 462,
@@ -3430,7 +3430,7 @@
             owner: 255,
             pos: (plane: Myrror, x: 49, y: 34),
             xp: 0,
-            moves: 2,
+            moves: 1,
             hiding: true,
         ), (
             serial: 464,
@@ -3438,70 +3438,70 @@
             owner: 0,
             pos: (plane: Arcanus, x: 45, y: 19),
             xp: 120,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 465,
             unit: 115,
             owner: 0,
             pos: (plane: Arcanus, x: 45, y: 19),
             xp: 120,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 467,
             unit: 95,
             owner: 1,
             pos: (plane: Arcanus, x: 17, y: 33),
             xp: 120,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 468,
             unit: 96,
             owner: 1,
             pos: (plane: Arcanus, x: 17, y: 33),
             xp: 120,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 495,
             unit: 97,
             owner: 107,
             pos: (plane: Arcanus, x: 20, y: 14),
             xp: 120,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 502,
             unit: 59,
             owner: 102,
             pos: (plane: Myrror, x: 44, y: 27),
             xp: 120,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 528,
             unit: 68,
             owner: 103,
             pos: (plane: Myrror, x: 36, y: 23),
             xp: 120,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 530,
             unit: 77,
             owner: 104,
             pos: (plane: Myrror, x: 36, y: 5),
             xp: 120,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 531,
             unit: 77,
             owner: 104,
             pos: (plane: Myrror, x: 36, y: 5),
             xp: 120,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 568,
             unit: 40,
             owner: 100,
             pos: (plane: Arcanus, x: 48, y: 7),
             xp: 113,
-            moves: 2,
+            moves: 1,
             unpaid: true,
         ), (
             serial: 571,
@@ -3509,7 +3509,7 @@
             owner: 108,
             pos: (plane: Arcanus, x: 12, y: 28),
             xp: 97,
-            moves: 2,
+            moves: 1,
             unpaid: true,
         ), (
             serial: 572,
@@ -3517,7 +3517,7 @@
             owner: 108,
             pos: (plane: Arcanus, x: 12, y: 28),
             xp: 104,
-            moves: 2,
+            moves: 1,
             unpaid: true,
         ), (
             serial: 573,
@@ -3525,7 +3525,7 @@
             owner: 100,
             pos: (plane: Arcanus, x: 48, y: 7),
             xp: 90,
-            moves: 2,
+            moves: 1,
             unpaid: true,
         ), (
             serial: 574,
@@ -3533,7 +3533,7 @@
             owner: 108,
             pos: (plane: Arcanus, x: 12, y: 28),
             xp: 74,
-            moves: 2,
+            moves: 1,
             unpaid: true,
         ), (
             serial: 577,
@@ -3541,7 +3541,7 @@
             owner: 100,
             pos: (plane: Arcanus, x: 48, y: 7),
             xp: 57,
-            moves: 2,
+            moves: 1,
             unpaid: true,
         ), (
             serial: 578,
@@ -3549,21 +3549,21 @@
             owner: 255,
             pos: (plane: Arcanus, x: 46, y: 24),
             xp: 0,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 579,
             unit: 192,
             owner: 255,
             pos: (plane: Arcanus, x: 46, y: 24),
             xp: 0,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 580,
             unit: 40,
             owner: 100,
             pos: (plane: Arcanus, x: 48, y: 7),
             xp: 43,
-            moves: 2,
+            moves: 1,
             unpaid: true,
         ), (
             serial: 581,
@@ -3571,21 +3571,21 @@
             owner: 255,
             pos: (plane: Arcanus, x: 41, y: 26),
             xp: 0,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 582,
             unit: 174,
             owner: 255,
             pos: (plane: Arcanus, x: 41, y: 26),
             xp: 0,
-            moves: 2,
+            moves: 1,
         ), (
             serial: 583,
             unit: 105,
             owner: 108,
             pos: (plane: Arcanus, x: 12, y: 28),
             xp: 66,
-            moves: 2,
+            moves: 1,
             unpaid: true,
         )],
         cities: [(

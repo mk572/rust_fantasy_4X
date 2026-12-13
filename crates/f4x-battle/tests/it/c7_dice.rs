@@ -331,6 +331,7 @@ fn a_first_strike_that_kills_takes_no_reply_and_one_without_it_is_answered() {
         thrown: None,
         first_strike,
         negate_first_strike: negate,
+        first_strike_most: 0,
         hasted: false,
         state: target(1, 3, 0, 0),
     };
@@ -472,6 +473,7 @@ fn life_stolen_over_a_hasted_exchange_heals_the_thief_by_what_the_exchange_repor
             thrown: None,
             first_strike: false,
             negate_first_strike: false,
+            first_strike_most: 0,
             hasted: true,
             state: thief_state,
         };
@@ -480,6 +482,7 @@ fn life_stolen_over_a_hasted_exchange_heals_the_thief_by_what_the_exchange_repor
             thrown: None,
             first_strike: false,
             negate_first_strike: false,
+            first_strike_most: 0,
             hasted: false,
             state: target(4, 100, 0, 0),
         };
@@ -554,6 +557,7 @@ fn a_defender_no_face_can_frighten_strikes_back_with_every_figure() {
             thrown: None,
             first_strike: false,
             negate_first_strike: false,
+            first_strike_most: 0,
             hasted: false,
             state: target(1, 1000, 0, 0),
         };
@@ -564,6 +568,7 @@ fn a_defender_no_face_can_frighten_strikes_back_with_every_figure() {
             thrown: None,
             first_strike: false,
             negate_first_strike: false,
+            first_strike_most: 0,
             hasted: false,
             state: brave,
         };
@@ -712,6 +717,7 @@ fn a_defender_killed_by_the_thrown_attack_gazes_back_no_more_and_nothing_more_is
             }),
             first_strike,
             negate_first_strike: false,
+            first_strike_most: 0,
             hasted,
             state: target(2, 10, 0, 0),
         };
@@ -723,6 +729,7 @@ fn a_defender_killed_by_the_thrown_attack_gazes_back_no_more_and_nothing_more_is
             thrown: Some(gazer.clone()),
             first_strike: false,
             negate_first_strike: false,
+            first_strike_most: 0,
             hasted: false,
             state: target(1, 1, 0, 0),
         };
@@ -753,6 +760,7 @@ fn the_mana_a_power_drain_takes_over_an_exchange_is_what_its_blows_took() {
             thrown: None,
             first_strike: false,
             negate_first_strike: false,
+            first_strike_most: 0,
             hasted: false,
             state: target(1, 1000, 0, 0),
         };
@@ -761,6 +769,7 @@ fn the_mana_a_power_drain_takes_over_an_exchange_is_what_its_blows_took() {
             thrown: None,
             first_strike: false,
             negate_first_strike: false,
+            first_strike_most: 0,
             hasted: false,
             state: target(1, 1000, 0, 0),
         };

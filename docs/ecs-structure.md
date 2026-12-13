@@ -350,7 +350,7 @@ log refer to them, and a race that returns finds what it had.
 - A saved game is a `SaveFile` (`f4x-master`, `game/save.rs`): the versions, the game's own state (`game`:
   round, phase, game over), the world (`world`, a `Snapshot`, which also loads on its own) and the
   computer players' `plans` (`docs/turn-structure.md` 10.8).
-- The world's part (`world/save.rs`, `SAVE_VERSION = 6`) writes each entity kind as its own list: `players`,
+- The world's part (`world/save.rs`, `SAVE_VERSION = 7`) writes each entity kind as its own list: `players`,
   `wizards` (one for each player that is no neutral player, naming its player by id), `heroes`,
   `units` (a unit with the creation number of a hero is that hero's body), `cities`, `features`,
   `items` and `spells` (every spell instance: the lasting ones and the cast in progress, with its
@@ -371,12 +371,14 @@ log refer to them, and a race that returns finds what it had.
   optional in the text, so no version bump was needed. Every problem of a load is reported together
   (`LoadError::Content`).
 - A battle in progress is the world's `battle` field (`battle/save.rs`).
-- **Versions.** The first line of a save is `// f4x save, version 6, game 0.1.0, checksum <hex>`. The
+- **Versions.** The first line of a save is `// f4x save, version 7, game 0.1.0, checksum <hex>`. The
   loader reads the `version` and `game_version` fields before the rest and refuses a file of
   another layout, or a game version outside `OLDEST_COMPATIBLE_VERSION..=GAME_VERSION` (`save.rs`), with a plain message that names the versions. Saves of
   version 4 (game versions 0.0.2 to 0.0.7) are converted when they are read (`f4x-master`,
   `convert.rs`, to be retired by task 823); those of version 5 and before wrote realms by number, and
-  are read so (`REALMS_BY_NUMBER_UP_TO`). A replay is checked the same way, through the save it
+  are read so (`REALMS_BY_NUMBER_UP_TO`); those of version 6 and before wrote moves as half-moves,
+  read so (`MOVES_IN_HALVES_UP_TO`). Moves are saved in squares (`0.5` for a half), and a copy of a
+  prefab item as a reference (its number and the charges left), filled in from the content on load. A replay is checked the same way, through the save it
   starts from; older replays are refused.
 - **Checksum.** The checksum is a hash (FNV-1a, 64 bits) of the text after the first line. A save
   whose text no longer matches it, or that has none, still loads; `Snapshot::integrity(text)` says
