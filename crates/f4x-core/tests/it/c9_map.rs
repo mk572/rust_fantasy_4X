@@ -1523,3 +1523,73 @@ fn two_squares_are_on_one_road_net_when_a_walk_on_roads_joins_them() {
         }
     }
 }
+
+/// A grid of grassland, as wide and high as the test says: its own, not a rule of the game.
+fn grass(width: u32, height: u32) -> f4x_core::map::Grid {
+    f4x_core::map::Grid::new(width, height, f4x_core::map::TerrainId(4 /* grassland */))
+}
+
+#[test]
+fn the_distance_between_two_squares_goes_the_short_way_round_the_world() {
+    let grid = grass(10, 6);
+    // Straight along a row, a column and both.
+    assert_eq!(grid.distance_sq((0, 0), (3, 0)), 9);
+    assert_eq!(grid.distance_sq((2, 1), (2, 5)), 16);
+    assert_eq!(grid.distance_sq((0, 0), (3, 4)), 25);
+    assert_eq!(grid.distance_sq((4, 4), (4, 4)), 0);
+    // Across the seam: 1 to 9 is two squares, not eight, either way round.
+    assert_eq!(grid.distance_sq((1, 0), (9, 0)), 4);
+    assert_eq!(grid.distance_sq((9, 0), (1, 0)), 4);
+    // Half the width away is the same either way round.
+    assert_eq!(grid.distance_sq((0, 0), (5, 0)), 25);
+    assert_eq!(grid.distance_sq((7, 2), (2, 2)), 25);
+}
+
+#[test]
+fn road_squares_touching_side_or_corner_share_a_network_across_the_seam() {
+    let mut grid = grass(5, 3);
+    // A column of road, and a corner pair that meets across the seam: (4,0) touches (0,1).
+    for (x, y) in [(2, 0), (2, 1), (2, 2), (4, 0), (0, 1)] {
+        grid.set_road(x, y, true);
+    }
+    let column = grid.road_net(2, 0).expect("a road net");
+    assert_eq!(grid.road_net(2, 1), Some(column));
+    assert_eq!(grid.road_net(2, 2), Some(column));
+    let seam = grid.road_net(4, 0).expect("a road net");
+    assert_eq!(grid.road_net(0, 1), Some(seam));
+    assert_ne!(seam, column, "two roads two squares apart are not joined");
+    // No road, no network; and the x of a square wraps.
+    assert_eq!(grid.road_net(1, 0), None);
+    assert_eq!(grid.road_net(3, 2), None);
+    assert_eq!(grid.road_net(2 + 5, 1), Some(column));
+    assert_eq!(grid.road_net(0, -1), None);
+    assert_eq!(grid.road_net(0, 3), None);
+}
+
+#[test]
+fn every_land_square_has_a_landmass_with_its_land_neighbours_and_the_sea_has_none() {
+    for (name, w) in worlds() {
+        for plane in Plane::all() {
+            let ids = w.landmasses(plane);
+            let map = w.map().expect("a map");
+            let (width, height) = (map.width() as i32, map.height() as i32);
+            assert_eq!(ids.len(), (width * height) as usize, "{name}: {plane:?}");
+            let land = |x: i32, y: i32| dry(&w, at(plane, x.rem_euclid(width) as u32, y as u32));
+            let id = |x: i32, y: i32| ids[(y * width + x.rem_euclid(width)) as usize];
+            for y in 0..height {
+                for x in 0..width {
+                    assert_eq!(id(x, y) != 0, land(x, y), "{name}: {plane:?} {x},{y}");
+                    if !land(x, y) {
+                        continue;
+                    }
+                    for (dx, dy) in [(1, 0), (0, 1), (1, 1), (-1, 1)] {
+                        let (nx, ny) = (x + dx, y + dy);
+                        if ny < height && land(nx, ny) {
+                            assert_eq!(id(x, y), id(nx, ny), "{name}: {plane:?} {x},{y}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

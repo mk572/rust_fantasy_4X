@@ -631,3 +631,30 @@ fn a_save_keeps_the_mods_it_was_made_with_and_a_load_with_other_mods_is_refused_
     assert!(plain.mods.is_empty());
     assert!(!saved().contains("mods:"), "an empty list is not written");
 }
+
+#[test]
+fn a_weapon_quality_is_kept_by_a_save_and_a_load() {
+    let (name, mut w) = worlds().remove(0);
+    let units = w.units().all_units();
+    let kept: Vec<_> = units.iter().copied().take(3).collect();
+    assert!(!kept.is_empty(), "{name}: no unit");
+    for (i, &u) in kept.iter().enumerate() {
+        w.scenario_set_weapon_quality(u, i as u8 + 1);
+    }
+    let loaded = Snapshot::from_text(&text(&w))
+        .expect("reads")
+        .restore(content())
+        .expect("loads");
+    for (i, &u) in kept.iter().enumerate() {
+        let serial = w.units().serial_of(u);
+        let again = loaded
+            .units()
+            .entity_of_serial(serial)
+            .expect("the unit is still there");
+        assert_eq!(
+            loaded.units().unit_weapon_quality(again),
+            i as u8 + 1,
+            "{name}: unit {serial:?}"
+        );
+    }
+}

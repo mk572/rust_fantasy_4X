@@ -305,6 +305,11 @@ impl World {
         self.put(unit, Hurt(hurt));
     }
 
+    /// Give a unit this weapon quality, as a scenario sets it up.
+    pub fn scenario_set_weapon_quality(&mut self, unit: hecs::Entity, quality: u8) {
+        self.put(unit, crate::unit::WeaponQuality(quality));
+    }
+
     /// Scenario setup: the city has nothing in hand, as when its item has just been finished.
     pub fn scenario_clear_production(&mut self, city: hecs::Entity) {
         let mut p = self.economy().city_production(city);

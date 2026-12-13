@@ -881,3 +881,82 @@ fn figures(item: &Item) -> [i32; 7] {
         b.spell_save * 2,
     ]
 }
+
+#[test]
+fn a_copy_of_a_prefab_item_has_the_spell_bonuses_of_its_definition() {
+    for (name, w) in worlds() {
+        for (n, def) in w.content().rules.items.defs().iter().enumerate() {
+            let bonus = Item::from_def(def).bonus;
+            assert_eq!(bonus.spell_skill, def.spell_skill, "{name}: item {n}");
+            assert_eq!(bonus.spell_save, def.spell_save, "{name}: item {n}");
+        }
+    }
+}
+
+#[test]
+fn a_hero_carrying_an_item_has_its_bonus_in_the_stats() {
+    use f4x_def::rules::Stat;
+    let mut checked = 0;
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let fortress = w
+            .wizard(p)
+            .expect("a wizard")
+            .fortress()
+            .expect("a fortress");
+        let Some(hero) = hero_at(&mut w, p, fortress) else {
+            continue;
+        };
+        let slots = w
+            .units()
+            .unit_def(hero)
+            .and_then(|d| d.hero.as_ref())
+            .expect("a hero")
+            .kind
+            .slots();
+        for item in items(&w) {
+            for (stat, bonus) in [
+                (Stat::Defense, item.bonus.defense),
+                (Stat::Melee, item.bonus.attack),
+            ] {
+                let Some(i) = slots.iter().position(|s| s.fits(item.kind)) else {
+                    continue;
+                };
+                if bonus <= 0 {
+                    continue;
+                }
+                let before = w.units().unit_stat(hero, stat);
+                let Placed::Vault(v) = w.give_item(p, item.clone()) else {
+                    continue;
+                };
+                let events = move_item(
+                    &mut w,
+                    p,
+                    ItemSpot::Vault(v),
+                    ItemSpot::Hero(hero, i),
+                    false,
+                );
+                if item_error(&events).is_some() {
+                    let _ = w.scrap_item(p, Spot::Vault(v));
+                    continue;
+                }
+                let after = w.units().unit_stat(hero, stat);
+                assert!(
+                    after > before,
+                    "{name}: {stat:?} {before} to {after} with {:?}",
+                    item.kind
+                );
+                checked += 1;
+                move_item(
+                    &mut w,
+                    p,
+                    ItemSpot::Hero(hero, i),
+                    ItemSpot::Vault(0),
+                    false,
+                );
+                let _ = w.scrap_item(p, Spot::Vault(0));
+            }
+        }
+    }
+    assert!(checked > 0, "no item with a bonus was carried");
+}

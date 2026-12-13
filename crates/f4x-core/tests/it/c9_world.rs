@@ -454,3 +454,76 @@ fn revealing_the_map_shows_every_square_of_both_planes_to_one_player() {
         assert_eq!(w.explored_squares(q), theirs, "{name}");
     }
 }
+
+#[test]
+fn a_map_location_is_kept_only_on_the_map_in_a_slot_there_is() {
+    use f4x_core::world::MAP_LOCATIONS;
+    for (name, mut w) in worlds() {
+        let player = w.player_ids()[0];
+        let map = w.map().expect("a map");
+        let (width, height) = (map.width(), map.height());
+        let at = |x, y| Position {
+            x,
+            y,
+            plane: Plane::Arcanus,
+        };
+        // The last square is on the map; one past it, in either direction, is not.
+        assert!(
+            w.save_location(player, 0, at(width - 1, height - 1)),
+            "{name}"
+        );
+        assert!(!w.save_location(player, 1, at(width, 0)), "{name}");
+        assert!(!w.save_location(player, 1, at(0, height)), "{name}");
+        // The slots are 0 to MAP_LOCATIONS - 1.
+        assert!(
+            w.save_location(player, MAP_LOCATIONS - 1, at(0, 0)),
+            "{name}"
+        );
+        assert!(!w.save_location(player, MAP_LOCATIONS, at(0, 0)), "{name}");
+        assert_eq!(
+            w.locations(player),
+            vec![
+                (0, at(width - 1, height - 1)),
+                (MAP_LOCATIONS - 1, at(0, 0))
+            ],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_move_to_a_square_off_the_map_is_refused_on_either_edge_and_changes_nothing() {
+    use f4x_core::unit::movement::MoveError;
+    use f4x_core::world::Rejection;
+    for (name, mut w) in worlds() {
+        let unit = w.units().all_units()[0];
+        let map = w.map().expect("a map");
+        let (width, height) = (map.width(), map.height());
+        let plane = w.units().unit_position(unit).expect("a position").plane;
+        for to in [
+            Position {
+                x: width,
+                y: 0,
+                plane,
+            },
+            Position {
+                x: 0,
+                y: height,
+                plane,
+            },
+        ] {
+            let before = crate::support::state(&w);
+            let events = w.apply(Command::MoveStack {
+                units: vec![unit],
+                to,
+            });
+            assert!(
+                events
+                    .iter()
+                    .any(|e| matches!(e, Event::Rejected(Rejection::Move(MoveError::OffMap)))),
+                "{name}: {to:?}: {events:?}"
+            );
+            assert_eq!(crate::support::state(&w), before, "{name}: {to:?}");
+        }
+    }
+}

@@ -232,3 +232,46 @@ fn a_save_with_an_order_that_is_no_more_loads_without_it() {
     let unit = world.units().player_units(wizard)[0];
     assert!(world.unit_has_order(unit), "a walk is kept");
 }
+
+#[test]
+fn every_reason_an_order_ends_names_a_sentence_of_its_own_under_order() {
+    use f4x_core::unit::OrderEnd;
+    // The sentences are the language crate's (`order.ron`); here the key must name one of the order group.
+    let keys = [OrderEnd::EnemySeen].map(OrderEnd::key);
+    for (i, key) in keys.iter().enumerate() {
+        assert!(key.starts_with("order.end_"), "{key}");
+        assert!(!keys[..i].contains(key), "{key} is named twice");
+    }
+}
+
+#[test]
+fn a_unit_under_an_order_is_not_idle_though_it_has_moves_left() {
+    let (wizards, seed) = WORLDS[0];
+    let mut w = fresh(wizards, seed).expect("a fresh game");
+    let wizard = w
+        .player_ids()
+        .into_iter()
+        .find(|&p| w.wizard(p).is_some())
+        .expect("a wizard");
+    let unit = w.units().player_units(wizard)[0];
+    let from = w.units().unit_position(unit).expect("a position");
+    let moves = w.units().unit_moves_left(unit);
+    assert!(moves > HalfInt::ZERO, "a fresh unit has moves");
+    w.scenario_set_moves_left(unit, HalfInt::ZERO);
+    let to = around(&w, from)
+        .into_iter()
+        .find(|&to| w.find_path(&[unit], to).is_some())
+        .expect("a square to walk to");
+    w.apply(Command::GoTo {
+        units: vec![unit],
+        to,
+    });
+    assert!(w.unit_has_order(unit), "the order is given");
+    // The moves come back with the turn; the order stays until it is walked.
+    w.scenario_set_moves_left(unit, moves);
+    assert!(w.unit_has_order(unit));
+    assert!(
+        !w.unit_is_idle(unit),
+        "a unit with an order waits for no one"
+    );
+}

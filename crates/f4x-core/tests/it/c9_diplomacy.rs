@@ -2148,3 +2148,83 @@ fn the_peace_after_a_war_or_a_yielded_threat_lasts_as_many_rounds_as_the_content
         assert!(low < high, "{name}: {what}: always {low:?}");
     }
 }
+
+#[test]
+fn a_defeated_wizards_proposals_lapse_with_those_about_it_and_the_others_stay() {
+    let mut tried = 0;
+    for (name, mut w, ids) in met() {
+        let [a, b, c] = ids[..] else {
+            continue;
+        };
+        let Some(capital) = w.economy().fortress_city(c) else {
+            continue;
+        };
+        let kinds = [
+            (a, b, ProposalKind::Pact),
+            (c, a, ProposalKind::Pact),
+            (b, a, ProposalKind::WarOn(c)),
+            (b, c, ProposalKind::Pact),
+        ];
+        for (from, to, kind) in kinds {
+            let result = run(&mut w, D::Propose { from, to, kind });
+            assert_eq!(result, None, "{name}: {kind:?}");
+        }
+        // A wizard that cannot pay for the Spell of Return is defeated when its fortress falls.
+        w.scenario_set_casting_skill(c, 1);
+        w.treasury_mut(c).expect("a treasury").mana = HalfInt::ZERO;
+        w.capture_city(capital, a);
+        if !w.player(c).is_some_and(|p| p.is_defeated()) {
+            continue;
+        }
+        tried += 1;
+        let left: Vec<_> = w
+            .diplomacy
+            .proposals()
+            .iter()
+            .map(|p| (p.from, p.to, p.kind))
+            .collect();
+        assert_eq!(left, [(a, b, ProposalKind::Pact)], "{name}");
+    }
+    assert!(
+        tried > 0,
+        "no world with three wizards, one of them defeated"
+    );
+}
+
+#[test]
+fn a_wizard_whose_fortress_falls_is_defeated_only_with_less_casting_skill_than_the_rules_ask() {
+    let (mut kept, mut defeated) = (0, 0);
+    let least = content().rules.config.wizard.resign_below_skill;
+    for target in [least, least - 1] {
+        for (name, mut w, ids) in met() {
+            let (a, c) = (ids[0], ids[1]);
+            let rules = w.content().rules.clone();
+            let Some(capital) = w.economy().fortress_city(c) else {
+                continue;
+            };
+            // With no city left it is defeated whatever its skill: it has a second one.
+            if another_city(&mut w, c, 1).is_none() {
+                continue;
+            }
+            // The points that make exactly this skill, with the wizard's retorts.
+            let Some(points) = (0..=target + 3).find(|&s| {
+                w.scenario_set_casting_skill(c, s);
+                w.wizard(c).expect("a wizard").casting_skill(&rules) == target
+            }) else {
+                continue;
+            };
+            w.scenario_set_casting_skill(c, points);
+            // Mana for the Spell of Return, so the skill is all that decides.
+            w.treasury_mut(c).expect("a treasury").mana = HalfInt::from_int(1000);
+            w.capture_city(capital, a);
+            let gone = w.player(c).is_some_and(|p| p.is_defeated());
+            assert_eq!(gone, target < least, "{name}: skill {target} of {least}");
+            if gone {
+                defeated += 1;
+            } else {
+                kept += 1;
+            }
+        }
+    }
+    assert!(kept > 0 && defeated > 0, "{kept} kept, {defeated} defeated");
+}

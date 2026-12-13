@@ -202,6 +202,23 @@ fn good_events_favour_the_weak_and_bad_ones_the_strong() {
 }
 
 #[test]
+fn weights_that_add_up_to_the_most_are_left_as_they_are_and_one_more_halves_them() {
+    let rules = content().rules.config.events;
+    let most = rules.weight_most;
+    // A bad event: the weights are the powers.
+    assert_eq!(victim_weights(&rules, &[most - 1, 1], false), [most - 1, 1]);
+    let over = victim_weights(&rules, &[most, 1], false);
+    assert_eq!(over, [most / 2, 0]);
+    // A good event: the weight is `good_weight_from` less the power.
+    let from = rules.good_weight_from;
+    assert_eq!(victim_weights(&rules, &[from - most], true), [most]);
+    assert_eq!(
+        victim_weights(&rules, &[from - most - 1], true),
+        [(most + 1) / 2]
+    );
+}
+
+#[test]
 fn a_lasting_event_ends_only_after_its_first_turns_a_world_event_ever_likelier() {
     let rules = content().rules.config.events;
     let die = rules.end_die;

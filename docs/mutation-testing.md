@@ -78,17 +78,45 @@ whatever the sums say; only a picture of the screen with the local art could see
 are left untested (task 995). `Input::read` needs a real window. `open_test_hall_of_fame` is a table of made-up entries for
 the screenshot flags. All three are not worth a test.
 
-**Core, open.** 48 of 114 missed (a hundredth is a sample, not the crate). Each is checked against the whole workspace's
-tests first (a missed mutant of a lower crate may be caught above it), then a test on the shipped rules or a line in
-`.cargo/mutants.toml`. The list, by file: `diplomacy/mod.rs` (`set_status`, `Proposal::concerns`), `diplomacy/trade.rs`
-(`veteran_cost`, `delivery_square`), `map/mod.rs` (`distance_sq`, `find_road_nets`), `item` (`modifiers`, `crafting::cost`),
-`unit` (`compute_power`, `remove_units_without_hit_points`, `step_entry`, `OrderEnd::key`, `send_on`, `sail_marooned`),
-`world` (`on_map`, `unit_is_idle`, `score`, `is_zero_u8`), `world_event` (`victim_weights`, `event_victim`), `city`
-(`building_score`, `Focus::name`, `ranked_units`, `fame_change`, `city_rebels`, `landmasses`), `feature` (`reroll_hoard`,
-`fill_hoard`, `spell_shows_units`), `player` (`item_chance`, `release_order`, `is_rival_wizard`, `city_curses_by`,
-`road_possible`, `explored_share`, `retorts`, `has_gate`), `spell` (`ward_turns_away`, `any_global_effect`, `near_city_of`),
-`threat` (`monster_first_turn`, `sea_raid_landing`), `wizard` (`mastery_turns`, `banish`, `blight_power`, `start_cast`,
-`research_pool`). The workspace check is `target/mutants-755b/core_ws.sh` (`--test-workspace=true`).
+**Core, the sample read and part of it closed.** 48 of 114 missed (a hundredth is a sample, not the crate). The list, by
+file: `diplomacy/mod.rs` (`set_status`, `Proposal::concerns`), `diplomacy/trade.rs` (`veteran_cost`, `delivery_square`),
+`map/mod.rs` (`distance_sq`, `find_road_nets`), `item` (`modifiers`, `crafting::cost`), `unit` (`compute_power`,
+`remove_units_without_hit_points`, `step_entry`, `OrderEnd::key`, `send_on`, `sail_marooned`), `world` (`on_map`,
+`unit_is_idle`, `score`, `is_zero_u8`), `world_event` (`victim_weights`, `event_victim`), `city` (`building_score`,
+`Focus::name`, `ranked_units`, `fame_change`, `city_rebels`, `landmasses`), `feature` (`reroll_hoard`, `fill_hoard`,
+`spell_shows_units`), `player` (`item_chance`, `release_order`, `is_rival_wizard`, `city_curses_by`, `road_possible`,
+`explored_share`, `retorts`, `has_gate`), `spell` (`ward_turns_away`, `any_global_effect`, `near_city_of`), `threat`
+(`monster_first_turn`, `sea_raid_landing`), `wizard` (`mastery_turns`, `banish`, `blight_power`, `start_cast`,
+`research_pool`).
+
+*The check against the whole workspace's tests* (`target/mutants-755b/core_ws2.sh`, one job, `--test-workspace=true`,
+timeout 1800 s) was cut after 12 of the 122 mutants it matched: a mutant takes about 10 minutes (80 s build, 500 s of
+the workspace's tests), 19 hours for the rest. The first try, 4 jobs and a 614 s limit, put the load at 47 on 10 cores
+and timed out 8 of its first 12: a timeout of a loaded machine is no result, so the limit and the jobs are set for a
+quiet machine (do not run a deep test next to it). Of the 12: 3 caught, 9 missed, 0 timed out. The 9 misses:
+`Proposal::concerns`, `Item::from_def` (`spell_save`), `ItemView::modifiers`, `World::on_map` (twice) and
+`victim_weights` (twice) are now killed by tests (below); `find_road_nets` (`%` to `+`) is equivalent (the `x` it
+computes is only used inside `rem_euclid(w)`, which `+ w` does not change; listed in `.cargo/mutants.toml`); the second
+`victim_weights` one (`any(|&w| w > 0)` to `>=`) is equivalent too (the loop runs only while the sum is above
+`weight_most`, so some weight is above 0; it has the same description as the real one at the sum, so it cannot be
+listed); `FastHasher::write_isize` (`with ()`) is unchecked (probably nothing is hashed as an `isize`).
+
+*New core tests* (each checked by putting its mutant into the source by hand, then restoring it):
+`c9_map` (`distance_sq` across the seam, road networks across the seam, `landmasses`), `c9_order` (`unit_is_idle`
+with an order, `OrderEnd::key`), `c4_persist` (a weapon quality survives a save, for `is_zero_u8`; it needed
+`World::scenario_set_weapon_quality`), `c9_world` (`save_location` on the edges of the map and in the slots,
+an off-map move is refused), `c9_item` (`from_def` keeps the spell bonuses, a hero's item bonus shows in its stats),
+`c9_event` (weights that add up to `weight_most` are not halved), `c9_diplomacy` (a defeated wizard's proposals lapse and
+the others stay, banish at the skill the rules ask for and one below).
+
+*Left from the 48*, to read by hand or to rerun on the new tests: the 25 or so of the "depends on the workspace" group
+(`set_status`, `start_cast`, `retorts`, `PlayerView` accessors, `delivery_square`, `ward_turns_away`, `near_city_of`,
+`send_on`, `city_rebels`, `spell_shows_units`, `sail_marooned`, `sea_raid_landing`, `reroll_hoard`, `building_score`,
+`ranked_units`, `monster_first_turn`, `research_pool`); `Focus::name` (no public use to test against); `event_victim`
+(`total < 1`, private, reached only through a whole event); `step_entry` (`||` to `&&`, probably equivalent: `World::apply`
+refuses an off-map move before it is reached). Not tested by rule: `compute_power` (no tests on unit ratings), and
+the balance formulas `fame_change`, `veteran_cost`, `crafting::cost`, `mastery_turns`, `item_chance`, `release_order`
+(a test would copy the formula); `fill_hoard` (`guard` is a safety cap, equivalent).
 
 ## Improvements found
 
