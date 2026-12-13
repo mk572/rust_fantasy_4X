@@ -314,7 +314,7 @@ costs and how many cases and steps the deep run makes. *Needs:* nothing.
 **1015. Test the language box's placement with the local art.** The mutation run of 13 December 2026 (task 755, `docs/mutation-testing.md`) left 26 mutants of `LanguageList::frame` (`language.rs` lines 160 to 194) missed: the sums that place the box's background picture (`draw_pic_rows`, `draw_pic`), the rows and the Cancel button, and the colour of the lit row. The rows, their hit rectangles and the drawn words share one `row_y`, so a click on the words always lands, whatever the sums say; only the picture can show a wrong placement, and it is drawn only with the extracted art (`assets-local/art`, `App::for_test_with_art`, skipped where it is absent). A test with the art: the box's pictures enclose every row and the Cancel button, the rows start below the top picture, the Cancel button is inside the bottom one, and the box is centred in the window; then rerun the 26 mutants (`--re` on `LanguageList::frame`) and list the ones that stay as equivalent. The lit-row colour needs the ink of a draw, which the seam does not record yet: add it to `Draw::Text` or leave that one out. *Needs:* nothing.
 
 **1016. Caster of Magic: the new spells that need engine code.** `mods/caster_of_magic` adds 13 of Caster of Magic's new spells; 27
-more are no effect primitive and are not in it (`scripts/build_com_mod.py` prints the list), so the Sage hero lacks Dispelling Wave
+more are no effect primitive and are not in it so the Sage hero lacks Dispelling Wave
 and 13 premade items lack their spell charges. Also approximate: spells of the original that Caster of Magic changed more than the
 numbers the mod sets, and added ones that are reduced (Exaltation is a plain heal, Call to Arms summons one unit, the pumpable damage
 spells are flat). Compare with the spell section of `reference/CASTEROFMAGIC.HTML`. *Needs:* nothing.
@@ -330,7 +330,7 @@ number; the Alchemy retort's 1:1 gold to mana. Each needs a rule number or a pri
 
 **1019. Caster of Magic: unit, hero and item abilities the engine does not have.** Each ability is a rule in `f4x-def` and
 `f4x-core`, with its numbers in content; the base game gives it to nobody and the mod assigns it. In groups: Destruction and Doom
-(already in the engine, the generator skips the two flags); Supernatural, Quick Casting, Sharpshooting; the army-wide hero abilities
+(done); Supernatural, Quick Casting, Sharpshooting; the army-wide hero abilities
 Guiding Beacon, Divine Barrier, Soul Linker, Logistics, Supply Commander; Capacity and Battlemage; Ritual Master, AEther Master and
 Primal Force; the eight renamed item powers. The random hero picks move from code to content, so the base game draws as before and the
 mod adds its abilities. A new ability without a measured value gets a fallback value, about the mean multiplier of the present

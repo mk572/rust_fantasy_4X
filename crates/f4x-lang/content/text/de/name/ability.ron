@@ -115,4 +115,9 @@
     114: "Leitfeuer",  // guiding_beacon
     115: "Logistik",  // logistics
     116: "Nachschubmeister",  // supply_commander
+    117: "Vorrat",  // capacity
+    118: "Großer Vorrat",  // super_capacity
+    119: "Kampfmagier",  // battlemage
+    120: "Mächtiger Kampfmagier",  // super_battlemage
+    121: "Zauberpfeile",  // own_arrows
 }

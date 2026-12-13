@@ -141,4 +141,9 @@
     (num: 114, id: "guiding_beacon", help: Some(1113), description: "Hero ability: Guiding Beacon.", per_level: Some((numerator: 1, denominator: 3, level_offset: 1)), unmeasured: true, effects: []),
     (num: 115, id: "logistics", help: Some(1114), description: "Hero ability: Logistics.", per_level: Some((numerator: 1, denominator: 2, level_offset: 1)), unmeasured: true, effects: []),
     (num: 116, id: "supply_commander", help: Some(1115), description: "Hero ability: Supply Commander.", army_ammo: 2, unmeasured: true, effects: []),
+    (num: 117, id: "capacity", help: Some(1116), description: "Hero ability: Capacity.", per_level: Some((numerator: 1, denominator: 2, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 118, id: "super_capacity", help: Some(1117), description: "Hero ability: Super Capacity.", per_level: Some((numerator: 3, denominator: 4, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 119, id: "battlemage", help: Some(1118), description: "Hero ability: Battlemage.", per_level: Some((numerator: 1, denominator: 1, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 120, id: "super_battlemage", help: Some(1119), description: "Hero ability: Super Battlemage.", per_level: Some((numerator: 3, denominator: 2, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 121, id: "own_arrows", help: Some(1120), description: "Its magic shots come from its quiver, not from its mana.", own_ammo: true, unmeasured: true, effects: []),
 ]

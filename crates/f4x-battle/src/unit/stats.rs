@@ -73,6 +73,8 @@ pub struct Stats {
     pub linker: i32,
     pub logistics: i32,
     pub supply: i32,
+    /// A hero's Battlemage: the mana a melee attack gives back.
+    pub battlemage: i32,
     /// Figures alive and the damage on the front one, from what the unit has lost.
     pub figures: u32,
     pub front_damage: i32,
@@ -398,6 +400,7 @@ impl BattleUnit {
             s.barrier = value("divine_barrier");
             s.linker = value("soul_linker");
             s.logistics = value("logistics");
+            s.battlemage = value("battlemage");
             s.supply = s
                 .abilities
                 .iter()
@@ -420,7 +423,15 @@ impl BattleUnit {
         };
         let shot_mana = rules.map_or(1, |r| r.battle.shot_mana).max(1);
         let mut ammo_max = stat(Stat::Ammo);
-        if sheet.ranged_kind == RangedKind::Magic && mana_max > 0 {
+        // Capacity: more shots for a unit that has some.
+        if let (Some(rules), Some(hero)) = (rules, &sheet.hero) {
+            if ammo_max > 0 {
+                ammo_max += rules.hero_value("capacity", hero.abilities.capacity, level);
+            }
+        }
+        let own_ammo =
+            rules.is_some_and(|r| f4x_def::rules::weapon::shoots_own_ammo(&sheet.abilities, r));
+        if sheet.ranged_kind == RangedKind::Magic && mana_max > 0 && !own_ammo {
             ammo_max = mana_max / shot_mana;
         }
         // The battle's lasting spells, one after another.
@@ -454,6 +465,7 @@ impl BattleUnit {
         s.moves_left = (s.moves - self.moves_spent).max(HalfInt::ZERO);
         s.mana = mana_max - self.mana_used;
         let shoots_with_mana = s.ranged_kind == RangedKind::Magic
+            && !own_ammo
             && (sheet.hero.is_some_and(|h| h.casting_skill > 0)
                 || rules.is_some_and(|r| caster_mana_of(&s.abilities, r) > 0));
         s.ammo = ammo_max - self.ammo_used;

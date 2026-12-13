@@ -417,6 +417,9 @@ pub struct AbilityDef {
     /// Supply Commander: the shots each unit of the side gets after the first turn of a battle.
     #[serde(default)]
     pub army_ammo: i32,
+    /// A magic ranged attack that uses the unit's own ammunition, not its mana.
+    #[serde(default)]
+    pub own_ammo: bool,
     /// A new ability with no measured value: the unit estimate gives it the mean weight of
     /// the measured ones.
     #[serde(default)]

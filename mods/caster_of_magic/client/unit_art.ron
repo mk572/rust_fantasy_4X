@@ -1,5 +1,12 @@
-// Pictures of the new units, at numbers the original does not use (`build_com_mod.py --art`).
+// Pictures of the new units, at numbers the original does not use (`com_mod_art.py`),
+// and of the new heroes, who look like the ones they were made from.
 [
+    (id: "beast_hunter", art: Some(("units1", 4)), portrait: Some(18)),
+    (id: "orc_archer", art: Some(("units1", 6)), portrait: Some(6)),
+    (id: "spellsword", art: Some(("units1", 12)), portrait: Some(26)),
+    (id: "templar", art: Some(("units1", 26)), portrait: Some(7)),
+    (id: "arcane_archer", art: Some(("units1", 30)), portrait: Some(27)),
+    (id: "death_lord", art: Some(("units1", 32)), portrait: Some(11)),
     (id: "carrack", art: Some(("units2", 200)), portrait: None),
     (id: "dark_elf_apprentices", art: Some(("units2", 201)), portrait: None),
     (id: "draconian_saints", art: Some(("units2", 202)), portrait: None),

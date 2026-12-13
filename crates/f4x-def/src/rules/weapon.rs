@@ -31,6 +31,13 @@ pub fn caster_mana_of(abilities: &[Ability], rules: &Rules) -> i32 {
 
 /// The kind of ranged attack the abilities give: a missile weapon, a short-range one (breath, gaze)
 /// or magic, in that order of what the unit has; `None` for no ranged attack.
+pub fn shoots_own_ammo(abilities: &[Ability], rules: &Rules) -> bool {
+    abilities
+        .iter()
+        .any(|&a| rules.abilities.try_get(a).is_some_and(|d| d.own_ammo))
+}
+
+/// The kind of the ranged attack the abilities give.
 pub fn ranged_kind_of(abilities: &[Ability], rules: &Rules) -> RangedKind {
     let kinds = abilities
         .iter()

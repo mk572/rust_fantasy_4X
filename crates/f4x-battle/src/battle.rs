@@ -1351,6 +1351,14 @@ impl Battle {
         self.units[def].heal_kinds(out.taken.healed);
         self.units[att].revealed = true;
         self.units[att].spend_melee_moves();
+        // Battlemage: the attack, and the defender's counterattack, give mana back.
+        let struck_back = d.melee.strength > 0;
+        for (id, fought) in [(att, true), (def, struck_back)] {
+            let gain = self.units[id].battlemage;
+            if fought && gain > 0 {
+                self.units[id].regain_mana(gain);
+            }
+        }
         for (id, mana_lost) in [(def, out.dealt.mana_lost), (att, out.taken.mana_lost)] {
             events.extend(self.power_drained(id, mana_lost));
         }

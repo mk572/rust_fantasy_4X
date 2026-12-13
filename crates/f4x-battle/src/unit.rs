@@ -828,6 +828,9 @@ impl BattleUnit {
     /// Whether the unit's spell shots are paid for with its mana: a spell caster with a magical
     /// ranged attack.
     pub fn shoots_with_mana(&self, rules: &Rules) -> bool {
+        if f4x_def::rules::weapon::shoots_own_ammo(&self.abilities, rules) {
+            return false;
+        }
         self.ranged_kind == RangedKind::Magic && (self.hero_caster || self.is_caster(rules))
     }
 
@@ -847,6 +850,12 @@ impl BattleUnit {
     /// Whether an ability makes the unit a spell caster (not a hero with casting skill).
     pub fn is_caster(&self, rules: &Rules) -> bool {
         f4x_def::rules::weapon::caster_mana_of(&self.abilities, rules) > 0
+    }
+
+    /// Battlemage: get back up to `amount` of the mana spent.
+    pub fn regain_mana(&mut self, amount: i32) {
+        self.mana_used -= amount.min(self.mana_used).max(0);
+        self.memo.clear();
     }
 
     /// Use up one shot (and the mana it costs a caster).

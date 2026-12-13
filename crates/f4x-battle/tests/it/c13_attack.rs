@@ -954,14 +954,81 @@ fn a_supernatural_blow_of_many_hits_hurts_through_any_defence() {
 }
 
 #[test]
-fn a_quick_caster_keeps_its_attack_and_a_sharpshooter_loses_nothing_with_distance() {
+fn a_quick_casters_spell_leaves_it_moves_and_its_attack() {
+    use f4x_battle::battlemagic::unit_cast::SpellSource;
+    use f4x_def::half_int::HalfInt;
     let rules = &f4x_battle::testutil::content().rules;
-    let plain = f4x_battle::testutil::unit_as(104, f4x_battle::Side::Attacker);
-    assert_eq!(plain.quick_cast_moves(rules), None);
-    assert!(!plain.shoots_without_range_penalty(rules));
-    let quick = with_ability(104, 108 /* quick_casting */);
-    assert!(quick.quick_cast_moves(rules).is_some_and(|m| m > 0));
-    assert!(with_ability(104, 109 /* sharpshooting */).shoots_without_range_penalty(rules));
+    let cost = rules
+        .abilities
+        .get(f4x_def::rules::Ability::new(108 /* quick_casting */))
+        .cast_moves;
+    let mut battle = f4x_battle::testutil::face_to_face(104 /* high_men_spearmen */, 104, 1);
+    battle.units[0] = with_ability(104, 108 /* quick_casting */);
+    battle.units[0].refill_moves();
+    let before = battle.units[0].moves_left;
+    battle.pay_unit_cast(
+        0,
+        f4x_battle::testutil::spell_id(1),
+        SpellSource::Ability,
+        0,
+    );
+    let left = (before - HalfInt::from_int(cost)).max(HalfInt::ZERO);
+    assert_eq!(battle.units[0].moves_left, left);
+    assert!(!battle.units[0].attacked);
+}
+
+#[test]
+fn a_sharpshooter_hurts_a_distant_target_more_than_others_do() {
+    let dealt = |sharp: bool| -> i32 {
+        (0..200)
+            .map(|seed| {
+                let mut battle = f4x_battle::testutil::battle_of(
+                    &[(106 /* high_men_bowmen */, (2, 10))],
+                    &[(106, (18, 10))],
+                    seed,
+                );
+                if sharp {
+                    let mut unit = with_ability(106, 109 /* sharpshooting */);
+                    unit.cell = battle.units[0].cell;
+                    battle.units[0] = unit;
+                }
+                battle
+                    .shoot(0, 1)
+                    .iter()
+                    .map(|e| match e {
+                        f4x_battle::battle::BattleEvent::Shot { dealt, .. } => *dealt,
+                        _ => 0,
+                    })
+                    .sum::<i32>()
+            })
+            .sum()
+    };
+    assert!(dealt(true) > dealt(false));
+}
+
+/// The content's magician made a hero caster, with or without the arrows.
+#[test]
+fn magic_arrows_are_shot_without_mana() {
+    use f4x_battle::HeroSheet;
+    let content = f4x_battle::testutil::content();
+    let shots_left = |arrows: bool| {
+        let mut unit = if arrows {
+            with_ability(13 /* magician */, 121 /* own_arrows */)
+        } else {
+            f4x_battle::testutil::unit_as(13, f4x_battle::Side::Attacker)
+        };
+        let mut sheet = unit.sheet().clone();
+        sheet.hero = Some(HeroSheet {
+            abilities: f4x_def::hero::HeroAbilities::default(),
+            casting_skill: 5,
+            item_spell_skill: 0,
+        });
+        unit.set_sheet(sheet);
+        unit.bind(&content);
+        unit.set_mana(0);
+        unit.ammo
+    };
+    assert!(shots_left(true) > shots_left(false));
 }
 
 #[test]
@@ -993,9 +1060,11 @@ fn a_heros_army_abilities_help_its_side() {
             divine_barrier: Tier::Normal,
             soul_linker: Tier::Super,
             logistics: Tier::Normal,
+            capacity: Tier::Super,
+            battlemage: Tier::Normal,
             ..HeroAbilities::default()
         },
-        casting_skill: 0,
+        casting_skill: 5,
         item_spell_skill: 0,
     });
     sheet.abilities.push(f4x_def::rules::Ability::new(
@@ -1012,14 +1081,20 @@ fn a_heros_army_abilities_help_its_side() {
     assert_eq!(hero.to_hit, plain.0.to_hit, "not a fantastic creature");
     assert!(beast.to_hit > plain.1.to_hit);
     assert!(battle.units[0].moves > plain.2);
-    assert_eq!(
-        battle.units[0].ammo, plain.3,
-        "no supplies in the first turn"
-    );
+    assert!(battle.units[0].ammo > plain.3, "Capacity");
+    let first_turn = battle.units[0].ammo;
     for _ in 0..2 {
         battle
             .apply(f4x_battle::battle::BattleCommand::EndTurn)
             .expect("end of turn");
     }
-    assert!(battle.units[0].ammo > plain.3);
+    assert!(battle.units[0].ammo > first_turn, "the supplies");
+    let full = battle.units[0].mana;
+    assert!(full > 0);
+    battle.units[0].set_mana(0);
+    battle.melee(0, 2);
+    assert!(
+        battle.units[0].mana > 0 && battle.units[0].mana <= full,
+        "Battlemage"
+    );
 }

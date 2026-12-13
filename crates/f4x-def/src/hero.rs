@@ -43,6 +43,11 @@ pub struct HeroAbilities {
     pub logistics: Tier,
     #[serde(default)]
     pub supply_commander: Tier,
+    /// More shots of its own, and mana regained by fighting in melee.
+    #[serde(default)]
+    pub capacity: Tier,
+    #[serde(default)]
+    pub battlemage: Tier,
     pub lucky: bool,
     pub charmed: bool,
     pub noble: bool,
@@ -63,6 +68,8 @@ const TIERED: &[&str] = &[
     "sage",
     "divine_barrier",
     "soul_linker",
+    "capacity",
+    "battlemage",
 ];
 
 /// The ability names with a plain form only.
@@ -128,6 +135,8 @@ impl HeroAbilities {
             "guiding_beacon" => &mut self.guiding_beacon,
             "logistics" => &mut self.logistics,
             "supply_commander" => &mut self.supply_commander,
+            "capacity" => &mut self.capacity,
+            "battlemage" => &mut self.battlemage,
             _ => return None,
         })
     }
@@ -175,6 +184,8 @@ pub fn tiered_number(name: &str) -> u16 {
         "guiding_beacon" => 114,
         "logistics" => 115,
         "supply_commander" => 116,
+        "capacity" => 117,
+        "battlemage" => 119,
         _ => 93, // agility
     }
 }

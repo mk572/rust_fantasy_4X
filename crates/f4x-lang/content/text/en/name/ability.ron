@@ -115,4 +115,9 @@
     114: "Guiding Beacon",  // guiding_beacon
     115: "Logistics",  // logistics
     116: "Supply Commander",  // supply_commander
+    117: "Capacity",  // capacity
+    118: "Super Capacity",  // super_capacity
+    119: "Battlemage",  // battlemage
+    120: "Super Battlemage",  // super_battlemage
+    121: "Magic Arrows",  // own_arrows
 }

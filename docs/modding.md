@@ -199,11 +199,10 @@ shipped content, changes what it says and nothing else, the two together do what
 **Caster of Magic** (`mods/caster_of_magic`) follows Seravy's mod, version 6.08 for DOS, as far as content can say it. It removes
 nothing: the original's units, buildings, spells, retorts and items keep their numbers and take Caster of Magic's values where it has
 the same thing under the same name (wherever its tables moved it); what it brings new is **added** (`add:`), numbered by the loader:
-units, three buildings, spells, three retorts and premade items. It is written by `scripts/build_com_mod.py`; do not edit its files
-by hand except `mod.ron`, `content/abilities.ron`, `content/rules.ron` and `content/battle.ron`. It sets fields the two small mods set too, so loading them
+units, heroes, three buildings, spells, three retorts and premade items. Its settings are its own files: change them by hand. It sets fields the two small mods set too, so loading them
 together reports those fields (the later mod wins). What it cannot say: tasks 1016 to 1019.
 
-Its pictures are original-game art and not in the repository: `python3 -I scripts/build_com_mod.py --art` makes them from the DLC.
+Its pictures are original-game art and not in the repository: `python3 -I scripts/com_mod_art.py` copies them from the DLC.
 Without them the new units and buildings have no picture. How added things get pictures: a unit's row in `client/unit_art.ron`
 names an entry of `units2` the original does not use (200 on), from which the client also finds its battle figures
 (`assets/art/figures22/...`); a building numbered 36 to 99 is drawn from entry 100 + number of `assets/art/cityscap/`.
