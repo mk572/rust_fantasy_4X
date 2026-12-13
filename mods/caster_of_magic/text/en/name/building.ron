@@ -1,0 +1,5 @@
+{
+    "colosseum": (text: "Colosseum", an: false),
+    "magic_market": (text: "Magic Market", an: false),
+    "amplifying_tower": (text: "Amplifying Tower", an: true),
+}

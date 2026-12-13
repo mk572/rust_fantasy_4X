@@ -1,0 +1,5 @@
+{
+    "cult_leader": (text: "Cult Leader", an: false),
+    "spellweaver": (text: "Spellweaver", an: false),
+    "astrologer": (text: "Astrologer", an: true),
+}

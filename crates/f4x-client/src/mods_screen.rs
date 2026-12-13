@@ -497,11 +497,16 @@ mod tests {
         let texts = crate::test_app::shipped::texts();
         let content = std::path::PathBuf::from(crate::test_app::CONTENT);
         let found = discover(Path::new(crate::test_app::MODS));
-        let ids: Vec<String> = found.iter().map(|f| f.id.clone()).collect();
+        // An overhaul sets what the small mods set too, and the report says so.
+        let ids: Vec<String> = found
+            .iter()
+            .map(|f| f.id.clone())
+            .filter(|id| id != "caster_of_magic")
+            .collect();
         let all = report(&dirs_of(&found, &ids), &content, texts, None);
         let none = report(&[], &content, texts, None);
         assert!(none.is_empty(), "the game alone is fine: {none:?}");
-        // The shipped mods are made to go together (`docs/modding.md`).
+        // The small shipped mods are made to go together (`docs/modding.md`).
         assert!(all.is_empty(), "{all:?}");
         let root = TestDir::new("mods_report");
         make(&root, "x", ", requires: [(\"missing\", \">=1.0.0\")]").expect("made");

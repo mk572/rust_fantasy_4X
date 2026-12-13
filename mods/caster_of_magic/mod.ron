@@ -1,0 +1,8 @@
+(
+    id: "caster_of_magic",
+    name: "Caster of Magic",
+    version: "0.1.0",
+    game: ">=0.1.0",
+    author: "After the mod by Seravy (version 6.08)",
+    description: "The units, buildings, races, spells, retorts, heroes, items and rules of Caster of Magic, as far as the game's rules can say them.",
+)

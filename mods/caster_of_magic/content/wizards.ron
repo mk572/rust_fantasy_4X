@@ -1,0 +1,7 @@
+// Premade wizards: books moved so that the pick totals stay under the new retort costs.
+(
+    change: [
+        (id: "sssra", books: [(Life, 6), (Chaos, 4)], retorts: [9]),
+        (id: "kali", without_heroes: Some((books: [(Sorcery, 6), (Death, 5)], retorts: []))),
+    ],
+)

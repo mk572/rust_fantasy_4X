@@ -2,6 +2,8 @@
 /crates/f4x-ai-ref
 /assets-local
 /assets-unused
+# Caster of Magic's own pictures, made by scripts/build_com_mod.py --art
+/mods/caster_of_magic/assets
 *.lbx
 *.LBX
 /content-local

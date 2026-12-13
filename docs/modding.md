@@ -181,7 +181,7 @@ no unit has is never asked for.)
 
 ## The mods the game ships
 
-`mods/` at the root of the workspace holds the mods the game ships. The first two were settings until task 1009 (the Custom screen had
+`mods/` at the root of the workspace holds the mods the game ships. `caster_of_magic` is an overhaul (below); `half_upkeep` and `cavalry_halberdier_abilities` were settings until task 1009 (the Custom screen had
 a switch for each; a mod is the same change as a patch of `units.ron` and needs no code, which made them the first test of the mod system).
 Both are plain `change` patches by row id with the ids of abilities written as aliases:
 
@@ -195,6 +195,18 @@ special case in `f4x-core`; a game's mods are chosen on the mods screen (or `--m
 (`rules_settings.ron`) no longer turns the two on. Tests: `crates/f4x-def/tests/it/c12_shipped_mods.rs` (each mod loads over the
 shipped content, changes what it says and nothing else, the two together do what each does in either order) and
 `crates/f4x-ai/tests/it/mods.rs` (the AIs play on with every shipped mod on).
+
+**Caster of Magic** (`mods/caster_of_magic`) follows Seravy's mod, version 6.08 for DOS, as far as content can say it. It removes
+nothing: the original's units, buildings, spells, retorts and items keep their numbers and take Caster of Magic's values where it has
+the same thing under the same name (wherever its tables moved it); what it brings new is **added** (`add:`), numbered by the loader:
+units, three buildings, spells, three retorts and premade items. It is written by `scripts/build_com_mod.py`; do not edit its files
+by hand except `mod.ron`, `content/rules.ron` and `content/battle.ron`. It sets fields the two small mods set too, so loading them
+together reports those fields (the later mod wins). What it cannot say: tasks 1016 to 1019.
+
+Its pictures are original-game art and not in the repository: `python3 -I scripts/build_com_mod.py --art` makes them from the DLC.
+Without them the new units and buildings have no picture. How added things get pictures: a unit's row in `client/unit_art.ron`
+names an entry of `units2` the original does not use (200 on), from which the client also finds its battle figures
+(`assets/art/figures22/...`); a building numbered 36 to 99 is drawn from entry 100 + number of `assets/art/cityscap/`.
 
 ## Saves
 

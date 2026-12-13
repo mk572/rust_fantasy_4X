@@ -1,0 +1,10 @@
+// A new spell shows the pictures of the spell it is built from.
+(
+    spells: {
+        "fairy_dust": [(lbx: "cmbtfx", entry: 11, role: Cast)],
+        "blizzard": [(lbx: "specfx", entry: 10, role: Cast)],
+        "aether_sparks": [(lbx: "cmbtfx", entry: 16, role: Cast)],
+        "exorcise": [(lbx: "cmbtfx", entry: 10, role: Cast)],
+        "reaper_slash": [(lbx: "cmbtfx", entry: 0, role: Cast)],
+    },
+)

@@ -1,0 +1,17 @@
+{
+    6: (text: "Orc Archer", plural: false, short: "Archer"),
+    "carrack": (text: "Carrack", plural: false, short: "Carrack"),
+    "dark_elf_apprentices": (text: "Dark Elf Apprentices", plural: true, short: "Apprentices"),
+    "draconian_saints": (text: "Draconian Saints", plural: true, short: "Saints"),
+    "orc_horde": (text: "Orc Horde", plural: false, short: "Orc Horde"),
+    "gnoll_jackal_riders": (text: "Gnoll Jackal Riders", plural: true, short: "Riders"),
+    "barbarian_gladiators": (text: "Barbarian Gladiators", plural: true, short: "Gladiators"),
+    "halfling_magicians": (text: "Halfling Magicians", plural: true, short: "Magicians"),
+    "barbarian_spellzerkers": (text: "Barbarian Spellzerkers", plural: true, short: "Spellzerkers"),
+    "high_men_crusaders": (text: "High Men Crusaders", plural: true, short: "Crusaders"),
+    "high_men_knights": (text: "High Men Knights", plural: true, short: "Knights"),
+    "troll_magicians": (text: "Troll Magicians", plural: true, short: "Magicians"),
+    "wild_boars": (text: "Wild Boars", plural: true, short: "Boars"),
+    "water_elemental": (text: "Water Elemental", plural: false, short: "Water Elemental"),
+    "great_lizard": (text: "Great Lizard", plural: false, short: "Great Lizard"),
+}

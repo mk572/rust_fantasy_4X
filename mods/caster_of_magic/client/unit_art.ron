@@ -1,0 +1,17 @@
+// Pictures of the new units, at numbers the original does not use (`build_com_mod.py --art`).
+[
+    (id: "carrack", art: Some(("units2", 200)), portrait: None),
+    (id: "dark_elf_apprentices", art: Some(("units2", 201)), portrait: None),
+    (id: "draconian_saints", art: Some(("units2", 202)), portrait: None),
+    (id: "orc_horde", art: Some(("units2", 203)), portrait: None),
+    (id: "gnoll_jackal_riders", art: Some(("units2", 204)), portrait: None),
+    (id: "barbarian_gladiators", art: Some(("units2", 205)), portrait: None),
+    (id: "halfling_magicians", art: Some(("units2", 206)), portrait: None),
+    (id: "barbarian_spellzerkers", art: Some(("units2", 207)), portrait: None),
+    (id: "high_men_crusaders", art: Some(("units2", 208)), portrait: None),
+    (id: "high_men_knights", art: Some(("units2", 209)), portrait: None),
+    (id: "troll_magicians", art: Some(("units2", 210)), portrait: None),
+    (id: "wild_boars", art: Some(("units2", 211)), portrait: None),
+    (id: "water_elemental", art: Some(("units2", 212)), portrait: None),
+    (id: "great_lizard", art: Some(("units2", 213)), portrait: None),
+]

@@ -11,6 +11,11 @@ are the local-only ones; both are gitignored and the game runs without them (fla
 - `reference/mom-classic/` the author's own copy of the original game (Steam "Master of Magic
   Classic", app 1146370, downloaded with steamcmd); the files are in
   `reference/mom-classic/Master of Magic Official Release/`;
+  The DOS Caster of Magic DLC (app 1250690; `steamcmd` fetches it only when logged in as an
+  account that owns it) is in `reference/mom-classic/Master of Magic Caster of Magic DLC/`: a
+  complete game with its own `.LBX` and `.EXE` files (many differ from the Official Release, among
+  them the unit, spell, item and help data), `CASTEROFMAGIC.HTML` (also `.ODT`),
+  `Manuals/caster of magic manual.pdf` and `Patches/`. "Caster of Magic for Windows" is not used;
 - `reference/com_wiki/` and `reference/mom_wiki/` the Caster of Magic and Master of Magic wikis, stripped, with local links and only the images it shows
   (`scripts/fetch_fandom_wiki.py`; open `index.html`);
 

@@ -1,0 +1,21 @@
+// Retorts: Caster of Magic's pick costs, without book requirements; then its own.
+(
+    change: [
+        (id: "alchemy", cost: 1, requires: []),
+        (id: "warlord", cost: 2, requires: []),
+        (id: "sage_master", cost: 1, requires: []),
+        (id: "channeler", cost: 2, requires: []),
+        (id: "myrran", cost: 1, requires: []),
+        (id: "archmage", cost: 1, requires: [], effects: [(effect: Modify(stat: SkillGainPercent, op: Percent, value: 50))]),
+        (id: "famous", cost: 1, requires: []),
+        (id: "runemaster", cost: 2, requires: [], effects: [(condition: RealmIs(Arcane), effect: Modify(stat: ResearchIncome, op: Percent, value: 100)), (effect: Modify(stat: DispelPower, op: Add, value: 1)), (effect: Modify(stat: DispelMultiplier, op: Add, value: 1))]),
+        (id: "conjurer", cost: 1, requires: []),
+        (id: "charismatic", cost: 1, requires: []),
+        (id: "artificer", cost: 1, requires: [], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)), (condition: RealmIs(Arcane), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))]),
+    ],
+    add: [
+        (id: "cult_leader", help: None, cost: 1, requires: [], effects: [(effect: Modify(stat: ReligiousPercent, op: Percent, value: 75))]),
+        (id: "spellweaver", help: None, cost: 2, requires: [], effects: [(condition: Not(SpellIs(Summoning)), effect: Modify(stat: SpellCostPercent, op: Add, value: -33))]),
+        (id: "astrologer", help: None, cost: 1, requires: [], effects: [(effect: Modify(stat: NodeImmunity, op: Add, value: 1))]),
+    ],
+)

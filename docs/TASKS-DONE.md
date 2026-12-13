@@ -829,6 +829,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1010 | Client / Modding | (done) Event sentences (`event_texts.ron`, by event and voice) of a mod replace the game's by key, not whole-file *Needs:* 997, 1001 |
 | 1011 | Client / Modding | (done) A row a mod adds whose picture or sound no layer has is a Degrade issue of that mod, shown on the mods screen (the client's art and audio lookup of 1000 answers) *Needs:* 1004 |
 | 1012 | Client / Modding | Loading a save with its mods (1003) and turning mods on or off apply at once: content, pictures, sounds and text are read again, with no restart (done) *Needs:* 1004 |
+| 1014 | Tools | Download the DOS Caster of Magic DLC of the Steam copy (app 1250690) into `reference/mom-classic` with `steamcmd`, then see what it adds (done) |
 
 ## Descriptions
 
@@ -2142,3 +2143,5 @@ aggressiveness of every player is the follow-up (the user, 11 December 2026).
 **1011. Missing assets of a mod (done).** A mod's table row names a picture or a sound that none of the layers has: the client asks its art and audio lookup (task 1000) for each row a mod adds or changes and reports a Degrade issue of that mod (the row is played without the picture, as for the game's own rows); the mods screen shows it with the mod's other issues, and the start lists it like the other degraded rows. *Needs:* 1004. *Done (12 December 2026):* `asset_check::missing_assets` (test `asset_tests`), `Element::Asset`, `Art::has_picture_in`, `Audio::has_sound`; the start tells it and the mods screen lists it.
 
 **1012. Mods without a restart (done).** The mods screen keeps the choice and the client reads everything at start. Make the start's steps (content, names, texts, help, art, audio, client data) one function of a mod list that can run again, so that the screen's OK and *Load with its mods* (task 1003) apply the list at once, with the old state kept when the new one does not load (as `switch_language` does). *Needs:* 1004.
+
+**1014. Download the DOS Caster of Magic DLC of the Steam copy (done).** Downloaded on 13 December 2026: `appmanifest_1146370.acf` lists depots 1146375 and 1146376 (app 1250690), and what the folder holds is noted in [`local-assets.md`](local-assets.md). "Caster of Magic for Windows" (app 1557960) is not downloaded: the user decided that only the DOS version is relevant.

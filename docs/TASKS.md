@@ -51,8 +51,11 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 992 | Medium | Tests | Speed up the deep `c4_persist::the_same_game_played_again_is_the_same_game` (679 s): a second play of every game of the cut |
 | 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
-| 1014 | Low | Tools | Download the Caster of Magic DLC of the Steam copy (apps 1250690 and 1557960) into `reference/mom-classic` with `steamcmd`, then see what it adds |
 | 1015 | Low | Tests | Test the language box's placement with the local art: its background, rows and Cancel button sit inside the box picture (26 mutants of `language.rs` the mutation run left missed) |
+| 1016 | Low | Rules / Mod | Caster of Magic: the 27 new spells that need engine code |
+| 1017 | Low | Rules / Mod | Caster of Magic: new retorts and retort effects the engine cannot say |
+| 1018 | Low | Rules / Mod | Caster of Magic: city, economy and battle rules the engine cannot say |
+| 1019 | Low | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have |
 
 ## Descriptions
 
@@ -307,8 +310,25 @@ the full text, would cut most of a case.
 legal list against `apply` at the start and every 25th step (`list_problems` with `all`). Find what one full check
 costs and how many cases and steps the deep run makes. *Needs:* nothing.
 
-**1014. Download the Caster of Magic DLC of the Steam copy.** The author's copy of the original (`reference/mom-classic`, Steam "Master of Magic Classic", app 1146370, downloaded with `steamcmd` as a Windows install) has depots 1146371 to 1146373 only. The DLC "Master of Magic: Caster of Magic" (app 1250690, depots 1146375 and 1146376 of the parent) and "Caster of Magic for Windows" (app 1557960, depots 1557960 and 1146377) are not in it. `steamcmd` fetches DLC depots only for an account that owns the DLC, so the login is the author's own and cannot be scripted: run it interactively, with the `!` prefix in a session or in a terminal:
-`steamcmd +@sSteamCmdForcePlatformType windows +force_install_dir /Users/martinkillmann/projects/rust_fantasy_4X/reference/mom-classic +login STEAM_NAME +app_update 1146370 validate +quit`.
-Done when `reference/mom-classic/steamapps/appmanifest_1146370.acf` lists the four DLC depots under `InstalledDepots` (if none appears, the DLC is not in the library and has to be bought first). Then list what the DLC added to the folder and note it in `docs/local-assets.md`; what the project does with it (extraction, content) is a separate task. `reference/` is gitignored. *Needs:* the author at the machine, logged in to Steam.
-
 **1015. Test the language box's placement with the local art.** The mutation run of 13 December 2026 (task 755, `docs/mutation-testing.md`) left 26 mutants of `LanguageList::frame` (`language.rs` lines 160 to 194) missed: the sums that place the box's background picture (`draw_pic_rows`, `draw_pic`), the rows and the Cancel button, and the colour of the lit row. The rows, their hit rectangles and the drawn words share one `row_y`, so a click on the words always lands, whatever the sums say; only the picture can show a wrong placement, and it is drawn only with the extracted art (`assets-local/art`, `App::for_test_with_art`, skipped where it is absent). A test with the art: the box's pictures enclose every row and the Cancel button, the rows start below the top picture, the Cancel button is inside the bottom one, and the box is centred in the window; then rerun the 26 mutants (`--re` on `LanguageList::frame`) and list the ones that stay as equivalent. The lit-row colour needs the ink of a draw, which the seam does not record yet: add it to `Draw::Text` or leave that one out. *Needs:* nothing.
+
+**1016. Caster of Magic: the new spells that need engine code.** `mods/caster_of_magic` adds 13 of Caster of Magic's new spells; 27
+more are no effect primitive and are not in it (`scripts/build_com_mod.py` prints the list), so the Sage hero lacks Dispelling Wave
+and 13 premade items lack their spell charges. Also approximate: spells of the original that Caster of Magic changed more than the
+numbers the mod sets, and added ones that are reduced (Exaltation is a plain heal, Call to Arms summons one unit, the pumpable damage
+spells are flat). Compare with the spell section of `reference/CASTEROFMAGIC.HTML`. *Needs:* nothing.
+
+**1017. Caster of Magic: retorts the engine cannot say.** Guardian, Tactician, Specialist and Omniscient are not in the mod; Cult
+Leader, Spellweaver, Astrologer, Archmage and Runemaster have only part of their effect; exclusive pairs (Warlord and Tactician,
+Archmage and Spellweaver) are not expressible. *Needs:* nothing.
+
+**1018. Caster of Magic: city, economy and battle rules.** Not said by the mod: the racial growth and outpost growth formulas; one
+gold for each excess food; fame for razing; production kept after a purchase or a change; the year before which Armorers' Guild and
+Fantastic Stable cannot be built; a Smithy in a new outpost; the casting range multipliers; the fleeing rules; Regeneration with a
+number; the Alchemy retort's 1:1 gold to mana. Each needs a rule number or a primitive in `f4x-def` first. *Needs:* nothing.
+
+**1019. Caster of Magic: abilities the engine does not have.** The unit table has numeric ability fields the generator skips
+(`FLAGS` in `scripts/build_com_mod.py`, bits 8 to 14 of the second attribute and movement words); the hero abilities Soul Linker,
+Supply Commander, Logistics, Ritual Master, Guiding Beacon, Divine Barrier, Capacity and Battlemage; eight item powers renamed in
+Caster of Magic (Doom, Divine Protection, Exorcist, Inner Fire, Pandora's Box, Shadow, Teleportation, Necromancy) keep the
+original's effect and name. *Needs:* nothing.

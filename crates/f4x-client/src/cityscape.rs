@@ -37,6 +37,14 @@ const SHIP_WRIGHTS: i16 = 12;
 const MARITIME: i16 = 14;
 const FIRST_BUILDING: i16 = 3;
 const LAST_BUILDING: i16 = 34;
+/// Buildings a mod adds: numbered after the city walls (35) and below the magic buildings. Each is
+/// drawn from entry `100 + number` of `cityscap`, which only the mod has.
+const ADDED_BUILDINGS: std::ops::Range<i16> = 36..100;
+
+/// A building that takes a footprint in the city.
+fn is_placed(idx: i16) -> bool {
+    (FIRST_BUILDING..=LAST_BUILDING).contains(&idx) || ADDED_BUILDINGS.contains(&idx)
+}
 
 /// Footprint in cells (rows, columns), by the building table's shape number.
 fn footprint(shape: u8) -> (usize, usize) {
@@ -190,9 +198,7 @@ pub fn make_layout(info: &CityInfo) -> Grid {
     // How many footprints of each shape are needed (ships and the walls are placed by hand).
     let mut counts = [0usize; 4];
     for &(idx, shape) in &info.buildings {
-        if (FIRST_BUILDING..=LAST_BUILDING).contains(&idx)
-            && !(SHIP_WRIGHTS..=MARITIME).contains(&idx)
-        {
+        if is_placed(idx) && !(SHIP_WRIGHTS..=MARITIME).contains(&idx) {
             counts[usize::from(shape.min(3))] += 1;
         }
     }
@@ -315,9 +321,7 @@ pub fn make_layout(info: &CityInfo) -> Grid {
     let mut ordered = info.buildings.clone();
     ordered.sort_by_key(|&(i, _)| i);
     for (idx, shape) in ordered {
-        if !(FIRST_BUILDING..=LAST_BUILDING).contains(&idx)
-            || (SHIP_WRIGHTS..=MARITIME).contains(&idx)
-        {
+        if !is_placed(idx) || (SHIP_WRIGHTS..=MARITIME).contains(&idx) {
             continue;
         }
         match shape.min(3) {
@@ -350,6 +354,7 @@ pub fn sprite_of(idx: i16) -> Option<(usize, f32)> {
         FORTRESS => Some((40, 47.0)),
         DARK_RITUALS => Some((81, 32.0)),
         ALTAR_OF_BATTLE => Some((12, 32.0)),
+        _ if ADDED_BUILDINGS.contains(&idx) => Some((100 + idx as usize, 32.0)),
         _ => None,
     }
 }
@@ -619,6 +624,7 @@ mod tests {
         assert_eq!(cell_position(1, 3), (57.0, 27.0));
         assert_eq!(cell_position(1, 4), (65.0, 27.0));
         assert_eq!(sprite_of(3), Some((45, 32.0)));
+        assert_eq!(sprite_of(36), Some((136, 32.0)), "a building a mod adds");
         assert_eq!(sprite_of(31), Some((78, 32.0)));
         assert_eq!(sprite_of(34), Some((75, 32.0)));
         assert_eq!(sprite_of(FORTRESS), Some((40, 47.0)));
