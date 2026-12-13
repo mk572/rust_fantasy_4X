@@ -277,6 +277,17 @@ impl Battle {
         b.ranged += gain.ranged;
         b.defense += gain.defense;
         b.resistance += gain.resistance;
+        // The army abilities of the side's heroes, the best of each.
+        if u.own_ranged > 0 {
+            b.ranged += best(|x| x.beacon);
+        }
+        b.defense += best(|x| x.barrier);
+        if u.is_fantastic() {
+            // In turn one to hit and one to defend.
+            let steps = best(|x| x.linker);
+            b.to_hit += (steps + 1) / 2;
+            b.to_block += steps / 2;
+        }
         // A node's aura: its own realm's creatures fight harder, on either side.
         if u.realm.is_some() && u.realm == self.node_aura {
             b.melee += self.rules().node_aura_bonus;

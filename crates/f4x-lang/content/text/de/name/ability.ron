@@ -108,4 +108,11 @@
     107: "Übernatürlich",  // supernatural
     108: "Schnellzauberei",  // quick_casting
     109: "Scharfschütze",  // sharpshooting
+    110: "Göttlicher Schild",  // divine_barrier
+    111: "Mächtiger göttlicher Schild",  // super_divine_barrier
+    112: "Seelenband",  // soul_linker
+    113: "Mächtiges Seelenband",  // super_soul_linker
+    114: "Leitfeuer",  // guiding_beacon
+    115: "Logistik",  // logistics
+    116: "Nachschubmeister",  // supply_commander
 }

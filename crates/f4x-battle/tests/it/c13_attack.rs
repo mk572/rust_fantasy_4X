@@ -963,3 +963,63 @@ fn a_quick_caster_keeps_its_attack_and_a_sharpshooter_loses_nothing_with_distanc
     assert!(quick.quick_cast_moves(rules).is_some_and(|m| m > 0));
     assert!(with_ability(104, 109 /* sharpshooting */).shoots_without_range_penalty(rules));
 }
+
+#[test]
+fn a_heros_army_abilities_help_its_side() {
+    use f4x_battle::HeroSheet;
+    use f4x_def::hero::{HeroAbilities, Tier};
+    let content = f4x_battle::testutil::content();
+    // Two bowmen of one side, the first made a hero of high level.
+    let mut battle = f4x_battle::testutil::battle_of(
+        &[
+            (106 /* high_men_bowmen */, (2, 5)),
+            (179 /* war_bears */, (2, 6)),
+        ],
+        &[(106, (12, 5))],
+        1,
+    );
+    let plain = (
+        battle.field_bonus_for(&battle.units[0]),
+        battle.field_bonus_for(&battle.units[1]),
+        battle.units[0].moves,
+        battle.units[0].ammo,
+    );
+    let unit = &mut battle.units[0];
+    let mut sheet = unit.sheet().clone();
+    sheet.xp = 100_000;
+    sheet.hero = Some(HeroSheet {
+        abilities: HeroAbilities {
+            guiding_beacon: Tier::Normal,
+            divine_barrier: Tier::Normal,
+            soul_linker: Tier::Super,
+            logistics: Tier::Normal,
+            ..HeroAbilities::default()
+        },
+        casting_skill: 0,
+        item_spell_skill: 0,
+    });
+    sheet.abilities.push(f4x_def::rules::Ability::new(
+        116, /* supply_commander */
+    ));
+    unit.set_sheet(sheet);
+    unit.bind(&content);
+    battle.start();
+
+    let hero = battle.field_bonus_for(&battle.units[0]);
+    let beast = battle.field_bonus_for(&battle.units[1]);
+    assert!(hero.ranged > plain.0.ranged);
+    assert!(hero.defense > plain.0.defense);
+    assert_eq!(hero.to_hit, plain.0.to_hit, "not a fantastic creature");
+    assert!(beast.to_hit > plain.1.to_hit);
+    assert!(battle.units[0].moves > plain.2);
+    assert_eq!(
+        battle.units[0].ammo, plain.3,
+        "no supplies in the first turn"
+    );
+    for _ in 0..2 {
+        battle
+            .apply(f4x_battle::battle::BattleCommand::EndTurn)
+            .expect("end of turn");
+    }
+    assert!(battle.units[0].ammo > plain.3);
+}

@@ -395,17 +395,22 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
     use f4x_def::hero::{self, HeroAbilities, Tier};
     let abilities = HeroAbilities::from_ids(input.abilities);
     // The ability and its picture in the original's `special_seg`.
-    let tiered: &[(&str, usize)] = &[
-        ("leadership", 43),
-        ("legendary", 45),
-        ("blademaster", 47),
-        ("armsmaster", 46),
-        ("constitution", 50),
-        ("might", 52),
-        ("arcane_power", 54),
-        ("sage", 61),
-        ("prayermaster", 57),
-        ("agility", 143),
+    let tiered: &[(&str, Option<usize>)] = &[
+        ("leadership", Some(43)),
+        ("legendary", Some(45)),
+        ("blademaster", Some(47)),
+        ("armsmaster", Some(46)),
+        ("constitution", Some(50)),
+        ("might", Some(52)),
+        ("arcane_power", Some(54)),
+        ("sage", Some(61)),
+        ("prayermaster", Some(57)),
+        ("agility", Some(143)),
+        ("divine_barrier", None),
+        ("soul_linker", None),
+        ("guiding_beacon", None),
+        ("logistics", None),
+        ("supply_commander", None),
     ];
     for &(name, icon) in tiered {
         let Some(tier) = abilities.tier(name).filter(|&t| t != Tier::None) else {
@@ -413,7 +418,11 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
         };
         let id = Ability::new(hero::tiered_number(name) + u16::from(tier == Tier::Super));
         let shown = (input.ability_name)(id);
-        let n = input.rules.hero_value(name, tier, level);
+        // Logistics counts in half moves, which the name does not say.
+        let n = match name {
+            "logistics" => 0,
+            _ => input.rules.hero_value(name, tier, level),
+        };
         out.push(Special {
             name: if n > 0 {
                 input.texts.get(
@@ -423,7 +432,7 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
             } else {
                 shown
             },
-            icon: Some(icon),
+            icon,
             help: (input.ability_help)(id),
             spell: None,
             removable: false,

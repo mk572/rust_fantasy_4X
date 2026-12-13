@@ -31,6 +31,18 @@ pub struct HeroAbilities {
     pub prayermaster: Tier,
     pub agility: Tier,
     pub sage: Tier,
+    /// The army abilities (Caster of Magic): ranged attacks, defence, fantastic creatures,
+    /// movement and ammunition of the hero's side in battle.
+    #[serde(default)]
+    pub divine_barrier: Tier,
+    #[serde(default)]
+    pub soul_linker: Tier,
+    #[serde(default)]
+    pub guiding_beacon: Tier,
+    #[serde(default)]
+    pub logistics: Tier,
+    #[serde(default)]
+    pub supply_commander: Tier,
     pub lucky: bool,
     pub charmed: bool,
     pub noble: bool,
@@ -49,7 +61,12 @@ const TIERED: &[&str] = &[
     "prayermaster",
     "agility",
     "sage",
+    "divine_barrier",
+    "soul_linker",
 ];
+
+/// The ability names with a plain form only.
+const SINGLE: &[&str] = &["guiding_beacon", "logistics", "supply_commander"];
 
 impl HeroAbilities {
     /// The abilities with these numbers (`abilities.ron`); a number that is not a hero
@@ -58,9 +75,9 @@ impl HeroAbilities {
         let mut out = Self::default();
         for id in ids {
             let n = id.num();
-            for &name in TIERED {
+            for &name in TIERED.iter().chain(SINGLE) {
                 let plain = tiered_number(name);
-                if n == plain || n == plain + 1 {
+                if n == plain || (n == plain + 1 && !SINGLE.contains(&name)) {
                     if let Some(slot) = out.tier_mut(name) {
                         *slot = if n == plain {
                             Tier::Normal
@@ -106,6 +123,11 @@ impl HeroAbilities {
             "prayermaster" => &mut self.prayermaster,
             "agility" => &mut self.agility,
             "sage" => &mut self.sage,
+            "divine_barrier" => &mut self.divine_barrier,
+            "soul_linker" => &mut self.soul_linker,
+            "guiding_beacon" => &mut self.guiding_beacon,
+            "logistics" => &mut self.logistics,
+            "supply_commander" => &mut self.supply_commander,
             _ => return None,
         })
     }
@@ -114,7 +136,7 @@ impl HeroAbilities {
     /// the unit definition's own.
     pub fn ids(&self) -> Vec<Ability> {
         let mut out = Vec::new();
-        for &name in TIERED {
+        for &name in TIERED.iter().chain(SINGLE) {
             let plain = tiered_number(name);
             match self.tier(name) {
                 Some(Tier::Normal) => out.push(Ability::new(plain)),
@@ -148,6 +170,11 @@ pub fn tiered_number(name: &str) -> u16 {
         "arcane_power" => 87,
         "sage" => 89,
         "prayermaster" => 91,
+        "divine_barrier" => 110,
+        "soul_linker" => 112,
+        "guiding_beacon" => 114,
+        "logistics" => 115,
+        "supply_commander" => 116,
         _ => 93, // agility
     }
 }
@@ -164,7 +191,8 @@ impl crate::rules::Rules {
     /// the battlefield (the best of this and Resistance to All). `armsmaster`: experience each
     /// turn for the other units on the hero's square. `legendary`: fame. `sage`: research.
     pub fn hero_value(&self, name: &str, tier: Tier, level: usize) -> i32 {
-        if !TIERED.contains(&name) {
+        let single = SINGLE.contains(&name);
+        if !(single || TIERED.contains(&name)) || (single && tier == Tier::Super) {
             return 0;
         }
         let number = match tier {
@@ -187,6 +215,8 @@ pub fn problems(rules: &crate::rules::Rules) -> Vec<crate::issue::ContentIssue> 
     let tiered: Vec<u16> = TIERED
         .iter()
         .flat_map(|&n| [tiered_number(n), tiered_number(n) + 1])
+        // Supply Commander gives a fixed number (`army_ammo`), not one per level.
+        .chain(["guiding_beacon", "logistics"].map(tiered_number))
         .collect();
     for a in rules.abilities.defs() {
         let at = format!("ability {:?}", a.id);

@@ -224,14 +224,14 @@ HEROES = {
 
 # Fixed hero abilities ("*" is the doubled one) and caster mana as (at level 1, per level).
 HERO_ABILITIES = {
-    0: "armsmaster constitution", 1: "might", 2: "sage", 3: "noble", 5: "leadership", 8: "blademaster*",
-    9: "agility", 11: "agility*", 12: "agility", 13: "arcane_power", 14: "blademaster*", 16: "lucky",
+    0: "armsmaster constitution", 1: "might", 2: "sage", 3: "noble logistics", 4: "soul_linker", 5: "leadership", 6: "supply_commander", 8: "blademaster*",
+    9: "agility", 11: "agility*", 12: "agility", 13: "arcane_power", 14: "blademaster*", 15: "guiding_beacon", 16: "lucky",
     17: "might", 18: "charmed", 19: "noble", 20: "blademaster", 21: "leadership legendary*",
     22: "blademaster might charmed", 23: "arcane_power*", 26: "blademaster agility constitution armsmaster",
-    27: "charmed noble prayermaster*", 28: "legendary might* prayermaster",
+    27: "charmed noble prayermaster* divine_barrier", 28: "legendary might* prayermaster",
     29: "legendary might blademaster constitution", 30: "blademaster",
-    31: "leadership* constitution* noble armsmaster*", 32: "arcane_power* sage*",
-    33: "constitution arcane_power", 34: "leadership constitution prayermaster might*",
+    31: "leadership* constitution* noble armsmaster* logistics", 32: "arcane_power* sage* soul_linker*",
+    33: "constitution arcane_power", 34: "leadership constitution prayermaster might* guiding_beacon divine_barrier",
 }
 HERO_MANA = {
     2: (19, 7), 4: (14, 4), 5: (16, 3), 7: (20, 5), 10: (15, 5), 12: (19, 6), 13: (36, 6), 15: (19, 5),
@@ -239,8 +239,7 @@ HERO_MANA = {
     27: (32, 8), 30: (22, 7), 32: (30, 10), 33: (19, 7), 34: (20, 5),
 }
 # Hero abilities of the mod that no rule of the game can say.
-HERO_UNSAID = ["Soul Linker", "Supply Commander", "Logistics", "Ritual Master", "Guiding Beacon",
-               "Divine Barrier", "Capacity", "Battlemage"]
+HERO_UNSAID = ["Ritual Master", "AEther Master", "Capacity", "Battlemage"]
 
 # The pictures of each item type (`ItemKind::icon_range`).
 ICON_RANGES = {"Sword": (0, 8), "Mace": (9, 19), "Axe": (20, 28), "Bow": (29, 37), "Staff": (38, 46),

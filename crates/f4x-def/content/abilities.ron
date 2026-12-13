@@ -134,4 +134,11 @@
     (num: 107, id: "supernatural", help: Some(1106), description: "A blow of many hits always does some damage, and only a strong wizard can raise it as undead.", least_damage: Some((from: 7, less: 5, divisor: 2)), raised_only_with_skill: 240, unmeasured: true, effects: []),
     (num: 108, id: "quick_casting", help: Some(1107), description: "A spell costs 2 moves instead of the turn.", cast_moves: 2, unmeasured: true, effects: []),
     (num: 109, id: "sharpshooting", help: Some(1108), description: "No penalty for distance on its missile attack.", no_range_penalty: true, unmeasured: true, effects: []),
+    (num: 110, id: "divine_barrier", help: Some(1109), description: "Hero ability: Divine Barrier.", per_level: Some((numerator: 1, denominator: 3, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 111, id: "super_divine_barrier", help: Some(1110), description: "Hero ability: Super Divine Barrier.", per_level: Some((numerator: 1, denominator: 2, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 112, id: "soul_linker", help: Some(1111), description: "Hero ability: Soul Linker.", per_level: Some((numerator: 1, denominator: 2, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 113, id: "super_soul_linker", help: Some(1112), description: "Hero ability: Super Soul Linker.", per_level: Some((numerator: 3, denominator: 4, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 114, id: "guiding_beacon", help: Some(1113), description: "Hero ability: Guiding Beacon.", per_level: Some((numerator: 1, denominator: 3, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 115, id: "logistics", help: Some(1114), description: "Hero ability: Logistics.", per_level: Some((numerator: 1, denominator: 2, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 116, id: "supply_commander", help: Some(1115), description: "Hero ability: Supply Commander.", army_ammo: 2, unmeasured: true, effects: []),
 ]

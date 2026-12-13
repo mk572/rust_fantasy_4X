@@ -414,6 +414,9 @@ pub struct AbilityDef {
     /// Sharpshooting: a missile attack has no penalty for distance.
     #[serde(default)]
     pub no_range_penalty: bool,
+    /// Supply Commander: the shots each unit of the side gets after the first turn of a battle.
+    #[serde(default)]
+    pub army_ammo: i32,
     /// A new ability with no measured value: the unit estimate gives it the mean weight of
     /// the measured ones.
     #[serde(default)]

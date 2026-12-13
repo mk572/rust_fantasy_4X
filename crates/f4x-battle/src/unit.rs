@@ -128,6 +128,9 @@ pub struct BattleUnit {
     moves_spent: HalfInt,
     mana_used: i32,
     ammo_used: i32,
+    /// Half moves a hero's Logistics adds to its own, from its side's turn start.
+    #[serde(default)]
+    march: i32,
     /// A hero with casting skill: its spell shots are paid for with its mana too.
     pub hero_caster: bool,
     /// A hero's own name, looked up when the battle starts and kept (empty for any other unit).
@@ -356,6 +359,7 @@ impl BattleUnit {
             moves_spent: HalfInt::ZERO,
             mana_used: 0,
             ammo_used: 0,
+            march: 0,
             hero_caster: false,
             hero_name: String::new(),
             casting: UnitCasting::default(),
@@ -497,6 +501,12 @@ impl BattleUnit {
     pub fn spend_mana(&mut self, mana: i32) {
         self.memo.clear();
         self.mana_used += mana;
+    }
+
+    /// The half moves its side's Logistics adds.
+    pub fn set_march(&mut self, halves: i32) {
+        self.memo.clear();
+        self.march = halves;
     }
 
     /// The unit has this much mana left.

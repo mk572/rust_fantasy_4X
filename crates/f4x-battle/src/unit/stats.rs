@@ -66,6 +66,13 @@ pub struct Stats {
     /// A hero's Leadership and Prayermaster at its level, 0 for anything else.
     pub leadership: i32,
     pub prayermaster: i32,
+    /// A hero's army abilities at its level: ranged attack, defence, fantastic creatures' steps,
+    /// half moves and shots.
+    pub beacon: i32,
+    pub barrier: i32,
+    pub linker: i32,
+    pub logistics: i32,
+    pub supply: i32,
     /// Figures alive and the damage on the front one, from what the unit has lost.
     pub figures: u32,
     pub front_damage: i32,
@@ -379,10 +386,25 @@ impl BattleUnit {
                 moves = self.wind_moves(rules, moves);
             }
         }
-        s.moves = moves;
+        s.moves = moves + HalfInt::from_raw(self.march);
         if let (Some(rules), Some(hero)) = (rules, &sheet.hero) {
             s.leadership = rules.hero_value("leadership", hero.abilities.leadership, level);
             s.prayermaster = rules.hero_value("prayermaster", hero.abilities.prayermaster, level);
+            let value = |name: &str| {
+                let tier = hero.abilities.tier(name).unwrap_or_default();
+                rules.hero_value(name, tier, level)
+            };
+            s.beacon = value("guiding_beacon");
+            s.barrier = value("divine_barrier");
+            s.linker = value("soul_linker");
+            s.logistics = value("logistics");
+            s.supply = s
+                .abilities
+                .iter()
+                .filter_map(|&a| rules.abilities.try_get(a))
+                .map(|d| d.army_ammo)
+                .max()
+                .unwrap_or(0);
         }
         // What the pools can hold, before the battle's own spells change the unit.
         let mana_max = match (rules, &sheet.hero) {

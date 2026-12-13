@@ -689,6 +689,21 @@ impl Battle {
         }
         // Holy Bonus and Resistance to All follow whoever is still standing.
         self.note_invisibility();
+        // So do Logistics and Supply Commander, which change the unit's own pools.
+        let best = |f: fn(&BattleUnit) -> i32| self.active_units(side).map(f).max().unwrap_or(0);
+        let march = best(|u| u.logistics);
+        // The supplies arrive when the side's first turn is over.
+        let supply = if self.turn == 2 {
+            best(|u| u.supply)
+        } else {
+            0
+        };
+        for u in self.units.iter_mut().filter(|u| u.side == side) {
+            u.set_march(march);
+            if supply > 0 && u.own_ranged > 0 {
+                u.set_ammo(u.ammo + supply);
+            }
+        }
         for u in self
             .units
             .iter_mut()

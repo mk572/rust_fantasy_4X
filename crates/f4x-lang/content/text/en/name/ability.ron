@@ -108,4 +108,11 @@
     107: "Supernatural",  // supernatural
     108: "Quick Casting",  // quick_casting
     109: "Sharpshooting",  // sharpshooting
+    110: "Divine Barrier",  // divine_barrier
+    111: "Super Divine Barrier",  // super_divine_barrier
+    112: "Soul Linker",  // soul_linker
+    113: "Super Soul Linker",  // super_soul_linker
+    114: "Guiding Beacon",  // guiding_beacon
+    115: "Logistics",  // logistics
+    116: "Supply Commander",  // supply_commander
 }

@@ -213,7 +213,15 @@ fn the_hero_abilities_the_code_numbers_are_the_rows_of_their_names() {
         "sage",
         "prayermaster",
         "agility",
+        "divine_barrier",
+        "soul_linker",
     ];
+    const SINGLE: &[&str] = &["guiding_beacon", "logistics", "supply_commander"];
+    for name in SINGLE {
+        let n = f4x_def::hero::tiered_number(name);
+        assert_eq!(ability_alias(n), *name);
+        assert!(HeroAbilities::default().tier(name).is_some());
+    }
     for name in TIERED {
         let n = f4x_def::hero::tiered_number(name);
         assert_eq!(ability_alias(n), *name, "the plain form of {name}");
@@ -232,7 +240,7 @@ fn the_hero_abilities_the_code_numbers_are_the_rows_of_their_names() {
     ] {
         assert_eq!(ability_alias(n), name);
     }
-    // The numbers of the ten abilities are the only ones that are hero abilities (besides the four).
+    // These numbers are the only ones that are hero abilities (besides the four).
     let heroish = shipped()
         .rules
         .abilities
@@ -240,7 +248,7 @@ fn the_hero_abilities_the_code_numbers_are_the_rows_of_their_names() {
         .iter()
         .filter(|a| HeroAbilities::is_hero_ability(AbilityId::new(a.num)))
         .count();
-    assert_eq!(heroish, TIERED.len() * 2 + 4);
+    assert_eq!(heroish, TIERED.len() * 2 + SINGLE.len() + 4);
 }
 
 #[test]
