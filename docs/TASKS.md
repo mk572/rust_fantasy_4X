@@ -333,7 +333,7 @@ number; the Alchemy retort's 1:1 gold to mana. Each needs a rule number or a pri
 `f4x-core`, with its numbers in content; the base game gives it to nobody and the mod assigns it. In groups: Destruction and Doom
 (done); Supernatural, Quick Casting, Sharpshooting; the army-wide hero abilities
 Guiding Beacon, Divine Barrier, Soul Linker, Logistics, Supply Commander; Capacity and Battlemage; Ritual Master, AEther Master and
-Primal Force; the eight new item powers (done, beside the originals; Pandora's Box's budgets are read from the program). The random hero picks move from code to content, so the base game
+Primal Force (done); the eight new item powers (done, beside the originals; Pandora's Box's budgets are read from the program). The random hero picks are a table in content (done): the base game
 draws as before and the mod adds its abilities. A new ability without a measured value gets a fallback value, about the mean multiplier of the present
 abilities (measuring: task 1020). Abilities Caster of Magic changed: a bug fix goes into the game as it is; a change of the design is
 a value on the ability's row in `abilities.ron` (today's behaviour in the base game), which the mod patches. The changed

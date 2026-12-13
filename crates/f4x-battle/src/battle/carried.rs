@@ -58,7 +58,7 @@ fn box_creatures(rules: &Rules, left: i32) -> Vec<(u16, i32)> {
     summoned
         .into_iter()
         .map(|n| rules.units.get(UnitId::new(n)))
-        .filter(|d| d.stats.get(&Stat::Transport).is_none())
+        .filter(|d| !d.stats.contains_key(&Stat::Transport))
         .map(|d| (d.num, d.cost as i32))
         .filter(|&(_, cost)| cost > 0 && cost <= left)
         .collect()

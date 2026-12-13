@@ -124,7 +124,7 @@ fn with_a_new_hero() -> Result<Content, Box<dyn std::error::Error>> {
     std::fs::write(layer.join("units.ron"), format!("(add: [{row}])"))?;
     std::fs::write(
         layer.join("heroes.ron"),
-        "(add: [(unit: \"mod_hero\", picks: 1, pick_type: Any, abilities: [], casting_skill: 1, spells: [], gender: Feminine, class: Hero)])",
+        "(add: [(unit: \"mod_hero\", picks: 1, paths: [Warrior, Mage], abilities: [], casting_skill: 1, spells: [], gender: Feminine, class: Hero)])",
     )?;
     let shipped_path = shipped_dir();
     Ok(load_content_layers(&[

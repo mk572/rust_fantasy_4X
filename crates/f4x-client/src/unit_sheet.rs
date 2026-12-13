@@ -413,6 +413,8 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
         ("supply_commander", None),
         ("capacity", None),
         ("battlemage", None),
+        ("ritual_master", None),
+        ("aether_master", None),
     ];
     for &(name, icon) in tiered {
         let Some(tier) = abilities.tier(name).filter(|&t| t != Tier::None) else {

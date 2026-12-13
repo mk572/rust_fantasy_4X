@@ -11,7 +11,7 @@ use f4x_core::item::Item;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
 use f4x_core::player::{PlayerId, MONSTERS};
-use f4x_core::rules::{Ability, PickType, Realm, UnitId};
+use f4x_core::rules::{Ability, HeroPath, Realm, UnitId};
 use f4x_core::wizard::magic::Retort;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::save::Snapshot;
@@ -157,10 +157,11 @@ fn the_roll_spends_exactly_the_picks_of_the_template_on_what_the_hero_may_have()
                 t.picks as i32,
                 "{what}: {hero:?}"
             );
-            match t.pick_type {
-                PickType::Warrior => assert_eq!((magic, skill), (0, 0), "{what}"),
-                PickType::Mage => assert_eq!(martial, 0, "{what}"),
-                PickType::Any => {}
+            if !t.paths.contains(&HeroPath::Mage) {
+                assert_eq!((magic, skill), (0, 0), "{what}");
+            }
+            if !t.paths.contains(&HeroPath::Warrior) {
+                assert_eq!(martial, 0, "{what}");
             }
             let unit = rules.units.get(t.unit);
             if unit
@@ -558,6 +559,34 @@ fn sage_and_legendary_heroes_add_research_and_fame_by_their_level() {
             (research, fame),
             "{name}"
         );
+    }
+}
+
+#[test]
+fn ritual_and_aether_master_heroes_add_power_and_skill_by_their_level() {
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let at = fortress(&w, p);
+        let hero = changed_hero(&mut w, p, at, 2 /* sage */, |_| {});
+        w.scenario_set_experience(hero, 100_000);
+        let power = w.income(p).power_base;
+        let level = w.units().unit_level(hero);
+        let gives = |a: &str| w.content().rules.hero_value(a, Tier::Normal, level);
+        let (ritual, aether) = (gives("ritual_master"), gives("aether_master"));
+        assert!(ritual > 0 && aether > 0, "{name}");
+
+        w.cheat_remove_unit(hero);
+        let hero = changed_hero(&mut w, p, at, 2 /* sage */, |h| {
+            h.abilities.ritual_master = Tier::Normal;
+            h.abilities.aether_master = Tier::Normal;
+        });
+        w.scenario_set_experience(hero, 100_000);
+        assert_eq!(
+            w.income(p).power_base,
+            power + HalfInt::from_int(ritual),
+            "{name}"
+        );
+        assert_eq!(w.units().hero_skill_points(p), aether, "{name}");
     }
 }
 

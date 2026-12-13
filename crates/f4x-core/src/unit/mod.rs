@@ -222,14 +222,44 @@ impl<'a> UnitView<'a> {
 
     /// Research points the wizard's Sage heroes add.
     pub fn sage_research(&self, player: PlayerId) -> i32 {
+        self.hero_total(player, "sage", |a| a.sage)
+    }
+
+    /// Power the wizard's units add each turn: Ritual Master heroes and units with Primal Force.
+    pub fn units_power_income(&self, player: PlayerId) -> i32 {
+        let rules = &self.content.rules;
+        let ritual: i32 = self.hero_total(player, "ritual_master", |a| a.ritual_master);
+        let primal: i32 = self
+            .player_units(player)
+            .into_iter()
+            .filter_map(|u| self.unit_def(u))
+            .flat_map(|d| &d.abilities)
+            .filter_map(|&a| rules.abilities.try_get(a))
+            .map(|a| a.power)
+            .sum();
+        ritual + primal
+    }
+
+    /// Casting skill points the wizard's AEther Master heroes add each turn.
+    pub fn hero_skill_points(&self, player: PlayerId) -> i32 {
+        self.hero_total(player, "aether_master", |a| a.aether_master)
+    }
+
+    /// What the wizard's heroes give together of the ability `name`, each by its level.
+    fn hero_total(
+        &self,
+        player: PlayerId,
+        name: &str,
+        tier: fn(&crate::hero::HeroAbilities) -> crate::hero::Tier,
+    ) -> i32 {
         self.hero_units(player)
             .into_iter()
             .filter_map(|h| {
-                let tier = self.ecs.get::<&crate::hero::Hero>(h).ok()?.abilities.sage;
+                let tier = tier(&self.ecs.get::<&crate::hero::Hero>(h).ok()?.abilities);
                 Some(
                     self.content
                         .rules
-                        .hero_value("sage", tier, self.unit_level(h)),
+                        .hero_value(name, tier, self.unit_level(h)),
                 )
             })
             .sum()

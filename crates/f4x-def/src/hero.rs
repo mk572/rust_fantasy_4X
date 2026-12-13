@@ -48,6 +48,11 @@ pub struct HeroAbilities {
     pub capacity: Tier,
     #[serde(default)]
     pub battlemage: Tier,
+    /// Power and casting skill the hero adds each turn.
+    #[serde(default)]
+    pub ritual_master: Tier,
+    #[serde(default)]
+    pub aether_master: Tier,
     pub lucky: bool,
     pub charmed: bool,
     pub noble: bool,
@@ -70,6 +75,8 @@ const TIERED: &[&str] = &[
     "soul_linker",
     "capacity",
     "battlemage",
+    "ritual_master",
+    "aether_master",
 ];
 
 /// The ability names with a plain form only.
@@ -105,6 +112,34 @@ impl HeroAbilities {
         out
     }
 
+    /// Gives the hero ability `id` once more: a new one, or the doubled form of one it has.
+    /// False when it has all there is of it.
+    pub fn grant(&mut self, id: Ability) -> bool {
+        let n = id.num();
+        for &name in TIERED.iter().chain(SINGLE) {
+            if n != tiered_number(name) {
+                continue;
+            }
+            let Some(tier) = self.tier_mut(name) else {
+                continue;
+            };
+            let next = match *tier {
+                Tier::None => Tier::Normal,
+                Tier::Normal if !SINGLE.contains(&name) => Tier::Super,
+                _ => return false,
+            };
+            *tier = next;
+            return true;
+        }
+        let flag = match n {
+            39 => &mut self.lucky,
+            95 => &mut self.charmed,
+            96 => &mut self.noble,
+            _ => return false,
+        };
+        !std::mem::replace(flag, true)
+    }
+
     /// Whether the number is one of the hero abilities [`Self::from_ids`] understands.
     pub fn is_hero_ability(id: Ability) -> bool {
         Self::from_ids(&[id]).ids() == [id]
@@ -137,6 +172,8 @@ impl HeroAbilities {
             "supply_commander" => &mut self.supply_commander,
             "capacity" => &mut self.capacity,
             "battlemage" => &mut self.battlemage,
+            "ritual_master" => &mut self.ritual_master,
+            "aether_master" => &mut self.aether_master,
             _ => return None,
         })
     }
@@ -186,6 +223,8 @@ pub fn tiered_number(name: &str) -> u16 {
         "supply_commander" => 116,
         "capacity" => 117,
         "battlemage" => 119,
+        "ritual_master" => 126,
+        "aether_master" => 128,
         _ => 93, // agility
     }
 }

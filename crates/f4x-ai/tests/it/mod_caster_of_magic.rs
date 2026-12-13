@@ -234,3 +234,40 @@ fn a_settler_that_settles_is_a_city_and_a_unit_of_swordsmen() -> TestResult {
     assert_eq!(there, settler.1.into_iter().collect::<Vec<_>>());
     Ok(())
 }
+
+#[test]
+fn an_arch_angel_adds_its_primal_force_to_the_owners_power() -> TestResult {
+    let content = with_mod()?;
+    let spec = NewGame {
+        seed: 5,
+        all_ai: true,
+        ..NewGame::with_wizards(2)
+    };
+    let (world, rng) = new_game(&content, &spec)?;
+    let mut w = Table::new(world, rng);
+    let player = w.wizards()[0];
+    let home = w.economy().cities_of(player)[0].1;
+    let primal = Ability::new(130 /* primal_force */);
+    let angel = w
+        .content()
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|d| d.id == "arch_angel")
+        .ok_or("no arch angel")?;
+    assert!(angel.abilities.contains(&primal));
+    let unit = UnitId::new(angel.num);
+    let power = w.content().rules.abilities.get(primal).power;
+    let before = w.income(player).power_base;
+    w.apply(Command::CreateUnit {
+        owner: player,
+        pos: home,
+        unit,
+    });
+    assert_eq!(
+        w.income(player).power_base,
+        before + HalfInt::from_int(power)
+    );
+    Ok(())
+}

@@ -31,6 +31,14 @@ pub(crate) trait IncomeView {
     fn blight_power(&self, _player: PlayerId) -> i32 {
         0
     }
+    /// Power the wizard's units make (Ritual Master, Primal Force).
+    fn unit_power(&self, _player: PlayerId) -> i32 {
+        0
+    }
+    /// Casting skill points the wizard's heroes add (AEther Master).
+    fn hero_skill_points(&self, _player: PlayerId) -> i32 {
+        0
+    }
     /// Whether a Mana Short has dried up every source of power.
     fn mana_is_short(&self) -> bool {
         false
@@ -79,7 +87,13 @@ fn base_from(view: &impl IncomeView, player: PlayerId, city_mana: HalfInt) -> Ha
     };
     let nodes = crate::player::Bonus::of(view.node_percent(player), view.node_income(player));
     (city_mana
-        + HalfInt::from_int(fortress + view.volcanoes(player) + view.blight_power(player) + nodes))
+        + HalfInt::from_int(
+            fortress
+                + view.volcanoes(player)
+                + view.blight_power(player)
+                + view.unit_power(player)
+                + nodes,
+        ))
     .max(HalfInt::ZERO)
 }
 
@@ -105,7 +119,10 @@ fn earnings(view: &impl IncomeView, player: PlayerId) -> Income {
             let split = view
                 .supposed_split(player)
                 .unwrap_or_else(|| m.power_split());
-            m.split_power_by(&view.content().rules, power_base, city_research, split)
+            let mut shares =
+                m.split_power_by(&view.content().rules, power_base, city_research, split);
+            shares.skill += view.hero_skill_points(player);
+            shares
         }
         // A player without a wizard (a neutral race, task 522) has no research and no skill:
         // all its power is mana.
@@ -230,6 +247,14 @@ impl IncomeView for WorldIncome<'_> {
 
     fn mana_is_short(&self) -> bool {
         self.0.events.mana_is_short()
+    }
+
+    fn unit_power(&self, player: PlayerId) -> i32 {
+        self.0.units().units_power_income(player)
+    }
+
+    fn hero_skill_points(&self, player: PlayerId) -> i32 {
+        self.0.units().hero_skill_points(player)
     }
 
     fn upkeep_total(&self, player: PlayerId) -> i32 {

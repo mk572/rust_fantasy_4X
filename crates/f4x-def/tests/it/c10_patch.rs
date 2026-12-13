@@ -565,7 +565,7 @@ fn new_hero_files(id: &str) -> [(String, String); 2] {
         (
             "heroes.ron".into(),
             format!(
-                "(add: [(unit: \"{id}\", picks: 0, pick_type: Warrior, abilities: [], casting_skill: 0, spells: [], gender: Feminine, class: Hero)])"
+                "(add: [(unit: \"{id}\", picks: 0, paths: [Warrior], abilities: [], casting_skill: 0, spells: [], gender: Feminine, class: Hero)])"
             ),
         ),
     ]
@@ -663,7 +663,7 @@ fn a_mistake_in_a_hero_patch_names_the_patch_file_and_the_unit() {
             IssueKind::Missing,
         ),
         (
-            format!("(add: [(unit: {unit}, picks: 0, pick_type: Warrior, abilities: [], casting_skill: 0, spells: [], class: Hero)])"),
+            format!("(add: [(unit: {unit}, picks: 0, paths: [Warrior], abilities: [], casting_skill: 0, spells: [], class: Hero)])"),
             format!("add[{unit}]"),
             IssueKind::Duplicate,
         ),

@@ -5,9 +5,9 @@
 //!
 //! Tests: `tests/it/c9_hero.rs`.
 
-use crate::hero::{Hero, HeroAbilities, HeroState, Tier};
+use crate::hero::{Hero, HeroAbilities, HeroState};
 use crate::rules::Ability;
-use crate::rules::{HeroClass, HeroTemplate, PickType, Realm, Rules, UnitId};
+use crate::rules::{HeroClass, HeroTemplate, PickGain, Realm, Rules, UnitId};
 use crate::world::rng::GameRng;
 use f4x_def::names::NameBundle;
 
@@ -88,93 +88,31 @@ pub fn roll_one(
     kind: usize,
     t: &HeroTemplate,
 ) -> Hero {
-    let def = Some(rules.units.get(t.unit));
-    let has = |ability: Ability| def.is_some_and(|d| d.abilities.contains(&ability));
+    let def = rules.units.get(t.unit);
+    let has = |ability: Ability| def.abilities.contains(&ability);
+    let magic_ranged = rules.config.abilities.magic_ranged.iter().any(|&n| has(n));
+    let rows = &rules.config.hero_picks;
     let mut abilities = HeroAbilities::from_ids(&t.abilities);
     let mut skill = t.casting_skill as i32;
-    let picks = t.picks as i32;
-    let (mut warrior, mut mage) = match t.pick_type {
-        PickType::Warrior => (picks, 0),
-        PickType::Mage => (0, picks),
-        PickType::Any => (picks, picks),
-    };
-    // One more or the doubled version; false when it is doubled already.
-    fn raise(tier: &mut Tier) -> bool {
-        match *tier {
-            Tier::Super => false,
-            Tier::Normal => {
-                *tier = Tier::Super;
+    let mut left = t.picks;
+    while left > 0 {
+        // A row that does not apply is simply drawn again.
+        let row = &rows[rng.roll(rows.len() as u32) as usize - 1];
+        if !row.needs.iter().all(|p| t.paths.contains(p))
+            || (row.magic_ranged_only && !magic_ranged)
+            || row.not_with.is_some_and(has)
+        {
+            continue;
+        }
+        let spent = match row.gain {
+            PickGain::Skill => {
+                skill += 1;
                 true
             }
-            Tier::None => {
-                *tier = Tier::Normal;
-                true
-            }
-        }
-    }
-    while warrior > 0 || mage > 0 {
-        // Each branch is one case of the switch; a pick that does not apply is simply drawn again.
-        let drawn = rng.roll(14) - 1;
-        let mut spent = false;
-        match drawn {
-            0..=5 | 12 | 13 | 7 => {
-                // The martial abilities need a warrior pick, prayermaster and sage a mage pick.
-                let (tier, martial) = match drawn {
-                    0 => (&mut abilities.leadership, true),
-                    1 => (&mut abilities.legendary, true),
-                    2 => (&mut abilities.armsmaster, true),
-                    3 => (&mut abilities.blademaster, true),
-                    4 => (&mut abilities.might, true),
-                    5 => (&mut abilities.constitution, true),
-                    7 => (&mut abilities.prayermaster, false),
-                    12 => (&mut abilities.agility, true),
-                    _ => (&mut abilities.sage, false),
-                };
-                let picks_left = if martial { warrior } else { mage };
-                if *tier != Tier::Super && picks_left > 0 {
-                    raise(tier);
-                    spent = true;
-                }
-            }
-            6 => {
-                // Arcane Power adds to a magic ranged attack, so a hero without one skips the draw.
-                if abilities.arcane_power != Tier::Super
-                    && mage > 0
-                    && rules.config.abilities.magic_ranged.iter().any(|&n| has(n))
-                {
-                    raise(&mut abilities.arcane_power);
-                    spent = true;
-                }
-            }
-            8 => {
-                if mage > 0 {
-                    skill += 1;
-                    spent = true;
-                }
-            }
-            9 => {
-                if !abilities.noble {
-                    abilities.noble = true;
-                    spent = true;
-                }
-            }
-            10 => {
-                if !abilities.charmed && !has(Ability::new(40 /* magic_immunity */)) {
-                    abilities.charmed = true;
-                    spent = true;
-                }
-            }
-            // Lucky, like Noble and Charmed, belongs to neither budget. (The original has no
-            // `break` here, so a Lucky draw also tries Agility; we stop at Lucky.)
-            11 if !abilities.lucky => {
-                abilities.lucky = true;
-                spent = true;
-            }
-            _ => {}
-        }
+            PickGain::Ability(a) => abilities.grant(a),
+        };
         if spent {
-            warrior -= 1;
-            mage -= 1;
+            left -= 1;
         }
     }
     let unit = rules.units.get(t.unit);

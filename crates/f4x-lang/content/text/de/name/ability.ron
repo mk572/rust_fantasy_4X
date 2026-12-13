@@ -124,4 +124,9 @@
     123: "Schattenschlag",  // shadow_strike
     124: "Totenbeschwörung",  // necromancy
     125: "Büchse der Pandora",  // pandoras_box
+    126: "Ritualmeister",  // ritual_master
+    127: "Mächtiger Ritualmeister",  // super_ritual_master
+    128: "Äthermeister",  // aether_master
+    129: "Mächtiger Äthermeister",  // super_aether_master
+    130: "Urgewalt",  // primal_force
 }

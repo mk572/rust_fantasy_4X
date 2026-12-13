@@ -217,6 +217,8 @@ fn the_hero_abilities_the_code_numbers_are_the_rows_of_their_names() {
         "soul_linker",
         "capacity",
         "battlemage",
+        "ritual_master",
+        "aether_master",
     ];
     const SINGLE: &[&str] = &["guiding_beacon", "logistics", "supply_commander"];
     for name in SINGLE {

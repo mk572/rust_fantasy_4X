@@ -205,13 +205,38 @@ impl HeroDef {
     }
 }
 
-/// Which abilities a hero's random picks may draw (`Init_Heroes`).
+/// What a hero is good at: a random pick needs the hero to be on every path it names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PickType {
+pub enum HeroPath {
     Warrior,
     Mage,
-    /// Both the warrior and the mage abilities.
-    Any,
+    Leader,
+}
+
+/// What a random pick gives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PickGain {
+    /// A hero ability, or its doubled form on a second draw.
+    Ability(Id<AbilityDef>),
+    /// One more casting skill.
+    Skill,
+}
+
+/// One row of the draw of a hero's random abilities (`hero_picks` of `rules.ron`); every row is
+/// as likely as another, and a row the hero cannot take is drawn again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PickRow {
+    pub gain: PickGain,
+    /// The paths the hero needs all of.
+    #[serde(default)]
+    pub needs: Vec<HeroPath>,
+    /// Only a unit with a magic ranged attack can take it.
+    #[serde(default)]
+    pub magic_ranged_only: bool,
+    /// A unit with this ability cannot take it.
+    #[serde(default)]
+    pub not_with: Option<Id<AbilityDef>>,
 }
 
 /// How a hero type starts in each wizard's game (`NewGame.c:_hero_premade_table`).
@@ -222,7 +247,7 @@ pub struct HeroTemplate {
     pub unit: super::UnitId,
     /// Abilities drawn at random for each wizard at the start of the game.
     pub picks: u32,
-    pub pick_type: PickType,
+    pub paths: Vec<HeroPath>,
     /// Abilities every wizard's copy has: hero abilities of `abilities.ron` (the ones
     /// [`HeroAbilities::ids`](crate::hero::HeroAbilities::ids) can give).
     pub abilities: Vec<Id<AbilityDef>>,
@@ -431,6 +456,9 @@ pub struct AbilityDef {
     /// out of a budget of casting cost for the battle, by the carrier's level (from the first).
     #[serde(default)]
     pub summon_budgets: Vec<i32>,
+    /// Primal Force: power the unit adds to its owner's each turn.
+    #[serde(default)]
+    pub power: i32,
     /// What a call costs the budget on top of the creature's casting cost.
     #[serde(default)]
     pub summon_surcharge: i32,
@@ -1024,6 +1052,8 @@ pub struct RulesConfig {
     pub spell_effects: SpellEffectRules,
     /// Experience, fame and the level Heroism gives.
     pub renown: RenownRules,
+    /// What a hero's random picks draw from.
+    pub hero_picks: Vec<PickRow>,
     /// The rows of the content that a setting of the game changes.
     pub targets: SettingTargets,
 }

@@ -105,7 +105,10 @@ stores (0 = "Hero", 8 = "Demi-God"); the original's formulas read `Level + 1`.
   legendary, armsmaster, blademaster, might, constitution, arcane power, prayermaster, casting skill,
   noble, charmed, lucky, agility, sage; a second hit on a martial or magic ability makes it the
   super version. Warrior and mage picks are separate budgets; some abilities need the right kind
-  of hero. So the same hero type has different abilities in each wizard's game.
+  of hero. So the same hero type has different abilities in each wizard's game. Ours: the draw is
+  the table `hero_picks` of `rules.ron`, one row per case, each naming the paths (`Warrior`, `Mage`, `Leader`) a hero needs
+  all of; a hero's `paths` in `heroes.ron` say what it is on. The base rows roll what the original's switch does; the Caster of
+  Magic mod replaces the table.
 - **Level and availability** (`_HEROES2[player]->heroes[type].Level`). 0 or more: free to be hired,
   at that level (a dismissed or fallen hero keeps its level); -20: in service, summoned or gone for
   good (Disintegrate and the like); other negatives: see 2.4. Hire price is

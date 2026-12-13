@@ -124,4 +124,9 @@
     123: "Shadow Strike",  // shadow_strike
     124: "Necromancy",  // necromancy
     125: "Pandora's Box",  // pandoras_box
+    126: "Ritual Master",  // ritual_master
+    127: "Super Ritual Master",  // super_ritual_master
+    128: "AEther Master",  // aether_master
+    129: "Super AEther Master",  // super_aether_master
+    130: "Primal Force",  // primal_force
 }

@@ -7,8 +7,8 @@ use std::path::Path;
 use crate::rules::effects::{Effect, EffectRule, Trigger};
 use crate::rules::{
     AbilityDef, AbilityId, BuildingDef, Def, Duration, HeroTemplate, ItemDef, ItemPowerDef,
-    LevelPathDef, RaceDef, Realm, RealmDef, Registry, RetortDef, Rules, RulesConfig, SpellDef,
-    Stat, UnitDef, UnitKind, WizardDef,
+    LevelPathDef, PickGain, RaceDef, Realm, RealmDef, Registry, RetortDef, Rules, RulesConfig,
+    SpellDef, Stat, UnitDef, UnitKind, WizardDef,
 };
 
 use super::patch::{merge_keyed, merge_table, Keying, Merged};
@@ -788,6 +788,13 @@ fn check_hero_templates(r: &Rules, p: &mut Issues) {
     if r.hero_templates.is_empty() {
         return;
     }
+    for row in &r.config.hero_picks {
+        if let PickGain::Ability(a) = row.gain {
+            if !crate::hero::HeroAbilities::default().grant(a) {
+                p.dangling("rules.ron", "hero_picks", "gain", "hero ability", a.num());
+            }
+        }
+    }
     let mut seen = HashSet::new();
     for t in &r.hero_templates {
         let who = format!("hero template for unit {}", t.unit.num());
@@ -808,6 +815,30 @@ fn check_hero_templates(r: &Rules, p: &mut Issues) {
             if r.spells.try_get(s).is_none() {
                 p.dangling(F, &who, "spells", "spell", s.num());
             }
+        }
+        // The draw goes on until the picks are spent, so there must be enough to spend them on.
+        let open: u32 = r
+            .config
+            .hero_picks
+            .iter()
+            .filter(|row| row.needs.iter().all(|path| t.paths.contains(path)))
+            .filter(|row| row.not_with.is_none() && !row.magic_ranged_only)
+            .map(|row| match row.gain {
+                PickGain::Skill => t.picks,
+                PickGain::Ability(a) => {
+                    let mut has = crate::hero::HeroAbilities::from_ids(&t.abilities);
+                    u32::from(has.grant(a)) + u32::from(has.grant(a))
+                }
+            })
+            .fold(0, u32::saturating_add);
+        if open < t.picks {
+            p.out_of_range(
+                F,
+                &who,
+                "picks",
+                t.picks,
+                "no more than its paths can spend",
+            );
         }
         if t.spells.len() > 4 {
             p.out_of_range(
