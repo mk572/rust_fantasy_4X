@@ -1079,10 +1079,20 @@ impl World {
             .unit_def(unit)
             .and_then(|d| d.race.as_ref())
             .copied();
+        let leaves = self
+            .units()
+            .unit_def(unit)
+            .and_then(|d| d.founding_leaves)
+            .and_then(|n| self.content.rules.units.id_numbered(n));
         unit::ledger::record(&self.ecs, unit, unit::ledger::Departure::UsedUp);
         self.despawn_with_spells(unit);
         let city = self.found_city(city::growth::Founding::bare(owner, pos, name, race, 0));
-        vec![Event::CityFounded { city, pos }]
+        let mut events = vec![Event::CityFounded { city, pos }];
+        if let Some(left) = leaves {
+            let unit = self.spawn_unit(owner, pos, left);
+            events.push(Event::UnitCreated { unit, pos });
+        }
+        events
     }
 
     fn do_move(

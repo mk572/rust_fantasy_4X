@@ -524,6 +524,11 @@ class Builder:
     def key(game, i):
         return game.unit_name(i).lower(), game.units[i][13]
 
+    def swordsmen_of(self, settler):
+        """The number of the swordsmen of the settler's race: what stays behind a new outpost."""
+        wanted = settler["id"].strip('"').replace("_settlers", "_swordsmen")
+        return next(row["num"] for row in self.units.values() if row["id"].strip('"') == wanted)
+
     def units_patch(self):
         theirs = {}
         for j in range(UNIT_COUNT):
@@ -546,6 +551,8 @@ class Builder:
                 change = {"upkeep": "(" + ", ".join(f"{k}: {v}" for k, v in upkeep.items()) + ")"}
             else:
                 change = self.unit_change(i, j)
+                if j == SETTLERS:
+                    change["founding_leaves"] = f"Some({self.swordsmen_of(ours)})"
                 if "never_built" in ours and 39 <= i < 154:
                     change["never_built"] = "false"
             comment = ""

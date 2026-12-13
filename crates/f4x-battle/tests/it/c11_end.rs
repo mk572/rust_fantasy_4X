@@ -225,7 +225,7 @@ fn a_unit_is_revived_or_raised_only_under_its_rule() {
             if after.revived(u) {
                 assert!(
                     u.status == Status::Dead
-                        && u.regenerates()
+                        && u.regenerates(&f4x_battle::testutil::content().rules)
                         && u.side == won
                         && u.fate() == Fate::Slain,
                     "{what}: unit {} revived",
@@ -454,7 +454,7 @@ fn a_slain_regenerating_unit_of_the_winner_comes_back_and_a_drained_or_lost_one_
     );
     b.units[0].kill();
     b.units[0].status = Status::Dead;
-    assert!(b.units[0].regenerates());
+    assert!(b.units[0].regenerates(&b.content.rules));
     assert_eq!(b.units[0].fate(), Fate::Slain);
     assert!(b.revived(&b.units[0]), "slain on the winning side");
     for kind in [1, 2] {
@@ -539,7 +539,11 @@ fn the_outcome_of_every_end_says_what_the_battle_holds() {
                 (u.side, u.status, u.fate())
             );
             assert_eq!(got.lost, u.lost(), "{what}");
-            assert_eq!(got.regenerates, u.regenerates(), "{what}");
+            assert_eq!(
+                got.regenerates,
+                u.regenerates(&f4x_battle::testutil::content().rules),
+                "{what}"
+            );
             assert_eq!(got.revived, after.revived(u), "{what}");
             assert_eq!(got.settler, u.is_settler(), "{what}");
             assert_eq!(got.fled, u.status == Status::Fled && !u.slipped, "{what}");

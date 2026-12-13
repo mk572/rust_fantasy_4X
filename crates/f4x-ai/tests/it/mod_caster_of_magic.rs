@@ -199,3 +199,83 @@ fn magic_immunity_stops_magic_and_no_longer_breath() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn settlers_leave_swordsmen_behind_when_they_found_a_city() -> TestResult {
+    let content = with_mod()?;
+    let units = &content.rules.units;
+    let settlers: Vec<_> = units
+        .defs()
+        .iter()
+        .filter(|d| d.id.ends_with("_settlers"))
+        .collect();
+    assert!(!settlers.is_empty());
+    for settler in settlers {
+        let left = settler
+            .founding_leaves
+            .and_then(|n| units.id_numbered(n))
+            .map(|id| units.get(id))
+            .ok_or("nothing stays behind")?;
+        assert!(left.id.ends_with("_swordsmen"), "{}", left.id);
+        assert_eq!(left.race, settler.race, "{}", settler.id);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_settler_that_settles_is_a_city_and_a_unit_of_swordsmen() -> TestResult {
+    let content = with_mod()?;
+    let spec = NewGame {
+        seed: 5,
+        all_ai: true,
+        ..NewGame::with_wizards(2)
+    };
+    let (world, rng) = new_game(&content, &spec)?;
+    let mut w = Table::new(world, rng);
+    let player = w.wizards()[0];
+    let home = w.economy().cities_of(player)[0].1;
+    let settler = w
+        .content()
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|d| d.founding_leaves.is_some())
+        .map(|d| (UnitId::new(d.num), d.founding_leaves))
+        .ok_or("no settlers")?;
+    let site = (0..30)
+        .flat_map(|dx| (0..30).map(move |dy| (dx, dy)))
+        .filter_map(|(dx, dy)| {
+            let mut at = home;
+            at.x = (at.x + dx).checked_sub(15)?;
+            at.y = (at.y + dy).checked_sub(15)?;
+            w.can_found_city(at).is_ok().then_some(at)
+        })
+        .next()
+        .ok_or("nowhere to settle")?;
+    let made = w.apply(Command::CreateUnit {
+        owner: player,
+        pos: site,
+        unit: settler.0,
+    });
+    let unit = made
+        .iter()
+        .find_map(|e| match e {
+            Event::UnitCreated { unit, .. } => Some(*unit),
+            _ => None,
+        })
+        .ok_or("no settler")?;
+    let events = w.apply(Command::SettleOutpost {
+        unit,
+        name: "New".to_owned(),
+    });
+    assert!(w.economy().city_at(site).is_some(), "{events:?}");
+    let there: Vec<_> = w
+        .units()
+        .units_at(site)
+        .into_iter()
+        .filter_map(|u| w.units().unit_def(u).map(|d| d.num))
+        .collect();
+    assert_eq!(there, settler.1.into_iter().collect::<Vec<_>>());
+    Ok(())
+}

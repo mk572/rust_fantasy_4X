@@ -133,7 +133,7 @@ impl Battle {
                     status: u.status,
                     fate: u.fate(),
                     lost: u.lost(),
-                    regenerates: u.regenerates(),
+                    regenerates: u.regenerates(rules),
                     revived: self.revived(u),
                     settler: u.is_settler(),
                     hero: kind == Some(UnitKind::Hero),

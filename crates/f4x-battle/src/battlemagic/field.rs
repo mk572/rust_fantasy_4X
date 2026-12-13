@@ -539,7 +539,7 @@ impl Battle {
     pub fn regenerate(&mut self, id: usize) -> Option<BattleEvent> {
         let heals = self.content.rules.battle.regeneration_heals;
         let u = &mut self.units[id];
-        if !u.regenerates() {
+        if !u.regenerates(&self.content.rules) {
             return None;
         }
         let healed = u.heal_points(heals, false);

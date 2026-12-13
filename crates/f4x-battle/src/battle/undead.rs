@@ -8,6 +8,7 @@
 
 use f4x_def::rules::damage_type::DamageType;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::{Rules, UnitKind};
 
 use super::Battle;
@@ -49,6 +50,11 @@ impl Battle {
                 && u.fate() == Fate::Drained
                 && u.realm != Some(Realm::Death)
                 && !u.is_immune_to(&[DamageType::Death], rules)
+                && !(u.effects(rules).contains(UnitEffect::BlackSleep)
+                    && rules
+                        .abilities
+                        .by_num(13 /* create_undead */)
+                        .is_some_and(|a| a.spares_sleepers))
                 && kind.is_some_and(|k| k != UnitKind::Hero))
     }
 

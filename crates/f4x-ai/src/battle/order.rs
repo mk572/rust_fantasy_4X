@@ -186,7 +186,7 @@ pub fn expected_damage(
     let nature = AttackNature::of_unit_attack(
         mode,
         &attacker.abilities_for(mode),
-        attacker.flag(UnitFlag::MagicalWeapon),
+        attacker.flag(UnitFlag::MagicalWeapon) || attacker.weapons_beat_immunity(rules),
         magic_exceptions,
         rules,
     );

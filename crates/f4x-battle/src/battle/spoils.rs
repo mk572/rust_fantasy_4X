@@ -92,7 +92,7 @@ impl Battle {
     /// drained or destroyed does not).
     pub fn revived(&self, u: &BattleUnit) -> bool {
         u.status == Status::Dead
-            && u.regenerates()
+            && u.regenerates(&self.content.rules)
             && self.winner == Some(u.side)
             && u.fate() == crate::unit::Fate::Slain
     }

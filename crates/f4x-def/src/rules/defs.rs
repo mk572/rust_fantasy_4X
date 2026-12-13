@@ -256,6 +256,10 @@ pub enum HeroClass {
 pub struct UnitDef {
     /// The unit type number, the id the game passes around.
     pub num: u16,
+    /// A settler: the unit (by number) that stays behind when it founds a city; none if the
+    /// founding uses it up.
+    #[serde(default)]
+    pub founding_leaves: Option<u16>,
     /// The alias for human editing.
     pub id: String,
     pub kind: UnitKind,
@@ -389,6 +393,15 @@ pub struct AbilityDef {
     /// First Strike: the most damage dealt before the defender strikes back (0: no limit).
     #[serde(default)]
     pub first_blow_most: i32,
+    /// Weapon Immunity: a hero's weapons count as magical against it.
+    #[serde(default)]
+    pub ignored_by_heroes: bool,
+    /// Create Undead: a unit that dies asleep is not raised.
+    #[serde(default)]
+    pub spares_sleepers: bool,
+    /// Regeneration: a unit raised as undead does not have it.
+    #[serde(default)]
+    pub lost_by_raised: bool,
     /// What the ability sets on its unit in a battle.
     #[serde(default)]
     pub flags: Vec<super::unit_flag::UnitFlag>,

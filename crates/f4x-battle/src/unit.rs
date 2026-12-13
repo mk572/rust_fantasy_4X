@@ -778,8 +778,24 @@ impl BattleUnit {
     }
 
     /// Whether the unit regenerates: the ability, or the Regeneration spell, which grants it.
-    pub fn regenerates(&self) -> bool {
-        self.has(Ability::new(55 /* regeneration */))
+    pub fn regenerates(&self, rules: &Rules) -> bool {
+        let ability = Ability::new(55 /* regeneration */);
+        self.has(ability)
+            && !(self.undead
+                && rules
+                    .abilities
+                    .by_num(55 /* regeneration */)
+                    .is_some_and(|a| a.lost_by_raised))
+    }
+
+    /// Whether the unit's weapons count as magical against Weapon Immunity although they are
+    /// not: a hero's, where the immunity's row says so.
+    pub fn weapons_beat_immunity(&self, rules: &Rules) -> bool {
+        self.sheet().hero.is_some()
+            && rules
+                .abilities
+                .by_num(72 /* weapon_immunity */)
+                .is_some_and(|a| a.ignored_by_heroes)
     }
 
     /// Whether the unit's spell shots are paid for with its mana: a spell caster with a magical
@@ -888,7 +904,9 @@ impl BattleUnit {
             nature: AttackNature::of_unit_attack(
                 mode,
                 &abilities,
-                self.flag(UnitFlag::MagicalWeapon) || bonus.magical,
+                self.flag(UnitFlag::MagicalWeapon)
+                    || bonus.magical
+                    || self.weapons_beat_immunity(rules),
                 magic_exceptions,
                 rules,
             ),

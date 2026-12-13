@@ -10,7 +10,8 @@
 // `ranged_percent` (Holy Bonus: the part of its level a ranged attack gets), `miss_percent` (Invisibility: the
 // chance that a hit misses) and `hero_xp_most` (Armsmaster: the most a hero of the stack gets a turn) are 0 in
 // the game and set by the Caster of Magic mod, as are `full_move_step` (Pathfinding, Non-Corporeal: a step costs a
-// whole move, not half) and `first_blow_most` (First Strike).
+// whole move, not half) `first_blow_most` (First Strike), `ignored_by_heroes` (Weapon Immunity),
+// `spares_sleepers` (Create Undead) and `lost_by_raised` (Regeneration).
 //
 // Every attack also carries its delivery as a type, `Melee` or `Ranged`.
 // `attack` is the damage the ability adds to its unit's attack: `types` the attack is made of,
