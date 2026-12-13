@@ -144,7 +144,9 @@ impl<'a> UnitView<'a> {
                 elsewhere.extend(abilities);
                 continue;
             };
-            for ability in abilities {
+            let carried = item.carried_abilities(&self.content.rules);
+            elsewhere.extend(carried.iter().copied());
+            for ability in abilities.into_iter().filter(|a| !carried.contains(a)) {
                 match out.iter_mut().find(|b| b.ability == ability) {
                     Some(b) => {
                         b.melee |= melee;

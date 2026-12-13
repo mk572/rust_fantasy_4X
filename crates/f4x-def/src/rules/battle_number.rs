@@ -96,6 +96,10 @@ pub struct TouchRules {
     pub given_stoning_touch_penalty: i32,
     pub given_death_touch_penalty: i32,
     pub given_doom_percent: i32,
+    /// Exorcise: the modifier of the resistance check of a fantastic figure, and what an undead
+    /// one has on top.
+    pub exorcise_modifier: i32,
+    pub exorcise_undead_modifier: i32,
 }
 
 /// Warp Creature's three harms.

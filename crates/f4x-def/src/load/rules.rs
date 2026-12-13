@@ -841,6 +841,11 @@ fn check_items(r: &Rules, p: &mut Issues) {
                 p.dangling(P, &who, "attack", "ability", attack.num());
             }
         }
+        for &ability in &power.abilities {
+            if r.abilities.try_get(ability).is_none() {
+                p.dangling(P, &who, "abilities", "ability", ability.num());
+            }
+        }
         if power.kinds.is_empty() {
             p.missing(P, &who, "kinds (it fits no item type)");
         }

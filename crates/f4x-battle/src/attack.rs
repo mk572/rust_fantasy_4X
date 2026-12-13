@@ -380,6 +380,15 @@ pub fn process_attack(
                     total += kill_figure(def).all_gone();
                 }
             }
+            if sp.exorcise && (def.realm.is_some() || def.undead) {
+                let mut modifier = rules.touches.exorcise_modifier;
+                if def.undead {
+                    modifier += rules.touches.exorcise_undead_modifier;
+                }
+                if def.resistance_failure(rules, Some(Realm::Life), modifier, rng) > 0 {
+                    total += kill_figure(def).all_gone();
+                }
+            }
             if sp.stoning_touch
                 && !def.immunities.has(DamageType::Stoning)
                 && def.resistance_failure(

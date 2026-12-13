@@ -361,6 +361,21 @@ impl BattleUnit {
         s.abilities = sheet.abilities.clone();
         s.granted = sheet.granted.clone();
         s.weapon_bound = sheet.weapon_bound.clone();
+        // Shadow: a throw at a share of the melee strength, for a unit with no ranged attack.
+        if let Some(rules) = rules {
+            let percent = s
+                .abilities
+                .iter()
+                .filter_map(|&a| rules.abilities.try_get(a))
+                .map(|d| d.thrown_percent)
+                .max()
+                .unwrap_or(0);
+            if percent > 0 && s.ranged_kind == RangedKind::None {
+                s.ranged_kind = RangedKind::Short;
+                s.own_ranged = s.own_melee * percent / 100;
+                s.abilities.push(Ability::new(69 /* thrown */));
+            }
+        }
         s.enchantments = sheet.enchantments.clone();
         s.flags = sheet.flags;
         if let Some(rules) = rules {

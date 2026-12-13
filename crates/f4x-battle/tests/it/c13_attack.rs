@@ -1098,3 +1098,101 @@ fn a_heros_army_abilities_help_its_side() {
         "Battlemage"
     );
 }
+
+#[test]
+fn exorcise_banishes_figures_of_a_fantastic_unit_and_leaves_others() {
+    use f4x_battle::unit::FieldBonus;
+    let rules = &f4x_battle::testutil::content().rules;
+    let attacker = with_ability(104, 122 /* exorcise */).combatant(
+        Mode::Melee,
+        1,
+        0,
+        rules,
+        false,
+        FieldBonus::default(),
+    );
+    let banished = |realm| -> u32 {
+        (0..50)
+            .map(|seed| {
+                let mut target = f4x_battle::testutil::target(9, 100, 100);
+                target.realm = realm;
+                process_attack(
+                    &rules.battle,
+                    &attacker,
+                    8,
+                    &mut target,
+                    &mut Pcg64Mcg::seed_from_u64(seed),
+                )
+                .kills
+            })
+            .sum()
+    };
+    assert_eq!(banished(None), 0);
+    assert!(banished(Some(Realm::Chaos)) > 0);
+}
+
+#[test]
+fn a_shadow_strike_gives_a_melee_unit_a_throw() {
+    use f4x_battle::unit::FieldBonus;
+    let rules = &f4x_battle::testutil::content().rules;
+    let plain = f4x_battle::testutil::unit_as(105, f4x_battle::Side::Attacker);
+    assert!(plain
+        .thrown_combatant(rules, false, FieldBonus::default())
+        .is_none());
+    let shadow = with_ability(
+        105, /* high_men_swordsmen */
+        123, /* shadow_strike */
+    );
+    let thrown = shadow
+        .thrown_combatant(rules, false, FieldBonus::default())
+        .expect("a throw");
+    assert!(thrown.strength > 0 && thrown.strength < shadow.own_melee);
+}
+
+#[test]
+fn necromancy_raises_the_winners_fallen() {
+    use f4x_battle::battle::outcome::Raised;
+    let content = f4x_battle::testutil::content();
+    let mut battle =
+        f4x_battle::testutil::battle_of(&[(104, (2, 5)), (104, (2, 6))], &[(104, (12, 5))], 1);
+    battle.winner = Some(f4x_battle::Side::Attacker);
+    battle.units[1].status = f4x_battle::Status::Dead;
+    battle.units[1].source = Some(1);
+    let raised = |battle: &f4x_battle::battle::Battle| {
+        battle
+            .outcome(&content.rules)
+            .unit(1)
+            .map(|u| u.raised)
+            .expect("the fallen")
+    };
+    assert!(raised(&battle) == Raised::No);
+    // A carrier experienced enough to pay for it.
+    let mut carrier = with_ability(104, 124 /* necromancy */);
+    carrier.cell = battle.units[0].cell;
+    battle.units[0] = carrier;
+    assert!(raised(&battle) == Raised::Undead);
+}
+
+#[test]
+fn a_box_calls_creatures_up_to_what_its_carriers_level_pays() {
+    let content = f4x_battle::testutil::content();
+    let mut battle = f4x_battle::testutil::battle_of(&[(104, (2, 5))], &[(104, (12, 5))], 1);
+    let mut carrier = with_ability(104, 125 /* pandoras_box */);
+    carrier.cell = battle.units[0].cell;
+    battle.units[0] = carrier;
+    let most = content
+        .rules
+        .abilities
+        .get(f4x_def::rules::Ability::new(125 /* pandoras_box */))
+        .summons_per_level
+        * (battle.units[0].level() as i32 + 1);
+    battle.start();
+    for _ in 0..10 {
+        battle
+            .apply(f4x_battle::battle::BattleCommand::EndTurn)
+            .expect("end of turn");
+    }
+    assert!(battle.units.len() > 2, "nothing came out of the box");
+    let spent = battle.units[0].summon_spent;
+    assert!(spent > 0 && spent <= most);
+}

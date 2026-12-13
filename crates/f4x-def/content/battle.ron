@@ -56,7 +56,8 @@
     // stoning or death touch an item or spell gives costs the target that much more resistance, and
     // doom damage they give has this percent of the attack's strength.
     touches: (dispel_evil_modifier: -4, dispel_evil_undead_modifier: -9, given_stoning_touch_penalty: 1,
-        given_death_touch_penalty: 3, given_doom_percent: 50),
+        given_death_touch_penalty: 3, given_doom_percent: 50,
+        exorcise_modifier: -3, exorcise_undead_modifier: -3),
     // The battle spells that act in a way of their own.
     spells: (
         // Life Drain: this much extra mana makes it a point harder to resist; a wizard gets this much

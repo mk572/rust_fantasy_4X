@@ -120,4 +120,8 @@
     119: "Kampfmagier",  // battlemage
     120: "Mächtiger Kampfmagier",  // super_battlemage
     121: "Zauberpfeile",  // own_arrows
+    122: "Austreibung",  // exorcise
+    123: "Schattenschlag",  // shadow_strike
+    124: "Totenbeschwörung",  // necromancy
+    125: "Büchse der Pandora",  // pandoras_box
 }

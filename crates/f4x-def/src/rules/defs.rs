@@ -420,6 +420,17 @@ pub struct AbilityDef {
     /// A magic ranged attack that uses the unit's own ammunition, not its mana.
     #[serde(default)]
     pub own_ammo: bool,
+    /// Shadow: a unit without a ranged attack throws this percent of its melee strength.
+    #[serde(default)]
+    pub thrown_percent: i32,
+    /// Necromancy: after a won battle the side's fallen rise as undead, up to this much of
+    /// their cost for each level of the carrier.
+    #[serde(default)]
+    pub raises_own_per_level: i32,
+    /// Pandora's Box: each turn of its side the carrier calls a random summoned creature, up to
+    /// this much casting cost in a battle for each of its levels.
+    #[serde(default)]
+    pub summons_per_level: i32,
     /// A new ability with no measured value: the unit estimate gives it the mean weight of
     /// the measured ones.
     #[serde(default)]
@@ -856,6 +867,10 @@ pub struct ItemPowerDef {
     /// The ability the power gives the carrier: a special attack, or Merging.
     #[serde(default)]
     pub attack: Option<Id<AbilityDef>>,
+    /// More abilities the carrier gets, whatever attacks it makes (a weapon's `attack` counts
+    /// for that weapon's attacks only).
+    #[serde(default)]
+    pub abilities: Vec<Id<AbilityDef>>,
     /// Added to the carrier's melee attack on top of the item's own attack bonus (Flaming 3,
     /// Giant Strength 1).
     #[serde(default)]

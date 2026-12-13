@@ -200,13 +200,22 @@ impl Item {
             out.push(Ability::new(34 /* large_shield */) /* large_shield */);
         }
         for &p in &self.powers {
-            if let Some(ability) = rules.item_powers.get(p).attack {
+            let power = rules.item_powers.get(p);
+            for &ability in power.attack.iter().chain(&power.abilities) {
                 if !out.contains(&ability) {
                     out.push(ability);
                 }
             }
         }
         out
+    }
+
+    /// Of those, the ones that count whatever the carrier attacks with (`abilities` of a power).
+    pub fn carried_abilities(&self, rules: &Rules) -> Vec<Ability> {
+        self.powers
+            .iter()
+            .flat_map(|&p| rules.item_powers.get(p).abilities.iter().copied())
+            .collect()
     }
 
     /// The attacks a weapon makes, as (melee, thrown, ranged); `None` for what is no weapon.

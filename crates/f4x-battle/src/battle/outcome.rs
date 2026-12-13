@@ -108,20 +108,24 @@ impl Battle {
                 .iter()
                 .any(|&s| GlobalEffect::ZombieMastery.is_in(rules.spells.get(s)))
         });
+        let own_raised = self.raised_by_necromancy(rules);
         let units = self
             .units
             .iter()
             .filter_map(|u| {
                 let source = u.source?;
                 let kind = u.unit_id.map(|id| rules.units.get(id).kind);
-                let raised =
-                    if u.status != Status::Dead || !self.is_raised_by(u, kind, mastery, rules) {
-                        Raised::No
-                    } else if self.is_zombified(u, kind, mastery, rules) {
-                        Raised::Zombie
-                    } else {
-                        Raised::Undead
-                    };
+                let raised = if own_raised.contains(&u.id)
+                    && !self.is_raised_by(u, kind, mastery, rules)
+                {
+                    Raised::Undead
+                } else if u.status != Status::Dead || !self.is_raised_by(u, kind, mastery, rules) {
+                    Raised::No
+                } else if self.is_zombified(u, kind, mastery, rules) {
+                    Raised::Zombie
+                } else {
+                    Raised::Undead
+                };
                 let effects = u.effects(rules);
                 let webbed = effects.contains(f4x_def::rules::unit_effect::UnitEffect::Web);
                 let held = effects.contains(f4x_def::rules::unit_effect::UnitEffect::Holds)

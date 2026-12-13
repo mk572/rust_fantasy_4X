@@ -120,4 +120,8 @@
     119: "Battlemage",  // battlemage
     120: "Super Battlemage",  // super_battlemage
     121: "Magic Arrows",  // own_arrows
+    122: "Exorcise",  // exorcise
+    123: "Shadow Strike",  // shadow_strike
+    124: "Necromancy",  // necromancy
+    125: "Pandora's Box",  // pandoras_box
 }

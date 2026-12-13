@@ -12,6 +12,7 @@
 //! Tests: `tests/it/` c1 (refusals), c2 (what must hold), c3 (events), c11 (the end),
 //! `c13_battle.rs`.
 
+mod carried;
 pub mod content_ref;
 pub mod facts;
 pub mod info;
@@ -717,6 +718,7 @@ impl Battle {
             caster.cast_this_turn = false;
         }
         self.vortex_new_turn(side);
+        events.extend(self.open_boxes(side));
         events.extend(self.side_turn_effects(side));
         // A new turn begins with the attacker: each of its units inside the city hurts it.
         if side == Side::Attacker && self.map.is_city() {

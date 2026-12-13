@@ -131,6 +131,9 @@ pub struct BattleUnit {
     /// Half moves a hero's Logistics adds to its own, from its side's turn start.
     #[serde(default)]
     march: i32,
+    /// Casting cost of the creatures its Pandora's Box has called in this battle.
+    #[serde(default)]
+    pub summon_spent: i32,
     /// A hero with casting skill: its spell shots are paid for with its mana too.
     pub hero_caster: bool,
     /// A hero's own name, looked up when the battle starts and kept (empty for any other unit).
@@ -360,6 +363,7 @@ impl BattleUnit {
             mana_used: 0,
             ammo_used: 0,
             march: 0,
+            summon_spent: 0,
             hero_caster: false,
             hero_name: String::new(),
             casting: UnitCasting::default(),

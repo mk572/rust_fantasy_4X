@@ -279,15 +279,23 @@ impl Battle {
         if u.casting.demons == 0 {
             return Err(BattleError::Spell(SpellError::NotKnown));
         }
-        let side = u.side;
+        let squares = self.edge_squares(u.side);
+        if squares.is_empty() {
+            return Err(BattleError::Spell(SpellError::NoRoom));
+        }
+        Ok(squares)
+    }
+
+    /// Where a creature called during the battle can appear: the free squares nearest the side's
+    /// edge, in the middle of the field; none when the side is full.
+    pub(crate) fn edge_squares(&self, side: Side) -> Vec<Pos> {
         let mut squares: Vec<Pos> = (0..GRID_H)
             .flat_map(|y| (0..GRID_W).map(move |x| (x, y)))
             .filter(|&c| self.is_summon_square(side, c))
             .collect();
-        if self.active_units(side).count() >= self.max_side || squares.is_empty() {
-            return Err(BattleError::Spell(SpellError::NoRoom));
+        if self.active_units(side).count() >= self.max_side {
+            return Vec::new();
         }
-        // The squares nearest the side's edge, in the middle of the field.
         squares.sort_by_key(|&(x, y)| {
             let edge = match side {
                 Side::Attacker => x,
@@ -296,7 +304,7 @@ impl Battle {
             (edge, (y - GRID_H / 2).abs(), y)
         });
         squares.truncate(self.rules().demon_squares);
-        Ok(squares)
+        squares
     }
 
     /// A unit with Creature Summoning calls a demon (the original's `Summon_Demon`): one of the

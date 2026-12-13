@@ -35,6 +35,8 @@ pub struct SpecialAttacks {
     pub death_touch: bool,
     pub destruction: bool,
     pub dispel_evil: bool,
+    /// An item's Exorcise: banishes the figures of a fantastic unit.
+    pub exorcise: bool,
     /// Its victims can be raised as undead (Ghouls); with life steal, which does so too, this
     /// is not an attack of its own.
     pub create_undead: bool,
@@ -74,6 +76,7 @@ impl SpecialAttacks {
             death_touch: has(Ability::new(99 /* death_touch */)),
             destruction: has(Ability::new(100 /* destruction */)),
             dispel_evil: has(Ability::new(17 /* dispel_evil */)),
+            exorcise: has(Ability::new(122 /* exorcise */)),
             create_undead: has(Ability::new(13 /* create_undead */)),
             power_drain: has(Ability::new(103 /* power_drain */)),
             penalty: level,
