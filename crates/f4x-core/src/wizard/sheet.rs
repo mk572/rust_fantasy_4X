@@ -906,3 +906,54 @@ impl<'a> WizardMut<'a> {
         self.get_mut::<Skill>().left += skill;
     }
 }
+
+#[cfg(test)]
+mod pool_tests {
+    use crate::rules::Realm;
+    use crate::world::testutil::{fresh, FRESH_WORLDS};
+
+    /// With the arcane cap at its default of nothing, an arcane spell open to research is on the
+    /// next offer whenever another realm has one too; with the cap at what is on offer already,
+    /// no more arcane spell is added while another realm has something (`research_pool`).
+    #[test]
+    fn the_arcane_cap_at_nothing_holds_no_arcane_spell_back_and_a_full_cap_holds_them_all() {
+        let (mut open_cases, mut held_cases) = (0, 0);
+        for (wizards, seed) in FRESH_WORLDS {
+            let mut w = fresh(wizards, seed).expect("a fresh game");
+            let rules = w.content().rules.clone();
+            let arcane = |s: &crate::rules::SpellId| rules.spells.get(*s).realm == Realm::Arcane;
+            for p in w.wizards() {
+                let view = w.wizard(p).expect("a wizard");
+                let open_arcane = view
+                    .researchable()
+                    .iter()
+                    .any(|s| arcane(s) && !view.candidates().contains(s));
+                let on_offer = view.candidates().iter().filter(|s| arcane(s)).count();
+                let pool = view.research_pool(w.content());
+                if open_arcane {
+                    open_cases += 1;
+                    assert!(
+                        pool.iter().any(arcane),
+                        "{wizards} wizards, seed {seed}: no arcane spell"
+                    );
+                }
+                // The cap at the number on offer: no arcane spell joins while another realm's does.
+                if on_offer > 0 && pool.iter().any(|s| !arcane(s)) {
+                    w.scenario_change_settings(|g| g.rules.arcane_candidate_cap = on_offer as u8);
+                    let capped = w.wizard(p).expect("a wizard").research_pool(w.content());
+                    assert!(
+                        !capped.iter().any(arcane),
+                        "{wizards} wizards, seed {seed}: capped"
+                    );
+                    w.scenario_change_settings(|g| g.rules.arcane_candidate_cap = 0);
+                    held_cases += 1;
+                }
+            }
+        }
+        assert!(
+            open_cases > 0,
+            "no wizard had an arcane spell open to research"
+        );
+        assert!(held_cases > 0, "no wizard had arcane spells on offer");
+    }
+}

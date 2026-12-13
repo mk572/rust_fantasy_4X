@@ -606,3 +606,99 @@ impl World {
         events
     }
 }
+
+#[cfg(test)]
+mod marooned_tests {
+    use super::*;
+    use crate::map::{Plane, Position};
+    use crate::rules::UnitId;
+    use crate::world::testutil::{fresh, FRESH_WORLDS};
+    use crate::world::Command;
+
+    /// A marooned ship sails as far as its moves go in a turn, and lands its passengers only on
+    /// reaching the shore (`sail_marooned`).
+    #[test]
+    fn a_marooned_ship_sails_no_further_than_its_moves_in_a_turn_and_lands_only_at_the_shore() {
+        let mut sailed = 0;
+        for (wizards, seed) in FRESH_WORLDS {
+            let mut w = fresh(wizards, seed).expect("a fresh game");
+            let p = w.wizards()[0];
+            let home = w.economy().cities_of(p)[0].1;
+            let (width, height) = {
+                let map = w.map().expect("a map");
+                (map.width(), map.height())
+            };
+            let seas: Vec<Position> = (0..height)
+                .flat_map(|y| {
+                    (0..width).map(move |x| Position {
+                        x,
+                        y,
+                        plane: Plane::Arcanus,
+                    })
+                })
+                .filter(|&at| w.economy().is_sea(at))
+                .collect();
+            let Some(&first) = seas.first() else {
+                continue;
+            };
+            // A galley (unit 36) and a spearman (unit 104) to carry.
+            let before = w.units().all_units();
+            w.apply(Command::CreateUnit {
+                owner: p,
+                pos: first,
+                unit: UnitId::new(36),
+            });
+            let ship = *w
+                .units()
+                .all_units()
+                .iter()
+                .find(|u| !before.contains(u))
+                .expect("a ship");
+            w.apply(Command::CreateUnit {
+                owner: p,
+                pos: home,
+                unit: UnitId::new(104),
+            });
+            let passenger = *w.units().all_units().last().expect("a passenger");
+            let moves = w.units().unit_max_moves(ship).floor() as usize;
+            // A square from which the nearest shore is further than a turn's sail.
+            let far = seas.iter().copied().find(|&at| {
+                w.nearest_landing(ship, at, p, &[passenger])
+                    .is_some_and(|(path, _)| path.len() > moves + 1)
+            });
+            let Some(far) = far else {
+                continue;
+            };
+            w.put(ship, far);
+            w.put(passenger, far);
+            let serial = w.units().serial_of(ship);
+            w.put(passenger, Aboard(serial));
+            w.put(ship, Marooned);
+            let (path, _) = w
+                .nearest_landing(ship, far, p, &[passenger])
+                .expect("a landing");
+            let events = w.sail_marooned(p);
+            assert!(
+                !events.iter().any(|e| matches!(e, Event::ShipLanded { .. })),
+                "{wizards}/{seed}: landed after one turn of {moves} moves over {} squares",
+                path.len()
+            );
+            let now = w
+                .units()
+                .unit_position(ship)
+                .expect("the ship is still there");
+            assert_ne!(now, far, "{wizards}/{seed}: it did not sail");
+            assert!(
+                path[..=moves].contains(&now),
+                "{wizards}/{seed}: {now:?} is past a turn's sail"
+            );
+            assert_eq!(
+                w.units().unit_position(passenger),
+                Some(now),
+                "{wizards}/{seed}"
+            );
+            sailed += 1;
+        }
+        assert!(sailed > 0, "no shore was further than a turn's sail");
+    }
+}

@@ -1018,3 +1018,45 @@ pub fn open_sites(view: &crate::player::view::PlayerView, at: Position) -> u32 {
     }
     picked.len() as u32
 }
+
+#[cfg(test)]
+mod score_tests {
+    use super::*;
+
+    /// A building that adds food is worth twice as much to a city that is starving and to one
+    /// that cannot grow on, and no more to one that is fed and has room (`building_score`).
+    #[test]
+    fn a_food_building_counts_double_for_a_starving_city_and_for_one_at_its_limit() {
+        let content = f4x_def::testdir::shipped();
+        let plan = BuildPlan::default();
+        let foods: Vec<BuildingId> = content
+            .rules
+            .buildings
+            .iter()
+            .map(|(id, _)| id)
+            .filter(|&b| adds_food(content, b) && !lowers_unrest(content, b))
+            .collect();
+        assert!(!foods.is_empty(), "no building adds food");
+        let city = |food: i32, figures: u32, max_size: u32| CityFacts {
+            food: HalfInt::from_int(food),
+            figures,
+            max_size,
+            ..CityFacts::default()
+        };
+        let (fed, starving, limit) = (city(10, 3, 20), city(0, 3, 20), city(10, 19, 20));
+        for b in foods {
+            let base = building_score(content, &plan, &fed, b);
+            assert!(base > 0.0, "{b:?}");
+            assert_eq!(
+                building_score(content, &plan, &starving, b),
+                2.0 * base,
+                "{b:?}: starving"
+            );
+            assert_eq!(
+                building_score(content, &plan, &limit, b),
+                2.0 * base,
+                "{b:?}: at the limit"
+            );
+        }
+    }
+}

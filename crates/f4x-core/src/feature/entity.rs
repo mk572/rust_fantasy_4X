@@ -494,3 +494,42 @@ impl World {
         }
     }
 }
+
+#[cfg(test)]
+mod seam_tests {
+    use crate::map::Position;
+    use crate::rules::SpellId;
+    use crate::world::testutil::{fresh, FRESH_WORLDS};
+
+    /// Nature's Eye widens the sight of its city, across the seam of the map too; a square far
+    /// from the city is not shown (`spell_shows_units`).
+    #[test]
+    fn natures_eye_shows_the_squares_by_its_city_over_the_seam_and_none_far_away() {
+        for (wizards, seed) in FRESH_WORLDS {
+            let mut w = fresh(wizards, seed).expect("a fresh game");
+            let p = w.wizards()[0];
+            let (width, height) = {
+                let map = w.map().expect("a map");
+                (map.width(), map.height())
+            };
+            let plane = w.economy().cities_of(p)[0].1.plane;
+            let at = |x: u32, y: u32| Position { x, y, plane };
+            // A city on the west edge, with Nature's Eye (spell 12, natures_eye).
+            let city = w.scenario_found_city(p, at(0, height / 2), "Seam", None, 1);
+            w.scenario_enchant_city(city, SpellId::new(12), p);
+            let economy = w.economy();
+            assert!(
+                economy.spell_shows_units(at(1, height / 2), p),
+                "{wizards}/{seed}: east of it"
+            );
+            assert!(
+                economy.spell_shows_units(at(width - 1, height / 2), p),
+                "{wizards}/{seed}: over the seam"
+            );
+            assert!(
+                !economy.spell_shows_units(at(width / 2, height / 2), p),
+                "{wizards}/{seed}: far away"
+            );
+        }
+    }
+}

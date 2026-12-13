@@ -708,3 +708,41 @@ impl World {
         new
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a winner who cannot use a lair's loot gets in its place (`reroll_hoard`): the shipped
+    /// table, over many values and draws.
+    #[test]
+    fn what_a_winner_cannot_use_is_rerolled_into_tens_and_items_of_the_least_worth_within_the_value(
+    ) {
+        let content = f4x_def::testdir::shipped();
+        let rules = &content.rules.lairs;
+        let (mut items, mut coins) = (0, 0);
+        for seed in 0..60u64 {
+            let mut rng = Pcg64Mcg::seed_from_u64(seed);
+            for value in [0, 100, 300, 700, 1500, 4000] {
+                let (gold, mana, made) = reroll_hoard(rules, &mut rng, value, 3);
+                let what =
+                    format!("seed {seed}, value {value}: {gold} gold, {mana} mana, {made:?}");
+                assert_eq!(gold % 10, 0, "{what}");
+                assert_eq!(mana % 10, 0, "{what}");
+                assert!(made.len() <= 3, "{what}");
+                for &v in &made {
+                    assert_eq!(v % 10, 0, "{what}");
+                    assert!(
+                        v as i32 >= rules.item_min,
+                        "{what}: an item below the least"
+                    );
+                }
+                // The items are paid out of the value: they never come to more than it.
+                assert!(made.iter().sum::<u32>() as i32 <= value, "{what}");
+                items += made.len();
+                coins += usize::from(gold + mana > 0);
+            }
+        }
+        assert!(items > 0 && coins > 0, "{items} items, {coins} coin piles");
+    }
+}

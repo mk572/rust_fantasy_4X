@@ -128,13 +128,17 @@ turns away a rival's square spell on the keeper's city and never the keeper's ow
 `c9_feature` (a hoard's coins and items come in tens and an item is worth `item_min` or more: tests `fill_hoard`, not
 the `reroll_hoard` that the mutant is in). Found dead: `World::near_city_of` is reached only through
 `pick_squares(.., spare_cities = true)`, and both callers pass `false`; the parameter and the function could go (a
-design call, not done). Not shown by any test yet: `reroll_hoard` (reached only when a winner takes a lair's loot with
-no use for its items: a battle at a lair, then a look at the winner's vault; a loot item's cost lies between half the
-value asked and the value, but the value is not told), `research_pool` (`cap > 0` with the setting at its default 0:
-needs a fresh game made with the setting), `spell_shows_units` (a hidden guard seen across the seam of the map from a
-Nature's Eye city), `sail_marooned` (a marooned ship: made by a shortfall at sea, or by editing a saved game's unit row),
-`building_score` (`||` of the food need: a starving city and a granary, a plan that picks it), `event_victim`
-(`total < 1`).
+design call, not done). Still not shown by any test: `event_victim` (`total < 1` to `<= 1`: it differs only when the wizards' weights add up
+to exactly 1, and the weights come from the astrology scores (power base, upkeep, spells known), which no setup sets
+to a number: left open on purpose).
+
+*Sixth batch*, inline tests (`#[cfg(test)]` in the file of a private function, where no public road leads to it):
+`feature/lair.rs` (`reroll_hoard`: tens, items of `item_min` or more, items within the value), `wizard/sheet.rs`
+(`research_pool` with the arcane cap at 0 and at what is on offer: kills `cap > 0` and `arcane_on_offer >= cap`),
+`city/autobuild.rs` (`building_score`: a food building counts double for a starving city and one at its limit: kills
+`||` to `&&`), `feature/entity.rs` (`spell_shows_units`: Nature's Eye over the seam of the map, none far away: kills
+`dx > w / 2` to `==`), `unit/transport.rs` (`sail_marooned`: a ship sails only as far as its moves in a turn: kills
+`left -= cost` to `+=`). Each was put into the source by hand and failed the test.
 
 *Fifth batch*: `c9_threat` (sea raids over many games, so that the dice reach the whole coast list: an index past
 its end panics; kills `sea_raid_landing`'s `-` to `/`), `c9_city` (the exploration focus keeps a third of the cities in
