@@ -121,6 +121,19 @@ declaration, and a repeated war treaty does not start it afresh: kills `set_stat
 `war_age.is_none()`), `c9_spell_global` (Just Cause calms each city of its keeper by one rebel and no other: kills
 `city_rebels`' `+=` to `*=`).
 
+*Fourth batch*: `c9_city` (`Focus::name` found again by `Focus::parse`), `c9_spell_strike` (the blight a Great Wasting
+keeper works adds its squares to the power base: kills `WorldIncome::blight_power -> 0`), `c9_spell_city` (a Spell Ward
+turns away a rival's square spell on the keeper's city and never the keeper's own: kills the `!=` of the Tile arm of
+`ward_turns_away`), `c9_diplomacy` (`delivery_square`: the receiver's nearest city on the gift's plane first),
+`c9_feature` (a hoard's coins and items come in tens and an item is worth `item_min` or more: tests `fill_hoard`, not
+the `reroll_hoard` that the mutant is in). Found dead: `World::near_city_of` is reached only through
+`pick_squares(.., spare_cities = true)`, and both callers pass `false`; the parameter and the function could go (a
+design call, not done). Not shown by any test yet: `reroll_hoard` (reached only when a winner takes a lair's loot with
+no use for its items: a battle at a lair, then a look at the winner's vault), `research_pool` (`cap > 0` with the
+setting at its default 0: needs a fresh game made with the setting), `spell_shows_units` (a hidden guard seen across
+the seam of the map from a Nature's Eye city), `send_on`, `sail_marooned`, `sea_raid_landing`, `building_score`,
+`ranked_units`, `event_victim` (`total < 1`).
+
 *Left from the 48*, to read by hand or to rerun on the new tests: the 25 or so of the "depends on the workspace" group
 (`set_status`, `start_cast`, `retorts`, `PlayerView` accessors, `delivery_square`, `ward_turns_away`, `near_city_of`,
 `send_on`, `city_rebels`, `spell_shows_units`, `sail_marooned`, `sea_raid_landing`, `reroll_hoard`, `building_score`,

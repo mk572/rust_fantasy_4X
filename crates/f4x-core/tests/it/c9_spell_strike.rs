@@ -744,3 +744,34 @@ fn armageddon_raises_volcanoes_that_belong_to_its_keeper() {
     }
     panic!("{name}: no volcano in {TRIES} rounds");
 }
+
+#[test]
+fn the_blight_a_great_wasting_keeper_works_adds_its_squares_to_the_power_base() {
+    let (name, mut w, p, other) = rivals().remove(0);
+    // Spell 114, great_wasting, kept by `p`; spell 85, corruption, cast by the rival.
+    w.scenario_add_global(p, SpellId::new(114));
+    let (_, at) = w.economy().cities_of(p)[0];
+    let (blight0, base0) = (w.economy().blight_power(p), w.income(p).power_base);
+    let worked: Vec<Position> = w
+        .economy()
+        .city_area(at)
+        .into_iter()
+        .map(|(sq, _)| sq)
+        .filter(|&sq| sq != at && w.check_corrupt(sq).is_ok())
+        .collect();
+    w.make_contact(other, p);
+    w.treasury_mut(other).expect("a treasury").mana = HalfInt::from_int(100_000);
+    for sq in worked {
+        cast_at(&mut w, other, 85, Some(Target::Tile(sq)));
+    }
+    let (blight1, base1) = (w.economy().blight_power(p), w.income(p).power_base);
+    assert!(blight1 > blight0, "{name}: no blight in the city's area");
+    // The keeper's cities are proof against it, so the power base grows by the blight alone.
+    assert_eq!(
+        base1 - base0,
+        HalfInt::from_int(blight1 - blight0),
+        "{name}"
+    );
+    // And nobody else's does.
+    assert_eq!(w.economy().blight_power(other), 0, "{name}");
+}

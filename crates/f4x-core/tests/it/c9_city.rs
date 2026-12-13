@@ -1692,3 +1692,21 @@ fn a_player_sees_the_gates_of_its_own_cities_only_and_the_curses_of_others_on_th
         );
     }
 }
+
+#[test]
+fn every_focus_is_found_again_by_the_word_the_console_takes_for_it() {
+    let all: Vec<Focus> = Focus::choosable().chain([Focus::Balanced]).collect();
+    for (i, &focus) in all.iter().enumerate() {
+        assert_eq!(Focus::parse(focus.name()), Some(focus), "{focus:?}");
+        assert_eq!(
+            Focus::parse(&focus.name().to_uppercase()),
+            Some(focus),
+            "{focus:?}"
+        );
+        assert!(
+            all[..i].iter().all(|f| f.name() != focus.name()),
+            "{focus:?} has the name of an earlier focus"
+        );
+    }
+    assert_eq!(Focus::parse("no such focus"), None);
+}

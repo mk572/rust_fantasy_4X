@@ -361,3 +361,41 @@ fn nightshade_by_a_building_that_uses_it_turns_a_curse_away_as_often_as_its_stre
         "{name}: fizzled {rate} of the times, odds {odds}"
     );
 }
+
+#[test]
+fn a_spell_ward_turns_away_a_rivals_spell_on_the_square_of_its_city_and_never_its_keepers_own() {
+    let (mut stopped, mut own_tried) = (0, 0);
+    for (name, mut w, p, other) in rivals() {
+        let (city, at) = w.economy().cities_of(p)[0];
+        // The spells that strike the units on a square, by realm.
+        let square: Vec<(u16, Realm)> = w
+            .content()
+            .rules
+            .spells
+            .defs()
+            .iter()
+            .filter(|d| {
+                d.target == SpellTarget::Tile
+                    && d.contexts.contains(&f4x_def::rules::CastContext::Overland)
+                    && w.is_square_spell(SpellId::new(d.num))
+            })
+            .map(|d| (d.num, d.realm))
+            .collect();
+        for (_, realm) in &square {
+            // Spell 72, spell_ward, on the city against this realm (once per realm).
+            let _ = cast_at(&mut w, p, 72, Target::CityRealm(city, *realm));
+        }
+        for &(spell, _) in &square {
+            let mine = cast_at(&mut w, p, spell, Target::Tile(at));
+            assert!(
+                !fizzled(&mine),
+                "{name}: the keeper's own spell {spell}: {mine:?}"
+            );
+            own_tried += 1;
+            let theirs = cast_at(&mut w, other, spell, Target::Tile(at));
+            stopped += usize::from(fizzled(&theirs));
+        }
+    }
+    assert!(own_tried > 0, "no spell strikes the units of a square");
+    assert!(stopped > 0, "no ward turned a rival's square spell away");
+}

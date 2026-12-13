@@ -1581,3 +1581,32 @@ fn a_site_its_monsters_have_left_pays_out_on_arrival() {
         assert_eq!(loot.gold, lair.gold, "{}", s.name);
     }
 }
+
+#[test]
+fn a_hoard_is_made_of_coins_and_items_in_tens_and_each_item_is_worth_the_least_the_table_asks() {
+    let draws = sample(300, 80);
+    let mut s = scene_at(0);
+    s.w.scenario_change_settings(|g| {
+        g.rules.treasure_patch_150 = false;
+        g.world.lair_treasure_percent = 500;
+    });
+    let least = s.w.content().rules.lairs.item_min as u32;
+    let feature = encounter(&s.w);
+    let (mut items, mut coins) = (0, 0);
+    for i in 0..draws {
+        let lair = put_lair(&mut s.w, s.site, feature, true);
+        for (what, v) in [("gold", lair.gold), ("mana", lair.mana)] {
+            assert_eq!(v % 10, 0, "draw {i}: {what} {v} is not in tens");
+            coins += usize::from(v > 0);
+        }
+        for &v in &lair.items {
+            assert_eq!(v % 10, 0, "draw {i}: an item of {v} is not in tens");
+            assert!(
+                v >= least,
+                "draw {i}: an item of {v} is below the least, {least}"
+            );
+            items += 1;
+        }
+    }
+    assert!(items > 0 && coins > 0, "{items} items, {coins} coin piles");
+}

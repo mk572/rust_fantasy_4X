@@ -2256,3 +2256,50 @@ fn the_cities_gained_in_a_war_are_counted_from_the_day_it_began_and_from_no_othe
         assert_eq!(w.war_gain(a, b), None, "{name}: at peace");
     }
 }
+
+#[test]
+fn a_gift_unit_appears_in_the_receivers_nearest_city_on_the_plane_it_came_from_first() {
+    use f4x_core::diplomacy::trade::delivery_square;
+    let mut checked = 0;
+    for (name, mut w, ids) in met() {
+        let (giver, receiver) = (ids[0], ids[1]);
+        // A second city of the receiver on the other plane than its first, when there is room for one.
+        let _ = another_city(&mut w, receiver, 1);
+        let theirs: Vec<Position> = w
+            .economy()
+            .cities_of(receiver)
+            .into_iter()
+            .map(|(_, p)| p)
+            .collect();
+        let map = w.map().expect("a map");
+        for (_, from) in w.economy().cities_of(giver) {
+            let to = delivery_square(&w, receiver, from).expect("a city of the receiver");
+            assert!(theirs.contains(&to), "{name}: {to:?} is no city of theirs");
+            let reach = |p: &Position| map.plane(p.plane).chebyshev((p.x, p.y), (from.x, from.y));
+            let same_plane: Vec<&Position> =
+                theirs.iter().filter(|p| p.plane == from.plane).collect();
+            if same_plane.is_empty() {
+                continue;
+            }
+            // On its own plane first, and the nearest there.
+            assert_eq!(to.plane, from.plane, "{name}");
+            assert!(same_plane.iter().all(|p| reach(&to) <= reach(p)), "{name}");
+            checked += 1;
+        }
+        // A player with no city has no square to give to.
+        assert_eq!(
+            delivery_square(
+                &w,
+                f4x_core::player::MONSTERS,
+                Position {
+                    x: 0,
+                    y: 0,
+                    plane: Plane::Arcanus
+                }
+            ),
+            None,
+            "{name}"
+        );
+    }
+    assert!(checked > 0, "no gift was checked");
+}
