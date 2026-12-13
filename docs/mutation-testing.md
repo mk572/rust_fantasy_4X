@@ -109,10 +109,17 @@ an off-map move is refused), `c9_item` (`from_def` keeps the spell bonuses, a he
 `c9_event` (weights that add up to `weight_most` are not halved), `c9_diplomacy` (a defeated wizard's proposals lapse and
 the others stay, banish at the skill the rules ask for and one below).
 
+*Second batch of tests* (the same check by hand): `c9_player` (`is_rival_wizard`, `explored_share`, `Mirror::retorts`),
+`c9_city` (`has_gate` and `city_curses_by` of a player's city), `c9_map` (`road_possible`), `c9_spell_global`
+(`any_global_effect`). Found equivalent or not worth a test: `monster_first_turn -> 1` (with it the first raid of a
+quiet world comes at round 78 to 123, past the latest first turn the setting allows, 50, so no setting can show it);
+`World::start_cast` (a convenience for tests, `testutil` and the console's tests: the game goes through
+`start_cast_with`).
+
 *Left from the 48*, to read by hand or to rerun on the new tests: the 25 or so of the "depends on the workspace" group
 (`set_status`, `start_cast`, `retorts`, `PlayerView` accessors, `delivery_square`, `ward_turns_away`, `near_city_of`,
 `send_on`, `city_rebels`, `spell_shows_units`, `sail_marooned`, `sea_raid_landing`, `reroll_hoard`, `building_score`,
-`ranked_units`, `monster_first_turn`, `research_pool`); `Focus::name` (no public use to test against); `event_victim`
+`ranked_units`, `research_pool`); `Focus::name` (no public use to test against); `event_victim`
 (`total < 1`, private, reached only through a whole event); `step_entry` (`||` to `&&`, probably equivalent: `World::apply`
 refuses an off-map move before it is reached). Not tested by rule: `compute_power` (no tests on unit ratings), and
 the balance formulas `fame_change`, `veteran_cost`, `crafting::cost`, `mastery_turns`, `item_chance`, `release_order`

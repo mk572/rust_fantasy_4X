@@ -430,3 +430,34 @@ fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realm
         }
     }
 }
+
+#[test]
+fn a_global_effect_is_held_only_while_a_wizard_keeps_its_spell_going() {
+    use f4x_core::spell::global_enchantment::GlobalEffect;
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let effects: Vec<(GlobalEffect, SpellId)> = GlobalEffect::NAMES
+            .iter()
+            .filter_map(|n| GlobalEffect::named(n))
+            .filter_map(|e| e.spell_in(&w.content().rules).map(|s| (e, s)))
+            .collect();
+        for &(effect, _) in &effects {
+            assert!(
+                !w.any_global_effect(effect),
+                "{name}: {effect:?} at the start"
+            );
+        }
+        let Some(&(_, spell)) = effects.first() else {
+            continue;
+        };
+        w.scenario_add_global(p, spell);
+        tried += 1;
+        // Exactly the effects the kept spell carries are held.
+        for &(effect, _) in &effects {
+            let carried = effect.is_in(w.content().rules.spells.get(spell));
+            assert_eq!(w.any_global_effect(effect), carried, "{name}: {effect:?}");
+        }
+    }
+    assert!(tried > 0, "no global effect in the content");
+}

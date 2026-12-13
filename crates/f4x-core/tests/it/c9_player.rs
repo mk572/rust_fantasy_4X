@@ -641,3 +641,59 @@ fn a_company_offered_is_drawn_from_the_races_of_the_wizards_planes_at_the_price_
         ));
     }
 }
+
+#[test]
+fn a_player_tells_the_other_wizards_from_itself_the_races_and_the_monsters() {
+    use f4x_core::player::view::PlayerView;
+    for (name, w) in worlds() {
+        let ids = wizards(&w);
+        let mut rivals = 0;
+        for &p in &ids {
+            let view = PlayerView::new(&w, p);
+            for q in w.player_ids() {
+                let rival = view.is_rival_wizard(q);
+                assert_eq!(rival, q != p && ids.contains(&q), "{name}: {p:?} on {q:?}");
+                rivals += usize::from(rival);
+            }
+            assert!(!view.is_rival_wizard(f4x_core::player::MONSTERS), "{name}");
+        }
+        assert!(rivals > 0, "{name}: no wizard has a rival");
+    }
+}
+
+#[test]
+fn what_a_player_has_explored_is_a_share_of_each_plane_and_what_it_reads_of_a_rival_is_the_rivals()
+{
+    use f4x_core::map::Plane;
+    use f4x_core::player::view::PlayerView;
+    let mut some_retort = false;
+    for (name, mut w) in worlds() {
+        let ids = wizards(&w);
+        for &p in &ids {
+            let view = PlayerView::new(&w, p);
+            let map = w.map().expect("a map");
+            let mut seen_anywhere = false;
+            for plane in Plane::all() {
+                let share = view.explored_share(plane);
+                assert!((0.0..=1.0).contains(&share), "{name}: {share}");
+                let count = (0..map.height())
+                    .flat_map(|y| (0..map.width()).map(move |x| Position { x, y, plane }))
+                    .filter(|&at| view.explored(at))
+                    .count();
+                let all = (map.width() * map.height()) as f32;
+                assert_eq!(share, count as f32 / all, "{name}: {plane:?}");
+                seen_anywhere |= share > 0.0;
+            }
+            assert!(seen_anywhere, "{name}: {p:?} has seen nothing at the start");
+        }
+        // A rival met is read as it is: its retorts.
+        let (a, b) = (ids[0], ids[1]);
+        w.make_contact(a, b);
+        let view = PlayerView::new(&w, a);
+        let mirror = view.mirror(b).expect("a mirror of a wizard met");
+        let own = w.wizard(b).expect("a wizard").retorts();
+        some_retort |= !own.is_empty();
+        assert_eq!(mirror.retorts(), own, "{name}");
+    }
+    assert!(some_retort, "no wizard of any world has a retort");
+}

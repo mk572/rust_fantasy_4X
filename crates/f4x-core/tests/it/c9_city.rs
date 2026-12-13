@@ -1634,3 +1634,61 @@ fn farmers_and_workers_yield_their_races_value_or_the_base() {
     }
     assert!(own > 0 && base > 0, "own values {own}, the base {base}");
 }
+
+#[test]
+fn a_player_sees_the_gates_of_its_own_cities_only_and_the_curses_of_others_on_them() {
+    use f4x_core::player::view::PlayerView;
+    use f4x_core::spell::instance::SpellTarget as On;
+    for (name, mut w) in worlds() {
+        let ids = wizards(&w);
+        let (p, rival) = (ids[0], ids[1]);
+        let home = cities_of(&w, p)[0];
+        let at = w.city_position(home).expect("a square");
+        let gate = gate_spell(&w, EARTH_GATE);
+        // No gate yet, in any form: and no gate on a square without a city.
+        assert!(!PlayerView::new(&w, p).has_gate(at, EARTH_GATE), "{name}");
+        w.scenario_enchant_city(home, gate, p);
+        let view = PlayerView::new(&w, p);
+        assert!(view.has_gate(at, EARTH_GATE), "{name}");
+        assert!(!view.has_gate(at, ASTRAL_GATE), "{name}: the other kind");
+        assert!(!view.has_gate(at, "no such gate"), "{name}");
+        let off_city = f4x_core::map::Position { x: at.x + 1, ..at };
+        if w.economy().city_at(off_city).is_none() {
+            assert!(
+                !view.has_gate(off_city, EARTH_GATE),
+                "{name}: no city there"
+            );
+        }
+        // The rival's view of the same city: the gate is not theirs.
+        assert!(
+            !PlayerView::new(&w, rival).has_gate(at, EARTH_GATE),
+            "{name}"
+        );
+        // Curses: what others cast on the city, with who cast each; the owner's own are not.
+        let city_spell = |n: usize| {
+            w.content()
+                .rules
+                .spells
+                .defs()
+                .iter()
+                .filter(|d| {
+                    d.target == f4x_def::rules::SpellTarget::OwnCity
+                        && d.duration == f4x_def::rules::Duration::Permanent
+                        && d.hook_args(GATE).is_none()
+                })
+                .map(|d| SpellId::new(d.num))
+                .nth(n)
+                .expect("a city spell")
+        };
+        let (theirs, mine) = (city_spell(0), city_spell(1));
+        assert_eq!(PlayerView::new(&w, p).city_curses_by(home), [], "{name}");
+        w.scenario_enchant_city(home, theirs, rival);
+        w.scenario_enchant_city(home, mine, p);
+        assert!(w.spells().has(On::City(home), theirs), "{name}");
+        assert_eq!(
+            PlayerView::new(&w, p).city_curses_by(home),
+            [(theirs, rival)],
+            "{name}"
+        );
+    }
+}

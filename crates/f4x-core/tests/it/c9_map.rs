@@ -1593,3 +1593,31 @@ fn every_land_square_has_a_landmass_with_its_land_neighbours_and_the_sea_has_non
         }
     }
 }
+
+#[test]
+fn a_road_is_possible_where_the_work_is_and_never_on_water() {
+    let (mut yes, mut no) = (0, 0);
+    for (name, w) in worlds() {
+        let p = w.wizards()[0];
+        let view = PlayerView::new(&w, p);
+        for plane in Plane::all() {
+            for at in squares(&w, plane) {
+                let possible = view.road_possible(at);
+                assert_eq!(
+                    possible,
+                    w.turns_to_build_road(at).is_some(),
+                    "{name}: {at:?}"
+                );
+                if !dry(&w, at) {
+                    assert!(!possible, "{name}: a road on water at {at:?}");
+                }
+                if possible {
+                    yes += 1;
+                } else {
+                    no += 1;
+                }
+            }
+        }
+    }
+    assert!(yes > 0 && no > 0, "{yes} possible, {no} not");
+}
