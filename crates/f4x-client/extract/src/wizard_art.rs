@@ -1,11 +1,8 @@
-//! Which pictures each ready-made wizard uses (`crates/f4x-client/content/wizard_art.ron`). A wizard's place in the
-//! list is its slot, the number the game keeps as the wizard's portrait; every other number here is
-//! an entry of the original's file that the role names (the comment in the file lists them). The
-//! rules do not know this table; the client reads it, and checks the ids against the rules
-//! (`asset_check`).
+//! Where the original's wizard pictures are (`tables/wizard_art.ron`): each number is an entry of the
+//! file that the role names. Only the extractor reads it, to file the pictures under the wizard's
+//! name; the client has its own table of those files.
 
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use serde::Deserialize;
 
@@ -104,23 +101,9 @@ pub fn parse_wizard_art(src: &str) -> Result<Vec<WizardArt>, String> {
     ron::from_str(src).map_err(|e| format!("wizard_art.ron: {e}"))
 }
 
-/// Read `wizard_art.ron` from every one of `dirs` (a row replaces the row of the same id, a new one
-/// is added last) and check the table by itself.
-pub fn load_wizard_art(dirs: &[&Path]) -> Result<Vec<WizardArt>, String> {
-    let mut wizards = Vec::new();
-    for (path, text) in crate::layer::read_needed(dirs, "wizard_art.ron")? {
-        let rows = parse_wizard_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        crate::layer::upsert(&mut wizards, rows, |w| &w.id);
-    }
-    let problems = validate_wizard_art(&wizards);
-    if problems.is_empty() {
-        Ok(wizards)
-    } else {
-        Err(format!(
-            "invalid wizard_art.ron:\n  - {}",
-            problems.join("\n  - ")
-        ))
-    }
+/// The extractor's table (`tables/wizard_art.ron`).
+pub fn shipped() -> Result<Vec<WizardArt>, String> {
+    parse_wizard_art(include_str!("../tables/wizard_art.ron"))
 }
 
 /// Problems with the table by itself: a wizard twice.
@@ -136,11 +119,11 @@ pub fn validate_wizard_art(wizards: &[WizardArt]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testutil::{content_dir, TestResult};
+    use crate::testutil::TestResult;
 
     #[test]
     fn the_shipped_table_reads_and_a_repeat_is_reported() -> TestResult {
-        let wizards = load_wizard_art(&[&content_dir()])?;
+        let wizards = shipped()?;
         assert_eq!(wizards.len(), 14);
         assert_eq!(wizards[0].id, "merlin");
         assert_eq!(wizards[13].pictures.parade, 27);

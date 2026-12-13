@@ -16,10 +16,10 @@ use crate::gfx::get_time;
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
+use crate::spell_art::Role;
 use crate::text::Args;
 use crate::view::{App, HUMAN};
 use f4x_core::player::PlayerId;
-use f4x_extract::spell_art::Role;
 use macroquad::prelude::*;
 
 /// Where the mirror's frame goes (`FLIC_Draw(58, 33, ...)`); the picture sits 10 and 8 in.

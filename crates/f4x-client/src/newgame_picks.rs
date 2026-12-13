@@ -518,7 +518,7 @@ impl CreateState {
         app.draw_pic(lay, "newgame", 51, 0, 196.0, 180.0);
         if let Some(p) = self.build.portrait {
             let entry = app.art.wizard(p).portrait;
-            app.draw_pic(lay, "wizards", entry, 0, 24.0, 10.0);
+            app.draw_pic(lay, &entry, 0, 0, 24.0, 10.0);
         }
         let realm_name = app.names.realm_term(realm);
         let ink = realm_colour(realm);

@@ -2,7 +2,7 @@
 //! in ReMoM): how its animation moves. Which file and entry hold its pictures is in
 //! `crates/f4x-client/content/spell_art.ron` (`crate::spell_art`), under the files `cmbtfx` and `specfx`.
 
-use f4x_extract::spell_art::{Role, SpellArt};
+use crate::spell_art::{Role, SpellArt};
 
 /// The four spells whose picture flies in from the top right (Ice Bolt's from the top left) (`Combat_Spell_Animation_Bolt`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,20 +176,28 @@ mod tests {
         crate::test_app::shipped::spell_art()
     }
 
-    fn cell(lbx: &str, entry: usize, big: bool) -> SpellFx {
-        SpellFx::Cell {
-            lbx: lbx.into(),
-            entry,
-            big,
-        }
+    /// The table's own picture of `spell` for `role`, as an effect takes it.
+    fn own(spell: &str, role: Role) -> (String, usize) {
+        let (file, entry) = art().picture(spell, &role).expect("a picture in the table");
+        (file.to_string(), entry)
+    }
+
+    fn realm(name: &str) -> (String, usize) {
+        let (file, entry) = art().realm(name).expect("a realm picture");
+        (file.to_string(), entry)
+    }
+
+    fn cell((lbx, entry): (String, usize), big: bool) -> SpellFx {
+        SpellFx::Cell { lbx, entry, big }
     }
 
     #[test]
     fn spells_find_their_pictures() {
         let art = art();
+        let fireball = own("fireball", Role::Cast).0;
         assert!(matches!(
             fx_for(art, "fireball", "chaos", false, false),
-            SpellFx::Bolt { entry: 23, .. }
+            SpellFx::Bolt { lbx, .. } if lbx == fireball
         ));
         assert!(matches!(
             fx_for(art, "prayer", "life", false, true),
@@ -198,25 +206,27 @@ mod tests {
         // A spell without a picture of its own plays its realm's.
         assert_eq!(
             fx_for(art, "heroism", "life", false, false),
-            cell("specfx", 3, true)
+            cell(realm("life"), true)
         );
         // Recall Hero has none, so it plays the Arcane picture on the hero it takes out.
         assert_eq!(
             fx_for(art, "recall_hero", "arcane", false, false),
-            cell("specfx", 5, true)
+            cell(realm("arcane"), true)
         );
+        let summon = art.shared(&Role::Summon).expect("the summon picture");
         assert_eq!(
             fx_for(art, "hydra", "chaos", true, false),
-            cell("cmbtfx", 22, false)
+            cell((summon.0.to_string(), summon.1), false)
         );
         // Flame Strike plays over each unit, not as a tint.
+        let flame = own("flame_strike", Role::Cast).0;
         assert!(matches!(
             fx_for(art, "flame_strike", "chaos", false, false),
-            SpellFx::Cell { entry: 33, .. }
+            SpellFx::Cell { lbx, .. } if lbx == flame
         ));
         assert_eq!(
             fx_for(art, "earth_to_mud", "nature", false, false),
-            cell("cmbtfx", 14, true)
+            cell(own("earth_to_mud", Role::Cast), true)
         );
     }
 
@@ -224,11 +234,12 @@ mod tests {
     fn call_chaos_has_a_picture_for_each_outcome_but_the_first() {
         let art = art();
         assert_eq!(chaos_effect(art, 0), None);
-        assert_eq!(
-            chaos_effect(art, 4),
-            Some(("cmbtfx".to_string(), 33, false))
-        );
-        assert_eq!(chaos_effect(art, 1), Some(("specfx".to_string(), 3, true)));
-        assert!((1..8).all(|n| chaos_effect(art, n).is_some()));
+        for n in 1..8 {
+            let (file, entry) = own("call_chaos", Role::Chaos(n));
+            assert!(
+                matches!(chaos_effect(art, n), Some((f, e, _)) if f == file && e == entry),
+                "outcome {n}"
+            );
+        }
     }
 }

@@ -103,9 +103,10 @@ A mod's file lists only the rows it adds or replaces. It is **not** the `change/
 
 | File | Rows | Merged |
 |---|---|---|
-| `unit_art.ron` | `(id, art: Some((lbx, entry)), portrait)` | by `id`; new ones last. `lbx` is a folder of `assets/art` (`example` is `assets/art/example/000_00.png`) |
-| `wizard_art.ron`, `icon_art.ron` items | by `id` | read by position: list the rows in the order of the content files |
-| `spell_art.ron` | `spells: {id: [pictures]}`, `shared` | a spell's pictures are replaced whole; shared ones are added |
+| `unit_art.ron` | `(id, picture, figure, portrait)`, each `Some(file)` or `None` | by `id`; new ones last. A file is a path under `assets/` without `_NN.png` (`art/example/slingers` is `assets/art/example/slingers_00.png`); a figure's files are `<figure>_<direction>_<frame>.png` |
+| `icon_art.ron` `abilities`, `buildings` | `id: (file, position)`, `id: file` | by `id`; files as above, a building's frames animate |
+| `wizard_art.ron`, `icon_art.ron` items | by `id` | read by position: list the rows in the order of the content files; pictures are files as above |
+| `spell_art.ron` | `spells: {id: [(file, role)]}`, `shared` | a spell's pictures are replaced whole; shared ones are added. Files as above; `Icon` and `Curse` are a lasting spell's |
 | `sound.ron` | `spells`, `units`, `global_music` maps | key by key |
 | `client_settings.ron` | `language`, preferences | the fields named |
 | `hotkeys.ron` | | the mods' keys are defaults under the player's |

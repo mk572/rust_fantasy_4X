@@ -7,12 +7,12 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use crate::spell_art::{self, Role, SpellArt};
+use crate::unit_art::{self, UnitArt};
+use crate::wizard_art::{self, WizardArt};
 use f4x_def::content::Content;
 use f4x_def::rules::Rules;
 use f4x_extract::sound::{self, SoundTable};
-use f4x_extract::spell_art::{self, Role, SpellArt};
-use f4x_extract::unit_art::{self, UnitArt};
-use f4x_extract::wizard_art::{self, WizardArt};
 
 use crate::icon_art::{self, IconArt};
 use crate::names::Names;
@@ -97,19 +97,12 @@ pub fn missing_assets(
     for m in mods.mods() {
         let client = m.part_dir(Part::Client);
         let dirs = [client.as_path()];
-        let picture = |lbx: &str, entry: usize| {
-            (!art.has_picture_in(&art_dirs, lbx, entry))
-                .then(|| art.picture_file(lbx, entry).display().to_string())
-        };
         for (file, text) in f4x_extract::layer::read(&dirs, "unit_art.ron").unwrap_or_default() {
             for u in unit_art::parse_unit_art(&text).unwrap_or_default() {
                 let at = format!("unit {}", u.id);
-                let mut wanted: Vec<(&str, usize)> =
-                    u.art.iter().map(|(l, e)| (l.as_str(), *e)).collect();
-                wanted.extend(u.portrait.map(|p| ("portrait", p)));
-                for (lbx, entry) in wanted {
-                    if let Some(what) = picture(lbx, entry) {
-                        missing(&file, at.clone(), what);
+                for name in u.picture.iter().chain(&u.portrait) {
+                    if !art.has_file_in(&art_dirs, name) {
+                        missing(&file, at.clone(), format!("{name}_00.png"));
                     }
                 }
             }
@@ -124,8 +117,8 @@ pub fn missing_assets(
                 .flat_map(|(id, ps)| ps.iter().map(move |p| (format!("spell {id}"), p)))
                 .chain(table.shared.iter().map(|p| ("shared".to_string(), p)));
             for (at, p) in pictures {
-                if let Some(what) = picture(&p.lbx, p.entry) {
-                    missing(&file, at, what);
+                if !art.has_file_in(&art_dirs, &p.file) {
+                    missing(&file, at, format!("{}_00.png", p.file));
                 }
             }
         }
@@ -218,8 +211,7 @@ pub fn check_wizard_art(wizards: &[WizardArt], rules: &Rules) -> Vec<String> {
     problems
 }
 
-/// The items of the table are the rules' items, in the rules' order, each with a picture of its
-/// type; the battle information lines are lines the window has.
+/// The items of the table are the rules' items, in the rules' order; the battle information lines are lines the window has, the abilities the rules'.
 pub fn check_icon_art(art: &IconArt, rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
     let ids: Vec<&str> = rules.items.defs().iter().map(|i| i.id.as_str()).collect();
@@ -232,15 +224,6 @@ pub fn check_icon_art(art: &IconArt, rules: &Rules) -> Vec<String> {
         ));
         return problems;
     }
-    for (def, item) in rules.items.defs().iter().zip(&art.items) {
-        let (first, last) = def.kind.icon_range();
-        if def.id != "white_lightning_i" && !(first..=last).contains(&item.icon) {
-            problems.push(format!(
-                "icon_art: {} ({:?}) has picture {}, its type has {first} to {last}",
-                def.id, def.kind, item.icon
-            ));
-        }
-    }
     let keys: Vec<&str> = f4x_core::battle::info::ALL.iter().map(|i| i.key).collect();
     for key in art
         .battle_info
@@ -250,6 +233,19 @@ pub fn check_icon_art(art: &IconArt, rules: &Rules) -> Vec<String> {
         problems.push(format!(
             "icon_art: unknown battle information line \"{key}\""
         ));
+    }
+    let abilities: Vec<&str> = rules
+        .abilities
+        .defs()
+        .iter()
+        .map(|a| a.id.as_str())
+        .collect();
+    for id in art
+        .abilities
+        .keys()
+        .filter(|k| !abilities.contains(&k.as_str()))
+    {
+        problems.push(format!("icon_art: unknown ability \"{id}\""));
     }
     problems
 }
@@ -299,22 +295,24 @@ mod tests {
     fn an_unknown_spell_unit_or_realm_is_reported() -> TestResult {
         let rules = &shipped::content().rules;
         let spells = spell_art::parse_spell_art(
-            r#"(shared: [(lbx: "specfx", entry: 1, role: Realm("no_realm"))],
-                spells: {"no_such_spell": [(lbx: "specfx", entry: 0, role: Cast)]})"#,
+            r#"(shared: [(file: "p", role: Realm("no_realm"))],
+                spells: {"no_such_spell": [(file: "q", role: Cast)]})"#,
         )?;
         assert_eq!(check_spell_art(&spells, rules).len(), 2);
         let sounds = sound::parse_sound(
             r#"(spells: {"no_such_spell": 1}, units: {"nobody": (move: 1, melee: 1)})"#,
         )?;
         assert_eq!(check_sound(&sounds, rules).len(), 2);
-        let units = unit_art::parse_unit_art(r#"[(id: "nobody", art: None, portrait: None)]"#)?;
+        let units = unit_art::parse_unit_art(
+            r#"[(id: "nobody", picture: None, figure: None, portrait: None)]"#,
+        )?;
         assert!(check_unit_art(&units, rules)
             .iter()
             .any(|p| p.contains("unknown unit")));
         let wizards = wizard_art::parse_wizard_art(r#"[(id: "nobody", pictures: ())]"#)?;
         assert_eq!(check_wizard_art(&wizards, rules).len(), 2);
         let icons =
-            icon_art::parse_icon_art(r#"(items: [], battle_info: {"battle_info.nothing": 42})"#)?;
+            icon_art::parse_icon_art(r#"(items: [], battle_info: {"battle_info.nothing": "p"})"#)?;
         assert_eq!(check_icon_art(&icons, rules).len(), 1);
         Ok(())
     }
@@ -346,12 +344,12 @@ mod asset_tests {
         write(
             &m,
             "client/unit_art.ron",
-            br#"[(id: "a", art: Some(("units1", 0)), portrait: Some(3))]"#,
+            br#"[(id: "a", picture: Some("art/units/a/picture"), figure: None, portrait: Some("art/units/a/portrait"))]"#,
         )?;
         write(&m, "client/sound.ron", br#"(spells: {"x": 5, "y": 6})"#)?;
         // The picture of the unit is the mod's; the portrait and one sound are nobody's.
         let png = f4x_extract::pack_build::encode_png(1, 1, &[1, 0, 0, 255], None)?;
-        write(&m, "assets/art/units1/000_00.png", &png)?;
+        write(&m, "assets/art/units/a/picture_00.png", &png)?;
         let audio = root.join("audio");
         write(&audio, "soundfx/005_cast.ogg", b"x")?;
         let mods = ModList::load(std::slice::from_ref(&m), GAME_VERSION)?;
@@ -364,7 +362,7 @@ mod asset_tests {
         assert_eq!(
             found,
             [
-                ("unit a", "portrait/003_00.png"),
+                ("unit a", "art/units/a/portrait_00.png"),
                 ("spell y", "soundfx/006")
             ]
         );

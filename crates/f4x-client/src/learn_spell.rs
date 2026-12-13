@@ -8,9 +8,9 @@
 
 use crate::gfx::{clear_background, get_time};
 use crate::input::Input;
+use crate::spell_art::Role;
 use crate::text::Args;
 use f4x_def::rules::{Realm, SpellId};
-use f4x_extract::spell_art::Role;
 use macroquad::prelude::*;
 
 use crate::audio::{music, Track};
@@ -163,7 +163,7 @@ impl App {
         let frames = self.art.frames("wizlab", familiar).max(1);
         self.draw_pic(lay, "wizlab", 19, 0, 0.0, 0.0);
         self.draw_pic(lay, "wizlab", 20, 0, 149.0, 133.0);
-        self.draw_pic(lay, "wizlab", wizard, 0, 69.0, 75.0);
+        self.draw_pic(lay, &wizard, 0, 0, 69.0, 75.0);
         let frame = (t / LAB_STEP) as usize % frames;
         self.draw_pic(lay, "wizlab", familiar, frame, 190.0, 160.0);
         self.clipped(crate::resolution::SCREEN, |app| {

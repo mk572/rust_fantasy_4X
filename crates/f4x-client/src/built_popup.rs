@@ -21,9 +21,6 @@ const TOP: f32 = 60.0;
 /// The area the building is centred in, inside the picture box (`41 x 43`, below the 8 pixel
 /// top margin).
 const CELL: (f32, f32) = (41.0, 43.0);
-/// `cityscap.lbx` entry of the big wall picture.
-const WALL_PICTURE: usize = 114;
-
 /// A finished building waiting to fade in on the city screen (`Cityscape_Build_Anim_Reset`):
 /// the picture starts hidden and shows more of itself ten times in a second.
 #[derive(Debug, Clone, Copy)]
@@ -122,13 +119,8 @@ impl App {
     ) -> Option<BuiltNotice> {
         let lay = Layout::new();
         let def = self.game.content().rules.buildings.get(building);
-        let walls = def.num == 35 /* city_walls */;
         let name = self.names.building_term(def.num);
-        let entry = if walls {
-            Some(WALL_PICTURE)
-        } else {
-            crate::cityscape::sprite_of(building.num() as i16).map(|(entry, _)| entry)
-        };
+        let picture = self.building_picture(building.num() as i16);
         let text = self.text_with(
             "city.built",
             &Args::new()
@@ -143,13 +135,13 @@ impl App {
             &text,
             |app, lay, x| {
                 app.draw_pic(lay, "backgrnd", 10, 0, x, TOP + 8.0);
-                let Some(entry) = entry else {
+                let Some((source, entry)) = &picture else {
                     return;
                 };
-                let (left, top, width, height) = app.picture_extent("cityscap", entry);
+                let (left, top, width, height) = app.picture_extent(source, *entry);
                 let at_x = x + (CELL.0 - width) / 2.0 - left;
                 let at_y = TOP + 8.0 + (CELL.1 - height) / 2.0 - top;
-                app.draw_pic(lay, "cityscap", entry, 0, at_x, at_y);
+                app.draw_pic(lay, source, *entry, 0, at_x, at_y);
             },
             input,
         );

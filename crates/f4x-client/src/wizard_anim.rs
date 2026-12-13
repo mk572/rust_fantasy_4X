@@ -8,10 +8,10 @@ use crate::gfx::{clear_background, get_time};
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
+use crate::spell_art::Role;
 use crate::view::{App, HUMAN};
 use f4x_core::player::PlayerId;
 use f4x_def::rules::SpellId;
-use f4x_extract::spell_art::Role;
 use macroquad::prelude::*;
 
 /// Where the portrait goes (as in the diplomacy room).
@@ -22,7 +22,7 @@ const MIN_STAGES: usize = 12;
 
 #[derive(Debug, Clone)]
 pub(crate) struct WizardAnim {
-    portrait: usize,
+    portrait: String,
     picture: (String, usize),
     started: Option<f64>,
 }
@@ -100,7 +100,7 @@ impl App {
         let lay = Layout::new();
         let (x, y) = PORTRAIT_AT;
         self.draw_pic(&lay, "diplomac", 0, 0, 0.0, 0.0);
-        self.draw_pic(&lay, "moodwiz", anim.portrait, 0, x, y);
+        self.draw_pic(&lay, &anim.portrait, 0, 0, x, y);
         let (lbx, entry) = (anim.picture.0.clone(), anim.picture.1);
         self.draw_pic(&lay, &lbx, entry, stage % frames, x, y);
         Some(anim)

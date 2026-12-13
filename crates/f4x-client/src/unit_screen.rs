@@ -254,7 +254,7 @@ impl App {
         // The unit on its diamond; a hero shows its portrait, its name and its kind instead.
         let name_x = px + ox + 51.0;
         if let (Some(hero), false) = (&sheet.hero, production) {
-            self.draw_pic(lay, "portrait", hero.portrait, 0, px + 9.0, py + 7.0);
+            self.draw_portrait(lay, hero.portrait, px + 9.0, py + 7.0);
             self.draw_pic(lay, "unitview", 33, 0, px + 8.0, py + 6.0);
             let kind = self.text_with("unit.the", &Args::new().term("type", sheet.term.clone()));
             if hero.name.is_empty() {
@@ -367,19 +367,17 @@ impl App {
             let x = px + ox + 8.0 + 107.0 * col as f32;
             let y = py + 108.0 + 17.0 * row as f32;
             self.draw_pic(lay, "unitview", 5 + i, 0, x - 1.0, y - 1.0);
-            match (special.item, special.icon) {
+            match (special.item.clone(), special.icon) {
                 (Some(ItemIcon::Held(item)), _) => {
                     self.draw_pic(lay, "special", 3, 0, x, y);
-                    self.draw_pic(lay, "items", item, 0, x - 2.0, y - 2.0);
+                    self.draw_pic(lay, &item, 0, 0, x - 2.0, y - 2.0);
                 }
                 (Some(ItemIcon::Empty(slot) | ItemIcon::Power(slot)), _) => {
                     self.draw_pic(lay, "itemisc", slot, 0, x, y);
                 }
-                (None, Some(icon)) => {
-                    let (lbx, entry) = special_picture(icon);
-                    self.draw_pic(lay, lbx, entry, 0, x, y);
+                (None, icon) => {
+                    self.draw_special_icon(lay, (special.ability, special.spell), icon, x, y);
                 }
-                (None, None) => {}
             }
             self.draw_styled(view, &Style::unit_list(), &special.name, x + 19.0, y + 5.0);
             let asking = panel.confirm || panel.turn_off.is_some();

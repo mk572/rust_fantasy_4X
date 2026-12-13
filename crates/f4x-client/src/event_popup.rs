@@ -12,11 +12,11 @@ use crate::event_message::compose;
 use crate::font::Style;
 use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
+use crate::spell_art::Role;
 use crate::text::{Args, Term};
 use f4x_core::world::DispelSite;
 use f4x_core::world_event::EventKind;
 use f4x_def::rules::Realm;
-use f4x_extract::spell_art::Role;
 use macroquad::prelude::*;
 
 use crate::audio::{music, Track};

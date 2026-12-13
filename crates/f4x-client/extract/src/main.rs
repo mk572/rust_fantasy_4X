@@ -38,7 +38,7 @@ const USAGE: &str = "usage:
   f4x-extract font-chars | font-coverage | font-bmfont
                                           the characters the text uses, what a font lacks, a TrueType font
                                           as a BMFont (run one without arguments for its usage; docs/fonts.md)
-The tables of which game element uses which asset are read from crates/f4x-client/content/ (spell_art.ron, unit_art.ron).";
+Which element each picture belongs to is read from the extractor's own tables (crates/f4x-client/extract/tables/).";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -125,13 +125,11 @@ fn main() -> ExitCode {
     }
 }
 
-/// The tables of which game element uses which picture, from `crates/f4x-client/content/`.
+/// The extractor's tables of which game element uses which picture of the original.
 fn tables() -> Result<TableSet, String> {
-    let client_content = paths::game_file("crates/f4x-client/content");
-    let content = [client_content.as_path()];
     Ok((
-        unit_art::load_unit_art(&content)?,
-        spell_art::load_spell_art(&content)?,
-        wizard_art::load_wizard_art(&content)?,
+        unit_art::shipped()?,
+        spell_art::shipped()?,
+        wizard_art::shipped()?,
     ))
 }

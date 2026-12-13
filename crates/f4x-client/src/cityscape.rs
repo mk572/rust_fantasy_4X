@@ -37,8 +37,7 @@ const SHIP_WRIGHTS: i16 = 12;
 const MARITIME: i16 = 14;
 const FIRST_BUILDING: i16 = 3;
 const LAST_BUILDING: i16 = 34;
-/// Buildings a mod adds: numbered after the city walls (35) and below the magic buildings. Each is
-/// drawn from entry `100 + number` of `cityscap`, which only the mod has.
+/// Buildings a mod adds: numbered after the city walls (35) and below the magic buildings.
 const ADDED_BUILDINGS: std::ops::Range<i16> = 36..100;
 
 /// A building that takes a footprint in the city.
@@ -341,20 +340,20 @@ pub fn make_layout(info: &CityInfo) -> Grid {
     g
 }
 
-/// Which `cityscap.lbx` entry draws a building: `(entry, y offset above the cell)`.
-pub fn sprite_of(idx: i16) -> Option<(usize, f32)> {
+/// What draws the building or other sprite `idx`: `(cityscap.lbx entry, y offset above the cell)`.
+/// A building of the rules has no entry here: its picture is the art table's.
+pub fn sprite_of(idx: i16) -> Option<(Option<usize>, f32)> {
+    if is_placed(idx) {
+        return Some((None, 32.0));
+    }
     match idx {
-        3..=30 => Some((42 + idx as usize, 32.0)),
-        31 => Some((78, 32.0)),
-        32..=34 => Some((41 + idx as usize, 32.0)),
-        SUMMONING_CIRCLE => Some((6, 32.0)),
-        EARTH_GATE => Some((83, 32.0)),
-        STREAM_OF_LIFE => Some((84, 32.0)),
-        ASTRAL_GATE => Some((85, 32.0)),
-        FORTRESS => Some((40, 47.0)),
-        DARK_RITUALS => Some((81, 32.0)),
-        ALTAR_OF_BATTLE => Some((12, 32.0)),
-        _ if ADDED_BUILDINGS.contains(&idx) => Some((100 + idx as usize, 32.0)),
+        SUMMONING_CIRCLE => Some((Some(6), 32.0)),
+        EARTH_GATE => Some((Some(83), 32.0)),
+        STREAM_OF_LIFE => Some((Some(84), 32.0)),
+        ASTRAL_GATE => Some((Some(85), 32.0)),
+        FORTRESS => Some((Some(40), 47.0)),
+        DARK_RITUALS => Some((Some(81), 32.0)),
+        ALTAR_OF_BATTLE => Some((Some(12), 32.0)),
         _ => None,
     }
 }
@@ -623,11 +622,9 @@ mod tests {
         // Crossing a road column costs two pixels.
         assert_eq!(cell_position(1, 3), (57.0, 27.0));
         assert_eq!(cell_position(1, 4), (65.0, 27.0));
-        assert_eq!(sprite_of(3), Some((45, 32.0)));
-        assert_eq!(sprite_of(36), Some((136, 32.0)), "a building a mod adds");
-        assert_eq!(sprite_of(31), Some((78, 32.0)));
-        assert_eq!(sprite_of(34), Some((75, 32.0)));
-        assert_eq!(sprite_of(FORTRESS), Some((40, 47.0)));
+        assert_eq!(sprite_of(3), Some((None, 32.0)), "a building of the rules");
+        assert_eq!(sprite_of(36), Some((None, 32.0)), "a building a mod adds");
+        assert_eq!(sprite_of(FORTRESS), Some((Some(40), 47.0)));
         assert_eq!(sprite_of(35), None);
     }
     #[test]

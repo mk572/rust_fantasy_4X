@@ -13,7 +13,6 @@ use crate::gfx::{draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::text::Args;
 use crate::ui;
-use crate::unit_sheet::special_picture;
 use crate::view::App;
 use macroquad::prelude::*;
 
@@ -219,10 +218,14 @@ impl App {
                 self.draw_pic(&lay, "unitview", 13 + icon, 0, x + 1.0, y + 5.0);
             }
             // The abilities, as the icons of the unit sheet.
-            let icons = sheet.specials.iter().filter_map(|s| s.icon).take(ICONS);
-            for (k, icon) in icons.enumerate() {
-                let (lbx, entry) = special_picture(icon);
-                self.draw_pic(&lay, lbx, entry, 0, LEFT + 178.0 + 18.0 * k as f32, y + 1.0);
+            let mut k = 0;
+            for s in sheet.specials.iter().filter(|s| s.item.is_none()) {
+                let x = LEFT + 178.0 + 18.0 * k as f32;
+                if k < ICONS
+                    && self.draw_special_icon(&lay, (s.ability, s.spell), s.icon, x, y + 1.0)
+                {
+                    k += 1;
+                }
             }
         }
         if let Some(i) = toggled {

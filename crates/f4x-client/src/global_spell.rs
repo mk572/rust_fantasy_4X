@@ -7,10 +7,10 @@
 use crate::font::{rgb, Effect, Style};
 use crate::gfx::{draw_texture_ex, get_time};
 use crate::input::Input;
+use crate::spell_art::Role;
 use crate::text::Args;
 use f4x_core::player::PlayerId;
 use f4x_def::rules::SpellId;
-use f4x_extract::spell_art::Role;
 use macroquad::prelude::*;
 
 use crate::audio::Track;
@@ -165,7 +165,7 @@ impl App {
         if stage < 14 {
             // The wizard, under the glass pane that a swirl clears away: the first mask's ten
             // frames, then the second's.
-            self.draw_pic(lay, "moodwiz", face, 0, inside.0, inside.1);
+            self.draw_pic(lay, &face, 0, 0, inside.0, inside.1);
             let (mask, frame) = if stage < 10 {
                 (1, stage)
             } else {
@@ -175,7 +175,7 @@ impl App {
             self.draw_pic(lay, "backgrnd", 18, 0, x, y);
         } else if stage < 20 {
             self.draw_pic(lay, "diplomac", 1, 0, inside.0, inside.1);
-            self.draw_pic(lay, "moodwiz", face, 0, inside.0, inside.1);
+            self.draw_pic(lay, &face, 0, 0, inside.0, inside.1);
             self.draw_pic(lay, "backgrnd", 18, 0, x, y);
         } else if stage < 34 {
             // The face dissolves in a swirl (the second mask over and over, restarted at 30)
@@ -186,7 +186,7 @@ impl App {
             } else {
                 stage - 30
             };
-            self.draw_masked(lay, "moodwiz", face, 2, frame, inside);
+            self.draw_masked(lay, &face, 0, 2, frame, inside);
             self.draw_pic(lay, "backgrnd", 18, 0, x, y);
         } else {
             self.draw_pic(lay, "backgrnd", 18, 0, x, y);

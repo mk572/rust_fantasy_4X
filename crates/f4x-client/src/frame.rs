@@ -4,9 +4,10 @@ use crate::gfx::{
     draw_rectangle, draw_texture_ex, get_time, screen_height, screen_width, Texture2D,
 };
 use crate::input::Input;
+use crate::spell_art::Role;
 use crate::text::Args;
 use f4x_core::map::Position;
-use f4x_extract::spell_art::Role;
+use f4x_def::rules::{Ability, SpellId};
 use macroquad::prelude::*;
 
 use crate::ui::{self, GOLD};
@@ -123,6 +124,75 @@ impl App {
         y: f32,
     ) -> Option<Rect> {
         self.draw_pic_tinted(lay, lbx, entry, frame, x, y, WHITE)
+    }
+
+    /// The picture of a line of the abilities list at the original's `(x, y)`: an ability's or a
+    /// lasting spell's from the art tables, any other line's the original's `icon`. False when there
+    /// is none.
+    pub(crate) fn draw_special_icon(
+        &mut self,
+        lay: &Layout,
+        (ability, spell): (Option<Ability>, Option<SpellId>),
+        icon: Option<usize>,
+        x: f32,
+        y: f32,
+    ) -> bool {
+        let own = ability.and_then(|a| {
+            let id = &self.game.content().rules.abilities.get(a).id;
+            self.art.ability_picture(id).cloned()
+        });
+        if let Some(tex) = own {
+            let at = lay.point(x, y);
+            draw_texture_ex(
+                &tex,
+                at.x,
+                at.y,
+                WHITE,
+                DrawTextureParams {
+                    dest_size: Some(crate::resolution::logical_size(&tex) * lay.scale),
+                    ..Default::default()
+                },
+            );
+            return true;
+        }
+        let lasting = spell.and_then(|s| {
+            let id = &self.game.content().rules.spells.get(s).id;
+            self.art.spell_picture(id, &Role::Icon)
+        });
+        if let Some((file, entry)) = lasting {
+            self.draw_pic(lay, &file, entry, 0, x, y);
+            return true;
+        }
+        let Some(icon) = icon else {
+            return false;
+        };
+        let (lbx, entry) = crate::unit_sheet::special_picture(icon);
+        self.draw_pic(lay, lbx, entry, 0, x, y);
+        true
+    }
+
+    /// Draw the picture `at` of a table's file at the original's `(x, y)`.
+    pub(crate) fn draw_file(&mut self, lay: &Layout, file: &str, at: usize, x: f32, y: f32) {
+        if let Some(tex) = self.art.file_picture(file, at).cloned() {
+            let to = lay.point(x, y);
+            draw_texture_ex(
+                &tex,
+                to.x,
+                to.y,
+                WHITE,
+                DrawTextureParams {
+                    dest_size: Some(crate::resolution::logical_size(&tex) * lay.scale),
+                    ..Default::default()
+                },
+            );
+        }
+    }
+
+    /// The portrait of the unit of `row` of the art table.
+    pub(crate) fn draw_portrait(&mut self, lay: &Layout, row: usize, x: f32, y: f32) {
+        if let Some(file) = self.art.portrait_file(row).map(str::to_string) {
+            self.draw_file(lay, &file, 0, x, y);
+        }
     }
 
     /// Draw the gem of the wizard with `portrait` in the colour of `banner` (`gem.rs`) at the

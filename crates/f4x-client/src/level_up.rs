@@ -14,7 +14,6 @@ use macroquad::prelude::*;
 use crate::audio::{music, Track};
 use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
-use crate::unit_sheet::special_picture;
 use crate::view::{App, HUMAN};
 
 /// Where the box starts (`lvlmake_base_x`, `lvlmake_base_y`) and its width.
@@ -82,18 +81,18 @@ impl App {
     /// A unit that is no hero has no portrait: its map sprite, a half larger, centred in the
     /// portrait's frame.
     fn draw_sprite_in_frame(&mut self, lay: &Layout, unit: hecs::Entity, at: (f32, f32)) {
-        let Some((lbx, entry)) = self
+        let Some(row) = self
             .game
             .units()
             .unit_def(unit)
-            .and_then(|d| self.art.unit_entry(&d.id))
+            .and_then(|d| self.art.unit_row(&d.id))
         else {
             return;
         };
         let banner = self
             .banner_index(HUMAN.0)
             .min(f4x_core::player::NEUTRAL_BANNER);
-        let Some(tex) = self.art.unit_picture(&lbx, entry, banner) else {
+        let Some(tex) = self.art.unit_picture(row, banner) else {
             return;
         };
         let size = crate::resolution::logical_size(tex) * 1.5;
@@ -141,7 +140,7 @@ impl App {
             .unit_def(unit)
             .and_then(|d| self.art.hero_portrait(&d.id));
         if let Some(p) = portrait {
-            self.draw_pic(&lay, "portrait", p, 0, bx + 10.0, by + 10.0);
+            self.draw_portrait(&lay, p, bx + 10.0, by + 10.0);
         } else {
             self.draw_sprite_in_frame(&lay, unit, (bx + 10.0, by + 10.0));
         }
@@ -179,9 +178,8 @@ impl App {
         }
         let (mut x, mut y) = (bx + 13.0, by + 48.0);
         for (i, line) in lines.iter().enumerate() {
-            if let Some(icon) = line.icon {
-                let (lbx, entry) = special_picture(icon);
-                self.draw_pic(&lay, lbx, entry, 0, x, y);
+            if line.item.is_none() {
+                self.draw_special_icon(&lay, (line.ability, line.spell), line.icon, x, y);
             }
             self.draw_styled(
                 view,

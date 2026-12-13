@@ -93,11 +93,11 @@ impl App {
         selected: bool,
         tint: Color,
     ) {
-        let Some((lbx, entry)) = self
+        let Some(row) = self
             .game
             .units()
             .unit_def(unit)
-            .and_then(|d| self.art.unit_entry(&d.id))
+            .and_then(|d| self.art.unit_row(&d.id))
         else {
             return;
         };
@@ -115,11 +115,10 @@ impl App {
             );
         }
         let tex = match self.unit_glow_realm(unit) {
-            Some(realm) => {
-                self.art
-                    .unit_glow(&lbx, entry, banner, realm, crate::map_slide::glow_step())
-            }
-            None => self.art.unit_picture(&lbx, entry, banner),
+            Some(realm) => self
+                .art
+                .unit_glow(row, banner, realm, crate::map_slide::glow_step()),
+            None => self.art.unit_picture(row, banner),
         };
         if let Some(tex) = tex {
             let to = lay.point(at.0 + 1.0, at.1 + 1.0);

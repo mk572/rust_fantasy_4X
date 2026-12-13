@@ -1396,20 +1396,13 @@ impl Page for DiploUi {
                 PORTRAIT_AT.1,
             );
         } else if frame < TALK_FRAMES && self.menu != Menu::Main {
-            app.draw_pic(
-                &lay,
-                "diplomac",
-                pictures.talk,
-                frame,
-                PORTRAIT_AT.0,
-                PORTRAIT_AT.1,
-            );
+            app.draw_pic(&lay, &pictures.talk, 0, frame, PORTRAIT_AT.0, PORTRAIT_AT.1);
         } else {
             let mood = self.mood.frame();
             app.draw_pic(
                 &lay,
-                "moodwiz",
-                pictures.mirror,
+                &pictures.mirror,
+                0,
                 mood,
                 PORTRAIT_AT.0,
                 PORTRAIT_AT.1,

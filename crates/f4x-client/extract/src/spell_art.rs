@@ -1,12 +1,10 @@
-//! Which pictures of the original's art belong to which spell (`crates/f4x-client/content/spell_art.ron`).
-//!
-//! The table names each picture by its source `(lbx, entry)` and what it is used for. The client
-//! reads the pictures to draw from it and `f4x-extract art` files them by it: a picture of one spell
-//! goes to `assets-local/art/spells/<spell id>/`, one used by several spells (or by none, like the
-//! realm pictures and the summon backgrounds) to `spells/_shared/`.
+//! Where the original's spell pictures are (`tables/spell_art.ron`): each picture's source `(lbx,
+//! entry)` and what it is used for. Only the extractor reads it: a picture of one spell goes to
+//! `assets-local/art/spells/<spell id>/`, one used by several spells (or by none, like the realm
+//! pictures and the summon backgrounds) to `spells/_shared/`. The client has its own table of those
+//! files.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use serde::Deserialize;
 
@@ -42,6 +40,10 @@ pub enum Role {
     Mastery(u8),
     /// The mask the mirror dissolves the wizard's face through, first or second.
     Mask(u8),
+    /// A lasting spell's picture in a unit's list.
+    Icon,
+    /// The animation over a unit the spell curses, in a battle.
+    Curse,
 }
 
 /// One picture: its source file and entry, and what it is for.
@@ -126,20 +128,9 @@ pub fn parse_spell_art(src: &str) -> Result<SpellArt, String> {
     ron::from_str(src).map_err(|e| format!("spell_art.ron: {e}"))
 }
 
-/// Read `spell_art.ron` from every one of `dirs`: the pictures of a spell a mod lists replace that
-/// spell's, the shared pictures a mod lists are added; then check the table by itself. The client
-/// checks its ids against the rules (`asset_check`).
-pub fn load_spell_art(dirs: &[&Path]) -> Result<SpellArt, String> {
-    let mut art = SpellArt::default();
-    for (path, text) in crate::layer::read_needed(dirs, "spell_art.ron")? {
-        let layer = parse_spell_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        for p in layer.shared {
-            if !art.shared.contains(&p) {
-                art.shared.push(p);
-            }
-        }
-        art.spells.extend(layer.spells);
-    }
+/// The extractor's table (`tables/spell_art.ron`).
+pub fn shipped() -> Result<SpellArt, String> {
+    let art = parse_spell_art(include_str!("../tables/spell_art.ron"))?;
     let problems = validate_spell_art(&art);
     if problems.is_empty() {
         Ok(art)
@@ -248,7 +239,7 @@ mod tests {
 
     #[test]
     fn the_committed_table_reads_and_has_a_picture_for_each_realm() -> TestResult {
-        let art = load_spell_art(&[&crate::testutil::content_dir()])?;
+        let art = shipped()?;
         for realm in ["nature", "sorcery", "chaos", "life", "death", "arcane"] {
             assert!(art.realm(realm).is_some(), "no picture for {realm}");
         }

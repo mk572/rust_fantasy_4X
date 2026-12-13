@@ -1,5 +1,5 @@
 //! The small pictures of game elements (`crates/f4x-client/content/icon_art.ron`): the picture of
-//! each prefab item and of each line of the battle information window. The rules do not know
+//! each prefab item, of each line of the battle information window and of each ability. The rules do not know
 //! pictures; `asset_check` checks the table against them.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,8 +11,8 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct ItemArt {
     pub id: String,
-    /// An entry of the original's `ITEMS.LBX`.
-    pub icon: u16,
+    /// The file of its picture under the asset root, without `_NN.png`.
+    pub picture: String,
 }
 
 /// The table.
@@ -20,19 +20,40 @@ pub struct ItemArt {
 pub struct IconArt {
     /// In the order of the rules' items, so an item's number finds its row.
     pub items: Vec<ItemArt>,
-    /// An entry of `COMPIX.LBX` by the key of the line's name.
-    pub battle_info: BTreeMap<String, usize>,
+    /// The file of a line's picture by the key of the line's name.
+    pub battle_info: BTreeMap<String, String>,
+    /// The files of the pictures of item types by their number, which a made item carries.
+    #[serde(default)]
+    pub item_pictures: BTreeMap<u16, String>,
+    /// The picture of an ability by its id: the file under the asset root, and the position in it.
+    #[serde(default)]
+    pub abilities: BTreeMap<String, (String, usize)>,
+    /// The picture of a building by its id: the file under the asset root; its frames animate.
+    #[serde(default)]
+    pub buildings: BTreeMap<String, String>,
 }
 
 impl IconArt {
     /// The picture of the prefab item with this number, if the table has it.
-    pub fn item(&self, num: u16) -> Option<u16> {
-        self.items.get(usize::from(num)).map(|i| i.icon)
+    pub fn item(&self, num: u16) -> Option<&str> {
+        self.items.get(usize::from(num)).map(|i| i.picture.as_str())
     }
 
-    /// The `COMPIX.LBX` entry of a line of the battle information window.
-    pub fn battle_info(&self, key: &str) -> Option<usize> {
-        self.battle_info.get(key).copied()
+    /// The picture of an item type's number.
+    pub fn item_picture(&self, num: u16) -> Option<&str> {
+        self.item_pictures.get(&num).map(String::as_str)
+    }
+
+    /// The picture of a line of the battle information window.
+    pub fn battle_info(&self, key: &str) -> Option<&str> {
+        self.battle_info.get(key).map(String::as_str)
+    }
+
+    /// The file and position of an ability's picture.
+    pub fn ability(&self, id: &str) -> Option<(&str, usize)> {
+        self.abilities
+            .get(id)
+            .map(|(file, at)| (file.as_str(), *at))
     }
 }
 
@@ -54,13 +75,16 @@ pub fn parse_icon_art(src: &str) -> Result<IconArt, String> {
 
 /// Read `icon_art.ron` from every one of `dirs`: an item row replaces the row of the same id or is
 /// added last (an item's number is its place, so a mod lists its items in the order of its rows),
-/// and a `battle_info` line replaces the line of the same key.
+/// and a `battle_info` line or an ability's picture replaces the one of the same key.
 pub fn load_icon_art(dirs: &[&Path]) -> Result<IconArt, String> {
     let mut all = IconArt::default();
     for (path, text) in f4x_extract::layer::read_needed(dirs, "icon_art.ron")? {
         let layer = parse_icon_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         f4x_extract::layer::upsert(&mut all.items, layer.items, |i| &i.id);
         all.battle_info.extend(layer.battle_info);
+        all.abilities.extend(layer.abilities);
+        all.item_pictures.extend(layer.item_pictures);
+        all.buildings.extend(layer.buildings);
     }
     Ok(all)
 }
@@ -71,12 +95,13 @@ mod tests {
 
     #[test]
     fn a_table_reads_and_an_item_twice_is_reported() {
-        let ok = "(items: [(id: \"a\", icon: 3)], battle_info: {\"k\": 44})";
+        let ok = "(items: [(id: \"a\", picture: \"p\")], battle_info: {\"k\": \"q\"})";
         let art = parse_icon_art(ok).expect("parses");
-        assert_eq!(art.item(0), Some(3));
+        assert_eq!(art.item(0), Some("p"));
         assert_eq!(art.item(1), None);
-        assert_eq!(art.battle_info("k"), Some(44));
-        let twice = "(items: [(id: \"a\", icon: 3), (id: \"a\", icon: 4)], battle_info: {})";
+        assert_eq!(art.battle_info("k"), Some("q"));
+        let twice =
+            "(items: [(id: \"a\", picture: \"p\"), (id: \"a\", picture: \"q\")], battle_info: {})";
         assert!(parse_icon_art(twice).is_err());
     }
 }
@@ -95,14 +120,14 @@ mod layer_tests {
         std::fs::write(
             own.join("icon_art.ron"),
             format!(
-                r#"(items: [(id: "{first}", icon: 5), (id: "a_new_item", icon: 6)], battle_info: {{"a_new_line": 7}})"#
+                r#"(items: [(id: "{first}", picture: "p"), (id: "a_new_item", picture: "q")], battle_info: {{"a_new_line": "r"}})"#
             ),
         )?;
         let mixed = load_icon_art(&[own.as_ref(), game])?;
         assert_eq!(mixed.items.len(), base.items.len() + 1);
-        assert_eq!(mixed.item(0), Some(5));
+        assert_eq!(mixed.item(0), Some("p"));
         assert_eq!(mixed.items[base.items.len()].id, "a_new_item");
-        assert_eq!(mixed.battle_info("a_new_line"), Some(7));
+        assert_eq!(mixed.battle_info("a_new_line"), Some("r"));
         assert_eq!(mixed.battle_info.len(), base.battle_info.len() + 1);
         Ok(())
     }

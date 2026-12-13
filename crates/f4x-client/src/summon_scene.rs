@@ -73,8 +73,8 @@ pub(crate) struct SummonScene {
     player: PlayerId,
     /// `MONSTER.LBX` entry of the figure that rises.
     figure: usize,
-    /// `SPELLSCR.LBX` entry of the caster's figure.
-    caster: usize,
+    /// The file of the caster's figure.
+    caster: String,
     /// `SPELLSCR.LBX` entry (61 to 66) of the palette the scene is drawn in.
     palette: usize,
     music: Track,
@@ -268,13 +268,13 @@ impl App {
     fn draw_summon_pic(
         &mut self,
         lay: &Layout,
-        entry: usize,
+        (lbx, entry): (&str, usize),
         frame: usize,
         palette: usize,
         x: f32,
         y: f32,
     ) {
-        let Some(tex) = self.art.summon_picture(entry, frame, palette).cloned() else {
+        let Some(tex) = self.art.summon_picture(lbx, entry, frame, palette).cloned() else {
             return;
         };
         let at = lay.point(x, y);
@@ -310,12 +310,19 @@ impl App {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let (x, y) = FRAME;
         let palette = scene.palette;
-        self.draw_summon_pic(&lay, 9, 0, palette, x, y);
-        let caster = scene.caster;
+        self.draw_summon_pic(&lay, ("spellscr", 9), 0, palette, x, y);
+        let caster = scene.caster.clone();
         self.clipped((x + 7.0, y + 8.0, 150.0, 97.0), |app| {
-            app.draw_summon_pic(&lay, caster, 0, palette, x + 8.0, y + 3.0);
+            app.draw_summon_pic(&lay, (&caster, 0), 0, palette, x + 8.0, y + 3.0);
             let back = app.art.frames("spellscr", 10).max(1);
-            app.draw_summon_pic(&lay, 10, stage % back, palette, x + 55.0, y + 54.0);
+            app.draw_summon_pic(
+                &lay,
+                ("spellscr", 10),
+                stage % back,
+                palette,
+                x + 55.0,
+                y + 54.0,
+            );
         });
         let rise = if animated && scene.player == HUMAN && stage < RISE {
             y + 110.0 - (stage * 3) as f32
@@ -327,7 +334,14 @@ impl App {
             app.draw_figure(&lay, figure, x + 76.0, rise);
         });
         let front = self.art.frames("spellscr", 11).max(1);
-        self.draw_summon_pic(&lay, 11, stage % front, palette, x + 64.0, y + 80.0);
+        self.draw_summon_pic(
+            &lay,
+            ("spellscr", 11),
+            stage % front,
+            palette,
+            x + 64.0,
+            y + 80.0,
+        );
         self.draw_styled(
             view,
             &Style::set(4, 4)

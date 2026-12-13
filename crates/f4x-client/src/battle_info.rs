@@ -213,8 +213,8 @@ impl App {
             };
             if let Some(tex) = self
                 .art
-                .battle_info_icon(item.key)
-                .and_then(|entry| self.art.picture("compix", entry, 0).cloned())
+                .battle_info_file(item.key)
+                .and_then(|file| self.art.file_picture(&file, 0).cloned())
             {
                 let (px, py) = at(x, y);
                 draw_texture_ex(

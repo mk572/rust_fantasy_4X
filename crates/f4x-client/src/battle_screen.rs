@@ -2400,7 +2400,7 @@ impl App {
         self.draw_spell_fx(ui, (ox, oy, scale));
         let vortex_art = self
             .art
-            .spell_picture("magic_vortex", &f4x_extract::spell_art::Role::Vortex);
+            .spell_picture("magic_vortex", &crate::spell_art::Role::Vortex);
         for (i, v) in battle.vortices.iter().enumerate() {
             let (sx, sy) = at(v.cell);
             let (cx, cy) = (sx + CELL_W * scale / 2.0, sy + CELL_H * scale / 2.0);
@@ -2560,12 +2560,9 @@ impl App {
         let banner = self.banner_color(owner);
         let banner_index = self.banner_index(owner);
         let units = &self.game.content().rules.units;
-        let art = u
+        let unit_type = u
             .unit_id
-            .and_then(|id| self.art.unit_entry(&units.get(id).id));
-        let unit_type = art
-            .as_ref()
-            .and_then(|(lbx, entry)| crate::art::unit_type_number(lbx, *entry));
+            .and_then(|id| self.art.unit_row(&units.get(id).id));
         let frame = if idle && vis.frame == 1 {
             (get_time() * 3.0) as u8 % 3
         } else {
@@ -2661,7 +2658,10 @@ impl App {
         if !has_art && index == 0 {
             // No figures extracted: the overland picture stands in.
             let cx = sx + CELL_W * scale / 2.0;
-            let icon = art.and_then(|(lbx, entry)| self.art.picture(&lbx, entry, 0));
+            let file = unit_type
+                .and_then(|row| self.art.unit_file(row))
+                .map(str::to_string);
+            let icon = file.and_then(|f| self.art.file_picture(&f, 0));
             let base = sy + CELL_H * scale;
             match icon {
                 Some(tex) => {
@@ -2700,9 +2700,13 @@ impl App {
         let fade = vis.alpha;
         let cx = sx + CELL_W * scale / 2.0;
         let ids = self.unit_spell_ids(u);
-        if let Some(entry) = crate::unit_sheet::curse_picture(&ids) {
+        let curse = crate::unit_sheet::curse_spell(&ids).and_then(|spell| {
+            let id = &self.game.content().rules.spells.get(spell).id;
+            self.art.spell_picture(id, &crate::spell_art::Role::Curse)
+        });
+        if let Some((file, entry)) = curse {
             let frame = (get_time() * 8.0) as usize % 8;
-            if let Some(tex) = self.art.picture("chriver", entry, frame) {
+            if let Some(tex) = self.art.picture(&file, entry, frame) {
                 draw_texture_ex(
                     tex,
                     sx + (14.0 - 13.0) * scale,

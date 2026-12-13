@@ -10,8 +10,8 @@ use crate::frame::Layout;
 use crate::gfx::{draw_rectangle, draw_texture_ex};
 use crate::input::Input;
 use crate::ui;
-use crate::unit_sheet::special_picture;
 use f4x_core::battle::spell::BattleSpell;
+use f4x_def::rules::{Ability, SpellId};
 
 const LEFT: f32 = 228.0;
 const WIDTH: f32 = 90.0;
@@ -25,6 +25,9 @@ const EDGE_BOTTOM: f32 = 8.0;
 /// The most rows that fit between the top of the screen and the panel.
 const MOST_ROWS: usize = 7;
 
+/// What a line's picture is bound to: the ability or the lasting spell it is.
+type Bound = (Option<Ability>, Option<SpellId>);
+
 /// One row of the box.
 enum Row {
     /// A spell the unit can cast.
@@ -32,9 +35,9 @@ enum Row {
     /// Summon a demon, with the number left.
     Demon(u32),
     /// An ability or lasting spell: its picture and name.
-    Ability(Option<usize>, String),
+    Ability(Bound, Option<usize>, String),
     /// Merging: the unit goes under the ground (one click), with its picture and name.
-    Merge(Option<usize>, String, bool),
+    Merge(Bound, Option<usize>, String, bool),
     /// A merged unit of mine, to bring up on a free square: its name.
     Up(usize, String),
 }
@@ -173,12 +176,17 @@ impl App {
                 // Merging is the one ability that is an order: it has its own row.
                 if matches!(special.item, Some(crate::unit_sheet::ItemIcon::Power(_))) {
                     rows.push(Row::Merge(
+                        (special.ability, special.spell),
                         special.icon,
                         self.text("battle.merge_row"),
                         unit.can_merge(),
                     ));
                 } else {
-                    rows.push(Row::Ability(special.icon, special.name));
+                    rows.push(Row::Ability(
+                        (special.ability, special.spell),
+                        special.icon,
+                        special.name,
+                    ));
                 }
             }
         }
@@ -203,17 +211,27 @@ impl App {
         for (i, row) in rows.iter().enumerate() {
             let (x, y) = (LEFT + SIDE + 1.0, TOP + EDGE_TOP + i as f32 * ROW);
             let cell = lay.rect((x - 1.0, y, WIDTH - 2.0 * SIDE, ROW - 1.0));
-            let (text, colour, icon, usable) = match row {
-                Row::Spell(spell, label) => (label.clone(), gold, None, spell.castable && free),
+            let (text, colour, picture, usable) = match row {
+                Row::Spell(spell, label) => (
+                    label.clone(),
+                    gold,
+                    ((None, None), None),
+                    spell.castable && free,
+                ),
                 Row::Demon(left) => (
                     self.text_with("battle.demon_row", &Args::new().count("n", *left)),
                     gold,
-                    None,
+                    ((None, None), None),
                     free && self.game.can_summon_demon(id),
                 ),
-                Row::Ability(icon, name) => (name.clone(), light, *icon, false),
-                Row::Merge(icon, name, can) => (name.clone(), gold, *icon, *can && free),
-                Row::Up(_, label) => (label.clone(), gold, None, free && ui.placing.is_none()),
+                Row::Ability(a, icon, name) => (name.clone(), light, (*a, *icon), false),
+                Row::Merge(a, icon, name, can) => (name.clone(), gold, (*a, *icon), *can && free),
+                Row::Up(_, label) => (
+                    label.clone(),
+                    gold,
+                    ((None, None), None),
+                    free && ui.placing.is_none(),
+                ),
             };
             let clickable = !matches!(row, Row::Ability(..));
             let hover = ui::hit(cell, usable, input).hovered();
@@ -226,11 +244,8 @@ impl App {
                     Color::new(1.0, 1.0, 1.0, 0.18),
                 );
             }
-            if let Some(icon) = icon {
-                let (lbx, entry) = special_picture(icon);
-                self.draw_pic(&lay, lbx, entry, 0, x, y + 1.0);
-            }
-            let text_x = if icon.is_some() { x + 19.0 } else { x + 2.0 };
+            let drawn = self.draw_special_icon(&lay, picture.0, picture.1, x, y + 1.0);
+            let text_x = if drawn { x + 19.0 } else { x + 2.0 };
             let colour = if clickable && !usable { dim } else { colour };
             self.draw_styled(view, &Style::nearest(1, colour), &text, text_x, y + 6.0);
             if hover && input.mouse_pressed(MouseButton::Left) {

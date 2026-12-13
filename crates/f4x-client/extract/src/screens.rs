@@ -257,7 +257,6 @@ pub fn rules() -> Result<Vec<Rule>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testutil::content_dir;
     use crate::testutil::TestResult;
 
     #[test]
@@ -432,7 +431,7 @@ mod tests {
 
     #[test]
     fn no_spell_picture_is_also_claimed_by_a_screen() -> TestResult {
-        let art = crate::spell_art::load_spell_art(&[&content_dir()])?;
+        let art = crate::spell_art::shipped()?;
         let rules = rules()?;
         for (lbx, entry) in art.folders().keys() {
             assert_eq!(
@@ -585,7 +584,7 @@ mod tests {
     fn a_wizards_pictures_win_over_a_screens_catch_all_rule() -> TestResult {
         // `screens.tsv` gives all of `diplomac` from 1 on to the diplomacy screen, and the wizard
         // talking (24 + the wizard) is in that range: the wizard's folder is checked first.
-        let wizards = crate::wizard_art::load_wizard_art(&[&crate::testutil::content_dir()])?;
+        let wizards = crate::wizard_art::shipped()?;
         let p = Placer::new(rules()?, &[], &SpellArt::default(), &wizards);
         for w in &wizards {
             for (lbx, entry, name) in w.pictures.files() {

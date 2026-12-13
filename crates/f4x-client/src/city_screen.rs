@@ -313,6 +313,26 @@ impl App {
         (lay.ox, lay.oy, lay.scale)
     }
 
+    /// The `(source, entry)` of the picture of building `num`, when the art table has one.
+    pub(crate) fn building_picture(&self, num: i16) -> Option<(String, usize)> {
+        let buildings = &self.game.content().rules.buildings;
+        let def = buildings
+            .defs()
+            .iter()
+            .find(|d| i16::try_from(d.num) == Ok(num))?;
+        Some((self.art.building_file(&def.id)?.to_string(), 0))
+    }
+
+    /// What draws sprite `idx` of the cityscape and how far above its cell.
+    fn city_sprite(&self, idx: i16) -> Option<(String, usize, f32)> {
+        let (entry, up) = crate::cityscape::sprite_of(idx)?;
+        let (source, entry) = match entry {
+            Some(entry) => ("cityscap".to_string(), entry),
+            None => self.building_picture(idx)?,
+        };
+        Some((source, entry, up))
+    }
+
     pub(crate) fn city_pic(
         &mut self,
         lay: Layout,
@@ -341,18 +361,15 @@ impl App {
 
     /// [`App::city_pic`] with some of its pixels hidden, as the original fades in a building
     /// that was just finished (`Vanish_Bitmap`): `percent` of them show.
-    #[allow(clippy::too_many_arguments)]
     fn city_pic_fading(
         &mut self,
         lay: Layout,
-        entry: usize,
-        frame: usize,
-        x: f32,
-        y: f32,
+        (source, entry, frame): (&str, usize, usize),
+        (x, y): (f32, f32),
         percent: u32,
         draw: u64,
     ) {
-        let Some(mut img) = self.art.pixels("cityscap", entry, frame).cloned() else {
+        let Some(mut img) = self.art.pixels(source, entry, frame).cloned() else {
             return;
         };
         let width = usize::from(img.width);
@@ -1130,7 +1147,9 @@ impl App {
                         self.city_pic(lay, "cityscap", 22 + pick(3, 5), 0, sx + shift, sy - 6.0);
                     }
                     idx if cs::sprite_of(idx).is_some() => {
-                        let (entry, up) = cs::sprite_of(idx).expect("checked");
+                        let Some((source, entry, up)) = self.city_sprite(idx) else {
+                            continue;
+                        };
                         let rect = lay.rect(sx, sy - up, 40.0, up + 1.0);
                         // A building sold this turn stays as rubble of its size.
                         if let Some((_, shape)) = rubble_of.filter(|&(i, _)| i == idx) {
@@ -1141,15 +1160,19 @@ impl App {
                             over_rubble |= ui::hit(rect, true, input).hovered();
                             continue;
                         }
-                        let frames = self.art.frames("cityscap", entry);
+                        let frames = self.art.frames(&source, entry);
                         let frame = cs::looped_frame(building_counter, frames);
                         let fade = fades(idx);
                         match fade {
-                            Some(percent) => {
-                                self.city_pic_fading(lay, entry, frame, sx, sy - up, percent, draws)
-                            }
+                            Some(percent) => self.city_pic_fading(
+                                lay,
+                                (&source, entry, frame),
+                                (sx, sy - up),
+                                percent,
+                                draws,
+                            ),
                             None => {
-                                self.city_pic(lay, "cityscap", entry, frame, sx, sy - up);
+                                self.city_pic(lay, &source, entry, frame, sx, sy - up);
                             }
                         }
                         // Evil Presence darkens the religious buildings.
@@ -1160,10 +1183,8 @@ impl App {
                             match fade {
                                 Some(percent) => self.city_pic_fading(
                                     lay,
-                                    pic,
-                                    frame,
-                                    sx,
-                                    sy - up,
+                                    ("cityscap", pic, frame),
+                                    (sx, sy - up),
                                     percent,
                                     draws,
                                 ),
@@ -1193,7 +1214,9 @@ impl App {
                 })
                 .map(|(_, percent)| percent);
             match walls_fade {
-                Some(percent) => self.city_pic_fading(lay, 76, 0, x0, y0 + 82.0, percent, draws),
+                Some(percent) => {
+                    self.city_pic_fading(lay, ("cityscap", 76, 0), (x0, y0 + 82.0), percent, draws)
+                }
                 None => {
                     self.city_pic(lay, "cityscap", 76, 0, x0, y0 + 82.0);
                 }
@@ -1673,17 +1696,17 @@ impl App {
     }
 
     /// A `cityscap` picture centred in the 44 by 31 pixels at (215, 147).
-    fn draw_centred_building(&mut self, lay: Layout, entry: usize) {
+    fn draw_centred_building(&mut self, lay: Layout, source: &str, entry: usize) {
         let Some(size) = self
             .art
-            .picture("cityscap", entry, 0)
+            .picture(source, entry, 0)
             .map(crate::resolution::logical_size)
         else {
             return;
         };
         let x = 215.0 + ((44.0 - size.x) / 2.0).floor();
         let y = 147.0 + ((31.0 - size.y) / 2.0).floor();
-        self.city_pic(lay, "cityscap", entry, 0, x, y);
+        self.city_pic(lay, source, entry, 0, x, y);
     }
 
     /// What is being made, in the window's corner (`City_Screen_Draw2__WIP`): a unit's figures on
@@ -1692,11 +1715,7 @@ impl App {
         match item {
             ProductionItem::Unit(id) => {
                 let def = self.game.content().rules.units.get(id).clone();
-                let Some(ty) = self
-                    .art
-                    .unit_entry(&def.id)
-                    .and_then(|(lbx, entry)| crate::art::unit_type_number(&lbx, entry))
-                else {
+                let Some(ty) = self.art.unit_row(&def.id) else {
                     return;
                 };
                 let ships = def
@@ -1723,25 +1742,16 @@ impl App {
                 );
             }
             ProductionItem::Building(id) => {
-                // The cityscape picture numbers the buildings from 3 in the order of the list;
-                // the walls have a big picture of their own.
-                let entry = if id.num() == 35
-                /* city_walls */
-                {
-                    Some(114)
-                } else {
-                    crate::cityscape::sprite_of(id.num() as i16).map(|(entry, _)| entry)
-                };
-                if let Some(entry) = entry {
-                    self.draw_centred_building(lay, entry);
+                if let Some((source, entry)) = self.building_picture(id.num() as i16) {
+                    self.draw_centred_building(lay, &source, entry);
                 }
             }
-            ProductionItem::TradeGoods => self.draw_centred_building(lay, 41),
+            ProductionItem::TradeGoods => self.draw_centred_building(lay, "cityscap", 41),
             ProductionItem::Housing => {
                 let house_type = self.game.city_race(city).map_or(0, |r| {
                     self.game.content().rules.races.get(r).house_type as usize
                 });
-                self.draw_centred_building(lay, 42 + house_type.min(2));
+                self.draw_centred_building(lay, "cityscap", 42 + house_type.min(2));
             }
         }
     }

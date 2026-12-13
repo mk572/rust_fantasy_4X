@@ -3,11 +3,11 @@
 //! (`World::spell_facts`) and the text of its help topic.
 
 use crate::gfx::draw_texture_ex;
+use crate::spell_art::Role;
 use f4x_core::spell::facts::{SpellAimedAt, SpellFacts, SpellKind, SpellLearn};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::{Rarity, SpellId, SpellTarget, UnitOnly};
-use f4x_extract::spell_art::Role;
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -33,7 +33,7 @@ pub(crate) struct SpellHit {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SpellPicture {
     /// The creature it summons.
-    Unit { lbx: String, entry: usize },
+    Unit { row: usize },
     /// A picture of the spell itself or of its realm; its frames play in turn.
     Frames { lbx: String, entry: usize },
 }
@@ -165,11 +165,11 @@ impl App {
         let rules = &self.game.content().rules;
         let def = rules.spells.get(spell);
         let creature = def.effects.iter().find_map(|r| match r.effect {
-            Effect::Summon { unit, .. } => self.art.unit_entry(&rules.units.get(unit).id),
+            Effect::Summon { unit, .. } => self.art.unit_row(&rules.units.get(unit).id),
             _ => None,
         });
-        if let Some((lbx, entry)) = creature {
-            return Some(SpellPicture::Unit { lbx, entry });
+        if let Some(row) = creature {
+            return Some(SpellPicture::Unit { row });
         }
         self.art
             .spell_picture(&def.id, &Role::Global)
@@ -191,12 +191,12 @@ impl App {
         age: f64,
     ) {
         let (texture, most) = match picture {
-            SpellPicture::Unit { lbx, entry } => {
+            SpellPicture::Unit { row } => {
                 let banner = self
                     .banner_index(HUMAN.0)
                     .min(f4x_core::player::NEUTRAL_BANNER);
                 // A unit's picture is small: it may be shown twice its size.
-                (self.art.unit_picture(lbx, *entry, banner).cloned(), 2.0)
+                (self.art.unit_picture(*row, banner).cloned(), 2.0)
             }
             SpellPicture::Frames { lbx, entry } => {
                 let frames = self.art.frames(lbx, *entry).max(1);

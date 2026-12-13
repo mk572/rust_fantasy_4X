@@ -136,7 +136,7 @@ impl Page for GameOverPage {
         for (i, id) in banished.iter().take(4).enumerate() {
             let slot = app.game.wizard(*id).map_or(0, |w| w.portrait());
             let hall = app.art.wizard(slot).hall;
-            app.draw_pic(&lay, "halofam", hall, 0, X + 35.0 * i as f32, 87.0);
+            app.draw_pic(&lay, &hall, 0, 0, X + 35.0 * i as f32, 87.0);
         }
         // Fame, time and the Spell of Mastery.
         app.draw_pic(&lay, "halofam", 31, 0, X, 123.0);

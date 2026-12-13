@@ -129,7 +129,7 @@ impl App {
             (mx - lay.origin.x) / lay.scale - 5.0,
             (my - lay.origin.y) / lay.scale - 5.0,
         );
-        self.draw_pic(lay, "items", self.art.item_icon(item), 0, x, y);
+        self.draw_pic(lay, &self.art.item_file(item), 0, 0, x, y);
         let name = self.names.item_name(item, &self.texts);
         self.draw_styled(view, &Style::shadowed(1), &name, x + 20.0, y + 4.0);
     }
@@ -361,7 +361,7 @@ impl Page for ItemUi {
                 .unit_def(hero)
                 .and_then(|d| app.art.hero_portrait(&d.id));
             if let Some(p) = portrait {
-                app.draw_pic(&lay, "portrait", p, 0, x1 + 1.0, y1 + 1.0);
+                app.draw_portrait(&lay, p, x1 + 1.0, y1 + 1.0);
             }
             let name = app.game.units().hero_name(hero).unwrap_or_default();
             app.draw_styled(
@@ -405,7 +405,7 @@ impl Page for ItemUi {
                 let spot = ItemSpot::Hero(hero, slot);
                 match app.item_at(spot) {
                     Some(item) => {
-                        app.draw_pic(&lay, "items", app.art.item_icon(&item), 0, sx, sy);
+                        app.draw_pic(&lay, &app.art.item_file(&item), 0, 0, sx, sy);
                     }
                     None => {
                         app.draw_pic(&lay, "itemisc", slot_icon(kind), 0, sx + 1.0, sy + 2.0);
@@ -460,7 +460,7 @@ impl Page for ItemUi {
             let (sx, sy) = (wx + 52.0 + slot as f32 * 21.0, wy + 170.0);
             let spot = ItemSpot::Vault(self.vault_offset + slot);
             if let Some(item) = app.item_at(spot) {
-                app.draw_pic(&lay, "items", app.art.item_icon(&item), 0, sx, sy);
+                app.draw_pic(&lay, &app.art.item_file(&item), 0, 0, sx, sy);
             }
             if ui::hit(lay.rect((sx, sy + 2.0, 20.0, 16.0)), true, input).hovered() {
                 if left {

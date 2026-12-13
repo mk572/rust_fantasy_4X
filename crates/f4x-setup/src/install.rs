@@ -98,11 +98,9 @@ pub fn install_art(
 ) -> Result<Summary, InstallError> {
     let assets = checked_assets(data)?;
     paths::set_game_dir(game.to_path_buf());
-    let client_content = game.join("crates/f4x-client/content");
-    let content = [client_content.as_path()];
-    let units = unit_art::load_unit_art(&content)?;
-    let spells = spell_art::load_spell_art(&content)?;
-    let wizards = wizard_art::load_wizard_art(&content)?;
+    let units = unit_art::shipped()?;
+    let spells = spell_art::shipped()?;
+    let wizards = wizard_art::shipped()?;
 
     let staging = data.join(STAGING);
     if staging.exists() {

@@ -7,10 +7,10 @@
 use super::*;
 use crate::frame::Layout;
 use crate::gfx::{draw_rectangle, draw_texture_ex, screen_height, screen_width};
+use crate::spell_art::Role;
 use crate::spell_fx::{self, SpellFx};
 use battle_anim::{BOLT_FRAME, SPELL_FRAME};
 use f4x_def::rules::effects::Effect;
-use f4x_extract::spell_art::Role;
 
 impl App {
     /// Turn a cast into the animation the original plays for it: `caster` is the wizard's side

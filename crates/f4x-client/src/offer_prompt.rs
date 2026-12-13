@@ -458,7 +458,7 @@ impl App {
     ) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         self.draw_pic(lay, "itemisc", 25, 0, x, y);
-        self.draw_pic(lay, "items", self.art.item_icon(item), 0, x + 9.0, y + 6.0);
+        self.draw_pic(lay, &self.art.item_file(item), 0, 0, x + 9.0, y + 6.0);
         let name = self.names.item_name(item, &self.texts);
         self.draw_styled(view, &Style::set(4, 4), &name, x + 31.0, y + 12.0);
         let rules = self.game.content().rules.clone();

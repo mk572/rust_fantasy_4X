@@ -8,11 +8,11 @@ use crate::gfx::{draw_texture_ex, get_time};
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
+use crate::spell_art::Role;
 use crate::view::{App, HUMAN};
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use f4x_def::rules::{SpellId, SpellTarget};
-use f4x_extract::spell_art::Role;
 use macroquad::prelude::*;
 
 const STAGE: f64 = 0.11;

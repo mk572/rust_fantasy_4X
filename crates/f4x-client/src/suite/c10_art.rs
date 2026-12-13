@@ -15,11 +15,50 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
     };
     let mut missing = Vec::new();
     for u in shipped::unit_art() {
-        let mut wanted: Vec<(String, usize)> = u.art.iter().cloned().collect();
-        wanted.extend(u.portrait.map(|p| ("portrait".to_string(), p)));
-        for (lbx, entry) in wanted {
-            if !app.art.has_picture_in(&[], &lbx, entry) {
-                missing.push(format!("unit {}: {lbx} {entry}", u.id));
+        for file in u.picture.iter().chain(&u.portrait) {
+            if !app.art.has_file_in(&[], file) {
+                missing.push(format!("unit {}: {file}", u.id));
+            }
+        }
+    }
+    let icons = shipped::icon_art();
+    let files = icons
+        .items
+        .iter()
+        .map(|i| i.picture.as_str())
+        .chain(icons.item_pictures.values().map(String::as_str))
+        .chain(icons.battle_info.values().map(String::as_str))
+        .chain(icons.buildings.values().map(String::as_str));
+    for file in files {
+        if !app.art.has_file_in(&[], file) {
+            missing.push(format!("icon: {file}"));
+        }
+    }
+    for w in shipped::wizard_art() {
+        let p = &w.pictures;
+        let files = [
+            &p.portrait,
+            &p.mirror,
+            &p.talk,
+            &p.lab,
+            &p.face,
+            &p.appear,
+            &p.hall,
+            &p.summon,
+            &p.win,
+            &p.hands,
+            &p.lose,
+            &p.sphere,
+            &p.sphere_figure,
+            &p.stand,
+            &p.pieces,
+            &p.seize,
+            &p.parade,
+            &p.parade_rival,
+        ];
+        for file in files {
+            if !app.art.has_file_in(&[], file) {
+                missing.push(format!("wizard {}: {file}", w.id));
             }
         }
     }
@@ -30,8 +69,8 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
         .flat_map(|(id, ps)| ps.iter().map(move |p| (format!("spell {id}"), p)))
         .chain(spells.shared.iter().map(|p| ("shared".to_string(), p)));
     for (at, p) in pictures {
-        if !app.art.has_picture_in(&[], &p.lbx, p.entry) {
-            missing.push(format!("{at}: {} {}", p.lbx, p.entry));
+        if !app.art.has_file_in(&[], &p.file) {
+            missing.push(format!("{at}: {}", p.file));
         }
     }
     missing.sort();

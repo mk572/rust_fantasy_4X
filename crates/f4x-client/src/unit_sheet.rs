@@ -47,10 +47,10 @@ impl Row {
 }
 
 /// The picture of an item line of a hero's list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ItemIcon {
-    /// The item's own picture, an entry of `items.lbx`.
-    Held(usize),
+    /// The file of the item's own picture.
+    Held(String),
     /// An empty slot: the picture of the kind of item it takes, an entry of `itemisc.lbx`.
     Empty(usize),
     /// The picture of an item power, an entry of `itemisc.lbx` too (Merging).
@@ -60,7 +60,7 @@ pub(crate) enum ItemIcon {
 /// What a hero's sheet shows in place of the unit on its diamond.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct HeroView {
-    /// An entry of `portrait.lbx`.
+    /// The unit's row of the art table, whose portrait is drawn.
     pub portrait: usize,
     /// The hero's own name; the unit type's name goes under it ("The Dwarf").
     pub name: String,
@@ -72,6 +72,9 @@ pub(crate) struct Special {
     pub name: String,
     /// Picture index (see [`special_picture`]); `None` draws no icon.
     pub icon: Option<usize>,
+    /// The ability this line is, when it is one: a picture of its own (`ability/<id>.png` in an
+    /// art folder) is drawn instead of `icon`.
+    pub ability: Option<Ability>,
     /// The lasting spell this line is, when it is one.
     pub spell: Option<f4x_def::rules::SpellId>,
     /// A click on the line turns the spell off: it is the viewer's own and not in a battle.
@@ -99,7 +102,7 @@ pub(crate) struct Sheet {
     pub name: String,
     /// The same name as a term, for the messages that need a form of it.
     pub term: Term,
-    /// The unit type number the figure pictures use, and the owner's banner.
+    /// The unit's row of the art table, which the figure pictures use, and the owner's banner.
     pub unit_type: Option<usize>,
     pub banner: u8,
     pub figures: u32,
@@ -201,138 +204,93 @@ pub(crate) fn quiver_name(texts: &Texts, abilities: &[Ability], ammo: i32) -> Op
     Some(texts.get(key, &Args::new().count("n", ammo)))
 }
 
-const LISTED: &[(Ability, usize)] = &[
+const LISTED: &[Ability] = &[
     // Movement and special unit abilities (`USW_Abilities`).
-    (Ability::new(68 /* teleport */), 0),
-    (Ability::new(25 /* forester */), 1),
-    (Ability::new(45 /* mountaineer */), 2),
-    (Ability::new(50 /* pathfinding */), 20),
-    (Ability::new(34 /* large_shield */), 14),
-    (Ability::new(70 /* wall_crusher */), 15),
-    (Ability::new(27 /* healer */), 16),
-    (Ability::new(12 /* create_outpost */), 17),
-    (Ability::new(33 /* invisibility */), 18),
-    (Ability::new(13 /* create_undead */), 19),
-    (Ability::new(38 /* long_range */), 129),
-    (Ability::new(42 /* meld */), 40),
-    (Ability::new(49 /* non_corporeal */), 22),
-    (Ability::new(74 /* wind_walking */), 23),
-    (Ability::new(55 /* regeneration */), 24),
-    (Ability::new(54 /* purify */), 25),
-    (Ability::new(48 /* negate_first_strike */), 48),
-    (Ability::new(51 /* planar_travel */), 91),
-    (Ability::new(71 /* water_walking */), 71),
+    Ability::new(68 /* teleport */),
+    Ability::new(25 /* forester */),
+    Ability::new(45 /* mountaineer */),
+    Ability::new(50 /* pathfinding */),
+    Ability::new(34 /* large_shield */),
+    Ability::new(70 /* wall_crusher */),
+    Ability::new(27 /* healer */),
+    Ability::new(12 /* create_outpost */),
+    Ability::new(33 /* invisibility */),
+    Ability::new(13 /* create_undead */),
+    Ability::new(38 /* long_range */),
+    Ability::new(108 /* quick_casting */),
+    Ability::new(42 /* meld */),
+    Ability::new(49 /* non_corporeal */),
+    Ability::new(74 /* wind_walking */),
+    Ability::new(55 /* regeneration */),
+    Ability::new(54 /* purify */),
+    Ability::new(48 /* negate_first_strike */),
+    Ability::new(51 /* planar_travel */),
+    Ability::new(71 /* water_walking */),
     // Summoning and spell casting.
-    (Ability::new(67 /* summon_demon */), 139),
-    (Ability::new(61 /* spellcaster */), 55),
-    (Ability::new(62 /* spellcaster_major */), 55),
+    Ability::new(67 /* summon_demon */),
+    Ability::new(61 /* spellcaster */),
+    Ability::new(62 /* spellcaster_major */),
     // Immunities and bonuses (`USW_Attributes_1` and `_2`).
-    (Ability::new(39 /* lucky */), 127),
-    (Ability::new(52 /* poison_immunity */), 5),
-    (Ability::new(21 /* fire_immunity */), 6),
-    (Ability::new(65 /* stoning_immunity */), 7),
-    (Ability::new(72 /* weapon_immunity */), 8),
-    (Ability::new(44 /* missile_immunity */), 9),
-    (Ability::new(31 /* illusion_immunity */), 10),
-    (Ability::new(10 /* cold_immunity */), 11),
-    (Ability::new(40 /* magic_immunity */), 12),
-    (Ability::new(16 /* death_immunity */), 49),
-    (Ability::new(6 /* casts_healing */), 38),
-    (Ability::new(5 /* casts_fireball */), 39),
-    (Ability::new(4 /* casts_doom_bolt */), 41),
-    (Ability::new(32 /* immolation */), 32),
-    (Ability::new(8 /* cause_fear */), 132),
-    (Ability::new(7 /* casts_web */), 131),
-    (Ability::new(56 /* resist_all */), 33),
-    (Ability::new(28 /* holy_bonus */), 34),
+    Ability::new(39 /* lucky */),
+    Ability::new(52 /* poison_immunity */),
+    Ability::new(21 /* fire_immunity */),
+    Ability::new(65 /* stoning_immunity */),
+    Ability::new(72 /* weapon_immunity */),
+    Ability::new(44 /* missile_immunity */),
+    Ability::new(31 /* illusion_immunity */),
+    Ability::new(10 /* cold_immunity */),
+    Ability::new(40 /* magic_immunity */),
+    Ability::new(16 /* death_immunity */),
+    Ability::new(6 /* casts_healing */),
+    Ability::new(5 /* casts_fireball */),
+    Ability::new(4 /* casts_doom_bolt */),
+    Ability::new(32 /* immolation */),
+    Ability::new(8 /* cause_fear */),
+    Ability::new(7 /* casts_web */),
+    Ability::new(56 /* resist_all */),
+    Ability::new(28 /* holy_bonus */),
     // Attack flags (`USW_ATK_Flags`) and the special ranged attacks (`USW_SR_Attacks`).
-    (Ability::new(1 /* armor_piercing */), 28),
-    (Ability::new(53 /* poison_touch */), 29),
-    (Ability::new(35 /* life_steal */), 30),
-    (Ability::new(101 /* doom_damage */), 31),
-    (Ability::new(100 /* destruction */), 140),
-    (Ability::new(30 /* illusion_attack */), 116),
-    (Ability::new(66 /* stoning_touch */), 35),
-    (Ability::new(99 /* death_touch */), 27),
-    (Ability::new(103 /* power_drain */), 141),
-    (Ability::new(17 /* dispel_evil */), 142),
-    (Ability::new(23 /* first_strike */), 133),
-    (Ability::new(69 /* thrown */), 130),
-    (Ability::new(20 /* fire_breath */), 138),
-    (Ability::new(37 /* lightning_breath */), 137),
-    (Ability::new(64 /* stoning_gaze */), 26),
-    (Ability::new(15 /* death_gaze */), 135),
-    (Ability::new(46 /* doom_gaze */), 134),
+    Ability::new(1 /* armor_piercing */),
+    Ability::new(53 /* poison_touch */),
+    Ability::new(35 /* life_steal */),
+    Ability::new(101 /* doom_damage */),
+    Ability::new(100 /* destruction */),
+    Ability::new(30 /* illusion_attack */),
+    Ability::new(66 /* stoning_touch */),
+    Ability::new(99 /* death_touch */),
+    Ability::new(103 /* power_drain */),
+    Ability::new(17 /* dispel_evil */),
+    Ability::new(23 /* first_strike */),
+    Ability::new(69 /* thrown */),
+    Ability::new(20 /* fire_breath */),
+    Ability::new(37 /* lightning_breath */),
+    Ability::new(64 /* stoning_gaze */),
+    Ability::new(15 /* death_gaze */),
+    Ability::new(46 /* doom_gaze */),
+    // Ours and Caster of Magic's.
+    Ability::new(130 /* primal_force */),
+    Ability::new(107 /* supernatural */),
+    Ability::new(109 /* sharpshooting */),
 ];
 
-/// The pictures of the lasting spells on a unit: spell number, the icon of the unit sheet
-/// (`_unit_enchantment_data`, `USW_Combat_FX`; a picture of `special.lbx`) and how the spell
-/// shows over the unit in a battle. Whirlwind and Mind Twist, which the original has
-/// pictures for, are no spells in the rules (task 465).
-const ENCHANTMENT_ART: &[(u16, usize, Option<usize>)] = &[
-    (99 /* immolation */, 117, None),
-    (44 /* guardian_wind */, 118, None),
-    (179 /* berserk */, 128, None),
-    (164 /* cloak_of_fear */, 97, None),
-    (175 /* black_channels */, 67, None),
-    (181 /* wraith_form */, 68, None),
-    (31 /* regeneration */, 69, None),
-    (16 /* path_finding */, 70, None),
-    (8 /* water_walking */, 71, None),
-    (2 /* resist_elements */, 72, None),
-    (21 /* elemental_armor */, 73, None),
-    (7 /* stone_skin */, 74, None),
-    (24 /* iron_skin */, 75, None),
-    (123 /* endurance */, 76, None),
-    (54 /* spell_lock */, 119, None),
-    (62 /* invisibility */, 78, None),
-    (63 /* wind_walking */, 79, None),
-    (56 /* flight */, 80, None),
-    (41 /* resist_magic */, 81, None),
-    (69 /* magic_immunity */, 82, None),
-    (94 /* flame_blade */, 83, None),
-    (86 /* eldritch_weapon */, 84, None),
-    (131 /* true_sight */, 85, None),
-    (124 /* holy_weapon */, 86, None),
-    (130 /* heroism */, 87, None),
-    (121 /* bless */, 88, None),
-    (141 /* lionheart */, 89, None),
-    (4 /* giant_strength */, 65, None),
-    (138 /* planar_travel */, 91, None),
-    (126 /* holy_armor */, 92, None),
-    (144 /* righteousness */, 93, None),
-    (143 /* invulnerability */, 94, None),
-    (53 /* vertigo */, 101, Some(16)),
-    (46 /* confusion */, 111, Some(17)),
-    (67 /* mind_storm */, 113, Some(19)),
-    (88 /* shatter */, 95, Some(20)),
-    (162 /* weakness */, 96, Some(21)),
-    (165 /* black_sleep */, 114, None),
-    (89 /* warp_creature */, 122, None),
-    (170 /* mana_leak */, 121, None),
-    (70 /* haste */, 77, None),
-    (5 /* web */, 99, Some(23)),
-    (73 /* creature_binding */, 100, None),
-    (172 /* possession */, 98, None),
+/// The spells that animate over a cursed unit, the one that shows first when a unit has several
+/// (`Battle_Unit_Curse_Effects`). The pictures are the art table's (`Role::Curse`).
+const CURSE_ORDER: &[u16] = &[
+    53,  /* vertigo */
+    46,  /* confusion */
+    67,  /* mind_storm */
+    88,  /* shatter */
+    162, /* weakness */
+    5,   /* web */
 ];
 
-/// The picture of a lasting spell on a unit in the unit sheet.
-pub(crate) fn enchantment_icon(spell: SpellId) -> Option<usize> {
-    ENCHANTMENT_ART
+/// The spell whose curse shows over a unit with these lasting spells in a battle. Black Sleep has
+/// none, as in the original, which only greys the figure.
+pub(crate) fn curse_spell(spells: &[SpellId]) -> Option<SpellId> {
+    CURSE_ORDER
         .iter()
-        .find(|(n, _, _)| *n == spell.num())
-        .map(|&(_, icon, _)| icon)
-}
-
-/// The animated curse picture over a unit with these lasting spells in a battle: the `chriver`
-/// entry (16 to 23, `Battle_Unit_Curse_Effects`) of the lowest one. Black Sleep has none, as in
-/// the original, which only greys the figure.
-pub(crate) fn curse_picture(spells: &[SpellId]) -> Option<usize> {
-    ENCHANTMENT_ART
-        .iter()
-        .filter(|&&(n, _, _)| spells.iter().any(|s| s.num() == n))
-        .filter_map(|&(_, _, entry)| entry)
-        .min()
+        .map(|&n| SpellId::new(n))
+        .find(|s| spells.contains(s))
 }
 
 /// What the abilities list is built from.
@@ -377,6 +335,7 @@ pub(crate) fn level_special(level: Option<(&str, u32, usize)>, texts: &Texts) ->
     Some(Special {
         name: texts.get("unit.level", &args),
         icon: Some(102 + level.min(5)),
+        ability: None,
         spell: None,
         removable: false,
         help: None,
@@ -388,35 +347,33 @@ pub(crate) fn level_special(level: Option<(&str, u32, usize)>, texts: &Texts) ->
 /// The picture of the Merging item power in `itemisc.lbx`.
 const MERGING_POWER_ICON: usize = 18;
 
-/// A hero's abilities with their values for its level (`f4x_def::hero`): `(ability number of the
-/// plain one, its picture in the original's `special_seg`, the value)`; the doubled ability is the
-/// next number. Lucky, Charmed and Noble have no value.
+/// A hero's abilities with their values for its level (`f4x_def::hero`); the doubled ability is
+/// the number after the plain one's. Lucky, Charmed and Noble have no value.
 fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
     use f4x_def::hero::{self, HeroAbilities, Tier};
     let abilities = HeroAbilities::from_ids(input.abilities);
-    // The ability and its picture in the original's `special_seg`.
-    let tiered: &[(&str, Option<usize>)] = &[
-        ("leadership", Some(43)),
-        ("legendary", Some(45)),
-        ("blademaster", Some(47)),
-        ("armsmaster", Some(46)),
-        ("constitution", Some(50)),
-        ("might", Some(52)),
-        ("arcane_power", Some(54)),
-        ("sage", Some(61)),
-        ("prayermaster", Some(57)),
-        ("agility", Some(143)),
-        ("divine_barrier", None),
-        ("soul_linker", None),
-        ("guiding_beacon", None),
-        ("logistics", None),
-        ("supply_commander", None),
-        ("capacity", None),
-        ("battlemage", None),
-        ("ritual_master", None),
-        ("aether_master", None),
+    let tiered = [
+        "leadership",
+        "legendary",
+        "blademaster",
+        "armsmaster",
+        "constitution",
+        "might",
+        "arcane_power",
+        "sage",
+        "prayermaster",
+        "agility",
+        "divine_barrier",
+        "soul_linker",
+        "guiding_beacon",
+        "logistics",
+        "supply_commander",
+        "capacity",
+        "battlemage",
+        "ritual_master",
+        "aether_master",
     ];
-    for &(name, icon) in tiered {
+    for name in tiered {
         let Some(tier) = abilities.tier(name).filter(|&t| t != Tier::None) else {
             continue;
         };
@@ -436,7 +393,8 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
             } else {
                 shown
             },
-            icon,
+            icon: None,
+            ability: Some(id),
             help: (input.ability_help)(id),
             spell: None,
             removable: false,
@@ -444,16 +402,19 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
             card: None,
         });
     }
-    for (on, id, icon) in [
-        (abilities.lucky, 39, 58),
-        (abilities.charmed, 95, 59),
-        (abilities.noble, 96, 60),
+    for (on, id) in [
+        (abilities.lucky, 39),
+        (abilities.charmed, 95),
+        (abilities.noble, 96),
     ] {
         if on {
             let id = Ability::new(id);
+            // A hero's Lucky has another picture than a unit's, which is the ability's in the table.
+            let own = (id == Ability::new(39 /* lucky */)).then_some(58);
             out.push(Special {
                 name: (input.ability_name)(id),
-                icon: Some(icon),
+                icon: own,
+                ability: own.is_none().then_some(id),
                 help: (input.ability_help)(id),
                 spell: None,
                 removable: false,
@@ -469,6 +430,7 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     let plain = |name: String, icon: Option<usize>| Special {
         name,
         icon,
+        ability: None,
         spell: None,
         removable: false,
         help: None,
@@ -531,7 +493,7 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
         }
         .filter(|&n| n != 0)
     };
-    for &(id, icon) in LISTED {
+    for &id in LISTED {
         if !has(id) {
             continue;
         }
@@ -560,8 +522,9 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
                 .get("unit.caster", &Args::new().count("n", input.mana));
         }
         out.push(Special {
+            ability: Some(id),
             help: (input.ability_help)(id),
-            ..plain(name, Some(icon))
+            ..plain(name, None)
         });
     }
     if input.undead {
@@ -597,7 +560,8 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     for (spell, name, removable, help) in &input.enchantments {
         out.push(Special {
             name: name.clone(),
-            icon: enchantment_icon(*spell),
+            icon: None,
+            ability: None,
             spell: Some(*spell),
             removable: *removable,
             help: *help,
@@ -799,6 +763,7 @@ impl App {
                 .map(|name| Special {
                     name,
                     icon: None,
+                    ability: None,
                     spell: None,
                     removable: false,
                     help: None,
@@ -807,14 +772,12 @@ impl App {
                 }),
         );
         let hero = self.hero_view(unit, &mut specials);
-        let art = self.art.unit_entry(&def.id);
+        let art = self.art.unit_row(&def.id);
         Some(Sheet {
             source: Source::Overland(unit),
             name: self.names.unit(def.num).to_string(),
             term: self.names.unit_term(def.num),
-            unit_type: art
-                .as_ref()
-                .and_then(|(lbx, entry)| crate::art::unit_type_number(lbx, *entry)),
+            unit_type: art,
             banner: self.banner_index(owner.0),
             figures: figures as u32,
             water: matches!(def.movement, MovementType::Sailing | MovementType::Swimming)
@@ -862,18 +825,19 @@ impl App {
             .map(|(kind, item)| Special {
                 name: item.as_ref().map(|i| i.name.clone()).unwrap_or_default(),
                 icon: None,
+                ability: None,
                 spell: None,
                 removable: false,
                 help: None,
                 item: Some(match &item {
-                    Some(i) => ItemIcon::Held(self.art.item_icon(i)),
+                    Some(i) => ItemIcon::Held(self.art.item_file(i)),
                     None => ItemIcon::Empty(crate::item_screen::slot_icon(kind)),
                 }),
                 card: item.clone(),
             });
         specials.splice(0..0, lines);
         Some(HeroView {
-            portrait: self.art.hero_portrait(&def.id).unwrap_or(0),
+            portrait: self.art.hero_portrait(&def.id).unwrap_or(usize::MAX),
             name: units.hero_name(unit).unwrap_or_default(),
         })
     }
@@ -955,10 +919,7 @@ impl App {
             source: Source::Offer,
             name: self.names.unit(def.num).to_string(),
             term: self.names.unit_term(def.num),
-            unit_type: self
-                .art
-                .unit_entry(&def.id)
-                .and_then(|(lbx, entry)| crate::art::unit_type_number(&lbx, entry)),
+            unit_type: self.art.unit_row(&def.id),
             banner: self.banner_index(owner),
             figures: stat(Stat::Figures).max(1) as u32,
             water: matches!(def.movement, MovementType::Sailing | MovementType::Swimming)
@@ -1059,14 +1020,12 @@ impl App {
             let _ = self.hero_view(unit, &mut specials);
         }
         let owner = battle.player_of(u.side).0;
-        let art = self.art.unit_entry(&def.id);
+        let art = self.art.unit_row(&def.id);
         Some(Sheet {
             source: Source::Battle(id),
             name: self.names.unit(def.num).to_string(),
             term: self.names.unit_term(def.num),
-            unit_type: art
-                .as_ref()
-                .and_then(|(lbx, entry)| crate::art::unit_type_number(lbx, *entry)),
+            unit_type: art,
             banner: self.banner_index(owner),
             figures: u.figures,
             water: matches!(def.movement, MovementType::Sailing | MovementType::Swimming),
@@ -1101,30 +1060,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn curse_pictures_follow_the_lowest_entry_and_black_sleep_has_none() {
-        let s = |n: u16| SpellId::new(n);
-        // Web (23) and Vertigo (16): the lower entry wins.
-        assert_eq!(
-            curse_picture(&[s(5) /* web */, s(53) /* vertigo */]),
-            Some(16)
-        );
-        // Black Sleep only greys the figure.
-        assert_eq!(curse_picture(&[s(165) /* black_sleep */]), None);
-        assert_eq!(
-            curse_picture(&[s(165) /* black_sleep */, s(162) /* weakness */]),
-            Some(21)
-        );
-        assert_eq!(curse_picture(&[s(70) /* haste */]), None);
-    }
-
-    #[test]
-    fn invisibility_spell_has_its_icon() {
-        // The spell's id was once misspelled ("invisiblity"), which hid its icon while the
-        // table was keyed by alias.
-        assert_eq!(
-            enchantment_icon(SpellId::new(62) /* invisibility */),
-            Some(78)
-        );
+    fn the_first_curse_of_the_order_shows_and_black_sleep_has_none() {
+        let s = SpellId::new;
+        let both = [s(5) /* web */, s(53) /* vertigo */];
+        assert_eq!(curse_spell(&both), Some(s(53)));
+        assert_eq!(curse_spell(&[s(165) /* black_sleep */]), None);
+        let second = [s(165) /* black_sleep */, s(162) /* weakness */];
+        assert_eq!(curse_spell(&second), Some(s(162)));
+        assert_eq!(curse_spell(&[s(70) /* haste */]), None);
     }
 
     /// The English messages of the shipped content.
@@ -1394,8 +1337,8 @@ mod tests {
                 "ability 96"
             ]
         );
-        assert_eq!(list[5].icon, Some(59));
-        assert_eq!(list[6].icon, Some(60));
+        assert_eq!(list[5].ability, Some(Ability::new(95 /* charmed */)));
+        assert_eq!(list[6].ability, Some(Ability::new(96 /* noble */)));
         // A unit that is no hero lists none of them (they are not its abilities).
         assert_eq!(listed(&abilities, 0, 0, None).len(), 1, "only Lucky");
     }

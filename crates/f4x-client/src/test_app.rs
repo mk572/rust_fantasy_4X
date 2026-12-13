@@ -8,9 +8,9 @@ use std::sync::OnceLock;
 use crate::text::Texts;
 use f4x_core::world::setting::SettingsDef;
 
-use f4x_extract::spell_art::SpellArt;
-use f4x_extract::unit_art::UnitArt;
-use f4x_extract::wizard_art::WizardArt;
+use crate::spell_art::SpellArt;
+use crate::unit_art::UnitArt;
+use crate::wizard_art::WizardArt;
 
 use crate::art::Art;
 use crate::view::App;
@@ -47,7 +47,7 @@ pub(crate) mod shipped {
     pub(crate) fn spell_art() -> &'static SpellArt {
         static CELL: OnceLock<SpellArt> = OnceLock::new();
         CELL.get_or_init(|| {
-            f4x_extract::spell_art::load_spell_art(&[Path::new(CLIENT_CONTENT)])
+            crate::spell_art::load_spell_art(&[Path::new(CLIENT_CONTENT)])
                 .expect("the shipped spell art loads")
         })
     }
@@ -55,7 +55,7 @@ pub(crate) mod shipped {
     pub(crate) fn wizard_art() -> &'static Vec<WizardArt> {
         static CELL: OnceLock<Vec<WizardArt>> = OnceLock::new();
         CELL.get_or_init(|| {
-            f4x_extract::wizard_art::load_wizard_art(&[Path::new(CLIENT_CONTENT)])
+            crate::wizard_art::load_wizard_art(&[Path::new(CLIENT_CONTENT)])
                 .expect("the shipped wizard art loads")
         })
     }
@@ -89,7 +89,7 @@ pub(crate) mod shipped {
     pub(crate) fn unit_art() -> &'static Vec<UnitArt> {
         static CELL: OnceLock<Vec<UnitArt>> = OnceLock::new();
         CELL.get_or_init(|| {
-            f4x_extract::unit_art::load_unit_art(&[Path::new(CLIENT_CONTENT)])
+            crate::unit_art::load_unit_art(&[Path::new(CLIENT_CONTENT)])
                 .expect("the shipped unit art loads")
         })
     }

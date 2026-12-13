@@ -450,7 +450,8 @@ impl Page for CraftUi {
         }
 
         // The picture and its arrows.
-        app.draw_pic(&lay, "items", usize::from(ui.design.picture()), 0, 4.0, 5.0);
+        let file = app.art.item_type_file(ui.design.picture());
+        app.draw_pic(&lay, &file, 0, 0, 4.0, 5.0);
         for (forward, x, entry) in [(false, 4.0, 35), (true, 17.0, 36)] {
             let rect = app.draw_pic(&lay, "spellscr", entry, 0, x, 24.0);
             if rect.is_some_and(|r| ui::hit(r, click, input).clicked()) {

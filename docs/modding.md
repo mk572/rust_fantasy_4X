@@ -203,9 +203,9 @@ units, heroes, three buildings, spells, three retorts and premade items. Its set
 together reports those fields (the later mod wins). What it cannot say: tasks 1016 to 1019.
 
 Its pictures are original-game art and not in the repository: `python3 -I scripts/com_mod_art.py` copies them from the DLC.
-Without them the new units and buildings have no picture. How added things get pictures: a unit's row in `client/unit_art.ron`
-names an entry of `units2` the original does not use (200 on), from which the client also finds its battle figures
-(`assets/art/figures22/...`); a building numbered 36 to 99 is drawn from entry 100 + number of `assets/art/cityscap/`.
+Without them the new units, buildings and abilities have no picture. How added things get pictures: a row by the thing's id
+(`client/unit_art.ron`, `client/icon_art.ron`) names files under `assets/`, which the mod brings under names of its own
+(`assets/art/units/carrack/`, `assets/buildings/colosseum_00.png`, `assets/ability/logistics_00.png`).
 
 ## Saves
 

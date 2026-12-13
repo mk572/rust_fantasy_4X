@@ -1,10 +1,8 @@
-//! Which picture each unit uses (`crates/f4x-client/content/unit_art.ron`): its sprite sheet `(file, entry)` of the
-//! original and, for a hero, its portrait entry of `PORTRAIT.LBX`. The rules do not know it; the
-//! client and the extractor read it, and the client checks its ids against the rules
-//! (`asset_check`).
+//! Where the original's unit pictures are (`tables/unit_art.ron`): each unit's sprite sheet `(file, entry)`
+//! and, for a hero, its portrait entry of `PORTRAIT.LBX`. Only the extractor reads it, to file the
+//! pictures under the unit's name; the client has its own table of those files.
 
 use std::collections::BTreeSet;
-use std::path::Path;
 
 /// What the placer and the client need to know of a unit: its id, its art `(file, entry)` and its
 /// portrait.
@@ -22,14 +20,9 @@ pub fn parse_unit_art(src: &str) -> Result<Vec<UnitArt>, String> {
     ron::from_str(src).map_err(|e| format!("unit_art.ron: {e}"))
 }
 
-/// Read `unit_art.ron` from every one of `dirs` (a row of a mod replaces the row of the same id, a
-/// new one is added) and check the table by itself.
-pub fn load_unit_art(dirs: &[&Path]) -> Result<Vec<UnitArt>, String> {
-    let mut units = Vec::new();
-    for (path, text) in crate::layer::read_needed(dirs, "unit_art.ron")? {
-        let rows = parse_unit_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        crate::layer::upsert(&mut units, rows, |u| &u.id);
-    }
+/// The extractor's table (`tables/unit_art.ron`).
+pub fn shipped() -> Result<Vec<UnitArt>, String> {
+    let units = parse_unit_art(include_str!("../tables/unit_art.ron"))?;
     let problems = validate_unit_art(&units);
     if problems.is_empty() {
         Ok(units)
@@ -62,11 +55,11 @@ pub fn validate_unit_art(units: &[UnitArt]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testutil::{content_dir, TestResult};
+    use crate::testutil::TestResult;
 
     #[test]
     fn the_shipped_table_reads_and_a_bad_portrait_or_a_repeat_is_reported() -> TestResult {
-        let units = load_unit_art(&[&content_dir()])?;
+        let units = shipped()?;
         assert!(units.len() > 190);
         let dwarf = units.iter().find(|u| u.id == "dwarf").ok_or("no dwarf")?;
         assert_eq!(dwarf.art, Some(("units1".to_string(), 0)));

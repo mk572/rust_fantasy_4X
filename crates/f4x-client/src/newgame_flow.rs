@@ -107,7 +107,7 @@ impl App {
         self.draw_styled(view, &ng_title().center(), title, 242.0, 1.0);
         if let Some(p) = portrait {
             let entry = self.art.wizard(u8::try_from(p).unwrap_or(u8::MAX)).portrait;
-            self.draw_pic(lay, "wizards", entry, 0, 24.0, 10.0);
+            self.draw_pic(lay, &entry, 0, 0, 24.0, 10.0);
         }
     }
 
@@ -454,7 +454,7 @@ impl CreateState {
                 .art
                 .wizard(u8::try_from(shown).unwrap_or(u8::MAX))
                 .portrait;
-            app.draw_pic(lay, "wizards", entry, 0, 24.0, 10.0);
+            app.draw_pic(lay, &entry, 0, 0, 24.0, 10.0);
             app.ng_name(lay, &defs[shown].1);
             if !picture {
                 if let Some(build) = app.game.preset_build(defs[shown].0) {
@@ -506,7 +506,7 @@ impl CreateState {
         app.draw_styled(view, &ng_title().center(), &title, 242.0, 1.0);
         if let Some(p) = self.build.portrait {
             let entry = app.art.wizard(p).portrait;
-            app.draw_pic(lay, "wizards", entry, 0, 24.0, 10.0);
+            app.draw_pic(lay, &entry, 0, 0, 24.0, 10.0);
         }
         let name = self.build.name.clone();
         app.ng_name(lay, &name);

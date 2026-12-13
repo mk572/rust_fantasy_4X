@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use crate::gfx::BmFont;
 use crate::gfx::Texture2D;
-use f4x_extract::spell_art::{Role, SpellArt};
-use f4x_extract::unit_art::UnitArt;
-use f4x_extract::wizard_art::{WizardArt, WizardPictures};
+use crate::spell_art::{Role, SpellArt};
+use crate::unit_art::UnitArt;
+use crate::wizard_art::{WizardArt, WizardPictures};
 use macroquad::prelude::*;
 use macroquad_bitmap_font_engine::{self as bm, FontData};
 
@@ -212,7 +212,7 @@ pub struct Art {
     city_bases: HashMap<u8, Option<Texture2D>>,
     /// Combat figures painted in a banner, by (unit type, direction, frame, banner).
     figures: HashMap<FigureKey, Option<Texture2D>>,
-    unit_pictures: HashMap<(String, usize, u8), Option<Texture2D>>,
+    unit_pictures: HashMap<(usize, u8), Option<Texture2D>>,
     masked: HashMap<(String, usize, usize, usize, usize), Option<Texture2D>>,
     /// The pixels of pictures that code reads or edits (kept so they are read back from the
     /// graphics card once): lower-case name, entry, frame.
@@ -221,12 +221,14 @@ pub struct Art {
     gems: HashMap<(u8, u8), Option<Texture2D>>,
     /// Figures with the glow of an enchantment: the figure's key, the realm and the step.
     glows: HashMap<(FigureKey, usize, usize), Option<Texture2D>>,
-    /// Map pictures of units with the glow of an enchantment: (file, entry, banner, realm, step).
-    unit_glows: HashMap<(String, usize, u8, usize, usize), Option<Texture2D>>,
+    /// Map pictures of units with the glow of an enchantment: (row, banner, realm, step).
+    unit_glows: HashMap<(usize, u8, usize, usize), Option<Texture2D>>,
     /// Which pictures belong to which spell (`crates/f4x-client/content/spell_art.ron`).
     spells: SpellArt,
-    /// Which picture each unit and hero uses, by the unit's id (`crates/f4x-client/content/unit_art.ron`).
-    units: HashMap<String, UnitArt>,
+    /// The files of each unit and hero (`crates/f4x-client/content/unit_art.ron`). A row's place is the
+    /// number the figure and picture caches know the unit by.
+    units: Vec<UnitArt>,
+    unit_rows: HashMap<String, usize>,
     /// Which pictures each ready-made wizard uses, by slot (`crates/f4x-client/content/wizard_art.ron`).
     wizards: Vec<WizardArt>,
     /// The small pictures of items and of the battle information window (`content/icon_art.ron`).
@@ -386,7 +388,12 @@ impl Art {
             pixels: HashMap::new(),
             gems: HashMap::new(),
             spells,
-            units: units.into_iter().map(|u| (u.id.clone(), u)).collect(),
+            unit_rows: units
+                .iter()
+                .enumerate()
+                .map(|(row, u)| (u.id.clone(), row))
+                .collect(),
+            units,
             wizards,
             icons,
         }
@@ -404,16 +411,11 @@ impl Art {
         self
     }
 
-    /// The file a picture is looked for as, under an art folder.
-    pub fn picture_file(&self, lbx: &str, entry: usize) -> PathBuf {
-        picture_path(&self.placed, lbx, entry, 0)
-    }
-
-    /// Whether the picture `(lbx, entry)` is in one of `mods` (`assets/art` folders, the winner first)
-    /// or in the player's tree.
-    pub fn has_picture_in(&self, mods: &[PathBuf], lbx: &str, entry: usize) -> bool {
-        let path = picture_path(&self.placed, lbx, entry, 0);
-        read_image_at_one_scale_in(mods, &self.dir, &path).is_some()
+    /// The picture of an ability, by the ability's id (`content/icon_art.ron`).
+    pub fn ability_picture(&mut self, id: &str) -> Option<&Texture2D> {
+        let (file, at) = self.icons.ability(id)?;
+        let path = PathBuf::from(format!("../{file}_{at:02}.png"));
+        self.texture(path)
     }
 
     /// Whether the table has a wizard for `slot`.
@@ -426,28 +428,63 @@ impl Art {
     pub fn wizard(&self, slot: u8) -> WizardPictures {
         self.wizards
             .get(usize::from(slot))
-            .map_or_else(WizardPictures::default, |w| w.pictures)
+            .map_or_else(WizardPictures::default, |w| w.pictures.clone())
     }
 
-    /// The picture of an item, an entry of `ITEMS.LBX`: a prefab item has its picture in the
-    /// table, one a wizard made or found at random carries its own.
-    pub fn item_icon(&self, item: &f4x_core::item::Item) -> usize {
+    /// The file of an item's picture: a prefab item has its own in the table, one a wizard made or
+    /// found at random that of its picture number. Empty when the table has neither.
+    pub fn item_file(&self, item: &f4x_core::item::Item) -> String {
         let own = item.prefab.and_then(|id| self.icons.item(id.num()));
-        usize::from(own.unwrap_or(item.icon))
+        own.or_else(|| self.icons.item_picture(item.icon))
+            .unwrap_or_default()
+            .to_string()
     }
 
-    /// The `COMPIX.LBX` entry of a line of the battle information window, if it has a picture.
-    pub fn battle_info_icon(&self, key: &str) -> Option<usize> {
-        self.icons.battle_info(key)
+    /// The file of the picture of an item type's number.
+    pub fn item_type_file(&self, num: u16) -> String {
+        self.icons.item_picture(num).unwrap_or_default().to_string()
     }
 
-    pub fn unit_entry(&self, unit: &str) -> Option<(String, usize)> {
-        self.units.get(unit)?.art.clone()
+    /// The file of the picture of a line of the battle information window, if it has one.
+    pub fn battle_info_file(&self, key: &str) -> Option<String> {
+        self.icons.battle_info(key).map(str::to_string)
     }
 
-    /// A hero's entry in the original's `PORTRAIT.LBX`, by the unit's id.
+    /// The unit's row of the art table, when it has pictures.
+    pub fn unit_row(&self, unit: &str) -> Option<usize> {
+        self.unit_rows.get(unit).copied()
+    }
+
+    /// The file of the picture of the unit of `row`.
+    pub fn unit_file(&self, row: usize) -> Option<&str> {
+        self.units.get(row)?.picture.as_deref()
+    }
+
+    /// The file of the portrait of the unit of `row`.
+    pub fn portrait_file(&self, row: usize) -> Option<&str> {
+        self.units.get(row)?.portrait.as_deref()
+    }
+
+    /// The unit's row, when it has a portrait.
     pub fn hero_portrait(&self, unit: &str) -> Option<usize> {
-        self.units.get(unit)?.portrait
+        self.unit_row(unit)
+            .filter(|&row| self.portrait_file(row).is_some())
+    }
+
+    /// The file of a building's picture, by the building's id (`content/icon_art.ron`).
+    pub fn building_file(&self, id: &str) -> Option<&str> {
+        self.icons.buildings.get(id).map(String::as_str)
+    }
+
+    /// A picture of a file of a table: `<file>_<at>.png` under the asset root.
+    pub fn file_picture(&mut self, file: &str, at: usize) -> Option<&Texture2D> {
+        self.texture(PathBuf::from(format!("../{file}_{at:02}.png")))
+    }
+
+    /// Whether the first picture of a table's file is in one of `mods` or in the player's tree.
+    pub fn has_file_in(&self, mods: &[PathBuf], file: &str) -> bool {
+        let path = PathBuf::from(format!("../{file}_00.png"));
+        read_image_at_one_scale_in(mods, &self.dir, &path).is_some()
     }
 
     /// Which pictures belong to which spell.
@@ -704,23 +741,22 @@ impl Art {
     /// [`Self::glowing_figure`].
     pub fn unit_glow(
         &mut self,
-        lbx: &str,
-        entry: usize,
+        row: usize,
         banner: u8,
         realm: usize,
         step: usize,
     ) -> Option<&Texture2D> {
-        let key = (lbx.to_string(), entry, banner, realm, step % 8);
+        let key = (row, banner, realm, step % 8);
         if !self.unit_glows.contains_key(&key) {
             let ramp = self.glow_ramp(realm, step);
-            let glow = self.unit_picture(lbx, entry, banner).cloned().map(|tex| {
+            let glow = self.unit_picture(row, banner).cloned().map(|tex| {
                 let mut img = tex.get_texture_data();
                 outline_pixels(&mut img, &ramp);
                 let glowing = Texture2D::from_image(&img);
                 glowing.set_filter(FilterMode::Nearest);
                 glowing
             });
-            self.unit_glows.insert(key.clone(), glow);
+            self.unit_glows.insert(key, glow);
         }
         self.unit_glows.get(&key).and_then(Option::as_ref)
     }
@@ -783,13 +819,12 @@ impl Art {
         frame: u8,
         banner: u8,
     ) -> Option<Texture2D> {
-        let (lbx, entry) = figure_entry(unit_type, direction);
-        self.load_painted(&lbx, entry, usize::from(frame), banner)
+        let figure = self.units.get(unit_type)?.figure.as_ref()?;
+        self.load_painted(&format!("../{figure}_{direction}_{frame:02}"), banner)
     }
 
     /// A picture painted in a banner's shades, where `f4x-extract art` wrote a banner mask for it.
-    fn load_painted(&self, lbx: &str, entry: usize, frame: usize, banner: u8) -> Option<Texture2D> {
-        let base = picture_base(&self.placed, lbx, entry, frame);
+    fn load_painted(&self, base: &str, banner: u8) -> Option<Texture2D> {
         let mut img = read_image_in(&self.mods, &self.dir, Path::new(&format!("{base}.png")))?;
         if let Some(shades) = self.banners.get(usize::from(banner)) {
             if let Some(mask) = read_image_in(
@@ -806,12 +841,13 @@ impl Art {
         Some(tex)
     }
 
-    /// A unit's overland picture (`units1`, `units2`) painted in a banner's shades.
-    pub fn unit_picture(&mut self, lbx: &str, entry: usize, banner: u8) -> Option<&Texture2D> {
-        let key = (lbx.to_string(), entry, banner);
+    /// A unit's overland picture painted in a banner's shades.
+    pub fn unit_picture(&mut self, row: usize, banner: u8) -> Option<&Texture2D> {
+        let key = (row, banner);
         if !self.unit_pictures.contains_key(&key) {
-            let tex = self.load_painted(lbx, entry, 0, banner);
-            self.unit_pictures.insert(key.clone(), tex);
+            let tex = self.units.get(row).and_then(|u| u.picture.as_ref());
+            let tex = tex.and_then(|f| self.load_painted(&format!("../{f}_00"), banner));
+            self.unit_pictures.insert(key, tex);
         }
         self.unit_pictures.get(&key).and_then(Option::as_ref)
     }
@@ -890,16 +926,17 @@ impl Art {
     /// picture when that variant was not extracted.
     pub fn summon_picture(
         &mut self,
+        lbx: &str,
         entry: usize,
         frame: usize,
         palette: usize,
     ) -> Option<&Texture2D> {
-        let base = picture_base(&self.placed, "spellscr", entry, frame);
+        let base = picture_base(&self.placed, lbx, entry, frame);
         let variant = PathBuf::from(format!("{base}_summon_{palette}.png"));
         if self.texture(variant.clone()).is_some() {
             return self.texture(variant);
         }
-        self.picture("spellscr", entry, frame)
+        self.picture(lbx, entry, frame)
     }
 
     /// How many frames a picture of an `.lbx` file has (those that were extracted).
@@ -993,7 +1030,7 @@ impl Art {
         let pictures = self.wizard(portrait);
         let frame = crate::gem::frame(banner)?;
         let scale = usize::from(crate::resolution::art_scale());
-        let big = self.pixels("magic", pictures.face, 0)?;
+        let big = self.pixels(&pictures.face, 0, 0)?;
         let face = crate::gem::shrunk(big, scale);
         let gem = crate::gem::compose(&frame, &face, pictures.face_origin());
         let tex = Texture2D::from_image(&enlarged(gem, scale));
@@ -1064,6 +1101,10 @@ fn picture_base(
     entry: usize,
     frame: usize,
 ) -> String {
+    // A source with a `/` is a file a table names; it has no entry.
+    if lbx.contains('/') {
+        return format!("../{lbx}_{frame:02}");
+    }
     match placed.get(lbx).and_then(|e| e.get(&entry)) {
         Some(place) => format!("../{place}_{frame:02}"),
         None => format!("{lbx}/{entry:03}_{frame:02}"),
@@ -1086,11 +1127,26 @@ fn read_image(dir: &Path, relative: &Path) -> Option<Image> {
     let image = match crate::pack_set::read(dir, relative) {
         Some(image) => image,
         None => {
-            let bytes = std::fs::read(dir.join(relative)).ok()?;
+            let bytes = std::fs::read(loose_file(dir, relative)).ok()?;
             Image::from_file_with_format(&bytes, Some(ImageFormat::Png)).ok()?
         }
     };
     Some(enlarged(image, usize::from(scale)))
+}
+
+/// Where the loose file of a picture is. A `..` climbs the path as written: a mod with named
+/// pictures has them beside its `art` folder and need not have that folder.
+fn loose_file(dir: &Path, relative: &Path) -> PathBuf {
+    let mut path = dir.to_path_buf();
+    for part in relative.components() {
+        match part {
+            std::path::Component::ParentDir => {
+                path.pop();
+            }
+            other => path.push(other),
+        }
+    }
+    path
 }
 
 /// A picture as it is stored, from a sprite pack or else the loose file.
@@ -1098,7 +1154,7 @@ fn read_image_at_one_scale(dir: &Path, relative: &Path) -> Option<Image> {
     if let Some(image) = crate::pack_set::read(dir, relative) {
         return Some(image);
     }
-    let bytes = std::fs::read(dir.join(relative)).ok()?;
+    let bytes = std::fs::read(loose_file(dir, relative)).ok()?;
     Image::from_file_with_format(&bytes, Some(ImageFormat::Png)).ok()
 }
 
@@ -1165,28 +1221,6 @@ fn picture_path(
     frame: usize,
 ) -> PathBuf {
     PathBuf::from(format!("{}.png", picture_base(placed, lbx, entry, frame)))
-}
-
-/// The picture file and entry of a unit type's figure facing `direction`: fifteen unit
-/// types to a file, eight directions each (`Combat_Figure_Load`).
-pub fn figure_entry(unit_type: usize, direction: u8) -> (String, usize) {
-    let file = unit_type / 15 + 1;
-    let name = if file < 10 {
-        format!("figures{file}")
-    } else {
-        format!("figure{file}")
-    };
-    (name, (unit_type % 15) * 8 + usize::from(direction))
-}
-
-/// The unit type number the original's tables use for a unit whose overland picture is entry
-/// `entry` of `units1` (types 0 to 119) or `units2` (120 on).
-pub fn unit_type_number(lbx: &str, entry: usize) -> Option<usize> {
-    match lbx {
-        "units1" => Some(entry),
-        "units2" => Some(120 + entry),
-        _ => None,
-    }
 }
 
 /// Paint the pixels a banner mask marks (red channel 1 to 5, alpha 255) in the banner's
@@ -1278,6 +1312,22 @@ mod table_tests {
 }
 
 #[cfg(test)]
+mod loose_file_tests {
+    use super::*;
+    use f4x_def::testdir::{TestDir, TestResult};
+
+    #[test]
+    fn a_picture_beside_an_art_folder_that_is_not_there_is_found() -> TestResult {
+        let root = TestDir::new("art-beside");
+        std::fs::create_dir_all(root.join("ability"))?;
+        std::fs::write(root.join("ability/a_00.png"), b"x")?;
+        let file = loose_file(&root.join("art"), Path::new("../ability/a_00.png"));
+        assert_eq!(std::fs::read(file)?, b"x");
+        Ok(())
+    }
+}
+
+#[cfg(test)]
 mod mod_layer_tests {
     use super::*;
     use f4x_extract::pack_build::encode_png;
@@ -1330,22 +1380,6 @@ mod figure_tests {
             picture_path(&placed, "backgrnd", 24, 0),
             PathBuf::from("backgrnd/024_00.png")
         );
-    }
-
-    #[test]
-    fn figures_are_fifteen_types_to_a_file_with_eight_directions() {
-        assert_eq!(figure_entry(0, 0), ("figures1".to_string(), 0));
-        assert_eq!(figure_entry(14, 7), ("figures1".to_string(), 119));
-        assert_eq!(figure_entry(15, 2), ("figures2".to_string(), 2));
-        assert_eq!(figure_entry(135, 0), ("figure10".to_string(), 0));
-        assert_eq!(figure_entry(197, 7), ("figure14".to_string(), 2 * 8 + 7));
-    }
-
-    #[test]
-    fn unit_types_follow_the_two_unit_picture_files() {
-        assert_eq!(unit_type_number("units1", 5), Some(5));
-        assert_eq!(unit_type_number("units2", 5), Some(125));
-        assert_eq!(unit_type_number("mainscrn", 5), None);
     }
 
     #[test]

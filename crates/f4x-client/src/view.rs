@@ -3047,7 +3047,7 @@ impl App {
             .game
             .units()
             .unit_def(top)
-            .and_then(|d| self.art.unit_entry(&d.id));
+            .and_then(|d| self.art.unit_row(&d.id));
         // The stack's top unit on the background of its owner's banner
         // (`art::background_entry`), the figure one pixel in.
         let banner = self
@@ -3081,12 +3081,11 @@ impl App {
         } else {
             WHITE
         };
-        let icon = art.and_then(|(lbx, entry)| match glow {
-            Some(realm) => {
-                self.art
-                    .unit_glow(&lbx, entry, banner, realm, crate::map_slide::glow_step())
-            }
-            None => self.art.unit_picture(&lbx, entry, banner),
+        let icon = art.and_then(|row| match glow {
+            Some(realm) => self
+                .art
+                .unit_glow(row, banner, realm, crate::map_slide::glow_step()),
+            None => self.art.unit_picture(row, banner),
         });
         match icon {
             Some(tex) => draw_texture_ex(

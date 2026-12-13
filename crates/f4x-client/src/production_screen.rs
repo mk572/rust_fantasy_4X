@@ -537,18 +537,11 @@ impl App {
         self.draw_pic(lay, "unitview", 0, 0, px, py);
         // The picture, centred in 44 by 36 pixels.
         let rules = &self.game.content().rules;
-        let entry = match item {
-            ProductionItem::Building(id) => {
-                if id.num() == 35
-                /* city_walls */
-                {
-                    Some(114)
-                } else {
-                    crate::cityscape::sprite_of(id.num() as i16).map(|(entry, _)| entry)
-                }
-            }
-            ProductionItem::TradeGoods => Some(41),
-            _ => Some(
+        let cityscape = |entry| Some(("cityscap".to_string(), entry));
+        let picture = match item {
+            ProductionItem::Building(id) => self.building_picture(id.num() as i16),
+            ProductionItem::TradeGoods => cityscape(41),
+            _ => cityscape(
                 42 + self
                     .game
                     .city_race(city)
@@ -556,15 +549,15 @@ impl App {
                     .min(2),
             ),
         };
-        if let Some(size) = entry.and_then(|e| {
-            self.art
-                .picture("cityscap", e, 0)
+        if let Some((source, entry)) = picture {
+            if let Some(size) = self
+                .art
+                .picture(&source, entry, 0)
                 .map(crate::resolution::logical_size)
-        }) {
-            let x = px + 6.0 + ((44.0 - size.x) / 2.0).floor();
-            let y = py + 4.0 + ((36.0 - size.y) / 2.0).floor();
-            if let Some(entry) = entry {
-                self.draw_pic(lay, "cityscap", entry, 0, x, y);
+            {
+                let x = px + 6.0 + ((44.0 - size.x) / 2.0).floor();
+                let y = py + 4.0 + ((36.0 - size.y) / 2.0).floor();
+                self.draw_pic(lay, &source, entry, 0, x, y);
             }
         }
         let name = self.item_name(item);

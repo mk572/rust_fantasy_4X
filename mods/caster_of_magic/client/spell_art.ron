@@ -1,10 +1,10 @@
 // A new spell shows the pictures of the spell it is built from.
 (
     spells: {
-        "fairy_dust": [(lbx: "cmbtfx", entry: 11, role: Cast)],
-        "blizzard": [(lbx: "specfx", entry: 10, role: Cast)],
-        "aether_sparks": [(lbx: "cmbtfx", entry: 16, role: Cast)],
-        "exorcise": [(lbx: "cmbtfx", entry: 10, role: Cast)],
-        "reaper_slash": [(lbx: "cmbtfx", entry: 0, role: Cast)],
+        "fairy_dust": [(file: "art/spells/ice_bolt/cmbtfx_011", role: Cast)],
+        "blizzard": [(file: "art/spells/ice_storm/specfx_010", role: Cast)],
+        "aether_sparks": [(file: "art/spells/psionic_blast/cmbtfx_016", role: Cast)],
+        "exorcise": [(file: "art/spells/dispel_evil/cmbtfx_010", role: Cast)],
+        "reaper_slash": [(file: "art/spells/fire_bolt/cmbtfx_000", role: Cast)],
     },
 )

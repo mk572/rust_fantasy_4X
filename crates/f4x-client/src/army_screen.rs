@@ -126,9 +126,11 @@ impl App {
             .game
             .units()
             .unit_def(unit)
-            .and_then(|d| self.art.unit_entry(&d.id));
-        if let Some((lbx, entry)) = art {
-            self.draw_pic(lay, &lbx, entry, 0, x + 2.0, y + 2.0);
+            .and_then(|d| self.art.unit_row(&d.id))
+            .and_then(|row| self.art.unit_file(row))
+            .map(str::to_string);
+        if let Some(file) = art {
+            self.draw_file(lay, &file, 0, x + 2.0, y + 2.0);
         }
         let (hp, max) = self.game.units().unit_hits(unit);
         if hp < max && max > 0 {
