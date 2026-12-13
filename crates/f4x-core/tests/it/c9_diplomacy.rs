@@ -2228,3 +2228,31 @@ fn a_wizard_whose_fortress_falls_is_defeated_only_with_less_casting_skill_than_t
     }
     assert!(kept > 0 && defeated > 0, "{kept} kept, {defeated} defeated");
 }
+
+#[test]
+fn the_cities_gained_in_a_war_are_counted_from_the_day_it_began_and_from_no_other() {
+    for (name, mut w, ids) in met() {
+        let (a, b) = (ids[0], ids[1]);
+        assert_eq!(w.war_gain(a, b), None, "{name}: no war yet");
+        w.start_treaty(a, b, Treaty::Pact);
+        assert_eq!(w.war_gain(a, b), None, "{name}: a pact is no war");
+        // A second city of b, there founded after the pact and before the war, to be taken in it.
+        let Some(town) = crate::support::another_city(&mut w, b, 1) else {
+            continue;
+        };
+        // War straight from the pact, as a treaty is set, not through a declaration that ends the pact first.
+        w.start_treaty(a, b, Treaty::War);
+        assert_eq!(w.war_gain(a, b), Some(0), "{name}");
+        assert_eq!(w.war_gain(b, a), Some(0), "{name}");
+        // A city of b taken by a: a has gained one, b lost one.
+        w.capture_city(town, a);
+        assert_eq!(w.war_gain(a, b), Some(1), "{name}");
+        assert_eq!(w.war_gain(b, a), Some(-1), "{name}");
+        // The war goes on under a declaration again: the count is not started afresh.
+        w.start_treaty(a, b, Treaty::War);
+        assert_eq!(w.war_gain(a, b), Some(1), "{name}: the same war");
+        // Peace ends the war and its count.
+        w.start_treaty(a, b, Treaty::Pact);
+        assert_eq!(w.war_gain(a, b), None, "{name}: at peace");
+    }
+}

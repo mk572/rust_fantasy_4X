@@ -116,6 +116,11 @@ quiet world comes at round 78 to 123, past the latest first turn the setting all
 `World::start_cast` (a convenience for tests, `testutil` and the console's tests: the game goes through
 `start_cast_with`).
 
+*Third batch*: `c9_diplomacy` (`war_gain` counts from the day a war began, started straight from a pact or by a
+declaration, and a repeated war treaty does not start it afresh: kills `set_status`'s `==` to `!=` and the lost
+`war_age.is_none()`), `c9_spell_global` (Just Cause calms each city of its keeper by one rebel and no other: kills
+`city_rebels`' `+=` to `*=`).
+
 *Left from the 48*, to read by hand or to rerun on the new tests: the 25 or so of the "depends on the workspace" group
 (`set_status`, `start_cast`, `retorts`, `PlayerView` accessors, `delivery_square`, `ward_turns_away`, `near_city_of`,
 `send_on`, `city_rebels`, `spell_shows_units`, `sail_marooned`, `sea_raid_landing`, `reroll_hoard`, `building_score`,
@@ -188,3 +193,12 @@ are never asked).
     with the whole workspace's tests): recheck a core mutant with the crate's own tests and look at its callers.
 18. The test `c8_coupling::every_number_the_tests_name_is_the_row_of_its_comment` of `f4x-battle` reads a
     `NNN /* alias */` as a unit, spell or ability only: a retort number takes a plain line comment.
+19. `--test-workspace=true` on a core mutant is slow on a loaded machine but usable on a quiet one: one job, a
+    1800 s timeout, about 10 minutes a mutant (80 s build, 500 s of tests). Four jobs on 10 cores put the load at 47 and
+    turned the first 8 of 12 mutants into timeouts (a timeout of a loaded machine is no result). Judge a cut of the
+    list by the first few results before leaving it for the night.
+20. Putting a mutant into the source by hand to see a new test fail (the check this file asks for) needs the file's
+    modification time touched again after it is restored: a restored copy has an older time than the mutated
+    build, cargo takes the build for current, and the next plain run of the tests runs the mutant (a test
+    that passed a minute ago fails with nothing changed). `touch` the file after restoring it, or restore with
+    `git checkout` of a file with no other change; and run the whole crate's tests once on a clean rebuild at the end.

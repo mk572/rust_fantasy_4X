@@ -461,3 +461,33 @@ fn a_global_effect_is_held_only_while_a_wizard_keeps_its_spell_going() {
     }
     assert!(tried > 0, "no global effect in the content");
 }
+
+#[test]
+fn just_cause_calms_every_city_of_its_keeper_by_one_rebel_and_no_other() {
+    let mut calmed = 0;
+    for (name, mut w, p, other) in rivals() {
+        // The highest tax there is, so that the cities have rebels to calm.
+        let top = (w.content().rules.config.tax_unrest_percent.len() - 1) as u8;
+        for who in [p, other] {
+            w.apply(Command::SetTaxRate {
+                player: who,
+                rate: top,
+            });
+        }
+        let rebels = |w: &Table, who: PlayerId| -> Vec<u32> {
+            w.economy()
+                .cities_of(who)
+                .into_iter()
+                .map(|(c, _)| w.economy().city_economy(c).expect("a city").rebels)
+                .collect()
+        };
+        let (mine, theirs) = (rebels(&w, p), rebels(&w, other));
+        // Spell 127, just_cause.
+        w.scenario_add_global(p, SpellId::new(127));
+        let want: Vec<u32> = mine.iter().map(|r| r.saturating_sub(1)).collect();
+        assert_eq!(rebels(&w, p), want, "{name}");
+        assert_eq!(rebels(&w, other), theirs, "{name}");
+        calmed += mine.iter().filter(|&&r| r > 0).count();
+    }
+    assert!(calmed > 0, "no city had a rebel to calm");
+}
