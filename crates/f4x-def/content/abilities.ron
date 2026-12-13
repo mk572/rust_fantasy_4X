@@ -149,5 +149,5 @@
     (num: 122, id: "exorcise", help: Some(1121), description: "Given by an item: Exorcise.", unmeasured: true, effects: []),
     (num: 123, id: "shadow_strike", help: Some(1122), description: "Given by an item: Shadow Strike.", thrown_percent: 50, unmeasured: true, effects: []),
     (num: 124, id: "necromancy", help: Some(1123), description: "Given by an item: Necromancy.", raises_own_per_level: 140, unmeasured: true, effects: []),
-    (num: 125, id: "pandoras_box", help: Some(1124), description: "Given by an item: Pandora's Box.", summons_per_level: 60, unmeasured: true, effects: []),
+    (num: 125, id: "pandoras_box", help: Some(1124), description: "Given by an item: Pandora's Box.", summon_budgets: [100, 130, 170, 210, 280, 360, 440, 550, 660], summon_surcharge: 50, unmeasured: true, effects: []),
 ]

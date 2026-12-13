@@ -427,10 +427,13 @@ pub struct AbilityDef {
     /// their cost for each level of the carrier.
     #[serde(default)]
     pub raises_own_per_level: i32,
-    /// Pandora's Box: each turn of its side the carrier calls a random summoned creature, up to
-    /// this much casting cost in a battle for each of its levels.
+    /// Pandora's Box: each turn of its side the carrier calls a random creature a spell summons,
+    /// out of a budget of casting cost for the battle, by the carrier's level (from the first).
     #[serde(default)]
-    pub summons_per_level: i32,
+    pub summon_budgets: Vec<i32>,
+    /// What a call costs the budget on top of the creature's casting cost.
+    #[serde(default)]
+    pub summon_surcharge: i32,
     /// A new ability with no measured value: the unit estimate gives it the mean weight of
     /// the measured ones.
     #[serde(default)]

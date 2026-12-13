@@ -1177,15 +1177,29 @@ fn necromancy_raises_the_winners_fallen() {
 fn a_box_calls_creatures_up_to_what_its_carriers_level_pays() {
     let content = f4x_battle::testutil::content();
     let mut battle = f4x_battle::testutil::battle_of(&[(104, (2, 5))], &[(104, (12, 5))], 1);
-    let mut carrier = with_ability(104, 125 /* pandoras_box */);
+    let mut carrier = {
+        let mut u = with_ability(104, 125 /* pandoras_box */);
+        let mut sheet = u.sheet().clone();
+        sheet.xp = 100_000;
+        u.set_sheet(sheet);
+        u.bind(&content);
+        u
+    };
     carrier.cell = battle.units[0].cell;
     battle.units[0] = carrier;
-    let most = content
+    let budgets = &content
         .rules
         .abilities
         .get(f4x_def::rules::Ability::new(125 /* pandoras_box */))
-        .summons_per_level
-        * (battle.units[0].level() as i32 + 1);
+        .summon_budgets;
+    let level = battle.units[0].level().min(budgets.len() - 1);
+    // A call may overdraw the budget by its surcharge only.
+    let most = budgets[level]
+        + content
+            .rules
+            .abilities
+            .get(f4x_def::rules::Ability::new(125 /* pandoras_box */))
+            .summon_surcharge;
     battle.start();
     for _ in 0..10 {
         battle

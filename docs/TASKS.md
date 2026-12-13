@@ -57,6 +57,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1018 | Low | Rules / Mod | Caster of Magic: city, economy and battle rules the engine cannot say |
 | 1019 | Low | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have |
 | 1020 | Low | AI / Rules | Measure the value of the new Caster of Magic abilities with the duel engine, in place of the fallback value *Needs:* 1019 |
+| 1021 | Low | Rules / Mod | Caster of Magic: read the open item power rules from the program (Necromancy, Teleportation) |
 
 ## Descriptions
 
@@ -332,9 +333,8 @@ number; the Alchemy retort's 1:1 gold to mana. Each needs a rule number or a pri
 `f4x-core`, with its numbers in content; the base game gives it to nobody and the mod assigns it. In groups: Destruction and Doom
 (done); Supernatural, Quick Casting, Sharpshooting; the army-wide hero abilities
 Guiding Beacon, Divine Barrier, Soul Linker, Logistics, Supply Commander; Capacity and Battlemage; Ritual Master, AEther Master and
-Primal Force; the eight new item powers (done, beside the originals; Pandora's Box's budget of 60 per level is our own
-number, as no source gives one). The random hero picks move from code to content, so the base game draws as before and the
-mod adds its abilities. A new ability without a measured value gets a fallback value, about the mean multiplier of the present
+Primal Force; the eight new item powers (done, beside the originals; Pandora's Box's budgets are read from the program). The random hero picks move from code to content, so the base game
+draws as before and the mod adds its abilities. A new ability without a measured value gets a fallback value, about the mean multiplier of the present
 abilities (measuring: task 1020). Abilities Caster of Magic changed: a bug fix goes into the game as it is; a change of the design is
 a value on the ability's row in `abilities.ron` (today's behaviour in the base game), which the mod patches. The changed
 abilities are in the mod (hero abilities per level, shields, immunities, movement, undead, First Strike, settlers leaving
@@ -344,3 +344,13 @@ Immunity, sleepers not raised and raised units not regenerating. *Needs:* nothin
 
 **1020. Measure the value of the new Caster of Magic abilities.** The abilities of task 1019 start with a fallback value. Measure each
 with the duel engine and put the measured value in its place; this takes long runs (`scripts/cool_run.sh`). *Needs:* 1019.
+
+**1021. Caster of Magic: read the open item power rules from the program.** The mod's item powers were built from the game's help
+and, for Pandora's Box and Shadow, from `WIZARDS.EXE` of the DLC. Still open: whether Necromancy raises the fallen of a side
+that lost the battle (ours: only of the winner); whether its budget is 140 per hero level as the help says (not found in the
+code) and which units it takes; whether Teleportation also moves the hero that way on the overland map (ours: battle only);
+whether Inner Fire adds +1 attack, as an older change log says (the code read sets Immolation only). To find the code:
+`capstone` in `.venv`; a battle unit is `0x6e` bytes (ReMoM `s_BATTLE_UNIT`); item powers are a 32-bit mask at offset `0x2E`
+of an item, the original's `IP_` bits (`MOM_DEF.h`), so Necromancy is bit `0x10000000` and Teleportation `0x2000`; the
+function at file offset `0x8e039` turns them into flags (Necromancy: enchantment bit `0x10000000`, asked by the function at
+`0x51f32`); the next step is the code that calls that one after a battle. *Needs:* nothing.
