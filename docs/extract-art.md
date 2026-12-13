@@ -389,6 +389,9 @@ The table is a guide. For anything with an index not listed here read the loader
 
 ## Pictures the game no longer draws (`assets-unused/`)
 
+The unit figure pictures are there too (`unitview` 13 to 27 and 35 to 49, the battle bar's `compix` 29 to 40, 61 to
+69 and 72 to 74): the client draws the symbol font, which `f4x-extract symbol-font` builds from them where they are.
+
 The pictures with lettering baked in have text-free copies in `crates/f4x-client/assets/` and the
 client draws their labels, so the originals are no longer read. `crates/f4x-client/extract/unused.tsv`
 lists them (lbx, first and last entry, the name); `f4x-extract art` and `refile` write them to the same

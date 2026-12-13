@@ -2,6 +2,7 @@
 # text-free copy in `crates/f4x-client/assets/` and a text key replace each) and the ones nothing
 # reads. `f4x-extract art` and `f4x-extract refile` put them in `assets-unused/` beside
 # `assets-local/`, where they stay for reference and as the sources of `scripts/button_text_free.py`.
+# The unit figure pictures are drawn from the symbol font, which is built from them here.
 # Found by `scripts/unused_art.py` (pictures no run of the client reads) and checked by hand.
 #
 # Columns: lbx (lower case), first entry, last entry, the picture's name (screen/name).
@@ -111,3 +112,8 @@ spellscr	45	45	spell_screens/guisebak
 cmbtfx	7	7	art/cmbtfx_mind_twist
 desert	0	105	art/battle/tiles/desert
 tundra	0	52	art/battle/tiles/tundra
+compix	29	40	combat/interface/compix_029
+compix	61	69	combat/interface/compix_061
+compix	72	74	combat/interface/compix_072
+unitview	13	27	unit_statistics/unitview_013
+unitview	35	49	unit_statistics/unitview_035
