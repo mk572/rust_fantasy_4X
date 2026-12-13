@@ -1,0 +1,20 @@
+// Abilities Caster of Magic changed. Hero abilities: what one gives per level,
+// the doubled one half as much again.
+(
+    change: [
+        (id: "sage", per_level: Some((numerator: 10, denominator: 1, level_offset: 0))),
+        (id: "super_sage", per_level: Some((numerator: 15, denominator: 1, level_offset: 0))),
+        (id: "legendary", per_level: Some((numerator: 5, denominator: 1, level_offset: 1))),
+        (id: "super_legendary", per_level: Some((numerator: 15, denominator: 2, level_offset: 1))),
+        (id: "blademaster", per_level: Some((numerator: 1, denominator: 3, level_offset: 1))),
+        (id: "super_blademaster", per_level: Some((numerator: 1, denominator: 2, level_offset: 1))),
+        (id: "prayermaster", per_level: Some((numerator: 1, denominator: 2, level_offset: 1))),
+        (id: "super_prayermaster", per_level: Some((numerator: 3, denominator: 4, level_offset: 1))),
+        (id: "holy_bonus", ranged_percent: 100),
+        (id: "invisibility", miss_percent: 20),
+        (id: "armsmaster", hero_xp_most: 2),
+        (id: "super_armsmaster", hero_xp_most: 2),
+        (id: "large_shield", defence: [(with: [Ranged], effect: DefenceBonus(3))]),
+        (id: "weapon_immunity", defence: [(against: [MundaneWeapon], effect: DefenceBonus(8))]),
+    ],
+)

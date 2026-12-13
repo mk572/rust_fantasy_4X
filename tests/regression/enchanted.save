@@ -1,7 +1,7 @@
-// f4x save, version 6, game 0.0.8, checksum cb306f67adf339d7
+// f4x save, version 6, game 0.1.0, checksum 2ab23a58d0d9bebf
 (
     version: 6,
-    game_version: "0.0.8",
+    game_version: "0.1.0",
     game: (
         rng: (
             seed: 32,
@@ -16,7 +16,7 @@
     ),
     world: (
         version: 6,
-        game_version: "0.0.8",
+        game_version: "0.1.0",
         next_serial: 585,
         settings: (
             basic: (difficulty: 2, opponents: 1, land_percent: 30, magic_strength: 1, map_width: 60, map_height: 40, towers: None, neutral_cities: None, diagonal_extra_cost: false, original_map_generator: true),
@@ -29,7 +29,7 @@
             starting_units: (settler: false, magic_spirit: false, trireme: false),
             console_cheats: true,
         ),
-        content: "c6db23622b3be78e466c3aac0bc0cd209bb46b0608e1122d7012914f1ad1ba1b",
+        content: "3739a1883ce7437ee8d6ee8d03be5cb35d4e6f928d321f978d86c72db73c177d",
         human: None,
         diplomacy: (
             pairs: [],

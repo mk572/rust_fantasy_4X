@@ -1,6 +1,9 @@
 // A battle lasts 25 turns a side (the turn limit counts both sides' turns) and ranged attacks lose a point
 // for each 4 squares.
+// Regeneration heals 2 hit points a turn.
 Patch(
     turn_limit: 50,
-    to_hit: (range_penalty_squares: 4),
+    regeneration_heals: 2,
+    // Invisibility is a chance to miss (`abilities.ron`), not a penalty by distance.
+    to_hit: (range_penalty_squares: 4, invisibility_penalty_per_square: 0),
 )

@@ -1,5 +1,6 @@
-// Production is bought at 2 gold a point, and the auto-builder knows the new buildings.
+// Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     city: (buy_factor: (2, 2, 2)),
+    wizard: (noble_hero_gold: 20, food_per_gold: 1),
     autobuild_order: [29, 32, 26, 16, 23, 3, 8, 15, 22, 30, 17, 31, 34, 27, 35, 20, 4, 19, 9, 18, 24, 25, 28, 33, 14, 5, 21, "colosseum", "magic_market", "amplifying_tower"],
 )

@@ -200,7 +200,7 @@ shipped content, changes what it says and nothing else, the two together do what
 nothing: the original's units, buildings, spells, retorts and items keep their numbers and take Caster of Magic's values where it has
 the same thing under the same name (wherever its tables moved it); what it brings new is **added** (`add:`), numbered by the loader:
 units, three buildings, spells, three retorts and premade items. It is written by `scripts/build_com_mod.py`; do not edit its files
-by hand except `mod.ron`, `content/rules.ron` and `content/battle.ron`. It sets fields the two small mods set too, so loading them
+by hand except `mod.ron`, `content/abilities.ron`, `content/rules.ron` and `content/battle.ron`. It sets fields the two small mods set too, so loading them
 together reports those fields (the later mod wins). What it cannot say: tasks 1016 to 1019.
 
 Its pictures are original-game art and not in the repository: `python3 -I scripts/build_com_mod.py --art` makes them from the DLC.

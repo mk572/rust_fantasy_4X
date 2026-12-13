@@ -37,6 +37,8 @@ pub struct Combatant {
     pub strength: i32,
     /// Pluses to hit (each is ten percentage points); may be negative.
     pub to_hit: i32,
+    /// The chance in a hundred that a die that hit misses after all (an invisible defender).
+    pub miss_percent: i32,
     /// How the attack is delivered and what it is made of: what immunities it meets.
     pub mode: Mode,
     pub nature: AttackNature,
@@ -421,6 +423,7 @@ pub fn process_attack(
                     attacker.to_hit + def.luck_against(rules),
                     rng,
                 );
+                let hits = landed(hits, attacker.miss_percent, rng);
                 (hits - def.blocks(defense, attacker.eldritch, rules, rng)).max(0)
             }
         } else {
@@ -468,6 +471,16 @@ pub fn process_attack(
     total
 }
 
+/// Of `hits`, those that do not miss by `miss_percent`. No die is drawn when nothing can miss.
+fn landed(hits: i32, miss_percent: i32, rng: &mut dyn Rng) -> i32 {
+    if miss_percent <= 0 {
+        return hits;
+    }
+    (0..hits)
+        .filter(|_| rng.random_range(0..100) >= miss_percent)
+        .count() as i32
+}
+
 /// How a damage spell lands on its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Volley {
@@ -507,6 +520,7 @@ pub fn spell_attack(
                 attacker.to_hit + def.luck_against(rules),
                 rng,
             );
+            let hits = landed(hits, attacker.miss_percent, rng);
             (hits - def.blocks(defense, attacker.eldritch, rules, rng)).max(0)
         }
     };
@@ -743,6 +757,24 @@ mod tests {
             to_hit,
             ..Combatant::default()
         }
+    }
+
+    #[test]
+    fn a_defender_that_is_always_missed_takes_nothing_and_one_never_missed_the_same_dice() {
+        let blow = |miss_percent: i32, seed: u64| {
+            let attacker = Combatant {
+                miss_percent,
+                ..combatant(8, 0)
+            };
+            let mut target = def(8, 3, 0);
+            process_attack(&rules(), &attacker, 8, &mut target, &mut rng(seed)).points
+        };
+        for seed in 0..20 {
+            assert_eq!(blow(100, seed), 0);
+            assert!(blow(0, seed) > 0);
+            assert!(blow(50, seed) <= 8 * 3);
+        }
+        assert!((0..20).map(|s| blow(50, s)).sum::<i32>() < (0..20).map(|s| blow(0, s)).sum());
     }
 
     #[test]

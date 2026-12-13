@@ -42,11 +42,20 @@ pub struct SideBonusGain {
 
 impl SideBonus {
     /// What these bonuses add to a unit; `leadership_ranged_percent` is the part of Leadership
-    /// a ranged attack gets (`battle.ron`).
-    pub fn gain(&self, unit: Receiver, leadership_ranged_percent: i32) -> SideBonusGain {
+    /// a ranged attack gets (`battle.ron`), `holy_ranged_percent` that of Holy Bonus (the
+    /// `ranged_percent` of its row in `abilities.ron`).
+    pub fn gain(
+        &self,
+        unit: Receiver,
+        leadership_ranged_percent: i32,
+        holy_ranged_percent: i32,
+    ) -> SideBonusGain {
         let mut g = SideBonusGain::default();
         if self.holy > 0 && unit.melee {
             g.melee += self.holy;
+        }
+        if unit.ranged {
+            g.ranged += self.holy * holy_ranged_percent / 100;
         }
         if self.leadership > 0 && unit.led {
             if unit.melee {
@@ -88,7 +97,7 @@ mod tests {
             holy: 2,
             ..SideBonus::default()
         };
-        let with = holy.gain(ALL, percent());
+        let with = holy.gain(ALL, percent(), 0);
         assert_eq!((with.melee, with.defense, with.resistance), (2, 2, 2));
         assert_eq!(with.ranged, 0);
         let without = holy.gain(
@@ -97,6 +106,7 @@ mod tests {
                 ..ALL
             },
             percent(),
+            0,
         );
         assert_eq!(
             (without.melee, without.defense, without.resistance),
@@ -110,7 +120,7 @@ mod tests {
             leadership: 4,
             ..SideBonus::default()
         };
-        let led = lead.gain(ALL, percent());
+        let led = lead.gain(ALL, percent(), 0);
         assert_eq!(led.melee, 4);
         assert_eq!(led.ranged, 4 * percent() / 100);
         let magic = lead.gain(
@@ -119,9 +129,10 @@ mod tests {
                 ..ALL
             },
             percent(),
+            0,
         );
         assert_eq!((magic.melee, magic.ranged), (4, 0));
-        let fantastic = lead.gain(Receiver { led: false, ..ALL }, percent());
+        let fantastic = lead.gain(Receiver { led: false, ..ALL }, percent(), 0);
         assert_eq!(fantastic, SideBonusGain::default());
     }
 
@@ -132,6 +143,21 @@ mod tests {
             resist_all: 3,
             leadership: 0,
         };
-        assert_eq!(both.gain(ALL, percent()).resistance, 4);
+        assert_eq!(both.gain(ALL, percent(), 0).resistance, 4);
+    }
+
+    #[test]
+    fn holy_bonus_raises_a_ranged_attack_by_the_part_its_row_gives() {
+        let holy = SideBonus {
+            holy: 2,
+            ..SideBonus::default()
+        };
+        assert_eq!(holy.gain(ALL, percent(), 100).ranged, 2);
+        assert_eq!(holy.gain(ALL, percent(), 50).ranged, 1);
+        let none = Receiver {
+            ranged: false,
+            ..ALL
+        };
+        assert_eq!(holy.gain(none, percent(), 100).ranged, 0);
     }
 }

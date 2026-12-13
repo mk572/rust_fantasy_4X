@@ -937,6 +937,22 @@ impl Battle {
         }
     }
 
+    /// The chance in a hundred that a hit of `attacker` on `hit` misses because `hit` is
+    /// invisible (`miss_percent` of Invisibility), none if the attacker is immune to illusions.
+    pub fn invisibility_miss(&self, attacker: usize, hit: usize) -> i32 {
+        if self.now(hit).is_some_and(|u| u.is_invisible())
+            && !self.units[attacker].has(Ability::new(31 /* illusion_immunity */))
+        {
+            self.content
+                .rules
+                .abilities
+                .by_num(33 /* invisibility */)
+                .map_or(0, |a| a.miss_percent)
+        } else {
+            0
+        }
+    }
+
     /// Whether `viewer`'s side can make out unit `id`. Its own units always; an invisible enemy
     /// only when the viewer has a unit immune to illusions, when one of the viewer's units
     /// stands next to it, or while it shows itself by having attacked or cast a spell. What
@@ -1275,8 +1291,10 @@ impl Battle {
         for (fighter, hits, hit) in [(&mut a, att, def), (&mut d, def, att)] {
             let penalty = self.invisibility_penalty(hits, hit) + self.blur_penalty(hits, hit);
             fighter.melee.to_hit -= penalty;
+            fighter.melee.miss_percent = self.invisibility_miss(hits, hit);
             if let Some(t) = &mut fighter.thrown {
                 t.to_hit -= penalty;
+                t.miss_percent = fighter.melee.miss_percent;
             }
         }
         // Which immunity, if any, will stop the blows of each side (for the log).

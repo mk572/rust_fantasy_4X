@@ -56,6 +56,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1017 | Low | Rules / Mod | Caster of Magic: new retorts and retort effects the engine cannot say |
 | 1018 | Low | Rules / Mod | Caster of Magic: city, economy and battle rules the engine cannot say |
 | 1019 | Low | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have |
+| 1020 | Low | AI / Rules | Measure the value of the new Caster of Magic abilities with the duel engine, in place of the fallback value *Needs:* 1019 |
 
 ## Descriptions
 
@@ -327,8 +328,18 @@ gold for each excess food; fame for razing; production kept after a purchase or 
 Fantastic Stable cannot be built; a Smithy in a new outpost; the casting range multipliers; the fleeing rules; Regeneration with a
 number; the Alchemy retort's 1:1 gold to mana. Each needs a rule number or a primitive in `f4x-def` first. *Needs:* nothing.
 
-**1019. Caster of Magic: abilities the engine does not have.** The unit table has numeric ability fields the generator skips
-(`FLAGS` in `scripts/build_com_mod.py`, bits 8 to 14 of the second attribute and movement words); the hero abilities Soul Linker,
-Supply Commander, Logistics, Ritual Master, Guiding Beacon, Divine Barrier, Capacity and Battlemage; eight item powers renamed in
-Caster of Magic (Doom, Divine Protection, Exorcist, Inner Fire, Pandora's Box, Shadow, Teleportation, Necromancy) keep the
-original's effect and name. *Needs:* nothing.
+**1019. Caster of Magic: unit, hero and item abilities the engine does not have.** Each ability is a rule in `f4x-def` and
+`f4x-core`, with its numbers in content; the base game gives it to nobody and the mod assigns it. In groups: Destruction and Doom
+(already in the engine, the generator skips the two flags); Supernatural, Quick Casting, Sharpshooting; the army-wide hero abilities
+Guiding Beacon, Divine Barrier, Soul Linker, Logistics, Supply Commander; Capacity and Battlemage; Ritual Master, AEther Master and
+Primal Force; the eight renamed item powers. The random hero picks move from code to content, so the base game draws as before and the
+mod adds its abilities. A new ability without a measured value gets a fallback value, about the mean multiplier of the present
+abilities (measuring: task 1020). Abilities Caster of Magic changed: a bug fix goes into the game as it is; a change of the design is
+a value on the ability's row in `abilities.ron` (today's behaviour in the base game), which the mod patches. In the mod already: the
+hero abilities' per-level values, Large Shield, Weapon Immunity, Regeneration, Immolation, Noble, Holy Bonus on ranged attacks,
+Invisibility, Armsmaster training heroes. Left of the changes: the narrower immunities, the First Strike cap, Armsmaster and
+Leadership for normal units only, Healer, Create Outpost, Create Undead, Pathfinding and Wind Walking, and the two bug fixes (a
+weapon's ability counts for that weapon's attacks only; Lucky does not stack). *Needs:* nothing.
+
+**1020. Measure the value of the new Caster of Magic abilities.** The abilities of task 1019 start with a fallback value. Measure each
+with the duel engine and put the measured value in its place; this takes long runs (`scripts/cool_run.sh`). *Needs:* 1019.

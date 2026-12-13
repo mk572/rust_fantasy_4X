@@ -374,6 +374,15 @@ pub struct AbilityDef {
     /// How many times a unit with the ability may summon a demon in a battle (Summon Demon: 3).
     #[serde(default)]
     pub summons_per_battle: u32,
+    /// Holy Bonus: the part of its level a ranged attack gets too (0: melee only).
+    #[serde(default)]
+    pub ranged_percent: i32,
+    /// Invisibility: the chance in a hundred that a hit on the unit misses (0: none).
+    #[serde(default)]
+    pub miss_percent: i32,
+    /// Armsmaster: the most experience a hero of the stack gets from it a turn (0: heroes get none).
+    #[serde(default)]
+    pub hero_xp_most: u32,
     /// What the ability sets on its unit in a battle.
     #[serde(default)]
     pub flags: Vec<super::unit_flag::UnitFlag>,

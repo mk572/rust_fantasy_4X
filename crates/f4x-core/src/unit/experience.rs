@@ -40,6 +40,15 @@ impl UnitView<'_> {
             .hero_value("armsmaster", tier, self.unit_level(hero)) as u32
     }
 
+    /// The most experience another hero of the stack gets a turn from this Armsmaster.
+    pub fn armsmaster_hero_most(&self, hero: hecs::Entity) -> u32 {
+        let abilities = &self.content.rules.config.abilities;
+        [abilities.super_armsmaster, abilities.armsmaster]
+            .into_iter()
+            .find(|&a| self.unit_has_ability(hero, a))
+            .map_or(0, |a| self.content.rules.abilities.get(a).hero_xp_most)
+    }
+
     /// The experience a unit has after `amount` more: only a living normal unit or hero (not
     /// the undead, not creatures) gains, and only up to what experience can give. `None` when
     /// nothing changes.
@@ -93,7 +102,8 @@ pub(crate) fn process(ecs: &mut hecs::World, content: &Content, only: Option<Pla
         }
     }
     let view = UnitView::new(ecs, content);
-    let mut best: Vec<(Position, PlayerId, u32)> = Vec::new();
+    // Each square's best trainer: what it gives, and to a hero at most.
+    let mut best: Vec<(Position, PlayerId, u32, u32)> = Vec::new();
     for &unit in &units {
         let gain = view.armsmaster_xp(unit);
         let (Some(at), Some(owner)) = (view.unit_position(unit), view.unit_owner(unit)) else {
@@ -107,20 +117,31 @@ pub(crate) fn process(ecs: &mut hecs::World, content: &Content, only: Option<Pla
             continue;
         }
         match best.iter_mut().find(|b| b.0 == at && b.1 == owner) {
-            Some(b) => b.2 = b.2.max(gain),
-            None => best.push((at, owner, gain)),
+            Some(b) => {
+                b.2 = b.2.max(gain);
+                b.3 = b.3.max(view.armsmaster_hero_most(unit));
+            }
+            None => best.push((at, owner, gain, view.armsmaster_hero_most(unit))),
         }
     }
     let mut trained = Vec::new();
-    for (at, owner, gain) in best {
+    for (at, owner, gain, hero_most) in best {
         for unit in view.units_at(at) {
-            let trainee = view.unit_owner(unit) == Some(owner)
-                && view
-                    .unit_def(unit)
-                    .is_some_and(|d| d.kind != UnitKind::Hero && d.level_path.is_some());
-            if trainee {
+            if view.unit_owner(unit) != Some(owner) {
+                continue;
+            }
+            let Some(def) = view.unit_def(unit).filter(|d| d.level_path.is_some()) else {
+                continue;
+            };
+            // The trainer does not train himself.
+            let share = match def.kind {
+                UnitKind::Hero if view.armsmaster_xp(unit) == 0 => gain.min(hero_most),
+                UnitKind::Hero => 0,
+                _ => gain,
+            };
+            if share > 0 {
                 let xp = view.ecs.get::<&Experience>(unit).map_or(0, |x| x.0);
-                trained.push((unit, xp + gain));
+                trained.push((unit, xp + share));
             }
         }
     }

@@ -267,6 +267,11 @@ impl Battle {
                 led: !u.is_fantastic() && !u.undead,
             },
             fields.leadership_ranged_percent,
+            self.content
+                .rules
+                .abilities
+                .by_num(28 /* holy_bonus */)
+                .map_or(0, |a| a.ranged_percent),
         );
         b.melee += gain.melee;
         b.ranged += gain.ranged;

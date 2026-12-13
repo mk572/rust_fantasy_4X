@@ -7,6 +7,10 @@
 // with any of the types in `against` (every attack when empty) and all of those in `with`. `Immune`: the
 // attack does no damage; `SeeThrough`: an illusion does not ignore the defence; `DefenceFloor(n)`: the
 // defence is at least n; `DefenceBonus(n)`, `ResistanceBonus(n)`: added to the defence or the resistance.
+// `ranged_percent` (Holy Bonus: the part of its level a ranged attack gets), `miss_percent` (Invisibility: the
+// chance that a hit misses) and `hero_xp_most` (Armsmaster: the most a hero of the stack gets a turn) are 0 in
+// the game and set by the Caster of Magic mod.
+//
 // Every attack also carries its delivery as a type, `Melee` or `Ranged`.
 // `attack` is the damage the ability adds to its unit's attack: `types` the attack is made of,
 // `delivery` (`Ranged`: only its ranged, thrown or breath attack; `Any`: every attack), and

@@ -860,6 +860,8 @@ impl BattleUnit {
             strength,
             to_hit,
             mode,
+            // Set by the battle for an invisible defender.
+            miss_percent: 0,
             parts: if mode == Mode::Melee {
                 self.melee_parts.clone()
             } else {

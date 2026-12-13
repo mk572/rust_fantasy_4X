@@ -398,6 +398,9 @@ impl Rules {
                 led: unit.realm.is_none(),
             },
             self.battle.fields.leadership_ranged_percent,
+            self.abilities
+                .by_num(28 /* holy_bonus */)
+                .map_or(0, |a| a.ranged_percent),
         );
         for (k, v) in &mut stats {
             *v += match k {

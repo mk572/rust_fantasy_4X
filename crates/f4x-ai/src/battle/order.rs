@@ -20,6 +20,7 @@ use f4x_core::world::setting::MeleeVsFliers;
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::attack_nature::AttackNature;
 use f4x_def::rules::immunity::Immunities;
+use f4x_def::rules::Ability;
 
 /// The nearest active enemy the unit's side can see (lowest id on ties).
 fn closest_enemy<'a>(battle: &'a Battle, unit: &BattleUnit) -> Option<&'a BattleUnit> {
@@ -205,7 +206,18 @@ pub fn expected_damage(
     }
     let p_hit = rules.battle.combat_die.odds(attacker.to_hit());
     let p_block = rules.battle.combat_die.odds(target.to_block());
-    let hits = attacker.figures as f32 * strength as f32 * p_hit;
+    // An invisible target loses a part of the hits.
+    let p_lands = 1.0
+        - if target.is_invisible() && !attacker.has(Ability::new(31 /* illusion_immunity */)) {
+            rules
+                .abilities
+                .by_num(33 /* invisibility */)
+                .map_or(0, |a| a.miss_percent) as f32
+                / 100.0
+        } else {
+            0.0
+        };
+    let hits = attacker.figures as f32 * strength as f32 * p_hit * p_lands;
     let defence = if nature.armor_piercing {
         rules.battle.pierced(target.defense())
     } else {
