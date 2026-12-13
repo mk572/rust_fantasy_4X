@@ -1,8 +1,14 @@
 // The pictures of each spell by their use (`role`): files under the asset root, without `_NN.png`; a
 // file's frames animate. `shared` are pictures of no one spell. `Icon` is a lasting spell's picture in a
-// unit's list, `Curse` the animation over a cursed unit in a battle. Read by the client.
+// unit's list, `Curse` the animation over a cursed unit in a battle, `CityIcon` and `Ward` the pictures along
+// the bottom of a city, `FieldIcon` the one in the battle's strip. Read by the client.
 (
     shared: [
+        (file: "screens/city_screen/cityscape/cityscap_094", role: Ward("death")),
+        (file: "screens/city_screen/cityscape/cityscap_095", role: Ward("chaos")),
+        (file: "screens/city_screen/cityscape/cityscap_098", role: Ward("nature")),
+        (file: "screens/city_screen/cityscape/cityscap_096", role: Ward("life")),
+        (file: "screens/city_screen/cityscape/cityscap_097", role: Ward("sorcery")),
         (file: "art/spells/_shared/specfx_000", role: Realm("nature")),
         (file: "art/spells/_shared/specfx_001", role: Realm("sorcery")),
         (file: "art/spells/_shared/specfx_002", role: Realm("chaos")),
@@ -26,7 +32,7 @@
         "banish": [(file: "art/spells/banish/cmbtfx_019", role: Cast)],
         "black_wind": [(file: "art/spells/black_wind/specfx_014", role: Cast)],
         "call_chaos": [(file: "art/spells/_shared/specfx_003", role: Chaos(1)), (file: "art/spells/_shared/specfx_002", role: Chaos(2)), (file: "art/spells/_shared/specfx_002", role: Chaos(3)), (file: "art/spells/flame_strike/cmbtfx_033", role: Chaos(4)), (file: "art/spells/warp_lightning/cmbtfx_003", role: Chaos(5)), (file: "art/spells/warp_lightning/cmbtfx_003", role: Chaos(6)), (file: "art/spells/disintegrate/cmbtfx_004", role: Chaos(7))],
-        "call_lightning": [(file: "art/spells/_shared/cmbtfx_024", role: Cast)],
+        "call_lightning": [(file: "art/spells/_shared/cmbtfx_024", role: Cast), (file: "screens/combat/interface/compix_014", role: FieldIcon)],
         "call_the_void": [(file: "art/spells/call_the_void/specfx_012", role: Cast)],
         "change_terrain": [(file: "art/spells/_shared/specfx_008", role: Cast)],
         "chaos_surge": [(file: "art/spells/chaos_surge/specfx_025", role: Global)],
@@ -134,8 +140,25 @@
         "weakness": [(file: "screens/unit_statistics/ability_096", role: Icon), (file: "screens/combat/rivers/chriver_021", role: Curse)],
         "black_sleep": [(file: "screens/unit_statistics/ability_114", role: Icon)],
         "warp_creature": [(file: "screens/unit_statistics/ability_122", role: Icon)],
-        "mana_leak": [(file: "screens/unit_statistics/ability_121", role: Icon)],
+        "mana_leak": [(file: "screens/unit_statistics/ability_121", role: Icon), (file: "screens/combat/interface/compix_079", role: FieldIcon)],
         "haste": [(file: "screens/unit_statistics/ability_077", role: Icon)],
         "creature_binding": [(file: "screens/unit_statistics/ability_100", role: Icon)],
+        "natures_eye": [(file: "screens/city_screen/cityscape/cityscap_099", role: CityIcon)],
+        "inspirations": [(file: "screens/city_screen/cityscape/cityscap_100", role: CityIcon)],
+        "prosperity": [(file: "screens/city_screen/cityscape/cityscap_101", role: CityIcon)],
+        "consecration": [(file: "screens/city_screen/cityscape/cityscap_102", role: CityIcon)],
+        "true_light": [(file: "screens/combat/interface/compix_005", role: FieldIcon)],
+        "darkness": [(file: "screens/combat/interface/compix_006", role: FieldIcon)],
+        "warp_reality": [(file: "screens/combat/interface/compix_007", role: FieldIcon)],
+        "black_prayer": [(file: "screens/combat/interface/compix_008", role: FieldIcon)],
+        "wrack": [(file: "screens/combat/interface/compix_009", role: FieldIcon)],
+        "metal_fires": [(file: "screens/combat/interface/compix_010", role: FieldIcon)],
+        "prayer": [(file: "screens/combat/interface/compix_011", role: FieldIcon)],
+        "high_prayer": [(file: "screens/combat/interface/compix_012", role: FieldIcon)],
+        "terror": [(file: "screens/combat/interface/compix_013", role: FieldIcon)],
+        "counter_magic": [(file: "screens/combat/interface/compix_015", role: FieldIcon)],
+        "mass_invisibility": [(file: "screens/combat/interface/compix_041", role: FieldIcon)],
+        "entangle": [(file: "screens/combat/interface/compix_060", role: FieldIcon)],
+        "blur": [(file: "screens/combat/interface/compix_080", role: FieldIcon)],
     },
 )

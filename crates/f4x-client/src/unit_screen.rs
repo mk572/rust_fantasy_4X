@@ -14,13 +14,10 @@ use crate::text::Args;
 use crate::ui;
 use f4x_battle::battle::Battle;
 use f4x_core::world::Command;
-use f4x_lang::symbol::stat;
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
-use crate::unit_sheet::{
-    hit_cells, special_picture, stat_cells, Cell, ItemIcon, Row, Sheet, Source,
-};
+use crate::unit_sheet::{hit_cells, stat_cells, Cell, ItemIcon, Row, Sheet, Source};
 use crate::view::{App, Screen, HUMAN};
 
 /// The panel's top-left on the map and in battle.
@@ -281,13 +278,12 @@ impl App {
             let right = px + ox + if production { 160.0 } else { 210.0 };
             let top = py + 8.0;
             let mut below = top;
-            if let Some(icon) = level.icon {
-                let (lbx, entry) = special_picture(icon);
-                let (width, height) = self.art_picture(lbx, entry, 0).map_or((16.0, 16.0), |t| {
+            if let Some((file, entry)) = level.icon.and_then(|key| self.art.line_picture(key)) {
+                let (width, height) = self.art_picture(&file, entry, 0).map_or((16.0, 16.0), |t| {
                     let size = crate::resolution::logical_size(&t);
                     (size.x, size.y)
                 });
-                self.draw_pic(lay, lbx, entry, 0, right - width, top);
+                self.draw_pic(lay, &file, entry, 0, right - width, top);
                 below += height + 4.0;
             }
             self.draw_styled(view, &Style::unit_list().right(), &level.name, right, below);
@@ -297,13 +293,9 @@ impl App {
         let moves = self.text("unit.moves");
         self.draw_styled(view, &Style::unit_view(1), &moves, name_x, py + moves_y);
         for i in 0..sheet.moves {
-            self.draw_stat_icon(
-                lay,
-                sheet.move_icon,
-                (false, false),
-                px + ox + 84.0 + 8.0 * i as f32,
-                py + moves_y - 2.0,
-            );
+            let view = (lay.origin.x, lay.origin.y, lay.scale);
+            let at = (px + ox + 84.0 + 8.0 * i as f32, py + moves_y - 2.0);
+            self.draw_stat_figure(view, (sheet.move_icon, false), at, None);
         }
         if let Some(up) = sheet.upkeep {
             let word = self.text("army.upkeep");
@@ -373,8 +365,8 @@ impl App {
                     self.draw_pic(lay, "special", 3, 0, x, y);
                     self.draw_pic(lay, &item, 0, 0, x - 2.0, y - 2.0);
                 }
-                (Some(ItemIcon::Empty(slot) | ItemIcon::Power(slot)), _) => {
-                    self.draw_pic(lay, "itemisc", slot, 0, x, y);
+                (Some(ItemIcon::Empty(key) | ItemIcon::Power(key)), _) => {
+                    self.draw_line_picture(lay, key, x, y);
                 }
                 (None, icon) => {
                     self.draw_special_icon(lay, (special.ability, special.spell), icon, x, y);
@@ -465,24 +457,11 @@ impl App {
         }
     }
 
-    /// One figure symbol of a stat row, in gold for a bonus; `dark` for one a curse took away.
-    fn draw_stat_icon(
-        &mut self,
-        lay: &Layout,
-        icon: char,
-        (gold, dark): (bool, bool),
-        x: f32,
-        y: f32,
-    ) {
-        let symbol = if gold { stat::bonus(icon) } else { icon };
-        let view = (lay.origin.x, lay.origin.y, lay.scale);
-        let tint = dark.then(|| Color::new(0.45, 0.45, 0.45, 1.0));
-        self.draw_symbols(view, symbol.encode_utf8(&mut [0; 4]), (x, y), tint);
-    }
-
     fn draw_cell(&mut self, lay: &Layout, icon: char, cell: Cell, x: f32, y: f32) {
-        let (cx, cy) = (x + cell.x as f32, y + cell.y as f32);
-        self.draw_stat_icon(lay, icon, (cell.gold, cell.dark), cx, cy);
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        let at = (x + cell.x as f32, y + cell.y as f32);
+        let tint = cell.dark.then(|| Color::new(0.45, 0.45, 0.45, 1.0));
+        self.draw_stat_figure(view, (icon, cell.gold), at, tint);
     }
 
     /// The up and down arrows of the abilities list (`unitview` 3 and 4); true when clicked.

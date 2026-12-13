@@ -8,6 +8,7 @@ use crate::gfx::{
 };
 use crate::input::Input;
 use crate::page::Page;
+use crate::spell_art::Role;
 use crate::text::Args;
 use crate::ui;
 use f4x_core::city::production::ProductionItem;
@@ -1224,14 +1225,20 @@ impl App {
         }
         // The wards and spells that guard the city, along the bottom, and its magic walls.
         let wards = self.game.economy().city_wards(city);
-        for &(realm, entry, left) in cs::REALM_WARDS {
+        for &(realm, left) in cs::REALM_WARDS {
+            let role = Role::Ward(realm.to_string());
             if wards.iter().any(|&w| self.realm_alias(w) == realm) {
-                self.city_pic(lay, "cityscap", entry, 0, x0 + left, y0 + cs::WARD_ROW);
+                if let Some((file, entry)) = self.art.shared_picture(&role) {
+                    self.city_pic(lay, &file, entry, 0, x0 + left, y0 + cs::WARD_ROW);
+                }
             }
         }
-        for &(spell, entry, left) in cs::CITY_BLESSINGS {
+        for &(spell, left) in cs::CITY_BLESSINGS {
             if enchanted(spell) {
-                self.city_pic(lay, "cityscap", entry, 0, x0 + left, y0 + cs::WARD_ROW);
+                let id = &self.game.content().rules.spells.get(SpellId::new(spell)).id;
+                if let Some((file, entry)) = self.art.spell_picture(id, &Role::CityIcon) {
+                    self.city_pic(lay, &file, entry, 0, x0 + left, y0 + cs::WARD_ROW);
+                }
             }
         }
         // Wall of Stone is not drawn (it makes the city walls).

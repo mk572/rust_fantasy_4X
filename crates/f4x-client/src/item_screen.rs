@@ -65,14 +65,24 @@ pub(crate) fn vault_pages_for(used: usize) -> usize {
 
 /// The picture of an empty slot: `itemisc` 19 sword, 20 bow, 21 weapon or staff, 22 wand,
 /// 23 misc, 24 armor.
-pub(crate) fn slot_icon(kind: SlotKind) -> usize {
+#[cfg(test)]
+pub(crate) const SLOT_LINES: &[&str] = &[
+    "slot_sword",
+    "slot_bow",
+    "slot_sword_or_staff",
+    "slot_staff",
+    "slot_misc",
+    "slot_armor",
+];
+
+pub(crate) fn slot_line(kind: SlotKind) -> &'static str {
     match kind {
-        SlotKind::Sword => 19,
-        SlotKind::Bow => 20,
-        SlotKind::SwordOrStaff => 21,
-        SlotKind::Staff => 22,
-        SlotKind::Misc => 23,
-        SlotKind::Armor => 24,
+        SlotKind::Sword => "slot_sword",
+        SlotKind::Bow => "slot_bow",
+        SlotKind::SwordOrStaff => "slot_sword_or_staff",
+        SlotKind::Staff => "slot_staff",
+        SlotKind::Misc => "slot_misc",
+        SlotKind::Armor => "slot_armor",
     }
 }
 
@@ -408,7 +418,7 @@ impl Page for ItemUi {
                         app.draw_pic(&lay, &app.art.item_file(&item), 0, 0, sx, sy);
                     }
                     None => {
-                        app.draw_pic(&lay, "itemisc", slot_icon(kind), 0, sx + 1.0, sy + 2.0);
+                        app.draw_line_picture(&lay, slot_line(kind), sx + 1.0, sy + 2.0);
                     }
                 }
                 if ui::hit(lay.rect((sx, sy + 1.0, 22.0, 18.0)), true, input).hovered() {
@@ -596,7 +606,7 @@ mod tests {
             SlotKind::Armor,
             SlotKind::Misc,
         ];
-        let mut icons: Vec<_> = kinds.into_iter().map(slot_icon).collect();
+        let mut icons: Vec<_> = kinds.into_iter().map(slot_line).collect();
         icons.sort_unstable();
         icons.dedup();
         assert_eq!(icons.len(), 6);

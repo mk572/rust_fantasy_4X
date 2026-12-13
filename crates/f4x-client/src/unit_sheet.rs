@@ -53,10 +53,10 @@ impl Row {
 pub(crate) enum ItemIcon {
     /// The file of the item's own picture.
     Held(String),
-    /// An empty slot: the picture of the kind of item it takes, an entry of `itemisc.lbx`.
-    Empty(usize),
-    /// The picture of an item power, an entry of `itemisc.lbx` too (Merging).
-    Power(usize),
+    /// An empty slot: the key of the picture of the kind of item it takes.
+    Empty(&'static str),
+    /// The key of the picture of an item power (Merging).
+    Power(&'static str),
 }
 
 /// What a hero's sheet shows in place of the unit on its diamond.
@@ -72,8 +72,9 @@ pub(crate) struct HeroView {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Special {
     pub name: String,
-    /// Picture index (see [`special_picture`]); `None` draws no icon.
-    pub icon: Option<usize>,
+    /// The key of the line's picture (`icon_art.ron`, `lines`) when it is no ability or spell;
+    /// `None` draws no icon of its own.
+    pub icon: Option<&'static str>,
     /// The ability this line is, when it is one: a picture of its own (`ability/<id>.png` in an
     /// art folder) is drawn instead of `icon`.
     pub ability: Option<Ability>,
@@ -130,13 +131,26 @@ pub(crate) struct Sheet {
     pub hero: Option<HeroView>,
 }
 
-/// The `(lbx, entry)` of a picture index of the original's `special_seg`.
-pub(crate) fn special_picture(index: usize) -> (&'static str, usize) {
-    if index >= 111 {
-        ("special2", index - 111)
-    } else {
-        ("special", index)
-    }
+/// The picture key of each experience level, lowest first.
+const RANK_LINES: [&str; 6] = ["rank_0", "rank_1", "rank_2", "rank_3", "rank_4", "rank_5"];
+
+/// The picture keys the lines of a unit's list use, beside the abilities' and spells' own
+/// pictures and the empty slots'.
+#[cfg(test)]
+pub(crate) const LIST_LINES: &[&str] = &[
+    "quiver",
+    "to_hit_plus",
+    "to_hit_minus",
+    "construction",
+    "scouting",
+    "undead",
+    "hero_lucky",
+    "merging",
+];
+
+#[cfg(test)]
+pub(crate) fn rank_lines() -> &'static [&'static str] {
+    &RANK_LINES
 }
 
 /// The symbol of the melee row for a weapon quality (0 normal, 1 magic, 2 mithril,
@@ -336,7 +350,7 @@ pub(crate) fn level_special(level: Option<(&str, u32, usize)>, texts: &Texts) ->
     let args = Args::new().text("name", name).count("xp", xp);
     Some(Special {
         name: texts.get("unit.level", &args),
-        icon: Some(102 + level.min(5)),
+        icon: Some(RANK_LINES[level.min(5)]),
         ability: None,
         spell: None,
         removable: false,
@@ -345,9 +359,6 @@ pub(crate) fn level_special(level: Option<(&str, u32, usize)>, texts: &Texts) ->
         card: None,
     })
 }
-
-/// The picture of the Merging item power in `itemisc.lbx`.
-const MERGING_POWER_ICON: usize = 18;
 
 /// A hero's abilities with their values for its level (`f4x_def::hero`); the doubled ability is
 /// the number after the plain one's. Lucky, Charmed and Noble have no value.
@@ -412,7 +423,7 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
         if on {
             let id = Ability::new(id);
             // A hero's Lucky has another picture than a unit's, which is the ability's in the table.
-            let own = (id == Ability::new(39 /* lucky */)).then_some(58);
+            let own = (id == Ability::new(39 /* lucky */)).then_some("hero_lucky");
             out.push(Special {
                 name: (input.ability_name)(id),
                 icon: own,
@@ -429,7 +440,7 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
 
 pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     let mut out = Vec::new();
-    let plain = |name: String, icon: Option<usize>| Special {
+    let plain = |name: String, icon: Option<&'static str>| Special {
         name,
         icon,
         ability: None,
@@ -443,13 +454,13 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
         hero_abilities(input, level, &mut out);
     }
     if let Some(name) = quiver_name(input.texts, input.abilities, input.ammo) {
-        out.push(plain(name, Some(136)));
+        out.push(plain(name, Some("quiver")));
     }
     if input.to_hit != 0 {
         let (icon, key) = if input.to_hit > 0 {
-            (125, "unit.to_hit_plus")
+            ("to_hit_plus", "unit.to_hit_plus")
         } else {
-            (126, "unit.to_hit_minus")
+            ("to_hit_minus", "unit.to_hit_minus")
         };
         let args = Args::new().count("n", input.to_hit);
         out.push(plain(input.texts.get(key, &args), Some(icon)));
@@ -457,12 +468,15 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     if input.construction {
         out.push(plain(
             input.texts.get("unit.construction", &Args::new()),
-            Some(36),
+            Some("construction"),
         ));
     }
     if input.scouting > 1 {
         let args = Args::new().count("n", input.scouting);
-        out.push(plain(input.texts.get("unit.scouting", &args), Some(37)));
+        out.push(plain(
+            input.texts.get("unit.scouting", &args),
+            Some("scouting"),
+        ));
     }
     if input.transport > 0 {
         let args = Args::new().count("n", input.transport);
@@ -472,7 +486,7 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     if has(Ability::new(43 /* merging */)) {
         out.push(Special {
             help: (input.ability_help)(Ability::new(43 /* merging */)),
-            item: Some(ItemIcon::Power(MERGING_POWER_ICON)),
+            item: Some(ItemIcon::Power("merging")),
             ..plain((input.ability_name)(Ability::new(43 /* merging */)), None)
         });
     }
@@ -532,7 +546,7 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     if input.undead {
         out.push(plain(
             input.texts.get("unit.undead", &Args::new()),
-            Some(120),
+            Some("undead"),
         ));
     }
     if input.stasis_held {
@@ -833,7 +847,7 @@ impl App {
                 help: None,
                 item: Some(match &item {
                     Some(i) => ItemIcon::Held(self.art.item_file(i)),
-                    None => ItemIcon::Empty(crate::item_screen::slot_icon(kind)),
+                    None => ItemIcon::Empty(crate::item_screen::slot_line(kind)),
                 }),
                 card: item.clone(),
             });
@@ -1157,7 +1171,7 @@ mod tests {
         // The rank is no line of the list: the sheet draws it in its top right corner.
         let rank = level_special(Some(("Veteran", 65, 2)), en()).expect("a level has a line");
         assert_eq!(rank.name, "Veteran (65 ep)");
-        assert_eq!(rank.icon, Some(104));
+        assert_eq!(rank.icon, Some("rank_2"));
         assert!(level_special(None, en()).is_none());
     }
 
@@ -1357,7 +1371,7 @@ mod tests {
             None,
         );
         assert_eq!(names(&list), ["ability 43", "ability 68"]);
-        assert_eq!(list[0].item, Some(ItemIcon::Power(18)));
+        assert_eq!(list[0].item, Some(ItemIcon::Power("merging")));
     }
 
     #[test]

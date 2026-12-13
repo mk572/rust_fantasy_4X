@@ -492,6 +492,12 @@ impl Art {
         &self.spells
     }
 
+    /// The file and position of a list line's picture (`icon_art.ron`, `lines`).
+    pub fn line_picture(&self, key: &str) -> Option<(String, usize)> {
+        let (file, at) = self.icons.line(key)?;
+        Some((file.to_string(), at))
+    }
+
     /// The `(file, entry)` of a spell's picture for `role`.
     pub fn spell_picture(&self, spell: &str, role: &Role) -> Option<(String, usize)> {
         let (lbx, entry) = self.spells.picture(spell, role)?;

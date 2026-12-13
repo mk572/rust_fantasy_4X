@@ -25,29 +25,9 @@ pub mod stat {
     pub const FLY: char = '\u{1FABD}';
     pub const SWIM: char = '\u{1F30A}';
 
-    /// Each symbol with the one for a figure that a bonus gave, drawn in gold.
-    pub const BONUS: &[(char, char)] = &[
-        (MELEE, '\u{E000}'),
-        (MELEE_MAGIC, '\u{E001}'),
-        (MELEE_MITHRIL, '\u{E002}'),
-        (MELEE_ADAMANTIUM, '\u{E003}'),
-        (BOLT, '\u{E004}'),
-        (BOW, '\u{E005}'),
-        (ROCK, '\u{E006}'),
-        (BREATH, '\u{E007}'),
-        (THROWN, '\u{E008}'),
-        (ARMOR, '\u{E009}'),
-        (HITS, '\u{E00A}'),
-        (RESIST, '\u{E00B}'),
-    ];
-
-    /// The gold symbol of `symbol`; a symbol that has none stays itself.
-    pub fn bonus(symbol: char) -> char {
-        BONUS
-            .iter()
-            .find(|&&(plain, _)| plain == symbol)
-            .map_or(symbol, |&(_, gold)| gold)
-    }
+    /// The blank tile a stat row's symbol stands on, and the gold one for what a bonus gave.
+    pub const TILE: char = '\u{1F7E6}';
+    pub const BONUS_TILE: char = '\u{1F7E8}';
 }
 
 /// A symbol's name in the markup and its character: a resource's is [`Resource::symbol`] (power
@@ -87,18 +67,8 @@ pub const SYMBOLS: &[(&str, char)] = &[
     ("walk", stat::WALK),
     ("fly", stat::FLY),
     ("swim", stat::SWIM),
-    ("melee_bonus", '\u{E000}'),
-    ("melee_magic_bonus", '\u{E001}'),
-    ("melee_mithril_bonus", '\u{E002}'),
-    ("melee_adamantium_bonus", '\u{E003}'),
-    ("bolt_bonus", '\u{E004}'),
-    ("bow_bonus", '\u{E005}'),
-    ("rock_bonus", '\u{E006}'),
-    ("breath_bonus", '\u{E007}'),
-    ("thrown_bonus", '\u{E008}'),
-    ("armor_bonus", '\u{E009}'),
-    ("hits_bonus", '\u{E00A}'),
-    ("resist_bonus", '\u{E00B}'),
+    ("tile", stat::TILE),
+    ("tile_bonus", stat::BONUS_TILE),
 ];
 
 /// The character of the symbol called `name`.

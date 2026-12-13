@@ -127,13 +127,13 @@ impl App {
     }
 
     /// The picture of a line of the abilities list at the original's `(x, y)`: an ability's or a
-    /// lasting spell's from the art tables, any other line's the original's `icon`. False when there
+    /// lasting spell's from the art tables, any other line's the picture of its `icon` key. False when there
     /// is none.
     pub(crate) fn draw_special_icon(
         &mut self,
         lay: &Layout,
         (ability, spell): (Option<Ability>, Option<SpellId>),
-        icon: Option<usize>,
+        icon: Option<&str>,
         x: f32,
         y: f32,
     ) -> bool {
@@ -163,11 +163,16 @@ impl App {
             self.draw_pic(lay, &file, entry, 0, x, y);
             return true;
         }
-        let Some(icon) = icon else {
+        icon.is_some_and(|key| self.draw_line_picture(lay, key, x, y))
+    }
+
+    /// The picture of the list line `key` at the original's `(x, y)`; false when the table has
+    /// none.
+    pub(crate) fn draw_line_picture(&mut self, lay: &Layout, key: &str, x: f32, y: f32) -> bool {
+        let Some((file, entry)) = self.art.line_picture(key) else {
             return false;
         };
-        let (lbx, entry) = crate::unit_sheet::special_picture(icon);
-        self.draw_pic(lay, lbx, entry, 0, x, y);
+        self.draw_pic(lay, &file, entry, 0, x, y);
         true
     }
 

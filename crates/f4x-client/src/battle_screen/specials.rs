@@ -35,9 +35,9 @@ enum Row {
     /// Summon a demon, with the number left.
     Demon(u32),
     /// An ability or lasting spell: its picture and name.
-    Ability(Bound, Option<usize>, String),
+    Ability(Bound, Option<&'static str>, String),
     /// Merging: the unit goes under the ground (one click), with its picture and name.
-    Merge(Bound, Option<usize>, String, bool),
+    Merge(Bound, Option<&'static str>, String, bool),
     /// A merged unit of mine, to bring up on a free square: its name.
     Up(usize, String),
 }

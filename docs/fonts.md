@@ -88,8 +88,8 @@ plans.
 The game's small symbols are the glyphs of one more font, `crates/f4x-client/assets/fonts/symbols.fnt` and `.png`
 (committed and compiled into the client, like the text fonts): the city's food, production, gold, mana and research
 (`backgrnd` 40 to 44), the same worth ten (88 to 92), the gold upkeep coin and its ten (73, 93), and the realm symbols
-(`spells` 4 to 9), and the figure symbols of a unit's stats (`unitview` 13 on, gold ones for a bonus 35 on; the
-attacks by kind and weapon, armour, resistance, hit points, movement). Each glyph keeps the picture's own colours: the font has one colour set, drawn as it is
+(`spells` 4 to 9), and the figure symbols of a unit's stats (the attacks by kind and weapon, armour, resistance,
+hit points, movement: what `unitview` 13 on draws, without its tile) with the two blank tiles, blue and gold. Each glyph keeps the picture's own colours: the font has one colour set, drawn as it is
 (`Ink::Set(0)`) or tinted (a greyed spell's symbols).
 
 - **Characters.** Each symbol is the Unicode character closest in meaning, named in `f4x_lang::symbol::SYMBOLS`:
@@ -104,7 +104,9 @@ attacks by kind and weapon, armour, resistance, hit points, movement). Each glyp
   means a fire or a skull in words writes the words.
   The figure symbols are `f4x_lang::symbol::stat`: `{@melee}`, `{@melee_magic}`, `{@melee_mithril}`,
   `{@melee_adamantium}`, `{@bolt}`, `{@bow}`, `{@rock}`, `{@breath}`, `{@thrown}`, `{@armor}`, `{@hits}`,
-  `{@resist}`, `{@walk}`, `{@fly}`, `{@swim}`; all but the movement ones also as `_bonus` (private-use characters).
+  `{@resist}`, `{@walk}`, `{@fly}`, `{@swim}`; the tiles are `{@tile}` (🟦) and `{@tile_bonus}` (🟨). The unit sheet
+  draws a figure as its tile and the symbol over it (`App::draw_stat_figure`); the battle bar draws the symbol with the
+  font's shadow.
 - **Pictures.** `f4x_extract::symbol_font::SYMBOL_GLYPHS` says which picture each character is cut from, where it
   stands on the line (`yoffset`) and how far it steps (`xadvance`: 8 for the small city symbols, 14 for those worth
   ten, 6 for the realms, 9 for the figure symbols). `f4x-extract symbol-font [root]` writes `art/fonts/bmfont/symbols.fnt` and `.png` from the

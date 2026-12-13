@@ -68,8 +68,8 @@ pub fn parse_spell_art(src: &str) -> Result<SpellArt, String> {
     }
 }
 
-/// Read `spell_art.ron` from every one of `dirs`: the pictures of a spell a mod lists replace that
-/// spell's, the shared pictures a mod lists are added.
+/// Read `spell_art.ron` from every one of `dirs`: a picture a mod lists for a spell replaces that
+/// spell's picture of the same role, the shared pictures a mod lists are added.
 pub fn load_spell_art(dirs: &[&Path]) -> Result<SpellArt, String> {
     let mut art = SpellArt::default();
     for (path, text) in f4x_extract::layer::read_needed(dirs, "spell_art.ron")? {
@@ -79,7 +79,15 @@ pub fn load_spell_art(dirs: &[&Path]) -> Result<SpellArt, String> {
                 art.shared.push(p);
             }
         }
-        art.spells.extend(layer.spells);
+        for (id, pictures) in layer.spells {
+            let row = art.spells.entry(id).or_default();
+            for p in pictures {
+                match row.iter_mut().find(|old| old.role == p.role) {
+                    Some(old) => *old = p,
+                    None => row.push(p),
+                }
+            }
+        }
     }
     Ok(art)
 }
@@ -90,7 +98,7 @@ mod tests {
     use f4x_def::testdir::{TestDir, TestResult};
 
     #[test]
-    fn a_mods_spell_replaces_its_pictures_and_a_role_twice_is_reported() -> TestResult {
+    fn a_mods_spell_replaces_its_picture_of_a_role_and_a_role_twice_is_reported() -> TestResult {
         assert!(parse_spell_art(
             r#"(spells: {"a": [(file: "p", role: Cast), (file: "q", role: Cast)]})"#
         )

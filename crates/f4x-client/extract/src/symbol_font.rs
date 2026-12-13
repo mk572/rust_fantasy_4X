@@ -14,6 +14,110 @@ pub struct SymbolGlyph {
     pub y_offset: i32,
     /// From this glyph's left edge to the next one's: the steps the original draws a row with.
     pub advance: i32,
+    pub part: Part,
+}
+
+/// What of its picture a glyph is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// The whole picture.
+    Whole,
+    /// What is drawn on the blue tile: the picture without the tile.
+    Symbol,
+    /// The blank tile itself, put together from every picture on it.
+    Tile(Tile),
+}
+
+/// The two tiles of `unitview`'s figure pictures: blue, and gold for what a bonus gave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tile {
+    Blue,
+    Gold,
+}
+
+#[cfg(any(feature = "extract", test))]
+/// `unitview` pictures on a tile: these, counted from the first of the tile's colour.
+const TILED: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14];
+
+#[cfg(any(feature = "extract", test))]
+impl Tile {
+    /// The `unitview` entry of the first picture on this tile.
+    fn first(self) -> usize {
+        match self {
+            Tile::Blue => 13,
+            Tile::Gold => 35,
+        }
+    }
+
+    /// The colours of the blank tile, the commonest first.
+    fn colours(self) -> &'static [[u8; 4]] {
+        match self {
+            Tile::Blue => &[
+                [85, 166, 166, 255],
+                [0, 0, 0, 0],
+                [0, 125, 255, 178],
+                [117, 190, 154, 255],
+            ],
+            Tile::Gold => &[
+                [166, 109, 28, 255],
+                [239, 166, 36, 255],
+                [121, 85, 36, 255],
+                [255, 182, 44, 255],
+                [0, 0, 0, 0],
+            ],
+        }
+    }
+}
+
+#[cfg(any(feature = "extract", test))]
+/// A pixel as the tables compare it: every clear one is the same.
+fn pixel(rgba: &[u8]) -> [u8; 4] {
+    match rgba {
+        &[r, g, b, a] if a > 0 => [r, g, b, a],
+        _ => [0; 4],
+    }
+}
+
+#[cfg(any(feature = "extract", test))]
+/// The blank tile under `pictures`: each pixel is the tile colour most of them show there, the
+/// first colour where the symbols of all of them cover it.
+fn blank_tile(pictures: &[Vec<u8>], colours: &[[u8; 4]], pixels: usize) -> Vec<u8> {
+    (0..pixels)
+        .flat_map(|i| {
+            let shown = |c: [u8; 4]| {
+                pictures
+                    .iter()
+                    .filter(|p| p.get(i * 4..i * 4 + 4).is_some_and(|x| pixel(x) == c))
+                    .count()
+            };
+            let mut best = (0, colours.first().copied().unwrap_or_default());
+            for &c in colours {
+                let n = shown(c);
+                if n > best.0 {
+                    best = (n, c);
+                }
+            }
+            best.1
+        })
+        .collect()
+}
+
+#[cfg(any(feature = "extract", test))]
+/// `picture` with every pixel that shows the tile cleared.
+fn without_tile(picture: &[u8], tile: &[u8]) -> Vec<u8> {
+    picture
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(tile.as_chunks::<4>().0)
+        .flat_map(|(p, t)| {
+            if pixel(p) == pixel(t) {
+                [0; 4]
+            } else {
+                pixel(p)
+            }
+        })
+        .collect()
 }
 
 /// The height of the line: the small city symbols are 7 pixels and stand on its base.
@@ -26,6 +130,29 @@ const fn g(ch: char, lbx: &'static str, entry: usize, y_offset: i32, advance: i3
         entry,
         y_offset,
         advance,
+        part: Part::Whole,
+    }
+}
+
+/// A glyph of what is drawn on a tile.
+const fn cut(
+    ch: char,
+    lbx: &'static str,
+    entry: usize,
+    y_offset: i32,
+    advance: i32,
+) -> SymbolGlyph {
+    SymbolGlyph {
+        part: Part::Symbol,
+        ..g(ch, lbx, entry, y_offset, advance)
+    }
+}
+
+/// The glyph of a blank tile.
+const fn tile(ch: char, tile: Tile) -> SymbolGlyph {
+    SymbolGlyph {
+        part: Part::Tile(tile),
+        ..g(ch, "unitview", 0, 0, 9)
     }
 }
 
@@ -51,34 +178,25 @@ pub const SYMBOL_GLYPHS: &[SymbolGlyph] = &[
     g('\u{2625}', "spells", 7, 2, 6),      /* life */
     g('\u{1F480}', "spells", 8, 2, 6),     /* death */
     g('\u{25C9}', "spells", 9, 2, 6),      /* arcane */
-    // The unit's figure symbols (`Draw_Unit_StatFigs`): `unitview` 13 on, the gold ones 35 on.
-    g('\u{2694}', "unitview", 13, 0, 9),  /* melee */
-    g('\u{1F5E1}', "unitview", 16, 0, 9), /* melee_magic */
-    g('\u{1F52A}', "unitview", 15, 0, 9), /* melee_mithril */
-    g('\u{1FA93}', "unitview", 17, 0, 9), /* melee_adamantium */
-    g('\u{26A1}', "unitview", 14, 0, 9),  /* bolt */
-    g('\u{1F3F9}', "unitview", 18, 0, 9), /* bow */
-    g('\u{1FAA8}', "unitview", 19, 0, 9), /* rock */
-    g('\u{1F409}', "unitview", 20, 0, 9), /* breath */
-    g('\u{1FA83}', "unitview", 21, 0, 9), /* thrown */
-    g('\u{1F6E1}', "unitview", 22, 0, 9), /* armor */
-    g('\u{2764}', "unitview", 23, 0, 9),  /* hits */
-    g('\u{271A}', "unitview", 27, 0, 9),  /* resist */
-    g('\u{1F97E}', "unitview", 24, 0, 9), /* walk */
-    g('\u{1FABD}', "unitview", 25, 0, 9), /* fly */
-    g('\u{1F30A}', "unitview", 26, 0, 9), /* swim */
-    g('\u{E000}', "unitview", 35, 0, 9),  /* melee, bonus */
-    g('\u{E001}', "unitview", 38, 0, 9),  /* melee_magic, bonus */
-    g('\u{E002}', "unitview", 37, 0, 9),  /* melee_mithril, bonus */
-    g('\u{E003}', "unitview", 39, 0, 9),  /* melee_adamantium, bonus */
-    g('\u{E004}', "unitview", 36, 0, 9),  /* bolt, bonus */
-    g('\u{E005}', "unitview", 40, 0, 9),  /* bow, bonus */
-    g('\u{E006}', "unitview", 41, 0, 9),  /* rock, bonus */
-    g('\u{E007}', "unitview", 42, 0, 9),  /* breath, bonus */
-    g('\u{E008}', "unitview", 43, 0, 9),  /* thrown, bonus */
-    g('\u{E009}', "unitview", 44, 0, 9),  /* armor, bonus */
-    g('\u{E00A}', "unitview", 45, 0, 9),  /* hits, bonus */
-    g('\u{E00B}', "unitview", 49, 0, 9),  /* resist, bonus */
+    // The unit's figure symbols, without the tile they are drawn on (`Draw_Unit_StatFigs`).
+    cut('\u{2694}', "unitview", 13, 0, 9),  /* melee */
+    cut('\u{1F5E1}', "unitview", 16, 0, 9), /* melee_magic */
+    cut('\u{1F52A}', "unitview", 15, 0, 9), /* melee_mithril */
+    cut('\u{1FA93}', "unitview", 17, 0, 9), /* melee_adamantium */
+    cut('\u{26A1}', "unitview", 14, 0, 9),  /* bolt */
+    cut('\u{1F3F9}', "unitview", 18, 0, 9), /* bow */
+    cut('\u{1FAA8}', "unitview", 19, 0, 9), /* rock */
+    cut('\u{1F409}', "unitview", 20, 0, 9), /* breath */
+    cut('\u{1FA83}', "unitview", 21, 0, 9), /* thrown */
+    cut('\u{1F6E1}', "unitview", 22, 0, 9), /* armor */
+    cut('\u{2764}', "unitview", 23, 0, 9),  /* hits */
+    cut('\u{271A}', "unitview", 27, 0, 9),  /* resist */
+    g('\u{1F97E}', "unitview", 24, 0, 9),   /* walk */
+    g('\u{1FABD}', "unitview", 25, 0, 9),   /* fly */
+    g('\u{1F30A}', "unitview", 26, 0, 9),   /* swim */
+    // The blank tiles, from all the pictures that stand on one.
+    tile('\u{1F7E6}', Tile::Blue),
+    tile('\u{1F7E8}', Tile::Gold),
 ];
 
 /// An atlas: width, height and RGBA bytes.
@@ -176,9 +294,25 @@ fn read_picture(
 pub fn write_symbol_font(root: &std::path::Path) -> Result<std::path::PathBuf, String> {
     let index = std::fs::read_to_string(root.join("index.tsv")).unwrap_or_default();
     let packs = crate::pack_build::read_table(root);
+    let read = |g: &SymbolGlyph| read_picture(root, &index, &packs, g);
+    // A tile's size and its blank picture.
+    let blank = |tile: Tile| -> Result<(usize, usize, Vec<u8>), String> {
+        let pictures = TILED
+            .iter()
+            .map(|n| read(&g(' ', "unitview", tile.first() + n, 0, 0)))
+            .collect::<Result<Vec<_>, _>>()?;
+        let (w, h) = pictures.first().map_or((0, 0), |p| (p.0, p.1));
+        let rgba: Vec<_> = pictures.into_iter().map(|p| p.2).collect();
+        Ok((w, h, blank_tile(&rgba, tile.colours(), w * h)))
+    };
+    let blue = blank(Tile::Blue)?;
     let pictures = SYMBOL_GLYPHS
         .iter()
-        .map(|g| read_picture(root, &index, &packs, g))
+        .map(|g| match g.part {
+            Part::Whole => read(g),
+            Part::Symbol => read(g).map(|(w, h, p)| (w, h, without_tile(&p, &blue.2))),
+            Part::Tile(tile) => blank(tile),
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let ((w, h, rgba), fnt) = symbol_bmfont(&pictures)?;
     let dir = root.join("art/fonts/bmfont");
@@ -192,6 +326,19 @@ pub fn write_symbol_font(root: &std::path::Path) -> Result<std::path::PathBuf, S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tile_is_what_most_pictures_show_and_a_symbol_is_the_rest() {
+        let (tile, red, clear) = ([1, 1, 1, 255], [9, 0, 0, 255], [0; 4]);
+        let pictures = [
+            [tile, red].concat(),
+            [tile, tile].concat(),
+            [red, tile].concat(),
+        ];
+        let blank = blank_tile(&pictures, &[tile, clear], 2);
+        assert_eq!(blank, [tile, tile].concat());
+        assert_eq!(without_tile(&pictures[0], &blank), [clear, red].concat());
+    }
 
     #[test]
     fn the_glyphs_go_side_by_side_with_their_offsets_and_advances() {

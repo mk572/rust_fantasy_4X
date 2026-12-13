@@ -62,6 +62,20 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
             }
         }
     }
+    let icons = shipped::icon_art();
+    let slots = crate::item_screen::SLOT_LINES;
+    for key in crate::unit_sheet::LIST_LINES
+        .iter()
+        .chain(crate::unit_sheet::rank_lines())
+        .chain(slots)
+    {
+        if !icons
+            .line(key)
+            .is_some_and(|(file, _)| app.art.has_file_in(&[], file))
+        {
+            missing.push(format!("line {key}"));
+        }
+    }
     let spells = shipped::spell_art();
     let pictures = spells
         .spells

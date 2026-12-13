@@ -3,6 +3,7 @@
 //! [`App::bm_wrap`]. A screen builds a style (`Style::nearest(font, colour).center()`) and
 //! hands it to `draw_styled`.
 
+use f4x_lang::symbol::stat;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -373,10 +374,49 @@ impl App {
         (x, y): (f32, f32),
         tint: Option<Color>,
     ) -> f32 {
+        self.symbols_line((ox, oy, s), text, (x, y), tint, Effect::Plain)
+    }
+
+    /// Symbols with the font's shadow under them.
+    pub(crate) fn draw_shadowed_symbols(
+        &mut self,
+        view: (f32, f32, f32),
+        text: &str,
+        at: (f32, f32),
+    ) {
+        self.symbols_line(view, text, at, None, Effect::Shadow);
+    }
+
+    /// One figure of a unit: its symbol on the blue tile, or the gold one for a bonus; the
+    /// movement symbols have none. `tint` greys both.
+    pub(crate) fn draw_stat_figure(
+        &mut self,
+        view: (f32, f32, f32),
+        (symbol, gold): (char, bool),
+        at: (f32, f32),
+        tint: Option<Color>,
+    ) {
+        if ![stat::WALK, stat::FLY, stat::SWIM].contains(&symbol) {
+            let tile = if gold { stat::BONUS_TILE } else { stat::TILE };
+            self.draw_symbols(view, tile.encode_utf8(&mut [0; 4]), at, tint);
+        }
+        self.draw_symbols(view, symbol.encode_utf8(&mut [0; 4]), at, tint);
+    }
+
+    fn symbols_line(
+        &mut self,
+        (ox, oy, s): (f32, f32, f32),
+        text: &str,
+        (x, y): (f32, f32),
+        tint: Option<Color>,
+        effect: Effect,
+    ) -> f32 {
         let font = symbol_font();
         let params = bm::TextParams {
             scale: s,
             ink: tint.map_or(bm::Ink::Set(0), bm::Ink::Tint),
+            effect,
+            edge: Color::new(0.0, 0.0, 0.0, 1.0),
             ..Default::default()
         };
         font.draw_text_ex(text, ox + x * s, oy + (y + font.base) * s, &params);

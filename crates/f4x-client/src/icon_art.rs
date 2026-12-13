@@ -28,6 +28,10 @@ pub struct IconArt {
     /// The picture of an ability by its id: the file under the asset root, and the position in it.
     #[serde(default)]
     pub abilities: BTreeMap<String, (String, usize)>,
+    /// The picture of a line of a unit's list that is no ability or spell, or of an empty item
+    /// slot, by the line's key: the file and the position in it.
+    #[serde(default)]
+    pub lines: BTreeMap<String, (String, usize)>,
     /// The picture of a building by its id: the file under the asset root; its frames animate.
     #[serde(default)]
     pub buildings: BTreeMap<String, String>,
@@ -47,6 +51,11 @@ impl IconArt {
     /// The picture of a line of the battle information window.
     pub fn battle_info(&self, key: &str) -> Option<&str> {
         self.battle_info.get(key).map(String::as_str)
+    }
+
+    /// The file and position of a list line's picture.
+    pub fn line(&self, key: &str) -> Option<(&str, usize)> {
+        self.lines.get(key).map(|(file, at)| (file.as_str(), *at))
     }
 
     /// The file and position of an ability's picture.
@@ -83,6 +92,7 @@ pub fn load_icon_art(dirs: &[&Path]) -> Result<IconArt, String> {
         f4x_extract::layer::upsert(&mut all.items, layer.items, |i| &i.id);
         all.battle_info.extend(layer.battle_info);
         all.abilities.extend(layer.abilities);
+        all.lines.extend(layer.lines);
         all.item_pictures.extend(layer.item_pictures);
         all.buildings.extend(layer.buildings);
     }

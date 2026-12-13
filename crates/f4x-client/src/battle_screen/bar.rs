@@ -9,9 +9,11 @@ use crate::font_ramp;
 use crate::frame::Layout;
 use crate::gfx::{draw_rectangle, draw_texture_ex, get_time};
 use crate::input::Input;
+use crate::spell_art::Role;
 use f4x_battle::UnitNow;
 use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_def::half_int::HalfInt;
+use f4x_lang::symbol::stat;
 
 /// Top of the panel (`combat_background_bottom`), and of the buttons and text in it.
 const BAR_Y: f32 = 164.0;
@@ -41,34 +43,30 @@ const LOG_X: f32 = 32.0;
 /// The window of the unit under the pointer (`x1, y1`).
 const SCAN: (f32, f32, f32, f32) = (156.0, 4.0, 68.0, 39.0);
 
-/// The icon (entry of `compix` 29 on, 61 on in the small window) for a unit's melee attack
-/// (`Battle_Unit_Melee_Attack_Icon`): the weapon quality picks the sword.
-fn melee_icon(u: &UnitNow) -> Option<usize> {
-    (u.melee() > 0).then_some(match u.weapon_quality {
-        2 => 3,
-        3 => 2,
-        _ => 0,
-    })
+/// The symbol of a unit's melee attack (`Battle_Unit_Melee_Attack_Icon`): the weapon quality
+/// picks the sword, as on the unit sheet.
+fn melee_icon(u: &UnitNow) -> Option<char> {
+    (u.melee() > 0).then(|| crate::unit_sheet::melee_icon(u.weapon_quality))
 }
 
 /// The icon for its ranged attack (`Battle_Unit_Ranged_Attack_Icon`): a bow for missiles, the
 /// magic bolt for spell shots; thrown weapons and breath get none.
-fn ranged_icon(u: &BattleUnit) -> Option<usize> {
+fn ranged_icon(u: &BattleUnit) -> Option<char> {
     match u.ranged_kind {
-        RangedKind::Missile => Some(5),
-        RangedKind::Magic => Some(1),
+        RangedKind::Missile => Some(stat::BOW),
+        RangedKind::Magic => Some(stat::BOLT),
         RangedKind::None | RangedKind::Short => None,
     }
 }
 
-/// 0 walking, 1 flying, 2 sailing or swimming.
-fn move_mode(u: &BattleUnit) -> usize {
+/// The symbol of how it moves: walking, flying, sailing or swimming.
+fn move_mode(u: &BattleUnit) -> char {
     if u.flag(UnitFlag::Flies) {
-        1
+        stat::FLY
     } else if u.sails || u.swims {
-        2
+        stat::SWIM
     } else {
-        0
+        stat::WALK
     }
 }
 
@@ -89,35 +87,35 @@ fn damage_bar(u: &BattleUnit) -> Option<(i32, &'static str)> {
     Some((length, colour))
 }
 
-/// The enchantments on one side's strip, in the original's order, as `compix` entries
-/// (`combat_enchantment_icon_segs`): the battlefield spells, and Counter Magic's 15.
-fn enchantment_icons(battle: &Battle, side: Side) -> Vec<usize> {
+/// The enchantments on one side's strip, in the original's order
+/// (`combat_enchantment_icon_segs`), by spell id: the battlefield spells and Counter Magic.
+fn enchantment_icons(battle: &Battle, side: Side) -> Vec<&'static str> {
     use f4x_battle::battlemagic::field::Field;
-    let mut icons: Vec<(usize, usize)> = battle
+    let mut icons: Vec<(usize, &str)> = battle
         .fields()
         .filter(|&(s, _, _)| s == side)
         .map(|(_, field, _)| match field {
-            Field::TrueLight => (0, 5),
-            Field::Darkness => (1, 6),
-            Field::WarpReality => (2, 7),
-            Field::BlackPrayer => (3, 8),
-            Field::Wrack => (4, 9),
-            Field::MetalFires => (5, 10),
-            Field::Prayer => (6, 11),
-            Field::HighPrayer => (7, 12),
-            Field::Terror => (8, 13),
-            Field::CallLightning => (9, 14),
-            Field::MassInvisibility => (11, 41),
-            Field::Entangle => (12, 60),
-            Field::ManaLeak => (13, 79),
-            Field::Blur => (14, 80),
+            Field::TrueLight => (0, field.name()),
+            Field::Darkness => (1, field.name()),
+            Field::WarpReality => (2, field.name()),
+            Field::BlackPrayer => (3, field.name()),
+            Field::Wrack => (4, field.name()),
+            Field::MetalFires => (5, field.name()),
+            Field::Prayer => (6, field.name()),
+            Field::HighPrayer => (7, field.name()),
+            Field::Terror => (8, field.name()),
+            Field::CallLightning => (9, field.name()),
+            Field::MassInvisibility => (11, field.name()),
+            Field::Entangle => (12, field.name()),
+            Field::ManaLeak => (13, field.name()),
+            Field::Blur => (14, field.name()),
         })
         .collect();
     if battle.counter_magic[side.index()] > 0 {
-        icons.push((10, 15));
+        icons.push((10, "counter_magic"));
     }
     icons.sort();
-    icons.into_iter().map(|(_, entry)| entry).collect()
+    icons.into_iter().map(|(_, spell)| spell).collect()
 }
 
 /// "0.5x", "1x", "1.5x": the range multiplier of casting (`Draw_Spell_Information_Window`).
@@ -256,12 +254,14 @@ impl App {
         // The enchantments in force, four to a strip: the opponent's at the left, yours at the
         // right.
         for (side, left) in [(mine.other(), 8.0), (mine, 247.0)] {
-            for (i, entry) in enchantment_icons(battle, side)
+            for (i, spell) in enchantment_icons(battle, side)
                 .into_iter()
                 .take(4)
                 .enumerate()
             {
-                self.draw_pic(&lay, "compix", entry, 0, left + 17.0 * i as f32, 179.0);
+                if let Some((file, at)) = self.art.spell_picture(spell, &Role::FieldIcon) {
+                    self.draw_pic(&lay, &file, at, 0, left + 17.0 * i as f32, 179.0);
+                }
             }
         }
         self.draw_active_unit(ui, battle);
@@ -412,9 +412,7 @@ impl App {
             return;
         }
         let view = (lay.origin.x, lay.origin.y, lay.scale);
-        let art = self
-            .art
-            .spell_picture("magic_vortex", &crate::spell_art::Role::Vortex);
+        let art = self.art.spell_picture("magic_vortex", &Role::Vortex);
         let figure = art.and_then(|(lbx, entry)| {
             let frames = self.art.frames(&lbx, entry).max(1);
             self.art
@@ -491,7 +489,7 @@ impl App {
                 (126.0, 174.0),
                 Align::Right,
             );
-            self.draw_pic(&lay, "compix", 29 + icon, 0, 128.0, 172.0);
+            self.draw_shadowed_symbols(view, icon.encode_utf8(&mut [0; 4]), (128.0, 172.0));
         }
         if let Some(icon) = ranged_icon(u) {
             self.bar_text(
@@ -501,7 +499,7 @@ impl App {
                 (126.0, 181.0),
                 Align::Right,
             );
-            self.draw_pic(&lay, "compix", 29 + icon, 0, 128.0, 179.0);
+            self.draw_shadowed_symbols(view, icon.encode_utf8(&mut [0; 4]), (128.0, 179.0));
         }
         self.bar_text(
             view,
@@ -510,7 +508,7 @@ impl App {
             (126.0, 188.0),
             Align::Right,
         );
-        self.draw_pic(&lay, "compix", 38 + move_mode(u), 0, 128.0, 186.0);
+        self.draw_shadowed_symbols(view, move_mode(u).encode_utf8(&mut [0; 4]), (128.0, 186.0));
         self.draw_pic(&lay, "compix", 18, 0, 117.0, 194.0);
         self.draw_damage_bar(&lay, u, (118.0, 195.0));
     }
@@ -574,7 +572,7 @@ impl App {
                 (x + 9.0, y + 10.0),
                 Align::Right,
             );
-            self.draw_pic(&lay, "compix", 61 + icon, 0, x + 11.0, y + 8.0);
+            self.draw_shadowed_symbols(view, icon.encode_utf8(&mut [0; 4]), (x + 11.0, y + 8.0));
         }
         if let Some(icon) = ranged_icon(u) {
             text(
@@ -583,7 +581,7 @@ impl App {
                 (x + 9.0, y + 17.0),
                 Align::Right,
             );
-            self.draw_pic(&lay, "compix", 61 + icon, 0, x + 11.0, y + 15.0);
+            self.draw_shadowed_symbols(view, icon.encode_utf8(&mut [0; 4]), (x + 11.0, y + 15.0));
         }
         text(
             self,
@@ -591,7 +589,11 @@ impl App {
             (x + 9.0, y + 24.0),
             Align::Right,
         );
-        self.draw_pic(&lay, "compix", 72 + move_mode(u), 0, x + 11.0, y + 22.0);
+        self.draw_shadowed_symbols(
+            view,
+            move_mode(u).encode_utf8(&mut [0; 4]),
+            (x + 11.0, y + 22.0),
+        );
         let hits = self.text("battle.hits_label");
         text(self, &hits, (x + 3.0, y + 32.0), Align::Left);
         let back = lay.rect((x + 19.0, y + 34.0, 20.0, 2.0));

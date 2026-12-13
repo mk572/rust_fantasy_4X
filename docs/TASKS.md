@@ -58,7 +58,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1019 | Low | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have |
 | 1020 | Low | AI / Rules | Measure the value of the new Caster of Magic abilities with the duel engine, in place of the fallback value *Needs:* 1019 |
 | 1021 | Low | Rules / Mod | Caster of Magic: read the open item power rules from the program (Necromancy, Teleportation) |
-| 1022 | Low | Client | One art table of game element to picture file and position, in place of the original's `(lbx, entry)` numbers |
 
 ## Descriptions
 
@@ -355,15 +354,3 @@ whether Inner Fire adds +1 attack, as an older change log says (the code read se
 of an item, the original's `IP_` bits (`MOM_DEF.h`), so Necromancy is bit `0x10000000` and Teleportation `0x2000`; the
 function at file offset `0x8e039` turns them into flags (Necromancy: enchantment bit `0x10000000`, asked by the function at
 `0x51f32`); the next step is the code that calls that one after a battle. *Needs:* nothing.
-
-**1022. One art table of game element to picture file and position.** A picture of a spell, unit, hero portrait, item,
-wizard, lasting spell icon or building is found in two steps today: a client table or a constant in the code gives the
-original's `(lbx, entry)`, and `index.tsv` gives the file. The game should need only one table from the element's id to the
-picture file under the asset root and the position in it, as abilities have now (`content/icon_art.ron`, `abilities`); the
-original's numbering belongs to `f4x-extract` alone. Also in the code today: `ENCHANTMENT_ART` and the other icon numbers of
-`unit_sheet.rs`, the hero's Lucky picture, and building pictures by building number. A mod then adds rows and drops in files
-under its own names, without entry numbers the original does not use. *Needs:* nothing.
-Spells (their lasting-spell icons and curse animations included), units, hero portraits, items, wizards, buildings,
-abilities and the battle information have their tables. The stat symbols are glyphs of the symbol font. Left in
-the code: the list-line icons of `unit_sheet.rs` (level, quiver, to hit, construction, scouting, undead, a hero's Lucky, Merging), the city's wards and
-blessings in `cityscape.rs` and the battle's enchantment strip in `battle_screen/bar.rs`.

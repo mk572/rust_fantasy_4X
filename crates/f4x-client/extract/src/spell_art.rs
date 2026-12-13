@@ -44,6 +44,12 @@ pub enum Role {
     Icon,
     /// The animation over a unit the spell curses, in a battle.
     Curse,
+    /// A city enchantment's picture along the bottom of the city.
+    CityIcon,
+    /// A battlefield enchantment's picture in the battle's strip.
+    FieldIcon,
+    /// The picture of a Spell Ward of a realm, along the bottom of the city.
+    Ward(String),
 }
 
 /// One picture: its source file and entry, and what it is for.
