@@ -52,6 +52,44 @@ A timed-out mutant counts as found (the tests hang on it). Raw results of the ru
 (`missed.txt`, `caught.txt`, `timeout.txt`, `unviable.txt`; `target/` is not committed), the driver
 `target/mutants-755/run.sh`, the log `run.log`.
 
+## The run of 13 December 2026 (client logic files, a hundredth of core)
+
+Driver `target/mutants-755b/run.sh` (4 jobs, plain `cool_run.sh`, the crate's own tests). `scripts/test_deep.sh --mutants`
+cannot run the client: it passes `--features testutil` and `f4x-client` has no such feature, so the baseline fails.
+
+| Crate | What | Tested | Caught | Missed | Timed out | Unviable |
+|---|---|---|---|---|---|---|
+| `f4x-client` | `scroll`, `preferences`, `hall_of_fame`, `hotkeys`, `startup`, `modal`, `input`, `language`, `player_files`, `client_settings` (359 mutants, 6 h) | 359 | 226 | 88 | 2 | 43 |
+| `f4x-core` | `--shard 0/100 --sharding round-robin`: a hundredth spread over every file (5 h) | 114 | 53 | 48 | 0 | 13 |
+
+**Client, closed.** The 88 missed and 2 timed-out mutants were controls and lists with no test of their own. New tests:
+the modifier keys, `down`, `pressed_moving`, `uses_key` and the labels of `hotkeys.rs`; `any_key_pressed`; the modal
+stack's `has`, `remove`, `music` and defaults; the preferences toggle and the art-scale check on load; `mod_dirs_for`
+(`c8_start`); and `suite/c1_lists.rs` for the language box (a click on each row's words chooses it and closes the box,
+rows in order and one line apart, Escape and Cancel close it) and the hall of fame (rank, name, score and share in order,
+a row apart, each of Escape, Enter and a click leaves). A rerun of those 90 mutants against the new tests: 54 caught,
+2 timed out, 29 missed; the 3 missed ones of the hall of fame were killed by a stronger test written after the run
+started (checked by mutating the lines by hand, then restoring them).
+
+**Client, left by decision (29 missed in the rerun, 26 in `language.rs`).** They are the arithmetic of where the language
+box puts its background picture, its rows and its Cancel button (`language.rs` 160 to 194), and the colour of the lit row
+(`||`, `==` at 172). Rows, hit rectangles and the drawn words share one `row_y`, so a click on the drawn words always hits
+whatever the sums say; only a picture of the screen with the local art could see them, and the draw calls of the client
+are left untested (task 995). `Input::read` needs a real window. `open_test_hall_of_fame` is a table of made-up entries for
+the screenshot flags. All three are not worth a test.
+
+**Core, open.** 48 of 114 missed (a hundredth is a sample, not the crate). Each is checked against the whole workspace's
+tests first (a missed mutant of a lower crate may be caught above it), then a test on the shipped rules or a line in
+`.cargo/mutants.toml`. The list, by file: `diplomacy/mod.rs` (`set_status`, `Proposal::concerns`), `diplomacy/trade.rs`
+(`veteran_cost`, `delivery_square`), `map/mod.rs` (`distance_sq`, `find_road_nets`), `item` (`modifiers`, `crafting::cost`),
+`unit` (`compute_power`, `remove_units_without_hit_points`, `step_entry`, `OrderEnd::key`, `send_on`, `sail_marooned`),
+`world` (`on_map`, `unit_is_idle`, `score`, `is_zero_u8`), `world_event` (`victim_weights`, `event_victim`), `city`
+(`building_score`, `Focus::name`, `ranked_units`, `fame_change`, `city_rebels`, `landmasses`), `feature` (`reroll_hoard`,
+`fill_hoard`, `spell_shows_units`), `player` (`item_chance`, `release_order`, `is_rival_wizard`, `city_curses_by`,
+`road_possible`, `explored_share`, `retorts`, `has_gate`), `spell` (`ward_turns_away`, `any_global_effect`, `near_city_of`),
+`threat` (`monster_first_turn`, `sea_raid_landing`), `wizard` (`mastery_turns`, `banish`, `blight_power`, `start_cast`,
+`research_pool`). The workspace check is `target/mutants-755b/core_ws.sh` (`--test-workspace=true`).
+
 ## Improvements found
 
 Sorted by what the missed mutants hide. **Status** is task 995's, 12 December 2026: every closed item was

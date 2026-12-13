@@ -296,3 +296,21 @@ fn a_start_with_no_art_an_empty_art_folder_or_junk_for_art_still_draws() {
         }
     }
 }
+
+#[test]
+fn the_mods_a_player_turned_on_are_the_folders_found_plus_those_of_the_command_line() {
+    let mut app = super::support::app();
+    let found = crate::mods_screen::discover(&app.mods_root);
+    assert!(!found.is_empty(), "the shipped mods folder has mods");
+    let ids: Vec<String> = found.iter().map(|f| f.id.clone()).collect();
+    let dirs = app.mod_dirs_for(&ids);
+    assert_eq!(
+        dirs,
+        found.iter().map(|f| f.dir.clone()).collect::<Vec<_>>()
+    );
+    assert!(app.mod_dirs_for(&[]).is_empty());
+    assert!(app.mod_dirs_for(&["no such mod".into()]).is_empty());
+    app.cli_mods = vec![std::path::PathBuf::from("from-the-command-line")];
+    let both = app.mod_dirs_for(&ids[..1]);
+    assert_eq!(both, [found[0].dir.clone(), "from-the-command-line".into()]);
+}

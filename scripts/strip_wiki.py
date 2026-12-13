@@ -106,7 +106,9 @@ def image_src(node):
     return src
 
 
-def render(node, out, used):
+def render(node, out, used, fix=None):
+    """Serialise `node`; `fix` (optional) has `src(url)` and `href(url)`: the new address, or
+    "" to drop the image or unwrap the link (used to make a page's links and images local)."""
     if isinstance(node, str):
         out.append(html.escape(node, quote=False))
         return
@@ -117,16 +119,27 @@ def render(node, out, used):
         src = image_src(node)
         if not src or src.startswith("data:"):
             return
+        if fix is not None:
+            src = fix.src(src)
+            if not src:
+                return
         attrs["src"] = src
         used.add(unquote(src))
     if node.tag == "a":
+        if fix is not None and attrs.get("href"):
+            attrs["href"] = fix.href(attrs["href"])
         href = attrs.get("href", "")
         # Links to saved files (images opened full size) keep their target.
         if href and not re.match(r"[a-z]+:|#|/", href):
             used.add(unquote(href))
+    if node.tag == "area" and fix is not None:
+        # a region of an image map: its link made local, or the region dropped when it goes nowhere
+        attrs["href"] = fix.href(attrs.get("href", ""))
+        if not attrs["href"]:
+            return
     if node.tag == "a" and not attrs.get("href"):
         for c in node.children:
-            render(c, out, used)
+            render(c, out, used, fix)
         return
     text = "".join(
         f' {k}="{html.escape(v, quote=True)}"' for k, v in attrs.items() if k not in ("class", "id")
@@ -137,7 +150,7 @@ def render(node, out, used):
     if node.tag in VOID:
         return
     for c in node.children:
-        render(c, out, used)
+        render(c, out, used, fix)
     out.append(f"</{node.tag}>")
 
 
@@ -158,8 +171,8 @@ def title_of(root):
     return ""
 
 
-def strip_page(text):
-    """Return (stripped html, the set of local paths it uses)."""
+def strip_page(text, fix=None):
+    """Return (stripped html, the set of local paths it uses); `fix` as in `render`."""
     root = parse(text)
     used = set()
     title = find(root, "h1", "page-header__title")
@@ -170,7 +183,7 @@ def strip_page(text):
     out = [MARK + "\n<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">",
            f"<title>{html.escape(title_of(root))}</title><style>{STYLE}</style></head><body>\n"]
     if menu is not None:
-        render(menu, out, used)
+        render(menu, out, used, fix)
         out.append("\n")
     if title is not None:
         out.append("<h1>")
@@ -179,7 +192,7 @@ def strip_page(text):
             for c in title.children).strip()))
         out.append("</h1>\n")
     if body is not None:
-        render(body, out, used)
+        render(body, out, used, fix)
     out.append("\n</body></html>\n")
     return "".join(out), used
 

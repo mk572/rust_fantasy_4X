@@ -11,6 +11,8 @@ are the local-only ones; both are gitignored and the game runs without them (fla
 - `reference/mom-classic/` the author's own copy of the original game (Steam "Master of Magic
   Classic", app 1146370, downloaded with steamcmd); the files are in
   `reference/mom-classic/Master of Magic Official Release/`;
+- `reference/com_wiki/` and `reference/mom_wiki/` the Caster of Magic and Master of Magic wikis, stripped, with local links and only the images it shows
+  (`scripts/fetch_fandom_wiki.py`; open `index.html`);
 
 The ReMoM clone is outside the project, in `~/projects/ReMoM` (a clone of jbalcomb/ReMoM, a
 reverse-engineering of the original code), used for the unit, race and spell tables and as a

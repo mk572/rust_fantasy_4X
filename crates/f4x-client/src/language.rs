@@ -100,7 +100,7 @@ impl App {
     }
 
     /// The folders the interface's text comes from, the winner first (the mods', then the game's).
-    fn lang_layers(&self) -> Vec<std::path::PathBuf> {
+    pub(crate) fn lang_layers(&self) -> Vec<std::path::PathBuf> {
         if self.lang_dirs.is_empty() {
             vec![crate::shipped(f4x_lang::LANG_CONTENT)]
         } else {

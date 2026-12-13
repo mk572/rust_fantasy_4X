@@ -177,4 +177,17 @@ mod tests {
         assert!(!input.key_pressed(KeyCode::Enter) && input.typed().next().is_none());
         assert_eq!(input.mouse_position(), (0.0, 0.0));
     }
+
+    #[test]
+    fn a_frame_with_no_key_has_no_key_pressed_and_one_with_a_key_has() {
+        assert!(!Input::default().any_key_pressed());
+        assert!(Input::key(KeyCode::A).any_key_pressed());
+        assert!(
+            !Input::default().key_pressed(KeyCode::A) && !Input::default().key_down(KeyCode::A)
+        );
+        assert!(
+            Input::key(KeyCode::A).key_down(KeyCode::A)
+                && !Input::key(KeyCode::A).key_pressed(KeyCode::B)
+        );
+    }
 }

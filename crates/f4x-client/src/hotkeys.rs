@@ -483,4 +483,93 @@ mod tests {
         );
         Ok(())
     }
+
+    fn held(pressed: &[KeyCode], down: &[KeyCode]) -> Input {
+        Input {
+            keys_pressed: pressed.iter().copied().collect(),
+            keys_down: down.iter().chain(pressed).copied().collect(),
+            ..Input::default()
+        }
+    }
+
+    #[test]
+    fn alt_is_a_modifier_and_each_modifier_key_counts_alone() -> TestResult {
+        let alt = Chord::parse("Alt+Z")?;
+        assert!(alt.alt && !alt.ctrl && !alt.shift);
+        assert!(Chord::parse("Cmd+Z")?.ctrl && Chord::parse("Control+Z")?.ctrl);
+        for key in [
+            KeyCode::LeftControl,
+            KeyCode::RightControl,
+            KeyCode::LeftSuper,
+            KeyCode::RightSuper,
+        ] {
+            assert!(
+                Chord::parse("Ctrl+Z")?.pressed(&held(&[KeyCode::Z], &[key])),
+                "{key:?}"
+            );
+            assert!(
+                !Chord::parse("Z")?.pressed(&held(&[KeyCode::Z], &[key])),
+                "{key:?} must not pass for plain Z"
+            );
+        }
+        for key in [KeyCode::LeftShift, KeyCode::RightShift] {
+            assert!(
+                Chord::parse("Shift+Z")?.pressed(&held(&[KeyCode::Z], &[key])),
+                "{key:?}"
+            );
+        }
+        for key in [KeyCode::LeftAlt, KeyCode::RightAlt] {
+            assert!(alt.pressed(&held(&[KeyCode::Z], &[key])), "{key:?}");
+        }
+        assert!(
+            !alt.pressed(&held(&[KeyCode::Z], &[]))
+                && !Chord::parse("Shift+Z")?.pressed(&held(&[KeyCode::Z], &[]))
+        );
+        // Shift and Alt are only asked for when named; Control must match exactly.
+        assert!(Chord::parse("Z")?.pressed(&held(
+            &[KeyCode::Z],
+            &[KeyCode::LeftShift, KeyCode::LeftAlt]
+        )));
+        Ok(())
+    }
+
+    #[test]
+    fn a_held_key_is_down_only_while_it_is_held_with_its_modifiers() -> TestResult {
+        let chord = Chord::parse("Ctrl+Z")?;
+        assert!(chord.down(&held(&[], &[KeyCode::Z, KeyCode::LeftControl])));
+        assert!(!chord.down(&held(&[], &[KeyCode::Z])));
+        assert!(!chord.down(&held(&[], &[KeyCode::LeftControl])));
+        Ok(())
+    }
+
+    #[test]
+    fn a_numpad_or_long_key_is_labelled_by_its_name_and_a_three_letter_key_is_not_a_numpad_key(
+    ) -> TestResult {
+        assert_eq!(Chord::parse("KpAdd")?.label(), "Numpad +");
+        assert_eq!(Chord::parse("Tab")?.label(), "Tab");
+        assert_eq!(Chord::parse("Kp7")?.label(), "Numpad 7");
+        Ok(())
+    }
+
+    #[test]
+    fn the_asking_functions_see_only_the_keys_of_their_action() -> TestResult {
+        let keys = Hotkeys::from_layers(&[
+            SHIPPED,
+            r#"{"scroll_left": ["Left"], "move_left": ["Left", "A"], "end_turn": ["Space"]}"#,
+        ])?;
+        let left = held(&[KeyCode::Left], &[]);
+        assert!(keys.pressed("scroll_left", &left) && !keys.pressed("end_turn", &left));
+        assert!(keys.down("end_turn", &held(&[], &[KeyCode::Space])));
+        assert!(!keys.down("end_turn", &held(&[], &[KeyCode::Left])));
+        assert!(
+            keys.uses_key("scroll_left", KeyCode::Left)
+                && !keys.uses_key("scroll_left", KeyCode::Space)
+        );
+        // Shift held: a key that also scrolls the map is left to the map; any other still moves.
+        assert!(keys.pressed_moving("move_left", false, &left));
+        assert!(!keys.pressed_moving("move_left", true, &left));
+        assert!(keys.pressed_moving("move_left", true, &held(&[KeyCode::A], &[])));
+        assert!(!keys.pressed_moving("move_left", false, &held(&[KeyCode::B], &[])));
+        Ok(())
+    }
 }

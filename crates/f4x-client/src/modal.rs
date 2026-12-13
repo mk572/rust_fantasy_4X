@@ -272,4 +272,69 @@ mod tests {
         stack.open(Named("resign", 0));
         assert!(stack.blocks_turn());
     }
+
+    #[test]
+    fn a_kind_is_found_open_or_waiting_and_removed_from_both() {
+        let mut stack = ModalStack::default();
+        assert!(!stack.has("resign"));
+        stack.open(Named("resign", 0));
+        stack.enqueue(Named("event", 5));
+        assert!(stack.has("resign") && stack.has("event") && !stack.has("site"));
+        stack.remove("event");
+        assert!(!stack.has("event") && stack.has("resign"));
+        stack.remove("resign");
+        assert!(stack.is_empty() && !stack.has("resign"));
+    }
+
+    #[test]
+    fn a_plain_modal_has_the_defaults_and_the_stack_reports_no_music() {
+        let plain = Named("resign", 0);
+        assert!(!plain.covers_screen());
+        assert_eq!(plain.music(), None);
+        assert_eq!(Named("a", 0).priority(), 0);
+        struct Default0;
+        impl Modal for Default0 {
+            fn kind(&self) -> &'static str {
+                "default0"
+            }
+            fn frame(self: Box<Self>, _: &mut App, _: &Input) -> Option<Box<dyn Modal>> {
+                None
+            }
+        }
+        assert_eq!(Default0.priority(), 0);
+        let mut stack = ModalStack::default();
+        stack.open(Default0);
+        assert_eq!(stack.music(), None);
+    }
+
+    #[test]
+    fn the_music_of_the_modal_on_top_plays_else_the_first_waiting_one() {
+        struct Sings(&'static str, Option<Track>);
+        impl Modal for Sings {
+            fn kind(&self) -> &'static str {
+                self.0
+            }
+            fn music(&self) -> Option<Track> {
+                self.1
+            }
+            fn covers_screen(&self) -> bool {
+                true
+            }
+            fn frame(self: Box<Self>, _: &mut App, _: &Input) -> Option<Box<dyn Modal>> {
+                None
+            }
+        }
+        let (a, b) = (Track::looping(1), Track::looping(2));
+        let mut stack = ModalStack::default();
+        stack.enqueue(Sings("w", Some(b)));
+        assert_eq!(stack.music(), Some(b));
+        stack.open(Sings("o1", Some(a)));
+        stack.open(Sings("o2", None));
+        assert_eq!(
+            stack.music(),
+            Some(a),
+            "a quiet modal on top lets the one below play"
+        );
+        assert!(Sings("x", None).covers_screen());
+    }
 }

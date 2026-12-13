@@ -297,4 +297,28 @@ mod tests {
         assert!(!base.get(Pref::StrategicCombatOnly) && base.get(Pref::SoundEffects));
         Ok(())
     }
+
+    #[test]
+    fn a_switch_toggles_both_ways_and_only_a_known_art_scale_is_taken() -> TestResult {
+        let mut p = Preferences::default();
+        let before = p.get(Pref::SoundEffects);
+        p.toggle(Pref::SoundEffects);
+        assert_eq!(p.get(Pref::SoundEffects), !before);
+        p.toggle(Pref::SoundEffects);
+        assert_eq!(p.get(Pref::SoundEffects), before);
+        let dir = TestDir::new("prefs-scale");
+        let path = dir.join("p.txt");
+        let base = Preferences::default();
+        for scale in 0..=u8::MAX {
+            std::fs::write(&path, format!("art_scale={scale}\n"))?;
+            let got = Preferences::load(&path, base.clone()).art_scale;
+            let want = if crate::resolution::ART_SCALES.contains(&scale) {
+                scale
+            } else {
+                base.art_scale
+            };
+            assert_eq!(got, want, "art_scale={scale}");
+        }
+        Ok(())
+    }
 }

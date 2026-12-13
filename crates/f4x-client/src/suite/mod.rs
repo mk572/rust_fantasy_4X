@@ -9,6 +9,7 @@ mod c10_art;
 mod c11_play;
 mod c13_time;
 mod c1_control;
+mod c1_lists;
 mod c2_leave;
 mod c3_command;
 mod c4_know;
