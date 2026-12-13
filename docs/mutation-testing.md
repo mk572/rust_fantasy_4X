@@ -1,7 +1,18 @@
 # Mutation testing: runs and improvements
 
-Task 755 (the runs) and task 995 (closing the gaps found). `cargo-mutants` 27.1.0 (installed). Nothing in the
-code or the tests was changed by these runs: they are testing and documentation only.
+Task 755 (the runs) and task 995 (closing the gaps found). `cargo-mutants` 27.1.0 (installed). The runs change
+nothing in the game's code; what they find is closed with tests (and `.cargo/mutants.toml` for the equivalent
+mutants). The one change to `src` for a test is `World::scenario_set_weapon_quality`, a setter for scenarios.
+
+**Where things stand (13 December 2026).**
+
+| Part | State |
+|---|---|
+| Night run of 12 December (first files of each crate) | Closed, task 995 (`docs/TASKS-DONE.md`) |
+| `f4x-client` (10 logic files, 359 mutants) | Closed by decision: 3 hall-of-fame mutants killed; 26 of `language.rs` left, task 1015 |
+| `f4x-core`, a hundredth spread over every file (114 mutants, 48 missed) | Read and closed: killed by 28 new tests (six batches), equivalent (in `.cargo/mutants.toml` or listed), dead code (`near_city_of`) or not tested by rule; one left open on purpose (`event_victim`) |
+| `f4x-core` against the whole workspace's tests | Cut after 12 of 122 mutants (10 minutes each); the 9 misses are all dealt with |
+| The rest of `f4x-core` (the other 99%), `f4x-master`, `f4x-ai`, `f4x-battle`, `f4x-def` | Not run again: shard it (method findings 13 and 19) |
 
 ## How a run is made
 
