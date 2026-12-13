@@ -50,12 +50,25 @@ impl Battle {
                 && u.fate() == Fate::Drained
                 && u.realm != Some(Realm::Death)
                 && !u.is_immune_to(&[DamageType::Death], rules)
+                && self.skill_raises(winner, u, rules)
                 && !(u.effects(rules).contains(UnitEffect::BlackSleep)
                     && rules
                         .abilities
                         .by_num(13 /* create_undead */)
                         .is_some_and(|a| a.spares_sleepers))
                 && kind.is_some_and(|k| k != UnitKind::Hero))
+    }
+
+    /// Whether the winner's wizard is skilled enough to raise `u` (`raised_only_with_skill`).
+    fn skill_raises(&self, winner: crate::Side, u: &BattleUnit, rules: &Rules) -> bool {
+        let needed = u
+            .abilities
+            .iter()
+            .filter_map(|&a| rules.abilities.try_get(a))
+            .map(|d| d.raised_only_with_skill)
+            .max()
+            .unwrap_or(0);
+        needed <= self.casters[winner.index()].as_ref().map_or(0, |c| c.skill)
     }
 
     /// The winner's unit that made the undead: one with Life Steal or Create Undead, the costliest

@@ -10,6 +10,9 @@ use crate::map::Pos;
 /// A wizard casting in a battle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BattleCaster {
+    /// The wizard's casting skill.
+    #[serde(default)]
+    pub skill: i32,
     /// Casting skill left to spend this battle.
     pub skill_left: i32,
     /// Mana in the reserve (halves count: a spell of 5 at x1.5 costs 7½).
@@ -33,6 +36,7 @@ impl BattleCaster {
     /// A caster whose reserve may hold half a point.
     pub fn with_mana(skill: i32, mana: HalfInt, range: i32) -> Self {
         Self {
+            skill: skill.max(0),
             skill_left: skill.max(0),
             mana: if mana < 0 { HalfInt::from_int(0) } else { mana },
             range: range.max(1),

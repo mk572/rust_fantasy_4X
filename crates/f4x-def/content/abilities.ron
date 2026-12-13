@@ -131,4 +131,7 @@
     (num: 104, id: "mutation_armor", help: Some(1103), description: "Marks a unit given demon-skin armour by Chaos Channels.", effects: []),
     (num: 105, id: "mutation_wings", help: Some(1104), description: "Marks a unit given wings by Chaos Channels.", effects: []),
     (num: 106, id: "mutation_breath", help: Some(1105), description: "Marks a unit given fire breath by Chaos Channels.", effects: []),
+    (num: 107, id: "supernatural", help: Some(1106), description: "A blow of many hits always does some damage, and only a strong wizard can raise it as undead.", least_damage: Some((from: 7, less: 5, divisor: 2)), raised_only_with_skill: 240, unmeasured: true, effects: []),
+    (num: 108, id: "quick_casting", help: Some(1107), description: "A spell costs 2 moves instead of the turn.", cast_moves: 2, unmeasured: true, effects: []),
+    (num: 109, id: "sharpshooting", help: Some(1108), description: "No penalty for distance on its missile attack.", no_range_penalty: true, unmeasured: true, effects: []),
 ]

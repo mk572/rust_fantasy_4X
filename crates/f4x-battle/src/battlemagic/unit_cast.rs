@@ -237,9 +237,18 @@ impl Battle {
         source: SpellSource,
         paid: i32,
     ) -> i32 {
+        let quick = self.units[unit].quick_cast_moves(&self.content.rules);
         let u = &mut self.units[unit];
-        u.end_moves();
-        u.attacked = true;
+        match quick {
+            Some(cost) => {
+                let cost = f4x_def::half_int::HalfInt::from_int(cost);
+                u.set_moves_left((u.moves_left - cost).max(f4x_def::half_int::HalfInt::ZERO));
+            }
+            None => {
+                u.end_moves();
+                u.attacked = true;
+            }
+        }
         u.revealed = true;
         match source {
             SpellSource::Mana => {

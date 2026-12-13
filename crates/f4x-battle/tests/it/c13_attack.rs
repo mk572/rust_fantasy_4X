@@ -901,3 +901,65 @@ fn a_weapons_ability_counts_for_the_attacks_of_that_weapon_and_no_others() {
     assert!(!steals(Mode::Ranged));
     assert!(!steals(Mode::ThrownOrBreath));
 }
+
+/// A unit of the content with one more ability, as a battle would make it.
+fn with_ability(number: u16, ability: u16) -> f4x_battle::BattleUnit {
+    let content = f4x_battle::testutil::content();
+    let mut unit = f4x_battle::testutil::unit_as(number, f4x_battle::Side::Attacker);
+    let mut sheet = unit.sheet().clone();
+    sheet.abilities.push(f4x_def::rules::Ability::new(ability));
+    unit.set_sheet(sheet);
+    unit.bind(&content);
+    unit
+}
+
+#[test]
+fn a_supernatural_blow_of_many_hits_hurts_through_any_defence() {
+    use f4x_battle::unit::FieldBonus;
+    let rules = &f4x_battle::testutil::content().rules;
+    let unit = with_ability(
+        104, /* high_men_spearmen */
+        107, /* supernatural */
+    );
+    let least = unit
+        .combatant(Mode::Melee, 30, 7, rules, false, FieldBonus::default())
+        .least_damage
+        .expect("supernatural");
+    let dealt = |least_damage, strength, seed| {
+        let attacker = Combatant {
+            strength,
+            to_hit: 7,
+            least_damage,
+            ..Combatant::default()
+        };
+        let mut wall = f4x_battle::testutil::target(1, 100, 400);
+        process_attack(
+            &rules.battle,
+            &attacker,
+            1,
+            &mut wall,
+            &mut Pcg64Mcg::seed_from_u64(seed),
+        )
+        .points
+    };
+    for seed in 0..20 {
+        assert_eq!(dealt(None, 30, seed), 0);
+        assert!(dealt(Some(least), 30, seed) > 0);
+        assert_eq!(
+            dealt(Some(least), least.from - 1, seed),
+            0,
+            "too few dice for it"
+        );
+    }
+}
+
+#[test]
+fn a_quick_caster_keeps_its_attack_and_a_sharpshooter_loses_nothing_with_distance() {
+    let rules = &f4x_battle::testutil::content().rules;
+    let plain = f4x_battle::testutil::unit_as(104, f4x_battle::Side::Attacker);
+    assert_eq!(plain.quick_cast_moves(rules), None);
+    assert!(!plain.shoots_without_range_penalty(rules));
+    let quick = with_ability(104, 108 /* quick_casting */);
+    assert!(quick.quick_cast_moves(rules).is_some_and(|m| m > 0));
+    assert!(with_ability(104, 109 /* sharpshooting */).shoots_without_range_penalty(rules));
+}

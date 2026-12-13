@@ -1351,7 +1351,9 @@ impl Battle {
     pub fn shoot(&mut self, att: usize, def: usize) -> Vec<BattleEvent> {
         let penalty = {
             let a = &self.units[att];
-            if a.ranged_kind == RangedKind::Missile {
+            if a.ranged_kind == RangedKind::Missile
+                && !a.shoots_without_range_penalty(&self.content.rules)
+            {
                 self.content.rules.battle.to_hit.range_penalty(
                     distance(a.cell, self.units[def].cell),
                     a.flag(UnitFlag::LongRange),

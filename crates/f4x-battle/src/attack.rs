@@ -39,6 +39,8 @@ pub struct Combatant {
     pub to_hit: i32,
     /// The chance in a hundred that a die that hit misses after all (an invisible defender).
     pub miss_percent: i32,
+    /// Supernatural: the least damage of a blow with many hits.
+    pub least_damage: Option<f4x_def::rules::LeastDamage>,
     /// How the attack is delivered and what it is made of: what immunities it meets.
     pub mode: Mode,
     pub nature: AttackNature,
@@ -413,6 +415,8 @@ pub fn process_attack(
             break;
         }
         // An attack the defender is immune to does nothing, whatever else is true of it.
+        // What the blow does at least, whatever is blocked.
+        let mut least = 0;
         let mut dmg = if let Some(defense) = defense {
             if def.takes_doom(attacker) {
                 strength
@@ -424,11 +428,14 @@ pub fn process_attack(
                     rng,
                 );
                 let hits = landed(hits, attacker.miss_percent, rng);
-                (hits - def.blocks(defense, attacker.eldritch, rules, rng)).max(0)
+                least = attacker.least_damage.map_or(0, |l| l.of(hits));
+                (hits - def.blocks(defense, attacker.eldritch, rules, rng)).max(least)
             }
         } else {
             0
         };
+        // Damage of this blow dealt so far.
+        let mut dealt = 0;
         while dmg > 0 && def.figures > 0 {
             let need = def.hits - def.front_damage;
             if dmg >= need {
@@ -437,10 +444,11 @@ pub fn process_attack(
                 def.figures -= 1;
                 def.front_damage = 0;
                 dmg -= need;
+                dealt += need;
                 // The overflow meets the next figure's defense.
                 if dmg > 0 && !def.takes_doom(attacker) {
                     let blocked = def.blocks(defense.unwrap_or(0), attacker.eldritch, rules, rng);
-                    dmg = (dmg - blocked).max(0);
+                    dmg = (dmg - blocked).max(dmg.min(least - dealt)).max(0);
                 }
             } else {
                 def.front_damage += dmg;

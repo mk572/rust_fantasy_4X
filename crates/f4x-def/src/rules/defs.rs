@@ -402,10 +402,46 @@ pub struct AbilityDef {
     /// Regeneration: a unit raised as undead does not have it.
     #[serde(default)]
     pub lost_by_raised: bool,
+    /// Supernatural: the least damage of a blow that rolled many hits.
+    #[serde(default)]
+    pub least_damage: Option<LeastDamage>,
+    /// Supernatural: the casting skill a wizard needs to raise the unit as undead (0: any).
+    #[serde(default)]
+    pub raised_only_with_skill: i32,
+    /// Quick Casting: the moves a spell costs, in place of the unit's turn (0: the whole turn).
+    #[serde(default)]
+    pub cast_moves: i32,
+    /// Sharpshooting: a missile attack has no penalty for distance.
+    #[serde(default)]
+    pub no_range_penalty: bool,
+    /// A new ability with no measured value: the unit estimate gives it the mean weight of
+    /// the measured ones.
+    #[serde(default)]
+    pub unmeasured: bool,
     /// What the ability sets on its unit in a battle.
     #[serde(default)]
     pub flags: Vec<super::unit_flag::UnitFlag>,
     pub effects: Vec<EffectRule>,
+}
+
+/// A blow that rolled `from` hits or more deals at least `(hits - less) / divisor`, whatever
+/// the defence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeastDamage {
+    pub from: i32,
+    pub less: i32,
+    pub divisor: i32,
+}
+
+impl LeastDamage {
+    pub fn of(self, hits: i32) -> i32 {
+        if hits < self.from {
+            0
+        } else {
+            (hits - self.less).max(0) / self.divisor.max(1)
+        }
+    }
 }
 
 /// `x * numerator / denominator` with `x = level + level_offset`, rounded down: what a hero

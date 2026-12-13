@@ -105,4 +105,7 @@
     104: "Dämonenhaut",  // mutation_armor
     105: "Dämonenflügel",  // mutation_wings
     106: "Dämonenatem",  // mutation_breath
+    107: "Übernatürlich",  // supernatural
+    108: "Schnellzauberei",  // quick_casting
+    109: "Scharfschütze",  // sharpshooting
 }

@@ -105,4 +105,7 @@
     104: "Demon Skin",  // mutation_armor
     105: "Demon Wings",  // mutation_wings
     106: "Demon Breath",  // mutation_breath
+    107: "Supernatural",  // supernatural
+    108: "Quick Casting",  // quick_casting
+    109: "Sharpshooting",  // sharpshooting
 }

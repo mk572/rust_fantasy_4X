@@ -39,10 +39,10 @@ FLAGS = {
     "a2": {0: "casts_healing", 1: "casts_fireball", 2: "casts_doom_bolt", 3: "immolation",
            4: "casts_web", 5: "cause_fear", 6: "resist_all", 7: "holy_bonus"},
     "abl": {1: "large_shield", 2: "planar_travel", 3: "wall_crusher", 4: "healer",
-            5: "create_outpost", 6: "invisibility", 7: "create_undead", 8: "long_range", 10: "meld",
+            5: "create_outpost", 6: "invisibility", 7: "create_undead", 8: "long_range", 9: "quick_casting", 10: "meld",
             11: "non_corporeal", 12: "wind_walking", 13: "regeneration", 14: "purify",
             15: "negate_first_strike"},
-    "atk": {0: "armor_piercing", 1: "first_strike", 2: "poison_touch", 3: "life_steal",
+    "atk": {4: "doom_damage", 5: "destruction", 13: "supernatural", 0: "armor_piercing", 1: "first_strike", 2: "poison_touch", 3: "life_steal",
             6: "illusion_attack", 7: "stoning_touch", 11: "dispel_evil"},
     "move": {2: "water_walking", 4: "teleport", 5: "forester", 6: "mountaineer", 7: "merging"},
 }

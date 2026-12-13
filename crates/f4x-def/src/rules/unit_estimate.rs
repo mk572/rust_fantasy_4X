@@ -159,6 +159,23 @@ impl UnitEstimate {
 }
 
 impl Rules {
+    /// The weight of an input: the fitted one, or for a new ability that has none yet
+    /// (`unmeasured`) the mean of the fitted ability weights.
+    pub fn term_weight(&self, term: Term) -> f32 {
+        let new = matches!(term, Term::Ability(a)
+            if self.abilities.try_get(a).is_some_and(|d| d.unmeasured));
+        if !new || self.estimate.weights.iter().any(|w| w.term == term) {
+            return self.estimate.weight(term);
+        }
+        let (sum, n) = self
+            .estimate
+            .weights
+            .iter()
+            .filter(|w| matches!(w.term, Term::Ability(_)))
+            .fold((0.0, 0u16), |(sum, n), w| (sum + w.weight, n + 1));
+        sum / f32::from(n.max(1))
+    }
+
     /// The estimated combat rating of a unit at a level (from 0), in spearmen, before the hero
     /// factor: `None` without weights (no `unit_estimate.ron`) and for a ship, which fights at sea,
     /// where the ladder has measured nothing (task 869).
@@ -167,10 +184,7 @@ impl Rules {
             return None;
         }
         let (inputs, fixed) = self.estimate_inputs(unit, level);
-        let sum: f32 = inputs
-            .iter()
-            .map(|&(t, v)| self.estimate.weight(t) * v)
-            .sum();
+        let sum: f32 = inputs.iter().map(|&(t, v)| self.term_weight(t) * v).sum();
         Some((sum + fixed).exp())
     }
 

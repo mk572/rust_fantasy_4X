@@ -788,6 +788,23 @@ impl BattleUnit {
                     .is_some_and(|a| a.lost_by_raised))
     }
 
+    /// The moves a spell costs a unit that casts quickly, `None` for one whose turn it takes.
+    pub fn quick_cast_moves(&self, rules: &Rules) -> Option<i32> {
+        self.abilities
+            .iter()
+            .filter_map(|&a| rules.abilities.try_get(a))
+            .map(|d| d.cast_moves)
+            .find(|&m| m > 0)
+    }
+
+    /// Whether a missile attack of the unit loses nothing with distance.
+    pub fn shoots_without_range_penalty(&self, rules: &Rules) -> bool {
+        self.abilities
+            .iter()
+            .filter_map(|&a| rules.abilities.try_get(a))
+            .any(|d| d.no_range_penalty)
+    }
+
     /// Whether the unit's weapons count as magical against Weapon Immunity although they are
     /// not: a hero's, where the immunity's row says so.
     pub fn weapons_beat_immunity(&self, rules: &Rules) -> bool {
@@ -896,6 +913,9 @@ impl BattleUnit {
             mode,
             // Set by the battle for an invisible defender.
             miss_percent: 0,
+            least_damage: abilities
+                .iter()
+                .find_map(|&a| rules.abilities.try_get(a).and_then(|d| d.least_damage)),
             parts: if mode == Mode::Melee {
                 self.melee_parts.clone()
             } else {
