@@ -15,118 +15,8 @@ use crate::player::PlayerId;
 use crate::rules::Realm;
 use crate::world::serial::Serial;
 use crate::world::setting::EventFrequency;
-use f4x_def::rules::EventRules;
-
-/// The eighteen events, numbered as in `EVENTS.LBX`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, strum::EnumIter)]
-pub enum EventKind {
-    GreatMeteor = 1,
-    Gift,
-    Disjunction,
-    Marriage,
-    Earthquake,
-    Piracy,
-    Plague,
-    Rebellion,
-    Donation,
-    Depletion,
-    NewMinerals,
-    PopulationBoom,
-    GoodMoon,
-    BadMoon,
-    ConjunctionChaos,
-    ConjunctionNature,
-    ConjunctionSorcery,
-    ManaShort,
-}
-
-impl EventKind {
-    /// Every kind.
-    pub fn all() -> impl Iterator<Item = EventKind> {
-        <EventKind as strum::IntoEnumIterator>::iter()
-    }
-
-    /// How many kinds there are.
-    pub fn count() -> u32 {
-        EventKind::all().count() as u32
-    }
-
-    /// The kind of a roll from 1 to [`EventKind::count`].
-    pub fn from_roll(roll: u32) -> Option<EventKind> {
-        EventKind::all().nth((roll as usize).checked_sub(1)?)
-    }
-
-    /// The event's number in `EVENTS.LBX` and `EVENTMSG.LBX`, from 1.
-    pub fn number(self) -> u32 {
-        self as u32
-    }
-
-    /// The name a save file and the console use.
-    pub fn id(self) -> &'static str {
-        match self {
-            EventKind::GreatMeteor => "great_meteor",
-            EventKind::Gift => "gift",
-            EventKind::Disjunction => "disjunction",
-            EventKind::Marriage => "marriage",
-            EventKind::Earthquake => "earthquake",
-            EventKind::Piracy => "piracy",
-            EventKind::Plague => "plague",
-            EventKind::Rebellion => "rebellion",
-            EventKind::Donation => "donation",
-            EventKind::Depletion => "depletion",
-            EventKind::NewMinerals => "new_minerals",
-            EventKind::PopulationBoom => "population_boom",
-            EventKind::GoodMoon => "good_moon",
-            EventKind::BadMoon => "bad_moon",
-            EventKind::ConjunctionChaos => "conjunction_chaos",
-            EventKind::ConjunctionNature => "conjunction_nature",
-            EventKind::ConjunctionSorcery => "conjunction_sorcery",
-            EventKind::ManaShort => "mana_short",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Option<EventKind> {
-        Self::all().find(|e| e.id() == id)
-    }
-
-    /// Good events fall more on the weak wizards, bad ones on the strong (`m_event_good_array`).
-    pub fn is_good(self) -> bool {
-        !matches!(
-            self,
-            EventKind::GreatMeteor
-                | EventKind::Earthquake
-                | EventKind::Piracy
-                | EventKind::Plague
-                | EventKind::Rebellion
-                | EventKind::Depletion
-                | EventKind::ManaShort
-        )
-    }
-
-    /// The events that act on the whole world while they last: the moons, the conjunctions and
-    /// Mana Short. Only one of them goes on at a time.
-    pub fn is_world(self) -> bool {
-        self.number() >= EventKind::GoodMoon.number()
-    }
-
-    /// Whether the event goes on for turns (the others happen and are over).
-    pub fn lasts(self) -> bool {
-        self.is_world() || matches!(self, EventKind::Plague | EventKind::PopulationBoom)
-    }
-
-    /// Events that fall on one of the victim's cities.
-    pub fn needs_city(self) -> bool {
-        matches!(
-            self,
-            EventKind::GreatMeteor
-                | EventKind::Marriage
-                | EventKind::Earthquake
-                | EventKind::Plague
-                | EventKind::Rebellion
-                | EventKind::PopulationBoom
-        )
-    }
-}
+pub use f4x_def::rules::event::EventKind;
+use f4x_def::rules::{EventRules, EventSky};
 
 /// A lasting event that is going on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -321,6 +211,39 @@ impl Events {
         power
     }
 
+    /// The percent AEther Flux and the Good Moon take off a spell, one after the other on
+    /// what is left; `enchantment`: a spell that enchants one's own unit for good.
+    pub fn cost_cuts(&self, rules: &EventRules, cost: i32, enchantment: bool) -> i32 {
+        let mut cost = cost;
+        if self.is_ongoing(EventKind::AetherFlux) {
+            cost -= cost * rules.flux_cost_cut / 100;
+        }
+        if enchantment && self.is_ongoing(EventKind::GoodMoon) {
+            cost -= cost * rules.good_moon_enchantment_cut / 100;
+        }
+        cost
+    }
+
+    /// What the events going on change in a battle.
+    pub fn sky(&self, rules: &EventRules) -> EventSky {
+        let when = |kind, value| if self.is_ongoing(kind) { value } else { 0 };
+        EventSky {
+            resistance_loss: when(EventKind::BadMoon, rules.bad_moon_resistance),
+            creature_bonus: when(EventKind::ConjunctionNature, rules.nature_creature_bonus),
+            damage_percent: when(EventKind::ConjunctionChaos, rules.chaos_damage_percent),
+            cost_cut: when(EventKind::AetherFlux, rules.flux_cost_cut),
+        }
+    }
+
+    /// How many times over the power that goes to casting skill counts now.
+    pub fn skill_times(&self, rules: &EventRules) -> i32 {
+        if self.is_ongoing(EventKind::ConjunctionSorcery) {
+            rules.sorcery_skill_times.max(1)
+        } else {
+            1
+        }
+    }
+
     /// Whether every source of magic power has dried up.
     pub fn mana_is_short(&self) -> bool {
         self.is_ongoing(EventKind::ManaShort)
@@ -418,8 +341,9 @@ pub fn pirates_take(rules: &EventRules, gold: i32, roll: u32) -> i32 {
 
 /// The gold of a donation: `donation_base` more than `donation_step` times the roll (of 1 to
 /// `donation_die`).
-pub fn donation(rules: &EventRules, roll: u32) -> i32 {
-    rules.donation_base + roll as i32 * rules.donation_step
+pub fn donation(rules: &EventRules, roll: u32, turn: u32) -> i32 {
+    let times = if rules.donation_per_turn { turn } else { 1 };
+    rules.donation_base + (roll * times) as i32 * rules.donation_step
 }
 
 /// How an event's message addresses the player: the index within the event's seven lines of

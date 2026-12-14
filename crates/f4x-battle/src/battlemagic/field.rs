@@ -316,6 +316,26 @@ impl Battle {
             b.to_hit += (steps + 1) / 2;
             b.to_block += steps / 2;
         }
+        // The Bad Moon and the Nature Conjunction, where the rules give them a part in battle.
+        b.resistance -= self.sky.resistance_loss;
+        if u.is_fantastic() && u.realm != Some(Realm::Death) {
+            b.defense += self.sky.creature_bonus;
+            b.resistance += self.sky.creature_bonus;
+        }
+        // Mechanical Expert and its like: the best each of the side's standing bearers gives a
+        // unit with the mark, never added up.
+        let (to_hit, to_block) = self
+            .units
+            .iter()
+            .filter(|x| x.side == mine && x.is_active())
+            .flat_map(|x| x.abilities.iter())
+            .filter_map(|&a| self.content.rules.abilities.try_get(a)?.side_skill)
+            .filter(|skill| u.has(skill.mark))
+            .fold((0, 0), |(hit, block), s| {
+                (hit.max(s.to_hit), block.max(s.to_block))
+            });
+        b.to_hit += to_hit;
+        b.to_block += to_block;
         // A node's aura: its own realm's creatures fight harder, on either side.
         if u.realm.is_some() && u.realm == self.node_aura {
             b.melee += self.rules().node_aura_bonus;

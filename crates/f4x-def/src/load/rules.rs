@@ -6,9 +6,9 @@ use std::path::Path;
 
 use crate::rules::effects::{Effect, EffectRule, Trigger};
 use crate::rules::{
-    AbilityDef, AbilityId, BuildingDef, Def, Duration, HeroTemplate, ItemDef, ItemPowerDef,
-    LevelPathDef, PickGain, RaceDef, Realm, RealmDef, Registry, RetortDef, Rules, RulesConfig,
-    SpellDef, Stat, UnitDef, UnitKind, WizardDef,
+    AbilityDef, AbilityId, BuildingDef, Def, Discount, Duration, HeroTemplate, ItemDef,
+    ItemPowerDef, LevelPathDef, PickGain, RaceDef, Realm, RealmDef, Registry, RetortDef, Rules,
+    RulesConfig, SpellDef, Stat, UnitDef, UnitKind, WizardDef,
 };
 
 use super::patch::{merge_keyed, merge_table, Keying, Merged};
@@ -881,6 +881,20 @@ fn check_items(r: &Rules, p: &mut Issues) {
             p.missing(P, &who, "kinds (it fits no item type)");
         }
     }
+    for ability in r.abilities.defs() {
+        if let Some(skill) = ability.side_skill {
+            if r.abilities.try_get(skill.mark).is_none() {
+                let who = ability.id.clone();
+                p.dangling(
+                    "abilities.ron",
+                    &who,
+                    "side_skill",
+                    "ability",
+                    skill.mark.num(),
+                );
+            }
+        }
+    }
     for item in r.items.defs() {
         p.row(Some(item.num));
         let who = format!("item {:?}", item.id);
@@ -1103,6 +1117,11 @@ fn check_races(r: &Rules, p: &mut Issues) {
                 Some(_) => {}
             }
         }
+        for &(_, b) in &race.neutral_buildings {
+            if r.buildings.try_get(b).is_none() {
+                p.dangling(F, &at, "neutral_buildings", "building", b.num());
+            }
+        }
         if race.start_army.len() != 2 || race.start_army.iter().any(|u| !race.units.contains(u)) {
             p.conflict(F, &at, "it must start with two of its own units");
         }
@@ -1288,6 +1307,29 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
                         ),
                     );
                 }
+            }
+        }
+        for d in &b.discounts {
+            match *d {
+                Discount::Race(race, _) if r.races.try_get(race).is_none() => {
+                    p.dangling(F, &at, "discounts", "race", race.num());
+                }
+                Discount::Retort(retort, _) if r.retorts.try_get(retort).is_none() => {
+                    p.dangling(F, &at, "discounts", "retort", retort.num());
+                }
+                _ => {}
+            }
+        }
+        if let Some(hall) = &b.garrison_hall {
+            for &race in hall.races.iter().filter(|&&n| r.races.try_get(n).is_none()) {
+                p.dangling(F, &at, "garrison_hall", "race", race.num());
+            }
+            for &n in hall
+                .retorts
+                .iter()
+                .filter(|&&n| r.retorts.try_get(n).is_none())
+            {
+                p.dangling(F, &at, "garrison_hall", "retort", n.num());
             }
         }
         if let Some(old) = b.replaces {

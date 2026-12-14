@@ -78,4 +78,7 @@
     // 18 Manamangel
     (event: 18, voice: 1, text: "Der Mangel ist vorüber. Die Magie fließt wieder wie eh und je."),
     (event: 18, voice: 3, text: "Manamangel! Jede Quelle der Magie in der Welt ist trüb geworden."),
+    (event: 19, voice: 1, text: "Die Flut ist verebbt. Zauber kosten wieder wie eh und je."),
+    (event: 19, voice: 3, text: "Ätherflut! Die Winde der Magie wehen stark, und jeder Zauber kostet nur die Hälfte."),
+    (event: 20, voice: 3, text: "Ein Geistesblitz! Jeder Magier erkennt mit einem Mal, wie sein Zauber zu vollenden ist."),
 ]

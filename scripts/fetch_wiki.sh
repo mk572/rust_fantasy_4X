@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Save pages of the Master of Magic Wiki into reference/ through Safari (macOS, AppleScript).
+# Save pages of the Master of Magic Wiki into reference/wiki/ through Safari (macOS, AppleScript).
 #
 # Why Safari: Fandom answers curl and the fetch tools with HTTP 402; a real browser is let in.
 # The script opens each page in a new Safari window, waits for it to load, saves the page source
-# as `reference/<Title> _ Master of Magic Wiki _ Fandom.html` (the name a browser's "Save as"
+# as `reference/wiki/<Title> _ Master of Magic Wiki _ Fandom.html` (the name a browser's "Save as"
 # gives, which `scripts/strip_wiki.py` expects) and closes the window again.
 #
 # Usage: scripts/fetch_wiki.sh [--no-strip] [--text] PAGE...
@@ -13,16 +13,16 @@ WIKI_PAGE_URL="https://masterofmagic.fandom.com/wiki/"
 WIKI_FILE_SUFFIX=" _ Master of Magic Wiki _ Fandom.html"
 LOAD_TIMEOUT_S=30
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REFERENCE="$ROOT/reference"
+REFERENCE="$ROOT/reference/wiki"
 
 usage() {
   cat <<'EOF'
-fetch_wiki.sh: save Master of Magic Wiki pages into reference/ through Safari.
+fetch_wiki.sh: save Master of Magic Wiki pages into reference/wiki/ through Safari.
 
 Usage: scripts/fetch_wiki.sh [--no-strip] [--text] PAGE...
 
 PAGE is a page title as in the wiki's address, with spaces or underscores: "Melee Attack",
-Melee_Attack, "Haste". Each page is saved as reference/<Title> _ Master of Magic Wiki _ Fandom.html
+Melee_Attack, "Haste". Each page is saved as reference/wiki/<Title> _ Master of Magic Wiki _ Fandom.html
 and then stripped to the readable article with scripts/strip_wiki.py.
 
 Options:

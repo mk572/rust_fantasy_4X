@@ -12,6 +12,7 @@ pub mod counter_effect;
 pub mod damage_type;
 pub mod defs;
 pub mod effects;
+pub mod event;
 pub mod facts;
 pub mod forecast;
 pub mod global_effect;

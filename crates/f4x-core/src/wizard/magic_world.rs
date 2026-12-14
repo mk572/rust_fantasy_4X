@@ -6,8 +6,10 @@
 //! Tests: `tests/it/c9_wizard.rs`, `tests/it/c9_magic.rs`, `tests/it/c9_spell.rs`.
 
 use crate::player::PlayerId;
-use crate::rules::{CastContext, Realm, SpellId};
-use crate::wizard::magic::{upkeep_plan, CastStart, MagicError, PowerShares, Retort};
+use crate::rules::{CastContext, Duration, Realm, SpellDef, SpellId, SpellTarget};
+use crate::wizard::magic::{
+    base_casting_skill, upkeep_plan, CastStart, MagicError, PowerShares, Retort,
+};
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
@@ -81,7 +83,18 @@ impl World {
             false,
             evil_omens,
         );
+        let cost = self.event_cost(&def, cost);
         self.divine_order_cost(&def, cost, false)
+    }
+
+    /// `cost` of `def` after the events going on (a fixed cost stays).
+    fn event_cost(&self, def: &SpellDef, cost: i32) -> i32 {
+        if def.fixed_cost {
+            return cost;
+        }
+        let enchantment = def.target == SpellTarget::OwnUnit && def.duration == Duration::Permanent;
+        self.events
+            .cost_cuts(&self.content.rules.config.events, cost, enchantment)
     }
 
     /// Mana needed to cast `spell` (`sheet::casting_cost`).
@@ -95,6 +108,7 @@ impl World {
             in_battle,
             evil_omens,
         );
+        let cost = self.event_cost(def, cost);
         self.divine_order_cost(def, cost, in_battle)
     }
 
@@ -190,21 +204,44 @@ impl World {
                 }
             } else {
                 // Heroes at the fortress add to the skill that pays for a spell over turns.
-                let heroes = self.hero_casting_skill(player);
-                self.pay_for_casting(player, heroes);
+                let added = self.hero_casting_skill(player) + self.overland_building_skill(player);
+                self.pay_for_casting(player, added);
                 events.extend(self.finish_casting(player, rng));
             }
         }
         events
     }
 
+    /// Casting skill the wizard's buildings add to spells cast overland.
+    pub fn overland_building_skill(&self, player: PlayerId) -> i32 {
+        self.economy()
+            .building_total(player, crate::rules::Stat::OverlandSkill)
+    }
+
+    /// The casting skill the wizard fights battles with: the buildings' points join the invested
+    /// skill before it is worked out.
+    pub fn combat_casting_skill(&self, player: PlayerId) -> i32 {
+        let Some(wizard) = self.wizard(player) else {
+            return 0;
+        };
+        let rules = &self.content.rules;
+        let pool = self
+            .economy()
+            .building_total(player, crate::rules::Stat::CombatSkillPool);
+        base_casting_skill(
+            wizard.skill_points().saturating_add(pool),
+            wizard.stat(rules, crate::rules::Stat::CastingSkill, 0),
+        )
+    }
+
     /// The turn's income reaches the wizard: mana goes to the reserve, research to the spell being
     /// researched and skill points to casting skill (`WizardMut::take_power`). `split` and
     /// `research` are what the wizard's cities and fortress make, worked out by the game.
     fn collect_power(&mut self, player: PlayerId, split: &PowerShares, research: i32) {
+        let skill_times = self.events.skill_times(&self.content.rules.config.events);
         // A player without a wizard (a neutral race, task 522) has all its power as mana.
         let mana = match self.wizard_mut_with_rules(player) {
-            Some((mut w, rules)) => w.take_power(rules, split, research),
+            Some((mut w, rules)) => w.take_power(rules, split, research, skill_times),
             None => split.mana,
         };
         if let Some(t) = self.treasury_mut(player) {

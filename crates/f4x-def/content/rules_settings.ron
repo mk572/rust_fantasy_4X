@@ -46,6 +46,8 @@
     // share them) and the most neutral cities on each plane. The 6 and 15 are for 2400
     // squares; the others follow the area. The counts of magic nodes and encounter sites follow
     // the area too. The tested range is 45 to 90 across and 30 to 60 down.
+    // For a map of none of the sizes: the neutral cities of 2400 squares.
+    neutral_cities_per_plane: 15,
     map_sizes: [
         (id: "small", width: 45, height: 30, towers: 3, neutral_cities: 8),
         (id: "medium", width: 60, height: 40, towers: 6, neutral_cities: 15),

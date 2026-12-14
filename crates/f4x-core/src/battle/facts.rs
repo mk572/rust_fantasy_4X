@@ -79,6 +79,7 @@ impl World {
             seed: 0,
             ground: self.ground_facts(site),
             evil_omens: self.evil_omens_active(),
+            sky: self.events.sky(&self.content.rules.config.events),
             attackers_flee_safely: false,
             eternal_night: self
                 .held_global_effect(crate::spell::global_enchantment::GlobalEffect::EternalNight),
@@ -200,7 +201,7 @@ impl World {
         let skill = if self.casting_return(player) && banished.is_none() {
             0
         } else {
-            magic.casting_skill(&self.content.rules)
+            self.combat_casting_skill(player)
         };
         let distance = magic
             .fortress()

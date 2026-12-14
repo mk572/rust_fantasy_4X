@@ -34,6 +34,7 @@
     "refuse_wizard.production_error_not_coastal": "Nur eine Küstenstadt kann Schiffe bauen.",
     "refuse_wizard.production_error_too_early": "Für dieses Gebäude ist es noch zu früh im Spiel.",
     "refuse_wizard.production_error_wrong_terrain": "Im Land der Stadt fehlt das Gelände, das dieses Gebäude braucht.",
+    "refuse_wizard.production_error_tree_closed": "Der Zauber, der dieses Gebäude freigibt, ist noch nicht gewirkt.",
     "refuse_wizard.production_error_too_small": "Eine Stadt braucht zwei Bürger, um Siedler zu bauen.",
     "refuse_wizard.production_error_endless_not_last": "Nach Handelsgütern oder Wohnraum kann in der Bauliste nichts folgen.",
     "refuse_wizard.production_error_not_built": "Die Stadt hat kein solches Gebäude.",

@@ -4,6 +4,8 @@
 /assets-unused
 # Caster of Magic's own pictures, made by scripts/build_com_mod.py --art
 /mods/caster_of_magic/assets
+# Warlord's pictures, made by scripts/warlord_mod_art.py
+/mods/warlord/assets
 *.lbx
 *.LBX
 /content-local

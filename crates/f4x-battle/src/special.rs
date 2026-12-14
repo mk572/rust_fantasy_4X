@@ -23,6 +23,7 @@
 //!
 //! Tests: `tests/it/c7_dice.rs`, `c13_attack.rs`.
 
+use f4x_def::rules::Wound;
 use f4x_def::rules::{Ability, BattleRules};
 
 /// The special attacks a unit has.
@@ -54,6 +55,8 @@ pub struct SpecialAttacks {
     /// both (the Chaos Spawn).
     pub stoning_gaze: bool,
     pub death_gaze: bool,
+    /// Bloodsucker; set by the unit, which has the rules' abilities.
+    pub wound: Option<Wound>,
 }
 
 impl SpecialAttacks {
@@ -84,6 +87,7 @@ impl SpecialAttacks {
             death_given: granted.contains(&Ability::new(99 /* death_touch */)),
             stoning_gaze: has(Ability::new(64 /* stoning_gaze */)),
             death_gaze: has(Ability::new(15 /* death_gaze */)),
+            wound: None,
         }
     }
 

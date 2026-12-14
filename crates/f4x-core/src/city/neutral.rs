@@ -20,6 +20,7 @@ use crate::map::{Plane, Position};
 
 use crate::rules::RaceId;
 use crate::world::World;
+use f4x_def::rules::NeutralGarrison;
 
 // What a city's population gives it is `starting_buildings` of `rules.ron`.
 
@@ -117,7 +118,13 @@ impl World {
         let size = self.content.rules.config.city.neutral;
         let mut population = size.base + bonus + rng.roll(size.die);
         if d >= size.big_from_difficulty && rng.roll(size.big_chance_die) == 1 {
-            population = bonus + rng.roll(size.big_die);
+            population = size.big_base + bonus + rng.roll(size.big_die);
+            if d < size.big_bonus_below {
+                population += size.big_bonus;
+            }
+        }
+        if d >= size.big_from_difficulty {
+            population += size.big_level_bonus;
         }
         // No more people than the land holds (1.60: neutral cities respect the terrain's
         // maximum population).
@@ -126,10 +133,17 @@ impl World {
         let owner = self.race_player(race);
 
         let rules = &self.content.rules;
-        let level = population.saturating_sub(2);
-        let mut built: Vec<crate::rules::BuildingId> = rules
-            .config
-            .starting_buildings
+        // The race's own list counts citizens, the shared one citizens past the second.
+        let own = &rules.races.get(race).neutral_buildings;
+        let (list, level) = if own.is_empty() {
+            (
+                &rules.config.starting_buildings,
+                population.saturating_sub(2),
+            )
+        } else {
+            (own, population)
+        };
+        let mut built: Vec<crate::rules::BuildingId> = list
             .iter()
             .filter(|&&(from, _)| level >= from)
             .map(|&(_, id)| id)
@@ -159,16 +173,36 @@ impl World {
             }
         }
 
-        let (melee, ranged) = self.best_garrison_units(race, pos, population, &built);
-        let count =
-            (population / size.citizens_per_defender.max(1)).min(self.max_battle_side() as u32);
-        // A race without a ranged soldier doubles its melee ones (and dark elves, with no melee
-        // ones, get half a garrison). The city pays its garrison like anyone, in food and in gold
-        // (it has no free upkeep), so it keeps only as many as its land and taxes support.
-        let garrison = (0..count)
-            .filter_map(|_| melee)
-            .chain((0..count).filter_map(|_| ranged.or(melee)))
-            .collect();
+        let (melee, ranged) = self.garrison_units(race, pos, population, &built);
+        let room = self.max_battle_side() as u32;
+        // The city pays its garrison like anyone, in food and in gold (it has no free upkeep), so
+        // it keeps only as many as its land and taxes support.
+        let garrison = match size.garrison {
+            NeutralGarrison::PerCitizens => {
+                let count = (population / size.citizens_per_defender.max(1)).min(room);
+                // A race without a ranged soldier doubles its melee ones (and dark elves, with
+                // no melee ones, get half a garrison).
+                (0..count)
+                    .filter_map(|_| melee)
+                    .chain((0..count).filter_map(|_| ranged.or(melee)))
+                    .collect()
+            }
+            NeutralGarrison::OneKind { min, max } => {
+                let count = population.max(min).min(max).min(room);
+                (0..count).filter_map(|_| ranged.or(melee)).collect()
+            }
+            NeutralGarrison::Halves { max } => {
+                let total = population.min(max).min(room);
+                let front = match (melee, ranged) {
+                    (_, None) => total,
+                    (None, _) => 0,
+                    _ => (population / 2).min(total),
+                };
+                (0..total)
+                    .filter_map(|i| if i < front { melee } else { ranged })
+                    .collect()
+            }
+        };
         self.found_city(Founding {
             owner,
             pos,
@@ -180,9 +214,10 @@ impl World {
         })
     }
 
-    /// The last (best) melee soldier and the last ranged soldier of `race` that a city at `at`
-    /// with `figures` citizens and the buildings `built` could make.
-    fn best_garrison_units(
+    /// The melee and the ranged soldier of `race` that a city at `at` with `figures` citizens and
+    /// the buildings `built` puts in its garrison, as `NeutralGarrison` has it: the last of the
+    /// race's list or the dearest (of equals the first for `OneKind`, the last for `Halves`).
+    fn garrison_units(
         &self,
         race: RaceId,
         at: Position,
@@ -211,10 +246,17 @@ impl World {
                 > 0
                 && crate::battle::world::weapon_shot_of(&def.abilities, rules)
                     != Some(crate::battle::RangedKind::Short);
-            if shoots {
-                ranged = Some(id);
-            } else {
-                melee = Some(id);
+            let best = if shoots { &mut ranged } else { &mut melee };
+            let takes = |held: crate::rules::UnitId| {
+                let held = rules.units.get(held).cost;
+                match rules.config.city.neutral.garrison {
+                    NeutralGarrison::PerCitizens => true,
+                    NeutralGarrison::OneKind { .. } => def.cost > held,
+                    NeutralGarrison::Halves { .. } => def.cost >= held,
+                }
+            };
+            if best.is_none_or(takes) {
+                *best = Some(id);
             }
         }
         (melee, ranged)

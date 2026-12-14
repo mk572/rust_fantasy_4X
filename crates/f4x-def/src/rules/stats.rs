@@ -112,6 +112,17 @@ pub enum Stat {
     CitySight,
     /// Added to the most citizens a city can have, apart from what its food makes it.
     CityMaxSize,
+    /// Casting skill a building adds for spells cast overland (Amplifying Tower).
+    OverlandSkill,
+    /// Points a building adds to the invested skill that decides the casting skill in battles
+    /// (Monument, Linking Towers).
+    CombatSkillPool,
+    /// Food a city's buildings use up (Brewery), taken off after everything it grows.
+    CityFoodEaten,
+    /// Percent more room on the city's land (Undercity Hive Network).
+    CityLandSizePercent,
+    /// Percent change to the people a shrinking city loses; negative loses fewer.
+    CityShrinkPercent,
 }
 
 impl Stat {
@@ -128,7 +139,8 @@ impl Stat {
             | Stat::SpellCostPercent
             | Stat::SpellUpkeepPercent
             | Stat::UnitManaUpkeepPercent
-            | Stat::UnitCostPercent => None,
+            | Stat::UnitCostPercent
+            | Stat::CityShrinkPercent => None,
             _ => Some(0),
         }
     }

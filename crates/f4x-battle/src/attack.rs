@@ -393,7 +393,11 @@ pub fn process_attack(
                 }
             }
             if sp.exorcise && (def.realm.is_some() || def.undead) {
-                let mut modifier = rules.touches.exorcise_modifier;
+                let mut modifier = if rules.touches.exorcise_by_level && sp.penalty > 0 {
+                    -sp.penalty
+                } else {
+                    rules.touches.exorcise_modifier
+                };
                 if def.undead {
                     modifier += rules.touches.exorcise_undead_modifier;
                 }
@@ -492,6 +496,15 @@ pub fn process_attack(
         && def.resistance_failure(rules, Some(Realm::Death), 0, rng) > 0
     {
         total.mana_lost = rng.random_range(rules.power_drain_min..=rules.power_drain_max);
+    }
+    // Bloodsucker, once for the attack that hurt.
+    if let Some(wound) = sp.wound {
+        if total.points > 0 {
+            if def.figures > 0 {
+                total += unblockable(def, wound.damage);
+            }
+            total.healed += wound.heals;
+        }
     }
     // What a creator of undead deals, apart from what the touches destroy, can raise the dead.
     if sp.create_undead && !def.immunities.has(DamageType::Magic) {

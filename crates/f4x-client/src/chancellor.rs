@@ -241,6 +241,7 @@ impl App {
                 | EventKind::ConjunctionNature => "event.conjunction",
                 EventKind::BadMoon => "event.bad_moon",
                 EventKind::GoodMoon => "event.good_moon",
+                EventKind::AetherFlux => "event.aether_flux",
                 _ => "event.mana_short",
             }));
         }

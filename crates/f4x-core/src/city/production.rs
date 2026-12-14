@@ -17,8 +17,10 @@ use crate::map::terrain::TerrainClass;
 use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::{BuildingId, Stat, UnitId, UnitKind};
+use crate::spell::global_enchantment::GlobalEffect;
 use crate::unit::Experience;
 use crate::world::{Event, World};
+use f4x_def::rules::Discount;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ProductionItem {
@@ -73,6 +75,8 @@ pub enum ProductionError {
     TooSmall,
     /// Something would come after Trade Goods or Housing in a build queue.
     EndlessNotLast,
+    /// The wizard has not opened the building tree (`BuildingDef::needs_building_tree`).
+    TreeClosed,
 }
 
 impl ProductionError {
@@ -92,6 +96,7 @@ impl ProductionError {
             Self::AlreadySold => "refuse_wizard.production_error_already_sold",
             Self::TooSmall => "refuse_wizard.production_error_too_small",
             Self::EndlessNotLast => "refuse_wizard.production_error_endless_not_last",
+            Self::TreeClosed => "refuse_wizard.production_error_tree_closed",
         }
     }
 }
@@ -215,8 +220,17 @@ impl Economy<'_> {
                 if def.coastal && !self.city_is_coastal(city) {
                     return Err(ProductionError::NotCoastal);
                 }
-                if !self.city_has_terrain(city, &def.terrain) {
+                if !self.city_has_terrain(city, &def.terrain)
+                    || (def.river && !self.city_has_river(city))
+                {
                     return Err(ProductionError::WrongTerrain);
+                }
+                if def.needs_building_tree
+                    && !self
+                        .city_owner(city)
+                        .is_some_and(|o| self.keeps_global(o, GlobalEffect::BuildingTree))
+                {
+                    return Err(ProductionError::TreeClosed);
                 }
                 self.requirements_met(&built, &def.requires)
             }
@@ -388,6 +402,35 @@ impl Economy<'_> {
         })
     }
 
+    /// The percent off a building's cost in this city.
+    fn building_discount(&self, city: hecs::Entity, discounts: &[Discount]) -> u32 {
+        if discounts.is_empty() {
+            return 0;
+        }
+        let race = self.city_race(city);
+        let wizard = self.city_owner(city).and_then(|o| self.wizard(o));
+        discounts
+            .iter()
+            .map(|d| match *d {
+                Discount::Race(r, percent) if race == Some(r) => percent,
+                Discount::Retort(r, percent) if wizard.is_some_and(|w| w.has(r)) => percent,
+                _ => 0,
+            })
+            .sum()
+    }
+
+    /// Whether a square of the city's area, not corrupted, has a river.
+    pub fn city_has_river(&self, city: hecs::Entity) -> bool {
+        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+            return false;
+        };
+        let grid = map.plane(at.plane);
+        self.city_area(at).into_iter().any(|(p, _)| {
+            let (x, y) = (p.x as i32, p.y as i32);
+            !grid.is_corrupted(x, y) && grid.has_river(x, y)
+        })
+    }
+
     pub fn city_is_coastal(&self, city: hecs::Entity) -> bool {
         self.ecs
             .get::<&Position>(city)
@@ -413,7 +456,11 @@ impl Economy<'_> {
     pub fn item_cost(&self, city: hecs::Entity, item: ProductionItem) -> u32 {
         let rules = &self.content.rules;
         match item {
-            ProductionItem::Building(b) => rules.buildings.get(b).cost,
+            ProductionItem::Building(b) => {
+                let def = rules.buildings.get(b);
+                let cut = self.building_discount(city, &def.discounts);
+                def.cost * (100 - cut.min(100)) / 100
+            }
             ProductionItem::Unit(u) => {
                 let base = rules.units.get(u).cost;
                 let percent = self.city_economy(city).map_or(100, |e| e.unit_cost_percent);

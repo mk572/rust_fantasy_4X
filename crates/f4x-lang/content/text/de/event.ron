@@ -4,6 +4,7 @@
     "event.bad_moon": "Unheilvoller Mond",
     "event.good_moon": "Segensreicher Mond",
     "event.mana_short": "Manamangel",
+    "event.aether_flux": "Ätherflut",
     // Die Wörter, mit denen die Sätze der Zufallsereignisse gefüllt werden.
     "event.none": "keine",
     "event.number": "{n}",

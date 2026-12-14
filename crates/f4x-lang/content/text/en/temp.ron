@@ -61,4 +61,9 @@
     "temp.stat_unit_cost_percent": "Unit cost %",
     "temp.stat_city_sight": "City sight",
     "temp.stat_city_max_size": "City size limit",
+    "temp.stat_overland_skill": "Overland casting skill",
+    "temp.stat_combat_skill_pool": "Combat skill points",
+    "temp.stat_city_food_eaten": "Food used up",
+    "temp.stat_city_land_size_percent": "Room on the land",
+    "temp.stat_city_shrink_percent": "People lost",
 }

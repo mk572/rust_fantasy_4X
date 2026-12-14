@@ -316,7 +316,8 @@ pub fn generate_neutral_cities(world: &mut World, plane: Plane, rng: &mut GameRn
     let target = if world.settings().basic.neutral_cities.is_some() {
         world.settings().basic.neutral_city_count()
     } else {
-        neutral_city_count(w, h)
+        let per_plane = world.content().settings.neutral_cities_per_plane;
+        crate::mapgen::scaled_count(per_plane, w, h)
     };
     // Step 1: the squares. Step 2: a race rolled for each. Step 3: the races to the squares by
     // their favoured terrain. Step 4: the cities.

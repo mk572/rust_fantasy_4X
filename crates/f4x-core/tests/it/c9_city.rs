@@ -66,7 +66,7 @@ fn may_build(w: &World, city: hecs::Entity, item: ProductionItem) -> Result<(), 
                 Err(ProductionError::WrongRace)
             } else if def.coastal && !eco.city_is_coastal(city) {
                 Err(ProductionError::NotCoastal)
-            } else if !land_has(w, city, &def.terrain) {
+            } else if !land_has(w, city, &def.terrain) || (def.river && !river_near(w, city)) {
                 Err(ProductionError::WrongTerrain)
             } else if !def.requires.iter().all(have) {
                 Err(ProductionError::MissingBuilding)
@@ -114,6 +114,16 @@ fn land_has(w: &World, city: hecs::Entity, classes: &[TerrainClass]) -> bool {
                     .and_then(|t| w.content().terrains.get(t))
                     .is_some_and(|d| classes.contains(&d.class))
         })
+}
+
+fn river_near(w: &World, city: hecs::Entity) -> bool {
+    let map = w.map().expect("a map");
+    let at = w.city_position(city).expect("a city");
+    w.economy().city_area(at).into_iter().any(|(p, _)| {
+        let grid = map.plane(p.plane);
+        let (x, y) = (p.x as i32, p.y as i32);
+        !grid.is_corrupted(x, y) && grid.has_river(x, y)
+    })
 }
 
 fn every_item(w: &World) -> Vec<ProductionItem> {
@@ -1767,4 +1777,73 @@ fn the_exploration_focus_keeps_a_third_of_the_cities_in_engineers_and_other_focu
         "the exploration focus never builds the third engineer"
     );
     assert_eq!(without, 0, "a focus that does not explore built one");
+}
+
+/// No base building asks for a river, so the test makes one that does of each that asks for no
+/// land.
+#[test]
+fn a_building_that_asks_for_a_river_starts_only_with_one_in_the_area() {
+    let mut checked = 0;
+    for (name, mut w) in worlds().into_iter().step_by(2) {
+        let p = wizards(&w)[0];
+        let city = cities_of(&w, p)[0];
+        let race = w.economy().city_race(city).expect("a race");
+        let at = w.city_position(city).expect("a city");
+        let area: Vec<_> = w
+            .economy()
+            .city_area(at)
+            .into_iter()
+            .map(|(p, _)| p)
+            .collect();
+        reland(&mut w, city, None);
+        let mut content = w.content().clone();
+        let asking: Vec<BuildingId> = content
+            .rules
+            .buildings
+            .iter()
+            .filter(|(b, d)| {
+                d.terrain.is_empty()
+                    && !d.coastal
+                    && d.buildable_by(race)
+                    && !w.economy().has_building(city, *b)
+            })
+            .map(|(b, _)| b)
+            .collect();
+        for &b in &asking {
+            content
+                .rules
+                .buildings
+                .by_num_mut(b.num())
+                .expect("a building")
+                .river = true;
+        }
+        // A copy of a game's content names the content it was made from; this one is its own.
+        content.loaded = None;
+        w.set_content(content);
+        let mut map = w.map().expect("a map").clone();
+        for &s in &area {
+            map.plane_mut(s.plane).set_river(s.x, s.y, false);
+        }
+        w.set_map(map.clone());
+        for &b in &asking {
+            assert_eq!(
+                w.economy().can_build(city, ProductionItem::Building(b)),
+                Err(ProductionError::WrongTerrain),
+                "{name}: {b:?} with no river"
+            );
+        }
+        // The last square: not the city's own.
+        let s = *area.last().expect("an area");
+        map.plane_mut(s.plane).set_river(s.x, s.y, true);
+        w.set_map(map);
+        for &b in &asking {
+            assert_ne!(
+                w.economy().can_build(city, ProductionItem::Building(b)),
+                Err(ProductionError::WrongTerrain),
+                "{name}: {b:?} by a river"
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "no city with a building left to start");
 }

@@ -88,7 +88,7 @@ gains 1 fame for four or more kills and 1 for a very rare foe (a dead fantastic 
 built, that costs 600 or more); the loser loses the same two points for the same dead units, and
 `(level + 1) / 2` fame for each hero it lost (half the level counted from 1, rounded down: a
 Myrmidon or Captain 1, a Commander or Champion 2). These are the rules of the Master of Magic wiki's
-article on Fame (`reference/Fame ... .html`, 7 November 2026); the original's extra point for a human
+article on Fame (`reference/wiki/Fame ... .html`, 7 November 2026); the original's extra point for a human
 loser above 20 fame is gone. A neutral race player earns no fame of its own: it counts as the average of the living wizards' (`Units::fame`), so its offers keep pace with the game. The fallen heroes' items are loot in the original (task 221).
 
 ### 2.1 Immunities and resistance (task 35)
@@ -147,7 +147,7 @@ to roll against each attack (`attack::process_attack`).
   `Battle_Unit_Attack_Immunities`, `Battle_Unit_Defense_Special`, `Compute_Battle_Unit_Damage_From_Spell`),
   the immunity byte of `SPELLDAT.LBX` for the eleven damage spells (strength, immunities and attributes
   of every one equal `spells.ron`), the help, and the bug lists of the Insecticide and Unofficial Patch 1.50
-  pages saved in `reference/`. The pure cells (defence and resistance by immunity and attack) are tested
+  pages saved in `reference/wiki/`. The pure cells (defence and resistance by immunity and attack) are tested
   in `battle/immunity/tests.rs`, the rest in `battle/tests.rs`; where the original is a known bug, this is
   what the game does:
 

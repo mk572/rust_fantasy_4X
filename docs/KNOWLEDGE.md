@@ -541,3 +541,31 @@ correctly on the replayed position and did nothing in the game).
   times 8, so search for both forms, and for near calls inside the module.
 - **Caster of Magic's unit record** (36 bytes in `WIZARDS.EXE`) reuses the special-attack byte at `0x17`
   (`Spec_Att_Attrib`) as the hit points a regenerating unit heals each combat turn.
+- **A test that changes a game's content** must set `content.loaded = None` on its copy before `World::set_content`: a copy
+  taken from a game names the content it was made from, and `set_content` takes that one, so the change is silently dropped.
+- **Refreshing the client's inventory pin** needs the one test by its full name (`F4X_REFRESH_PINS=1 cargo test -p f4x-client --test it -- --exact inventory::the_screens_prompts_keys_switches_and_messages_are_what_was_pinned`):
+  the filter `inventory` also runs `the_pin_can_fail`, which then writes its deliberately wrong value into the pin.
+
+## Caster of Magic for Windows and Warlord: rules inside `Caster.exe`
+
+`Caster.exe` (the same file in `reference/CoMWin1511/` and in the Warlord folder) is Delphi with its debug info
+left in, so a rule the `.ini` and `.CAS` files do not hold can be read. The `.debug` section starts with 0x20 bytes
+of padding, then Borland TD32 data (`FB09`): subsection 0x130 is the name table, 0x125/0x129 hold procedures
+(records 0x204/0x205) and variables (0x201/0x202); segment 1 is `.text` at 0x401000. That names about 10000
+procedures (`Newgame.GenerateNewGame`, `Init.LoadUnitsINI`). Disassemble with `capstone` (in `.venv`). Game
+state is reached through the pointer `Caster.GD`; a unit record's fields are matched to `UNITS.INI` keys by
+reading `LoadUnitsINI`. Delphi adds a range and overflow check to nearly every index: drop the `IntOver` and
+`BoundErr` calls when reading, but not the `jbe` lines, some of which are real branches.
+
+## The two Caster of Magics are different programs
+
+`mods/caster_of_magic` ports the **DOS** game (`reference/mom-classic/Master of Magic Caster of Magic DLC/`), Warlord
+is built on **Caster of Magic for Windows**. Their rules differ; read each mod's own program and manual. The DOS
+programs are the original's, patched (16-bit, same size within a few hundred bytes): find a function by ReMoM's
+overlay names, compare the bytes with the Official Release's `MAGIC.EXE`, disassemble the changed runs with
+`capstone` (`CS_MODE_16`). `Generate_Neutral_Cities` is at file offset 0x3D872 of `MAGIC.EXE`; tables lie in
+the code (the neutral buildings at 0x3E14A: 11 bytes a race, indexed by population, each the flag's offset in the
+city record, 0x1F + building number). In the DOS program's own numbering, 4, 13 and 23 are Colosseum, Magic
+Market and Amplifying Tower; translate its tables by name. The mod appends those three buildings and leaves ours
+(Armory, Shipyard, Temple) as they are.
+

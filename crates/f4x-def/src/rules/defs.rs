@@ -53,6 +53,10 @@ pub struct RaceDef {
     pub start_army: Vec<Id<UnitDef>>,
     /// Buildings cities of this race can build (besides race-neutral ones).
     pub buildings: Vec<Id<BuildingDef>>,
+    /// What a neutral city of the race starts with: each building from the population given on.
+    /// Empty: `starting_buildings` of `rules.ron`, as for every race.
+    #[serde(default)]
+    pub neutral_buildings: Vec<(u32, Id<BuildingDef>)>,
     /// Terrain the race's cities prefer; used by AI and map placement.
     #[serde(default)]
     pub home_terrain: Vec<TerrainClass>,
@@ -79,6 +83,10 @@ pub struct RaceDef {
     /// Extra percent of gold from trade.
     #[serde(default)]
     pub trade_percent: i32,
+    /// Room the city's land has beyond its food, for each square of a terrain in its area, in
+    /// eighths of a citizen.
+    #[serde(default)]
+    pub room_per_terrain: Vec<(crate::map::TerrainClass, u32)>,
     /// Base chance (percent) per turn that an outpost of the race grows.
     pub outpost_growth: i32,
     /// Houses in the city picture: 0 standard, 1 tree houses, 2 mounds.
@@ -433,6 +441,19 @@ pub struct AbilityDef {
     /// Invisibility: the chance in a hundred that a hit on the unit misses (0: none).
     #[serde(default)]
     pub miss_percent: i32,
+    /// Bloodsucker: what a blow that hurt deals and heals on top.
+    #[serde(default)]
+    pub wound: Option<Wound>,
+    /// Healing Aura: hit points healed among the side's normal units each of its turns.
+    #[serde(default)]
+    pub side_healing: i32,
+    /// Mechanical Expert: what a standing bearer gives the units of its side that carry a mark,
+    /// once however many bear it.
+    #[serde(default)]
+    pub side_skill: Option<SideSkill>,
+    /// Stealth: other players do not see the unit on the map.
+    #[serde(default)]
+    pub unseen_overland: bool,
     /// Armsmaster: the most experience a hero of the stack gets from it a turn (0: heroes get none).
     #[serde(default)]
     pub hero_xp_most: u32,
@@ -494,6 +515,25 @@ pub struct AbilityDef {
     #[serde(default)]
     pub flags: Vec<super::unit_flag::UnitFlag>,
     pub effects: Vec<EffectRule>,
+}
+
+/// The extra of a blow that hurt: `damage` no armor blocks, and `heals` hit points back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wound {
+    pub damage: i32,
+    pub heals: i32,
+}
+
+/// To hit and to block, in steps of 10%, for the units that carry the ability `mark`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SideSkill {
+    pub mark: Id<AbilityDef>,
+    #[serde(default)]
+    pub to_hit: i32,
+    #[serde(default)]
+    pub to_block: i32,
 }
 
 /// A blow that rolled `from` hits or more deals at least `(hits - less) / divisor`, whatever
@@ -577,6 +617,91 @@ pub struct BuildingDef {
     /// (`docs/game-flow.md`, "Allowed").
     #[serde(default)]
     pub terrain: Vec<crate::map::TerrainClass>,
+    /// Only a city with a river on a square of its area, not corrupted, can start it.
+    #[serde(default)]
+    pub river: bool,
+    /// Only a wizard who keeps the building tree open (a global spell with the effect
+    /// `building_tree`, Warlord's Tree of Knowledge) can start it.
+    #[serde(default)]
+    pub needs_building_tree: bool,
+    /// Who builds it cheaper, and by how much.
+    #[serde(default)]
+    pub discounts: Vec<Discount>,
+    /// What it gives by how many of something its city has, on top of `effects`.
+    #[serde(default)]
+    pub scaled: Vec<Scaled>,
+    /// The trade bonus of the site and the roads (not the race's own) counts a second time.
+    #[serde(default)]
+    pub trade_again: bool,
+    /// The garrison of its city keeps twice the order (Warlord's Hold).
+    #[serde(default)]
+    pub garrison_hall: Option<GarrisonHall>,
+    /// How much the city's builder wants it for each focus, 0 to 3, in the order of the focuses
+    /// (`city/autobuild.rs`). `None`: what the builder's own table says, which names the base
+    /// game's buildings.
+    #[serde(default)]
+    pub focus: Option<[u8; 7]>,
+}
+
+/// What a city has a number of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CityCount {
+    Farmers,
+    Workers,
+    Citizens,
+    /// Everyone who does not farm, rebels too.
+    NonFarmers,
+    /// The most citizens the city can have.
+    MaxSize,
+    /// Squares of the city's area with this mineral (its number in `features.ron`), not corrupted.
+    Mineral(u16),
+    /// Ocean squares of the city's area, and river squares beside the ocean, not corrupted.
+    WaterSquares,
+}
+
+/// An amount of a city's stat that grows with a count: `times * (count * ratio.0 / ratio.1)`,
+/// the division rounded down, or up with `up`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scaled {
+    pub stat: Stat,
+    pub per: CityCount,
+    /// 1 when left out.
+    #[serde(default)]
+    pub times: Option<i32>,
+    /// `(1, 1)` when left out.
+    #[serde(default)]
+    pub ratio: Option<(u32, u32)>,
+    #[serde(default)]
+    pub up: bool,
+    /// Only in a city that has this building.
+    #[serde(default)]
+    pub needs: Option<BuildingId>,
+    /// The ratio instead in a city that has this building.
+    #[serde(default)]
+    pub better_with: Option<(BuildingId, u32, u32)>,
+}
+
+/// A cut of a building's cost, in percent; the cuts that apply are added up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Discount {
+    /// In a city of this race.
+    Race(Id<RaceDef>, u32),
+    /// For a wizard with this retort.
+    Retort(Id<RetortDef>, u32),
+}
+
+/// A city with such a building counts each garrison unit twice. A wizard whose capital is of one
+/// of the `races`, or who has one of the `retorts`, shares it: each of their cities without one
+/// gains half of `share × halls / (1 + cities without one)` more pacified citizens.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GarrisonHall {
+    pub share: u32,
+    #[serde(default)]
+    pub races: Vec<Id<RaceDef>>,
+    #[serde(default)]
+    pub retorts: Vec<Id<RetortDef>>,
 }
 
 /// What is data about a realm ([`Realm`]): one row of `realms.ron` for each, in order.
@@ -2288,8 +2413,8 @@ pub struct CityRules {
     pub sunk_hero_lands_percent: u32,
     pub sunk_unit_lands_percent: u32,
     /// A neutral city's citizens: `base + Random(die)` and the setting's bonus; from difficulty
-    /// `big_from_difficulty` one in `big_chance_die` is `Random(big_die)` and the bonus instead. It
-    /// has one defender for each `citizens_per_defender` citizens.
+    /// `big_from_difficulty` one in `big_chance_die` is `big_base + Random(big_die)` and the bonus
+    /// instead. Its defenders are `garrison`.
     pub neutral: NeutralCityRules,
 }
 
@@ -2303,6 +2428,34 @@ pub struct NeutralCityRules {
     pub big_chance_die: u32,
     pub big_die: u32,
     pub citizens_per_defender: u32,
+    #[serde(default)]
+    pub big_base: u32,
+    /// Every city's extra citizens from `big_from_difficulty` on.
+    #[serde(default)]
+    pub big_level_bonus: u32,
+    /// A big city's extra citizens below difficulty `big_bonus_below`.
+    #[serde(default)]
+    pub big_bonus: u32,
+    #[serde(default)]
+    pub big_bonus_below: u32,
+    #[serde(default)]
+    pub garrison: NeutralGarrison,
+}
+
+/// Who defends a new neutral city, of the soldiers its race can build there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub enum NeutralGarrison {
+    /// One melee and one ranged soldier, the last of the race's list, for each
+    /// `citizens_per_defender` citizens.
+    #[default]
+    PerCitizens,
+    /// One unit, the dearest ranged one or else the dearest melee one: as many as the citizens,
+    /// but at least `min` and at most `max` (Caster of Magic for Windows).
+    OneKind { min: u32, max: u32 },
+    /// The dearest melee unit for half the citizens (rounded down) and the dearest ranged one for
+    /// the rest, or one of them for all; at most `max` (Caster of Magic).
+    Halves { max: u32 },
 }
 
 /// The final score (`world/endgame.rs`): a point for each known spell, one for each
@@ -2321,7 +2474,7 @@ pub struct ScoreRules {
 }
 
 /// The random events (`world_event`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct EventRules {
     /// An event comes when `Random(pressure_die)` is not over the pressure; it draws a kind and a
@@ -2351,6 +2504,57 @@ pub struct EventRules {
     /// more than `plague_least`; it ends when the city is smaller, which is set back to that.
     pub plague_die: u32,
     pub plague_least: u32,
+    /// What a random event is drawn from. A mod that changes it states the whole table.
+    pub table: Vec<crate::rules::event::EventRow>,
+    /// A donation's roll also counts once for each turn of the game.
+    #[serde(default)]
+    pub donation_per_turn: bool,
+    /// A town with as many conjured defenders as normal ones does not rebel either (else it
+    /// takes more).
+    #[serde(default)]
+    pub rebellion_held_on_tie: bool,
+    /// The most a gift is worth; 0 for any value.
+    #[serde(default)]
+    pub gift_value: u32,
+    /// A gift can be a plain enchanted item, not only an artifact.
+    #[serde(default)]
+    pub gift_any_item: bool,
+    /// AEther Flux takes this percent off every spell.
+    #[serde(default)]
+    pub flux_cost_cut: i32,
+    /// Stroke of Genius completes each wizard's research; the Spell of Mastery only goes on by
+    /// this many points.
+    #[serde(default)]
+    pub stroke_mastery_research: i32,
+    /// The Good Moon takes this percent off the unit enchantments.
+    #[serde(default)]
+    pub good_moon_enchantment_cut: i32,
+    /// The Bad Moon takes this much resistance from every unit in battle.
+    #[serde(default)]
+    pub bad_moon_resistance: i32,
+    /// The Nature Conjunction gives this much defence and resistance to the fantastic units
+    /// that are not of Death.
+    #[serde(default)]
+    pub nature_creature_bonus: i32,
+    /// The Chaos Conjunction makes direct damage spells this percent stronger.
+    #[serde(default)]
+    pub chaos_damage_percent: i32,
+    /// The Sorcery Conjunction multiplies the power that goes to casting skill (0: not at all).
+    #[serde(default)]
+    pub sorcery_skill_times: i32,
+}
+
+/// What the events going on change in a battle, as the world has them when it begins.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct EventSky {
+    /// Resistance every unit loses.
+    pub resistance_loss: i32,
+    /// Defence and resistance of the fantastic units that are not of Death.
+    pub creature_bonus: i32,
+    /// Percent more strength of a direct damage spell.
+    pub damage_percent: i32,
+    /// Percent off a unit's spell.
+    pub cost_cut: i32,
 }
 
 /// The magic nodes.
@@ -2391,8 +2595,6 @@ pub struct ThreatRules {
     pub rampage_damage: u32,
     /// The cheapest monster a budget still buys.
     pub cheapest_monster: i32,
-    /// Marriage and the Great Meteor wait for this turn.
-    pub big_events_from_turn: u32,
     /// Lairs guarded by creatures of these realms (realm numbers) do not send out monsters.
     pub spared_realms: Vec<Realm>,
     /// From this difficulty on the setting `monster_start_turn` says when monsters leave their

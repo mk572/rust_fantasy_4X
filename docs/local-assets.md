@@ -15,7 +15,10 @@ are the local-only ones; both are gitignored and the game runs without them (fla
   account that owns it) is in `reference/mom-classic/Master of Magic Caster of Magic DLC/`: a
   complete game with its own `.LBX` and `.EXE` files (many differ from the Official Release, among
   them the unit, spell, item and help data), `CASTEROFMAGIC.HTML` (also `.ODT`),
-  `Manuals/caster of magic manual.pdf` and `Patches/`. "Caster of Magic for Windows" is not used;
+  `Manuals/caster of magic manual.pdf` and `Patches/`;
+- `reference/CoMWin1511/` Caster of Magic for Windows and `reference/CoM2ModWarlord1.5.12.9.1/` the Warlord
+  mod of it, with `reference/Warlord_Manual v1.5.12.8.pdf` (`docs/warlord.md`);
+- `reference/wiki/` single Master of Magic wiki pages (`scripts/fetch_wiki.sh`);
 - `reference/com_wiki/` and `reference/mom_wiki/` the Caster of Magic and Master of Magic wikis, stripped, with local links and only the images it shows
   (`scripts/fetch_fandom_wiki.py`; open `index.html`);
 

@@ -4,6 +4,7 @@
     "event.bad_moon": "Bad Moon",
     "event.good_moon": "Good Moon",
     "event.mana_short": "Mana Short",
+    "event.aether_flux": "AEther Flux",
     // The words the random events' sentences are filled with.
     "event.none": "no",
     "event.number": "{n}",

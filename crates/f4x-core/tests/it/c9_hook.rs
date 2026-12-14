@@ -64,6 +64,7 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("global_effect", "fairy_ring"),
                 ("global_effect", "power_link"),
                 ("global_effect", "divine_order"),
+                ("global_effect", "building_tree"),
                 ("city_effect", "altar_of_peace"),
                 ("unit_effect", "land_linking"),
                 ("unit_effect", "focus_magic"),

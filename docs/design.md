@@ -36,7 +36,7 @@ docs/                design and reference documents
 ```
 
 `tools/f4x-learn/`, the learning environment of the battle AI (`learning-ai.md`), is a workspace of its own: a training tool, not a part of the game.
-Gitignored, local only: `assets-local/` (extracted art, screenshots), `content-local/` (the help text and the screen-to-topic map imported from the author's own copy of the original game, plus the preset wizards written from them), `reference/` (the original's files and the ReMoM clone).
+Gitignored, local only: `assets-local/` (extracted art, screenshots), `content-local/` (the help text and the screen-to-topic map imported from the author's own copy of the original game, plus the preset wizards written from them), `reference/` (the original's files, the mods and the wikis; `docs/local-assets.md`). The ReMoM clone is outside the project, in `~/projects/ReMoM`.
 
 Dependencies point one way, `f4x-client` -> `f4x-master` -> `f4x-core` -> `f4x-battle` -> `f4x-def`, and nothing points up that line; `f4x-newgame` sits above core and uses only its public API. Each crate's `Cargo.toml` says what it uses, and a crate loads the data it holds. `f4x-core` must never depend on the client or on a crate above it; that keeps it testable and fast to iterate.
 
@@ -233,7 +233,7 @@ and what is about the win (the wizards' fortresses, the search for the wizards t
 
 ### Placeholder art and original data (local only)
 - The original game's art, music, help text and code are copyrighted and have never been released under a free licence, so they are never committed or distributed with this project. Its rules data (races, units, buildings, spells, items, abilities, realms, level paths and rule values) is committed in `crates/f4x-def/content/`.
-- For development, art is extracted locally from the author's own purchased copy (Steam "Master of Magic Classic") by `f4x-extract art` into `assets-local/art`. The rules data is kept by hand in `crates/f4x-def/content/` (committed), and the game's texts are its own (`crates/f4x-lang/content/text/`); `scripts/import_mom_text.py` can write the original's prose to `content-local/` for comparison. The original game files and the ReMoM reverse-engineering clone live in `reference/` inside the project directory, which is gitignored (and so is `*.lbx`, as a second safeguard).
+- For development, art is extracted locally from the author's own purchased copy (Steam "Master of Magic Classic") by `f4x-extract art` into `assets-local/art`. The rules data is kept by hand in `crates/f4x-def/content/` (committed), and the game's texts are its own (`crates/f4x-lang/content/text/`); `scripts/import_mom_text.py` can write the original's prose to `content-local/` for comparison. The original game files live in `reference/mom-classic/` inside the project directory, which is gitignored (and so is `*.lbx`, as a second safeguard); the ReMoM reverse-engineering clone is in `~/projects/ReMoM`.
 - The client loads local art if present and falls back to flat colours otherwise, so the game runs and CI passes without it.
 - Before any public release, all placeholders must be replaced with original art or art under a free licence. Treat anything in `assets-local/` and `content-local/` as temporary. The rules data in `crates/f4x-def/content/` stays: it is ours to change.
 

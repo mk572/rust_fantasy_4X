@@ -1,0 +1,7 @@
+// The spell that opens Warlord's later buildings (spells.ini, section 215). Warlord's other spells
+// are decided after the first cut is played (docs/warlord.md).
+(
+    add: [
+        (id: "tree_of_knowledge", help: Some(3529), realm: Arcane, rarity: Uncommon, cost: 250, research_cost: 2000, contexts: [Overland], target: None, duration: Permanent, dispel_difficulty: 250, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["building_tree"]))]),
+    ],
+)

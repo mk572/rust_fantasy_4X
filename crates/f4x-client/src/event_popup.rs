@@ -169,7 +169,13 @@ impl App {
         let gift = self.gift_name(&notice);
         let text = compose(&self.event_texts, &self.texts, &self.names, &notice, &gift)?;
         let lay = Layout::new();
-        let number = notice.kind.number() as usize - 1;
+        // The events that take another's place show its picture.
+        let shown = match notice.kind {
+            EventKind::AetherFlux => EventKind::ManaShort,
+            EventKind::StrokeOfGenius => EventKind::Disjunction,
+            kind => kind,
+        };
+        let number = shown.number() as usize - 1;
         let closed = self.notify2_box(
             &lay,
             TOP,
@@ -478,6 +484,7 @@ impl App {
             EventKind::ConjunctionNature => ("event.conjunction", "event_nature", 158.0),
             EventKind::BadMoon => ("event.bad_moon", "event_bad_moon", 158.0),
             EventKind::GoodMoon => ("event.good_moon", "event_good_moon", 158.0),
+            EventKind::AetherFlux => ("event.aether_flux", "event_mana_short", 158.0),
             _ => ("event.mana_short", "event_mana_short", 158.0),
         };
         let name = self.text(name);

@@ -34,6 +34,7 @@ use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{Ability, BattleRules, SpellId};
 use f4x_def::settings::MeleeVsFliers;
 use rand::Rng;
+use rand::RngExt;
 
 use crate::attack::{self, Damage, Fighter};
 use crate::battlemagic::field::Field;
@@ -427,6 +428,9 @@ pub struct Battle {
     /// casts too.
     #[serde(default)]
     pub evil_omens: bool,
+    /// What the events going on in the world change here (moons, conjunctions, AEther Flux).
+    #[serde(default)]
+    pub sky: f4x_def::rules::EventSky,
     /// The attackers lose nobody by fleeing.
     #[serde(default)]
     pub attackers_flee_safely: bool,
@@ -558,6 +562,7 @@ impl Battle {
             summon_circles: Default::default(),
             magic: Default::default(),
             evil_omens: false,
+            sky: Default::default(),
             attackers_flee_safely: false,
             revival: Default::default(),
             overland: Default::default(),
@@ -729,6 +734,7 @@ impl Battle {
         self.vortex_new_turn(side);
         events.extend(self.open_boxes(side));
         events.extend(self.side_turn_effects(side));
+        events.extend(self.healing_auras(side));
         // A new turn begins with the attacker: each of its units inside the city hurts it.
         if side == Side::Attacker && self.map.is_city() {
             let inside = self
@@ -738,6 +744,42 @@ impl Battle {
             self.city_damage += inside;
         }
         events
+    }
+
+    /// Healing Aura: each unit of the side with it heals its points among the side's hurt
+    /// normal units, one point at a time, each to one picked at random.
+    fn healing_auras(&mut self, side: Side) -> Vec<BattleEvent> {
+        let rules = &self.content.rules;
+        let points: i32 = self
+            .active_units(side)
+            .flat_map(|u| u.abilities.iter())
+            .filter_map(|&a| rules.abilities.try_get(a))
+            .map(|a| a.side_healing)
+            .sum();
+        let mut healed = std::collections::BTreeMap::new();
+        for _ in 0..points {
+            let hurt: Vec<usize> = (0..self.units.len())
+                .filter(|&id| {
+                    let u = &self.units[id];
+                    u.side == side
+                        && u.is_active()
+                        && u.realm.is_none()
+                        && u.sheet().hero.is_none()
+                        && !u.unhealable
+                        && u.healable() > 0
+                })
+                .collect();
+            if hurt.is_empty() {
+                break;
+            }
+            let id = hurt[self.rng.random_range(0..hurt.len())];
+            *healed.entry(id).or_insert(0) += self.units[id].heal_points(1, false);
+        }
+        healed
+            .into_iter()
+            .filter(|&(_, n)| n > 0)
+            .map(|(unit, healed)| BattleEvent::SpellHealed { unit, healed })
+            .collect()
     }
 
     pub fn check_winner(&mut self) -> Vec<BattleEvent> {

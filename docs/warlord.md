@@ -75,6 +75,33 @@ The rules inside Caster of Magic for Windows' own program are not visible; where
 
 Base stats, to-hit 40%, level gains and the 12 new heroes are data; their new abilities are engine work and belong to the ability list.
 
+## Buildings
+
+`mods/warlord/content/buildings.ron`: 33 base buildings take Warlord's values and 29 are new, for the 14 base races (the goblin buildings come with the race, task 1034; Mercenary Camp is a dummy). Warlord's Dock and Shipyard are the base game's first two shipyards, its Mill, Monastery and City Hall the Sawmill, Parthenon and Builder's Hall. A race that cannot build a prerequisite is not listed for what needs it.
+
+In: cost, upkeep, prerequisites, what replaces what, terrain, river and coast, race lists, sight, and the flat production, gold, research, power, food, growth, unrest and unit cost of the economy scripts (the scripts win over the manual).
+
+Also in (task 1032): the Tree of Knowledge (an arcane spell, 2000 research, 250 mana) without which 27 buildings cannot be started; 15% off for High Men, and for the Warlord, Sage Master and Alchemy retorts on their buildings; Warlord's Hold (its garrison keeps twice the order, and raider wizards share a little of it with their other cities); Monument and Linking Towers add 180 and 1200 to the invested skill that sets the casting skill in battle; Amplifying Tower adds 7 casting skill overland.
+
+Also in (task 1028): what City Hall, the Mill, Mechanician's Guild, Pool of Repentance, Farmer's Market, Brewery, Baray, Dock, Forester's Guild, Tree of Life, Idol of Divine Bull, Sancta Basilica, Temple and Academy give by the city's farmers, workers, citizens, water, minerals or maximum population; Caravanserai's second trade bonus; the Hive's extra room; Lizardmen, Nomad and Troll room from swamp, desert and tundra. Water for the Dock is the ocean squares and the river squares beside them. The Brewery sells at 3 gold a food, as the script does (the manual says 4). The Temple's Orihalcon waits for that mineral.
+
+Not yet: the battle effects (1031); what units get from their city (1030).
+
+## Units
+
+`mods/warlord/content/units.ron` was written once from `UNITS.INI` (edit by hand from now on): the race units, ships and machines of the 14 base races. Units the game already has take Warlord's stats, cost, upkeep, requirements and abilities; 69 are added. Eight units Warlord does not have are never built (Beastmen Manticores, Draconian Engineers, Dwarf and Klackon and Orc Halberdiers, Gnoll and Nomad Bowmen, Nomad Rangers). Heroes (1035), goblins and the other new races (1034), creatures and mercenary-only units are not in it.
+
+What the import leaves out:
+
+- A unit with a ranged attack and also a thrown or breath attack keeps only the ranged one (19 units, such as Bowmen with Thrown, Musketeers, Steam Tank): the game has one ranged attack per unit (task 1050).
+- `ToDefend` 40% (Minotaurs, Golem, Stag Beetle, Dragon Turtle): no such stat (1050).
+- `Spellability` and `Spellcharges`, and `Custom16` recharge: task 1044.
+- `Custom1`, `Custom17`, `CounterImmunity`: task 1051. `Custom19` 1 (mechanical) is the `mechanical` ability; 2 and 3 wait for 1041. `Ignorepact`: task 1049.
+- A `Caster` below 30 is the game's Spellcaster (20 mana), whatever the number.
+- Sea Hags require a building number (110) that `buildings.ini` does not have; only their other requirement is kept.
+
+Pictures: the units Warlord draws get its figures and map picture (`scripts/warlord_mod_art.py`); the others look as in the game. Carrack, Beastmen Monks and Disciples, Orc Hoplites and Halfling Magisters are not drawn by Warlord and borrow a unit of the game (`client/unit_art.ron`).
+
 ## Item powers
 
 | Powers | State |
@@ -94,17 +121,32 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | Ability | Units | Task |
 |---|---|---|
 | Lightning Resistance | 18 | 1038 (done) |
-| Stealth | 17 | 1042 |
-| Bloodsucker | 9 | 1042 |
-| Healing Aura | 2 | 1042 |
+| Stealth | 17 | 1042 (done) |
+| Bloodsucker | 9 | 1042 (done) |
+| Healing Aura | 2 | 1042 (done) |
 | Dark Force, Egoism, Amplifier | 2, 2, 6 | 1040 |
-| Create Power | 12 | 1042 |
-| Destruction, Death Touch, Exorcise with a value | 1, 1, 6 | 1042 |
-| Goblin Horde, Mechanical Expert, Pox Host, Primal Lord, Night Vision | 0 | 1043 |
+| Create Power | 12 | 1042 (done) |
+| Destruction, Death Touch, Exorcise with a value | 1, 1, 6 | 1042 (done: the value is the unit\'s special level) |
+| Mechanical Expert, Primal Lord | 0 | 1043 (done: `side_skill` and `power`; the engineers carry the first) |
+| Goblin Horde, Pox Host, Night Vision | goblins only | 1034 |
 | Budding Clones, Install Trap, Sapping Wall, Construct Catapult, Submerge, Junk Repair, Reinforcement Unit, Tactical Retreat | 0 | 1044 |
 | Spell charges on units (`Spellability`, `Spellcharges`) and their recharge | 96 | 1044 |
-| Custom attributes (`Custom1`, `2`, `13`, `16`, `17`, `19`), Ignorepact | 1 to 51 | 1042: decode each from the scripts first |
+| Custom attributes (`Custom1`, `2`, `13`, `16`, `17`, `19`), Ignorepact | 1 to 51 | decoded below |
 | The 12 new heroes' abilities (`heroabil.ini` 24 to 37: Powershot, Rampage, the Chosen ones, Mechanical and Elemental Master, Irresistible Charge, the Wards, Chaos Boon, Death Ascension) | heroes | 1045 |
+
+### The custom attributes of `UNITS.INI` (`MASTER.CAS`)
+
+| Field | Meaning | Where it goes |
+|---|---|---|
+| `Custom1` | 1 Mariner, 2 Echo of Abyss | with the units' sea rules (1051) |
+| `Custom2` | Lord of Storm | 1051 |
+| `Custom13` | a label only scripts read (14: a humanoid summon) | nothing until a rule needs it |
+| `Custom16` | spell recharge, in turns | 1044, with the spell charges |
+| `Custom17` | Rage | 1051 |
+| `Custom19` | 1 mechanical, 2 clergy, 3 tangling root | 1 is the `mechanical` ability (done), 1041 |
+| `Ignorepact` | the unit's presence breaks no Wizard's Pact (settlers, engineers, clergy) | 1049 |
+
+Stealth hides a unit from other players on the map, also from those who see the invisible; in Warlord Invisibility gives it too.
 
 ## Deferred: decided after the first cut is played
 
@@ -116,3 +158,11 @@ Book picks, starting power and skill; retorts and their exclusive spells; the sp
 2. Buildings and economy: 1028 to 1032.
 3. Races and units: 1033 to 1035.
 4. Play it, then decide on the deferred part.
+
+## Pictures and help (buildings, the spell)
+
+`scripts/warlord_mod_art.py` (needs Pillow) copies the pictures into the gitignored `mods/warlord/assets`: Warlord's own unit and building pictures,
+the Tree of Knowledge's (`ux207.png`, centred in an oval of the mirror's size), and Magic Market's and Amplifying Tower's from the
+Caster of Magic DLC. Monument and Linking Towers have no picture in either and borrow the Amplifying Tower's. Fortification has none:
+its Warlord picture is a wall strip, and walls are drawn by their own code (task 1031). The help topics (`text/en/help/help.ron`,
+our own words) say what the port does now, not what Warlord's manual says: keep them in step when a building gains an effect.

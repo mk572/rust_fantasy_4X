@@ -931,12 +931,13 @@ impl<'a> WizardMut<'a> {
         rules: &crate::rules::Rules,
         split: &PowerShares,
         research: i32,
+        skill_times: i32,
     ) -> HalfInt {
         let percent = self
             .view()
             .stat(rules, crate::rules::Stat::SkillGainPercent, 100);
         self.add_research(research);
-        let skill = split.skill.max(0);
+        let skill = split.skill.max(0) * skill_times;
         self.get_mut::<Skill>().points += skill * percent / 100;
         split.mana.max(HalfInt::ZERO)
     }

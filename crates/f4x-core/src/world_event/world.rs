@@ -23,6 +23,8 @@ use crate::world_event::{
     EventNotice, Voice,
 };
 
+use f4x_def::rules::event::EventRow;
+
 /// A mineral square an event works on: the city whose area holds it, the square and the mineral.
 #[derive(Debug, Clone, Copy)]
 struct Deposit {
@@ -61,7 +63,7 @@ impl World {
     }
 
     /// Make an event happen to a wizard now (an override, for tests and the console). The vetoes
-    /// apply, except the wait for `big_events_from_turn`. Returns what the player is told, or why the event
+    /// apply, except the wait for the event's first turn. Returns what the player is told, or why the event
     /// cannot happen.
     pub fn cheat_event(
         &mut self,
@@ -69,9 +71,8 @@ impl World {
         victim: PlayerId,
         rng: &mut GameRng,
     ) -> Result<Vec<Event>, String> {
-        // As late as the big events wait for, so that the wait vetoes nothing.
-        let late = self.content.rules.config.threat.big_events_from_turn;
-        let armed = self.try_event(kind, victim, late, rng);
+        // As late as can be, so that no event's first turn vetoes it.
+        let armed = self.try_event(kind, victim, u32::MAX, rng);
         let Some(armed) = armed else {
             return Err(format!(
                 "{} cannot happen to that wizard now",
@@ -92,12 +93,12 @@ impl World {
             self.settings.events.frequency,
             self.settings.events.start_turn,
         );
-        let rules = self.content.rules.config.events;
+        let rules = self.content.rules.config.events.clone();
         if !fires(pressure, rng.roll(rules.pressure_die)) {
             return None;
         }
         for _ in 0..rules.draw_tries {
-            let Some(kind) = EventKind::from_roll(rng.roll(EventKind::count())) else {
+            let Some(kind) = draw_kind(&rules.table, rng) else {
                 continue;
             };
             let Some(victim) = self.event_victim(kind.is_good(), rng) else {
@@ -145,9 +146,8 @@ impl World {
                 other = Some(self.pick_neutral_city(rng)?);
             }
         }
-        if matches!(kind, EventKind::Marriage | EventKind::GreatMeteor)
-            && round < self.content.rules.config.threat.big_events_from_turn
-        {
+        let table = &self.content.rules.config.events.table;
+        if table.iter().any(|r| r.event == kind && round < r.from_turn) {
             return None;
         }
         if kind == EventKind::Rebellion && !self.can_rebel(victim, city?) {
@@ -250,7 +250,11 @@ impl World {
                 _ => conjured += 1,
             }
         }
-        conjured <= normal
+        if self.content.rules.config.events.rebellion_held_on_tie {
+            conjured < normal
+        } else {
+            conjured <= normal
+        }
     }
 
     /// A square in the area of one of the wizard's cities that holds a mineral (to deplete) or
@@ -365,11 +369,17 @@ impl World {
                 notice.lost_population = people;
             }
             EventKind::Gift => {
+                let events = &self.content.rules.config.events;
+                let grade = if events.gift_any_item {
+                    Grade::Any
+                } else {
+                    Grade::Artifact
+                };
                 let item = make_item(
                     rng,
                     &self.content.rules,
-                    Grade::Artifact,
-                    0,
+                    grade,
+                    events.gift_value,
                     &mut self.prefab_taken,
                 );
                 notice.item = Some(item.clone());
@@ -377,6 +387,10 @@ impl World {
             }
             EventKind::Disjunction => {
                 self.end_all_globals();
+                notice.voice = Voice::Happened;
+            }
+            EventKind::StrokeOfGenius => {
+                self.stroke_of_genius();
                 notice.voice = Voice::Happened;
             }
             EventKind::Marriage => {
@@ -402,7 +416,7 @@ impl World {
                 let gold = self
                     .player(victim)
                     .map_or(HalfInt::ZERO, |p| p.treasury().gold);
-                let rules = self.content.rules.config.events;
+                let rules = self.content.rules.config.events.clone();
                 let take = pirates_take(&rules, gold.floor(), rng.roll(rules.pirates_die))
                     .min(gold.floor());
                 if let Some(t) = self.treasury_mut(victim) {
@@ -426,8 +440,12 @@ impl World {
                 self.make_city_neutral(city, victim);
             }
             EventKind::Donation => {
-                let rules = self.content.rules.config.events;
-                let gold = donation(&rules, rng.roll(rules.donation_die));
+                let rules = self.content.rules.config.events.clone();
+                let gold = donation(
+                    &rules,
+                    rng.roll(rules.donation_die),
+                    self.tally().round.max(1),
+                );
                 if let Some(t) = self.treasury_mut(victim) {
                     t.gold += gold;
                 }
@@ -462,7 +480,7 @@ impl World {
                 }
             }
         }
-        if (kind.is_world() || kind == EventKind::Disjunction) && notice.voice != Voice::Ended {
+        if (kind.is_world() || kind.is_for_all()) && notice.voice != Voice::Ended {
             notice.voice = Voice::Happened;
         }
         self.announce(notice, city, victim, out);
@@ -478,7 +496,7 @@ impl World {
         victim: PlayerId,
         out: &mut Vec<Event>,
     ) {
-        let world = notice.kind.is_world() || notice.kind == EventKind::Disjunction;
+        let world = notice.kind.is_world() || notice.kind.is_for_all();
         let human = self.human();
         if !world {
             notice.player = Some(victim);
@@ -539,6 +557,26 @@ impl World {
         }
     }
 
+    /// Every wizard's research is done, to be learned on their turn; the Spell of Mastery only
+    /// comes nearer.
+    fn stroke_of_genius(&mut self) {
+        let points = self.content.rules.config.events.stroke_mastery_research;
+        for wizard in self.living_wizards() {
+            let Some(spell) = self.wizard(wizard).and_then(|w| w.researching()) else {
+                continue;
+            };
+            let mastery = self
+                .content
+                .rules
+                .spells
+                .get(spell)
+                .has_hook(crate::spell::special::SPELL_OF_MASTERY);
+            if let Some(mut w) = self.wizard_mut(wizard) {
+                w.add_research(if mastery { points } else { i32::MAX });
+            }
+        }
+    }
+
     /// A neutral city and the units in it go to the wizard, who sets it to Trade Goods and sees
     /// the land round it.
     fn marry(&mut self, city: hecs::Entity, to: PlayerId) {
@@ -576,7 +614,7 @@ impl World {
         notice: &mut EventNotice,
     ) -> bool {
         let kind = EventKind::Plague;
-        let rules = self.content.rules.config.events;
+        let rules = self.content.rules.config.events.clone();
         let figures = self.ecs.get::<&Population>(city).map_or(0, |p| p.figures);
         if rng.roll(rules.plague_die) < figures && figures > rules.plague_least {
             self.set_figures(city, figures - 1);
@@ -618,7 +656,7 @@ impl World {
             return true;
         }
         let turns = self.events.get(kind).map_or(0, |l| l.turns);
-        let rules = self.content.rules.config.events;
+        let rules = self.content.rules.config.events.clone();
         let over = flat_end(&rules, rng.roll(rules.end_die), turns);
         self.events.age(kind);
         if over {
@@ -641,7 +679,7 @@ impl World {
             return true;
         }
         let turns = self.events.get(kind).map_or(0, |l| l.turns);
-        let rules = self.content.rules.config.events;
+        let rules = self.content.rules.config.events.clone();
         let over = world_end(&rules, rng.roll(rules.end_die), turns);
         self.events.age(kind);
         if over {
@@ -654,4 +692,21 @@ impl World {
     fn set_figures(&mut self, city: hecs::Entity, figures: u32) {
         self.change_population(city, |p| p.figures = figures);
     }
+}
+
+/// One event drawn from the table by its weights; none from an empty table.
+fn draw_kind(table: &[EventRow], rng: &mut GameRng) -> Option<EventKind> {
+    let total = table.iter().map(|r| r.weight).sum();
+    if total == 0 {
+        return None;
+    }
+    let mut roll = rng.roll(total);
+    table.iter().find_map(|r| {
+        if roll <= r.weight {
+            Some(r.event)
+        } else {
+            roll -= r.weight;
+            None
+        }
+    })
 }

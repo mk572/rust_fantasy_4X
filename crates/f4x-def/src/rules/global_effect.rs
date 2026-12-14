@@ -51,4 +51,5 @@ crate::effect_enum! {
     FairyRing = "fairy_ring",
     PowerLink = "power_link",
     DivineOrder = "divine_order",
+    BuildingTree = "building_tree",
 }

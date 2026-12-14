@@ -631,6 +631,9 @@ fn standing_worth(view: &PlayerView, spell: SpellId, cast_before: &[u16]) -> f32
     let def = view.spell(spell);
     let levers = &view.levers().spell_value;
     let rules = &view.content().rules;
+    if GlobalEffect::BuildingTree.is_in(def) {
+        return levers.building_tree;
+    }
     if GlobalEffect::DetectMagic.is_in(def) {
         let blast = view.wizard().is_some_and(|w| {
             w.known()

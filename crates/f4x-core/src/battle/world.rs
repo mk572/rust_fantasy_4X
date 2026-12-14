@@ -158,10 +158,8 @@ impl World {
         if mana == 0 || self.known_battle_spells(player).is_empty() {
             return None;
         }
-        let skill = self
-            .wizard(player)?
-            .casting_skill(&self.content.rules)
-            .max(0) as u32;
+        self.wizard(player)?;
+        let skill = self.combat_casting_skill(player).max(0) as u32;
         let share = mana.saturating_mul(self.content.rules.battle.background_mana_percent) / 100;
         Some(skill.min(share).max(1).min(mana))
     }

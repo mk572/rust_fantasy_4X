@@ -178,6 +178,7 @@ pub struct BattleFacts {
     pub eternal_night: Option<SpellId>,
     /// Evil Omens is in force in the game.
     pub evil_omens: bool,
+    pub sky: f4x_def::rules::EventSky,
     /// The attackers lose nobody by fleeing (the safe fleeing setting, for who attacks here).
     pub attackers_flee_safely: bool,
     /// The attackers and the defenders.
@@ -474,6 +475,7 @@ impl Battle {
         battle.site = Some(facts.site);
         battle.apply_settings(&facts.settings);
         battle.evil_omens = facts.evil_omens;
+        battle.sky = facts.sky;
         battle.attackers_flee_safely = facts.attackers_flee_safely;
         battle.revival = revival;
         battle.overland = overland;

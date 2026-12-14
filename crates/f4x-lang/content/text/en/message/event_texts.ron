@@ -80,4 +80,7 @@
     // 18 mana short
     (event: 18, voice: 1, text: "The shortage is over. Magic flows again as it always did."),
     (event: 18, voice: 3, text: "Mana short! Every source of magic in the world has gone dim."),
+    (event: 19, voice: 1, text: "The flux has ebbed. Spells cost what they used to."),
+    (event: 19, voice: 3, text: "AEther flux! The winds of magic run strong, and every spell costs half as much."),
+    (event: 20, voice: 3, text: "A stroke of genius! Every wizard sees at once how to finish the spell they are studying."),
 ]

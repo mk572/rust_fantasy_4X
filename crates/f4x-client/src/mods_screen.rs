@@ -497,11 +497,11 @@ mod tests {
         let texts = crate::test_app::shipped::texts();
         let content = std::path::PathBuf::from(crate::test_app::CONTENT);
         let found = discover(Path::new(crate::test_app::MODS));
-        // An overhaul sets what the small mods set too, and the report says so.
+        // The overhauls set what the small mods set too, and the report says so.
         let ids: Vec<String> = found
             .iter()
             .map(|f| f.id.clone())
-            .filter(|id| id != "caster_of_magic")
+            .filter(|id| id != "caster_of_magic" && id != "warlord")
             .collect();
         let all = report(&dirs_of(&found, &ids), &content, texts, None);
         let none = report(&[], &content, texts, None);

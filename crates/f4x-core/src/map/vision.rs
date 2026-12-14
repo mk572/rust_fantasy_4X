@@ -30,6 +30,9 @@ impl Economy<'_> {
                     .unit_position(unit)
                     .is_some_and(|at| self.spell_shows_units(at, viewer));
         }
+        if units.unit_owner(unit) != Some(viewer) && units.unit_is_stealthy(unit) {
+            return false;
+        }
         if units.unit_owner(unit) == Some(viewer)
             || !units.unit_has_ability(unit, Ability::new(33 /* invisibility */))
         {

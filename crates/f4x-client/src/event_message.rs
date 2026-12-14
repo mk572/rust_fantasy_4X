@@ -263,7 +263,7 @@ mod tests {
         ];
         for kind in EventKind::all() {
             // The voices the game gives each kind: see `world_event::world`.
-            let voices: &[Voice] = if kind == EventKind::Disjunction {
+            let voices: &[Voice] = if kind.is_for_all() {
                 &[Voice::Happened]
             } else if kind.is_world() {
                 &[Voice::Happened, Voice::Ended]

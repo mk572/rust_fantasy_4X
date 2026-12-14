@@ -15,6 +15,7 @@ use f4x_core::world_event::{
     world_end, EventKind, EventNotice, Voice,
 };
 use f4x_def::half_int::HalfInt;
+use f4x_def::rules::event::EventRow;
 use f4x_def::rules::EventRules;
 use f4x_def::testdir::{deep, sample};
 
@@ -258,27 +259,48 @@ fn pirates_take_a_share_of_the_gold_and_a_donation_brings_some() {
         }
     }
     for roll in 1..rules.donation_die {
-        assert!(donation(&rules, roll) > 0);
-        assert!(donation(&rules, roll) < donation(&rules, roll + 1));
+        assert!(donation(&rules, roll, 1) > 0);
+        assert!(donation(&rules, roll, 1) < donation(&rules, roll + 1, 1));
+        assert!(donation(&rules, roll, 1) <= donation(&rules, roll, 2));
     }
 }
 
 #[test]
-fn every_event_is_known_by_its_roll_and_its_name() {
-    let all: Vec<EventKind> = EventKind::all().collect();
-    for (i, &kind) in all.iter().enumerate() {
-        let roll = i as u32 + 1;
-        assert_eq!(EventKind::from_roll(roll), Some(kind));
-        assert_eq!(kind.number(), roll);
+fn every_event_is_known_by_its_number_and_its_name() {
+    for (i, kind) in EventKind::all().enumerate() {
+        assert_eq!(kind.number(), i as u32 + 1);
         assert_eq!(EventKind::from_id(kind.id()), Some(kind));
         assert!(
             !kind.is_world() || (kind.lasts() && !kind.needs_city()),
             "{kind:?}"
         );
     }
-    assert_eq!(EventKind::from_roll(0), None);
-    assert_eq!(EventKind::from_roll(EventKind::count() + 1), None);
     assert_eq!(EventKind::from_id("nothing"), None);
+}
+
+#[test]
+fn only_what_the_table_names_is_drawn_and_not_before_its_turn() {
+    let from_turn = 20;
+    for mut g in games() {
+        let mut content = g.w.content().clone();
+        content.loaded = None;
+        content.rules.config.events.table = vec![EventRow {
+            event: EventKind::Donation,
+            weight: 3,
+            from_turn,
+        }];
+        g.w.set_content(std::sync::Arc::new(content));
+        let name = g.name.clone();
+        let mut seen = 0;
+        drawn(&mut g, from_turn + 300, |_, round, told| {
+            for n in told {
+                assert_eq!(n.kind, EventKind::Donation, "{name}");
+                assert!(round >= from_turn, "{name}: round {round}");
+                seen += 1;
+            }
+        });
+        assert!(seen > 0, "{name}");
+    }
 }
 
 // ---- gold and things ----
@@ -293,7 +315,8 @@ fn a_donation_pays_the_wizard_what_the_notice_says() {
         assert_eq!(told.player, Some(g.p), "{}", g.name);
         assert_eq!(gold(&g.w, g.p) - before, told.number, "{}", g.name);
         assert!(
-            (donation(&rules, 1)..=donation(&rules, rules.donation_die)).contains(&told.number),
+            (donation(&rules, 1, 1)..=donation(&rules, rules.donation_die, 1))
+                .contains(&told.number),
             "{}: {}",
             g.name,
             told.number
@@ -793,7 +816,8 @@ fn no_event_is_drawn_with_random_events_off_or_before_their_first_turn() {
 fn drawn_events_come_often_enough_and_leave_a_sound_world() {
     let mut seen = std::collections::BTreeSet::new();
     for mut g in games() {
-        let big = g.w.content().rules.config.threat.big_events_from_turn;
+        let table = g.w.content().rules.config.events.table.clone();
+        let big = table.iter().map(|r| r.from_turn).max().unwrap_or(0);
         let name = g.name.clone();
         let mut last = 0;
         drawn(&mut g, big + sample(1500, 300) as u32, |w, round, told| {
@@ -803,8 +827,12 @@ fn drawn_events_come_often_enough_and_leave_a_sound_world() {
                 assert_eq!(last, round, "{name}");
             }
             for n in told {
-                if matches!(n.kind, EventKind::Marriage | EventKind::GreatMeteor) {
-                    assert!(round >= big, "{name}: {:?} in round {round}", n.kind);
+                for r in table.iter().filter(|r| r.event == n.kind) {
+                    assert!(
+                        round >= r.from_turn,
+                        "{name}: {:?} in round {round}",
+                        n.kind
+                    );
                 }
                 seen.insert(n.kind.id());
             }

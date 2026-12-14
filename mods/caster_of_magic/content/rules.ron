@@ -4,7 +4,11 @@ Patch(
     city: (buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
         // Housing goes by the land and helps young cities; of the buildings only the Granary raises the size.
         housing_formula: Some((scale: 170, offset: 8, divisor: 13, full: 13, full_divisor: 10, floor: 40)),
-        food_buildings_raise_size: false),
+        food_buildings_raise_size: false,
+        // Neutral cities: 1 to 5 citizens, above the easiest level one in five bigger; half the
+        // garrison melee and half ranged.
+        neutral: (base: 0, die: 5, big_from_difficulty: 1, big_chance_die: 5, big_die: 5, big_base: 4, big_bonus: 1,
+            big_bonus_below: 3, citizens_per_defender: 4, garrison: Halves(max: 9))),
     // Combat spells cost less by distance than in the original; a banished wizard can still cast
     // them at four times the cost, a Channeler at twice.
     casting_range: (beyond: [5, 8, 13, 17, 20], values: [12, 15, 20, 25, 30], banished: Some((40, 20))),
@@ -58,6 +62,35 @@ Patch(
             eternal_night: Some((50, 1)), evil_presence_calm: true, consecration_purifies: true,
             heavenly_light_power: 3, meteor_spares_own: true, guardian_node_power: 3, earthquake_ignores_wards: true, area_dispel_curses_only: true, holy_arms_ends_holy_weapons: true, warp_node_share: Some(50),
             time_stop_growth: Some((30, 150)), seismic_is_aimed: true, binding_copies: Some((12, 36, 5)))),
+    // Mana Short and Disjunction give way to AEther Flux and Stroke of Genius; the moons and
+    // conjunctions do more.
+    // The draw of `WIZARDS.EXE`: Stroke of Genius and AEther Flux where Disjunction and Mana
+    // Short were.
+    events: (table: [
+            (event: great_meteor, weight: 1, from_turn: 150),
+            (event: gift, weight: 1),
+            (event: stroke_of_genius, weight: 1),
+            (event: marriage, weight: 1, from_turn: 100),
+            (event: earthquake, weight: 1),
+            (event: piracy, weight: 1),
+            (event: plague, weight: 1),
+            (event: rebellion, weight: 1),
+            (event: donation, weight: 1),
+            (event: depletion, weight: 1),
+            (event: new_minerals, weight: 1),
+            (event: population_boom, weight: 1),
+            (event: good_moon, weight: 1),
+            (event: bad_moon, weight: 1),
+            (event: conjunction_chaos, weight: 1),
+            (event: conjunction_nature, weight: 1),
+            (event: conjunction_sorcery, weight: 1),
+            (event: aether_flux, weight: 1),
+        ],
+        donation_die: 5, donation_per_turn: true, rebellion_held_on_tie: true,
+        gift_value: 6000, gift_any_item: true,
+        flux_cost_cut: 50, stroke_mastery_research: 10000,
+        good_moon_enchantment_cut: 50, bad_moon_resistance: 2, nature_creature_bonus: 2, chaos_damage_percent: 33,
+        sorcery_skill_times: 3),
     item: (enchant_max_power_cost: 400),
     abilities: (mutation: (breath_strength: 4)),
     autobuild_order: [29, 32, 26, 16, 23, 3, 8, 15, 22, 30, 17, 31, 34, 27, 35, 20, 4, 19, 9, 18, 24, 25, 28, 33, 14, 5, 21, "colosseum", "magic_market", "amplifying_tower"],

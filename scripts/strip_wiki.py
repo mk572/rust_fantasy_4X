@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strip the saved Master of Magic wiki pages in reference/ down to what is needed to read them.
+"""Strip the saved Master of Magic wiki pages in reference/wiki/ down to what is needed to read them.
 
 A page saved from Fandom carries scripts, trackers, ads, video players, the site's global
 header, the right rail and footer. This keeps the page title, the wiki's own menu (links only)
@@ -9,7 +9,7 @@ tracker pixels, videos, ad images).
 
     python3 scripts/strip_wiki.py [--dry-run] [PAGE.html ...]
 
-With no page, every `reference/* Master of Magic Wiki _ Fandom.html` is stripped. The stripped
+With no page, every `reference/wiki/* Master of Magic Wiki _ Fandom.html` is stripped. The stripped
 page is written over the original, so keep a backup; a second run changes nothing.
 """
 import argparse
@@ -20,7 +20,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
 
-REFERENCE = Path(__file__).resolve().parent.parent / "reference"
+REFERENCE = Path(__file__).resolve().parent.parent / "reference" / "wiki"
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param",
         "source", "track", "wbr"}
 # Elements that never belong in a readable page.

@@ -13,6 +13,7 @@ mod c8_diplomacy;
 mod c9_capability;
 mod mod_caster_of_magic;
 mod mod_example;
+mod mod_warlord;
 mod mods;
 mod neutral_race;
 mod rounds;

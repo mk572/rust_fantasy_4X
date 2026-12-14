@@ -600,6 +600,8 @@ fn event_topic(kind: EventKind) -> u16 {
         EventKind::ConjunctionNature => 772,
         EventKind::BadMoon => 773,
         EventKind::GoodMoon => 774,
+        // Caster of Magic's help has it, with the mod's own topics.
+        EventKind::AetherFlux => 3060,
         _ => 775,
     }
 }

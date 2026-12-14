@@ -380,7 +380,8 @@ fn adds_gold(content: &Content, b: BuildingId) -> bool {
 
 /// `V(b)`: the building's worth to the plan's focuses.
 fn value(content: &Content, plan: &BuildPlan, b: BuildingId) -> f32 {
-    let a = affinity(&content.rules.buildings.get(b).id);
+    let def = content.rules.buildings.get(b);
+    let a = def.focus.unwrap_or_else(|| affinity(&def.id));
     plan.weights()
         .iter()
         .zip(a)
@@ -822,6 +823,7 @@ impl World {
                     && race.is_some_and(|r| d.buildable_by(r))
                     && (!d.coastal || coastal)
                     && eco.city_has_terrain(city, &d.terrain)
+                    && (!d.river || eco.city_has_river(city))
             })
             .map(|(id, _)| id)
             .collect();

@@ -501,6 +501,7 @@ impl<'a> PlayerView<'a> {
             .wizard(self.me)
             .map_or(0, |w| w.casting_skill(&self.world.content().rules))
             + self.world.hero_casting_skill(self.me)
+            + self.world.overland_building_skill(self.me)
     }
 
     /// The proposals other wizards have made to the player and it has not answered.
@@ -1269,6 +1270,7 @@ impl<'a> PlayerView<'a> {
             .into_iter()
             .filter(|&u| units.unit_owner(u) == Some(owner))
             .filter(|&u| !units.unit_has_ability(u, Ability::new(33 /* invisibility */)))
+            .filter(|&u| !units.unit_is_stealthy(u))
             .collect();
         self.sort_by_serial(&mut garrison);
         Some(CityReport {

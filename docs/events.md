@@ -17,6 +17,8 @@ Eighteen events, ids as in `EVENTS.LBX`. Each has a status; some carry data.
 
 | Id | Event | Good? | Kind | Data kept |
 |---:|---|:-:|---|---|
+| `flux_cost_cut` | AEther Flux, a lasting world event: every spell is this much cheaper (not the fixed costs) |
+| `stroke_mastery_research` | Stroke of Genius: every wizard's research is done; the Spell of Mastery only comes this much nearer |
 | 1 | Great Meteor | no | one-off | city, player |
 | 2 | The Gift | yes | one-off | player, item |
 | 3 | Disjunction | yes | one-off, world | none |
@@ -167,3 +169,33 @@ The main screen shows the running world event by name above the minimap ("Conjun
 
 - The manual says every lasting event has a 5 percent chance to end each turn; the code has the
   rising chance for the six world events. Decide which one to follow (the code, as the game plays).
+
+## The draw and what a mod adds (`events` of `rules.ron`)
+
+What is drawn is content: `events.table` of `rules.ron`, a row for each event with its `weight` (chances against
+the sum of the rows) and, if it has to wait, `from_turn`. The base game has the eighteen events above, each with
+weight 1, and Meteor and Marriage from turn 150. A mod states its own table as a whole: it can leave events out,
+weigh them differently or draw none (`table: []`). The moons and conjunctions can also be given more to do; all of
+that is off in the base game, and Caster of Magic switches it on.
+
+Caster of Magic's table and numbers, from its `WIZARDS.EXE` and manual:
+
+| What | Caster of Magic |
+|---|---|
+| Table | Stroke of Genius and AEther Flux where Disjunction and Mana Short were, equal weights; Marriage from turn 100 |
+| Chance | the same on every level (`event_pressure_percent: 100`), at least 5 turns apart (`event_start_turn: 5`) |
+| Donation | 100 + 5 x turn x Random(5) gold (`donation_per_turn`) |
+| The Gift | any item worth 3000 to 6000 (`gift_value`, `gift_any_item`) |
+| Rebellion | also none where the conjured defenders are as many as the normal ones (`rebellion_held_on_tie`) |
+
+| Setting | Effect |
+|---|---|
+| `flux_cost_cut` | AEther Flux, a lasting world event: every spell is this much cheaper (not the fixed costs) |
+| `stroke_mastery_research` | Stroke of Genius: every wizard's research is done; the Spell of Mastery only comes this much nearer |
+| `good_moon_enchantment_cut` | The Good Moon: the lasting enchantments of one's own units are cheaper |
+| `bad_moon_resistance` | The Bad Moon: every unit loses resistance in battle |
+| `nature_creature_bonus` | Nature Conjunction: fantastic units not of Death gain defence and resistance |
+| `chaos_damage_percent` | Chaos Conjunction: direct damage spells cast in battle are stronger |
+| `sorcery_skill_times` | Sorcery Conjunction: the power that goes to casting skill counts this many times |
+
+A battle takes what holds when it begins (`Battle::sky`).

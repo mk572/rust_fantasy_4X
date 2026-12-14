@@ -81,7 +81,8 @@ pub(crate) fn top_unit(view: &PlayerView, city: hecs::Entity) -> Option<UnitId> 
                     view.can_build(city, ProductionItem::Building(b)),
                     Err(ProductionError::WrongRace
                         | ProductionError::NotCoastal
-                        | ProductionError::WrongTerrain)
+                        | ProductionError::WrongTerrain
+                        | ProductionError::TreeClosed)
                 )
             })
         })

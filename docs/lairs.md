@@ -42,7 +42,7 @@ knows the guards (`PlayerView::lair_apparent`, `f4x-ai` `site.rs`). The client d
 
 ## Patch 1.50 (settings `stronger_lairs` and `treasure_patch_150`)
 
-Source: the wiki's Encounter Zone article (`reference/Encounter Zone ...html`, sections "Encounter
+Source: the wiki's Encounter Zone article (`reference/wiki/Encounter Zone ...html`, sections "Encounter
 Zone Budgets", "Primary Creatures", "Treasure Budget", "Treasure Types") and the 1.50 release notes
 (001, 013, 015 to 025). Both switches are off in v1.31 and in v1.6 (the community patch reverses
 the budgets and the treasure). The numbers are in `lairs.ron`, `patch_150`; the code reads them

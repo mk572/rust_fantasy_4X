@@ -1,0 +1,5 @@
+// Battle numbers Warlord changes. Kept by hand.
+Patch(
+    // Its units' Exorcise has a strength of its own (the special level), not one for all.
+    touches: (exorcise_by_level: true),
+)

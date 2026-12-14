@@ -31,8 +31,12 @@ pub fn scaled_count(base: u32, width: u32, height: u32) -> u32 {
 /// Towers of wisdom for each [`REFERENCE_AREA`] (the original's).
 pub const TOWERS_PER_REFERENCE_AREA: u32 = 6;
 
-/// Neutral cities on a plane of [`REFERENCE_AREA`] squares.
+/// Neutral cities on a plane of [`REFERENCE_AREA`] squares (`neutral_cities_per_plane`).
 pub const NEUTRAL_CITIES_PER_PLANE: u32 = 15;
+
+fn default_neutral_cities() -> u32 {
+    NEUTRAL_CITIES_PER_PLANE
+}
 
 /// The size at which a city stops growing, and the range of the `max_city_size` setting.
 pub const DEFAULT_MAX_CITY_SIZE: u8 = 25;
@@ -1082,6 +1086,15 @@ pub struct SettingsDef {
     pub land_sizes: Vec<LandSize>,
     /// The map sizes the options step offers, smallest first.
     pub map_sizes: Vec<MapSize>,
+    /// Where stated, the events settings of every level start from this instead of the level's.
+    #[serde(default)]
+    pub event_pressure_percent: Option<u16>,
+    #[serde(default)]
+    pub event_start_turn: Option<u8>,
+    /// The most neutral cities on each plane of [`REFERENCE_AREA`] squares, for a map that is
+    /// none of `map_sizes`.
+    #[serde(default = "default_neutral_cities")]
+    pub neutral_cities_per_plane: u32,
     /// Intro, Easy, Average, Hard, Extreme, Impossible; empty or exactly [`LEVELS`].
     pub levels: Vec<LevelDef>,
     /// The setting sets that ship, in the order the Custom screen lists them; the first is the
@@ -1417,7 +1430,13 @@ impl GameSettings {
                 arcane_candidate_cap: def.spell_library.arcane_candidate_cap,
                 ..level.rules
             },
-            events: level.events,
+            events: EventSettings {
+                pressure_percent: def
+                    .event_pressure_percent
+                    .unwrap_or(level.events.pressure_percent),
+                start_turn: def.event_start_turn.unwrap_or(level.events.start_turn),
+                ..level.events
+            },
             scoring: level.scoring,
             starting_units: StartingUnits::default(),
             console_cheats: true,

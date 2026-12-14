@@ -1,0 +1,305 @@
+//! Class 9, Warlord's building rules (`mods/warlord`): the building tree's gate, the discounts,
+//! the garrison hall and the casting skill buildings give. The numbers are read from the mod.
+
+use std::path::PathBuf;
+
+use f4x_core::city::economy::CityEconomy;
+use f4x_core::city::production::{ProductionError, ProductionItem};
+use f4x_core::player::PlayerId;
+use f4x_core::rules::effects::Effect;
+use f4x_core::rules::{BuildingId, SpellId, Stat};
+use f4x_core::wizard::magic::base_casting_skill;
+use f4x_core::world::testutil::Table;
+use f4x_core::world::{Command, World};
+use f4x_def::content::Content;
+use f4x_def::half_int::HalfInt;
+use f4x_def::load::load_content_layers;
+use f4x_def::modding::{ModList, Part, GAME_VERSION};
+use f4x_def::rules::{Ability, BuildingDef, Discount};
+use f4x_def::testdir::{mods_dir, shipped_dir};
+
+use crate::support::worlds;
+
+/// The shipped content with the Warlord mod on.
+fn warlord() -> Content {
+    let dirs = [mods_dir().join("warlord")];
+    let list = ModList::load(&dirs, GAME_VERSION).unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(Part::Content);
+    let shipped = shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(PathBuf::as_path).collect();
+    all.push(&shipped);
+    load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// The worlds of the tests, playing Warlord, each with its first wizard and that one's city.
+fn games() -> Vec<(String, Table, PlayerId, hecs::Entity)> {
+    let content = std::sync::Arc::new(warlord());
+    worlds()
+        .into_iter()
+        .map(|(name, mut w)| {
+            w.set_content(content.clone());
+            let p = w.wizards()[0];
+            let city = w.economy().cities_of(p)[0].0;
+            (name, w, p, city)
+        })
+        .collect()
+}
+
+fn buildings(w: &World, keep: impl Fn(&BuildingDef) -> bool) -> Vec<BuildingId> {
+    let all = w.content().rules.buildings.iter();
+    all.filter(|(_, d)| keep(d)).map(|(b, _)| b).collect()
+}
+
+fn building(w: &World, alias: &str) -> BuildingId {
+    buildings(w, |d| d.id == alias)[0]
+}
+
+fn tree(w: &World) -> SpellId {
+    let spells = w.content().rules.spells.iter();
+    let mut found = spells.filter(|(_, d)| d.id == "tree_of_knowledge");
+    found.next().expect("the tree's spell").0
+}
+
+#[test]
+fn a_gated_building_starts_only_once_the_wizard_keeps_the_building_tree() {
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let race = w.economy().city_race(city).expect("a race");
+        let gated = buildings(&w, |d| {
+            d.needs_building_tree
+                && d.buildable_by(race)
+                && d.terrain.is_empty()
+                && !d.coastal
+                && !d.river
+        });
+        for &b in &gated {
+            for need in w.content().rules.buildings.get(b).requires.clone() {
+                w.cheat_add_building(city, need);
+            }
+            assert_eq!(
+                w.economy().can_build(city, ProductionItem::Building(b)),
+                Err(ProductionError::TreeClosed),
+                "{name}: {b:?}"
+            );
+        }
+        let tree = tree(&w);
+        w.scenario_add_global(p, tree);
+        for &b in &gated {
+            assert_eq!(
+                w.economy().can_build(city, ProductionItem::Building(b)),
+                Ok(()),
+                "{name}: {b:?} with the tree"
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "no race of the games has a gated building");
+}
+
+#[test]
+fn a_building_costs_less_for_the_race_and_the_retorts_it_names() {
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let race = w.economy().city_race(city).expect("a race");
+        let cheap = buildings(&w, |d| !d.discounts.is_empty());
+        for b in cheap {
+            let def = w.content().rules.buildings.get(b).clone();
+            let retorts: Vec<_> = def
+                .discounts
+                .iter()
+                .filter_map(|d| match *d {
+                    Discount::Retort(r, _) => Some(r),
+                    Discount::Race(..) => None,
+                })
+                .collect();
+            for on in [false, true] {
+                for &r in &retorts {
+                    w.cheat_set_retort(p, r, on);
+                }
+                let cut: u32 = def
+                    .discounts
+                    .iter()
+                    .map(|d| match *d {
+                        Discount::Race(r, percent) if r == race => percent,
+                        Discount::Retort(r, percent) if w.wizard(p).is_some_and(|m| m.has(r)) => {
+                            percent
+                        }
+                        _ => 0,
+                    })
+                    .sum();
+                assert_eq!(
+                    w.economy().item_cost(city, ProductionItem::Building(b)),
+                    def.cost * (100 - cut) / 100,
+                    "{name}: {} with retorts {on}",
+                    def.id
+                );
+                checked += usize::from(cut > 0);
+            }
+        }
+    }
+    assert!(checked > 0, "no discount applied");
+}
+
+#[test]
+fn a_garrison_hall_counts_each_garrison_unit_twice() {
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let at = w.city_position(city).expect("a city");
+        let hall = buildings(&w, |d| d.garrison_hall.is_some())[0];
+        let unit = w
+            .units()
+            .units_at(at)
+            .first()
+            .and_then(|&u| w.units().unit_def(u).map(|d| d.num))
+            .expect("a garrison");
+        let unit = w.content().rules.units.id_numbered(unit).expect("its row");
+        while w.units().units_at(at).len() < w.economy().max_battle_side() {
+            w.spawn_unit(p, at, unit);
+        }
+        let most = w.economy().max_city_size();
+        w.cheat_set_citizens(city, most);
+        let top = w.content().rules.config.tax_unrest_percent.len() - 1;
+        w.apply(Command::SetTaxRate {
+            player: p,
+            rate: top as u8,
+        });
+        let per = w.content().rules.config.city.police_per_rebel.max(1);
+        let police = w.units().units_at(at).len() as i32;
+        let before = w.economy().city_economy(city).expect("an economy").rebels;
+        w.cheat_add_building(city, hall);
+        let after = w.economy().city_economy(city).expect("an economy").rebels;
+        let more = police * 2 / per - police / per;
+        assert_eq!(
+            after,
+            before.saturating_sub(more as u32),
+            "{name}: {police} units"
+        );
+        checked += usize::from(before > 0);
+    }
+    assert!(checked > 0, "no city had rebels left to calm");
+}
+
+#[test]
+fn the_towers_add_casting_skill() {
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let wizard = w.wizard(p).expect("a wizard");
+        let bonus = wizard.stat(&rules, Stat::CastingSkill, 0);
+        let points = wizard.skill_points();
+        let adds = |b: BuildingId, stat: Stat| -> i32 {
+            rules
+                .buildings
+                .get(b)
+                .effects
+                .iter()
+                .filter_map(|r| match r.effect {
+                    Effect::Modify { stat: s, value, .. } if s == stat => Some(value.floor()),
+                    _ => None,
+                })
+                .sum()
+        };
+        let (monument, amplifier) = (building(&w, "monument"), building(&w, "amplifying_tower"));
+        assert_eq!(w.overland_building_skill(p), 0, "{name}");
+        w.cheat_add_building(city, monument);
+        w.cheat_add_building(city, amplifier);
+        let pool = adds(monument, Stat::CombatSkillPool);
+        let overland = adds(amplifier, Stat::OverlandSkill);
+        assert!(pool > 0 && overland > 0, "the towers give nothing");
+        assert_eq!(
+            w.combat_casting_skill(p),
+            base_casting_skill(points + pool, bonus),
+            "{name}"
+        );
+        assert_eq!(w.overland_building_skill(p), overland, "{name}");
+    }
+}
+
+/// What `b` adds to each yield of the city, at its current farmers.
+fn gain(w: &mut World, city: hecs::Entity, b: BuildingId) -> (CityEconomy, CityEconomy) {
+    let before = w.economy().city_economy(city).expect("an economy");
+    w.cheat_add_building(city, b);
+    let after = w.economy().city_economy(city).expect("an economy");
+    w.scenario_set_building(city, b, false);
+    (before, after)
+}
+
+#[test]
+fn a_building_gives_by_what_its_city_has() {
+    let (mut checked, mut fed) = (0, 0);
+    for (name, mut w, _, city) in games() {
+        let most = w.economy().max_city_size();
+        w.cheat_set_citizens(city, most);
+        let hall = building(&w, "builders_hall");
+        w.scenario_set_building(city, hall, false);
+        let (before, after) = gain(&mut w, city, hall);
+        // Production carries the land's percent, so the hall adds at least its own half a worker.
+        assert!(
+            after.production - before.production
+                >= HalfInt::from_int(after.workers.div_ceil(2) as i32),
+            "{name}: {} workers",
+            after.workers
+        );
+        let baray = building(&w, "baray");
+        let (before, after) = gain(&mut w, city, baray);
+        assert!(after.gold >= before.gold, "{name}");
+        let tree = building(&w, "tree_of_life");
+        let (before, after) = gain(&mut w, city, tree);
+        assert_eq!(after.max_size, before.max_size, "{name}: food is not room");
+        // A computer wizard's difficulty bonus may raise it further.
+        assert!(
+            after.food - before.food >= HalfInt::from_int(before.max_size as i32),
+            "{name}: {before:?} {after:?}"
+        );
+        // The farm search knows the food the buildings give.
+        w.cheat_add_building(city, tree);
+        let basis = w.economy().food_basis(city).expect("a basis");
+        for farmers in 0..=most {
+            let economy = w
+                .economy()
+                .city_economy_with(city, farmers)
+                .expect("an economy");
+            assert_eq!(
+                w.economy().food_at(&basis, economy.farmers),
+                economy.food,
+                "{name}: {farmers} farmers"
+            );
+            fed += 1;
+        }
+        checked += 1;
+    }
+    assert!(checked > 0 && fed > 0);
+}
+
+#[test]
+fn a_unit_with_stealth_shows_only_to_its_owner() {
+    let mut checked = 0;
+    for (name, mut w, owner, city) in games() {
+        let other = PlayerId(owner.0 + 1);
+        let at = w.city_position(city).expect("a place");
+        let Some(unit) = w.units().units_at(at).into_iter().next() else {
+            continue;
+        };
+        assert!(w.economy().unit_visible_to(unit, other), "{name}");
+        // Its kind of unit gets Stealth.
+        let num = w.units().unit_def(unit).expect("a unit").num;
+        let mut content = w.content().clone();
+        let mut abilities = content.rules.abilities.defs().iter();
+        let stealth = abilities
+            .find(|a| a.id == "stealth")
+            .expect("the ability")
+            .num;
+        content
+            .rules
+            .units
+            .by_num_mut(num)
+            .expect("the unit")
+            .abilities
+            .push(Ability::new(stealth));
+        content.loaded = None;
+        w.set_content(content);
+        assert!(!w.economy().unit_visible_to(unit, other), "{name}");
+        assert!(w.economy().unit_visible_to(unit, owner), "{name}");
+        checked += 1;
+    }
+    assert!(checked > 0);
+}

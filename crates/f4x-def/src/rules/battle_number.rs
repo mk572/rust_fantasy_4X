@@ -116,6 +116,10 @@ pub struct TouchRules {
     /// one has on top.
     pub exorcise_modifier: i32,
     pub exorcise_undead_modifier: i32,
+    /// Exorcise is as strong as its unit's special level, where it has one, in place of
+    /// `exorcise_modifier`.
+    #[serde(default)]
+    pub exorcise_by_level: bool,
 }
 
 /// Warp Creature's three harms.

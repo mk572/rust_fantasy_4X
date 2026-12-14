@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Copy the pictures of `mods/warlord` into its `assets/` (gitignored): the unit, building and spell
+pictures of the Warlord mod's folder, and from the author's copy of the DOS Caster of Magic DLC the two buildings
+Warlord takes over from Caster of Magic (runs `f4x-extract`). The mod's `client/*.ron` names the files;
+this script touches no settings. Monument and Linking Towers have no picture in either source and
+borrow the Amplifying Tower's; Fortification has none. A unit's figures and map picture get a mask of
+their player-colour pixels (`_banner` files). Needs Pillow (`.venv`).
+
+    .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR]
+"""
+import argparse
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+REPO = Path(__file__).resolve().parent.parent
+MOD = REPO / "mods/warlord"
+# Warlord's building number (`buildings.ini`) of each building it draws: `Building<N>_<frame>.png`.
+WARLORD = {
+    "barracks": 3, "colosseum": 4, "fighters_guild": 5, "war_college": 7, "ship_wrights_guild": 12,
+    "maritime_guild": 14, "parthenon": 24, "builders_hall": 32, "armory": 39, "temple": 40,
+    "ship_yard": 42, "hangar": 43, "brewery": 44, "lava_smelter": 45, "tree_of_life": 46,
+    "caravanserai": 47, "undercity_hive_network": 48, "baray": 49, "hillfort": 50, "warlords_hold": 51,
+    "witches_convent": 52, "academy": 53, "military_workshop": 54, "idol_of_divine_bull": 55,
+    "tree_of_magic": 56, "pool_of_repentance": 57, "dragon_mound": 58, "altar_of_storm": 59,
+    "ludus_agoge": 60, "altar_of_the_sun": 61, "altar_of_the_moon": 62, "frost_club_hall": 63,
+    "sancta_basilica": 64, "mother_fungus": 65,
+}
+# Caster of Magic's building slot (`cityscap.lbx` entry 42 + slot), and who else borrows the picture.
+DLC = {13: ["magic_market"], 23: ["amplifying_tower", "monument", "linking_towers"]}
+# The size of the original's picture of a global enchantment, which fills the mirror.
+GLOBAL_SIZE = (110, 113)
+
+
+# Warlord's unit number (`UNITS.INI`) of each unit it draws: `Units/u<N>x<facing 1-8>_<frame 0-3>.png`
+# are the figures (facing x1 is our direction 0) and `ui<N>.png` is the map picture.
+UNITS = {
+    "galley": 36, "warship": 38, "beastmen_centaurs": 54, "dark_elf_adepts": 62,
+    "dark_elf_warlocks": 64, "draconian_air_ship": 75, "gnoll_jackal_riders": 86,
+    "barbarian_gladiators": 87, "barbarian_spellserkers": 93, "high_elf_magicians": 99,
+    "high_men_crusaders": 111, "high_men_knights": 118, "lizardman_halberdiers": 122,
+    "lizardman_javelineers": 123, "lizardman_dragon_turtle": 126, "troll_chieftains": 129,
+    "high_elf_rangers": 135, "orc_legionary": 139, "nomad_cataphracts": 201, "dwarven_steam_tank":
+    202, "gnoll_witchdoctors": 203, "klackon_antlions": 204, "klackon_maiden_queens": 205,
+    "halfling_scouts": 206, "lizardman_sea_hags": 207, "lizardman_bowmen": 209, "gnoll_hunters":
+    210, "high_men_squires": 212, "nomad_sipahis": 213, "barbarian_heavy_cavalry": 214,
+    "high_elf_heavy_cavalry": 215, "orc_heavy_cavalry": 216, "dark_elf_shamans": 217, "ballista":
+    218, "lizardman_reptile_riders": 219, "klackon_mantises": 220, "halfling_rocs": 221,
+    "gnoll_marauders": 222, "beastmen_shieldbearers": 223, "draconian_shieldbearers": 224,
+    "high_elf_shieldbearers": 225, "lizardman_shieldbearers": 226, "nomad_shieldbearers": 227,
+    "orc_shieldbearers": 228, "troll_shieldbearers": 229, "beastmen_priests": 230,
+    "high_men_inquisitors": 231, "draconian_monks": 232, "beastmen_magicians": 234,
+    "draconian_disciples": 235, "halfling_disciples": 236, "high_elf_disciples": 237,
+    "high_men_disciples": 238, "nomad_disciples": 239, "orc_disciples": 240, "beastmen_crossbowmen":
+    241, "dwarven_crossbowmen": 242, "high_men_crossbowmen": 243, "orc_crossbowmen": 244,
+    "dwarven_huskarls": 245, "dwarven_arquebusiers": 246, "dwarven_musketeers": 247,
+    "troll_rock_throwers": 248, "dark_elf_magic_knights": 249, "beastmen_gugalannas": 250,
+    "beastmen_chironean_guards": 254, "klackon_stingers": 255, "barbarian_longships": 256,
+    "fire_galley": 257, "lizardman_priests": 264, "dark_elf_pioneers": 265, "high_elf_pioneers":
+    266, "halfling_pioneers": 267, "nomad_pioneers": 268, "nomad_dervishes": 332,
+}
+# The player colour's greens in Warlord's pictures, in the order of a banner's five shades.
+SHADES = [(172, 252, 168), (116, 228, 112), (0, 188, 0), (0, 164, 0), (0, 124, 0)]
+
+
+def with_banner(source, target):
+    """`source` as `target`, and beside it the mask that says which pixels take the player's colour."""
+    picture = Image.open(source).convert("RGBA")
+    mask = Image.new("RGBA", picture.size, (0, 0, 0, 0))
+    for y in range(picture.height):
+        for x in range(picture.width):
+            r, g, b, a = picture.getpixel((x, y))
+            if a == 255 and (r, g, b) in SHADES:
+                mask.putpixel((x, y), (SHADES.index((r, g, b)) + 1, 0, 0, 255))
+    picture.save(target)
+    mask.save(target.with_name(f"{target.stem}_banner.png"))
+
+
+def copy_units(source, assets):
+    count = 0
+    for name, number in UNITS.items():
+        target = assets / "art/units" / name
+        target.mkdir(parents=True)
+        for facing in range(8):
+            for frame in range(4):
+                with_banner(source / f"Units/u{number}x{facing + 1}_{frame}.png",
+                            target / f"figure_{facing}_{frame:02}.png")
+                count += 1
+        picture = next((p for p in (source / f"ui{number}.png", source / f"Units/ui{number}.png")
+                        if p.exists()), None)
+        if picture:
+            with_banner(picture, target / "picture_00.png")
+            count += 1
+    return count
+
+
+def framed(source, target):
+    """`source` in the middle of a dark oval of the mirror's size."""
+    picture = Image.open(source).convert("RGBA")
+    canvas = Image.new("RGBA", GLOBAL_SIZE, (0, 0, 0, 0))
+    ImageDraw.Draw(canvas).ellipse((0, 0, GLOBAL_SIZE[0] - 1, GLOBAL_SIZE[1] - 1), fill=(12, 8, 24, 255))
+    at = tuple((c - p) // 2 for c, p in zip(GLOBAL_SIZE, picture.size))
+    canvas.alpha_composite(picture, at)
+    canvas.save(target)
+
+
+def copy_art(source, game_dir):
+    assets = MOD / "assets"
+    if assets.exists():
+        shutil.rmtree(assets)
+    buildings = assets / "buildings"
+    spell = assets / "spells/tree_of_knowledge"
+    buildings.mkdir(parents=True)
+    spell.mkdir(parents=True)
+    count = 0
+    for name, number in WARLORD.items():
+        frames = sorted(source.glob(f"[Bb]uilding{number}_*.png"))
+        if not frames:
+            raise SystemExit(f"no picture of building {number} ({name}) in {source}")
+        for path in frames:
+            frame = int(path.stem.split("_")[1])
+            shutil.copyfile(path, buildings / f"{name}_{frame:02}.png")
+            count += 1
+    framed(source / "ux207.png", spell / "global_00.png")
+    count += 1 + copy_units(source, assets)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        subprocess.run(["cargo", "run", "--quiet", "--release", "-p", "f4x-extract", "--", "art",
+                        str(game_dir / "Master of Magic Caster of Magic DLC"), str(root / "art"), "--loose"],
+                       cwd=REPO, check=True)
+        for slot, names in DLC.items():
+            frames = list((root / "screens/city_screen/cityscape").glob(f"cityscap_{42 + slot:03}_*.png"))
+            if not frames:
+                raise SystemExit(f"no picture of Caster of Magic's building {slot}")
+            for path in frames:
+                for name in names:
+                    shutil.copyfile(path, buildings / f"{name}_{path.stem.split('_', 2)[2]}.png")
+                    count += 1
+    return count
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--mod-source", type=Path,
+                    default=REPO / "reference/CoM2ModWarlord1.5.12.9.1/WARLORD",
+                    help="the Warlord mod's WARLORD folder")
+    ap.add_argument("--game", type=Path, default=REPO / "reference/mom-classic",
+                    help="the folder that holds the DLC's folder")
+    args = ap.parse_args()
+    print(f"copied {copy_art(args.mod_source, args.game)} pictures to {MOD / 'assets'}")
+
+
+if __name__ == "__main__":
+    main()

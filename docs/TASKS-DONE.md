@@ -840,8 +840,16 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1024 | Rules / Mod | Caster of Magic: read Gate of Hades' timing and Fairy Ring's creature weights from `WIZARDS.EXE` (done) |
 | 1025 | AI | The computer wizard's retreat does not weigh the chances of fleeing (done) |
 | 1027 | Mod / Rules | Warlord: list the unit and hero abilities the game lacks (done) |
+| 1028 | Rules / Mod | Warlord: city output per farmer, worker, citizen, resource and maximum population (done) |
+| 1032 | Rules / Mod | Warlord: the other building rules (done) |
+| 1033 | Mod | Warlord: import the units, races and names (done) |
 | 1037 | Rules / Mod | City walls back to the original's size; the larger ring becomes a mod (done) |
 | 1038 | Mod / Rules | Warlord: item powers the content and the hit point bonus can say (done) |
+| 1042 | Battle / Rules | Warlord unit abilities: Stealth, Bloodsucker, Healing Aura, Create Power, the touch attacks, custom attributes (done) |
+| 1043 | Battle / Rules | Warlord unit abilities that change a whole side: Mechanical Expert, Primal Lord (done) |
+| 1047 | Mod | Warlord: the building table (done) |
+| 1053 | Mod / Rules | Caster of Magic: its random events (done) |
+| 1054 | Mod / Rules | Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done) |
 
 ## Descriptions
 
@@ -2247,6 +2255,22 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 
 **1027. Warlord: list the unit and hero abilities the game lacks (done).** From `UNITS.INI`, `heroabil.ini` and the unit scripts: every ability, what it does (from the script or `HELP.TXT`), which units have it, data or engine. The list goes into `warlord.md`; each engine ability or group of them gets its own task. Plan: [`warlord.md`](warlord.md).
 
+**1028. Warlord: city output per farmer, worker, citizen, resource and maximum population (done).** Buildings give by what their city has (`scaled` in `buildings.ron`), Caravanserai counts the trade bonus twice, and maximum population grows with the race's terrain and the Undercity Hive Network (`EcoProd`, `EcoFood`, `EcoGold`, `EcoPower`, `EcoRes`, `EcoUnrest`, `EcoMaxPop`).
+
+**1032. Warlord: the other building rules (done).** The Tree of Knowledge spell and the buildings it gates, discounts by race and retort, Warlord's Hold, the river requirement, and the casting skill of Monument, Linking Towers and Amplifying Tower (`ProdCost.CAS`, `EcoUnrest.CAS`, `EcoSkill.CAS`).
+
+**1033. Warlord: import the units, races and names (done).** Imported once from `UNITS.INI`, with names, the races' unit lists, room by terrain and the unit pictures. What the tables do not say is task 1050. Plan: [`warlord.md`](warlord.md).
+
 **1037. City walls back to the original's size (done).** Asked for by the user, 14 December 2026. The base game has the walls on the edge of the four by four of the houses again (`city_wall.ring: 0`, the gate as before task 733); the ring of task 733 is the mod `mods/large_city_walls`. Defenders do not start on a tower's square even in a city without walls, so that Wall of Stone does not raise a tower under a unit that has not moved (the general case is task 977).
 
 **1038. Warlord: item powers the content and the hit point bonus can say (done).** `mods/warlord` (conflicts with `caster_of_magic`): the table's costs, kinds and books; Health, Zeal, Immolation, Insulation (with the unit ability lightning resistance), Mystic Power, Nature Link. Engine: `PowerBonus::Health`, `DefenceEffect::Unpierced`. Plan: [`warlord.md`](warlord.md).
+
+**1042. Warlord unit abilities: Stealth, Bloodsucker, Healing Aura, Create Power, the touch attacks, custom attributes (done).** The abilities are rows of the mod (`wound`, `side_healing`, `unseen_overland`, `power`); Exorcise takes its unit's special level; the custom attributes are decoded in [`warlord.md`](warlord.md).
+
+**1043. Warlord unit abilities that change a whole side: Mechanical Expert, Primal Lord (done).** `side_skill` on an ability row; engineers carry Mechanical Expert, machines the `mechanical` mark. The goblin abilities went to task 1034. Plan: [`warlord.md`](warlord.md).
+
+**1047. Warlord: the building table (done).** `mods/warlord` has the buildings of `buildings.ini` for the 14 base races: costs, upkeep, prerequisites, terrain, race lists and the flat effects of the economy scripts. A new building says what the city builder wants of it (`focus`). What waits is listed in [`warlord.md`](warlord.md).
+
+**1053. Caster of Magic: its random events (done).** AEther Flux and Stroke of Genius in place of Mana Short and Disjunction, and the extra effects of the moons and conjunctions (`docs/events.md`, last section).
+
+**1054. Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done).** Caster of Magic as its DOS `MAGIC.EXE` has it, Warlord as `Caster.exe` does (`docs/modding.md`, "Neutral cities").

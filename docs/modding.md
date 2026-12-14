@@ -190,7 +190,7 @@ Both are plain `change` patches by row id with the ids of abilities written as a
 | `half_upkeep` | the 27 spearmen and swordsmen rows (`kind: Normal`, id ending `_spearmen` or `_swordsmen`) get half their food and gold upkeep, in halves (3 gold becomes 1.5) | the setting `half_upkeep` and `UnitView::upkeep_share` |
 | `cavalry_halberdier_abilities` | the orc cavalry gets First Strike, the beastmen, dark elf, draconian, dwarven, high elf, Klackon and orc halberdiers get Negate First Strike (the other cavalry and halberdiers have them in their rows) | the setting `cavalry_halberdier_abilities`, its `targets` lists in `rules.ron` and its code in `apply_content_settings` |
 | `large_city_walls` | city walls stand round the houses, six by six squares in battle instead of four by four (`city_wall.ring` and `gate` of `battle.ron`) | the shipped ring of task 733, taken out of the base game by task 1037 |
-| `warlord` | Caster of Magic: Warlord over the base game, so far its item powers; not with `caster_of_magic` | task 1038; `docs/warlord.md` |
+| `warlord` | Caster of Magic: Warlord over the base game, so far its item powers and buildings; not with `caster_of_magic` | task 1038; `docs/warlord.md` |
 
 What the move changed: the effect is in the rows, so every reader sees it (the unit screens, the estimate, the AI, the battle) with no
 special case in `f4x-core`; a game's mods are chosen on the mods screen (or `--mod mods/half_upkeep`), recorded in its save, and no longer a switch inside the game; the rule set "MK's mod"
@@ -198,7 +198,7 @@ special case in `f4x-core`; a game's mods are chosen on the mods screen (or `--m
 shipped content, changes what it says and nothing else, the two together do what each does in either order) and
 `crates/f4x-ai/tests/it/mods.rs` (the AIs play on with every shipped mod on).
 
-**Caster of Magic** (`mods/caster_of_magic`) follows Seravy's mod, version 6.08 for DOS, as far as content can say it. It removes
+**Caster of Magic** also has its own random events (`docs/events.md`, last section). **Caster of Magic** (`mods/caster_of_magic`) follows Seravy's mod, version 6.08 for DOS, as far as content can say it. It removes
 nothing: the original's units, buildings, spells, retorts and items keep their numbers and take Caster of Magic's values where it has
 the same thing under the same name (wherever its tables moved it); what it brings new is **added** (`add:`), numbered by the loader:
 units, heroes, three buildings, spells, three retorts and premade items. Its settings are its own files: change them by hand. It sets fields the two small mods set too, so loading them
@@ -244,3 +244,22 @@ is told in the list, with nothing more offered. A save that does not load after 
 - Downloading or publishing mods; a mod browser.
 - Mods changing the network or save format.
 - Mods changing the original-asset extraction (`f4x-extract`).
+
+## Neutral cities of Caster of Magic and Warlord
+
+The two games differ, so the mods do (`city.neutral` of `rules.ron`, `neutral_buildings` of `races.ron`):
+
+| | `caster_of_magic` (DOS, `MAGIC.EXE`) | `warlord` (Windows, `Caster.exe`) |
+|---|---|---|
+| Citizens | 1 to 5; above the easiest level one city in five 5 to 9, one more on the next two levels | 1 to 5; above Normal one in five 5 to 9, and every city one more |
+| Buildings | the program's table by race and population | `races.ini`, `NeutralStartingBuilding` |
+| Garrison (`garrison`) | the dearest melee unit for half the citizens (down), the dearest ranged one for the rest; one of them for all if the other cannot be built; at most 9 | one unit, the dearest ranged one or else the dearest melee one, as many as the citizens but 4 to 9 |
+
+`caster_of_magic` also places 7 neutral cities on a plane of 60 by 40 (`cmp di, 7` in the program), others by
+area (`rules_settings.ron`).
+
+No city is bigger than its land holds. Unlike the programs, a city here keeps only the soldiers its player can feed
+and pay, as every neutral city does (the race's player runs it like any other).
+
+The DOS manual (`CASTEROFMAGIC.HTML`, changes of 3.21) states the garrison rule; the numbers of citizens and the
+building table are read from the program of the copy (6.08).

@@ -319,25 +319,9 @@ impl BattleUnit {
             ));
     }
 
-    pub fn put_ranged_kind(&mut self, kind: RangedKind) {
-        self.sheet_mut().ranged_kind = kind;
-    }
-
-    pub fn put_flag(&mut self, flag: UnitFlag) {
-        self.sheet_mut().flags.insert(flag);
-    }
-
     /// The unit has this ability.
     pub fn grant(&mut self, ability: Ability) {
         self.sheet_mut().abilities.push(ability);
-    }
-
-    /// Whether something holds the unit where it is, so that it cannot get away.
-    pub fn is_held(&self, rules: &Rules) -> bool {
-        use f4x_def::rules::unit_effect::UnitEffect;
-        let effects = self.effects(rules);
-        let webbed = effects.contains(UnitEffect::Web);
-        effects.contains(UnitEffect::Holds) && (!webbed || self.held_by_web(rules))
     }
 
     /// The unit does not have this ability.
@@ -361,6 +345,22 @@ impl BattleUnit {
 }
 
 impl BattleUnit {
+    pub fn put_ranged_kind(&mut self, kind: RangedKind) {
+        self.sheet_mut().ranged_kind = kind;
+    }
+
+    pub fn put_flag(&mut self, flag: UnitFlag) {
+        self.sheet_mut().flags.insert(flag);
+    }
+
+    /// Whether something holds the unit where it is, so that it cannot get away.
+    pub fn is_held(&self, rules: &Rules) -> bool {
+        use f4x_def::rules::unit_effect::UnitEffect;
+        let effects = self.effects(rules);
+        let webbed = effects.contains(UnitEffect::Web);
+        effects.contains(UnitEffect::Holds) && (!webbed || self.held_by_web(rules))
+    }
+
     /// A unit with this sheet, whole and with all its moves, on no square yet. Its numbers are
     /// worked out from the sheet once it has the content (`bind`).
     pub fn from_sheet(side: Side, sheet: Sheet, figures: u32) -> Self {
@@ -975,7 +975,10 @@ impl BattleUnit {
     ) -> Combatant {
         let abilities = self.abilities_for(mode);
         let has = |n: u16| abilities.contains(&Ability::new(n));
-        let special = SpecialAttacks::of_unit(&abilities, &self.granted, self.special_level);
+        let mut special = SpecialAttacks::of_unit(&abilities, &self.granted, self.special_level);
+        special.wound = abilities
+            .iter()
+            .find_map(|&a| rules.abilities.try_get(a).and_then(|d| d.wound));
         // Doom damage that an item or a spell gives is weaker.
         let strength = if has(101 /* doom_damage */)
             && self.granted.contains(&Ability::new(101 /* doom_damage */))

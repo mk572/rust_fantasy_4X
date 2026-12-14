@@ -103,6 +103,7 @@ impl Battle {
         let extra = extra_mana
             .checked_div(traits.mana_per_point)
             .map_or(0, |points| points as i32);
+        let strength = self.boosted(strength + extra);
         let nature = AttackNature {
             types,
             armor_piercing: false,
@@ -115,7 +116,7 @@ impl Battle {
             let dealt = super::casting::damage_state_with_spell(
                 &self.content.rules,
                 &mut state,
-                strength + extra,
+                strength,
                 &traits,
                 nature,
                 &mut rng,
@@ -192,6 +193,11 @@ impl Battle {
         state.resistance_failure(rules, realm, modifier - self.save_penalty, rng) > 0
     }
 
+    /// The strength of a direct damage spell under the Chaos Conjunction.
+    fn boosted(&self, strength: i32) -> i32 {
+        strength + strength * self.sky.damage_percent / 100
+    }
+
     /// The active units of the side that is not `side`, by id.
     pub(super) fn enemies_of(&self, side: Side) -> Vec<usize> {
         self.active_units(side.other()).map(|u| u.id).collect()
@@ -231,7 +237,8 @@ impl Battle {
                     (false, SpellAim::Unit(t)) => vec![t],
                     _ => return Vec::new(),
                 };
-                self.strike(&targets, strength + extra, *types, traits)
+                let strength = self.boosted(strength + extra);
+                self.strike(&targets, strength, *types, traits)
             }
             (
                 SpellType::Heal {

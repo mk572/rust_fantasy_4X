@@ -573,6 +573,7 @@ levers!(
         subversion_per_wizard: f32,
         planar_seal: f32,
         summoning_circle: f32,
+        building_tree: f32,
         counter_spell: f32,
         stasis_share: f32,
         spell_lock_share: f32,

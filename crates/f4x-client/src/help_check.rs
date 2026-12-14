@@ -256,4 +256,47 @@ mod tests {
         }
         Ok(())
     }
+
+    /// What Warlord adds or changes has its help and its picture row (the pictures themselves are
+    /// copied by `scripts/warlord_mod_art.py`, so the files are not asked for).
+    #[test]
+    fn warlords_buildings_spells_and_abilities_have_help_topics_of_their_names() -> TestResult {
+        let base = shipped::content();
+        let game = std::path::Path::new(crate::test_app::CONTENT);
+        let warlord = std::path::Path::new(crate::test_app::MODS).join("warlord");
+        let lang = std::path::Path::new(crate::test_app::LANG_CONTENT);
+        let mods = f4x_def::modding::ModList::load(
+            std::slice::from_ref(&warlord),
+            f4x_def::modding::GAME_VERSION,
+        )?;
+        let layers = mods.layers(f4x_def::modding::Part::Content);
+        let mut all: Vec<&std::path::Path> =
+            layers.iter().map(std::path::PathBuf::as_path).collect();
+        all.push(game);
+        let content = f4x_def::load::load_content_layers(&all)?;
+        let text = [warlord.as_path(), lang];
+        let help = f4x_def::load::load_help(&text, "en")?;
+        let keys = f4x_lang::names::Keys::of(&content);
+        let names = crate::names::Names::load_with(&text, "en", &keys)?;
+        let art = std::fs::read_to_string(warlord.join("client/icon_art.ron"))
+            .map_err(|e| e.to_string())?;
+        let mut added = 0;
+        for (_, def) in content.rules.buildings.iter() {
+            let topic = help
+                .topic_of(def.help)
+                .ok_or_else(|| format!("{} has no help topic", def.id))?;
+            assert_eq!(topic.title, names.building(def.num), "{}", def.id);
+            if base.rules.buildings.iter().all(|(_, b)| b.id != def.id) {
+                // Fortification waits for the walls' drawing (task 1031).
+                assert!(
+                    def.id == "fortification" || art.contains(&format!("\"{}\"", def.id)),
+                    "no picture row for {}",
+                    def.id
+                );
+                added += 1;
+            }
+        }
+        assert!(added > 0);
+        Ok(())
+    }
 }

@@ -77,7 +77,8 @@ pub(crate) fn global_use(rules: &Rules, effect: GlobalEffect) -> GlobalUse<'_> {
         | E::FairyRing
         | E::PowerLink
         | E::DivineOrder
-        | E::Enlightenment => GlobalUse::Boon,
+        | E::Enlightenment
+        | E::BuildingTree => GlobalUse::Boon,
         // Help the creatures, the zombies and the darkness of one realm: a wizard of that realm.
         E::ChaosSurge | E::DoomMastery | E::ZombieMastery | E::EternalNight => GlobalUse::Realm,
         // Strike at every other wizard while at war.

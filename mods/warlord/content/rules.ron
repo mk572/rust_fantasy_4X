@@ -1,5 +1,13 @@
 // Which spell adds an item power is the power's own `artifact_only` (`item_powers.ron`), not its
 // cost: the limit of cost of Enchant Item is out of the way.
 Patch(
+    // Neutral cities as in Caster of Magic for Windows: 1 to 5 citizens, more on the hard levels, and a garrison
+    // of one kind of unit. Each race has its own buildings (races.ron).
+    city: (neutral: (base: 0, die: 5, big_from_difficulty: 3, big_chance_die: 5, big_die: 5, big_base: 4, big_level_bonus: 1,
+            citizens_per_defender: 4, garrison: OneKind(min: 4, max: 9))),
     item: (enchant_max_power_cost: 100000),
+    // The buildings Evil Presence silences, and what a capital starts with (`Fortress=1` of
+    // buildings.ini).
+    spell_effects: (religious_buildings: [22, 23, 24, 25, 51, 58, 60, 61, 63]),
+    wizard: (capital_buildings: [8 /* smithy */, 15 /* mill */]),
 )

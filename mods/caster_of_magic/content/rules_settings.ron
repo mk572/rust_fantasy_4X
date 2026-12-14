@@ -1,0 +1,14 @@
+// Caster of Magic has 7 neutral cities on a plane of 60 by 40 (MAGIC.EXE); the other sizes follow the
+// area. The towers are the game's.
+Patch(
+    // Random events are as likely on every level, and at least five turns apart.
+    event_pressure_percent: Some(100),
+    event_start_turn: Some(5),
+    neutral_cities_per_plane: 7,
+    map_sizes: [
+        (id: "small", width: 45, height: 30, towers: 3, neutral_cities: 4),
+        (id: "medium", width: 60, height: 40, towers: 6, neutral_cities: 7),
+        (id: "large", width: 75, height: 50, towers: 9, neutral_cities: 11),
+        (id: "huge", width: 90, height: 60, towers: 14, neutral_cities: 16),
+    ],
+)

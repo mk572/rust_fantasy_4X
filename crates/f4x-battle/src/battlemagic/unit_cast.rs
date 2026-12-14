@@ -52,6 +52,12 @@ pub struct UnitSpell {
 }
 
 impl Battle {
+    /// What a unit pays for `def` in this battle: Evil Omens raises it, AEther Flux cuts it.
+    pub fn unit_spell_cost(&self, def: &SpellDef) -> i32 {
+        let cost = unit_cast_cost(def, &self.content.rules, self.evil_omens);
+        cost - cost * self.sky.cost_cut / 100
+    }
+
     /// The spells a unit may cast, each once, with the cheapest source: an item's charge, then
     /// an ability, then its mana (a hero's innate spells, a creature caster's realm).
     fn unit_spell_sources(&self, unit: &BattleUnit) -> Vec<(SpellId, SpellSource)> {
@@ -105,7 +111,7 @@ impl Battle {
                 let def = self.content.rules.spells.get(spell);
                 let kind = SpellType::of(spell, def)?;
                 let cost = if source == SpellSource::Mana {
-                    unit_cast_cost(def, &self.content.rules, self.evil_omens)
+                    self.unit_spell_cost(def)
                 } else {
                     0
                 };
@@ -149,7 +155,7 @@ impl Battle {
             .ok_or(err(SpellError::NotKnown))?;
         let def = self.content.rules.spells.get(spell).clone();
         let kind = SpellType::of(spell, &def).ok_or(err(SpellError::Unsupported))?;
-        let least = unit_cast_cost(&def, &self.content.rules, self.evil_omens);
+        let least = self.unit_spell_cost(&def);
         let (paid, pool) = match source {
             SpellSource::Mana if kind.takes_extra_mana(&self.content.rules.battle) => {
                 let pool = if mana == 0 { least } else { mana as i32 };
@@ -201,7 +207,7 @@ impl Battle {
                     continue;
                 }
                 let def = self.content.rules.spells.get(s.spell);
-                let cost = unit_cast_cost(def, &self.content.rules, self.evil_omens).max(0) as u32;
+                let cost = self.unit_spell_cost(def).max(0) as u32;
                 let most = if s.takes_extra_mana && s.source == SpellSource::Mana {
                     (mana.max(0) as u32).max(cost)
                 } else {

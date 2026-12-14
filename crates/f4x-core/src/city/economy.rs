@@ -17,6 +17,8 @@ use crate::spell::city::CityEffect;
 use crate::spell::global_enchantment::GlobalEffect;
 use f4x_def::half_int::HalfInt;
 use f4x_def::quarter_int::QuarterInt;
+use f4x_def::rules::CityCount;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::city::{City, CityInfo};
@@ -73,7 +75,8 @@ fn food_with(
         food = terrain_food + (food - terrain_food) / 2;
     }
     let flat = compute_half(Stat::CityFoodFlat, HalfInt::ZERO, mods);
-    (food + flat + wild_food, flat)
+    let eaten = compute_half(Stat::CityFoodEaten, HalfInt::ZERO, mods);
+    ((food + flat + wild_food - eaten).max(HalfInt::ZERO), flat)
 }
 
 /// The part of a city's economy that does not depend on its farmers, kept to work out its food
@@ -85,6 +88,9 @@ pub struct FoodBasis {
     race_id: Option<crate::rules::RaceId>,
     terrain_food: HalfInt,
     wild_food: HalfInt,
+    /// The city's maximum size, for what its buildings give by it.
+    max_size: u32,
+    built: Vec<crate::rules::BuildingId>,
     /// The difficulty bonus on food of a computer wizard, in percent (100: none).
     food_bonus: i32,
 }
@@ -720,6 +726,14 @@ impl<'a> Economy<'a> {
             for &b in &buildings.0 {
                 let def = rules.buildings.get(b);
                 let mut found = passive_modifiers(&def.effects, Source::Building(b));
+                found.extend(self.scaled_modifiers(&buildings.0, b, |per| match per {
+                    CityCount::Citizens => {
+                        Some(self.ecs.get::<&Population>(city).map_or(0, |p| p.figures))
+                    }
+                    CityCount::Mineral(n) => Some(self.mineral_squares(city, n)),
+                    CityCount::WaterSquares => Some(self.water_squares(city)),
+                    _ => None,
+                }));
                 // Evil Presence destroys the magic power of the religious buildings, or under
                 // `evil_presence_calm` what they pacify and what training buildings give.
                 let calm_only = rules.config.spell_effects.changes.evil_presence_calm;
@@ -1361,7 +1375,7 @@ impl<'a> Economy<'a> {
                 .count()
                 // A square holds more than a battle side does; the extra units keep no order.
                 .min(self.max_battle_side()) as i32;
-            pacify += police / self.content.rules.config.city.police_per_rebel.max(1);
+            pacify += self.police_order(city, owner, police);
         }
         // Stream of Life: the citizens are so pleased that unrest disappears (see B8).
         let stream = self.city_has_effect(city, CityEffect::StreamOfLife);
@@ -1370,6 +1384,222 @@ impl<'a> Economy<'a> {
             Some(calmed) => (raw_rebels - pacify - calmed).clamp(0, figures as i32) as u32,
             None => 0,
         }
+    }
+
+    /// What building `b` gives a city with these buildings by the counts `count_of` knows.
+    fn scaled_modifiers(
+        &self,
+        built: &[crate::rules::BuildingId],
+        b: crate::rules::BuildingId,
+        count_of: impl Fn(CityCount) -> Option<u32>,
+    ) -> Vec<Modifier> {
+        let mut mods = Vec::new();
+        for s in &self.content.rules.buildings.get(b).scaled {
+            if s.needs.is_some_and(|n| !built.contains(&n)) {
+                continue;
+            }
+            let Some(count) = count_of(s.per) else {
+                continue;
+            };
+            let (num, den) = match s.better_with {
+                Some((with, num, den)) if built.contains(&with) => (num, den),
+                _ => s.ratio.unwrap_or((1, 1)),
+            };
+            let den = den.max(1);
+            let round = if s.up { den - 1 } else { 0 };
+            let value = s.times.unwrap_or(1) * ((count * num + round) / den) as i32;
+            if value != 0 {
+                mods.push(Modifier::new(
+                    s.stat,
+                    crate::rules::ModOp::Add,
+                    value,
+                    Source::Building(b),
+                ));
+            }
+        }
+        mods
+    }
+
+    /// `mods` with what the buildings give by the citizens at work and the maximum size.
+    fn staffed_modifiers<'m>(
+        &self,
+        mods: &'m [Modifier],
+        built: &[crate::rules::BuildingId],
+        figures: u32,
+        farmers: u32,
+        workers: u32,
+        max_size: u32,
+    ) -> Cow<'m, [Modifier]> {
+        let mut out = Cow::Borrowed(mods);
+        for &b in built {
+            let more = self.scaled_modifiers(built, b, |per| match per {
+                CityCount::Farmers => Some(farmers),
+                CityCount::NonFarmers => Some(figures - farmers),
+                CityCount::Workers => Some(workers),
+                CityCount::MaxSize => Some(max_size),
+                _ => None,
+            });
+            if !more.is_empty() {
+                out.to_mut().extend(more);
+            }
+        }
+        out
+    }
+
+    /// The squares of the city's area, not corrupted, that pass `keep`.
+    fn squares_of(&self, city: hecs::Entity, keep: impl Fn(&Changed<'_>, i32, i32) -> bool) -> u32 {
+        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+            return 0;
+        };
+        let grid = self.ground(map, at.plane);
+        self.city_area(at)
+            .into_iter()
+            .filter(|&(p, _)| {
+                let (x, y) = (p.x as i32, p.y as i32);
+                !grid.is_corrupted(x, y) && keep(&grid, x, y)
+            })
+            .count() as u32
+    }
+
+    fn mineral_squares(&self, city: hecs::Entity, num: u16) -> u32 {
+        self.squares_of(city, |grid, x, y| {
+            grid.mineral(x, y)
+                .and_then(|f| self.content.features.get(f))
+                .is_some_and(|f| f.num == num)
+        })
+    }
+
+    fn water_squares(&self, city: hecs::Entity) -> u32 {
+        let ocean = |grid: &Changed<'_>, x: i32, y: i32| {
+            grid.get(x, y)
+                .and_then(|t| self.content.terrains.get(t))
+                .is_some_and(|d| d.class == TerrainClass::Ocean)
+        };
+        self.squares_of(city, |grid, x, y| {
+            ocean(grid, x, y)
+                || (grid.has_river(x, y)
+                    && (-1..=1).any(|dy| (-1..=1).any(|dx| ocean(grid, x + dx, y + dy))))
+        })
+    }
+
+    /// The most citizens the city can have: what its land feeds, its race's room on the land,
+    /// its spells and buildings.
+    fn size_limit(
+        &self,
+        city: hecs::Entity,
+        race_id: Option<crate::rules::RaceId>,
+        terrain_food: HalfInt,
+        wild_food: HalfInt,
+        flat: HalfInt,
+        mods: &[Modifier],
+    ) -> u32 {
+        let pre_cap_adds = compute_half(Stat::CityFood, HalfInt::ZERO, mods);
+        let mut max_size = terrain_food;
+        if self.city_has_effect(city, CityEffect::Famine) {
+            max_size = max_size / 2;
+        }
+        let city_rules = &self.content.rules.config.city;
+        let built = if city_rules.food_buildings_raise_size {
+            pre_cap_adds + flat
+        } else {
+            HalfInt::ZERO
+        };
+        let max_size = (max_size + built + wild_food).floor().max(0) as u32;
+        let percent = compute(Stat::CityLandSizePercent, 0, mods).max(0) as u32;
+        let max_size = max_size * (100 + percent) / 100;
+        let eighths: u32 = race_id
+            .map(|r| self.content.rules.races.get(r))
+            .map_or(0, |race| {
+                race.room_per_terrain
+                    .iter()
+                    .map(|&(class, each)| {
+                        each * self.squares_of(city, |grid, x, y| {
+                            grid.get(x, y)
+                                .and_then(|t| self.content.terrains.get(t))
+                                .is_some_and(|d| d.class == class)
+                        })
+                    })
+                    .sum()
+            });
+        let max_size = max_size + eighths / 8;
+        let spells = &self.content.rules.config.spell_effects;
+        let max_size = if self.city_has_effect(city, CityEffect::Drought) {
+            max_size.saturating_sub(spells.drought_size_penalty)
+        } else {
+            max_size
+        };
+        let max_size = match spells.changes.gaia_size_percent {
+            Some(more) if self.city_has_effect(city, CityEffect::GaiasBlessing) => {
+                max_size * (100 + more) / 100
+            }
+            _ => max_size,
+        };
+        let added = compute(Stat::CityMaxSize, 0, mods);
+        let max_size = max_size.saturating_add_signed(added);
+        (max_size + self.retort_room(city, race_id)).min(self.max_city_size)
+    }
+
+    /// The citizens `police` garrison units keep in order, with what a garrison hall
+    /// (`BuildingDef::garrison_hall`) adds: twice as many in its city, and a share of its order
+    /// in the other cities of a wizard who shares it.
+    fn police_order(&self, city: hecs::Entity, owner: PlayerId, police: i32) -> i32 {
+        let rules = &self.content.rules;
+        let per_rebel = rules.config.city.police_per_rebel.max(1);
+        let Some((hall, def)) = rules
+            .buildings
+            .iter()
+            .find_map(|(id, d)| d.garrison_hall.as_ref().map(|h| (id, h)))
+        else {
+            return police / per_rebel;
+        };
+        if self.city_has_building(city, hall) {
+            return police * 2 / per_rebel;
+        }
+        let shared = self
+            .capital_race(owner)
+            .is_some_and(|r| def.races.contains(&r))
+            || self
+                .wizard(owner)
+                .is_some_and(|w| def.retorts.iter().any(|&r| w.has(r)));
+        let mut order = police / per_rebel;
+        if shared {
+            let (mut halls, mut others) = (0, 0);
+            for (other, info, _) in self.cities() {
+                if info.owner != owner {
+                    continue;
+                }
+                if self.city_has_building(other, hall) {
+                    halls += 1;
+                } else {
+                    others += 1;
+                }
+            }
+            order += halls * def.share as i32 / (1 + others) / 2;
+        }
+        order
+    }
+
+    /// What the buildings of a wizard's cities add to a stat of the wizard.
+    pub fn building_total(&self, owner: PlayerId, stat: Stat) -> i32 {
+        let rules = &self.content.rules;
+        let mut total = 0;
+        for (city, info, _) in self.cities() {
+            if info.owner != owner {
+                continue;
+            }
+            let Ok(built) = self.ecs.get::<&Buildings>(city) else {
+                continue;
+            };
+            for &b in &built.0 {
+                let effects = &rules.buildings.get(b).effects;
+                total += passive_modifiers(effects, Source::Building(b))
+                    .iter()
+                    .filter(|m| m.stat == stat)
+                    .map(|m| m.value.floor())
+                    .sum::<i32>();
+            }
+        }
+        total
     }
 
     /// The farmer-independent figures of a city's food (`FoodBasis`), by the same helpers
@@ -1397,9 +1627,25 @@ impl<'a> Economy<'a> {
             ctx.blight_proof,
             &mods,
         );
+        let built = self
+            .ecs
+            .get::<&Buildings>(city)
+            .map(|b| b.0.clone())
+            .unwrap_or_default();
+        let terrain_food = land.terrain_food.floor_half();
+        let (_, flat) = food_with(
+            &mods,
+            self.farmer_food(race_id.map(|r| self.content.rules.races.get(r))),
+            terrain_food,
+            land.wild_food,
+            0,
+        );
+        let max_size = self.size_limit(city, race_id, terrain_food, land.wild_food, flat, &mods);
         Some(FoodBasis {
             figures,
             rebels,
+            max_size,
+            built,
             mods,
             race_id,
             terrain_food: land.terrain_food.floor_half(),
@@ -1417,8 +1663,17 @@ impl<'a> Economy<'a> {
             .min(basis.figures)
             .min(basis.figures - basis.rebels.min(basis.figures));
         let race = basis.race_id.map(|r| self.content.rules.races.get(r));
-        let (food, _) = food_with(
+        // No rule of food counts workers, so none are given.
+        let mods = self.staffed_modifiers(
             &basis.mods,
+            &basis.built,
+            basis.figures,
+            farmers,
+            0,
+            basis.max_size,
+        );
+        let (food, _) = food_with(
+            &mods,
             self.farmer_food(race),
             basis.terrain_food,
             basis.wild_food,
@@ -1482,7 +1737,7 @@ impl<'a> Economy<'a> {
         let workers = figures - farmers - rebels;
 
         // Food.
-        let (food, flat) = food_with(
+        let (_, flat) = food_with(
             &mods,
             self.farmer_food(race),
             terrain_food,
@@ -1490,36 +1745,25 @@ impl<'a> Economy<'a> {
             farmers,
         );
         // The city feeds as many as its land, farm work and buildings allow.
-        let famine = self.city_has_effect(city, CityEffect::Famine);
-        let pre_cap_adds = compute_half(Stat::CityFood, HalfInt::ZERO, &mods);
-        let mut max_size = terrain_food;
-        if famine {
-            max_size = max_size / 2;
-        }
-        let city_rules = &self.content.rules.config.city;
-        let built = if city_rules.food_buildings_raise_size {
-            pre_cap_adds + flat
-        } else {
-            HalfInt::ZERO
-        };
-        let max_size = (max_size + built + wild_food).floor().max(0) as u32;
+        let max_size = self.size_limit(city, race_id, terrain_food, wild_food, flat, &mods);
         let spells = &self.content.rules.config.spell_effects;
         let drought = self.city_has_effect(city, CityEffect::Drought);
-        let max_size = if drought {
-            max_size.saturating_sub(spells.drought_size_penalty)
-        } else {
-            max_size
-        };
-        let max_size = match spells.changes.gaia_size_percent {
-            Some(more) if self.city_has_effect(city, CityEffect::GaiasBlessing) => {
-                max_size * (100 + more) / 100
-            }
-            _ => max_size,
-        };
-        let added = compute(Stat::CityMaxSize, 0, &mods);
-        let max_size = max_size.saturating_add_signed(added);
-        let max_size = max_size + self.retort_room(city, race_id);
-        let max_size = max_size.min(self.max_city_size);
+        let built = self
+            .ecs
+            .get::<&Buildings>(city)
+            .map(|b| b.0.clone())
+            .unwrap_or_default();
+        let trade_again = built.iter().any(|&b| rules.buildings.get(b).trade_again);
+        let mods = self
+            .staffed_modifiers(&mods, &built, figures, farmers, workers, max_size)
+            .into_owned();
+        let (food, _) = food_with(
+            &mods,
+            self.farmer_food(race),
+            terrain_food,
+            wild_food,
+            farmers,
+        );
 
         // Production.
         let per_worker = self.worker_production(race);
@@ -1554,6 +1798,14 @@ impl<'a> Economy<'a> {
             site_bonus,
             Source::Other,
         ));
+        if trade_again {
+            gold_mods.push(Modifier::new(
+                Stat::CityGold,
+                crate::rules::ModOp::Percent,
+                (site_bonus - race.map_or(0, |r| r.trade_percent)).max(0),
+                Source::Other,
+            ));
+        }
         let mut gold = compute_half(Stat::CityGold, gold, &gold_mods);
         if let Ok(p) = self.ecs.get::<&crate::city::production::Production>(city) {
             if p.item == Some(crate::city::production::ProductionItem::TradeGoods) {
@@ -1636,6 +1888,12 @@ impl<'a> Economy<'a> {
             }
         }
         let growth_tens = growth_tens - excess_shrink;
+        let growth_tens = if growth_tens < 0 {
+            let percent = compute(Stat::CityShrinkPercent, 0, &mods).max(-100);
+            growth_tens * (100 + percent) / 100
+        } else {
+            growth_tens
+        };
 
         // A computer wizard's difficulty bonuses come last, on the finished figures, as in the
         // original's `Do_City_Calculations`.

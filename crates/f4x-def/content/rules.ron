@@ -56,7 +56,28 @@
     // The random events: the pressure's die and the tries of a draw; the victims' weights; when one ends (a d20,
     // after three turns; a world event when the roll is not over the turns less two); piracy, donation, plague.
     events: (pressure_die: 512, draw_tries: 5, good_weight_from: 600, weight_most: 500, end_die: 20, end_after: 3, world_end_less: 2,
-        piracy_min_gold: 100, pirates_base: 29, pirates_die: 21, donation_base: 100, donation_die: 100, donation_step: 5, plague_die: 10, plague_least: 2),
+        piracy_min_gold: 100, pirates_base: 29, pirates_die: 21, donation_base: 100, donation_die: 100, donation_step: 5, plague_die: 10, plague_least: 2,
+        // The draw: equal chances, in the order of `EVENTS.LBX`.
+        table: [
+            (event: great_meteor, weight: 1, from_turn: 150),
+            (event: gift, weight: 1),
+            (event: disjunction, weight: 1),
+            (event: marriage, weight: 1, from_turn: 150),
+            (event: earthquake, weight: 1),
+            (event: piracy, weight: 1),
+            (event: plague, weight: 1),
+            (event: rebellion, weight: 1),
+            (event: donation, weight: 1),
+            (event: depletion, weight: 1),
+            (event: new_minerals, weight: 1),
+            (event: population_boom, weight: 1),
+            (event: good_moon, weight: 1),
+            (event: bad_moon, weight: 1),
+            (event: conjunction_chaos, weight: 1),
+            (event: conjunction_nature, weight: 1),
+            (event: conjunction_sorcery, weight: 1),
+            (event: mana_short, weight: 1),
+        ]),
     // A rival's guarded node: the chance a spirit melds with it; the power a warped node gives.
     // A node's power on a new map: base plus 0 to spread - 1, on Arcanus and on Myrror.
     node: (rival_guarded_meld_percent: 25, turns_per_year: 12, warped_power: -5, start_power: ((5, 6), (10, 11))),
@@ -66,7 +87,7 @@
     // Raiders and monsters: the monsters' start setting from Average; their clock (base less step a difficulty
     // level), budget (turns over this) and its share on the computer wizards' land; ruins and their guards;
     // the raiders' clock when nobody can raid, their share from a fortress, their count on Myrror, their level.
-    threat: (raider_limit: 30, rampage_damage: 40, cheapest_monster: 25, big_events_from_turn: 150, spared_realms: [Life],
+    threat: (raider_limit: 30, rampage_damage: 40, cheapest_monster: 25, spared_realms: [Life],
         monster_setting_from_difficulty: 2, monster_clock_base: 50, monster_clock_step: 5, monster_budget_turns: 5, ai_land_budget_percent: 50,
         ruins_die: 2, ruin_guard_kinds: 2, no_raider_monster_clock: 15, fortress_raiders: (2, 3), myrror_raider_until: 200, myrror_raider_divisor: 2,
         raider_level_from: [41, 121, 251],
