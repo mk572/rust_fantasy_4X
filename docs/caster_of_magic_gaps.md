@@ -1,0 +1,129 @@
+# Caster of Magic: what the mod is still missing
+
+Audit of `mods/caster_of_magic` against the manual and the DOS Caster of Magic 6.08 program
+(`reference/mom-classic/Master of Magic Caster of Magic DLC/`), done on 2026-12-15. It is a report:
+nothing here has been fixed. "Ours" means the game with the mod loaded.
+
+It is **not a complete list of differences**, see [Not checked](#not-checked).
+
+## Confirmed in the program's code or data tables
+
+| Area | Program (CoM) | Ours |
+|---|---|---|
+| Ores, gold | silver, gold, gems give 4 / 8 / 12 | original values |
+| Ores, power | mithril 1, adamantium 2, quork 5, crysx 10, orihalcon 3 | original values |
+| Orihalcon ore | exists | missing |
+| Iron / coal unit discount | 10% / 20% | 5% / 10% |
+| Mountain production | 7% | 5% |
+| Tax unrest | 1, 9, 18, 27, 36, 45, 55 | original table (0, 10, 20, 30, 45, 60, 75) |
+| Dwarf taxes | +50% | missing |
+| Halfling research | +1 per population | missing |
+| Cathedral with nightshade | +3 power and −1 unrest for each nightshade | missing |
+| Amplifying Tower | +7 casting skill | does nothing (`effects: []`) |
+| Colosseum | +5 fame | missing |
+| Hero in the fortress | adds 1/6 of their casting skill | adds 1/2 |
+| Hero spell points | (level + 2) × skill, plus a base value per hero | original formula |
+| Hero casting skill values | see below | original values |
+| Fortress lightning | see below | missing |
+| Item bonuses per item type | different limits (`ITEMPOW.LBX`) | original's |
+| Forester's Guild | needs a forest | no terrain requirement |
+| Sawmill | no terrain requirement | needs a forest |
+| Miner's Guild | no terrain requirement | needs hills, mountains or a chaos node |
+| Halflings | cannot build Barracks or Stables | can |
+| Lizardmen | cannot build Stables | can |
+| Thief hero | also has Charmed and Lucky | missing |
+| Ranger hero | has Poison Immunity | missing |
+| Summoning Circle | cost 0 | cost 50 |
+
+### Fortress lightning
+
+Each fortress throws a lightning bolt at a random enemy every combat turn:
+
+- strength: (18 + skill / 8) / 2, at most 60; for a computer wizard it is scaled by
+  difficulty / 2 before the limit;
+- for the first 3 + skill / 20 combat turns.
+
+### Hero casting skill values
+
+| Hero | Program | Ours |
+|---|---|---|
+| Sage | 7 | 3 |
+| Beastmaster, Beast Hunter | 4 | 1 |
+| Bard | 3 | 1 |
+| Healer | 5 | 2 |
+| Druid | 5 | 2 |
+| Spellsword | 6 | 2 |
+| Magician | 6 | 4 |
+| Wind Mage | 5 | 2 |
+| Ranger | 5 | 2 |
+| Witch | 5 | 3 |
+| Golden One | 5 | 2 |
+| Warlock | 8 | 4 |
+| Unknown | 6 | 3 |
+| Illusionist | 14 | 6 |
+| Swordsman, Templar | 5 | 2 |
+| Priestess | 8 | 4 |
+| Elven Archer, Arcane Archer | 7 | 3 |
+| Necromancer, Death Lord | 10 | 5 |
+| Chaos Warrior | 7 | 3 |
+| Chosen | 5 | 2 |
+
+## Found while checking the program
+
+- **Fortress power:** the program gives 1.5 per spellbook (3 for each book beyond eight) and no
+  Myrror bonus. Ours gives 1 per book, plus 5 on Myrror.
+- **Dark Rituals:** the program triples the religious buildings' power. Our Dark Rituals (spell
+  163) doubles it, and the 300% sits on a separate spell, "Dark Ritual" (237). Still to check:
+  whether that separate spell should exist.
+- **Necromancer hero:** the program's spells are Animate Dead, Black Sleep, Gate of Hades and
+  Zombies; ours are Animate Dead, Weakness and Zombies.
+
+## Confirmed only by the program's help text
+
+- **Interracial unrest:** the values differ from ours for most races (ours is the original table).
+
+## Not verified
+
+- Huntress lacking Web and Golems lacking Resist Elements: from the manual. The program's unit and
+  hero tables show neither, so they may not be real gaps.
+- Apprentice mana (manual: 14, ours: 40): not found in the code.
+- Astrologer: the manual says node power grows every 6 turns, ours every 12.
+- Golden One's Noble and Ranger's Lucky: the manual lists them and ours has them, but the program's
+  hero table does not show them.
+- The nomad road bonus.
+- Legendary fame per level: the help text says 3, the manual 5, ours 5.
+
+## Wrong in the first report
+
+- **Charmed:** the program still adds 30 resistance, as ours does. "Never fails a resistance roll"
+  describes the effect in practice; there is nothing to fix.
+
+## Matches the program
+
+- Unit stats, costs and upkeep, unit abilities and unit building requirements (but see the Ranger
+  above).
+- Building costs and upkeep.
+- Spell costs and research costs (but see Summoning Circle). Where the manual's research costs
+  differ, the manual is out of date.
+- Premade items.
+- The gold, research, production and food bonuses of buildings.
+- What the other races can build.
+
+## Not checked
+
+- Treasure sites, diplomacy, the computer players and difficulty: known to be missing as whole
+  areas.
+- Events, city growth and most individual spell effects.
+
+## Differences kept on purpose
+
+The mod removes nothing from the original game (`docs/modding.md`), so these stay, although Caster
+of Magic drops or replaces them:
+
+- Armory, Temple and Ship Yard (in the program the Amplifying Tower takes the Temple's place);
+- Draconian Shaman and Engineers; Gnoll, Halfling and Nomad Bowmen; the Basilisk;
+- several spells, retorts and item powers;
+- the old heroes beside the new ones.
+
+The settlers were put back to the original game's stats, with only the cost changed; because of
+that Lizardmen Settlers move 1, where the program gives 2.
