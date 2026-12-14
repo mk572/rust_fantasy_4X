@@ -8,7 +8,7 @@
 use crate::player::{PlayerId, BANNER_CHOICES, PORTRAITS};
 use crate::rules::RaceId;
 use crate::wizard::sheet::{
-    self, Books, Candidates, Fame, KnownSpells, PowerSplit, Research, Retorts, Skill,
+    self, Books, Candidates, Fame, KnownSpells, Origin, PowerSplit, Research, Retorts, Skill,
 };
 
 /// The wizard's name.
@@ -54,6 +54,7 @@ pub(crate) type WizardBundle = (
     KnownSpells,
     Candidates,
     Fame,
+    Origin,
 );
 
 /// The components a new wizard starts with; banner and picture default to the player's place.
@@ -61,7 +62,8 @@ pub(crate) type WizardBundle = (
 ///
 /// [`World::init_wizard`]: crate::world::World::init_wizard
 pub(crate) fn bundle(id: PlayerId, name: String, player: hecs::Entity) -> WizardBundle {
-    let (books, retorts, skill, split, research, spells, candidates, fame) = sheet::bundle();
+    let (books, retorts, skill, split, research, spells, candidates, fame, origin) =
+        sheet::bundle();
     (
         Name(name),
         Portrait(id.0 % PORTRAITS),
@@ -76,6 +78,7 @@ pub(crate) fn bundle(id: PlayerId, name: String, player: hecs::Entity) -> Wizard
         spells,
         candidates,
         fame,
+        origin,
     )
 }
 

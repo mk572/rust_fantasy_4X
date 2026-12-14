@@ -275,7 +275,7 @@ impl Battle {
     }
 
     /// What the retorts of `side`'s wizard add to a unit that joins the battle (Tactician): the
-    /// bonuses for units that are not heroes. Those for defending a home city are not given.
+    /// bonuses for units that are not heroes, and at home those for defending a city.
     fn add_retort_bonuses(&self, side: Side, unit: &mut BattleUnit) {
         let rules = &self.content.rules;
         let Some(def) = unit.unit_id.and_then(|id| rules.units.try_get(id)) else {
@@ -288,7 +288,8 @@ impl Battle {
                 continue;
             };
             for bonus in &row.battle {
-                if bonus.units == RetortUnits::Heroes || bonus.at_home {
+                let away = side != Side::Defender || !self.wizards[side.index()].at_home;
+                if bonus.units == RetortUnits::Heroes || (bonus.at_home && away) {
                     continue;
                 }
                 for (stat, value) in [

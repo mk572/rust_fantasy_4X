@@ -24,6 +24,8 @@ use crate::wizard::retort;
 use crate::world::rng::GameRng;
 use crate::world::setting::SpellLibraryDef;
 use f4x_def::content::Content;
+use f4x_def::rules::effects::Effect;
+use f4x_def::rules::{CastContext, FavoredSpells, LibraryFavor};
 
 /// Spell books per realm id.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -91,6 +93,15 @@ pub struct Candidates(pub Vec<SpellId>);
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Fame(pub i32);
 
+/// What a wizard keeps from its start and gathers for its heroes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Origin {
+    /// The realm of the most books when the wizard was made.
+    pub primary: Option<Realm>,
+    /// Levels gained by hero types waiting to be hired (`hero_growth`).
+    pub hero_gain: BTreeMap<usize, u32>,
+}
+
 /// The components of a wizard's sheet, empty.
 pub(crate) fn bundle() -> (
     Books,
@@ -101,6 +112,7 @@ pub(crate) fn bundle() -> (
     KnownSpells,
     Candidates,
     Fame,
+    Origin,
 ) {
     Default::default()
 }
@@ -262,12 +274,34 @@ impl<'a> Wizard<'a> {
 
     /// Percent off the cost of `def`: the books beyond seven in its realm, and the retorts.
     pub fn cost_reduction(&self, rules: &Rules, def: &SpellDef) -> i32 {
-        self.extra_books(rules, def) * rules.config.wizard.book_step_percent
-            + retort::cost_cut(rules, &self.retorts(), def)
-            + self
-                .primary(rules, def.realm)
-                .map(|p| p.cost_cut)
-                .sum::<i32>()
+        combined_cut(rules, &self.cost_cuts(rules, def))
+    }
+
+    /// Each percent off the cost of `def` by itself: the books, then each retort.
+    fn cost_cuts(&self, rules: &Rules, def: &SpellDef) -> Vec<i32> {
+        let mut cuts = vec![self.extra_books(rules, def) * rules.config.wizard.book_step_percent];
+        cuts.extend(self.primary(rules, def.realm).map(|p| p.cost_cut));
+        cuts.extend(retort::cost_cuts(rules, &self.retorts(), def));
+        cuts
+    }
+
+    /// The levels a waiting hero type has gained for this wizard.
+    pub fn hero_gain(&self, kind: usize) -> u32 {
+        self.component::<Origin>()
+            .and_then(|o| o.hero_gain.get(&kind).copied())
+            .unwrap_or(0)
+    }
+
+    /// Every gain of [`Self::hero_gain`], by hero type.
+    pub fn hero_gains(&self) -> Vec<(usize, u32)> {
+        self.component::<Origin>().map_or_else(Vec::new, |o| {
+            o.hero_gain.iter().map(|(&k, &n)| (k, n)).collect()
+        })
+    }
+
+    /// The realm of the most books when the wizard was made.
+    pub fn starting_primary_realm(&self) -> Option<Realm> {
+        self.component::<Origin>().and_then(|o| o.primary)
     }
 
     /// What the retorts give for `realm` when it is the wizard's primary realm (the most books).
@@ -276,7 +310,9 @@ impl<'a> Wizard<'a> {
         rules: &'r Rules,
         realm: Realm,
     ) -> impl Iterator<Item = f4x_def::rules::PrimaryRealm> + 'r {
-        let most = f4x_def::rules::primary_realm(|r| u32::try_from(self.books_in(r)).unwrap_or(0));
+        let most = self.starting_primary_realm().or_else(|| {
+            f4x_def::rules::primary_realm(|r| u32::try_from(self.books_in(r)).unwrap_or(0))
+        });
         let retorts = if most == Some(realm) {
             self.retorts()
         } else {
@@ -512,17 +548,17 @@ pub fn casting_cost(
         return cost;
     }
     if let Some(w) = wizard {
-        let mut cut = w.cost_reduction(rules, def);
+        let mut cuts = w.cost_cuts(rules, def);
         // Spellweaver: overland, and not for summoning or making items.
         if !in_battle && !is_summoning(def) && !is_crafting(def) {
-            cut += w
-                .retorts()
-                .iter()
-                .filter_map(|&r| rules.retorts.try_get(r))
-                .map(|d| d.overland_cost_cut)
-                .sum::<i32>();
+            cuts.extend(
+                w.retorts()
+                    .iter()
+                    .filter_map(|&r| rules.retorts.try_get(r))
+                    .map(|d| d.overland_cost_cut),
+            );
         }
-        cost -= cost * cut.min(100) / 100;
+        cost -= cost * combined_cut(rules, &cuts).min(100) / 100;
     }
     let omened = &rules.config.spell_effects.evil_omens_realms;
     if evil_omens && omened.contains(&def.realm) {
@@ -632,6 +668,15 @@ impl<'a> WizardMut<'a> {
         };
     }
 
+    /// A level for the waiting hero type, while it has gained fewer than `cap`.
+    pub(crate) fn grow_hero(&mut self, kind: usize, cap: u32) {
+        let mut origin = self.get_mut::<Origin>();
+        let gained = origin.hero_gain.entry(kind).or_insert(0);
+        if *gained < cap {
+            *gained += 1;
+        }
+    }
+
     /// Known and researchable spells from books and retorts, by the tables in `rules_settings.ron`
     /// (`spell_library`, the original's `Init_Computer_Players_Spell_Library`). In each realm the
     /// known spells are the chosen ones (`start_spells`), then the realm's default list; without
@@ -650,6 +695,13 @@ impl<'a> WizardMut<'a> {
             let w = self.view();
             (w.books(), w.retorts())
         };
+        let primary = f4x_def::rules::primary_realm(|r| books.get(&r).map_or(0, |&n| u32::from(n)));
+        self.get_mut::<Origin>().primary = primary;
+        let favors: Vec<LibraryFavor> = retorts
+            .iter()
+            .filter_map(|&r| content.rules.retorts.try_get(r))
+            .filter_map(|d| d.library_favors)
+            .collect();
         let mut known = BTreeSet::new();
         let mut available = BTreeSet::new();
         for (realm, n) in books {
@@ -687,13 +739,20 @@ impl<'a> WizardMut<'a> {
                         }
                         start
                     }
-                    None => pick_spells(rng, &pool, &known, count),
+                    None => pick_favored(rng, content, &favors, &pool, &known, count),
                 };
                 known.extend(start.iter().copied());
                 available.extend(start);
                 let limit = usize::from(limit).min(pool.len());
                 let have = pool.iter().filter(|s| available.contains(s)).count();
-                let more = pick_spells(rng, &pool, &available, limit.saturating_sub(have));
+                let more = pick_favored(
+                    rng,
+                    content,
+                    &favors,
+                    &pool,
+                    &available,
+                    limit.saturating_sub(have),
+                );
                 available.extend(more);
             }
         }
@@ -965,6 +1024,52 @@ impl<'a> WizardMut<'a> {
     pub fn add_skill_left(&mut self, skill: i32) {
         self.get_mut::<Skill>().left += skill;
     }
+}
+
+/// The percent off that `cuts` make together (`cost_cuts_multiply`: each of what the others
+/// leave, in thousandths as the mod counts; else their sum).
+fn combined_cut(rules: &Rules, cuts: &[i32]) -> i32 {
+    if !rules.config.wizard.cost_cuts_multiply {
+        return cuts.iter().sum();
+    }
+    let left = cuts
+        .iter()
+        .fold(1000, |left, &cut| left * (100 - cut.min(100)) / 100);
+    (1000 - left) / 10
+}
+
+/// [`pick_spells`] for a library that favours some kinds of spell: a spell drawn that is not of a
+/// favoured kind is kept one time in its weight, else drawn again.
+fn pick_favored(
+    rng: &mut GameRng,
+    content: &Content,
+    favors: &[LibraryFavor],
+    pool: &[SpellId],
+    have: &BTreeSet<SpellId>,
+    count: usize,
+) -> Vec<SpellId> {
+    if favors.is_empty() {
+        return pick_spells(rng, pool, have, count);
+    }
+    let mut left: Vec<SpellId> = pool.iter().copied().filter(|s| !have.contains(s)).collect();
+    let mut out = Vec::new();
+    while out.len() < count && !left.is_empty() {
+        let i = rng.roll(left.len() as u32) as usize - 1;
+        let def = content.rules.spells.get(left[i]);
+        let kept = favors.iter().all(|favor| {
+            let matches = match favor.spells {
+                FavoredSpells::CombatOnly => def.contexts == [CastContext::Battle],
+                FavoredSpells::GlobalEnchantments => def.effects.iter().any(
+                    |r| matches!(&r.effect, Effect::Custom { name, .. } if name == "global_effect"),
+                ),
+            };
+            matches || rng.roll(favor.weight.max(1)) == 1
+        });
+        if kept {
+            out.push(left.remove(i));
+        }
+    }
+    out
 }
 
 #[cfg(test)]

@@ -25,5 +25,6 @@ pub fn eval(cond: &Condition, facts: &Facts) -> bool {
         Condition::KindIs(k) => facts.kind.is_some_and(|kind| kind.is(*k)),
         Condition::SpellIs(t) => facts.spell_tags.contains(t),
         Condition::Not(c) => !eval(c, facts),
+        Condition::All(all) => all.iter().all(|c| eval(c, facts)),
     }
 }

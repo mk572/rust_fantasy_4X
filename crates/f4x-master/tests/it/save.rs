@@ -172,7 +172,7 @@ fn a_save_of_version_5_with_realms_by_number_reads_as_the_same_game() {
     let (_, game) = games().remove(0);
     let full = written(&game, Vec::new());
     // The form version 5 wrote: the books, the Spell Wards and the nodes with realm numbers.
-    let realm_lines = ["books: [", "wards: [", "realm: "];
+    let realm_lines = ["books: [", "wards: [", "realm: ", "starting_primary: "];
     let mut old = String::new();
     let mut numbered = 0;
     for line in full.lines() {

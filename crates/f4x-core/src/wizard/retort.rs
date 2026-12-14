@@ -72,9 +72,13 @@ pub fn stat(rules: &Rules, retorts: &BTreeSet<Retort>, stat: Stat, base: i32) ->
     stat_with(rules, retorts, stat, base, &Facts::default())
 }
 
-/// Percent off the mana cost of `def` that the retorts give.
-pub fn cost_cut(rules: &Rules, retorts: &BTreeSet<Retort>, def: &SpellDef) -> i32 {
-    -compute(Stat::SpellCostPercent, 0, &modifiers(rules, retorts, def))
+/// Each percent off the mana cost of `def` that the retorts give, one for each rule.
+pub fn cost_cuts(rules: &Rules, retorts: &BTreeSet<Retort>, def: &SpellDef) -> Vec<i32> {
+    modifiers(rules, retorts, def)
+        .iter()
+        .filter(|m| m.stat == Stat::SpellCostPercent)
+        .map(|m| -compute(Stat::SpellCostPercent, 0, std::slice::from_ref(m)))
+        .collect()
 }
 
 /// Percent the retorts add to the research of `def`.

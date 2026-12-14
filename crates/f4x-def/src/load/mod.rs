@@ -260,6 +260,15 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
     };
     check_feature_references(&features, &rules)?;
     check_spell_library(&settings, &rules)?;
+    let mut settings = settings;
+    // `ai_picks_by_level` of the rules stands in for the levels' own.
+    for (level, &picks) in settings
+        .levels
+        .iter_mut()
+        .zip(&rules.config.wizard.ai_picks_by_level)
+    {
+        level.wizards.picks.ai = picks;
+    }
     Ok(Content {
         terrains,
         features,

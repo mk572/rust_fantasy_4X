@@ -1264,3 +1264,184 @@ fn fairy_ring_of_a_wizard_of_little_skill_brings_an_uncommon_creature_before_a_c
     assert_eq!(rarity(&w, from), rarity(&w, uncommon));
     Ok(())
 }
+
+/// The percent off `spell` for the wizard.
+fn cut(w: &Table, player: PlayerId, spell: &str) -> Result<i32, String> {
+    let spell = added_spell(w.content(), spell)?;
+    let rules = &w.content().rules;
+    let magic = w.wizard(player).ok_or("a wizard")?;
+    Ok(magic.cost_reduction(rules, rules.spells.get(spell)))
+}
+
+#[test]
+fn a_conjurers_cut_takes_its_share_of_what_the_books_leave() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let rules = w.content().rules.clone();
+    let books = w.settings().wizards.max_books_per_realm;
+    for retort in w.wizard(player).ok_or("a wizard")?.retorts() {
+        assert!(w.cheat_set_retort(player, retort, false));
+    }
+    assert!(w.cheat_set_books(player, f4x_def::rules::Realm::Nature, books));
+    let from_books = cut(&w, player, "war_bears")?;
+    give_retort(&mut w, player, "conjurer")?;
+    let both = cut(&w, player, "war_bears")?;
+    assert!(w.cheat_set_books(player, f4x_def::rules::Realm::Nature, 1));
+    let alone = cut(&w, player, "war_bears")?;
+    assert!(
+        from_books > 0 && alone > 0,
+        "{rules:?}",
+        rules = rules.config.wizard
+    );
+    assert!(
+        both > from_books.max(alone) && both < from_books + alone,
+        "{both}"
+    );
+    Ok(())
+}
+
+#[test]
+fn an_artificers_two_cuts_do_not_both_take_from_making_items() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    for retort in w.wizard(player).ok_or("a wizard")?.retorts() {
+        assert!(w.cheat_set_retort(player, retort, false));
+    }
+    give_retort(&mut w, player, "artificer")?;
+    let making = cut(&w, player, "create_artifact")?;
+    let arcane = cut(&w, player, "summon_hero")?;
+    assert_eq!(making, cut(&w, player, "enchant_item")?);
+    // Stacked, the two would take more than making items takes now.
+    assert!(arcane > 0 && making < 100 - (100 - making) * (100 - arcane) / 100);
+    assert!(making > arcane);
+    Ok(())
+}
+
+#[test]
+fn a_specialists_realm_is_the_one_the_wizard_started_with() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    for retort in w.wizard(player).ok_or("a wizard")?.retorts() {
+        assert!(w.cheat_set_retort(player, retort, false));
+    }
+    give_retort(&mut w, player, "specialist")?;
+    let started = w
+        .wizard(player)
+        .and_then(|m| m.starting_primary_realm())
+        .ok_or("no primary realm")?;
+    let library = |realm| {
+        w.content()
+            .rules
+            .spells
+            .iter()
+            .find(|(_, d)| d.realm == realm)
+            .map(|(_, d)| d.id.clone())
+            .ok_or("no spell of the realm")
+    };
+    let own = library(started)?;
+    let other_realm = f4x_def::rules::Realm::ALL
+        .into_iter()
+        .find(|&r| r != started && r != f4x_def::rules::Realm::Arcane)
+        .ok_or("one realm")?;
+    let other = library(other_realm)?;
+    let books = w.settings().wizards.max_books_per_realm;
+    assert!(w.cheat_set_books(player, started, 1));
+    let before = cut(&w, player, &own)?;
+    assert!(before > 0);
+    // More books of another realm, found later, move nothing.
+    assert!(w.cheat_set_books(player, other_realm, books.min(7)));
+    assert_eq!(cut(&w, player, &own)?, before);
+    assert_eq!(cut(&w, player, &other)?, 0);
+    Ok(())
+}
+
+#[test]
+fn guardian_reaches_a_unit_summoned_to_defend_its_own_city() -> TestResult {
+    let (mut battle, _) = battle_with(with_mod()?, "exaltation", 104)?;
+    let guardian = battle
+        .content
+        .rules
+        .retorts
+        .iter()
+        .find(|(_, d)| d.id == "guardian")
+        .map(|(id, _)| id)
+        .ok_or("no guardian")?;
+    let unit = battle.units[0].clone();
+    for side in [Side::Attacker, Side::Defender] {
+        battle.wizards[side.index()].retorts.push(guardian);
+    }
+    let changed = |battle: &mut f4x_battle::battle::Battle, side| {
+        let id = battle.add_summoned(side, unit.clone(), unit.cell);
+        battle.units[id].sheet().modifiers.len()
+    };
+    let away = changed(&mut battle, Side::Defender);
+    battle.wizards[Side::Defender.index()].at_home = true;
+    assert!(changed(&mut battle, Side::Defender) > away);
+    assert_eq!(changed(&mut battle, Side::Attacker), away);
+    Ok(())
+}
+
+#[test]
+fn the_heroes_waiting_for_a_famous_wizard_gain_levels() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    give_retort(&mut w, player, "famous")?;
+    let gains = |w: &Table| w.wizard(player).map(|m| m.hero_gains()).unwrap_or_default();
+    let kinds = 0..w.content().rules.hero_templates.len();
+    let prices: Vec<_> = kinds
+        .clone()
+        .map(|k| w.units().hero_hire_price(player, k))
+        .collect();
+    for round in 1..=200 {
+        w.start_player_turn(player, round);
+    }
+    let gained = gains(&w);
+    assert!(!gained.is_empty());
+    assert!(
+        kinds
+            .into_iter()
+            .any(|k| w.units().hero_hire_price(player, k) > prices[k]),
+        "{gained:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_runemasters_library_holds_more_global_enchantments() -> TestResult {
+    let content = with_mod()?;
+    let globals = |retort: &str| -> Result<usize, Box<dyn std::error::Error>> {
+        let mut total = 0;
+        for seed in 1..=20 {
+            let spec = NewGame {
+                seed,
+                all_ai: true,
+                ..NewGame::with_wizards(2)
+            };
+            let (world, rng) = new_game(&content, &spec)?;
+            let mut w = Table::new(world, rng);
+            let player = w.wizards()[0];
+            let rules = w.content().rules.clone();
+            let id = rules
+                .retorts
+                .iter()
+                .find(|(_, d)| d.id == retort)
+                .map(|(id, _)| id)
+                .ok_or("no retort")?;
+            w.init_wizard(player, &[(f4x_def::rules::Realm::Life, 6)], &[id], None)
+                .map_err(|e| format!("{e:?}"))?;
+            let magic = w.wizard(player).ok_or("a wizard")?;
+            total += magic
+                .known()
+                .into_iter()
+                .chain(magic.researchable())
+                .filter(|&s| {
+                    let def = rules.spells.get(s);
+                    def.realm == f4x_def::rules::Realm::Life
+                        && def.effects.iter().any(|r| {
+                            matches!(&r.effect, Effect::Custom { name, .. } if name == "global_effect")
+                        })
+                })
+                .count();
+        }
+        Ok(total)
+    };
+    let (with, without) = (globals("runemaster")?, globals("alchemy")?);
+    assert!(with > without, "{with} {without}");
+    Ok(())
+}

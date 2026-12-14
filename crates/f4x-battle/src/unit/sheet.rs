@@ -108,4 +108,7 @@ impl Sheet {
 pub struct WizardSheet {
     pub globals: Vec<SpellId>,
     pub retorts: Vec<Id<RetortDef>>,
+    /// It defends one of its own cities.
+    #[serde(default)]
+    pub at_home: bool,
 }

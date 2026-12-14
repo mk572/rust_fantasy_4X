@@ -1096,4 +1096,9 @@ The mod (`mods/caster_of_magic`) follows Caster of Magic's spell help except her
   Peace's research goes by treaties.
 - **Fairy Ring**: `WIZARDS.EXE` rolls for a computer wizard with its casting skill scaled down by the difficulty
   and five rolls more; ours rolls the same for every wizard (`design.md` section 8).
+- **Famous and heroes**: Caster of Magic keeps a pool of heroes for each wizard; our heroes are one set that all
+  wizards hire from, so the levels a Famous wizard's waiting heroes gain (`hero_growth`) count only when that wizard
+  brings the hero in.
+- **Runemaster's books**: the program also lets one spell that is not a global enchantment (number 76) through its
+  draw as if it were one; ours does not.
 - **Phantom Beast** still needs a square it can stand on, so at sea it comes on a deck or not at all.

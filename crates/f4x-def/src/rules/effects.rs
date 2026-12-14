@@ -22,6 +22,7 @@ pub enum Condition {
     /// fast it is researched).
     SpellIs(SpellTag),
     Not(Box<Condition>),
+    All(Vec<Condition>),
 }
 
 /// A kind of spell a retort's rule can single out.

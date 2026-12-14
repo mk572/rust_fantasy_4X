@@ -84,6 +84,10 @@ impl World {
             attackers: side(a_owner, Side::Attacker, &attackers)?,
             defenders: side(d_owner, Side::Defender, &defenders)?,
         };
+        facts.defenders.wizard.at_home = self
+            .economy()
+            .city_at(site)
+            .is_some_and(|c| self.economy().city_owner(c) == Some(d_owner));
         self.gather_revivals(&mut facts, &attackers, &defenders);
         Ok(Gathered {
             facts,
@@ -374,6 +378,7 @@ impl World {
             .map(|m| WizardSheet {
                 globals: m.global(),
                 retorts: m.retorts().into_iter().collect(),
+                at_home: false,
             })
             .unwrap_or_default()
     }

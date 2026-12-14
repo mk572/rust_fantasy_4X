@@ -116,8 +116,9 @@ impl OfferError {
 /// wizard's `percent` (200 for a Famous wizard, 100 normally; `OfferChancePercent`), at most
 /// `max_chance`.
 pub fn offer_chance(rules: &OfferRules, chance: OfferChance, fame: i32, percent: i32) -> i32 {
+    let max = chance.max.unwrap_or(rules.max_chance);
     let chance = (chance.base + fame / chance.fame_per.max(1)) * percent / 100;
-    chance.min(rules.max_chance)
+    chance.min(max)
 }
 
 /// The merchant's chance.
@@ -323,6 +324,7 @@ impl World {
     /// One wizard's offers this turn: item, mercenaries, hero.
     fn offers_for(&mut self, player: PlayerId, round: u32, rng: &mut GameRng) -> Vec<Offer> {
         let mut offers = Vec::new();
+        self.grow_waiting_heroes(player, round, rng);
         if !self.can_be_offered(player) {
             return offers;
         }
@@ -331,6 +333,7 @@ impl World {
         });
         let fame = self.fame(player);
         let computer = self.human() != Some(player);
+        let mercenary_percent = self.mercenary_percent(player, percent);
 
         // Without heroes and items only the mercenaries call.
         let heroes_on = self.settings.world.heroes_enabled;
@@ -340,21 +343,17 @@ impl World {
             offers.extend(self.item_offer(player, rng));
         }
         if rng.roll(100) as i32
-            <= mercenary_chance(&self.content.rules.config.offer, fame, percent, computer)
+            <= mercenary_chance(
+                &self.content.rules.config.offer,
+                fame,
+                mercenary_percent,
+                computer,
+            )
         {
             offers.extend(self.mercenary_offer(player, round, rng));
         }
         let heroes = self.units().hero_units(player).len();
-        if heroes_on
-            && rng.roll(100) as i32
-                <= hero_chance(
-                    &self.content.rules.config.offer,
-                    fame,
-                    percent,
-                    computer,
-                    heroes,
-                )
-        {
+        if heroes_on && self.hero_calls(fame, percent, computer, heroes, rng) {
             offers.extend(self.hero_offer(player, rng));
         }
         offers
@@ -369,6 +368,38 @@ impl World {
         match self.wizard(player) {
             Some(w) => !w.is_banished() && w.summon_point().is_some(),
             None => self.race_of_player(player).is_some() && self.seat_of(player).is_some(),
+        }
+    }
+
+    /// `percent` of the mercenaries' chance, with what the wizard's retorts add for them alone.
+    fn mercenary_percent(&self, player: PlayerId, percent: i32) -> i32 {
+        self.wizard(player).map_or(percent, |w| {
+            w.retorts()
+                .iter()
+                .filter_map(|&r| self.content.rules.retorts.try_get(r))
+                .filter_map(|d| d.mercenary_percent)
+                .fold(percent, |all, p| all * p as i32 / 100)
+        })
+    }
+
+    /// Whether a hero calls this turn (`hero_one_in`, or else the chance by fame).
+    fn hero_calls(
+        &self,
+        fame: i32,
+        percent: i32,
+        computer: bool,
+        heroes: usize,
+        rng: &mut GameRng,
+    ) -> bool {
+        let rules = &self.content.rules.config.offer;
+        let by_count = if computer { 0 } else { heroes };
+        match rules
+            .hero_one_in
+            .get(by_count)
+            .or_else(|| rules.hero_one_in.last())
+        {
+            Some(&one_in) => rng.roll(one_in.max(1)) == 1,
+            None => rng.roll(100) as i32 <= hero_chance(rules, fame, percent, computer, heroes),
         }
     }
 

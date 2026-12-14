@@ -659,6 +659,45 @@ pub struct RetortDef {
     /// Percent by which all the wizard's spells resist dispelling more.
     #[serde(default)]
     pub dispel_resist_percent: u32,
+    /// Percent of the mercenaries' chance, on top of the offer percent (200: twice).
+    #[serde(default)]
+    pub mercenary_percent: Option<u32>,
+    /// Percent of the offers of a hero who asks no fame that this wizard passes over.
+    #[serde(default)]
+    pub unknown_hero_reject_percent: u32,
+    /// Heroes waiting to be hired gain levels while this wizard goes on.
+    #[serde(default)]
+    pub hero_growth: Option<HeroGrowth>,
+    /// Spells the wizard's starting library is more likely to hold.
+    #[serde(default)]
+    pub library_favors: Option<LibraryFavor>,
+}
+
+/// Each turn one roll of `1..=turn` (held to `roll_min..=roll_max`) names a hero type, which gains
+/// a level if the roll is one of the types and its gain is below `cap_base + turn / cap_turns`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeroGrowth {
+    pub roll_min: u32,
+    pub roll_max: u32,
+    pub cap_base: u32,
+    pub cap_turns: u32,
+}
+
+/// The kind of spell a starting library favours: one not of the kind is kept one time in
+/// `weight` when it is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LibraryFavor {
+    pub spells: FavoredSpells,
+    pub weight: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FavoredSpells {
+    /// Spells that are only cast in a battle.
+    CombatOnly,
+    GlobalEnchantments,
 }
 
 /// Which of a wizard's units a retort's battle bonus is for.
@@ -1932,6 +1971,11 @@ pub struct WizardRules {
     pub max_chosen_retorts: usize,
     /// Picks the creation screen gives for books and retorts.
     pub creation_picks: u8,
+    /// The computer wizards' picks at each difficulty level, in place of the levels' own
+    /// (empty: the levels').
+    pub ai_picks_by_level: Vec<u8>,
+    /// Cuts of a spell's cost take their percent of what the others leave; off, they add.
+    pub cost_cuts_multiply: bool,
     pub research_slots: usize,
     /// A wizard with less casting skill than this does not resign to the Spell of Return.
     pub resign_below_skill: i32,
@@ -2042,6 +2086,11 @@ pub struct OfferRules {
     pub item_chance: OfferChance,
     pub mercenary_chance: OfferChance,
     pub hero_chance: OfferChance,
+    /// When not empty, a hero calls one turn in this many, by the number of heroes the wizard
+    /// has (the last entry for any more), whatever its fame; the computer wizards take the first.
+    pub hero_one_in: Vec<u32>,
+    /// A hero asking fame is offered with `fame * this / asked` percent; 0: always.
+    pub hero_fame_weight: u32,
     /// A company is level 1 and one unit, one more for each of these a `Random(100)` roll with the
     /// fame added reaches (rising).
     pub mercenary_level_from: Vec<i32>,
@@ -2065,6 +2114,9 @@ pub struct OfferRules {
 pub struct OfferChance {
     pub base: i32,
     pub fame_per: i32,
+    /// The most this offer's chance can be, in place of `max_chance`.
+    #[serde(default)]
+    pub max: Option<i32>,
 }
 
 /// How thick the scenery of a battle field is, as a percent of what the original lays: the field

@@ -139,6 +139,13 @@ impl UnitView<'_> {
         let magic = self.wizard(player);
         Standing {
             fame: self.fame(player),
+            unknown_reject: magic.as_ref().map_or(0, |m| {
+                m.retorts()
+                    .iter()
+                    .filter_map(|&r| self.content.rules.retorts.try_get(r))
+                    .map(|d| d.unknown_hero_reject_percent)
+                    .sum()
+            }),
             books: Realm::ALL.map(|realm| magic.as_ref().map_or(0, |m| m.books_in(realm))),
         }
     }
@@ -150,11 +157,31 @@ impl UnitView<'_> {
         let hero = self.hero_entity(kind)?;
         let unit = kind::unit_of(rules, kind)?;
         let cost = rules.units.get(unit).hero.as_ref()?.hire_cost as i32;
-        let level = kind::level_of(rules, unit, self.hero_xp(hero));
+        let level = kind::level_of(rules, unit, self.hire_xp(player, kind, hero));
         let percent = self.wizard(player).map_or(100, |m| {
             m.stat(rules, crate::rules::Stat::HireCostPercent, 100)
         });
         Some(kind::hire_cost(rules, cost, level, percent))
+    }
+
+    /// The experience a hero type brings to this wizard: what it kept, or the start of the level
+    /// it gained waiting (`hero_growth`).
+    fn hire_xp(&self, player: PlayerId, kind: usize, hero: hecs::Entity) -> u32 {
+        let kept = self.hero_xp(hero);
+        let gained = self.wizard(player).map_or(0, |w| w.hero_gain(kind));
+        let rules = &self.content.rules;
+        let Some(path) = kind::unit_of(rules, kind)
+            .and_then(|u| rules.units.get(u).level_path)
+            .map(|p| rules.level_paths.get(p))
+        else {
+            return kept;
+        };
+        if gained == 0 {
+            return kept;
+        }
+        let level = path.levels.iter().rposition(|l| l.xp <= kept).unwrap_or(0) + gained as usize;
+        let reached = path.levels.get(level).or_else(|| path.levels.last());
+        kept.max(reached.map_or(0, |l| l.xp))
     }
 
     /// The level a hero type would have if hired now.
@@ -168,6 +195,31 @@ impl UnitView<'_> {
 }
 
 impl World {
+    /// `hero_growth`: a hero type waiting for this wizard may gain a level this turn.
+    pub(crate) fn grow_waiting_heroes(&mut self, player: PlayerId, turn: u32, rng: &mut GameRng) {
+        let Some(growth) = self.wizard(player).and_then(|w| {
+            w.retorts()
+                .iter()
+                .filter_map(|&r| self.content.rules.retorts.try_get(r))
+                .find_map(|d| d.hero_growth)
+        }) else {
+            return;
+        };
+        let top = turn.clamp(growth.roll_min.max(1), growth.roll_max.max(1));
+        let kind = rng.roll(top) as usize;
+        if kind >= self.content.rules.hero_templates.len() {
+            return;
+        }
+        let cap = growth.cap_base + turn / growth.cap_turns.max(1);
+        if let Some(entity) = self
+            .player_index
+            .get(&player)
+            .and_then(|&e| crate::wizard::entity::of_player(&self.ecs, e))
+        {
+            crate::wizard::sheet::WizardMut::new(&mut self.ecs, entity).grow_hero(kind, cap);
+        }
+    }
+
     /// Casting skill the wizard's heroes add (`Player_Hero_Casting_Skill`): half the mana of each
     /// hero standing on the fortress square. It pays for a spell over turns, on top of the
     /// wizard's own skill.
@@ -251,7 +303,9 @@ impl World {
         ) {
             return Err(HeroError::NotAvailable);
         }
+        let xp = self.units().hire_xp(player, kind, entity);
         self.serve_hero(entity, player, pos)?;
+        self.put(entity, Experience(xp));
         // Nobody else is offered this hero now.
         for (_, offers) in self
             .ecs

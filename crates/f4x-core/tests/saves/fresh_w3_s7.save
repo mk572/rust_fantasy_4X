@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.1.0, checksum c1e531663dcde0f9
+// f4x save, version 7, game 0.1.0, checksum b5c5c6c88a6b79a0
 (
     version: 7,
     game_version: "0.1.0",
@@ -14,7 +14,7 @@
         starting_units: (settler: false, magic_spirit: false, trireme: false),
         console_cheats: true,
     ),
-    content: "37c9a0fda9a8c4117c81b416929ad7fbdb68a0912a98b555e17da59b7316d168",
+    content: "d8ca86a89d54d29a34eeba562206d9d75d67ae963acd7ac0922267eabbc3fb85",
     human: None,
     diplomacy: (
         pairs: [],
@@ -262,6 +262,7 @@
         known: [162, 163, 165, 166, 167, 168, 169, 201, 214],
         researchable: [41, 42, 45, 56, 161, 164, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 182, 183, 185, 186, 188, 189, 190, 192, 196, 197, 198, 199, 200, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212],
         starting_spells: [162, 163, 165, 166, 167, 168, 169, 201, 214],
+        starting_primary: Some(Death),
         candidates: [161, 41, 164, 170, 171, 174, 176, 179],
         researching: None,
         research_remaining: 0,
@@ -287,6 +288,7 @@
         known: [6, 7, 8, 9, 43, 45, 46, 49, 50, 201, 214],
         researchable: [1, 2, 3, 10, 12, 14, 18, 19, 20, 22, 23, 25, 26, 36, 38, 40, 41, 42, 44, 47, 51, 53, 55, 57, 59, 60, 61, 62, 63, 69, 70, 74, 75, 78, 80, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212],
         starting_spells: [6, 7, 8, 9, 43, 45, 46, 49, 50, 201, 214],
+        starting_primary: Some(Sorcery),
         candidates: [2, 44, 202, 203, 47, 10, 204, 206],
         researching: None,
         research_remaining: 0,
@@ -312,6 +314,7 @@
         known: [4, 5, 6, 7, 8, 9, 201, 214],
         researchable: [1, 2, 3, 10, 11, 12, 14, 15, 17, 18, 19, 20, 21, 22, 26, 27, 28, 30, 31, 32, 33, 34, 37, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212],
         starting_spells: [4, 5, 6, 7, 8, 9, 201, 214],
+        starting_primary: Some(Nature),
         candidates: [1, 2, 3, 202, 203, 205, 206, 207],
         researching: None,
         research_remaining: 0,

@@ -41,7 +41,7 @@ use crate::unit::{Experience, Hurt, MovesLeft, Order, Unit};
 use crate::wizard::entity::Wizard;
 use crate::wizard::magic::Retort;
 use crate::wizard::sheet::{
-    Books, Candidates, KnownSpells, PowerSplit, Research, Retorts, Skill, WizardMut,
+    Books, Candidates, KnownSpells, Origin, PowerSplit, Research, Retorts, Skill, WizardMut,
 };
 use crate::world::World;
 
@@ -509,6 +509,12 @@ pub struct WizardSave {
     /// The spells the wizard started with (they do not lower the Spell of Mastery's cost).
     #[serde(default)]
     pub starting_spells: Vec<u16>,
+    /// The realm of the most books at the start.
+    #[serde(default)]
+    pub starting_primary: Option<crate::rules::Realm>,
+    /// Levels gained by hero types waiting to be hired, by type.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hero_gain: Vec<(usize, u32)>,
     /// The spells on offer for research.
     pub candidates: Vec<u16>,
     pub researching: Option<u16>,
@@ -570,6 +576,8 @@ impl WizardSave {
             known: w.known().iter().map(name).collect(),
             researchable: w.researchable().iter().map(name).collect(),
             starting_spells: w.starting_spells().iter().map(name).collect(),
+            starting_primary: w.starting_primary_realm(),
+            hero_gain: w.hero_gains(),
             candidates: w.candidates().iter().map(name).collect(),
             researching: w.researching().as_ref().map(name),
             research_remaining: w.research_remaining(),
@@ -636,6 +644,10 @@ impl WizardSave {
             known,
             researchable,
             starting: ids(&self.starting_spells)?.into_iter().collect(),
+        };
+        *wizard.get_mut::<Origin>() = Origin {
+            primary: self.starting_primary,
+            hero_gain: self.hero_gain.into_iter().collect(),
         };
         *wizard.get_mut::<Candidates>() = Candidates(ids(&self.candidates)?);
         *wizard.get_mut::<Research>() = Research {

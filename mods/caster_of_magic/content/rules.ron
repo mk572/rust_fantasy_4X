@@ -10,7 +10,11 @@ Patch(
         spell_growth: [(29 /* gaias_blessing */, 40), (148 /* stream_of_life */, 100)],
         curse_shrink: [(183 /* evil_presence */, 7), (196 /* pestilence */, 25), (189 /* famine */, 15), (110 /* chaos_rift */, 12)]),
     // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
-    wizard: (noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4),
+    wizard: (noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
+        // Cost cuts multiply; the computer wizards get 13 and 14 picks on the two hardest levels.
+        cost_cuts_multiply: true, ai_picks_by_level: [12, 12, 12, 12, 13, 14]),
+    // A hero calls whatever the fame (the fame says who), mercenaries more often than in the original.
+    offer: (mercenary_chance: (base: 1, fame_per: 12, max: Some(20)), hero_one_in: [6, 12, 36, 48, 48, 48, 144], hero_fame_weight: 33),
     // Heroes are warriors, mages, leaders or several of these, with more abilities to draw.
     hero_picks: [
         (gain: Ability(93 /* agility */), needs: [Warrior]),

@@ -312,6 +312,7 @@ fn fame_books_and_state_decide_who_can_be_offered() {
         );
         // Nobody who serves, lies dead or is gone is picked.
         let standing = Standing {
+            unknown_reject: 0,
             fame: 200,
             books: [1; 6],
         };
@@ -335,6 +336,7 @@ fn fame_books_and_state_decide_who_can_be_offered() {
 #[test]
 fn a_free_pick_finds_the_last_hero_left() {
     let standing = Standing {
+        unknown_reject: 0,
         fame: 0,
         books: [1; 6],
     };

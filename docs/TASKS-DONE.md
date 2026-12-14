@@ -831,6 +831,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1012 | Client / Modding | Loading a save with its mods (1003) and turning mods on or off apply at once: content, pictures, sounds and text are read again, with no restart (done) *Needs:* 1004 |
 | 1014 | Tools | Download the DOS Caster of Magic DLC of the Steam copy (app 1250690) into `reference/mom-classic` with `steamcmd`, then see what it adds (done) |
 | 1016 | Rules / Mod | Caster of Magic: the spells that are still reduced or approximate (done) |
+| 1017 | Rules / Mod | Caster of Magic: the retort effects that are still missing (done) |
 | 1019 | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have (done) |
 | 1022 | Client | One art table of game element to picture file and position, in place of the original's `(lbx, entry)` numbers (done) |
 | 1024 | Rules / Mod | Caster of Magic: read Gate of Hades' timing and Fairy Ring's creature weights from `WIZARDS.EXE` (done) |
@@ -2180,6 +2181,14 @@ spell by spell (check each against the code first, some may be in already):
 
 Done: the list is in the mod (rule switches `battle.changes` and `spell_effects.changes`); what is left as ours is
 divergence 58, and the two numbers not read from the program are task 1024.
+
+**1017. Caster of Magic: retorts and pick rules (done).** Read from the DLC's programs and put in the mod:
+cost cuts multiply (books, Specialist, Conjurer, Spellweaver; Artificer gives 25% on Arcane spells and 50% on making
+items, not both); computer wizards get 13 and 14 picks on the two hardest levels; a Channeler's and a Runemaster's
+starting libraries lean to combat-only spells and global enchantments (four times); Guardian reaches units summoned to
+defend; Specialist's realm is the one of the most books at the start; hero offers no longer go by fame but the hero
+drawn does, Famous halves the offers of heroes who ask no fame, doubles the mercenaries' chance again and lets waiting
+heroes gain levels (`divergences.md` section 58).
 
 **1019. Caster of Magic: unit, hero and item abilities the engine does not have. (done)** All are rules in `f4x-def` and
 `f4x-core` with their numbers in content, and the mod assigns them; the tests are in

@@ -131,6 +131,8 @@ pub fn roll_one(
 #[derive(Debug, Clone, Copy)]
 pub struct Standing {
     pub fame: i32,
+    /// Percent of the offers of a hero who asks no fame that the wizard passes over.
+    pub unknown_reject: u32,
     pub books: [i32; Realm::ALL.len()],
 }
 
@@ -159,8 +161,32 @@ pub fn can_offer(rules: &Rules, states: &[HeroState], kind: usize, standing: &St
     if needs.iter().any(|&realm| standing.books_in(realm) <= 0) {
         return false;
     }
+    fame_asked(rules, def.cost) < standing.fame
+}
+
+/// The fame a hero of this cost must see to be offered (below the wizard's).
+fn fame_asked(rules: &Rules, cost: u32) -> i32 {
     let offer = &rules.config.offer;
-    (def.cost as i32 - offer.hero_fame_base) / offer.hero_fame_per.max(1) < standing.fame
+    (cost as i32 - offer.hero_fame_base) / offer.hero_fame_per.max(1)
+}
+
+/// Whether an offer that drew `kind` keeps it: a hero of note by how far the fame is beyond what
+/// it asks (`hero_fame_weight`), an unknown one unless the wizard passes it over. Rolls only when
+/// a rule asks for it.
+fn keeps(rng: &mut GameRng, rules: &Rules, standing: &Standing, kind: usize) -> bool {
+    let Some(unit) = unit_of(rules, kind) else {
+        return false;
+    };
+    let asked = fame_asked(rules, rules.units.get(unit).cost);
+    let weight = rules.config.offer.hero_fame_weight;
+    if asked <= 0 {
+        standing.unknown_reject == 0 || rng.roll(100) > standing.unknown_reject
+    } else if weight == 0 {
+        true
+    } else {
+        let lost = 100 - i64::from(standing.fame.max(0)) * i64::from(weight) / i64::from(asked);
+        i64::from(rng.roll(100)) > lost
+    }
 }
 
 /// `Pick_Random_Hero`: a random hero type the wizard can be offered, or `None`. `zero_cost`
@@ -203,7 +229,7 @@ pub fn pick(
             let kinds = kinds_of(rules, class);
             if !kinds.is_empty() {
                 let kind = kinds[rng.roll(kinds.len() as u32) as usize - 1];
-                if can_offer(rules, states, kind, standing) {
+                if can_offer(rules, states, kind, standing) && keeps(rng, rules, standing, kind) {
                     return Some(kind);
                 }
             }
