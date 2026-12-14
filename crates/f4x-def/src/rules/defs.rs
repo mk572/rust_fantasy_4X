@@ -1715,6 +1715,10 @@ pub struct SpellEffectRules {
     pub seismic_node_power: i32,
     /// Fairy Ring: the listed cost from which another wizard's spell brings a creature.
     pub fairy_ring_cast_cost: u32,
+    /// Fairy Ring: the casting skill that gives a roll for a rarer creature, and each roll's chance
+    /// in a hundred.
+    pub fairy_ring_skill_per_roll: u32,
+    pub fairy_ring_roll_percent: u32,
     pub power_link: PowerLinkNumbers,
     pub divine_order: DivineOrderNumbers,
     pub altar_of_peace: AltarNumbers,

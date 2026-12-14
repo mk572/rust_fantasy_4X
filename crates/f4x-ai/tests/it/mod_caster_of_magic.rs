@@ -27,6 +27,7 @@ use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
 use f4x_def::load::{load_content_layers, load_help};
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
+use f4x_def::rules::effects::Effect;
 use f4x_def::rules::SpellTarget;
 use f4x_def::testdir::{mods_dir, shipped_dir};
 use f4x_master::Game;
@@ -1217,5 +1218,49 @@ fn blessed_and_lifted_defenders() -> TestResult {
     assert!(!defender.on_the_ground(), "it flies");
     assert_eq!(battle.units[0].own_melee, before[0].0, "the attacker");
     assert!(battle.units[0].on_the_ground());
+    Ok(())
+}
+
+#[test]
+fn fairy_ring_of_a_wizard_of_little_skill_brings_an_uncommon_creature_before_a_common_one(
+) -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let other = w.wizards()[1];
+    let ring = added_spell(w.content(), "fairy_ring")?;
+    let dear = added_spell(w.content(), "arch_angel")?;
+    let uncommon = added_spell(w.content(), "cockatrices")?;
+    let common = added_spell(w.content(), "war_bears")?;
+    w.scenario_add_global(other, ring);
+    w.cheat_learn_spell(other, common);
+    w.cheat_learn_spell(other, uncommon);
+    // Too little for a single roll, so the rarity wanted is the least.
+    w.scenario_set_casting_skill(other, 1);
+    let rarity = |w: &Table, s| w.content().rules.spells.get(s).rarity;
+    assert!(rarity(&w, common) < rarity(&w, uncommon));
+    let before: Vec<_> = w.units().player_units(other);
+    let at = w.economy().cities_of(player)[0].1;
+    cast_paid(&mut w, player, dear, Target::Tile(at));
+    let new: Vec<_> = w
+        .units()
+        .player_units(other)
+        .into_iter()
+        .filter(|u| !before.contains(u))
+        .collect();
+    let came = w.units().unit_kind_id(new[0]).ok_or("no creature")?;
+    let summoned_by = |w: &Table, s| {
+        w.content()
+            .rules
+            .spells
+            .get(s)
+            .effects
+            .iter()
+            .any(|r| matches!(r.effect, Effect::Summon { unit, .. } if unit == came))
+    };
+    let known = w.wizard(other).ok_or("a wizard")?.known();
+    let from = known
+        .into_iter()
+        .find(|&s| summoned_by(&w, s))
+        .ok_or("no spell summons it")?;
+    assert_eq!(rarity(&w, from), rarity(&w, uncommon));
     Ok(())
 }

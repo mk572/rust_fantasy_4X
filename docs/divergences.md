@@ -1094,7 +1094,6 @@ The mod (`mods/caster_of_magic`) follows Caster of Magic's spell help except her
 - **Aura of Majesty and Altar of Peace** shift and read a relation score in Caster of Magic. Core keeps treaties and no
   score (and never changes diplomacy by itself), so Aura of Majesty is only what the AI makes of it, and Altar of
   Peace's research goes by treaties.
-- **Gate of Hades and Fairy Ring**: the help gives no timing and no creature weights, and the program was not read
-  for them. The gate strikes at the start of each turn of the battle; the ring favours the dearer creature, up to the
-  wizard's casting skill.
+- **Fairy Ring**: `WIZARDS.EXE` rolls for a computer wizard with its casting skill scaled down by the difficulty
+  and five rolls more; ours rolls the same for every wizard (`design.md` section 8).
 - **Phantom Beast** still needs a square it can stand on, so at sea it comes on a deck or not at all.

@@ -2,7 +2,7 @@
 //! and Power Link, and the prices Divine Order changes.
 
 use f4x_def::half_int::HalfInt;
-use f4x_def::rules::defs::CastContext;
+use f4x_def::rules::defs::{CastContext, Rarity};
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::{Duration, SpellDef, SpellTarget, UnitId};
 
@@ -15,6 +15,14 @@ use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 
 impl World {
+    /// The price the reactions to an overland cast go by: the listed one (a combat spell's times
+    /// its overland factor), with nothing that books or retorts take off.
+    fn listed_overland_price(&self, spell: SpellId) -> u32 {
+        let rules = &self.content.rules;
+        let def = rules.spells.get(spell);
+        crate::wizard::sheet::casting_cost(rules, None, def, false, false).max(0) as u32
+    }
+
     /// What a spell of `caster`, just cast overland, sets off.
     pub(crate) fn cast_reactions(
         &mut self,
@@ -22,8 +30,7 @@ impl World {
         spell: SpellId,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        // The listed cost: what books and retorts take off does not count.
-        let cost = self.content.rules.spells.get(spell).cost;
+        let cost = self.listed_overland_price(spell);
         let mut events = Vec::new();
         let others: Vec<PlayerId> = self
             .player_ids()
@@ -49,8 +56,7 @@ impl World {
         spell: SpellId,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        // The listed cost, as for the other reactions.
-        let cost = self.content.rules.spells.get(spell).cost;
+        let cost = self.listed_overland_price(spell);
         let least = self.content.rules.config.spell_effects.seismic_cast_cost;
         if cost < least || !self.has_global_effect(caster, GlobalEffect::SeismicMastery) {
             return Vec::new();
@@ -102,11 +108,17 @@ impl World {
     }
 
     /// Fairy Ring: a dear spell of another wizard brings `owner` a creature they know how to
-    /// summon, at their summoning circle. The more casting skill, the likelier a great one.
+    /// summon, at their summoning circle. Every `fairy_ring_skill_per_roll` of casting skill is a
+    /// roll for a rarer creature; the successes are the rarity wanted, at least uncommon.
     fn fairy_ring_summons(&mut self, owner: PlayerId, cost: u32, rng: &mut GameRng) -> Vec<Event> {
-        if cost < self.content.rules.config.spell_effects.fairy_ring_cast_cost {
+        let numbers = &self.content.rules.config.spell_effects;
+        if cost < numbers.fairy_ring_cast_cost {
             return Vec::new();
         }
+        let (per_roll, percent) = (
+            numbers.fairy_ring_skill_per_roll.max(1),
+            numbers.fairy_ring_roll_percent,
+        );
         let Some(at) = self.summon_point(owner) else {
             return Vec::new();
         };
@@ -114,7 +126,7 @@ impl World {
             return Vec::new();
         };
         let skill = wizard.casting_skill(&self.content.rules).max(0) as u32;
-        let creatures: Vec<(u32, UnitId)> = wizard
+        let creatures: Vec<(Rarity, UnitId)> = wizard
             .known()
             .into_iter()
             .filter_map(|s| {
@@ -123,27 +135,36 @@ impl World {
                     return None;
                 }
                 def.effects.iter().find_map(|r| match r.effect {
-                    Effect::Summon { unit, .. } => Some((def.cost.min(skill) + 1, unit)),
+                    Effect::Summon { unit, .. } => Some((def.rarity, unit)),
                     _ => None,
                 })
             })
             .collect();
-        let total: u32 = creatures.iter().map(|&(w, _)| w).sum();
-        if total == 0 {
+        if creatures.is_empty() {
             return Vec::new();
         }
-        let mut roll = rng.roll(total) - 1;
-        for (weight, unit) in creatures {
-            if roll < weight {
-                let made = self.spawn_unit(owner, at, unit);
-                return vec![Event::UnitCreated {
-                    unit: made,
-                    pos: at,
-                }];
-            }
-            roll -= weight;
-        }
-        Vec::new()
+        let successes = (0..skill / per_roll)
+            .filter(|_| rng.roll(100) <= percent)
+            .count();
+        let wanted = successes.clamp(1, Rarity::VeryRare as usize);
+        // The rarest known up to the rarity wanted; with only rarer ones known, the rarest.
+        let found = creatures
+            .iter()
+            .map(|&(r, _)| r as usize)
+            .filter(|&r| r <= wanted)
+            .max()
+            .or_else(|| creatures.iter().map(|&(r, _)| r as usize).max());
+        let pool: Vec<UnitId> = creatures
+            .into_iter()
+            .filter(|&(r, _)| Some(r as usize) == found)
+            .map(|(_, unit)| unit)
+            .collect();
+        let unit = pool[rng.roll(pool.len() as u32) as usize - 1];
+        let made = self.spawn_unit(owner, at, unit);
+        vec![Event::UnitCreated {
+            unit: made,
+            pos: at,
+        }]
     }
 
     /// Power Link: a cheap spell of another wizard feeds the link's owner.

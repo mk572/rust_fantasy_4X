@@ -833,6 +833,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1016 | Rules / Mod | Caster of Magic: the spells that are still reduced or approximate (done) |
 | 1019 | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have (done) |
 | 1022 | Client | One art table of game element to picture file and position, in place of the original's `(lbx, entry)` numbers (done) |
+| 1024 | Rules / Mod | Caster of Magic: read Gate of Hades' timing and Fairy Ring's creature weights from `WIZARDS.EXE` (done) |
 
 ## Descriptions
 
@@ -2196,3 +2197,10 @@ Spells (their lasting-spell icons and curse animations included), units, hero po
 abilities and the battle information have their tables, as do the list lines and empty item slots (`icon_art.ron`,
 `lines`) and the city's and battle's enchantment pictures (`spell_art.ron`). The stat symbols are glyphs of the symbol
 font.
+
+**1024. Caster of Magic: Gate of Hades and Fairy Ring (done).** The spell help gives neither when the gate strikes nor how the ring
+chooses its creature. Read both from the DLC's `WIZARDS.EXE` and follow them, or keep divergence 58. *Needs:* nothing.
+
+Done, read from the program: the gate strikes once a round at its start, the attacker's first, as ours did. The ring
+answers a spell of an overland price of 301 or more; a roll in ten for every 30 casting skill, the successes (at least
+one) are the rarity of the creature, or the next one down the wizard knows, each creature of it as likely.

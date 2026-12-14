@@ -57,7 +57,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1020 | Low | AI / Rules | Measure the value of the new Caster of Magic abilities with the duel engine, in place of the fallback value |
 | 1021 | Low | Rules / Mod | Caster of Magic: read the open item power rules from the program (Necromancy, Teleportation) |
 | 1023 | Low | Rules | Mark the undead creatures (skeletons, ghouls, zombies, wraiths, death knights) as undead in the unit data |
-| 1024 | Low | Rules / Mod | Caster of Magic: read Gate of Hades' timing and Fairy Ring's creature weights from `WIZARDS.EXE` |
 
 ## Descriptions
 
@@ -350,6 +349,3 @@ the user, 14 December 2026); demons and werewolves are not. Today only a unit ma
 targets and `KindIs` conditions while the unit stays `Summoned`, with upkeep and saves unchanged. The full status of a made-undead unit
 would instead raise their upkeep by half and make Dispel Evil and Holy Word harder on them, which the original does only to raised
 units. *Needs:* nothing.
-
-**1024. Caster of Magic: Gate of Hades and Fairy Ring.** The spell help gives neither when the gate strikes nor how the ring
-chooses its creature. Read both from the DLC's `WIZARDS.EXE` and follow them, or keep divergence 58. *Needs:* nothing.
