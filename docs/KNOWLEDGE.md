@@ -539,3 +539,5 @@ correctly on the replayed position and did nothing in the game).
   stub (`CD 3F 00 00`, then the overlay's file offset from the `FBOV` mark + 16, its size, and 5-byte entries `CD 3F offset`).
   A far call from another overlay names not the stub's segment but its index in the segment table (in the `FBOV` header)
   times 8, so search for both forms, and for near calls inside the module.
+- **Caster of Magic's unit record** (36 bytes in `WIZARDS.EXE`) reuses the special-attack byte at `0x17`
+  (`Spec_Att_Attrib`) as the hit points a regenerating unit heals each combat turn.

@@ -79,6 +79,7 @@ impl World {
             seed: 0,
             ground: self.ground_facts(site),
             evil_omens: self.evil_omens_active(),
+            attackers_flee_safely: false,
             eternal_night: self
                 .held_global_effect(crate::spell::global_enchantment::GlobalEffect::EternalNight),
             attackers: side(a_owner, Side::Attacker, &attackers)?,
@@ -88,6 +89,8 @@ impl World {
             .economy()
             .city_at(site)
             .is_some_and(|c| self.economy().city_owner(c) == Some(d_owner));
+        let human = self.human() == Some(a_owner);
+        facts.attackers_flee_safely = self.settings.rules.safe_flee.of(human);
         self.gather_revivals(&mut facts, &attackers, &defenders);
         Ok(Gathered {
             facts,
@@ -468,6 +471,7 @@ impl World {
         sheet.abilities = abilities;
         sheet.flags = flags;
         sheet.xp = view.unit_experience(unit);
+        sheet.overland_moves = view.unit_max_moves(unit).floor();
         sheet.hero = hero.as_ref().map(|h| HeroSheet {
             abilities: h.abilities,
             casting_skill: h.casting_skill,

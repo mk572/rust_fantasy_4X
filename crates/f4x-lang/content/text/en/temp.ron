@@ -60,4 +60,5 @@
     "temp.stat_city_unrest": "City unrest",
     "temp.stat_unit_cost_percent": "Unit cost %",
     "temp.stat_city_sight": "City sight",
+    "temp.stat_city_max_size": "City size limit",
 }

@@ -1,7 +1,10 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
-    city: (buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3),
+    city: (buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
+        // Housing goes by the land and helps young cities; of the buildings only the Granary raises the size.
+        housing_formula: Some((scale: 170, offset: 8, divisor: 13, full: 13, full_divisor: 10, floor: 40)),
+        food_buildings_raise_size: false),
     // Combat spells cost less by distance than in the original; a banished wizard can still cast
     // them at four times the cost, a Channeler at twice.
     casting_range: (beyond: [5, 8, 13, 17, 20], values: [12, 15, 20, 25, 30], banished: Some((40, 20))),

@@ -52,7 +52,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
 | 1015 | Low | Tests | Test the language box's placement with the local art: its background, rows and Cancel button sit inside the box picture (26 mutants of `language.rs` the mutation run left missed) |
-| 1018 | Low | Rules / Mod | Caster of Magic: city and battle rules still to confirm |
 | 1020 | Low | AI / Rules | Measure the value of the new Caster of Magic abilities with the duel engine, in place of the fallback value |
 | 1021 | Low | Rules / Mod | Caster of Magic: read the open item power rules from the program (Necromancy, Teleportation) |
 | 1023 | Low | Rules | Mark the undead creatures (skeletons, ghouls, zombies, wraiths, death knights) as undead in the unit data |
@@ -311,12 +310,6 @@ legal list against `apply` at the start and every 25th step (`list_problems` wit
 costs and how many cases and steps the deep run makes. *Needs:* nothing.
 
 **1015. Test the language box's placement with the local art.** The mutation run of 13 December 2026 (task 755, `docs/mutation-testing.md`) left 26 mutants of `LanguageList::frame` (`language.rs` lines 160 to 194) missed: the sums that place the box's background picture (`draw_pic_rows`, `draw_pic`), the rows and the Cancel button, and the colour of the lit row. The rows, their hit rectangles and the drawn words share one `row_y`, so a click on the words always lands, whatever the sums say; only the picture can show a wrong placement, and it is drawn only with the extracted art (`assets-local/art`, `App::for_test_with_art`, skipped where it is absent). A test with the art: the box's pictures enclose every row and the Cancel button, the rows start below the top picture, the Cancel button is inside the bottom one, and the box is centred in the window; then rerun the 26 mutants (`--re` on `LanguageList::frame`) and list the ones that stay as equivalent. The lit-row colour needs the ink of a draw, which the seam does not record yet: add it to `Draw::Text` or leave that one out. *Needs:* nothing.
-
-**1018. Caster of Magic: city and battle rules still to confirm.** The mod now says the rules it was missing; what follows
-was chosen because the documents do not say it. The city growth formula is the original's with Caster of Magic's race
-modifiers (no document gives its base). Razing gains as much fame as it cost (the size class). Werewolves heal the common 2
-with Regeneration. Fleeing goes by speed only, for heroes too. The city screen and the computer wizards do not look ahead to
-the fleeing, casting range and outpost rules. *Needs:* nothing.
 
 **1020. Measure the value of the new Caster of Magic abilities.** The abilities of task 1019 start with a fallback value. Measure each
 with the duel engine and put the measured value in its place; this takes long runs (`scripts/cool_run.sh`).

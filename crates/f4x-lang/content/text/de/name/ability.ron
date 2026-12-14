@@ -133,4 +133,6 @@
     132: "Regeneration 1",  // regeneration_1
     133: "Regeneration 3",  // regeneration_3
     134: "Regeneration 7",  // regeneration_7
+    135: "Regeneration 0",  // regeneration_0
+    136: "Regeneration 2",  // regeneration_2
 }

@@ -159,4 +159,6 @@
     (num: 132, id: "regeneration_1", help: Some(1131), description: "Regeneration heals 1 hit points a turn.", regeneration_heals: Some(1), effects: []),
     (num: 133, id: "regeneration_3", help: Some(1132), description: "Regeneration heals 3 hit points a turn.", regeneration_heals: Some(3), effects: []),
     (num: 134, id: "regeneration_7", help: Some(1133), description: "Regeneration heals 7 hit points a turn.", regeneration_heals: Some(7), effects: []),
+    (num: 135, id: "regeneration_0", help: Some(1134), description: "Regenerates after the battle, heals nothing in it.", regeneration_heals: Some(0), effects: []),
+    (num: 136, id: "regeneration_2", help: Some(1135), description: "Regeneration heals 2 hit points a turn.", regeneration_heals: Some(2), effects: []),
 ]

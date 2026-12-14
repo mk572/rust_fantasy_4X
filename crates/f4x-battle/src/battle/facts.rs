@@ -178,6 +178,8 @@ pub struct BattleFacts {
     pub eternal_night: Option<SpellId>,
     /// Evil Omens is in force in the game.
     pub evil_omens: bool,
+    /// The attackers lose nobody by fleeing (the safe fleeing setting, for who attacks here).
+    pub attackers_flee_safely: bool,
     /// The attackers and the defenders.
     pub attackers: SideFacts,
     pub defenders: SideFacts,
@@ -472,6 +474,7 @@ impl Battle {
         battle.site = Some(facts.site);
         battle.apply_settings(&facts.settings);
         battle.evil_omens = facts.evil_omens;
+        battle.attackers_flee_safely = facts.attackers_flee_safely;
         battle.revival = revival;
         battle.overland = overland;
         battle.magic = [facts.attackers.magic.clone(), facts.defenders.magic.clone()];

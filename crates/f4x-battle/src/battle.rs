@@ -427,6 +427,9 @@ pub struct Battle {
     /// casts too.
     #[serde(default)]
     pub evil_omens: bool,
+    /// The attackers lose nobody by fleeing.
+    #[serde(default)]
+    pub attackers_flee_safely: bool,
     /// The rule setting: immunity to illusion protects against curses with a save.
     #[serde(default)]
     pub illusion_immunity_protects: bool,
@@ -555,6 +558,7 @@ impl Battle {
             summon_circles: Default::default(),
             magic: Default::default(),
             evil_omens: false,
+            attackers_flee_safely: false,
             revival: Default::default(),
             overland: Default::default(),
             illusion_immunity_protects: false,
@@ -1271,6 +1275,35 @@ impl Battle {
         }
         events.extend(self.check_winner());
         Ok(events)
+    }
+
+    /// The chance in a hundred that `u` is lost if its side flees now (`flee` of `battle.ron`;
+    /// the core rolls it after the battle): none for a unit under the ground, sure for one held.
+    pub fn flight_loss_percent(&self, u: &BattleUnit) -> u32 {
+        if u.status == Status::Merged {
+            return 0;
+        }
+        if u.is_held(&self.content.rules) {
+            return 100;
+        }
+        if u.side == Side::Attacker && self.attackers_flee_safely {
+            return 0;
+        }
+        let hero = u.unit_id.is_some_and(|id| {
+            self.content.rules.units.get(id).kind == f4x_def::rules::UnitKind::Hero
+        });
+        let fastest = self
+            .units
+            .iter()
+            .filter(|e| e.side != u.side)
+            .map(|e| e.sheet().overland_moves)
+            .max()
+            .unwrap_or(0);
+        self.content
+            .rules
+            .battle
+            .flee
+            .loss(hero, u.sheet().overland_moves, fastest)
     }
 
     /// What a unit is worth in the fight as it stands: the measured rating of its level

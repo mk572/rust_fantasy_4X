@@ -623,16 +623,18 @@ impl Battle {
         Some(BattleEvent::Confused { unit: id, act })
     }
 
+    fn keeps_herb_mastery(&self, side: Side) -> bool {
+        self.wizards[side.index()].globals.iter().any(|&s| {
+            f4x_def::rules::global_effect::GlobalEffect::HerbMastery
+                .is_in(self.content.rules.spells.get(s))
+        })
+    }
+
     /// A regenerating unit (the ability, or the Regeneration spell) heals as its side's turn
     /// begins (`regeneration_heals`).
     pub fn herbal_healing(&mut self, id: usize) -> Option<BattleEvent> {
         let heals = self.content.rules.battle.changes.herb_mastery_heals;
-        let u = &self.units[id];
-        let kept = self.wizards[u.side.index()].globals.iter().any(|&s| {
-            f4x_def::rules::global_effect::GlobalEffect::HerbMastery
-                .is_in(self.content.rules.spells.get(s))
-        });
-        if heals == 0 || !kept {
+        if heals == 0 || !self.keeps_herb_mastery(self.units[id].side) {
             return None;
         }
         let healed = self.units[id].heal_points(heals, false);
@@ -640,6 +642,7 @@ impl Battle {
     }
 
     pub fn regenerate(&mut self, id: usize) -> Option<BattleEvent> {
+        let kept = self.keeps_herb_mastery(self.units[id].side);
         let rules = &self.content.rules;
         let u = &mut self.units[id];
         if !u.regenerates(rules) {
@@ -652,8 +655,13 @@ impl Battle {
             .filter_map(|&a| rules.abilities.try_get(a))
             .filter_map(|d| d.regeneration_heals)
             .max();
-        let given = u.granted.contains(&Ability::new(55 /* regeneration */));
-        let heals = own.map_or(common, |n| if given { n.max(common) } else { n });
+        // Where several apply only the most counts, what Herb Mastery has healed included.
+        let herbs = if kept {
+            rules.battle.changes.herb_mastery_heals
+        } else {
+            0
+        };
+        let heals = (own.unwrap_or(common) - herbs).max(0);
         let healed = u.heal_points(heals, false);
         (healed > 0).then_some(BattleEvent::SpellHealed { unit: id, healed })
     }

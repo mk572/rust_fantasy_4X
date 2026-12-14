@@ -4,13 +4,14 @@
 
 use std::sync::Arc;
 
+use f4x_ai::battle::order::retreat;
 use f4x_battle::battle::content_ref::ContentRef;
 use f4x_battle::battle::facts::{CityFacts, GroundFacts, Overland, OverlandSpell};
-use f4x_battle::battle::{BattleEvent, Side};
+use f4x_battle::battle::{BattleCommand, BattleEvent, Side};
 use f4x_battle::battlemagic::caster::SpellAim;
 use f4x_battle::battlemagic::spell_type::SpellType;
 use f4x_battle::battlemagic::wizard_cast::KnownSpell;
-use f4x_battle::testutil::{face_to_face, reseeded, StubWorld};
+use f4x_battle::testutil::{battle_of, face_to_face, reseeded, StubWorld};
 use f4x_battle::unit::Status;
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::city::FoundCityError;
@@ -1444,4 +1445,137 @@ fn a_runemasters_library_holds_more_global_enchantments() -> TestResult {
     let (with, without) = (globals("runemaster")?, globals("alchemy")?);
     assert!(with > without, "{with} {without}");
     Ok(())
+}
+
+#[test]
+fn housing_helps_a_young_city_more_than_a_grown_one() -> TestResult {
+    let (mut w, _, city) = home_game()?;
+    let gain = |w: &mut Table, citizens: u32| -> Result<i32, &str> {
+        w.scenario_set_citizens(city, citizens);
+        let farmers = w.economy().city_min_farmers(city);
+        w.apply(Command::SetFarmers { city, farmers });
+        let growth = |w: &mut Table, item| {
+            w.apply(Command::SetProduction { city, item });
+            w.economy().city_economy(city).map(|e| e.growth_tens)
+        };
+        let other = growth(w, ProductionItem::TradeGoods).ok_or("no economy")?;
+        let housing = growth(w, ProductionItem::Housing).ok_or("no economy")?;
+        Ok(housing - other)
+    };
+    let full = w.economy().city_economy(city).ok_or("no economy")?.max_size;
+    let young = gain(&mut w, 2)?;
+    let grown = gain(&mut w, full - 1)?;
+    assert!(young > grown, "{young} {grown}");
+    Ok(())
+}
+
+#[test]
+fn a_granary_raises_the_size_limit_and_a_farmers_market_only_feeds() -> TestResult {
+    let (mut w, _, city) = home_game()?;
+    let building = |w: &Table, id: &str| {
+        w.content()
+            .rules
+            .buildings
+            .iter()
+            .find(|(_, d)| d.id == id)
+            .map(|(b, _)| b)
+            .ok_or("no such building")
+    };
+    let granary = building(&w, "granary")?;
+    let market = building(&w, "farmers_market")?;
+    let economy = |w: &Table| w.economy().city_economy(city).ok_or("no economy");
+
+    w.scenario_set_building(city, market, false);
+    w.scenario_set_building(city, granary, false);
+    let bare = economy(&w)?;
+    w.scenario_set_building(city, granary, true);
+    let stored = economy(&w)?;
+    assert!(stored.max_size > bare.max_size);
+    w.scenario_set_building(city, market, true);
+    let fed = economy(&w)?;
+    assert_eq!(fed.max_size, stored.max_size);
+    assert!(fed.food > stored.food);
+    Ok(())
+}
+
+/// The hit points a wounded unit with the abilities `given` gets back as its turn begins.
+fn heals_in_a_turn(given: &[&str]) -> Result<i32, Box<dyn std::error::Error>> {
+    let (mut battle, _) = battle_with(
+        with_mod()?,
+        "wave_of_despair",
+        147, /* troll_spearmen */
+    )?;
+    for &id in given {
+        let ability = battle
+            .content
+            .rules
+            .abilities
+            .iter()
+            .find(|(_, d)| d.id == id)
+            .map(|(a, _)| a)
+            .ok_or("no such ability")?;
+        battle.units[1].grant(ability);
+    }
+    // Damage on the front figure.
+    let front = battle.units[1].max_hit_points() / battle.units[1].figures as i32 - 1;
+    battle.units[1].set_front_damage(front);
+    let before = life_left(&battle, 1);
+    battle.regenerate(1);
+    Ok(life_left(&battle, 1) - before)
+}
+
+#[test]
+fn a_regenerating_unit_heals_the_most_of_its_own_amounts() -> TestResult {
+    let content = with_mod()?;
+    let amount = |id: &str| {
+        content
+            .rules
+            .abilities
+            .iter()
+            .find(|(_, d)| d.id == id)
+            .and_then(|(_, d)| d.regeneration_heals)
+            .ok_or("no amount")
+    };
+    assert_eq!(
+        heals_in_a_turn(&["regeneration", "regeneration_1"])?,
+        amount("regeneration_1")?
+    );
+    assert_eq!(
+        heals_in_a_turn(&["regeneration", "regeneration_1", "regeneration_2"])?,
+        amount("regeneration_2")?
+    );
+    // Werewolves come back after the battle and heal nothing in it.
+    assert_eq!(heals_in_a_turn(&["regeneration", "regeneration_0"])?, 0);
+    Ok(())
+}
+
+#[test]
+fn a_side_that_could_save_nothing_by_fleeing_fights_on() {
+    let content = Arc::new(with_mod().expect("the mod loads"));
+    let weak = 111; // high_men_settlers
+    let strong = 189; // great_wyrm
+    let mut battle = battle_of(
+        &[(weak, (3, 5)), (weak, (3, 6))],
+        &[(strong, (10, 5)), (strong, (10, 6))],
+        1,
+    );
+    for unit in &mut battle.units {
+        unit.bind(&content);
+    }
+    battle.content = ContentRef::new(content);
+    let mut paced = |ours: i32, theirs: i32| {
+        for unit in &mut battle.units {
+            let mut sheet = unit.sheet().clone();
+            sheet.overland_moves = if unit.side == Side::Attacker {
+                ours
+            } else {
+                theirs
+            };
+            unit.set_sheet(sheet);
+        }
+        retreat(&battle)
+    };
+    // Two moves slower than the fastest enemy, nobody gets away.
+    assert_eq!(paced(1, 3), None);
+    assert_eq!(paced(3, 3), Some(BattleCommand::Flee));
 }

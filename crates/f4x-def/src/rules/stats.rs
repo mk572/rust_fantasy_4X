@@ -110,6 +110,8 @@ pub enum Stat {
     UnitCostPercent,
     /// How far a city sees (base 2); Oracle, City Walls and Nature's Eye raise the minimum.
     CitySight,
+    /// Added to the most citizens a city can have, apart from what its food makes it.
+    CityMaxSize,
 }
 
 impl Stat {
@@ -121,6 +123,7 @@ impl Stat {
             | Stat::RangedToHit
             | Stat::CityUnrest
             | Stat::CityGrowth
+            | Stat::CityMaxSize
             | Stat::CityUnrestPercent
             | Stat::SpellCostPercent
             | Stat::SpellUpkeepPercent

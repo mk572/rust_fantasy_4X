@@ -219,6 +219,15 @@ impl FleeRules {
         }
     }
 
+    /// The chance for a unit with `moves` on the map that flees enemies the fastest of whom has
+    /// `fastest`.
+    pub fn loss(&self, hero: bool, moves: i32, fastest: i32) -> u32 {
+        match self.by_speed {
+            Some(table) => Self::by_difference(table, moves - fastest),
+            None => self.percent(hero),
+        }
+    }
+
     /// The loss of a unit whose moves differ by `difference` from the fastest enemy's, under
     /// `by_speed`.
     pub fn by_difference(table: [u32; 4], difference: i32) -> u32 {

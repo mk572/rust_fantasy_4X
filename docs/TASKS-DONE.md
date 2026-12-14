@@ -348,6 +348,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 367 | AI | ~~Research by what the enemy casts (the rest of the old "overland spells never cast" list is settled or in task 641)~~ (skipped) |
 | 368 | Diplomacy | Human-only branches in the diplomacy rules: decide each (move to the AI or keep as a rule) (done) |
 | 369 | AI | The AI hardly fights and stops expanding (wars that end, marches, the city target) (done) |
+| 370 | AI | Battle AI: retreat, sally, weigh a lair before attacking it (done) |
 | 371 | AI | The AI plays to win: more wars, cities, casting, items and heroes, measured by the soak (done) |
 | 372 | Map | (done) Decide the overland terrain move costs: the original's hills 3, swamp 3, mountains 4, or ours (2, 2, 3) |
 | 373 | Battle | (done) Ship graphics for sea battles (isometric decks and hulls in place of plain brown squares) |
@@ -832,11 +833,18 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1014 | Tools | Download the DOS Caster of Magic DLC of the Steam copy (app 1250690) into `reference/mom-classic` with `steamcmd`, then see what it adds (done) |
 | 1016 | Rules / Mod | Caster of Magic: the spells that are still reduced or approximate (done) |
 | 1017 | Rules / Mod | Caster of Magic: the retort effects that are still missing (done) |
+| 1018 | Rules / Mod | Caster of Magic: city and battle rules still to confirm (done) |
 | 1019 | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have (done) |
 | 1022 | Client | One art table of game element to picture file and position, in place of the original's `(lbx, entry)` numbers (done) |
 | 1024 | Rules / Mod | Caster of Magic: read Gate of Hades' timing and Fairy Ring's creature weights from `WIZARDS.EXE` (done) |
+| 1025 | AI | The computer wizard's retreat does not weigh the chances of fleeing (done) |
 
 ## Descriptions
+
+**370. Battle AI: retreat, sally, weigh a lair (done).** The retreat came with task 232 (its odds: task 1025). A defender
+behind walls now sallies out once it is `sally_strength_ratio` times as strong as the attackers left (`ai_battle.ron`).
+A lair is weighed by the guards the wizard has seen, else by how strong they look (task 848). Not measured with the
+mirror test: the learning tool does not compile (task 860).
 
 **778. The rest of the `f4x-core` test rebuild (done).** Asked for by the user, 23 November 2026: not to be finished the same day, so it is written down here (the plan stays `docs/f4x-core-test-design.md`; this task replaces the open part of 772). Done so far: classes 1 to 8, and the class 9 modules `c9_battle`, `c9_city`, `c9_conquest`, `c9_diplomacy`, `c9_event`, `c9_feature`, `c9_hero`, `c9_hook`, `c9_item`, `c9_knowledge`, `c9_ledger`, `c9_magic`, `c9_map`, `c9_order`, `c9_path`, `c9_player`, `c9_queue`, `c9_rules`, `c9_spell`, `c9_spell_city`, `c9_spell_global`, `c9_spell_strike`, `c9_spell_unit`, `c9_task`, `c9_task_walk`, `c9_threat`, `c9_turn`, `c9_unit`, `c9_voyage`, `c9_wizard` and `c9_world`. Each module is `c9_<subsystem>.rs` listed in `tests/it/main.rs`, reading rules from the shipped content (`docs/rust_coding_rules.md`); the old tests, in git at `d7224b78^`, are the checklist of needs.
 
@@ -2190,6 +2198,15 @@ defend; Specialist's realm is the one of the most books at the start; hero offer
 drawn does, Famous halves the offers of heroes who ask no fame, doubles the mercenaries' chance again and lets waiting
 heroes gain levels (`divergences.md` section 58).
 
+**1018. Caster of Magic: city and battle rules still to confirm (done).** Checked against the DLC's `WIZARDS.EXE` and
+document. Confirmed: the natural growth formula is the original's with the race modifiers; razing gains the city's size
+in fame; fleeing goes by speed only, for heroes too. Changed to the program: Housing has its own formula (`city.housing_formula`);
+of the buildings only the Granary raises the size limit, by 5 (`city.food_buildings_raise_size`, the stat `CityMaxSize`);
+a unit heals in battle by its own amount (the byte at 0x17 of its unit record: Werewolves 0, Trolls 1, Shaman, Shadow
+Demons and Great Lizard 2, Behemoth 3, Hydra 7), the spell gives 2, an item 1, and only the highest counts, Herb Mastery
+included. The casting range is read from the rules by the computer wizard already; no screen shows fleeing odds or an
+outpost's chances, in the base game either. The AI's retreat is task 1025.
+
 **1019. Caster of Magic: unit, hero and item abilities the engine does not have. (done)** All are rules in `f4x-def` and
 `f4x-core` with their numbers in content, and the mod assigns them; the tests are in
 `crates/f4x-ai/tests/it/mod_caster_of_magic.rs`. Who has Sharpshooting is open (task 1021). Cold and Death Immunity keep the
@@ -2213,3 +2230,7 @@ chooses its creature. Read both from the DLC's `WIZARDS.EXE` and follow them, or
 Done, read from the program: the gate strikes once a round at its start, the attacker's first, as ours did. The ring
 answers a spell of an overland price of 301 or more; a roll in ten for every 30 casting skill, the successes (at least
 one) are the rarity of the creature, or the next one down the wizard knows, each creature of it as likely.
+
+**1025. The computer wizard's retreat does not weigh the chances of fleeing (done).** A side whose fight is lost now flees
+only if at least `flee_least_saved` of its worth can be expected to get away (`Battle::flight_loss_percent`, the chance the
+core rolls: by speed or by the two shares, sure for a held unit, none for a merged one or a safe flight).

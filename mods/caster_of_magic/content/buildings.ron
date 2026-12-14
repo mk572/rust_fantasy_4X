@@ -24,7 +24,7 @@
         (id: "marketplace", cost: 80, upkeep_gold: 0, requires: [], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], effects: [(effect: Modify(stat: CityGold, op: Add, value: 8))]),
         (id: "bank", cost: 200, upkeep_gold: 2, requires: [26, 32], replaces: None, races: [1, 2, 3, 6, 7, 8, 11, 12], effects: [(effect: Modify(stat: CityGold, op: Percent, value: 30))]),
         (id: "merchants_guild", cost: 400, upkeep_gold: 3, requires: [12, 32], replaces: None, races: [1, 2, 3, 6, 7, 8, 11, 12], effects: [(effect: Modify(stat: CityGold, op: Percent, value: 40))]),
-        (id: "granary", cost: 80, upkeep_gold: 2, requires: [], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13], effects: [(effect: Modify(stat: CityFoodFlat, op: Add, value: 2))]),
+        (id: "granary", cost: 80, upkeep_gold: 2, requires: [], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13], effects: [(effect: Modify(stat: CityFoodFlat, op: Add, value: 2)), (effect: Modify(stat: CityMaxSize, op: Add, value: 5))]),
         (id: "farmers_market", cost: 180, upkeep_gold: 3, requires: [29, 26], replaces: None, races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13], effects: [(effect: Modify(stat: CityFoodFlat, op: Add, value: 3)), (effect: Modify(stat: CityGrowth, op: Add, value: 50))]),
         (id: "foresters_guild", cost: 130, upkeep_gold: 1, requires: [15], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], effects: [(effect: Modify(stat: CityFoodFlat, op: Add, value: 3)), (effect: Modify(stat: CityProduction, op: Percent, value: 10))]),
         (id: "builders_hall", cost: 20, upkeep_gold: 0, requires: [], races: [1, 2, 3, 4, 6, 7, 8, 9, 11, 12], effects: []),

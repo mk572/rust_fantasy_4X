@@ -349,9 +349,10 @@ Port the shape of `Target_Unit_Value` (section 4) over our `BattleUnit`:
 ### 6.4 Defending and fleeing (step 11)
 
 A defender stays inside the walls (original rule, section 4) unless the original's exceptions
-hold. If the attacker's strength is under a fraction of the defender's it also sallies out to
-finish them. A side whose total strength is under a tenth of the enemy's flees when fleeing is
-allowed and the battle is not in a city it must hold (the core's `Flee`); the strategic AI
+hold. A defender `sally_strength_ratio` times as strong as the attackers left sallies out to
+finish them. A side with more than one unit, against an enemy `flee_strength_ratio` times as
+strong, flees if at least `flee_least_saved` of its worth can be expected to get away (the
+core's `Flee`); the strategic AI
 treats a fled battle as a loss without counting its units dead.
 
 ### 6.5 Spells (step 9)
@@ -641,7 +642,7 @@ in section 8.1.
 | 8 | 230 | Ships and other land masses | not done |
 | 9 | 231 | Battle: wizard brain with spells (6.2, 6.5) | done (`f4x-ai/src/battle/cast.rs`) |
 | 10 | 232 | Battle: target values, focus fire, shooters hold (6.3) | done |
-| 11 | 232 | Battle: defence and fleeing (6.4) | walls held; no sally, no fleeing |
+| 11 | 232 | Battle: defence and fleeing (6.4) | done (sally and flight odds: tasks 370, 1025) |
 
 Steps 1 to 5 and 9 to 11 do not depend on each other and may be done in either order. A step
 that does not improve the soak or the mirrored fights is reverted and noted in this file.

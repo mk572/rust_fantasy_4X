@@ -931,17 +931,9 @@ impl World {
             for (unit, held) in fled {
                 let hero = self.units().unit_def(unit).map(|d| d.kind) == Some(UnitKind::Hero);
                 let flee = self.content.rules.battle.flee;
-                let percent = match flee.by_speed {
-                    Some(table) => {
-                        let mine = self.units().unit_max_moves(unit).floor();
-                        let theirs = fastest[usize::from(side == Side::Attacker)];
-                        f4x_def::rules::battle_number::FleeRules::by_difference(
-                            table,
-                            mine - theirs,
-                        )
-                    }
-                    None => flee.percent(hero),
-                };
+                let moves = self.units().unit_max_moves(unit).floor();
+                let theirs = fastest[usize::from(side == Side::Attacker)];
+                let percent = flee.loss(hero, moves, theirs);
                 if held || (!safe && rng.roll(100) <= percent) {
                     self.remove_unit_to(unit, crate::hero::Fate::Slain, outcome.winner_player());
                     lost += 1;

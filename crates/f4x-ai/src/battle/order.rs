@@ -264,9 +264,7 @@ fn field_worth(battle: &Battle, side: Side) -> f32 {
 }
 
 /// Whether the side's fight is lost: the enemy is `flee_strength_ratio` times as strong as what
-/// the side has left, and it has more than one unit. Running gets units away, though each may be
-/// lost on the way (`flee` of `battle.ron`; the choice does not weigh those odds); staying loses
-/// them all. A lone unit fights its duel out.
+/// the side has left, and it has more than one unit. A lone unit fights its duel out.
 fn hopeless(battle: &Battle, side: Side) -> bool {
     let (mine, theirs) = (field_worth(battle, side), field_worth(battle, side.other()));
     let ratio = levers(&battle.content.rules).orders.flee_strength_ratio;
@@ -371,11 +369,32 @@ pub fn surface_order(battle: &Battle) -> Option<BattleCommand> {
     Some(BattleCommand::Surface { unit: unit.id, to })
 }
 
+/// Whether running saves enough to be worth it: each unit may be lost on the way
+/// (`Battle::flight_loss_percent`), and one that would be fights instead.
+fn worth_running(battle: &Battle, side: Side) -> bool {
+    let saved: f32 = battle
+        .active_units(side)
+        .map(|u| {
+            let loss = battle.flight_loss_percent(u).min(100);
+            worth(battle, u) * (100 - loss) as f32 / 100.0
+        })
+        .sum();
+    let least = levers(&battle.content.rules).orders.flee_least_saved;
+    saved > 0.0 && saved >= field_worth(battle, side) * least
+}
+
+/// Whether defenders leave their walls: the attackers left are so weak that they finish them.
+fn sallies(battle: &Battle) -> bool {
+    let ratio = levers(&battle.content.rules).orders.sally_strength_ratio;
+    field_worth(battle, Side::Defender) >= field_worth(battle, Side::Attacker) * ratio
+}
+
 /// The order to run, if the active side's fight is lost. It is not part of
 /// [`next_command`], which gives unit orders only (the learned player takes the unit orders from
 /// it and decides to flee on its own); the scripted wizard asks for it first (`brain.rs`).
 pub fn retreat(battle: &Battle) -> Option<BattleCommand> {
-    hopeless(battle, battle.active).then_some(BattleCommand::Flee)
+    let side = battle.active;
+    (hopeless(battle, side) && worth_running(battle, side)).then_some(BattleCommand::Flee)
 }
 
 /// The next order for the side whose turn it is: the smarter AI.
@@ -463,11 +482,13 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
                 (None, None) => {}
             }
         }
-        // Shooters with shots left stay where they can shoot; so does a defender behind walls.
+        // Shooters with shots left stay where they can shoot; so does a defender behind walls,
+        // unless the attack has all but failed.
         let behind_walls = side == Side::Defender
             && battle.map.is_walled()
             && !battle.map.is_breached()
-            && in_city_area(unit.cell);
+            && in_city_area(unit.cell)
+            && !sallies(battle);
         let has_shot = shooter
             && enemies
                 .iter()
@@ -686,6 +707,27 @@ mod tests {
             .map_err(|e| format!("{e:?}"))?;
         assert_eq!(b.active, Side::Defender);
         assert_eq!(next_command(&b), BattleCommand::Done { unit: 1 });
+        Ok(())
+    }
+
+    #[test]
+    fn defenders_sally_when_the_attack_has_all_but_failed() -> TestResult {
+        let mut b = real_battle(
+            &[(111 /* high_men_settlers */, (3, 12))],
+            &[(189 /* great_wyrm */, (13, 11))],
+            1,
+        );
+        let rules = &b.content.rules.battle;
+        b.map = BattleMap::open(rules.movement)
+            .with_city(true)
+            .with_wall_rules(rules.city_wall);
+        b.apply(BattleCommand::EndTurn)
+            .map_err(|e| format!("{e:?}"))?;
+        assert!(sallies(&b));
+        assert!(matches!(
+            next_command(&b),
+            BattleCommand::Move { unit: 1, .. }
+        ));
         Ok(())
     }
 

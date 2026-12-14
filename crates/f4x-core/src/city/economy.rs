@@ -1496,7 +1496,13 @@ impl<'a> Economy<'a> {
         if famine {
             max_size = max_size / 2;
         }
-        let max_size = (max_size + pre_cap_adds + flat + wild_food).floor().max(0) as u32;
+        let city_rules = &self.content.rules.config.city;
+        let built = if city_rules.food_buildings_raise_size {
+            pre_cap_adds + flat
+        } else {
+            HalfInt::ZERO
+        };
+        let max_size = (max_size + built + wild_food).floor().max(0) as u32;
         let spells = &self.content.rules.config.spell_effects;
         let drought = self.city_has_effect(city, CityEffect::Drought);
         let max_size = if drought {
@@ -1510,6 +1516,8 @@ impl<'a> Economy<'a> {
             }
             _ => max_size,
         };
+        let added = compute(Stat::CityMaxSize, 0, &mods);
+        let max_size = max_size.saturating_add_signed(added);
         let max_size = max_size + self.retort_room(city, race_id);
         let max_size = max_size.min(self.max_city_size);
 
@@ -1561,10 +1569,17 @@ impl<'a> Economy<'a> {
         let mana = compute_half(Stat::CityMana, citizen_mana + mine_mana, &mods).max(HalfInt::ZERO);
 
         // Growth, with a bonus while the city builds housing.
-        let housing = match self.ecs.get::<&crate::city::production::Production>(city) {
-            Ok(p) if p.item == Some(crate::city::production::ProductionItem::Housing) => {
-                let city_rules = &self.content.rules.config.city;
-                let mut bonus = if figures == 1 {
+        let building_housing = self
+            .ecs
+            .get::<&crate::city::production::Production>(city)
+            .is_ok_and(|p| p.item == Some(crate::city::production::ProductionItem::Housing));
+        let city_rules = &self.content.rules.config.city;
+        let mut housing_percent = 0;
+        let mut housing_tens = 0;
+        match city_rules.housing_formula {
+            _ if !building_housing => {}
+            None => {
+                housing_percent = if figures == 1 {
                     city_rules.housing_one_citizen
                 } else if figures > 1 {
                     (figures as i32 - rebels as i32 - farmers as i32) * 100 / figures as i32
@@ -1573,14 +1588,34 @@ impl<'a> Economy<'a> {
                 };
                 for &(building, extra) in &city_rules.housing_buildings {
                     if has(building) {
-                        bonus += extra;
+                        housing_percent += extra;
                     }
                 }
-                bonus
             }
-            _ => 0,
-        };
-        let city_rules = &self.content.rules.config.city;
+            Some(formula) => {
+                // The land alone, with the spells that change it: no building, no wild game.
+                let mut land = terrain_food.floor().max(0) as u32;
+                if let Some(more) = spells.changes.gaia_size_percent {
+                    if self.city_has_effect(city, CityEffect::GaiasBlessing) {
+                        land = land * (100 + more) / 100;
+                    }
+                }
+                if drought {
+                    land = land.saturating_sub(spells.drought_size_penalty);
+                }
+                let race_tens = mods
+                    .iter()
+                    .filter(|m| m.stat == Stat::CityGrowth && matches!(m.source, Source::Race(_)))
+                    .map(|m| m.value.floor())
+                    .sum::<i32>()
+                    / 10;
+                // The farmers the city cannot do without do not count against the workers.
+                let spare = farmers.saturating_sub(self.city_min_farmers(city));
+                let idle = rebels + spare;
+                let at_work = figures.saturating_sub(idle);
+                housing_tens = formula.tens(land, race_tens, figures, at_work);
+            }
+        }
         let growth_tens = growth_rate(
             city_rules.starve_tens,
             self.max_city_size,
@@ -1588,7 +1623,7 @@ impl<'a> Economy<'a> {
             food,
             max_size,
             &mods,
-            housing,
+            (housing_percent, housing_tens),
         );
         // A city over its limit under Drought or another's Doomsday loses more people.
         let mut excess_shrink = 0;
@@ -1840,7 +1875,7 @@ fn growth_rate(
     food: HalfInt,
     max_size: u32,
     mods: &[Modifier],
-    housing_percent: i32,
+    (housing_percent, housing_tens): (i32, i32),
 ) -> i32 {
     if figures == 0 {
         return 0;
@@ -1860,7 +1895,10 @@ fn growth_rate(
     let rate = (max_size as i32 - figures as i32 + 1) / 2;
     let rate = compute(Stat::CityGrowth, rate * 10, mods) / 10;
     let percent = compute(Stat::CityGrowthPercent, 0, mods) + housing_percent;
-    let rate = rate * (100 + percent) / 100;
+    let mut rate = rate * (100 + percent) / 100;
+    if rate > 0 {
+        rate += housing_tens;
+    }
     // Never grow past the limit, whatever the bonuses add.
     if figures > max_size || figures >= max_city_size {
         return rate.min(0);

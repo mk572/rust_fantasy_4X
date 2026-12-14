@@ -332,6 +332,14 @@ impl BattleUnit {
         self.sheet_mut().abilities.push(ability);
     }
 
+    /// Whether something holds the unit where it is, so that it cannot get away.
+    pub fn is_held(&self, rules: &Rules) -> bool {
+        use f4x_def::rules::unit_effect::UnitEffect;
+        let effects = self.effects(rules);
+        let webbed = effects.contains(UnitEffect::Web);
+        effects.contains(UnitEffect::Holds) && (!webbed || self.held_by_web(rules))
+    }
+
     /// The unit does not have this ability.
     pub fn strip(&mut self, ability: Ability) {
         self.sheet_mut().abilities.retain(|a| *a != ability);

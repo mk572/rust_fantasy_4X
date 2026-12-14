@@ -98,6 +98,7 @@ fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
         ground: open_ground(),
         eternal_night: None,
         evil_omens: false,
+        attackers_flee_safely: false,
         attackers: side(A, Side::Attacker, attackers),
         defenders: side(D, Side::Defender, defenders),
     }

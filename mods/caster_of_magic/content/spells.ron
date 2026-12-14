@@ -24,7 +24,7 @@
         (id: "gorgons", cost: 360, research_cost: 4500),
         (id: "gaias_blessing", cost: 250, research_cost: 4000),
         (id: "earth_elemental", cost: 50, research_cost: 5500),
-        (id: "regeneration", upkeep: 5, cost: 32, research_cost: 12000),
+        (id: "regeneration", upkeep: 5, cost: 32, research_cost: 12000, effects: [(effect: GrantAbility(55 /* regeneration */)), (effect: GrantAbility(136 /* regeneration_2 */))]),
         (id: "behemoth", cost: 480, research_cost: 15000),
         (id: "entangle", research_cost: 21000),
         (id: "call_lightning", research_cost: 15000),

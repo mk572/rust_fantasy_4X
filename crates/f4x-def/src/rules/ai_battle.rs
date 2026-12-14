@@ -15,6 +15,8 @@ levers!(
     /// How the units move and strike.
     OrderLevers {
         flee_strength_ratio: f32,
+        flee_least_saved: f32,
+        sally_strength_ratio: f32,
         shooter_threat: f32,
         least_hit_share: f32,
         merge_reach: u32,

@@ -43,6 +43,7 @@
     // heal_healer more); landing from a sunk ship; a neutral city's size and garrison.
     city: (buy_factor: (4, 3, 2), sale_divisor: 3, walls_sale_divisor: 2, unit_cost_floor_percent: 50,
         housing_one_citizen: 50, housing_buildings: [(15 /* sawmill */, 10), (32 /* builders_hall */, 15)],
+        housing_formula: None, food_buildings_raise_size: true,
         shore_trade: 10, river_trade: 20, river_mouth_trade: 30, police_per_rebel: 2, starve_tens: 5, pestilence_die: 10,
         citizen_toll: (base: 10, per_damage: 2, most: 50), building_toll: (base: 10, per_damage: 1, most: 75),
         razing_loot_percent: 10, razing_fame_percent: -100, kept_fame_less: 2,

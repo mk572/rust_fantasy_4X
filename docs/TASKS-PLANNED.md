@@ -30,7 +30,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 291 | Low | Combat | Variant river pictures for the battlefield (low priority) |
 | 351 | Low | Text | Research the `MESSAGE.LBX` lines of task 348 that are not traced: 8, 10, 18, 19, 20, 45, 46, 61 |
 | 365 | Low | Client | Crossfade the music between tracks (ours; the original cuts) |
-| 370 | Low | AI | Battle AI: retreat, sally, weigh a lair before attacking it |
 | 411 | Medium | Core | Floating Island as a plain summoning, as in the original |
 | 416 | Medium | Client | Button extras to decide: hotkey label, disabled-reason tooltip |
 | 417 | Low | Client | Align the console to the look of the UI |
@@ -174,11 +173,6 @@ background), so the changes are less abrupt; short pieces fade the background ou
 `Audio::music` in `crates/f4x-client/src/audio.rs` is the one place that changes tracks; macroquad's audio has
 `set_sound_volume`, so the fade is volume steps per frame on the two sounds, and the old sound is kept loaded until it is
 silent. A switch under Settings ("Fade Music") turns it off for those who want the original's cuts.
-
-**370. Battle AI: retreat, sally, weigh a lair.** The battle AI never flees, does not sally from a walled *Status 31 October 2026:* the retreat is done (see 232); the sally and the guess of a lair's guards are open.
-city, and `site.rs` attacks sites by a strength guess. Add a retreat when a fight is lost, a sally when the
-attacker is weak at the gate, and a better guess of a lair's guards (what the wizard has seen of them).
-Check with `examples/situations.rs` and the mirror test. *Needs:* nothing.
 
 **411. Floating Island as a plain summoning, as in the original.** In the original the Floating Island spell is a summoning like the others: its spell record is category 0 (summoning) and its first parameter is the unit it creates (`SPELLDAT.LBX`; `tests/original/spells.tsv`). Ours runs a custom hook (`Effect::Custom("floating_island")`, `World::floating_island` in `spell/special.rs`) that spawns the unit `floating_island`, and the content test `every_spell_has_the_originals_...` has an exception for it. Change the spell to `Summon(unit: "floating_island", count: 1)` as War Bears is, keep the target check (a water square with no enemy and room, `check_floating_island`) where the summoning checks its target, delete the custom hook and the exception in the test, and keep the tests of the island as a ship (`unit/transport.rs`). Check in ReMoM what the original does with the target (`Cast_Floating_Island`-like code in `OverSpel.c`) so the placement rule stays the original's.
 

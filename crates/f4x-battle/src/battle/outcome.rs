@@ -126,10 +126,7 @@ impl Battle {
                 } else {
                     Raised::Undead
                 };
-                let effects = u.effects(rules);
-                let webbed = effects.contains(f4x_def::rules::unit_effect::UnitEffect::Web);
-                let held = effects.contains(f4x_def::rules::unit_effect::UnitEffect::Holds)
-                    && (!webbed || u.held_by_web(rules));
+                let held = u.is_held(rules);
                 let special = u.special_attacks();
                 Some(UnitOutcome {
                     source,

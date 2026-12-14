@@ -51,7 +51,7 @@
         (id: "invulnerability", cost: 800),
         (id: "lion_heart", cost: 600),
         (id: "water_walking", cost: 80),
-        (id: "regeneration", cost: 900),
+        (id: "regeneration", cost: 900, spell: None, abilities: [55 /* regeneration */, 132 /* regeneration_1 */]),
         (id: "pathfinding", cost: 100),
         (id: "merging", cost: 800),
         (id: "flight", cost: 420),

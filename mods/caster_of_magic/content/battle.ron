@@ -1,6 +1,6 @@
 // A battle lasts 25 turns a side (the turn limit counts both sides' turns) and ranged attacks lose a point
 // for each 4 squares.
-// Regeneration heals 2 hit points a turn.
+// Regeneration heals what the unit, spell or item says, 2 where none of them says.
 Patch(
     turn_limit: 50,
     regeneration_heals: 2,

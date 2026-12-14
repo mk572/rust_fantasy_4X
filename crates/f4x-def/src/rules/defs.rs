@@ -2184,6 +2184,35 @@ impl DamageChance {
     }
 }
 
+/// What housing adds to a city's growth, in people, shared by its workers: `scale` times (what
+/// the land holds plus the race's growth in tens of people, less `offset`) over `divisor`, times
+/// (`full` less the citizens) over `full_divisor`, and at least `floor`. It adds nothing to a city
+/// that does not grow by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct HousingFormula {
+    pub scale: u32,
+    pub offset: u32,
+    pub divisor: u32,
+    pub full: u32,
+    pub full_divisor: u32,
+    pub floor: u32,
+}
+
+impl HousingFormula {
+    /// The tens of people housing adds to a city of `figures` with `workers` among them.
+    pub fn tens(&self, land: u32, race_tens: i32, figures: u32, workers: u32) -> i32 {
+        if figures == 0 {
+            return 0;
+        }
+        let room = (i64::from(land) + i64::from(race_tens) - i64::from(self.offset)).max(0);
+        let base = room * i64::from(self.scale) / i64::from(self.divisor.max(1));
+        let young = i64::from(self.full.saturating_sub(figures));
+        let people = (base * young / i64::from(self.full_divisor.max(1))).max(self.floor.into());
+        (people * i64::from(workers) / i64::from(figures) / 10) as i32
+    }
+}
+
 /// The numbers of a city's economy, of buying and selling, of a conquest and of a neutral city.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -2205,6 +2234,10 @@ pub struct CityRules {
     /// buildings add (building number, percent).
     pub housing_one_citizen: i32,
     pub housing_buildings: Vec<(Id<BuildingDef>, i32)>,
+    /// Housing by the size of the land instead of the percent above (Caster of Magic).
+    pub housing_formula: Option<HousingFormula>,
+    /// The food of a city's buildings raises its most citizens, as it does its food.
+    pub food_buildings_raise_size: bool,
     /// The gold (percent) a city's site adds: on a shore, on a river, at a river mouth.
     pub shore_trade: i32,
     pub river_trade: i32,

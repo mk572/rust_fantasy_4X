@@ -63,6 +63,7 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::CityUnrest => "temp.stat_city_unrest",
         Stat::UnitCostPercent => "temp.stat_unit_cost_percent",
         Stat::CitySight => "temp.stat_city_sight",
+        Stat::CityMaxSize => "temp.stat_city_max_size",
     }
 }
 

@@ -60,4 +60,5 @@
     "temp.stat_city_unrest": "Stadtunruhe",
     "temp.stat_unit_cost_percent": "Einheitenkosten %",
     "temp.stat_city_sight": "Stadtsicht",
+    "temp.stat_city_max_size": "Höchste Stadtgröße",
 }

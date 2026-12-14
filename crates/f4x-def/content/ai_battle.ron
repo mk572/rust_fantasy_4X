@@ -9,6 +9,10 @@
     orders: (
         // A side runs when the enemy on the field is this many times as strong as what it has left.
         flee_strength_ratio: 4.0,
+        // It runs only if at least this share of its worth can be expected to get away.
+        flee_least_saved: 0.25,
+        // Defenders behind walls go out when they are this many times as strong as the attackers.
+        sally_strength_ratio: 3.0,
         // An attack on a unit that shoots is worth this many times one on a unit that does not.
         shooter_threat: 1.2,
         // The damage expected of an attack is at least this share of the hits expected, however

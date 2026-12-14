@@ -39,6 +39,9 @@ pub struct Sheet {
     /// How many items it carries (a hero), for its worth (`Battle::unit_worth`).
     #[serde(default)]
     pub items: u32,
+    /// The most moves it has in a turn on the map, whole: who gets away from a lost battle.
+    #[serde(default)]
+    pub overland_moves: i32,
     /// What it is by nature: flies, has a magical weapon.
     pub flags: UnitFlags,
     pub ranged_kind: RangedKind,
@@ -89,6 +92,7 @@ impl Sheet {
             weapon_bound: Vec::new(),
             enchantments: Vec::new(),
             items: 0,
+            overland_moves: 0,
             flags: UnitFlags::NONE,
             ranged_kind: RangedKind::None,
             xp: 0,
