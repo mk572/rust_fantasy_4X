@@ -274,7 +274,7 @@ below, which `FINDINGS` in the test lets through until their tasks are done. Tas
 list the AI may meet for one case only: a walk to the boarding tile that core stopped (a fight on the next step),
 after which the look over the passengers drops the unit and the AI books it again; a loop of it is still a finding. The loops found are findings 913 and 916 to 918
 (`LOOP_FINDINGS`); 913 and 916 to 918 are done, each found by replaying the deep run's record to the round of the
-refusal and looking at the game there. The normal run's 30 rounds meet only
+refusal and looking at the game there. The normal run's 15 rounds meet only
 `NoPath(CutOff)`; the deep run is where this class finds things.
 
 ### 3. A turn panics, does not end, or grows without bound
@@ -594,7 +594,7 @@ The loops (the same command, line and reason in two rounds running; `LOOP_FINDIN
 | 918 (done) | the same empty site probed again (monsters stood on it) | `assault.rs` | 25 |
 
 From class 1's deep run, 5 December 2026: the largest map's game does not play again from its record
-(`Unresolved`, task 919, done). The normal run's 30 rounds do not reach it. The cause: a compound command
+(`Unresolved`, task 919, done). The normal run's 15 rounds do not reach it. The cause: a compound command
 (`CheckTasks`) that moved a ship and had another of its orders refused was dropped from the record, its move kept.
 
 From class 3's measure, 5 December 2026 (task 929): a turn sends about 25 bookkeeping commands whatever the

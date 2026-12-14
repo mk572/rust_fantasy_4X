@@ -159,24 +159,22 @@ fn play(w: Table, at: &str) {
         .step_by(if deep() { 2 } else { 25 })
     {
         let label: String = format!("{command:?}").chars().take(100).collect();
-        let before = state(&w);
+        let (before, was) = (state(&w), w.snapshot());
         let events = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.command(command)))
             .unwrap_or_else(|_| panic!("{at}: {label} panicked"));
         if refused(&events) {
             let after = state(&w);
             if after != before {
-                for (x, y) in before
-                    .lines()
-                    .zip(after.lines())
-                    .filter(|(x, y)| x != y)
-                    .take(8)
-                {
+                // As text, so that the lines that differ can be shown.
+                let (was, is) = (was.to_text(), w.snapshot().to_text());
+                let (was, is) = (was.expect("writes"), is.expect("writes"));
+                for (x, y) in was.lines().zip(is.lines()).filter(|(x, y)| x != y).take(8) {
                     println!("DIFF\n- {x}\n+ {y}");
                 }
                 println!("EVENTS {events:?}");
             }
-            assert_eq!(
-                after, before,
+            assert!(
+                after == before,
                 "{at}: {label} was refused and changed the game"
             );
         }

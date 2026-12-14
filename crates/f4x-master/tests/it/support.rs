@@ -67,8 +67,18 @@ pub fn worlds() -> Vec<(String, Table)> {
 
 /// [`text`] and the numbers drawn so far: all that playing changes, for a test that says two games
 /// are the same or that nothing happened to one.
-pub fn state(game: &Game) -> String {
-    format!("{}draws {}\n", text(game), game.draws())
+/// Compared as data: writing every state as text took most of the time of the sweeps.
+#[derive(Debug, Clone, PartialEq)]
+pub struct State {
+    game: f4x_core::world::save::Snapshot,
+    draws: u64,
+}
+
+pub fn state(game: &Game) -> State {
+    State {
+        game: game.snapshot(),
+        draws: game.draws(),
+    }
 }
 
 /// The events as text with the entity handles blanked (`170v1` becomes `E`): a loaded game numbers

@@ -2,7 +2,7 @@
 //! and wherever they are run. Two games made from one text hold their `HashMap`s with different
 //! random hashers, so a result that depends on the order of a hash-ordered walk differs between them.
 
-use crate::support::{busy_round, content, shape, state, text, worlds};
+use crate::support::{busy_round, content, shape, state, text, worlds, State};
 use f4x_core::world::save::Snapshot;
 use f4x_core::world::testutil::Table;
 use f4x_master::Game;
@@ -16,7 +16,7 @@ fn copy(w: &Table) -> Table {
 }
 
 /// The events of each round and the state of the game after it.
-fn play(w: Table, rounds: usize) -> Vec<(String, String)> {
+fn play(w: Table, rounds: usize) -> Vec<(String, State)> {
     let mut w = Game::from(w);
     (0..rounds)
         .map(|_| {

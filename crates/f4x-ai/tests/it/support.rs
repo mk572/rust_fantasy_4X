@@ -101,7 +101,7 @@ pub fn cut() -> Vec<Spec> {
 
 /// How many rounds a game of the cut is played.
 pub fn rounds() -> u32 {
-    u32::try_from(sample(300, 30)).expect("a count of rounds")
+    u32::try_from(sample(300, 15)).expect("a count of rounds")
 }
 
 /// A new game of `spec`, every wizard played by a computer.

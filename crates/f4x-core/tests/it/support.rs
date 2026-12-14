@@ -32,8 +32,18 @@ pub fn text(w: &World) -> String {
 
 /// [`text`] and the numbers drawn so far: all that playing changes, for a test that says two worlds
 /// are the same or that nothing happened to one.
-pub fn state(w: &Table) -> String {
-    format!("{}draws {}\n", text(w), w.draws())
+/// Compared as data: writing every state as text took most of the time of the sweeps.
+#[derive(Debug, Clone, PartialEq)]
+pub struct State {
+    game: f4x_core::world::save::Snapshot,
+    draws: u64,
+}
+
+pub fn state(w: &Table) -> State {
+    State {
+        game: w.snapshot(),
+        draws: w.draws(),
+    }
 }
 
 /// A city of `owner` on the first square near their first city that the game lets one be founded on.
