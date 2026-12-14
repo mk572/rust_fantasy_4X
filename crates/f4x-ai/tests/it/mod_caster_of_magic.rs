@@ -1579,3 +1579,26 @@ fn a_side_that_could_save_nothing_by_fleeing_fights_on() {
     assert_eq!(paced(1, 3), None);
     assert_eq!(paced(3, 3), Some(BattleCommand::Flee));
 }
+
+#[test]
+fn every_hero_with_a_bow_shoots_without_range_penalty() -> TestResult {
+    let content = with_mod()?;
+    let rules = &content.rules;
+    let bow = Ability::new(3 /* bow */);
+    let mut heroes = 0;
+    for def in rules.units.defs() {
+        if def.kind != UnitKind::Hero || !def.abilities.contains(&bow) {
+            continue;
+        }
+        heroes += 1;
+        assert!(
+            def.abilities
+                .iter()
+                .any(|&a| rules.abilities.get(a).no_range_penalty),
+            "{}",
+            def.id
+        );
+    }
+    assert!(heroes > 0);
+    Ok(())
+}

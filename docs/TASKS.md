@@ -53,7 +53,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
 | 1015 | Low | Tests | Test the language box's placement with the local art: its background, rows and Cancel button sit inside the box picture (26 mutants of `language.rs` the mutation run left missed) |
 | 1020 | Low | AI / Rules | Measure the value of the new Caster of Magic abilities with the duel engine, in place of the fallback value |
-| 1021 | Low | Rules / Mod | Caster of Magic: read the open item power rules from the program (Necromancy, Teleportation) |
 | 1023 | Low | Rules | Mark the undead creatures (skeletons, ghouls, zombies, wraiths, death knights) as undead in the unit data |
 
 ## Descriptions
@@ -314,16 +313,6 @@ costs and how many cases and steps the deep run makes. *Needs:* nothing.
 **1020. Measure the value of the new Caster of Magic abilities.** The abilities of task 1019 start with a fallback value. Measure each
 with the duel engine and put the measured value in its place; this takes long runs (`scripts/cool_run.sh`).
 *Needs:* nothing.
-
-**1021. Caster of Magic: read the open item power rules from the program.** Read and confirmed in `WIZARDS.EXE` of the DLC:
-Necromancy raises only the winner's own dead, no heroes and no undead, up to 140 per level of its best living bearer (the
-routine at file offset `0x9e29a`), as ours does (ours also leaves out creatures of the Death realm and those immune to
-death). Still open: whether Teleportation also moves the hero that way on the overland map (ours: battle only); whether
-Inner Fire adds +1 attack, as an older change log says (the code read sets Immolation only); which units or heroes have
-Sharpshooting (no document names one, and the mod gives it to nobody). To find the code: `capstone` in `.venv`, and
-`docs/KNOWLEDGE.md` on its overlays; a battle unit is `0x6e` bytes (ReMoM `s_BATTLE_UNIT`); item powers are a 32-bit mask at
-offset `0x2E` of an item, the original's `IP_` bits (`MOM_DEF.h`), so Necromancy is bit `0x10000000` and Teleportation
-`0x2000`. *Needs:* nothing.
 
 **1023. Mark the undead creatures as undead.** Skeletons, ghouls, zombies, wraiths and death knights are undead by nature (decided by
 the user, 14 December 2026); demons and werewolves are not. Today only a unit made undead counts as `UnitKind::Undead`; these are

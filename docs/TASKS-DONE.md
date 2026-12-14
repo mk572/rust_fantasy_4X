@@ -835,6 +835,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1017 | Rules / Mod | Caster of Magic: the retort effects that are still missing (done) |
 | 1018 | Rules / Mod | Caster of Magic: city and battle rules still to confirm (done) |
 | 1019 | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have (done) |
+| 1021 | Rules / Mod | Caster of Magic: read the open item power rules from the program (Necromancy, Teleportation) (done) |
 | 1022 | Client | One art table of game element to picture file and position, in place of the original's `(lbx, entry)` numbers (done) |
 | 1024 | Rules / Mod | Caster of Magic: read Gate of Hades' timing and Fairy Ring's creature weights from `WIZARDS.EXE` (done) |
 | 1025 | AI | The computer wizard's retreat does not weigh the chances of fleeing (done) |
@@ -2211,6 +2212,12 @@ outpost's chances, in the base game either. The AI's retreat is task 1025.
 `f4x-core` with their numbers in content, and the mod assigns them; the tests are in
 `crates/f4x-ai/tests/it/mod_caster_of_magic.rs`. Who has Sharpshooting is open (task 1021). Cold and Death Immunity keep the
 base wording, which says what the game's help says.
+
+**1021. Caster of Magic: read the open item power rules from the program (done).** From `WIZARDS.EXE` of the DLC and its
+document. Necromancy is as ours. Teleportation gives the Endurance enchantment on both maps (its item bit is Endurance's)
+and the teleporting move only when a battle unit is loaded, as ours. Inner Fire adds no attack (a later entry of the
+change log takes it back), as ours. Sharpshooting is every hero with a bow (the unit view names it for a hero whose
+ranged attack is arrows): the mod now gives it to them.
 
 **1022. One art table of game element to picture file and position (done).** A picture of a spell, unit, hero portrait, item,
 wizard, lasting spell icon or building is found in two steps today: a client table or a constant in the code gives the
