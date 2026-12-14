@@ -77,7 +77,7 @@ Base stats, to-hit 40%, level gains and the 12 new heroes are data; their new ab
 
 ## Buildings
 
-`mods/warlord/content/buildings.ron`: 33 base buildings take Warlord's values and 29 are new, for the 14 base races (the goblin buildings come with the race, task 1034; Mercenary Camp is a dummy). Warlord's Dock and Shipyard are the base game's first two shipyards, its Mill, Monastery and City Hall the Sawmill, Parthenon and Builder's Hall. A race that cannot build a prerequisite is not listed for what needs it.
+`mods/warlord/content/buildings.ron`: 33 base buildings take Warlord's values and 29 are new, for the 14 base races, their lists widened to the four new ones (Mother Fungus is the goblins'; the nine myceliums are not buildings here; Mercenary Camp is a dummy). Warlord's Dock and Shipyard are the base game's first two shipyards, its Mill, Monastery and City Hall the Sawmill, Parthenon and Builder's Hall. A race that cannot build a prerequisite is not listed for what needs it.
 
 In: cost, upkeep, prerequisites, what replaces what, terrain, river and coast, race lists, sight, and the flat production, gold, research, power, food, growth, unrest and unit cost of the economy scripts (the scripts win over the manual).
 
@@ -89,7 +89,7 @@ Not yet: the battle effects (1031); what units get from their city (1030).
 
 ## Units
 
-`mods/warlord/content/units.ron` was written once from `UNITS.INI` (edit by hand from now on): the race units, ships and machines of the 14 base races. Units the game already has take Warlord's stats, cost, upkeep, requirements and abilities; 69 are added. Eight units Warlord does not have are never built (Beastmen Manticores, Draconian Engineers, Dwarf and Klackon and Orc Halberdiers, Gnoll and Nomad Bowmen, Nomad Rangers). Heroes (1035), goblins and the other new races (1034), creatures and mercenary-only units are not in it.
+`mods/warlord/content/units.ron` was written once from `UNITS.INI` (edit by hand from now on): the race units, ships and machines of the 14 base races (the four new races' rows were added later, below). Units the game already has take Warlord's stats, cost, upkeep, requirements and abilities; 69 are added. Eight units Warlord does not have are never built (Beastmen Manticores, Draconian Engineers, Dwarf and Klackon and Orc Halberdiers, Gnoll and Nomad Bowmen, Nomad Rangers). Heroes (1035), creatures and mercenary-only units are not in it.
 
 What the import leaves out:
 
@@ -101,6 +101,16 @@ What the import leaves out:
 - Sea Hags require a building number (110) that `buildings.ini` does not have; only their other requirement is kept.
 
 Pictures: the units Warlord draws get its figures and map picture (`scripts/warlord_mod_art.py`); the others look as in the game. Carrack, Beastmen Monks and Disciples, Orc Hoplites and Halfling Magisters are not drawn by Warlord and borrow a unit of the game (`client/unit_art.ron`).
+
+## The four new races
+
+Xuanyuan, Rakhshasa and Goblin are Myrran, Hawkmen Arcanian; numbers 14 to 17 (Xuanyuan, Rakhshasa, Hawkmen, Goblin). Their rows were written once from `UNITS.INI` and `races.ini` (edit by hand from now on).
+
+- **Racial unrest** (`rules.ron` of the mod): `races.ini`'s table of all 18, read `[capital race][city race]` as the manual's table is.
+- **Growth** of city and outpost: `races.ini` for all 18 races (the base 14 took them here too).
+- **Goblin specialists** need a city of 2000 and the land the mycelium script asks (`EnterGame.CAS`), as fields of the unit; Warlord places a free building for it.
+- **Settlers** are Warlord's generic settlers with the racial change of `settler.CAS` and the race's cost.
+- **Left out:** the battle abilities (1056), pictures of their own (1057), heroes (War Monk, Warrior Mage and Bronze Sentinel are Xuanyuan's; 1035), and what task 1050 lists.
 
 ## Item powers
 
@@ -128,7 +138,7 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | Create Power | 12 | 1042 (done) |
 | Destruction, Death Touch, Exorcise with a value | 1, 1, 6 | 1042 (done: the value is the unit\'s special level) |
 | Mechanical Expert, Primal Lord | 0 | 1043 (done: `side_skill` and `power`; the engineers carry the first) |
-| Goblin Horde, Pox Host, Night Vision | goblins only | 1034 |
+| Goblin Horde, Pox Host, Night Vision | goblins only | 1056 |
 | Budding Clones, Install Trap, Sapping Wall, Construct Catapult, Submerge, Junk Repair, Reinforcement Unit, Tactical Retreat | 0 | 1044 |
 | Spell charges on units (`Spellability`, `Spellcharges`) and their recharge | 96 | 1044 |
 | Custom attributes (`Custom1`, `2`, `13`, `16`, `17`, `19`), Ignorepact | 1 to 51 | decoded below |

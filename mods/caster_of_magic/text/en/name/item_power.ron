@@ -1,10 +1,10 @@
 {
-    "doom": "Doom",
-    "divine_protection": "Divine Protection",
-    "exorcist": "Exorcist",
-    "inner_fire": "Inner Fire",
-    "pandoras_box": "Pandora's Box",
-    "shadow": "Shadow",
-    "teleportation": "Teleportation",
-    "necromancy": "Necromancy",
+    66: "Doom",  // doom
+    67: "Divine Protection",  // divine_protection
+    68: "Exorcist",  // exorcist
+    69: "Inner Fire",  // inner_fire
+    70: "Pandora's Box",  // pandoras_box
+    71: "Shadow",  // shadow
+    72: "Teleportation",  // teleportation
+    73: "Necromancy",  // necromancy
 }

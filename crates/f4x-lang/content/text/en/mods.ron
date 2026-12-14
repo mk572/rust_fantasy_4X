@@ -9,5 +9,6 @@
     "mods.up": "Up",
     "mods.down": "Down",
     "mods.switch": "On / off",
+    "mods.untested": "These mods were not written to work together: {mods}. Load them anyway?",
     "mods.note": "{file}, {at}: set by {earlier} and by {later}, which wins",
 }

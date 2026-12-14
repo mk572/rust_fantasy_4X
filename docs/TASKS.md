@@ -62,7 +62,9 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1051 | Medium | Battle / Rules | Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Rage, Counter Immunity |
 | 1052 | Low | Client | The text of a world event can spill out of its box |
 | 1055 | Medium | Mod | Warlord: its random events |
-| 1034 | Medium | Mod / Rules | Warlord: the four new races |
+| 1056 | Medium | Battle / Mod | Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision |
+| 1057 | Low | Mod / Art | Warlord: pictures of the four new races |
+| 1058 | High | Client / Mod | Art and sound tables and lookups use numbers, not names |
 | 1035 | Medium | Mod | Warlord: the heroes |
 | 1036 | Low | Mod / Legal | Warlord: check the rights to the Civizard map tiles, then decide whether to copy them |
 | 1039 | Medium | Rules / Mod | Warlord item powers: Colossal Power, Sacred, Vampiric |
@@ -348,15 +350,13 @@ units. *Needs:* nothing.
 
 **1031. Warlord: city defences and buildings that act in a battle.** City Walls, Fortification, Hillfort and the buildings that enchant the defence (manual, "Defensive Structures"; `EnterCombat.CAS`). Plan: [`warlord.md`](warlord.md). Also: Fortification has no picture in the city and no drawn walls (its Warlord picture is a wall strip).
 
-**1050. Warlord: unit and race rules the unit tables do not hold.** By hand, after the import of task 1033: cheaper and dearer ships by race and Academy (`ProdCost.CAS`); the ore discounts on units; what the scripts give a race by itself (Dwarf and Klackon workers, Dwarf taxes and minerals, Goblin tax avoidance, Dwarf farmers and growth where the tables say so); units with both a ranged and a thrown or breath attack; the 40% To Defend of four units. Plan: [`warlord.md`](warlord.md), "Units".
+**1050. Warlord: unit and race rules the unit tables do not hold.** By hand, after the import of task 1033: cheaper and dearer ships by race and Academy (`ProdCost.CAS`); the ore discounts on units; what the scripts give a race by itself (Dwarf and Klackon workers, Dwarf taxes and minerals, Goblin tax avoidance, Dwarf farmers and growth where the tables say so); units with both a ranged and a thrown or breath attack; the 40% To Defend of four units and the goblins' 20%; Xuanyuan room (a quarter more, at least one, `EcoMaxPop.CAS`); the growth a race has by the terrain of its city square and area (`EcoGrowth.CAS`); units with two levels of special attack (Sirens poison and death gaze, Poxbearers poison and death touch: the game has one `SpecialLevel`). Plan: [`warlord.md`](warlord.md), "Units".
 
 **1051. Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Rage, Counter Immunity.** `Custom1`, `Custom2`, `Custom17` and `CounterImmunity` of `UNITS.INI` (`HELP.TXT`, `UnitCalc.CAS`). Plan: [`warlord.md`](warlord.md), "The custom attributes".
 
 **1052. The text of a world event can spill out of its box.** Seen with the Conjunction of Chaos: its five lines run below the box (`f4x-client --seed 3 --turns 43 --shot FILE` with the Warlord mod).
 
 **1055. Warlord: its random events.** Check which of Caster of Magic's events (task 1053) Warlord keeps and what it changes (manual, "events"), and set `events` of `rules.ron` in the mod.
-
-**1034. Warlord: the four new races.** Xuanyuan, Hawkmen, Rakhshasa and Goblin: check the race number limits, unrest matrix, city names, map placement, AI. Also the goblins' abilities: Goblin Horde, Pox Host, Night Vision (`UnitCalc.CAS`, `HELP.TXT`). Plan: [`warlord.md`](warlord.md). *Needs:* 1033.
 
 **1035. Warlord: the heroes.** Stats, level gains and the 12 new heroes; abilities as far as task 1027's tasks have them. Plan: [`warlord.md`](warlord.md). *Needs:* 1033, 1045.
 
@@ -377,3 +377,9 @@ units. *Needs:* nothing.
 **1048. Warlord: find the missing building pictures.** Monument and Linking Towers (they borrow the Amplifying Tower's) and Fortification (none; Warlord's `Building41` is a wall strip) have no picture in the mod's folder or the DOS Caster of Magic DLC. They are possibly only in Caster of Magic for Windows (its own graphics data, buildings 35, 36 and 41): look there, and add them to `scripts/warlord_mod_art.py`. Magic Market and Amplifying Tower, taken from the DLC now, may have redrawn pictures there too. Plan: [`warlord.md`](warlord.md).
 
 **1049. Warlord: units that break no pact, and stealthy units scouting sites.** A unit with `Ignorepact` (settlers, engineers, clergy) or Stealth near another wizard's cities is no breach of a pact, and a stealthy unit sees exactly what guards a lair or node (`HELP.TXT`, Stealth). What a pact breach is stays a decision of the players and the AI. Plan: [`warlord.md`](warlord.md).
+
+**1056. Warlord goblin abilities.** Goblin Horde (a Warboss: each goblin unit of its side gives goblins +3% to hit and to defend, at most 20), Pox Host (Poxbearers: goblins -1 attack and armour, others -3, -3 and -1 resistance, while one lives) and Night Vision (+10% to hit and defend in Darkness or Eternal Night) (`HELP.TXT`, `DisAbil.CAS`, `UnitCalc.CAS`, `CombatEndTurn.CAS`). Split from task 1034. Plan: [`warlord.md`](warlord.md).
+
+**1057. Warlord: pictures of the four new races.** They borrow other races' townsfolk (`picture`), Goblin houses are the mounds (Warlord's house type 3 is not drawn), and their neutral players have no portrait, gem or hall (`neutral_art.rs` embeds the base 14). Settlers and Rakhshasa Manticores borrow unit pictures. Plan: [`warlord.md`](warlord.md).
+
+**1058. Art and sound tables and lookups use numbers.** `unit_art.ron`, `icon_art.ron` and `sound.ron` (shipped and mods) are keyed by name: key them by number. Race pictures are chosen by the race's number through a client table, and `RaceDef::picture` goes. The other places that derive a picture, piece of music or city-picture slot from the original's rows (wizard music, the summoning and raising scenes, the building ranges in `cityscape.rs`, the race icon of the game-over and neutral screens) read a table too. Follows the three content rules in `CLAUDE.md`.

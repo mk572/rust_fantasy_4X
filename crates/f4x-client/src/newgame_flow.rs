@@ -31,19 +31,24 @@ pub(crate) fn ng_ink(font: usize, colour: u8) -> Style {
     Style::inked(font, Ink::Set(crate::font_ramp::flat(colour)))
 }
 
-/// The Arcanian and Myrran races of the race step, by id.
-const ARCANIAN: &[&str] = &[
-    "barbarian",
-    "gnoll",
-    "halfling",
-    "high_elf",
-    "high_men",
-    "klackon",
-    "lizardman",
-    "nomad",
-    "orc",
-];
-const MYRRAN: &[&str] = &["beastmen", "dark_elf", "draconian", "dwarven", "troll"];
+/// The race step's rows: the height of one while both lists fit at it, the top of the Arcanian
+/// list, and the lowest a row of the Myrran list may start.
+const RACE_ROW: f32 = 10.0;
+const RACE_TOP: f32 = 38.0;
+const RACE_LAST_ROW: f32 = 190.0;
+/// From the end of the Arcanian list to the Myrran heading, and from the heading to its list.
+const RACE_GAP: f32 = 6.0;
+const RACE_HEADING: f32 = 13.0;
+
+/// The height of a race row, the top of the Myrran heading and of the Myrran list, for lists of
+/// these lengths: the original's places while they fit, closer rows when a mod adds races.
+fn race_places(arcanian: usize, myrran: usize) -> (f32, f32, f32) {
+    let rows = (arcanian + myrran).max(1) as f32;
+    let room = RACE_LAST_ROW - RACE_TOP - RACE_GAP - RACE_HEADING;
+    let step = (room / rows).floor().min(RACE_ROW);
+    let heading = RACE_TOP + step * arcanian as f32 + RACE_GAP;
+    (step, heading, heading + RACE_HEADING)
+}
 /// The banner of each flag on the banner step, top to bottom: green, blue, red, purple, yellow,
 /// then (the second column) pink, brown, turquoise, dark blue, orange (as numbers of
 /// `BANNER_NAMES`).
@@ -118,15 +123,10 @@ impl App {
         self.draw_styled(view, &ng_ink(4, 187).center(), name, 77.0, 119.0);
     }
 
-    /// The race indices of the Arcanian and Myrran lists.
-    fn race_lists(&self) -> (Vec<Option<usize>>, Vec<Option<usize>>) {
+    /// The race indices of the Arcanian and Myrran lists, in the order of the rules.
+    fn race_lists(&self) -> (Vec<usize>, Vec<usize>) {
         let races = self.game.content().rules.races.defs();
-        let find = |ids: &[&str]| -> Vec<Option<usize>> {
-            ids.iter()
-                .map(|id| races.iter().position(|r| r.id == *id))
-                .collect()
-        };
-        (find(ARCANIAN), find(MYRRAN))
+        (0..races.len()).partition(|&r| !races[r].myrror)
     }
 
     /// The box beside the race lists: the race's name and a short summary of what it is good at.
@@ -136,7 +136,7 @@ impl App {
         view: (f32, f32, f32),
         race: Option<usize>,
         names: &[String],
-        ids: &[String],
+        nums: &[u16],
     ) {
         let (x, top, w, h) = (236.0, 34.0, 80.0, 143.0);
         let r = lay.rect((x, top, w, h));
@@ -156,9 +156,11 @@ impl App {
             return;
         };
         self.draw_styled(view, &ng_ink(1, 178), &names[race], x + 4.0, top + 4.0);
-        let text = match race_summary_key(&ids[race]) {
-            Some(key) => self.text(key),
-            None => String::new(),
+        let key = race_summary_key(nums[race]);
+        let text = if self.texts.has(&key) {
+            self.text(&key)
+        } else {
+            String::new()
         };
         for (i, line) in self.bm_wrap(0, &text, w - 8.0).iter().enumerate() {
             self.draw_styled(
@@ -598,14 +600,15 @@ impl CreateState {
             .retorts
             .contains(&f4x_core::wizard::magic::Retort::new(9) /* myrran */);
         let (arcanian, myrran_list) = app.race_lists();
-        let (names, ids): (Vec<String>, Vec<String>) = app
+        let (step, myrran_heading, myrran_top) = race_places(arcanian.len(), myrran_list.len());
+        let (names, nums): (Vec<String>, Vec<u16>) = app
             .game
             .content()
             .rules
             .races
             .defs()
             .iter()
-            .map(|r| (app.names.race(r.num).to_string(), r.id.clone()))
+            .map(|r| (app.names.race(r.num).to_string(), r.num))
             .unzip();
         let on_myrror: Vec<bool> = app
             .game
@@ -640,17 +643,16 @@ impl CreateState {
                 .center(),
             &myrran_title,
             199.0,
-            134.0,
+            myrran_heading,
         );
         let mut chosen = None;
         let mut refused = None;
         let mut hovered = None;
-        for (list, top) in [(&arcanian, 38.0), (&myrran_list, 147.0)] {
-            for (i, race) in list.iter().enumerate() {
-                let Some(race) = *race else { continue };
+        for (list, top) in [(&arcanian, RACE_TOP), (&myrran_list, myrran_top)] {
+            for (i, &race) in list.iter().enumerate() {
                 let allowed = on_myrror[race] == myrran;
-                let y = top + 10.0 * i as f32;
-                let hot = ui::hit(lay.rect((168.0, y, 64.0, 8.0)), live, input).hovered();
+                let y = top + step * i as f32;
+                let hot = ui::hit(lay.rect((168.0, y, 64.0, step.min(8.0))), live, input).hovered();
                 if hot {
                     hovered = Some(race);
                 }
@@ -664,8 +666,10 @@ impl CreateState {
                 } else {
                     50
                 };
-                app.draw_styled(view, &ng_ink(2, 2), &names[race], 179.0, y + 1.0);
-                app.draw_styled(view, &ng_ink(2, ink), &names[race], 178.0, y);
+                // Rows closer than the large letters are tall take the small ones.
+                let font = if step < RACE_ROW { 0 } else { 2 };
+                app.draw_styled(view, &ng_ink(font, 2), &names[race], 179.0, y + 1.0);
+                app.draw_styled(view, &ng_ink(font, ink), &names[race], 178.0, y);
                 if picked {
                     app.draw_pic(lay, "newgame", 52, 0, 169.0, y);
                 }
@@ -683,7 +687,7 @@ impl CreateState {
             }
         }
         // What the race is like, for the one the pointer is over (or else the one picked).
-        app.race_summary_box(lay, view, hovered.or(self.race_pick), &names, &ids);
+        app.race_summary_box(lay, view, hovered.or(self.race_pick), &names, &nums);
         if let Some(key) = refused {
             self.warn = Some(app.text(key));
         }
@@ -802,26 +806,10 @@ impl CreateState {
     }
 }
 
-/// The text key of a race's summary on the race step (kept as literals so that the text check can
-/// see that each key is used).
-fn race_summary_key(id: &str) -> Option<&'static str> {
-    Some(match id {
-        "barbarian" => "create.race.barbarian",
-        "beastmen" => "create.race.beastmen",
-        "dark_elf" => "create.race.dark_elf",
-        "draconian" => "create.race.draconian",
-        "dwarven" => "create.race.dwarven",
-        "gnoll" => "create.race.gnoll",
-        "halfling" => "create.race.halfling",
-        "high_elf" => "create.race.high_elf",
-        "high_men" => "create.race.high_men",
-        "klackon" => "create.race.klackon",
-        "lizardman" => "create.race.lizardman",
-        "nomad" => "create.race.nomad",
-        "orc" => "create.race.orc",
-        "troll" => "create.race.troll",
-        _ => return None,
-    })
+/// The text key of a race's summary on the race step: by the race's number, so that a mod's race
+/// brings its own with its text.
+fn race_summary_key(num: u16) -> String {
+    format!("create.race.{num}")
 }
 
 #[cfg(test)]
@@ -841,12 +829,36 @@ mod tests {
     fn every_race_has_a_summary_for_the_race_step() {
         let texts = crate::test_app::shipped::texts();
         for race in crate::test_app::shipped::content().rules.races.defs() {
-            let key = race_summary_key(&race.id);
-            assert!(
-                key.is_some_and(|k| texts.has(k)),
-                "no summary for {}",
-                race.id
-            );
+            let key = race_summary_key(race.num);
+            assert!(texts.has(&key), "no summary for {}", race.id);
+        }
+    }
+
+    #[test]
+    fn a_mods_races_have_their_summaries_in_its_text() {
+        use f4x_def::modding::{ModList, Part, GAME_VERSION};
+        let dirs = [f4x_def::testdir::mods_dir().join("warlord")];
+        let mods = ModList::load(&dirs, GAME_VERSION).expect("the mod");
+        let shipped = f4x_def::testdir::shipped_dir();
+        let mut content: Vec<_> = mods.layers(Part::Content);
+        content.push(shipped);
+        let content: Vec<_> = content.iter().map(std::path::PathBuf::as_path).collect();
+        let content = f4x_def::load::load_content_layers(&content).expect("the content");
+        // A mod's text folder is `text/` under its own, which is what the loader takes.
+        let mut lang: Vec<_> = (mods.layers(Part::Text).iter())
+            .filter_map(|d| d.parent().map(std::path::Path::to_path_buf))
+            .collect();
+        lang.push(crate::test_app::LANG_CONTENT.into());
+        let lang: Vec<_> = lang.iter().map(std::path::PathBuf::as_path).collect();
+        for language in ["en", "de"] {
+            let texts = crate::text::load_texts(&lang, language).expect("the texts");
+            for race in content.rules.races.defs() {
+                assert!(
+                    texts.has(&race_summary_key(race.num)),
+                    "no {language} summary for {}",
+                    race.id
+                );
+            }
         }
     }
 
@@ -858,8 +870,11 @@ mod tests {
     }
 
     #[test]
-    fn the_race_lists_name_fourteen_races_of_the_rules() {
-        let all: Vec<&str> = ARCANIAN.iter().chain(MYRRAN.iter()).copied().collect();
-        assert_eq!(all.len(), 14);
+    fn the_race_rows_fit_however_many_races_there_are() {
+        for (arcanian, myrran) in [(9, 5), (10, 8), (8, 10)] {
+            let (step, heading, top) = race_places(arcanian, myrran);
+            assert!(RACE_TOP + step * arcanian as f32 <= heading);
+            assert!(top + step * (myrran - 1) as f32 <= RACE_LAST_ROW);
+        }
     }
 }

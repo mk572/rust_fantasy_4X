@@ -79,11 +79,7 @@ impl App {
         code: &str,
     ) -> Result<(), String> {
         let texts = load_texts(lang_layers, code)?;
-        let names = Names::load_with(
-            lang_layers,
-            code,
-            &f4x_lang::names::Keys::of(self.game.content()),
-        )?;
+        let names = Names::load(lang_layers, code)?;
         let problems = names.problems(self.game.content());
         if !problems.is_empty() {
             return Err(problems.join("; "));

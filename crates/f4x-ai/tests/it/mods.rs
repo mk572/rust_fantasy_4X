@@ -10,7 +10,7 @@ use f4x_master::Game;
 use f4x_newgame::setup::{new_game, NewGame};
 use std::path::PathBuf;
 
-/// The shipped mods in as few lists as their conflicts allow, every mod in at least one: each list
+/// The shipped mods in as few lists as their compatibility allows, every mod in at least one: each list
 /// holds every mod that goes with those before it.
 fn mod_sets() -> Result<Vec<Vec<PathBuf>>, Box<dyn std::error::Error>> {
     let mut dirs: Vec<_> = std::fs::read_dir(mods_dir())?

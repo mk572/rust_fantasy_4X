@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use f4x_core::city::economy::CityEconomy;
 use f4x_core::city::production::{ProductionError, ProductionItem};
+use f4x_core::map::{Plane, Position};
 use f4x_core::player::PlayerId;
 use f4x_core::rules::effects::Effect;
 use f4x_core::rules::{BuildingId, SpellId, Stat};
@@ -19,6 +20,9 @@ use f4x_def::rules::{Ability, BuildingDef, Discount};
 use f4x_def::testdir::{mods_dir, shipped_dir};
 
 use crate::support::worlds;
+
+/// Of the sites a city could stand on, every how many-th is tried for the land a unit needs.
+const SITE_STEP: usize = 7;
 
 /// The shipped content with the Warlord mod on.
 fn warlord() -> Content {
@@ -302,4 +306,81 @@ fn a_unit_with_stealth_shows_only_to_its_owner() {
         checked += 1;
     }
     assert!(checked > 0);
+}
+
+#[test]
+fn a_unit_that_needs_land_or_citizens_waits_for_them() {
+    let (mut small, mut landless, mut made) = (0, 0, 0);
+    for (name, mut w, _, _) in games() {
+        // The mod's races have no neutral player in a game made without it.
+        w.add_race_players();
+        let rules = w.content().rules.clone();
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        let picky: Vec<_> = rules
+            .units
+            .iter()
+            .filter(|(_, d)| d.min_citizens > 0 || !d.terrain.is_empty() || d.or_river)
+            .collect();
+        for &(u, def) in &picky {
+            let race = def.race.expect("such a unit is one race's");
+            let mut sites = (0..height)
+                .flat_map(|y| (0..width).map(move |x| (x, y)))
+                .flat_map(|(x, y)| Plane::all().map(move |plane| Position { plane, x, y }))
+                .filter(|&at| w.can_found_city(at).is_ok())
+                .step_by(SITE_STEP)
+                .collect::<Vec<_>>()
+                .into_iter();
+            // A city of the race on one site after another, until one has the land and one not.
+            let (mut had, mut lacked) = (false, false);
+            while !(had && lacked) {
+                let Some(at) = sites.next() else { break };
+                if w.can_found_city(at).is_err() {
+                    continue;
+                }
+                let (world, rng) = w.world_and_rng();
+                let city = world.found_neutral_city(at, race, rng);
+                for &b in &def.requires {
+                    w.cheat_add_building(city, b);
+                }
+                let can = |w: &World| w.economy().can_build(city, ProductionItem::Unit(u));
+                w.cheat_set_citizens(city, def.min_citizens.saturating_sub(1).max(1));
+                if def.min_citizens > 1 {
+                    assert_eq!(
+                        can(&w),
+                        Err(ProductionError::TooSmall),
+                        "{name}: {}",
+                        def.id
+                    );
+                    small += 1;
+                }
+                w.cheat_set_citizens(city, def.min_citizens.max(2));
+                let suits = (def.or_river && w.economy().city_has_river(city))
+                    || (!def.terrain.is_empty()
+                        && w.economy().city_has_terrain(city, &def.terrain));
+                if suits {
+                    assert_ne!(
+                        can(&w),
+                        Err(ProductionError::WrongTerrain),
+                        "{name}: {}",
+                        def.id
+                    );
+                    had = true;
+                    made += 1;
+                } else {
+                    assert_eq!(
+                        can(&w),
+                        Err(ProductionError::WrongTerrain),
+                        "{name}: {}",
+                        def.id
+                    );
+                    lacked = true;
+                    landless += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        small > 0 && landless > 0 && made > 0,
+        "{small} {landless} {made}"
+    );
 }

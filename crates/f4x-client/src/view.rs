@@ -219,6 +219,8 @@ pub struct App {
     pub(crate) lang_dir: std::path::PathBuf,
     /// The mod folders of the command line (`--mod`), which load after the chosen ones.
     pub(crate) cli_mods: Vec<std::path::PathBuf>,
+    /// The pairs of mods the player accepted to play together (`mods_screen.rs`).
+    pub(crate) accepted_mods: Vec<f4x_def::modding::Pair>,
     /// The mod folders the game is played with now, in load order.
     pub(crate) active_mods: Vec<std::path::PathBuf>,
     /// Whether sounds are played (`--mute` and the screenshot runs turn them off).
@@ -471,6 +473,7 @@ impl App {
             client_dir: std::path::PathBuf::from(crate::CLIENT_CONTENT),
             lang_dir: std::path::PathBuf::from(f4x_lang::LANG_CONTENT),
             cli_mods: Vec::new(),
+            accepted_mods: Vec::new(),
             active_mods: Vec::new(),
             sound_on: false,
             content_dir: std::path::PathBuf::from(f4x_def::SHIPPED_CONTENT),
@@ -1404,6 +1407,9 @@ impl App {
             })
             .cloned()
             .collect();
+        // The game was played with these together: loading it with them accepts them.
+        let ids: Vec<String> = wanted.iter().map(|r| r.id.clone()).collect();
+        self.accepted_mods.extend(f4x_def::modding::pairs(&ids));
         let before = self.active_mods.clone();
         self.apply_mods(dirs)?;
         let content = self.game.content().clone();
@@ -1454,7 +1460,11 @@ impl App {
         // The next new game keeps its own seed; a loaded game does not set it.
         // Keep playing the same race: the human player's capital race.
         if let Some(r) = game.wizard(HUMAN).and_then(|w| w.capital_race()) {
-            self.race = r.num() as usize;
+            let races = game.content().rules.races.defs();
+            self.race = races
+                .iter()
+                .position(|d| d.num == r.num())
+                .unwrap_or(self.race);
         }
         // The human can take orders back, as in a new game.
         game.set_undo(true);

@@ -110,21 +110,24 @@ fn with_a_new_hero() -> Result<Content, Box<dyn std::error::Error>> {
     let unit = shipped.rules.units.get(model.unit);
     let text = std::fs::read_to_string(shipped_dir().join("units.ron"))?;
     let start = format!("(num: {}, id: \"{}\", ", unit.num, unit.id);
+    let free = shipped.rules.units.defs().last().ok_or("no units")?.num + 1;
     let line = text
         .lines()
         .map(str::trim)
         .find(|l| l.starts_with(&start))
         .ok_or("the hero's row")?;
-    let row = line
-        .trim_end_matches(',')
-        .replacen(&start, "(id: \"mod_hero\", ", 1);
+    let row = line.trim_end_matches(',').replacen(
+        &start,
+        &format!("(num: {free}, id: \"mod_hero\", "),
+        1,
+    );
     let dir = TestDir::new("mod_hero");
     let layer = dir.join("content");
     std::fs::create_dir_all(&layer)?;
     std::fs::write(layer.join("units.ron"), format!("(add: [{row}])"))?;
     std::fs::write(
         layer.join("heroes.ron"),
-        "(add: [(unit: \"mod_hero\", picks: 1, paths: [Warrior, Mage], abilities: [], casting_skill: 1, spells: [], gender: Feminine, class: Hero)])",
+        format!("(add: [(unit: {free}, picks: 1, paths: [Warrior, Mage], abilities: [], casting_skill: 1, spells: [], gender: Feminine, class: Hero)])"),
     )?;
     let shipped_path = shipped_dir();
     Ok(load_content_layers(&[

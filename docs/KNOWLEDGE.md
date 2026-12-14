@@ -569,3 +569,13 @@ city record, 0x1F + building number). In the DOS program's own numbering, 4, 13 
 Market and Amplifying Tower; translate its tables by name. The mod appends those three buildings and leaves ours
 (Armory, Shipyard, Temple) as they are.
 
+
+## Converting content references (14 December 2026)
+
+- To change how content files are written, dump the loaded `Rules` of every mod with `{:#?}` before and after: an identical dump proves nothing moved (the output is stable from run to run).
+
+## Adding races (Warlord, 14 December 2026)
+
+- A game made before the content had a race has no neutral player for it; a test that swaps a mod's content into a running game calls `World::add_race_players`, or `found_neutral_city` panics.
+- Refresh a client pin with the one test's name (`inventory::the_screens...`): with `F4X_REFRESH_PINS=1` and a wider filter, `the_pin_can_fail` writes its broken copy over the pin.
+- `f4x-tools soak --content mods/<mod>/content` plays a mod: the folder is layered over the shipped content. The client's `--turns` stops at the first popup, so it is no long play.

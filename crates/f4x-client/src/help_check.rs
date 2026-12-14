@@ -276,8 +276,7 @@ mod tests {
         let content = f4x_def::load::load_content_layers(&all)?;
         let text = [warlord.as_path(), lang];
         let help = f4x_def::load::load_help(&text, "en")?;
-        let keys = f4x_lang::names::Keys::of(&content);
-        let names = crate::names::Names::load_with(&text, "en", &keys)?;
+        let names = crate::names::Names::load(&text, "en")?;
         let art = std::fs::read_to_string(warlord.join("client/icon_art.ron"))
             .map_err(|e| e.to_string())?;
         let mut added = 0;

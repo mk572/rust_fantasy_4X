@@ -18,7 +18,7 @@ use crate::input::Input;
 use crate::modal::Modal;
 use crate::text::{Args, Texts};
 use crate::view::App;
-use f4x_def::modding::{ModList, ModManifest, Part, GAME_VERSION, MANIFEST};
+use f4x_def::modding::{untested, ModList, ModManifest, Pair, Part, GAME_VERSION, MANIFEST};
 use macroquad::prelude::*;
 
 /// The player's choice, kept beside the other settings.
@@ -32,22 +32,35 @@ struct Choice {
     /// The ids of the mods that are on, in load order (the last wins).
     #[serde(default)]
     active: Vec<String>,
+    /// The pairs of mods the player accepted to play together.
+    #[serde(default)]
+    accepted: Vec<Pair>,
 }
 
-/// The ids the player turned on, in order; none when there is no file or it cannot be read.
-pub(crate) fn saved(path: &Path) -> Vec<String> {
+/// The file as it is; empty when there is none or it cannot be read.
+fn choice(path: &Path) -> Choice {
     std::fs::read_to_string(path)
         .ok()
-        .and_then(|t| ron::from_str::<Choice>(&t).ok())
-        .map(|c| c.active)
+        .and_then(|t| ron::from_str(&t).ok())
         .unwrap_or_default()
 }
 
+/// The ids the player turned on, in order.
+pub(crate) fn saved(path: &Path) -> Vec<String> {
+    choice(path).active
+}
+
+/// The pairs of mods the player accepted to play together.
+pub(crate) fn accepted(path: &Path) -> Vec<Pair> {
+    choice(path).accepted
+}
+
 /// Keep the choice.
-pub(crate) fn remember(path: &Path, active: &[String]) -> std::io::Result<()> {
+pub(crate) fn remember(path: &Path, active: &[String], accepted: &[Pair]) -> std::io::Result<()> {
     let text = ron::ser::to_string_pretty(
         &Choice {
             active: active.to_vec(),
+            accepted: accepted.to_vec(),
         },
         ron::ser::PrettyConfig::default(),
     )
@@ -113,7 +126,9 @@ pub(crate) fn report(
     assets: Option<(&crate::art::Art, &Path)>,
 ) -> Vec<String> {
     let line = |r: crate::issue_screen::Row| format!("{}: {}", r.place, r.sentence);
-    let mods = match ModList::load(dirs, GAME_VERSION) {
+    // Mods that do not say they go together are asked about at OK; here the list is checked for
+    // everything else.
+    let mods = match ModList::load_accepting(dirs, GAME_VERSION, &untested(dirs)) {
         Ok(m) => m,
         Err(e) => {
             let rows = crate::issue_screen::rows(&e.issues, texts, |f| {
@@ -196,6 +211,8 @@ pub(crate) struct ModsList {
     /// What is wrong with the list as it is now (`report`); worked out again after each change.
     problems: Vec<String>,
     checked: bool,
+    /// OK was pressed on mods that do not say they go together: the pairs asked about.
+    asking: Vec<Pair>,
 }
 
 impl ModsList {
@@ -219,6 +236,7 @@ impl ModsList {
             selected: 0,
             problems: Vec::new(),
             checked: false,
+            asking: Vec::new(),
         }
     }
 
@@ -252,6 +270,51 @@ impl ModsList {
     fn found(&self, id: &str) -> Option<&Found> {
         self.found.iter().find(|f| f.id == id)
     }
+
+    /// Play with the mods as listed and close; what does not load stays on the screen.
+    fn apply(mut self: Box<Self>, app: &mut App) -> Option<Box<dyn Modal>> {
+        let ids = self.active();
+        let dirs = app.mod_dirs_for(&ids);
+        if dirs != app.active_mods {
+            if let Err(why) = app.apply_mods(dirs) {
+                // What is playing stays as it is; the list says why it did not load.
+                self.problems = vec![why];
+                self.checked = true;
+                return Some(self);
+            }
+        }
+        let file = app.player_dir.join(FILE);
+        if let Err(e) = remember(&file, &ids, &app.accepted_mods) {
+            eprintln!("could not remember the mods: {e}");
+        }
+        None
+    }
+
+    /// The question about mods that do not say they go together.
+    fn ask(
+        mut self: Box<Self>,
+        app: &mut App,
+        lay: &Layout,
+        input: &Input,
+    ) -> Option<Box<dyn Modal>> {
+        let name = |id: &str| self.found(id).map_or(id, Found::name).to_string();
+        let list: Vec<String> = (self.asking.iter())
+            .map(|(a, b)| format!("{} + {}", name(a), name(b)))
+            .collect();
+        let text = app.text_with("mods.untested", &Args::new().text("mods", list.join(", ")));
+        match app.confirmation_box(lay, &text, input) {
+            Some(true) => {
+                let asked = std::mem::take(&mut self.asking);
+                app.accepted_mods.extend(asked);
+                self.apply(app)
+            }
+            Some(false) => {
+                self.asking.clear();
+                Some(self)
+            }
+            None => Some(self),
+        }
+    }
 }
 
 impl Modal for ModsList {
@@ -276,6 +339,9 @@ impl Modal for ModsList {
         }
         clear_background(BLACK);
         let lay = Layout::new();
+        if !self.asking.is_empty() {
+            return self.ask(app, &lay, input);
+        }
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let line = app.art.text_height(4) + 3.0;
         let width = 300.0;
@@ -401,20 +467,13 @@ impl Modal for ModsList {
             self.toggle();
         }
         if ok.clicked() {
-            let ids = self.active();
-            let dirs = app.mod_dirs_for(&ids);
-            if dirs != app.active_mods {
-                if let Err(why) = app.apply_mods(dirs) {
-                    // What is playing stays as it is; the list says why it did not load.
-                    self.problems = vec![why];
-                    self.checked = true;
-                    return Some(self);
-                }
+            let mut unknown = untested(&app.mod_dirs_for(&self.active()));
+            unknown.retain(|p| !app.accepted_mods.contains(p));
+            if unknown.is_empty() {
+                return self.apply(app);
             }
-            if let Err(e) = remember(&app.player_dir.join(FILE), &ids) {
-                eprintln!("could not remember the mods: {e}");
-            }
-            return None;
+            self.asking = unknown;
+            return Some(self);
         }
         if cancel.clicked() || input.key_pressed(KeyCode::Escape) {
             return None;
@@ -445,8 +504,10 @@ mod tests {
         let dir = TestDir::new("mods_choice");
         let file = dir.join("settings/mods.ron");
         assert!(saved(&file).is_empty());
-        remember(&file, &["b".into(), "a".into()])?;
+        let pairs = [("a".to_string(), "b".to_string())];
+        remember(&file, &["b".into(), "a".into()], &pairs)?;
         assert_eq!(saved(&file), ["b", "a"]);
+        assert_eq!(accepted(&file), pairs);
         std::fs::write(&file, "nonsense")?;
         assert!(saved(&file).is_empty(), "a file that does not read is none");
         Ok(())
@@ -503,7 +564,9 @@ mod tests {
             .map(|f| f.id.clone())
             .filter(|id| id != "caster_of_magic" && id != "warlord")
             .collect();
-        let all = report(&dirs_of(&found, &ids), &content, texts, None);
+        let dirs = dirs_of(&found, &ids);
+        assert!(untested(&dirs).is_empty(), "they say they go together");
+        let all = report(&dirs, &content, texts, None);
         let none = report(&[], &content, texts, None);
         assert!(none.is_empty(), "the game alone is fine: {none:?}");
         // The small shipped mods are made to go together (`docs/modding.md`).

@@ -843,6 +843,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1028 | Rules / Mod | Warlord: city output per farmer, worker, citizen, resource and maximum population (done) |
 | 1032 | Rules / Mod | Warlord: the other building rules (done) |
 | 1033 | Mod | Warlord: import the units, races and names (done) |
+| 1034 | Mod / Rules | Warlord: the four new races (done) |
 | 1037 | Rules / Mod | City walls back to the original's size; the larger ring becomes a mod (done) |
 | 1038 | Mod / Rules | Warlord: item powers the content and the hit point bonus can say (done) |
 | 1042 | Battle / Rules | Warlord unit abilities: Stealth, Bloodsucker, Healing Aura, Create Power, the touch attacks, custom attributes (done) |
@@ -2260,6 +2261,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1032. Warlord: the other building rules (done).** The Tree of Knowledge spell and the buildings it gates, discounts by race and retort, Warlord's Hold, the river requirement, and the casting skill of Monument, Linking Towers and Amplifying Tower (`ProdCost.CAS`, `EcoUnrest.CAS`, `EcoSkill.CAS`).
 
 **1033. Warlord: import the units, races and names (done).** Imported once from `UNITS.INI`, with names, the races' unit lists, room by terrain and the unit pictures. What the tables do not say is task 1050. Plan: [`warlord.md`](warlord.md).
+
+**1034. Warlord: the four new races (done).** Xuanyuan, Hawkmen, Rakhshasa and Goblin are in the mod: race rows, units (heroes left to 1035), building lists, names, city names, help, unit pictures, the 18-race unrest table, and growth for all 18 races. The goblins' specialists need the land their mycelium needs and a city of 2000 (`UnitDef::terrain`, `or_river`, `min_citizens`); a mod's race borrows townsfolk pictures (`picture`); the race step lists whatever races the rules have. Their battle abilities are task 1056. See [`warlord.md`](warlord.md), "The four new races".
 
 **1037. City walls back to the original's size (done).** Asked for by the user, 14 December 2026. The base game has the walls on the edge of the four by four of the houses again (`city_wall.ring: 0`, the gate as before task 733); the ring of task 733 is the mod `mods/large_city_walls`. Defenders do not start on a tower's square even in a city without walls, so that Wall of Stone does not raise a tower under a unit that has not moved (the general case is task 977).
 

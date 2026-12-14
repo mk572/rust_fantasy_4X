@@ -82,7 +82,7 @@ fn main() -> ExitCode {
     let result = match args.first().map(String::as_str) {
         Some("validate") if args[1..].iter().any(|a| a == "--mod") => {
             modcmd::parse_validate(&args[1..])
-                .and_then(|(c, mods)| modcmd::validate_mods(c.as_deref(), &mods))
+                .and_then(|(c, mods, anyway)| modcmd::validate_mods(c.as_deref(), &mods, anyway))
                 .map(|said| print!("{said}"))
         }
         Some("validate") => validate(args.get(1)),

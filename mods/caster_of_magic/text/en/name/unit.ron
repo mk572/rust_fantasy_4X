@@ -1,22 +1,22 @@
 {
-    "carrack": (text: "Carrack", plural: false, short: "Carrack"),
-    "dark_elf_apprentices": (text: "Dark Elf Apprentices", plural: true, short: "Apprentices"),
-    "draconian_saints": (text: "Draconian Saints", plural: true, short: "Saints"),
-    "orc_horde": (text: "Orc Horde", plural: false, short: "Orc Horde"),
-    "gnoll_jackal_riders": (text: "Gnoll Jackal Riders", plural: true, short: "Riders"),
-    "barbarian_gladiators": (text: "Barbarian Gladiators", plural: true, short: "Gladiators"),
-    "halfling_magicians": (text: "Halfling Magicians", plural: true, short: "Magicians"),
-    "barbarian_spellzerkers": (text: "Barbarian Spellzerkers", plural: true, short: "Spellzerkers"),
-    "high_men_crusaders": (text: "High Men Crusaders", plural: true, short: "Crusaders"),
-    "high_men_knights": (text: "High Men Knights", plural: true, short: "Knights"),
-    "troll_magicians": (text: "Troll Magicians", plural: true, short: "Magicians"),
-    "wild_boars": (text: "Wild Boars", plural: true, short: "Boars"),
-    "water_elemental": (text: "Water Elemental", plural: false, short: "Water Elemental"),
-    "great_lizard": (text: "Great Lizard", plural: false, short: "Great Lizard"),
-    "beast_hunter": (text: "Beast Hunter", plural: false, short: "Hunter"),
-    "orc_archer": (text: "Orc Archer", plural: false, short: "Archer"),
-    "spellsword": (text: "Spellsword", plural: false, short: "Spellsword"),
-    "templar": (text: "Templar", plural: false, short: "Templar"),
-    "arcane_archer": (text: "Arcane Archer", plural: false, short: "Archer"),
-    "death_lord": (text: "Death Lord", plural: false, short: "Lord"),
+    198: (text: "Carrack", plural: false, short: "Carrack"),  // carrack
+    199: (text: "Dark Elf Apprentices", plural: true, short: "Apprentices"),  // dark_elf_apprentices
+    200: (text: "Draconian Saints", plural: true, short: "Saints"),  // draconian_saints
+    201: (text: "Orc Horde", plural: false, short: "Orc Horde"),  // orc_horde
+    202: (text: "Gnoll Jackal Riders", plural: true, short: "Riders"),  // gnoll_jackal_riders
+    203: (text: "Barbarian Gladiators", plural: true, short: "Gladiators"),  // barbarian_gladiators
+    204: (text: "Halfling Magicians", plural: true, short: "Magicians"),  // halfling_magicians
+    205: (text: "Barbarian Spellzerkers", plural: true, short: "Spellzerkers"),  // barbarian_spellzerkers
+    206: (text: "High Men Crusaders", plural: true, short: "Crusaders"),  // high_men_crusaders
+    207: (text: "High Men Knights", plural: true, short: "Knights"),  // high_men_knights
+    208: (text: "Troll Magicians", plural: true, short: "Magicians"),  // troll_magicians
+    209: (text: "Wild Boars", plural: true, short: "Boars"),  // wild_boars
+    210: (text: "Water Elemental", plural: false, short: "Water Elemental"),  // water_elemental
+    211: (text: "Great Lizard", plural: false, short: "Great Lizard"),  // great_lizard
+    212: (text: "Beast Hunter", plural: false, short: "Hunter"),  // beast_hunter
+    213: (text: "Orc Archer", plural: false, short: "Archer"),  // orc_archer
+    214: (text: "Spellsword", plural: false, short: "Spellsword"),  // spellsword
+    215: (text: "Templar", plural: false, short: "Templar"),  // templar
+    216: (text: "Arcane Archer", plural: false, short: "Archer"),  // arcane_archer
+    217: (text: "Death Lord", plural: false, short: "Lord"),  // death_lord
 }

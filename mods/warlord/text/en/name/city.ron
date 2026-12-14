@@ -1,0 +1,7 @@
+// City names of the races Warlord adds. Invented for this game.
+{
+    14: ["Yunhe", "Lanting", "Qingzhou", "Baishan", "Longquan", "Heyang", "Tianmen", "Jinghu", "Meiling", "Songyuan", "Danxia", "Ruyang", "Cuiping", "Shuofang", "Wuxia", "Linzhao", "Pinglan", "Yanhui", "Zhuxi", "Kunyang"],  // xuanyuan
+    15: ["Vyaghra", "Sharduli", "Nakhapura", "Rudhira", "Simhavan", "Kanana", "Mayavati", "Tamasi", "Chandrak", "Vanara-Ghat", "Ambika", "Pingala", "Dhumra", "Kirata", "Nisha", "Surasa", "Vetali", "Ghora", "Lohita", "Khadira"],  // rakhshasa
+    16: ["Skyreach", "Eyrie-on-High", "Windcrest", "Talonrock", "Cloudperch", "Galesend", "Featherfall", "Highcrag", "Stormnest", "Kitewatch", "Pinnacle", "Updraft", "Harrowpeak", "Plumage", "Aerie", "Vantage", "Swiftcliff", "Northwing", "Sunroost", "Merlinspur"],  // hawkmen
+    17: ["Muckhole", "Sporeburg", "Snikkit", "Gloomcap", "Rottstool", "Grubnest", "Nobbles", "Stinkditch", "Fungal-Deep", "Skrag", "Puffball", "Mouldwick", "Gitmire", "Toadsweat", "Nibbrik", "Dampcellar", "Snotling", "Wartcap", "Bogspore", "Cackle"],  // goblin
+}

@@ -2,7 +2,7 @@
 //! Assertions are on what an issue names (file, place, kind), never on a sentence.
 
 use f4x_def::issue::{ContentError, IssueKind};
-use f4x_def::modding::{ModList, Part, Version, VersionReq, GAME_VERSION, MANIFEST};
+use f4x_def::modding::{untested, ModList, Part, Version, VersionReq, GAME_VERSION, MANIFEST};
 use f4x_def::testdir::TestDir;
 use std::path::PathBuf;
 
@@ -20,7 +20,7 @@ fn make(root: &TestDir, id: &str, fields: &str) -> PathBuf {
 }
 
 fn load(dirs: &[PathBuf]) -> Result<ModList, ContentError> {
-    ModList::load(dirs, GAME_VERSION)
+    ModList::load_accepting(dirs, GAME_VERSION, &untested(dirs))
 }
 
 /// The places and kinds of the issues, as `at:kind`.
@@ -124,10 +124,10 @@ fn the_optional_fields_may_be_left_out_and_nothing_else_may_be_added() {
     let full = make(
         &root,
         "full",
-        "author: \"A\", description: \"D\", requires: [], conflicts: [\"x\"]",
+        "author: \"A\", description: \"D\", requires: [], compatible: [\"x\"]",
     );
     let list = load(&[full]).expect("loads");
-    assert_eq!(list.mods()[0].manifest.conflicts, ["x"]);
+    assert_eq!(list.mods()[0].manifest.compatible, ["x"]);
     let bare = make(&root, "bare", "");
     assert!(load(&[bare]).expect("loads").mods()[0]
         .manifest
@@ -263,23 +263,30 @@ fn a_required_mod_must_be_active_before_the_mod_and_of_the_version_asked() {
 }
 
 #[test]
-fn a_mod_that_conflicts_with_an_active_one_is_refused_and_one_that_is_not_active_is_fine() {
-    let root = TestDir::new("c9-conflicts");
+fn two_mods_go_together_only_when_one_says_so_or_the_player_accepts() {
+    let root = TestDir::new("c9-compatible");
     let light = make(&root, "light", "");
-    let dark = make(&root, "dark", "conflicts: [\"light\"]");
-    assert!(
-        load(std::slice::from_ref(&dark)).is_ok(),
-        "the other is not active"
-    );
-    assert_eq!(
-        found(load(&[light.clone(), dark.clone()])),
-        ["conflicts[0]:Conflict"]
-    );
-    assert_eq!(
-        found(load(&[dark, light])),
-        ["conflicts[0]:Conflict"],
-        "the order does not matter"
-    );
+    let dark = make(&root, "dark", "");
+    let friend = make(&root, "friend", "compatible: [\"light\"]");
+    let needy = make(&root, "needy", "requires: [(\"light\", \">=1.0.0\")]");
+    for alone in [&light, &dark] {
+        assert!(ModList::load(std::slice::from_ref(alone), GAME_VERSION).is_ok());
+    }
+    for both in [[light.clone(), dark.clone()], [dark.clone(), light.clone()]] {
+        assert_eq!(
+            found(ModList::load(&both, GAME_VERSION)),
+            ["compatible:Conflict"]
+        );
+        let ids = ["light".to_string(), "dark".to_string()];
+        assert!(
+            ModList::load_accepting(&both, GAME_VERSION, &f4x_def::modding::pairs(&ids)).is_ok()
+        );
+    }
+    // Either side may say it, whatever the order.
+    assert!(ModList::load(&[light.clone(), friend.clone()], GAME_VERSION).is_ok());
+    assert!(ModList::load(&[friend, light.clone()], GAME_VERSION).is_ok());
+    // A requirement is such a word too.
+    assert!(ModList::load(&[light, needy], GAME_VERSION).is_ok());
 }
 
 #[test]

@@ -11,7 +11,7 @@ use crate::text::Texts;
 use crate::view::App;
 use f4x_def::content::Content;
 use f4x_def::issue::ContentIssue;
-use f4x_def::modding::{ModList, Part, GAME_VERSION};
+use f4x_def::modding::{ModList, Pair, Part, GAME_VERSION};
 
 /// The folders that do not change with the mods.
 #[derive(Debug, Clone)]
@@ -26,6 +26,8 @@ pub(crate) struct Env {
     pub audio: PathBuf,
     /// The player's own files (`settings/`, `saves/`): the working folder when played.
     pub player: PathBuf,
+    /// The mods the player accepted to play together although they do not say they do.
+    pub accepted: Vec<Pair>,
 }
 
 /// What a load that failed says: the title and intro of the screen and its rows.
@@ -100,7 +102,7 @@ pub(crate) struct Loaded {
 /// Read everything for `mod_dirs` (in load order, the last wins) over the game's own. `base` words the
 /// problems of the mod list itself: the mods' own texts are not known before it loads.
 pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Loaded, Failed> {
-    let mods = ModList::load(mod_dirs, GAME_VERSION).map_err(|e| {
+    let mods = ModList::load_accepting(mod_dirs, GAME_VERSION, &env.accepted).map_err(|e| {
         Failed::refused(issue_screen::rows(&e.issues, base, |file| {
             issue_screen::unloaded_mod_layer(file, base)
         }))
@@ -197,6 +199,7 @@ impl App {
             content: self.content_dir.clone(),
             audio: self.audio_dir.clone(),
             player: self.player_dir.clone(),
+            accepted: self.accepted_mods.clone(),
         }
     }
 

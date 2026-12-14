@@ -1,14 +1,14 @@
 {
-    "mystic_power": "Mystic Power",
-    "lightning_resistance": "Lightning Resistance",
-    "nature_link": "Nature Link",
-    "stealth": "Stealth",
-    "bloodsucker": "Bloodsucker",
-    "healing_aura": "Healing Aura",
-    "mechanical": "Mechanical",
-    "mechanical_expert": "Mechanical Expert",
-    "primal_lord": "Primal Lord",
-    "create_power_7": "Create Power 7",
-    "create_power_12": "Create Power 12",
-    "create_power_24": "Create Power 24",
+    137: "Mystic Power",  // mystic_power
+    138: "Lightning Resistance",  // lightning_resistance
+    139: "Nature Link",  // nature_link
+    140: "Stealth",  // stealth
+    141: "Bloodsucker",  // bloodsucker
+    142: "Healing Aura",  // healing_aura
+    143: "Mechanical",  // mechanical
+    144: "Mechanical Expert",  // mechanical_expert
+    145: "Primal Lord",  // primal_lord
+    146: "Create Power 7",  // create_power_7
+    147: "Create Power 12",  // create_power_12
+    148: "Create Power 24",  // create_power_24
 }

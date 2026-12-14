@@ -1,9 +1,9 @@
 {
-    "cult_leader": (text: "Cult Leader", an: false),
-    "spellweaver": (text: "Spellweaver", an: false),
-    "astrologer": (text: "Astrologer", an: true),
-    "guardian": (text: "Guardian", an: false),
-    "tactician": (text: "Tactician", an: false),
-    "specialist": (text: "Specialist", an: false),
-    "omniscient": (text: "Omniscient", an: true),
+    18: (text: "Cult Leader", an: false),  // cult_leader
+    19: (text: "Spellweaver", an: false),  // spellweaver
+    20: (text: "Astrologer", an: true),  // astrologer
+    21: (text: "Guardian", an: false),  // guardian
+    22: (text: "Tactician", an: false),  // tactician
+    23: (text: "Specialist", an: false),  // specialist
+    24: (text: "Omniscient", an: true),  // omniscient
 }

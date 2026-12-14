@@ -3,6 +3,7 @@
 
 use f4x_battle::battle::RangedKind;
 use f4x_core::battle::world::weapon_shot_of;
+use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::map::{Plane, Position};
 use f4x_core::rules::{MovementType, RaceId, Stat, UnitId};
 use f4x_def::rules::NeutralGarrison;
@@ -17,6 +18,8 @@ fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
         let size = rules.config.city.neutral;
         for (name, mut w) in worlds() {
             w.set_content(content.clone());
+            // A mod's races have no neutral player in a game made without it.
+            w.add_race_players();
             let map = w.map().expect("a map");
             let (width, height) = (map.width(), map.height());
             let sites: Vec<Position> = Plane::all()
@@ -91,6 +94,10 @@ fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
                         def.is_fighter()
                             && def.requires.iter().all(|b| built.contains(b))
                             && def.movement != MovementType::Sailing
+                            // Some units also need citizens, or land the city may not have.
+                            && figures >= def.min_citizens
+                            && eco.can_build(city, ProductionItem::Unit(u))
+                                != Err(ProductionError::WrongTerrain)
                     })
                     .collect();
                 for &kind in &garrison {

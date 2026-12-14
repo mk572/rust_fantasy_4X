@@ -55,6 +55,11 @@ Refer to `docs/ecs-structure.md`
   (`F4X_REFRESH_PINS=1 cargo test ...`, `docs/f4x-core-test-design.md` class 8) and review the diff.
   `scripts/refresh_records.sh` refreshes all of these records at once and says which pin fields moved.
 
+- **The three content rules**, without exception:
+  1. A content thing has one numeric identifier, written in the data, and it is the single source of truth: everything that refers to the thing (content, mods, art, text, code) uses that number, with the name only as a comment.
+  2. All of the setting is defined in setting files.
+  3. Game code and tests assume nothing about what the settings are; they read the setting files. No count (races, retorts, ...), list, range or order is written into code: the number of races is what the files hold.
+
 - **Names are singular** for modules, files and types of an entity or a concept (`unit`, `lair`,
   `item`, `UnitView`), also in the other crates. Plural stays for `Vec` fields, registries and `.ron`
   files (`Rules.units`, `units.ron`).

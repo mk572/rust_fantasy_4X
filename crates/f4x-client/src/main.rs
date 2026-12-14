@@ -173,6 +173,8 @@ struct Options {
     /// `--mod DIR`, as often as wanted: the folders of the mods, in load order (the last wins;
     /// `docs/modding.md`). Each has a `mod.ron`.
     mod_dirs: Vec<PathBuf>,
+    /// Play the mods given although they do not say they work together.
+    mods_anyway: bool,
     assets: PathBuf,
     seed: u64,
     /// `--seed` was given: every new game uses it. Without it each game gets a seed of its own.
@@ -349,6 +351,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut o = Options {
         data: None,
         mod_dirs: Vec::new(),
+        mods_anyway: false,
         assets: "assets-local/art".into(),
         audio: "assets-local/audio".into(),
         mute: false,
@@ -457,6 +460,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
         match a.as_str() {
             "--data" => o.data = Some(value("--data")?.into()),
             "--mod" => o.mod_dirs.push(value("--mod")?.into()),
+            "--mods-anyway" => o.mods_anyway = true,
             "--assets" => o.assets = value("--assets")?.into(),
             "--audio" => o.audio = value("--audio")?.into(),
             "--mute" => o.mute = true,
@@ -780,7 +784,12 @@ async fn main() {
     .chain(options.mod_dirs.iter().cloned())
     .collect();
     let shipped_content = shipped(f4x_def::SHIPPED_CONTENT);
+    let mut accepted = mods_screen::accepted(Path::new(mods_screen::FILE));
+    if options.mods_anyway {
+        accepted.extend(f4x_def::modding::untested(&mod_dirs));
+    }
     let env = startup::Env {
+        accepted: accepted.clone(),
         client: client_content.clone(),
         lang: lang_content.clone(),
         content: shipped_content.clone(),
@@ -847,6 +856,7 @@ async fn main() {
     app.client_dir = client_content.clone();
     app.lang_dir = lang_content.clone();
     app.cli_mods = options.mod_dirs.clone();
+    app.accepted_mods = accepted;
     app.sound_on = !options.mute && options.shot.is_none();
     // The rest of what the mods change: the help, the keys, the sounds, the event sentences, the
     // settings' defaults.

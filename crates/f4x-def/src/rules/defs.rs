@@ -89,6 +89,11 @@ pub struct RaceDef {
     pub room_per_terrain: Vec<(crate::map::TerrainClass, u32)>,
     /// Base chance (percent) per turn that an outpost of the race grows.
     pub outpost_growth: i32,
+    /// Which of the original's sets of race pictures draws its townsfolk (`backgrnd.lbx`);
+    /// none: the client draws plain marks. A race says it itself, since its number says
+    /// nothing about the pictures there are.
+    #[serde(default)]
+    pub picture: Option<u8>,
     /// Houses in the city picture: 0 standard, 1 tree houses, 2 mounds.
     #[serde(default)]
     pub house_type: u8,
@@ -329,6 +334,16 @@ pub struct UnitDef {
     #[serde(default)]
     pub realm: Option<Realm>,
     /// Production cost (gold-equivalent) or summoning mana cost.
+    /// The city's area must hold a square of one of these classes; empty: any land.
+    #[serde(default)]
+    pub terrain: Vec<TerrainClass>,
+    /// A river at the city does in place of the classes of `terrain`, or is needed by itself
+    /// when there are none.
+    #[serde(default)]
+    pub or_river: bool,
+    /// The citizens a city needs to make it (0: no limit).
+    #[serde(default)]
+    pub min_citizens: u32,
     pub cost: u32,
     #[serde(default)]
     pub upkeep: Upkeep,

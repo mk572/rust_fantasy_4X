@@ -18,7 +18,7 @@ The mods are found in `mods/` and turned on in the mods screen of the start menu
 
 ## Decisions
 
-1. **Row patches by id.** A mod does not copy `units.ron`; it lists the rows it changes, adds or removes, each by its
+1. **Row patches by number.** A mod does not copy `units.ron`; it lists the rows it changes, adds or removes, each by its
    string `id` (every numbered table has `id` beside `num`).
 2. **Several mods at once**, in an ordered list; a later mod wins over an earlier one and over the shipped game.
 3. **Assets, text, languages and client data** are all moddable (below).
@@ -45,12 +45,17 @@ mods/<mod id>/
     game: ">=0.1.0",               // the game versions it was made for; refused outside it
     author: "...", description: "...",
     requires: [("core_fixes", ">=1.0.0")],   // must be active and load before this mod
-    conflicts: ["light_ages"],
+    compatible: ["light_ages"],           // mods this one is written to work with
 )
 ```
 
 Where mods are searched: `mods/` beside the game's data folder and `--mod DIR` (repeatable, in the order given). The
 choice of active mods and their order is kept in `settings/mods.ron` (not in `saves/`), edited on a start-menu screen.
+
+**Mods are not played together unless one says so.** Two mods go together when either lists the other in `compatible` or in
+`requires`. Any other two are refused: the mods screen asks at OK whether to load them anyway and keeps the answer (the pair in
+`settings/mods.ron`); on the command line it is `--mods-anyway` (the game and `f4x-tools validate`). Loading a saved game with its
+mods accepts them.
 
 ### The mods screen
 
@@ -75,9 +80,9 @@ A file under `content/` has the same name as the shipped file. A layer's file is
 
 ```ron
 (
-    change: [ (id: "dwarven_swordsmen", cost: 40, level_path: None) ],   // the fields given replace the row's
-    remove: [ "bard" ],                                                 // see "Numbers"
-    add:    [ (id: "ogre_shaman", cost: 90, ... a complete row without num ... ) ],
+    change: [ (num: 39 /* dwarven_swordsmen */, cost: 40, level_path: None) ],   // the fields given replace the row's
+    remove: [ 34 /* bard */ ],                                                 // see "Numbers"
+    add:    [ (num: 1200, id: "ogre_shaman", cost: 90, ... a complete row ... ) ],
 )
 ```
 
@@ -117,18 +122,13 @@ has no patch of its own.
 Rows are referred to by number in the game (`abilities: [9, 45]`, saves, `docs/KNOWLEDGE.md` on numbers). So:
 
 - A shipped row keeps its number whatever the mods do.
-- A row a mod adds gets the next free number of its table, in load order. The same mod list in the same order gives the same
-  numbers, which is why a save records both.
-- A mod's own rows refer to others **by id** (`abilities: ["flying", "ogre_shaman_rage"]`, `race: Some("dwarf")`); the
-  loader turns every id into the number as the files are read (`rules/ids.rs`: an `Id<T>` is read from a number or from the alias of
-  a row of its own kind, the rows of every file merged first, so a row can name one that another mod or the same patch adds), so the
-  validators and the engine see numbers only. The shipped files keep numbers. An alias nothing has is a "refers to nothing" issue
-  naming the patch file and the row. The records take ids too: every field of `rules.ron`,
-  `lairs.ron` and `ai_strategy.ron` that names a race, unit, ability, building, retort or spell (`city_walls`, `trireme_unit`,
-  `alchemy_retort`, `armsmaster`, `limited_ai_races`, ...) is an `Id`. **Not yet:** the fields that name a mineral (`event_ores`, a
-  feature's `transmute`) are numbers only.
-- `remove` never renumbers (the rule of `content-policy.md` R6): the row is taken out and its number stays empty, and it is never
-  given to a row added later (the next number is above every number a row ever had in the layers). The registries already
+- A row a mod adds says its own `num`. It must be one no row of the table has had, shipped, added or removed, or the load is
+  refused; so two mods that are played together pick different numbers (the example mod uses 1000 and up). Warlord and Caster
+  of Magic are not written to go together, so both number on from the game's rows.
+- Everything refers to a row **by its number**, a mod's rows too, with the name as a comment (`abilities: [9 /* flying */]`).
+  A name where a number belongs is refused. `change` and `remove` name a row by its number.
+- `remove` never renumbers (the rule of `content-policy.md` R6): the row is taken out and its number stays empty, and no row
+  added later may take it. The registries already
   hold gaps. A removal is refused when something still refers to the row: the rules are checked without it and each
   reference to nothing is an issue naming the row that refers.
 
@@ -161,7 +161,7 @@ the active mods' `assets/` folders last-to-first, then the player's own extracte
 
 `text/<lang>/*.ron` of a mod is merged key by key over the language's files (`docs/text.md`): a key of a mod replaces the
 game's, the other keys stay (`f4x_lang::text::load_texts` over the folders, the last mod first). `text/<lang>/name/*.ron` is merged
-row by row; a row is keyed by its number or by the **id** of the row (`"orc_archers": "Orc Archers"`), so a new unit has a name
+row by row; a row is keyed by its **number** (`120: "Orc Archers",  // orc_archers`), so a new unit has a name
 without its number being known (`f4x_lang::names::Keys`; an id no row has stops the load, naming the file). The city names of a
 race and the names of a hero unit are keyed the same way (by race, by unit). English is the fallback of every language. A mod
 may add a language folder with its `language.ron`; it appears in the Language menu. A row with no name in any language stops the
@@ -183,14 +183,14 @@ no unit has is never asked for.)
 
 `mods/` at the root of the workspace holds the mods the game ships. `caster_of_magic` is an overhaul (below); `half_upkeep` and `cavalry_halberdier_abilities` were settings until task 1009 (the Custom screen had
 a switch for each; a mod is the same change as a patch of `units.ron` and needs no code, which made them the first test of the mod system).
-Both are plain `change` patches by row id with the ids of abilities written as aliases:
+Both are plain `change` patches by row number:
 
 | Mod | What it does | What it replaced |
 |---|---|---|
 | `half_upkeep` | the 27 spearmen and swordsmen rows (`kind: Normal`, id ending `_spearmen` or `_swordsmen`) get half their food and gold upkeep, in halves (3 gold becomes 1.5) | the setting `half_upkeep` and `UnitView::upkeep_share` |
 | `cavalry_halberdier_abilities` | the orc cavalry gets First Strike, the beastmen, dark elf, draconian, dwarven, high elf, Klackon and orc halberdiers get Negate First Strike (the other cavalry and halberdiers have them in their rows) | the setting `cavalry_halberdier_abilities`, its `targets` lists in `rules.ron` and its code in `apply_content_settings` |
 | `large_city_walls` | city walls stand round the houses, six by six squares in battle instead of four by four (`city_wall.ring` and `gate` of `battle.ron`) | the shipped ring of task 733, taken out of the base game by task 1037 |
-| `warlord` | Caster of Magic: Warlord over the base game, so far its item powers and buildings; not with `caster_of_magic` | task 1038; `docs/warlord.md` |
+| `warlord` | Caster of Magic: Warlord over the base game, so far its item powers, buildings, units and four new races; not with `caster_of_magic` | task 1038; `docs/warlord.md` |
 
 What the move changed: the effect is in the rows, so every reader sees it (the unit screens, the estimate, the AI, the battle) with no
 special case in `f4x-core`; a game's mods are chosen on the mods screen (or `--mod mods/half_upkeep`), recorded in its save, and no longer a switch inside the game; the rule set "MK's mod"
@@ -200,7 +200,7 @@ shipped content, changes what it says and nothing else, the two together do what
 
 **Caster of Magic** also has its own random events (`docs/events.md`, last section). **Caster of Magic** (`mods/caster_of_magic`) follows Seravy's mod, version 6.08 for DOS, as far as content can say it. It removes
 nothing: the original's units, buildings, spells, retorts and items keep their numbers and take Caster of Magic's values where it has
-the same thing under the same name (wherever its tables moved it); what it brings new is **added** (`add:`), numbered by the loader:
+the same thing under the same name (wherever its tables moved it); what it brings new is **added** (`add:`), each with its `num`:
 units, heroes, three buildings, spells, three retorts and premade items. Its settings are its own files: change them by hand. It sets fields the two small mods set too, so loading them
 together reports those fields (the later mod wins). What it cannot say: tasks 1016 to 1019.
 

@@ -1,0 +1,7 @@
+// The races Warlord adds: name, plural, adjective.
+{
+    14: ("Xuanyuan", "Xuanyuan", "Xuanyuan"),  // xuanyuan
+    15: ("Rakhshasa", "Rakhshasas", "Rakhshasa"),  // rakhshasa
+    16: ("Hawkman", "Hawkmen", "Hawkman"),  // hawkmen
+    17: ("Goblin", "Goblins", "Goblin"),  // goblin
+}

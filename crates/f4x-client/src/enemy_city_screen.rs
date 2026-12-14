@@ -95,14 +95,14 @@ impl Page for EnemyCityPage {
                 .text("city", app.city_name(city)),
         );
         app.draw_styled(view, &Style::sh_set(5, 5).center(), &title, X + 106.0, 3.0);
-        let (race_name, race_index) = report
+        let (race_name, race_picture) = report
             .race
             .map(|r| {
                 (
                     app.names
                         .race(app.game.content().rules.races.get(r).num)
                         .to_string(),
-                    r.num() as usize,
+                    app.game.content().rules.races.get(r).picture,
                 )
             })
             .unwrap_or_default();
@@ -126,7 +126,9 @@ impl Page for EnemyCityPage {
             .zip(JOBS)
         {
             for _ in 0..count {
-                app.city_pic(lay, "backgrnd", base + race_index, 0, x, 27.0);
+                if let Some(picture) = race_picture {
+                    app.city_pic(lay, "backgrnd", base + usize::from(picture), 0, x, 27.0);
+                }
                 x += step;
             }
         }

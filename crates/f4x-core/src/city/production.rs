@@ -272,6 +272,15 @@ impl Economy<'_> {
         if !allowed {
             return Err(ProductionError::WrongRace);
         }
+        if figures < def.min_citizens {
+            return Err(ProductionError::TooSmall);
+        }
+        if (!def.terrain.is_empty() || def.or_river)
+            && !(def.or_river && self.site_has_river(at))
+            && (def.terrain.is_empty() || !self.site_has_terrain(at, &def.terrain))
+        {
+            return Err(ProductionError::WrongTerrain);
+        }
         if def.movement == crate::rules::MovementType::Sailing && !self.site_is_coastal(at) {
             return Err(ProductionError::NotCoastal);
         }
@@ -388,7 +397,14 @@ impl Economy<'_> {
         if classes.is_empty() {
             return true;
         }
-        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+        self.ecs
+            .get::<&Position>(city)
+            .is_ok_and(|at| self.site_has_terrain(*at, classes))
+    }
+
+    /// [`Economy::city_has_terrain`] for a city at `at`, founded or not, with classes to look for.
+    fn site_has_terrain(&self, at: Position, classes: &[TerrainClass]) -> bool {
+        let Some(map) = self.map else {
             return false;
         };
         let grid = map.plane(at.plane);
@@ -421,7 +437,14 @@ impl Economy<'_> {
 
     /// Whether a square of the city's area, not corrupted, has a river.
     pub fn city_has_river(&self, city: hecs::Entity) -> bool {
-        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+        self.ecs
+            .get::<&Position>(city)
+            .is_ok_and(|at| self.site_has_river(*at))
+    }
+
+    /// [`Economy::city_has_river`] for a city at `at`, founded or not.
+    fn site_has_river(&self, at: Position) -> bool {
+        let Some(map) = self.map else {
             return false;
         };
         let grid = map.plane(at.plane);

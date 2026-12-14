@@ -46,8 +46,8 @@ fn unit_with_path() -> &'static UnitDef {
         .expect("a unit with a level path")
 }
 
-/// The text of a shipped row as a new row: without its number, under another id.
-fn row_as(id_new: &str, from: &UnitDef) -> String {
+/// The text of a shipped row as a new row, under another number and id.
+fn row_as(num: u16, id_new: &str, from: &UnitDef) -> String {
     let text = std::fs::read_to_string(shipped_dir().join("units.ron")).expect("units");
     let start = format!("(num: {}, id: \"{}\", ", from.num, from.id);
     let line = text
@@ -56,7 +56,7 @@ fn row_as(id_new: &str, from: &UnitDef) -> String {
         .find(|l| l.starts_with(&start))
         .expect("the row's line");
     let body = line.trim_end_matches(',').replacen(&start, "(", 1);
-    body.replacen('(', &format!("(id: \"{id_new}\", "), 1)
+    body.replacen('(', &format!("(num: {num}, id: \"{id_new}\", "), 1)
 }
 
 /// A unit that needs no hero template, race or building: the model of the units the tests add.
@@ -70,15 +70,20 @@ fn model_unit() -> &'static UnitDef {
         .expect("a unit of no race and no building")
 }
 
-fn add_unit(id: &str) -> String {
-    format!("(add: [{}])", row_as(id, model_unit()))
+/// The first number no shipped unit has, and `n` more.
+fn free(n: u16) -> u16 {
+    shipped().rules.units.defs().last().expect("units").num + 1 + n
+}
+
+fn add_unit(num: u16, id: &str) -> String {
+    format!("(add: [{}])", row_as(num, id, model_unit()))
 }
 
 #[test]
 fn a_change_replaces_the_fields_it_gives_and_nothing_else() {
     let root = TestDir::new("c10-change");
     let u = &shipped().rules.units.defs()[5];
-    let patch = format!("(change: [(id: \"{}\", cost: {})])", u.id, u.cost + 7);
+    let patch = format!("(change: [(num: {}, cost: {})])", u.num, u.cost + 7);
     let m = layer(&root, "m", &[("units.ron", &patch)]);
     let c = load(&[&m]).expect("loads");
     let changed = c.rules.units.by_num(u.num).expect("the row");
@@ -103,7 +108,7 @@ fn a_field_is_given_whole_as_it_is_written_in_the_file_an_option_included() {
         "m",
         &[(
             "units.ron",
-            &format!("(change: [(id: \"{}\", level_path: None)])", u.id),
+            &format!("(change: [(num: {}, level_path: None)])", u.num),
         )],
     );
     let c = load(&[&m]).expect("loads");
@@ -121,7 +126,7 @@ fn a_field_is_given_whole_as_it_is_written_in_the_file_an_option_included() {
         "n",
         &[(
             "units.ron",
-            &format!("(change: [(id: \"{}\", never_built: true)])", bare.id),
+            &format!("(change: [(num: {}, never_built: true)])", bare.num),
         )],
     );
     // (it may be refused by the rules, but not by the patch)
@@ -135,74 +140,58 @@ fn a_field_is_given_whole_as_it_is_written_in_the_file_an_option_included() {
 }
 
 #[test]
-fn an_added_row_is_numbered_after_the_highest_and_the_next_mod_after_it() {
+fn an_added_row_has_the_number_it_says_in_any_load_order() {
     let root = TestDir::new("c10-add");
-    let last = shipped().rules.units.defs().last().expect("units").num;
-    let a = layer(&root, "a", &[("units.ron", &add_unit("added_a"))]);
-    let b = layer(&root, "b", &[("units.ron", &add_unit("added_b"))]);
-    let c = load(&[&a, &b]).expect("loads");
-    let find = |id: &str| {
-        c.rules
-            .units
-            .defs()
-            .iter()
-            .find(|u| u.id == id)
-            .map(|u| u.num)
-    };
-    assert_eq!(find("added_a"), Some(last + 1));
-    assert_eq!(find("added_b"), Some(last + 2));
-    // The other order numbers them the other way: the number follows the load order.
-    let c = load(&[&b, &a]).expect("loads");
-    let find = |id: &str| {
-        c.rules
-            .units
-            .defs()
-            .iter()
-            .find(|u| u.id == id)
-            .map(|u| u.num)
-    };
-    assert_eq!(find("added_b"), Some(last + 1));
-    assert_eq!(find("added_a"), Some(last + 2));
-    // The shipped rows keep their numbers.
-    for u in shipped().rules.units.defs() {
-        assert_eq!(c.rules.units.by_num(u.num).map(|d| &d.id), Some(&u.id));
+    let a = layer(&root, "a", &[("units.ron", &add_unit(free(7), "added_a"))]);
+    let b = layer(&root, "b", &[("units.ron", &add_unit(free(2), "added_b"))]);
+    for mods in [[&a, &b], [&b, &a]] {
+        let c = load(&mods).expect("loads");
+        let find = |id: &str| {
+            (c.rules.units.defs().iter())
+                .find(|u| u.id == id)
+                .map(|u| u.num)
+        };
+        assert_eq!(find("added_a"), Some(free(7)));
+        assert_eq!(find("added_b"), Some(free(2)));
+        // The shipped rows keep their numbers.
+        for u in shipped().rules.units.defs() {
+            assert_eq!(c.rules.units.by_num(u.num).map(|d| &d.id), Some(&u.id));
+        }
     }
 }
 
 #[test]
-fn a_removed_row_is_gone_and_the_others_keep_their_numbers_and_its_number_is_not_given_again() {
+fn a_removed_row_is_gone_and_its_number_cannot_be_used_again() {
     let root = TestDir::new("c10-remove");
-    let last = shipped().rules.units.defs().last().expect("units").num;
-    let a = layer(&root, "a", &[("units.ron", &add_unit("added_a"))]);
-    let b = layer(&root, "b", &[("units.ron", "(remove: [\"added_a\"])")]);
-    let c = layer(&root, "c", &[("units.ron", &add_unit("added_c"))]);
-    let loaded = load(&[&a, &b, &c]).expect("loads");
-    assert!(
-        loaded.rules.units.by_num(last + 1).is_none(),
-        "the number stays empty"
+    let a = layer(&root, "a", &[("units.ron", &add_unit(free(0), "added_a"))]);
+    let b = layer(
+        &root,
+        "b",
+        &[("units.ron", &format!("(remove: [{}])", free(0)))],
     );
+    let loaded = load(&[&a, &b]).expect("loads");
+    assert!(loaded.rules.units.by_num(free(0)).is_none());
     assert!(loaded.rules.units.defs().iter().all(|u| u.id != "added_a"));
-    let new = loaded
-        .rules
-        .units
-        .defs()
-        .iter()
-        .find(|u| u.id == "added_c")
-        .expect("added");
-    assert_eq!(new.num, last + 2, "a removed number is not used again");
     for u in shipped().rules.units.defs() {
         assert_eq!(loaded.rules.units.by_num(u.num).map(|d| &d.id), Some(&u.id));
     }
+    let c = layer(&root, "c", &[("units.ron", &add_unit(free(0), "added_c"))]);
+    let found = issues(load(&[&a, &b, &c]));
+    assert!(
+        (found.iter())
+            .any(|i| i.at == format!("add[{}]", free(0)) && i.kind == IssueKind::Duplicate),
+        "{found:?}"
+    );
 }
 
 #[test]
 fn a_row_something_refers_to_cannot_be_removed() {
     let root = TestDir::new("c10-referred");
-    let id = &shipped().rules.abilities.defs()[0].id;
+    let id = shipped().rules.abilities.defs()[0].num;
     let m = layer(
         &root,
         "m",
-        &[("abilities.ron", &format!("(remove: [\"{id}\"])"))],
+        &[("abilities.ron", &format!("(remove: [{id}])"))],
     );
     let found = issues(load(&[&m]));
     assert!(
@@ -222,7 +211,7 @@ fn a_complete_file_in_a_higher_layer_replaces_the_rows_and_a_patch_above_it_appl
         "b",
         &[(
             "units.ron",
-            &format!("(change: [(id: \"{}\", cost: {})])", u.id, u.cost + 1),
+            &format!("(change: [(num: {}, cost: {})])", u.num, u.cost + 1),
         )],
     );
     let c = load(&[&a, &b]).expect("loads");
@@ -241,8 +230,8 @@ fn terrain_and_feature_rows_are_patched_too() {
             (
                 "terrain.ron",
                 &format!(
-                    "(change: [(id: \"{}\", move_cost: {})])",
-                    t.id,
+                    "(change: [(num: {}, move_cost: {})])",
+                    t.num,
                     t.move_cost + 1
                 ),
             ),
@@ -266,8 +255,8 @@ fn comments_strings_and_brackets_inside_a_patch_do_not_confuse_the_cut() {
     let root = TestDir::new("c10-trivia");
     let u = &shipped().rules.units.defs()[5];
     let patch = format!(
-        "// a patch, with commas, (brackets] and \"quotes\"\n(\n  /* block /* nested */ , ) */\n  change: [\n    (id: \"{}\", // why, because\n     cost: {} // trailing, comment\n    ,),\n  ],\n  remove: [],\n)\n",
-        u.id,
+        "// a patch, with commas, (brackets] and \"quotes\"\n(\n  /* block /* nested */ , ) */\n  change: [\n    (num: {}, // why, because\n     cost: {} // trailing, comment\n    ,),\n  ],\n  remove: [],\n)\n",
+        u.num,
         u.cost + 2
     );
     let m = layer(&root, "m", &[("units.ron", &patch)]);
@@ -285,49 +274,57 @@ pub(crate) fn one(result: Result<Content, ContentError>) -> ContentIssue {
 fn a_mistake_in_a_patch_names_the_patch_file_the_section_and_the_row() {
     let root = TestDir::new("c10-mistakes");
     let u = &shipped().rules.units.defs()[5];
-    let add = row_as("fresh", model_unit());
+    let add = row_as(free(0), "fresh", model_unit());
     let cases: Vec<(String, String, IssueKind)> = vec![
         (
-            "(change: [(id: \"nobody\", cost: 1)])".into(),
-            "change[nobody]".to_string(),
+            "(change: [(num: 60000, cost: 1)])".into(),
+            "change[60000]".to_string(),
             IssueKind::Dangling,
         ),
         (
-            "(remove: [\"nobody\"])".into(),
-            "remove[nobody]".to_string(),
+            "(remove: [60000])".into(),
+            "remove[60000]".to_string(),
             IssueKind::Dangling,
         ),
         (
             format!(
-                "(change: [(id: \"{0}\", cost: 1), (id: \"{0}\", cost: 2)])",
-                u.id
+                "(change: [(num: {0}, cost: 1), (num: {0}, cost: 2)])",
+                u.num
             ),
-            format!("change[{}]", u.id),
+            format!("change[{}]", u.num),
             IssueKind::Duplicate,
         ),
         (
-            format!("(change: [(id: \"{}\", num: 9)])", u.id),
-            format!("change[{}]", u.id),
+            format!("(change: [(num: {}, id: \"other\")])", u.num),
+            format!("change[{}]", u.num),
             IssueKind::Conflict,
         ),
         (
-            format!("(remove: [\"{0}\", \"{0}\"])", u.id),
-            format!("remove[{}]", u.id),
+            format!("(remove: [{0}, {0}])", u.num),
+            format!("remove[{}]", u.num),
             IssueKind::Duplicate,
         ),
         (
             format!("(add: [{}, {}])", add, add),
-            "add[fresh]".to_string(),
+            format!("add[{}]", free(0)),
             IssueKind::Duplicate,
         ),
         (
-            format!("(add: [{}])", add.replacen("(id:", "(num: 5, id:", 1)),
-            "add[fresh]".to_string(),
-            IssueKind::Conflict,
+            format!(
+                "(add: [{}])",
+                add.replacen(&format!("num: {}, ", free(0)), "", 1)
+            ),
+            "add".into(),
+            IssueKind::Missing,
         ),
         (
-            format!("(change: [(id: \"{}\", no_such_field: 1)])", u.id),
-            format!("change[{}]", u.id),
+            format!("(add: [{}])", row_as(u.num, "fresh", model_unit())),
+            format!("add[{}]", u.num),
+            IssueKind::Duplicate,
+        ),
+        (
+            format!("(change: [(num: {}, no_such_field: 1)])", u.num),
+            format!("change[{}]", u.num),
             IssueKind::UnknownKey,
         ),
         (
@@ -556,7 +553,7 @@ fn new_hero_unit(id: &str) -> String {
         .iter()
         .find(|u| u.num == model_template().unit.num())
         .expect("the unit of the template");
-    row_as(id, hero)
+    row_as(free(0), id, hero)
 }
 
 fn new_hero_files(id: &str) -> [(String, String); 2] {
@@ -565,7 +562,8 @@ fn new_hero_files(id: &str) -> [(String, String); 2] {
         (
             "heroes.ron".into(),
             format!(
-                "(add: [(unit: \"{id}\", picks: 0, paths: [Warrior], abilities: [], casting_skill: 0, spells: [], gender: Feminine, class: Hero)])"
+                "(add: [(unit: {}, picks: 0, paths: [Warrior], abilities: [], casting_skill: 0, spells: [], gender: Feminine, class: Hero)])",
+                free(0)
             ),
         ),
     ]
@@ -601,19 +599,19 @@ fn a_mod_adds_a_hero_with_its_unit_and_its_template() {
 }
 
 #[test]
-fn a_hero_template_is_changed_by_its_unit_as_a_number_or_as_an_id() {
+fn a_hero_template_is_changed_by_its_units_number() {
     let root = TestDir::new("c10-hero-change");
     let s = shipped();
     let first = &s.rules.hero_templates[0];
     let second = &s.rules.hero_templates[1];
-    let id = &s.rules.units.get(second.unit).id;
+    let id = second.unit.num();
     let m = layer(
         &root,
         "m",
         &[(
             "heroes.ron",
             &format!(
-                "(change: [(unit: {}, casting_skill: {}), (unit: \"{id}\", casting_skill: {})])",
+                "(change: [(unit: {}, casting_skill: {}), (unit: {id}, casting_skill: {})])",
                 first.unit.num(),
                 first.casting_skill + 1,
                 second.casting_skill + 1

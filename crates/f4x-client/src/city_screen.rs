@@ -501,7 +501,7 @@ impl App {
     fn draw_city_header(&mut self, page: &mut CityPage, lay: Layout, input: &Input) {
         let city = page.city;
         let name = self.city_name(city);
-        let (race_name, race_index) = self
+        let (race_name, race_picture) = self
             .game
             .city_race(city)
             .map(|r| {
@@ -509,7 +509,7 @@ impl App {
                     self.names
                         .race(self.game.content().rules.races.get(r).num)
                         .to_string(),
-                    r.num() as usize,
+                    self.game.content().rules.races.get(r).picture,
                 )
             })
             .unwrap_or_default();
@@ -567,8 +567,10 @@ impl App {
         let jobs = [(eco.farmers, 45usize), (eco.workers, 59), (eco.rebels, 74)];
         for (job, (count, base)) in jobs.into_iter().enumerate() {
             for _ in 0..count {
-                let entry = base + race_index;
-                if !self.city_pic(lay, "backgrnd", entry, 0, x, 26.0) {
+                let drawn = race_picture.is_some_and(|p| {
+                    self.city_pic(lay, "backgrnd", base + usize::from(p), 0, x, 26.0)
+                });
+                if !drawn {
                     let r = lay.rect(x, 27.0, 8.0, 12.0);
                     draw_rectangle(r.x, r.y, r.w, r.h, [GREEN, ORANGE, RED][job]);
                 }
@@ -1177,7 +1179,17 @@ impl App {
                             }
                         }
                         // Evil Presence darkens the religious buildings.
-                        if evil_presence && cs::EVIL_PRESENCE_BUILDINGS.contains(&idx) {
+                        if evil_presence
+                            && self
+                                .game
+                                .content()
+                                .rules
+                                .config
+                                .spell_effects
+                                .religious_buildings
+                                .iter()
+                                .any(|b| i32::from(b.num()) == i32::from(idx))
+                        {
                             let pic = cs::EVIL_PRESENCE_PICTURE;
                             let frames = self.art.frames("cityscap", pic);
                             let frame = cs::looped_frame(building_counter, frames);

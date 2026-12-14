@@ -1,14 +1,7 @@
 //! Typed ids: the number of a definition in a [`super::registry::Registry`] of one definition type
 //! (the number kept in the content file).
-//!
-//! A content file may write an id as its number or, in a mod, as the alias of the row (`"flying"`): the
-//! alias is turned into the number while the files are read, by the aliases the loader installs
-//! ([`install_aliases`]; `docs/modding.md`, "Numbers"). Everywhere else an id is its number.
-//!
-//! Tests: `tests/it/c11_alias.rs`.
+//! A content file writes an id as that number, never as a name.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
 use std::marker::PhantomData;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -79,40 +72,13 @@ impl<T> Serialize for Id<T> {
         self.num.serialize(s)
     }
 }
-/// The aliases of the rows of each kind of definition, by kind ([`kind_of`]): alias to number.
-pub type Aliases = HashMap<&'static str, HashMap<String, u16>>;
-
-/// The name a kind of definition goes by in [`Aliases`].
-pub fn kind_of<T>() -> &'static str {
-    std::any::type_name::<T>()
-}
-
-thread_local! {
-    static ALIASES: RefCell<Option<Aliases>> = const { RefCell::new(None) };
-}
-
-/// While it lives the aliases are installed for this thread: an id read from a file may be an alias.
-pub struct AliasGuard(Option<Aliases>);
-
-impl Drop for AliasGuard {
-    fn drop(&mut self) {
-        let before = self.0.take();
-        ALIASES.with(|a| *a.borrow_mut() = before);
-    }
-}
-
-/// Make `aliases` the ones an id read from a file is looked up in, until the guard is dropped.
-pub fn install_aliases(aliases: Aliases) -> AliasGuard {
-    AliasGuard(ALIASES.with(|a| a.borrow_mut().replace(aliases)))
-}
-
 struct IdVisitor<T>(PhantomData<fn() -> T>);
 
 impl<'de, T> serde::de::Visitor<'de> for IdVisitor<T> {
     type Value = Id<T>;
 
     fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("a number up to 65535 or the id of a row in quotes")
+        f.write_str("a number up to 65535")
     }
 
     fn visit_u64<E: serde::de::Error>(self, n: u64) -> Result<Self::Value, E> {
@@ -126,24 +92,12 @@ impl<'de, T> serde::de::Visitor<'de> for IdVisitor<T> {
             .map(Id::new)
             .map_err(|_| E::custom(format!("invalid value: {n}, an id is a number up to 65535")))
     }
-
-    fn visit_str<E: serde::de::Error>(self, alias: &str) -> Result<Self::Value, E> {
-        let found = ALIASES.with(|a| {
-            a.borrow()
-                .as_ref()
-                .and_then(|all| all.get(kind_of::<T>()))
-                .and_then(|rows| rows.get(alias).copied())
-        });
-        found
-            .map(Id::new)
-            .ok_or_else(|| E::custom(format!("unknown id {alias:?}: no row of that kind has it")))
-    }
 }
 
 impl<'de, T> Deserialize<'de> for Id<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         if d.is_human_readable() {
-            d.deserialize_any(IdVisitor(PhantomData))
+            d.deserialize_u16(IdVisitor(PhantomData))
         } else {
             u16::deserialize(d).map(Id::new)
         }

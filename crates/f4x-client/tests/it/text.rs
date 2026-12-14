@@ -119,10 +119,15 @@ fn every_key_that_is_written_is_used() -> TestResult {
     let written = written()?;
     let areas: Vec<String> = written.iter().map(|(a, _)| a.clone()).collect();
     let used = named_in_code(&areas)?;
+    // A race's summary is named by the race's number, not by a key written in the code.
+    let races = &f4x_def::testdir::shipped().rules.races;
+    let by_row: BTreeSet<String> = (races.defs().iter())
+        .map(|r| format!("create.race.{}", r.num))
+        .collect();
     let unused: Vec<_> = written
         .into_iter()
         .flat_map(|(_, k)| k)
-        .filter(|k| !used.contains(k))
+        .filter(|k| !used.contains(k) && !by_row.contains(k))
         .collect();
     assert!(unused.is_empty(), "keys no code uses: {unused:?}");
     Ok(())
@@ -173,6 +178,8 @@ const EXEMPT_LINES: &[&str] = &[
     "build.name = \"You\"",
     "{name}_",
     "is not a preference",
+    // newgame_flow.rs: the text key of a race's summary, built from the race's number.
+    "create.race.{num}",
 ];
 
 /// The same, for the lines the list above cannot name by a fragment.

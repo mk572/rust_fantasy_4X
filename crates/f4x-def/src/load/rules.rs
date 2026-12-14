@@ -14,7 +14,6 @@ use crate::rules::{
 use super::patch::{merge_keyed, merge_table, Keying, Merged};
 use super::{id_problem, ContentError};
 use crate::issue::{ContentIssue, Element, IssueKind, Issues};
-use crate::rules::ids::Aliases;
 
 /// The first of `dirs` that has the file `name`.
 fn find(dirs: &[&Path], name: &str) -> Option<std::path::PathBuf> {
@@ -97,19 +96,11 @@ fn merge_tables(dirs: &[&Path], issues: &mut Issues) -> Merges {
     out
 }
 
-/// The files whose rows are keyed by another field than `id` (`patch.rs`, `Keying`), merged like the
-/// tables: `heroes.ron` by `unit` (a number or the id of a unit) and `realms.ron` by `realm`. The
+/// The files whose rows are keyed by another field than `num` (`patch.rs`, `Keying`), merged like the
+/// tables: `heroes.ron` by `unit` (its number) and `realms.ron` by `realm`. The
 /// heroes may be left out.
-fn merge_keyed_tables(dirs: &[&Path], aliases: &Aliases, merges: &mut Merges, issues: &mut Issues) {
-    let units = aliases.get(crate::rules::ids::kind_of::<UnitDef>());
-    let unit = |t: &str| -> Option<String> {
-        let t = t.trim();
-        if let Ok(n) = t.parse::<u16>() {
-            return Some(n.to_string());
-        }
-        let alias = t.strip_prefix('"')?.strip_suffix('"')?;
-        units?.get(alias).map(|n| n.to_string())
-    };
+fn merge_keyed_tables(dirs: &[&Path], merges: &mut Merges, issues: &mut Issues) {
+    let unit = |t: &str| t.trim().parse::<u16>().ok().map(|n| n.to_string());
     let realm = |t: &str| -> Option<String> {
         let t = t.trim();
         (!t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
@@ -142,27 +133,6 @@ fn merge_keyed_tables(dirs: &[&Path], aliases: &Aliases, merges: &mut Merges, is
     }
 }
 
-/// The aliases of the rows of each kind of definition that others refer to.
-fn aliases_of(merges: &Merges) -> Aliases {
-    use crate::rules::ids::kind_of;
-    let mut all = Aliases::new();
-    let mut add = |kind: &'static str, file: &str| {
-        if let Some(m) = merges.get(file) {
-            all.insert(kind, m.aliases().into_iter().collect());
-        }
-    };
-    add(kind_of::<RaceDef>(), "races.ron");
-    add(kind_of::<UnitDef>(), "units.ron");
-    add(kind_of::<AbilityDef>(), "abilities.ron");
-    add(kind_of::<BuildingDef>(), "buildings.ron");
-    add(kind_of::<RetortDef>(), "retorts.ron");
-    add(kind_of::<SpellDef>(), "spells.ron");
-    add(kind_of::<ItemDef>(), "items.ron");
-    add(kind_of::<ItemPowerDef>(), "item_powers.ron");
-    add(kind_of::<LevelPathDef>(), "level_paths.ron");
-    all
-}
-
 /// The rows of a merged table file as their type: the rows, or the issues that say why not.
 fn table_into<T: serde::de::DeserializeOwned>(
     merges: &Merges,
@@ -190,10 +160,7 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
     // Every file is read and parsed, and every failure is kept: the player sees all of them at once.
     let mut issues = Issues::new();
     let mut merges = merge_tables(dir, &mut issues);
-    let aliases = aliases_of(&merges);
-    merge_keyed_tables(dir, &aliases, &mut merges, &mut issues);
-    // From here every id a file writes may be an alias (`ids.rs`).
-    let _aliases = crate::rules::ids::install_aliases(aliases);
+    merge_keyed_tables(dir, &mut merges, &mut issues);
     let races = table_into::<RaceDef>(&merges, "races.ron", &mut issues);
     let hero_templates = table_into::<HeroTemplate>(&merges, "heroes.ron", &mut issues);
     let wizards = table_into::<WizardDef>(&merges, "wizards.ron", &mut issues);
@@ -679,6 +646,25 @@ fn check_lairs(r: &Rules, p: &mut Issues) {
 fn check_config(r: &Rules, p: &mut Issues) {
     const F: &str = "rules.ron";
     let c = &r.config;
+    // A table that leaves a race out would give it no unrest without a word.
+    let unrest = &c.racial_unrest;
+    if !unrest.is_empty() {
+        for capital in r.races.defs() {
+            let row = unrest.get(usize::from(capital.num));
+            let lacks =
+                (r.races.defs().iter()).find(|d| row.is_none_or(|row| row.len() <= d.num.into()));
+            if let Some(city) = lacks {
+                p.conflict(
+                    F,
+                    "",
+                    format!(
+                        "racial_unrest has nothing for {:?} under {:?}",
+                        city.id, capital.id
+                    ),
+                );
+            }
+        }
+    }
     for b in c.autobuild_order.iter() {
         if r.buildings.try_get(*b).is_none() {
             p.dangling(F, "", "autobuild_order", "building", b.num());

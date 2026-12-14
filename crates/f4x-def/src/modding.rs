@@ -90,7 +90,7 @@ impl VersionReq {
     }
 }
 
-/// `mod.ron` as written. Optional: the author, the description, `requires` and `conflicts`
+/// `mod.ron` as written. Optional: the author, the description, `requires` and `compatible`
 /// (absent means empty).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -108,9 +108,10 @@ pub struct ModManifest {
     /// Mods (id, version requirement) that must be active and load before this one.
     #[serde(default)]
     pub requires: Vec<(String, String)>,
-    /// Ids of mods that must not be active with this one.
+    /// Ids of mods this one is written to work with. Two mods go together when either lists the
+    /// other here or requires it; any other two are refused unless the player accepts them.
     #[serde(default)]
-    pub conflicts: Vec<String>,
+    pub compatible: Vec<String>,
 }
 
 /// The kinds of file a mod brings, each in a folder of its own.
@@ -157,6 +158,48 @@ impl Mod {
     }
 }
 
+/// Two mods, by id, the lesser first: a pair the player accepted to play together.
+pub type Pair = (String, String);
+
+/// The pair of `a` and `b`, however they are ordered.
+pub fn pair(a: &str, b: &str) -> Pair {
+    let (a, b) = if a <= b { (a, b) } else { (b, a) };
+    (a.to_string(), b.to_string())
+}
+
+/// Every pair of `ids`.
+pub fn pairs(ids: &[String]) -> Vec<Pair> {
+    (ids.iter().enumerate())
+        .flat_map(|(i, a)| ids[i + 1..].iter().map(move |b| pair(a, b)))
+        .collect()
+}
+
+/// Whether either of the two says it works with the other.
+fn go_together(a: &ModManifest, b: &ModManifest) -> bool {
+    let says = |x: &ModManifest, y: &str| {
+        x.compatible.iter().any(|c| c == y) || x.requires.iter().any(|(r, _)| r == y)
+    };
+    says(a, &b.id) || says(b, &a.id)
+}
+
+/// The pairs of the mods in `dirs` that are not written to work together. A manifest that does not
+/// read is left out: [`ModList::load`] reports it.
+pub fn untested(dirs: &[PathBuf]) -> Vec<Pair> {
+    let manifests: Vec<ModManifest> = (dirs.iter())
+        .filter_map(|d| std::fs::read_to_string(d.join(MANIFEST)).ok())
+        .filter_map(|t| ron::from_str(&t).ok())
+        .collect();
+    let mut found = Vec::new();
+    for (i, a) in manifests.iter().enumerate() {
+        for b in &manifests[i + 1..] {
+            if a.id != b.id && !go_together(a, b) {
+                found.push(pair(&a.id, &b.id));
+            }
+        }
+    }
+    found
+}
+
 /// The active mods in load order: the first loads first, the last wins over the others and over the
 /// game.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -171,6 +214,16 @@ impl ModList {
     /// Read the manifest of every folder, in the order given, and check them against `game` (a
     /// version) and each other. Every problem of every mod is reported, not the first.
     pub fn load(dirs: &[PathBuf], game: &str) -> Result<ModList, ContentError> {
+        Self::load_accepting(dirs, game, &[])
+    }
+
+    /// [`ModList::load`] where the pairs in `accepted` may be on together although neither mod
+    /// says it works with the other.
+    pub fn load_accepting(
+        dirs: &[PathBuf],
+        game: &str,
+        accepted: &[Pair],
+    ) -> Result<ModList, ContentError> {
         let mut issues = Issues::new();
         let Some(game) = Version::parse(game) else {
             issues.out_of_range("", "", "game version", game, "major.minor.patch");
@@ -183,7 +236,7 @@ impl ModList {
                 Err(e) => issues.extend_error(e),
             }
         }
-        check_together(&mods, &mut issues);
+        check_together(&mods, accepted, &mut issues);
         issues.into_result(ModList(mods))
     }
 
@@ -296,8 +349,8 @@ fn read_manifest(dir: &Path, game: Version) -> Result<Mod, ContentError> {
 }
 
 /// What the manifests say about each other: unique ids, the required mods active, earlier and of
-/// the version asked, no conflicting mod active.
-fn check_together(mods: &[Mod], issues: &mut Issues) {
+/// the version asked, and every two written to work together or accepted.
+fn check_together(mods: &[Mod], accepted: &[Pair], issues: &mut Issues) {
     let file_of = |m: &Mod| m.dir.join(MANIFEST).display().to_string();
     for (i, m) in mods.iter().enumerate() {
         if mods[..i].iter().any(|e| e.id() == m.id()) {
@@ -332,12 +385,17 @@ fn check_together(mods: &[Mod], issues: &mut Issues) {
                 );
             }
         }
-        for (k, other) in m.manifest.conflicts.iter().enumerate() {
-            if mods.iter().any(|e| e.id() == other) {
+    }
+    for (i, a) in mods.iter().enumerate() {
+        for b in &mods[i + 1..] {
+            if a.id() != b.id()
+                && !go_together(&a.manifest, &b.manifest)
+                && !accepted.contains(&pair(a.id(), b.id()))
+            {
                 issues.conflict(
-                    &file,
-                    format!("conflicts[{k}]"),
-                    format!("{} cannot be active with {other}", m.id()),
+                    &file_of(b),
+                    "compatible",
+                    format!("{} and {} are not written to work together", a.id(), b.id()),
                 );
             }
         }

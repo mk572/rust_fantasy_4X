@@ -6,31 +6,39 @@
 
 use std::path::{Path, PathBuf};
 
-use f4x_def::modding::{ModList, Part, GAME_VERSION, MANIFEST};
+use f4x_def::modding::{untested, ModList, Part, GAME_VERSION, MANIFEST};
 
 /// The arguments of `validate`: an optional content folder and `--mod DIR` as often as wanted.
-pub fn parse_validate(args: &[String]) -> Result<(Option<String>, Vec<PathBuf>), String> {
+pub fn parse_validate(args: &[String]) -> Result<(Option<String>, Vec<PathBuf>, bool), String> {
     let mut content = None;
     let mut mods = Vec::new();
+    let mut anyway = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         if a == "--mod" {
             let dir = it.next().ok_or("--mod needs a folder")?;
             mods.push(PathBuf::from(dir));
+        } else if a == "--mods-anyway" {
+            anyway = true;
         } else if content.is_none() && !a.starts_with("--") {
             content = Some(a.clone());
         } else {
             return Err(format!("validate: unexpected argument {a:?}"));
         }
     }
-    Ok((content, mods))
+    Ok((content, mods, anyway))
 }
 
 /// Load `mods` (in load order) over the content folder (the shipped one when none is given) and
 /// say what came out: the mods, the size of the merged content and the fields two mods set. Every
 /// problem of every manifest and file is in the error.
-pub fn validate_mods(content: Option<&str>, mods: &[PathBuf]) -> Result<String, String> {
-    let list = ModList::load(mods, GAME_VERSION).map_err(|e| e.to_string())?;
+pub fn validate_mods(
+    content: Option<&str>,
+    mods: &[PathBuf],
+    anyway: bool,
+) -> Result<String, String> {
+    let accepted = if anyway { untested(mods) } else { Vec::new() };
+    let list = ModList::load_accepting(mods, GAME_VERSION, &accepted).map_err(|e| e.to_string())?;
     let base = content.map_or_else(|| PathBuf::from(f4x_def::SHIPPED_CONTENT), PathBuf::from);
     let layers = list.layers(Part::Content);
     let dirs: Vec<&Path> = layers
@@ -125,13 +133,13 @@ mod tests {
     #[test]
     fn the_arguments_are_a_content_folder_and_mods_in_order() {
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        let (content, mods) =
+        let (content, mods, _) =
             parse_validate(&args(&["c", "--mod", "a", "--mod", "b"])).expect("ok");
         assert_eq!(content.as_deref(), Some("c"));
         assert_eq!(mods, [PathBuf::from("a"), PathBuf::from("b")]);
         assert!(parse_validate(&args(&["--mod"])).is_err());
         assert!(parse_validate(&args(&["--what"])).is_err());
-        assert_eq!(parse_validate(&[]), Ok((None, Vec::new())));
+        assert_eq!(parse_validate(&[]), Ok((None, Vec::new(), false)));
     }
 
     #[test]
@@ -141,7 +149,7 @@ mod tests {
             shipped_mod("half_upkeep"),
             shipped_mod("cavalry_halberdier_abilities"),
         ];
-        let said = validate_mods(base.to_str(), &mods)?;
+        let said = validate_mods(base.to_str(), &mods, true)?;
         assert!(said.contains("mod half_upkeep"), "{said}");
         assert!(said.contains("content: ok"), "{said}");
         Ok(())
@@ -157,7 +165,7 @@ mod tests {
         )?;
         std::fs::write(dir.join(MANIFEST), "(id:")?;
         let base = f4x_def::testdir::shipped_dir();
-        assert!(validate_mods(base.to_str(), &[dir]).is_err());
+        assert!(validate_mods(base.to_str(), &[dir], false).is_err());
         Ok(())
     }
 
@@ -173,7 +181,7 @@ mod tests {
         let root = TestDir::new("tools_mod_new");
         let dir = new_mod(root.as_ref(), "my_mod_2")?;
         let base = f4x_def::testdir::shipped_dir();
-        let said = validate_mods(base.to_str(), &[dir])?;
+        let said = validate_mods(base.to_str(), &[dir], false)?;
         assert!(said.contains("mod my_mod_2 0.1.0: ok"), "{said}");
         assert!(new_mod(root.as_ref(), "my_mod_2").is_err(), "it is there");
         for bad in ["", "My", "a-b", "a b", "../x"] {

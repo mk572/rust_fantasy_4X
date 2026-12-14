@@ -49,7 +49,7 @@ Patch(
         (gain: Ability(96 /* noble */)),
     ],
     // Uranus' Blessing also works on the mod's buildings.
-    spell_effects: (uranus: (power_buildings: ["wizards_guild", "magic_market"], skill_buildings: ["amplifying_tower"]),
+    spell_effects: (uranus: (power_buildings: [21 /* wizards_guild */, 37 /* magic_market */], skill_buildings: [38 /* amplifying_tower */]),
         earthquake_building_percent: 40, earthquake_unit_percent: 4,
         void_building_percent: 66, void_unit_damage: 12, void_citizen_percent: 66,
         chaos_rift_strength: 11, meteor_strength: 6,
@@ -93,5 +93,5 @@ Patch(
         sorcery_skill_times: 3),
     item: (enchant_max_power_cost: 400),
     abilities: (mutation: (breath_strength: 4)),
-    autobuild_order: [29, 32, 26, 16, 23, 3, 8, 15, 22, 30, 17, 31, 34, 27, 35, 20, 4, 19, 9, 18, 24, 25, 28, 33, 14, 5, 21, "colosseum", "magic_market", "amplifying_tower"],
+    autobuild_order: [29, 32, 26, 16, 23, 3, 8, 15, 22, 30, 17, 31, 34, 27, 35, 20, 4, 19, 9, 18, 24, 25, 28, 33, 14, 5, 21, 36 /* colosseum */, 37 /* magic_market */, 38 /* amplifying_tower */],
 )
