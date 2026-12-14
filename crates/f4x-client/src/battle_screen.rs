@@ -832,7 +832,8 @@ impl App {
             "walls" => {
                 battle.wall_of_fire = true;
                 battle.wall_of_darkness = true;
-                battle.map = battle.map.clone().with_city(true);
+                let walls = battle.content.rules.battle.city_wall;
+                battle.map = battle.map.clone().with_city(true, walls);
             }
             "info" => {
                 battle.node_site = Some(f4x_def::rules::realm::Realm::Chaos);
@@ -903,9 +904,10 @@ impl App {
                 return;
             };
             let map = battle.map.clone();
-            battle.map = map.clone().with_city(true);
+            let walls = battle.content.rules.battle.city_wall;
+            battle.map = map.clone().with_city(true, walls);
             let mut before = battle.clone();
-            before.map = map.with_city(false);
+            before.map = map.with_city(false, walls);
             Some(before)
         } else {
             None

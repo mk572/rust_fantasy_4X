@@ -471,6 +471,7 @@ impl App {
             (b.moves.floor(), "stat.movement"),
             (b.resistance, "stat.resistance"),
             (b.spell_skill, "stat.spell_skill"),
+            (b.health, "stat.hit_points"),
         ] {
             if v > 0 {
                 let args = Args::new().count("n", v).text("stat", self.text(what));

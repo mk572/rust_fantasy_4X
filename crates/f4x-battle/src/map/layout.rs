@@ -27,6 +27,7 @@ use f4x_def::rng::random;
 use f4x_def::rules::battle_number::MovementRules;
 use f4x_def::rules::SceneryRules;
 use rand::{RngExt, SeedableRng};
+use std::ops::RangeInclusive;
 
 /// The original's field: 21 by 22 cells. The generator below is the original's, on these cells,
 /// with the same random draws; [`generate`] then lays the rest of the bigger field round it.
@@ -51,16 +52,20 @@ pub const MIN_CGX_CITY: i32 = 5;
 pub const MAX_CGX_CITY: i32 = 8;
 pub const MIN_CGY_CITY: i32 = 10;
 pub const MAX_CGY_CITY: i32 = 13;
-/// The ring of squares round that area where the city's walls stand (task 733): six by six cells,
-/// the walls on the squares outside the area. They are kept clear of scenery in `expand`.
-pub const MIN_CGX_WALL: i32 = MIN_CGX_CITY - 1;
-pub const MAX_CGX_WALL: i32 = MAX_CGX_CITY + 1;
-pub const MIN_CGY_WALL: i32 = MIN_CGY_CITY - 1;
-pub const MAX_CGY_WALL: i32 = MAX_CGY_CITY + 1;
+/// The cells inside and under a city's walls, its columns and its rows: the city area, `ring` cells
+/// wider on every side (`city_wall.ring` of `battle.ron`).
+pub const fn wall_bounds(ring: u8) -> (RangeInclusive<i32>, RangeInclusive<i32>) {
+    let ring = ring as i32;
+    (
+        MIN_CGX_CITY - ring..=MAX_CGX_CITY + ring,
+        MIN_CGY_CITY - ring..=MAX_CGY_CITY + ring,
+    )
+}
 
-/// Whether the cell is in the six by six area of a city's walls and what they enclose.
-pub fn in_wall_area(cgx: i32, cgy: i32) -> bool {
-    (MIN_CGX_WALL..=MAX_CGX_WALL).contains(&cgx) && (MIN_CGY_WALL..=MAX_CGY_WALL).contains(&cgy)
+/// Whether the cell is in the area of a city's walls and what they enclose.
+pub fn in_wall_area(ring: u8, cgx: i32, cgy: i32) -> bool {
+    let (xs, ys) = wall_bounds(ring);
+    xs.contains(&cgx) && ys.contains(&cgy)
 }
 /// Where a lair, tower, outpost and the like stands.
 pub const STRUCTURE: (i32, i32) = (6, 11);
@@ -153,6 +158,8 @@ pub struct Spec {
     /// Citizens (the number of houses, twelve at most).
     pub population: u32,
     pub walled: bool,
+    /// How far out from the houses the city's walls stand (`city_wall.ring` of `battle.ron`).
+    pub wall_ring: u8,
     /// The race's house style (0 standard, 1 tree, 2 mound), as in the content.
     pub house_style: u8,
     /// Whether a road lies on the square and on its eight neighbours, row by row from the north
@@ -186,6 +193,7 @@ impl Spec {
             structure: Structure::Outpost,
             population: 0,
             walled: false,
+            wall_ring: 0,
             house_style: 0,
             roads: [false; 9],
             enchanted_roads: false,
@@ -1684,8 +1692,11 @@ fn expand(spec: &Spec, original: Layout, group: &[u8]) -> Layout {
         ),
         &spec.movement,
     );
-    // A city's walls stand on the ring round its area: nothing else stands there.
-    let walled_ground = |cgx: i32, cgy: i32| spec.site == Site::City && in_wall_area(cgx, cgy);
+    // Walls that stand out from the city's area: nothing else stands under or inside them. (On the
+    // area's own edge the original generator has already kept the ground clear.)
+    let walled_ground = |cgx: i32, cgy: i32| {
+        spec.site == Site::City && spec.wall_ring > 0 && in_wall_area(spec.wall_ring, cgx, cgy)
+    };
     for y in 0..H {
         for x in 0..W {
             if in_band(x, y) && !walled_ground(x, y) {
@@ -1973,11 +1984,13 @@ mod tests {
 
     #[test]
     fn a_citys_wall_ring_and_its_inside_have_no_trees_or_rocks_and_walk_at_the_ground_cost() {
-        for set in [Set::Plains, Set::Forest, Set::Mountains] {
+        let sets = [Set::Plains, Set::Forest, Set::Mountains];
+        for (ring, set) in (0..=2u8).flat_map(|r| sets.map(|s| (r, s))) {
             for seed in 0..40 {
                 let mut spec = Spec::open(set, movement());
                 spec.site = Site::City;
                 spec.walled = true;
+                spec.wall_ring = ring;
                 spec.population = 10;
                 let l = generate(&spec, &mut rng(seed));
                 assert!(
@@ -1985,17 +1998,18 @@ mod tests {
                         .trees
                         .iter()
                         .chain(&l.look.rocks)
-                        .all(|p| !in_wall_area(p.cell.0, p.cell.1)),
+                        .all(|p| !in_wall_area(ring, p.cell.0, p.cell.1)),
                     "{set:?} seed {seed} {:?}",
                     l.look
                         .trees
                         .iter()
                         .chain(&l.look.rocks)
-                        .filter(|p| in_wall_area(p.cell.0, p.cell.1))
+                        .filter(|p| in_wall_area(ring, p.cell.0, p.cell.1))
                         .collect::<Vec<_>>()
                 );
-                for y in MIN_CGY_WALL..=MAX_CGY_WALL {
-                    for x in MIN_CGX_WALL..=MAX_CGX_WALL {
+                let (xs, ys) = wall_bounds(ring);
+                for y in ys {
+                    for x in xs.clone() {
                         let cost = l.cost_at(x, y).expect("the ring can be walked");
                         assert!(cost <= movement().rough, "({x},{y})");
                         // Without a tree or rock on it a square costs what its ground costs.

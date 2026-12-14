@@ -30,22 +30,21 @@ struct WallSpot {
 /// A battle of the real game at a city, walled or not: `ours` attack, `theirs` defend.
 fn siege(ours: &[(u16, Pos)], theirs: &[(u16, Pos)], walled: bool, seed: u64) -> Battle {
     let mut b = battle_of(ours, theirs, seed);
-    b.map = open_map().with_city(walled);
+    b.map = open_map().with_city(walled, b.content.rules.battle.city_wall);
     b.note_invisibility();
     b
 }
 
 fn wall_spot() -> WallSpot {
-    use f4x_battle::map::{in_city_area, is_wall_corner, is_wall_site};
-    let m = open_map().with_city(true);
+    let m = open_map().with_city(true, f4x_def::testdir::shipped().rules.battle.city_wall);
     let wall = (0..map::GRID_H)
         .flat_map(|y| (0..map::GRID_W).map(move |x| (x, y)))
-        .find(|&p| is_wall_site(p) && !is_wall_corner(p) && !m.is_gate(p))
+        .find(|&p| m.is_wall_site(p) && !m.is_wall_corner(p) && !m.is_gate(p))
         .expect("a wall has a plain section");
     let (outside, dir) = [(-1, 0), (1, 0), (0, -1), (0, 1)]
         .into_iter()
         .map(|d| ((wall.0 + d.0, wall.1 + d.1), d))
-        .find(|&(p, _)| !in_city_area(p))
+        .find(|&(p, _)| !m.in_city_area(p))
         .expect("a section has an outside");
     let step = |n: i32| (wall.0 - n * dir.0, wall.1 - n * dir.1);
     let spot = WallSpot {
@@ -57,9 +56,9 @@ fn wall_spot() -> WallSpot {
         distant: step(-4),
     };
     for p in [spot.behind, spot.deeper] {
-        assert!(in_city_area(p) && !m.has_wall(p), "{p:?} is inside");
+        assert!(m.in_city_area(p) && !m.has_wall(p), "{p:?} is inside");
     }
-    assert!(BattleMap::in_bounds(spot.distant) && !in_city_area(spot.distant));
+    assert!(BattleMap::in_bounds(spot.distant) && !m.in_city_area(spot.distant));
     spot
 }
 
@@ -71,7 +70,7 @@ fn fits_percent(count: i32, tries: i32, percent: u32) -> bool {
 }
 
 fn city_map() -> BattleMap {
-    open_map().with_city(false)
+    open_map().with_city(false, f4x_def::testdir::shipped().rules.battle.city_wall)
 }
 
 /// A battle of the real game at an open city, `ours` against `theirs`.
@@ -530,10 +529,10 @@ fn a_flying_fortress_shuts_the_city_to_walkers_and_its_walkers_in() {
         u.refill_moves();
     }
     let area = |reach: &std::collections::HashMap<Pos, HalfInt>| {
-        reach.keys().any(|&p| map::in_city_area(p))
+        reach.keys().any(|&p| b.map.in_city_area(p))
     };
     let ring = |reach: &std::collections::HashMap<Pos, HalfInt>| {
-        reach.keys().any(|&p| map::in_city_ring(p))
+        reach.keys().any(|&p| b.map.in_city_surround(p))
     };
     // A walker outside reaches the ring but not the city; a flier gets in.
     let (out, fly) = (b.reachable(0), b.reachable(1));

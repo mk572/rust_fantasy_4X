@@ -1,0 +1,4 @@
+// The walls stand one square out from the houses; the gate stays in the same row.
+Patch(
+    city_wall: (ring: 1, gate: (0, 3)),
+)

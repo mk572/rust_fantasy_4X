@@ -1075,7 +1075,6 @@ fn wizard_lines(b: &f4x_battle::battle::Battle) -> Vec<String> {
 
 /// What stands round a city fought over: its walls, standing and fallen, and the gate.
 fn city_lines(b: &f4x_battle::battle::Battle) -> Vec<String> {
-    use f4x_battle::map::{CITY_SIZE, CITY_X0, CITY_Y0};
     if !b.map.is_walled() {
         return if b.map.is_city() {
             vec!["a city without walls".to_string()]
@@ -1085,13 +1084,11 @@ fn city_lines(b: &f4x_battle::battle::Battle) -> Vec<String> {
     }
     let squares = |down: bool| -> String {
         let mut out = Vec::new();
-        for y in CITY_Y0..CITY_Y0 + CITY_SIZE {
-            for x in CITY_X0..CITY_X0 + CITY_SIZE {
-                let wall = b.map.wall((x, y));
-                let fallen = wall == f4x_battle::map::Wall::Broken;
-                if down == fallen && wall != f4x_battle::map::Wall::None {
-                    out.push(format!("{x},{y}"));
-                }
+        for (x, y) in b.map.city_squares() {
+            let wall = b.map.wall((x, y));
+            let fallen = wall == f4x_battle::map::Wall::Broken;
+            if down == fallen && wall != f4x_battle::map::Wall::None {
+                out.push(format!("{x},{y}"));
             }
         }
         out.join(" ")

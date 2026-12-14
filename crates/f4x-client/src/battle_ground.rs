@@ -90,41 +90,41 @@ pub(crate) enum Piece {
     Figure(usize, usize, bool),
 }
 
-/// The sections of a magic wall (`citywall` 36 for fire, 50 for darkness): one for each square of the
-/// ring of the city's walls, and a second at two corners, each with one of the fourteen pictures. The
-/// original's four by four ring had twelve squares and these fourteen; the wider ring repeats the
-/// straight pieces along its sides (`Spawn_Fire_Wall_Entities` and the dark one for the placing).
-const MAGIC_SECTIONS: usize = 22;
-
-/// A section: the cell, the point's offset, the anchor (`None` for half the picture's width) and
-/// which of the fourteen pictures it shows.
+/// A section of a magic wall (`citywall` 36 for fire, 50 for darkness): the cell, the point's offset,
+/// the anchor (`None` for half the picture's width) and which of the fourteen pictures it shows.
 type MagicSection = ((i32, i32), (f32, f32), (Option<f32>, f32), usize);
 
-fn magic_section(itr: usize) -> MagicSection {
-    use layout::{MAX_CGX_WALL as X1, MAX_CGY_WALL as Y1, MIN_CGX_WALL as X0, MIN_CGY_WALL as Y0};
+/// The sections of a magic wall round walls `ring` cells out from the houses: one for each square of
+/// the city's walls, and a second at two corners. The original's four by four has these fourteen
+/// (`Spawn_Fire_Wall_Entities` and the dark one for the placing); a wider ring repeats the straight
+/// pieces along its sides.
+fn magic_sections(ring: u8) -> Vec<MagicSection> {
+    let (xs, ys) = layout::wall_bounds(ring);
+    let (x0, x1, y0, y1) = (*xs.start(), *xs.end(), *ys.start(), *ys.end());
     // The squares of a side between its corners, and the two pictures that alternate along it.
-    let inner = |n: usize, pair: [usize; 2]| pair[n % 2];
-    let along = |n: usize| n as i32;
-    let (cell, piece) = match itr {
-        0 => ((X0, Y0), 0),
-        1..=4 => ((X0, Y0 + along(itr)), inner(itr - 1, [1, 2])),
-        5 => ((X0, Y1), 3),
-        6 => ((X0, Y1), 12),
-        7..=10 => ((X0 + along(itr - 6), Y0), inner(itr - 7, [4, 5])),
-        11 => ((X1, Y0), 6),
-        12 => ((X1, Y0), 13),
-        13..=16 => ((X0 + along(itr - 12), Y1), inner(itr - 13, [7, 8])),
-        17 => ((X1, Y1), 9),
-        _ => ((X1, Y0 + along(itr - 17)), inner(itr - 18, [10, 11])),
-    };
-    let (offset, anchor) = match piece {
-        0 => ((1.0, 1.0), (None, 19.0)),
-        1..=3 => ((1.0, 1.0), (Some(17.0), 18.0)),
-        4..=6 => ((1.0, 0.0), (Some(17.0), 17.0)),
-        7..=11 => ((0.0, 14.0), (Some(16.0), 29.0)),
-        _ => ((0.0, 14.0), (Some(16.0), 30.0)),
-    };
-    (cell, offset, anchor, piece)
+    let side = x1 - x0 - 1;
+    let alternate = |n: i32, pair: [usize; 2]| pair[(n - 1) as usize % 2];
+    let mut pieces = vec![((x0, y0), 0)];
+    pieces.extend((1..=side).map(|n| ((x0, y0 + n), alternate(n, [1, 2]))));
+    pieces.extend([((x0, y1), 3), ((x0, y1), 12)]);
+    pieces.extend((1..=side).map(|n| ((x0 + n, y0), alternate(n, [4, 5]))));
+    pieces.extend([((x1, y0), 6), ((x1, y0), 13)]);
+    pieces.extend((1..=side).map(|n| ((x0 + n, y1), alternate(n, [7, 8]))));
+    pieces.push(((x1, y1), 9));
+    pieces.extend((1..=side).map(|n| ((x1, y0 + n), alternate(n, [10, 11]))));
+    pieces
+        .into_iter()
+        .map(|(cell, piece)| {
+            let (offset, anchor) = match piece {
+                0 => ((1.0, 1.0), (None, 19.0)),
+                1..=3 => ((1.0, 1.0), (Some(17.0), 18.0)),
+                4..=6 => ((1.0, 0.0), (Some(17.0), 17.0)),
+                7..=11 => ((0.0, 14.0), (Some(16.0), 29.0)),
+                _ => ((0.0, 14.0), (Some(16.0), 30.0)),
+            };
+            (cell, offset, anchor, piece)
+        })
+        .collect()
 }
 const FIRE_WALL: usize = 36;
 const DARK_WALL: usize = 50;
@@ -203,27 +203,28 @@ type WallSprite = (usize, (f32, f32), (Option<f32>, f32));
 
 /// The wall picture of the cell `(cgx, cgy)` of the original's frame in the view `turn`: the
 /// picture of the same place of the ring that the turned cell has in the turned ring.
-fn turned_wall_sprite(turn: Turn, cgx: i32, cgy: i32) -> Option<WallSprite> {
+fn turned_wall_sprite(turn: Turn, ring: u8, cgx: i32, cgy: i32) -> Option<WallSprite> {
     let (x, y) = ring_site(turn, turn.cg((cgx, cgy)));
-    wall_sprite(x, y)
+    wall_sprite(ring, x, y)
 }
 
-fn wall_sprite(cgx: i32, cgy: i32) -> Option<WallSprite> {
-    use layout::{MAX_CGX_WALL as X1, MAX_CGY_WALL as Y1, MIN_CGX_WALL as X0, MIN_CGY_WALL as Y0};
+fn wall_sprite(ring: u8, cgx: i32, cgy: i32) -> Option<WallSprite> {
+    let (xs, ys) = layout::wall_bounds(ring);
+    let (x0, x1, y0, y1) = (*xs.start(), *xs.end(), *ys.start(), *ys.end());
     // The twelve pictures: a corner each, and along each side (between its corners) two that alternate.
     let alternate = |n: i32, pair: [usize; 2]| pair[(n - 1) as usize % 2];
     let side_west = ((1.0, 1.0), (Some(17.0), 17.0));
     let side_north = ((1.0, 0.0), (Some(17.0), 17.0));
     let side_south = ((0.0, 14.0), (Some(16.0), 30.0));
     let (piece, (offset, anchor)) = match (cgx, cgy) {
-        (X0, Y0) => (0, ((1.0, 1.0), (None, 18.0))),
-        (X0, Y1) => (3, side_west),
-        (X1, Y0) => (6, side_north),
-        (X1, Y1) => (9, side_south),
-        (X0, y) if (Y0 + 1..Y1).contains(&y) => (alternate(y - Y0, [1, 2]), side_west),
-        (x, Y0) if (X0 + 1..X1).contains(&x) => (alternate(x - X0, [4, 5]), side_north),
-        (x, Y1) if (X0 + 1..X1).contains(&x) => (alternate(x - X0, [7, 8]), side_south),
-        (X1, y) if (Y0 + 1..Y1).contains(&y) => (alternate(y - Y0, [10, 11]), side_south),
+        (x, y) if (x, y) == (x0, y0) => (0, ((1.0, 1.0), (None, 18.0))),
+        (x, y) if (x, y) == (x0, y1) => (3, side_west),
+        (x, y) if (x, y) == (x1, y0) => (6, side_north),
+        (x, y) if (x, y) == (x1, y1) => (9, side_south),
+        (x, y) if x == x0 && (y0 + 1..y1).contains(&y) => (alternate(y - y0, [1, 2]), side_west),
+        (x, y) if y == y0 && (x0 + 1..x1).contains(&x) => (alternate(x - x0, [4, 5]), side_north),
+        (x, y) if y == y1 && (x0 + 1..x1).contains(&x) => (alternate(x - x0, [7, 8]), side_south),
+        (x, y) if x == x1 && (y0 + 1..y1).contains(&y) => (alternate(y - y0, [10, 11]), side_south),
         _ => return None,
     };
     Some((piece, offset, anchor))
@@ -584,7 +585,8 @@ impl App {
                 if battle.map.wall(pos) == Wall::None {
                     continue;
                 }
-                if let Some((_, (dx, dy), _)) = turned_wall_sprite(turn, cgx, cgy) {
+                let ring = battle.map.city_ring_width();
+                if let Some((_, (dx, dy), _)) = turned_wall_sprite(turn, ring, cgx, cgy) {
                     let piece = match rising.filter(|&(k, _)| k == STONE) {
                         Some((_, frame)) => Piece::RisingStone(pos, frame),
                         None => Piece::Wall(pos),
@@ -606,8 +608,8 @@ impl App {
             if !on && rise.is_none() {
                 continue;
             }
-            for itr in 0..MAGIC_SECTIONS {
-                let ((cgx, cgy), (dx, dy), _, _) = magic_section(itr);
+            let sections = magic_sections(battle.map.city_ring_width());
+            for (itr, ((cgx, cgy), (dx, dy), _, _)) in sections.into_iter().enumerate() {
                 let piece = match rise {
                     Some(frame) => Piece::RisingWall(kind, itr, frame),
                     None => Piece::MagicWall(kind, itr),
@@ -629,7 +631,8 @@ impl App {
         turn: Turn,
     ) -> bool {
         let (cgx, cgy) = cg_of(pos);
-        let Some((itr, _, _)) = turned_wall_sprite(turn, cgx, cgy) else {
+        let ring = battle.map.city_ring_width();
+        let Some((itr, _, _)) = turned_wall_sprite(turn, ring, cgx, cgy) else {
             return true;
         };
         let entry = usize::from(plane == Plane::Myrror) * 12 + itr;
@@ -718,7 +721,9 @@ impl App {
             }
             Piece::Wall(pos) | Piece::RisingStone(pos, _) => {
                 let (cgx, cgy) = cg_of(pos);
-                let Some((itr, (dx, dy), (shift_x, shift_y))) = turned_wall_sprite(turn, cgx, cgy)
+                let ring = battle.map.city_ring_width();
+                let Some((itr, (dx, dy), (shift_x, shift_y))) =
+                    turned_wall_sprite(turn, ring, cgx, cgy)
                 else {
                     return;
                 };
@@ -741,7 +746,11 @@ impl App {
                 )
             }
             Piece::MagicWall(kind, itr) => {
-                let ((cgx, cgy), (dx, dy), (hang_x, hang_y), piece) = magic_section(itr);
+                let Some(&((cgx, cgy), (dx, dy), (hang_x, hang_y), piece)) =
+                    magic_sections(battle.map.city_ring_width()).get(itr)
+                else {
+                    return;
+                };
                 let entry = if kind == 0 { FIRE_WALL } else { DARK_WALL } + piece;
                 let frame = (get_time() * 6.0) as usize % 4;
                 let Some(size) = self
@@ -760,7 +769,11 @@ impl App {
                 )
             }
             Piece::RisingWall(kind, itr, frame) => {
-                let ((cgx, cgy), (dx, dy), (hang_x, hang_y), piece) = magic_section(itr);
+                let Some(&((cgx, cgy), (dx, dy), (hang_x, hang_y), piece)) =
+                    magic_sections(battle.map.city_ring_width()).get(itr)
+                else {
+                    return;
+                };
                 let entry = if kind == 0 { FIRE_WALL } else { DARK_WALL } + piece;
                 let frames = self.art.frames("wallrise", entry).max(1);
                 let Some(size) = self
@@ -809,78 +822,91 @@ mod tests {
         assert_eq!(ground_file(Set::Tundra, Plane::Arcanus), "cmbtundr");
     }
 
-    /// The cells of the ring of the walls (the area with its walls, in the original's frame).
-    fn wall_area() -> Vec<(i32, i32)> {
-        (layout::MIN_CGY_WALL..=layout::MAX_CGY_WALL)
-            .flat_map(|y| (layout::MIN_CGX_WALL..=layout::MAX_CGX_WALL).map(move |x| (x, y)))
+    /// The widths of walls the tests draw: the original's and the wider ones `battle.ron` allows.
+    const RINGS: std::ops::RangeInclusive<u8> = 0..=2;
+
+    /// The cells under and inside the walls (the area with its walls, in the original's frame).
+    fn wall_area(ring: u8) -> Vec<(i32, i32)> {
+        let (xs, ys) = layout::wall_bounds(ring);
+        ys.flat_map(|y| xs.clone().map(move |x| (x, y))).collect()
+    }
+
+    fn wall_cells(ring: u8) -> Vec<(i32, i32)> {
+        wall_area(ring)
+            .into_iter()
+            .filter(|&(x, y)| wall_sprite(ring, x, y).is_some())
             .collect()
     }
 
     #[test]
     fn the_wall_sites_show_all_twelve_pictures_and_the_inside_has_none() {
-        let mut seen: Vec<usize> = wall_area()
-            .into_iter()
-            .filter_map(|(x, y)| wall_sprite(x, y).map(|s| s.0))
-            .collect();
-        seen.sort();
-        seen.dedup();
-        assert_eq!(seen, (0..12).collect::<Vec<_>>());
-        let middle = (layout::MIN_CGX_WALL + 1, layout::MIN_CGY_WALL + 1);
-        assert!(wall_sprite(middle.0, middle.1).is_none());
+        for ring in RINGS {
+            let mut seen: Vec<usize> = wall_area(ring)
+                .into_iter()
+                .filter_map(|(x, y)| wall_sprite(ring, x, y).map(|s| s.0))
+                .collect();
+            seen.sort();
+            seen.dedup();
+            assert_eq!(seen, (0..12).collect::<Vec<_>>());
+            let (xs, ys) = layout::wall_bounds(ring);
+            assert!(wall_sprite(ring, xs.start() + 1, ys.start() + 1).is_none());
+        }
     }
 
     #[test]
-    fn the_wall_sites_match_the_cores_wall_sites() {
-        use f4x_battle::map::is_wall_site;
-        for (x, y) in wall_area() {
-            assert_eq!(
-                wall_sprite(x, y).is_some(),
-                is_wall_site(core_pos(x, y)),
-                "({x},{y})"
-            );
+    fn the_wall_sites_match_the_battle_maps_wall_sites() {
+        use f4x_battle::map::BattleMap;
+        let rules = &f4x_def::testdir::shipped().rules.battle;
+        for ring in RINGS {
+            let mut wall = rules.city_wall;
+            wall.ring = ring;
+            let map = BattleMap::open(rules.movement).with_city(true, wall);
+            for (x, y) in wall_area(ring) {
+                assert_eq!(
+                    wall_sprite(ring, x, y).is_some(),
+                    map.is_wall_site(core_pos(x, y)),
+                    "({x},{y})"
+                );
+            }
         }
     }
 
     #[test]
     fn in_every_turn_every_wall_site_shows_a_picture_of_the_ring_in_its_own_place() {
-        let sites: Vec<_> = wall_area()
-            .into_iter()
-            .filter(|&(x, y)| wall_sprite(x, y).is_some())
-            .collect();
-        for quarters in 0..4 {
-            let turn = (0..quarters).fold(Turn::NONE, |t, _| t.step(false));
-            let mut places = Vec::new();
-            for &(cgx, cgy) in &sites {
-                assert!(
-                    turned_wall_sprite(turn, cgx, cgy).is_some(),
-                    "every wall site has a picture in every turn"
-                );
-                places.push(turn.cg((cgx, cgy)));
+        for ring in RINGS {
+            let sites = wall_cells(ring);
+            for quarters in 0..4 {
+                let turn = (0..quarters).fold(Turn::NONE, |t, _| t.step(false));
+                let mut places = Vec::new();
+                for &(cgx, cgy) in &sites {
+                    assert!(
+                        turned_wall_sprite(turn, ring, cgx, cgy).is_some(),
+                        "every wall site has a picture in every turn"
+                    );
+                    places.push(turn.cg((cgx, cgy)));
+                }
+                places.sort();
+                places.dedup();
+                assert_eq!(places.len(), sites.len(), "turn {quarters}");
             }
-            places.sort();
-            places.dedup();
-            assert_eq!(places.len(), sites.len(), "turn {quarters}");
         }
     }
 
     #[test]
     fn a_magic_wall_has_a_section_on_every_wall_site_and_uses_the_fourteen_pictures() {
-        let sites: Vec<_> = wall_area()
-            .into_iter()
-            .filter(|&(x, y)| wall_sprite(x, y).is_some())
-            .collect();
-        let mut cells: Vec<_> = (0..MAGIC_SECTIONS).map(|i| magic_section(i).0).collect();
-        cells.sort();
-        cells.dedup();
-        assert_eq!(cells, {
-            let mut s = sites;
-            s.sort();
-            s
-        });
-        let mut pieces: Vec<_> = (0..MAGIC_SECTIONS).map(|i| magic_section(i).3).collect();
-        pieces.sort();
-        pieces.dedup();
-        assert_eq!(pieces, (0..14).collect::<Vec<_>>());
+        for ring in RINGS {
+            let sections = magic_sections(ring);
+            let mut cells: Vec<_> = sections.iter().map(|s| s.0).collect();
+            cells.sort();
+            cells.dedup();
+            let mut sites = wall_cells(ring);
+            sites.sort();
+            assert_eq!(cells, sites);
+            let mut pieces: Vec<_> = sections.iter().map(|s| s.3).collect();
+            pieces.sort();
+            pieces.dedup();
+            assert_eq!(pieces, (0..14).collect::<Vec<_>>());
+        }
     }
 
     #[test]

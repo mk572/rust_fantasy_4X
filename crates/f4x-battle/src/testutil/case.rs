@@ -220,6 +220,7 @@ impl Case {
             spec.attacker_island = true;
             spec.defender_island = true;
         }
+        spec.wall_ring = rules.city_wall.ring;
         let mut map = if self.ground == Ground::Open {
             BattleMap::open(rules.movement)
         } else {
@@ -230,7 +231,7 @@ impl Case {
             map.shut_beyond_original();
         }
         if let Ground::City { walled, flying, .. } = self.ground {
-            map = map.with_city(walled).with_wall_rules(rules.city_wall);
+            map = map.with_city(walled, rules.city_wall);
             if flying {
                 map = map.with_flying_fortress();
             }
@@ -251,7 +252,13 @@ impl Case {
         {
             let attacker = side == Side::Attacker;
             let cells = if self.ground.is_city() {
-                city_deployment(&rules.deployment, attacker, numbers.len(), fortress)
+                city_deployment(
+                    &rules.deployment,
+                    &rules.city_wall,
+                    attacker,
+                    numbers.len(),
+                    fortress,
+                )
             } else {
                 deployment(&rules.deployment, attacker, numbers.len())
             };

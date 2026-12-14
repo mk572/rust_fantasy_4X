@@ -127,9 +127,12 @@
         // front_units or that many shooters are left.
         shooters_move_above: 5, front_units: 4,
     ),
-    city_wall: (tower_enterable: false, section_enterable: false, passers_cross: true, gate_enterable: true,
+    city_wall: (
+        // Squares between the four by four of the houses and the walls: 0 is the original's.
+        ring: 0,
+        tower_enterable: false, section_enterable: false, passers_cross: true, gate_enterable: true,
         // The gate, counted from the corner of the city area: on the wall's side that faces the attackers.
-        gate: (0, 3),
+        gate: (0, 2),
         // The chance in a hundred that a wall crusher brings a wall section down: in melee, and with a shot.
         crush_melee_percent: 50, crush_ranged_percent: 25),
 )

@@ -176,9 +176,10 @@ fn a_city_in_the_facts_is_the_field_and_its_enchantments_are_the_battles() {
     let b = Battle::from_facts(&f).battle;
     assert!(b.map.is_city() && b.wall_of_fire && b.wall_of_darkness);
     assert_eq!(b.warded_realms.len(), 1);
-    let rules = &b.content.rules.battle.deployment;
+    let rules = &b.content.rules.battle;
     assert!(
-        city_deployment(rules, false, 1, false).contains(&b.units[1].cell),
+        city_deployment(&rules.deployment, &rules.city_wall, false, 1, false)
+            .contains(&b.units[1].cell),
         "the defender stands in the city"
     );
     let open = Battle::from_facts(&facts(&[n[0]], &[n[2]])).battle;

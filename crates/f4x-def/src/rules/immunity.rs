@@ -145,6 +145,12 @@ impl Immunities {
             .sum()
     }
 
+    /// Whether armour piercing does nothing against this attack.
+    pub fn unpierced(&self, attack: DamageTypes) -> bool {
+        self.matching(attack)
+            .any(|r| r.effect == DefenceEffect::Unpierced)
+    }
+
     /// What is added to the resistance against this attack's spell or effect.
     pub fn resistance_bonus(&self, attack: DamageTypes) -> i32 {
         self.matching(attack)
@@ -192,7 +198,7 @@ pub fn effective_defense(
     if types.contains(DamageType::Illusion) && !unit.sees_through(types) {
         return Some(0);
     }
-    let defense = if armor_piercing {
+    let defense = if armor_piercing && !unit.unpierced(types) {
         rules.pierced(defense)
     } else {
         defense

@@ -12,7 +12,7 @@ use super::lever::levers;
 use crate::rank::Rank;
 use f4x_battle::attack::Mode;
 use f4x_battle::battle::{Battle, BattleCommand, RangedKind};
-use f4x_battle::map::{distance, in_city_area, Pos};
+use f4x_battle::map::{distance, Pos};
 use f4x_battle::{BattleUnit, Side};
 use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_core::rules::Rules;
@@ -487,7 +487,7 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
         let behind_walls = side == Side::Defender
             && battle.map.is_walled()
             && !battle.map.is_breached()
-            && in_city_area(unit.cell)
+            && battle.map.in_city_area(unit.cell)
             && !sallies(battle);
         let has_shot = shooter
             && enemies
@@ -702,7 +702,8 @@ mod tests {
             &[(104 /* high_men_spearmen */, (13, 11))],
             1,
         );
-        b.map = BattleMap::open(b.content.rules.battle.movement).with_city(true);
+        b.map = BattleMap::open(b.content.rules.battle.movement)
+            .with_city(true, b.content.rules.battle.city_wall);
         b.apply(BattleCommand::EndTurn)
             .map_err(|e| format!("{e:?}"))?;
         assert_eq!(b.active, Side::Defender);
@@ -718,9 +719,7 @@ mod tests {
             1,
         );
         let rules = &b.content.rules.battle;
-        b.map = BattleMap::open(rules.movement)
-            .with_city(true)
-            .with_wall_rules(rules.city_wall);
+        b.map = BattleMap::open(rules.movement).with_city(true, rules.city_wall);
         b.apply(BattleCommand::EndTurn)
             .map_err(|e| format!("{e:?}"))?;
         assert!(sallies(&b));
@@ -898,8 +897,7 @@ mod tests {
                 seed,
             );
             b.map = BattleMap::open(b.content.rules.battle.movement)
-                .with_city(true)
-                .with_wall_rules(b.content.rules.battle.city_wall);
+                .with_city(true, b.content.rules.battle.city_wall);
             for _ in 0..5_000 {
                 if b.winner.is_some() {
                     break;

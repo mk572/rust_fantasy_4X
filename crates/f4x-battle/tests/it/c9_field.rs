@@ -20,7 +20,8 @@ fn deployment_of(b: &Battle, ground: Ground, attacker: bool) -> Vec<Pos> {
     let rules = &b.content.rules.battle.deployment;
     let fortress = matches!(ground, Ground::City { fortress: true, .. });
     if ground.is_city() {
-        city_deployment(rules, attacker, b.max_side, fortress)
+        let wall = &b.content.rules.battle.city_wall;
+        city_deployment(rules, wall, attacker, b.max_side, fortress)
     } else {
         deployment(rules, attacker, b.max_side)
     }
@@ -64,7 +65,9 @@ fn every_field_gives_each_side_its_full_count_of_open_squares_and_the_sides_can_
                     b.map
                         .reachable_as(from, HalfInt::from_int(1000), Mover::walker(), &|_| false);
                 for &to in &sides[1] {
-                    if !reach.contains_key(&to) {
+                    // A unit on a standing wall section is met from beside it.
+                    let beside = b.map.has_wall(to) && reach.keys().any(|&p| distance(p, to) == 1);
+                    if !reach.contains_key(&to) && !beside {
                         wrong.push(format!(
                             "{ground:?} seed {seed}: a walker on {from:?} cannot reach {to:?}"
                         ));

@@ -1,0 +1,5 @@
+// Which spell adds an item power is the power's own `artifact_only` (`item_powers.ron`), not its
+// cost: the limit of cost of Enchant Item is out of the way.
+Patch(
+    item: (enchant_max_power_cost: 100000),
+)

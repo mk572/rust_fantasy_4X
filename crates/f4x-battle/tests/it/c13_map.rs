@@ -113,7 +113,7 @@ fn city_wall() -> f4x_def::rules::CityWallRules {
 }
 
 fn walled() -> BattleMap {
-    open_map().with_city(true).with_wall_rules(city_wall())
+    open_map().with_city(true, city_wall())
 }
 
 fn walker() -> Mover {
@@ -128,30 +128,32 @@ fn flier() -> Mover {
     }
 }
 
-/// The squares of the city area's edge and the far corner, read from the constants.
-const X0: i32 = CITY_X0;
-const Y0: i32 = CITY_Y0;
-const X1: i32 = CITY_X0 + CITY_SIZE - 1;
-const Y1: i32 = CITY_Y0 + CITY_SIZE - 1;
+/// The first and last column and row of the city area, walls included, as the map has it.
+fn corners() -> (i32, i32, i32, i32) {
+    let (x0, y0, size) = walled().city_bounds();
+    (x0, y0, x0 + size - 1, y0 + size - 1)
+}
 
 #[test]
 fn a_city_has_wall_sites_round_its_inner_squares() {
+    let (x0, y0, x1, y1) = corners();
+    let size = x1 - x0 + 1;
     let m = walled();
     assert!(m.is_city() && m.is_walled());
-    assert_eq!(m.standing_walls().len() as i32, 4 * (CITY_SIZE - 1));
+    assert_eq!(m.standing_walls().len() as i32, 4 * (size - 1));
     assert!(
         m.has_wall(m.gate().expect("the map has wall rules")),
         "the gate square has a wall section too"
     );
-    assert!(!m.has_wall((X0 + 2, Y0 + 2)), "the inside has none");
+    assert!(!m.has_wall((x0 + 2, y0 + 2)), "the inside has none");
     assert!(
-        is_wall_corner((X1, Y1))
-            && !is_wall_corner((X1, m.gate().expect("the map has wall rules").1))
+        m.is_wall_corner((x1, y1))
+            && !m.is_wall_corner((x1, m.gate().expect("the map has wall rules").1))
     );
     // The area with its walls is the ring and what it holds.
-    assert!(in_city_area((X0, Y0)) && !in_city_area((X0 - 1, Y0)));
+    assert!(m.in_city_area((x0, y0)) && !m.in_city_area((x0 - 1, y0)));
     // No walls: a city, but nothing to break or stand behind.
-    let open = open_map().with_city(false);
+    let open = open_map().with_city(false, city_wall());
     assert!(open.is_city() && !open.is_walled());
     assert!(open.standing_walls().is_empty());
     assert!(!open_map().is_city());
@@ -169,17 +171,17 @@ fn a_standing_wall_section_is_entered_as_the_battle_rules_say() {
         through_walls: true,
         ..Mover::default()
     };
-    let mut m = open_map().with_city(true).with_wall_rules(rule);
+    let mut m = open_map().with_city(true, rule);
     let sections: Vec<Pos> = m
         .standing_walls()
         .into_iter()
-        .filter(|&p| !is_wall_corner(p))
+        .filter(|&p| !m.is_wall_corner(p))
         .collect();
     assert!(sections.contains(&m.gate().expect("the map has wall rules")) && sections.len() > 1);
     let enters = |m: &BattleMap, section: Pos, mover: Mover| {
         let from = (-1..=1)
             .flat_map(|dy| (-1..=1).map(move |dx| (section.0 + dx, section.1 + dy)))
-            .find(|&p| BattleMap::in_bounds(p) && !in_city_area(p))
+            .find(|&p| BattleMap::in_bounds(p) && !m.in_city_area(p))
             .expect("a wall section has a square outside it");
         m.reachable_as(from, HalfInt::from_int(3), mover, &none)
             .contains_key(&section)
@@ -218,11 +220,13 @@ fn a_standing_wall_section_is_entered_as_the_battle_rules_say() {
 
 #[test]
 fn a_broken_wall_can_be_walked_over() {
+    let (x0, y0, x1, _) = corners();
+    let size = x1 - x0 + 1;
     let mut m = walled();
     assert!(!m.is_breached());
     let (to, from) = (
-        (X0, m.gate().expect("the map has wall rules").1 - 1),
-        (X0 - 1, m.gate().expect("the map has wall rules").1 - 1),
+        (x0, m.gate().expect("the map has wall rules").1 - 1),
+        (x0 - 1, m.gate().expect("the map has wall rules").1 - 1),
     );
     assert!(!m
         .reachable_as(from, HalfInt::from_int(2), walker(), &none)
@@ -233,9 +237,9 @@ fn a_broken_wall_can_be_walked_over() {
         .reachable_as(from, HalfInt::from_int(2), walker(), &none)
         .contains_key(&to));
     // Breaking a wall that is not there does nothing.
-    m.break_wall((X0 + 2, Y0 + 2));
-    assert_eq!(m.wall((X0 + 2, Y0 + 2)), Wall::None);
-    assert_eq!(m.standing_walls().len() as i32, 4 * (CITY_SIZE - 1) - 1);
+    m.break_wall((x0 + 2, y0 + 2));
+    assert_eq!(m.wall((x0 + 2, y0 + 2)), Wall::None);
+    assert_eq!(m.standing_walls().len() as i32, 4 * (size - 1) - 1);
 }
 
 /// Setup: the city map the game builds, with the tower rule of the shipped `battle.ron`. Action: move
@@ -258,7 +262,7 @@ fn a_standing_tower_is_entered_as_the_battle_rules_say() {
         m.reachable_as(from, HalfInt::from_int(3), mover, &none)
             .contains_key(&tower)
     };
-    let mut m = open_map().with_city(true).with_wall_rules(rule);
+    let mut m = open_map().with_city(true, rule);
     let towers = m.towers();
     assert!(!towers.is_empty(), "a walled city has towers");
     for &tower in &towers {
@@ -294,10 +298,10 @@ fn a_unit_inside_the_unbroken_walls_leaves_only_through_a_gate() {
     let mut m = walled();
     let squares = || (0..GRID_H).flat_map(|y| (0..GRID_W).map(move |x| (x, y)));
     let inside = squares()
-        .find(|&p| in_city_area(p) && !is_wall_site(p))
+        .find(|&p| m.in_city_area(p) && !m.is_wall_site(p))
         .expect("a city has an inside");
     let on_wall = squares()
-        .find(|&p| m.has_wall(p) && !m.is_gate(p) && !is_wall_corner(p))
+        .find(|&p| m.has_wall(p) && !m.is_gate(p) && !m.is_wall_corner(p))
         .expect("a wall has sections");
     let far = HalfInt::from_int(40);
     for from in [inside, on_wall] {
@@ -305,7 +309,7 @@ fn a_unit_inside_the_unbroken_walls_leaves_only_through_a_gate() {
         let outside: Vec<Pos> = reach
             .keys()
             .copied()
-            .filter(|&p| !in_city_area(p))
+            .filter(|&p| !m.in_city_area(p))
             .collect();
         assert!(!outside.is_empty(), "from {from:?} the way out is found");
         for out in outside {
@@ -316,13 +320,16 @@ fn a_unit_inside_the_unbroken_walls_leaves_only_through_a_gate() {
             );
         }
     }
-    // Nor round a standing corner, on any of the squares that touch it.
+    // Nor round a standing corner, on any of the squares that touch it. (The square before the
+    // gate may touch one.)
+    let gate = m.gate().expect("the map has wall rules");
+    let gate_exit = (gate.0 - 1, gate.1);
     let reach_all = m.reachable_as(inside, far, walker(), &none);
-    for corner in squares().filter(|&p| m.has_wall(p) && is_wall_corner(p)) {
+    for corner in squares().filter(|&p| m.has_wall(p) && m.is_wall_corner(p)) {
         for (dx, dy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] {
             let beside = (corner.0 + dx, corner.1 + dy);
             assert!(
-                in_city_area(beside) || !reach_all.contains_key(&beside),
+                m.in_city_area(beside) || beside == gate_exit || !reach_all.contains_key(&beside),
                 "{beside:?} beside the standing corner {corner:?} is reached from inside"
             );
         }
@@ -333,7 +340,7 @@ fn a_unit_inside_the_unbroken_walls_leaves_only_through_a_gate() {
         for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
             let beside = (wall.0 + dx, wall.1 + dy);
             assert!(
-                in_city_area(beside) || !reach.contains_key(&beside),
+                m.in_city_area(beside) || !reach.contains_key(&beside),
                 "{beside:?} beside the standing wall {wall:?} is reached from inside"
             );
         }
@@ -341,13 +348,13 @@ fn a_unit_inside_the_unbroken_walls_leaves_only_through_a_gate() {
     // With every gate blocked the unbroken walls keep the unit in.
     let gates_blocked = |p: Pos| m.is_gate(p);
     let reach = m.reachable_as(inside, far, walker(), &gates_blocked);
-    assert!(reach.keys().all(|&p| in_city_area(p)), "walled in");
+    assert!(reach.keys().all(|&p| m.in_city_area(p)), "walled in");
     // A breach is a way out.
     m.break_wall(on_wall);
     let gates_blocked = |p: Pos| m.is_gate(p);
     let reach = m.reachable_as(inside, far, walker(), &gates_blocked);
     assert!(
-        reach.keys().any(|&p| !in_city_area(p)),
+        reach.keys().any(|&p| !m.in_city_area(p)),
         "out through the breach"
     );
 }

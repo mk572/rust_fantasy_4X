@@ -839,6 +839,9 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1022 | Client | One art table of game element to picture file and position, in place of the original's `(lbx, entry)` numbers (done) |
 | 1024 | Rules / Mod | Caster of Magic: read Gate of Hades' timing and Fairy Ring's creature weights from `WIZARDS.EXE` (done) |
 | 1025 | AI | The computer wizard's retreat does not weigh the chances of fleeing (done) |
+| 1027 | Mod / Rules | Warlord: list the unit and hero abilities the game lacks (done) |
+| 1037 | Rules / Mod | City walls back to the original's size; the larger ring becomes a mod (done) |
+| 1038 | Mod / Rules | Warlord: item powers the content and the hit point bonus can say (done) |
 
 ## Descriptions
 
@@ -2241,3 +2244,9 @@ one) are the rarity of the creature, or the next one down the wizard knows, each
 **1025. The computer wizard's retreat does not weigh the chances of fleeing (done).** A side whose fight is lost now flees
 only if at least `flee_least_saved` of its worth can be expected to get away (`Battle::flight_loss_percent`, the chance the
 core rolls: by speed or by the two shares, sure for a held unit, none for a merged one or a safe flight).
+
+**1027. Warlord: list the unit and hero abilities the game lacks (done).** From `UNITS.INI`, `heroabil.ini` and the unit scripts: every ability, what it does (from the script or `HELP.TXT`), which units have it, data or engine. The list goes into `warlord.md`; each engine ability or group of them gets its own task. Plan: [`warlord.md`](warlord.md).
+
+**1037. City walls back to the original's size (done).** Asked for by the user, 14 December 2026. The base game has the walls on the edge of the four by four of the houses again (`city_wall.ring: 0`, the gate as before task 733); the ring of task 733 is the mod `mods/large_city_walls`. Defenders do not start on a tower's square even in a city without walls, so that Wall of Stone does not raise a tower under a unit that has not moved (the general case is task 977).
+
+**1038. Warlord: item powers the content and the hit point bonus can say (done).** `mods/warlord` (conflicts with `caster_of_magic`): the table's costs, kinds and books; Health, Zeal, Immolation, Insulation (with the unit ability lightning resistance), Mystic Power, Nature Link. Engine: `PowerBonus::Health`, `DefenceEffect::Unpierced`. Plan: [`warlord.md`](warlord.md).

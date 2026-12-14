@@ -2,6 +2,7 @@
 {
     "stat.attack": "Attack",
     "stat.to_hit": "To Hit",
+    "stat.hit_points": "Hit Points",
     "stat.defense": "Defense",
     "stat.movement": "Movement",
     "stat.resistance": "Resistance",

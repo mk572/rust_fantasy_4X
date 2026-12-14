@@ -1,0 +1,9 @@
+(
+    id: "warlord",
+    name: "Warlord",
+    version: "0.1.0",
+    game: ">=0.1.0",
+    conflicts: ["caster_of_magic"],
+    author: "After the mod by Suppanut (version 1.5.12.9)",
+    description: "Caster of Magic: Warlord, as far as it is ported: so far its item powers.",
+)

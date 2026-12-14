@@ -1,0 +1,8 @@
+(
+    id: "large_city_walls",
+    name: "Large City Walls",
+    version: "0.1.0",
+    game: ">=0.1.0",
+    author: "MK",
+    description: "City walls stand round the houses, not on their edge: a city in battle is six by six squares, not four by four.",
+)

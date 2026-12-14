@@ -188,6 +188,8 @@ pub enum DefenceEffect {
     DefenceBonus(i32),
     /// This much is added to the resistance against the attack's spell or effect.
     ResistanceBonus(i32),
+    /// An armour piercing attack meets the whole defence (lightning resistance).
+    Unpierced,
     /// The attack becomes doom damage: its types are cut to the ones listed (the types that a
     /// nullifying immunity stops: magic, the realms of Righteousness) and Doom. A target asleep
     /// under Black Sleep takes every melee and ranged blow so.

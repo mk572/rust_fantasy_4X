@@ -59,6 +59,7 @@
     "refuse_wizard.craft_error_wrong_kind": "That kind of item cannot carry that power.",
     "refuse_wizard.craft_error_same_group": "Those powers cannot be combined in one item.",
     "refuse_wizard.craft_error_too_costly": "Enchant Item takes only powers costing 200 or less.",
+    "refuse_wizard.craft_error_needs_artifact": "Only Create Artifact can add this power.",
     "refuse_wizard.craft_error_needs_books": "You have too few books in that power's realm.",
     "refuse_wizard.craft_error_bad_spell": "That spell cannot be put into an item.",
     "refuse_wizard.craft_error_bad_charges": "Only a staff or a wand holds charges, one to four.",

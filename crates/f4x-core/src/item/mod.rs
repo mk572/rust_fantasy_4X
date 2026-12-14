@@ -51,6 +51,9 @@ pub struct ItemBonus {
     pub spell_skill: i32,
     /// The size of the resistance penalty put on what the hero's spells hit.
     pub spell_save: i32,
+    /// Hit points added to the hero.
+    #[serde(default)]
+    pub health: i32,
 }
 
 /// A magic item. A copy of a prefab item is saved as a reference to it (its number and the
@@ -155,6 +158,7 @@ impl Item {
                     Stat::Defense => bonus.defense += value.floor(),
                     Stat::Moves => bonus.moves += value,
                     Stat::Resistance => bonus.resistance += value.floor(),
+                    Stat::MaxHp => bonus.health += value.floor(),
                     _ => {}
                 }
             }
@@ -293,6 +297,7 @@ pub fn modifiers(
     let b = &item.bonus;
     add(Stat::Defense, b.defense);
     add(Stat::Resistance, b.resistance);
+    add(Stat::MaxHp, b.health);
     if b.moves != HalfInt::ZERO {
         mods.push(Modifier::amount(Stat::Moves, ModOp::Add, b.moves, source));
     }

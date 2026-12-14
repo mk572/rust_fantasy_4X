@@ -1060,6 +1060,13 @@ pub struct ItemPowerDef {
     pub realm: Option<Realm>,
     #[serde(default)]
     pub books: u32,
+    /// Only Create Artifact can add it, whatever it costs (Enchant Item also has its limit of
+    /// cost, `enchant_max_power_cost`).
+    #[serde(default)]
+    pub artifact_only: bool,
+    /// Neither spell can add it: it comes only on items that are found or bought.
+    #[serde(default)]
+    pub found_only: bool,
     /// Plain bonuses: what it adds (movement in whole moves; spell save is the size of the penalty).
     #[serde(default)]
     pub bonus: Option<(PowerBonus, i32)>,
@@ -1101,6 +1108,8 @@ pub enum PowerBonus {
     Resistance,
     SpellSkill,
     SpellSave,
+    /// Hit points of the carrier.
+    Health,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1426,6 +1435,9 @@ impl BattleRules {
         if self.fissure_one_in == 0 {
             p.out_of_range(F, "", "fissure_one_in", 0, "at least 1");
         }
+        if self.city_wall.ring > 2 {
+            p.out_of_range(F, "city_wall", "ring", self.city_wall.ring, "at most 2");
+        }
         let lightning = self.fields.call_lightning;
         for (record, field, value) in [
             ("", "resistance_die", i64::from(self.resistance_die)),
@@ -1506,6 +1518,9 @@ pub struct DeploymentRules {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct CityWallRules {
+    /// How many squares out from the four by four of the houses the walls stand: 0 on its edge
+    /// squares, as in the original; 1 round it, a six by six (the mod `large_city_walls`). At most 2.
+    pub ring: u8,
     /// A standing tower (a corner of the wall) can be entered by a unit: no, as in the original. When
     /// it cannot, nobody moves onto it, flying or teleporting units included, no summoned or merged
     /// unit comes up on it and a confused unit does not wander onto it. A broken tower can be entered.

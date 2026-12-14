@@ -430,14 +430,15 @@ mirrored, so the defenders are at the east. **What the walls and the units do is
 (`crates/f4x-def/content/battle.ron`, `BattleRules`: the battle rules stand by themselves and none are in `rules.ron`); the
 tests read the rules from it and never carry a coordinate, a count or a chance of their own.
 
-- **A fight at a city or outpost is a city battle**: the city area is open ground, six by six squares
-  (the original's four by four houses and the ring of squares round them, task 733). A city with the City
-  Walls building has its wall on the twenty squares round the edge of the area; the sixteen inside are
-  the city. Outposts have no walls. The wall's shape is today in the constants of `f4x-battle/src/map.rs`
-  (`CITY_X0`, `CITY_SIZE`); the gate (a feature of the wall, `city_wall.gate`), the towers and the rest
-  of what the walls do are the `city_wall` rules.
+- **A fight at a city or outpost is a city battle**: the city area is open ground, the original's four
+  by four squares of houses. A city with the City Walls building has its wall on the twelve squares round
+  the edge of the area; the four inside are the city. Outposts have no walls. `city_wall.ring` moves the
+  walls out from the houses (0 as shipped; the mod `large_city_walls` has 1, a six by six with twenty wall
+  squares, task 733). The gate (a feature of the wall, `city_wall.gate`), the towers and the rest of what
+  the walls do are `city_wall` rules too.
 - **Deployment** is `deployment` of `battle.ron`: four blocks of columns and rows, for the units of a
-  field battle and of a city battle, each side. The defenders of a city start inside its walls.
+  field battle and of a city battle, each side. The defenders of a city start inside its walls or on
+  them, never on a tower's square (walled or not yet).
 - **Movement** (`city_wall`): a unit on foot cannot step onto a standing wall section from outside
   (`section_enterable`), except onto the gate (`gate_enterable`); nobody enters a standing tower
   (`tower_enterable`); a unit inside, or on the wall, cannot leave the city area except through the

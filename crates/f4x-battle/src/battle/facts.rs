@@ -315,6 +315,7 @@ impl BattleFacts {
             };
             spec.population = city.population;
             spec.walled = city.walled && spec.site == Site::City;
+            spec.wall_ring = rules.city_wall.ring;
             // The wizard's capital has the fortress on its structure square.
             if spec.site == Site::City && city.fortress {
                 spec.structure = layout::Structure::Fortress;
@@ -388,6 +389,7 @@ impl Battle {
             let cells = if city.is_some() {
                 city_deployment(
                     rules,
+                    &facts.content.rules.battle.city_wall,
                     side == Side::Attacker,
                     kept.len(),
                     city.is_some_and(|c| c.fortress),
@@ -455,9 +457,7 @@ impl Battle {
             map.shut_beyond_original();
         }
         if let Some(c) = city {
-            map = map
-                .with_city(c.walled)
-                .with_wall_rules(facts.content.rules.battle.city_wall);
+            map = map.with_city(c.walled, facts.content.rules.battle.city_wall);
             if c.flying_fortress {
                 map = map.with_flying_fortress();
             }

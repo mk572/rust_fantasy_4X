@@ -20,7 +20,7 @@ pub(crate) fn use_value(view: &PlayerView, hero: hecs::Entity, item: &Item) -> i
     let caster = view.hero_mana(hero) > 0;
     let b = &item.bonus;
     let magic = b.spell_skill + b.spell_save + i32::from(item.charges.is_some());
-    let melee = b.attack + b.to_hit + b.defense + b.resistance;
+    let melee = b.attack + b.to_hit + b.defense + b.resistance + b.health;
     let cost = item.cost as i32;
     let levers = view.levers().items;
     match (caster, magic > 0, melee > 0) {

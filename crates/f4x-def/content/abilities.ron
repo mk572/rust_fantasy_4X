@@ -6,7 +6,8 @@
 // `defence` is what the ability does against some attacks (`rules/damage_type.rs`): a rule matches an attack
 // with any of the types in `against` (every attack when empty) all of those in `with` and none of those in `without`. `Immune`: the
 // attack does no damage; `SeeThrough`: an illusion does not ignore the defence; `DefenceFloor(n)`: the
-// defence is at least n; `DefenceBonus(n)`, `ResistanceBonus(n)`: added to the defence or the resistance.
+// defence is at least n; `DefenceBonus(n)`, `ResistanceBonus(n)`: added to the defence or the resistance;
+// `Unpierced`: armour piercing does not halve the defence.
 // `ranged_percent` (Holy Bonus: the part of its level a ranged attack gets), `miss_percent` (Invisibility: the
 // chance that a hit misses) and `hero_xp_most` (Armsmaster: the most a hero of the stack gets a turn) are 0 in
 // the game and set by the Caster of Magic mod, as are `full_move_step` (Pathfinding, Non-Corporeal: a step costs a

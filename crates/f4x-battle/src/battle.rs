@@ -38,7 +38,7 @@ use rand::Rng;
 use crate::attack::{self, Damage, Fighter};
 use crate::battlemagic::field::Field;
 use crate::battlemagic::vortex;
-use crate::map::{distance, in_city_area, BattleMap, Pos};
+use crate::map::{distance, BattleMap, Pos};
 use f4x_def::rng::GameRng;
 
 pub use crate::battlemagic::caster::{BattleCaster, SpellAim};
@@ -733,7 +733,7 @@ impl Battle {
         if side == Side::Attacker && self.map.is_city() {
             let inside = self
                 .active_units(Side::Attacker)
-                .filter(|u| in_city_area(u.cell))
+                .filter(|u| self.map.in_city_area(u.cell))
                 .count() as u32;
             self.city_damage += inside;
         }
@@ -921,7 +921,10 @@ impl Battle {
     /// Only a city with walls gives it.
     pub fn city_defense_bonus(&self, hit: usize, from: usize) -> i32 {
         let (hit, from) = (&self.units[hit], &self.units[from]);
-        if !self.map.is_walled() || !in_city_area(hit.cell) || in_city_area(from.cell) {
+        if !self.map.is_walled()
+            || !self.map.in_city_area(hit.cell)
+            || self.map.in_city_area(from.cell)
+        {
             return 0;
         }
         let rules = &self.content.rules.battle;
@@ -1056,8 +1059,8 @@ impl Battle {
     /// and the shooter outside it, and the shooter does not see through illusions (the
     /// original's code forgets the innate immunity, which its help text allows).
     pub fn blocked_by_darkness(&self, unit: usize, target: usize) -> bool {
-        let shooter = in_city_area(self.units[unit].cell);
-        let shot = in_city_area(self.units[target].cell);
+        let shooter = self.map.in_city_area(self.units[unit].cell);
+        let shot = self.map.in_city_area(self.units[target].cell);
         let across = if self.rules().changes.wall_of_darkness_both_ways {
             shot != shooter
         } else {
@@ -1132,7 +1135,7 @@ impl Battle {
                     if self.wall_of_fire && self.burns_at_the_wall(unit) {
                         let mut cell = u.cell;
                         for (i, &step) in path.iter().enumerate() {
-                            if !in_city_area(cell) && in_city_area(step) {
+                            if !self.map.in_city_area(cell) && self.map.in_city_area(step) {
                                 burned = self.burn(unit);
                                 if !self.units[unit].is_active() {
                                     path.truncate(i);
@@ -1162,8 +1165,8 @@ impl Battle {
                 // Striking into a city behind a Wall of Fire from outside it burns the attacker.
                 if self.wall_of_fire
                     && self.burns_at_the_wall(unit)
-                    && !in_city_area(u.cell)
-                    && in_city_area(t.cell)
+                    && !self.map.in_city_area(u.cell)
+                    && self.map.in_city_area(t.cell)
                 {
                     events.extend(self.burn(unit));
                 }

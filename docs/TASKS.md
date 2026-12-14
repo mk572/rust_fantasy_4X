@@ -54,6 +54,24 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1015 | Low | Tests | Test the language box's placement with the local art: its background, rows and Cancel button sit inside the box picture (26 mutants of `language.rs` the mutation run left missed) |
 | 1020 | Low | AI / Rules | Measure the value of the new Caster of Magic abilities with the duel engine, in place of the fallback value |
 | 1023 | Low | Rules | Mark the undead creatures (skeletons, ghouls, zombies, wraiths, death knights) as undead in the unit data |
+| 1026 | Medium | Mod / Client | Warlord: the mod folder and the copy script for its art and sound |
+| 1028 | Medium | Rules / Mod | Warlord: city output per farmer, worker, citizen, resource and maximum population |
+| 1029 | Medium | Rules / Mod | Warlord: the penalty by distance from the fortress |
+| 1030 | Medium | Rules / Mod | Warlord: what a new unit gets from its city |
+| 1031 | Medium | Battle / Mod | Warlord: city defences and buildings that act in a battle |
+| 1032 | Medium | Rules / Mod | Warlord: the other building rules |
+| 1033 | Medium | Mod | Warlord: import the buildings, units, races and names |
+| 1034 | Medium | Mod / Rules | Warlord: the four new races |
+| 1035 | Medium | Mod | Warlord: the heroes |
+| 1036 | Low | Mod / Legal | Warlord: check the rights to the Civizard map tiles, then decide whether to copy them |
+| 1039 | Medium | Rules / Mod | Warlord item powers: Colossal Power, Sacred, Vampiric |
+| 1040 | Medium | Rules / Mod | Warlord item powers: Egoism, Dark Force, Amplifier, Recharge, Stealth, Healing Aura, Binder |
+| 1041 | Medium | Battle / Mod | Warlord item powers that act on the whole battle: Chaos Conduit, Plague Lord, Eye of Storm |
+| 1042 | Medium | Battle / Rules | Warlord unit abilities: Stealth, Bloodsucker, Healing Aura, Create Power, the touch attacks, custom attributes |
+| 1043 | Medium | Battle / Rules | Warlord unit abilities that change a whole side: Goblin Horde, Mechanical Expert, Pox Host, Primal Lord, Night Vision |
+| 1044 | Medium | Battle / Rules | Warlord unit actions in battle: clones, traps, sapping, catapult, submerging, repair, retreat, spell charges |
+| 1045 | Medium | Mod / Rules | Warlord: the new hero abilities |
+| 1046 | Low | Mod / Research | Warlord: find out whether the six item powers without an item type can be crafted |
 
 ## Descriptions
 
@@ -234,7 +252,7 @@ ends in that turn the end judges the binding by the lent side and sends the unit
 case attackers `[98]` vs defenders `[78]`, seed 2438); and the checker of task 972 counts the end's destruction of a
 bound unit as the spell's doing. For now the original's rule stays (the user, 11 December 2026), and both are settled under it: the end judges a taken unit by its taker, and the checker knows the end's destruction (task 972). A change of the rule revisits them. *Needs:* nothing.
 
-**977. Wall of Stone on an occupied wall site.** Found by the deep run of 11 December 2026 (`c2_invariant`,
+**977. Wall of Stone on an occupied wall site.** Since task 1037 the walls stand on the city area's edge, so units are on wall and tower squares more often. Found by the deep run of 11 December 2026 (`c2_invariant`,
 `c10_magic`): Wall of Stone cast in a battle at a city raises every wall site, and `BattleMap::raise_walls` leaves a unit
 that stands on a site where it is (a square it may not enter), so the checker reports `square: unit N stands on (11, 9)`
 (cases attackers `[161, 38, 184, 64]` vs defenders `[130, 24, 61, 192]`, flying city, seed 6148914691236517205; and
@@ -320,3 +338,39 @@ the user, 14 December 2026); demons and werewolves are not. Today only a unit ma
 targets and `KindIs` conditions while the unit stays `Summoned`, with upkeep and saves unchanged. The full status of a made-undead unit
 would instead raise their upkeep by half and make Dispel Evil and Holy Word harder on them, which the original does only to raised
 units. *Needs:* nothing.
+
+**1026. Warlord: the mod folder and the copy script for its art and sound.** `mods/warlord` (`mod.ron`, empty `content/`), a script like `scripts/com_mod_art.py` that copies the pictures and music from `reference/CoM2ModWarlord1.5.12.9.1` into the git-ignored `mods/warlord/assets`, its row in `scripts.md`. The art is at 320x200 scale (figures 28x30, tiles 20x18, buildings 40x33). `Units/u<N>x<facing 1-8>_<frame 0-3>.png` is the combat figure of section `N` of `UNITS.INI` (189 units), `ui<N>.png` looks like its map picture; split the green player-colour pixels into our `_banner` files; report the units that have no picture in the mod or in the player's extracted art. Plan: [`warlord.md`](warlord.md).
+
+**1028. Warlord: city output per farmer, worker, citizen, resource and maximum population.** The Mill, Forester's Guild, Temple, Brewery, Baray, Academy kind of effects, and maximum population from terrain and buildings per race (`EcoProd`, `EcoFood`, `EcoGold`, `EcoPower`, `EcoMaxPop`). Rules in `f4x-def` and `f4x-core`, numbers in content, read by the AI too. Plan: [`warlord.md`](warlord.md).
+
+**1029. Warlord: the penalty by distance from the fortress.** `EcoProd.CAS` and its sisters ("Corruption"): gold, food, production and power of a city fall with its distance, capped at 30, the other plane at the cap. Off in the base game. Plan: [`warlord.md`](warlord.md).
+
+**1030. Warlord: what a new unit gets from its city.** `CreateUnit.CAS`: bonuses from racial unique buildings, the Alchemist's Guild and ores, permanent on the unit. Plan: [`warlord.md`](warlord.md).
+
+**1031. Warlord: city defences and buildings that act in a battle.** City Walls, Fortification, Hillfort and the buildings that enchant the defence (manual, "Defensive Structures"; `EnterCombat.CAS`). Plan: [`warlord.md`](warlord.md).
+
+**1032. Warlord: the other building rules.** Tree of Knowledge as a gate for buildings, building cost cuts by race and retort, Warlord's Hold, river and shore requirements (`ProdCost.CAS`, `EcoUnrest.CAS`, `buildings.ini`). Plan: [`warlord.md`](warlord.md).
+
+**1033. Warlord: import the buildings, units, races and names.** A one-time importer (not committed) writes the `.ron` files from the tables; then by hand: what the tables do not say. What waits for an engine task is left out of its row and named there. Plan: [`warlord.md`](warlord.md). *Needs:* 1026.
+
+**1034. Warlord: the four new races.** Xuanyuan, Hawkmen, Rakhshasa and Goblin: check the race number limits, unrest matrix, city names, map placement, AI. Plan: [`warlord.md`](warlord.md). *Needs:* 1033.
+
+**1035. Warlord: the heroes.** Stats, level gains and the 12 new heroes; abilities as far as task 1027's tasks have them. Plan: [`warlord.md`](warlord.md). *Needs:* 1033, 1045.
+
+**1036. Warlord: the Civizard map tiles.** The mod's `tiles/` (1,761 pictures of 20x18) come from the Civizard tileset. The user checks who holds the rights first; the copy script of task 1026 leaves them out until then. Plan: [`warlord.md`](warlord.md). *Needs:* 1026.
+
+**1039. Warlord item powers: Colossal Power, Sacred, Vampiric.** `UnitCalcPre.CAS` (powers 80, 82, 83). Colossal Strength raises the melee and the non-magic ranged attack by 40%; Sacred doubles the base attack and hit points and makes the carrier of the Life realm; Vampiric is life steal -5 with Create Undead. Plan: [`warlord.md`](warlord.md).
+
+**1040. Warlord item powers: Egoism, Dark Force, Amplifier, Recharge, Stealth, Healing Aura, Binder.** `itempow.ini` 69 to 73, 79, 81 and the scripts; Invisibility also gives Stealth (`UnitCalc.CAS`). Egoism, Dark Force and Amplifier are program rules: where the scripts and `HELP.TXT` do not say, ask. Plan: [`warlord.md`](warlord.md).
+
+**1041. Warlord item powers that act on the whole battle: Chaos Conduit, Plague Lord, Eye of Storm.** `UnitCalcPre.CAS` (powers 84 to 86): the battle starts with enchantments or a curse in place. Needs the combat spells they name. Plan: [`warlord.md`](warlord.md).
+
+**1042. Warlord unit abilities: Stealth, Bloodsucker, Healing Aura, Create Power, the touch attacks, custom attributes.** The first rows of the table in `warlord.md`; decode `Custom*` and `Ignorepact` before anything else. Plan: [`warlord.md`](warlord.md).
+
+**1043. Warlord unit abilities that change a whole side: Goblin Horde, Mechanical Expert, Pox Host, Primal Lord, Night Vision.** Manual, version 1.5.7.4, and `UnitCalc.CAS`. Plan: [`warlord.md`](warlord.md).
+
+**1044. Warlord unit actions in battle.** Budding Clones, Install Trap, Sapping Wall, Construct Catapult, Submerge, Junk Repair, Reinforcement Unit, Tactical Retreat, spell charges on units and their recharge (`CombatEndTurn.CAS`). Plan: [`warlord.md`](warlord.md).
+
+**1045. Warlord: the new hero abilities.** `heroabil.ini` 24 to 37 and `UnitCalcPre.CAS`; used by the heroes of task 1035. Plan: [`warlord.md`](warlord.md).
+
+**1046. Warlord: the six item powers without an item type.** +5 and +6 Defense, +5 and +6 Resistance, Life Steal and Lionheart have every item type set to 0 in `itempow.ini`, so the mod treats them as `found_only`. That is certain only for Life Steal (the file says "disable"); the manual once priced Lionheart for crafting. Check in Caster of Magic for Windows with Warlord loaded whether Create Artifact offers Lionheart, or +5 Defense on a shield; also whether found items carry them (row chances of `itempow.ini`). Then correct `mods/warlord/content/item_powers.ron`. Plan: [`warlord.md`](warlord.md).

@@ -308,7 +308,7 @@ impl Rules {
                     DefenceEffect::ResistanceBonus(n) => {
                         add(&mut out, Term::ResistanceBonus, n as f32)
                     }
-                    DefenceEffect::BecomesDoom(_) => {}
+                    DefenceEffect::Unpierced | DefenceEffect::BecomesDoom(_) => {}
                 }
             }
             if !parts && !e.figure_killers.contains(&id) {

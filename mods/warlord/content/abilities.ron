@@ -1,0 +1,14 @@
+// Abilities Warlord's item powers give that are plain changes of numbers. Kept by hand.
+(
+    add: [
+        (id: "mystic_power", description: "Given by an item: Mystic Power.", unmeasured: true, effects: [
+            (effect: Modify(stat: Melee, op: Add, value: 3)),
+            (effect: Modify(stat: Resistance, op: Add, value: 2)),
+            (effect: Modify(stat: MaxHp, op: Add, value: 8)),
+        ]),
+        (id: "lightning_resistance", description: "Armour piercing lightning meets its whole defence.", unmeasured: true, defence: [(against: [Lightning], effect: Unpierced)], effects: []),
+        (id: "nature_link", description: "Given by an item: Nature Link.", unmeasured: true, effects: [
+            (effect: Modify(stat: Resistance, op: Add, value: 1)),
+        ]),
+    ],
+)

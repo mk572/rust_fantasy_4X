@@ -10,6 +10,7 @@ use f4x_core::player::PlayerId;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
+use f4x_def::rules::stats::Stat;
 
 /// The shipped items, as items.
 fn items(w: &World) -> Vec<Item> {
@@ -1051,4 +1052,52 @@ fn a_prefab_item_is_saved_as_a_reference_and_comes_back_whole_with_its_charges()
             "{name}"
         );
     }
+}
+
+#[test]
+fn an_items_hit_points_count_for_the_hero_that_carries_it() {
+    let mut tried = 0;
+    for (name, mut w) in worlds() {
+        let p = w.wizards()[0];
+        let fortress = w
+            .wizard(p)
+            .expect("a wizard")
+            .fortress()
+            .expect("a fortress");
+        let Some(hero) = hero_at(&mut w, p, fortress) else {
+            continue;
+        };
+        let slots = w
+            .units()
+            .unit_def(hero)
+            .and_then(|d| d.hero.as_ref())
+            .expect("a hero")
+            .kind
+            .slots();
+        let fitting = slots.iter().enumerate().find_map(|(i, slot)| {
+            let item = items(&w).into_iter().find(|it| slot.fits(it.kind))?;
+            Some((i, item))
+        });
+        let Some((slot, mut item)) = fitting else {
+            continue;
+        };
+        item.bonus.health = 3;
+        item.powers.clear();
+        item.prefab = None;
+        let before = w.units().unit_stat(hero, Stat::MaxHp);
+        let Placed::Vault(at) = w.give_item(p, item) else {
+            continue;
+        };
+        let events = move_item(
+            &mut w,
+            p,
+            ItemSpot::Vault(at),
+            ItemSpot::Hero(hero, slot),
+            false,
+        );
+        assert_eq!(item_error(&events), None, "{name}");
+        assert_eq!(w.units().unit_stat(hero, Stat::MaxHp), before + 3, "{name}");
+        tried += 1;
+    }
+    assert!(tried > 0, "no hero could be given an item");
 }

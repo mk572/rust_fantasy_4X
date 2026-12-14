@@ -108,7 +108,7 @@ impl Battle {
     pub fn vortex_move(&mut self, index: usize, to: Pos) -> Vec<BattleEvent> {
         self.vortices[index].cell = to;
         let mut events = vec![BattleEvent::VortexMoved { index, to }];
-        if self.map.is_city() && map::in_city_area(to) {
+        if self.map.is_city() && self.map.in_city_area(to) {
             self.city_damage += self.rules().vortex_city_damage;
         }
         let bolt = DamageTraits {

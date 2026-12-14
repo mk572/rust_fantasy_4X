@@ -59,6 +59,7 @@
     "refuse_wizard.craft_error_wrong_kind": "Diese Art von Gegenstand kann diese Kraft nicht tragen.",
     "refuse_wizard.craft_error_same_group": "Diese Kräfte lassen sich nicht in einem Gegenstand verbinden.",
     "refuse_wizard.craft_error_too_costly": "Gegenstand verzaubern nimmt nur Kräfte, die höchstens 200 kosten.",
+    "refuse_wizard.craft_error_needs_artifact": "Diese Kraft kann nur „Artefakt erschaffen“ hinzufügen.",
     "refuse_wizard.craft_error_needs_books": "Du hast zu wenige Bücher im Bereich dieser Kraft.",
     "refuse_wizard.craft_error_bad_spell": "Dieser Zauber kann nicht in einen Gegenstand gelegt werden.",
     "refuse_wizard.craft_error_bad_charges": "Nur ein Stab oder Zauberstab fasst Ladungen, eine bis vier.",

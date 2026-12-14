@@ -105,6 +105,8 @@ pub enum CraftError {
     SameGroup,
     /// Enchant Item takes only powers costing 200 or less.
     TooCostly,
+    /// Enchant Item cannot add the power.
+    NeedsArtifact,
     /// The wizard has too few books in the power's realm.
     NeedsBooks,
     /// The spell for the charges is not known, or cannot be cast in battle.
@@ -124,6 +126,7 @@ impl CraftError {
             Self::WrongKind => "refuse_wizard.craft_error_wrong_kind",
             Self::SameGroup => "refuse_wizard.craft_error_same_group",
             Self::TooCostly => "refuse_wizard.craft_error_too_costly",
+            Self::NeedsArtifact => "refuse_wizard.craft_error_needs_artifact",
             Self::NeedsBooks => "refuse_wizard.craft_error_needs_books",
             Self::BadSpell => "refuse_wizard.craft_error_bad_spell",
             Self::BadCharges => "refuse_wizard.craft_error_bad_charges",
@@ -223,6 +226,12 @@ fn check_power(
     if !power.kinds.contains(&kind) {
         return Err(CraftError::WrongKind);
     }
+    if power.found_only {
+        return Err(CraftError::UnknownPower);
+    }
+    if power.artifact_only && craft == Craft::EnchantItem {
+        return Err(CraftError::NeedsArtifact);
+    }
     if power.cost > craft.max_power_cost(rules) {
         return Err(CraftError::TooCostly);
     }
@@ -269,6 +278,7 @@ pub fn build(design: &ItemDesign, rules: &Rules) -> Item {
             Some((PowerBonus::Resistance, v)) => bonus.resistance = v,
             Some((PowerBonus::SpellSkill, v)) => bonus.spell_skill = v,
             Some((PowerBonus::SpellSave, v)) => bonus.spell_save = v,
+            Some((PowerBonus::Health, v)) => bonus.health = v,
             None => powers.push(id),
         }
     }
@@ -369,6 +379,7 @@ pub enum Suffix {
     Power,
     Speed,
     Protection,
+    Health,
     /// A special power, by its number in `item_powers.ron` (the name is the content's).
     Special(ItemPowerId),
     /// The embedded spell, by its number, and the charges.
@@ -385,6 +396,7 @@ impl Suffix {
             Self::Power => "item.suffix_power",
             Self::Speed => "item.suffix_speed",
             Self::Protection => "item.suffix_protection",
+            Self::Health => "item.suffix_health",
             Self::Special(_) | Self::Spell(..) => return None,
         })
     }
@@ -440,6 +452,7 @@ pub fn made_name(design: &ItemDesign, rules: &Rules) -> MadeName {
             Some((PowerBonus::SpellSave, _)) => Suffix::Power,
             Some((PowerBonus::Moves, _)) => Suffix::Speed,
             Some((PowerBonus::Resistance, _)) => Suffix::Protection,
+            Some((PowerBonus::Health, _)) => Suffix::Health,
             None => Suffix::Special(ItemPowerId::new(power.num)),
         })
     } else {

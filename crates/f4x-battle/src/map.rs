@@ -55,41 +55,24 @@ pub enum Cell {
 
 pub type Pos = (i32, i32);
 
-/// The city in a city battle stands on an area of four by four squares (`layout::MIN_CGX_CITY` and
-/// the like: the houses), ringed by the squares of its wall, so the city area with its walls is six by
-/// six squares, defended end of the field (task 733). The twenty squares round the edge of the six by
-/// six are the walls when the city has them; the sixteen inside are the city.
-pub const CITY_X0: i32 = 11;
-pub const CITY_Y0: i32 = 9;
-pub const CITY_SIZE: i32 = 6;
+/// The houses of a city in a city battle stand on four by four squares (the original's,
+/// `layout::MIN_CGX_CITY` and the like), at the defended end of the field. The walls stand `ring`
+/// squares out from them (`city_wall.ring` of `battle.ron`): 0, as in the original, on the edge squares
+/// of the four by four; 1 round them, a six by six.
+const HOUSES_X0: i32 = 12;
+const HOUSES_Y0: i32 = 10;
+const HOUSES_SIZE: i32 = 4;
 
-/// Whether a square is in the six by six city area, walls included.
-pub fn in_city_area(pos: Pos) -> bool {
-    (CITY_X0..CITY_X0 + CITY_SIZE).contains(&pos.0)
-        && (CITY_Y0..CITY_Y0 + CITY_SIZE).contains(&pos.1)
+/// The city area with its walls for a `ring`: its first column and row, and its side.
+pub const fn city_bounds(ring: u8) -> (i32, i32, i32) {
+    let ring = ring as i32;
+    (HOUSES_X0 - ring, HOUSES_Y0 - ring, HOUSES_SIZE + 2 * ring)
 }
 
-/// Whether a square touches the city area from outside (the twenty-eight squares round it).
-pub fn in_city_ring(pos: Pos) -> bool {
-    (CITY_X0 - 1..=CITY_X0 + CITY_SIZE).contains(&pos.0)
-        && (CITY_Y0 - 1..=CITY_Y0 + CITY_SIZE).contains(&pos.1)
-        && !in_city_area(pos)
-}
-
-/// Whether a square is one of the twenty round the edge of the city area (where a wall stands).
-pub fn is_wall_site(pos: Pos) -> bool {
-    in_city_area(pos)
-        && (pos.0 == CITY_X0
-            || pos.0 == CITY_X0 + CITY_SIZE - 1
-            || pos.1 == CITY_Y0
-            || pos.1 == CITY_Y0 + CITY_SIZE - 1)
-}
-
-/// The four corners of the wall, where towers stand: no one can enter them while they do.
-pub fn is_wall_corner(pos: Pos) -> bool {
-    is_wall_site(pos)
-        && (pos.0 == CITY_X0 || pos.0 == CITY_X0 + CITY_SIZE - 1)
-        && (pos.1 == CITY_Y0 || pos.1 == CITY_Y0 + CITY_SIZE - 1)
+/// Whether a square is one of the four corners of the wall for a `ring`, where towers stand.
+pub const fn is_corner_of(ring: u8, pos: Pos) -> bool {
+    let (x0, y0, size) = city_bounds(ring);
+    (pos.0 == x0 || pos.0 == x0 + size - 1) && (pos.1 == y0 || pos.1 == y0 + size - 1)
 }
 
 /// What stands on a wall site.
@@ -141,8 +124,7 @@ pub struct BattleMap {
     /// The squares of a ship's deck in a sea battle.
     #[serde(default)]
     ship_deck: Vec<bool>,
-    /// What the walls do (`city_wall` of `battle.ron`); `None` on a map that was not given the rules,
-    /// where the walls are shut to everyone and no square is a gate.
+    /// What the walls do and where they stand (`city_wall` of `battle.ron`); `None` outside a city.
     #[serde(default)]
     wall_rules: Option<f4x_def::rules::CityWallRules>,
     /// What it costs to cross the squares (`movement` of `battle.ron`).
@@ -171,16 +153,54 @@ impl BattleMap {
         &self.movement
     }
 
-    /// Set what the walls do, as `battle.ron` says.
-    pub fn with_wall_rules(mut self, rules: f4x_def::rules::CityWallRules) -> Self {
-        self.wall_rules = Some(rules);
-        self
+    /// How far out from the houses the walls stand.
+    pub fn city_ring_width(&self) -> u8 {
+        self.wall_rules.as_ref().map_or(0, |r| r.ring)
+    }
+
+    /// The city area, walls included: its first column and row, and its side.
+    pub fn city_bounds(&self) -> (i32, i32, i32) {
+        city_bounds(self.city_ring_width())
+    }
+
+    /// The squares of the city area, row by row.
+    pub fn city_squares(&self) -> impl Iterator<Item = Pos> {
+        let (x0, y0, size) = self.city_bounds();
+        (y0..y0 + size).flat_map(move |y| (x0..x0 + size).map(move |x| (x, y)))
+    }
+
+    /// Whether a square is in the city area, walls included.
+    pub fn in_city_area(&self, pos: Pos) -> bool {
+        let (x0, y0, size) = self.city_bounds();
+        (x0..x0 + size).contains(&pos.0) && (y0..y0 + size).contains(&pos.1)
+    }
+
+    /// Whether a square touches the city area from outside.
+    pub fn in_city_surround(&self, pos: Pos) -> bool {
+        let (x0, y0, size) = self.city_bounds();
+        (x0 - 1..=x0 + size).contains(&pos.0)
+            && (y0 - 1..=y0 + size).contains(&pos.1)
+            && !self.in_city_area(pos)
+    }
+
+    /// Whether a square is on the edge of the city area (where a wall stands).
+    pub fn is_wall_site(&self, pos: Pos) -> bool {
+        let (x0, y0, size) = self.city_bounds();
+        self.in_city_area(pos)
+            && (pos.0 == x0 || pos.0 == x0 + size - 1 || pos.1 == y0 || pos.1 == y0 + size - 1)
+    }
+
+    /// Whether a square is one of the four corners of the wall, where towers stand: no one can
+    /// enter them while they do.
+    pub fn is_wall_corner(&self, pos: Pos) -> bool {
+        is_corner_of(self.city_ring_width(), pos)
     }
 
     /// The square of the gate in the wall, where `battle.ron` puts it.
     pub fn gate(&self) -> Option<Pos> {
         let (dx, dy) = self.wall_rules.as_ref()?.gate;
-        Some((CITY_X0 + dx, CITY_Y0 + dy))
+        let (x0, y0, _) = self.city_bounds();
+        Some((x0 + dx, y0 + dy))
     }
 
     /// Whether the square is a gate of the wall.
@@ -192,14 +212,14 @@ impl BattleMap {
     pub fn towers(&self) -> Vec<Pos> {
         (0..GRID_H)
             .flat_map(|y| (0..GRID_W).map(move |x| (x, y)))
-            .filter(|&p| is_wall_corner(p) && self.has_wall(p))
+            .filter(|&p| self.is_wall_corner(p) && self.has_wall(p))
             .collect()
     }
 
     /// Whether a standing tower is on the square and the rules shut it to everyone.
     pub fn is_shut_tower(&self, pos: Pos) -> bool {
         !self.wall_rules.as_ref().is_some_and(|r| r.tower_enterable)
-            && is_wall_corner(pos)
+            && self.is_wall_corner(pos)
             && self.has_wall(pos)
     }
 
@@ -241,25 +261,29 @@ impl BattleMap {
         self.fortress
     }
 
-    /// Put a city on the map, ringed by standing walls if `walled`. The ground of the city area
-    /// stays as it is (the field generator keeps it clear).
-    pub fn with_city(mut self, walled: bool) -> Self {
-        let mut walls = vec![Wall::None; (CITY_SIZE * CITY_SIZE) as usize];
-        if walled {
-            for y in CITY_Y0..CITY_Y0 + CITY_SIZE {
-                for x in CITY_X0..CITY_X0 + CITY_SIZE {
-                    if is_wall_site((x, y)) {
-                        walls[Self::city_index((x, y))] = Wall::Standing;
-                    }
+    /// Put a city on the map, its walls as `rules` say, standing if `walled`. The ground of the
+    /// city area stays as it is (the field generator keeps it clear).
+    pub fn with_city(mut self, walled: bool, rules: f4x_def::rules::CityWallRules) -> Self {
+        self.wall_rules = Some(rules);
+        let (_, _, size) = self.city_bounds();
+        let walls = self
+            .city_squares()
+            .map(|p| {
+                if walled && self.is_wall_site(p) {
+                    Wall::Standing
+                } else {
+                    Wall::None
                 }
-            }
-        }
+            })
+            .collect::<Vec<_>>();
+        debug_assert_eq!(walls.len(), (size * size) as usize);
         self.walls = Some(walls);
         self
     }
 
-    fn city_index(pos: Pos) -> usize {
-        ((pos.1 - CITY_Y0) * CITY_SIZE + (pos.0 - CITY_X0)) as usize
+    fn city_index(&self, pos: Pos) -> usize {
+        let (x0, y0, size) = self.city_bounds();
+        ((pos.1 - y0) * size + (pos.0 - x0)) as usize
     }
 
     /// Whether the battle is at a city.
@@ -277,7 +301,7 @@ impl BattleMap {
     /// What stands on a square: `Wall::None` anywhere but a wall site of a walled city.
     pub fn wall(&self, pos: Pos) -> Wall {
         match &self.walls {
-            Some(w) if in_city_area(pos) => w[Self::city_index(pos)],
+            Some(w) if self.in_city_area(pos) => w[self.city_index(pos)],
             _ => Wall::None,
         }
     }
@@ -297,33 +321,34 @@ impl BattleMap {
     /// Whether every wall site of the city has a standing wall.
     pub fn is_fully_walled(&self) -> bool {
         self.walls.as_ref().is_some_and(|w| {
-            (CITY_Y0..CITY_Y0 + CITY_SIZE)
-                .flat_map(|y| (CITY_X0..CITY_X0 + CITY_SIZE).map(move |x| (x, y)))
-                .filter(|&p| is_wall_site(p))
-                .all(|p| w[Self::city_index(p)] == Wall::Standing)
+            self.city_squares()
+                .filter(|&p| self.is_wall_site(p))
+                .all(|p| w[self.city_index(p)] == Wall::Standing)
         })
     }
 
     /// Raise a wall on every wall site (Wall of Stone), whole or broken before. A unit that stands
     /// on a site stays there.
     pub fn raise_walls(&mut self) {
+        let sites: Vec<usize> = self
+            .city_squares()
+            .filter(|&p| self.is_wall_site(p))
+            .map(|p| self.city_index(p))
+            .collect();
         let Some(walls) = self.walls.as_mut() else {
             return;
         };
-        for y in CITY_Y0..CITY_Y0 + CITY_SIZE {
-            for x in CITY_X0..CITY_X0 + CITY_SIZE {
-                if is_wall_site((x, y)) {
-                    walls[Self::city_index((x, y))] = Wall::Standing;
-                }
-            }
+        for i in sites {
+            walls[i] = Wall::Standing;
         }
     }
 
     /// Knock a wall down. Does nothing where no wall stands.
     pub fn break_wall(&mut self, pos: Pos) {
         if self.has_wall(pos) {
+            let i = self.city_index(pos);
             if let Some(w) = self.walls.as_mut() {
-                w[Self::city_index(pos)] = Wall::Broken;
+                w[i] = Wall::Broken;
             }
         }
     }
@@ -331,11 +356,9 @@ impl BattleMap {
     /// The standing wall sites, for drawing and for the units that attack walls.
     pub fn standing_walls(&self) -> Vec<Pos> {
         let mut out = Vec::new();
-        for y in CITY_Y0..CITY_Y0 + CITY_SIZE {
-            for x in CITY_X0..CITY_X0 + CITY_SIZE {
-                if self.has_wall((x, y)) {
-                    out.push((x, y));
-                }
+        for p in self.city_squares() {
+            if self.has_wall(p) {
+                out.push(p);
             }
         }
         out
@@ -476,9 +499,9 @@ impl BattleMap {
             // Walkers outside cannot enter the city area; walkers inside cannot step out to
             // any square round it.
             return if inside {
-                !in_city_area(pos) && in_city_ring(pos)
+                !self.in_city_area(pos) && self.in_city_surround(pos)
             } else {
-                in_city_area(pos)
+                self.in_city_area(pos)
             };
         }
         if !self.is_walled() {
@@ -499,15 +522,16 @@ impl BattleMap {
             return !allowed && self.has_wall(pos);
         }
         // Inside: the squares just outside any standing wall (not the gate's) are shut.
-        if in_city_area(pos) {
+        if self.in_city_area(pos) {
             return false;
         }
-        let (x1, x2) = (CITY_X0, CITY_X0 + CITY_SIZE - 1);
-        let (y1, y2) = (CITY_Y0, CITY_Y0 + CITY_SIZE - 1);
+        let (x0, y0, size) = self.city_bounds();
+        let (x1, x2) = (x0, x0 + size - 1);
+        let (y1, y2) = (y0, y0 + size - 1);
         for y in y1..=y2 {
             for x in x1..=x2 {
                 let site = (x, y);
-                if !is_wall_site(site) || self.is_gate(site) || !self.has_wall(site) {
+                if !self.is_wall_site(site) || self.is_gate(site) || !self.has_wall(site) {
                     continue;
                 }
                 let mut outside = Vec::new();
@@ -523,7 +547,7 @@ impl BattleMap {
                 if y == y2 {
                     outside.push((x, y2 + 1));
                 }
-                if is_wall_corner(site) {
+                if self.is_wall_corner(site) {
                     outside.push((
                         if x == x1 { x1 - 1 } else { x2 + 1 },
                         if y == y1 { y1 - 1 } else { y2 + 1 },
@@ -544,8 +568,8 @@ impl BattleMap {
             && self.wall_rules.as_ref().is_some_and(|r| r.passers_cross);
         self.is_walled()
             && !passes
-            && in_city_area(at)
-            && !in_city_area(next)
+            && self.in_city_area(at)
+            && !self.in_city_area(next)
             && self.has_wall(at)
             && !self.is_gate(at)
     }
@@ -559,7 +583,7 @@ impl BattleMap {
         mover: Mover,
         occupied: &dyn Fn(Pos) -> bool,
     ) -> HashMap<Pos, (HalfInt, Pos)> {
-        let inside = in_city_area(from);
+        let inside = self.in_city_area(from);
         let mut best: HashMap<Pos, (HalfInt, Pos)> = HashMap::new();
         let mut queue = BinaryHeap::new();
         best.insert(from, (HalfInt::ZERO, from));
@@ -654,6 +678,7 @@ pub fn set_of(terrain: Option<TerrainClass>) -> Set {
 /// the fortress stands on. The first `count` places in order.
 pub fn city_deployment(
     rules: &f4x_def::rules::DeploymentRules,
+    wall: &f4x_def::rules::CityWallRules,
     attacker: bool,
     count: usize,
     fortress: bool,
@@ -666,6 +691,9 @@ pub fn city_deployment(
     let mut out: Vec<Pos> = block
         .squares()
         .into_iter()
+        // The defenders keep off the towers' squares, where the rules shut them: walled or not yet,
+        // as a Wall of Stone may raise them.
+        .filter(|&p| attacker || wall.tower_enterable || !is_corner_of(wall.ring, p))
         .filter(|&p| attacker || !fortress || p != STRUCTURE)
         .collect();
     out.truncate(count);

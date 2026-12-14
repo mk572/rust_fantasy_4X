@@ -153,3 +153,72 @@ fn the_mods_together_do_what_each_does_in_either_order() {
         assert_eq!(both.abilities, ab.abilities, "{}", both.id);
     }
 }
+
+#[test]
+fn the_large_walls_mod_moves_the_walls_out_and_keeps_the_gate_in_its_row() {
+    let after = with(&["large_city_walls"]);
+    let (mod_wall, base) = (after.rules.battle.city_wall, &shipped().rules);
+    let base_wall = base.battle.city_wall;
+    assert!(mod_wall.ring > base_wall.ring);
+    // The gate is counted from the corner of the walls, which moved out with them.
+    let out = i32::from(mod_wall.ring - base_wall.ring);
+    assert_eq!(mod_wall.gate, (base_wall.gate.0, base_wall.gate.1 + out));
+    assert!(changed(&after).is_empty(), "no unit changes");
+}
+
+#[test]
+fn the_warlord_item_powers_give_hit_points_and_their_abilities() {
+    use f4x_def::rules::PowerBonus;
+    let after = with(&["warlord"]);
+    let by_id = |id: &str| {
+        let power = after.rules.item_powers.iter().find(|(_, p)| p.id == id);
+        power.unwrap_or_else(|| panic!("no power {id}")).1
+    };
+    // Each health power gives more than the one below it, and costs more.
+    let health: Vec<_> = (1..=6).map(|n| by_id(&format!("health_{n}"))).collect();
+    for pair in health.windows(2) {
+        let (Some((PowerBonus::Health, less)), Some((PowerBonus::Health, more))) =
+            (pair[0].bonus, pair[1].bonus)
+        else {
+            panic!("a health power without a health bonus");
+        };
+        assert!(less < more && pair[0].cost < pair[1].cost);
+    }
+    for id in ["zeal", "mystic_power", "insulation", "immolation"] {
+        assert!(!by_id(id).abilities.is_empty(), "{id} gives nothing");
+    }
+}
+
+#[test]
+fn warlords_lightning_resistance_keeps_the_defence_against_piercing_lightning() {
+    use f4x_def::rules::damage_type::{DamageType, DamageTypes};
+    use f4x_def::rules::immunity::{effective_defense, Immunities};
+    let after = with(&["warlord"]);
+    let rules = &after.rules;
+    let (id, _) = rules
+        .abilities
+        .iter()
+        .find(|(_, a)| a.id == "lightning_resistance")
+        .expect("the mod's ability");
+    let (resisting, plain) = (
+        Immunities::of(&[id], &[], rules),
+        Immunities::of(&[], &[], rules),
+    );
+    let lightning = DamageTypes::of(&[DamageType::Lightning]);
+    let fire = DamageTypes::of(&[DamageType::Fire]);
+    let against = |unit, types| effective_defense(8, unit, types, true, &rules.battle);
+    assert_eq!(against(&resisting, lightning), Some(8));
+    assert!(against(&plain, lightning) < Some(8));
+    assert_eq!(against(&resisting, fire), against(&plain, fire));
+}
+
+#[test]
+fn warlord_says_power_by_power_what_needs_create_artifact() {
+    let after = with(&["warlord"]);
+    let powers = after.rules.item_powers.iter().map(|(_, p)| p);
+    let (artifact, either): (Vec<_>, Vec<_>) = powers.partition(|p| p.artifact_only);
+    assert!(!artifact.is_empty() && !either.is_empty());
+    // Cost decides nothing: the limit of Enchant Item is above every power.
+    let limit = after.rules.config.item.enchant_max_power_cost;
+    assert!(either.iter().all(|p| p.cost <= limit));
+}
