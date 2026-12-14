@@ -15,8 +15,9 @@ Usage: make_app.sh [--dist] [--link-assets] [--open]
 
 Build target/Fantasy4X.app (the game) and "target/Fantasy 4X Setup.app" (the setup program) for Apple
 silicon: the release builds of f4x-client and f4x-setup, the shipped files (crates/f4x-def/content,
-crates/f4x-lang/content, crates/f4x-client/content), the icon and an Info.plist, signed ad hoc. They
-carry nothing of the original game. The game finds the player's pictures and sounds, and writes its
+crates/f4x-lang/content, crates/f4x-client/content, and in the game the mods of mods/), the icon and
+an Info.plist, signed ad hoc. They carry nothing of the original game: the mods go in without their
+assets-local/ pictures. The game finds the player's pictures and sounds, and writes its
 saves, in ~/Library/Application Support/Fantasy4X/; the setup writes the pictures there.
 
 Options:
@@ -77,6 +78,11 @@ make_bundle() {
     cp -R crates/f4x-def/content "$res/crates/f4x-def/content"
     cp -R crates/f4x-lang/content "$res/crates/f4x-lang/content"
     cp -R crates/f4x-client/content "$res/crates/f4x-client/content"
+    if [ "$program" = f4x-client ]; then
+        cp -R mods "$res/mods"
+        # What was imported from the player's copy of a game stays on this machine.
+        rm -rf "$res"/mods/*/assets-local
+    fi
     cp packaging/macos/Fantasy4X.icns "$res/Fantasy4X.icns"
     find "$bundle" \( -name '.DS_Store' -o -name '*.orig' \) -type f -delete
     cat > "$bundle/Contents/Info.plist" <<PLIST
