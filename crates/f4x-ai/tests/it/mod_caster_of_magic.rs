@@ -194,7 +194,7 @@ fn a_unit_with_pathfinding_pays_a_whole_move_for_every_step_off_a_road() -> Test
 }
 
 #[test]
-fn a_settler_that_settles_is_a_city_and_a_unit_of_swordsmen() -> TestResult {
+fn a_settler_that_settles_leaves_an_outpost_with_its_garrison() -> TestResult {
     let content = with_mod()?;
     let spec = NewGame {
         seed: 5,
