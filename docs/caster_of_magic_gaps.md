@@ -4,17 +4,24 @@ Audit of `mods/caster_of_magic` against the manual and the DOS Caster of Magic 6
 (`reference/mom-classic/Master of Magic Caster of Magic DLC/`), done on 2026-12-15. It is a report:
 nothing here has been fixed. "Ours" means the game with the mod loaded.
 
+**Fixed since:** the ores' gold, power, unit discounts and outpost growth, Orihalcon ore and its
+armor, where the ores lie (the program's Fair mineral setting), mountain and chaos node production,
+and the Lizardmen Settlers' movement (2).
+
+Still open from that work:
+
+- The program's Miners' Guild adds half to iron and coal; ours doubles them unless the setting
+  `miners_guild_half_ore` is on.
+- The Poor and Rich mineral settings and the Climate setting do not exist. Neither does the
+  program's extra chance of adamantium in Myrror's hills and mountains.
+- The events that reveal a new ore never reveal Orihalcon.
+
 It is **not a complete list of differences**, see [Not checked](#not-checked).
 
 ## Confirmed in the program's code or data tables
 
 | Area | Program (CoM) | Ours |
 |---|---|---|
-| Ores, gold | silver, gold, gems give 4 / 8 / 12 | original values |
-| Ores, power | mithril 1, adamantium 2, quork 5, crysx 10, orihalcon 3 | original values |
-| Orihalcon ore | exists | missing |
-| Iron / coal unit discount | 10% / 20% | 5% / 10% |
-| Mountain production | 7% | 5% |
 | Tax unrest | 1, 9, 18, 27, 36, 45, 55 | original table (0, 10, 20, 30, 45, 60, 75) |
 | Dwarf taxes | +50% | missing |
 | Halfling research | +1 per population | missing |
@@ -125,5 +132,5 @@ of Magic drops or replaces them:
 - several spells, retorts and item powers;
 - the old heroes beside the new ones.
 
-The settlers were put back to the original game's stats, with only the cost changed; because of
-that Lizardmen Settlers move 1, where the program gives 2.
+The settlers were put back to the original game's stats, with only the cost changed (and the
+Lizardmen's movement, 2).

@@ -212,4 +212,8 @@
         112 /* soul_linker */: ("ability/soul_linker", 0),
         113 /* super_soul_linker */: ("ability/soul_linker", 0),
     },
+    // Orihalcon on the map (`mapback.lbx` 90, a picture only Caster of Magic has).
+    minerals: {
+        23 /* orihalcon_ore */: ("terrain/orihalcon", 0),
+    },
 )

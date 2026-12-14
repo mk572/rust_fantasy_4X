@@ -726,6 +726,40 @@ impl Economy<'_> {
         self.city_weapon_quality_with(city, alchemist)
     }
 
+    /// The abilities the ores of a city give the units of `owner` trained there (Orihalcon
+    /// armor): none where the city's recruits get no special weapons at all.
+    pub(crate) fn city_ore_abilities(
+        &self,
+        city: hecs::Entity,
+        owner: PlayerId,
+        adamant_alchemy: bool,
+    ) -> Vec<crate::rules::Ability> {
+        if self.city_ore_weapons(city, owner, adamant_alchemy) == 0 {
+            return Vec::new();
+        }
+        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+            return Vec::new();
+        };
+        let grid = map.plane(at.plane);
+        let mut found = Vec::new();
+        for (p, _) in self.city_area(at) {
+            if map.plane(p.plane).is_corrupted(p.x as i32, p.y as i32) {
+                continue;
+            }
+            let ability = grid
+                .mineral(p.x as i32, p.y as i32)
+                .and_then(|f| self.content.features.get(f))
+                .and_then(|f| f.city.recruit_ability)
+                .map(crate::rules::Ability::new);
+            if let Some(a) = ability {
+                if !found.contains(&a) {
+                    found.push(a);
+                }
+            }
+        }
+        found
+    }
+
     /// What a unit finished in this city starts with: its experience and the quality of its
     /// weapons (a wizard with Alchemy gives every unit at least magic weapons: `StartingWeapons`).
     /// With `adamant_alchemy` (the setting) an Alchemy wizard's cities work the ores without the
@@ -999,6 +1033,13 @@ impl World {
                 self.put(unit, Experience(xp));
                 if weapons > 0 {
                     self.put(unit, crate::unit::WeaponQuality(weapons));
+                }
+                for ability in self.economy().city_ore_abilities(
+                    city,
+                    owner,
+                    self.settings.rules.adamant_alchemy,
+                ) {
+                    self.grant_temp_ability(crate::rules::exec::Target::Unit(unit), ability);
                 }
             }
             ProductionItem::TradeGoods | ProductionItem::Housing => return None,

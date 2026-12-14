@@ -127,7 +127,7 @@
         (num: 122 /* lizardman_halberdiers */, stats: {Melee: 5, Defense: 4, Resistance: 4, MaxHp: 3, Figures: 6, Moves: 2, Sight: 1.5}, cost: 60, upkeep: (gold: 2, food: 0.5), requires: [5]),
         (num: 123 /* lizardman_javelineers */, stats: {Melee: 5, Defense: 3, Resistance: 5, MaxHp: 2, Figures: 6, Moves: 2, Sight: 1.5, Ranged: 4, Ammo: 6}, cost: 75, upkeep: (gold: 2, food: 0.5)),
         (num: 124 /* lizardman_shaman */, stats: {Melee: 2, Defense: 2, Resistance: 5, MaxHp: 2, Figures: 4, Moves: 2, Sight: 2.5, Ranged: 3, Ammo: 4}, upkeep: (gold: 2, food: 0.5), abilities: [27 /* healer */, 54 /* purify */, 58 /* shaman_bolt */, 6 /* casts_healing */]),
-        (num: 125 /* lizardman_settlers */, cost: 120, founding_leaves: Some(121 /* lizardman_swordsmen */)),
+        (num: 125 /* lizardman_settlers */, cost: 120, stats: {Melee: 0, Defense: 2, Resistance: 4, MaxHp: 20, Figures: 1, Moves: 2, Sight: 1.5}, founding_leaves: Some(121 /* lizardman_swordsmen */)),
         (num: 126 /* lizardman_dragon_turtle */, stats: {Melee: 10, Defense: 9, Resistance: 12, MaxHp: 20, Figures: 1, Moves: 2, Sight: 1.5, Ranged: 5, Ammo: 1}, upkeep: (gold: 1, food: 0.5), abilities: [21 /* fire_immunity */, 37 /* lightning_breath */], requires: [6]),
         (num: 127 /* nomad_spearmen */, stats: {Melee: 2, Defense: 1, Resistance: 6, MaxHp: 1, Figures: 6, Moves: 2, Sight: 1.5, Ranged: 1, Ammo: 4}, upkeep: (food: 0.5), abilities: [3 /* bow */]),
         (num: 128 /* nomad_swordsmen */, stats: {Melee: 3, Defense: 3, Resistance: 7, MaxHp: 1, Figures: 6, Moves: 2, Sight: 1.5, Ranged: 2, Ammo: 4}, cost: 25, upkeep: (gold: 1, food: 0.5), abilities: [34 /* large_shield */, 3 /* bow */], requires: [8]),

@@ -36,7 +36,7 @@ use f4x_newgame::setup::{new_game, NewGame};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn with_mod() -> Result<Content, Box<dyn std::error::Error>> {
+pub(crate) fn with_mod() -> Result<Content, Box<dyn std::error::Error>> {
     let list = ModList::load(&[mods_dir().join("caster_of_magic")], GAME_VERSION)?;
     let layers = list.layers(Part::Content);
     let shipped = shipped_dir();
@@ -1600,5 +1600,88 @@ fn every_hero_with_a_bow_shoots_without_range_penalty() -> TestResult {
         );
     }
     assert!(heroes > 0);
+    Ok(())
+}
+
+#[test]
+fn a_city_working_orihalcon_arms_its_recruits_with_it() -> TestResult {
+    let (mut w, player, city) = home_game()?;
+    let armor = Ability::new(149 /* orihalcon_armor */);
+    let at = w.economy().cities_of(player)[0].1;
+    let ore = w
+        .content()
+        .features
+        .id_numbered(23 /* orihalcon_ore */)
+        .ok_or("no orihalcon")?;
+    let mut map = w.map().ok_or("no map")?.clone();
+    for (p, _) in w.economy().city_area(at) {
+        map.plane_mut(p.plane).set_mineral(p.x, p.y, Some(ore));
+    }
+    w.set_map(map);
+    w.scenario_set_building(city, BuildingId::new(19 /* alchemists_guild */), true);
+    let item = w
+        .content()
+        .rules
+        .units
+        .defs()
+        .iter()
+        .map(|d| ProductionItem::Unit(UnitId::new(d.num)))
+        .find(|&i| w.economy().can_build(city, i).is_ok())
+        .ok_or("no unit to build")?;
+    w.apply(Command::SetProduction { city, item });
+    let before = w.units().units_at(at);
+    let mut game = Game::new(w.world, w.rng);
+    let mut new = None;
+    for _ in 0..60 {
+        game.play_round();
+        new = game
+            .units()
+            .units_at(at)
+            .into_iter()
+            .find(|u| !before.contains(u));
+        if new.is_some() {
+            break;
+        }
+    }
+    let new = new.ok_or("nothing was trained")?;
+    assert!(game.units().unit_abilities(new).contains(&armor));
+    Ok(())
+}
+
+#[test]
+fn orihalcon_armor_strengthens_only_a_magical_ranged_attack() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let at = w.economy().cities_of(player)[0].1;
+    let armor = Ability::new(149 /* orihalcon_armor */);
+    let def = w.content().rules.abilities.get(armor).clone();
+    let gains = |w: &mut Table, unit: UnitId| -> Result<(i32, i32), &str> {
+        let made = w.apply(Command::CreateUnit {
+            owner: player,
+            pos: at,
+            unit,
+        });
+        let unit = made
+            .iter()
+            .find_map(|e| match e {
+                Event::UnitCreated { unit, .. } => Some(*unit),
+                _ => None,
+            })
+            .ok_or("no unit")?;
+        let of = |w: &Table| {
+            let units = w.units();
+            (
+                units.unit_stat(unit, Stat::Ranged),
+                units.unit_stat(unit, Stat::Resistance),
+            )
+        };
+        let bare = of(w);
+        w.grant_temp_ability(Target::Unit(unit), armor);
+        let armed = of(w);
+        Ok((armed.0 - bare.0, armed.1 - bare.1))
+    };
+    let warlocks = gains(&mut w, UnitId::new(64 /* dark_elf_warlocks */))?;
+    let swordsmen = gains(&mut w, UnitId::new(105 /* high_men_swordsmen */))?;
+    assert_eq!(warlocks, (def.magic_ranged_bonus, 1));
+    assert_eq!(swordsmen, (0, 1));
     Ok(())
 }

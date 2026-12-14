@@ -44,6 +44,10 @@ pub struct IconArt {
     /// The missile a ranged ability throws; the first row whose ability a unit has counts.
     #[serde(default)]
     pub missiles: Vec<Missile>,
+    /// The picture of a mineral on the map, by the feature's number (`features.ron`): the file
+    /// and position, as for an ability.
+    #[serde(default)]
+    pub minerals: BTreeMap<u16, (String, usize)>,
     /// The boxes about a site, by the feature's number (`features.ron`).
     #[serde(default)]
     pub sites: BTreeMap<u16, Site>,
@@ -90,6 +94,13 @@ impl IconArt {
         self.lines.get(key).map(|(file, at)| (file.as_str(), *at))
     }
 
+    /// The file and position of a mineral's map picture.
+    pub fn mineral(&self, num: u16) -> Option<(&str, usize)> {
+        self.minerals
+            .get(&num)
+            .map(|(file, at)| (file.as_str(), *at))
+    }
+
     /// The file and position of an ability's picture.
     pub fn ability(&self, num: u16) -> Option<(&str, usize)> {
         self.abilities
@@ -125,6 +136,7 @@ pub fn load_icon_art(dirs: &[&Path]) -> Result<IconArt, String> {
         f4x_extract::layer::upsert(&mut all.missiles, layer.missiles, |m| m.ability);
         all.walls.extend(layer.walls);
         all.sites.extend(layer.sites);
+        all.minerals.extend(layer.minerals);
         for b in layer.waterfront {
             if !all.waterfront.contains(&b) {
                 all.waterfront.push(b);

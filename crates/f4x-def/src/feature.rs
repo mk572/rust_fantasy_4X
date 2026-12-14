@@ -47,6 +47,9 @@ pub struct CityBonus {
     pub unit_cost_percent: i32,
     /// Added to the chance an outpost grows each turn.
     pub outpost_growth: i32,
+    /// The ability (its number) a unit trained in the city gets, where the city can use the ore
+    /// for its recruits (a guild that arms them, the square not corrupted).
+    pub recruit_ability: Option<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

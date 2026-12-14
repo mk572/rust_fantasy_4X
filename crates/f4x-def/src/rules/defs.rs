@@ -442,6 +442,9 @@ pub struct AbilityDef {
     /// Mana a unit that already casts has on top (Focus Magic).
     #[serde(default)]
     pub caster_mana_bonus: i32,
+    /// Added to the unit's ranged attack when that attack is magical (Orihalcon armor).
+    #[serde(default)]
+    pub magic_ranged_bonus: i32,
     /// How many times a unit with the ability may summon a demon in a battle (Summon Demon: 3).
     #[serde(default)]
     pub summons_per_battle: u32,

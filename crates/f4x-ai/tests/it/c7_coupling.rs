@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use f4x_def::content::Content;
 use f4x_def::testdir::shipped;
 
 /// The source files of the crate.
@@ -161,12 +162,46 @@ fn numbers_with_aliases() -> Vec<(String, u16, String)> {
     found
 }
 
+/// The ids of the unit, spell, ability, building, race, item, terrain and feature with this number.
+fn rows_numbered(content: &Content, number: u16) -> [Option<String>; 8] {
+    let r = &content.rules;
+    let (terrains, features) = (&content.terrains, &content.features);
+    [
+        r.units
+            .id_numbered(number)
+            .map(|u| r.units.get(u).id.clone()),
+        r.spells
+            .id_numbered(number)
+            .map(|s| r.spells.get(s).id.clone()),
+        r.abilities
+            .id_numbered(number)
+            .map(|a| r.abilities.get(a).id.clone()),
+        r.buildings
+            .id_numbered(number)
+            .map(|b| r.buildings.get(b).id.clone()),
+        r.races
+            .id_numbered(number)
+            .map(|x| r.races.get(x).id.clone()),
+        r.items
+            .id_numbered(number)
+            .map(|x| r.items.get(x).id.clone()),
+        terrains
+            .id_numbered(number)
+            .and_then(|x| terrains.get(x))
+            .map(|d| d.id.clone()),
+        features
+            .id_numbered(number)
+            .and_then(|x| features.get(x))
+            .map(|d| d.id.clone()),
+    ]
+}
+
 /// Every `N /* alias */` of the crate names that unit, spell, ability, building, race, item, terrain or feature (the check of
 /// `f4x-battle`'s class 8, which scans its own tests the same way). Races and items have numbers too.
 #[test]
 fn every_number_with_an_alias_names_the_row_of_its_alias() {
-    let r = &shipped().rules;
-    let (terrains, features) = (&shipped().terrains, &shipped().features);
+    let base = shipped();
+    let modded = crate::mod_caster_of_magic::with_mod().expect("the mod loads");
     let found = numbers_with_aliases();
     assert!(
         found.len() > 200,
@@ -175,34 +210,13 @@ fn every_number_with_an_alias_names_the_row_of_its_alias() {
     );
     let mut wrong = Vec::new();
     for (file, number, alias) in found {
-        let ids = [
-            r.units
-                .id_numbered(number)
-                .map(|u| r.units.get(u).id.clone()),
-            r.spells
-                .id_numbered(number)
-                .map(|s| r.spells.get(s).id.clone()),
-            r.abilities
-                .id_numbered(number)
-                .map(|a| r.abilities.get(a).id.clone()),
-            r.buildings
-                .id_numbered(number)
-                .map(|b| r.buildings.get(b).id.clone()),
-            r.races
-                .id_numbered(number)
-                .map(|x| r.races.get(x).id.clone()),
-            r.items
-                .id_numbered(number)
-                .map(|x| r.items.get(x).id.clone()),
-            terrains
-                .id_numbered(number)
-                .and_then(|x| terrains.get(x))
-                .map(|d| d.id.clone()),
-            features
-                .id_numbered(number)
-                .and_then(|x| features.get(x))
-                .map(|d| d.id.clone()),
-        ];
+        // A mod's own test names the rows of the game with that mod.
+        let content = if file.ends_with("mod_caster_of_magic.rs") {
+            &modded
+        } else {
+            base
+        };
+        let ids = rows_numbered(content, number);
         if !ids.iter().flatten().any(|id| *id == alias) {
             wrong.push(format!("{file}: {number} /* {alias} */ is none of {ids:?}"));
         }

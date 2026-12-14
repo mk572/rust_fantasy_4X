@@ -569,6 +569,20 @@
         (ability: 63 /* sprite_bolt */, set: 11),
         (ability: 47 /* nature_bolt */, set: 11),
     ],
+    // The minerals on the map (`mapback.lbx`).
+    minerals: {
+        5 /* coal */: ("mapback", 78),
+        11 /* iron_ore */: ("mapback", 79),
+        19 /* silver_ore */: ("mapback", 80),
+        10 /* gold_ore */: ("mapback", 81),
+        9 /* gem */: ("mapback", 82),
+        12 /* mithril_ore */: ("mapback", 83),
+        2 /* adamantium_ore */: ("mapback", 84),
+        17 /* quork_crystal */: ("mapback", 85),
+        6 /* crysx_crystal */: ("mapback", 86),
+        16 /* nightshade */: ("mapback", 91),
+        22 /* wild_game */: ("mapback", 92),
+    },
     // The boxes about a site: its picture (an entry of `reload.lbx`), and whether its colours slide.
     sites: {
         21 /* tower */: (picture: 9),

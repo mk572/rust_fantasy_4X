@@ -54,6 +54,11 @@ SPELL_PICTURES = {
 }
 
 
+# Caster of Magic's new map picture of the Orihalcon ore: its entry of `mapback.lbx`, which
+# `client/icon_art.ron` names as `terrain/orihalcon`.
+ORIHALCON_ENTRY = 90
+
+
 def copy_art(game_dir):
     text = (CONTENT / "units.ron").read_text()
     ours = {int(n): i for n, i in re.findall(r'\(num: (\d+), id: "(\w+)"', text)}
@@ -88,6 +93,15 @@ def copy_art(game_dir):
             for path in source.parent.glob(f"{source.name}_??.png"):
                 shutil.copyfile(path, assets.parent / "spells" / spell / path.name)
                 count += 1
+        placed = dict(
+            (int(entry), place)
+            for lbx, entry, place in (line.split("\t") for line in (root / "index.tsv").read_text().splitlines())
+            if lbx == "mapback"
+        )
+        ore = placed.get(ORIHALCON_ENTRY, f"art/mapback/{ORIHALCON_ENTRY:03}")
+        (assets.parent / "terrain").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / f"{ore}_00.png", assets.parent / "terrain" / "orihalcon_00.png")
+        count += 1
         for name, slot in BUILDING_SLOTS.items():
             # `cityscap.lbx` entry 42 + slot draws building `slot`.
             for path in (root / "screens/city_screen/cityscape").glob(f"cityscap_{42 + slot:03}_*.png"):

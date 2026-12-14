@@ -1,6 +1,9 @@
 // Abilities Caster of Magic changed. Hero abilities: what one gives per level,
 // the doubled one half as much again.
 (
+    add: [
+        (num: 149, id: "orihalcon_armor", help: Some(3061), description: "Armor set with Orihalcon crystals: more resistance, and a stronger magical ranged attack.", magic_ranged_bonus: 2, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1))]),
+    ],
     change: [
         (num: 89 /* sage */, per_level: Some((numerator: 10, denominator: 1, level_offset: 0))),
         (num: 90 /* super_sage */, per_level: Some((numerator: 15, denominator: 1, level_offset: 0))),

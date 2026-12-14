@@ -204,7 +204,9 @@ shipped content, changes what it says and nothing else, the two together do what
 nothing: the original's units, buildings, spells, retorts and items keep their numbers and take Caster of Magic's values where it has
 the same thing under the same name (wherever its tables moved it); what it brings new is **added** (`add:`), each with its `num`:
 units, heroes, three buildings, spells, three retorts and premade items. Its settings are its own files: change them by hand. Its settlers are the original's but for their cost (the race table of the program: 150, Barbarians and Nomads 100,
-Lizardmen 120, Dwarves 200) and the Swordsmen the new outpost gets as garrison. High Men pay 15% less for every building. It sets fields the two small mods set too, so loading them
+Lizardmen 120, Dwarves 200; the Lizardmen's move 2) and the Swordsmen the new outpost gets as garrison. High Men pay 15% less for every building. Its minerals and terrain are the program's: what each ore
+gives, where it lies, Orihalcon (`recruit_ability` of a feature: the ability a unit trained there gets), 7% production
+for mountains and 10% for a chaos node. It sets fields the two small mods set too, so loading them
 together reports those fields (the later mod wins). What it cannot say: tasks 1016 to 1019.
 
 Its pictures are original-game art and not in the repository: `python3 -I scripts/com_mod_art.py` copies them from the DLC.

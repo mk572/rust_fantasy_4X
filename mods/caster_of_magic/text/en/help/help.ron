@@ -69,4 +69,5 @@
     (index: 772, title: "Nature Conjunction", text: "Nature nodes give twice their power and other nodes half. Fantastic creatures other than those of Death gain +2 defense and resistance."),
     (index: 773, title: "Bad Moon", text: "The temples of the evil give twice their power and those of the good half. All units lose 2 resistance in battle."),
     (index: 774, title: "Good Moon", text: "The temples of the good give twice their power and those of the evil half. Unit enchantments cost half as much."),
+    (index: 3061, title: "Orihalcon Armor", text: "Armor set with Orihalcon crystals: +1 resistance, and +2 to a magical ranged attack. Units get it where a city with an Alchemists Guild works Orihalcon ore."),
 ]

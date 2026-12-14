@@ -407,24 +407,6 @@ pub fn river_type(n: bool, e: bool, s: bool, w: bool, v: usize) -> usize {
     }
 }
 
-/// Which `mapback.lbx` picture shows a mineral or a living thing, by the feature's id.
-pub fn mineral_sprite(id: &str) -> Option<usize> {
-    const TABLE: &[(&str, usize)] = &[
-        ("coal", 78),
-        ("iron", 79),
-        ("silver", 80),
-        ("gold", 81),
-        ("gem", 82),
-        ("mithril", 83),
-        ("adamantium", 84),
-        ("quork", 85),
-        ("crysx", 86),
-        ("nightshade", 91),
-        ("wild_game", 92),
-    ];
-    TABLE.iter().find(|(k, _)| id.contains(k)).map(|&(_, e)| e)
-}
-
 /// Which `mapback.lbx` picture shows an encounter site, by the feature's id.
 pub fn site_sprite(id: &str) -> usize {
     if id.contains("fallen") {
@@ -608,11 +590,6 @@ mod tests {
 
     #[test]
     fn minerals_and_sites_find_their_pictures() {
-        assert_eq!(mineral_sprite("gold_ore"), Some(81));
-        assert_eq!(mineral_sprite("gem"), Some(82));
-        assert_eq!(mineral_sprite("adamantium_ore"), Some(84));
-        assert_eq!(mineral_sprite("wild_game"), Some(92));
-        assert_eq!(mineral_sprite("tower"), None);
         assert_eq!(site_sprite("monster_lair"), 71);
         assert_eq!(site_sprite("ancient_temple"), 72);
         assert_eq!(site_sprite("fallen_temple"), 75);

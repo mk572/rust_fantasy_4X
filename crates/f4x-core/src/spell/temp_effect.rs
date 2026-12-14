@@ -361,11 +361,21 @@ impl<'a> UnitView<'a> {
     pub(crate) fn ability_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
         let rules = &self.content.rules;
         let mut mods = Vec::new();
-        for id in self.unit_abilities(unit) {
-            mods.extend(passive_modifiers(
-                &rules.abilities.get(id).effects,
-                Source::Ability(id),
-            ));
+        let abilities = self.unit_abilities(unit);
+        for &id in &abilities {
+            let def = rules.abilities.get(id);
+            mods.extend(passive_modifiers(&def.effects, Source::Ability(id)));
+            if def.magic_ranged_bonus != 0
+                && crate::battle::world::ranged_kind_of(&abilities, rules)
+                    == crate::battle::RangedKind::Magic
+            {
+                mods.push(Modifier::new(
+                    Stat::Ranged,
+                    ModOp::Add,
+                    def.magic_ranged_bonus,
+                    Source::Ability(id),
+                ));
+            }
         }
         mods
     }

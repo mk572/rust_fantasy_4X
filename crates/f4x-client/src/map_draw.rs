@@ -125,8 +125,9 @@ pub fn draw_square(
     if let Some(f) = feature {
         match f.kind {
             FeatureKind::Mineral => {
-                if let Some(e) = pick::mineral_sprite(&f.id) {
-                    if let Some(tex) = art.picture("mapback", e, 0) {
+                let found = art.icons().mineral(f.num);
+                if let Some((file, at)) = found.map(|(file, at)| (file.to_string(), at)) {
+                    if let Some(tex) = art.picture(&file, at, 0) {
                         draw_pic(tex, sx, sy, k);
                     }
                 }
