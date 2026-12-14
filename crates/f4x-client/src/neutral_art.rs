@@ -1,6 +1,6 @@
-//! The pictures of the neutral players (task 522, 523): one portrait, gem and hall picture for each
-//! race, new art that ships with the client (`assets/neutral/<race id>/`, installed by
-//! `scripts/neutral_art.py`). The diplomacy screen shows the portrait; the gem and the hall
+//! The pictures of the neutral players (task 522, 523): a portrait, gem and hall picture for each
+//! race, named by the race table (`race_art.ron`). The client carries the new art of the shipped
+//! races (`assets/neutral/`, installed by `scripts/neutral_art.py`). The diplomacy screen shows the portrait; the gem and the hall
 //! picture are the sizes of a wizard's `lilwiz` and `halofam` pictures.
 
 use crate::gfx::{draw_texture_ex, Texture2D};
@@ -23,137 +23,197 @@ pub enum Kind {
     Hall,
 }
 
-/// The pictures of each race by its number in `races.ron`: portrait, gem, hall.
-const PICTURES: &[(u16, [&[u8]; 3])] = &[
+/// The pictures the client carries, by the name the race table (`race_art.ron`) asks for them.
+const CARRIED: &[(&str, &[u8])] = &[
     (
-        0,
-        [
-            include_bytes!("../assets/neutral/barbarian/portrait.png"),
-            include_bytes!("../assets/neutral/barbarian/gem.png"),
-            include_bytes!("../assets/neutral/barbarian/hall.png"),
-        ],
+        "neutral/barbarian/portrait",
+        include_bytes!("../assets/neutral/barbarian/portrait.png"),
     ),
     (
-        1,
-        [
-            include_bytes!("../assets/neutral/beastmen/portrait.png"),
-            include_bytes!("../assets/neutral/beastmen/gem.png"),
-            include_bytes!("../assets/neutral/beastmen/hall.png"),
-        ],
+        "neutral/barbarian/gem",
+        include_bytes!("../assets/neutral/barbarian/gem.png"),
     ),
     (
-        2,
-        [
-            include_bytes!("../assets/neutral/dark_elf/portrait.png"),
-            include_bytes!("../assets/neutral/dark_elf/gem.png"),
-            include_bytes!("../assets/neutral/dark_elf/hall.png"),
-        ],
+        "neutral/barbarian/hall",
+        include_bytes!("../assets/neutral/barbarian/hall.png"),
     ),
     (
-        3,
-        [
-            include_bytes!("../assets/neutral/draconian/portrait.png"),
-            include_bytes!("../assets/neutral/draconian/gem.png"),
-            include_bytes!("../assets/neutral/draconian/hall.png"),
-        ],
+        "neutral/beastmen/portrait",
+        include_bytes!("../assets/neutral/beastmen/portrait.png"),
     ),
     (
-        4,
-        [
-            include_bytes!("../assets/neutral/dwarven/portrait.png"),
-            include_bytes!("../assets/neutral/dwarven/gem.png"),
-            include_bytes!("../assets/neutral/dwarven/hall.png"),
-        ],
+        "neutral/beastmen/gem",
+        include_bytes!("../assets/neutral/beastmen/gem.png"),
     ),
     (
-        5,
-        [
-            include_bytes!("../assets/neutral/gnoll/portrait.png"),
-            include_bytes!("../assets/neutral/gnoll/gem.png"),
-            include_bytes!("../assets/neutral/gnoll/hall.png"),
-        ],
+        "neutral/beastmen/hall",
+        include_bytes!("../assets/neutral/beastmen/hall.png"),
     ),
     (
-        6,
-        [
-            include_bytes!("../assets/neutral/halfling/portrait.png"),
-            include_bytes!("../assets/neutral/halfling/gem.png"),
-            include_bytes!("../assets/neutral/halfling/hall.png"),
-        ],
+        "neutral/dark_elf/portrait",
+        include_bytes!("../assets/neutral/dark_elf/portrait.png"),
     ),
     (
-        7,
-        [
-            include_bytes!("../assets/neutral/high_elf/portrait.png"),
-            include_bytes!("../assets/neutral/high_elf/gem.png"),
-            include_bytes!("../assets/neutral/high_elf/hall.png"),
-        ],
+        "neutral/dark_elf/gem",
+        include_bytes!("../assets/neutral/dark_elf/gem.png"),
     ),
     (
-        8,
-        [
-            include_bytes!("../assets/neutral/high_men/portrait.png"),
-            include_bytes!("../assets/neutral/high_men/gem.png"),
-            include_bytes!("../assets/neutral/high_men/hall.png"),
-        ],
+        "neutral/dark_elf/hall",
+        include_bytes!("../assets/neutral/dark_elf/hall.png"),
     ),
     (
-        9,
-        [
-            include_bytes!("../assets/neutral/klackon/portrait.png"),
-            include_bytes!("../assets/neutral/klackon/gem.png"),
-            include_bytes!("../assets/neutral/klackon/hall.png"),
-        ],
+        "neutral/draconian/portrait",
+        include_bytes!("../assets/neutral/draconian/portrait.png"),
     ),
     (
-        10,
-        [
-            include_bytes!("../assets/neutral/lizardman/portrait.png"),
-            include_bytes!("../assets/neutral/lizardman/gem.png"),
-            include_bytes!("../assets/neutral/lizardman/hall.png"),
-        ],
+        "neutral/draconian/gem",
+        include_bytes!("../assets/neutral/draconian/gem.png"),
     ),
     (
-        11,
-        [
-            include_bytes!("../assets/neutral/nomad/portrait.png"),
-            include_bytes!("../assets/neutral/nomad/gem.png"),
-            include_bytes!("../assets/neutral/nomad/hall.png"),
-        ],
+        "neutral/draconian/hall",
+        include_bytes!("../assets/neutral/draconian/hall.png"),
     ),
     (
-        12,
-        [
-            include_bytes!("../assets/neutral/orc/portrait.png"),
-            include_bytes!("../assets/neutral/orc/gem.png"),
-            include_bytes!("../assets/neutral/orc/hall.png"),
-        ],
+        "neutral/dwarven/portrait",
+        include_bytes!("../assets/neutral/dwarven/portrait.png"),
     ),
     (
-        13,
-        [
-            include_bytes!("../assets/neutral/troll/portrait.png"),
-            include_bytes!("../assets/neutral/troll/gem.png"),
-            include_bytes!("../assets/neutral/troll/hall.png"),
-        ],
+        "neutral/dwarven/gem",
+        include_bytes!("../assets/neutral/dwarven/gem.png"),
+    ),
+    (
+        "neutral/dwarven/hall",
+        include_bytes!("../assets/neutral/dwarven/hall.png"),
+    ),
+    (
+        "neutral/gnoll/portrait",
+        include_bytes!("../assets/neutral/gnoll/portrait.png"),
+    ),
+    (
+        "neutral/gnoll/gem",
+        include_bytes!("../assets/neutral/gnoll/gem.png"),
+    ),
+    (
+        "neutral/gnoll/hall",
+        include_bytes!("../assets/neutral/gnoll/hall.png"),
+    ),
+    (
+        "neutral/halfling/portrait",
+        include_bytes!("../assets/neutral/halfling/portrait.png"),
+    ),
+    (
+        "neutral/halfling/gem",
+        include_bytes!("../assets/neutral/halfling/gem.png"),
+    ),
+    (
+        "neutral/halfling/hall",
+        include_bytes!("../assets/neutral/halfling/hall.png"),
+    ),
+    (
+        "neutral/high_elf/portrait",
+        include_bytes!("../assets/neutral/high_elf/portrait.png"),
+    ),
+    (
+        "neutral/high_elf/gem",
+        include_bytes!("../assets/neutral/high_elf/gem.png"),
+    ),
+    (
+        "neutral/high_elf/hall",
+        include_bytes!("../assets/neutral/high_elf/hall.png"),
+    ),
+    (
+        "neutral/high_men/portrait",
+        include_bytes!("../assets/neutral/high_men/portrait.png"),
+    ),
+    (
+        "neutral/high_men/gem",
+        include_bytes!("../assets/neutral/high_men/gem.png"),
+    ),
+    (
+        "neutral/high_men/hall",
+        include_bytes!("../assets/neutral/high_men/hall.png"),
+    ),
+    (
+        "neutral/klackon/portrait",
+        include_bytes!("../assets/neutral/klackon/portrait.png"),
+    ),
+    (
+        "neutral/klackon/gem",
+        include_bytes!("../assets/neutral/klackon/gem.png"),
+    ),
+    (
+        "neutral/klackon/hall",
+        include_bytes!("../assets/neutral/klackon/hall.png"),
+    ),
+    (
+        "neutral/lizardman/portrait",
+        include_bytes!("../assets/neutral/lizardman/portrait.png"),
+    ),
+    (
+        "neutral/lizardman/gem",
+        include_bytes!("../assets/neutral/lizardman/gem.png"),
+    ),
+    (
+        "neutral/lizardman/hall",
+        include_bytes!("../assets/neutral/lizardman/hall.png"),
+    ),
+    (
+        "neutral/nomad/portrait",
+        include_bytes!("../assets/neutral/nomad/portrait.png"),
+    ),
+    (
+        "neutral/nomad/gem",
+        include_bytes!("../assets/neutral/nomad/gem.png"),
+    ),
+    (
+        "neutral/nomad/hall",
+        include_bytes!("../assets/neutral/nomad/hall.png"),
+    ),
+    (
+        "neutral/orc/portrait",
+        include_bytes!("../assets/neutral/orc/portrait.png"),
+    ),
+    (
+        "neutral/orc/gem",
+        include_bytes!("../assets/neutral/orc/gem.png"),
+    ),
+    (
+        "neutral/orc/hall",
+        include_bytes!("../assets/neutral/orc/hall.png"),
+    ),
+    (
+        "neutral/troll/portrait",
+        include_bytes!("../assets/neutral/troll/portrait.png"),
+    ),
+    (
+        "neutral/troll/gem",
+        include_bytes!("../assets/neutral/troll/gem.png"),
+    ),
+    (
+        "neutral/troll/hall",
+        include_bytes!("../assets/neutral/troll/hall.png"),
     ),
 ];
 
-thread_local! {
-    static TEXTURES: RefCell<HashMap<(u16, Kind), Texture2D>> = RefCell::new(HashMap::new());
+fn carried(name: &str) -> Option<&'static [u8]> {
+    CARRIED.iter().find(|(n, _)| *n == name).map(|(_, b)| *b)
 }
 
-/// The picture of a race, made into a texture the first time.
-pub fn texture(race: u16, kind: Kind) -> Option<Texture2D> {
+thread_local! {
+    static TEXTURES: RefCell<HashMap<&'static str, Texture2D>> = RefCell::new(HashMap::new());
+}
+
+/// A carried picture, made into a texture the first time.
+fn texture(name: &str) -> Option<Texture2D> {
     TEXTURES.with(|cache| {
         let mut cache = cache.borrow_mut();
-        if let Some(t) = cache.get(&(race, kind)) {
+        if let Some(t) = cache.get(name) {
             return Some(t.clone());
         }
-        let bytes = PICTURES.iter().find(|(n, _)| *n == race)?.1[kind as usize];
+        let (name, bytes) = (CARRIED.iter().find(|(n, _)| *n == name)?.0, carried(name)?);
         let tex = Texture2D::from_file_with_format(bytes, Some(ImageFormat::Png));
         tex.set_filter(FilterMode::Nearest);
-        cache.insert((race, kind), tex.clone());
+        cache.insert(name, tex.clone());
         Some(tex)
     })
 }
@@ -161,14 +221,25 @@ pub fn texture(race: u16, kind: Kind) -> Option<Texture2D> {
 impl App {
     /// Draw a race's neutral picture with its top left at (`x`, `y`) in the original's pixels.
     pub(crate) fn draw_neutral(
-        &self,
+        &mut self,
         lay: &Layout,
         race: u16,
         kind: Kind,
         x: f32,
         y: f32,
     ) -> Option<Rect> {
-        let tex = texture(race, kind)?;
+        let row = self.art.race(race)?;
+        let name = match kind {
+            Kind::Portrait => &row.portrait,
+            Kind::Gem => &row.gem,
+            Kind::Hall => &row.hall,
+        }
+        .clone()?;
+        // A picture of a mod's or the player's own folders first, then the client's.
+        let tex = match self.art.file_picture(&name, 0) {
+            Some(tex) => tex.clone(),
+            None => texture(&name)?,
+        };
         let at = lay.point(x, y);
         let size = vec2(tex.width(), tex.height()) * lay.scale;
         draw_texture_ex(
@@ -196,32 +267,25 @@ mod tests {
     }
 
     #[test]
-    fn every_race_has_its_three_pictures_at_the_sizes_of_a_wizards() {
+    fn every_carried_picture_of_the_table_has_the_size_of_a_wizards() {
         let rules = &f4x_def::testdir::shipped().rules;
+        let art = crate::test_app::shipped::race_art();
         for (_, race) in rules.races.iter() {
-            let pictures = PICTURES
+            let row = art
                 .iter()
-                .find(|(n, _)| *n == race.num)
+                .find(|r| r.num == race.num)
                 .unwrap_or_else(|| panic!("no pictures for {}", race.id));
-            assert_eq!(
-                size(pictures.1[Kind::Portrait as usize]),
-                (109, 109),
-                "{}",
-                race.id
-            );
-            assert_eq!(
-                size(pictures.1[Kind::Gem as usize]),
-                (41, 43),
-                "{}",
-                race.id
-            );
-            assert_eq!(
-                size(pictures.1[Kind::Hall as usize]),
-                (30, 32),
-                "{}",
-                race.id
-            );
+            for (name, want) in [
+                (&row.portrait, (109, 109)),
+                (&row.gem, (41, 43)),
+                (&row.hall, (30, 32)),
+            ] {
+                let bytes = name
+                    .as_deref()
+                    .and_then(carried)
+                    .unwrap_or_else(|| panic!("{}: {name:?} is not carried", race.id));
+                assert_eq!(size(bytes), want, "{}", race.id);
+            }
         }
-        assert_eq!(PICTURES.len(), rules.races.len());
     }
 }

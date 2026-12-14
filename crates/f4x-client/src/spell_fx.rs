@@ -2,10 +2,11 @@
 //! in ReMoM): how its animation moves. Which file and entry hold its pictures is in
 //! `crates/f4x-client/content/spell_art.ron` (`crate::spell_art`), under the files `cmbtfx` and `specfx`.
 
-use crate::spell_art::{Role, SpellArt};
+use crate::spell_art::{Motion, Role, SpellArt};
+use serde::Deserialize;
 
-/// The four spells whose picture flies in from the top right (Ice Bolt's from the top left) (`Combat_Spell_Animation_Bolt`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The four ways a picture flies in from the top right (Ice Bolt's from the top left) (`Combat_Spell_Animation_Bolt`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 pub enum Bolt {
     Fire,
     Fireball,
@@ -80,17 +81,6 @@ pub fn realm_tint(realm: usize) -> (f32, f32, f32) {
     }
 }
 
-/// Spells that strike every unit of a side at once, each with the picture over it
-/// (`Combat_Battlefield_Instant`), and whether it is the opponent's units they strike.
-pub fn strikes_a_side(spell: &str) -> Option<bool> {
-    match spell {
-        "flame_strike" | "death_spell" | "holy_word" | "call_chaos" | "apocalypse"
-        | "wave_of_despair" => Some(true),
-        "mass_healing" => Some(false),
-        _ => None,
-    }
-}
-
 /// Whether the picture of each of Call Chaos's eight outcomes (`Cast_Call_Chaos`: nothing, healing,
 /// chaos channels, warp creature, fire bolt, warp lightning, doom bolt, disintegrate) is a big one.
 const CHAOS_BIG: &[bool] = &[false, true, true, true, false, false, false, false];
@@ -99,54 +89,39 @@ const CHAOS_BIG: &[bool] = &[false, true, true, true, false, false, false, false
 /// whether it is a big picture.
 pub fn chaos_effect(art: &SpellArt, outcome: u8) -> Option<(String, usize, bool)> {
     let outcome = outcome % 8;
-    let (lbx, entry) = art.picture("call_chaos", &Role::Chaos(outcome))?;
+    let (lbx, entry) = art.chaos(outcome)?;
     Some((lbx.to_string(), entry, CHAOS_BIG[usize::from(outcome)]))
 }
 
-/// What a spell looks like. `summons` is whether it brings a creature in; `lasting` whether it is
-/// a spell that works on the whole field.
-pub fn fx_for(art: &SpellArt, id: &str, realm: &str, summons: bool, field: bool) -> SpellFx {
-    let battlefield = field
-        || matches!(
-            id,
-            "counter_magic"
-                | "disenchant_area"
-                | "disenchant_true"
-                | "disjunction"
-                | "disjunction_true"
-                | "raise_dead"
-                | "animate_dead"
-        );
-    if strikes_a_side(id).is_none() && battlefield {
+/// What the spell numbered `spell` looks like. `summons` is whether it brings a creature in; `field`
+/// whether it is a spell that works on the whole field.
+pub fn fx_for(art: &SpellArt, spell: u16, realm: &str, summons: bool, field: bool) -> SpellFx {
+    let play = art.play(spell);
+    if play.side.is_none() && (field || play.motion == Some(Motion::Tint)) {
         return SpellFx::Tint {
             realm: realm_number(realm),
         };
     }
     let own = art
-        .picture(id, &Role::Cast)
+        .picture(spell, &Role::Cast)
         .map(|(lbx, entry)| (lbx.to_string(), entry));
     let cell = |(lbx, entry): (String, usize), big| SpellFx::Cell { lbx, entry, big };
-    let bolt = |bolt| {
-        own.clone()
-            .map(|(lbx, entry)| SpellFx::Bolt { lbx, entry, bolt })
-    };
-    match id {
-        "fire_bolt" => bolt(Bolt::Fire),
-        "fireball" => bolt(Bolt::Fireball),
-        "ice_bolt" => bolt(Bolt::Ice),
-        "doom_bolt" => bolt(Bolt::Doom),
-        "lightning_bolt" | "warp_lightning" => Some(SpellFx::Lightning),
-        "cracks_call" => own
+    match play.motion {
+        Some(Motion::Bolt(bolt)) => {
+            own.clone()
+                .map(|(lbx, entry)| SpellFx::Bolt { lbx, entry, bolt })
+        }
+        Some(Motion::Lightning) => Some(SpellFx::Lightning),
+        Some(Motion::Ground) => own
             .clone()
             .map(|(lbx, entry)| SpellFx::Ground { lbx, entry }),
-        "call_chaos" | "apocalypse" => Some(SpellFx::Chaos),
-        // Three spells play a big picture of their own.
-        "earth_to_mud" | "black_wind" | "petrify" => own.clone().map(|pic| cell(pic, true)),
-        _ => own.clone().map(|pic| cell(pic, false)),
+        Some(Motion::Chaos) => Some(SpellFx::Chaos),
+        Some(Motion::Big) => own.clone().map(|pic| cell(pic, true)),
+        Some(Motion::Tint | Motion::Rise(_)) | None => own.clone().map(|pic| cell(pic, false)),
     }
     .or_else(|| {
         // A summon plays the summon flame, any other spell the picture of its realm.
-        if summons && id != "floating_island" {
+        if summons && !play.no_summon_flame {
             art.shared(&Role::Summon)
                 .map(|(lbx, entry)| cell((lbx.to_string(), entry), false))
         } else {
@@ -178,7 +153,7 @@ mod tests {
     }
 
     /// The table's own picture of `spell` for `role`, as an effect takes it.
-    fn own(spell: &str, role: Role) -> (String, usize) {
+    fn own(spell: u16, role: Role) -> (String, usize) {
         let (file, entry) = art().picture(spell, &role).expect("a picture in the table");
         (file.to_string(), entry)
     }
@@ -195,39 +170,39 @@ mod tests {
     #[test]
     fn spells_find_their_pictures() {
         let art = art();
-        let fireball = own("fireball", Role::Cast).0;
+        let fireball = own(96 /* fireball */, Role::Cast).0;
         assert!(matches!(
-            fx_for(art, "fireball", "chaos", false, false),
+            fx_for(art, 96 /* fireball */, "chaos", false, false),
             SpellFx::Bolt { lbx, .. } if lbx == fireball
         ));
         assert!(matches!(
-            fx_for(art, "prayer", "life", false, true),
+            fx_for(art, 140 /* prayer */, "life", false, true),
             SpellFx::Tint { realm: 3 }
         ));
         // A spell without a picture of its own plays its realm's.
         assert_eq!(
-            fx_for(art, "heroism", "life", false, false),
+            fx_for(art, 130 /* heroism */, "life", false, false),
             cell(realm("life"), true)
         );
         // Recall Hero has none, so it plays the Arcane picture on the hero it takes out.
         assert_eq!(
-            fx_for(art, "recall_hero", "arcane", false, false),
+            fx_for(art, 205 /* recall_hero */, "arcane", false, false),
             cell(realm("arcane"), true)
         );
         let summon = art.shared(&Role::Summon).expect("the summon picture");
         assert_eq!(
-            fx_for(art, "hydra", "chaos", true, false),
+            fx_for(art, 111 /* hydra */, "chaos", true, false),
             cell((summon.0.to_string(), summon.1), false)
         );
         // Flame Strike plays over each unit, not as a tint.
-        let flame = own("flame_strike", Role::Cast).0;
+        let flame = own(109 /* flame_strike */, Role::Cast).0;
         assert!(matches!(
-            fx_for(art, "flame_strike", "chaos", false, false),
+            fx_for(art, 109 /* flame_strike */, "chaos", false, false),
             SpellFx::Cell { lbx, .. } if lbx == flame
         ));
         assert_eq!(
-            fx_for(art, "earth_to_mud", "nature", false, false),
-            cell(own("earth_to_mud", Role::Cast), true)
+            fx_for(art, 1 /* earth_to_mud */, "nature", false, false),
+            cell(own(1 /* earth_to_mud */, Role::Cast), true)
         );
     }
 
@@ -236,7 +211,7 @@ mod tests {
         let art = art();
         assert_eq!(chaos_effect(art, 0), None);
         for n in 1..8 {
-            let (file, entry) = own("call_chaos", Role::Chaos(n));
+            let (file, entry) = own(115 /* call_chaos */, Role::Chaos(n));
             assert!(
                 matches!(chaos_effect(art, n), Some((f, e, _)) if f == file && e == entry),
                 "outcome {n}"

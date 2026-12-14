@@ -539,7 +539,7 @@ impl App {
         let rules = &self.game.content().rules;
         let cityscape = |entry| Some(("cityscap".to_string(), entry));
         let picture = match item {
-            ProductionItem::Building(id) => self.building_picture(id.num() as i16),
+            ProductionItem::Building(id) => self.building_picture(id.num()),
             ProductionItem::TradeGoods => cityscape(41),
             _ => cityscape(
                 42 + self

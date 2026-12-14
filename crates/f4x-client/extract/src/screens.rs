@@ -54,7 +54,7 @@ pub struct Placer {
     map_sprites: HashMap<usize, String>,
     /// `(lbx, entry)` -> the folder under `art/spells/` (`SpellArt::folders`).
     spells: BTreeMap<(String, usize), String>,
-    /// `(file, entry)` of a wizard's pictures -> the place in its folder (`art/wizards/<id>/<name>`).
+    /// `(file, entry)` of a wizard's pictures -> the place in its folder (`art/wizards/<folder>/<name>`).
     wizards: HashMap<(String, usize), String>,
     /// `(lbx, entry)` of the pictures the game no longer draws (`unused.tsv`).
     unused: Vec<(String, usize)>,
@@ -72,13 +72,13 @@ impl Placer {
         for u in units {
             if let Some((lbx, entry)) = &u.art {
                 match lbx.as_str() {
-                    "units1" => types.insert(*entry, u.id.clone()),
-                    "units2" => types.insert(120 + entry, u.id.clone()),
+                    "units1" => types.insert(*entry, u.folder.clone()),
+                    "units2" => types.insert(120 + entry, u.folder.clone()),
                     _ => None,
                 };
             }
             if let Some(p) = u.portrait {
-                portraits.insert(p, u.id.clone());
+                portraits.insert(p, u.folder.clone());
             }
         }
         let mut wizard_files = HashMap::new();
@@ -86,7 +86,7 @@ impl Placer {
             for (lbx, entry, name) in w.pictures.files() {
                 wizard_files.insert(
                     (lbx.to_string(), entry),
-                    format!("art/wizards/{}/{name}", w.id),
+                    format!("art/wizards/{}/{name}", w.folder),
                 );
             }
         }
@@ -263,12 +263,14 @@ mod tests {
     fn unit_art_goes_to_the_units_folder() -> TestResult {
         let units = [
             UnitArt {
-                id: "dwarf".into(),
+                num: 0, /* dwarf */
+                folder: "dwarf".into(),
                 art: Some(("units1".into(), 0)),
                 portrait: Some(10),
             },
             UnitArt {
-                id: "djinn".into(),
+                num: 1,
+                folder: "djinn".into(),
                 art: Some(("units2".into(), 75)),
                 portrait: None,
             },
@@ -358,9 +360,9 @@ mod tests {
             r#"(
                 shared: [(lbx: "specfx", entry: 49, role: Sparkle)],
                 spells: {
-                    "fire_bolt": [(lbx: "cmbtfx", entry: 0, role: Cast)],
-                    "petrify": [(lbx: "specfx", entry: 12, role: Cast)],
-                    "call_the_void": [(lbx: "specfx", entry: 12, role: Cast)],
+                    1: (folder: "fire_bolt", pictures: [(lbx: "cmbtfx", entry: 0, role: Cast)]),
+                    2: (folder: "petrify", pictures: [(lbx: "specfx", entry: 12, role: Cast)]),
+                    3: (folder: "call_the_void", pictures: [(lbx: "specfx", entry: 12, role: Cast)]),
                 },
             )"#,
         )?;
@@ -509,7 +511,7 @@ mod tests {
     fn a_wizards_mirror_face_and_fade_in_go_to_its_folder_and_the_finished_gems_are_unused(
     ) -> TestResult {
         let wizards = crate::wizard_art::parse_wizard_art(
-            r#"[(id: "merlin", pictures: (mirror: 0, face: 18, appear: 38)), (id: "raven", pictures: (mirror: 1, face: 19, appear: 39))]"#,
+            r#"[(num: 0, folder: "merlin", pictures: (mirror: 0, face: 18, appear: 38)), (num: 1, folder: "raven", pictures: (mirror: 1, face: 19, appear: 39))]"#,
         )?;
         let p = Placer::new(rules()?, &[], &SpellArt::default(), &wizards);
         assert_eq!(
@@ -551,7 +553,7 @@ mod tests {
     #[test]
     fn every_picture_of_a_wizard_goes_to_its_folder() -> TestResult {
         let wizards = crate::wizard_art::parse_wizard_art(
-            r#"[(id: "merlin", pictures: (portrait: 0, lab: 0, talk: 24, sphere: 0, sphere_figure: 14, stand: 0, pieces: 18, seize: 33, hands: 17))]"#,
+            r#"[(num: 0, folder: "merlin", pictures: (portrait: 0, lab: 0, talk: 24, sphere: 0, sphere_figure: 14, stand: 0, pieces: 18, seize: 33, hands: 17))]"#,
         )?;
         let p = Placer::new(rules()?, &[], &SpellArt::default(), &wizards);
         let place = |lbx, entry| p.place(lbx, entry);
@@ -590,7 +592,7 @@ mod tests {
             for (lbx, entry, name) in w.pictures.files() {
                 assert_eq!(
                     p.place(lbx, entry),
-                    Some(format!("art/wizards/{}/{name}", w.id)),
+                    Some(format!("art/wizards/{}/{name}", w.folder)),
                     "{lbx} {entry}"
                 );
             }

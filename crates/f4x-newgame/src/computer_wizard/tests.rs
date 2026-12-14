@@ -322,8 +322,9 @@ fn the_ready_made_wizards_are_drawn_once_each() {
         let set: BTreeSet<&u16> = taken.iter().collect();
         assert_eq!(taken.len(), 3, "seed {seed}: {taken:?}");
         assert_eq!(set.len(), 3, "seed {seed}: a wizard was drawn twice");
-        let places: BTreeSet<Option<u8>> = builds.iter().map(|b| b.portrait).collect();
-        assert_eq!(places, BTreeSet::from([Some(1), Some(2)]), "seed {seed}");
+        // Each is shown with the picture of its own number.
+        let shown: BTreeSet<Option<u8>> = builds.iter().map(|b| b.portrait).collect();
+        assert_eq!(shown, BTreeSet::from([Some(2), Some(3)]), "seed {seed}");
     }
 }
 

@@ -350,7 +350,8 @@ fn a_banner_and_a_portrait_out_of_range_are_brought_into_it_and_a_feature_off_th
     s.wizards[0].banner = 250;
     s.wizards[0].portrait = 250;
     let back = s.restore(content()).expect("loads").snapshot();
-    assert_eq!(back.wizards[0].portrait, f4x_core::player::PORTRAITS - 1);
+    let last = content().rules.wizards.defs().last().expect("wizards").num;
+    assert_eq!(u16::from(back.wizards[0].portrait), last);
     assert_eq!(back.wizards[0].banner, f4x_core::player::NEUTRAL_BANNER);
     for (what, edit) in [
         ("east of the map", (9999u32, None)),

@@ -277,8 +277,7 @@ mod tests {
         let text = [warlord.as_path(), lang];
         let help = f4x_def::load::load_help(&text, "en")?;
         let names = crate::names::Names::load(&text, "en")?;
-        let art = std::fs::read_to_string(warlord.join("client/icon_art.ron"))
-            .map_err(|e| e.to_string())?;
+        let art = crate::icon_art::load_icon_art(&[&warlord.join("client")])?;
         let mut added = 0;
         for (_, def) in content.rules.buildings.iter() {
             let topic = help
@@ -288,7 +287,7 @@ mod tests {
             if base.rules.buildings.iter().all(|(_, b)| b.id != def.id) {
                 // Fortification waits for the walls' drawing (task 1031).
                 assert!(
-                    def.id == "fortification" || art.contains(&format!("\"{}\"", def.id)),
+                    def.id == "fortification" || art.buildings.contains_key(&def.num),
                     "no picture row for {}",
                     def.id
                 );

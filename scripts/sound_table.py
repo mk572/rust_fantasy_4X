@@ -4,7 +4,7 @@
 Reads the spell table (`SPELLDAT.LBX`, byte 30 of a record: the cast sound, positive is a `SOUNDFX.LBX`
 entry and negative a `NEWSOUND.LBX` entry, and byte 32: the music of a global enchantment) from the
 author's own copy of the game, and the units' sound bytes (high nibble the move sound, low nibble the
-melee sound) from the ReMoM clone (`NEXTTURN.c`, which sets them at start-up). Ids come from the
+melee sound) from the ReMoM clone (`NEXTTURN.c`, which sets them at start-up). The numbers come from the
 committed `crates/f4x-def/content/spells.ron` and `crates/f4x-def/content/units.ron`. What plays when is `docs/sound.md`.
 
 Usage:
@@ -23,13 +23,28 @@ DEFAULT_REMOM = Path.home() / "projects/ReMoM"
 
 # Global enchantments whose music is entry 19 + the spell row's byte 32 (`WIZ_GlobalSpellAnim`).
 GLOBAL_SPELLS = [
-    "eternal_night", "evil_omens", "zombie_mastery", "aura_of_majesty", "wind_mastery", "suppress_magic",
-    "time_stop", "nature_awareness", "herb_mastery", "chaos_surge", "doom_mastery",
-    "great_wasting", "meteor_storm", "armageddon", "tranquility", "life_force", "crusade", "just_cause",
-    "holy_arms",
+    197,  # eternal_night
+    198,  # evil_omens
+    188,  # zombie_mastery
+    59,  # aura_of_majesty
+    57,  # wind_mastery
+    79,  # suppress_magic
+    80,  # time_stop
+    34,  # nature_awareness
+    38,  # herb_mastery
+    116,  # chaos_surge
+    117,  # doom_mastery
+    114,  # great_wasting
+    113,  # meteor_storm
+    120,  # armageddon
+    157,  # tranquility
+    156,  # life_force
+    158,  # crusade
+    127,  # just_cause
+    154,  # holy_arms
 ]
 # Spells the original gives another spell's piece.
-BORROWED = {"death_wish": 23, "great_unsummoning": 24}
+BORROWED = {199: 23, 75: 24}  # death_wish, great_unsummoning
 
 HEADER = """\
 // Which of the original's sounds each spell and unit plays (`docs/sound.md`, section 4). Written by
@@ -52,8 +67,9 @@ def read_lbx(path):
     return [data[offsets[i]:offsets[i + 1]] for i in range(count)]
 
 
-def ids_of(path):
-    return re.findall(r'\(id: "([^"]+)"', path.read_text(encoding="utf-8"))
+def numbered(path):
+    """The (number, name) of each row, in the order of the file."""
+    return [(int(n), i) for n, i in re.findall(r'\(num: (\d+), id: "(\w+)"', path.read_text(encoding="utf-8"))]
 
 
 def main(argv):
@@ -63,23 +79,27 @@ def main(argv):
     ap.add_argument("--out", type=Path, default=REPO / "crates/f4x-client/content/sound.ron", help="file to write")
     args = ap.parse_args(argv)
 
-    spell_ids = ids_of(REPO / "crates/f4x-def/content/spells.ron")
-    unit_ids = ids_of(REPO / "crates/f4x-def/content/units.ron")
+    spell_rows = numbered(REPO / "crates/f4x-def/content/spells.ron")
+    unit_rows = numbered(REPO / "crates/f4x-def/content/units.ron")
+
+    spell_nums = [n for n, _ in spell_rows]
+    unit_nums = [n for n, _ in unit_rows]
+    spell_names, unit_names = dict(spell_rows), dict(unit_rows)
 
     entry = read_lbx(args.game / "SPELLDAT.LBX")[0]
     count, size = struct.unpack_from("<HH", entry, 0)
     rows = [entry[4 + i * size:4 + (i + 1) * size] for i in range(count)]
-    if count != len(spell_ids) + 1:  # row 0 is "None"
-        sys.exit(f"SPELLDAT has {count} rows, spells.ron {len(spell_ids)} spells")
+    if count != len(spell_nums) + 1:  # row 0 is "None"
+        sys.exit(f"SPELLDAT has {count} rows, spells.ron {len(spell_nums)} spells")
     spells, music = {}, {}
     for i, row in enumerate(rows[1:]):
         sound = struct.unpack_from("<b", row, 30)[0]
         if sound:
-            spells[spell_ids[i]] = sound
-        if spell_ids[i] in GLOBAL_SPELLS:
-            music[spell_ids[i]] = 19 + row[32]
+            spells[spell_nums[i]] = sound
+        if spell_nums[i] in GLOBAL_SPELLS:
+            music[spell_nums[i]] = 19 + row[32]
     for spell, entry_no in BORROWED.items():
-        if spell not in spell_ids:
+        if spell not in spell_names:
             sys.exit(f"{spell}: not in spells.ron")
         music[spell] = entry_no
     missing = [s for s in GLOBAL_SPELLS if s not in music]
@@ -91,17 +111,17 @@ def main(argv):
     for off, name, value in re.findall(
         r"_unit_type_table\[(?:\(0x([0-9A-Fa-f]+) / sizeof\(struct s_UNIT_TYPE\)\)|(ut_\w+))\]\.Sound = (\d+);", text
     ):
-        index = int(off, 16) // 36 if off else {"ut_Dwarf": 0, "ut_Nagas": len(unit_ids) - 1}[name]
-        units[unit_ids[index]] = (int(value) >> 4, int(value) & 15)
-    if len(units) != len(unit_ids):
-        sys.exit(f"{len(units)} unit sounds for {len(unit_ids)} units")
+        index = int(off, 16) // 36 if off else {"ut_Dwarf": 0, "ut_Nagas": len(unit_nums) - 1}[name]
+        units[unit_nums[index]] = (int(value) >> 4, int(value) & 15)
+    if len(units) != len(unit_nums):
+        sys.exit(f"{len(units)} unit sounds for {len(unit_nums)} units")
 
     out = [HEADER, "(\n    spells: {\n"]
-    out += [f'        "{k}": {v},\n' for k, v in spells.items()]
+    out += [f"        {k} /* {spell_names[k]} */: {v},\n" for k, v in spells.items()]
     out += ["    },\n    units: {\n"]
-    out += [f'        "{k}": (move: {m}, melee: {ml}),\n' for k, (m, ml) in units.items()]
+    out += [f"        {k} /* {unit_names[k]} */: (move: {m}, melee: {ml}),\n" for k, (m, ml) in units.items()]
     out += ["    },\n    global_music: {\n"]
-    out += [f'        "{k}": {v},\n' for k, v in music.items()]
+    out += [f"        {k} /* {spell_names[k]} */: {v},\n" for k, v in music.items()]
     out += ["    },\n)\n"]
     args.out.write_text("".join(out), encoding="utf-8")
     print(f"{args.out}: {len(spells)} spells, {len(units)} units, {len(music)} global spells")

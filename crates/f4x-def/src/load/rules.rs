@@ -650,9 +650,8 @@ fn check_config(r: &Rules, p: &mut Issues) {
     let unrest = &c.racial_unrest;
     if !unrest.is_empty() {
         for capital in r.races.defs() {
-            let row = unrest.get(usize::from(capital.num));
-            let lacks =
-                (r.races.defs().iter()).find(|d| row.is_none_or(|row| row.len() <= d.num.into()));
+            let lacks = (r.races.defs().iter())
+                .find(|city| c.unrest_between(capital.num, city.num).is_none());
             if let Some(city) = lacks {
                 p.conflict(
                     F,

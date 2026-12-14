@@ -188,8 +188,9 @@ mod tests {
             "cmbtfx\t0\t2\t60\t54\ncmbtfx\t1\t1\t60\t54\n",
         )?;
         fs::write(root.join("index.tsv"), "")?;
-        let art =
-            parse_spell_art(r#"(spells: {"fire_bolt": [(lbx: "cmbtfx", entry: 0, role: Cast)]})"#)?;
+        let art = parse_spell_art(
+            r#"(spells: {1: (folder: "fire_bolt", pictures: [(lbx: "cmbtfx", entry: 0, role: Cast)])})"#,
+        )?;
         let placer = Placer::new(crate::screens::rules()?, &[], &art, &[]);
         assert_eq!(refile(&art_dir, &placer)?, 1);
         let to = art_dir.join("spells/fire_bolt");
@@ -219,7 +220,7 @@ mod tests {
         fs::write(art_dir.join("manifest.tsv"), "magic\t18\t1\t33\t35\n")?;
         fs::write(root.join("index.tsv"), "")?;
         let wizards = crate::wizard_art::parse_wizard_art(
-            r#"[(id: "merlin", pictures: (face: 18)), (id: "raven", pictures: (face: 118))]"#,
+            r#"[(num: 0, folder: "merlin", pictures: (face: 18)), (num: 1, folder: "raven", pictures: (face: 118))]"#,
         )?;
         let placer = Placer::new(
             crate::screens::rules()?,

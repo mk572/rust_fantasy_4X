@@ -69,7 +69,9 @@ impl Page for GameOverPage {
         let wizard = app.game.wizard(HUMAN);
         let name = wizard.map_or_else(String::new, |w| w.name());
         let race = wizard.and_then(|w| w.capital_race());
-        let race_icon = race.map_or(0, |r| 15 + r.num() as usize);
+        let race_icon = race
+            .and_then(|r| app.art.race(r.num())?.score_icon)
+            .unwrap_or(0);
         app.draw_styled(view, &score_style(3).center(), &name, 160.0, 3.0);
         let score = app.game.score(HUMAN, app.game.round());
 

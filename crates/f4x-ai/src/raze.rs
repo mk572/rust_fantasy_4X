@@ -64,10 +64,8 @@ fn race_part(view: &PlayerView, city: hecs::Entity, k: &RazeLevers) -> i32 {
         .content()
         .rules
         .config
-        .racial_unrest
-        .get(usize::from(mine.num()))
-        .and_then(|row| row.get(usize::from(theirs.num())))
-        .map_or(0, |&s| i32::from(s));
+        .unrest_between(mine.num(), theirs.num())
+        .map_or(0, i32::from);
     steps * k.race_step
 }
 
@@ -296,14 +294,15 @@ mod tests {
     /// The race whose cities the high men's people get on with worst.
     fn hated_race() -> Result<u16, &'static str> {
         let content = crate::testworld::shipped();
-        let row = &content.rules.config.racial_unrest[8 /* high_men */];
-        let (race, &steps) = row
-            .iter()
-            .enumerate()
-            .max_by_key(|&(_, &s)| s)
+        let row = (content.rules.config.racial_unrest)
+            .get(&8 /* high_men */)
             .ok_or("the unrest table has a row")?;
-        assert!(steps > row[8 /* high_men */], "{row:?}");
-        u16::try_from(race).map_err(|_| "a race number")
+        let (&race, &steps) = row
+            .iter()
+            .max_by_key(|&(_, &s)| s)
+            .ok_or("the row has races")?;
+        assert!(Some(&steps) > row.get(&8 /* high_men */), "{row:?}");
+        Ok(race)
     }
 
     #[test]

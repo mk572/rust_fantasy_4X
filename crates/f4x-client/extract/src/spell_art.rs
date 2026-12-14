@@ -65,21 +65,29 @@ pub const SHARED: &str = "_shared";
 /// The folder for the spell book's pictures.
 pub const BOOK: &str = "_book";
 
+/// One spell's pictures, and the folder they are filed in.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct SpellRow {
+    pub folder: String,
+    pub pictures: Vec<Picture>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct SpellArt {
     /// Pictures that belong to no one spell.
     #[serde(default)]
     pub shared: Vec<Picture>,
-    /// The pictures of each spell, by its id.
+    /// The pictures of each spell, by its number.
     #[serde(default)]
-    pub spells: BTreeMap<String, Vec<Picture>>,
+    pub spells: BTreeMap<u16, SpellRow>,
 }
 
 impl SpellArt {
     /// The `(lbx, entry)` of a spell's picture for `role`.
-    pub fn picture(&self, spell: &str, role: &Role) -> Option<(&str, usize)> {
+    pub fn picture(&self, spell: u16, role: &Role) -> Option<(&str, usize)> {
         self.spells
-            .get(spell)?
+            .get(&spell)?
+            .pictures
             .iter()
             .find(|p| p.role == *role)
             .map(|p| (p.lbx.as_str(), p.entry))
@@ -105,11 +113,11 @@ impl SpellArt {
     /// from there.
     pub fn folders(&self) -> BTreeMap<(String, usize), String> {
         let mut users: BTreeMap<(String, usize), BTreeSet<&str>> = BTreeMap::new();
-        for (id, pictures) in &self.spells {
-            for p in pictures {
+        for row in self.spells.values() {
+            for p in &row.pictures {
                 let spells = users.entry((p.lbx.clone(), p.entry)).or_default();
                 if !matches!(p.role, Role::Chaos(_)) {
-                    spells.insert(id.as_str());
+                    spells.insert(row.folder.as_str());
                 }
             }
         }
@@ -152,9 +160,10 @@ pub fn shipped() -> Result<SpellArt, String> {
 /// outcome out of range, a spell with no picture.
 pub fn validate_spell_art(art: &SpellArt) -> Vec<String> {
     let mut problems = Vec::new();
-    for (id, pictures) in &art.spells {
+    for row in art.spells.values() {
+        let id = &row.folder;
         let mut seen = BTreeSet::new();
-        for p in pictures {
+        for p in &row.pictures {
             if !seen.insert(format!("{:?}", p.role)) {
                 problems.push(format!("spell_art: \"{id}\" has {:?} twice", p.role));
             }
@@ -162,7 +171,7 @@ pub fn validate_spell_art(art: &SpellArt) -> Vec<String> {
                 problems.push(format!("spell_art: \"{id}\" has {:?}", p.role));
             }
         }
-        if pictures.is_empty() {
+        if row.pictures.is_empty() {
             problems.push(format!("spell_art: \"{id}\" has no picture"));
         }
     }
@@ -194,9 +203,9 @@ mod tests {
             r#"(
                 shared: [(lbx: "specfx", entry: 49, role: Sparkle)],
                 spells: {
-                    "fire_bolt": [(lbx: "cmbtfx", entry: 0, role: Cast)],
-                    "petrify": [(lbx: "specfx", entry: 12, role: Cast)],
-                    "call_the_void": [(lbx: "specfx", entry: 12, role: Cast)],
+                    1: (folder: "fire_bolt", pictures: [(lbx: "cmbtfx", entry: 0, role: Cast)]),
+                    2: (folder: "petrify", pictures: [(lbx: "specfx", entry: 12, role: Cast)]),
+                    3: (folder: "call_the_void", pictures: [(lbx: "specfx", entry: 12, role: Cast)]),
                 },
             )"#,
         )?;
@@ -204,7 +213,7 @@ mod tests {
         assert_eq!(folders[&("cmbtfx".into(), 0)], "fire_bolt");
         assert_eq!(folders[&("specfx".into(), 12)], SHARED);
         assert_eq!(folders[&("specfx".into(), 49)], SHARED);
-        assert_eq!(art.picture("petrify", &Role::Cast), Some(("specfx", 12)));
+        assert_eq!(art.picture(2, &Role::Cast), Some(("specfx", 12)));
         assert_eq!(art.shared(&Role::Sparkle), Some(("specfx", 49)));
         Ok(())
     }
@@ -214,19 +223,16 @@ mod tests {
         let art = parse_spell_art(
             r#"(
                 spells: {
-                    "warp_lightning": [(lbx: "cmbtfx", entry: 3, role: Cast)],
-                    "call_chaos": [
+                    4: (folder: "warp_lightning", pictures: [(lbx: "cmbtfx", entry: 3, role: Cast)]),
+                    5: (folder: "call_chaos", pictures: [
                         (lbx: "cmbtfx", entry: 3, role: Chaos(5)),
                         (lbx: "cmbtfx", entry: 3, role: Chaos(6)),
-                    ],
+                    ]),
                 },
             )"#,
         )?;
         assert_eq!(art.folders()[&("cmbtfx".into(), 3)], "warp_lightning");
-        assert_eq!(
-            art.picture("call_chaos", &Role::Chaos(6)),
-            Some(("cmbtfx", 3))
-        );
+        assert_eq!(art.picture(5, &Role::Chaos(6)), Some(("cmbtfx", 3)));
         Ok(())
     }
 
@@ -235,7 +241,7 @@ mod tests {
         let art = parse_spell_art(
             r#"(
                 shared: [(lbx: "specfx", entry: 3, role: Realm("life"))],
-                spells: {"chaos_channels": [(lbx: "specfx", entry: 3, role: Chaos(1))]},
+                spells: {6: (folder: "chaos_channels", pictures: [(lbx: "specfx", entry: 3, role: Chaos(1))])},
             )"#,
         )?;
         assert_eq!(art.folders()[&("specfx".into(), 3)], SHARED);
@@ -251,8 +257,9 @@ mod tests {
         }
         // Every spell with art has its own folder or shares all its pictures.
         let folders = art.folders();
-        for (id, pictures) in &art.spells {
-            for p in pictures {
+        for row in art.spells.values() {
+            let id = &row.folder;
+            for p in &row.pictures {
                 let folder = &folders[&(p.lbx.clone(), p.entry)];
                 // Call Chaos's outcomes live in the folders of the spells they borrow from.
                 let borrowed = matches!(p.role, Role::Chaos(_));
@@ -270,11 +277,14 @@ mod tests {
         let art = SpellArt {
             shared: vec![],
             spells: BTreeMap::from([(
-                "fire_bolt".to_string(),
-                vec![
-                    picture("cmbtfx", 0, Role::Cast),
-                    picture("cmbtfx", 1, Role::Cast),
-                ],
+                1,
+                SpellRow {
+                    folder: "fire_bolt".into(),
+                    pictures: vec![
+                        picture("cmbtfx", 0, Role::Cast),
+                        picture("cmbtfx", 1, Role::Cast),
+                    ],
+                },
             )]),
         };
         let problems = validate_spell_art(&art);

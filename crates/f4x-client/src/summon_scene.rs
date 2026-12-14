@@ -203,8 +203,7 @@ impl App {
         };
         let (figure, label) = match &what {
             Summoned::Creature(unit) => {
-                let first = UnitId::new(154) /* magic_spirit */;
-                let figure = (unit.num() as usize).checked_sub(first.num() as usize)?;
+                let figure = self.art.summon_figure(unit.num())?;
                 let args =
                     Args::new().term("unit", self.names.unit_term(rules.units.get(*unit).num));
                 (figure, self.text_with("spell.summoned", &args))
@@ -458,7 +457,7 @@ mod tests {
         let Some(Summoned::Creature(unit)) = summoned_by(spell) else {
             panic!("Fire Elemental summons a creature");
         };
-        let figure = usize::from(unit.num() - 154 /* magic_spirit */);
+        let figure = app.art.summon_figure(unit.num()).expect("its figure");
         assert_eq!(figure, FIRE_ELEMENTAL_FIGURE);
         assert!(own_figure(figure).is_some_and(|(_, png)| png.starts_with(b"\x89PNG")));
         assert!(own_figure(figure + 1).is_none());

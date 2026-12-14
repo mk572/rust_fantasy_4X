@@ -64,7 +64,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1055 | Medium | Mod | Warlord: its random events |
 | 1056 | Medium | Battle / Mod | Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision |
 | 1057 | Low | Mod / Art | Warlord: pictures of the four new races |
-| 1058 | High | Client / Mod | Art and sound tables and lookups use numbers, not names |
+| 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
 | 1035 | Medium | Mod | Warlord: the heroes |
 | 1036 | Low | Mod / Legal | Warlord: check the rights to the Civizard map tiles, then decide whether to copy them |
 | 1039 | Medium | Rules / Mod | Warlord item powers: Colossal Power, Sacred, Vampiric |
@@ -380,6 +380,6 @@ units. *Needs:* nothing.
 
 **1056. Warlord goblin abilities.** Goblin Horde (a Warboss: each goblin unit of its side gives goblins +3% to hit and to defend, at most 20), Pox Host (Poxbearers: goblins -1 attack and armour, others -3, -3 and -1 resistance, while one lives) and Night Vision (+10% to hit and defend in Darkness or Eternal Night) (`HELP.TXT`, `DisAbil.CAS`, `UnitCalc.CAS`, `CombatEndTurn.CAS`). Split from task 1034. Plan: [`warlord.md`](warlord.md).
 
-**1057. Warlord: pictures of the four new races.** They borrow other races' townsfolk (`picture`), Goblin houses are the mounds (Warlord's house type 3 is not drawn), and their neutral players have no portrait, gem or hall (`neutral_art.rs` embeds the base 14). Settlers and Rakhshasa Manticores borrow unit pictures. Plan: [`warlord.md`](warlord.md).
+**1057. Warlord: pictures of the four new races.** They borrow other races' townsfolk (`townsfolk` in `race_art.ron`), Goblin houses are the mounds (Warlord's house type 3 is not drawn), and their neutral players have no portrait, gem or hall (none in `race_art.ron`). Settlers and Rakhshasa Manticores borrow unit pictures. Plan: [`warlord.md`](warlord.md).
 
-**1058. Art and sound tables and lookups use numbers.** `unit_art.ron`, `icon_art.ron` and `sound.ron` (shipped and mods) are keyed by name: key them by number. Race pictures are chosen by the race's number through a client table, and `RaceDef::picture` goes. The other places that derive a picture, piece of music or city-picture slot from the original's rows (wizard music, the summoning and raising scenes, the building ranges in `cityscape.rs`, the race icon of the game-over and neutral screens) read a table too. Follows the three content rules in `CLAUDE.md`.
+**1059. The unit sheet's ability order.** `LISTED` in `unit_sheet.rs` names the abilities the unit sheet shows and their order. It belongs in a setting file (the content rules in `CLAUDE.md`). Found in task 1058, which did not search the code for every such list.

@@ -42,7 +42,7 @@ def wizards():
     """(id, face entry, appear entry) for each wizard in the order of the table."""
     found = []
     for line in WIZARD_RON.read_text().splitlines():
-        m = re.match(r'\s*\(id: "(\w+)", pictures: \((.*)\)\)', line)
+        m = re.match(r'\s*\(num: \d+ /\* (\w+) \*/, pictures: \((.*)\)\)', line)
         if not m:
             continue
         number = lambda key: int(re.search(rf"\b{key}: (\d+)", m.group(2)).group(1))

@@ -62,7 +62,7 @@ impl App {
         started: Option<f64>,
     ) -> Option<WizardAnim> {
         let def = self.game.content().rules.spells.get(spell);
-        let picture = self.art.spell_picture(&def.id, &Role::Cast)?;
+        let picture = self.art.spell_picture(def.num, &Role::Cast)?;
         let slot = self.game.wizard(victim).map_or(0, |w| w.portrait());
         let portrait = self.art.wizard(slot).mirror;
         Some(WizardAnim {

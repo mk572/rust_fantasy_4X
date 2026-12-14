@@ -24,7 +24,7 @@ pub(super) fn app_with_rivals(rivals: u8) -> App {
         app.game.content(),
         &app.names.bundle(),
         None,
-        0,
+        App::first_race(app.game.content()),
         true,
     )
     .expect("a game with more rivals starts");

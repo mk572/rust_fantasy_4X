@@ -1742,7 +1742,15 @@ impl Snapshot {
                 let (fame, banner, portrait, gender) = (
                     w.fame,
                     w.banner.min(crate::player::NEUTRAL_BANNER),
-                    w.portrait.min(crate::player::PORTRAITS - 1),
+                    // A picture no wizard of the content has becomes the last one's.
+                    {
+                        let wizards = world.content.rules.wizards.defs();
+                        let shown = |n| crate::wizard::entity::portrait_of(n);
+                        match wizards.iter().any(|d| shown(d.num) == w.portrait) {
+                            true => w.portrait,
+                            false => wizards.last().map_or(0, |d| shown(d.num)),
+                        }
+                    },
                     w.gender,
                 );
                 world.set_fame(id, fame);

@@ -851,6 +851,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1047 | Mod | Warlord: the building table (done) |
 | 1053 | Mod / Rules | Caster of Magic: its random events (done) |
 | 1054 | Mod / Rules | Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done) |
+| 1058 | Client / Mod | Art and sound tables and lookups use numbers, not names (done) |
 
 ## Descriptions
 
@@ -2277,3 +2278,5 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1053. Caster of Magic: its random events (done).** AEther Flux and Stroke of Genius in place of Mana Short and Disjunction, and the extra effects of the moons and conjunctions (`docs/events.md`, last section).
 
 **1054. Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done).** Caster of Magic as its DOS `MAGIC.EXE` has it, Warlord as `Caster.exe` does (`docs/modding.md`, "Neutral cities").
+
+**1058. Art and sound tables and lookups use numbers (done).** `unit_art.ron`, `icon_art.ron` and `sound.ron` (shipped and mods) are keyed by name: key them by number. Race pictures are chosen by the race's number through a client table, and `RaceDef::picture` goes. The other places that derive a picture, piece of music or city-picture slot from the original's rows (wizard music, the summoning and raising scenes, the building ranges in `cityscape.rs`, the race icon of the game-over and neutral screens) read a table too. Follows the three content rules in `CLAUDE.md`.

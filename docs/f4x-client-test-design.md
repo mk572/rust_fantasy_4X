@@ -328,7 +328,7 @@ file is not in the audio index, a music track a modal names that does not exist 
 Guard: one coupling test per table, the way `f4x-def`'s `c5_coupling.rs` does it: every unit, spell, building, race,
 wizard portrait, item, terrain and map feature of the shipped content has the art row it needs (the *needs* are read
 from where the client draws: the list of lookups is one function that each draw calls), no art row names a number
-the content lacks, every number resolves to the row whose alias the comment gives, no duplicates, frame ranges inside
+the content lacks (a mod may remove a building or a race: its row is left unused), no duplicates, frame ranges inside
 the strips whose size the art loader knows. The test that needs the *pictures* (strip sizes, palette indices) runs
 when `assets-local/` is present and prints `SKIPPED: no local art` when it is not; the CI-less rule of this project
 is that the author's machine always has it. `audio.rs` is tested with no device: the choice of track

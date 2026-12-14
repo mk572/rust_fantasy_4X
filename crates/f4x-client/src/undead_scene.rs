@@ -23,11 +23,8 @@ const RISE: usize = 40;
 const STAGES: usize = 100;
 /// The width of the message under the picture.
 const TEXT_WIDTH: f32 = 165.0;
-/// `MONSTER.LBX` entries: the zombies (unit 174 less the first summon, 154), and the blank
-/// picture of a creator that has no figure of its own.
-const ZOMBIE_FIGURE: usize = 20;
+/// The `MONSTER.LBX` entry of the blank picture, for a creator that has no figure of its own.
 const BLANK_FIGURE: usize = 47;
-const FIRST_SUMMON_UNIT: u16 = 154;
 
 /// The raised units to show.
 #[derive(Debug, Clone)]
@@ -47,15 +44,14 @@ impl Modal for UndeadScene {
     }
 }
 
-/// The figure of the units a creator made: its own picture if it is one of the summoned
-/// creatures, the blank one if not.
-fn creator_figure(creator: Option<UnitId>) -> usize {
-    creator
-        .and_then(|unit| unit.num().checked_sub(FIRST_SUMMON_UNIT))
-        .map_or(BLANK_FIGURE, usize::from)
-}
-
 impl App {
+    /// The figure of a unit that rises, or of the units a creator made: its own picture if it has
+    /// one, the blank one if not.
+    fn rising_figure(&self, unit: Option<UnitId>) -> usize {
+        unit.and_then(|unit| self.art.summon_figure(unit.num()))
+            .unwrap_or(BLANK_FIGURE)
+    }
+
     /// Show the units raised for `player`: zombies (`zombies`) or undead made by `creator`.
     pub(crate) fn announce_undead(
         &mut self,
@@ -79,7 +75,7 @@ impl App {
         let args = Args::new().count("n", units);
         let (figure, label) = if zombies {
             (
-                ZOMBIE_FIGURE,
+                self.rising_figure(Some(UnitId::new(174 /* zombies */))),
                 self.text_with("battle.zombies_raised", &args),
             )
         } else {
@@ -91,7 +87,7 @@ impl App {
                 let args = self.wizard_arg(args, "wizard", player);
                 self.text_with("battle.undead_for_wizard", &args)
             };
-            (creator_figure(creator), label)
+            (self.rising_figure(creator), label)
         };
         UndeadScene {
             figure,
@@ -103,7 +99,7 @@ impl App {
     /// For screenshots: the scene of `units` zombies (or the undead of a creator, `figure`
     /// being its `MONSTER.LBX` entry) `seconds` in.
     pub fn open_test_undead(&mut self, zombies: bool, units: u32, seconds: f64) {
-        let creator = (!zombies).then(|| UnitId::new(FIRST_SUMMON_UNIT + 9));
+        let creator = (!zombies).then(|| UnitId::new(163 /* doom_bat */));
         let scene = self.undead_scene_for(
             crate::view::HUMAN,
             units,
@@ -185,22 +181,11 @@ mod tests {
 
     #[test]
     fn a_creator_without_a_figure_of_its_own_shows_the_blank_picture() {
-        assert_eq!(creator_figure(None), BLANK_FIGURE);
-        assert_eq!(creator_figure(Some(UnitId::new(10))), BLANK_FIGURE);
-        assert_eq!(creator_figure(Some(UnitId::new(174))), ZOMBIE_FIGURE);
-    }
-
-    #[test]
-    fn the_zombies_figure_is_the_zombies_unit() {
         let app = App::for_test();
-        let rules = &app.game.content().rules;
-        let zombies = rules
-            .units
-            .iter()
-            .find(|(_, u)| u.id == "zombies")
-            .expect("zombies")
-            .0;
-        assert_eq!(creator_figure(Some(zombies)), ZOMBIE_FIGURE);
+        assert_eq!(app.rising_figure(None), BLANK_FIGURE);
+        assert_eq!(app.rising_figure(Some(UnitId::new(10))), BLANK_FIGURE);
+        let zombies = UnitId::new(174 /* zombies */);
+        assert_ne!(app.rising_figure(Some(zombies)), BLANK_FIGURE);
     }
 
     #[test]

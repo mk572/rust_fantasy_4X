@@ -155,7 +155,7 @@ pub struct App {
     pub(crate) cam: Vec2,
     zoom: f32,
     /// Index into `content.rules.races` the human plays.
-    pub(crate) race: usize,
+    pub(crate) race: f4x_core::rules::RaceId,
     pub(crate) screen: Screen,
     pub(crate) selection: Vec<hecs::Entity>,
     /// Which nine units of a crowded square the unit window shows: the units from `9 * page` on.
@@ -264,7 +264,7 @@ pub struct App {
     /// The human wizard chosen on the creation screen; new maps reuse it.
     pub(crate) human_build: Option<f4x_core::wizard::WizardBuild>,
     /// The ready-made wizard the human picked, an index into the rules' wizards.
-    pub(crate) human_preset: Option<usize>,
+    pub(crate) human_preset: Option<u16>,
     /// The battle screen's state.
     /// Steps the units on the map are still sliding through.
     pub(crate) slides: Vec<crate::map_slide::Slide>,
@@ -417,7 +417,7 @@ impl App {
         seed: u64,
     ) -> Result<Self, String> {
         let params = GenParams::default();
-        let race = 0;
+        let race = Self::first_race(&content);
         let options = OptionsState::from_settings(&content.settings);
         let default_game = f4x_def::settings::DefaultGame::factory(&content.settings);
         let prefs = crate::preferences::Preferences::default();
@@ -529,29 +529,30 @@ impl App {
         game
     }
 
+    /// The race a new game starts with until one is picked: the lowest numbered.
+    pub(crate) fn first_race(content: &Content) -> f4x_core::rules::RaceId {
+        f4x_core::rules::RaceId::new(content.rules.races.defs().first().map_or(0, |r| r.num))
+    }
+
     /// A new game from the options and the human wizard; `race` is an index into the races.
     pub(crate) fn new_game(
         seed: u64,
         options: &OptionsState,
         content: &Content,
         names: &f4x_def::names::NameBundle,
-        human: Option<(&WizardBuild, Option<usize>)>,
-        race: usize,
+        human: Option<(&WizardBuild, Option<u16>)>,
+        race: f4x_core::rules::RaceId,
         random_events: bool,
     ) -> Result<(World, GameRng), f4x_newgame::error::NewGameError> {
         // The content may be that of the game being played: its settings are not the defaults.
         let content = content.as_loaded();
         let (human, preset) = human.map_or((None, None), |(b, p)| (Some(b), p));
-        let preset = human
-            .filter(|b| b.preset)
-            .and(preset)
-            .and_then(|i| content.rules.wizards.defs().get(i))
-            .map(|w| w.num);
+        let preset = human.filter(|b| b.preset).and(preset);
         let spec = NewGame {
             seed,
             preset,
             build: human.cloned(),
-            race: content.rules.races.defs().get(race).map(|r| r.num),
+            race: Some(race.num()),
             settings: {
                 let mut s = options.settings(&content.settings);
                 // The Random Events preference is the default for a new game; a level that
@@ -642,7 +643,7 @@ impl App {
     }
 
     fn next_city_name(&self) -> String {
-        let race = &self.game.content().rules.races.defs()[self.race];
+        let race = self.game.content().rules.races.get(self.race);
         let used = self.game.economy().cities().len();
         self.game.names().city(race.num, &race.id, used)
     }
@@ -669,12 +670,12 @@ impl App {
             self.start_slide(&event);
             if let Event::SpellCast { player, spell } = &event {
                 if *player == HUMAN || self.prefs.get(crate::preferences::Pref::EnemySpells) {
-                    let id = &self.game.content().rules.spells.get(*spell).id;
+                    let num = self.game.content().rules.spells.get(*spell).num;
                     let key = self
                         .audio
                         .table
                         .spells
-                        .get(id)
+                        .get(&num)
                         .and_then(|&n| crate::audio::spell_sound(n));
                     self.audio.effect(key);
                 }
@@ -1460,11 +1461,7 @@ impl App {
         // The next new game keeps its own seed; a loaded game does not set it.
         // Keep playing the same race: the human player's capital race.
         if let Some(r) = game.wizard(HUMAN).and_then(|w| w.capital_race()) {
-            let races = game.content().rules.races.defs();
-            self.race = races
-                .iter()
-                .position(|d| d.num == r.num())
-                .unwrap_or(self.race);
+            self.race = r;
         }
         // The human can take orders back, as in a new game.
         game.set_undo(true);
@@ -3057,7 +3054,7 @@ impl App {
             .game
             .units()
             .unit_def(top)
-            .and_then(|d| self.art.unit_row(&d.id));
+            .and_then(|d| self.art.unit_row(d.num));
         // The stack's top unit on the background of its owner's banner
         // (`art::background_entry`), the figure one pixel in.
         let banner = self
@@ -3601,7 +3598,7 @@ mod tests {
     #[test]
     fn the_first_cities_of_a_race_take_its_names_in_order() {
         let app = App::for_test();
-        let race = &app.game.content().rules.races.defs()[app.race];
+        let race = app.game.content().rules.races.get(app.race);
         let used = app.game.economy().cities().len();
         let names = &app.game.names().cities[&race.num];
         assert!(!names.is_empty());

@@ -87,8 +87,8 @@ Settings, `items`, `wizards`, `cityscap`) stay in `art/`. A picture two screens 
 `f4x-extract art` again: it writes the picture in its new place and deletes the old copy in `art/`.
 Unit art is filed by the unit's id from `crates/f4x-def/content/units.ron` (its `art` and hero `portrait`;
 unit type numbers: `unit_type_number`), so the extractor must run from the project directory.
-Spell art is filed by the table `crates/f4x-client/content/spell_art.ron` (spell id to `(lbx, entry, role)`): a picture
-of one spell goes to `art/spells/<spell id>/<lbx>_NNN_FF.png`, one that several spells use or that
+Spell art is filed by the table `crates/f4x-client/content/spell_art.ron` (spell number to the folder and its `(lbx, entry, role)` rows): a picture
+of one spell goes to `art/spells/<folder>/<lbx>_NNN_FF.png`, one that several spells use or that
 belongs to none (the realm pictures, the summon scene, the boxes, the masks) to `art/spells/_shared/`,
 and the spell book's twelve pictures (`spells.lbx`) to `art/spells/_book/`. The 16x16 ability icons of the unit sheet (`SPECIAL.LBX` and the first 34 entries of `SPECIAL2.LBX`, the rest of that file is the small book and its marks) go to `screens/unit_statistics/ability_NNN_FF.png`, numbered by the picture index of the original's `special_seg` (`SPECIAL2.LBX` continues at 111). The summon scene's creature pictures (`MONSTER.LBX`: the entry is the summoned unit's number minus the Magic Spirit's, 44 and 45 the heroes, 46 the sword) go to `art/summoning/NNN_FF.png`; entries 36, 37, 38, 40 and 47 are 1x1 stubs in the original's own file, which `f4x-extract art` skips, so Floating Island, Phantom Beast, Phantom Warriors and Air Elemental show no figure (no translucency or palette swap is involved). A picture no spell names
 stays in `art/<lbx>/`. `f4x-extract art` writes this layout from the start. For art already extracted,

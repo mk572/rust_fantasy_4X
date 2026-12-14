@@ -10,6 +10,7 @@ use crate::frame::Layout;
 use crate::gfx::{draw_rectangle, draw_texture_ex, get_time};
 use crate::input::Input;
 use crate::spell_art::Role;
+use crate::spell_of::spell_of;
 use f4x_battle::UnitNow;
 use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_def::half_int::HalfInt;
@@ -88,35 +89,39 @@ fn damage_bar(u: &BattleUnit) -> Option<(i32, &'static str)> {
 }
 
 /// The enchantments on one side's strip, in the original's order
-/// (`combat_enchantment_icon_segs`), by spell id: the battlefield spells and Counter Magic.
-fn enchantment_icons(battle: &Battle, side: Side) -> Vec<&'static str> {
-    use f4x_battle::battlemagic::field::Field;
-    let mut icons: Vec<(usize, &str)> = battle
+/// (`combat_enchantment_icon_segs`), by the hook and argument of their spells: the battlefield
+/// spells and Counter Magic.
+fn enchantment_icons(battle: &Battle, side: Side) -> Vec<(&'static str, &'static str)> {
+    use f4x_battle::battlemagic::field::{Field, BATTLEFIELD};
+    let mut icons: Vec<(usize, &str, &str)> = battle
         .fields()
         .filter(|&(s, _, _)| s == side)
         .map(|(_, field, _)| match field {
-            Field::TrueLight => (0, field.name()),
-            Field::Darkness => (1, field.name()),
-            Field::WarpReality => (2, field.name()),
-            Field::BlackPrayer => (3, field.name()),
-            Field::Wrack | Field::GateOfHades => (4, field.name()),
-            Field::MetalFires | Field::BlazingMarch => (5, field.name()),
-            Field::Prayer => (6, field.name()),
-            Field::HighPrayer => (7, field.name()),
-            Field::SupremeLight => (7, field.name()),
-            Field::Terror => (8, field.name()),
-            Field::CallLightning => (9, field.name()),
-            Field::MassInvisibility => (11, field.name()),
-            Field::Entangle => (12, field.name()),
-            Field::ManaLeak => (13, field.name()),
-            Field::Blur => (14, field.name()),
+            Field::TrueLight => (0, BATTLEFIELD, field.name()),
+            Field::Darkness => (1, BATTLEFIELD, field.name()),
+            Field::WarpReality => (2, BATTLEFIELD, field.name()),
+            Field::BlackPrayer => (3, BATTLEFIELD, field.name()),
+            Field::Wrack | Field::GateOfHades => (4, BATTLEFIELD, field.name()),
+            Field::MetalFires | Field::BlazingMarch => (5, BATTLEFIELD, field.name()),
+            Field::Prayer => (6, BATTLEFIELD, field.name()),
+            Field::HighPrayer => (7, BATTLEFIELD, field.name()),
+            Field::SupremeLight => (7, BATTLEFIELD, field.name()),
+            Field::Terror => (8, BATTLEFIELD, field.name()),
+            Field::CallLightning => (9, BATTLEFIELD, field.name()),
+            Field::MassInvisibility => (11, BATTLEFIELD, field.name()),
+            Field::Entangle => (12, BATTLEFIELD, field.name()),
+            Field::ManaLeak => (13, BATTLEFIELD, field.name()),
+            Field::Blur => (14, BATTLEFIELD, field.name()),
         })
         .collect();
     if battle.counter_magic[side.index()] > 0 {
-        icons.push((10, "counter_magic"));
+        icons.push((10, "counter_effect", "counter_magic"));
     }
     icons.sort();
-    icons.into_iter().map(|(_, spell)| spell).collect()
+    icons
+        .into_iter()
+        .map(|(_, hook, arg)| (hook, arg))
+        .collect()
 }
 
 /// "0.5x", "1x", "1.5x": the range multiplier of casting (`Draw_Spell_Information_Window`).
@@ -255,12 +260,15 @@ impl App {
         // The enchantments in force, four to a strip: the opponent's at the left, yours at the
         // right.
         for (side, left) in [(mine.other(), 8.0), (mine, 247.0)] {
-            for (i, spell) in enchantment_icons(battle, side)
+            for (i, (hook, arg)) in enchantment_icons(battle, side)
                 .into_iter()
                 .take(4)
                 .enumerate()
             {
-                if let Some((file, at)) = self.art.spell_picture(spell, &Role::FieldIcon) {
+                let rules = &self.game.content().rules;
+                let icon = spell_of(rules, hook, Some(arg))
+                    .and_then(|num| self.art.spell_picture(num, &Role::FieldIcon));
+                if let Some((file, at)) = icon {
                     self.draw_pic(&lay, &file, at, 0, left + 17.0 * i as f32, 179.0);
                 }
             }
@@ -413,7 +421,8 @@ impl App {
             return;
         }
         let view = (lay.origin.x, lay.origin.y, lay.scale);
-        let art = self.art.spell_picture("magic_vortex", &Role::Vortex);
+        let art = spell_of(&self.game.content().rules, "battle_effect", Some("vortex"))
+            .and_then(|num| self.art.spell_picture(num, &Role::Vortex));
         let figure = art.and_then(|(lbx, entry)| {
             let frames = self.art.frames(&lbx, entry).max(1);
             self.art
@@ -456,7 +465,7 @@ impl App {
         let units = &self.game.content().rules.units;
         let art = u
             .unit_id
-            .and_then(|id| self.art.unit_row(&units.get(id).id));
+            .and_then(|id| self.art.unit_row(units.get(id).num));
         let unit_type = art;
         if let Some(tex) = unit_type.and_then(|t| self.art.figure(t, 2, 0, banner).cloned()) {
             // Centred in the 32 by 25 box at (84, 173).

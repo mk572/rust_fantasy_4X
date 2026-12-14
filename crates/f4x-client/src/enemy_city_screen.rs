@@ -95,17 +95,9 @@ impl Page for EnemyCityPage {
                 .text("city", app.city_name(city)),
         );
         app.draw_styled(view, &Style::sh_set(5, 5).center(), &title, X + 106.0, 3.0);
-        let (race_name, race_picture) = report
-            .race
-            .map(|r| {
-                (
-                    app.names
-                        .race(app.game.content().rules.races.get(r).num)
-                        .to_string(),
-                    app.game.content().rules.races.get(r).picture,
-                )
-            })
-            .unwrap_or_default();
+        let race = report.race;
+        let race_name = race.map_or_else(String::new, |r| app.names.race(r.num()).to_string());
+        let race_picture = race.and_then(|r| Some(app.art.race(r.num())?.townsfolk));
         app.draw_styled(view, &Style::city_figures(), &race_name, X + 6.0, 19.0);
         let heading = crate::city_screen::heading_style();
         for (key, x, y) in [

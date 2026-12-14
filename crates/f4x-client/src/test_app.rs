@@ -86,6 +86,14 @@ pub(crate) mod shipped {
         })
     }
 
+    pub(crate) fn race_art() -> &'static Vec<crate::race_art::RaceArt> {
+        static ART: OnceLock<Vec<crate::race_art::RaceArt>> = OnceLock::new();
+        ART.get_or_init(|| {
+            crate::race_art::load_race_art(&[Path::new(CLIENT_CONTENT)])
+                .expect("the shipped race art")
+        })
+    }
+
     pub(crate) fn unit_art() -> &'static Vec<UnitArt> {
         static CELL: OnceLock<Vec<UnitArt>> = OnceLock::new();
         CELL.get_or_init(|| {
@@ -129,6 +137,7 @@ impl App {
             shipped::unit_art().clone(),
             shipped::wizard_art().clone(),
             shipped::icon_art().clone(),
+            shipped::race_art().clone(),
         );
         let mut app = App::new(
             content,

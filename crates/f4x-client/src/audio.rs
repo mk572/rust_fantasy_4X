@@ -9,6 +9,7 @@
 //! when that differs, as the original does by stopping all sound, playing a piece and starting
 //! the background track again when the box closes.
 
+use crate::wizard_art::Music;
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -159,9 +160,6 @@ pub(crate) mod music {
     pub const FANFARE: u16 = 115;
     pub const SPELL_FAILURE: u16 = 17;
     pub const NEW_SPELL: u16 = 40;
-    pub const WIZARD_GOOD: u16 = 41; // + 2 * wizard
-    pub const WIZARD_BAD: u16 = 42; // + 2 * wizard
-    pub const WIZARD_COMBAT: u16 = 71; // + 2 * wizard, + 0 or 1
     pub const BACKGROUND_GOOD: u16 = 99;
     pub const BACKGROUND_NEUTRAL: u16 = 100;
     pub const BACKGROUND_NEGATIVE: u16 = 101;
@@ -405,21 +403,22 @@ fn background_entry(me: i32, rivals: &[i32]) -> u16 {
 
 /// A battle's music: the pair of the wizard fought (`pick` 0 or 1 of its two), or the two of
 /// the monsters and independent cities.
-fn combat_entry(wizard: Option<u16>, pick: usize) -> u16 {
-    let pick = (pick % 2) as u16;
+fn combat_entry(wizard: Option<Music>, pick: usize) -> u16 {
+    let second = pick % 2 == 1;
     match wizard {
-        Some(w) => music::WIZARD_COMBAT + 2 * w + pick,
-        None => music::COMBAT + pick,
+        Some(w) if second => w.battle.1,
+        Some(w) => w.battle.0,
+        None => music::COMBAT + u16::from(second),
     }
 }
 
 /// A wizard's diplomacy tune: its friendly one, or the angry one.
-pub(crate) fn diplomacy_entry(wizard: u16, bad: bool) -> u16 {
-    (if bad {
-        music::WIZARD_BAD
+pub(crate) fn diplomacy_entry(wizard: Music, bad: bool) -> u16 {
+    if bad {
+        wizard.angry
     } else {
-        music::WIZARD_GOOD
-    }) + 2 * wizard
+        wizard.friendly
+    }
 }
 
 impl App {
@@ -521,7 +520,7 @@ impl App {
         })
     }
 
-    pub(crate) fn wizard_tracks_of(&self, player: PlayerId) -> Option<u16> {
+    pub(crate) fn wizard_tracks_of(&self, player: PlayerId) -> Option<Music> {
         let slot = self.game.wizard(player)?.portrait();
         self.art
             .has_wizard(slot)
@@ -636,10 +635,15 @@ mod tests {
     fn battles_and_talks_use_the_wizards_own_pair() {
         assert_eq!(combat_entry(None, 0), 102);
         assert_eq!(combat_entry(None, 3), 103);
-        assert_eq!(combat_entry(Some(0), 0), 71);
-        assert_eq!(combat_entry(Some(13), 1), 98);
-        assert_eq!(diplomacy_entry(0, false), 41);
-        assert_eq!(diplomacy_entry(13, true), 68);
+        let music = Music {
+            friendly: 1,
+            angry: 2,
+            battle: (3, 4),
+        };
+        assert_eq!(combat_entry(Some(music), 0), 3);
+        assert_eq!(combat_entry(Some(music), 1), 4);
+        assert_eq!(diplomacy_entry(music, false), 1);
+        assert_eq!(diplomacy_entry(music, true), 2);
     }
 
     #[test]

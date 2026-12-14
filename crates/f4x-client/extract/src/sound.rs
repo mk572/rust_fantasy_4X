@@ -19,15 +19,15 @@ pub struct UnitSound {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct SoundTable {
-    /// The cast sound of a spell, by its id: positive is a `SOUNDFX` entry, negative a `NEWSOUND`
+    /// The cast sound of a spell, by its number: positive is a `SOUNDFX` entry, negative a `NEWSOUND`
     /// entry.
     #[serde(default)]
-    pub spells: BTreeMap<String, i16>,
+    pub spells: BTreeMap<u16, i16>,
     #[serde(default)]
-    pub units: BTreeMap<String, UnitSound>,
-    /// The `MUSIC` entry of a global enchantment's scene, by the spell's id.
+    pub units: BTreeMap<u16, UnitSound>,
+    /// The `MUSIC` entry of a global enchantment's scene, by the spell's number.
     #[serde(default)]
-    pub global_music: BTreeMap<String, u8>,
+    pub global_music: BTreeMap<u16, u8>,
 }
 
 pub fn parse_sound(src: &str) -> Result<SoundTable, String> {
@@ -35,7 +35,7 @@ pub fn parse_sound(src: &str) -> Result<SoundTable, String> {
 }
 
 /// Read `sound.ron` from every one of `dirs`, entry by entry (a mod's sound for a spell or unit
-/// replaces the game's); content without the file is silent. The ids are checked against the rules
+/// replaces the game's); content without the file is silent. The numbers are checked against the rules
 /// by the client (`asset_check`).
 pub fn load_sound(dirs: &[&Path]) -> Result<SoundTable, String> {
     let mut all = SoundTable::default();
@@ -55,7 +55,7 @@ pub fn validate_sound(table: &SoundTable) -> Vec<String> {
         .units
         .iter()
         .filter(|(_, s)| s.r#move > 13 || s.melee > 8)
-        .map(|(id, s)| format!("sound: \"{id}\" has {s:?}"))
+        .map(|(id, s)| format!("sound: unit {id} has {s:?}"))
         .collect()
 }
 
@@ -67,18 +67,18 @@ mod tests {
     #[test]
     fn the_table_reads_and_a_sound_out_of_range_is_reported() -> TestResult {
         let table = parse_sound(
-            r#"(spells: {"fireball": 93, "web": -20}, units: {"dwarf": (move: 6, melee: 6)}, global_music: {"time_stop": 25})"#,
+            r#"(spells: {93: 93, 5: -20}, units: {0: (move: 6, melee: 6)}, global_music: {7: 25})"#,
         )?;
-        assert_eq!(table.spells["web"], -20);
+        assert_eq!(table.spells[&5], -20);
         assert_eq!(
-            table.units["dwarf"],
+            table.units[&0],
             UnitSound {
                 r#move: 6,
                 melee: 6
             }
         );
         assert!(validate_sound(&table).is_empty());
-        let bad = parse_sound(r#"(units: {"dwarf": (move: 20, melee: 6)})"#)?;
+        let bad = parse_sound(r#"(units: {0: (move: 20, melee: 6)})"#)?;
         assert_eq!(validate_sound(&bad).len(), 1);
         Ok(())
     }
@@ -87,8 +87,8 @@ mod tests {
     fn the_shipped_table_reads() -> TestResult {
         let table = load_sound(&[&crate::testutil::content_dir()])?;
         assert!(validate_sound(&table).is_empty());
-        assert_eq!(table.spells["fireball"], 93);
-        assert_eq!(table.global_music["time_stop"], 25);
+        assert_eq!(table.spells[&96 /* fireball */], 93);
+        assert_eq!(table.global_music[&80 /* time_stop */], 25);
         Ok(())
     }
 }

@@ -119,11 +119,17 @@ fn every_key_that_is_written_is_used() -> TestResult {
     let written = written()?;
     let areas: Vec<String> = written.iter().map(|(a, _)| a.clone()).collect();
     let used = named_in_code(&areas)?;
-    // A race's summary is named by the race's number, not by a key written in the code.
-    let races = &f4x_def::testdir::shipped().rules.races;
-    let by_row: BTreeSet<String> = (races.defs().iter())
+    // Some messages are named by a thing's number, not by a key written in the code: a race's
+    // summary, a site's announcement and name, an item power's card line.
+    let rules = &f4x_def::testdir::shipped().rules;
+    let mut by_row: BTreeSet<String> = (rules.races.defs().iter())
         .map(|r| format!("create.race.{}", r.num))
         .collect();
+    for f in f4x_def::testdir::shipped().features.defs() {
+        by_row.insert(format!("site.found.{}", f.num));
+        by_row.insert(format!("site.name.{}", f.num));
+    }
+    by_row.extend((rules.item_powers.defs().iter()).map(|p| format!("item_power.{}", p.num)));
     let unused: Vec<_> = written
         .into_iter()
         .flat_map(|(_, k)| k)
@@ -148,6 +154,7 @@ const EXEMPT_FILES: &[&str] = &[
     "unit_art.rs",
     "wizard_art.rs",
     "spell_art.rs",
+    "race_art.rs",
     "client_settings.rs",
     "names.rs",
     "event_message.rs",
@@ -167,6 +174,9 @@ const EXEMPT_LINES: &[&str] = &[
     "\"Spearmen\"",
     "{grow:+}",
     "{net_gold:+}",
+    "\"item_power.{}\"",
+    "\"site.found.{site}\"",
+    "\"site.name.{site}\"",
     "\"Norport\"",
     "\"Barracks\"",
     "unknown event {kind}",
@@ -303,7 +313,14 @@ fn every_word_the_code_names_is_written_and_every_word_is_used() -> TestResult {
         missing.is_empty(),
         "words the code names but word.ron lacks: {missing:?}"
     );
-    let unused: Vec<_> = written.difference(&named).collect();
+    // The mineral of an event is named by the feature's number.
+    let by_number: BTreeSet<String> = (f4x_def::testdir::shipped().features.defs().iter())
+        .map(|f| format!("ore.{}", f.num))
+        .collect();
+    let unused: Vec<_> = written
+        .difference(&named)
+        .filter(|w| !by_number.contains(*w))
+        .collect();
     assert!(
         unused.is_empty(),
         "words in word.ron that no code names: {unused:?}"

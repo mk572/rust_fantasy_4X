@@ -252,11 +252,13 @@ impl World {
                 entity::Banner(b.min(crate::player::BANNER_CHOICES - 1)),
             );
         }
-        if let Some(b) = build.portrait {
-            self.wizard_set(
-                player,
-                entity::Portrait(b.min(crate::player::PORTRAITS - 1)),
-            );
+        // Only the picture of a wizard the rules have.
+        let wizards = self.content.rules.wizards.defs();
+        if let Some(b) = build
+            .portrait
+            .filter(|&b| wizards.iter().any(|w| entity::portrait_of(w.num) == b))
+        {
+            self.wizard_set(player, entity::Portrait(b));
         }
         Ok(())
     }
@@ -269,14 +271,13 @@ impl World {
 }
 
 /// The ready-made wizard `num` of a list of them, as a build for a game with heroes and items
-/// or without them (`heroes`). The portrait is its place in the list.
+/// or without them (`heroes`). The portrait is its number.
 pub fn preset_build_of(
     defs: &[crate::rules::WizardDef],
     num: u16,
     heroes: bool,
 ) -> Option<WizardBuild> {
-    let place = defs.iter().position(|w| w.num == num)?;
-    let def = &defs[place];
+    let def = defs.iter().find(|w| w.num == num)?;
     let (books, retorts) = def.loadout(heroes);
     Some(WizardBuild {
         name: String::new(),
@@ -285,9 +286,7 @@ pub fn preset_build_of(
         retorts: retorts.iter().copied().collect(),
         spells: Vec::new(),
         banner: None,
-        portrait: u8::try_from(place)
-            .ok()
-            .filter(|&p| p < crate::player::PORTRAITS),
+        portrait: Some(entity::portrait_of(def.num)),
         preset: true,
     })
 }

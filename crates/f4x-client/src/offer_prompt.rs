@@ -39,42 +39,6 @@ const NAME_LEN: usize = 16;
 /// Where the hire pop-ups put the unit's sheet (`Hire_Hero_Popup`: `window_x`, `window_y`).
 const WINDOW: (f32, f32) = (25.0, 17.0);
 
-/// The card line of each special power: its name and what it does (`ITEM_ViewTexts`).
-const POWER_LINES: &[(&str, &str)] = &[
-    ("vampiric", "item_power.vampiric"),
-    ("lightning", "item_power.lightning"),
-    ("cloak_of_fear", "item_power.cloak_of_fear"),
-    ("destruction", "item_power.destruction"),
-    ("wraithform", "item_power.wraithform"),
-    ("regeneration", "item_power.regeneration"),
-    ("pathfinding", "item_power.pathfinding"),
-    ("water_walking", "item_power.water_walking"),
-    ("resist_elements", "item_power.resist_elements"),
-    ("elemental_armor", "item_power.elemental_armor"),
-    ("chaos", "item_power.chaos"),
-    ("endurance", "item_power.endurance"),
-    ("haste", "item_power.haste"),
-    ("invisibility", "item_power.invisibility"),
-    ("death", "item_power.death"),
-    ("flight", "item_power.flight"),
-    ("resist_magic", "item_power.resist_magic"),
-    ("magic_immunity", "item_power.magic_immunity"),
-    ("power_drain", "item_power.power_drain"),
-    ("holy_avenger", "item_power.holy_avenger"),
-    ("true_sight", "item_power.true_sight"),
-    ("phantasmal", "item_power.phantasmal"),
-    ("flaming", "item_power.flaming"),
-    ("bless", "item_power.bless"),
-    ("lion_heart", "item_power.lion_heart"),
-    ("stoning", "item_power.stoning"),
-    ("planar_travel", "item_power.planar_travel"),
-    ("merging", "item_power.merging"),
-    ("righteousness", "item_power.righteousness"),
-    ("invulnerability", "item_power.invulnerability"),
-    ("guardian_wind", "item_power.guardian_wind"),
-    ("giant_strength", "item_power.giant_strength"),
-];
-
 /// The first offer made to the human wizard; the offers themselves live in the game.
 pub(crate) struct OfferAsk;
 
@@ -494,10 +458,12 @@ impl App {
         }
         for &id in &item.powers {
             let def = rules.item_powers.try_get(id);
-            // The table is keyed by the content's alias, as the art tables are.
+            // The card says what a power does (`item_power.<number>`); one without a line shows its
+            // name.
             let line = def
-                .and_then(|d| POWER_LINES.iter().find(|(power, _)| *power == d.id))
-                .map(|(_, key)| self.text(key));
+                .map(|d| format!("item_power.{}", d.num))
+                .filter(|key| self.texts.has(key))
+                .map(|key| self.text(&key));
             lines.push(line.unwrap_or_else(|| {
                 def.map_or_else(String::new, |d| self.names.item_power(d.num).to_string())
             }));

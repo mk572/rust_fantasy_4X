@@ -26,8 +26,8 @@ const CELL: (f32, f32) = (41.0, 43.0);
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct BuildIn {
     pub city: hecs::Entity,
-    /// The picture's place in the cityscape's table (`cityscape::sprite_of`).
-    pub idx: i16,
+    /// The cell of the cityscape whose picture it is.
+    pub idx: crate::cityscape::Cell,
     /// When the city screen first drew it; a time still to come holds the picture back.
     pub started: Option<f64>,
 }
@@ -120,7 +120,7 @@ impl App {
         let lay = Layout::new();
         let def = self.game.content().rules.buildings.get(building);
         let name = self.names.building_term(def.num);
-        let picture = self.building_picture(building.num() as i16);
+        let picture = self.building_picture(building.num());
         let text = self.text_with(
             "city.built",
             &Args::new()
@@ -148,7 +148,7 @@ impl App {
         if closed {
             self.build_in = Some(BuildIn {
                 city,
-                idx: building.num() as i16,
+                idx: crate::cityscape::Cell::Building(building.num()),
                 started: None,
             });
             return None;

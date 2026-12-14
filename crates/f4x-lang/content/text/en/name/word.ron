@@ -22,13 +22,13 @@
     "month.december": "December",
 
     // What a mine or a deposit is of ("an iron deposit"), by the mineral's id.
-    "ore.iron_ore": (text: "iron", an: true),
-    "ore.coal": "coal",
-    "ore.silver_ore": "silver",
-    "ore.gold_ore": "gold",
-    "ore.gem": "gem",
-    "ore.mithril_ore": "mithril",
-    "ore.adamantium_ore": (text: "adamantium", an: true),
-    "ore.quork_crystal": "quork",
-    "ore.crysx_crystal": "crysx",
+    "ore.11": /* iron_ore */ (text: "iron", an: true),
+    "ore.5": /* coal */ "coal",
+    "ore.19": /* silver_ore */ "silver",
+    "ore.10": /* gold_ore */ "gold",
+    "ore.9": /* gem */ "gem",
+    "ore.12": /* mithril_ore */ "mithril",
+    "ore.2": /* adamantium_ore */ (text: "adamantium", an: true),
+    "ore.17": /* quork_crystal */ "quork",
+    "ore.6": /* crysx_crystal */ "crysx",
 }

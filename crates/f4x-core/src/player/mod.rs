@@ -170,9 +170,6 @@ impl Bonus {
 /// The banner of the neutral player and of monsters.
 pub const NEUTRAL_BANNER: u8 = 10;
 
-/// How many wizard pictures there are (`wizards.lbx`, `lilwiz.lbx` and `moodwiz.lbx`).
-pub const PORTRAITS: u8 = 14;
-
 /// How many banners wizards can choose from.
 pub const BANNER_CHOICES: u8 = 10;
 

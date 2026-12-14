@@ -1,6 +1,7 @@
 //! Everything is optional: a missing file just means the caller draws a flat placeholder.
 
 use crate::icon_art::IconArt;
+use crate::race_art::RaceArt;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -228,7 +229,9 @@ pub struct Art {
     /// The files of each unit and hero (`crates/f4x-client/content/unit_art.ron`). A row's place is the
     /// number the figure and picture caches know the unit by.
     units: Vec<UnitArt>,
-    unit_rows: HashMap<String, usize>,
+    unit_rows: HashMap<u16, usize>,
+    /// The pictures of each race (`content/race_art.ron`).
+    races: Vec<RaceArt>,
     /// Which pictures each ready-made wizard uses, by slot (`crates/f4x-client/content/wizard_art.ron`).
     wizards: Vec<WizardArt>,
     /// The small pictures of items and of the battle information window (`content/icon_art.ron`).
@@ -339,6 +342,7 @@ impl Art {
         units: Vec<UnitArt>,
         wizards: Vec<WizardArt>,
         icons: IconArt,
+        races: Vec<RaceArt>,
     ) -> Self {
         let types = table(&dir.join("map/tiles/types.tsv"));
         let type_tiles = types
@@ -391,12 +395,28 @@ impl Art {
             unit_rows: units
                 .iter()
                 .enumerate()
-                .map(|(row, u)| (u.id.clone(), row))
+                .map(|(row, u)| (u.num, row))
                 .collect(),
             units,
             wizards,
             icons,
+            races,
         }
+    }
+
+    /// The pictures of the race of number `num`.
+    pub fn race(&self, num: u16) -> Option<&RaceArt> {
+        self.races.iter().find(|r| r.num == num)
+    }
+
+    /// Which pictures the icon table gives.
+    pub fn icons(&self) -> &IconArt {
+        &self.icons
+    }
+
+    /// The figure that rises in the scene of a summoned creature (`unit_art.ron`).
+    pub fn summon_figure(&self, unit: u16) -> Option<usize> {
+        self.units.get(self.unit_row(unit)?)?.summon
     }
 
     /// The player's tree of pictures.
@@ -411,23 +431,24 @@ impl Art {
         self
     }
 
-    /// The picture of an ability, by the ability's id (`content/icon_art.ron`).
-    pub fn ability_picture(&mut self, id: &str) -> Option<&Texture2D> {
-        let (file, at) = self.icons.ability(id)?;
+    /// The picture of an ability, by the ability's number (`content/icon_art.ron`).
+    pub fn ability_picture(&mut self, num: u16) -> Option<&Texture2D> {
+        let (file, at) = self.icons.ability(num)?;
         let path = PathBuf::from(format!("../{file}_{at:02}.png"));
         self.texture(path)
     }
 
     /// Whether the table has a wizard for `slot`.
     pub fn has_wizard(&self, slot: u8) -> bool {
-        usize::from(slot) < self.wizards.len()
+        self.wizards.iter().any(|w| w.num == u16::from(slot))
     }
 
-    /// The pictures of the wizard in `slot` (the portrait number the game keeps); a slot the table
-    /// does not have gets entry 0 everywhere.
+    /// The pictures of the wizard numbered `slot` (the portrait the game keeps); a number the table
+    /// does not have gets none.
     pub fn wizard(&self, slot: u8) -> WizardPictures {
         self.wizards
-            .get(usize::from(slot))
+            .iter()
+            .find(|w| w.num == u16::from(slot))
             .map_or_else(WizardPictures::default, |w| w.pictures.clone())
     }
 
@@ -451,8 +472,8 @@ impl Art {
     }
 
     /// The unit's row of the art table, when it has pictures.
-    pub fn unit_row(&self, unit: &str) -> Option<usize> {
-        self.unit_rows.get(unit).copied()
+    pub fn unit_row(&self, unit: u16) -> Option<usize> {
+        self.unit_rows.get(&unit).copied()
     }
 
     /// The file of the picture of the unit of `row`.
@@ -466,14 +487,14 @@ impl Art {
     }
 
     /// The unit's row, when it has a portrait.
-    pub fn hero_portrait(&self, unit: &str) -> Option<usize> {
+    pub fn hero_portrait(&self, unit: u16) -> Option<usize> {
         self.unit_row(unit)
             .filter(|&row| self.portrait_file(row).is_some())
     }
 
-    /// The file of a building's picture, by the building's id (`content/icon_art.ron`).
-    pub fn building_file(&self, id: &str) -> Option<&str> {
-        self.icons.buildings.get(id).map(String::as_str)
+    /// The file of a building's picture, by the building's number (`content/icon_art.ron`).
+    pub fn building_file(&self, num: u16) -> Option<&str> {
+        self.icons.buildings.get(&num).map(String::as_str)
     }
 
     /// A picture of a file of a table: `<file>_<at>.png` under the asset root.
@@ -499,7 +520,7 @@ impl Art {
     }
 
     /// The `(file, entry)` of a spell's picture for `role`.
-    pub fn spell_picture(&self, spell: &str, role: &Role) -> Option<(String, usize)> {
+    pub fn spell_picture(&self, spell: u16, role: &Role) -> Option<(String, usize)> {
         let (lbx, entry) = self.spells.picture(spell, role)?;
         Some((lbx.to_string(), entry))
     }
@@ -1429,6 +1450,7 @@ mod figure_tests {
             Vec::new(),
             Vec::new(),
             IconArt::default(),
+            Vec::new(),
         );
         let symbols = FontData::parse(SYMBOL_FONT.0).expect("parses");
         let sum =
@@ -1445,6 +1467,7 @@ mod figure_tests {
             Vec::new(),
             Vec::new(),
             IconArt::default(),
+            Vec::new(),
         );
         for (n, font) in art.font_data.iter().enumerate() {
             assert_eq!(font.page, format!("style{n}.png"));

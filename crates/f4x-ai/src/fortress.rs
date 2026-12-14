@@ -77,14 +77,13 @@ pub(crate) fn circle_target(
 /// The citizens kept from unrest by the racial feelings of the empire with `capital` as the
 /// capital race, in tenths of a citizen (more is more unrest).
 fn racial_unrest(view: &PlayerView, capital: Option<RaceId>) -> i32 {
-    let table = &view.content().rules.config.racial_unrest;
+    let config = &view.content().rules.config;
     view.my_cities()
         .into_iter()
         .filter_map(|(c, _)| {
             let people = view.city_economy(c)?.figures as i32;
-            let row = table.get(capital?.num() as usize)?;
-            let feeling = row.get(view.city_race(c)?.num() as usize)?;
-            Some(people * *feeling as i32)
+            let feeling = config.unrest_between(capital?.num(), view.city_race(c)?.num())?;
+            Some(people * i32::from(feeling))
         })
         .sum()
 }
@@ -242,8 +241,9 @@ mod tests {
     fn the_fortress_moves_to_a_race_the_empire_likes_better() -> TestResult {
         let rules = &shipped().rules;
         let high_men = rules.races.id_numbered(8).ok_or("high men")?;
-        let table = &rules.config.racial_unrest;
-        let feeling = |x: RaceId| table[x.num() as usize][high_men.num() as usize];
+        let feeling = |x: RaceId| {
+            (rules.config.unrest_between(x.num(), high_men.num())).expect("the table has the pair")
+        };
         // A capital race that stirs more unrest among high men than their own does.
         let capital = rules
             .races

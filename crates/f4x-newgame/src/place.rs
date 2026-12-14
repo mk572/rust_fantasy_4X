@@ -69,14 +69,9 @@ pub fn place_features(
     // Every kind of node gets the same share of the map's nodes (10 of 30 at the standard size),
     // so no realm's magic is scarce: the kind of a node still follows its terrain, among the
     // kinds that have some left.
-    let kinds: Vec<FeatureId> = (0..content.features.defs().len() as u16)
-        .map(FeatureId)
-        .filter(|&f| {
-            content
-                .features
-                .get(f)
-                .is_some_and(|d| d.kind == FeatureKind::Node)
-        })
+    let kinds: Vec<FeatureId> = (content.features.defs().iter())
+        .filter(|d| d.kind == FeatureKind::Node)
+        .map(|d| FeatureId(d.num))
         .collect();
     let total: usize = params.planes.iter().map(|p| p.node_count as usize).sum();
     let mut left: Vec<usize> = (0..kinds.len())

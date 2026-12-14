@@ -317,8 +317,8 @@ mod tests {
             .map(|(id, _)| id)
             .max_by_key(|r| {
                 unrest
-                    .get(capital.num() as usize)
-                    .and_then(|row| row.get(r.num() as usize))
+                    .get(&capital.num())
+                    .and_then(|row| row.get(&r.num()))
                     .copied()
                     .unwrap_or(0)
             })

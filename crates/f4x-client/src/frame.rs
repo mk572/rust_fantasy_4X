@@ -138,8 +138,8 @@ impl App {
         y: f32,
     ) -> bool {
         let own = ability.and_then(|a| {
-            let id = &self.game.content().rules.abilities.get(a).id;
-            self.art.ability_picture(id).cloned()
+            let num = self.game.content().rules.abilities.get(a).num;
+            self.art.ability_picture(num).cloned()
         });
         if let Some(tex) = own {
             let at = lay.point(x, y);
@@ -156,8 +156,8 @@ impl App {
             return true;
         }
         let lasting = spell.and_then(|s| {
-            let id = &self.game.content().rules.spells.get(s).id;
-            self.art.spell_picture(id, &Role::Icon)
+            let num = self.game.content().rules.spells.get(s).num;
+            self.art.spell_picture(num, &Role::Icon)
         });
         if let Some((file, entry)) = lasting {
             self.draw_pic(lay, &file, entry, 0, x, y);

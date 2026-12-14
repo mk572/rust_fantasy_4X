@@ -369,7 +369,7 @@ impl Page for ItemUi {
                 .game
                 .units()
                 .unit_def(hero)
-                .and_then(|d| app.art.hero_portrait(&d.id));
+                .and_then(|d| app.art.hero_portrait(d.num));
             if let Some(p) = portrait {
                 app.draw_portrait(&lay, p, x1 + 1.0, y1 + 1.0);
             }

@@ -30,9 +30,9 @@ pub fn read_needed(dirs: &[&Path], file: &str) -> Result<Vec<(PathBuf, String)>,
     }
 }
 
-/// `rows` laid over `base`: a row with the id of one in `base` replaces it in place, a new one goes
+/// `rows` laid over `base`: a row with the number of one in `base` replaces it in place, a new one goes
 /// last.
-pub fn upsert<T>(base: &mut Vec<T>, rows: Vec<T>, id: impl Fn(&T) -> &str) {
+pub fn upsert<T, K: PartialEq>(base: &mut Vec<T>, rows: Vec<T>, id: impl Fn(&T) -> K) {
     for row in rows {
         match base.iter().position(|b| id(b) == id(&row)) {
             Some(at) => base[at] = row,
@@ -42,7 +42,7 @@ pub fn upsert<T>(base: &mut Vec<T>, rows: Vec<T>, id: impl Fn(&T) -> &str) {
 }
 
 /// `rows` laid over `base` key by key.
-pub fn overlay<V>(base: &mut BTreeMap<String, V>, rows: BTreeMap<String, V>) {
+pub fn overlay<K: Ord, V>(base: &mut BTreeMap<K, V>, rows: BTreeMap<K, V>) {
     base.extend(rows);
 }
 
@@ -63,7 +63,7 @@ mod tests {
         std::fs::write(
             own.join("sound.ron"),
             format!(
-                r#"(units: {{"{unit}": (move: {}, melee: 1), "a_new_unit": (move: 1, melee: 1)}})"#,
+                r#"(units: {{{unit}: (move: {}, melee: 1), 60000: (move: 1, melee: 1)}})"#,
                 u8::from(was.r#move == 0)
             ),
         )?;

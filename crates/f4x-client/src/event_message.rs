@@ -69,20 +69,6 @@ pub(crate) const CITY_SIZE_WORDS: &[&str] = &[
     "city_size.capital",
 ];
 
-/// The minerals an event can put on the map: the feature number and the word (`name/word.ron`)
-/// for it, as in "{ore:a} deposit".
-const ORE_WORDS: &[(u16, &str)] = &[
-    (11 /* iron_ore */, "ore.iron_ore"),
-    (5 /* coal */, "ore.coal"),
-    (19 /* silver_ore */, "ore.silver_ore"),
-    (10 /* gold_ore */, "ore.gold_ore"),
-    (9 /* gem */, "ore.gem"),
-    (12 /* mithril_ore */, "ore.mithril_ore"),
-    (2 /* adamantium_ore */, "ore.adamantium_ore"),
-    (17 /* quork_crystal */, "ore.quork_crystal"),
-    (6 /* crysx_crystal */, "ore.crysx_crystal"),
-];
-
 /// The message of a notice, if the lines have one for it; `item` is the name of the gift.
 pub fn compose(
     lines: &[EventText],
@@ -103,8 +89,7 @@ pub fn compose(
     };
     let ore = notice
         .ore
-        .and_then(|num| ORE_WORDS.iter().find(|&&(n, _)| n == num))
-        .map(|&(_, key)| names.word(key))
+        .map(|num| names.word(&format!("ore.{num}")))
         .unwrap_or_default();
     let lang = words.language();
     let plural = |n: u32| words.get("event.plural_ending", &Args::new().count("n", n as i32));

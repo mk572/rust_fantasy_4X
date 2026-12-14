@@ -1,6 +1,6 @@
-//! The pictures of each ready-made wizard (`crates/f4x-client/content/wizard_art.ron`). A wizard's
-//! place in the list is its slot, the number the game keeps as the wizard's portrait. The rules do
-//! not know this table; `asset_check` checks its ids against them.
+//! The pictures of each ready-made wizard (`crates/f4x-client/content/wizard_art.ron`). A row is found by the
+//! wizard's number, which the game keeps as the wizard's portrait. The rules do
+//! not know this table; `asset_check` checks its numbers against them.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -10,6 +10,15 @@ use serde::Deserialize;
 /// Where a wizard's portrait sits in its gem when the table says nothing (pixels from the gem's
 /// top left corner; the gem is 41 x 43, the portrait 33 x 35).
 pub const DEFAULT_FACE_AT: (usize, usize) = (4, 5);
+
+/// A wizard's own pieces of music, entries of the original's `MUSIC.LBX`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub struct Music {
+    pub friendly: u16,
+    pub angry: u16,
+    /// The two that play in a battle against the wizard.
+    pub battle: (u16, u16),
+}
 
 /// The files of one wizard's pictures, each under the asset root and without its `_NN.png`; an
 /// empty one is not drawn.
@@ -36,7 +45,7 @@ pub struct WizardPictures {
     pub hall: String,
     /// The summon scene.
     pub summon: String,
-    pub music: u16,
+    pub music: Music,
     /// The arms rising.
     pub win: String,
     /// The hands held up.
@@ -69,7 +78,8 @@ impl WizardPictures {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct WizardArt {
-    pub id: String,
+    /// The wizard's number (`wizards.ron`), which is also what the game keeps as its portrait.
+    pub num: u16,
     pub pictures: WizardPictures,
 }
 
@@ -78,8 +88,8 @@ pub fn parse_wizard_art(src: &str) -> Result<Vec<WizardArt>, String> {
     let mut seen = BTreeSet::new();
     let twice: Vec<_> = wizards
         .iter()
-        .filter(|w| !seen.insert(&w.id))
-        .map(|w| format!("\"{}\" twice", w.id))
+        .filter(|w| !seen.insert(w.num))
+        .map(|w| format!("wizard {} twice", w.num))
         .collect();
     if twice.is_empty() {
         Ok(wizards)
@@ -88,13 +98,13 @@ pub fn parse_wizard_art(src: &str) -> Result<Vec<WizardArt>, String> {
     }
 }
 
-/// Read `wizard_art.ron` from every one of `dirs`: a row replaces the row of the same id, a new one
+/// Read `wizard_art.ron` from every one of `dirs`: a row replaces the row of the same number, a new one
 /// is added last.
 pub fn load_wizard_art(dirs: &[&Path]) -> Result<Vec<WizardArt>, String> {
     let mut wizards = Vec::new();
     for (path, text) in f4x_extract::layer::read_needed(dirs, "wizard_art.ron")? {
         let rows = parse_wizard_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        f4x_extract::layer::upsert(&mut wizards, rows, |w| &w.id);
+        f4x_extract::layer::upsert(&mut wizards, rows, |w| w.num);
     }
     Ok(wizards)
 }
@@ -105,7 +115,7 @@ mod tests {
 
     #[test]
     fn a_wizard_twice_is_reported_and_a_face_without_a_place_gets_the_default() {
-        let twice = r#"[(id: "a", pictures: ()), (id: "a", pictures: ())]"#;
+        let twice = r#"[(num: 1, pictures: ()), (num: 1, pictures: ())]"#;
         assert!(parse_wizard_art(twice).is_err());
         assert_eq!(WizardPictures::default().face_origin(), DEFAULT_FACE_AT);
     }

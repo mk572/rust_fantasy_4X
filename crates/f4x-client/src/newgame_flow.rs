@@ -13,6 +13,7 @@ use crate::newgame_button_art::Board;
 use crate::page::Page;
 use crate::text::Args;
 use crate::ui;
+use f4x_core::rules::RaceId;
 use f4x_def::rules::Realm;
 use macroquad::prelude::*;
 
@@ -123,21 +124,14 @@ impl App {
         self.draw_styled(view, &ng_ink(4, 187).center(), name, 77.0, 119.0);
     }
 
-    /// The race indices of the Arcanian and Myrran lists, in the order of the rules.
-    fn race_lists(&self) -> (Vec<usize>, Vec<usize>) {
-        let races = self.game.content().rules.races.defs();
-        (0..races.len()).partition(|&r| !races[r].myrror)
+    /// The races of the Arcanian and Myrran lists.
+    fn race_lists(&self) -> (Vec<RaceId>, Vec<RaceId>) {
+        let races = &self.game.content().rules.races;
+        (races.iter().map(|(id, _)| id)).partition(|&r| !races.get(r).myrror)
     }
 
     /// The box beside the race lists: the race's name and a short summary of what it is good at.
-    fn race_summary_box(
-        &mut self,
-        lay: &Layout,
-        view: (f32, f32, f32),
-        race: Option<usize>,
-        names: &[String],
-        nums: &[u16],
-    ) {
+    fn race_summary_box(&mut self, lay: &Layout, view: (f32, f32, f32), race: Option<RaceId>) {
         let (x, top, w, h) = (236.0, 34.0, 80.0, 143.0);
         let r = lay.rect((x, top, w, h));
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.07, 0.05, 0.75));
@@ -155,8 +149,9 @@ impl App {
             }
             return;
         };
-        self.draw_styled(view, &ng_ink(1, 178), &names[race], x + 4.0, top + 4.0);
-        let key = race_summary_key(nums[race]);
+        let name = self.names.race(race.num()).to_string();
+        self.draw_styled(view, &ng_ink(1, 178), &name, x + 4.0, top + 4.0);
+        let key = race_summary_key(race.num());
         let text = if self.texts.has(&key) {
             self.text(&key)
         } else {
@@ -397,7 +392,7 @@ impl CreateState {
     }
 
     /// Screens 1 and 2: the two columns of wizard buttons. Hovering shows the wizard; a click
-    /// takes a ready-made wizard, "Custom", or (as a picture) one of the fourteen portraits.
+    /// takes a ready-made wizard, "Custom", or (as a picture) the portrait of one of them.
     fn step_wizard(&mut self, app: &mut App, lay: &Layout, picture: bool, input: &Input) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let defs: Vec<(u16, String)> = app
@@ -454,7 +449,7 @@ impl CreateState {
         if shown < defs.len() {
             let entry = app
                 .art
-                .wizard(u8::try_from(shown).unwrap_or(u8::MAX))
+                .wizard(f4x_core::wizard::entity::portrait_of(defs[shown].0))
                 .portrait;
             app.draw_pic(lay, &entry, 0, 0, 24.0, 10.0);
             app.ng_name(lay, &defs[shown].1);
@@ -479,11 +474,11 @@ impl CreateState {
         if let Some(i) = chosen {
             if i < defs.len() {
                 if picture {
-                    self.build.portrait = Some(i as u8);
+                    self.build.portrait = Some(f4x_core::wizard::entity::portrait_of(defs[i].0));
                     self.build.name = defs[i].1.clone();
                     self.step = Step::Name;
                 } else {
-                    self.pick_preset(app, Some(i));
+                    self.pick_preset(app, Some(defs[i].0));
                     self.custom = false;
                     self.step = Step::Name;
                 }
@@ -601,26 +596,14 @@ impl CreateState {
             .contains(&f4x_core::wizard::magic::Retort::new(9) /* myrran */);
         let (arcanian, myrran_list) = app.race_lists();
         let (step, myrran_heading, myrran_top) = race_places(arcanian.len(), myrran_list.len());
-        let (names, nums): (Vec<String>, Vec<u16>) = app
-            .game
-            .content()
-            .rules
-            .races
-            .defs()
-            .iter()
-            .map(|r| (app.names.race(r.num).to_string(), r.num))
-            .unzip();
-        let on_myrror: Vec<bool> = app
-            .game
-            .content()
-            .rules
-            .races
-            .defs()
-            .iter()
-            .map(|r| r.myrror)
-            .collect();
+        let myrror: std::collections::BTreeSet<u16> =
+            (app.game.content().rules.races.defs().iter())
+                .filter(|r| r.myrror)
+                .map(|r| r.num)
+                .collect();
+        let on_myrror = |r: RaceId| myrror.contains(&r.num());
         // A pick made before the Myrran retort was taken or given up no longer holds.
-        self.race_pick = self.race_pick.filter(|&r| on_myrror[r] == myrran);
+        self.race_pick = self.race_pick.filter(|&r| on_myrror(r) == myrran);
         let live = self.ng_input();
         let clicked = input.mouse_pressed(MouseButton::Left) && live;
         let (arcanian_title, myrran_title) =
@@ -650,7 +633,7 @@ impl CreateState {
         let mut hovered = None;
         for (list, top) in [(&arcanian, RACE_TOP), (&myrran_list, myrran_top)] {
             for (i, &race) in list.iter().enumerate() {
-                let allowed = on_myrror[race] == myrran;
+                let allowed = on_myrror(race) == myrran;
                 let y = top + step * i as f32;
                 let hot = ui::hit(lay.rect((168.0, y, 64.0, step.min(8.0))), live, input).hovered();
                 if hot {
@@ -668,8 +651,9 @@ impl CreateState {
                 };
                 // Rows closer than the large letters are tall take the small ones.
                 let font = if step < RACE_ROW { 0 } else { 2 };
-                app.draw_styled(view, &ng_ink(font, 2), &names[race], 179.0, y + 1.0);
-                app.draw_styled(view, &ng_ink(font, ink), &names[race], 178.0, y);
+                let name = app.names.race(race.num()).to_string();
+                app.draw_styled(view, &ng_ink(font, 2), &name, 179.0, y + 1.0);
+                app.draw_styled(view, &ng_ink(font, ink), &name, 178.0, y);
                 if picked {
                     app.draw_pic(lay, "newgame", 52, 0, 169.0, y);
                 }
@@ -677,7 +661,7 @@ impl CreateState {
                     if allowed {
                         chosen = Some(race);
                     } else {
-                        refused = Some(if on_myrror[race] {
+                        refused = Some(if on_myrror(race) {
                             "create.need_myrran"
                         } else {
                             "create.need_arcanian"
@@ -687,7 +671,7 @@ impl CreateState {
             }
         }
         // What the race is like, for the one the pointer is over (or else the one picked).
-        app.race_summary_box(lay, view, hovered.or(self.race_pick), &names, &nums);
+        app.race_summary_box(lay, view, hovered.or(self.race_pick));
         if let Some(key) = refused {
             self.warn = Some(app.text(key));
         }
@@ -784,7 +768,8 @@ impl CreateState {
                 }
             }
         } else {
-            self.pick_preset(app, Some(0));
+            let first = app.game.content().rules.wizards.defs()[0].num;
+            self.pick_preset(app, Some(first));
             self.custom = false;
         }
         self.hover = 4;
@@ -797,7 +782,7 @@ impl CreateState {
                 self.step
             }
             "race" => {
-                self.race_pick = Some(0);
+                self.race_pick = Some(app.race);
                 Step::Race
             }
             "banner" => Step::Banner,

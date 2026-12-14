@@ -21,66 +21,6 @@ use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
 use crate::view::{App, Screen};
 
-/// The sites by the feature number of `lairs`, in the order of the original's table `TBL_EZ_Names` (the
-/// picture in `reload` is `9 +` the place): the message that announces the site, and its name.
-const SITES: &[(u16, &str, &str)] = &[
-    (21 /* tower */, "site.tower.found", "site.tower.name"),
-    (
-        4, /* chaos_node */
-        "site.chaos_node.found",
-        "site.chaos_node.name",
-    ),
-    (
-        15, /* nature_node */
-        "site.nature_node.found",
-        "site.nature_node.name",
-    ),
-    (
-        20, /* sorcery_node */
-        "site.sorcery_node.found",
-        "site.sorcery_node.name",
-    ),
-    (
-        14, /* mysterious_cave */
-        "site.mysterious_cave.found",
-        "site.mysterious_cave.name",
-    ),
-    (
-        7, /* dungeon */
-        "site.dungeon.found",
-        "site.dungeon.name",
-    ),
-    (
-        3, /* ancient_temple */
-        "site.ancient_temple.found",
-        "site.ancient_temple.name",
-    ),
-    (
-        1, /* abandoned_keep */
-        "site.abandoned_keep.found",
-        "site.abandoned_keep.name",
-    ),
-    (
-        13, /* monster_lair */
-        "site.monster_lair.found",
-        "site.monster_lair.name",
-    ),
-    (18 /* ruins */, "site.ruins.found", "site.ruins.name"),
-    (
-        8, /* fallen_temple */
-        "site.fallen_temple.found",
-        "site.fallen_temple.name",
-    ),
-];
-
-pub(crate) fn site_type(site: u16) -> usize {
-    SITES.iter().position(|s| s.0 == site).unwrap_or(8)
-}
-
-/// The three nodes among the sites: their question box slides the colours of its picture
-/// (`notify_color_slide` in the original's `Lair_Confirm`).
-const NODES: std::ops::RangeInclusive<usize> = 1..=3;
-
 /// How many steps of the slide a second shows: our own pace.
 const SLIDE_PER_SECOND: f64 = 8.0;
 
@@ -92,10 +32,10 @@ pub enum SiteNotice {
         units: Vec<hecs::Entity>,
         to: Position,
         text: String,
-        site: usize,
+        site: u16,
     },
     /// An unguarded site has been found: no choice to make.
-    Found { text: String, site: usize },
+    Found { text: String, site: u16 },
     /// What the cleared site held.
     Treasure { text: String },
 }
@@ -114,16 +54,18 @@ impl Modal for SiteNotice {
 
 /// The question of the box: "You have found a mysterious cave." and, for a guarded site, what the
 /// scouts saw and "Do you wish to enter?".
-pub(crate) fn found_text(texts: &Texts, site: usize, guards: Option<(Term, u32)>) -> String {
-    let (_, found, name) = SITES[site];
-    let found = texts.get(found, &Args::new());
+pub(crate) fn found_text(texts: &Texts, site: u16, guards: Option<(Term, u32)>) -> String {
+    let found = texts.get(&format!("site.found.{site}"), &Args::new());
     let Some((unit, figures)) = guards else {
         return found;
     };
     let args = Args::new()
         .text("found", found)
         .term("unit", unit)
-        .text("site", texts.get(name, &Args::new()))
+        .text(
+            "site",
+            texts.get(&format!("site.name.{site}"), &Args::new()),
+        )
         .count("figures", figures);
     texts.get("site.ask", &args)
 }
@@ -205,7 +147,7 @@ impl App {
         let Some(lair) = self.game.economy().lair_at(to) else {
             return;
         };
-        let site = site_type(lair.site.0);
+        let site = lair.site.0;
         let first = lair.guards.first().map(|&(id, _)| {
             let unit = self.game.content().rules.units.get(id);
             let figures = unit
@@ -230,7 +172,7 @@ impl App {
         guarded: bool,
         loot: &Loot,
     ) {
-        let kind = site_type(site.0);
+        let kind = site.0;
         if !guarded {
             self.modals.enqueue(SiteNotice::Found {
                 text: found_text(&self.texts, kind, None),
@@ -265,7 +207,7 @@ impl App {
         };
         let to = lair.pos;
         self.center_on(to);
-        let site = site_type(lair.site.0);
+        let site = lair.site.0;
         match kind {
             "ask" => {
                 let first = lair.guards.first().map(|&(id, _)| {
@@ -364,7 +306,7 @@ impl App {
         &mut self,
         lay: &Layout,
         text: &str,
-        site: usize,
+        site: u16,
         buttons: bool,
         input: &Input,
     ) -> Option<bool> {
@@ -375,10 +317,17 @@ impl App {
         let top_y = ((crate::resolution::DESIGN_H - (34.0 + paragraph)) / 2.0).floor();
         let bottom = paragraph.max(75.0) + top_y + 6.0 + 6.0;
         self.draw_pic_rows(lay, "backgrnd", 25, BOX_X, top_y, top_y, bottom);
-        self.draw_pic(lay, "reload", 9 + site, 0, BOX_X + 7.0, top_y + 7.0);
-        if NODES.contains(&site) {
+        let art = self.art.icons().sites.get(&site).copied();
+        if let Some(art) = art {
+            self.draw_pic(lay, "reload", art.picture, 0, BOX_X + 7.0, top_y + 7.0);
+        }
+        if let Some(art) = art.filter(|a| a.slides) {
             let step = (get_time() * SLIDE_PER_SECOND) as usize;
-            if let Some(slide) = self.art.slide_frame("reload", 9 + site, 0, step).cloned() {
+            if let Some(slide) = self
+                .art
+                .slide_frame("reload", art.picture, 0, step)
+                .cloned()
+            {
                 let at = lay.point(BOX_X + 7.0, top_y + 7.0);
                 let size = crate::resolution::logical_size(&slide) * lay.scale;
                 draw_texture_ex(
@@ -529,19 +478,19 @@ mod tests {
     fn the_question_names_the_site_and_the_scouts_report() {
         let t = texts();
         assert_eq!(
-            found_text(t, site_type(14 /* mysterious_cave */), Some((Term::plain("Efreet"), 1))),
+            found_text(t, 14 /* mysterious_cave */, Some((Term::plain("Efreet"), 1))),
             "You have found a mysterious cave.  Scouts have spotted a single Efreet within the mysterious cave.  Do you wish to enter?"
         );
         assert_eq!(
-            found_text(t, site_type(7 /* dungeon */), Some((Term::plain("Skeletons"), 6))),
+            found_text(t, 7 /* dungeon */, Some((Term::plain("Skeletons"), 6))),
             "You have found a dungeon.  Scouts have spotted Skeletons within the dungeon.  Do you wish to enter?"
         );
         assert_eq!(
-            found_text(t, site_type(18 /* ruins */), None),
+            found_text(t, 18 /* ruins */, None),
             "You have found some ruins."
         );
         assert_eq!(
-            found_text(t, site_type(3 /* ancient_temple */), None),
+            found_text(t, 3 /* ancient_temple */, None),
             "You have found an ancient temple."
         );
     }

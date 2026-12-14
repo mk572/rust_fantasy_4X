@@ -152,7 +152,7 @@ the active mods' `assets/` folders last-to-first, then the player's own extracte
 - No original-game art or sound is ever in the repository (`docs/local-assets.md`); a mod ships its own.
 - A picture or sound that a row of the mod's own client files names (`unit_art.ron`: the sprite sheet and the portrait; `spell_art.ron`:
   every picture; `sound.ron`: a spell's cast sound, a unit's step and blow) and that no layer has (the mod's `assets/`, the
-  other active mods', the player's tree) is a Missing issue of that mod's file at `unit <id>` or `spell <id>`, with the file looked
+  other active mods', the player's tree) is a Missing issue of that mod's file at `unit <number>` or `spell <number>`, with the file looked
   for (`asset_check::missing_assets`, `Element::Asset`): the row plays without it. The start lists it with the other left-out parts
   and the mods screen shows it with the mod's other issues. When no sound file is found at all the game is silent and no sound is
   missed; the pictures of a mod's rows in the content files (`items.ron` and the like) are not looked for yet.
@@ -171,10 +171,10 @@ Help topics (`text/<lang>/help/help.ron`) are merged by `index`, a topic of a mo
 ## Client data
 
 `client/*.ron` of a mod lists the rows it adds or replaces; a row it does not name stays as the game has it. A row is found by
-its `id` (`unit_art.ron`, `wizard_art.ron`, the items of `icon_art.ron`), by its key (the maps of `sound.ron`, `icon_art.ron`'s
-`battle_info`, the spells of `spell_art.ron`: a spell's pictures are replaced whole, the `shared` pictures are added) or by its
-number (`help_screens.ron`). `client_settings.ron` names the switches it changes (and may name a language). The items of
-`icon_art.ron` and the wizards of `wizard_art.ron` are read by place, so a mod lists the ones it adds in the order of its rows.
+the **number** of the thing it shows (`unit_art.ron`, `wizard_art.ron`, `race_art.ron`, the items of `icon_art.ron`, the maps of
+`sound.ron`, the spells of `spell_art.ron`, whose pictures are replaced whole while the `shared` pictures are added), by its key
+(`icon_art.ron`'s `battle_info`) or by its number as a help screen (`help_screens.ron`). `client_settings.ron` names the switches
+it changes (and may name a language).
 `hotkeys.ron` of a mod is a default: it goes after the game's and before the player's own in `settings/`, never over them.
 The font colour files are made by tools and are not read when the game runs. (Rows are not removed from these files; a row
 no unit has is never asked for.)
@@ -205,7 +205,7 @@ units, heroes, three buildings, spells, three retorts and premade items. Its set
 together reports those fields (the later mod wins). What it cannot say: tasks 1016 to 1019.
 
 Its pictures are original-game art and not in the repository: `python3 -I scripts/com_mod_art.py` copies them from the DLC.
-Without them the new units, buildings and abilities have no picture. How added things get pictures: a row by the thing's id
+Without them the new units, buildings and abilities have no picture. How added things get pictures: a row by the thing's number
 (`client/unit_art.ron`, `client/icon_art.ron`) names files under `assets/`, which the mod brings under names of its own
 (`assets/art/units/carrack/`, `assets/buildings/colosseum_00.png`, `assets/ability/logistics_00.png`).
 

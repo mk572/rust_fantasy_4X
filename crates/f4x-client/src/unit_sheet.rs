@@ -289,21 +289,11 @@ const LISTED: &[Ability] = &[
     Ability::new(109 /* sharpshooting */),
 ];
 
-/// The spells that animate over a cursed unit, the one that shows first when a unit has several
-/// (`Battle_Unit_Curse_Effects`). The pictures are the art table's (`Role::Curse`).
-const CURSE_ORDER: &[u16] = &[
-    53,  /* vertigo */
-    46,  /* confusion */
-    67,  /* mind_storm */
-    88,  /* shatter */
-    162, /* weakness */
-    5,   /* web */
-];
-
-/// The spell whose curse shows over a unit with these lasting spells in a battle. Black Sleep has
-/// none, as in the original, which only greys the figure.
-pub(crate) fn curse_spell(spells: &[SpellId]) -> Option<SpellId> {
-    CURSE_ORDER
+/// The spell whose curse shows over a unit with these lasting spells in a battle, the first of
+/// `curses` it has (`spell_art.ron`). Black Sleep has none, as in the original, which only greys the
+/// figure.
+pub(crate) fn curse_spell(curses: &[u16], spells: &[SpellId]) -> Option<SpellId> {
+    curses
         .iter()
         .map(|&n| SpellId::new(n))
         .find(|s| spells.contains(s))
@@ -788,7 +778,7 @@ impl App {
                 }),
         );
         let hero = self.hero_view(unit, &mut specials);
-        let art = self.art.unit_row(&def.id);
+        let art = self.art.unit_row(def.num);
         Some(Sheet {
             source: Source::Overland(unit),
             name: self.names.unit(def.num).to_string(),
@@ -853,7 +843,7 @@ impl App {
             });
         specials.splice(0..0, lines);
         Some(HeroView {
-            portrait: self.art.hero_portrait(&def.id).unwrap_or(usize::MAX),
+            portrait: self.art.hero_portrait(def.num).unwrap_or(usize::MAX),
             name: units.hero_name(unit).unwrap_or_default(),
         })
     }
@@ -935,7 +925,7 @@ impl App {
             source: Source::Offer,
             name: self.names.unit(def.num).to_string(),
             term: self.names.unit_term(def.num),
-            unit_type: self.art.unit_row(&def.id),
+            unit_type: self.art.unit_row(def.num),
             banner: self.banner_index(owner),
             figures: stat(Stat::Figures).max(1) as u32,
             water: matches!(def.movement, MovementType::Sailing | MovementType::Swimming)
@@ -974,7 +964,7 @@ impl App {
     ) -> Option<HeroView> {
         def.hero.as_ref()?;
         Some(HeroView {
-            portrait: self.art.hero_portrait(&def.id)?,
+            portrait: self.art.hero_portrait(def.num)?,
             name: name.to_string(),
         })
     }
@@ -1036,7 +1026,7 @@ impl App {
             let _ = self.hero_view(unit, &mut specials);
         }
         let owner = battle.player_of(u.side).0;
-        let art = self.art.unit_row(&def.id);
+        let art = self.art.unit_row(def.num);
         Some(Sheet {
             source: Source::Battle(id),
             name: self.names.unit(def.num).to_string(),
@@ -1078,12 +1068,13 @@ mod tests {
     #[test]
     fn the_first_curse_of_the_order_shows_and_black_sleep_has_none() {
         let s = SpellId::new;
-        let both = [s(5) /* web */, s(53) /* vertigo */];
-        assert_eq!(curse_spell(&both), Some(s(53)));
-        assert_eq!(curse_spell(&[s(165) /* black_sleep */]), None);
-        let second = [s(165) /* black_sleep */, s(162) /* weakness */];
-        assert_eq!(curse_spell(&second), Some(s(162)));
-        assert_eq!(curse_spell(&[s(70) /* haste */]), None);
+        let curses = &crate::test_app::shipped::spell_art().curses;
+        let (first, second) = (s(curses[0]), s(curses[1]));
+        assert_eq!(curse_spell(curses, &[second, first]), Some(first));
+        let asleep = s(165) /* black_sleep */;
+        assert_eq!(curse_spell(curses, &[asleep]), None);
+        assert_eq!(curse_spell(curses, &[asleep, second]), Some(second));
+        assert_eq!(curse_spell(curses, &[s(70) /* haste */]), None);
     }
 
     /// The English messages of the shipped content.

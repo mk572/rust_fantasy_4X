@@ -16,43 +16,24 @@ use rand_pcg::Pcg64Mcg;
 pub const ROWS: usize = 15;
 pub const COLS: usize = 23;
 
-/// Cell contents: a building index, or one of these.
-pub const OPEN: i16 = 0;
-pub const HOUSE: i16 = 2;
-pub const UNUSABLE: i16 = -1;
-pub const ROAD: i16 = -2;
-pub const TREE: i16 = -3;
-pub const ROCK: i16 = -4;
-
-/// Building indexes beyond the 100 ordinary ones: the magic buildings.
-pub const SUMMONING_CIRCLE: i16 = 100;
-pub const EARTH_GATE: i16 = 101;
-pub const STREAM_OF_LIFE: i16 = 102;
-pub const ASTRAL_GATE: i16 = 103;
-pub const FORTRESS: i16 = 104;
-pub const DARK_RITUALS: i16 = 105;
-pub const ALTAR_OF_BATTLE: i16 = 106;
-
-const SHIP_WRIGHTS: i16 = 12;
-const MARITIME: i16 = 14;
-const FIRST_BUILDING: i16 = 3;
-const LAST_BUILDING: i16 = 34;
-/// Buildings a mod adds: numbered after the city walls (35) and below the magic buildings.
-const ADDED_BUILDINGS: std::ops::Range<i16> = 36..100;
-
-/// A building that takes a footprint in the city.
-fn is_placed(idx: i16) -> bool {
-    (FIRST_BUILDING..=LAST_BUILDING).contains(&idx) || ADDED_BUILDINGS.contains(&idx)
-}
-
-/// Footprint in cells (rows, columns), by the building table's shape number.
-fn footprint(shape: u8) -> (usize, usize) {
-    match shape {
-        0 => (2, 2),
-        1 => (2, 3),
-        2 => (3, 2),
-        _ => (3, 3),
-    }
+/// What a cell of the city picture holds. A footprint's picture stands in one cell; the rest of it
+/// is `Taken`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Cell {
+    #[default]
+    Open,
+    Taken,
+    Unusable,
+    Road,
+    House,
+    Tree,
+    Rock,
+    /// A building of the rules, by its number.
+    Building(u16),
+    /// The summoning circle and what a spell builds: the entry of `cityscap.lbx`.
+    Circle(usize),
+    Magic(usize),
+    Fortress(usize),
 }
 
 /// What the layout needs to know about a city.
@@ -60,18 +41,23 @@ fn footprint(shape: u8) -> (usize, usize) {
 pub struct CityInfo {
     /// Citizens in thousands.
     pub population: u32,
-    pub buildings: Vec<(i16, u8)>,
-    /// Magic buildings present (indexes 100 to 106 other than the fortress).
-    pub magic: Vec<i16>,
-    pub fortress: bool,
-    /// Tree houses (the race's house type is 1) or forest ground: many trees.
+    /// The buildings in the town, each with its shape: neither the walls nor those by the water.
+    pub buildings: Vec<(u16, u8)>,
+    /// The building by the water, if the city has one.
+    pub port: Option<u16>,
+    /// The summoning circle and the buildings spells made, each with its shape, in the order they
+    /// are placed.
+    pub magic: Vec<(Cell, u8)>,
+    /// The picture of the fortress, if the city holds it.
+    pub fortress: Option<usize>,
+    /// Tree houses or forest ground: many trees.
     pub many_trees: bool,
     /// Mountain or hills under the city: many rocks.
     pub many_rocks: bool,
     pub seed: u64,
 }
 
-pub type Grid = [[i16; COLS]; ROWS];
+pub type Grid = [[Cell; COLS]; ROWS];
 
 /// Where footprints of one shape went, in the order placed.
 struct Spots {
@@ -103,14 +89,14 @@ fn place(
             && (row as usize) < ROWS - (rows - 1)
         {
             let (r, c) = (row as usize, col as usize);
-            let free = (0..rows).all(|dr| (0..cols).all(|dc| grid[r + dr][c + dc] == OPEN));
+            let free = (0..rows).all(|dr| (0..cols).all(|dc| grid[r + dr][c + dc] == Cell::Open));
             if free {
                 tries = 0;
                 spots.rows.push(r);
                 spots.cols.push(c);
                 for dr in 0..rows {
                     for dc in 0..cols {
-                        grid[r + dr][c + dc] = 1;
+                        grid[r + dr][c + dc] = Cell::Taken;
                     }
                 }
             }
@@ -130,101 +116,85 @@ fn place(
 /// The grid of cells for a city.
 pub fn make_layout(info: &CityInfo) -> Grid {
     let mut rng = Pcg64Mcg::seed_from_u64(info.seed);
-    let mut g: Grid = [[OPEN; COLS]; ROWS];
+    let mut g: Grid = [[Cell::Open; COLS]; ROWS];
 
     // Corners nobody can build in.
     for r in 4..ROWS {
-        g[r][0] = UNUSABLE;
+        g[r][0] = Cell::Unusable;
     }
     for r in 7..ROWS {
-        g[r][1] = UNUSABLE;
+        g[r][1] = Cell::Unusable;
     }
     for r in 10..ROWS {
-        g[r][2] = UNUSABLE;
+        g[r][2] = Cell::Unusable;
     }
     for r in 12..ROWS {
-        g[r][3] = UNUSABLE;
+        g[r][3] = Cell::Unusable;
     }
     for c in 19..COLS {
         for r in 0..5 {
-            g[r][c] = UNUSABLE;
+            g[r][c] = Cell::Unusable;
         }
     }
-    g[6][21] = UNUSABLE;
-    g[6][22] = UNUSABLE;
-    g[7][22] = UNUSABLE;
-    g[0][18] = UNUSABLE;
-    if info.fortress {
+    g[6][21] = Cell::Unusable;
+    g[6][22] = Cell::Unusable;
+    g[7][22] = Cell::Unusable;
+    g[0][18] = Cell::Unusable;
+    if info.fortress.is_some() {
         for c in 10..13 {
             for r in 6..9 {
-                g[r][c] = 1;
+                g[r][c] = Cell::Taken;
             }
         }
         for r in 1..=2 {
-            g[r][7] = UNUSABLE;
-            g[r][8] = UNUSABLE;
+            g[r][7] = Cell::Unusable;
+            g[r][8] = Cell::Unusable;
         }
         for r in 3..=4 {
-            g[r][10] = UNUSABLE;
+            g[r][10] = Cell::Unusable;
         }
     }
-    g[7][22] = UNUSABLE;
-    g[8][22] = UNUSABLE;
-    g[7][21] = UNUSABLE;
-    g[8][21] = UNUSABLE;
+    g[7][22] = Cell::Unusable;
+    g[8][22] = Cell::Unusable;
+    g[7][21] = Cell::Unusable;
+    g[8][21] = Cell::Unusable;
     // Roads: four across, four down.
     for c in 0..18 {
-        g[0][c] = ROAD;
+        g[0][c] = Cell::Road;
     }
     for c in 1..23 {
-        g[5][c] = ROAD;
+        g[5][c] = Cell::Road;
     }
     for c in 3..23 {
-        g[9][c] = ROAD;
+        g[9][c] = Cell::Road;
     }
     for c in 4..23 {
-        g[14][c] = ROAD;
+        g[14][c] = Cell::Road;
     }
     for r in 0..15 {
-        g[r][4] = ROAD;
-        g[r][9] = ROAD;
-        g[r][13] = ROAD;
+        g[r][4] = Cell::Road;
+        g[r][9] = Cell::Road;
+        g[r][13] = Cell::Road;
     }
     for r in 1..15 {
-        g[r][18] = ROAD;
+        g[r][18] = Cell::Road;
     }
 
-    // How many footprints of each shape are needed (ships and the walls are placed by hand).
+    // How many footprints of each shape are needed (the port and the walls are placed by hand).
     let mut counts = [0usize; 4];
-    for &(idx, shape) in &info.buildings {
-        if is_placed(idx) && !(SHIP_WRIGHTS..=MARITIME).contains(&idx) {
-            counts[usize::from(shape.min(3))] += 1;
-        }
-    }
-    let has = |m: i16| info.magic.contains(&m);
-    // Two by three: summoning circle, dark rituals, altar of battle; two by two: the gates and
-    // the stream of life.
-    for m in [SUMMONING_CIRCLE, DARK_RITUALS, ALTAR_OF_BATTLE] {
-        if has(m) {
-            counts[1] += 1;
-        }
-    }
-    for m in [EARTH_GATE, STREAM_OF_LIFE, ASTRAL_GATE] {
-        if has(m) {
-            counts[0] += 1;
-        }
-    }
-    // The port takes a fixed place.
-    let port = info
+    for shape in info
         .buildings
         .iter()
-        .map(|&(i, _)| i)
-        .filter(|i| (SHIP_WRIGHTS..=MARITIME).contains(i))
-        .max();
-    if port.is_some() {
+        .map(|b| b.1)
+        .chain(info.magic.iter().map(|m| m.1))
+    {
+        counts[usize::from(shape.min(3))] += 1;
+    }
+    // The port takes a fixed place.
+    if info.port.is_some() {
         for r in 6..9 {
             for c in 2..4 {
-                g[r][c] = 1;
+                g[r][c] = Cell::Taken;
             }
         }
     }
@@ -243,9 +213,9 @@ pub fn make_layout(info: &CityInfo) -> Grid {
         let row = 6 + random(&mut rng, rnd_loc + 1) - rnd_loc / 2;
         if (0..COLS as i32).contains(&col)
             && (0..ROWS as i32).contains(&row)
-            && g[row as usize][col as usize] == OPEN
+            && g[row as usize][col as usize] == Cell::Open
         {
-            g[row as usize][col as usize] = HOUSE;
+            g[row as usize][col as usize] = Cell::House;
             h += 1;
         } else {
             if rnd_loc < 30 && random(&mut rng, 4) == 1 {
@@ -268,7 +238,7 @@ pub fn make_layout(info: &CityInfo) -> Grid {
     } else {
         random(&mut rng, 8) + random(&mut rng, 8)
     };
-    for (count, kind) in [(trees, TREE), (rocks, ROCK)] {
+    for (count, kind) in [(trees, Cell::Tree), (rocks, Cell::Rock)] {
         let mut rnd_loc = 6i32;
         let mut i = 0;
         let mut guard = 0;
@@ -278,7 +248,7 @@ pub fn make_layout(info: &CityInfo) -> Grid {
             let row = 6 + random(&mut rng, rnd_loc + 1) - rnd_loc / 2;
             if (0..COLS as i32).contains(&col)
                 && (0..ROWS as i32).contains(&row)
-                && g[row as usize][col as usize] == OPEN
+                && g[row as usize][col as usize] == Cell::Open
             {
                 g[row as usize][col as usize] = kind;
                 i += 1;
@@ -296,66 +266,31 @@ pub fn make_layout(info: &CityInfo) -> Grid {
     }
 
     // Now the buildings go on their footprints: the anchor is the bottom-left cell.
-    let (mut i22, mut i23, mut i32_, mut i33) = (0, 0, 0, 0);
-    let put = |g: &mut Grid, spots: &Spots, i: &mut usize, rows: usize, id: i16| {
-        if *i < spots.rows.len() {
-            g[spots.rows[*i] + rows - 1][spots.cols[*i]] = id;
+    let mut used = [0usize; 4];
+    let mut put = |g: &mut Grid, shape: u8, cell: Cell| {
+        let shape = usize::from(shape.min(3));
+        let (spots, rows) = [(&s22, 2), (&s23, 2), (&s32, 3), (&s33, 3)][shape];
+        let i = used[shape];
+        if i < spots.rows.len() {
+            g[spots.rows[i] + rows - 1][spots.cols[i]] = cell;
         }
-        *i += 1;
+        used[shape] += 1;
     };
-    if has(SUMMONING_CIRCLE) {
-        put(&mut g, &s23, &mut i23, 2, SUMMONING_CIRCLE);
-    }
-    for m in [EARTH_GATE, STREAM_OF_LIFE, ASTRAL_GATE] {
-        if has(m) {
-            put(&mut g, &s22, &mut i22, 2, m);
-        }
-    }
-    if has(ALTAR_OF_BATTLE) {
-        put(&mut g, &s23, &mut i23, 2, ALTAR_OF_BATTLE);
-    }
-    if has(DARK_RITUALS) {
-        put(&mut g, &s23, &mut i23, 2, DARK_RITUALS);
+    for &(cell, shape) in &info.magic {
+        put(&mut g, shape, cell);
     }
     let mut ordered = info.buildings.clone();
-    ordered.sort_by_key(|&(i, _)| i);
-    for (idx, shape) in ordered {
-        if !is_placed(idx) || (SHIP_WRIGHTS..=MARITIME).contains(&idx) {
-            continue;
-        }
-        match shape.min(3) {
-            0 => put(&mut g, &s22, &mut i22, 2, idx),
-            1 => put(&mut g, &s23, &mut i23, 2, idx),
-            2 => put(&mut g, &s32, &mut i32_, 3, idx),
-            _ => put(&mut g, &s33, &mut i33, 3, idx),
-        }
+    ordered.sort_by_key(|&(n, _)| n);
+    for (num, shape) in ordered {
+        put(&mut g, shape, Cell::Building(num));
     }
-    if info.fortress {
-        g[8][10] = FORTRESS;
+    if let Some(picture) = info.fortress {
+        g[8][10] = Cell::Fortress(picture);
     }
-    if let Some(p) = port {
-        g[8][2] = p;
+    if let Some(p) = info.port {
+        g[8][2] = Cell::Building(p);
     }
-    let _ = footprint;
     g
-}
-
-/// What draws the building or other sprite `idx`: `(cityscap.lbx entry, y offset above the cell)`.
-/// A building of the rules has no entry here: its picture is the art table's.
-pub fn sprite_of(idx: i16) -> Option<(Option<usize>, f32)> {
-    if is_placed(idx) {
-        return Some((None, 32.0));
-    }
-    match idx {
-        SUMMONING_CIRCLE => Some((Some(6), 32.0)),
-        EARTH_GATE => Some((Some(83), 32.0)),
-        STREAM_OF_LIFE => Some((Some(84), 32.0)),
-        ASTRAL_GATE => Some((Some(85), 32.0)),
-        FORTRESS => Some((Some(40), 47.0)),
-        DARK_RITUALS => Some((Some(81), 32.0)),
-        ALTAR_OF_BATTLE => Some((Some(12), 32.0)),
-        _ => None,
-    }
 }
 
 pub const DRAWS_PER_SECOND: f64 = 18.0;
@@ -388,8 +323,8 @@ pub fn water_layers(water_counter: usize) -> usize {
     water_counter / 2 + 1
 }
 
-/// Where the ward and enchantment pictures stand along the bottom, left to right: the
-/// realm of a Spell Ward, then the spells. The pictures are the spell table's.
+/// Where the pictures of the Spell Wards stand along the bottom, left to right, by realm. The
+/// pictures are the spell table's, as are those of the spells beside them.
 pub const REALM_WARDS: &[(&str, f32)] = &[
     ("death", 8.0),
     ("chaos", 29.0),
@@ -397,19 +332,8 @@ pub const REALM_WARDS: &[(&str, f32)] = &[
     ("life", 71.0),
     ("sorcery", 92.0),
 ];
-pub const CITY_BLESSINGS: &[(u16, f32)] = &[
-    (12 /* natures_eye */, 113.0),
-    (152 /* inspirations */, 134.0),
-    (145 /* prosperity */, 155.0),
-    (155 /* consecration */, 176.0),
-];
 /// The height of the ward row below the top of the picture.
 pub const WARD_ROW: f32 = 83.0;
-
-/// The picture drawn over the buildings Evil Presence silences (the rules' religious
-/// buildings). The original stops at the parthenon (`bt_Shrine` to `bt_Parthenon`); the 1.50
-/// patch marks the cathedral too (note 253).
-pub const EVIL_PRESENCE_PICTURE: usize = 82;
 
 /// Rubble of a sold building, by the building's shape (`cityscap.lbx` 105 to 108).
 pub fn rubble_picture(shape: u8) -> usize {
@@ -455,7 +379,7 @@ pub fn cell_position(row: usize, col: usize) -> (f32, f32) {
 mod tests {
     use super::*;
 
-    fn info(population: u32, buildings: &[(i16, u8)]) -> CityInfo {
+    fn info(population: u32, buildings: &[(u16, u8)]) -> CityInfo {
         CityInfo {
             population,
             buildings: buildings.to_vec(),
@@ -464,7 +388,7 @@ mod tests {
         }
     }
 
-    fn count(g: &Grid, v: i16) -> usize {
+    fn count(g: &Grid, v: Cell) -> usize {
         g.iter().flatten().filter(|&&c| c == v).count()
     }
 
@@ -482,38 +406,31 @@ mod tests {
     #[test]
     fn roads_and_corners_are_reserved() {
         let g = make_layout(&info(3, &[]));
-        assert_eq!(g[0][3], ROAD);
-        assert_eq!(g[5][8], ROAD);
-        assert_eq!(g[14][10], ROAD);
-        assert_eq!(g[4][4], ROAD);
-        assert_eq!(g[14][0], UNUSABLE);
-        assert_eq!(g[2][20], UNUSABLE);
-        assert_eq!(g[0][18], UNUSABLE);
+        assert_eq!(g[0][3], Cell::Road);
+        assert_eq!(g[5][8], Cell::Road);
+        assert_eq!(g[14][10], Cell::Road);
+        assert_eq!(g[4][4], Cell::Road);
+        assert_eq!(g[14][0], Cell::Unusable);
+        assert_eq!(g[2][20], Cell::Unusable);
+        assert_eq!(g[0][18], Cell::Unusable);
     }
 
     #[test]
     fn every_building_gets_a_cell_with_its_own_footprint() {
-        // Barracks 3x2 (idx 3, shape 2), library 2x3 (16, 1), stables 3x3 (9, 3), a 2x2 (11, 0).
+        // One of each footprint: 3x2, 2x3, 3x3 and 2x2.
         let built = [(3, 2), (16, 1), (9, 3), (11, 0)];
         let g = make_layout(&info(8, &built));
-        for (idx, _) in built {
-            assert_eq!(count(&g, idx), 1, "building {idx}");
+        for (num, _) in built {
+            assert_eq!(count(&g, Cell::Building(num)), 1, "building {num}");
         }
     }
 
     #[test]
     fn a_typical_city_fits_everything_and_a_huge_one_fits_most() {
         // Ten ordinary buildings of mixed shapes always find room.
-        let some: Vec<(i16, u8)> = [3, 5, 9, 16, 20, 22, 26, 29, 31, 32]
-            .iter()
-            .map(|&i| (i, (i % 4) as u8))
-            .collect();
-        // Every building at once is more than the grid holds: the placer gives up on what does not
-        // fit.
-        let all: Vec<(i16, u8)> = (3..=34)
-            .filter(|i| !(12..=14).contains(i))
-            .map(|i| (i, (i % 4) as u8))
-            .collect();
+        let some: Vec<(u16, u8)> = (0..10).map(|i| (i, (i % 4) as u8)).collect();
+        // Far more than the grid holds: the placer gives up on what does not fit.
+        let all: Vec<(u16, u8)> = (0..40).map(|i| (i, (i % 4) as u8)).collect();
         for seed in 0..40 {
             let typical = make_layout(&CityInfo {
                 population: 12,
@@ -521,11 +438,11 @@ mod tests {
                 seed,
                 ..Default::default()
             });
-            for (idx, _) in &some {
+            for &(num, _) in &some {
                 assert_eq!(
-                    count(&typical, *idx),
+                    count(&typical, Cell::Building(num)),
                     1,
-                    "seed {seed}: building {idx} was lost"
+                    "seed {seed}: building {num} was lost"
                 );
             }
             let huge = make_layout(&CityInfo {
@@ -534,11 +451,11 @@ mod tests {
                 seed,
                 ..Default::default()
             });
-            assert_eq!(huge[0][4], ROAD);
-            assert_eq!(huge[14][0], UNUSABLE);
+            assert_eq!(huge[0][4], Cell::Road);
+            assert_eq!(huge[14][0], Cell::Unusable);
             let placed = all
                 .iter()
-                .filter(|(idx, _)| count(&huge, *idx) == 1)
+                .filter(|&&(num, _)| count(&huge, Cell::Building(num)) == 1)
                 .count();
             assert!(
                 placed >= 10,
@@ -552,7 +469,7 @@ mod tests {
     fn houses_follow_the_population_and_trees_the_terrain() {
         // Placement gives up on a house, a tree or a rock now and then, so one layout proves
         // nothing: the claims are about the sum over many seeds (any seed, not a lucky one).
-        let total = |make: &dyn Fn(u64) -> CityInfo, v: i16| -> usize {
+        let total = |make: &dyn Fn(u64) -> CityInfo, v: Cell| -> usize {
             (0..40)
                 .map(|seed| count(&make_layout(&make(seed)), v))
                 .sum()
@@ -563,37 +480,44 @@ mod tests {
         };
         for seed in 0..40 {
             assert!(
-                count(&make_layout(&with(1, seed)), HOUSE) >= 1,
+                count(&make_layout(&with(1, seed)), Cell::House) >= 1,
                 "seed {seed}: the smallest city has no house"
             );
         }
-        assert!(total(&|s| with(20, s), HOUSE) > total(&|s| with(1, s), HOUSE));
+        assert!(total(&|s| with(20, s), Cell::House) > total(&|s| with(1, s), Cell::House));
         let forest = |seed| CityInfo {
             many_trees: true,
             ..with(3, seed)
         };
-        assert!(total(&forest, TREE) > total(&|s| with(3, s), TREE));
+        assert!(total(&forest, Cell::Tree) > total(&|s| with(3, s), Cell::Tree));
         let rocky = |seed| CityInfo {
             many_rocks: true,
             ..with(3, seed)
         };
-        assert!(total(&rocky, ROCK) > total(&|s| with(3, s), ROCK));
+        assert!(total(&rocky, Cell::Rock) > total(&|s| with(3, s), Cell::Rock));
     }
 
     #[test]
     fn the_fortress_and_the_port_take_fixed_places() {
         let g = make_layout(&CityInfo {
-            fortress: true,
-            ..info(3, &[(13, 2)])
-        });
-        assert_eq!(g[8][10], FORTRESS);
-        assert_eq!(g[8][2], 13, "the shipyard sits at the water's edge");
-        let g = make_layout(&CityInfo {
-            magic: vec![SUMMONING_CIRCLE, EARTH_GATE],
+            fortress: Some(1),
+            port: Some(13),
             ..info(3, &[])
         });
-        assert_eq!(count(&g, SUMMONING_CIRCLE), 1);
-        assert_eq!(count(&g, EARTH_GATE), 1);
+        assert_eq!(g[8][10], Cell::Fortress(1));
+        assert_eq!(
+            g[8][2],
+            Cell::Building(13),
+            "the port sits at the water's edge"
+        );
+        let magic = vec![(Cell::Circle(2), 1), (Cell::Magic(3), 0)];
+        let g = make_layout(&CityInfo {
+            magic: magic.clone(),
+            ..info(3, &[])
+        });
+        for (cell, _) in magic {
+            assert_eq!(count(&g, cell), 1, "{cell:?}");
+        }
     }
 
     #[test]
@@ -604,10 +528,6 @@ mod tests {
         // Crossing a road column costs two pixels.
         assert_eq!(cell_position(1, 3), (57.0, 27.0));
         assert_eq!(cell_position(1, 4), (65.0, 27.0));
-        assert_eq!(sprite_of(3), Some((None, 32.0)), "a building of the rules");
-        assert_eq!(sprite_of(36), Some((None, 32.0)), "a building a mod adds");
-        assert_eq!(sprite_of(FORTRESS), Some((Some(40), 47.0)));
-        assert_eq!(sprite_of(35), None);
     }
     #[test]
     fn counters_loop_like_the_originals() {

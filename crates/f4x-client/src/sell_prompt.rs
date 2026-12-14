@@ -183,17 +183,9 @@ impl Buttons {
 
 impl App {
     /// A click on a building of the city picture: the question, or the refusal.
-    pub(crate) fn start_sale(
-        &mut self,
-        panel: &mut CityPanel,
-        city: hecs::Entity,
-        picture_index: i16,
-    ) {
+    pub(crate) fn start_sale(&mut self, panel: &mut CityPanel, city: hecs::Entity, num: u16) {
         let rules = &self.game.content().rules;
-        let Some(def) = usize::try_from(picture_index - 3)
-            .ok()
-            .and_then(|i| rules.buildings.defs().get(i))
-        else {
+        let Some(def) = rules.buildings.by_num(num) else {
             return;
         };
         let Some(building) = rules.buildings.id_numbered(def.num) else {
@@ -236,14 +228,10 @@ impl App {
         let crate::view::Screen::City(city) = self.screen else {
             return;
         };
-        let rules = &self.game.content().rules;
-        let first = self.game.city_buildings(city).into_iter().find_map(|b| {
-            let name = &rules.buildings.get(b).id;
-            rules.buildings.defs().iter().position(|d| &d.id == name)
-        });
-        if let Some(i) = first {
+        let first = self.game.city_buildings(city).first().map(|b| b.num());
+        if let Some(num) = first {
             let mut page = crate::city_screen::CityPage::new(city);
-            self.start_sale(&mut page.panel, city, i as i16 + 3);
+            self.start_sale(&mut page.panel, city, num);
             self.open_page(crate::view::Screen::City(city), page);
         }
     }
@@ -636,23 +624,12 @@ mod tests {
         Ok((city, smithy, market))
     }
 
-    /// The index a click on the picture sends for this building.
-    fn picture_index(app: &App, building: BuildingId) -> Result<i16, &'static str> {
-        let buildings = &app.game.content().rules.buildings;
-        let at = buildings
-            .defs()
-            .iter()
-            .position(|d| buildings.id_numbered(d.num) == Some(building))
-            .ok_or("the building is not in the table")?;
-        Ok(at as i16 + 3)
-    }
-
     #[test]
     fn a_click_on_a_building_asks_and_a_second_sale_the_same_turn_is_refused() -> TestResult {
         let mut app = App::for_test();
         let (city, smithy, market) = city_with_smithy_and_market(&mut app)?;
         let mut panel = CityPanel::default();
-        app.start_sale(&mut panel, city, picture_index(&app, market)?);
+        app.start_sale(&mut panel, city, market.num());
         let Some(SellPrompt::Ask { building, gold, .. }) = panel.sell.take() else {
             return Err("the marketplace is not offered for sale".into());
         };
@@ -668,7 +645,7 @@ mod tests {
             },
             Some(true),
         );
-        app.start_sale(&mut panel, city, picture_index(&app, smithy)?);
+        app.start_sale(&mut panel, city, smithy.num());
         let Some(SellPrompt::Refused(text)) = panel.sell else {
             return Err("a second sale in the turn is not refused".into());
         };
@@ -681,7 +658,7 @@ mod tests {
         let mut app = App::for_test();
         let (city, smithy, market) = city_with_smithy_and_market(&mut app)?;
         let mut panel = CityPanel::default();
-        app.start_sale(&mut panel, city, picture_index(&app, smithy)?);
+        app.start_sale(&mut panel, city, smithy.num());
         let Some(SellPrompt::Refused(text)) = panel.sell else {
             return Err("the smithy is not refused".into());
         };

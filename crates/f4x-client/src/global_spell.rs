@@ -66,15 +66,15 @@ impl App {
     }
 
     fn enqueue_global_cast(&mut self, player: PlayerId, spell: SpellId, started: Option<f64>) {
-        let id = &self.game.content().rules.spells.get(spell).id;
-        let Some(picture) = self.art.spell_picture(id, &Role::Global) else {
+        let num = self.game.content().rules.spells.get(spell).num;
+        let Some(picture) = self.art.spell_picture(num, &Role::Global) else {
             return;
         };
         let music = self
             .audio
             .table
             .global_music
-            .get(id.as_str())
+            .get(&num)
             .map(|&entry| Track::piece(u16::from(entry)));
         self.modals.enqueue(GlobalCast {
             player,

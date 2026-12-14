@@ -346,7 +346,12 @@ impl World {
         let _ = self
             .ecs
             .insert_one(e, player::PlayerKind::Wizard { human: false });
-        let w = self.ecs.spawn(wizard::entity::bundle(id, name.into(), e));
+        let w = self.ecs.spawn(wizard::entity::bundle(
+            id,
+            name.into(),
+            e,
+            self.content.rules.wizards.defs(),
+        ));
         let _ = self.ecs.insert_one(e, player::WizardLink(w));
         self.player_index.insert(id, e);
         e

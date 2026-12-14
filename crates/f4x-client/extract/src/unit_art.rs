@@ -4,11 +4,12 @@
 
 use std::collections::BTreeSet;
 
-/// What the placer and the client need to know of a unit: its id, its art `(file, entry)` and its
-/// portrait.
+/// What the placer needs to know of a unit: its number, the folder its pictures are filed in, its art
+/// `(file, entry)` and its portrait.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 pub struct UnitArt {
-    pub id: String,
+    pub num: u16,
+    pub folder: String,
     pub art: Option<(String, usize)>,
     pub portrait: Option<usize>,
 }
@@ -39,13 +40,13 @@ pub fn validate_unit_art(units: &[UnitArt]) -> Vec<String> {
     let mut problems = Vec::new();
     let mut seen = BTreeSet::new();
     for u in units {
-        if !seen.insert(&u.id) {
-            problems.push(format!("unit_art: \"{}\" twice", u.id));
+        if !seen.insert(u.num) {
+            problems.push(format!("unit_art: {} twice", u.num));
         }
         if u.portrait.is_some_and(|p| p >= HERO_PORTRAITS) {
             problems.push(format!(
-                "unit_art: \"{}\": portrait {:?} is not one of the {HERO_PORTRAITS} hero portraits",
-                u.id, u.portrait
+                "unit_art: {}: portrait {:?} is not one of the {HERO_PORTRAITS} hero portraits",
+                u.num, u.portrait
             ));
         }
     }
@@ -61,11 +62,14 @@ mod tests {
     fn the_shipped_table_reads_and_a_bad_portrait_or_a_repeat_is_reported() -> TestResult {
         let units = shipped()?;
         assert!(units.len() > 190);
-        let dwarf = units.iter().find(|u| u.id == "dwarf").ok_or("no dwarf")?;
+        let dwarf = units
+            .iter()
+            .find(|u| u.num == 0 /* dwarf */)
+            .ok_or("no dwarf")?;
         assert_eq!(dwarf.art, Some(("units1".to_string(), 0)));
         assert_eq!(dwarf.portrait, Some(10));
         let bad = parse_unit_art(
-            r#"[(id: "a", art: None, portrait: Some(40)), (id: "a", art: None, portrait: None)]"#,
+            r#"[(num: 1, folder: "a", art: None, portrait: Some(40)), (num: 1, folder: "a", art: None, portrait: None)]"#,
         )?;
         assert_eq!(validate_unit_art(&bad).len(), 2);
         Ok(())

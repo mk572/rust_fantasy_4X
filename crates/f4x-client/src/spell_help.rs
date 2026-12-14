@@ -181,15 +181,15 @@ impl App {
         let rules = &self.game.content().rules;
         let def = rules.spells.get(spell);
         let creature = def.effects.iter().find_map(|r| match r.effect {
-            Effect::Summon { unit, .. } => self.art.unit_row(&rules.units.get(unit).id),
+            Effect::Summon { unit, .. } => self.art.unit_row(rules.units.get(unit).num),
             _ => None,
         });
         if let Some(row) = creature {
             return Some(SpellPicture::Unit { row });
         }
         self.art
-            .spell_picture(&def.id, &Role::Global)
-            .or_else(|| self.art.spell_picture(&def.id, &Role::Cast))
+            .spell_picture(def.num, &Role::Global)
+            .or_else(|| self.art.spell_picture(def.num, &Role::Cast))
             .or_else(|| {
                 let realm = self.realm_alias(def.realm);
                 self.art.shared_picture(&Role::Realm(realm))

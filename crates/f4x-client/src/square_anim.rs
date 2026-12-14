@@ -72,10 +72,10 @@ impl App {
         }
         let picture = self
             .art
-            .spell_picture(&def.id, &Role::Cast)
+            .spell_picture(def.num, &Role::Cast)
             .or_else(|| {
                 self.art
-                    .spell_picture(&def.id, &Role::Realm(def.realm.alias().to_string()))
+                    .spell_picture(def.num, &Role::Realm(def.realm.alias().to_string()))
             })
             .or_else(|| {
                 self.art

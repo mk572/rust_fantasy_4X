@@ -781,5 +781,10 @@ fn merge_value(base: &str, patch: &str, path: &str, set: &mut Vec<String>) -> St
             }
         }
     }
-    build_owned(bn, &out)
+    let built = build_owned(bn, &out);
+    // A keyed table stays one: it is written with its own brackets, not a struct's.
+    match base[skip_trivia(base.as_bytes(), 0)..].strip_prefix('{') {
+        Some(_) => format!("{{{}}}", &built[1..built.len() - 1]),
+        None => built,
+    }
 }

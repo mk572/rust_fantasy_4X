@@ -99,14 +99,15 @@ wall: one of: stone, fire, darkness
 
 ## Client files (`client/`)
 
-A mod's file lists only the rows it adds or replaces. It is **not** the `change/remove/add` patch: these files have no numbers.
+A mod's file lists only the rows it adds or replaces. It is **not** the `change/remove/add` patch: a row names the thing by its number in the content.
 
 | File | Rows | Merged |
 |---|---|---|
-| `unit_art.ron` | `(id, picture, figure, portrait)`, each `Some(file)` or `None` | by `id`; new ones last. A file is a path under `assets/` without `_NN.png` (`art/example/slingers` is `assets/art/example/slingers_00.png`); a figure's files are `<figure>_<direction>_<frame>.png` |
-| `icon_art.ron` `abilities`, `buildings` | `id: (file, position)`, `id: file` | by `id`; files as above, a building's frames animate |
-| `wizard_art.ron`, `icon_art.ron` items | by `id` | read by position: list the rows in the order of the content files; pictures are files as above |
-| `spell_art.ron` | `spells: {id: [(file, role)]}`, `shared` | a spell's picture replaces its picture of the same `role`; shared ones are added. Files as above; `Icon`, `Curse`, `CityIcon`, `FieldIcon` and `Ward` are a lasting spell's |
+| `unit_art.ron` | `(num, picture, figure, portrait, summon)`, each file `Some(file)` or `None`; `summon` is the figure of the summoning scene | by `num`. A file is a path under `assets/` without `_NN.png` (`art/example/slingers` is `assets/art/example/slingers_00.png`); a figure's files are `<figure>_<direction>_<frame>.png` |
+| `icon_art.ron` | `abilities: {num: (file, position)}`, `buildings: {num: file}`, `items: [(num, file)]`, `missiles`, `walls`, `waterfront`, `sites` | by number; files as above, a building's frames animate |
+| `wizard_art.ron` | `(num, pictures, music)` | by the wizard's `num` |
+| `race_art.ron` | `(num, townsfolk, score_icon, portrait, gem, hall)` | by the race's `num`; a race without a row has no pictures of its own |
+| `spell_art.ron` | `spells: {num: [(file, role)]}`, `shared`, `city`, `glow`, `play`, `curses` | a spell's picture replaces its picture of the same `role`; shared ones are added; `city`, `glow` and `play` say how the spell is shown. Files as above; `Icon`, `Curse`, `CityIcon`, `FieldIcon` and `Ward` are a lasting spell's |
 | `sound.ron` | `spells`, `units`, `global_music` maps | key by key |
 | `client_settings.ron` | `language`, preferences | the fields named |
 | `hotkeys.ron` | | the mods' keys are defaults under the player's |

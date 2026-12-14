@@ -318,12 +318,17 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
         }
     }
     // And a picture of their own.
+    let pictures: Vec<u8> = (world.content().rules.wizards.defs().iter())
+        .map(|w| f4x_core::wizard::entity::portrait_of(w.num))
+        .collect();
     let mut shown = BTreeSet::new();
     for k in 0..wizards {
         let id = PlayerId(k);
         let mut portrait = world.player(id).map_or(0, |p| p.portrait());
-        while shown.contains(&portrait) {
-            portrait = (portrait + 1) % f4x_core::player::PORTRAITS;
+        // The next one nobody shows, while there is one.
+        while shown.len() < pictures.len() && shown.contains(&portrait) {
+            let at = pictures.iter().position(|&p| p == portrait).unwrap_or(0);
+            portrait = pictures[(at + 1) % pictures.len()];
         }
         shown.insert(portrait);
         if let Some(mut w) = world.wizard_mut(id) {

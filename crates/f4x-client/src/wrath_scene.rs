@@ -17,6 +17,7 @@ use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
 use crate::spell_art::Role;
+use crate::spell_of::spell_of;
 use crate::text::Args;
 use crate::view::{App, HUMAN};
 use f4x_core::player::PlayerId;
@@ -73,7 +74,12 @@ impl App {
     }
 
     fn enqueue_wrath(&mut self, victim: PlayerId, started: Option<f64>) {
-        let Some(picture) = self.art.spell_picture("natures_wrath", &Role::Global) else {
+        let wrath = spell_of(
+            &self.game.content().rules,
+            "global_effect",
+            Some("natures_wrath"),
+        );
+        let Some(picture) = wrath.and_then(|num| self.art.spell_picture(num, &Role::Global)) else {
             return;
         };
         let text = if victim == HUMAN {

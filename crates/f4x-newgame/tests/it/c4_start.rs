@@ -207,7 +207,7 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
             format!("{} banners for {n} wizards", banners.len()),
         );
     }
-    if portraits.len() < n.min(usize::from(f4x_core::player::PORTRAITS)) {
+    if portraits.len() < n.min(f4x_def::testdir::shipped().rules.wizards.len()) {
         say(
             "portrait",
             format!("{} portraits for {n} wizards", portraits.len()),

@@ -66,7 +66,7 @@ impl WizardPictures {
     }
 
     /// Every picture that is this wizard's alone, as `(file, entry, name)`: the name is the picture's
-    /// place in the wizard's folder (`art/wizards/<id>/<name>`). `hands` is left out: the same
+    /// place in the wizard's folder (`art/wizards/<folder>/<name>`). `hands` is left out: the same
     /// hands go with several wizards.
     pub fn files(&self) -> Vec<(&'static str, usize, String)> {
         vec![
@@ -93,7 +93,8 @@ impl WizardPictures {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct WizardArt {
-    pub id: String,
+    pub num: u16,
+    pub folder: String,
     pub pictures: WizardPictures,
 }
 
@@ -111,8 +112,8 @@ pub fn validate_wizard_art(wizards: &[WizardArt]) -> Vec<String> {
     let mut seen = BTreeSet::new();
     wizards
         .iter()
-        .filter(|w| !seen.insert(&w.id))
-        .map(|w| format!("wizard_art: \"{}\" twice", w.id))
+        .filter(|w| !seen.insert(w.num))
+        .map(|w| format!("wizard_art: {} twice", w.num))
         .collect()
 }
 
@@ -125,12 +126,12 @@ mod tests {
     fn the_shipped_table_reads_and_a_repeat_is_reported() -> TestResult {
         let wizards = shipped()?;
         assert_eq!(wizards.len(), 14);
-        assert_eq!(wizards[0].id, "merlin");
+        assert_eq!(wizards[0].folder, "merlin");
         assert_eq!(wizards[13].pictures.parade, 27);
         assert_eq!(wizards[1].pictures.hands, 20);
         // The portraits of the gems are the pictures 18 to 31 of `magic`, Horus's and Tauron's the
         // other way round; each wizard has where its portrait sits, the same entry nowhere twice.
-        assert_eq!(wizards[8].id, "tauron");
+        assert_eq!(wizards[8].folder, "tauron");
         assert_eq!(
             (wizards[8].pictures.face, wizards[10].pictures.face),
             (28, 26)
@@ -144,12 +145,14 @@ mod tests {
                 assert!(
                     seen.insert((lbx, entry)),
                     "{} {lbx} {entry} ({name}) is used twice",
-                    w.id
+                    w.folder
                 );
             }
         }
         assert_eq!(seen.len(), 14 * 17);
-        let twice = parse_wizard_art(r#"[(id: "a", pictures: ()), (id: "a", pictures: ())]"#)?;
+        let twice = parse_wizard_art(
+            r#"[(num: 1, folder: "a", pictures: ()), (num: 1, folder: "b", pictures: ())]"#,
+        )?;
         assert_eq!(validate_wizard_art(&twice).len(), 1);
         Ok(())
     }

@@ -418,9 +418,13 @@ impl App {
             .iter()
             .rposition(|&from| stage >= from)
             .unwrap_or(0);
-        if let Some((lbx, entry)) = self
-            .art
-            .spell_picture("spell_of_mastery", &Role::Mastery(part as u8))
+        let mastery = crate::spell_of::spell_of(
+            &self.game.content().rules,
+            f4x_core::spell::special::SPELL_OF_MASTERY,
+            None,
+        );
+        if let Some((lbx, entry)) =
+            mastery.and_then(|num| self.art.spell_picture(num, &Role::Mastery(part as u8)))
         {
             let frames = self.art.frames(&lbx, entry).max(1);
             let frame = (stage - MASTERY_STARTS[part]) % frames;

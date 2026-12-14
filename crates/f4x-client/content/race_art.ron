@@ -1,0 +1,20 @@
+// The pictures of each race, by its number. `townsfolk` is the set of the city's townsfolk
+// (`backgrnd.lbx`), `score_icon` its citizens on the score screen (`halofam.lbx`). `portrait`, `gem` and `hall` are
+// the pictures of the race as a neutral player: files under the asset root, without `_NN.png`, or
+// the client's own. Read by the client; the rules do not know pictures.
+[
+    (num: 0 /* barbarian */, townsfolk: 0, score_icon: Some(15), portrait: Some("neutral/barbarian/portrait"), gem: Some("neutral/barbarian/gem"), hall: Some("neutral/barbarian/hall")),
+    (num: 1 /* beastmen */, townsfolk: 1, score_icon: Some(16), portrait: Some("neutral/beastmen/portrait"), gem: Some("neutral/beastmen/gem"), hall: Some("neutral/beastmen/hall")),
+    (num: 2 /* dark_elf */, townsfolk: 2, score_icon: Some(17), portrait: Some("neutral/dark_elf/portrait"), gem: Some("neutral/dark_elf/gem"), hall: Some("neutral/dark_elf/hall")),
+    (num: 3 /* draconian */, townsfolk: 3, score_icon: Some(18), portrait: Some("neutral/draconian/portrait"), gem: Some("neutral/draconian/gem"), hall: Some("neutral/draconian/hall")),
+    (num: 4 /* dwarven */, townsfolk: 4, score_icon: Some(19), portrait: Some("neutral/dwarven/portrait"), gem: Some("neutral/dwarven/gem"), hall: Some("neutral/dwarven/hall")),
+    (num: 5 /* gnoll */, townsfolk: 5, score_icon: Some(20), portrait: Some("neutral/gnoll/portrait"), gem: Some("neutral/gnoll/gem"), hall: Some("neutral/gnoll/hall")),
+    (num: 6 /* halfling */, townsfolk: 6, score_icon: Some(21), portrait: Some("neutral/halfling/portrait"), gem: Some("neutral/halfling/gem"), hall: Some("neutral/halfling/hall")),
+    (num: 7 /* high_elf */, townsfolk: 7, score_icon: Some(22), portrait: Some("neutral/high_elf/portrait"), gem: Some("neutral/high_elf/gem"), hall: Some("neutral/high_elf/hall")),
+    (num: 8 /* high_men */, townsfolk: 8, score_icon: Some(23), portrait: Some("neutral/high_men/portrait"), gem: Some("neutral/high_men/gem"), hall: Some("neutral/high_men/hall")),
+    (num: 9 /* klackon */, townsfolk: 9, score_icon: Some(24), portrait: Some("neutral/klackon/portrait"), gem: Some("neutral/klackon/gem"), hall: Some("neutral/klackon/hall")),
+    (num: 10 /* lizardman */, townsfolk: 10, score_icon: Some(25), portrait: Some("neutral/lizardman/portrait"), gem: Some("neutral/lizardman/gem"), hall: Some("neutral/lizardman/hall")),
+    (num: 11 /* nomad */, townsfolk: 11, score_icon: Some(26), portrait: Some("neutral/nomad/portrait"), gem: Some("neutral/nomad/gem"), hall: Some("neutral/nomad/hall")),
+    (num: 12 /* orc */, townsfolk: 12, score_icon: Some(27), portrait: Some("neutral/orc/portrait"), gem: Some("neutral/orc/gem"), hall: Some("neutral/orc/hall")),
+    (num: 13 /* troll */, townsfolk: 13, score_icon: Some(28), portrait: Some("neutral/troll/portrait"), gem: Some("neutral/troll/gem"), hall: Some("neutral/troll/hall")),
+]

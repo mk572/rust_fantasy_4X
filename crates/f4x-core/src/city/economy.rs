@@ -1331,11 +1331,8 @@ impl<'a> Economy<'a> {
             (Some(c), Some(r)) => {
                 rules
                     .config
-                    .racial_unrest
-                    .get(c.num() as usize)
-                    .and_then(|row| row.get(r.num() as usize))
-                    .copied()
-                    .unwrap_or(0) as i32
+                    .unrest_between(c.num(), r.num())
+                    .map_or(0, i32::from)
                     * 10
             }
             _ => 0,

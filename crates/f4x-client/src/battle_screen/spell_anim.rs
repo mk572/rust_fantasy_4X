@@ -8,6 +8,7 @@ use super::*;
 use crate::frame::Layout;
 use crate::gfx::{draw_rectangle, draw_texture_ex, screen_height, screen_width};
 use crate::spell_art::Role;
+use crate::spell_art::{Motion, Struck, Wall};
 use crate::spell_fx::{self, SpellFx};
 use battle_anim::{BOLT_FRAME, SPELL_FRAME};
 use f4x_def::rules::effects::Effect;
@@ -22,14 +23,14 @@ impl App {
         spell: SpellId,
         caster: Result<Side, usize>,
     ) -> Option<Anim> {
-        let (id, realm, summons, name, is_field) = {
+        let (num, realm, summons, name, is_field) = {
             let def = self.game.content().rules.spells.get(spell);
             let summons = def
                 .effects
                 .iter()
                 .any(|e| matches!(e.effect, Effect::Summon { .. }));
             (
-                def.id.clone(),
+                def.num,
                 // The realm's art folder is named by its alias.
                 def.realm.alias().to_string(),
                 summons,
@@ -37,7 +38,7 @@ impl App {
                 f4x_battle::battlemagic::field::Field::of(def).is_some(),
             )
         };
-        let fx = spell_fx::fx_for(self.art.spells(), &id, &realm, summons, is_field);
+        let fx = spell_fx::fx_for(self.art.spells(), num, &realm, summons, is_field);
         let side = match caster {
             Ok(side) => side,
             Err(unit) => before.unit(unit)?.side,
@@ -66,14 +67,11 @@ impl App {
             }
         };
         // A wall rises where the wall will stand.
-        if matches!(
-            spell.num(),
-            3 /* wall_of_stone */ | 87 /* wall_of_fire */ | 178 /* wall_of_darkness */
-        ) {
-            let wall = match spell.num() {
-                87 /* wall_of_fire */ => Some(false),
-                178 /* wall_of_darkness */ => Some(true),
-                _ => None,
+        if let Some(Motion::Rise(wall)) = self.art.spells().play(num).motion {
+            let wall = match wall {
+                Wall::Fire => Some(false),
+                Wall::Darkness => Some(true),
+                Wall::Stone => None,
             };
             let frames = match wall {
                 Some(false) => 8,
@@ -88,13 +86,17 @@ impl App {
             Vec::new()
         };
         // Spells that strike a side's units play over each of them, a few frames apart.
-        let cells: Vec<(Pos, usize)> = match spell_fx::strikes_a_side(&id) {
+        let cells: Vec<(Pos, usize)> = match self.art.spells().play(num).side {
             _ if !chaos.is_empty() => chaos
                 .iter()
                 .filter_map(|&(u, _)| before.unit(u).map(|u| (u.cell, (u.id * 3) % 5)))
                 .collect(),
-            Some(enemies) => {
-                let target = if enemies { side.other() } else { side };
+            Some(struck) => {
+                let target = if struck == Struck::Enemies {
+                    side.other()
+                } else {
+                    side
+                };
                 before
                     .active_units(target)
                     .map(|u| (u.cell, (u.id * 3) % 5))
@@ -135,14 +137,25 @@ impl App {
                 .audio
                 .table
                 .spells
-                .get(&id)
+                .get(&num)
                 .and_then(|&cast| crate::audio::spell_sound(cast)),
         })
     }
 
+    /// The spell that lays Call Lightning over the battle, whose picture and sound a stroke takes.
+    fn call_lightning(&self) -> Option<u16> {
+        crate::spell_of::spell_of(
+            &self.game.content().rules,
+            f4x_battle::battlemagic::field::BATTLEFIELD,
+            Some("call_lightning"),
+        )
+    }
+
     /// One bolt of Call Lightning on the square of a unit, with the sound of Lightning Bolt.
     pub(super) fn lightning_bolt(&self, cell: Pos) -> Vec<Anim> {
-        let cast = self.audio.table.spells.get("call_lightning").copied();
+        let cast = self
+            .call_lightning()
+            .and_then(|num| self.audio.table.spells.get(&num).copied());
         let sound = cast.and_then(crate::audio::spell_sound);
         let mut out: Vec<Anim> = cast.map(|cast| Anim::Sound { cast }).into_iter().collect();
         out.push(Anim::Spell {
@@ -283,9 +296,10 @@ impl App {
                 if (0.28..0.5).contains(&t) {
                     let (px, py) = Self::spell_point(pos, ui.turn);
                     let frame = (t * 20.0) as usize % 4;
-                    if let Some((lbx, entry)) =
-                        self.art.spell_picture("call_lightning", &Role::Cast)
-                    {
+                    let picture = self
+                        .call_lightning()
+                        .and_then(|num| self.art.spell_picture(num, &Role::Cast));
+                    if let Some((lbx, entry)) = picture {
                         place(self, &lbx, entry, frame, (px, py - 199.0));
                     }
                 }

@@ -4,7 +4,6 @@
 //! The tables themselves, and their checks that need no rules, live in `f4x-extract`, which the
 //! extractor shares; only this check needs the game's rules, so it is the client's.
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::spell_art::{self, Role, SpellArt};
@@ -16,6 +15,7 @@ use f4x_extract::sound::{self, SoundTable};
 
 use crate::icon_art::{self, IconArt};
 use crate::names::Names;
+use crate::race_art::{self, RaceArt};
 
 /// The asset tables of the client.
 pub struct Tables {
@@ -24,6 +24,7 @@ pub struct Tables {
     pub wizards: Vec<WizardArt>,
     pub sounds: SoundTable,
     pub icons: IconArt,
+    pub races: Vec<RaceArt>,
     pub names: Names,
 }
 
@@ -40,12 +41,14 @@ pub fn load_tables(
     let wizards = wizard_art::load_wizard_art(dirs)?;
     let sounds = sound::load_sound(dirs)?;
     let icons = icon_art::load_icon_art(dirs)?;
+    let races = race_art::load_race_art(dirs)?;
     let names = Names::load(lang_dirs, language)?;
     let mut problems = check_spell_art(&spells, rules);
     problems.extend(check_unit_art(&units, rules));
     problems.extend(check_wizard_art(&wizards, rules));
     problems.extend(check_sound(&sounds, rules));
     problems.extend(check_icon_art(&icons, rules));
+    problems.extend(check_race_art(&races, rules));
     problems.extend(names.problems(content));
     if problems.is_empty() {
         Ok(Tables {
@@ -54,6 +57,7 @@ pub fn load_tables(
             wizards,
             sounds,
             icons,
+            races,
             names,
         })
     } else {
@@ -99,7 +103,7 @@ pub fn missing_assets(
         let dirs = [client.as_path()];
         for (file, text) in f4x_extract::layer::read(&dirs, "unit_art.ron").unwrap_or_default() {
             for u in unit_art::parse_unit_art(&text).unwrap_or_default() {
-                let at = format!("unit {}", u.id);
+                let at = format!("unit {}", u.num);
                 for name in u.picture.iter().chain(&u.portrait) {
                     if !art.has_file_in(&art_dirs, name) {
                         missing(&file, at.clone(), format!("{name}_00.png"));
@@ -151,12 +155,22 @@ pub fn missing_assets(
 /// A spell or a realm of the table that the rules do not have.
 pub fn check_spell_art(art: &SpellArt, rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
-    for id in art
+    let spell = |num: &u16| rules.spells.id_numbered(*num).is_some();
+    let named = art
         .spells
         .keys()
-        .filter(|id| crate::alias::id_of(&rules.spells, id).is_none())
-    {
-        problems.push(format!("spell_art: unknown spell \"{id}\""));
+        .copied()
+        .chain(art.city.iter().map(|c| c.spell))
+        .chain(art.glow.iter().map(|g| g.spell))
+        .chain(art.curses.iter().copied())
+        .chain(art.play.keys().copied());
+    for num in named.filter(|n| !spell(n)) {
+        problems.push(format!("spell_art: unknown spell {num}"));
+    }
+    for g in &art.glow {
+        if f4x_core::rules::Realm::from_alias(&g.realm).is_none() {
+            problems.push(format!("spell_art: unknown realm \"{}\"", g.realm));
+        }
     }
     for p in &art.shared {
         if let Role::Realm(realm) = &p.role {
@@ -171,58 +185,64 @@ pub fn check_spell_art(art: &SpellArt, rules: &Rules) -> Vec<String> {
 /// A unit the rules do not have, or a rules unit with no entry; a hero needs a portrait.
 pub fn check_unit_art(units: &[UnitArt], rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
-    let named: BTreeSet<&str> = units.iter().map(|u| u.id.as_str()).collect();
     for u in units
         .iter()
-        .filter(|u| crate::alias::id_of(&rules.units, &u.id).is_none())
+        .filter(|u| rules.units.id_numbered(u.num).is_none())
     {
-        problems.push(format!("unit_art: unknown unit \"{}\"", u.id));
+        problems.push(format!("unit_art: unknown unit {}", u.num));
     }
     for def in rules.units.defs() {
-        if !named.contains(def.id.as_str()) {
+        let row = units.iter().find(|u| u.num == def.num);
+        if row.is_none() {
             problems.push(format!("unit_art: no entry for unit \"{}\"", def.id));
         }
-        let has_portrait = units.iter().any(|u| u.id == def.id && u.portrait.is_some());
-        if def.hero.is_some() && !has_portrait {
+        if def.hero.is_some() && row.is_none_or(|u| u.portrait.is_none()) {
             problems.push(format!("unit_art: hero \"{}\" has no portrait", def.id));
         }
     }
     problems
 }
 
-/// The table lists the ready-made wizards of the rules, in their order and with a slot for each
-/// portrait the game keeps.
-pub fn check_wizard_art(wizards: &[WizardArt], rules: &Rules) -> Vec<String> {
+/// Every race of the rules has its pictures. (A row of a race a mod removed is left unused.)
+pub fn check_race_art(races: &[RaceArt], rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
-    let ids: Vec<&str> = rules.wizards.defs().iter().map(|w| w.id.as_str()).collect();
-    let table: Vec<&str> = wizards.iter().map(|w| w.id.as_str()).collect();
-    if ids != table {
-        problems.push(format!(
-            "wizard_art: the wizards are {table:?}, the rules have {ids:?}"
-        ));
-    }
-    if wizards.len() != usize::from(f4x_core::player::PORTRAITS) {
-        problems.push(format!(
-            "wizard_art: {} wizards, the game keeps {} portraits",
-            wizards.len(),
-            f4x_core::player::PORTRAITS
-        ));
+    for def in rules.races.defs() {
+        if !races.iter().any(|r| r.num == def.num) {
+            problems.push(format!("race_art: no entry for race \"{}\"", def.id));
+        }
     }
     problems
 }
 
-/// The items of the table are the rules' items, in the rules' order; the battle information lines are lines the window has, the abilities the rules'.
+/// The table has a row for each ready-made wizard of the rules, and no other.
+pub fn check_wizard_art(wizards: &[WizardArt], rules: &Rules) -> Vec<String> {
+    let mut problems = Vec::new();
+    for w in wizards {
+        if rules.wizards.id_numbered(w.num).is_none() {
+            problems.push(format!("wizard_art: unknown wizard {}", w.num));
+        }
+    }
+    for def in rules.wizards.defs() {
+        if !wizards.iter().any(|w| w.num == def.num) {
+            problems.push(format!("wizard_art: no entry for wizard \"{}\"", def.id));
+        }
+    }
+    problems
+}
+
+/// The items of the table are the rules' items, the battle information lines are lines the window
+/// has, and every ability is one the rules have. (A row of a building a mod removed is left unused.)
 pub fn check_icon_art(art: &IconArt, rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
-    let ids: Vec<&str> = rules.items.defs().iter().map(|i| i.id.as_str()).collect();
-    let table: Vec<&str> = art.items.iter().map(|i| i.id.as_str()).collect();
-    if ids != table {
-        problems.push(format!(
-            "icon_art: {} items, the rules have {} (or not in the same order)",
-            table.len(),
-            ids.len()
-        ));
-        return problems;
+    for i in &art.items {
+        if rules.items.id_numbered(i.num).is_none() {
+            problems.push(format!("icon_art: unknown item {}", i.num));
+        }
+    }
+    for def in rules.items.defs() {
+        if art.item(def.num).is_none() {
+            problems.push(format!("icon_art: no picture of item \"{}\"", def.id));
+        }
     }
     let keys: Vec<&str> = f4x_core::battle::info::ALL.iter().map(|i| i.key).collect();
     for key in art
@@ -234,18 +254,13 @@ pub fn check_icon_art(art: &IconArt, rules: &Rules) -> Vec<String> {
             "icon_art: unknown battle information line \"{key}\""
         ));
     }
-    let abilities: Vec<&str> = rules
-        .abilities
-        .defs()
-        .iter()
-        .map(|a| a.id.as_str())
-        .collect();
-    for id in art
+    let abilities = art
         .abilities
         .keys()
-        .filter(|k| !abilities.contains(&k.as_str()))
-    {
-        problems.push(format!("icon_art: unknown ability \"{id}\""));
+        .copied()
+        .chain(art.missiles.iter().map(|m| m.ability));
+    for num in abilities.filter(|&n| rules.abilities.id_numbered(n).is_none()) {
+        problems.push(format!("icon_art: unknown ability {num}"));
     }
     problems
 }
@@ -253,14 +268,14 @@ pub fn check_icon_art(art: &IconArt, rules: &Rules) -> Vec<String> {
 /// A spell or unit of the table that the rules do not have.
 pub fn check_sound(table: &SoundTable, rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
-    for id in table.spells.keys().chain(table.global_music.keys()) {
-        if crate::alias::id_of(&rules.spells, id).is_none() {
-            problems.push(format!("sound: unknown spell \"{id}\""));
+    for &num in table.spells.keys().chain(table.global_music.keys()) {
+        if rules.spells.id_numbered(num).is_none() {
+            problems.push(format!("sound: unknown spell {num}"));
         }
     }
-    for id in table.units.keys() {
-        if crate::alias::id_of(&rules.units, id).is_none() {
-            problems.push(format!("sound: unknown unit \"{id}\""));
+    for &num in table.units.keys() {
+        if rules.units.id_numbered(num).is_none() {
+            problems.push(format!("sound: unknown unit {num}"));
         }
     }
     problems
@@ -296,24 +311,26 @@ mod tests {
         let rules = &shipped::content().rules;
         let spells = spell_art::parse_spell_art(
             r#"(shared: [(file: "p", role: Realm("no_realm"))],
-                spells: {"no_such_spell": [(file: "q", role: Cast)]})"#,
+                spells: {60000: [(file: "q", role: Cast)]})"#,
         )?;
         assert_eq!(check_spell_art(&spells, rules).len(), 2);
-        let sounds = sound::parse_sound(
-            r#"(spells: {"no_such_spell": 1}, units: {"nobody": (move: 1, melee: 1)})"#,
-        )?;
+        let sounds =
+            sound::parse_sound(r#"(spells: {60000: 1}, units: {60000: (move: 1, melee: 1)})"#)?;
         assert_eq!(check_sound(&sounds, rules).len(), 2);
         let units = unit_art::parse_unit_art(
-            r#"[(id: "nobody", picture: None, figure: None, portrait: None)]"#,
+            r#"[(num: 60000, picture: None, figure: None, portrait: None)]"#,
         )?;
         assert!(check_unit_art(&units, rules)
             .iter()
             .any(|p| p.contains("unknown unit")));
-        let wizards = wizard_art::parse_wizard_art(r#"[(id: "nobody", pictures: ())]"#)?;
-        assert_eq!(check_wizard_art(&wizards, rules).len(), 2);
+        let wizards = wizard_art::parse_wizard_art(r#"[(num: 60000, pictures: ())]"#)?;
+        assert_eq!(
+            check_wizard_art(&wizards, rules).len(),
+            1 + rules.wizards.len()
+        );
         let icons =
             icon_art::parse_icon_art(r#"(items: [], battle_info: {"battle_info.nothing": "p"})"#)?;
-        assert_eq!(check_icon_art(&icons, rules).len(), 1);
+        assert_eq!(check_icon_art(&icons, rules).len(), 1 + rules.items.len());
         Ok(())
     }
 }
@@ -344,9 +361,9 @@ mod asset_tests {
         write(
             &m,
             "client/unit_art.ron",
-            br#"[(id: "a", picture: Some("art/units/a/picture"), figure: None, portrait: Some("art/units/a/portrait"))]"#,
+            br#"[(num: 1, picture: Some("art/units/a/picture"), figure: None, portrait: Some("art/units/a/portrait"))]"#,
         )?;
-        write(&m, "client/sound.ron", br#"(spells: {"x": 5, "y": 6})"#)?;
+        write(&m, "client/sound.ron", br#"(spells: {1: 5, 2: 6})"#)?;
         // The picture of the unit is the mod's; the portrait and one sound are nobody's.
         let png = f4x_extract::pack_build::encode_png(1, 1, &[1, 0, 0, 255], None)?;
         write(&m, "assets/art/units/a/picture_00.png", &png)?;
@@ -362,8 +379,8 @@ mod asset_tests {
         assert_eq!(
             found,
             [
-                ("unit a", "art/units/a/portrait_00.png"),
-                ("spell y", "soundfx/006")
+                ("unit 1", "art/units/a/portrait_00.png"),
+                ("spell 2", "soundfx/006")
             ]
         );
         assert!(issues.iter().all(|i| {
@@ -410,8 +427,8 @@ mod asset_tests {
             .num;
         assert_eq!(en.names.unit(num), "Dwarven Slingers");
         assert_eq!(de.names.unit(num), "Zwergische Schleuderer");
-        assert!(en.units.iter().any(|u| u.id == "dwarven_slingers"));
-        assert!(en.sounds.units.contains_key("dwarven_slingers"));
+        assert!(en.units.iter().any(|u| u.num == num));
+        assert!(en.sounds.units.contains_key(&num));
         // The picture is the mod's own file: nothing is missing, and the art folder of the player is not needed.
         let art = crate::App::for_test().art;
         let missing = missing_assets(&mods, &art, &example.join("no_audio"));

@@ -1,0 +1,7 @@
+// Warlord's races borrow the pictures of the shipped races until they have their own (task 1057).
+[
+    (num: 14 /* xuanyuan */, townsfolk: 8, score_icon: Some(23)),
+    (num: 15 /* rakhshasa */, townsfolk: 1, score_icon: Some(16)),
+    (num: 16 /* hawkmen */, townsfolk: 3, score_icon: Some(18)),
+    (num: 17 /* goblin */, townsfolk: 5, score_icon: Some(20)),
+]

@@ -101,6 +101,7 @@ mod pointer;
 mod preferences;
 mod production_screen;
 mod queue_draft;
+mod race_art;
 mod resolution;
 mod resource_breakdown;
 mod resurrect_prompt;
@@ -116,6 +117,7 @@ mod site_prompt;
 mod spell_art;
 mod spell_fx;
 mod spell_help;
+mod spell_of;
 mod spell_sight;
 mod spellbook;
 mod square_anim;
@@ -827,6 +829,7 @@ async fn main() {
         loaded.tables.units.clone(),
         loaded.tables.wizards.clone(),
         loaded.tables.icons.clone(),
+        loaded.tables.races.clone(),
     )
     .with_mods(loaded.mod_art.clone());
     let mut app = match App::new(

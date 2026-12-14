@@ -120,7 +120,7 @@ impl App {
             .into_iter()
             .map(|(s, _)| s)
             .collect();
-        crate::battle_screen::realm_of_spells(&ids)
+        crate::battle_screen::realm_of_spells(&self.art.spells().glow, &ids)
     }
 }
 

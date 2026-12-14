@@ -97,7 +97,7 @@ impl App {
             .game
             .units()
             .unit_def(unit)
-            .and_then(|d| self.art.unit_row(&d.id))
+            .and_then(|d| self.art.unit_row(d.num))
         else {
             return;
         };

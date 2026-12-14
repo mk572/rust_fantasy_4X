@@ -2882,7 +2882,8 @@ fn every_wizard_of_a_new_game_has_a_picture_of_its_own() {
         .filter(|id| !w.is_neutral_player(*id))
     {
         let portrait = w.player(id).expect("the player exists").portrait();
-        assert!(portrait < f4x_core::player::PORTRAITS);
+        let wizards = f4x_def::testdir::shipped().rules.wizards.defs();
+        assert!(wizards.iter().any(|d| d.num == u16::from(portrait)));
         assert!(seen.insert(portrait), "picture {portrait} twice");
     }
 }

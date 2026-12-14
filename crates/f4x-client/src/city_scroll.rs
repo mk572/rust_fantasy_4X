@@ -12,6 +12,7 @@ use crate::gfx::get_time;
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
+use crate::spell_art::Show;
 use crate::text::Args;
 use crate::view::{App, HUMAN};
 use f4x_core::map::Position;
@@ -39,23 +40,8 @@ pub(crate) struct CityScroll {
     shakes: bool,
     /// The magic building the spell puts in the cityscape (`cityscape` index), which fades in
     /// a little after the scroll opens (`Cast_Spell_City_Enchantment_Animation_2`).
-    appears: Option<i16>,
+    appears: Option<crate::cityscape::Cell>,
     started: Option<f64>,
-}
-
-/// The cityscape picture a spell brings to the city, if it is one that builds something.
-fn appearing_building(spell: &str) -> Option<i16> {
-    use crate::cityscape as cs;
-    match spell {
-        "summoning_circle" => Some(cs::SUMMONING_CIRCLE),
-        "earth_gate" => Some(cs::EARTH_GATE),
-        "stream_of_life" => Some(cs::STREAM_OF_LIFE),
-        "astral_gate" => Some(cs::ASTRAL_GATE),
-        "move_fortress" => Some(cs::FORTRESS),
-        "dark_rituals" => Some(cs::DARK_RITUALS),
-        "altar_of_battle" => Some(cs::ALTAR_OF_BATTLE),
-        _ => None,
-    }
 }
 
 /// The stages the scroll shows before the building starts to appear.
@@ -85,6 +71,22 @@ fn realm_slot(realm: Option<Realm>) -> usize {
 }
 
 impl App {
+    /// The cityscape picture a spell brings to the city, if it is one that builds something.
+    fn appearing_building(&self, spell: u16) -> Option<crate::cityscape::Cell> {
+        use crate::cityscape::Cell;
+        self.art
+            .spells()
+            .city
+            .iter()
+            .filter(|c| c.spell == spell)
+            .find_map(|c| match c.show {
+                Show::SummoningCircle(entry) => Some(Cell::Circle(entry)),
+                Show::Fortress(entry) => Some(Cell::Fortress(entry)),
+                Show::Building { entry, .. } => Some(Cell::Magic(entry)),
+                _ => None,
+            })
+    }
+
     /// Queue the scroll of a spell that landed on the city at `at`: with City Spell Events on,
     /// for the human's casts, and for a rival's with Enemy Spells on and the city explored.
     pub(crate) fn announce_city_spell(&mut self, player: PlayerId, spell: SpellId, at: Position) {
@@ -126,7 +128,7 @@ impl App {
             city,
             music: Track::piece(GOOD_MUSIC[realm_slot(Some(def.realm))] + bad),
             shakes: f4x_core::spell::wizard::CityStrike::Earthquake.is_in(def),
-            appears: appearing_building(&def.id),
+            appears: self.appearing_building(def.num),
             started,
         })
     }
@@ -253,7 +255,10 @@ mod tests {
         assert!(curse.shakes);
         assert_eq!(good.appears, None);
         let gate = scroll(37 /* earth_gate */).expect("a city spell");
-        assert_eq!(gate.appears, Some(crate::cityscape::EARTH_GATE));
+        assert!(matches!(
+            gate.appears,
+            Some(crate::cityscape::Cell::Magic(_))
+        ));
         assert!(curse.music.entry >= BAD_OFFSET);
     }
 }

@@ -6,6 +6,7 @@
 use super::damage_type::DamageType;
 
 /// The realms of magic, in the original's order (`sbr_Nature` 0 to `sbr_Arcane` 5).
+// The realms are fixed on purpose: not content, and no mod changes them or their numbers.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub enum Realm {
     /// The default only fills a table that is not read yet (number 0, as it was).

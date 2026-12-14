@@ -218,7 +218,7 @@ impl App {
     pub(crate) fn apply_mods(&mut self, dirs: Vec<PathBuf>) -> Result<(), String> {
         let loaded =
             load(&self.startup_env(), &dirs, &self.texts).map_err(|failed| failed.text())?;
-        let race = 0;
+        let race = Self::first_race(&loaded.content);
         let options = crate::options_screen::OptionsState::from_settings(&loaded.content.settings);
         let default_game = f4x_def::settings::DefaultGame::factory(&loaded.content.settings);
         let world = Self::new_game(
@@ -272,6 +272,7 @@ impl App {
                 tables.units,
                 tables.wizards,
                 tables.icons,
+                tables.races,
             )
             .with_mods(mod_art);
         }

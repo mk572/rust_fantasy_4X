@@ -481,82 +481,50 @@ fn kills(texts: &Texts, count: u32) -> String {
 
 /// Can the unit still do something this turn?
 /// The missile picture set (`cmbmagic` entries in eights) a unit's ranged attack throws
-/// (`msl_*`: 0 lightning, 1 arrow, 2 fireball, 3 illusion, 4 rocks, 5 sling, 6 deathbolt,
+/// (the icon table's `missiles`; `msl_*`: 0 lightning, 1 arrow, 2 fireball, 3 illusion, 4 rocks, 5 sling, 6 deathbolt,
 /// 7 icebolt, 9 priest, 10 drow, 11 shimmer).
-pub(crate) fn missile_type(u: &BattleUnit) -> usize {
-    let has = |a: Ability| u.abilities.contains(&a);
-    [
-        (Ability::new(57 /* rock_throwing */), 4),
-        (Ability::new(59 /* sling */), 5),
-        (Ability::new(36 /* lightning_bolt */), 0),
-        (Ability::new(22 /* fireball_attack */), 2),
-        (Ability::new(30 /* illusion_attack */), 3),
-        (Ability::new(60 /* sorcery_bolt */), 3),
-        (Ability::new(14 /* death_bolt */), 6),
-        (Ability::new(29 /* ice_bolt */), 7),
-        (Ability::new(58 /* shaman_bolt */), 9),
-        (Ability::new(18 /* drow_bolt */), 10),
-        (Ability::new(63 /* sprite_bolt */), 11),
-        (Ability::new(47 /* nature_bolt */), 11),
-    ]
-    .into_iter()
-    .find_map(|(ability, kind)| has(ability).then_some(kind))
-    .unwrap_or(if u.ranged_kind == RangedKind::Magic {
-        2
-    } else {
-        1
-    })
+pub(crate) fn missile_type(missiles: &[crate::icon_art::Missile], u: &BattleUnit) -> usize {
+    missiles
+        .iter()
+        .find(|m| u.abilities.contains(&Ability::new(m.ability)))
+        .map_or(
+            if u.ranged_kind == RangedKind::Magic {
+                2
+            } else {
+                1
+            },
+            |m| m.set,
+        )
 }
 
 /// The realm of the glow round an enchanted unit (`Combat_Unit_Enchantment_Outline_Set`): the
 /// first of its lasting spells in the original's order (0 chaos, 1 death, 2 life, 3 nature,
 /// 4 sorcery). Invisible units have none.
-fn enchantment_realm(battle: &Battle, u: &BattleUnit, ids: &[SpellId]) -> Option<usize> {
+fn enchantment_realm(
+    glow: &[crate::spell_art::Glow],
+    battle: &Battle,
+    u: &BattleUnit,
+    ids: &[SpellId],
+) -> Option<usize> {
     if battle.now_of(u).is_invisible() {
         return None;
     }
-    realm_of_spells(ids)
+    realm_of_spells(glow, ids)
 }
 
-pub(crate) fn realm_of_spells(ids: &[SpellId]) -> Option<usize> {
-    const ORDER: &[(u16, usize)] = &[
-        (31 /* regeneration */, 3),
-        (41 /* resist_magic */, 4),
-        (144 /* righteousness */, 2),
-        (138 /* planar_travel */, 2),
-        (70 /* haste */, 4),
-        (175 /* black_channels */, 1),
-        (141 /* lionheart */, 2),
-        (24 /* iron_skin */, 3),
-        (69 /* magic_immunity */, 4),
-        (63 /* wind_walking */, 4),
-        (21 /* elemental_armor */, 3),
-        (131 /* true_sight */, 2),
-        (143 /* invulnerability */, 2),
-        (16 /* path_finding */, 3),
-        (56 /* flight */, 4),
-        (86 /* eldritch_weapon */, 0),
-        (181 /* wraith_form */, 1),
-        (4 /* giant_strength */, 3),
-        (99 /* immolation */, 0),
-        (44 /* guardian_wind */, 4),
-        (54 /* spell_lock */, 4),
-        (130 /* heroism */, 2),
-        (179 /* berserk */, 1),
-        (126 /* holy_armor */, 2),
-        (8 /* water_walking */, 3),
-        (123 /* endurance */, 2),
-        (164 /* cloak_of_fear */, 1),
-        (7 /* stone_skin */, 3),
-        (94 /* flame_blade */, 0),
-        (121 /* bless */, 2),
-        (124 /* holy_weapon */, 2),
-        (2 /* resist_elements */, 3),
-    ];
-    ORDER
+pub(crate) fn realm_of_spells(glow: &[crate::spell_art::Glow], ids: &[SpellId]) -> Option<usize> {
+    use f4x_core::rules::Realm;
+    let spell = glow
         .iter()
-        .find(|(n, _)| ids.iter().any(|e| e.num() == *n))
-        .map(|&(_, realm)| realm)
+        .find(|g| ids.iter().any(|e| e.num() == g.spell))?;
+    // The glow pictures are in this order.
+    Some(match Realm::from_alias(&spell.realm)? {
+        Realm::Chaos => 0,
+        Realm::Death => 1,
+        Realm::Life => 2,
+        Realm::Nature => 3,
+        _ => 4,
+    })
 }
 
 fn unfinished(u: &BattleUnit) -> bool {
@@ -1282,7 +1250,7 @@ impl App {
     fn unit_sound(&self, ui: &mut BattleUi, id: usize) -> Option<f4x_extract::sound::UnitSound> {
         let unit = self.shown_unit(ui, id)?;
         let def = self.game.content().rules.units.get(unit.unit_id?);
-        self.audio.table.units.get(&def.id).copied()
+        self.audio.table.units.get(&def.num).copied()
     }
 
     /// The sound that goes with an animation as it starts.
@@ -1298,9 +1266,9 @@ impl App {
                 let number = u
                     .unit_id
                     .map(|id| self.game.content().rules.units.get(id).num);
-                number
-                    .and_then(crate::audio::cannon_sound)
-                    .or_else(|| crate::audio::shot_sound(missile_type(u)))
+                number.and_then(crate::audio::cannon_sound).or_else(|| {
+                    crate::audio::shot_sound(missile_type(&self.art.icons().missiles, u))
+                })
             }),
             Anim::Warning => Some(crate::audio::WARNING),
             Anim::Sound { cast } => crate::audio::spell_sound(*cast),
@@ -1318,11 +1286,11 @@ impl App {
 
     /// The animation that plays the cast sound of a spell, if the table has one.
     fn spell_cast_sound(&self, spell: f4x_def::rules::SpellId) -> Option<Anim> {
-        let id = &self.game.content().rules.spells.get(spell).id;
+        let num = self.game.content().rules.spells.get(spell).num;
         self.audio
             .table
             .spells
-            .get(id)
+            .get(&num)
             .map(|&cast| Anim::Sound { cast })
     }
 
@@ -2400,9 +2368,9 @@ impl App {
         }
         self.draw_missile(ui, battle, (ox, oy, scale));
         self.draw_spell_fx(ui, (ox, oy, scale));
-        let vortex_art = self
-            .art
-            .spell_picture("magic_vortex", &crate::spell_art::Role::Vortex);
+        let vortex_art =
+            crate::spell_of::spell_of(&self.game.content().rules, "battle_effect", Some("vortex"))
+                .and_then(|num| self.art.spell_picture(num, &crate::spell_art::Role::Vortex));
         for (i, v) in battle.vortices.iter().enumerate() {
             let (sx, sy) = at(v.cell);
             let (cx, cy) = (sx + CELL_W * scale / 2.0, sy + CELL_H * scale / 2.0);
@@ -2564,7 +2532,7 @@ impl App {
         let units = &self.game.content().rules.units;
         let unit_type = u
             .unit_id
-            .and_then(|id| self.art.unit_row(&units.get(id).id));
+            .and_then(|id| self.art.unit_row(units.get(id).num));
         let frame = if idle && vis.frame == 1 {
             (get_time() * 3.0) as u8 % 3
         } else {
@@ -2589,7 +2557,7 @@ impl App {
                 .and_then(|b| battle_anim::blood_frame(u.id, index, b).map(|f| (b.gibs, f)));
             // The fourth frame of the blood: the figure is gone.
             let gone = bleeding.is_some_and(|(_, f)| f == 3);
-            let glow = enchantment_realm(battle, u, &ids);
+            let glow = enchantment_realm(&self.art.spells().glow, battle, u, &ids);
             let step = (get_time() * 8.0) as usize;
             let figure = (ty, ui.turn.facing(vis.facing), frame, banner_index);
             // Black Sleep greys a figure, Warp Creature turns it red and inside out.
@@ -2702,10 +2670,11 @@ impl App {
         let fade = vis.alpha;
         let cx = sx + CELL_W * scale / 2.0;
         let ids = self.unit_spell_ids(u);
-        let curse = crate::unit_sheet::curse_spell(&ids).and_then(|spell| {
-            let id = &self.game.content().rules.spells.get(spell).id;
-            self.art.spell_picture(id, &crate::spell_art::Role::Curse)
-        });
+        let curse =
+            crate::unit_sheet::curse_spell(&self.art.spells().curses, &ids).and_then(|spell| {
+                let id = &self.game.content().rules.spells.get(spell).num;
+                self.art.spell_picture(*id, &crate::spell_art::Role::Curse)
+            });
         if let Some((file, entry)) = curse {
             let frame = (get_time() * 8.0) as usize % 8;
             if let Some(tex) = self.art.picture(&file, entry, frame) {
@@ -2770,7 +2739,7 @@ impl App {
         };
         // One missile for each figure of the shooter (`Make_Missiles`), each from its figure to
         // one of the target's, travelling from 10 to 100 percent of the way.
-        let kind = missile_type(a);
+        let kind = missile_type(&self.art.icons().missiles, a);
         let count = a.figures.max(1) as usize;
         let targets = d.figures.max(1) as usize;
         let percent = 10.0 + 90.0 * progress;

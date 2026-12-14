@@ -17,7 +17,7 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
     for u in shipped::unit_art() {
         for file in u.picture.iter().chain(&u.portrait) {
             if !app.art.has_file_in(&[], file) {
-                missing.push(format!("unit {}: {file}", u.id));
+                missing.push(format!("unit {}: {file}", u.num));
             }
         }
     }
@@ -58,7 +58,7 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
         ];
         for file in files {
             if !app.art.has_file_in(&[], file) {
-                missing.push(format!("wizard {}: {file}", w.id));
+                missing.push(format!("wizard {}: {file}", w.num));
             }
         }
     }

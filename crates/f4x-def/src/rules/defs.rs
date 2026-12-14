@@ -89,11 +89,6 @@ pub struct RaceDef {
     pub room_per_terrain: Vec<(crate::map::TerrainClass, u32)>,
     /// Base chance (percent) per turn that an outpost of the race grows.
     pub outpost_growth: i32,
-    /// Which of the original's sets of race pictures draws its townsfolk (`backgrnd.lbx`);
-    /// none: the client draws plain marks. A race says it itself, since its number says
-    /// nothing about the pictures there are.
-    #[serde(default)]
-    pub picture: Option<u8>,
     /// Houses in the city picture: 0 standard, 1 tree houses, 2 mounds.
     #[serde(default)]
     pub house_type: u8,
@@ -1307,8 +1302,8 @@ pub struct RulesConfig {
     /// Unrest percent caused by each tax rate; the rate is also half the gold per citizen.
     pub tax_unrest_percent: Vec<u8>,
     /// Unrest (in tens of percent) in a city of one race under a capital of another:
-    /// `racial_unrest[capital race][city race]`, indexed by race number. Empty means none.
-    pub racial_unrest: Vec<Vec<i8>>,
+    /// `{capital race: {city race: unrest}}`, both by number. Empty means none.
+    pub racial_unrest: BTreeMap<u16, BTreeMap<u16, i8>>,
     /// Building ids in the order the Grand Vizier picks them (our own list).
     pub autobuild_order: Vec<Id<BuildingDef>>,
     /// What a spell cast in battle costs the further it is from the wizard's fortress.
@@ -1376,6 +1371,14 @@ pub struct RulesConfig {
     pub hero_picks: Vec<PickRow>,
     /// The rows of the content that a setting of the game changes.
     pub targets: SettingTargets,
+}
+
+impl RulesConfig {
+    /// The unrest (in tens of percent) of a city of the race numbered `city` under a capital of
+    /// `capital`; `None` when the table says nothing of the pair.
+    pub fn unrest_between(&self, capital: u16, city: u16) -> Option<i8> {
+        self.racial_unrest.get(&capital)?.get(&city).copied()
+    }
 }
 
 /// The rules of the battle (`battle.ron`): strengths of the attacks the abilities and fields make,

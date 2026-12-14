@@ -27,7 +27,7 @@ pub(crate) enum Step {
 /// What the player has set up so far.
 pub(crate) struct CreateState {
     /// Index into the rules' ready-made wizards; `None` once edited or for "Custom".
-    pub preset: Option<usize>,
+    pub preset: Option<u16>,
     pub build: WizardBuild,
     pub step: Step,
     /// A custom wizard goes through the picture, picks and spells steps.
@@ -43,7 +43,7 @@ pub(crate) struct CreateState {
     /// (or the same refusal would come up again every frame).
     pub ignore_drag: bool,
     /// The race picked on the race step (an index into the rules' races), until OK is clicked.
-    pub race_pick: Option<usize>,
+    pub race_pick: Option<f4x_core::rules::RaceId>,
 }
 
 impl App {
@@ -66,10 +66,9 @@ impl App {
 }
 
 impl CreateState {
-    pub(crate) fn pick_preset(&mut self, app: &mut App, index: Option<usize>) {
-        match index {
-            Some(i) => {
-                let num = app.game.content().as_loaded().rules.wizards.defs()[i].num;
+    pub(crate) fn pick_preset(&mut self, app: &mut App, wizard: Option<u16>) {
+        match wizard {
+            Some(num) => {
                 // The wizard as the chosen settings have it: the game that exists meanwhile
                 // may have others.
                 let chosen = app
@@ -90,7 +89,7 @@ impl CreateState {
                             .retain(|&r| f4x_core::wizard::retort_available(rules, r, &books));
                     }
                     self.build = build;
-                    self.preset = Some(i);
+                    self.preset = Some(num);
                 }
             }
             None => {
@@ -162,7 +161,8 @@ impl CreateState {
                     .rules
                     .wizards
                     .defs()
-                    .get(usize::from(p))
+                    .iter()
+                    .find(|w| f4x_core::wizard::entity::portrait_of(w.num) == p)
             })
             .map_or_else(
                 || app.text("create.default_name"),
@@ -214,8 +214,9 @@ mod tests {
     {
         let mut app = App::for_test();
         let mut state = CreateState::empty();
-        state.pick_preset(&mut app, Some(0));
-        assert_eq!(state.preset, Some(0));
+        let first = app.game.content().rules.wizards.defs()[0].num;
+        state.pick_preset(&mut app, Some(first));
+        assert_eq!(state.preset, Some(first));
         assert!(state.build.preset);
         let realms = app.book_realms();
         assert!(!state.build.spells.is_empty());
@@ -237,7 +238,8 @@ mod tests {
     fn ok_on_the_banner_step_needs_a_banner_and_then_starts_the_game_with_it() {
         let mut app = App::for_test();
         let mut state = CreateState::empty();
-        state.pick_preset(&mut app, Some(0));
+        let first = app.game.content().rules.wizards.defs()[0].num;
+        state.pick_preset(&mut app, Some(first));
         app.screen = Screen::Create;
         state.confirm_banner(&mut app);
         assert_eq!(state.warn, Some(app.text("create.pick_banner")));
@@ -245,10 +247,8 @@ mod tests {
         state.warn = None;
         state.build.banner = Some(3);
         let race = app.game.content().rules.races.defs();
-        app.race = race
-            .iter()
-            .position(|r| !r.myrror)
-            .expect("an Arcanus race");
+        let arcanian = race.iter().find(|r| !r.myrror).expect("an Arcanus race");
+        app.race = f4x_core::rules::RaceId::new(arcanian.num);
         state.confirm_banner(&mut app);
         assert_eq!(state.warn, None);
         assert!(matches!(app.screen, Screen::Map));
@@ -259,12 +259,14 @@ mod tests {
     fn a_game_that_is_refused_says_why_on_the_creation_screen() {
         let mut app = App::for_test();
         let mut state = CreateState::empty();
-        state.pick_preset(&mut app, Some(0));
+        let first = app.game.content().rules.wizards.defs()[0].num;
+        state.pick_preset(&mut app, Some(first));
         app.screen = Screen::Create;
         state.build.banner = Some(0);
         // A race of the other plane than the wizard's.
         let race = app.game.content().rules.races.defs();
-        app.race = race.iter().position(|r| r.myrror).expect("a Myrror race");
+        let myrran = race.iter().find(|r| r.myrror).expect("a Myrror race");
+        app.race = f4x_core::rules::RaceId::new(myrran.num);
         state.confirm_banner(&mut app);
         assert!(state.warn.is_some());
         assert!(matches!(app.screen, Screen::Create));
@@ -281,7 +283,9 @@ mod tests {
             app.human_build.as_ref().map(|b| b.name.as_str()),
             Some(default.as_str())
         );
-        state.build.portrait = Some(0);
+        state.build.portrait = Some(f4x_core::wizard::entity::portrait_of(
+            app.game.content().rules.wizards.defs()[0].num,
+        ));
         state.build.name = "   ".into();
         state.begin_game(&mut app);
         let first = app

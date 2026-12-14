@@ -9,6 +9,7 @@ use crate::gfx::{
 use crate::input::Input;
 use crate::page::Page;
 use crate::spell_art::Role;
+use crate::spell_art::Show;
 use crate::text::Args;
 use crate::ui;
 use f4x_core::city::production::ProductionItem;
@@ -315,23 +316,32 @@ impl App {
     }
 
     /// The `(source, entry)` of the picture of building `num`, when the art table has one.
-    pub(crate) fn building_picture(&self, num: i16) -> Option<(String, usize)> {
-        let buildings = &self.game.content().rules.buildings;
-        let def = buildings
-            .defs()
-            .iter()
-            .find(|d| i16::try_from(d.num) == Ok(num))?;
-        Some((self.art.building_file(&def.id)?.to_string(), 0))
+    pub(crate) fn building_picture(&self, num: u16) -> Option<(String, usize)> {
+        Some((self.art.building_file(num)?.to_string(), 0))
     }
 
-    /// What draws sprite `idx` of the cityscape and how far above its cell.
-    fn city_sprite(&self, idx: i16) -> Option<(String, usize, f32)> {
-        let (entry, up) = crate::cityscape::sprite_of(idx)?;
-        let (source, entry) = match entry {
-            Some(entry) => ("cityscap".to_string(), entry),
-            None => self.building_picture(idx)?,
+    /// What draws a cell of the cityscape and how far above it.
+    fn city_sprite(&self, cell: crate::cityscape::Cell) -> Option<(String, usize, f32)> {
+        use crate::cityscape::Cell;
+        let magic = |entry| ("cityscap".to_string(), entry);
+        let ((source, entry), up) = match cell {
+            Cell::Building(num) => (self.building_picture(num)?, 32.0),
+            Cell::Circle(entry) | Cell::Magic(entry) => (magic(entry), 32.0),
+            Cell::Fortress(entry) => (magic(entry), 47.0),
+            _ => return None,
         };
         Some((source, entry, up))
+    }
+
+    /// What the spells on a city change in its picture, in the spell table's order.
+    fn city_shows(&self, data: &CityData) -> Vec<(u16, Show)> {
+        self.art
+            .spells()
+            .city
+            .iter()
+            .filter(|c| data.enchantments.iter().any(|s| s.num() == c.spell))
+            .map(|c| (c.spell, c.show))
+            .collect()
     }
 
     pub(crate) fn city_pic(
@@ -453,7 +463,7 @@ impl App {
         if let Some(building) = built {
             self.build_in = Some(crate::built_popup::BuildIn {
                 city,
-                idx: building.num() as i16,
+                idx: crate::cityscape::Cell::Building(building.num()),
                 started: None,
             });
         }
@@ -501,18 +511,9 @@ impl App {
     fn draw_city_header(&mut self, page: &mut CityPage, lay: Layout, input: &Input) {
         let city = page.city;
         let name = self.city_name(city);
-        let (race_name, race_picture) = self
-            .game
-            .city_race(city)
-            .map(|r| {
-                (
-                    self.names
-                        .race(self.game.content().rules.races.get(r).num)
-                        .to_string(),
-                    self.game.content().rules.races.get(r).picture,
-                )
-            })
-            .unwrap_or_default();
+        let race = self.game.city_race(city);
+        let race_name = race.map_or_else(String::new, |r| self.names.race(r.num()).to_string());
+        let race_picture = race.and_then(|r| Some(self.art.race(r.num())?.townsfolk));
         let Some(eco) = self.game.economy().city_economy(city) else {
             return;
         };
@@ -916,41 +917,46 @@ impl App {
         use crate::cityscape as cs;
         let rules = &self.game.content().rules;
         let at = self.city_position(city);
-        let buildings = data
-            .buildings
+        let icons = self.art.icons();
+        let owned = || data.buildings.iter().copied().chain(data.sold);
+        let buildings = owned()
+            .filter(|id| {
+                !icons.walls.contains_key(&id.num()) && !icons.waterfront.contains(&id.num())
+            })
+            .map(|id| (id.num(), rules.buildings.get(id).shape))
+            .collect();
+        let port = icons
+            .waterfront
             .iter()
             .copied()
-            .chain(data.sold)
-            .map(|id| (id.num() as i16, rules.buildings.get(id).shape))
-            .collect();
+            .rfind(|&num| owned().any(|id| id.num() == num));
+        // The circle and the fortress are facts of the city, the rest spells on it.
         let enchanted = |spell: u16| data.enchantments.iter().any(|s| s.num() == spell);
         let mut magic = Vec::new();
-        for (spell, idx) in [
-            (37 /* earth_gate */, cs::EARTH_GATE),
-            (148 /* stream_of_life */, cs::STREAM_OF_LIFE),
-            (153 /* astral_gate */, cs::ASTRAL_GATE),
-            (163 /* dark_rituals */, cs::DARK_RITUALS),
-            (146 /* altar_of_battle */, cs::ALTAR_OF_BATTLE),
-        ] {
-            if enchanted(spell) {
-                magic.push(idx);
+        let mut fortress = None;
+        for c in &self.art.spells().city {
+            match c.show {
+                Show::SummoningCircle(entry) if data.summoning_circle => {
+                    magic.push((cs::Cell::Circle(entry), 1));
+                }
+                Show::Fortress(entry) if data.fortress => fortress = Some(entry),
+                Show::Building { entry, shape } if enchanted(c.spell) => {
+                    magic.push((cs::Cell::Magic(entry), shape));
+                }
+                _ => {}
             }
         }
-        if data.summoning_circle {
-            magic.push(cs::SUMMONING_CIRCLE);
-        }
         let class = self.game.economy().terrain_class_at(at);
-        let house_type = data
+        let tree_houses = data
             .race
-            .map(|r| rules.races.get(r).house_type)
-            .unwrap_or(0);
+            .is_some_and(|r| rules.races.get(r).house_type == 1);
         cs::CityInfo {
             population: data.population,
             buildings,
+            port,
             magic,
-            fortress: data.fortress,
-            many_trees: class == Some(f4x_core::map::terrain::TerrainClass::Forest)
-                || house_type == 1,
+            fortress,
+            many_trees: class == Some(f4x_core::map::terrain::TerrainClass::Forest) || tree_houses,
             many_rocks: matches!(
                 class,
                 Some(
@@ -972,7 +978,7 @@ impl App {
         input: &Input,
     ) {
         let over = self.draw_city_buildings_at(city, lay, 4.0, 100.0, input);
-        if let Some(i) = over.filter(|i| (3..=35).contains(i)) {
+        if let Some(crate::cityscape::Cell::Building(i)) = over {
             if input.mouse_pressed(MouseButton::Left) && !self.choosing {
                 self.start_sale(panel, city, i);
             }
@@ -987,19 +993,19 @@ impl App {
         x0: f32,
         y0: f32,
         input: &Input,
-    ) -> Option<i16> {
+    ) -> Option<crate::cityscape::Cell> {
         use crate::cityscape as cs;
         let view = Self::view(lay);
         let at = self.city_position(city);
         let myrror = at.plane == f4x_core::map::Plane::Myrror;
         let data = self.city_data(city);
-        let enchanted = |spell: u16| data.enchantments.iter().any(|s| s.num() == spell);
+        let shows = self.city_shows(&data);
         let draws = (get_time() * cs::DRAWS_PER_SECOND) as u64;
         let building_counter = cs::anim_counter(draws, 60);
         let water_counter = cs::anim_counter(draws, 84);
         let wall_counter = cs::anim_counter(draws, 60);
         // A building just finished fades in (ten steps), and one sold this turn is rubble.
-        let mut fading: Option<(i16, u32)> = None;
+        let mut fading: Option<(cs::Cell, u32)> = None;
         if let Some(mut b) = self.build_in {
             if b.city == city {
                 let now = get_time();
@@ -1014,23 +1020,19 @@ impl App {
                 self.build_in = None;
             }
         }
-        let fades = |idx: i16| {
+        let fades = |idx: cs::Cell| {
             fading
                 .filter(|&(shown, _)| shown == idx)
                 .map(|(_, percent)| percent)
         };
-        let flying_fortress = enchanted(77 /* flying_fortress */);
-        let frame = if flying_fortress {
-            1
-        } else if enchanted(190 /* cursed_lands */) {
-            0
-        } else if enchanted(189 /* famine */) {
-            2
-        } else if enchanted(29 /* gaias_blessing */) {
-            3
-        } else {
-            4
-        };
+        // The ground is that of the first spell that changes it; the plain one is frame 4.
+        let (frame, flies) = shows
+            .iter()
+            .find_map(|&(_, show)| match show {
+                Show::Ground { frame, flies } => Some((frame, flies)),
+                _ => None,
+            })
+            .unwrap_or((4, false));
         // Clip to the window.
         let r = lay.rect(x0, y0, 205.0, 96.0);
         let dpi = screen_dpi_scale();
@@ -1081,13 +1083,13 @@ impl App {
             }
         }
         // The sky or the land behind the city, unless it flies.
-        if !flying_fortress {
-            let sky = if enchanted(185 /* cloud_of_shadow */) {
-                Some(if myrror { 111 } else { 91 })
-            } else if enchanted(139 /* heavenly_light */) {
-                Some(if myrror { 113 } else { 93 })
-            } else if enchanted(110 /* chaos_rift */) {
-                Some(if myrror { 112 } else { 92 })
+        if !flies {
+            let spell_sky = shows.iter().find_map(|&(_, show)| match show {
+                Show::Sky { arcanus, myrror: m } => Some(if myrror { m } else { arcanus }),
+                _ => None,
+            });
+            let sky = if spell_sky.is_some() {
+                spell_sky
             } else if mountain {
                 Some(if myrror { 9 } else { 2 })
             } else if hills {
@@ -1109,22 +1111,25 @@ impl App {
             .unwrap_or(0);
         // Variants of houses, trees and rocks are drawn from the layout's own seed so they
         // stay put from frame to frame.
-        let mut mouse_over: Option<i16> = None;
+        let mut mouse_over: Option<cs::Cell> = None;
         let mut over_rubble = false;
         let rubble_of = data.sold.map(|b| {
             (
-                b.num() as i16,
+                cs::Cell::Building(b.num()),
                 self.game.content().rules.buildings.get(b).shape,
             )
         });
-        let evil_presence = enchanted(183 /* evil_presence */);
+        let silenced = shows.iter().find_map(|&(_, show)| match show {
+            Show::OverReligious(entry) => Some(entry),
+            _ => None,
+        });
         for (row, cells) in grid.iter().enumerate().skip(1) {
             for (col, &cell) in cells.iter().enumerate() {
                 let (cx, cy) = cs::cell_position(row, col);
                 let (sx, sy) = (x0 + cx, y0 + cy);
                 let pick = |n: usize, salt: usize| (row * 31 + col * 17 + salt) % n;
                 match cell {
-                    cs::HOUSE if sx < x0 + 195.0 => {
+                    cs::Cell::House if sx < x0 + 195.0 => {
                         self.city_pic(
                             lay,
                             "cityscap",
@@ -1134,7 +1139,7 @@ impl App {
                             sy - 19.0,
                         );
                     }
-                    cs::TREE => {
+                    cs::Cell::Tree => {
                         let shift = pick(3, 2) as f32 - 1.0;
                         self.city_pic(
                             lay,
@@ -1145,11 +1150,11 @@ impl App {
                             sy - 6.0 - shift,
                         );
                     }
-                    cs::ROCK => {
+                    cs::Cell::Rock => {
                         let shift = pick(3, 4) as f32 - 1.0;
                         self.city_pic(lay, "cityscap", 22 + pick(3, 5), 0, sx + shift, sy - 6.0);
                     }
-                    idx if cs::sprite_of(idx).is_some() => {
+                    idx => {
                         let Some((source, entry, up)) = self.city_sprite(idx) else {
                             continue;
                         };
@@ -1179,18 +1184,15 @@ impl App {
                             }
                         }
                         // Evil Presence darkens the religious buildings.
-                        if evil_presence
-                            && self
-                                .game
-                                .content()
-                                .rules
-                                .config
-                                .spell_effects
-                                .religious_buildings
-                                .iter()
-                                .any(|b| i32::from(b.num()) == i32::from(idx))
-                        {
-                            let pic = cs::EVIL_PRESENCE_PICTURE;
+                        let religious = &self
+                            .game
+                            .content()
+                            .rules
+                            .config
+                            .spell_effects
+                            .religious_buildings;
+                        let darkened = matches!(idx, cs::Cell::Building(n) if religious.iter().any(|b| b.num() == n));
+                        if let Some(pic) = silenced.filter(|_| darkened) {
                             let frames = self.art.frames("cityscap", pic);
                             let frame = cs::looped_frame(building_counter, frames);
                             match fade {
@@ -1210,28 +1212,25 @@ impl App {
                             mouse_over = Some(idx);
                         }
                     }
-                    _ => {}
                 }
             }
         }
         // Walls along the front.
-        let has_walls = self
-            .game
-            .city_buildings(city)
-            .iter()
-            .any(|&id| id.num() == 35 /* city_walls */);
-        if has_walls {
-            let walls_fade = fading
-                .filter(|&(shown, _)| {
-                    shown == 35 /* city_walls */
-                })
-                .map(|(_, percent)| percent);
-            match walls_fade {
-                Some(percent) => {
-                    self.city_pic_fading(lay, ("cityscap", 76, 0), (x0, y0 + 82.0), percent, draws)
-                }
+        let walls = self.game.city_buildings(city).iter().find_map(|&id| {
+            let entry = *self.art.icons().walls.get(&id.num())?;
+            Some((id.num(), entry))
+        });
+        if let Some((num, entry)) = walls {
+            match fades(cs::Cell::Building(num)) {
+                Some(percent) => self.city_pic_fading(
+                    lay,
+                    ("cityscap", entry, 0),
+                    (x0, y0 + 82.0),
+                    percent,
+                    draws,
+                ),
                 None => {
-                    self.city_pic(lay, "cityscap", 76, 0, x0, y0 + 82.0);
+                    self.city_pic(lay, "cityscap", entry, 0, x0, y0 + 82.0);
                 }
             }
         }
@@ -1245,20 +1244,17 @@ impl App {
                 }
             }
         }
-        for &(spell, left) in cs::CITY_BLESSINGS {
-            if enchanted(spell) {
-                let id = &self.game.content().rules.spells.get(SpellId::new(spell)).id;
-                if let Some((file, entry)) = self.art.spell_picture(id, &Role::CityIcon) {
+        for &(spell, show) in &shows {
+            if let Show::Row(left) = show {
+                if let Some((file, entry)) = self.art.spell_picture(spell, &Role::CityIcon) {
+                    let left = f32::from(left);
                     self.city_pic(lay, &file, entry, 0, x0 + left, y0 + cs::WARD_ROW);
                 }
             }
         }
         // Wall of Stone is not drawn (it makes the city walls).
-        for (spell, entry) in [
-            (178 /* wall_of_darkness */, 79),
-            (87 /* wall_of_fire */, 77),
-        ] {
-            if enchanted(spell) {
+        for &(_, show) in &shows {
+            if let Show::Wall(entry) = show {
                 let frames = self.art.frames("cityscap", entry);
                 let frame = cs::looped_frame(wall_counter, frames);
                 self.city_pic(lay, "cityscap", entry, frame, x0, y0 + 84.0);
@@ -1269,21 +1265,14 @@ impl App {
         // The name of the building under the mouse.
         self.help_ui.building = None;
         let name = match mouse_over {
-            Some(cs::FORTRESS) => Some(self.text("city.fortress")),
-            Some(cs::SUMMONING_CIRCLE) => Some(self.text("city.summoning_circle")),
+            Some(cs::Cell::Fortress(_)) => Some(self.text("city.fortress")),
+            Some(cs::Cell::Circle(_)) => Some(self.text("city.summoning_circle")),
             None if over_rubble => Some(self.text("city.destroyed")),
-            Some(i) if (3..=35).contains(&i) => self
-                .game
-                .content()
-                .rules
-                .buildings
-                .iter()
-                .nth((i - 3) as usize)
-                .map(|(_, b)| {
-                    // A right-click on it opens its help topic.
-                    self.help_ui.building = b.help;
-                    self.names.building(b.num).to_string()
-                }),
+            Some(cs::Cell::Building(i)) => self.game.content().rules.buildings.by_num(i).map(|b| {
+                // A right-click on it opens its help topic.
+                self.help_ui.building = b.help;
+                self.names.building(b.num).to_string()
+            }),
             _ => None,
         };
         if let Some(n) = name {
@@ -1734,7 +1723,7 @@ impl App {
         match item {
             ProductionItem::Unit(id) => {
                 let def = self.game.content().rules.units.get(id).clone();
-                let Some(ty) = self.art.unit_row(&def.id) else {
+                let Some(ty) = self.art.unit_row(def.num) else {
                     return;
                 };
                 let ships = def
@@ -1761,7 +1750,7 @@ impl App {
                 );
             }
             ProductionItem::Building(id) => {
-                if let Some((source, entry)) = self.building_picture(id.num() as i16) {
+                if let Some((source, entry)) = self.building_picture(id.num()) {
                     self.draw_centred_building(lay, &source, entry);
                 }
             }

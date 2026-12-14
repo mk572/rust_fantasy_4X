@@ -5,7 +5,7 @@
 //!
 //! Tests: `tests/it/c9_wizard.rs`, `tests/it/c9_world.rs` (the cheats).
 
-use crate::player::{PlayerId, BANNER_CHOICES, PORTRAITS};
+use crate::player::{PlayerId, BANNER_CHOICES};
 use crate::rules::RaceId;
 use crate::wizard::sheet::{
     self, Books, Candidates, Fame, KnownSpells, Origin, PowerSplit, Research, Retorts, Skill,
@@ -57,16 +57,31 @@ pub(crate) type WizardBundle = (
     Origin,
 );
 
+/// The portrait that shows the ready-made wizard numbered `num`: the game keeps the number.
+pub fn portrait_of(num: u16) -> u8 {
+    u8::try_from(num).unwrap_or(u8::MAX)
+}
+
 /// The components a new wizard starts with; banner and picture default to the player's place.
 /// The sheet (books, retorts, skill and the rest) is empty until [`World::init_wizard`] fills it.
 ///
 /// [`World::init_wizard`]: crate::world::World::init_wizard
-pub(crate) fn bundle(id: PlayerId, name: String, player: hecs::Entity) -> WizardBundle {
+pub(crate) fn bundle(
+    id: PlayerId,
+    name: String,
+    player: hecs::Entity,
+    wizards: &[crate::rules::WizardDef],
+) -> WizardBundle {
     let (books, retorts, skill, split, research, spells, candidates, fame, origin) =
         sheet::bundle();
     (
         Name(name),
-        Portrait(id.0 % PORTRAITS),
+        // The picture of one of the ready-made wizards.
+        Portrait(
+            wizards
+                .get(usize::from(id.0) % wizards.len().max(1))
+                .map_or(0, |w| portrait_of(w.num)),
+        ),
         Banner(id.0 % BANNER_CHOICES),
         CapitalRace(None),
         PlayerLink(player),

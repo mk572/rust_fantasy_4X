@@ -85,7 +85,7 @@ impl App {
             .game
             .units()
             .unit_def(unit)
-            .and_then(|d| self.art.unit_row(&d.id))
+            .and_then(|d| self.art.unit_row(d.num))
         else {
             return;
         };
@@ -138,7 +138,7 @@ impl App {
             .game
             .units()
             .unit_def(unit)
-            .and_then(|d| self.art.hero_portrait(&d.id));
+            .and_then(|d| self.art.hero_portrait(d.num));
         if let Some(p) = portrait {
             self.draw_portrait(&lay, p, bx + 10.0, by + 10.0);
         } else {
