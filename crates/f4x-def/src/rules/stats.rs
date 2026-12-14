@@ -114,6 +114,8 @@ pub enum Stat {
     CityMaxSize,
     /// Casting skill a building adds for spells cast overland (Amplifying Tower).
     OverlandSkill,
+    /// Fame a building adds to its wizard's (Colosseum).
+    Fame,
     /// Points a building adds to the invested skill that decides the casting skill in battles
     /// (Monument, Linking Towers).
     CombatSkillPool,

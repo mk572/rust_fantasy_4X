@@ -205,6 +205,8 @@ nothing: the original's units, buildings, spells, retorts and items keep their n
 the same thing under the same name (wherever its tables moved it); what it brings new is **added** (`add:`), each with its `num`:
 units, heroes, three buildings, spells, three retorts and premade items. Its settings are its own files: change them by hand. Its settlers are the original's but for their cost (the race table of the program: 150, Barbarians and Nomads 100,
 Lizardmen 120, Dwarves 200; the Lizardmen's move 2) and the Swordsmen the new outpost gets as garrison. High Men pay 15% less for every building. Its minerals and terrain are the program's: what each ore
+Taxes, Dwarf taxes (`tax_percent` of the race), Halfling research (`research_per_citizen`), the unrest between the races,
+the Cathedral's nightshade bonus, the Colosseum's fame, the Amplifying Tower's skill and the terrain its buildings need are the program's too.
 gives, where it lies, Orihalcon (`recruit_ability` of a feature: the ability a unit trained there gets), 7% production
 for mountains and 10% for a chaos node. It sets fields the two small mods set too, so loading them
 together reports those fields (the later mod wins). What it cannot say: tasks 1016 to 1019.

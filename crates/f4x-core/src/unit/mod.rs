@@ -180,7 +180,10 @@ impl<'a> UnitView<'a> {
                 )
             })
             .sum();
+        let built = crate::city::economy::Economy::new(self.ecs, None, self.content)
+            .building_total(player, crate::rules::Stat::Fame);
         earned
+            + built
             + legendary
             + if self.has_global_effect(
                 player,

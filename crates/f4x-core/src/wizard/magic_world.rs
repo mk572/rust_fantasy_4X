@@ -212,10 +212,12 @@ impl World {
         events
     }
 
-    /// Casting skill the wizard's buildings add to spells cast overland.
+    /// Casting skill the wizard's buildings add to spells cast overland: what adds there alone,
+    /// and what adds to the casting skill everywhere.
     pub fn overland_building_skill(&self, player: PlayerId) -> i32 {
-        self.economy()
-            .building_total(player, crate::rules::Stat::OverlandSkill)
+        let economy = self.economy();
+        economy.building_total(player, crate::rules::Stat::OverlandSkill)
+            + economy.building_total(player, crate::rules::Stat::CastingSkill)
     }
 
     /// The casting skill the wizard fights battles with: the buildings' points join the invested
@@ -228,10 +230,13 @@ impl World {
         let pool = self
             .economy()
             .building_total(player, crate::rules::Stat::CombatSkillPool);
+        let built = self
+            .economy()
+            .building_total(player, crate::rules::Stat::CastingSkill);
         base_casting_skill(
             wizard.skill_points().saturating_add(pool),
             wizard.stat(rules, crate::rules::Stat::CastingSkill, 0),
-        )
+        ) + built
     }
 
     /// The turn's income reaches the wizard: mana goes to the reserve, research to the spell being

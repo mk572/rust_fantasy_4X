@@ -65,6 +65,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1056 | Medium | Battle / Mod | Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision |
 | 1057 | Low | Mod / Art | Warlord: pictures of the four new races |
 | 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
+| 1060 | Medium | Mod / Rules | Caster of Magic: close the remaining gaps of `caster_of_magic_gaps.md` |
+| 1061 | Medium | Mod | Caster of Magic: check the starting buildings settings against the program |
 | 1035 | Medium | Mod | Warlord: the heroes |
 | 1036 | Low | Mod / Legal | Warlord: check the rights to the Civizard map tiles, then decide whether to copy them |
 | 1039 | Medium | Rules / Mod | Warlord item powers: Colossal Power, Sacred, Vampiric |
@@ -383,3 +385,7 @@ units. *Needs:* nothing.
 **1057. Warlord: pictures of the four new races.** They borrow other races' townsfolk (`townsfolk` in `race_art.ron`), Goblin houses are the mounds (Warlord's house type 3 is not drawn). Settlers and Rakhshasa Manticores borrow unit pictures. Plan: [`warlord.md`](warlord.md).
 
 **1059. The unit sheet's ability order.** `LISTED` in `unit_sheet.rs` names the abilities the unit sheet shows and their order. It belongs in a setting file (the content rules in `CLAUDE.md`). Found in task 1058, which did not search the code for every such list.
+
+**1060. Caster of Magic: close the remaining gaps.** What `docs/caster_of_magic_gaps.md` still lists: heroes (fortress casting skill, spell points, skill values, the Necromancer's spells, Thief and Ranger abilities), fortress lightning and power, item bonus limits, Summoning Circle's cost, the city rules seen but not done (gold limit, Famine, Nature's Eye, retorts), the Poor and Rich mineral and Climate settings, Orihalcon in new-ore events, and the rows under "Not verified" and "Not checked". Check each against the program before changing it, and take its row out of the report.
+
+**1061. Caster of Magic: starting buildings.** Check what a wizard's capital starts with (`capital_buildings`) and what an outpost starts with against the program and the manual. The mod keeps the original's capital list for every race, so a Halfling capital starts with a Barracks that Halflings cannot build; the manual says each wizard starts with a Sawmill.

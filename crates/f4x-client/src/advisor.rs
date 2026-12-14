@@ -145,24 +145,26 @@ impl App {
     /// The Tax Collector: each rate's gold per citizen and unrest, the current one starred.
     fn open_tax_collector(&mut self) {
         let unrest = self.game.content().rules.config.tax_unrest_percent.clone();
+        let quarters = self.game.content().rules.config.tax_gold_quarters.clone();
         let current = self
             .game
             .player_component::<f4x_core::player::Tax>(HUMAN)
             .map_or(0, |t| usize::from(t.0));
         let rows = unrest
             .iter()
+            .zip(quarters)
             .enumerate()
-            .map(|(rate, percent)| {
-                let gold = match rate {
-                    0 => "0".to_string(),
-                    r if r % 2 == 1 => format!("{}.5", r / 2).trim_start_matches('0').to_string(),
-                    r => (r / 2).to_string(),
+            .map(|(rate, (percent, quarters))| {
+                let part = ["", ".25", ".5", ".75"][(quarters % 4) as usize];
+                let gold = match quarters / 4 {
+                    0 if !part.is_empty() => part.to_string(),
+                    whole => format!("{whole}{part}"),
                 };
                 Row {
                     left: self.text_with("advisor.tax_gold", &Args::new().text("gold", gold)),
-                    tab: if rate == 0 {
+                    tab: if quarters == 0 {
                         59.0
-                    } else if rate == 1 {
+                    } else if quarters < 4 {
                         54.0
                     } else {
                         52.0

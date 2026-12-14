@@ -77,9 +77,16 @@ pub struct RaceDef {
     /// Mana per citizen, as an amount (1 is one per citizen, 0.5 half).
     #[serde(default)]
     pub mana_per_citizen: HalfInt,
-    /// Doubles taxes and the yield of mines.
+    /// Doubles the yield of mines, and the taxes unless `tax_percent` says otherwise.
     #[serde(default)]
     pub double_mining: bool,
+    /// The taxes of the race's cities, in percent of the rate's; absent is 100, or 200 with
+    /// `double_mining`.
+    #[serde(default)]
+    pub tax_percent: Option<i32>,
+    /// Research each citizen makes.
+    #[serde(default)]
+    pub research_per_citizen: i32,
     /// Extra percent of gold from trade.
     #[serde(default)]
     pub trade_percent: i32,
@@ -95,6 +102,14 @@ pub struct RaceDef {
     /// Neutral cities of this race stand on Myrror; the others on Arcanus.
     #[serde(default)]
     pub myrror: bool,
+}
+
+impl RaceDef {
+    /// The taxes of the race's cities in percent of the rate's (`tax_percent`).
+    pub fn tax_percent(&self) -> i32 {
+        self.tax_percent
+            .unwrap_or(if self.double_mining { 200 } else { 100 })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1302,8 +1317,11 @@ impl LevelPathDef {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct RulesConfig {
-    /// Unrest percent caused by each tax rate; the rate is also half the gold per citizen.
+    /// Unrest percent caused by each tax rate.
     pub tax_unrest_percent: Vec<u8>,
+    /// Gold each citizen who is not a rebel pays at each tax rate, in quarters (4 is one gold);
+    /// one entry for each rate.
+    pub tax_gold_quarters: Vec<u32>,
     /// Unrest (in tens of percent) in a city of one race under a capital of another:
     /// `{capital race: {city race: unrest}}`, both by number. Empty means none.
     pub racial_unrest: BTreeMap<u16, BTreeMap<u16, i8>>,
@@ -2381,6 +2399,10 @@ pub struct CityRules {
     /// The rows at the top and at the bottom of a map where no city may be founded.
     #[serde(default)]
     pub polar_rows: u32,
+    /// A miners' guild adds half to the saving of iron and coal in every game of these rules, as
+    /// the setting `miners_guild_half_ore` does for one game.
+    #[serde(default)]
+    pub miners_guild_half_ore: bool,
     /// Gold to finish an item: this many times what is left when nothing is done, when less than
     /// half of it is done, and otherwise.
     pub buy_factor: [u32; 3],

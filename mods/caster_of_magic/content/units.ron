@@ -93,7 +93,7 @@
         (num: 88 /* gnoll_wolf_riders */, stats: {Melee: 7, Defense: 3, Resistance: 5, MaxHp: 5, Figures: 4, Moves: 5, Sight: 3.5}, cost: 80, upkeep: (gold: 2, food: 0.5), abilities: [25 /* forester */, 45 /* mountaineer */], requires: [9]),
         (num: 89 /* halfling_spearmen */, stats: {Melee: 1, Defense: 1, Resistance: 3, MaxHp: 1, Figures: 8, Moves: 2, Sight: 1.5}, upkeep: (food: 0.5)),
         (num: 90 /* halfling_swordsmen */, stats: {Melee: 2, Defense: 3, Resistance: 4, MaxHp: 1, Figures: 8, Moves: 2, Sight: 1.5}, cost: 36, upkeep: (gold: 1, food: 0.5), requires: [8]),
-        (num: 91 /* halfling_bowmen */, upkeep: (gold: 1, food: 0.5)),
+        (num: 91 /* halfling_bowmen */, upkeep: (gold: 1, food: 0.5), never_built: true),
         (num: 92 /* halfling_shaman */, stats: {Melee: 1, Defense: 3, Resistance: 6, MaxHp: 1, Figures: 4, Moves: 2, Sight: 1.5, Ranged: 3, Ammo: 4}, upkeep: (gold: 2, food: 0.5), abilities: [39 /* lucky */, 27 /* healer */, 54 /* purify */, 58 /* shaman_bolt */, 6 /* casts_healing */]),
         (num: 93 /* halfling_settlers */, cost: 150, founding_leaves: Some(90 /* halfling_swordsmen */)),
         (num: 94 /* halfling_slingers */, stats: {Melee: 1, Defense: 1, Resistance: 4, MaxHp: 1, Figures: 8, Moves: 2, Sight: 1.5, Ranged: 4, Ammo: 6}, upkeep: (gold: 1, food: 0.5), requires: [5]),

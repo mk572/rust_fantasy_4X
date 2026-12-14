@@ -21,7 +21,7 @@ pub enum Item {
     Workers,
     /// The gold of the tax rate.
     Taxes,
-    /// A dwarvish city's taxes count twice.
+    /// What a dwarvish city's taxes bring on top.
     Dwarves,
     /// Mines in the area (gold, power).
     Mines,
@@ -31,7 +31,7 @@ pub enum Item {
     Terrain,
     /// Wild game in the area.
     WildGame,
-    /// The power each citizen makes.
+    /// The power or research each citizen makes.
     Citizens,
     /// The gold a city making Trade Goods gets from its production.
     TradeGoods,
@@ -195,13 +195,12 @@ impl Economy<'_> {
             Resource::Gold => {
                 let tax_rate = crate::player::component::<crate::player::Tax>(self.ecs, owner)
                     .map_or(1, |t| t.0) as usize;
-                let taxes = HalfInt::HALF * ((figures as i32 - rebels as i32) * tax_rate as i32);
+                let taxes = self.taxes(tax_rate, figures - rebels.min(figures));
+                let collected = Self::race_taxes(taxes, race);
                 put(&mut lines, Item::Taxes, taxes);
-                if ctx.dwarf {
-                    put(&mut lines, Item::Dwarves, taxes);
-                }
+                put(&mut lines, Item::Dwarves, collected - taxes);
                 put(&mut lines, Item::Mines, land.mine_gold);
-                let base = if ctx.dwarf { taxes * 2 } else { taxes } + land.mine_gold;
+                let base = collected + land.mine_gold;
                 let mut tagged_mods = tagged(Stat::CityGold, &mods);
                 tagged_mods.push((
                     Item::Trade,
@@ -241,8 +240,10 @@ impl Economy<'_> {
                 });
             }
             Resource::Research => {
+                let citizens = Self::citizen_research(race, figures);
+                put(&mut lines, Item::Citizens, HalfInt::from_int(citizens));
                 stepped(&mut lines, &tagged(Stat::CityResearch, &mods), &|m| {
-                    HalfInt::from_int(compute(Stat::CityResearch, 0, m))
+                    HalfInt::from_int(compute(Stat::CityResearch, citizens, m))
                 });
             }
             Resource::Mana | Resource::Skill => return None,

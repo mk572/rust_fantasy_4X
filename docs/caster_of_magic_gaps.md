@@ -6,12 +6,23 @@ nothing here has been fixed. "Ours" means the game with the mod loaded.
 
 **Fixed since:** the ores' gold, power, unit discounts and outpost growth, Orihalcon ore and its
 armor, where the ores lie (the program's Fair mineral setting), mountain and chaos node production,
-and the Lizardmen Settlers' movement (2).
+and the Lizardmen Settlers' movement (2). Then the buildings and city income: the tax table and
+the tax income (a gold each citizen and half the original's rate), the Dwarves' taxes (+50%, not
+double), Halfling research, Beastmen power, the unrest between the races (`TERRSTAT.LBX`), the
+Cathedral's Nightshade bonus (and Nightshade needing an Alchemists' Guild), the Colosseum's fame,
+the Amplifying Tower's casting skill, the Sawmill, Forester's Guild and Miner's Guild terrain
+requirements, the Barracks and Stables of Halflings (their Bowmen are never built) and the Stables of
+Lizardmen, and the Miners' Guild adding half to iron and
+coal.
+
+## City rules seen in the program, not done
+
+- The program has no limit of 255 gold for a city.
+- Famine adds no unrest there, and Nature's Eye seems to add 4 research.
+- Some retorts add to a city's taxes, power or research.
 
 Still open from that work:
 
-- The program's Miners' Guild adds half to iron and coal; ours doubles them unless the setting
-  `miners_guild_half_ore` is on.
 - The Poor and Rich mineral settings and the Climate setting do not exist. Neither does the
   program's extra chance of adamantium in Myrror's hills and mountains.
 - The events that reveal a new ore never reveal Orihalcon.
@@ -22,22 +33,11 @@ It is **not a complete list of differences**, see [Not checked](#not-checked).
 
 | Area | Program (CoM) | Ours |
 |---|---|---|
-| Tax unrest | 1, 9, 18, 27, 36, 45, 55 | original table (0, 10, 20, 30, 45, 60, 75) |
-| Dwarf taxes | +50% | missing |
-| Halfling research | +1 per population | missing |
-| Cathedral with nightshade | +3 power and −1 unrest for each nightshade | missing |
-| Amplifying Tower | +7 casting skill | does nothing (`effects: []`) |
-| Colosseum | +5 fame | missing |
 | Hero in the fortress | adds 1/6 of their casting skill | adds 1/2 |
 | Hero spell points | (level + 2) × skill, plus a base value per hero | original formula |
 | Hero casting skill values | see below | original values |
 | Fortress lightning | see below | missing |
 | Item bonuses per item type | different limits (`ITEMPOW.LBX`) | original's |
-| Forester's Guild | needs a forest | no terrain requirement |
-| Sawmill | no terrain requirement | needs a forest |
-| Miner's Guild | no terrain requirement | needs hills, mountains or a chaos node |
-| Halflings | cannot build Barracks or Stables | can |
-| Lizardmen | cannot build Stables | can |
 | Thief hero | also has Charmed and Lucky | missing |
 | Ranger hero | has Poison Immunity | missing |
 | Summoning Circle | cost 0 | cost 50 |
@@ -79,15 +79,8 @@ Each fortress throws a lightning bolt at a random enemy every combat turn:
 
 - **Fortress power:** the program gives 1.5 per spellbook (3 for each book beyond eight) and no
   Myrror bonus. Ours gives 1 per book, plus 5 on Myrror.
-- **Dark Rituals:** the program triples the religious buildings' power. Our Dark Rituals (spell
-  163) doubles it, and the 300% sits on a separate spell, "Dark Ritual" (237). Still to check:
-  whether that separate spell should exist.
 - **Necromancer hero:** the program's spells are Animate Dead, Black Sleep, Gate of Hades and
   Zombies; ours are Animate Dead, Weakness and Zombies.
-
-## Confirmed only by the program's help text
-
-- **Interracial unrest:** the values differ from ours for most races (ours is the original table).
 
 ## Not verified
 
@@ -102,6 +95,9 @@ Each fortress throws a lightning bolt at a random enemy every combat turn:
 
 ## Wrong in the first report
 
+- **Dwarf taxes:** ours did not lack them, it doubled them.
+- **Dark Rituals:** the program's version is in the mod as a spell of its own, "Dark Ritual" (237),
+  beside the original's.
 - **Charmed:** the program still adds 30 resistance, as ours does. "Never fails a resistance roll"
   describes the effect in practice; there is nothing to fix.
 

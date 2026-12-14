@@ -1,6 +1,7 @@
 // Kept by hand (the importer no longer writes this file).
 (
     tax_unrest_percent: [0, 10, 20, 30, 45, 60, 75],
+    tax_gold_quarters: [0, 2, 4, 6, 8, 10, 12],
     racial_unrest: {
         0 /* barbarian */: {0 /* barbarian */: 0, 1 /* beastmen */: 1, 2 /* dark_elf */: 1, 3 /* draconian */: 1, 4 /* dwarven */: 1, 5 /* gnoll */: 1, 6 /* halfling */: 1, 7 /* high_elf */: 1, 8 /* high_men */: 1, 9 /* klackon */: 2, 10 /* lizardman */: 1, 11 /* nomad */: 0, 12 /* orc */: 0, 13 /* troll */: 1},
         1 /* beastmen */: {0 /* barbarian */: 1, 1 /* beastmen */: 0, 2 /* dark_elf */: 2, 3 /* draconian */: 2, 4 /* dwarven */: 2, 5 /* gnoll */: 0, 6 /* halfling */: 1, 7 /* high_elf */: 2, 8 /* high_men */: 1, 9 /* klackon */: 2, 10 /* lizardman */: 1, 11 /* nomad */: 1, 12 /* orc */: 1, 13 /* troll */: 2},

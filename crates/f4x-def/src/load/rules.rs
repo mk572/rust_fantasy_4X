@@ -646,6 +646,13 @@ fn check_lairs(r: &Rules, p: &mut Issues) {
 fn check_config(r: &Rules, p: &mut Issues) {
     const F: &str = "rules.ron";
     let c = &r.config;
+    if c.tax_gold_quarters.len() != c.tax_unrest_percent.len() {
+        p.conflict(
+            F,
+            "",
+            "tax_gold_quarters needs one entry for each rate of tax_unrest_percent",
+        );
+    }
     // A table that leaves a race out would give it no unrest without a word.
     let unrest = &c.racial_unrest;
     if !unrest.is_empty() {

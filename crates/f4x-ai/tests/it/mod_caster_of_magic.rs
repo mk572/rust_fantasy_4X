@@ -13,13 +13,14 @@ use f4x_battle::battlemagic::spell_type::SpellType;
 use f4x_battle::battlemagic::wizard_cast::KnownSpell;
 use f4x_battle::testutil::{battle_of, face_to_face, reseeded, StubWorld};
 use f4x_battle::unit::Status;
+use f4x_core::city::economy::{Item, Resource};
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::city::FoundCityError;
 use f4x_core::hero::{kind, Tier};
 use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
-use f4x_core::rules::BuildingId;
 use f4x_core::rules::{Ability, MovementType, SpellId, Stat, UnitId, UnitKind};
+use f4x_core::rules::{BuildingId, RaceId};
 use f4x_core::wizard::{BuildError, WizardBuild};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::testutil::Table;
@@ -28,7 +29,9 @@ use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
 use f4x_def::load::{load_content_layers, load_help};
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
+use f4x_def::rules::damage_type::RangedKind;
 use f4x_def::rules::effects::Effect;
+use f4x_def::rules::weapon::ranged_kind_of;
 use f4x_def::rules::SpellTarget;
 use f4x_def::testdir::{mods_dir, shipped_dir};
 use f4x_master::Game;
@@ -1604,84 +1607,197 @@ fn every_hero_with_a_bow_shoots_without_range_penalty() -> TestResult {
 }
 
 #[test]
-fn a_city_working_orihalcon_arms_its_recruits_with_it() -> TestResult {
-    let (mut w, player, city) = home_game()?;
-    let armor = Ability::new(149 /* orihalcon_armor */);
-    let at = w.economy().cities_of(player)[0].1;
-    let ore = w
-        .content()
+fn an_ore_that_arms_recruits_arms_them_where_the_city_can_work_it() -> TestResult {
+    let content = with_mod()?;
+    let ores: Vec<_> = content
         .features
-        .id_numbered(23 /* orihalcon_ore */)
-        .ok_or("no orihalcon")?;
-    let mut map = w.map().ok_or("no map")?.clone();
-    for (p, _) in w.economy().city_area(at) {
-        map.plane_mut(p.plane).set_mineral(p.x, p.y, Some(ore));
-    }
-    w.set_map(map);
-    w.scenario_set_building(city, BuildingId::new(19 /* alchemists_guild */), true);
-    let item = w
-        .content()
-        .rules
-        .units
         .defs()
         .iter()
-        .map(|d| ProductionItem::Unit(UnitId::new(d.num)))
-        .find(|&i| w.economy().can_build(city, i).is_ok())
-        .ok_or("no unit to build")?;
-    w.apply(Command::SetProduction { city, item });
-    let before = w.units().units_at(at);
-    let mut game = Game::new(w.world, w.rng);
-    let mut new = None;
-    for _ in 0..60 {
-        game.play_round();
-        new = game
-            .units()
-            .units_at(at)
-            .into_iter()
-            .find(|u| !before.contains(u));
-        if new.is_some() {
-            break;
+        .filter_map(|f| Some((f.num, f.city.recruit_ability?)))
+        .collect();
+    for (num, ability) in ores {
+        let (mut w, player, city) = home_game()?;
+        let at = w.economy().cities_of(player)[0].1;
+        let ore = w.content().features.id_numbered(num).ok_or("no ore")?;
+        let mut map = w.map().ok_or("no map")?.clone();
+        for (p, _) in w.economy().city_area(at) {
+            map.plane_mut(p.plane).set_mineral(p.x, p.y, Some(ore));
         }
+        w.set_map(map);
+        for building in w.content().rules.buildings.defs().to_vec() {
+            w.scenario_set_building(city, BuildingId::new(building.num), true);
+        }
+        let Some(item) = (w.content().rules.units.defs().iter())
+            .map(|d| ProductionItem::Unit(UnitId::new(d.num)))
+            .find(|&i| w.economy().can_build(city, i).is_ok())
+        else {
+            continue;
+        };
+        w.apply(Command::SetProduction { city, item });
+        let before = w.units().units_at(at);
+        let mut game = Game::new(w.world, w.rng);
+        let mut new = None;
+        for _ in 0..200 {
+            game.play_round();
+            new = (game.units().units_at(at).into_iter()).find(|u| !before.contains(u));
+            if new.is_some() {
+                break;
+            }
+        }
+        let new = new.ok_or("nothing was trained")?;
+        let armed = game.units().unit_weapon_quality(new) > 0;
+        let has = game
+            .units()
+            .unit_abilities(new)
+            .contains(&Ability::new(ability));
+        assert_eq!(has, armed, "ore {num}");
     }
-    let new = new.ok_or("nothing was trained")?;
-    assert!(game.units().unit_abilities(new).contains(&armor));
     Ok(())
 }
 
 #[test]
-fn orihalcon_armor_strengthens_only_a_magical_ranged_attack() -> TestResult {
+fn a_magic_ranged_bonus_strengthens_only_a_magical_ranged_attack() -> TestResult {
     let (mut w, player, _) = home_game()?;
     let at = w.economy().cities_of(player)[0].1;
-    let armor = Ability::new(149 /* orihalcon_armor */);
-    let def = w.content().rules.abilities.get(armor).clone();
-    let gains = |w: &mut Table, unit: UnitId| -> Result<(i32, i32), &str> {
-        let made = w.apply(Command::CreateUnit {
-            owner: player,
-            pos: at,
-            unit,
-        });
-        let unit = made
+    let abilities: Vec<_> = (w.content().rules.abilities.defs().iter())
+        .filter(|a| a.magic_ranged_bonus != 0)
+        .map(|a| (Ability::new(a.num), a.magic_ranged_bonus))
+        .collect();
+    let units: Vec<_> = (w.content().rules.units.defs().iter())
+        .filter(|d| d.kind == UnitKind::Normal)
+        .map(|d| UnitId::new(d.num))
+        .collect();
+    for &(ability, bonus) in &abilities {
+        let own = w.content().rules.abilities.get(ability).effects.clone();
+        let flat: i32 = own
             .iter()
-            .find_map(|e| match e {
-                Event::UnitCreated { unit, .. } => Some(*unit),
+            .filter_map(|r| match r.effect {
+                Effect::Modify {
+                    stat: Stat::Ranged,
+                    value,
+                    ..
+                } => Some(value.floor()),
                 _ => None,
             })
-            .ok_or("no unit")?;
+            .sum();
+        for &kind in &units {
+            let made = w.apply(Command::CreateUnit {
+                owner: player,
+                pos: at,
+                unit: kind,
+            });
+            let Some(unit) = made.iter().find_map(|e| match e {
+                Event::UnitCreated { unit, .. } => Some(*unit),
+                _ => None,
+            }) else {
+                continue;
+            };
+            if !w.units().unit_abilities(unit).contains(&ability) {
+                let magic = ranged_kind_of(&w.units().unit_abilities(unit), &w.content().rules)
+                    == RangedKind::Magic;
+                let bare = w.units().unit_stat(unit, Stat::Ranged);
+                w.grant_temp_ability(Target::Unit(unit), ability);
+                let gained = w.units().unit_stat(unit, Stat::Ranged) - bare;
+                let expected = flat + if magic { bonus } else { 0 };
+                assert_eq!(gained, expected, "unit {}", kind.num());
+            }
+            w.scenario_remove_unit(unit);
+        }
+    }
+    Ok(())
+}
+
+/// A city of the race numbered `race` for `player`, six squares east of its home.
+fn city_of_race(w: &mut Table, player: PlayerId, race: u16) -> Result<hecs::Entity, String> {
+    let mut at = w.economy().cities_of(player)[0].1;
+    at.x = (at.x + 6) % w.map().ok_or("no map")?.width();
+    Ok(w.scenario_found_city(player, at, "Test", Some(RaceId::new(race)), 8))
+}
+
+/// What the line `item` of a city's `resource` adds; nothing where there is no such line.
+fn line(w: &Table, city: hecs::Entity, resource: Resource, item: Item) -> Result<HalfInt, String> {
+    let breakdown = w
+        .economy()
+        .city_breakdown(city, resource)
+        .ok_or("no breakdown")?;
+    Ok(breakdown
+        .lines
+        .iter()
+        .filter(|l| l.item == item)
+        .map(|l| l.amount)
+        .sum())
+}
+
+#[test]
+fn a_city_pays_taxes_and_studies_as_its_race_and_the_rate_say() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let races = w.content().rules.races.defs().to_vec();
+    let quarters = w.content().rules.config.tax_gold_quarters.clone();
+    for race in races {
+        let city = city_of_race(&mut w, player, race.num)?;
+        for (rate, &quarters) in (0u8..).zip(&quarters) {
+            w.apply(Command::SetTaxRate { player, rate });
+            let economy = w.economy().city_economy(city).ok_or("no economy")?;
+            let taxes = HalfInt::HALF * ((economy.figures - economy.rebels) * quarters / 2) as i32;
+            let collected = taxes.scaled(i64::from(race.tax_percent()), 100);
+            assert_eq!(line(&w, city, Resource::Gold, Item::Taxes)?, taxes);
+            assert_eq!(
+                line(&w, city, Resource::Gold, Item::Dwarves)?,
+                collected - taxes,
+                "{}",
+                race.id
+            );
+            assert_eq!(
+                line(&w, city, Resource::Research, Item::Citizens)?,
+                HalfInt::from_int(race.research_per_citizen * economy.figures as i32),
+                "{}",
+                race.id
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_building_adds_its_fame_and_casting_skill_to_its_wizard() -> TestResult {
+    let (mut w, player, city) = home_game()?;
+    for building in w.content().rules.buildings.defs().to_vec() {
+        let sum = |wanted: Stat| -> i32 {
+            (building.effects.iter())
+                .filter_map(|r| match r.effect {
+                    Effect::Modify { stat, value, .. } if stat == wanted => Some(value.floor()),
+                    _ => None,
+                })
+                .sum()
+        };
+        let id = BuildingId::new(building.num);
         let of = |w: &Table| {
-            let units = w.units();
             (
-                units.unit_stat(unit, Stat::Ranged),
-                units.unit_stat(unit, Stat::Resistance),
+                w.units().fame(player),
+                w.overland_building_skill(player),
+                w.combat_casting_skill(player),
             )
         };
-        let bare = of(w);
-        w.grant_temp_ability(Target::Unit(unit), armor);
-        let armed = of(w);
-        Ok((armed.0 - bare.0, armed.1 - bare.1))
-    };
-    let warlocks = gains(&mut w, UnitId::new(64 /* dark_elf_warlocks */))?;
-    let swordsmen = gains(&mut w, UnitId::new(105 /* high_men_swordsmen */))?;
-    assert_eq!(warlocks, (def.magic_ranged_bonus, 1));
-    assert_eq!(swordsmen, (0, 1));
+        w.scenario_set_building(city, id, false);
+        let without = of(&w);
+        w.scenario_set_building(city, id, true);
+        let with = of(&w);
+        assert_eq!(with.0 - without.0, sum(Stat::Fame), "{}", building.id);
+        assert_eq!(
+            with.1 - without.1,
+            sum(Stat::OverlandSkill) + sum(Stat::CastingSkill),
+            "{}",
+            building.id
+        );
+        if sum(Stat::CombatSkillPool) == 0 {
+            assert_eq!(
+                with.2 - without.2,
+                sum(Stat::CastingSkill),
+                "{}",
+                building.id
+            );
+        }
+        w.scenario_set_building(city, id, false);
+    }
     Ok(())
 }

@@ -65,6 +65,7 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::CitySight => "temp.stat_city_sight",
         Stat::CityMaxSize => "temp.stat_city_max_size",
         Stat::OverlandSkill => "temp.stat_overland_skill",
+        Stat::Fame => "temp.stat_fame",
         Stat::CombatSkillPool => "temp.stat_combat_skill_pool",
         Stat::CityFoodEaten => "temp.stat_city_food_eaten",
         Stat::CityLandSizePercent => "temp.stat_city_land_size_percent",

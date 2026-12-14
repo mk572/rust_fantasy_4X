@@ -1099,7 +1099,7 @@ impl<'a> Economy<'a> {
             blight_proof,
             miners: self.city_has_building(city, self.content.rules.config.targets.miners_guild),
             dwarf: race.is_some_and(|r| r.double_mining),
-            half_ore: self.miners_half_ore,
+            half_ore: self.miners_half_ore || self.content.rules.config.city.miners_guild_half_ore,
         })
     }
 
@@ -1702,7 +1702,7 @@ impl<'a> Economy<'a> {
             gaia: _,
             blight_proof,
             miners: _,
-            dwarf,
+            dwarf: _,
             half_ore: _,
         } = ctx;
 
@@ -1781,12 +1781,8 @@ impl<'a> Economy<'a> {
         let production = compute_half(Stat::CityProduction, base_production, &production_mods);
 
         // Gold: taxes, trade bonus, mines, then percentage buildings.
-        // The tax rate is half a gold for each citizen who is not a rebel.
-        let mut gold = HalfInt::HALF * ((figures as i32 - rebels as i32) * tax_rate as i32);
-        if dwarf {
-            gold = gold * 2;
-        }
-        gold += mine_gold;
+        let taxes = self.taxes(tax_rate, figures - rebels.min(figures));
+        let gold = Self::race_taxes(taxes, race) + mine_gold;
         let site_bonus = self.site_trade_percent(city, at, race_id, figures);
         let mut gold_mods = mods.clone();
         gold_mods.push(Modifier::new(
@@ -1813,7 +1809,11 @@ impl<'a> Economy<'a> {
         let gold = gold.min(HalfInt::from_int(255));
 
         let gold_upkeep = HalfInt::from_int(self.city_building_upkeep(city) as i32);
-        let research = compute(Stat::CityResearch, 0, &mods);
+        let research = compute(
+            Stat::CityResearch,
+            Self::citizen_research(race, figures),
+            &mods,
+        );
         let citizen_mana = race.map_or(HalfInt::ZERO, |r| r.mana_per_citizen) * figures as i32;
         let mana = compute_half(Stat::CityMana, citizen_mana + mine_mana, &mods).max(HalfInt::ZERO);
 
@@ -1918,6 +1918,29 @@ impl<'a> Economy<'a> {
             unit_cost_percent: (100 - cost_reduction)
                 .max(self.content.rules.config.city.unit_cost_floor_percent),
         })
+    }
+
+    /// The gold `citizens` who are not rebels pay at tax rate `rate`, the half gold rounded down.
+    pub(crate) fn taxes(&self, rate: usize, citizens: u32) -> HalfInt {
+        let quarters = self
+            .content
+            .rules
+            .config
+            .tax_gold_quarters
+            .get(rate)
+            .copied()
+            .unwrap_or(0);
+        HalfInt::HALF * (citizens * quarters / 2) as i32
+    }
+
+    /// `taxes` as a city of `race` collects them.
+    pub(crate) fn race_taxes(taxes: HalfInt, race: Option<&RaceDef>) -> HalfInt {
+        taxes.scaled(i64::from(race.map_or(100, RaceDef::tax_percent)), 100)
+    }
+
+    /// The research the citizens of a city of `race` make by themselves.
+    pub(crate) fn citizen_research(race: Option<&RaceDef>, figures: u32) -> i32 {
+        race.map_or(0, |r| r.research_per_citizen) * figures as i32
     }
 
     /// The percent of the gold a site's trade adds: shore, river or river mouth ([`site_trade`],
