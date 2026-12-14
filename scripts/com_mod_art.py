@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Copy the pictures of what `mods/caster_of_magic` adds (units, buildings, abilities, spells) from the author's copy of the DOS Caster of
-Magic DLC into the mod's `assets/` (gitignored; runs `f4x-extract`). The mod's settings are its own
+Magic DLC into the mod's `assets-local/` (gitignored; runs `f4x-extract`). The mod's settings are its own
 files, written by hand; this script touches none of them.
 
     python3 -I scripts/com_mod_art.py [--game DIR]
@@ -62,7 +62,7 @@ def copy_art(game_dir):
         subprocess.run(["cargo", "run", "--quiet", "--release", "-p", "f4x-extract", "--", "art",
                         str(game_dir / "Master of Magic Caster of Magic DLC"), str(root / "art"), "--loose"],
                        cwd=REPO, check=True)
-        assets = MOD / "assets" / "art"
+        assets = MOD / "assets-local" / "art"
         if assets.parent.exists():
             shutil.rmtree(assets.parent)
         count = 0
@@ -103,7 +103,7 @@ def main():
     ap.add_argument("--game", type=Path, default=REPO / "reference/mom-classic",
                     help="the folder that holds the DLC's folder")
     args = ap.parse_args()
-    print(f"copied {copy_art(args.game)} pictures to {MOD / 'assets'}")
+    print(f"copied {copy_art(args.game)} pictures to {MOD / 'assets-local'}")
 
 
 if __name__ == "__main__":

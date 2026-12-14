@@ -25,7 +25,7 @@ The mods screen of the start menu turns mods on and orders them (`settings/mods.
 | `content/<file>.ron` | `crates/f4x-def/content/<file>.ron` | a patch (below) or a complete file |
 | `client/<file>.ron` | `crates/f4x-client/content/<file>.ron` | the rows the mod adds or replaces |
 | `text/<lang>/...` | `crates/f4x-lang/content/text/<lang>/...` | the keys, names and sentences it sets; a new `<lang>` folder is a new language |
-| `assets/art/...`, `assets/audio/...` | the player's `assets-local/` | a file of the same path or the same archive and entry replaces |
+| `assets/art/...`, `assets/audio/...` (imported pictures: the same under `assets-local/`) | the player's `assets-local/` | a file of the same path or the same archive and entry replaces |
 
 ## Content files
 
@@ -103,7 +103,7 @@ A mod's file lists only the rows it adds or replaces. It is **not** the `change/
 
 | File | Rows | Merged |
 |---|---|---|
-| `unit_art.ron` | `(num, picture, figure, portrait, summon)`, each file `Some(file)` or `None`; `summon` is the figure of the summoning scene | by `num`. A file is a path under `assets/` without `_NN.png` (`art/example/slingers` is `assets/art/example/slingers_00.png`); a figure's files are `<figure>_<direction>_<frame>.png` |
+| `unit_art.ron` | `(num, picture, figure, portrait, summon)`, each file `Some(file)` or `None`; `summon` is the figure of the summoning scene | by `num`. A file is a path under `assets/` or `assets-local/` without `_NN.png` (`art/example/slingers` is `assets/art/example/slingers_00.png`); a figure's files are `<figure>_<direction>_<frame>.png` |
 | `icon_art.ron` | `abilities: {num: (file, position)}`, `buildings: {num: file}`, `items: [(num, file)]`, `missiles`, `walls`, `waterfront`, `sites` | by number; files as above, a building's frames animate |
 | `wizard_art.ron` | `(num, pictures, music)` | by the wizard's `num` |
 | `race_art.ron` | `(num, townsfolk, score_icon, portrait, gem, hall)` | by the race's `num`; a race without a row has no pictures of its own |

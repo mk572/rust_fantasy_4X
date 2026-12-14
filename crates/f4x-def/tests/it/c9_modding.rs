@@ -78,7 +78,9 @@ fn the_mods_come_in_the_order_given_and_the_last_one_wins_the_layers() {
     for d in [&a, &b] {
         std::fs::create_dir_all(d.join("content")).expect("content");
     }
-    std::fs::create_dir_all(b.join("assets")).expect("assets");
+    for folder in ["assets", "assets-local"] {
+        std::fs::create_dir_all(b.join(folder)).expect(folder);
+    }
     let list = load(&[a.clone(), b.clone()]).expect("loads");
     let ids: Vec<_> = list.mods().iter().map(|m| m.id()).collect();
     assert_eq!(ids, ["alpha", "beta"]);
@@ -88,8 +90,8 @@ fn the_mods_come_in_the_order_given_and_the_last_one_wins_the_layers() {
     );
     assert_eq!(
         list.layers(Part::Assets),
-        [b.join("assets")],
-        "a folder a mod does not have is not a layer"
+        [b.join("assets"), b.join("assets-local")],
+        "a mod's own art wins over imported art; a folder a mod does not have is not a layer"
     );
     assert!(list.layers(Part::Text).is_empty() && list.layers(Part::Client).is_empty());
     let reversed = load(&[b.clone(), a.clone()]).expect("loads");

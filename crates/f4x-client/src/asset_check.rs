@@ -99,7 +99,7 @@ pub fn missing_assets(
         );
     };
     for m in mods.mods() {
-        let client = m.part_dir(Part::Client);
+        let client = m.dir.join("client");
         let dirs = [client.as_path()];
         for (file, text) in f4x_extract::layer::read(&dirs, "unit_art.ron").unwrap_or_default() {
             for u in unit_art::parse_unit_art(&text).unwrap_or_default() {

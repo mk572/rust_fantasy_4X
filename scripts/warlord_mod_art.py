@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the pictures of `mods/warlord` into its `assets/` (gitignored): the unit, building and spell
+"""Copy the pictures of `mods/warlord` into its `assets-local/` (gitignored): the unit, building and spell
 pictures of the Warlord mod's folder, and from the author's copy of the DOS Caster of Magic DLC the two buildings
 Warlord takes over from Caster of Magic (runs `f4x-extract`). The mod's `client/*.ron` names the files;
 this script touches no settings. Monument and Linking Towers have no picture in either source and
@@ -164,7 +164,7 @@ def framed(source, target):
 
 
 def copy_art(source, game_dir):
-    assets = MOD / "assets"
+    assets = MOD / "assets-local"
     if assets.exists():
         shutil.rmtree(assets)
     buildings = assets / "buildings"
@@ -206,7 +206,7 @@ def main():
     ap.add_argument("--game", type=Path, default=REPO / "reference/mom-classic",
                     help="the folder that holds the DLC's folder")
     args = ap.parse_args()
-    print(f"copied {copy_art(args.mod_source, args.game)} pictures to {MOD / 'assets'}")
+    print(f"copied {copy_art(args.mod_source, args.game)} pictures to {MOD / 'assets-local'}")
 
 
 if __name__ == "__main__":

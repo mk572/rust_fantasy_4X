@@ -236,12 +236,16 @@ impl App {
         }
         .clone()?;
         // A picture of a mod's or the player's own folders first, then the client's.
-        let tex = match self.art.file_picture(&name, 0) {
-            Some(tex) => tex.clone(),
-            None => texture(&name)?,
+        // A file's picture is enlarged to the art scale; a carried one is not.
+        let (tex, size) = match self.art.file_picture(&name, 0) {
+            Some(tex) => (tex.clone(), crate::resolution::logical_size(tex)),
+            None => texture(&name).map(|tex| {
+                let size = vec2(tex.width(), tex.height());
+                (tex, size)
+            })?,
         };
         let at = lay.point(x, y);
-        let size = vec2(tex.width(), tex.height()) * lay.scale;
+        let size = size * lay.scale;
         draw_texture_ex(
             &tex,
             at.x,

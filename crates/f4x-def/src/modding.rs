@@ -123,17 +123,19 @@ pub enum Part {
     Client,
     /// Player-facing text and names (`text/`).
     Text,
-    /// Art and audio (`assets/`).
+    /// Art and audio: the mod's own (`assets/`, in the repository) and what a script imported from
+    /// the player's copy of a game (`assets-local/`, never in it).
     Assets,
 }
 
 impl Part {
-    pub fn folder(self) -> &'static str {
+    /// The folders of this kind of file, the one that wins first: a mod's own art over imported art.
+    pub fn folders(self) -> &'static [&'static str] {
         match self {
-            Part::Content => "content",
-            Part::Client => "client",
-            Part::Text => "text",
-            Part::Assets => "assets",
+            Part::Content => &["content"],
+            Part::Client => &["client"],
+            Part::Text => &["text"],
+            Part::Assets => &["assets", "assets-local"],
         }
     }
 }
@@ -152,9 +154,10 @@ impl Mod {
         &self.manifest.id
     }
 
-    /// The folder of one kind of file (it may not exist: a mod need not bring every kind).
-    pub fn part_dir(&self, part: Part) -> PathBuf {
-        self.dir.join(part.folder())
+    /// The folders of one kind of file, the one that wins first (they may not exist: a mod need not
+    /// bring every kind).
+    pub fn part_dirs(&self, part: Part) -> impl Iterator<Item = PathBuf> + '_ {
+        part.folders().iter().map(|f| self.dir.join(f))
     }
 }
 
@@ -258,7 +261,7 @@ impl ModList {
         self.0
             .iter()
             .rev()
-            .map(|m| m.part_dir(part))
+            .flat_map(|m| m.part_dirs(part))
             .filter(|d| d.is_dir())
             .collect()
     }
@@ -270,7 +273,8 @@ impl ModList {
         let path = Path::new(file);
         self.0.iter().rev().find(|m| {
             path.starts_with(&m.dir)
-                || (path.is_relative() && m.part_dir(Part::Content).join(file).is_file())
+                || (path.is_relative()
+                    && m.part_dirs(Part::Content).any(|d| d.join(file).is_file()))
         })
     }
 }

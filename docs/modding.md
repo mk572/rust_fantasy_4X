@@ -32,7 +32,9 @@ mods/<mod id>/
     content/           patches of the f4x-def content (rules, units, spells, settings ...)
     client/            the client's data files (hotkeys.ron, unit_art.ron, spell_art.ron, sound.ron, colours)
     text/<lang>/       player-facing text and names, a new language folder is a new language
-    assets/            art/ and audio/, same paths as under assets-local/
+    assets/            the mod's own art/ and audio/ (same paths as under the game's assets-local/), and other pictures
+                       its client files name; in the repository
+    assets-local/      the same, imported by a script from the player's copy of a game; gitignored
 ```
 
 `mod.ron` (names, texts of the mod itself and its version are data, not code):
@@ -143,7 +145,7 @@ names an id nothing has, a field the row lacks, or a row twice in one patch is a
 ## Assets
 
 Every picture and sound the client reads (`assets-local/art`, `assets-local/audio`, sprite packs; the fonts are embedded in the program and not moddable) goes through one lookup that tries
-the active mods' `assets/` folders last-to-first, then the player's own extracted assets (`Art::with_mods`, `Audio::scan`; a sound is found by archive and number, so `assets/audio/soundfx/002_mine.ogg` replaces entry 2). A mod's picture replaces by path, so
+the active mods' folders last-to-first (in each mod `assets/`, then `assets-local/`), then the player's own extracted assets (`Art::with_mods`, `Audio::scan`; a sound is found by archive and number, so `assets/audio/soundfx/002_mine.ogg` replaces entry 2). A mod's picture replaces by path, so
 `assets/art/units/<race>/<unit>.png` is that unit's picture. Rules:
 
 - The mod's pictures are loose PNG files or the sprite packs of `docs/local-assets.md`; a loose file wins over a pack of the
@@ -151,7 +153,7 @@ the active mods' `assets/` folders last-to-first, then the player's own extracte
 - Audio: the formats the client already plays plus ogg for music; a mod song replaces the song of the same name.
 - No original-game art or sound is ever in the repository (`docs/local-assets.md`); a mod ships its own.
 - A picture or sound that a row of the mod's own client files names (`unit_art.ron`: the sprite sheet and the portrait; `spell_art.ron`:
-  every picture; `sound.ron`: a spell's cast sound, a unit's step and blow) and that no layer has (the mod's `assets/`, the
+  every picture; `sound.ron`: a spell's cast sound, a unit's step and blow) and that no layer has (the mod's `assets/` and `assets-local/`, the
   other active mods', the player's tree) is a Missing issue of that mod's file at `unit <number>` or `spell <number>`, with the file looked
   for (`asset_check::missing_assets`, `Element::Asset`): the row plays without it. The start lists it with the other left-out parts
   and the mods screen shows it with the mod's other issues. When no sound file is found at all the game is silent and no sound is
@@ -206,8 +208,8 @@ together reports those fields (the later mod wins). What it cannot say: tasks 10
 
 Its pictures are original-game art and not in the repository: `python3 -I scripts/com_mod_art.py` copies them from the DLC.
 Without them the new units, buildings and abilities have no picture. How added things get pictures: a row by the thing's number
-(`client/unit_art.ron`, `client/icon_art.ron`) names files under `assets/`, which the mod brings under names of its own
-(`assets/art/units/carrack/`, `assets/buildings/colosseum_00.png`, `assets/ability/logistics_00.png`).
+(`client/unit_art.ron`, `client/icon_art.ron`) names files under the mod's asset folders, which the mod brings under names of its own
+(`assets-local/art/units/carrack/`, `assets-local/buildings/colosseum_00.png`, `assets-local/ability/logistics_00.png`).
 
 ## Saves
 

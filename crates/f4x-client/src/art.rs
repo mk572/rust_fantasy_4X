@@ -1219,12 +1219,25 @@ fn enlarged(image: Image, by: usize) -> Image {
     }
 }
 
+/// `relative` under the art folder `dir`. A path that starts with `..` is a file beside that folder;
+/// the system cannot walk there through a folder that does not exist, as the art folder of a mod
+/// with none.
+fn beside<'a>(dir: &'a Path, relative: &'a Path) -> (&'a Path, &'a Path) {
+    match (relative.strip_prefix(".."), dir.parent()) {
+        (Ok(rest), Some(parent)) if !dir.is_dir() => (parent, rest),
+        _ => (dir, relative),
+    }
+}
+
 /// A picture from the first of the mods' art folders that has it, else from `dir`.
 fn read_image_in(mods: &[PathBuf], dir: &Path, relative: &Path) -> Option<Image> {
     mods.iter()
         .map(PathBuf::as_path)
         .chain([dir])
-        .find_map(|d| read_image(d, relative))
+        .find_map(|d| {
+            let (d, relative) = beside(d, relative);
+            read_image(d, relative)
+        })
 }
 
 /// `read_image_at_one_scale` over the same layers.
@@ -1232,7 +1245,10 @@ fn read_image_at_one_scale_in(mods: &[PathBuf], dir: &Path, relative: &Path) -> 
     mods.iter()
         .map(PathBuf::as_path)
         .chain([dir])
-        .find_map(|d| read_image_at_one_scale(d, relative))
+        .find_map(|d| {
+            let (d, relative) = beside(d, relative);
+            read_image_at_one_scale(d, relative)
+        })
 }
 
 fn load_texture(mods: &[PathBuf], dir: &Path, relative: &Path) -> Option<Texture2D> {
@@ -1504,5 +1520,19 @@ mod figure_tests {
             };
             assert_eq!(height, grid * sets, "style {n}");
         }
+    }
+}
+
+#[cfg(test)]
+mod beside_tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_beside_the_art_folder_needs_no_art_folder() {
+        let (dir, rest) = beside(Path::new("no/assets/art"), Path::new("../neutral/a_00.png"));
+        assert_eq!(dir.join(rest), Path::new("no/assets/neutral/a_00.png"));
+        let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let up = Path::new("../Cargo.toml");
+        assert_eq!(beside(&here, up), (here.as_path(), up));
     }
 }
