@@ -10,6 +10,7 @@ pub mod cheat;
 pub mod command;
 pub mod endgame;
 pub mod event;
+pub mod extras;
 pub mod rng;
 pub mod save;
 pub mod serial;
@@ -86,6 +87,8 @@ pub struct World {
     pub(crate) budget_parts: std::cell::RefCell<Option<player::finance::BudgetParts>>,
     /// What every city made and how strong every player was as the round began (`tally.rs`).
     pub(crate) tally: world::tally::RoundTally,
+    /// The state of behaviour a rule set switches on (`world/extras.rs`).
+    pub(crate) extras: world::extras::Extras,
     pub(crate) next_serial: u64,
     /// What the game is played with (difficulty, node strength, ...). Chosen when the game is
     /// made and fixed after that; read through [`World::settings`].
@@ -235,6 +238,7 @@ impl World {
             city_index: Default::default(),
             budget_parts: Default::default(),
             tally: Default::default(),
+            extras: Default::default(),
             next_serial: 1,
             // The Average level of the shipped rules; a game made for play gets its level from
             // `f4x_newgame::setup::new_game`.

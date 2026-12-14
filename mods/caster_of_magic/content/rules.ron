@@ -38,6 +38,20 @@ Patch(
         (gain: Ability(96 /* noble */)),
     ],
     // Uranus' Blessing also works on the mod's buildings.
-    spell_effects: (uranus: (power_buildings: ["wizards_guild", "magic_market"], skill_buildings: ["amplifying_tower"])),
+    spell_effects: (uranus: (power_buildings: ["wizards_guild", "magic_market"], skill_buildings: ["amplifying_tower"]),
+        earthquake_building_percent: 40, earthquake_unit_percent: 4,
+        void_building_percent: 66, void_unit_damage: 12, void_citizen_percent: 66,
+        chaos_rift_strength: 11, meteor_strength: 6,
+        unsummoning_modifier: -3, unsummoning_strikes_own: false,
+        evil_omens_realms: [Nature, Sorcery, Chaos, Life, Death, Arcane], life_force_realms: [],
+        // What Caster of Magic changed in the way spells act on the map.
+        changes: (gaia_size_percent: Some(50), gaia_forest_factor: 3, stream_calms: Some(3), life_force_power_a_citizen: 1,
+            volcano_power: 3, strikes_end_outposts: true, earthquake_spares_floating: true, volcano_collapse_percent: 5,
+            no_volcano_on_rivers: true, drain: Some((180, 3)), disjunction_percent: Some(150),
+            eternal_night: Some((50, 1)), evil_presence_calm: true, consecration_purifies: true,
+            heavenly_light_power: 3, meteor_spares_own: true, guardian_node_power: 3, earthquake_ignores_wards: true, area_dispel_curses_only: true, holy_arms_ends_holy_weapons: true, warp_node_share: Some(50),
+            time_stop_growth: Some((30, 150)), seismic_is_aimed: true, binding_copies: Some((12, 36, 5)))),
+    item: (enchant_max_power_cost: 400),
+    abilities: (mutation: (breath_strength: 4)),
     autobuild_order: [29, 32, 26, 16, 23, 3, 8, 15, 22, 30, 17, 31, 34, 27, 35, 20, 4, 19, 9, 18, 24, 25, 28, 33, 14, 5, 21, "colosseum", "magic_market", "amplifying_tower"],
 )

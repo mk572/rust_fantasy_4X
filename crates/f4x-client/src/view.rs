@@ -1859,7 +1859,7 @@ impl App {
     pub fn open_test_warped_nodes(&mut self) {
         let nodes = self.game.economy().nodes();
         for node in &nodes {
-            self.game.world_mut().warp_node(node.pos);
+            self.game.world_mut().warp_node(node.pos, None);
         }
         self.game.world_mut().reveal_map(HUMAN);
         if let Some(node) = nodes.first() {

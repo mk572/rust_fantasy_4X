@@ -332,6 +332,7 @@ fn effect_problems(
                 ));
             }
         }
+        SpellType::Stasis => {}
     }
     out
 }

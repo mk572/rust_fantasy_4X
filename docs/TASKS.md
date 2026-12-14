@@ -52,12 +52,12 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
 | 1015 | Low | Tests | Test the language box's placement with the local art: its background, rows and Cancel button sit inside the box picture (26 mutants of `language.rs` the mutation run left missed) |
-| 1016 | Low | Rules / Mod | Caster of Magic: the spells that are still reduced or approximate |
 | 1017 | Low | Rules / Mod | Caster of Magic: the retort effects that are still missing |
 | 1018 | Low | Rules / Mod | Caster of Magic: city and battle rules still to confirm |
 | 1020 | Low | AI / Rules | Measure the value of the new Caster of Magic abilities with the duel engine, in place of the fallback value |
 | 1021 | Low | Rules / Mod | Caster of Magic: read the open item power rules from the program (Necromancy, Teleportation) |
 | 1023 | Low | Rules | Mark the undead creatures (skeletons, ghouls, zombies, wraiths, death knights) as undead in the unit data |
+| 1024 | Low | Rules / Mod | Caster of Magic: read Gate of Hades' timing and Fairy Ring's creature weights from `WIZARDS.EXE` |
 
 ## Descriptions
 
@@ -314,14 +314,6 @@ costs and how many cases and steps the deep run makes. *Needs:* nothing.
 
 **1015. Test the language box's placement with the local art.** The mutation run of 13 December 2026 (task 755, `docs/mutation-testing.md`) left 26 mutants of `LanguageList::frame` (`language.rs` lines 160 to 194) missed: the sums that place the box's background picture (`draw_pic_rows`, `draw_pic`), the rows and the Cancel button, and the colour of the lit row. The rows, their hit rectangles and the drawn words share one `row_y`, so a click on the words always lands, whatever the sums say; only the picture can show a wrong placement, and it is drawn only with the extracted art (`assets-local/art`, `App::for_test_with_art`, skipped where it is absent). A test with the art: the box's pictures enclose every row and the Cancel button, the rows start below the top picture, the Cancel button is inside the bottom one, and the box is centred in the window; then rerun the 26 mutants (`--re` on `LanguageList::frame`) and list the ones that stay as equivalent. The lit-row colour needs the ink of a draw, which the seam does not record yet: add it to `Draw::Text` or leave that one out. *Needs:* nothing.
 
-**1016. Caster of Magic: the spells that are still approximate.** All of Caster of Magic's new spells are in the mod, and
-every spell's realm, rarity, cost, research cost and upkeep match the DOS files (`SPELLDAT.LBX`, `HELP.LBX`). Left are these
-readings of behaviour: Seismic Mastery's earthquake picks its own target (the help lets the wizard choose); Altar of Peace
-reads treaties, not the relation score of the help's formula; Syphon Life and Life Drain give a casting creature the life
-taken, and a wizard nothing; Gate of Hades strikes at the start of a turn and the weights of Fairy Ring's creature are ours
-(the help says neither; `WIZARDS.EXE` would); Focus Magic cast by Mystic Surge in a battle does nothing. Also the spells of
-the original that Caster of Magic changed beyond the numbers the mod sets: compare each spell's help text. *Needs:* nothing.
-
 **1017. Caster of Magic: retorts and pick rules still open.** All retorts of Caster of Magic are in the mod, and
 their pick costs match `MAGIC.EXE` of the DLC (the new-game screen: five cost 2, listed at `DS:0x2F7A`, data segment at file
 offset `0x24510`; all others, Myrran too, cost 1). The same screen's 12
@@ -358,3 +350,6 @@ the user, 14 December 2026); demons and werewolves are not. Today only a unit ma
 targets and `KindIs` conditions while the unit stays `Summoned`, with upkeep and saves unchanged. The full status of a made-undead unit
 would instead raise their upkeep by half and make Dispel Evil and Holy Word harder on them, which the original does only to raised
 units. *Needs:* nothing.
+
+**1024. Caster of Magic: Gate of Hades and Fairy Ring.** The spell help gives neither when the gate strikes nor how the ring
+chooses its creature. Read both from the DLC's `WIZARDS.EXE` and follow them, or keep divergence 58. *Needs:* nothing.

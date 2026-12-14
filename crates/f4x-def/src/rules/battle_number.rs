@@ -19,6 +19,10 @@ pub struct ToHitRules {
     pub long_range_most_penalty: i32,
     pub invisibility_penalty_per_square: i32,
     pub blur_penalty: i32,
+    /// The chance in a hundred that a hit on a blurred unit misses after all, and the chance on a
+    /// unit both blurred and invisible (0: the two do not stack, and Blur only lowers the to hit).
+    pub blur_miss_percent: i32,
+    pub blur_invisible_miss_percent: i32,
     pub magic_weapon_bonus: i32,
     pub eldritch_block_penalty: i32,
 }
@@ -92,7 +96,11 @@ pub struct FieldRules {
     pub supreme_light: SupremeLight,
     pub wrack_damage: i32,
     pub terror_modifier: i32,
+    /// Added to the to hit of every unit Terror falls on.
+    pub terror_to_hit: i32,
     pub entangle_moves: HalfInt,
+    /// Whether Entangle also holds the units that fly.
+    pub entangle_fliers: bool,
 }
 
 /// The touches of special attacks, and what an item or a spell makes of them.

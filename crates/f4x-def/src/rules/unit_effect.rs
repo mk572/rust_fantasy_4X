@@ -41,6 +41,8 @@ crate::effect_enum! {
     BloodLust = "blood_lust",
     // In a battle: random enchantments, a creature, no healing, one hit point left after it.
     MysticSurge = "mystic_surge",
+    // One more face to block; a unit of little defence gets defence in its place (`changes.holy_armor`).
+    HolyArmor = "holy_armor",
 }
 
 impl UnitEffect {

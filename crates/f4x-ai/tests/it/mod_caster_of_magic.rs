@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use f4x_battle::battle::content_ref::ContentRef;
-use f4x_battle::battle::facts::{Overland, OverlandSpell};
+use f4x_battle::battle::facts::{CityFacts, GroundFacts, Overland, OverlandSpell};
 use f4x_battle::battle::{BattleEvent, Side};
 use f4x_battle::battlemagic::caster::SpellAim;
 use f4x_battle::battlemagic::spell_type::SpellType;
@@ -708,12 +708,20 @@ fn seismic_mastery_shows_the_world_feeds_the_nodes_and_shakes_an_enemy() -> Test
         player,
         target: Target::Tile(at),
     });
-    let shaken = events.iter().find_map(|e| match e {
-        Event::EarthquakeStruck { city, .. } => Some(*city),
-        _ => None,
+    // The earthquake waits for its wizard to name the city.
+    let ready = events
+        .iter()
+        .any(|e| matches!(e, Event::SpellReady { player: p, .. } if *p == player));
+    assert!(ready, "{events:?}");
+    let target = w.economy().cities_of(other)[0].0;
+    let events = w.apply(Command::ResolveCast {
+        player,
+        target: Target::City(target),
     });
-    let shaken = shaken.ok_or("no earthquake")?;
-    assert_eq!(w.economy().city_owner(shaken), Some(other));
+    let shaken = events
+        .iter()
+        .any(|e| matches!(e, Event::EarthquakeStruck { city, .. } if *city == target));
+    assert!(shaken, "{events:?}");
     Ok(())
 }
 
@@ -1111,5 +1119,103 @@ fn every_ready_made_wizard_of_the_mod_is_a_legal_build() -> TestResult {
         };
         assert_eq!(w.check_wizard_build(&build), Ok(()), "{}", wizard.id);
     }
+    Ok(())
+}
+
+#[test]
+fn holy_arms_ends_the_holy_weapons_it_replaces() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let (men, weapon) = enchanted(
+        &mut w,
+        player,
+        104, /* high_men_spearmen */
+        "holy_weapon",
+    )?;
+    let arms = added_spell(w.content(), "holy_arms")?;
+    w.scenario_enchant_unit(men, weapon, player);
+    let held = |w: &Table| {
+        w.units()
+            .unit_enchantments(men)
+            .iter()
+            .any(|&(s, _)| s == weapon)
+    };
+    assert!(held(&w));
+    w.scenario_add_global(player, arms);
+    assert!(!held(&w));
+    Ok(())
+}
+
+#[test]
+fn drained_mana_becomes_the_casters_skill() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let other = w.wizards()[1];
+    let drain = added_spell(w.content(), "drain_power")?;
+    w.treasury_mut(other).ok_or("a treasury")?.mana = HalfInt::from_int(1000);
+    let skill = |w: &Table| w.wizard(player).map_or(0, |m| m.skill_points());
+    let before = skill(&w);
+    // Contact, without which no wizard is a target.
+    w.declare_war(player, other);
+    cast_paid(&mut w, player, drain, Target::Player(other));
+    assert!(skill(&w) > before);
+    Ok(())
+}
+
+#[test]
+fn a_bound_spell_is_copied_and_the_next_binding_waits() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let other = w.wizards()[1];
+    let link = added_spell(w.content(), "power_link")?;
+    let binding = added_spell(w.content(), "spell_binding")?;
+    w.scenario_add_global(other, link);
+    let held = w
+        .spells()
+        .on(f4x_core::spell::instance::SpellTarget::Global)[0];
+    assert!(!w.binding_recharges(player));
+    cast_paid(&mut w, player, binding, Target::Spell(held));
+    assert!(w.wizard(player).is_some_and(|m| m.knows(link)));
+    assert!(w.has_global(other, link), "its owner keeps it");
+    assert!(w.binding_recharges(player));
+    Ok(())
+}
+
+#[test]
+fn blessed_and_lifted_defenders() -> TestResult {
+    let (mut battle, _) = battle_with(with_mod()?, "gate_of_hades", 104)?;
+    let before: Vec<(i32, i32)> = battle
+        .units
+        .iter()
+        .map(|u| (u.own_melee, u.own_defense))
+        .collect();
+    let ground = GroundFacts {
+        terrain: None,
+        feature: None,
+        roads: [false; 9],
+        rivers: [false; 9],
+        enchanted_roads: false,
+        city: Some(CityFacts {
+            population: 1,
+            walled: false,
+            fortress: true,
+            flying_fortress: true,
+            house_type: 0,
+            wall_of_fire: false,
+            wall_of_darkness: false,
+            warded_realms: Vec::new(),
+            wards: Vec::new(),
+            cloud_of_shadow: None,
+            heavenly_light: None,
+            counter_magic: 0,
+        }),
+        node_aura: None,
+        node_site: None,
+        guarded_node: true,
+    };
+    battle.bless_the_ground(&ground);
+    let defender = &battle.units[1];
+    assert!(defender.own_melee > before[1].0);
+    assert!(defender.own_defense > before[1].1);
+    assert!(!defender.on_the_ground(), "it flies");
+    assert_eq!(battle.units[0].own_melee, before[0].0, "the attacker");
+    assert!(battle.units[0].on_the_ground());
     Ok(())
 }

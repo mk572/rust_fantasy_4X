@@ -59,6 +59,7 @@ fn side(player: f4x_def::id::PlayerId, which: Side, numbers: &[u16]) -> SideFact
 
 fn open_ground() -> GroundFacts {
     GroundFacts {
+        guarded_node: false,
         terrain: Some(TerrainClass::Grassland),
         feature: None,
         roads: [false; 9],
@@ -72,6 +73,7 @@ fn open_ground() -> GroundFacts {
 
 fn city() -> CityFacts {
     CityFacts {
+        wards: Vec::new(),
         population: 5,
         walled: true,
         fortress: false,

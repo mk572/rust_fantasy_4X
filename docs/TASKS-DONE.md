@@ -830,6 +830,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1011 | Client / Modding | (done) A row a mod adds whose picture or sound no layer has is a Degrade issue of that mod, shown on the mods screen (the client's art and audio lookup of 1000 answers) *Needs:* 1004 |
 | 1012 | Client / Modding | Loading a save with its mods (1003) and turning mods on or off apply at once: content, pictures, sounds and text are read again, with no restart (done) *Needs:* 1004 |
 | 1014 | Tools | Download the DOS Caster of Magic DLC of the Steam copy (app 1250690) into `reference/mom-classic` with `steamcmd`, then see what it adds (done) |
+| 1016 | Rules / Mod | Caster of Magic: the spells that are still reduced or approximate (done) |
 | 1019 | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have (done) |
 | 1022 | Client | One art table of game element to picture file and position, in place of the original's `(lbx, entry)` numbers (done) |
 
@@ -2147,6 +2148,37 @@ aggressiveness of every player is the follow-up (the user, 11 December 2026).
 **1012. Mods without a restart (done).** The mods screen keeps the choice and the client reads everything at start. Make the start's steps (content, names, texts, help, art, audio, client data) one function of a mod list that can run again, so that the screen's OK and *Load with its mods* (task 1003) apply the list at once, with the old state kept when the new one does not load (as `switch_language` does). *Needs:* 1004.
 
 **1014. Download the DOS Caster of Magic DLC of the Steam copy (done).** Downloaded on 13 December 2026: `appmanifest_1146370.acf` lists depots 1146375 and 1146376 (app 1250690), and what the folder holds is noted in [`local-assets.md`](local-assets.md). "Caster of Magic for Windows" (app 1557960) is not downloaded: the user decided that only the DOS version is relevant.
+
+**1016. Caster of Magic: the spells that are still approximate (done).** All of Caster of Magic's new spells are in the mod, and
+every spell's realm, rarity, cost, research cost and upkeep match the DOS files (`SPELLDAT.LBX`, `HELP.LBX`). Asked for by
+the user (14 December 2026): make the behaviour match too. The list, from the help of the DOS game and of the DLC compared
+spell by spell (check each against the code first, some may be in already):
+- Named: Seismic Mastery's target chosen by the wizard; Altar of Peace by the relation score; Gate of Hades' timing and
+  Fairy Ring's weights (`WIZARDS.EXE`); Focus Magic drawn by Mystic Surge in battle.
+- Numbers: Earth to Mud 7x7; Entangle 2 moves, fliers too; Call Lightning 10; Chaos Rift 11, each building 5%; Meteor Storm 6;
+  Call the Void 66/12/66; Earthquake 40% of buildings, 4% of units; Terror at -3 and -1 to hit; Petrify at -3; Warp Creature
+  defence by two thirds, no repeat; Cloak of Fear at -3; Great Unsummoning -3, enemies only; Creature Binding -4; Possession -3;
+  Evil Omens all realms; Enchant Item up to 400; Chaos Surge +3/+2 and a second copy +1; Chaos Channels +3 armour, 4 breath;
+  Blur 20%; Flight sight 2; Wind Walking moves 3; Magic Vortex 7 and lightning 8; Shatter all attacks.
+- Battle: Web broken by melee only; Cracks Call 21 damage or 5 a figure, walls fall; Herb Mastery 2 hits a turn; Confusion
+  deserts after the battle; Haste without the second counterattack; Stasis castable in battle; Phantom Beast on water;
+  Creature Binding and Possession not dispellable, Binding reaches the illusion immune; Star Fires any fantastic unit; Holy
+  Armor +1 to defend (or +2 defence at 5 or less); Raise Dead by health, not healed or raised again, fantastic; Animate Dead
+  +1 attack, defence, to hit, weapon immunity, enemy units die after; Black Sleep's dead are not raised; Wall of Fire against
+  attacks through it; Wall of Darkness both ways; Zombie kills raise; Skeletons and zombies do not heal; Cloud of Shadow adds
+  Terror, Black Prayer and Mana Leak; Spell of Mastery's owner is not countered in combat.
+- City and overland: Gaia's Blessing (population, unrest, forests); Earthquake, Meteor Storm, Call the Void and Raise
+  Volcano abandon outposts, Earthquake ignores wards and floating cities; Raise Volcano power 3, buildings 5%, ore 20%, not
+  rivers; Transmute's cycle; Just Cause unrest -1; Heavenly Light (stats, magic weapons, 3 power); Guardian Spirit's node;
+  Stream of Life unrest -3; Holy Arms as Holy Weapon; Consecration purifies; Life Force gives power by population; Evil
+  Presence; Warp Node shares the power; Eternal Night (religious power, resistance); Demon Lord 12 power; Aura of Majesty by
+  how bad relations are; Flying Fortress on a city; Spell Ward's new effect; Disenchant Area curses only; Disjunction's odds;
+  Drain Power; Spell Binding copies, with a recharge; Time Stop's upkeep and income; Spell of Mastery research 8 to 1; Earth
+  Lore shows no armies; Plane Shift's refusals.
+*Needs:* nothing.
+
+Done: the list is in the mod (rule switches `battle.changes` and `spell_effects.changes`); what is left as ours is
+divergence 58, and the two numbers not read from the program are task 1024.
 
 **1019. Caster of Magic: unit, hero and item abilities the engine does not have. (done)** All are rules in `f4x-def` and
 `f4x-core` with their numbers in content, and the mod assigns them; the tests are in

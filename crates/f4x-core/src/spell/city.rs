@@ -15,6 +15,7 @@
 
 use crate::city::economy::{Buildings, Economy};
 use crate::city::production::ProductionItem;
+use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::damage_type::DamageType;
 use crate::rules::Realm;
@@ -121,6 +122,65 @@ impl World {
     /// Chaos Rift: every turn each unit inside the city sustains five Lightning Bolts of strength 8
     /// (armour piercing, stopped by magic immunity), and there is a 5 percent chance that a
     /// building falls (one that no other building needs). This is the help text's rule.
+    /// Mark an outpost a strike has hit, under `strikes_end_outposts`: it is abandoned as its
+    /// owner's turn begins. A fortress stays.
+    pub(crate) fn mark_struck_outpost(&mut self, city: hecs::Entity) {
+        if self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .strikes_end_outposts
+            && self.city_population(city).figures == 0
+            && !self.economy().is_fortress_city(city)
+        {
+            if let Ok(at) = self.ecs.get::<&Position>(city).map(|p| *p) {
+                self.extras.struck_outposts.push(at);
+            }
+        }
+    }
+
+    /// As `player`'s turn begins: struck outposts are abandoned, and Consecration purifies the
+    /// land of its cities.
+    pub(crate) fn process_city_aftermath(
+        &mut self,
+        player: PlayerId,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
+        let changes = &self.content.rules.config.spell_effects.changes;
+        let (ends, purifies) = (changes.strikes_end_outposts, changes.consecration_purifies);
+        let mut events = Vec::new();
+        if !ends && !purifies {
+            return events;
+        }
+        let cities: Vec<_> = self
+            .economy()
+            .cities()
+            .into_iter()
+            .filter(|(_, c, _)| c.owner == player)
+            .map(|(entity, _, at)| (entity, at))
+            .collect();
+        for (city, at) in cities {
+            if let Some(i) = self.extras.struck_outposts.iter().position(|&p| p == at) {
+                self.extras.struck_outposts.remove(i);
+                events.extend(self.remove_city(city, rng));
+                continue;
+            }
+            if purifies
+                && self
+                    .economy()
+                    .city_has_effect(city, CityEffect::Consecration)
+            {
+                let area: Vec<_> = self.economy().city_area(at).into_iter().collect();
+                for (square, _) in area {
+                    events.extend(self.purify_square(square));
+                }
+            }
+        }
+        events
+    }
+
     pub(crate) fn process_chaos_rifts(
         &mut self,
         player: crate::player::PlayerId,
@@ -263,6 +323,17 @@ impl World {
                 .filter(|&c| self.economy().city_owner(c) != Some(player))?,
             _ => return None,
         };
+        if self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .earthquake_ignores_wards
+            && crate::spell::wizard::CityStrike::Earthquake.is_in(def)
+        {
+            return None;
+        }
         self.economy()
             .city_shielded_realms(city)
             .contains(&def.realm)
@@ -369,6 +440,9 @@ impl Economy<'_> {
     /// creatures too.
     pub fn ward_bars_creature(&self, city: hecs::Entity, unit: hecs::Entity) -> bool {
         use crate::rules::UnitKind;
+        if self.content.rules.battle.changes.ward_weakens.is_some() {
+            return false;
+        }
         let Some(def) = self.units().unit_def(unit) else {
             return false;
         };

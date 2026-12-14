@@ -191,6 +191,9 @@ impl Battle {
         let own = |f| self.has_field(mine, f);
         let theirs = |f| self.has_field(mine.other(), f);
         let mut b = FieldBonus::default();
+        if theirs(Field::Terror) && !self.field_spares(u, Field::Terror) {
+            b.to_hit += fields.terror_to_hit;
+        }
         // Light and darkness: life and death creatures gain and lose by turns.
         let light = i32::from(
             self.has_field_either(Field::TrueLight) && !self.field_spares(u, Field::TrueLight),
@@ -529,7 +532,8 @@ impl Battle {
             // Entangle holds only walkers with a body: the help says so.
             if entangle
                 && !self.field_spares(&self.units[id], Field::Entangle)
-                && !self.units[id].flag(UnitFlag::Flies)
+                && (self.content.rules.battle.fields.entangle_fliers
+                    || !self.units[id].flag(UnitFlag::Flies))
                 && !self.units[id].flag(UnitFlag::NonCorporeal)
             {
                 let moves = self.content.rules.battle.fields.entangle_moves;
@@ -552,11 +556,17 @@ impl Battle {
                 });
             }
             events.extend(self.regenerate(id));
+            events.extend(self.herbal_healing(id));
             // A sleeper (Black Sleep, or Stasis brought into the battle) neither moves nor acts.
             if self.units[id]
                 .effects(&self.content.rules)
                 .contains(f4x_def::rules::unit_effect::UnitEffect::BlackSleep)
             {
+                let u = &mut self.units[id];
+                u.end_moves();
+                u.attacked = true;
+            }
+            if self.units[id].in_stasis {
                 let u = &mut self.units[id];
                 u.end_moves();
                 u.attacked = true;
@@ -615,6 +625,20 @@ impl Battle {
 
     /// A regenerating unit (the ability, or the Regeneration spell) heals as its side's turn
     /// begins (`regeneration_heals`).
+    pub fn herbal_healing(&mut self, id: usize) -> Option<BattleEvent> {
+        let heals = self.content.rules.battle.changes.herb_mastery_heals;
+        let u = &self.units[id];
+        let kept = self.wizards[u.side.index()].globals.iter().any(|&s| {
+            f4x_def::rules::global_effect::GlobalEffect::HerbMastery
+                .is_in(self.content.rules.spells.get(s))
+        });
+        if heals == 0 || !kept {
+            return None;
+        }
+        let healed = self.units[id].heal_points(heals, false);
+        (healed > 0).then_some(BattleEvent::SpellHealed { unit: id, healed })
+    }
+
     pub fn regenerate(&mut self, id: usize) -> Option<BattleEvent> {
         let rules = &self.content.rules;
         let u = &mut self.units[id];

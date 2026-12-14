@@ -90,6 +90,7 @@ pub fn generate_nodes(
                     aura,
                     guardian: false,
                     warped: false,
+                    warper: None,
                 },
             ));
         }

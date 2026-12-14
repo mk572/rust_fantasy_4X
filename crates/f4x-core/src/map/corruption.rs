@@ -69,7 +69,7 @@ impl World {
         vec![Event::LandCorrupted { pos: at }]
     }
 
-    fn purify_square(&mut self, at: Position) -> Vec<Event> {
+    pub(crate) fn purify_square(&mut self, at: Position) -> Vec<Event> {
         if let Some(m) = self.map.as_mut() {
             m.plane_mut(at.plane).set_corrupted(at.x, at.y, false);
         }
@@ -258,12 +258,13 @@ impl World {
     }
 
     /// Warp the node at `at`, with no checks (the spell's effect; the screenshot options use it).
-    pub fn warp_node(&mut self, at: Position) -> Vec<Event> {
+    pub fn warp_node(&mut self, at: Position, caster: Option<PlayerId>) -> Vec<Event> {
         let Some(node) = self.economy().node_at(at) else {
             return Vec::new();
         };
         if let Ok(mut n) = self.ecs.get::<&mut crate::feature::node::Node>(node.entity) {
             n.warped = true;
+            n.warper = caster;
         }
         vec![Event::NodeWarped { pos: at }]
     }

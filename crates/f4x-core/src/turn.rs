@@ -89,6 +89,7 @@ impl World {
         let mut events = self.process_research(player, rng);
         events.extend(self.process_gaias_blessing(player, rng));
         events.extend(self.process_chaos_rifts(player, rng));
+        events.extend(self.process_city_aftermath(player, rng));
         for city in self.player_cities(player) {
             events.extend(self.grow_city(city, rng));
         }
@@ -118,6 +119,21 @@ impl World {
         let stopper = self.time_stopper();
         if stopper.is_some_and(|keeper| keeper != player) {
             return events;
+        }
+        // Time Stop's upkeep grows each turn it lasts (`time_stop_growth`).
+        match self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .time_stop_growth
+        {
+            Some((a_turn, _)) if stopper == Some(player) => {
+                self.extras.time_stop_upkeep += a_turn;
+            }
+            _ if stopper.is_none() => self.extras.time_stop_upkeep = 0,
+            _ => {}
         }
         // Keep enough hands on the farms to feed everyone.
         for city in self.player_cities(player) {

@@ -57,6 +57,20 @@ impl World {
             .economy()
             .terrain_class_at(at)
             .ok_or(TargetError::OffMap)?;
+        if self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .no_volcano_on_rivers
+            && self
+                .map
+                .as_ref()
+                .is_some_and(|m| m.plane(at.plane).has_river(at.x as i32, at.y as i32))
+        {
+            return Err(TargetError::WrongTarget);
+        }
         match class {
             TerrainClass::Mountains => return Err(TargetError::VolcanoOnMountain),
             TerrainClass::Hills => return Err(TargetError::VolcanoOnHill),
@@ -223,12 +237,16 @@ impl World {
             events.extend(self.devastate_city(city, owner, rng));
             return events;
         }
+        self.mark_struck_outpost(city);
         let mut lost = 0;
         if let Ok(mut b) = self.ecs.get::<&mut Buildings>(city) {
             let before = b.0.len();
-            b.0.retain(|_| {
-                rng.next_u32() % 100 >= self.content.rules.config.spell_effects.collapse_percent
-            });
+            let effects = &self.content.rules.config.spell_effects;
+            let collapse = match effects.changes.volcano_collapse_percent {
+                0 => effects.collapse_percent,
+                percent => percent,
+            };
+            b.0.retain(|_| rng.next_u32() % 100 >= collapse);
             lost = before - b.0.len();
         }
         if lost > 0 {

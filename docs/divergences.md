@@ -1086,3 +1086,15 @@ The original's Miners' Guild needs a hills square in the city's area and nothing
 (`BUILDDAT.LBX`: `btp_BREQ_Hill`; ReMoM `Building_Terrain_Type_Prerequisite`). **Ours follows the
 wiki** (decided by the user, 4 December 2026): hills, mountains (a volcano included) or a chaos
 node (`terrain` in `buildings.ron`). The Sawmill is as in the original: forest or a nature node.
+
+## 58. Caster of Magic: what the mod leaves as ours
+
+The mod (`mods/caster_of_magic`) follows Caster of Magic's spell help except here:
+
+- **Aura of Majesty and Altar of Peace** shift and read a relation score in Caster of Magic. Core keeps treaties and no
+  score (and never changes diplomacy by itself), so Aura of Majesty is only what the AI makes of it, and Altar of
+  Peace's research goes by treaties.
+- **Gate of Hades and Fairy Ring**: the help gives no timing and no creature weights, and the program was not read
+  for them. The gate strikes at the start of each turn of the battle; the ring favours the dearer creature, up to the
+  wizard's casting skill.
+- **Phantom Beast** still needs a square it can stand on, so at sea it comes on a deck or not at all.

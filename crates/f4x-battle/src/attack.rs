@@ -678,7 +678,11 @@ pub fn melee_exchange(
     // hasted attacker with first strike swings with the second time: that blow is made while the
     // counter-attack is, so it does not lose figures to it.
     let before_counter = att.state.figures;
-    let counters = if def.hasted { 2 } else { 1 };
+    let counters = if def.hasted && !rules.changes.haste_counters_once {
+        2
+    } else {
+        1
+    };
     for _ in 0..counters {
         let standing = def.state.figures.max(late);
         if standing > 0 && att.state.figures > 0 {
@@ -749,7 +753,7 @@ fn feared_figures(
         return 0;
     }
     (0..def.figures)
-        .filter(|_| def.resistance_failure(rules, Some(Realm::Death), 0, rng) > 0)
+        .filter(|_| def.resistance_failure(rules, Some(Realm::Death), rules.fear_modifier, rng) > 0)
         .count() as u32
 }
 

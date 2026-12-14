@@ -1,0 +1,14 @@
+// Transmute turns the ores in two cycles, and gems are left alone.
+(
+    change: [
+        (id: "silver_ore", transmute: Some(12)), // mithril_ore
+        (id: "mithril_ore", transmute: Some(17)), // quork_crystal
+        (id: "quork_crystal", transmute: Some(11)), // iron_ore
+        (id: "iron_ore", transmute: Some(19)), // silver_ore
+        (id: "gold_ore", transmute: Some(2)), // adamantium_ore
+        (id: "adamantium_ore", transmute: Some(6)), // crysx_crystal
+        (id: "crysx_crystal", transmute: Some(5)), // coal
+        (id: "coal", transmute: Some(10)), // gold_ore
+        (id: "gem", transmute: None),
+    ],
+)

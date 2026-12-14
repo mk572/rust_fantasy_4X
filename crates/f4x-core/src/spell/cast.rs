@@ -76,7 +76,7 @@ impl WorldHost<'_> {
             T::ChangeTerrain => self.world.change_terrain_spell(at),
             T::EnchantRoad => self.world.enchant_roads(at),
             T::Corruption => self.world.corrupt(at),
-            T::WarpNode => self.world.warp_node(at),
+            T::WarpNode => self.world.warp_node(at, Some(owner)),
             T::Transmute => self.world.transmute(at),
             T::FloatingIsland => {
                 self.world.floating_island(owner, at);
@@ -436,7 +436,9 @@ impl WorldHost<'_> {
             }
         } else {
             let count = match WorldKill::named(name) {
-                Some(WorldKill::GreatUnsummoning) => self.world.great_unsummoning(&mut *self.rng),
+                Some(WorldKill::GreatUnsummoning) => {
+                    self.world.great_unsummoning(player, &mut *self.rng)
+                }
                 Some(WorldKill::DeathWish) => self.world.death_wish(player, &mut *self.rng),
                 None => return,
             };
@@ -546,6 +548,21 @@ impl WorldHost<'_> {
         let events = match effect {
             W::DrainPower => {
                 let amount = self.world.drain_power(victim, &mut *self.rng);
+                // Where Drain Power is a share of the reserve, what it takes becomes skill.
+                if self
+                    .world
+                    .content
+                    .rules
+                    .config
+                    .spell_effects
+                    .changes
+                    .drain
+                    .is_some()
+                {
+                    if let Some(mut w) = self.world.wizard_mut(player) {
+                        w.gain_skill_points(amount.floor());
+                    }
+                }
                 vec![Event::PowerDrained {
                     player,
                     victim,
@@ -1002,9 +1019,15 @@ impl World {
         extra: i32,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        let events = self.run_cast(player, spell, target, extra, rng);
+        let mut events = self.run_cast(player, spell, target, extra, rng);
         if let Some(mut w) = self.wizard_mut(player) {
             w.clear_casting();
+        }
+        // After the slot is free: an aimed earthquake waits in it.
+        if events.iter().any(
+            |e| matches!(e, Event::SpellCast { player: p, spell: s } if *p == player && *s == spell),
+        ) {
+            events.extend(self.seismic_mastery_strikes(player, spell, rng));
         }
         events
     }
@@ -1194,7 +1217,10 @@ impl World {
                 {
                     continue;
                 }
-                let upkeep = spells.get(s).upkeep as i32;
+                let mut upkeep = spells.get(s).upkeep as i32;
+                if only_time_stop {
+                    upkeep += self.extras.time_stop_upkeep;
+                }
                 let (kind, mana) = match target {
                     Placed::Global => (UpkeepKind::Global(s), upkeep),
                     Placed::City(c) => (UpkeepKind::City(c, s), upkeep * self.upkeep_count(c, s)),

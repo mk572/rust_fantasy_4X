@@ -105,8 +105,14 @@ impl World {
             self.preview_chaos_rift(c, &mut out);
         } else if WorldKill::GreatUnsummoning.is_in(def) {
             let modifier = self.content.rules.config.spell_effects.unsummoning_modifier;
-            self.preview_slaying(spell, Realm::Sorcery, modifier, &mut out, |w, u, _| {
-                w.units().unit_realm(u).is_some()
+            let own = self
+                .content
+                .rules
+                .config
+                .spell_effects
+                .unsummoning_strikes_own;
+            self.preview_slaying(spell, Realm::Sorcery, modifier, &mut out, |w, u, owner| {
+                (own || owner != caster) && w.units().unit_realm(u).is_some()
             });
         } else if WorldKill::DeathWish.is_in(def) {
             self.preview_slaying(spell, Realm::Death, 0, &mut out, |w, u, owner| {

@@ -1,9 +1,12 @@
 //! Apocalypse and Mystic Surge: the spells that draw what they do.
 
 use f4x_def::id::PlayerId;
+use f4x_def::rules::damage_type::RangedKind;
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::effects::Trigger;
+use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};
 use f4x_def::rules::unit_effect::UnitEffect;
+use f4x_def::rules::weapon::has_magic_or_breath;
 use f4x_def::rules::{Realm, SpellId, SpellSave};
 
 use crate::battle::{Battle, BattleEvent, Side};
@@ -45,8 +48,43 @@ impl Battle {
                 (mods, grants)
             }
         };
+        if UnitEffect::of(&def) == Some(UnitEffect::FocusMagic) {
+            mods.extend(self.focus_mods(spell, target));
+        }
         mods.extend(self.extra_mods(spell, target));
         self.enchant_unit(target, spell, caster, &mods, &grants);
+    }
+
+    /// Focus Magic drawn in battle: what it gives overland (`World::focus_bonuses`), on the
+    /// unit as it stands.
+    fn focus_mods(&mut self, spell: SpellId, target: usize) -> Vec<Modifier> {
+        let numbers = self.content.rules.config.spell_effects.focus_magic;
+        let unit = &self.units[target];
+        let magic = has_magic_or_breath(&unit.abilities, &self.content.rules);
+        let (ranged, ammo, kind) = (unit.own_ranged, unit.ammo, unit.ranged_kind);
+        let mut mods = Vec::new();
+        let mut add = |stat, amount: i32| {
+            if amount > 0 {
+                mods.push(Modifier::new(
+                    stat,
+                    ModOp::Add,
+                    amount,
+                    Source::Spell(spell),
+                ));
+            }
+        };
+        if magic {
+            add(Stat::Ranged, numbers.ranged);
+        } else {
+            add(Stat::Ranged, numbers.least - ranged);
+            if ammo == 0 {
+                add(Stat::Ammo, numbers.ammo);
+            }
+            if kind == RangedKind::None {
+                self.units[target].put_ranged_kind(RangedKind::Magic);
+            }
+        }
+        mods
     }
 
     /// Mystic Surge takes hold of a unit: it is a creature from now on, and draws enchantments.

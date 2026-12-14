@@ -209,7 +209,21 @@ impl World {
         self.city_taken_relations(winner, loser);
         let size = city_size_class(&self.content.rules, citizens) as i32;
         let (fame_lost, fame_gained) = fame_change(&self.content.rules.config.city, size);
-        let loot = self.economy().conquest_loot(city);
+        let mut loot = self.economy().conquest_loot(city);
+        if let Some((_, a_conquest)) = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .time_stop_growth
+        {
+            // A town taken stirs history: nothing is looted while time stands still.
+            if self.time_stopper() == Some(winner) {
+                self.extras.time_stop_upkeep += a_conquest;
+                loot = f4x_def::half_int::HalfInt::ZERO;
+            }
+        }
         let loser_is_wizard = self.is_wizard(loser);
         if loser_is_wizard {
             self.add_fame(loser, -fame_lost);

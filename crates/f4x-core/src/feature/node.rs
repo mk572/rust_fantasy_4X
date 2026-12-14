@@ -32,6 +32,9 @@ pub struct Node {
     /// A warped node drains its owner of five power instead of giving any.
     #[serde(default)]
     pub warped: bool,
+    /// Who warped it, to whom a share of its power goes under `warp_node_share`.
+    #[serde(default)]
+    pub warper: Option<crate::player::PlayerId>,
 }
 
 /// Why a meld did not happen.
@@ -66,7 +69,14 @@ impl MeldError {
 impl World {
     /// Power one node yields to its owner this turn.
     pub fn node_power(&self, node: &NodeInfo) -> i32 {
-        if node.warped {
+        let share = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .warp_node_share;
+        if node.warped && share.is_none() {
             return self.content.rules.config.node.warped_power;
         }
         let mut power =
@@ -115,8 +125,26 @@ impl World {
         self.economy()
             .nodes()
             .iter()
-            .filter(|n| n.owner == Some(player))
-            .map(|n| self.node_power(n) + bonus)
+            .map(|n| {
+                let changes = &self.content.rules.config.spell_effects.changes;
+                let theirs = match changes.warp_node_share {
+                    Some(share) if n.warped => self.node_power(n) * share / 100,
+                    _ => 0,
+                };
+                let mut mine = 0;
+                if n.owner == Some(player) {
+                    let guarded = if n.guardian {
+                        changes.guardian_node_power
+                    } else {
+                        0
+                    };
+                    mine = self.node_power(n) + bonus + guarded - theirs;
+                }
+                if n.warper == Some(player) && n.owner.is_some() {
+                    mine += theirs;
+                }
+                mine
+            })
             .sum()
     }
 

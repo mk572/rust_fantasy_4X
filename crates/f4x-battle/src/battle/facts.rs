@@ -135,6 +135,8 @@ pub struct CityFacts {
     pub wall_of_darkness: bool,
     /// The realms a Spell Ward guards it against.
     pub warded_realms: Vec<Realm>,
+    /// The realms of the Spell Ward alone.
+    pub wards: Vec<Realm>,
     /// The spell of a Cloud of Shadow over it, which puts Darkness over every fight there.
     pub cloud_of_shadow: Option<SpellId>,
     /// The spell of a Heavenly Light over it, which gives the defender True Light.
@@ -158,6 +160,8 @@ pub struct GroundFacts {
     /// The realm of the node whose aura covers the square, and of the node it stands on.
     pub node_aura: Option<Realm>,
     pub node_site: Option<Realm>,
+    /// A Guardian Spirit holds the node the fight is on.
+    pub guarded_node: bool,
 }
 
 /// Everything a battle starts from.
@@ -477,6 +481,7 @@ impl Battle {
         ];
         battle.node_aura = facts.ground.node_aura;
         battle.node_site = facts.ground.node_site;
+        battle.bless_the_ground(&facts.ground);
         for side in [Side::Attacker, Side::Defender] {
             battle.set_wizard(side, facts.side(side).wizard.clone());
         }
@@ -491,6 +496,16 @@ impl Battle {
             // A Cloud of Shadow treats every fight at the city as if its owner had cast Darkness.
             if let Some(cloud) = c.cloud_of_shadow {
                 battle.raise_field(Side::Defender, Field::Darkness, cloud);
+                let fields = battle
+                    .content
+                    .rules
+                    .battle
+                    .changes
+                    .cloud_of_shadow_fields
+                    .clone();
+                for field in fields.iter().filter_map(|f| Field::named(f)) {
+                    battle.raise_field(Side::Defender, field, cloud);
+                }
             }
             // Heavenly Light gives the defender True Light in every fight at the city.
             if let Some(light) = c.heavenly_light {

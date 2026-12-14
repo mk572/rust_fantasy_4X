@@ -189,6 +189,15 @@ pub struct BattleUnit {
     pub seized: bool,
     /// While it is under the enemy's orders: the side it really belongs to.
     pub turned_from: Option<Side>,
+    /// Every harm Warp Creature has done it in this battle.
+    #[serde(default)]
+    pub warped: Vec<WarpKind>,
+    /// Animate Dead raised it from among the enemy's dead.
+    #[serde(default)]
+    pub animated_enemy: bool,
+    /// Raise Dead brought it back under rules that let nothing heal it again.
+    #[serde(default)]
+    pub unhealable: bool,
     /// Creature Binding or Possession has put it on the other side for the rest of the battle:
     /// the side it really belongs to.
     pub bound_from: Option<Side>,
@@ -390,6 +399,9 @@ impl BattleUnit {
             was_invisible: false,
             seized: false,
             turned_from: None,
+            warped: Vec::new(),
+            animated_enemy: false,
+            unhealable: false,
             bound_from: None,
             web_hits: 0,
             memo: Memo::default(),
@@ -561,6 +573,9 @@ impl BattleUnit {
     /// figures back. Unless `overheal`, no more than `healable` comes back, since damage that
     /// destroys stays. Returns the hit points the unit gained.
     pub fn heal_points(&mut self, amount: i32, overheal: bool) -> i32 {
+        if self.unhealable {
+            return 0;
+        }
         let amount = if overheal {
             amount
         } else {
@@ -699,10 +714,12 @@ impl BattleUnit {
 
     /// The unit as a defender, with the defence rules of its abilities.
     pub fn defender_state(&self, rules: &Rules, bonus: FieldBonus) -> DefenderState {
+        let body = self.body_state(bonus);
         DefenderState {
             immunities: Immunities::of(&self.abilities, &self.enchantments, rules),
             effects: self.effects(rules),
-            ..self.body_state(bonus)
+            to_block: body.to_block + self.holy_armor_block(rules),
+            ..body
         }
     }
 
@@ -783,6 +800,9 @@ impl BattleUnit {
             (self.own_ranged + bonus.ranged).max(0),
         );
         let mut strength = melee;
+        if rules.battle.changes.web_melee_only {
+            return strength;
+        }
         let shoots = self.ammo > 0
             && (self.ranged_kind == RangedKind::Magic
                 || self
@@ -797,6 +817,24 @@ impl BattleUnit {
             strength += rules.battle.immolation_strength;
         }
         strength
+    }
+
+    /// The face Holy Armor adds to the blocks of a unit too well armoured for its defence.
+    fn holy_armor_block(&self, rules: &Rules) -> i32 {
+        let Some((low, _)) = rules.battle.changes.holy_armor else {
+            return 0;
+        };
+        i32::from(
+            self.effects(rules).contains(UnitEffect::HolyArmor) && self.own_base_defense() > low,
+        )
+    }
+
+    /// The defence its unit definition gives it.
+    pub fn own_base_defense(&self) -> i32 {
+        self.sheet()
+            .base
+            .get(&Stat::Defense)
+            .map_or(0, |v| v.floor())
     }
 
     /// Whether the unit regenerates: the ability, or the Regeneration spell, which grants it.

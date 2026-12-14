@@ -298,6 +298,22 @@ impl<'a> UnitView<'a> {
         })
     }
 
+    /// Does a wizard other than `owner` keep a global spell with this effect going?
+    pub(crate) fn another_keeps_global(
+        &self,
+        owner: PlayerId,
+        effect: crate::spell::global_enchantment::GlobalEffect,
+    ) -> bool {
+        crate::player::ids(self.ecs).into_iter().any(|id| {
+            id != owner
+                && self.wizard(id).is_some_and(|m| {
+                    m.global()
+                        .into_iter()
+                        .any(|s| effect.is_in(self.content.rules.spells.get(s)))
+                })
+        })
+    }
+
     /// Planar Seal closes every junction between the planes while anyone keeps it up.
     pub fn planar_seal_active(&self) -> bool {
         self.any_global_effect(crate::spell::global_enchantment::GlobalEffect::PlanarSeal)
@@ -564,6 +580,13 @@ impl<'a> UnitView<'a> {
                 }
                 Some(f4x_def::rules::unit_effect::UnitEffect::FocusMagic) => {
                     self.focus_bonuses(unit, spell, &mut found);
+                }
+                Some(f4x_def::rules::unit_effect::UnitEffect::HolyArmor) => {
+                    let defense = self
+                        .unit_def(unit)
+                        .and_then(|d| d.stats.get(&Stat::Defense))
+                        .map_or(0, |v| v.floor());
+                    found.extend(holy_armor_bonus(&self.content.rules, spell, defense));
                 }
                 _ => {}
             }
@@ -1162,4 +1185,11 @@ impl World {
             units: 1,
         }]
     }
+}
+
+/// The defence Holy Armor gives a unit whose own defence is `defense`; a better armoured one
+/// gets a face to block with in battle instead (`changes.holy_armor`).
+fn holy_armor_bonus(rules: &crate::rules::Rules, spell: SpellId, defense: i32) -> Option<Modifier> {
+    let (low, bonus) = rules.battle.changes.holy_armor?;
+    (defense <= low).then(|| Modifier::new(Stat::Defense, ModOp::Add, bonus, Source::Spell(spell)))
 }

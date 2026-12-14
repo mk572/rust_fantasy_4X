@@ -119,6 +119,9 @@ pub enum SpellType {
     EarthToMud,
     /// A fissure on a square (Cracks Call).
     CracksCall,
+    /// After a resistance check the target sleeps through the rest of the battle
+    /// (`changes.stasis_in_battle`).
+    Stasis,
     /// A section of the city wall is destroyed (Disrupt).
     Disrupt,
     /// The defender raises a wall at its city for the battle: stone, fire or darkness.
@@ -145,6 +148,9 @@ impl SpellType {
     pub fn of(spell: SpellId, def: &SpellDef) -> Option<SpellType> {
         if !def.contexts.contains(&CastContext::Battle) {
             return None;
+        }
+        if UnitEffect::Stasis.is_in(def) {
+            return Some(SpellType::Stasis);
         }
         if let [r] = def.effects.as_slice() {
             // Creature Binding or Possession.

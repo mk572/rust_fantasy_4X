@@ -35,6 +35,36 @@ impl World {
     /// A lasting spell starts on the whole world, cast by `player`'s wizard; it is there once.
     pub(crate) fn add_global(&mut self, player: PlayerId, spell: SpellId) {
         self.add_enchantment(SpellTarget::Global, spell, player);
+        let changes = &self.content.rules.config.spell_effects.changes;
+        let holy_arms = self
+            .content
+            .rules
+            .spells
+            .get(spell)
+            .hook_args(GLOBAL_EFFECT)
+            .and_then(|a| GlobalEffect::named(a.first()?))
+            == Some(GlobalEffect::HolyArms);
+        if changes.holy_arms_ends_holy_weapons && holy_arms {
+            self.end_holy_weapons(player);
+        }
+    }
+
+    fn end_holy_weapons(&mut self, player: PlayerId) {
+        let weapon = self.content.rules.spells.id_numbered(124) /* holy_weapon */;
+        let Some(wizard) = self.wizard(player).map(|w| w.entity()) else {
+            return;
+        };
+        let spells = self.spells();
+        let held: Vec<hecs::Entity> = spells
+            .of_caster(wizard)
+            .into_iter()
+            .filter(|&i| {
+                spells.def(i) == weapon && matches!(spells.target(i), Some(SpellTarget::Unit(_)))
+            })
+            .collect();
+        for instance in held {
+            self.despawn_spell(instance);
+        }
     }
 
     /// Turn off one of the wizard's own global enchantments.
@@ -220,9 +250,30 @@ impl UnitView<'_> {
         let Some(magic) = self.wizard(owner) else {
             return Vec::new();
         };
+        let mut mods = Vec::new();
+        // Another's Eternal Night saps the resistance of all but the creatures of death.
+        if let Some((_, less)) = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .eternal_night
+        {
+            if !self.unit_is_death(unit)
+                && self.another_keeps_global(owner, GlobalEffect::EternalNight)
+            {
+                mods.push(Modifier::new(
+                    crate::rules::Stat::Resistance,
+                    crate::rules::ModOp::Add,
+                    -less,
+                    Source::Other,
+                ));
+            }
+        }
         let globals = magic.global();
         if globals.is_empty() {
-            return Vec::new();
+            return mods;
         }
         let facts = Facts {
             abilities: self.unit_abilities(unit),
@@ -235,7 +286,6 @@ impl UnitView<'_> {
             }),
             ..Facts::default()
         };
-        let mut mods = Vec::new();
         for &spell in &globals {
             let sdef = self.content.rules.spells.get(spell);
             for rule in &sdef.effects {

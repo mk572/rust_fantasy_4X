@@ -1193,10 +1193,61 @@ pub struct RulesConfig {
 /// The rules of the battle (`battle.ron`): strengths of the attacks the abilities and fields make,
 /// the defence they give, what a spell shot or a mana leak costs, the limits, the scenery of the field
 /// and what the walls of a city do. The battle rules stand by themselves: nothing of them is in
+/// Switches and numbers of behaviour that differs between rule sets. The default is the game's own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields, default)]
+pub struct BattleChanges {
+    /// The defenders of a city under Heavenly Light, and of a node a Guardian Spirit holds, have
+    /// so much more melee, ranged, defense and resistance, and magical weapons.
+    pub blessed_defenders: i32,
+    /// A Spell Ward lets creatures of its realm in, weakened by so much to hit, defense and
+    /// resistance, in place of barring them.
+    pub ward_weakens: Option<(i32, i32, i32)>,
+    /// The defenders of a Flying Fortress fly.
+    pub fortress_lifts_defenders: bool,
+    /// Only the melee attack of a held unit takes the web down.
+    pub web_melee_only: bool,
+    /// What Cracks Call does to a unit that falls in, in place of killing it: at least so much, or
+    /// so much a figure, gone for good.
+    pub fissure_damage: Option<(i32, u32)>,
+    /// The hit points every unit of a wizard with Herb Mastery gets back as its turn begins.
+    pub herb_mastery_heals: i32,
+    /// A unit still confused when the battle ends deserts.
+    pub confused_desert: bool,
+    /// A hasted unit strikes twice but strikes back only once.
+    pub haste_counters_once: bool,
+    /// The added resistance of the check of a Stasis cast in battle, which makes the target sleep
+    /// through the rest of it; `None`: Stasis is not cast in battle.
+    pub stasis_in_battle: Option<i32>,
+    /// A unit taken by Possession or Creature Binding cannot be freed by a dispel.
+    pub taken_undispellable: bool,
+    /// Holy Armor: a unit of at most this defence gets this much more of it, any other one more
+    /// die face to block.
+    pub holy_armor: Option<(i32, i32)>,
+    /// Raise Dead gives back this percent of health in place of figures; the unit cannot be
+    /// healed or raised again and counts as a creature until the battle ends.
+    pub raise_dead_health_percent: Option<u32>,
+    /// What an animated unit gains in melee, defence and to hit; it has Weapon Immunity, and one
+    /// that fought for the enemy dies again when the battle ends.
+    pub animate_bonus: Option<i32>,
+    /// Who dies in Black Sleep cannot be raised.
+    /// Wall of Darkness stops shots out as well as in.
+    pub wall_of_darkness_both_ways: bool,
+    /// The fields a Cloud of Shadow lays on the defender's side besides Darkness.
+    pub cloud_of_shadow_fields: Vec<String>,
+    /// The combat spells of a wizard who has researched the Spell of Mastery are not countered.
+    pub mastery_is_uncounterable: bool,
+    /// Warp Creature never picks a harm the unit already has.
+    pub warp_never_repeats: bool,
+}
+
 /// `rules.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct BattleRules {
+    /// Behaviour a mod may change.
+    #[serde(default)]
+    pub changes: BattleChanges,
     /// The strength of the fire attack Immolation adds to a melee attack.
     pub immolation_strength: i32,
     /// The blows Invulnerability stops on top of the defence roll.
@@ -1272,6 +1323,8 @@ pub struct BattleRules {
     pub vortex_bolt_one_in: u32,
     /// The hit points a regenerating unit gets back a turn.
     pub regeneration_heals: i32,
+    /// Added to the resistance of the check against Cause Fear (and a Cloak of Fear).
+    pub fear_modifier: i32,
     /// The moves a shot costs.
     pub shot_moves: crate::half_int::HalfInt,
     /// The squares a summoned demon may appear on.
@@ -1516,11 +1569,76 @@ pub struct DivineOrderNumbers {
     pub combat_percent: i32,
 }
 
+/// Switches and numbers of overland behaviour that differs between rule sets. The default is the
+/// game's own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields, default)]
+pub struct OverlandChanges {
+    /// Gaia's Blessing raises the most citizens by this percent in place of the land's food.
+    pub gaia_size_percent: Option<u32>,
+    /// What Gaia's Blessing multiplies the production of a forest by (0: by 2).
+    pub gaia_forest_factor: u32,
+    /// The rebels Stream of Life calms; `None`: all.
+    pub stream_calms: Option<i32>,
+    /// The power Life Force gives its wizard for each citizen.
+    pub life_force_power_a_citizen: i32,
+    /// The power each volcano gives (0: 1).
+    pub volcano_power: i32,
+    /// Earthquake, Call the Void, Raise Volcano and Meteor Storm end an outpost that is no fortress.
+    pub strikes_end_outposts: bool,
+    /// Earthquake leaves a floating city alone and no ward keeps it off.
+    pub earthquake_spares_floating: bool,
+    /// The percent of each building's collapse under a raised volcano (0: `collapse_percent`).
+    pub volcano_collapse_percent: u32,
+    /// Raise Volcano is refused on a river.
+    pub no_volcano_on_rivers: bool,
+    /// Drain Power takes this much and this percent of the reserve, and the caster gains it as
+    /// skill; `None`: the dice.
+    pub drain: Option<(i32, u32)>,
+    /// A warped node gives its caster this percent of its power and its owner the rest, in place
+    /// of costing the owner.
+    pub warp_node_share: Option<i32>,
+    /// What Disjunction's difficulty counts for in percent: its chance is the strength over that.
+    pub disjunction_percent: Option<u32>,
+    /// Under another wizard's Eternal Night: what religious buildings keep of their power, in
+    /// percent, and what non-death units lose of their resistance.
+    pub eternal_night: Option<(u32, i32)>,
+    /// Evil Presence ends what religious buildings calm, not their power, and the training
+    /// buildings do nothing.
+    pub evil_presence_calm: bool,
+    /// Consecration purifies the corrupted squares of its city as each turn ends.
+    pub consecration_purifies: bool,
+    /// What a city under Heavenly Light makes of power.
+    pub heavenly_light_power: i32,
+    /// A dispel of a whole square attacks only the curses there: the enchantments on a city or a
+    /// unit of another than their caster.
+    pub area_dispel_curses_only: bool,
+    /// Casting Holy Arms ends its wizard's Holy Weapons.
+    pub holy_arms_ends_holy_weapons: bool,
+    /// No ward or Consecration keeps an Earthquake off a city: it shakes the ground below.
+    pub earthquake_ignores_wards: bool,
+    /// Meteor Storm spares its caster's units.
+    pub meteor_spares_own: bool,
+    /// The power a node held by a Guardian Spirit gives more.
+    pub guardian_node_power: i32,
+    /// Time Stop's upkeep grows by the first each turn and the second for each town taken, and
+    /// nothing is looted; `None`: it stays.
+    pub time_stop_growth: Option<(i32, i32)>,
+    /// Seismic Mastery's wizard aims the earthquake, in place of the largest enemy city.
+    pub seismic_is_aimed: bool,
+    /// Spell Binding copies the spell and leaves it standing; the rounds before the next use
+    /// after the first and after a later one, and the most uses.
+    pub binding_copies: Option<(u32, u32, u32)>,
+}
+
 /// What the overland spells do: chances in percent of a hundred, strengths, penalties, and the
 /// buildings and realms they single out (numbers of `buildings.ron`, `realms.ron`, `units.ron`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct SpellEffectRules {
+    /// Behaviour of the overland and city spells a mod may change.
+    #[serde(default)]
+    pub changes: OverlandChanges,
     /// Wind Mastery: the movement in percent of the keeper's ships and fliers, and of the others'.
     pub wind_mastery_own_percent: i32,
     pub wind_mastery_other_percent: i32,
@@ -1616,6 +1734,8 @@ pub struct SpellEffectRules {
     /// Black Wind's and Great Unsummoning's penalty to the resistance roll.
     pub black_wind_modifier: i32,
     pub unsummoning_modifier: i32,
+    /// Whether Great Unsummoning also strikes the caster's own creatures.
+    pub unsummoning_strikes_own: bool,
     /// Drain Power takes the sum of `drain_rolls` rolls of a die of `drain_die` sides.
     pub drain_rolls: u32,
     pub drain_die: u32,
@@ -2437,7 +2557,10 @@ impl SpellDef {
             super::counter_effect::CounterEffect::of(self),
             Some((super::counter_effect::CounterEffect::Dispel, _))
         );
-        if dispels && self.target == SpellTarget::Tile {
+        if super::unit_effect::UnitEffect::Stasis.is_in(self) && self.target == SpellTarget::Tile {
+            // Cast in battle it takes one enemy unit.
+            SpellTarget::EnemyUnit
+        } else if dispels && self.target == SpellTarget::Tile {
             SpellTarget::Battlefield
         } else {
             self.target

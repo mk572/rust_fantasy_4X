@@ -15,6 +15,7 @@
 mod carried;
 pub mod content_ref;
 pub mod facts;
+mod ground;
 pub mod info;
 pub mod legal_command;
 pub mod load;
@@ -814,6 +815,21 @@ impl Battle {
                 }
             }
         }
+        if winner.is_some() {
+            let changes = self.content.rules.battle.changes.clone();
+            let confusion = self.content.rules.spells.id_numbered(46) /* confusion */;
+            for u in &mut self.units {
+                let deserts = changes.confused_desert
+                    && confusion.is_some_and(|c| u.enchantments.contains(&c));
+                let returns_to_death = changes.animate_bonus.is_some() && u.animated_enemy;
+                if u.is_active() && (deserts || returns_to_death) {
+                    u.kill();
+                    u.status = Status::Dead;
+                    u.damage_kinds[2] = u.damage_kinds[2].max(1);
+                    died.push(u.id);
+                }
+            }
+        }
         let mut events: Vec<BattleEvent> = died
             .into_iter()
             .map(|unit| BattleEvent::UnitDied { unit })
@@ -958,6 +974,23 @@ impl Battle {
         }
     }
 
+    /// The chance in a hundred that a hit of `attacker` on `hit` misses because `hit` cannot be
+    /// made out: invisible, blurred, or both.
+    pub fn unseen_miss(&self, attacker: usize, hit: usize) -> i32 {
+        let rules = &self.rules().to_hit;
+        let invisible = self.invisibility_miss(attacker, hit);
+        let blurred = self.now(hit).is_some_and(|u| u.blur())
+            && !self.units[attacker].has(Ability::new(31 /* illusion_immunity */))
+            && !self.field_spares(&self.units[attacker], Field::Blur);
+        match (invisible > 0, blurred) {
+            (true, true) if rules.blur_invisible_miss_percent > 0 => {
+                rules.blur_invisible_miss_percent
+            }
+            (_, true) => invisible.max(rules.blur_miss_percent),
+            _ => invisible,
+        }
+    }
+
     /// The chance in a hundred that a hit of `attacker` on `hit` misses because `hit` is
     /// invisible (`miss_percent` of Invisibility), none if the attacker is immune to illusions.
     pub fn invisibility_miss(&self, attacker: usize, hit: usize) -> i32 {
@@ -1019,9 +1052,15 @@ impl Battle {
     /// and the shooter outside it, and the shooter does not see through illusions (the
     /// original's code forgets the innate immunity, which its help text allows).
     pub fn blocked_by_darkness(&self, unit: usize, target: usize) -> bool {
+        let shooter = in_city_area(self.units[unit].cell);
+        let shot = in_city_area(self.units[target].cell);
+        let across = if self.rules().changes.wall_of_darkness_both_ways {
+            shot != shooter
+        } else {
+            shot && !shooter
+        };
         self.wall_of_darkness
-            && in_city_area(self.units[target].cell)
-            && !in_city_area(self.units[unit].cell)
+            && across
             && !self.units[unit].has(Ability::new(31 /* illusion_immunity */))
     }
 
@@ -1330,7 +1369,7 @@ impl Battle {
         for (fighter, hits, hit) in [(&mut a, att, def), (&mut d, def, att)] {
             let penalty = self.invisibility_penalty(hits, hit) + self.blur_penalty(hits, hit);
             fighter.melee.to_hit -= penalty;
-            fighter.melee.miss_percent = self.invisibility_miss(hits, hit);
+            fighter.melee.miss_percent = self.unseen_miss(hits, hit);
             if let Some(t) = &mut fighter.thrown {
                 t.to_hit -= penalty;
                 t.miss_percent = fighter.melee.miss_percent;
@@ -1414,7 +1453,8 @@ impl Battle {
         } else {
             0
         };
-        let shooter = a.combatant(
+        let miss = self.unseen_miss(att, def);
+        let mut shooter = a.combatant(
             Mode::Ranged,
             a.ranged(),
             a.to_hit() + plus + a.ranged_plus - penalty,
@@ -1422,6 +1462,7 @@ impl Battle {
             self.magic_immunity_exceptions,
             a.bonus(),
         );
+        shooter.miss_percent = miss;
         let figures = a.figures;
         let volleys = if a.is_hasted() { 2 } else { 1 };
         let shot_mana = self.rules().shot_mana;

@@ -168,13 +168,28 @@ impl Battle {
     /// world takes the wounds and spells off the overland unit at the outcome.
     pub(crate) fn raise_dead(&mut self, side: Side, id: usize) -> Vec<BattleEvent> {
         let percent = self.content.rules.battle.spells.raise_dead_figures_percent;
+        let health = self.content.rules.battle.changes.raise_dead_health_percent;
+        if health.is_some() && self.unit(id).is_some_and(|u| u.unhealable) {
+            return Vec::new();
+        }
         if !self.revive(side, id, false) {
             return Vec::new();
         }
         let figures = (self.units[id].figures_start * percent)
             .div_ceil(100)
             .max(1);
-        self.units[id].set_figures(figures);
+        if let Some(health) = health {
+            let u = &mut self.units[id];
+            let whole = u.hit_points();
+            let mut state = u.defender_state(&self.content.rules, Default::default());
+            let lost = whole - (whole * health as i32).div_euclid(100).max(1);
+            crate::attack::unblockable(&mut state, lost);
+            u.set_from(&state);
+            u.unhealable = true;
+            u.surged = true;
+        } else {
+            self.units[id].set_figures(figures);
+        }
         self.units[id].resurrected = Some(Resurrection::Raised);
         vec![BattleEvent::Raised { unit: id }]
     }
@@ -183,8 +198,31 @@ impl Battle {
     /// its side's half of the field, ready to act. Overland it is undead for good (the world
     /// makes it so at the outcome).
     pub(crate) fn animate_dead(&mut self, side: Side, id: usize) -> Vec<BattleEvent> {
+        let enemy = self.unit(id).is_some_and(|u| u.side != side);
         if !self.revive(side, id, true) {
             return Vec::new();
+        }
+        if let Some(bonus) = self.content.rules.battle.changes.animate_bonus {
+            let lasting = self.units[id].lasting().to_vec();
+            let mut sheet = self.units[id].sheet().clone();
+            let spell = self
+                .content
+                .rules
+                .spells
+                .id_numbered(193 /* animate_dead */);
+            if let Some(spell) = spell {
+                for stat in [Stat::Melee, Stat::Defense, Stat::ToHit] {
+                    sheet.modifiers.push(Modifier::new(
+                        stat,
+                        ModOp::Add,
+                        bonus,
+                        Source::Spell(spell),
+                    ));
+                }
+            }
+            sheet.abilities.push(Ability::new(72 /* weapon_immunity */));
+            self.rebuild_unit(id, sheet, lasting);
+            self.units[id].animated_enemy = enemy;
         }
         self.units[id].resurrected = Some(Resurrection::Animated);
         vec![BattleEvent::Raised { unit: id }]

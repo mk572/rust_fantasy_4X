@@ -172,6 +172,8 @@ pub struct Snapshot {
     /// (with round 0: the world does not know the round).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tally: Option<crate::world::tally::RoundTally>,
+    #[serde(default)]
+    pub extras: crate::world::extras::Extras,
     /// Override (cheat) commands used in this game.
     pub override_log: Vec<String>,
     /// The prefab items already given out (`Make_Item` gives each once a game).
@@ -229,6 +231,8 @@ pub struct NodeSave {
     pub guardian: bool,
     #[serde(default)]
     pub warped: bool,
+    #[serde(default)]
+    pub warper: Option<crate::player::PlayerId>,
 }
 
 /// A guarded site as saved: [`crate::feature::lair::Lair`] with its guards by unit number.
@@ -1009,6 +1013,7 @@ impl World {
                         aura: n.aura.clone(),
                         guardian: n.guardian,
                         warped: n.warped,
+                        warper: n.warper,
                     });
                 let lair = self
                     .ecs
@@ -1062,6 +1067,7 @@ impl World {
             events: _,
             threat: _,
             tally: _,
+            extras: _,
             locations: _,
             override_log: _,
             prefab_taken: _,
@@ -1329,6 +1335,7 @@ impl World {
             events: self.events.to_save(|e| crate::player::id_of(&self.ecs, e)),
             threat: self.threat,
             tally: Some(self.tally.clone()),
+            extras: self.extras.clone(),
             locations: self.locations.clone(),
             override_log: self.override_log.clone(),
             prefab_taken: self.prefab_taken.clone(),
@@ -1794,6 +1801,7 @@ impl Snapshot {
                         aura: n.aura,
                         guardian: n.guardian,
                         warped: n.warped,
+                        warper: n.warper,
                     })
                 })
                 .transpose()?;
@@ -2287,6 +2295,7 @@ impl Snapshot {
         let saved_battle = self.battle;
         // A save that holds a crowded square (edited by hand) has it dealt with by the next command.
         world.tile_watch = world.crowded_anywhere();
+        world.extras = self.extras;
         match self.tally {
             Some(tally) => world.tally = tally,
             None => world.reckon_tally(0),

@@ -190,6 +190,17 @@ impl World {
             if self.economy().city_at(at).is_some() {
                 continue;
             }
+            if self
+                .content
+                .rules
+                .config
+                .spell_effects
+                .changes
+                .meteor_spares_own
+                && self.units().unit_owner(unit) == Some(player)
+            {
+                continue;
+            }
             if self.spell_hit_overland_unit(
                 unit,
                 self.content.rules.config.spell_effects.meteor_strength,
@@ -205,6 +216,7 @@ impl World {
             if c.owner == player {
                 continue;
             }
+            self.mark_struck_outpost(city);
             let built = self.buildings_of(city);
             for b in built {
                 if rng.roll(100)
@@ -268,6 +280,7 @@ impl World {
                 units_lost += 1;
             }
         }
+        self.mark_struck_outpost(city);
         let citizens = self.city_population(city).figures;
         let citizens_lost = (1..citizens)
             .filter(|_| {

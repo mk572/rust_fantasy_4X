@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.1.0, checksum 12d15c246e441ae8
+// f4x save, version 7, game 0.1.0, checksum a8dc8fd953644909
 (
     version: 7,
     game_version: "0.1.0",
@@ -14,7 +14,7 @@
         starting_units: (settler: false, magic_spirit: false, trireme: false),
         console_cheats: true,
     ),
-    content: "144a5e62adf6b97f86f6333ad129648ffdfcb85dce908a987c352eddf4f5f95e",
+    content: "213add1a53125bd8da2a0e1fa140825e676dc4e6960e2063f09887ac1dddbbb5",
     human: None,
     diplomacy: (
         pairs: [],
@@ -37,6 +37,11 @@
         cities: [],
         players: [],
     )),
+    extras: (
+        struck_outposts: [],
+        time_stop_upkeep: 0,
+        bindings: {},
+    ),
     override_log: [],
     prefab_taken: [],
     map: Some((
@@ -4115,14 +4120,14 @@
         serial: 18,
         feature: Some(15),
         at: (plane: Arcanus, x: 16, y: 8),
-        node: Some((realm: Nature, power: 5, aura: [(16, 8), (15, 8), (15, 9), (15, 7), (17, 9)], guardian: false, warped: false)),
+        node: Some((realm: Nature, power: 5, aura: [(16, 8), (15, 8), (15, 9), (15, 7), (17, 9)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [310], prisoner: false, special: 0, fought_by: [], apparent: Some(15))),
         owner: None,
     ), (
         serial: 22,
         feature: Some(20),
         at: (plane: Arcanus, x: 34, y: 8),
-        node: Some((realm: Sorcery, power: 9, aura: [(34, 8), (35, 9), (34, 9), (34, 7), (33, 9), (35, 7), (33, 7), (35, 8), (33, 8)], guardian: false, warped: false)),
+        node: Some((realm: Sorcery, power: 9, aura: [(34, 8), (35, 9), (34, 9), (34, 7), (33, 9), (35, 7), (33, 7), (35, 8), (33, 8)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 110, items: [], prisoner: true, special: 3, fought_by: [], apparent: Some(321))),
         owner: None,
     ), (
@@ -4136,7 +4141,7 @@
         serial: 33,
         feature: Some(15),
         at: (plane: Arcanus, x: 49, y: 9),
-        node: Some((realm: Nature, power: 5, aura: [(49, 9), (48, 10), (50, 9), (48, 8), (49, 8)], guardian: false, warped: false)),
+        node: Some((realm: Nature, power: 5, aura: [(49, 9), (48, 10), (50, 9), (48, 8), (49, 8)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 100, mana: 0, items: [], prisoner: false, special: 0, fought_by: [], apparent: Some(7))),
         owner: None,
     ), (
@@ -4185,14 +4190,14 @@
         serial: 54,
         feature: Some(4),
         at: (plane: Arcanus, x: 18, y: 14),
-        node: Some((realm: Chaos, power: 8, aura: [(18, 14), (19, 15), (19, 14), (17, 15), (18, 13), (17, 13), (18, 15), (17, 14)], guardian: false, warped: false)),
+        node: Some((realm: Chaos, power: 8, aura: [(18, 14), (19, 15), (19, 14), (17, 15), (18, 13), (17, 13), (18, 15), (17, 14)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 170, mana: 0, items: [], prisoner: false, special: 0, fought_by: [], apparent: Some(38))),
         owner: None,
     ), (
         serial: 60,
         feature: Some(20),
         at: (plane: Arcanus, x: 50, y: 14),
-        node: Some((realm: Sorcery, power: 9, aura: [(50, 14), (50, 15), (51, 15), (51, 14), (50, 13), (49, 15), (49, 14), (51, 13), (49, 13)], guardian: false, warped: false)),
+        node: Some((realm: Sorcery, power: 9, aura: [(50, 14), (50, 15), (51, 15), (51, 14), (50, 13), (49, 15), (49, 14), (51, 13), (49, 13)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [610], prisoner: false, special: 0, fought_by: [], apparent: Some(16))),
         owner: None,
     ), (
@@ -4220,21 +4225,21 @@
         serial: 86,
         feature: Some(4),
         at: (plane: Arcanus, x: 31, y: 17),
-        node: Some((realm: Chaos, power: 8, aura: [(31, 17), (31, 18), (32, 17), (30, 18), (30, 16), (30, 17), (31, 16), (32, 18)], guardian: false, warped: false)),
+        node: Some((realm: Chaos, power: 8, aura: [(31, 17), (31, 18), (32, 17), (30, 18), (30, 16), (30, 17), (31, 16), (32, 18)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 70, mana: 200, items: [], prisoner: false, special: 2, fought_by: [], apparent: Some(79))),
         owner: None,
     ), (
         serial: 91,
         feature: Some(15),
         at: (plane: Arcanus, x: 23, y: 18),
-        node: Some((realm: Nature, power: 9, aura: [(23, 18), (24, 19), (23, 17), (22, 17), (23, 19), (24, 18), (22, 19), (24, 17), (22, 18)], guardian: false, warped: false)),
+        node: Some((realm: Nature, power: 9, aura: [(23, 18), (24, 19), (23, 17), (22, 17), (23, 19), (24, 18), (22, 19), (24, 17), (22, 18)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 90, mana: 0, items: [], prisoner: false, special: 3, fought_by: [], apparent: Some(43))),
         owner: None,
     ), (
         serial: 95,
         feature: Some(20),
         at: (plane: Arcanus, x: 14, y: 19),
-        node: Some((realm: Sorcery, power: 10, aura: [(14, 19), (14, 18), (15, 19), (13, 20), (15, 18), (15, 20), (13, 19), (14, 20), (13, 18), (12, 17)], guardian: false, warped: false)),
+        node: Some((realm: Sorcery, power: 10, aura: [(14, 19), (14, 18), (15, 19), (13, 20), (15, 18), (15, 20), (13, 19), (14, 20), (13, 18), (12, 17)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 70, mana: 0, items: [], prisoner: false, special: 2, fought_by: [], apparent: Some(37))),
         owner: None,
     ), (
@@ -4262,7 +4267,7 @@
         serial: 107,
         feature: Some(4),
         at: (plane: Arcanus, x: 39, y: 20),
-        node: Some((realm: Chaos, power: 8, aura: [(39, 20), (39, 19), (38, 21), (40, 19), (39, 21), (40, 21), (38, 20), (38, 19)], guardian: false, warped: false)),
+        node: Some((realm: Chaos, power: 8, aura: [(39, 20), (39, 19), (38, 21), (40, 19), (39, 21), (40, 21), (38, 20), (38, 19)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 120, mana: 0, items: [], prisoner: false, special: 1, fought_by: [], apparent: Some(80))),
         owner: None,
     ), (
@@ -4283,7 +4288,7 @@
         serial: 126,
         feature: Some(20),
         at: (plane: Arcanus, x: 53, y: 20),
-        node: Some((realm: Sorcery, power: 7, aura: [(53, 20), (53, 19), (52, 20), (52, 21), (54, 21), (52, 19), (54, 20)], guardian: false, warped: false)),
+        node: Some((realm: Sorcery, power: 7, aura: [(53, 20), (53, 19), (52, 20), (52, 21), (54, 21), (52, 19), (54, 20)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [380], prisoner: false, special: 0, fought_by: [], apparent: Some(20))),
         owner: None,
     ), (
@@ -4304,7 +4309,7 @@
         serial: 135,
         feature: Some(20),
         at: (plane: Arcanus, x: 36, y: 23),
-        node: Some((realm: Sorcery, power: 7, aura: [(36, 23), (35, 22), (36, 22), (37, 22), (35, 24), (36, 24), (35, 23)], guardian: false, warped: false)),
+        node: Some((realm: Sorcery, power: 7, aura: [(36, 23), (35, 22), (36, 22), (37, 22), (35, 24), (36, 24), (35, 23)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [], prisoner: false, special: 2, fought_by: [], apparent: Some(77))),
         owner: None,
     ), (
@@ -4339,14 +4344,14 @@
         serial: 153,
         feature: Some(4),
         at: (plane: Arcanus, x: 8, y: 26),
-        node: Some((realm: Chaos, power: 9, aura: [(8, 26), (9, 26), (9, 25), (7, 26), (9, 27), (8, 25), (8, 27), (7, 27), (7, 25)], guardian: false, warped: false)),
+        node: Some((realm: Chaos, power: 9, aura: [(8, 26), (9, 26), (9, 25), (7, 26), (9, 27), (8, 25), (8, 27), (7, 27), (7, 25)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 160, mana: 0, items: [], prisoner: false, special: 1, fought_by: [], apparent: Some(58))),
         owner: None,
     ), (
         serial: 160,
         feature: Some(15),
         at: (plane: Arcanus, x: 4, y: 27),
-        node: Some((realm: Nature, power: 9, aura: [(4, 27), (3, 27), (5, 27), (4, 26), (5, 26), (3, 26), (3, 28), (4, 28), (5, 28)], guardian: false, warped: false)),
+        node: Some((realm: Nature, power: 9, aura: [(4, 27), (3, 27), (5, 27), (4, 26), (5, 26), (3, 26), (3, 28), (4, 28), (5, 28)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [690], prisoner: false, special: 0, fought_by: [], apparent: Some(53))),
         owner: None,
     ), (
@@ -4367,7 +4372,7 @@
         serial: 171,
         feature: Some(4),
         at: (plane: Arcanus, x: 30, y: 28),
-        node: Some((realm: Chaos, power: 8, aura: [(30, 28), (31, 28), (29, 27), (30, 29), (30, 27), (31, 27), (29, 29), (29, 28)], guardian: false, warped: false)),
+        node: Some((realm: Chaos, power: 8, aura: [(30, 28), (31, 28), (29, 27), (30, 29), (30, 27), (31, 27), (29, 29), (29, 28)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 140, mana: 10, items: [], prisoner: false, special: 0, fought_by: [], apparent: Some(32))),
         owner: None,
     ), (
@@ -4381,14 +4386,14 @@
         serial: 183,
         feature: Some(4),
         at: (plane: Arcanus, x: 11, y: 29),
-        node: Some((realm: Chaos, power: 8, aura: [(11, 29), (12, 30), (10, 29), (11, 30), (10, 28), (10, 30), (12, 29), (11, 28)], guardian: false, warped: false)),
+        node: Some((realm: Chaos, power: 8, aura: [(11, 29), (12, 30), (10, 29), (11, 30), (10, 28), (10, 30), (12, 29), (11, 28)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 60, items: [], prisoner: false, special: 3, fought_by: [], apparent: Some(30))),
         owner: None,
     ), (
         serial: 189,
         feature: Some(20),
         at: (plane: Arcanus, x: 27, y: 31),
-        node: Some((realm: Sorcery, power: 8, aura: [(27, 31), (28, 30), (26, 31), (27, 30), (26, 32), (28, 31), (27, 32), (26, 30)], guardian: false, warped: false)),
+        node: Some((realm: Sorcery, power: 8, aura: [(27, 31), (28, 30), (26, 31), (27, 30), (26, 32), (28, 31), (27, 32), (26, 30)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 10, items: [], prisoner: false, special: 2, fought_by: [], apparent: Some(107))),
         owner: None,
     ), (
@@ -4423,7 +4428,7 @@
         serial: 226,
         feature: Some(15),
         at: (plane: Myrror, x: 56, y: 6),
-        node: Some((realm: Nature, power: 11, aura: [(56, 6), (56, 7), (57, 6), (56, 5), (57, 5), (55, 7), (55, 6), (55, 5), (57, 7), (58, 7), (56, 4)], guardian: false, warped: false)),
+        node: Some((realm: Nature, power: 11, aura: [(56, 6), (56, 7), (57, 6), (56, 5), (57, 5), (55, 7), (55, 6), (55, 5), (57, 7), (58, 7), (56, 4)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [], prisoner: false, special: 5, fought_by: [], apparent: Some(87))),
         owner: None,
     ), (
@@ -4458,7 +4463,7 @@
         serial: 260,
         feature: Some(20),
         at: (plane: Myrror, x: 24, y: 10),
-        node: Some((realm: Sorcery, power: 13, aura: [(24, 10), (25, 9), (24, 11), (23, 11), (23, 10), (25, 10), (23, 9), (25, 11), (24, 9), (24, 12), (26, 10), (22, 12), (23, 12)], guardian: false, warped: false)),
+        node: Some((realm: Sorcery, power: 13, aura: [(24, 10), (25, 9), (24, 11), (23, 11), (23, 10), (25, 10), (23, 9), (25, 11), (24, 9), (24, 12), (26, 10), (22, 12), (23, 12)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 50, items: [380], prisoner: false, special: 0, fought_by: [], apparent: Some(102))),
         owner: None,
     ), (
@@ -4472,14 +4477,14 @@
         serial: 269,
         feature: Some(15),
         at: (plane: Myrror, x: 43, y: 10),
-        node: Some((realm: Nature, power: 20, aura: [(43, 10), (44, 10), (42, 11), (44, 9), (42, 9), (43, 11), (42, 10), (44, 11), (43, 9), (45, 11), (42, 12), (45, 10), (41, 10), (42, 8), (45, 12), (41, 9), (45, 8), (44, 12), (43, 12), (41, 11)], guardian: false, warped: false)),
+        node: Some((realm: Nature, power: 20, aura: [(43, 10), (44, 10), (42, 11), (44, 9), (42, 9), (43, 11), (42, 10), (44, 11), (43, 9), (45, 11), (42, 12), (45, 10), (41, 10), (42, 8), (45, 12), (41, 9), (45, 8), (44, 12), (43, 12), (41, 11)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 50, mana: 280, items: [700], prisoner: true, special: 1, fought_by: [], apparent: Some(392))),
         owner: None,
     ), (
         serial: 277,
         feature: Some(15),
         at: (plane: Myrror, x: 48, y: 10),
-        node: Some((realm: Nature, power: 20, aura: [(48, 10), (49, 10), (47, 9), (48, 9), (49, 11), (47, 10), (49, 9), (48, 11), (47, 11), (50, 8), (46, 11), (47, 12), (50, 12), (46, 9), (49, 8), (47, 8), (46, 12), (50, 10), (48, 8), (49, 12)], guardian: false, warped: false)),
+        node: Some((realm: Nature, power: 20, aura: [(48, 10), (49, 10), (47, 9), (48, 9), (49, 11), (47, 10), (49, 9), (48, 11), (47, 11), (50, 8), (46, 11), (47, 12), (50, 12), (46, 9), (49, 8), (47, 8), (46, 12), (50, 10), (48, 8), (49, 12)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [2000, 820], prisoner: false, special: 1, fought_by: [], apparent: Some(264))),
         owner: None,
     ), (
@@ -4514,7 +4519,7 @@
         serial: 302,
         feature: Some(20),
         at: (plane: Myrror, x: 54, y: 12),
-        node: Some((realm: Sorcery, power: 14, aura: [(54, 12), (55, 11), (53, 12), (53, 13), (54, 13), (53, 11), (54, 11), (55, 13), (55, 12), (52, 14), (55, 10), (52, 11), (53, 14), (52, 13)], guardian: false, warped: false)),
+        node: Some((realm: Sorcery, power: 14, aura: [(54, 12), (55, 11), (53, 12), (53, 13), (54, 13), (53, 11), (54, 11), (55, 13), (55, 12), (52, 14), (55, 10), (52, 11), (53, 14), (52, 13)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 170, mana: 150, items: [2000], prisoner: true, special: 0, fought_by: [], apparent: Some(393))),
         owner: None,
     ), (
@@ -4535,7 +4540,7 @@
         serial: 312,
         feature: Some(4),
         at: (plane: Myrror, x: 31, y: 14),
-        node: Some((realm: Chaos, power: 17, aura: [(31, 14), (32, 15), (32, 14), (32, 13), (31, 15), (30, 15), (30, 14), (30, 13), (31, 13), (33, 12), (29, 14), (32, 16), (33, 15), (33, 13), (29, 13), (33, 16), (32, 12)], guardian: false, warped: false)),
+        node: Some((realm: Chaos, power: 17, aura: [(31, 14), (32, 15), (32, 14), (32, 13), (31, 15), (30, 15), (30, 14), (30, 13), (31, 13), (33, 12), (29, 14), (32, 16), (33, 15), (33, 13), (29, 13), (33, 16), (32, 12)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [], prisoner: false, special: 6, fought_by: [], apparent: Some(332))),
         owner: None,
     ), (
@@ -4549,7 +4554,7 @@
         serial: 330,
         feature: Some(4),
         at: (plane: Myrror, x: 50, y: 14),
-        node: Some((realm: Chaos, power: 17, aura: [(50, 14), (50, 13), (51, 15), (51, 14), (49, 13), (50, 15), (51, 13), (49, 14), (49, 15), (51, 16), (48, 13), (49, 12), (49, 16), (52, 14), (48, 16), (48, 15), (52, 15)], guardian: false, warped: false)),
+        node: Some((realm: Chaos, power: 17, aura: [(50, 14), (50, 13), (51, 15), (51, 14), (49, 13), (50, 15), (51, 13), (49, 14), (49, 15), (51, 16), (48, 13), (49, 12), (49, 16), (52, 14), (48, 16), (48, 15), (52, 15)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 100, items: [1200], prisoner: true, special: 0, fought_by: [], apparent: Some(83))),
         owner: None,
     ), (
@@ -4577,21 +4582,21 @@
         serial: 359,
         feature: Some(20),
         at: (plane: Myrror, x: 44, y: 15),
-        node: Some((realm: Sorcery, power: 15, aura: [(44, 15), (43, 14), (43, 16), (44, 16), (44, 14), (45, 14), (45, 15), (43, 15), (45, 16), (42, 17), (46, 14), (46, 15), (45, 13), (46, 16), (42, 15)], guardian: false, warped: false)),
+        node: Some((realm: Sorcery, power: 15, aura: [(44, 15), (43, 14), (43, 16), (44, 16), (44, 14), (45, 14), (45, 15), (43, 15), (45, 16), (42, 17), (46, 14), (46, 15), (45, 13), (46, 16), (42, 15)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 150, mana: 60, items: [1100], prisoner: true, special: 0, fought_by: [], apparent: Some(138))),
         owner: None,
     ), (
         serial: 369,
         feature: Some(15),
         at: (plane: Myrror, x: 9, y: 16),
-        node: Some((realm: Nature, power: 10, aura: [(9, 16), (10, 17), (10, 15), (9, 15), (8, 15), (9, 17), (8, 17), (10, 16), (8, 16), (11, 14)], guardian: false, warped: false)),
+        node: Some((realm: Nature, power: 10, aura: [(9, 16), (10, 17), (10, 15), (9, 15), (8, 15), (9, 17), (8, 17), (10, 16), (8, 16), (11, 14)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 80, mana: 200, items: [600], prisoner: false, special: 0, fought_by: [], apparent: Some(203))),
         owner: None,
     ), (
         serial: 371,
         feature: Some(20),
         at: (plane: Myrror, x: 56, y: 16),
-        node: Some((realm: Sorcery, power: 15, aura: [(56, 16), (55, 17), (56, 15), (57, 17), (55, 15), (56, 17), (57, 16), (57, 15), (55, 16), (55, 18), (54, 18), (54, 14), (57, 18), (58, 15), (54, 15)], guardian: false, warped: false)),
+        node: Some((realm: Sorcery, power: 15, aura: [(56, 16), (55, 17), (56, 15), (57, 17), (55, 15), (56, 17), (57, 16), (57, 15), (55, 16), (55, 18), (54, 18), (54, 14), (57, 18), (58, 15), (54, 15)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [2090], prisoner: false, special: 0, fought_by: [], apparent: Some(147))),
         owner: None,
     ), (
@@ -4668,14 +4673,14 @@
         serial: 426,
         feature: Some(15),
         at: (plane: Myrror, x: 18, y: 24),
-        node: Some((realm: Nature, power: 11, aura: [(18, 24), (19, 25), (18, 23), (17, 25), (17, 23), (17, 24), (19, 24), (19, 23), (18, 25), (19, 22), (16, 26)], guardian: false, warped: false)),
+        node: Some((realm: Nature, power: 11, aura: [(18, 24), (19, 25), (18, 23), (17, 25), (17, 23), (17, 24), (19, 24), (19, 23), (18, 25), (19, 22), (16, 26)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [1500], prisoner: false, special: 0, fought_by: [], apparent: Some(231))),
         owner: None,
     ), (
         serial: 431,
         feature: Some(4),
         at: (plane: Myrror, x: 37, y: 24),
-        node: Some((realm: Chaos, power: 17, aura: [(37, 24), (38, 24), (36, 24), (37, 25), (38, 23), (38, 25), (36, 23), (36, 25), (37, 23), (39, 25), (37, 26), (37, 22), (35, 23), (35, 25), (38, 26), (39, 24), (35, 24)], guardian: false, warped: false)),
+        node: Some((realm: Chaos, power: 17, aura: [(37, 24), (38, 24), (36, 24), (37, 25), (38, 23), (38, 25), (36, 23), (36, 25), (37, 23), (39, 25), (37, 26), (37, 22), (35, 23), (35, 25), (38, 26), (39, 24), (35, 24)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [], prisoner: false, special: 5, fought_by: [], apparent: Some(449))),
         owner: None,
     ), (
@@ -4696,7 +4701,7 @@
         serial: 440,
         feature: Some(15),
         at: (plane: Myrror, x: 41, y: 29),
-        node: Some((realm: Nature, power: 12, aura: [(41, 29), (40, 30), (42, 30), (42, 28), (42, 29), (40, 28), (41, 28), (41, 30), (40, 29), (43, 29), (43, 27), (39, 31)], guardian: false, warped: false)),
+        node: Some((realm: Nature, power: 12, aura: [(41, 29), (40, 30), (42, 30), (42, 28), (42, 29), (40, 28), (41, 28), (41, 30), (40, 29), (43, 29), (43, 27), (39, 31)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 0, mana: 0, items: [500, 700, 1400], prisoner: false, special: 0, fought_by: [], apparent: Some(136))),
         owner: None,
     ), (
@@ -4724,7 +4729,7 @@
         serial: 452,
         feature: Some(4),
         at: (plane: Myrror, x: 37, y: 33),
-        node: Some((realm: Chaos, power: 17, aura: [(37, 33), (37, 32), (38, 34), (36, 34), (38, 32), (36, 32), (37, 34), (38, 33), (36, 33), (35, 34), (35, 33), (39, 32), (39, 34), (39, 33), (36, 31), (39, 35), (35, 35)], guardian: false, warped: false)),
+        node: Some((realm: Chaos, power: 17, aura: [(37, 33), (37, 32), (38, 34), (36, 34), (38, 32), (36, 32), (37, 34), (38, 33), (36, 33), (35, 34), (35, 33), (39, 32), (39, 34), (39, 33), (36, 31), (39, 35), (35, 35)], guardian: false, warped: false, warper: None)),
         lair: Some((intact: true, gold: 50, mana: 110, items: [1200], prisoner: true, special: 0, fought_by: [], apparent: Some(208))),
         owner: None,
     ), (

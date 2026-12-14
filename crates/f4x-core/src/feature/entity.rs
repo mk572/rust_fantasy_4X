@@ -82,6 +82,7 @@ pub struct NodeInfo {
     pub owner: Option<PlayerId>,
     pub guardian: bool,
     pub warped: bool,
+    pub warper: Option<PlayerId>,
 }
 
 /// A guarded site as the rules read it.
@@ -157,6 +158,7 @@ impl<'a> Economy<'a> {
             owner: owner_of(self.ecs, entity),
             guardian: node.guardian,
             warped: node.warped,
+            warper: node.warper,
         })
     }
 

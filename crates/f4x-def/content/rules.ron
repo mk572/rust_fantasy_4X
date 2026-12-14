@@ -153,7 +153,7 @@
         aether_dispel_power: 2, seismic_cast_cost: 370, seismic_node_power: 15, fairy_ring_cast_cost: 301, power_link: (cheap_below: 100, cheap_times: 4, up_to: 500), altar_of_peace: (base: 12, percent: 30, most: 24, war: -100, no_treaty: 0, pact: 50, alliance: 100), uranus: (power: 11, power_buildings: [8 /* wizards_guild */], skill: 4, skill_buildings: [], counter_magic: 50), focus_magic: (ranged: 3, least: 3, ammo: 3, bolt: Some(60 /* sorcery_bolt */), casting: Some(131 /* focused_casting */)), blood_lust_percent: 200, divine_order: (city_and_unit_percent: -25, global_percent: -10, summon_percent: 10, combat_percent: 20), enlightenment_research: 2, enlightenment_hero_xp: 10,
         doomsday_min_squares: 4, doomsday_square_spread: 17, doomsday_unrest: 5, doomsday_shrink: 20,
         werewolves: 168 /* werewolves */,
-        black_wind_modifier: -1, unsummoning_modifier: -2, drain_rolls: 10, drain_die: 20,
+        black_wind_modifier: -1, unsummoning_modifier: -2, unsummoning_strikes_own: true, drain_rolls: 10, drain_die: 20,
         earthquake_building_percent: 15, earthquake_unit_percent: 25,
         spell_lock_difficulty: 150, suppress_magic_strength: 500,
         // Wind Mastery: the movement of the ships and fliers of a wizard who keeps it, and of the others', in percent.

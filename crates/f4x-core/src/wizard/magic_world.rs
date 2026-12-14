@@ -365,6 +365,13 @@ impl World {
         if def.has_hook(crate::spell::special::SPELL_OF_MASTERY) && !self.mastery_open_to(player) {
             return Err(MagicError::NotAvailable);
         }
+        if matches!(
+            crate::spell::dispel::CounterEffect::of(def),
+            Some((crate::spell::dispel::CounterEffect::SpellBinding, _))
+        ) && self.binding_recharges(player)
+        {
+            return Err(MagicError::NotAvailable);
+        }
         let needs_target = self.spell_needs_target(player, spell);
         if self.spell_has_hook(spell, crate::item::crafting::CRAFT_ITEM) {
             // The items are designed first: `Command::CraftItem`.

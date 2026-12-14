@@ -113,6 +113,7 @@ impl World {
                 wall_of_fire: has_wall("fire"),
                 wall_of_darkness: has_wall("darkness"),
                 warded_realms: economy.city_shielded_realms(c),
+                wards: economy.city_wards(c),
                 cloud_of_shadow: economy.held_city_effect(city_entity, CityEffect::CloudOfShadow),
                 heavenly_light: economy.held_city_effect(city_entity, CityEffect::HeavenlyLight),
                 counter_magic: if economy.city_has_effect(c, CityEffect::UranusBlessing) {
@@ -135,6 +136,8 @@ impl World {
             city,
             node_aura: None,
             node_site: None,
+            guarded_node: city_entity.is_none()
+                && economy.node_at(site).is_some_and(|n| n.guardian),
         };
         (ground.node_aura, ground.node_site) = self.node_realms_at(site, city_entity.is_none());
         if let Some(map) = self.map() {
@@ -358,6 +361,10 @@ impl World {
             dispel_percent,
             dispel_power: self.dispel_power(player),
             node_mastery: magic.stat(rules, Stat::NodeImmunity, 0) > 0,
+            researched_mastery: magic
+                .known()
+                .iter()
+                .any(|&s| rules.spells.get(s).id == crate::spell::special::SPELL_OF_MASTERY),
         }
     }
 

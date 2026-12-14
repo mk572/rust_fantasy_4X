@@ -673,6 +673,13 @@ impl<'a> Economy<'a> {
     /// Whether a wizard other than `owner` keeps Armageddon, and whether one keeps Great Wasting
     /// (`city_modifiers`: the unrest it brings to the city). One pass over the players, no list
     /// of them made or sorted: the answer does not depend on the order.
+    /// Whether a wizard other than `owner` keeps the global spell going.
+    pub(crate) fn another_keeps(&self, owner: Option<PlayerId>, effect: GlobalEffect) -> bool {
+        self.ecs.query::<&PlayerId>().iter().any(|&id| {
+            id != crate::player::MONSTERS && Some(id) != owner && self.keeps_global(id, effect)
+        })
+    }
+
     fn others_keep_curses(&self, owner: Option<PlayerId>) -> (bool, bool, bool) {
         let (mut armageddon, mut wasting, mut doomsday) = (false, false, false);
         for (player, &id) in self.ecs.query::<(hecs::Entity, &PlayerId)>().iter() {
@@ -713,8 +720,22 @@ impl<'a> Economy<'a> {
             for &b in &buildings.0 {
                 let def = rules.buildings.get(b);
                 let mut found = passive_modifiers(&def.effects, Source::Building(b));
-                // Evil Presence destroys the magic power of the religious buildings.
+                // Evil Presence destroys the magic power of the religious buildings, or under
+                // `evil_presence_calm` what they pacify and what training buildings give.
+                let calm_only = rules.config.spell_effects.changes.evil_presence_calm;
+                if evil && calm_only {
+                    let religious = rules
+                        .config
+                        .spell_effects
+                        .religious_buildings
+                        .contains(&crate::rules::BuildingId::new(def.num));
+                    found.retain(|m| {
+                        m.stat != Stat::StartingXp
+                            && !(m.stat == Stat::CityUnrest && religious && m.value.floor() < 0)
+                    });
+                }
                 if evil
+                    && !calm_only
                     && rules
                         .config
                         .spell_effects
@@ -740,6 +761,28 @@ impl<'a> Economy<'a> {
                 mods.extend(found);
             }
             mods.extend(owner.map_or_else(Vec::new, |o| self.book_modifiers(o)));
+            let changes = &rules.config.spell_effects.changes;
+            if changes.life_force_power_a_citizen != 0
+                && owner.is_some_and(|o| self.keeps_global(o, GlobalEffect::LifeForce))
+            {
+                let figures = self.ecs.get::<&Population>(city).map_or(0, |p| p.figures);
+                mods.push(Modifier::new(
+                    Stat::CityMana,
+                    crate::rules::ModOp::Add,
+                    changes.life_force_power_a_citizen * figures as i32,
+                    Source::Other,
+                ));
+            }
+            if changes.heavenly_light_power != 0
+                && self.city_has_effect(city, CityEffect::HeavenlyLight)
+            {
+                mods.push(Modifier::new(
+                    Stat::CityMana,
+                    crate::rules::ModOp::Add,
+                    changes.heavenly_light_power,
+                    Source::Other,
+                ));
+            }
             if owner.is_some_and(|o| self.keeps_global(o, GlobalEffect::Enlightenment)) {
                 let figures = self.ecs.get::<&Population>(city).map_or(0, |p| p.figures);
                 mods.push(Modifier::new(
@@ -780,6 +823,20 @@ impl<'a> Economy<'a> {
             } else {
                 100
             };
+            let dimmed = match rules.config.spell_effects.changes.eternal_night {
+                Some((kept, _)) if self.another_keeps(owner, GlobalEffect::EternalNight) => {
+                    kept as i32
+                }
+                _ => 100,
+            };
+            if dimmed < 100 {
+                mods.push(Modifier::new(
+                    Stat::CityMana,
+                    crate::rules::ModOp::Add,
+                    power * dimmed / 100 - power,
+                    Source::Other,
+                ));
+            }
             let percent = devout * factor / 100;
             let religious = power * percent / 100;
             if religious > power {
@@ -1114,7 +1171,14 @@ impl<'a> Economy<'a> {
             def.production_percent
         };
         if gaia && def.class.is_forest() {
-            base * 2
+            let factor = self
+                .content
+                .rules
+                .config
+                .spell_effects
+                .changes
+                .gaia_forest_factor;
+            base * factor.max(2) as i32
         } else {
             base
         }
@@ -1215,7 +1279,9 @@ impl<'a> Economy<'a> {
             wild_food += sq.wild_food;
             cost_reduction += sq.cost_reduction;
         }
-        if self.city_has_effect(city, CityEffect::GaiasBlessing) {
+        let gaia = &self.content.rules.config.spell_effects.changes;
+        if gaia.gaia_size_percent.is_none() && self.city_has_effect(city, CityEffect::GaiasBlessing)
+        {
             terrain_food = terrain_food.percent(150);
         }
         // The land's food in quarters of a food to start with (a tile's halves doubled), so a
@@ -1298,10 +1364,11 @@ impl<'a> Economy<'a> {
             pacify += police / self.content.rules.config.city.police_per_rebel.max(1);
         }
         // Stream of Life: the citizens are so pleased that unrest disappears (see B8).
-        if self.city_has_effect(city, CityEffect::StreamOfLife) {
-            0
-        } else {
-            (raw_rebels - pacify).clamp(0, figures as i32) as u32
+        let stream = self.city_has_effect(city, CityEffect::StreamOfLife);
+        match self.content.rules.config.spell_effects.changes.stream_calms {
+            _ if !stream => (raw_rebels - pacify).clamp(0, figures as i32) as u32,
+            Some(calmed) => (raw_rebels - pacify - calmed).clamp(0, figures as i32) as u32,
+            None => 0,
         }
     }
 
@@ -1436,6 +1503,12 @@ impl<'a> Economy<'a> {
             max_size.saturating_sub(spells.drought_size_penalty)
         } else {
             max_size
+        };
+        let max_size = match spells.changes.gaia_size_percent {
+            Some(more) if self.city_has_effect(city, CityEffect::GaiasBlessing) => {
+                max_size * (100 + more) / 100
+            }
+            _ => max_size,
         };
         let max_size = max_size + self.retort_room(city, race_id);
         let max_size = max_size.min(self.max_city_size);

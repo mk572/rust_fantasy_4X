@@ -55,6 +55,16 @@ impl World {
     /// Drain Power: the victim loses 10 to 200 mana (not more than they have); returns what
     /// was taken.
     pub(crate) fn drain_power(&mut self, victim: PlayerId, rng: &mut GameRng) -> HalfInt {
+        if let Some((flat, percent)) = self.content.rules.config.spell_effects.changes.drain {
+            let Some(t) = self.treasury_mut(victim) else {
+                return HalfInt::ZERO;
+            };
+            let have = t.mana.max(HalfInt::ZERO);
+            let wanted = flat + have.floor() * percent as i32 / 100;
+            let taken = HalfInt::from_int(wanted).min(have);
+            t.mana -= taken;
+            return taken;
+        }
         let wanted = HalfInt::from_int(
             (0..self.content.rules.config.spell_effects.drain_rolls)
                 .map(|_| rng.roll(self.content.rules.config.spell_effects.drain_die) as i32)
@@ -71,6 +81,9 @@ impl World {
     /// The mana Drain Power takes on average, before the victim's pool caps it.
     pub fn expected_drain(&self) -> f32 {
         let e = &self.content.rules.config.spell_effects;
+        if let Some((flat, _)) = e.changes.drain {
+            return flat as f32;
+        }
         e.drain_rolls as f32 * (e.drain_die as f32 + 1.0) / 2.0
     }
 
@@ -284,7 +297,13 @@ impl World {
 
     /// Great Unsummoning: every fantastic creature on both planes, the caster's too, must resist
     /// at -2 or be banished.
-    pub(crate) fn great_unsummoning(&mut self, rng: &mut GameRng) -> u32 {
+    pub(crate) fn great_unsummoning(&mut self, caster: PlayerId, rng: &mut GameRng) -> u32 {
+        let own = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .unsummoning_strikes_own;
         let spell = self
             .content
             .rules
@@ -295,7 +314,7 @@ impl World {
             self.content.rules.config.spell_effects.unsummoning_modifier,
             rng,
             spell,
-            |w, u, _| w.units().unit_realm(u).is_some(),
+            move |w, u, owner| (own || owner != caster) && w.units().unit_realm(u).is_some(),
         )
     }
 
@@ -317,6 +336,24 @@ impl World {
         city: hecs::Entity,
         rng: &mut GameRng,
     ) -> Result<Event, ShakeError> {
+        let floating = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .earthquake_spares_floating
+            && self
+                .economy()
+                .city_has_effect(city, crate::spell::city::CityEffect::FlyingFortress);
+        if floating {
+            return Ok(Event::EarthquakeStruck {
+                city,
+                units_lost: 0,
+                buildings_lost: 0,
+            });
+        }
+        self.mark_struck_outpost(city);
         let (units_lost, buildings_lost) = self.shake_city(
             city,
             self.content

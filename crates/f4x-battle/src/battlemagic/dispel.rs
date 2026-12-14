@@ -89,8 +89,13 @@ impl Battle {
         }
         let mut kept = Vec::new();
         let mut removed = Vec::new();
+        let fixed = self.content.rules.battle.changes.taken_undispellable;
         for m in list {
-            if m.caster != by
+            let def = self.content.rules.spells.get(m.spell);
+            let held = fixed
+                && (UnitEffect::CreatureBinding.is_in(def) || UnitEffect::Possession.is_in(def));
+            if !held
+                && m.caster != by
                 && dispel_roll(
                     &self.content.rules.battle,
                     strength,

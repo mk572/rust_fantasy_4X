@@ -184,7 +184,22 @@ impl World {
         if self.global_attack_certain(spell) {
             return 1.0;
         }
+        let ratio = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .disjunction_percent;
+        let disjoins = matches!(
+            CounterEffect::of(self.content.rules.spells.get(spell)),
+            Some((CounterEffect::Disjunction, _))
+        );
         self.dispel_strength(by, spell, 0).map_or(0.0, |s| {
+            if let Some(percent) = ratio.filter(|_| disjoins) {
+                let whole = (self.dispel_difficulty(held, Some(caster)) * percent / 100).max(1);
+                return (s as f32 / whole as f32).min(1.0);
+            }
             f4x_def::rules::resistance::dispel_chance(
                 &self.content.rules.battle,
                 s,
@@ -270,19 +285,33 @@ impl World {
         match who {
             // Spell Lock guards a unit's spells, not a city's.
             Target::Unit(u) => {
-                self.dispel_enchantments(SpellTarget::Unit(u), strength, by, rng, gone)
+                self.dispel_enchantments(SpellTarget::Unit(u), strength, by, false, rng, gone)
             }
             Target::City(c) => {
-                self.dispel_enchantments(SpellTarget::City(c), strength, by, rng, gone)
+                self.dispel_enchantments(SpellTarget::City(c), strength, by, false, rng, gone)
             }
             Target::Tile(at) => {
                 let mut removed = self.dispel_node(at, strength, rng);
                 removed += self.dispel_road(at, strength, rng);
                 if let Some(c) = self.economy().city_at(at) {
-                    removed += self.dispel_target(Target::City(c), strength, by, rng, gone);
+                    removed += self.dispel_enchantments(
+                        SpellTarget::City(c),
+                        strength,
+                        by,
+                        true,
+                        rng,
+                        gone,
+                    );
                 }
                 for u in self.units().units_at(at) {
-                    removed += self.dispel_target(Target::Unit(u), strength, by, rng, gone);
+                    removed += self.dispel_enchantments(
+                        SpellTarget::Unit(u),
+                        strength,
+                        by,
+                        true,
+                        rng,
+                        gone,
+                    );
                 }
                 removed
             }
@@ -296,6 +325,7 @@ impl World {
         target: SpellTarget,
         strength: u32,
         by: PlayerId,
+        of_the_square: bool,
         rng: &mut dyn Rng,
         gone: &mut Vec<Event>,
     ) -> u32 {
@@ -305,7 +335,11 @@ impl World {
         } else {
             DispelSite::City
         };
-        let list = self.spells().enchantments_on(target);
+        let mut list = self.spells().enchantments_on(target);
+        if of_the_square && self.area_dispel_spares_blessings() {
+            let owner = self.target_owner(target);
+            list.retain(|&(_, caster)| Some(caster) != owner);
+        }
         let (_, removed) = self.dispel_list(list, strength, by, on_unit, rng);
         for &(spell, victim) in &removed {
             self.remove_enchantment(target, spell, victim);
@@ -391,8 +425,36 @@ impl World {
         }
         let difficulty = self.dispel_difficulty(spell, Some(victim));
         // Spell Binding never fails when the setting says so (`global_attack_certain`).
+        if steal
+            && self
+                .content
+                .rules
+                .config
+                .spell_effects
+                .changes
+                .binding_copies
+                .is_some()
+        {
+            self.bind_copy(by, spell);
+            return Some(true);
+        }
         let certain = steal && self.settings.rules.spell_binding_always_succeeds;
-        if !certain && !dispel_roll(&self.content.rules.battle, strength, difficulty, rng) {
+        // Under `disjunction_percent` the chance is the strength over so much of the difficulty.
+        let ratio = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .disjunction_percent;
+        let beaten = match ratio {
+            _ if certain => true,
+            Some(percent) if !steal => {
+                rng.next_u32() % (difficulty * percent / 100).max(1) < strength
+            }
+            _ => dispel_roll(&self.content.rules.battle, strength, difficulty, rng),
+        };
+        if !beaten {
             return Some(false);
         }
         self.despawn_spell(instance);
@@ -401,6 +463,35 @@ impl World {
             self.reveal_for_globals(by);
         }
         Some(true)
+    }
+
+    /// Spell Binding under `binding_copies`: `by` learns the spell, its owner keeps it, and the
+    /// next use waits.
+    fn bind_copy(&mut self, by: PlayerId, spell: SpellId) {
+        if let Some(mut w) = self.wizard_mut(by) {
+            w.learn(spell);
+        }
+        let round = self.tally().round;
+        let uses = self.extras.bindings.entry(by).or_default();
+        *uses = (uses.0 + 1, round);
+    }
+
+    /// Whether Spell Binding's wizard must still wait, or has used it for the last time.
+    pub fn binding_recharges(&self, by: PlayerId) -> bool {
+        let Some((first, later, most)) = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .binding_copies
+        else {
+            return false;
+        };
+        self.extras.bindings.get(&by).is_some_and(|&(uses, round)| {
+            let wait = if uses > 1 { later } else { first };
+            uses >= most || self.tally().round < round + wait
+        })
     }
 
     /// Spell Blast: the mana `victim` has put into the spell being cast, if any.
@@ -426,14 +517,35 @@ impl World {
         Some((spell, spent))
     }
 
+    fn area_dispel_spares_blessings(&self) -> bool {
+        self.content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .area_dispel_curses_only
+    }
+
+    fn target_owner(&self, target: SpellTarget) -> Option<PlayerId> {
+        match target {
+            SpellTarget::City(c) => Some(self.economy().city_owner(c)).flatten(),
+            SpellTarget::Unit(u) => self.units().unit_owner(u),
+            _ => None,
+        }
+    }
+
     /// Disenchant Area needs something of another wizard's to attack on the square: an
     /// enchantment on the city or a unit there, a warped node or an enchanted road.
     pub fn check_dispel_area(&self, at: Position, by: PlayerId) -> Result<(), TargetError> {
         let theirs = |t: SpellTarget| {
+            let owner = self
+                .area_dispel_spares_blessings()
+                .then(|| self.target_owner(t))
+                .flatten();
             self.spells()
                 .enchantments_on(t)
                 .iter()
-                .any(|&(_, caster)| caster != by)
+                .any(|&(_, caster)| caster != by && Some(caster) != owner)
         };
         let node = self.economy().node_at(at).is_some_and(|n| n.warped);
         let road = self.map.as_ref().is_some_and(|m| {

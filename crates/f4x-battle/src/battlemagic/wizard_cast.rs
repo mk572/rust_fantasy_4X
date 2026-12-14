@@ -43,6 +43,9 @@ pub struct WizardMagic {
     pub dispel_power: u32,
     /// Node Mastery: the node the battle is on does not stop its spells.
     pub node_mastery: bool,
+    /// Has researched the Spell of Mastery.
+    #[serde(default)]
+    pub researched_mastery: bool,
 }
 
 impl Default for WizardMagic {
@@ -52,6 +55,7 @@ impl Default for WizardMagic {
             dispel_percent: [100; 6],
             dispel_power: 1,
             node_mastery: false,
+            researched_mastery: false,
         }
     }
 }
@@ -239,6 +243,11 @@ impl Battle {
         let mastery = self.magic[side.index()].node_mastery;
         if !mastery && self.node_stops(realm, difficulty) {
             return true;
+        }
+        if self.rules().changes.mastery_is_uncounterable
+            && self.magic[side.index()].researched_mastery
+        {
+            return false;
         }
         self.counter_magic_stops(side, difficulty)
     }

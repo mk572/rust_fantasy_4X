@@ -24,7 +24,7 @@ impl World {
     ) -> Vec<Event> {
         // The listed cost: what books and retorts take off does not count.
         let cost = self.content.rules.spells.get(spell).cost;
-        let mut events = self.seismic_mastery_strikes(caster, cost, rng);
+        let mut events = Vec::new();
         let others: Vec<PlayerId> = self
             .player_ids()
             .into_iter()
@@ -43,15 +43,27 @@ impl World {
 
     /// Seismic Mastery: a big spell of its wizard also shakes the largest city of a wizard they
     /// are at war with.
-    fn seismic_mastery_strikes(
+    pub(crate) fn seismic_mastery_strikes(
         &mut self,
         caster: PlayerId,
-        cost: u32,
+        spell: SpellId,
         rng: &mut GameRng,
     ) -> Vec<Event> {
+        // The listed cost, as for the other reactions.
+        let cost = self.content.rules.spells.get(spell).cost;
         let least = self.content.rules.config.spell_effects.seismic_cast_cost;
         if cost < least || !self.has_global_effect(caster, GlobalEffect::SeismicMastery) {
             return Vec::new();
+        }
+        if self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .seismic_is_aimed
+        {
+            return self.ready_earthquake(caster);
         }
         let economy = self.economy();
         let target = economy
@@ -66,6 +78,27 @@ impl World {
             .and_then(|city| self.earthquake(city, rng).ok())
             .into_iter()
             .collect()
+    }
+
+    /// Under `seismic_is_aimed`: the earthquake is a spell paid for and waiting for its wizard's
+    /// choice of city, unless the wizard is already casting something.
+    fn ready_earthquake(&mut self, caster: PlayerId) -> Vec<Event> {
+        let quake = self
+            .content
+            .rules
+            .spells
+            .iter()
+            .find(|(_, d)| crate::spell::wizard::CityStrike::Earthquake.is_in(d))
+            .map(|(id, _)| id);
+        let busy = self.wizard(caster).is_none_or(|w| w.casting().is_some());
+        let Some(quake) = quake.filter(|&q| !busy && self.spell_has_target(caster, q)) else {
+            return Vec::new();
+        };
+        self.begin_casting_with(caster, quake, 0, 0);
+        vec![Event::SpellReady {
+            player: caster,
+            spell: quake,
+        }]
     }
 
     /// Fairy Ring: a dear spell of another wizard brings `owner` a creature they know how to

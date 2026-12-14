@@ -860,6 +860,11 @@ impl<'a> WizardMut<'a> {
         self.get_mut::<KnownSpells>().known.insert(spell);
     }
 
+    /// Skill points that come from elsewhere than the power split (drained mana).
+    pub fn gain_skill_points(&mut self, points: i32) {
+        self.get_mut::<Skill>().points += points.max(0);
+    }
+
     /// The turn's income of research and skill: research goes to the spell, skill points to
     /// casting skill (an archmage gets half as much again: `SkillGainPercent`). Returns the mana for the reserve.
     pub fn take_power(

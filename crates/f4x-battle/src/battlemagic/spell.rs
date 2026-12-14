@@ -15,8 +15,9 @@ use f4x_def::rules::defs::SpellSave;
 use f4x_def::rules::effects::DamageTraits;
 use f4x_def::rules::immunity::{effective_resistance, Immunities};
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};
 use f4x_def::rules::unit_effect::UnitEffect;
-use f4x_def::rules::{Modifier, SpellDef, SpellId};
+use f4x_def::rules::{SpellDef, SpellId};
 use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
 
@@ -300,6 +301,7 @@ impl Battle {
             (SpellType::Apocalypse, _) => self.apocalypse(side, player),
             (SpellType::Channel, SpellAim::Unit(t)) => self.channel_event(spell, t),
             (SpellType::Raise, SpellAim::Unit(t)) => self.raise_dead(side, t),
+            (SpellType::Stasis, SpellAim::Unit(t)) => self.stasis(def.realm, t),
             (SpellType::Animate, SpellAim::Unit(t)) => self.animate_dead(side, t),
             (SpellType::CounterMagic, _) => {
                 let strength = self.rules().counter_magic_pool.unwrap_or(pool as u32);
@@ -398,6 +400,7 @@ impl Battle {
             (SpellType::Enchant { mods, grants, save }, SpellAim::Unit(target)) => {
                 let mut mods = mods.clone();
                 mods.extend(self.extra_mods(spell, target));
+                mods.extend(self.holy_armor_mod(spell, def, target));
                 if let Some(refused) = self.curse_refusal(def, save.as_ref(), target) {
                     return refused;
                 }
@@ -494,7 +497,10 @@ impl Battle {
         if let Some(id) = over {
             let one_in = self.content.rules.battle.fissure_one_in;
             if self.roll(one_in) == 1 {
-                let dmg = self.destroy_unit(id);
+                let dmg = match self.content.rules.battle.changes.fissure_damage {
+                    None => self.destroy_unit(id),
+                    Some((total, a_figure)) => self.damage_for_good(id, total, a_figure),
+                };
                 events.extend(self.spell_events_for_damage(id, Some(dmg), DamageTypes::NONE));
             }
         }
@@ -503,6 +509,39 @@ impl Battle {
             events.push(BattleEvent::WallDestroyed { cell });
         }
         events
+    }
+
+    /// The defence Holy Armor gives a unit of little defence (`changes.holy_armor`).
+    fn holy_armor_mod(&self, spell: SpellId, def: &SpellDef, target: usize) -> Option<Modifier> {
+        let (low, bonus) = self.rules().changes.holy_armor?;
+        (UnitEffect::HolyArmor.is_in(def) && self.units[target].own_base_defense() <= low)
+            .then(|| Modifier::new(Stat::Defense, ModOp::Add, bonus, Source::Spell(spell)))
+    }
+
+    /// Stasis cast in battle on a unit: one that fails to resist sleeps through the rest.
+    fn stasis(&mut self, realm: Realm, target: usize) -> Vec<BattleEvent> {
+        let Some(modifier) = self.rules().changes.stasis_in_battle else {
+            return Vec::new();
+        };
+        if !self.resist_fails(target, Some(realm), modifier) {
+            return vec![BattleEvent::SpellResisted { unit: target }];
+        }
+        let u = &mut self.units[target];
+        u.in_stasis = true;
+        u.attacked = true;
+        u.end_moves();
+        Vec::new()
+    }
+
+    /// The greater of `total` and `a_figure` for each figure, taken from the unit for good.
+    fn damage_for_good(&mut self, id: usize, total: i32, a_figure: u32) -> crate::attack::Damage {
+        let u = &self.units[id];
+        let mut state = u.defender_state(&self.content.rules, self.field_bonus_for(u));
+        let amount = total.max((state.figures * a_figure) as i32);
+        let dmg = crate::attack::unblockable(&mut state, amount).all_gone();
+        self.units[id].set_from(&state);
+        self.units[id].record(dmg);
+        dmg
     }
 
     /// The resistance check of a spell with a `save` (a curse): the events of a refusal when the
@@ -540,14 +579,24 @@ impl Battle {
         if let Some(refused) = self.curse_refusal(def, save, target) {
             return refused;
         }
-        let kind = match self.roll(3) {
-            1 => WarpKind::Attack,
-            2 => WarpKind::Defense,
-            _ => WarpKind::Resistance,
-        };
-        let mods = warp_mods(kind, spell, self.rules());
+        let mut kinds = vec![WarpKind::Attack, WarpKind::Defense, WarpKind::Resistance];
+        let mut mods = Vec::new();
+        if self.rules().changes.warp_never_repeats {
+            // What it has already stays, and is not drawn again.
+            let had = self.units[target].warped.clone();
+            for &kind in &had {
+                mods.extend(warp_mods(kind, spell, self.rules()));
+            }
+            kinds.retain(|k| !had.contains(k));
+        }
+        if kinds.is_empty() {
+            return vec![BattleEvent::SpellResisted { unit: target }];
+        }
+        let kind = kinds[self.roll(kinds.len() as u32) as usize - 1];
+        mods.extend(warp_mods(kind, spell, self.rules()));
         self.enchant_unit(target, spell, player, &mods, &[]);
         self.units[target].warp = Some(kind);
+        self.units[target].warped.push(kind);
         vec![BattleEvent::SpellEnchanted {
             unit: target,
             spell,

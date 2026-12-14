@@ -24,7 +24,7 @@
     // invisibility_penalty_per_square for each square, Blur blur_penalty. Magic weapons (and Eldritch
     // Weapon) add magic_weapon_bonus; Eldritch Weapon takes eldritch_block_penalty off the blocks.
     to_hit: (range_penalty_squares: 3, long_range_most_penalty: 1, invisibility_penalty_per_square: 1,
-        blur_penalty: 1, magic_weapon_bonus: 1, eldritch_block_penalty: 1),
+        blur_penalty: 1, blur_miss_percent: 0, blur_invisible_miss_percent: 0, magic_weapon_bonus: 1, eldritch_block_penalty: 1),
     // What weapons of each quality add to the attacks and the defence: magic, mithril, adamantium.
     weapon_material_bonus: [0, 1, 2],
     // The Lucky ability: what the unit gains, and what whoever attacks it loses to hit.
@@ -54,8 +54,10 @@
         gate_of_hades_damage: 1,
         supreme_light: (melee: 2, ranged: 2, resistance_per_defense: 3),
         terror_modifier: 1,
+        terror_to_hit: 0,
         // The moves Entangle takes from a walker as its turn begins.
         entangle_moves: 1,
+        entangle_fliers: false,
     ),
     // Dispel Evil's touch is checked at a modifier to the resistance (the undead's is harder). A
     // stoning or death touch an item or spell gives costs the target that much more resistance, and
@@ -88,6 +90,8 @@
     vortex_most: 10, vortex_bolt_one_in: 3,
     // The hit points a regenerating unit gets back as its turn begins.
     regeneration_heals: 1,
+    // Added to the resistance of the check against Cause Fear.
+    fear_modifier: 0,
     // The moves a shot costs (or all that are left).
     shot_moves: 10,
     // A summoned demon appears on one of this many free squares nearest its side's edge.

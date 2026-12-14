@@ -2222,6 +2222,7 @@ mod tests {
                 aura: vec![(spot.x, spot.y)],
                 guardian: false,
                 warped: false,
+                warper: None,
             }),
             lair: None,
             guards: Vec::new(),

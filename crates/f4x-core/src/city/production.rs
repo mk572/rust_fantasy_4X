@@ -514,6 +514,18 @@ impl Economy<'_> {
     /// `without_guild` (Adamant Alchemy: the city's owner has Alchemy).
     pub fn city_weapon_quality_with(&self, city: hecs::Entity, without_guild: bool) -> u8 {
         use crate::unit::{WEAPON_ADAMANTIUM, WEAPON_MAGIC, WEAPON_MITHRIL};
+        // `evil_presence_calm`: the guild trains nothing.
+        if self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .evil_presence_calm
+            && self.evil_presence_active(city)
+        {
+            return 0;
+        }
         if !without_guild
             && !self.city_has_building(
                 city,
