@@ -27,7 +27,7 @@ use f4x_def::content::Content;
 use crate::rules::{Rarity, Realm, SpellId, Stat, UnitId, UnitKind};
 use crate::unit::movement::MoveError;
 
-use crate::wizard::{all_retorts, retort_available, retort_cost, retort_in_game};
+use crate::wizard::{all_retorts, retort_available, retort_cost, retort_excluded, retort_in_game};
 use crate::world::{Event, World};
 
 /// Units that can guard a site of `realm`: summoned creatures of that realm that are not
@@ -295,6 +295,7 @@ pub(crate) fn award_special(
             let (view, books) = (wizard.view(), wizard.view().books());
             let options: Vec<_> = all_retorts(rules)
                 .filter(|r| !view.has(*r) && retort_available(rules, *r, &books))
+                .filter(|&r| !retort_excluded(rules, r, &view.retorts()))
                 .filter(|&r| retort_in_game(rules, r, heroes))
                 .filter(
                     |r| *r != crate::wizard::magic::Retort::new(9), /* myrran */

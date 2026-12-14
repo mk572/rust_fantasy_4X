@@ -175,6 +175,36 @@ fn build_game_in(
     scripted(Game::from(world))
 }
 
+/// Give the city at `at` its food buildings, fill it up to its size limit and set its farmers, so
+/// that it feeds its army.
+pub(crate) fn feed(w: &mut Game, at: Position) {
+    let Some(city) = w.economy().city_at(at) else {
+        panic!("no city at {at:?}")
+    };
+    let Some(owner) = w.economy().city_owner(city) else {
+        panic!("no owner at {at:?}")
+    };
+    let food: Vec<_> = w
+        .content()
+        .rules
+        .buildings
+        .iter()
+        .filter(|(_, b)| {
+            b.effects.iter().any(|r| {
+                matches!(r.effect, f4x_def::rules::effects::Effect::Modify { stat, .. }
+                    if stat == f4x_def::rules::Stat::CityFood)
+            })
+        })
+        .map(|(id, _)| id)
+        .collect();
+    for building in food {
+        w.scenario_set_building(city, building, true);
+    }
+    let most = w.economy().city_economy(city).map_or(0, |e| e.max_size);
+    w.scenario_set_citizens(city, most);
+    w.balance_farmers(owner);
+}
+
 /// Spawn `count` units of `unit` at `pos` for `owner`.
 pub fn spawn(
     world: &mut World,

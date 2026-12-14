@@ -8,7 +8,7 @@ use f4x_def::rules::ai_strategy::ForgeLevers;
 use crate::lever::Levered;
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::player::view::PlayerView;
-use f4x_def::rules::{BuildingId, UnitId, UnitKind};
+use f4x_def::rules::{BuildingId, UnitId};
 
 use crate::phase::{phase, Phase};
 
@@ -97,7 +97,7 @@ pub(crate) fn low_tier(view: &PlayerView, unit: hecs::Entity) -> bool {
     let Some(race) = def.race else {
         return false;
     };
-    def.kind == UnitKind::Normal
+    def.kind.is_normal()
         && rules
             .races
             .get(race)

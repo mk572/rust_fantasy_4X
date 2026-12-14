@@ -709,7 +709,7 @@ impl App {
         let level_path = def.level_path.map(|p| content.rules.level_paths.get(p));
         let level = level_path
             .filter(|_| {
-                matches!(def.kind, UnitKind::Normal | UnitKind::Hero)
+                (def.kind.is_normal() || def.kind == UnitKind::Hero)
                     && !game.units().unit_is_undead(unit)
             })
             .and_then(|p| {

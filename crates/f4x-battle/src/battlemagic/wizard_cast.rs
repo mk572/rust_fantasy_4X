@@ -38,7 +38,7 @@ pub struct WizardMagic {
     pub spells: Vec<KnownSpell>,
     /// How many times its cost a spell of each realm (by [`Realm::index`]) cast by this wizard
     /// resists a dispel.
-    pub dispel_multiplier: [u32; 6],
+    pub dispel_percent: [u32; 6],
     /// How many times as strong its dispels are (Runemaster).
     pub dispel_power: u32,
     /// Node Mastery: the node the battle is on does not stop its spells.
@@ -49,7 +49,7 @@ impl Default for WizardMagic {
     fn default() -> Self {
         Self {
             spells: Vec::new(),
-            dispel_multiplier: [1; 6],
+            dispel_percent: [100; 6],
             dispel_power: 1,
             node_mastery: false,
         }
@@ -86,8 +86,8 @@ impl Battle {
                 Some(BattleSpell {
                     spell: k.spell,
                     cost: k.cost,
-                    takes_extra_mana: kind.takes_extra_mana(),
-                    target: def.target,
+                    takes_extra_mana: kind.takes_extra_mana(&self.content.rules.battle),
+                    target: def.battle_target(),
                     castable: caster.is_some_and(|c| !c.cast_this_turn && k.cost <= c.affordable())
                         && !self.ward_stops(side, Some(def.realm)),
                 })
@@ -108,7 +108,7 @@ impl Battle {
         let kind = SpellType::of(spell, def).ok_or(SpellError::Unsupported)?;
         let known = self.known_spell(side, spell);
         let least = known.map_or(def.cost as i32, |k| k.cost);
-        if !kind.takes_extra_mana() {
+        if !kind.takes_extra_mana(&self.content.rules.battle) {
             return Ok((least, def.cost as i32));
         }
         let pool = if mana == 0 {
@@ -243,9 +243,9 @@ impl Battle {
         self.counter_magic_stops(side, difficulty)
     }
 
-    /// How hard a spell of `realm` cast by the wizard of `side` is to dispel: its cost times this.
-    pub fn dispel_multiplier_of(&self, side: Side, realm: Realm) -> u32 {
-        self.magic[side.index()].dispel_multiplier[realm.index()]
+    /// How hard a spell of `realm` cast by the wizard of `side` is to dispel: its cost times this percent.
+    pub fn dispel_percent_of(&self, side: Side, realm: Realm) -> u32 {
+        self.magic[side.index()].dispel_percent[realm.index()]
     }
 
     /// The wizard whose turn it is casts a spell: checked, paid, stopped or made. A cast that
@@ -268,7 +268,7 @@ impl Battle {
             mana: paid,
         }];
         // The node under the battle, then the enemy's Counter Magic reserve, try to stop it.
-        let difficulty = pool as u32 * self.dispel_multiplier_of(side, def.realm);
+        let difficulty = pool as u32 * self.dispel_percent_of(side, def.realm) / 100;
         if self.spell_stopped(side, Some(def.realm), difficulty) {
             events.push(BattleEvent::SpellCountered { side, spell });
         } else {
@@ -308,7 +308,7 @@ impl Battle {
         // The enemy's Counter Magic tries to stop it (not the Web an ability casts).
         let exempt = source == SpellSource::Ability
             && f4x_def::rules::unit_effect::UnitEffect::Web.is_in(&def);
-        let difficulty = pool as u32 * self.dispel_multiplier_of(side, def.realm);
+        let difficulty = pool as u32 * self.dispel_percent_of(side, def.realm) / 100;
         let stopped = !exempt && self.spell_stopped(side, Some(def.realm), difficulty);
         if stopped {
             events.push(BattleEvent::SpellCountered { side, spell });

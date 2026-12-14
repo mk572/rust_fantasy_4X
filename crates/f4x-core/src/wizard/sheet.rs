@@ -19,6 +19,7 @@ use crate::wizard::magic::{
     base_casting_skill, default_spells, open_spells_of, pick_spells, skill_points_for, CastStart,
     Casting, MagicError, PowerShares, Retort,
 };
+use crate::wizard::magic::{is_crafting, is_summoning};
 use crate::wizard::retort;
 use crate::world::rng::GameRng;
 use crate::world::setting::SpellLibraryDef;
@@ -263,6 +264,43 @@ impl<'a> Wizard<'a> {
     pub fn cost_reduction(&self, rules: &Rules, def: &SpellDef) -> i32 {
         self.extra_books(rules, def) * rules.config.wizard.book_step_percent
             + retort::cost_cut(rules, &self.retorts(), def)
+            + self
+                .primary(rules, def.realm)
+                .map(|p| p.cost_cut)
+                .sum::<i32>()
+    }
+
+    /// What the retorts give for `realm` when it is the wizard's primary realm (the most books).
+    fn primary<'r>(
+        &self,
+        rules: &'r Rules,
+        realm: Realm,
+    ) -> impl Iterator<Item = f4x_def::rules::PrimaryRealm> + 'r {
+        let most = f4x_def::rules::primary_realm(|r| u32::try_from(self.books_in(r)).unwrap_or(0));
+        let retorts = if most == Some(realm) {
+            self.retorts()
+        } else {
+            BTreeSet::new()
+        };
+        retorts
+            .into_iter()
+            .filter_map(move |r| rules.retorts.try_get(r).and_then(|d| d.primary_realm))
+    }
+
+    /// Percent by which the wizard's spells of `realm` resist dispelling more.
+    pub fn dispel_resist_percent(&self, rules: &Rules, realm: Option<Realm>) -> u32 {
+        let all: u32 = self
+            .retorts()
+            .iter()
+            .filter_map(|&r| rules.retorts.try_get(r))
+            .map(|d| d.dispel_resist_percent)
+            .sum();
+        let primary: u32 = realm.map_or(0, |realm| {
+            self.primary(rules, realm)
+                .map(|p| p.dispel_resist_percent)
+                .sum()
+        });
+        all + primary
     }
 
     /// Books beyond the seventh in the realm of `def` (none for the arcane spells).
@@ -278,6 +316,10 @@ impl<'a> Wizard<'a> {
     pub fn research_bonus(&self, rules: &Rules, def: &SpellDef) -> i32 {
         self.extra_books(rules, def) * rules.config.wizard.book_step_percent
             + retort::research_bonus(rules, &self.retorts(), def)
+            + self
+                .primary(rules, def.realm)
+                .map(|p| p.research_percent)
+                .sum::<i32>()
     }
 
     /// The power base split by the wizard's percentages. Rounding goes to research; if the
@@ -466,8 +508,21 @@ pub fn casting_cost(
     if !in_battle && def.overland_x5 {
         cost *= rules.config.wizard.overland_cost_factor;
     }
+    if def.fixed_cost {
+        return cost;
+    }
     if let Some(w) = wizard {
-        cost -= cost * w.cost_reduction(rules, def) / 100;
+        let mut cut = w.cost_reduction(rules, def);
+        // Spellweaver: overland, and not for summoning or making items.
+        if !in_battle && !is_summoning(def) && !is_crafting(def) {
+            cut += w
+                .retorts()
+                .iter()
+                .filter_map(|&r| rules.retorts.try_get(r))
+                .map(|d| d.overland_cost_cut)
+                .sum::<i32>();
+        }
+        cost -= cost * cut.min(100) / 100;
     }
     let omened = &rules.config.spell_effects.evil_omens_realms;
     if evil_omens && omened.contains(&def.realm) {

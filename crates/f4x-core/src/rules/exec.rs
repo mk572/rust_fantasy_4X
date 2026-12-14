@@ -246,7 +246,7 @@ fn run_effect(
             });
         }
         // Battle spells: the battle carries them out (`battle/spells.rs`).
-        Effect::Slay { .. } => {}
+        Effect::Slay { .. } | Effect::Exalt(_) => {}
         Effect::Summon { unit, count } => {
             if let Some(at) = tile_of(who, host) {
                 host.summon(ctx.owner, at, *unit, *count);

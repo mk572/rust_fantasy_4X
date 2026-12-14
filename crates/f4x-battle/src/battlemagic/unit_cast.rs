@@ -113,8 +113,8 @@ impl Battle {
                     spell,
                     source,
                     cost,
-                    takes_extra_mana: kind.takes_extra_mana(),
-                    target: def.target,
+                    takes_extra_mana: kind.takes_extra_mana(&self.content.rules.battle),
+                    target: def.battle_target(),
                     castable: ready && cost <= u.mana && !self.ward_stops(u.side, Some(def.realm)),
                 })
             })
@@ -151,7 +151,7 @@ impl Battle {
         let kind = SpellType::of(spell, &def).ok_or(err(SpellError::Unsupported))?;
         let least = unit_cast_cost(&def, &self.content.rules, self.evil_omens);
         let (paid, pool) = match source {
-            SpellSource::Mana if kind.takes_extra_mana() => {
+            SpellSource::Mana if kind.takes_extra_mana(&self.content.rules.battle) => {
                 let pool = if mana == 0 { least } else { mana as i32 };
                 if pool < least {
                     return Err(err(SpellError::TooLittle));

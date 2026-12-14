@@ -846,7 +846,7 @@ mod tests {
             .attack
             .march_turns
     }
-    use crate::testworld::{at, game, spawn, COAST_CITY, P0, P1};
+    use crate::testworld::{at, feed, game, spawn, COAST_CITY, P0, P1};
     use f4x_core::world::World;
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
@@ -1784,11 +1784,13 @@ mod tests {
             113, /* high_men_paladins */
             side + keep,
         );
+        // Enough citizens that the army and the ship are fed: a ship eats too.
+        feed(&mut w, port);
         let mut ai = Ai::new(P0);
         let mut landed = false;
         for _ in 0..60 {
             let mut events = Vec::new();
-            w.balance_farmers(P0);
+            feed(&mut w, port);
             crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
             crate::dispatch::revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             crate::naval::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);

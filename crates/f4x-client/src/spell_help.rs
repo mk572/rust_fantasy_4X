@@ -7,7 +7,7 @@ use crate::spell_art::Role;
 use f4x_core::spell::facts::{SpellAimedAt, SpellFacts, SpellKind, SpellLearn};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::effects::Effect;
-use f4x_def::rules::{Rarity, SpellId, SpellTarget, UnitOnly};
+use f4x_def::rules::{Rarity, SpellId, SpellTarget, UnitKind};
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -44,6 +44,17 @@ fn rarity_key(rarity: Rarity) -> &'static str {
         Rarity::Uncommon => "picks.uncommon",
         Rarity::Rare => "picks.rare",
         Rarity::VeryRare => "picks.very_rare",
+    }
+}
+
+fn unit_kind_key(kind: UnitKind) -> &'static str {
+    match kind {
+        UnitKind::Normal => "spellhelp.kind_normal",
+        UnitKind::Hero => "spellhelp.kind_hero",
+        UnitKind::Summoned => "spellhelp.kind_summoned",
+        UnitKind::Construct => "spellhelp.kind_construct",
+        UnitKind::Ship => "spellhelp.kind_ship",
+        UnitKind::Undead => "spellhelp.kind_undead",
     }
 }
 
@@ -94,10 +105,15 @@ impl App {
             self.text(kind_key(facts.kind)),
         ];
         let mut target = self.text(target_key(facts.aimed_at));
-        if def.unit_only == UnitOnly::NormalOrHero {
+        if !def.unit_only.is_empty() {
+            let kinds = def
+                .unit_only
+                .iter()
+                .map(|&k| self.text(unit_kind_key(k)))
+                .collect::<Vec<_>>();
             target = self.text_with(
-                "spellhelp.normal_units",
-                &Args::new().text("target", target),
+                "spellhelp.only_kinds",
+                &Args::new().text("target", target).list("kinds", kinds),
             );
         }
         if !def.only_against.is_empty() {

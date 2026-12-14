@@ -54,6 +54,33 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
             idle.push(hook.name.to_string());
         }
         for arg in hook.args {
+            // Given by a mod's spell only.
+            let modded = [
+                ("battlefield", "blazing_march"),
+                ("battlefield", "gate_of_hades"),
+                ("battle_effect", "wave_of_despair"),
+                ("global_effect", "aether_binding"),
+                ("global_effect", "seismic_mastery"),
+                ("global_effect", "fairy_ring"),
+                ("global_effect", "power_link"),
+                ("global_effect", "divine_order"),
+                ("city_effect", "altar_of_peace"),
+                ("unit_effect", "land_linking"),
+                ("unit_effect", "focus_magic"),
+                ("unit_effect", "blood_lust"),
+                ("unit_effect", "mystic_surge"),
+                ("battlefield", "supreme_light"),
+                ("battle_effect", "apocalypse"),
+                ("city_effect", "uranus_blessing"),
+                ("city_effect", "drought"),
+                ("city_effect", "dark_ritual"),
+                ("global_effect", "enlightenment"),
+                ("global_effect", "doomsday"),
+                ("unit_effect", "sanctify"),
+            ];
+            if modded.contains(&(hook.name, *arg)) {
+                continue;
+            }
             if !used.contains(&(hook.name, *arg)) {
                 idle.push(format!("{} {arg}", hook.name));
             }

@@ -207,7 +207,7 @@ fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
     let strongest = rules
         .units
         .iter()
-        .filter(|(_, d)| d.kind == f4x_def::rules::UnitKind::Normal && d.level_path.is_some())
+        .filter(|(_, d)| d.kind.is_normal() && d.level_path.is_some())
         .filter(|&(id, _)| {
             view.can_build(city, f4x_core::city::production::ProductionItem::Unit(id))
                 .is_ok()
@@ -300,7 +300,7 @@ fn group_power(
             ArmyScope::ShipsAndFliers => view.unit_is_ship_or_flier(u),
             _ => view.unit_def(u).is_some_and(|d| match scope {
                 ArmyScope::All => true,
-                ArmyScope::Normal => d.kind == f4x_def::rules::UnitKind::Normal,
+                ArmyScope::Normal => d.kind.is_normal(),
                 ArmyScope::Realm(r) => d.realm == Some(r),
                 ArmyScope::ShipsAndFliers => false,
             }),
@@ -678,12 +678,7 @@ fn mastery_worth(view: &PlayerView, spell: SpellId) -> f32 {
     let normal: Vec<hecs::Entity> = view
         .my_units()
         .into_iter()
-        .filter(|&u| {
-            is_fighter(view, u)
-                && view
-                    .unit_def(u)
-                    .is_some_and(|d| d.kind == f4x_def::rules::UnitKind::Normal)
-        })
+        .filter(|&u| is_fighter(view, u) && view.unit_def(u).is_some_and(|d| d.kind.is_normal()))
         .collect();
     let power: f32 = normal.iter().map(|&u| view.unit_power(u)).sum();
     if normal.is_empty() || power <= 0.0 {
@@ -1241,7 +1236,7 @@ pub(crate) fn arming_share(view: &PlayerView, units: usize) -> f32 {
         });
         let field = def.effects.iter().any(|r| {
             matches!(&r.effect, f4x_core::rules::effects::Effect::Custom { name, args }
-                if name == "battlefield" && args.first().is_some_and(|a| a == "metal_fires"))
+                if name == "battlefield" && args.first().is_some_and(|a| a == "metal_fires" || a == "blazing_march"))
         });
         if field && cost <= mana {
             return 1.0;

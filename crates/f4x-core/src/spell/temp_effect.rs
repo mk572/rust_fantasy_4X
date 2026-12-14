@@ -249,6 +249,12 @@ impl<'a> UnitView<'a> {
                 }
             }
         }
+        if self
+            .unit_effects(unit)
+            .contains(crate::spell::unit_effect::UnitEffect::FocusMagic)
+        {
+            f4x_def::rules::weapon::focus_abilities(&mut out, &self.content.rules);
+        }
         if self.unit_counts_as_undead(unit) {
             for &n in &self.content.rules.config.abilities.undead_immunities {
                 let a = n;

@@ -50,6 +50,8 @@ pub struct Combatant {
     pub special: SpecialAttacks,
     /// Eldritch Weapon: the defender blocks with one plus fewer.
     pub eldritch: bool,
+    /// Faces by which the blocks against this attacker are harder still (Mystic Surge).
+    pub block_penalty: i32,
     /// Immolation: every melee blow also burns the defender (strength 4, fire).
     pub immolation: bool,
     /// Cause fear (a Cloak of Fear too): figures of the defender that fail a death resistance
@@ -131,19 +133,29 @@ impl DefenderState {
 
     /// The blows one roll of `defense` stops: Invulnerability stops more
     /// (`invulnerability_block`).
-    fn blocks(&self, defense: i32, eldritch: bool, rules: &BattleRules, rng: &mut dyn Rng) -> i32 {
+    fn blocks(
+        &self,
+        defense: i32,
+        attacker: &Combatant,
+        rules: &BattleRules,
+        rng: &mut dyn Rng,
+    ) -> i32 {
         let invulnerable = self.effects.contains(UnitEffect::Invulnerability);
-        let eldritch = if eldritch {
+        let eldritch = if attacker.eldritch {
             rules.to_hit.eldritch_block_penalty
         } else {
             0
         };
-        roll_successes(rules.combat_die, defense, self.to_block - eldritch, rng)
-            + if invulnerable {
-                rules.invulnerability_block
-            } else {
-                0
-            }
+        roll_successes(
+            rules.combat_die,
+            defense,
+            self.to_block - eldritch - attacker.block_penalty,
+            rng,
+        ) + if invulnerable {
+            rules.invulnerability_block
+        } else {
+            0
+        }
     }
 
     /// Hit points left over all figures.
@@ -438,7 +450,7 @@ pub fn process_attack(
                 );
                 let hits = landed(hits, attacker.miss_percent, rng);
                 least = attacker.least_damage.map_or(0, |l| l.of(hits));
-                (hits - def.blocks(defense, attacker.eldritch, rules, rng)).max(least)
+                (hits - def.blocks(defense, attacker, rules, rng)).max(least)
             }
         } else {
             0
@@ -456,7 +468,7 @@ pub fn process_attack(
                 dealt += need;
                 // The overflow meets the next figure's defense.
                 if dmg > 0 && !def.takes_doom(attacker) {
-                    let blocked = def.blocks(defense.unwrap_or(0), attacker.eldritch, rules, rng);
+                    let blocked = def.blocks(defense.unwrap_or(0), attacker, rules, rng);
                     dmg = (dmg - blocked).max(dmg.min(least - dealt)).max(0);
                 }
             } else {
@@ -538,7 +550,7 @@ pub fn spell_attack(
                 rng,
             );
             let hits = landed(hits, attacker.miss_percent, rng);
-            (hits - def.blocks(defense, attacker.eldritch, rules, rng)).max(0)
+            (hits - def.blocks(defense, attacker, rules, rng)).max(0)
         }
     };
     match volley {

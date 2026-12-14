@@ -5,17 +5,31 @@
 use std::sync::Arc;
 
 use f4x_battle::battle::content_ref::ContentRef;
-use f4x_battle::testutil::face_to_face;
+use f4x_battle::battle::facts::{Overland, OverlandSpell};
+use f4x_battle::battle::{BattleEvent, Side};
+use f4x_battle::battlemagic::caster::SpellAim;
+use f4x_battle::battlemagic::spell_type::SpellType;
+use f4x_battle::battlemagic::wizard_cast::KnownSpell;
+use f4x_battle::testutil::{face_to_face, reseeded, StubWorld};
+use f4x_battle::unit::Status;
+use f4x_core::city::production::{ProductionError, ProductionItem};
+use f4x_core::city::FoundCityError;
 use f4x_core::hero::{kind, Tier};
-use f4x_core::rules::{Ability, MovementType, UnitId, UnitKind};
+use f4x_core::player::PlayerId;
+use f4x_core::rules::exec::Target;
+use f4x_core::rules::BuildingId;
+use f4x_core::rules::{Ability, MovementType, SpellId, Stat, UnitId, UnitKind};
+use f4x_core::wizard::{BuildError, WizardBuild};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event};
 use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
-use f4x_def::load::load_content_layers;
+use f4x_def::load::{load_content_layers, load_help};
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
+use f4x_def::rules::SpellTarget;
 use f4x_def::testdir::{mods_dir, shipped_dir};
+use f4x_master::Game;
 use f4x_newgame::setup::{new_game, NewGame};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -224,7 +238,11 @@ fn a_settler_that_settles_is_a_city_and_a_unit_of_swordsmen() -> TestResult {
         unit,
         name: "New".to_owned(),
     });
-    assert!(w.economy().city_at(site).is_some(), "{events:?}");
+    let city = w.economy().city_at(site).ok_or("no outpost")?;
+    let has = w.city_buildings(city);
+    for b in &content.rules.config.outpost.buildings {
+        assert!(has.iter().any(|h| h.num() == b.num()), "{events:?}");
+    }
     let there: Vec<_> = w
         .units()
         .units_at(site)
@@ -232,6 +250,10 @@ fn a_settler_that_settles_is_a_city_and_a_unit_of_swordsmen() -> TestResult {
         .filter_map(|u| w.units().unit_def(u).map(|d| d.num))
         .collect();
     assert_eq!(there, settler.1.into_iter().collect::<Vec<_>>());
+    let before = w.city_population(city);
+    let mut game = Game::new(w.world, w.rng);
+    game.play_round();
+    assert_ne!(game.world().city_population(city), before, "it grows");
     Ok(())
 }
 
@@ -269,5 +291,825 @@ fn an_arch_angel_adds_its_primal_force_to_the_owners_power() -> TestResult {
         w.income(player).power_base,
         before + HalfInt::from_int(power)
     );
+    Ok(())
+}
+
+/// The spell the mod adds under `id`.
+fn added_spell(content: &Content, id: &str) -> Result<SpellId, String> {
+    content
+        .rules
+        .spells
+        .iter()
+        .find(|(_, def)| def.id == id)
+        .map(|(spell, _)| spell)
+        .ok_or_else(|| format!("no spell {id}"))
+}
+
+#[test]
+fn dispelling_wave_takes_the_spells_off_every_unit_of_a_battle() -> TestResult {
+    let content = with_mod()?;
+    let wave = added_spell(&content, "dispelling_wave")?;
+    let cost = content.rules.spells.get(wave).cost as i32;
+    let blessing = SpellId::new(130 /* heroism */);
+    let mut battle = face_to_face(
+        104, /* high_men_spearmen */
+        104, /* high_men_spearmen */
+        1,
+    );
+    battle.content = ContentRef::new(Arc::new(content));
+    battle.magic[Side::Attacker.index()].spells = vec![KnownSpell {
+        spell: wave,
+        cost,
+        cut: 0,
+    }];
+    let listed = battle.battle_spells(Side::Attacker);
+    assert_eq!(
+        listed[0].target,
+        SpellTarget::Battlefield,
+        "nothing to pick"
+    );
+
+    // The enemy's lasting spells on two units, so that the wave has more than one to reach.
+    let enemy = battle.player_of(Side::Defender);
+    let held = OverlandSpell {
+        spell: blessing,
+        caster: enemy,
+        difficulty: 1,
+        lock_difficulty: 0,
+    };
+    StubWorld::sourced(&battle).install(&mut battle);
+    let mut without = std::collections::BTreeMap::new();
+    without.insert(1, battle.units[1].sheet().clone());
+    battle.overland.insert(
+        1,
+        Overland {
+            spells: vec![held],
+            without,
+        },
+    );
+    let mut taken = false;
+    for seed in 0..20 {
+        let mut b = reseeded(&battle, seed);
+        let cast = b.cast(wave, SpellAim::None, (cost * 10) as u32);
+        let cast = cast.map_err(|e| format!("{e:?}"))?;
+        taken |= cast.events.iter().any(
+            |e| matches!(e, BattleEvent::SpellDispelled { unit: 1, removed, .. } if *removed > 0),
+        );
+    }
+    assert!(taken, "a strong wave takes an easy spell off");
+    Ok(())
+}
+
+#[test]
+fn survival_instinct_strengthens_the_creatures_of_its_wizard_and_no_normal_unit() -> TestResult {
+    let content = with_mod()?;
+    let instinct = added_spell(&content, "survival_instinct")?;
+    let spec = NewGame {
+        seed: 5,
+        all_ai: true,
+        ..NewGame::with_wizards(2)
+    };
+    let (world, rng) = new_game(&content, &spec)?;
+    let mut w = Table::new(world, rng);
+    let player = w.wizards()[0];
+    let home = w.economy().cities_of(player)[0].1;
+    let made = |w: &mut Table, unit: u16| {
+        w.apply(Command::CreateUnit {
+            owner: player,
+            pos: home,
+            unit: UnitId::new(unit),
+        })
+        .iter()
+        .find_map(|e| match e {
+            Event::UnitCreated { unit, .. } => Some(*unit),
+            _ => None,
+        })
+        .ok_or("no room")
+    };
+    let creature = w
+        .content()
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|d| d.kind == UnitKind::Summoned)
+        .ok_or("no creature")?
+        .num;
+    let beast = made(&mut w, creature)?;
+    let soldier = made(&mut w, 104 /* high_men_spearmen */)?;
+    let stats = |w: &Table, unit| {
+        [Stat::Defense, Stat::Resistance, Stat::ToHit].map(|s| w.units().unit_stat(unit, s))
+    };
+    let before = [stats(&w, beast), stats(&w, soldier)];
+    w.scenario_add_global(player, instinct);
+    let after = [stats(&w, beast), stats(&w, soldier)];
+    for (now, was) in after[0].iter().zip(before[0]) {
+        assert!(*now > was, "the creature: {before:?} to {after:?}");
+    }
+    assert_eq!(after[1], before[1], "the soldier");
+    Ok(())
+}
+
+#[test]
+fn blazing_march_strengthens_every_unit_of_its_side_creatures_too() -> TestResult {
+    let content = with_mod()?;
+    let march = added_spell(&content, "blazing_march")?;
+    let cost = content.rules.spells.get(march).cost as i32;
+    let creature = content
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|d| {
+            d.kind == UnitKind::Summoned && d.stats.get(&Stat::Melee).is_some_and(|v| v.floor() > 0)
+        })
+        .ok_or("no creature")?
+        .num;
+    let mut battle = face_to_face(creature, 104 /* high_men_spearmen */, 1);
+    battle.content = ContentRef::new(Arc::new(content));
+    battle.magic[Side::Attacker.index()].spells = vec![KnownSpell {
+        spell: march,
+        cost,
+        cut: 0,
+    }];
+    let before = [0, 1].map(|u| battle.field_bonus_for(&battle.units[u]).melee);
+    let cast = battle.cast(march, SpellAim::None, 0);
+    cast.map_err(|e| format!("{e:?}"))?;
+    let after = [0, 1].map(|u| battle.field_bonus_for(&battle.units[u]).melee);
+    assert!(
+        after[0] > before[0],
+        "the creature: {before:?} to {after:?}"
+    );
+    assert_eq!(after[1], before[1], "the enemy");
+    Ok(())
+}
+
+/// A game with the mod, its first wizard and that wizard's home city.
+fn home_game() -> Result<(Table, PlayerId, hecs::Entity), Box<dyn std::error::Error>> {
+    let content = with_mod()?;
+    let spec = NewGame {
+        seed: 5,
+        all_ai: true,
+        ..NewGame::with_wizards(2)
+    };
+    let (world, rng) = new_game(&content, &spec)?;
+    let w = Table::new(world, rng);
+    let player = w.wizards()[0];
+    let at = w.economy().cities_of(player)[0].1;
+    let city = w.economy().city_at(at).ok_or("no home city")?;
+    Ok((w, player, city))
+}
+
+#[test]
+fn a_sanctified_unit_costs_no_gold_and_makes_power() -> TestResult {
+    let (mut w, player, city) = home_game()?;
+    let spell = added_spell(w.content(), "sanctify")?;
+    let (_, home) = w.economy().cities_of(player)[0];
+    let paid = w
+        .content()
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|d| d.kind == UnitKind::Normal && d.upkeep.gold > HalfInt::ZERO)
+        .map(|d| UnitId::new(d.num))
+        .ok_or("no unit with pay")?;
+    let unit = w
+        .apply(Command::CreateUnit {
+            owner: player,
+            pos: home,
+            unit: paid,
+        })
+        .iter()
+        .find_map(|e| match e {
+            Event::UnitCreated { unit, .. } => Some(*unit),
+            _ => None,
+        })
+        .ok_or("no room")?;
+    assert_eq!(w.economy().city_owner(city), Some(player));
+    let power = w.units().units_power_income(player);
+    assert!(w.units().unit_gold_upkeep(unit) > HalfInt::ZERO);
+    w.scenario_enchant_unit(unit, spell, player);
+    assert_eq!(w.units().unit_gold_upkeep(unit), HalfInt::ZERO);
+    assert!(w.units().units_power_income(player) > power);
+    Ok(())
+}
+
+#[test]
+fn drought_lowers_the_size_limit_and_dark_ritual_raises_the_power_of_a_shrine() -> TestResult {
+    let (mut w, player, city) = home_game()?;
+    let drought = added_spell(w.content(), "drought")?;
+    let ritual = added_spell(w.content(), "dark_ritual")?;
+    let shrine = w.content().rules.config.spell_effects.religious_buildings[0];
+    w.scenario_set_building(city, shrine, true);
+    let economy = |w: &Table| w.economy().city_economy(city).ok_or("no economy");
+
+    let before = economy(&w)?;
+    w.scenario_enchant_city(city, ritual, player);
+    let ritual_on = economy(&w)?;
+    assert!(ritual_on.mana > before.mana);
+    w.scenario_enchant_city(city, drought, player);
+    assert!(economy(&w)?.max_size < ritual_on.max_size);
+    Ok(())
+}
+
+#[test]
+fn enlightenment_adds_research_for_every_citizen() -> TestResult {
+    let (mut w, player, city) = home_game()?;
+    let spell = added_spell(w.content(), "enlightenment")?;
+    let research = |w: &Table| w.economy().city_economy(city).map(|e| e.research);
+    let before = research(&w).ok_or("no economy")?;
+    w.scenario_add_global(player, spell);
+    assert!(research(&w).ok_or("no economy")? > before);
+    Ok(())
+}
+
+#[test]
+fn doomsday_troubles_the_cities_of_the_others_only() -> TestResult {
+    let (mut w, player, city) = home_game()?;
+    let spell = added_spell(w.content(), "doomsday")?;
+    let other = w.wizards()[1];
+    let at = w.economy().cities_of(other)[0].1;
+    let theirs = w.economy().city_at(at).ok_or("no rival city")?;
+    let unrest = |w: &Table, city| {
+        w.economy()
+            .city_modifiers(city)
+            .iter()
+            .filter(|m| m.stat == Stat::CityUnrest)
+            .count()
+    };
+    let before = [unrest(&w, city), unrest(&w, theirs)];
+    w.scenario_add_global(player, spell);
+    assert_eq!(unrest(&w, city), before[0]);
+    assert_eq!(unrest(&w, theirs), before[1] + 1);
+    Ok(())
+}
+
+/// A battle of the mod's content in which the attacking wizard can cast the spell `id`.
+fn battle_with(
+    content: Content,
+    id: &str,
+    enemy: u16,
+) -> Result<(f4x_battle::battle::Battle, SpellId), String> {
+    let spell = added_spell(&content, id)?;
+    let cost = content.rules.spells.get(spell).cost as i32;
+    let mut battle = face_to_face(104 /* high_men_spearmen */, enemy, 1);
+    let content = Arc::new(content);
+    for unit in &mut battle.units {
+        unit.bind(&content);
+    }
+    battle.content = ContentRef::new(content);
+    battle.magic[Side::Attacker.index()].spells = vec![KnownSpell {
+        spell,
+        cost,
+        cut: 0,
+    }];
+    Ok((battle, spell))
+}
+
+fn life_left(battle: &f4x_battle::battle::Battle, unit: usize) -> i32 {
+    battle.units[unit].hit_points()
+}
+
+#[test]
+fn gate_of_hades_withers_creatures_that_death_does_not_touch() -> TestResult {
+    let skeletons = 165 /* skeletons */;
+    let (mut battle, gate) = battle_with(with_mod()?, "gate_of_hades", skeletons)?;
+    battle
+        .cast(gate, SpellAim::None, 0)
+        .map_err(|e| format!("{e:?}"))?;
+    let before = [life_left(&battle, 0), life_left(&battle, 1)];
+    for _ in 0..20 {
+        battle.gate_of_hades(Side::Attacker);
+    }
+    assert!(life_left(&battle, 1) < before[1], "the enemy");
+    assert_eq!(life_left(&battle, 0), before[0], "the caster's unit");
+    Ok(())
+}
+
+#[test]
+fn wave_of_despair_hurts_the_enemy_units_only() -> TestResult {
+    let (mut battle, wave) = battle_with(with_mod()?, "wave_of_despair", 104)?;
+    let before = [life_left(&battle, 0), life_left(&battle, 1)];
+    battle
+        .cast(wave, SpellAim::None, 0)
+        .map_err(|e| format!("{e:?}"))?;
+    assert!(life_left(&battle, 1) < before[1], "the enemy");
+    assert_eq!(life_left(&battle, 0), before[0], "the caster's unit");
+    Ok(())
+}
+
+#[test]
+fn syphon_life_drains_the_unit_it_is_aimed_at() -> TestResult {
+    let (mut battle, syphon) = battle_with(with_mod()?, "syphon_life", 104)?;
+    let before = life_left(&battle, 1);
+    battle
+        .cast(syphon, SpellAim::Unit(1), 0)
+        .map_err(|e| format!("{e:?}"))?;
+    assert!(life_left(&battle, 1) < before);
+    Ok(())
+}
+
+#[test]
+fn aether_binding_makes_dispels_stronger_and_adds_casting_skill() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let binding = added_spell(w.content(), "aether_binding")?;
+    // The skill it adds grows with the number of the round: let one pass.
+    w.start_round(3);
+    let before = (w.dispel_power(player), w.income(player).split.skill);
+    w.scenario_add_global(player, binding);
+    let after = (w.dispel_power(player), w.income(player).split.skill);
+    assert!(after.0 > before.0, "{before:?} to {after:?}");
+    assert!(after.1 > before.1, "{before:?} to {after:?}");
+    Ok(())
+}
+
+/// `player` casts `spell` on `target`, already paid for.
+fn cast_paid(w: &mut Table, player: PlayerId, spell: SpellId, target: Target) {
+    w.cheat_learn_spell(player, spell);
+    w.scenario_casting(player, spell, 0);
+    w.apply(Command::ResolveCast { player, target });
+}
+
+#[test]
+fn divine_order_changes_what_every_wizard_pays() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let order = added_spell(w.content(), "divine_order")?;
+    let other = w.wizards()[1];
+    let id = |w: &Table, id| added_spell(w.content(), id);
+    let (bless, bears) = (id(&w, "bless")?, id(&w, "war_bears")?);
+    let cost = |w: &Table, spell, in_battle| w.casting_cost(player, spell, in_battle);
+    let before = [
+        cost(&w, bless, false),
+        cost(&w, bears, false),
+        cost(&w, bless, true),
+    ];
+    w.scenario_add_global(other, order);
+    assert!(cost(&w, bless, false) < before[0], "a unit enchantment");
+    assert!(cost(&w, bears, false) > before[1], "a summoning");
+    assert!(cost(&w, bless, true) > before[2], "a combat cast");
+    let once = cost(&w, bears, false);
+    w.scenario_add_global(player, order);
+    assert!(cost(&w, bears, false) > once, "a second Divine Order adds");
+    Ok(())
+}
+
+#[test]
+fn power_link_takes_power_from_a_cheap_spell_of_another_wizard() -> TestResult {
+    let (mut w, player, home) = home_game()?;
+    let other = w.wizards()[1];
+    let link = added_spell(w.content(), "power_link")?;
+    let cheap = added_spell(w.content(), "stream_of_life")?;
+    w.scenario_add_global(other, link);
+    let mana = |w: &Table| {
+        f4x_core::player::view::PlayerView::new(w, other)
+            .treasury()
+            .mana
+    };
+    let before = mana(&w);
+    cast_paid(&mut w, player, cheap, Target::City(home));
+    assert!(mana(&w) > before);
+    Ok(())
+}
+
+#[test]
+fn fairy_ring_answers_a_dear_spell_with_a_creature() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let other = w.wizards()[1];
+    let ring = added_spell(w.content(), "fairy_ring")?;
+    let bears = added_spell(w.content(), "war_bears")?;
+    let dear = added_spell(w.content(), "arch_angel")?;
+    let rules = &w.content().rules;
+    assert!(rules.spells.get(dear).cost >= rules.config.spell_effects.fairy_ring_cast_cost);
+    w.scenario_add_global(other, ring);
+    w.cheat_learn_spell(other, bears);
+    let units = |w: &Table| w.units().player_units(other).len();
+    let before = units(&w);
+    let at = w.economy().cities_of(player)[0].1;
+    cast_paid(&mut w, player, dear, Target::Tile(at));
+    assert!(units(&w) > before);
+    Ok(())
+}
+
+#[test]
+fn seismic_mastery_shows_the_world_feeds_the_nodes_and_shakes_an_enemy() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let other = w.wizards()[1];
+    let mastery = added_spell(w.content(), "seismic_mastery")?;
+    let dear = added_spell(w.content(), "arch_angel")?;
+    assert!(!w.sees_all(player));
+    w.scenario_add_global(player, mastery);
+    assert!(w.sees_all(player));
+    w.declare_war(player, other);
+    w.cheat_learn_spell(player, dear);
+    w.scenario_casting(player, dear, 0);
+    let at = w.economy().cities_of(player)[0].1;
+    let events = w.apply(Command::ResolveCast {
+        player,
+        target: Target::Tile(at),
+    });
+    let shaken = events.iter().find_map(|e| match e {
+        Event::EarthquakeStruck { city, .. } => Some(*city),
+        _ => None,
+    });
+    let shaken = shaken.ok_or("no earthquake")?;
+    assert_eq!(w.economy().city_owner(shaken), Some(other));
+    Ok(())
+}
+
+#[test]
+fn altar_of_peace_gives_research_more_of_it_among_friends() -> TestResult {
+    let (mut w, player, home) = home_game()?;
+    let altar = added_spell(w.content(), "altar_of_peace")?;
+    let alone = w.income(player).city_research;
+    w.scenario_enchant_city(home, altar, player);
+    assert!(w.income(player).city_research > alone);
+    let other = w.wizards()[1];
+    w.declare_war(player, other);
+    let at_war = w.altar_research(player);
+    assert!(at_war < w.content().rules.config.spell_effects.altar_of_peace.base);
+    Ok(())
+}
+
+#[test]
+fn uranus_blessing_arms_and_feeds_its_city() -> TestResult {
+    let (mut w, player, home) = home_game()?;
+    let blessing = added_spell(w.content(), "uranus_blessing")?;
+    let tower = w
+        .content()
+        .rules
+        .config
+        .spell_effects
+        .uranus
+        .skill_buildings[0];
+    let guild = w
+        .content()
+        .rules
+        .config
+        .spell_effects
+        .uranus
+        .power_buildings[0];
+    for b in [tower, guild] {
+        w.cheat_add_building(home, b);
+    }
+    let before = w.blessed_yield(player);
+    w.scenario_enchant_city(home, blessing, player);
+    let after = w.blessed_yield(player);
+    assert!(after.power > before.power, "{before:?} to {after:?}");
+    assert!(after.skill > before.skill, "{before:?} to {after:?}");
+    Ok(())
+}
+
+/// A unit of `number` for `player` at their home city, with the spell on it.
+fn enchanted(
+    w: &mut Table,
+    player: PlayerId,
+    number: u16,
+    spell: &str,
+) -> Result<(hecs::Entity, SpellId), String> {
+    let spell = added_spell(w.content(), spell)?;
+    let at = w.economy().cities_of(player)[0].1;
+    let made = w.apply(Command::CreateUnit {
+        owner: player,
+        pos: at,
+        unit: UnitId::new(number),
+    });
+    let unit = made
+        .iter()
+        .find_map(|e| match e {
+            Event::UnitCreated { unit, .. } => Some(*unit),
+            _ => None,
+        })
+        .ok_or("no unit")?;
+    Ok((unit, spell))
+}
+
+#[test]
+fn land_linking_strengthens_a_creature_and_only_moves_a_normal_unit_better() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let (bears, link) = enchanted(&mut w, player, 179 /* war_bears */, "land_linking")?;
+    let (men, _) = enchanted(
+        &mut w,
+        player,
+        104, /* high_men_spearmen */
+        "land_linking",
+    )?;
+    let melee = |w: &Table, u| w.units().unit_stat(u, Stat::Melee);
+    let before = [melee(&w, bears), melee(&w, men)];
+    w.scenario_enchant_unit(bears, link, player);
+    w.scenario_enchant_unit(men, link, player);
+    assert!(melee(&w, bears) > before[0]);
+    assert_eq!(melee(&w, men), before[1]);
+    Ok(())
+}
+
+#[test]
+fn focus_magic_turns_arrows_into_magic_and_gives_a_fighter_a_bolt() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let bolt = w.content().rules.config.spell_effects.focus_magic.bolt;
+    let bolt = bolt.ok_or("no bolt")?;
+    // Swordsmen with no ranged attack, and bowmen.
+    for number in [
+        105, /* high_men_swordsmen */
+        41,  /* barbarian_bowmen */
+    ] {
+        let (unit, focus) = enchanted(&mut w, player, number, "focus_magic")?;
+        w.scenario_enchant_unit(unit, focus, player);
+        let abilities = w.units().unit_abilities(unit);
+        assert!(abilities.contains(&bolt), "{number}: {abilities:?}");
+        let least = w.content().rules.config.spell_effects.focus_magic.least;
+        let ranged = w.units().unit_stat(unit, Stat::Ranged);
+        assert!(ranged >= least, "{number}: {ranged:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn blood_lust_leaves_its_unit_undead() -> TestResult {
+    let (mut w, player, _) = home_game()?;
+    let (men, lust) = enchanted(
+        &mut w,
+        player,
+        104, /* high_men_spearmen */
+        "blood_lust",
+    )?;
+    w.cheat_learn_spell(player, lust);
+    w.scenario_casting(player, lust, 0);
+    w.apply(Command::ResolveCast {
+        player,
+        target: Target::Unit(men),
+    });
+    assert!(w.units().unit_is_undead(men));
+    Ok(())
+}
+
+#[test]
+fn mystic_surge_makes_its_unit_a_creature_that_nothing_heals() -> TestResult {
+    let (mut battle, surge) = battle_with(with_mod()?, "mystic_surge", 104)?;
+    let moves = battle.units[0].moves;
+    battle
+        .cast(surge, SpellAim::Unit(0), 0)
+        .map_err(|e| format!("{e:?}"))?;
+    assert!(battle.units[0].is_fantastic());
+    assert!(battle.units[0].moves > moves);
+    assert_eq!(battle.units[0].healable(), 0);
+    Ok(())
+}
+
+#[test]
+fn apocalypse_strikes_every_enemy() -> TestResult {
+    let (mut battle, apocalypse) = battle_with(with_mod()?, "apocalypse", 104)?;
+    let events = battle
+        .cast(apocalypse, SpellAim::None, 0)
+        .map_err(|e| format!("{e:?}"))?;
+    let struck = events.events.iter().any(|e| {
+        matches!(
+            e,
+            f4x_battle::battle::BattleEvent::ChaosCalled { unit: 1, .. }
+        )
+    });
+    assert!(struck, "{:?}", events.events);
+    Ok(())
+}
+
+#[test]
+fn supreme_light_lifts_the_creatures_of_life() -> TestResult {
+    let angel = 155; /* arch_angel */
+    let (mut battle, light) = battle_with(with_mod()?, "supreme_light", angel)?;
+    battle.units[0].realm = Some(f4x_def::rules::Realm::Life);
+    let before = battle.now(0).ok_or("no unit")?.defense();
+    battle
+        .cast(light, SpellAim::None, 0)
+        .map_err(|e| format!("{e:?}"))?;
+    assert!(battle.now(0).ok_or("no unit")?.defense() > before);
+    Ok(())
+}
+
+/// Give `player` the retort of the mod called `name`.
+fn give_retort(w: &mut Table, player: PlayerId, name: &str) -> TestResult {
+    let retort = w
+        .content()
+        .rules
+        .retorts
+        .iter()
+        .find(|(_, d)| d.id == name)
+        .map(|(id, _)| id)
+        .ok_or(format!("no retort {name}"))?;
+    assert!(w.cheat_set_retort(player, retort, true), "{name}");
+    Ok(())
+}
+
+#[test]
+fn guardian_gives_the_home_city_more_room() -> TestResult {
+    let (mut w, player, city) = home_game()?;
+    let before = w.economy().city_economy(city).ok_or("no economy")?.max_size;
+    give_retort(&mut w, player, "guardian")?;
+    let after = w.economy().city_economy(city).ok_or("no economy")?.max_size;
+    assert!(after > before, "{before} {after}");
+    Ok(())
+}
+
+#[test]
+fn tactician_and_warlord_are_not_picked_together() -> TestResult {
+    let content = with_mod()?;
+    let rules = &content.rules;
+    let by = |name: &str| {
+        rules
+            .retorts
+            .iter()
+            .find(|(_, d)| d.id == name)
+            .map(|(id, _)| id)
+            .ok_or(format!("no retort {name}"))
+    };
+    let (tactician, warlord) = (by("tactician")?, by("warlord")?);
+    let picked = std::collections::BTreeSet::from([tactician]);
+    assert!(f4x_core::wizard::retort_excluded(rules, warlord, &picked));
+    let picked = std::collections::BTreeSet::from([warlord]);
+    assert!(f4x_core::wizard::retort_excluded(rules, tactician, &picked));
+    Ok(())
+}
+
+#[test]
+fn an_armorers_guild_waits_for_its_year() -> TestResult {
+    let (mut w, _, city) = home_game()?;
+    let guild = BuildingId::new(6 /* armorers_guild */);
+    let needs = w.content().rules.buildings.get(guild).requires.clone();
+    for need in needs {
+        w.cheat_add_building(city, need);
+    }
+    assert_eq!(
+        w.economy().can_build(city, ProductionItem::Building(guild)),
+        Err(ProductionError::TooEarly)
+    );
+    Ok(())
+}
+
+#[test]
+fn razing_a_city_brings_fame() -> TestResult {
+    let content = with_mod()?;
+    let spec = NewGame {
+        seed: 5,
+        all_ai: true,
+        ..NewGame::with_wizards(2)
+    };
+    let (world, rng) = new_game(&content, &spec)?;
+    let mut w = Table::new(world, rng);
+    let [player, other] = [w.wizards()[0], w.wizards()[1]];
+    let city = w.economy().cities_of(other)[0].0;
+    w.declare_war(player, other);
+    w.conquer_city(city, player, 0);
+    w.cheat_set_citizens(city, 10);
+    let before = w.units().fame(player);
+    w.apply(Command::RazeCity { player, city });
+    assert!(w.units().fame(player) > before);
+    Ok(())
+}
+
+#[test]
+fn a_sleeper_drained_to_death_is_not_raised() -> TestResult {
+    let (mut battle, _) = battle_with(with_mod()?, "wave_of_despair", 104)?;
+    battle.winner = Some(Side::Attacker);
+    battle.units[1].kill();
+    battle.units[1].status = Status::Dead;
+    battle.units[1].damage_kinds = [0, 100, 0];
+    let rules = &battle.content.rules;
+    let raised = |u| battle.is_raised_by(u, Some(UnitKind::Normal), false, rules);
+    assert!(raised(&battle.units[1]), "awake");
+    let mut asleep = battle.units[1].clone();
+    asleep.in_stasis = true;
+    assert!(!raised(&asleep), "asleep");
+    Ok(())
+}
+
+#[test]
+fn a_raised_unit_does_not_regenerate() -> TestResult {
+    let (mut battle, _) = battle_with(
+        with_mod()?,
+        "wave_of_despair",
+        147, /* troll_spearmen */
+    )?;
+    let rules = battle.content.rules.clone();
+    assert!(battle.units[1].regenerates(&rules));
+    battle.units[1].undead = true;
+    assert!(!battle.units[1].regenerates(&rules));
+    Ok(())
+}
+
+#[test]
+fn a_heros_weapons_beat_weapon_immunity() -> TestResult {
+    let (battle, _) = battle_with(with_mod()?, "wave_of_despair", 104)?;
+    let rules = &battle.content.rules;
+    let mut unit = battle.units[0].clone();
+    assert!(!unit.weapons_beat_immunity(rules));
+    let mut sheet = unit.sheet().clone();
+    sheet.hero = Some(f4x_battle::HeroSheet {
+        abilities: Default::default(),
+        casting_skill: 0,
+        item_spell_skill: 0,
+    });
+    unit.set_sheet(sheet);
+    assert!(unit.weapons_beat_immunity(rules));
+    Ok(())
+}
+
+#[test]
+fn no_city_is_founded_by_a_pole() -> TestResult {
+    let (w, player, _) = home_game()?;
+    let mut at = w.economy().cities_of(player)[0].1;
+    at.y = 0;
+    assert_eq!(w.can_found_city(at), Err(FoundCityError::Polar));
+    Ok(())
+}
+
+#[test]
+fn exaltation_gives_an_unhurt_unit_more_life() -> TestResult {
+    let (mut battle, spell) = battle_with(with_mod()?, "exaltation", 104)?;
+    let before = life_left(&battle, 0);
+    battle
+        .cast(spell, SpellAim::Unit(0), 0)
+        .map_err(|e| format!("{e:?}"))?;
+    assert!(life_left(&battle, 0) > before);
+    Ok(())
+}
+
+#[test]
+fn counter_magic_and_life_drain_take_no_extra_mana() -> TestResult {
+    let content = with_mod()?;
+    for (number, id) in [(48, "counter_magic"), (167, "life_drain")] {
+        let spell = SpellId::new(number);
+        let def = content.rules.spells.get(spell);
+        assert_eq!(def.id, id);
+        let kind = SpellType::of(spell, def).ok_or(id)?;
+        assert!(!kind.takes_extra_mana(&content.rules.battle), "{id}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_tacticians_summoned_unit_gets_the_bonus() -> TestResult {
+    let (mut battle, _) = battle_with(with_mod()?, "exaltation", 104)?;
+    let tactician = battle
+        .content
+        .rules
+        .retorts
+        .iter()
+        .find(|(_, d)| d.id == "tactician")
+        .map(|(id, _)| id)
+        .ok_or("no tactician")?;
+    let unit = battle.units[0].clone();
+    let plain = battle.add_summoned(Side::Attacker, unit.clone(), unit.cell);
+    battle.wizards[0].retorts.push(tactician);
+    let drilled = battle.add_summoned(Side::Attacker, unit.clone(), unit.cell);
+    let defense = |i: usize| battle.units[i].sheet().modifiers.len();
+    assert!(defense(drilled) > defense(plain));
+    Ok(())
+}
+
+#[test]
+fn every_help_topic_the_mods_spells_and_retorts_name_has_a_text() -> TestResult {
+    let content = with_mod()?;
+    let lang = shipped_dir().join("../../f4x-lang/content");
+    let client = shipped_dir().join("../../f4x-client/content");
+    let own = mods_dir().join("caster_of_magic");
+    let help = load_help(&[own.as_path(), lang.as_path(), client.as_path()], "en")?;
+    let told: std::collections::BTreeSet<u16> = help.topics.iter().map(|t| t.index).collect();
+    let spells = content.rules.spells.defs().iter().filter_map(|d| d.help);
+    let retorts = content.rules.retorts.defs().iter().filter_map(|d| d.help);
+    for index in spells.chain(retorts) {
+        assert!(told.contains(&index), "topic {index}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_wizard_is_made_with_no_more_retorts_than_the_mod_allows() -> TestResult {
+    let (w, _, _) = home_game()?;
+    let rules = &w.content().rules.config.wizard;
+    let retorts = w.content().rules.retorts.iter().map(|(id, _)| id);
+    let build = WizardBuild {
+        retorts: retorts.take(rules.max_chosen_retorts + 1).collect(),
+        ..w.preset_build(0).ok_or("no ready-made wizard")?
+    };
+    let build = WizardBuild {
+        preset: false,
+        ..build
+    };
+    assert_eq!(
+        w.check_wizard_build(&build),
+        Err(BuildError::TooManyRetorts)
+    );
+    Ok(())
+}
+
+#[test]
+fn every_ready_made_wizard_of_the_mod_is_a_legal_build() -> TestResult {
+    let (w, _, _) = home_game()?;
+    for wizard in w.content().rules.wizards.defs() {
+        let build = WizardBuild {
+            preset: false,
+            ..w.preset_build(wizard.num).ok_or("no build")?
+        };
+        assert_eq!(w.check_wizard_build(&build), Ok(()), "{}", wizard.id);
+    }
     Ok(())
 }

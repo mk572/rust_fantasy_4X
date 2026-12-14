@@ -388,35 +388,27 @@ fn an_earthquake_tells_the_units_and_buildings_the_city_lost_and_spares_the_flie
 }
 
 #[test]
-fn lycanthropy_makes_a_normal_unit_a_werewolf_and_is_refused_on_heroes_creatures_and_ships() {
+fn lycanthropy_makes_a_normal_unit_a_werewolf_and_is_refused_on_heroes_creatures_and_constructs() {
     let (name, mut w, p, _) = rivals().remove(0);
     // `spell_effects.werewolves`: what the unit becomes.
     let werewolves = w.content().rules.config.spell_effects.werewolves;
-    let defs: Vec<(UnitId, UnitKind, bool, bool)> = w
+    let defs: Vec<(UnitId, UnitKind, bool)> = w
         .content()
         .rules
         .units
         .defs()
         .iter()
-        .map(|d| {
-            (
-                UnitId::new(d.num),
-                d.kind,
-                d.realm.is_some(),
-                d.movement == f4x_core::rules::MovementType::Sailing,
-            )
-        })
+        .map(|d| (UnitId::new(d.num), d.kind, d.realm.is_some()))
         .collect();
     let (mut became, mut refused) = (0, 0);
-    for (def, kind, magic, ship) in defs {
+    for (def, kind, magic) in defs {
         let Some(unit) = place(&mut w, p, def) else {
             continue;
         };
         w.scenario_set_experience(unit, 100);
         // Spell 173, lycanthropy.
         let events = cast_at(&mut w, p, 173, Some(Target::Unit(unit)));
-        let normal =
-            kind == UnitKind::Normal && !magic && !ship && !w.units().unit_counts_as_undead(unit);
+        let normal = kind == UnitKind::Normal && !magic && !w.units().unit_counts_as_undead(unit);
         if normal {
             assert_eq!(refusal(&events), None, "{name}: unit {def:?}: {events:?}");
             assert!(
@@ -440,9 +432,9 @@ fn lycanthropy_makes_a_normal_unit_a_werewolf_and_is_refused_on_heroes_creatures
             let want = match kind {
                 UnitKind::Hero => TargetError::Hero,
                 UnitKind::Summoned => TargetError::Summoned,
-                UnitKind::Fantastic => TargetError::NotNormalUnit,
+                UnitKind::Construct | UnitKind::Ship => TargetError::Construct,
+                UnitKind::Undead => TargetError::NotNormalUnit,
                 UnitKind::Normal if magic => TargetError::NotNormalUnit,
-                UnitKind::Normal if ship => TargetError::Ship,
                 UnitKind::Normal => TargetError::Undead,
             };
             assert_eq!(

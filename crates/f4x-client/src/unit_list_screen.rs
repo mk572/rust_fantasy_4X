@@ -166,7 +166,7 @@ impl App {
                 .game
                 .units()
                 .unit_def(units[0])
-                .is_some_and(|d| d.kind == f4x_def::rules::UnitKind::Fantastic);
+                .is_some_and(|d| d.kind == f4x_def::rules::UnitKind::Summoned);
             if fantastic {
                 self.text("unit_list.monsters")
             } else {

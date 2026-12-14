@@ -84,7 +84,7 @@ pub fn path_index(content: &Content, num: u16, level: usize) -> Option<usize> {
         .iter()
         .map(|(_, d)| d)
         .find(|d| d.num == num)?;
-    if !matches!(def.kind, UnitKind::Normal | UnitKind::Hero) {
+    if !(def.kind.is_normal() || def.kind == UnitKind::Hero) {
         return None;
     }
     let path = content.rules.level_paths.get(def.level_path?);
@@ -718,7 +718,7 @@ pub fn unit_set(
             continue;
         }
         // The units that gain levels (normal units, settlers and engineers among them, and heroes).
-        if leveling_only && !matches!(d.kind, UnitKind::Normal | UnitKind::Hero) {
+        if leveling_only && !(d.kind.is_normal() || d.kind == UnitKind::Hero) {
             continue;
         }
         // A unit with no attack is fought too: it loses to anything that can hurt it.
@@ -1220,7 +1220,7 @@ fn levels_up(content: &Content, num: u16) -> bool {
         .units
         .iter()
         .find(|(_, u)| u.num == num)
-        .is_some_and(|(_, u)| matches!(u.kind, UnitKind::Normal | UnitKind::Hero))
+        .is_some_and(|(_, u)| u.kind.is_normal() || u.kind == UnitKind::Hero)
 }
 
 /// The unit's node at the level it fights at.

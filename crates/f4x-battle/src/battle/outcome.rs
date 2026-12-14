@@ -136,8 +136,13 @@ impl Battle {
                     side: u.side,
                     status: u.status,
                     fate: u.fate(),
-                    lost: u.lost(),
-                    regenerates: u.regenerates(rules),
+                    // Mystic Surge leaves what is left of its unit one hit point.
+                    lost: if u.surged && u.status != Status::Dead {
+                        (u.max_hit_points() - 1).max(0)
+                    } else {
+                        u.lost()
+                    },
+                    regenerates: self.regenerates_at_end(u),
                     revived: self.revived(u),
                     settler: u.is_settler(),
                     hero: kind == Some(UnitKind::Hero),

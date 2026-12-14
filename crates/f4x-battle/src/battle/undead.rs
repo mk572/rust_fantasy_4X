@@ -28,7 +28,7 @@ impl Battle {
         self.winner.is_some()
             && u.fate() != Fate::Gone
             && !u.is_immune_to(&[DamageType::Death], rules)
-            && kind == Some(UnitKind::Normal)
+            && kind.is_some_and(|k| k.is_normal() && k != UnitKind::Ship)
             && zombie_mastery
     }
 

@@ -8,7 +8,7 @@ use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::unit_flag::{UnitFlag, UnitFlags};
 use crate::rules::Ability;
-use crate::rules::{MovementType, Stat, UnitId};
+use crate::rules::{ModOp, Modifier, MovementType, Source, Stat, UnitDef, UnitId, UnitKind};
 use crate::unit::Hurt;
 use crate::world::World;
 use f4x_battle::battle::facts::{
@@ -19,6 +19,7 @@ use f4x_battle::battlemagic::spell_type::SpellType;
 use f4x_battle::battlemagic::wizard_cast::{KnownSpell, WizardMagic};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::RetortUnits;
 use f4x_def::rules::SpellId;
 
 use super::world::BattleStartError;
@@ -114,6 +115,11 @@ impl World {
                 warded_realms: economy.city_shielded_realms(c),
                 cloud_of_shadow: economy.held_city_effect(city_entity, CityEffect::CloudOfShadow),
                 heavenly_light: economy.held_city_effect(city_entity, CityEffect::HeavenlyLight),
+                counter_magic: if economy.city_has_effect(c, CityEffect::UranusBlessing) {
+                    self.content.rules.config.spell_effects.uranus.counter_magic
+                } else {
+                    0
+                },
             }
         });
         let mut ground = GroundFacts {
@@ -175,8 +181,13 @@ impl World {
             return None;
         }
         let magic = self.wizard(player)?;
-        // A wizard on the way home from banishment has nothing to cast with.
-        let skill = if self.casting_return(player) {
+        // A wizard on the way home from banishment has nothing to cast with, unless the rules
+        // let one cast in battles at a price.
+        let banished = self
+            .casting_return(player)
+            .then_some(self.content.rules.config.casting_range.banished)
+            .flatten();
+        let skill = if self.casting_return(player) && banished.is_none() {
             0
         } else {
             magic.casting_skill(&self.content.rules)
@@ -200,6 +211,15 @@ impl World {
             )
         {
             range = range.min(setting.base);
+        }
+        if let Some((plain, fixed)) = banished {
+            let far = i32::MAX;
+            let kept = magic.stat(
+                &self.content.rules,
+                crate::rules::Stat::CastingDistance,
+                far,
+            );
+            range = if kept < far { fixed } else { plain };
         }
         Some(CasterFacts {
             skill,
@@ -235,7 +255,7 @@ impl World {
             })
         };
         let revive = casts(|k| matches!(k, SpellType::Raise | SpellType::Animate));
-        let dispel = casts(|k| matches!(k, SpellType::Dispel(_)));
+        let dispel = casts(|k| matches!(k, SpellType::Dispel { .. }));
         if !revive && !dispel {
             return;
         }
@@ -292,7 +312,8 @@ impl World {
                 difficulty: self.dispel_difficulty(spell, Some(caster)),
                 lock_difficulty: if Some(spell) == lock {
                     lock_base
-                        * self.dispel_multiplier(Some(crate::rules::Realm::Sorcery), Some(caster))
+                        * self.dispel_percent(Some(crate::rules::Realm::Sorcery), Some(caster))
+                        / 100
                 } else {
                     0
                 },
@@ -320,9 +341,9 @@ impl World {
             return WizardMagic::default();
         };
         let rules = &self.content.rules;
-        let mut dispel_multiplier = [1; 6];
+        let mut dispel_percent = [100; 6];
         for realm in Realm::ALL {
-            dispel_multiplier[realm.index()] = self.dispel_multiplier(Some(realm), Some(player));
+            dispel_percent[realm.index()] = self.dispel_percent(Some(realm), Some(player));
         }
         WizardMagic {
             spells: magic
@@ -334,7 +355,7 @@ impl World {
                     cut: magic.cost_reduction(rules, rules.spells.get(spell)),
                 })
                 .collect(),
-            dispel_multiplier,
+            dispel_percent,
             dispel_power: self.dispel_power(player),
             node_mastery: magic.stat(rules, Stat::NodeImmunity, 0) > 0,
         }
@@ -348,6 +369,59 @@ impl World {
                 retorts: m.retorts().into_iter().collect(),
             })
             .unwrap_or_default()
+    }
+
+    /// What the retorts of the unit's wizard add to it in a battle (Tactician, Guardian).
+    fn retort_battle_modifiers(
+        &self,
+        unit: hecs::Entity,
+        side: Side,
+        def: &UnitDef,
+    ) -> Vec<Modifier> {
+        let view = self.units();
+        let Some(owner) = view.unit_owner(unit) else {
+            return Vec::new();
+        };
+        let Some(m) = self.wizard(owner) else {
+            return Vec::new();
+        };
+        let economy = self.economy();
+        let at_home = side == Side::Defender
+            && view
+                .unit_position(unit)
+                .and_then(|p| economy.city_at(p))
+                .is_some_and(|c| economy.city_owner(c) == Some(owner));
+        let hero = def.kind == UnitKind::Hero;
+        let has = |s: Stat| def.stats.get(&s).map_or(0, |v| v.floor()) > 0;
+        let mut mods = Vec::new();
+        for r in m.retorts() {
+            let Some(row) = self.content.rules.retorts.try_get(r) else {
+                continue;
+            };
+            for bonus in &row.battle {
+                let meant = match bonus.units {
+                    RetortUnits::All => true,
+                    RetortUnits::Heroes => hero,
+                    RetortUnits::NotHeroes => !hero,
+                };
+                if !meant || (bonus.at_home && !at_home) {
+                    continue;
+                }
+                for (stat, value) in [
+                    (Stat::Melee, bonus.melee),
+                    (Stat::Ranged, bonus.ranged),
+                    (Stat::Defense, bonus.defense),
+                    (Stat::Resistance, bonus.resistance),
+                    (Stat::ToHit, bonus.to_hit),
+                ] {
+                    let attack = matches!(stat, Stat::Melee | Stat::Ranged);
+                    if value != 0 && (!attack || has(stat)) {
+                        mods.push(Modifier::new(stat, ModOp::Add, value, Source::Retort(r)));
+                    }
+                }
+            }
+        }
+        mods
     }
 
     /// The facts of one unit; `group` is the side it fights with, to name the ship that carries it.
@@ -371,6 +445,9 @@ impl World {
         let hero = self.ecs.get::<&crate::hero::Hero>(unit).ok();
         let mut sheet = Sheet::plain(side, def.stats.clone());
         sheet.modifiers = view.own_modifiers(unit);
+        sheet
+            .modifiers
+            .extend(self.retort_battle_modifiers(unit, side, def));
         sheet.granted = view.unit_granted_abilities(unit);
         sheet.weapon_bound = view.unit_weapon_abilities(unit);
         sheet.enchantments = view.unit_enchantment_ids(unit);

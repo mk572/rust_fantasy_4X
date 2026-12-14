@@ -48,7 +48,6 @@
     "refuse_target.hero": "Helden können für diesen Zauber nicht gewählt werden.",
     "refuse_target.summoned": "Beschworene Einheiten können für diesen Zauber nicht gewählt werden.",
     "refuse_target.undead": "Untote Einheiten können für diesen Zauber nicht gewählt werden.",
-    "refuse_target.ship": "Schiffe können für diesen Zauber nicht gewählt werden.",
     "refuse_target.already_mutated": "Diese Einheit wurde bereits vom Chaos verändert.",
     "refuse_target.not_in_battle": "Diese Einheit ist nicht mehr in der Schlacht.",
     "refuse_target.unseen": "Diese Einheit ist nicht sichtbar und kann daher nicht gewählt werden.",

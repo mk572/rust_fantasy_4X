@@ -903,6 +903,17 @@ impl World {
                 self.put(unit, to);
             }
         }
+        // The moves of the fastest unit of each side, for the fleeing by speed.
+        let fastest = [Side::Attacker, Side::Defender].map(|side| {
+            outcome
+                .units
+                .iter()
+                .filter(|u| u.side == side)
+                .filter_map(&source_of)
+                .map(|e| self.units().unit_max_moves(e).floor())
+                .max()
+                .unwrap_or(0)
+        });
         for side in [Side::Attacker, Side::Defender] {
             let mut fled: Vec<(hecs::Entity, bool)> = outcome
                 .units
@@ -919,7 +930,18 @@ impl World {
             let mut lost = 0;
             for (unit, held) in fled {
                 let hero = self.units().unit_def(unit).map(|d| d.kind) == Some(UnitKind::Hero);
-                let percent = self.content.rules.battle.flee.percent(hero);
+                let flee = self.content.rules.battle.flee;
+                let percent = match flee.by_speed {
+                    Some(table) => {
+                        let mine = self.units().unit_max_moves(unit).floor();
+                        let theirs = fastest[usize::from(side == Side::Attacker)];
+                        f4x_def::rules::battle_number::FleeRules::by_difference(
+                            table,
+                            mine - theirs,
+                        )
+                    }
+                    None => flee.percent(hero),
+                };
                 if held || (!safe && rng.roll(100) <= percent) {
                     self.remove_unit_to(unit, crate::hero::Fate::Slain, outcome.winner_player());
                     lost += 1;

@@ -413,25 +413,23 @@ fn a_unit_of_a_kind_that_does_not_fit_its_data_is_refused() {
         .expect("a summoned")
         .clone();
     let s = unit_at(&summoned.id);
-    let fantastic = shipped()
+    let ship = shipped()
         .rules
         .units
         .defs()
         .iter()
-        .find(|u| u.kind == UnitKind::Fantastic)
-        .expect("a fantastic")
+        .find(|u| u.kind == UnitKind::Ship)
+        .expect("a ship")
         .clone();
-    let f = unit_at(&fantastic.id);
+    let f = unit_at(&ship.id);
     refused::<Vec<UnitDef>>("units.ron", &normal.id, |v| v[n].race = None);
     refused::<Vec<UnitDef>>("units.ron", &normal.id, |v| v[n].hero = hero.hero.clone());
     refused::<Vec<UnitDef>>("units.ron", &hero.id, |v| v[h].race = normal.race);
     refused::<Vec<UnitDef>>("units.ron", &hero.id, |v| v[h].hero = None);
     refused::<Vec<UnitDef>>("units.ron", &summoned.id, |v| v[s].realm = None);
     refused::<Vec<UnitDef>>("units.ron", &summoned.id, |v| v[s].cost = 0);
-    refused::<Vec<UnitDef>>("units.ron", &fantastic.id, |v| v[f].race = normal.race);
-    refused::<Vec<UnitDef>>("units.ron", &fantastic.id, |v| {
-        v[f].hero = hero.hero.clone()
-    });
+    refused::<Vec<UnitDef>>("units.ron", &ship.id, |v| v[f].race = normal.race);
+    refused::<Vec<UnitDef>>("units.ron", &ship.id, |v| v[f].hero = hero.hero.clone());
 }
 
 #[test]
@@ -876,9 +874,6 @@ fn battle_rules_no_die_can_be_rolled_with_are_refused() {
     refuse("vortex_bolt_one_in", |r| r.vortex_bolt_one_in = 0);
     refuse("range_penalty_squares", |r| {
         r.to_hit.range_penalty_squares = 0
-    });
-    refuse("life_drain_mana_per_penalty", |r| {
-        r.spells.life_drain_mana_per_penalty = 0
     });
     refuse("one_in", |r| r.fields.call_lightning.one_in = 0);
     refuse("least_bolts", |r| {

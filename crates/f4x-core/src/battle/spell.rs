@@ -49,8 +49,8 @@ impl World {
                 Some(BattleSpell {
                     spell,
                     cost: self.casting_cost(player, spell, true),
-                    takes_extra_mana: kind.takes_extra_mana(),
-                    target: def.target,
+                    takes_extra_mana: kind.takes_extra_mana(&self.content.rules.battle),
+                    target: def.battle_target(),
                     castable: false,
                 })
             })

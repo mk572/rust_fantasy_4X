@@ -155,4 +155,8 @@
     (num: 128, id: "aether_master", help: Some(1127), description: "Hero ability: AEther Master.", per_level: Some((numerator: 8, denominator: 1, level_offset: 1)), unmeasured: true, effects: []),
     (num: 129, id: "super_aether_master", help: Some(1128), description: "Hero ability: Super AEther Master.", per_level: Some((numerator: 12, denominator: 1, level_offset: 1)), unmeasured: true, effects: []),
     (num: 130, id: "primal_force", help: Some(1129), description: "Unit ability: Primal Force.", power: 12, unmeasured: true, effects: []),
+    (num: 131, id: "focused_casting", help: Some(1130), description: "Casters cast with more mana (Focus Magic).", caster_mana_bonus: 15, effects: []),
+    (num: 132, id: "regeneration_1", help: Some(1131), description: "Regeneration heals 1 hit points a turn.", regeneration_heals: Some(1), effects: []),
+    (num: 133, id: "regeneration_3", help: Some(1132), description: "Regeneration heals 3 hit points a turn.", regeneration_heals: Some(3), effects: []),
+    (num: 134, id: "regeneration_7", help: Some(1133), description: "Regeneration heals 7 hit points a turn.", regeneration_heals: Some(7), effects: []),
 ]

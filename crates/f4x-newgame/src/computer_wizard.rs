@@ -7,7 +7,8 @@
 use f4x_core::rules::{Realm, Rules};
 use f4x_core::wizard::magic::Retort;
 use f4x_core::wizard::{
-    all_retorts, preset_build_of, retort_available, retort_cost, retort_in_game, WizardBuild,
+    all_retorts, preset_build_of, retort_available, retort_cost, retort_excluded, retort_in_game,
+    WizardBuild,
 };
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::setting::GameSettings;
@@ -34,6 +35,11 @@ fn book_total(b: &WizardBuild) -> u8 {
 fn drop_unavailable(rules: &Rules, b: &mut WizardBuild) {
     let books = b.books.clone();
     b.retorts.retain(|&r| retort_available(rules, r, &books));
+    for r in b.retorts.clone() {
+        if retort_excluded(rules, r, &b.retorts) {
+            b.retorts.remove(&r);
+        }
+    }
 }
 
 /// How many of `total` wizards may start on Myrror, from least to most: the planes' wizards
@@ -284,7 +290,8 @@ fn add_retort(world: &mut World, b: &mut WizardBuild, picks: u8, rng: &mut GameR
     let used = b.picks_spent(&world.content().rules);
     let all: Vec<Retort> = all_retorts(&world.content().rules).collect();
     let r = all[rng.roll(all.len() as u32) as usize - 1];
-    if b.retorts.len() >= world.content().rules.config.wizard.max_retorts || r == Retort::new(9)
+    if b.retorts.len() >= world.content().rules.config.wizard.max_chosen_retorts
+        || r == Retort::new(9)
     /* myrran */
     {
         return;
@@ -365,6 +372,7 @@ fn add_retort(world: &mut World, b: &mut WizardBuild, picks: u8, rng: &mut GameR
         other => other,
     };
     if retort_available(&world.content().rules, retort, &b.books)
+        && !retort_excluded(&world.content().rules, retort, &b.retorts)
         && retort_in_game(
             &world.content().rules,
             retort,

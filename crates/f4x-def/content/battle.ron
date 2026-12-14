@@ -39,6 +39,7 @@
         // High Prayer takes the place of Prayer.
         high_prayer: (melee: 2, defense: 2, resistance: 3, to_hit: 1, to_block: 1),
         metal_fires: (melee: 1, ranged: 1),
+        blazing_march: (melee: 3, ranged: 3),
         // The part of a hero's Leadership that the ranged attacks get.
         leadership_ranged_percent: 50,
         // Call Lightning: this many bolts a turn; each try picks a unit, which is struck one time in
@@ -48,6 +49,10 @@
         // for each figure that fails.
         wrack_modifier: 1,
         wrack_damage: 1,
+        // Gate of Hades (no base spell puts it up): as Wrack, the damage for good.
+        gate_of_hades_modifier: -1,
+        gate_of_hades_damage: 1,
+        supreme_light: (melee: 2, ranged: 2, resistance_per_defense: 3),
         terror_modifier: 1,
         // The moves Entangle takes from a walker as its turn begins.
         entangle_moves: 1,
@@ -62,6 +67,11 @@
     spells: (
         // Life Drain: this much extra mana makes it a point harder to resist; a wizard gets this much
         // mana for each hit point drained.
+        wave_of_despair: (pool: 255, crowd: 2, less: 10),
+        apocalypse: (exaltation: 8, warp_modifier: -15, disintegrate_modifier: -3),
+        // The enchantments Mystic Surge can draw (Caster of Magic's program; a spell the content
+        // does not have draws nothing). Invisibility and Righteousness are not among them.
+        mystic_surge: (to_block: 1, again_percent: 70, outcomes: 31, pool: ["immolation", "guardian_wind", "blood_lust", "cloak_of_fear", "wraith_form", "regeneration", "land_linking", "water_walking", "resist_elements", "elemental_armor", "focus_magic", "iron_skin", "endurance", "spell_lock", "haste", "wind_walking", "flight", "resist_magic", "magic_immunity", "flame_blade", "true_sight", "holy_weapon", "heroism", "bless", "lionheart", "holy_armor", "invulnerability"]),
         life_drain_mana_per_penalty: 5,
         life_drain_mana_per_point: 3,
         // Earth to Mud reaches this many squares from its centre.

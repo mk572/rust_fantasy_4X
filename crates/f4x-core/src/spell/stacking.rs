@@ -22,7 +22,7 @@ impl World {
             let units = self.units();
             if let Some(kind) = units.unit_def(u).map(|d| d.kind) {
                 if let Some(why) =
-                    unit_only_refusal(def.unit_only, kind, units.unit_counts_as_undead(u))
+                    unit_only_refusal(&def.unit_only, kind, units.unit_counts_as_undead(u))
                 {
                     return Err(MagicError::Target(why));
                 }

@@ -1,7 +1,16 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
-    city: (buy_factor: (2, 2, 2)),
-    wizard: (noble_hero_gold: 20, food_per_gold: 1),
+    // Razing gains fame; production above the cost is not lost; no cities by the poles.
+    city: (buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3),
+    // Combat spells cost less by distance than in the original; a banished wizard can still cast
+    // them at four times the cost, a Channeler at twice.
+    casting_range: (beyond: [5, 8, 13, 17, 20], values: [12, 15, 20, 25, 30], banished: Some((40, 20))),
+    // Outposts grow steadily and start with a Smithy.
+    outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 24)), buildings: [8 /* smithy */],
+        spell_growth: [(29 /* gaias_blessing */, 40), (148 /* stream_of_life */, 100)],
+        curse_shrink: [(183 /* evil_presence */, 7), (196 /* pestilence */, 25), (189 /* famine */, 15), (110 /* chaos_rift */, 12)]),
+    // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
+    wizard: (noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4),
     // Heroes are warriors, mages, leaders or several of these, with more abilities to draw.
     hero_picks: [
         (gain: Ability(93 /* agility */), needs: [Warrior]),
@@ -28,5 +37,7 @@ Patch(
         (gain: Ability(39 /* lucky */)),
         (gain: Ability(96 /* noble */)),
     ],
+    // Uranus' Blessing also works on the mod's buildings.
+    spell_effects: (uranus: (power_buildings: ["wizards_guild", "magic_market"], skill_buildings: ["amplifying_tower"])),
     autobuild_order: [29, 32, 26, 16, 23, 3, 8, 15, 22, 30, 17, 31, 34, 27, 35, 20, 4, 19, 9, 18, 24, 25, 28, 33, 14, 5, 21, "colosseum", "magic_market", "amplifying_tower"],
 )

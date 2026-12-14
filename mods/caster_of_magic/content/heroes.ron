@@ -3,7 +3,7 @@
     change: [
         (unit: 0, picks: 0, paths: [Warrior], spells: [], abilities: [81, 83], casting_skill: 0),
         (unit: 1, picks: 0, paths: [Warrior], spells: [], abilities: [85], casting_skill: 0),
-        (unit: 2, picks: 0, paths: [Mage], spells: [45, 50], abilities: [89], casting_skill: 3),
+        (unit: 2, picks: 0, paths: [Mage], spells: [45, 50, "dispelling_wave"], abilities: [89], casting_skill: 3),
         (unit: 3, picks: 0, paths: [Warrior], spells: [], abilities: [96, 115], casting_skill: 0),
         (unit: 5, picks: 0, paths: [Warrior, Leader], spells: [46, 53], abilities: [75, 97], casting_skill: 1),
         (unit: 7, picks: 1, paths: [Mage, Leader], spells: [125], abilities: [97], casting_skill: 2),

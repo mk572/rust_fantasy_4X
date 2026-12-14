@@ -1,15 +1,19 @@
-// The new units join their races.
+// The new units join their races; city and outpost growth as Caster of Magic has them.
 (
     change: [
-        (id: "barbarian", units: [39, 40, 41, 42, 43, 44, 45, "barbarian_gladiators", "barbarian_spellzerkers"]),
-        (id: "beastmen", mana_per_citizen: 0),
-        (id: "dark_elf", units: [57, 58, 59, 60, 61, 62, 63, 64, 65, "dark_elf_apprentices"]),
-        (id: "draconian", units: [66, 67, 68, 69, 70, 71, 72, 73, 74, 75, "draconian_saints"]),
-        (id: "gnoll", units: [83, 84, 85, 86, 87, 88, "gnoll_jackal_riders"]),
-        (id: "halfling", units: [89, 90, 91, 92, 93, 94, "halfling_magicians"]),
-        (id: "high_men", units: [104, 105, 106, 107, 108, 109, 110, 111, 112, 113, "high_men_crusaders", "high_men_knights"]),
-        (id: "lizardman", units: [120, 121, 122, 123, 124, 125, 126, "carrack"]),
-        (id: "orc", units: [137, 138, 139, 140, 141, 142, 143, 144, 145, 146, "orc_horde"]),
-        (id: "troll", units: [147, 148, 149, 150, 151, 152, 153, "troll_magicians"]),
+        (id: "barbarian", units: [39, 40, 41, 42, 43, 44, 45, "barbarian_gladiators", "barbarian_spellzerkers"], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 90))], outpost_growth: 30),
+        (id: "beastmen", mana_per_citizen: 0, effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 70))], outpost_growth: -5),
+        (id: "dark_elf", units: [57, 58, 59, 60, 61, 62, 63, 64, 65, "dark_elf_apprentices"], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 40))], outpost_growth: 0),
+        (id: "draconian", units: [66, 67, 68, 69, 70, 71, 72, 73, 74, 75, "draconian_saints"], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 60))], outpost_growth: 0),
+        (id: "gnoll", units: [83, 84, 85, 86, 87, 88, "gnoll_jackal_riders"], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 60))], outpost_growth: 0),
+        (id: "halfling", units: [89, 90, 91, 92, 93, 94, "halfling_magicians"], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 60))], outpost_growth: 40),
+        (id: "high_men", units: [104, 105, 106, 107, 108, 109, 110, 111, 112, 113, "high_men_crusaders", "high_men_knights"], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 60))], outpost_growth: 10),
+        (id: "lizardman", units: [120, 121, 122, 123, 124, 125, 126, "carrack"], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 70))], outpost_growth: 30),
+        (id: "orc", units: [137, 138, 139, 140, 141, 142, 143, 144, 145, 146, "orc_horde"], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 90))], outpost_growth: -10),
+        (id: "troll", units: [147, 148, 149, 150, 151, 152, 153, "troll_magicians"], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 60))], outpost_growth: -20),
+        (id: "high_elf", effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 30))], outpost_growth: 20),
+        (id: "klackon", effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 110))], outpost_growth: 20),
+        (id: "nomad", effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 80))], outpost_growth: 0),
+        (id: "dwarven", effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 20))], outpost_growth: 0),
     ],
 )

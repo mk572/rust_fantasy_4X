@@ -3,6 +3,7 @@
 //! Tests: `tests/it/c9_city.rs`.
 
 pub mod autobuild;
+mod blessings;
 pub mod conquest;
 pub mod economy;
 pub mod gate;
@@ -39,6 +40,8 @@ pub enum FoundCityError {
     OutOfBounds,
     /// Water, or terrain the content marks as not cityworthy.
     BadTerrain,
+    /// In the rows by a pole where the rules let no city stand (`CityRules::polar_rows`).
+    Polar,
     /// A tower, node or encounter site occupies the tile.
     BlockedByFeature,
     CityAlreadyHere,
@@ -54,6 +57,7 @@ impl FoundCityError {
             Self::NoMap => "refuse_map.found_city_error_no_map",
             Self::OutOfBounds => "refuse_map.found_city_error_out_of_bounds",
             Self::BadTerrain => "refuse_map.found_city_error_bad_terrain",
+            Self::Polar => "refuse_map.found_city_error_polar",
             Self::BlockedByFeature => "refuse_map.found_city_error_blocked_by_feature",
             Self::CityAlreadyHere => "refuse_map.found_city_error_city_already_here",
             Self::TooCloseToCity => "refuse_map.found_city_error_too_close_to_city",
@@ -81,6 +85,11 @@ fn check_site_ground(economy: &economy::Economy, pos: Position) -> Result<(), Fo
     let grid = map.plane(pos.plane);
     if pos.x >= grid.width() || pos.y >= grid.height() {
         return Err(FoundCityError::OutOfBounds);
+    }
+    let polar = content.rules.config.city.polar_rows;
+    let row = pos.y;
+    if row < polar || row + polar >= grid.height() {
+        return Err(FoundCityError::Polar);
     }
     let terrain = grid
         .get(pos.x as i32, pos.y as i32)

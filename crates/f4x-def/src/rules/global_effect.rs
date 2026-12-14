@@ -44,4 +44,11 @@ crate::effect_enum! {
     EvilOmens = "evil_omens",
     DetectMagic = "detect_magic",
     Awareness = "awareness",
+    Enlightenment = "enlightenment",
+    Doomsday = "doomsday",
+    AetherBinding = "aether_binding",
+    SeismicMastery = "seismic_mastery",
+    FairyRing = "fairy_ring",
+    PowerLink = "power_link",
+    DivineOrder = "divine_order",
 }

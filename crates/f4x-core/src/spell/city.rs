@@ -45,6 +45,10 @@ crate::hook::effect_enum! {
     CloudOfShadow = "cloud_of_shadow",
     FlyingFortress = "flying_fortress",
     SpellWard = "spell_ward",
+    Drought = "drought",
+    DarkRitual = "dark_ritual",
+    AltarOfPeace = "altar_of_peace",
+    UranusBlessing = "uranus_blessing",
 }
 
 /// The city effects that change the battles fought at the city (`World::battle_at` reads them).
@@ -54,6 +58,7 @@ const IN_BATTLE: &[CityEffect] = &[
     CityEffect::HeavenlyLight,
     CityEffect::SpellWard,
     CityEffect::Consecration,
+    CityEffect::UranusBlessing,
 ];
 
 /// Whether a spell on a city defends it in the battles fought there: a wall (Wall of Stone, of
@@ -83,6 +88,19 @@ impl World {
             return Err(TargetError::Walled);
         }
         Ok(())
+    }
+
+    /// Drought on a neutral city: the units defending it walk away.
+    pub(crate) fn desert_neutral_garrison(&mut self, city: hecs::Entity) {
+        if self.economy().city_owner(city) != Some(crate::player::MONSTERS) {
+            return;
+        }
+        let Ok(at) = self.ecs.get::<&crate::map::Position>(city).map(|p| *p) else {
+            return;
+        };
+        for unit in self.units().units_at(at) {
+            self.remove_unit(unit, crate::hero::Fate::Released);
+        }
     }
 
     /// Wall of Stone: the city gets City Walls.
@@ -354,7 +372,7 @@ impl Economy<'_> {
         let Some(def) = self.units().unit_def(unit) else {
             return false;
         };
-        matches!(def.kind, UnitKind::Fantastic | UnitKind::Summoned)
+        def.kind == UnitKind::Summoned
             && def.realm.is_some_and(|r| self.city_warded_against(city, r))
     }
 }

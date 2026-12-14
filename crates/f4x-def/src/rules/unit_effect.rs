@@ -31,6 +31,16 @@ crate::effect_enum! {
     WarpCreature = "warp_creature",
     Possession = "possession",
     CreatureBinding = "creature_binding",
+    // The unit costs no gold and makes power for its owner.
+    Sanctify = "sanctify",
+    // A creature gets the spell's conditional bonuses (breath ones only for a unit that breathes).
+    LandLinking = "land_linking",
+    // A magic ranged attack and more casting mana (`spell_effects.focus_magic`).
+    FocusMagic = "focus_magic",
+    // The unit becomes undead and its blows count double against normal units.
+    BloodLust = "blood_lust",
+    // In a battle: random enchantments, a creature, no healing, one hit point left after it.
+    MysticSurge = "mystic_surge",
 }
 
 impl UnitEffect {

@@ -213,8 +213,8 @@ impl World {
             .any(|e| e.target == crate::rules::effects::TargetSel::UnitsOnChosenSquare)
     }
 
-    /// Whether Lycanthropy may be cast on the unit: a normal land unit that is not undead. (Ships
-    /// are refused too.)
+    /// Whether Lycanthropy may be cast on the unit: a normal unit that is no construct (ships are
+    /// constructs) and not undead.
     pub fn check_become_werewolf(&self, unit: hecs::Entity) -> Result<(), TargetError> {
         let units = self.units();
         let def = units.unit_def(unit).ok_or(TargetError::WrongTarget)?;
@@ -222,13 +222,11 @@ impl World {
             UnitKind::Normal => {}
             UnitKind::Hero => return Err(TargetError::Hero),
             UnitKind::Summoned => return Err(TargetError::Summoned),
-            UnitKind::Fantastic => return Err(TargetError::NotNormalUnit),
+            UnitKind::Construct | UnitKind::Ship => return Err(TargetError::Construct),
+            UnitKind::Undead => return Err(TargetError::NotNormalUnit),
         }
         if def.realm.is_some() {
             return Err(TargetError::NotNormalUnit);
-        }
-        if def.movement == crate::rules::MovementType::Sailing {
-            return Err(TargetError::Ship);
         }
         if units.unit_counts_as_undead(unit) {
             return Err(TargetError::Undead);
@@ -307,9 +305,7 @@ impl World {
         self.slay_units(Realm::Death, 0, rng, spell, |w, u, owner| {
             owner != caster
                 && w.units().unit_realm(u).is_none()
-                && w.units()
-                    .unit_def(u)
-                    .is_some_and(|d| d.kind == UnitKind::Normal)
+                && w.units().unit_def(u).is_some_and(|d| d.kind.is_normal())
         })
     }
 

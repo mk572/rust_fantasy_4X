@@ -12,7 +12,9 @@ use crate::input::Input;
 use crate::text::{Args, Texts};
 use crate::ui;
 use f4x_core::wizard::magic::Retort;
-use f4x_core::wizard::{all_retorts, retort_available, retort_cost, retort_in_game};
+use f4x_core::wizard::{
+    all_retorts, retort_available, retort_cost, retort_excluded, retort_in_game,
+};
 use f4x_def::content::Content;
 use f4x_def::rules::{Rarity, Realm};
 use macroquad::prelude::*;
@@ -279,9 +281,25 @@ impl CreateState {
                 .rules
                 .config
                 .wizard
-                .max_retorts
+                .max_chosen_retorts
         {
-            Some(app.text("picks.too_many_retorts"))
+            let most = app
+                .game
+                .content()
+                .as_loaded()
+                .rules
+                .config
+                .wizard
+                .max_chosen_retorts;
+            let most = Args::new().count("most", most as i32);
+            Some(app.text_with("picks.too_many_retorts", &most))
+        } else if retort_excluded(
+            &app.game.content().as_loaded().rules,
+            retort,
+            &self.build.retorts,
+        ) {
+            let args = Args::new().term("retort", app.retort_term(retort));
+            Some(app.text_with("picks.excluded", &args))
         } else if !retort_available(
             &app.game.content().as_loaded().rules,
             retort,
@@ -380,15 +398,25 @@ impl CreateState {
         let build = self.build.clone();
         self.ng_shelf(app, lay, REALM_ORDER, &|r| build.books_in(r));
 
-        // The retorts: two columns in a box two spell lists high.
-        for (entry, from, top) in [(48, 0.0, RETORT_TOP), (49, 1.0, RETORT_TOP + RETORT_HALF)] {
+        // The retorts: two columns in a box two spell lists high, taller when a mod's list needs it.
+        let all: Vec<Retort> = all_retorts(&app.game.content().as_loaded().rules).collect();
+        let per_column = all.len().div_ceil(2).max(1);
+        let extra = (7.0 * per_column as f32 + 6.0 - 2.0 * RETORT_HALF).max(0.0);
+        let mut filled = 0.0;
+        while filled < extra {
+            let part = Rect::new(0.0, 1.0, 152.0, (extra - filled).min(RETORT_HALF - 2.0));
+            app.ng_picture_part(lay, 49, part, (167.0, RETORT_TOP + RETORT_HALF + filled));
+            filled += part.h;
+        }
+        for (entry, from, top) in [
+            (48, 0.0, RETORT_TOP),
+            (49, 1.0, RETORT_TOP + RETORT_HALF + extra),
+        ] {
             let part = Rect::new(0.0, from, 152.0, RETORT_HALF);
             app.ng_picture_part(lay, entry, part, (167.0, top));
         }
         let mut clicked = None;
         let mut hovered = None;
-        let all: Vec<Retort> = all_retorts(&app.game.content().as_loaded().rules).collect();
-        let per_column = all.len().div_ceil(2).max(1);
         for (i, &retort) in all.iter().enumerate() {
             let (col, row) = (i / per_column, i % per_column);
             let x = 175.0 + 74.0 * col as f32;
@@ -397,8 +425,9 @@ impl CreateState {
             let rules = &app.game.content().as_loaded().rules;
             let open = self.retort_in_game(app, retort)
                 && retort_available(rules, retort, &self.build.books)
+                && !retort_excluded(rules, retort, &self.build.retorts)
                 && left >= i16::from(self.retort_cost(app, retort))
-                && self.build.retorts.len() < rules.config.wizard.max_retorts;
+                && self.build.retorts.len() < rules.config.wizard.max_chosen_retorts;
             // `COL_NewG_Ret_Known` 178, `COL_Available_3` 50, `COL_NEWG_NA2` 22, the shadow 16.
             let ink = if known {
                 178
@@ -428,7 +457,7 @@ impl CreateState {
         });
         app.pick_help_box(
             lay,
-            RETORT_TOP + 2.0 * RETORT_HALF,
+            RETORT_TOP + 2.0 * RETORT_HALF + extra,
             "picks.retort_hint",
             "picks.no_retort_help",
             hovered,

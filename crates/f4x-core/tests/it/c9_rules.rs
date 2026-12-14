@@ -168,7 +168,7 @@ fn verb(effect: &Effect) -> Option<&'static str> {
         Effect::Heal(_) => "heal",
         Effect::Summon { .. } => "summon",
         Effect::Custom { .. } => "custom",
-        Effect::Slay { .. } => return None,
+        Effect::Slay { .. } | Effect::Exalt(_) => return None,
     })
 }
 

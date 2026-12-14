@@ -29,7 +29,8 @@ use crate::world::setting::SpellLibraryDef;
 use crate::world::World;
 
 pub use f4x_def::settings::PICKS;
-// The most retorts a wizard may have is `max_retorts` of `wizard` in `rules.ron`.
+// The most retorts a wizard may be made with is `max_chosen_retorts` of `wizard` in `rules.ron`, the
+// picks `creation_picks`; `max_retorts` caps those it has in all.
 /// Most books in one realm in the original, and the setting's default
 /// (`WizardSettings::max_books_per_realm` is what a game uses).
 pub const MAX_BOOKS: u8 = f4x_def::settings::DEFAULT_MAX_BOOKS_PER_REALM;
@@ -99,6 +100,20 @@ pub fn retort_available(rules: &Rules, retort: Retort, books: &BTreeMap<Realm, u
     rules.retorts.get(retort).available(books)
 }
 
+/// Whether one of the retorts in `picked` rules `retort` out (`excludes`, either way round).
+pub fn retort_excluded(rules: &Rules, retort: Retort, picked: &BTreeSet<Retort>) -> bool {
+    let row = rules.retorts.get(retort);
+    picked
+        .iter()
+        .filter(|&&other| other != retort)
+        .any(|&other| {
+            rules
+                .retorts
+                .try_get(other)
+                .is_some_and(|o| row.excludes.contains(&o.num) || o.excludes.contains(&row.num))
+        })
+}
+
 impl WizardBuild {
     /// The books in a realm (0 for a realm with none).
     pub fn books_in(&self, realm: Realm) -> u8 {
@@ -133,7 +148,7 @@ impl WizardBuild {
 
     /// Picks still to spend (negative if over budget).
     pub fn picks_left(&self, rules: &Rules) -> i16 {
-        i16::from(PICKS) - i16::from(self.picks_spent(rules))
+        i16::from(rules.config.wizard.creation_picks) - i16::from(self.picks_spent(rules))
     }
 
     /// Spells of a rarity the wizard may choose in a realm: the `chosen` row of the library
@@ -174,23 +189,25 @@ impl World {
         if build.preset {
             return Ok(());
         }
-        if build.retorts.len() > self.content.rules.config.wizard.max_retorts {
+        if build.retorts.len() > self.content.rules.config.wizard.max_chosen_retorts {
             return Err(BuildError::TooManyRetorts);
         }
         for &r in &build.retorts {
             if !retort_available(&self.content.rules, r, &build.books)
+                || retort_excluded(&self.content.rules, r, &build.retorts)
                 || !retort_in_game(&self.content.rules, r, self.settings.world.heroes_enabled)
             {
                 return Err(BuildError::RetortNotAvailable(r));
             }
         }
         let spent = build.picks_spent(&self.content.rules);
-        if spent > PICKS {
+        let picks = self.content.rules.config.wizard.creation_picks;
+        if spent > picks {
             return Err(BuildError::TooManyPicks { spent });
         }
-        if spent < PICKS {
+        if spent < picks {
             return Err(BuildError::UnspentPicks {
-                left: PICKS - spent,
+                left: picks - spent,
             });
         }
         Ok(())

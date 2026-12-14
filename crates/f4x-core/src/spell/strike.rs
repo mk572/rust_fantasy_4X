@@ -18,7 +18,7 @@ use f4x_def::rules::global_effect::GlobalEffect;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::resistance::failure_chance;
 use f4x_def::rules::unit_flag::UnitFlag;
-use f4x_def::rules::{BuildingId, SpellId, UnitKind};
+use f4x_def::rules::{BuildingId, SpellId};
 
 use crate::map::terrain::TerrainClass;
 use crate::map::Position;
@@ -112,9 +112,7 @@ impl World {
             self.preview_slaying(spell, Realm::Death, 0, &mut out, |w, u, owner| {
                 owner != caster
                     && w.units().unit_realm(u).is_none()
-                    && w.units()
-                        .unit_def(u)
-                        .is_some_and(|d| d.kind == UnitKind::Normal)
+                    && w.units().unit_def(u).is_some_and(|d| d.kind.is_normal())
             });
         } else if GlobalEffect::MeteorStorm.is_in(def) {
             self.preview_meteor_storm(caster, &mut out);

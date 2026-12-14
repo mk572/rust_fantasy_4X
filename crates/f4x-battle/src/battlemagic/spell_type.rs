@@ -61,6 +61,8 @@ pub enum SpellType {
     },
     Heal {
         points: i32,
+        /// What the figures cannot take is added as extra hit points (Exaltation).
+        over: bool,
         /// Every unit of the caster's, not one chosen.
         all: bool,
         /// Creatures of this realm are not healed (Mass Healing does not help the dead).
@@ -74,7 +76,13 @@ pub enum SpellType {
         save: Option<SpellSave>,
     },
     /// A dispel of this strength for each mana put in.
-    Dispel(u32),
+    Dispel {
+        /// The strength the spell has for `cost` mana: each mana put in gives its share.
+        strength: u32,
+        cost: u32,
+        /// Every unit of the battle, not one picked.
+        all: bool,
+    },
     CounterMagic,
     /// Figures that fail a resistance check are destroyed.
     Slay {
@@ -86,11 +94,14 @@ pub enum SpellType {
         mana_per_step: u32,
         /// Added to the modifier against the undead.
         undead_modifier: i32,
+        fantastic_modifier: i32,
         all: bool,
     },
     /// A battlefield enchantment.
     Field(Field),
     CallChaos,
+    WaveOfDespair,
+    Apocalypse,
     /// Raise one of the wizard's own dead units as undead (Animate Dead).
     Animate,
     /// Bring a fallen normal unit of the wizard's back with half its figures (Raise Dead).
@@ -207,7 +218,8 @@ impl SpellType {
                 traits: *traits,
                 all: all_enemies,
             }),
-            Effect::Heal(n) => Some(SpellType::Heal {
+            Effect::Heal(n) | Effect::Exalt(n) => Some(SpellType::Heal {
+                over: matches!(rule.effect, Effect::Exalt(_)),
                 points: *n,
                 all: rule.target == TargetSel::AllOwnUnits,
                 except: match &rule.condition {
@@ -220,9 +232,11 @@ impl SpellType {
             }),
             Effect::Summon { unit, .. } => Some(SpellType::Summon(*unit)),
             Effect::Custom { name, .. } if name == COUNTER_EFFECT => match CounterEffect::of(def) {
-                Some((CounterEffect::Dispel, strength)) => {
-                    Some(SpellType::Dispel(strength / def.cost.max(1)))
-                }
+                Some((CounterEffect::Dispel, strength)) => Some(SpellType::Dispel {
+                    strength,
+                    cost: def.cost.max(1),
+                    all: def.battle_target() != def.target,
+                }),
                 Some((CounterEffect::CounterMagic, _)) => Some(SpellType::CounterMagic),
                 _ => None,
             },
@@ -234,6 +248,7 @@ impl SpellType {
                 below,
                 mana_per_step,
                 undead_modifier,
+                fantastic_modifier,
             } => Some(SpellType::Slay {
                 realm: *realm,
                 modifier: *modifier,
@@ -242,6 +257,7 @@ impl SpellType {
                 below: *below,
                 mana_per_step: *mana_per_step,
                 undead_modifier: *undead_modifier,
+                fantastic_modifier: *fantastic_modifier,
                 all: all_enemies,
             }),
             Effect::Custom { name, .. } if name == BATTLEFIELD => {
@@ -277,11 +293,13 @@ impl SpellType {
     }
 
     /// Whether extra mana makes the spell stronger.
-    pub fn takes_extra_mana(&self) -> bool {
+    pub fn takes_extra_mana(&self, rules: &f4x_def::rules::BattleRules) -> bool {
         match self {
             SpellType::Damage { traits, .. } => traits.mana_per_point > 0,
             SpellType::Slay { mana_per_step, .. } => *mana_per_step > 0,
-            SpellType::Dispel(_) | SpellType::CounterMagic | SpellType::LifeDrain => true,
+            SpellType::Dispel { .. } => true,
+            SpellType::CounterMagic => rules.counter_magic_pool.is_none(),
+            SpellType::LifeDrain => rules.spells.life_drain_mana_per_penalty > 0,
             _ => false,
         }
     }
@@ -339,6 +357,8 @@ f4x_def::effect_enum! {
     Vortex = "vortex",
     Disrupt = "disrupt",
     LifeDrain = "life_drain",
+    WaveOfDespair = "wave_of_despair",
+    Apocalypse = "apocalypse",
 }
 
 impl BattleEffect {
@@ -358,6 +378,8 @@ impl BattleEffect {
             BattleEffect::Vortex => SpellType::Vortex,
             BattleEffect::Disrupt => SpellType::Disrupt,
             BattleEffect::LifeDrain => SpellType::LifeDrain,
+            BattleEffect::WaveOfDespair => SpellType::WaveOfDespair,
+            BattleEffect::Apocalypse => SpellType::Apocalypse,
         }
     }
 }

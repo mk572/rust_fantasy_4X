@@ -113,10 +113,10 @@ pub(crate) fn razing_loot(
         .sum()
 }
 
-/// The fame razing a city costs: the size class, as losing it to an enemy does (the wiki's
-/// article on Fame; conquering it gains less).
-pub(crate) fn razing_fame_loss(size: i32) -> i32 {
-    size
+/// The fame razing a city costs: `razing_fame_percent` of its size class, negated (all of it,
+/// as losing it to an enemy does, by the wiki's article on Fame; a mod may make it a gain).
+pub(crate) fn razing_fame_loss(rules: &f4x_def::rules::CityRules, size: i32) -> i32 {
+    -(size * rules.razing_fame_percent / 100)
 }
 
 /// Why a building was not destroyed.
@@ -313,7 +313,7 @@ impl World {
                 )
             })
             .unwrap_or(0);
-        let fame_lost = razing_fame_loss(size);
+        let fame_lost = razing_fame_loss(&rules.config.city, size);
         self.add_fame(player, -fame_lost);
         if let Some(t) = self.treasury_mut(player) {
             t.gold += loot;

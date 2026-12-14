@@ -79,9 +79,17 @@ pub struct FieldRules {
     pub prayer: StatBonus,
     pub high_prayer: StatBonus,
     pub metal_fires: StatBonus,
+    pub blazing_march: StatBonus,
     pub leadership_ranged_percent: i32,
     pub call_lightning: LightningRules,
     pub wrack_modifier: i32,
+    /// Gate of Hades: added to the resistance of each figure's check, and the hit points a
+    /// failed check costs.
+    pub gate_of_hades_modifier: i32,
+    pub gate_of_hades_damage: i32,
+    /// Supreme Light: what the lit units gain to their attacks, and the points of resistance
+    /// that give them one of defence.
+    pub supreme_light: SupremeLight,
     pub wrack_damage: i32,
     pub terror_modifier: i32,
     pub entangle_moves: HalfInt,
@@ -120,11 +128,59 @@ pub struct CallChaosRules {
     pub disintegrate_below: i32,
 }
 
+/// See `BattleNumbers` under `supreme_light`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SupremeLight {
+    pub melee: i32,
+    pub ranged: i32,
+    pub resistance_per_defense: i32,
+}
+
+/// Apocalypse: the hit points its Exaltation gives, and the modifiers of its Warp Creature and
+/// its Disintegrate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Apocalypse {
+    pub exaltation: i32,
+    pub warp_modifier: i32,
+    pub disintegrate_modifier: i32,
+}
+
+/// Mystic Surge: the enemy's blocks are one face harder against its unit by `to_block`; it then
+/// draws one of `outcomes` outcomes, each spell of `pool` being one and the others nothing, and
+/// draws again `again_percent` of the time.
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MysticSurge {
+    pub to_block: i32,
+    pub again_percent: u32,
+    pub outcomes: u32,
+    pub pool: Vec<String>,
+}
+
+/// Wave of Despair rolls `pool / (crowd + enemy units) - less - the target's resistance` dice
+/// against each enemy unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaveOfDespair {
+    pub pool: i32,
+    pub crowd: i32,
+    pub less: i32,
+}
+
 /// The battle spells that act in a way of their own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct BattleSpellRules {
-    pub life_drain_mana_per_penalty: i32,
+    /// Extra mana for each point more of Life Drain's penalty (0: extra mana does nothing).
+    pub life_drain_mana_per_penalty: u32,
+    /// Wave of Despair: its dice.
+    pub wave_of_despair: WaveOfDespair,
+    /// Apocalypse: what its outcomes do.
+    pub apocalypse: Apocalypse,
+    /// Mystic Surge: what it gives on top of its own numbers.
+    pub mystic_surge: MysticSurge,
     pub life_drain_mana_per_point: i32,
     pub mud_radius: i32,
     pub raise_dead_figures_percent: u32,
@@ -138,6 +194,11 @@ pub struct BattleSpellRules {
 pub struct FleeRules {
     pub loss_percent: u32,
     pub hero_loss_percent: u32,
+    /// Loss by speed in place of the two percents: for a unit one move slower than the fastest
+    /// enemy, as fast, one faster and two faster. A slower one still is lost; one `d` moves
+    /// faster, `d` three or more, is lost one time in `2 + d`.
+    #[serde(default)]
+    pub by_speed: Option<[u32; 4]>,
 }
 
 impl FleeRules {
@@ -147,6 +208,16 @@ impl FleeRules {
             self.hero_loss_percent
         } else {
             self.loss_percent
+        }
+    }
+
+    /// The loss of a unit whose moves differ by `difference` from the fastest enemy's, under
+    /// `by_speed`.
+    pub fn by_difference(table: [u32; 4], difference: i32) -> u32 {
+        match difference {
+            ..=-2 => 100,
+            -1..=2 => table[(difference + 1) as usize],
+            _ => 100 / (2 + difference as u32),
         }
     }
 }

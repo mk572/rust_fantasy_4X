@@ -77,7 +77,11 @@ pub fn range_percent(
         return range.at_fortress;
     }
     let distance = u32::try_from(counted(i32::try_from(distance).unwrap_or(i32::MAX))).unwrap_or(0);
-    range.base + range.step * range.beyond.iter().filter(|&&t| distance > t).count() as i32
+    let passed = range.beyond.iter().filter(|&&t| distance > t).count();
+    match passed.checked_sub(1).and_then(|i| range.values.get(i)) {
+        Some(&value) => value,
+        None => range.base + range.step * passed as i32,
+    }
 }
 
 /// What a spell is aimed at.

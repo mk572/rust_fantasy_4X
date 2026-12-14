@@ -98,6 +98,10 @@ pub struct BattleUnit {
     /// Animate Dead, when the battle is over.
     #[serde(default)]
     pub resurrected: Option<Resurrection>,
+    /// Mystic Surge is on the unit: a creature for this battle that nothing heals, left with one
+    /// hit point when it ends.
+    #[serde(default)]
+    pub surged: bool,
     /// Chaos Channels gave the unit this mutation in the battle: the world gives the overland
     /// unit the same one at the outcome.
     #[serde(default)]
@@ -349,6 +353,7 @@ impl BattleUnit {
             source: None,
             heroism: Vec::new(),
             resurrected: None,
+            surged: false,
             mutation: None,
             dispelled: Vec::new(),
             unit_id: None,
@@ -546,6 +551,9 @@ impl BattleUnit {
 
     /// The hit points healing can still bring back: all it has lost but what was destroyed.
     pub fn healable(&self) -> i32 {
+        if self.surged {
+            return 0;
+        }
         (self.lost - self.damage_kinds[2]).max(0)
     }
 
@@ -956,6 +964,11 @@ impl BattleUnit {
             special,
             eldritch: has(19 /* eldritch_weapon */)
                 && (mode == Mode::Melee || self.weapon_shot(rules).is_some()),
+            block_penalty: if self.surged {
+                rules.battle.spells.mystic_surge.to_block
+            } else {
+                0
+            },
             immolation: has(32 /* immolation */),
             fear: has(8 /* cause_fear */),
         }

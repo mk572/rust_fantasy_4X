@@ -50,6 +50,7 @@
         high_prayer_share: 0.25,
         black_prayer_share: 0.2,
         metal_fires_share: 0.2,
+        blazing_march_share: 0.4,
         mass_invisibility_share: 0.25,
         // Of our units, scaled by the shooters' part of the enemy's worth.
         blur_share: 0.3,

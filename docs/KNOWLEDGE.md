@@ -534,3 +534,8 @@ correctly on the replayed position and did nothing in the game).
 - **A client test that sends keys to a screen can write the player's files.** Settings, the hall of fame, the language
   and the mods were saved to paths relative to the working folder. `App::player_dir` is the root now; `for_test` gives
   each app a folder of its own. A new file the client writes goes under `app.player_dir`, never a bare path.
+
+- **Finding callers in the DOS `WIZARDS.EXE`** (Borland overlays): a function in an overlay is reached from outside through a
+  stub (`CD 3F 00 00`, then the overlay's file offset from the `FBOV` mark + 16, its size, and 5-byte entries `CD 3F offset`).
+  A far call from another overlay names not the stub's segment but its index in the segment table (in the `FBOV` header)
+  times 8, so search for both forms, and for near calls inside the module.

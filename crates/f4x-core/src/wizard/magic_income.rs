@@ -7,6 +7,7 @@
 
 use crate::map::Plane;
 use crate::player::PlayerId;
+use crate::spell::global_enchantment::GlobalEffect;
 use crate::wizard::entity::Wizard;
 use crate::wizard::magic::PowerShares;
 use crate::world::World;
@@ -37,6 +38,11 @@ pub(crate) trait IncomeView {
     }
     /// Casting skill points the wizard's heroes add (AEther Master).
     fn hero_skill_points(&self, _player: PlayerId) -> i32 {
+        0
+    }
+    /// Casting skill points from the wizard's spells (AEther Binding: the number of the round;
+    /// Uranus' Blessing: its cities' towers).
+    fn round_skill_points(&self, _player: PlayerId) -> i32 {
         0
     }
     /// Whether a Mana Short has dried up every source of power.
@@ -107,7 +113,17 @@ fn mana_upkeep(view: &impl IncomeView, player: PlayerId) -> HalfInt {
 
 /// What the wizard's power comes to, split, and what it researches by itself.
 fn earnings(view: &impl IncomeView, player: PlayerId) -> Income {
-    let (city_mana, city_research) = view.city_yield(player);
+    let (city_mana, mut city_research) = view.city_yield(player);
+    // Sage Master's research of its own, on top of what the cities make.
+    if let Some(m) = view.wizard(player) {
+        let rules = &view.content().rules;
+        city_research += m
+            .retorts()
+            .iter()
+            .filter_map(|&r| rules.retorts.try_get(r))
+            .map(|d| d.research_per_turn)
+            .sum::<i32>();
+    }
     let casting_return = view.casting_return(player);
     let power_base = if casting_return || view.mana_is_short() {
         HalfInt::ZERO
@@ -121,7 +137,7 @@ fn earnings(view: &impl IncomeView, player: PlayerId) -> Income {
                 .unwrap_or_else(|| m.power_split());
             let mut shares =
                 m.split_power_by(&view.content().rules, power_base, city_research, split);
-            shares.skill += view.hero_skill_points(player);
+            shares.skill += view.hero_skill_points(player) + view.round_skill_points(player);
             shares
         }
         // A player without a wizard (a neutral race, task 522) has no research and no skill:
@@ -221,7 +237,11 @@ impl IncomeView for WorldIncome<'_> {
             .fold((HalfInt::ZERO, 0), |(mana, research), eco| {
                 (mana + eco.mana, research + eco.research)
             });
-        (mana, research + self.0.units().sage_research(player))
+        let blessed = self.0.blessed_yield(player);
+        (
+            mana + HalfInt::from_int(blessed.power),
+            research + self.0.units().sage_research(player) + blessed.research,
+        )
     }
 
     fn fortress_plane(&self, player: PlayerId) -> Option<Plane> {
@@ -255,6 +275,17 @@ impl IncomeView for WorldIncome<'_> {
 
     fn hero_skill_points(&self, player: PlayerId) -> i32 {
         self.0.units().hero_skill_points(player)
+    }
+
+    fn round_skill_points(&self, player: PlayerId) -> i32 {
+        let bound = self
+            .0
+            .has_global_effect(player, GlobalEffect::AetherBinding);
+        let grown = match bound {
+            true => i32::try_from(self.0.tally().round).unwrap_or(i32::MAX),
+            false => 0,
+        };
+        grown.saturating_add(self.0.blessed_yield(player).skill)
     }
 
     fn upkeep_total(&self, player: PlayerId) -> i32 {

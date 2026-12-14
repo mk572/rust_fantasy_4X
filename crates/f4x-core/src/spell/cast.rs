@@ -100,7 +100,7 @@ impl EffectHost for WorldHost<'_> {
                 facts.abilities = w.units().unit_abilities(u);
                 facts.realm = w.units().unit_realm(u);
                 facts.kind = Some(if w.units().unit_is_undead(u) {
-                    crate::rules::UnitKind::Summoned
+                    crate::rules::UnitKind::Undead
                 } else {
                     def.kind
                 });
@@ -358,6 +358,15 @@ impl EffectHost for WorldHost<'_> {
                 self.wizard_effect(effect, victim, ctx.owner);
             }
         }
+        if hook == crate::spell::city::CITY_EFFECT
+            && args
+                .iter()
+                .any(|a| a == crate::spell::city::CityEffect::Drought.name())
+        {
+            if let Target::City(city) = who {
+                self.world.desert_neutral_garrison(city);
+            }
+        }
         if hook == crate::hook::WALL && args.iter().any(|a| a == "stone") {
             if let Target::City(city) = who {
                 let events = self.world.wall_of_stone(city);
@@ -530,6 +539,10 @@ impl WorldHost<'_> {
         player: PlayerId,
     ) {
         use crate::spell::wizard::WizardEffect as W;
+        if matches!(effect, W::DrainPower | W::SpellBlast) && self.world.power_link_counters(player)
+        {
+            return;
+        }
         let events = match effect {
             W::DrainPower => {
                 let amount = self.world.drain_power(victim, &mut *self.rng);
@@ -944,7 +957,16 @@ impl World {
             Target::City(c) | Target::CityRealm(c, _) => {
                 self.add_city_enchantment(c, spell, caster)
             }
-            Target::Unit(u) => self.add_unit_enchantment(u, spell, caster),
+            Target::Unit(u) => {
+                self.add_unit_enchantment(u, spell, caster);
+                let def = self.content.rules.spells.get(spell);
+                // Blood Lust leaves its unit undead for good, its other spells on it.
+                if crate::spell::unit_effect::UnitEffect::of(def)
+                    == Some(crate::spell::unit_effect::UnitEffect::BloodLust)
+                {
+                    self.put(u, crate::unit::undead::Undead);
+                }
+            }
             Target::Player(p) => {
                 self.add_global(p, spell);
                 self.reveal_for_globals(p);
@@ -1140,6 +1162,7 @@ impl World {
             self.attach_enchantment(this, spell, player);
         }
         events.extend(self.natures_wrath_strikes(player, spell, rng));
+        events.extend(self.cast_reactions(player, spell, rng));
         if outcomes
             .iter()
             .any(|o| matches!(o, Outcome::Custom { hook } if hook == "unimplemented"))
@@ -1203,12 +1226,10 @@ impl World {
                 .map_or(0, |d| d.upkeep.mana as i32);
             // A fantastic creature made undead costs half as much again.
             if self.units().unit_is_undead(unit)
-                && self.units().unit_def(unit).is_some_and(|d| {
-                    matches!(
-                        d.kind,
-                        crate::rules::UnitKind::Summoned | crate::rules::UnitKind::Fantastic
-                    )
-                })
+                && self
+                    .units()
+                    .unit_def(unit)
+                    .is_some_and(|d| d.kind == crate::rules::UnitKind::Summoned)
             {
                 mana = mana * self.content.rules.config.wizard.undead_upkeep_percent / 100;
             }

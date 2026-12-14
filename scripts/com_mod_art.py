@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the pictures of what `mods/caster_of_magic` adds (units, buildings, abilities) from the author's copy of the DOS Caster of
+"""Copy the pictures of what `mods/caster_of_magic` adds (units, buildings, abilities, spells) from the author's copy of the DOS Caster of
 Magic DLC into the mod's `assets/` (gitignored; runs `f4x-extract`). The mod's settings are its own
 files, written by hand; this script touches none of them.
 
@@ -35,6 +35,23 @@ ABILITY_PICTURES = {
     "guiding_beacon": 90, "battlemage": 112, "supply_commander": 115, "logistics": 121,
     "capacity": 142, "soul_linker": 144,
 }
+# Caster of Magic's redrawn or new pictures of its added spells: the mod spell, and the picture
+# under the extractor's output. Each is copied to `assets/spells/<spell>/`, which
+# `client/spell_art.ron` names.
+SPELL_PICTURES = {
+    "seismic_mastery": "art/spells/natures_wrath/specfx_023",
+    "fairy_ring": "art/spells/nature_awareness/specfx_022",
+    "power_link": "art/spells/suppress_magic/specfx_020",
+    "divine_order": "art/spells/planar_seal/specfx_035",
+    "aether_binding": "art/spells/wind_mastery/specfx_019",
+    "altar_of_peace": "screens/city_screen/cityscape/cityscap_085",
+    "supreme_light": "screens/combat/interface/compix_005",
+    "gate_of_hades": "screens/combat/interface/compix_009",
+    "land_linking": "screens/unit_statistics/ability_070",
+    "focus_magic": "screens/unit_statistics/ability_074",
+    "mystic_surge": "screens/unit_statistics/ability_084",
+    "blood_lust": "screens/unit_statistics/ability_127",
+}
 
 
 def copy_art(game_dir):
@@ -65,6 +82,12 @@ def copy_art(game_dir):
             (assets.parent / "ability").mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, assets.parent / "ability" / f"{name}_00.png")
             count += 1
+        for spell, picture in SPELL_PICTURES.items():
+            source = root / picture
+            (assets.parent / "spells" / spell).mkdir(parents=True, exist_ok=True)
+            for path in source.parent.glob(f"{source.name}_??.png"):
+                shutil.copyfile(path, assets.parent / "spells" / spell / path.name)
+                count += 1
         for name, slot in BUILDING_SLOTS.items():
             # `cityscap.lbx` entry 42 + slot draws building `slot`.
             for path in (root / "screens/city_screen/cityscape").glob(f"cityscap_{42 + slot:03}_*.png"):

@@ -618,10 +618,7 @@ impl World {
             .filter(|&u| self.units().unit_owner(u) == Some(owner))
             .collect();
         for u in garrison {
-            let normal = self
-                .units()
-                .unit_def(u)
-                .is_some_and(|d| d.kind == crate::rules::UnitKind::Normal);
+            let normal = self.units().unit_def(u).is_some_and(|d| d.kind.is_normal());
             if normal {
                 self.set_owner(u, neutral);
             } else {

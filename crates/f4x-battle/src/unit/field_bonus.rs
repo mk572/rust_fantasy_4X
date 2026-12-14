@@ -48,7 +48,7 @@ impl BattleUnit {
     /// Whether the creature belongs to a realm (a summoned or fantastic creature, not one of a
     /// race's units).
     pub fn is_fantastic(&self) -> bool {
-        self.realm.is_some()
+        self.realm.is_some() || self.surged
     }
 }
 

@@ -120,8 +120,7 @@ fn spoils_problems(b: &Battle) -> Vec<String> {
     let rare = fallen.iter().any(|u| {
         u.unit_id.is_some_and(|id| {
             let d = rules.units.get(id);
-            matches!(d.kind, UnitKind::Fantastic | UnitKind::Summoned)
-                && d.cost >= renown.rare_foe_cost
+            d.kind == UnitKind::Summoned && d.cost >= renown.rare_foe_cost
         })
     });
     let points = i32::from(fallen.len() >= renown.fame_kills) + i32::from(rare);
@@ -236,14 +235,16 @@ fn a_unit_is_revived_or_raised_only_under_its_rule() {
                 UnitKind::Normal,
                 UnitKind::Hero,
                 UnitKind::Summoned,
-                UnitKind::Fantastic,
+                UnitKind::Construct,
+                UnitKind::Ship,
             ] {
                 for mastery in [false, true] {
                     let death_proof = u.is_immune_to(&[DamageType::Death], rules);
                     if after.is_zombified(u, Some(kind), mastery, rules) {
                         assert!(
                             mastery
-                                && kind == UnitKind::Normal
+                                && kind.is_normal()
+                                && kind != UnitKind::Ship
                                 && u.fate() != Fate::Gone
                                 && !death_proof,
                             "{what}: unit {} a zombie",

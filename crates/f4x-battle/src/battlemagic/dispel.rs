@@ -40,7 +40,8 @@ impl Battle {
         };
         base * self
             .side_of(caster)
-            .map_or(1, |s| self.dispel_multiplier_of(s, def.realm))
+            .map_or(100, |s| self.dispel_percent_of(s, def.realm))
+            / 100
     }
 
     /// A lasting spell cast in the battle, as a dispel meets it.
@@ -54,7 +55,8 @@ impl Battle {
                 .spell_lock_difficulty
                 * self
                     .side_of(caster)
-                    .map_or(1, |s| self.dispel_multiplier_of(s, Realm::Sorcery))
+                    .map_or(100, |s| self.dispel_percent_of(s, Realm::Sorcery))
+                / 100
         } else {
             0
         };
@@ -111,6 +113,7 @@ impl Battle {
         let combat: Vec<Met> = unit
             .combat_spells()
             .into_iter()
+            .filter(|&(s, _)| !self.is_surge(s))
             .map(|(s, c)| self.met(s, c))
             .collect();
         let (kept, gone) = self.dispel_list(combat, strength, by);

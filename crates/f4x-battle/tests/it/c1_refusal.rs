@@ -3,7 +3,10 @@
 //! reached here or named as one only the game gives; every refusal has its sentence in the shipped
 //! text.
 
+use f4x_battle::battle::content_ref::ContentRef;
+use f4x_def::rules::UnitKind;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use f4x_battle::battle::{Battle, BattleCommand, BattleError, SpellAim, SpellError};
 use f4x_battle::battlemagic::field::Field;
@@ -923,6 +926,36 @@ fn every_refusal() -> Vec<Refusal> {
         duel(189 /* great_wyrm */, 104 /* high_men_spearmen */),
         cast(130 /* heroism */, SpellAim::Unit(0)),
         t(TargetError::NotNormalOrHero),
+    ));
+    // No shipped spell is for heroes only: a mod's is, here a copy of Heroism narrowed to them.
+    let mut narrowed = duel(
+        104, /* high_men_spearmen */
+        104, /* high_men_spearmen */
+    );
+    let mut content = f4x_def::content::Content::clone(&narrowed.content);
+    let heroism = content.rules.spells.by_num_mut(130 /* heroism */);
+    heroism.expect("heroism").unit_only = vec![UnitKind::Hero];
+    narrowed.content = ContentRef::new(Arc::new(content));
+    out.push(refusal(
+        "a heroes' spell on spearmen",
+        narrowed,
+        cast(130 /* heroism */, SpellAim::Unit(0)),
+        t(TargetError::NotHero),
+    ));
+    // A list with creatures on it has no message of its own.
+    let mut creatures_only = duel(
+        104, /* high_men_spearmen */
+        104, /* high_men_spearmen */
+    );
+    let mut content = f4x_def::content::Content::clone(&creatures_only.content);
+    let heroism = content.rules.spells.by_num_mut(130 /* heroism */);
+    heroism.expect("heroism").unit_only = vec![UnitKind::Summoned];
+    creatures_only.content = ContentRef::new(Arc::new(content));
+    out.push(refusal(
+        "a creatures' spell on spearmen",
+        creatures_only,
+        cast(130 /* heroism */, SpellAim::Unit(0)),
+        t(TargetError::WrongKind),
     ));
     let raised = duel(
         104, /* high_men_spearmen */

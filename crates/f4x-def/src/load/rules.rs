@@ -1025,7 +1025,8 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
                             | Stat::HireCostPercent
                             | Stat::OfferChancePercent
                             | Stat::NodePowerDoublings
-                            | Stat::ReligiousPercent,
+                            | Stat::ReligiousPercent
+                            | Stat::ReligiousPacifyPercent,
                         ..
                     }
                 );
@@ -1227,13 +1228,28 @@ fn check_units(r: &Rules, p: &mut Issues) {
                     );
                 }
             }
-            UnitKind::Fantastic => {
-                if u.race.is_some() || u.hero.is_some() {
+            UnitKind::Undead => {
+                p.conflict(
+                    F,
+                    &who,
+                    "Undead is what a unit is made, not a kind it can have",
+                );
+            }
+            UnitKind::Construct | UnitKind::Ship => {
+                let unlisted = u.race.is_some_and(|race| {
+                    !r.races
+                        .try_get(race)
+                        .is_some_and(|rd| rd.units.contains(&crate::rules::UnitId::new(u.num)))
+                });
+                if unlisted {
                     p.conflict(
                         F,
                         &who,
-                        "it is Fantastic and must have no race or hero data",
+                        "it is not in its race's unit list, so nothing can build it",
                     );
+                }
+                if u.hero.is_some() {
+                    p.conflict(F, &who, "it is a construct but has hero data");
                 }
             }
         }
@@ -1402,7 +1418,7 @@ fn check_wizards(r: &Rules, p: &mut Issues) {
                     None => p.dangling(F, &at, "retorts", "retort", retort.num()),
                 }
             }
-            let budget = u32::from(crate::settings::PICKS);
+            let budget = u32::from(r.config.wizard.creation_picks);
             if picks != budget {
                 p.out_of_range(
                     F,
@@ -1478,7 +1494,9 @@ fn check_rule(r: &Rules, owner: &str, rule: &EffectRule, p: &mut Issues) {
                 p.out_of_range(file, owner, "the damage", amount, "above 0");
             }
         }
-        Effect::Heal(n) if *n <= 0 => p.out_of_range(file, owner, "the heal", n, "above 0"),
+        Effect::Heal(n) | Effect::Exalt(n) if *n <= 0 => {
+            p.out_of_range(file, owner, "the heal", n, "above 0")
+        }
         _ => {}
     }
 }

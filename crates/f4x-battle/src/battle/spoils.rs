@@ -32,13 +32,12 @@ pub struct Spoils {
     pub loser_fame: i32,
 }
 
-/// A very rare unit: a fantastic one (summoned or built, not a hero or a normal unit) whose
+/// A very rare unit: a summoned creature whose
 /// cost, its mana budget, reaches `renown.rare_foe_cost`.
 fn very_rare(rules: &Rules, u: &BattleUnit) -> bool {
     u.unit_id.is_some_and(|id| {
         let d = rules.units.get(id);
-        matches!(d.kind, UnitKind::Fantastic | UnitKind::Summoned)
-            && d.cost >= rules.config.renown.rare_foe_cost
+        d.kind == UnitKind::Summoned && d.cost >= rules.config.renown.rare_foe_cost
     })
 }
 
@@ -92,7 +91,7 @@ impl Battle {
     /// drained or destroyed does not).
     pub fn revived(&self, u: &BattleUnit) -> bool {
         u.status == Status::Dead
-            && u.regenerates(&self.content.rules)
+            && self.regenerates_at_end(u)
             && self.winner == Some(u.side)
             && u.fate() == crate::unit::Fate::Slain
     }

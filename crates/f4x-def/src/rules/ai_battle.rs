@@ -43,6 +43,7 @@ levers!(
         high_prayer_share: f32,
         black_prayer_share: f32,
         metal_fires_share: f32,
+        blazing_march_share: f32,
         mass_invisibility_share: f32,
         blur_share: f32,
         terror_share: f32,

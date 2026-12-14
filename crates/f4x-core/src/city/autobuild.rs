@@ -835,7 +835,8 @@ impl World {
             .units
             .iter()
             .filter(|(id, d)| {
-                d.kind == UnitKind::Normal
+                d.kind.is_normal()
+                    && d.kind != UnitKind::Ship
                     && d.cost > 0
                     && eco.can_build(city, ProductionItem::Unit(*id)).is_ok()
             })
@@ -846,9 +847,9 @@ impl World {
             .into_iter()
             .filter(|&u| self.units().unit_owner(u) == Some(owner))
             .filter(|&u| {
-                self.units()
-                    .unit_def(u)
-                    .is_some_and(|d| d.kind == UnitKind::Normal && d.is_fighter())
+                self.units().unit_def(u).is_some_and(|d| {
+                    d.kind.is_normal() && d.kind != UnitKind::Ship && d.is_fighter()
+                })
             })
             .count() as u32;
         let rival_near = view.known_cities().into_iter().any(|(_, o, p)| {

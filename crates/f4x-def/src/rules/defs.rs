@@ -80,7 +80,7 @@ pub struct RaceDef {
     #[serde(default)]
     pub trade_percent: i32,
     /// Base chance (percent) per turn that an outpost of the race grows.
-    pub outpost_growth: u8,
+    pub outpost_growth: i32,
     /// Houses in the city picture: 0 standard, 1 tree houses, 2 mounds.
     #[serde(default)]
     pub house_type: u8,
@@ -93,12 +93,35 @@ pub struct RaceDef {
 pub enum UnitKind {
     /// Trained by a city of its race.
     Normal,
+    /// A normal unit that is a machine (catapult, steam cannon). Of no race, or one race's.
+    Construct,
+    /// A construct that sails.
+    Ship,
     /// Hired or summoned individual with items and levels.
     Hero,
     /// Conjured by a spell; costs mana upkeep.
     Summoned,
-    /// Neutral or realm creature that is not built by a race.
-    Fantastic,
+    /// What a unit made undead counts as, in place of its own kind, for spell targets and for
+    /// conditions on a unit's kind. No unit definition has it.
+    Undead,
+}
+
+impl UnitKind {
+    /// Whether a unit of this kind counts as `other`: a ship is a construct too, and a construct
+    /// a normal unit.
+    pub fn is(self, other: UnitKind) -> bool {
+        self == other
+            || matches!(
+                (self, other),
+                (UnitKind::Construct, UnitKind::Normal)
+                    | (UnitKind::Ship, UnitKind::Construct | UnitKind::Normal)
+            )
+    }
+
+    /// A normal unit, the constructs included.
+    pub fn is_normal(self) -> bool {
+        self.is(UnitKind::Normal)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -328,18 +351,11 @@ impl UnitDef {
         self.abilities.contains(&Ability::new(42 /* meld */))
     }
 
-    /// Whether the unit's normal attacks count as magical by what it is: heroes, fantastic and
-    /// summoned creatures, and anything with the `magical_weapon` ability. Ships and catapults are
-    /// `Fantastic` in the data, as in the original, but they are not creatures: their blows and
-    /// boulders are stopped by weapon immunity (the Unofficial Patch fixes the original, where they
-    /// were not). What an item, a weapon quality or a spell adds comes on top.
+    /// Whether the unit's normal attacks count as magical by what it is: heroes and creatures,
+    /// and anything with the `magical_weapon` ability. What an item, a weapon quality or a spell
+    /// adds comes on top.
     pub fn innate_magical_weapon(&self) -> bool {
-        (self.kind != UnitKind::Normal
-            && !(self.kind == UnitKind::Fantastic
-                && (self.movement == MovementType::Sailing
-                    || self
-                        .abilities
-                        .contains(&Ability::new(70 /* wall_crusher */)))))
+        !self.kind.is_normal()
             || self
                 .abilities
                 .contains(&Ability::new(41 /* magical_weapon */))
@@ -377,6 +393,11 @@ impl UnitDef {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AbilityDef {
+    /// Hit points a regenerating unit with it heals each turn, in place of the rules' number
+    /// (the most of its abilities counts; a lasting spell or item that gives Regeneration
+    /// heals the rules' number at least).
+    #[serde(default)]
+    pub regeneration_heals: Option<i32>,
     /// The ability's number, the id the game passes around: counted from 1 and frozen.
     pub num: u16,
     /// The alias for human editing.
@@ -400,6 +421,9 @@ pub struct AbilityDef {
     /// shots with it.
     #[serde(default)]
     pub caster_mana: i32,
+    /// Mana a unit that already casts has on top (Focus Magic).
+    #[serde(default)]
+    pub caster_mana_bonus: i32,
     /// How many times a unit with the ability may summon a demon in a battle (Summon Demon: 3).
     #[serde(default)]
     pub summons_per_battle: u32,
@@ -515,6 +539,9 @@ impl PerLevel {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BuildingDef {
+    /// The first turn a city may start it.
+    #[serde(default)]
+    pub not_before_turn: u32,
     /// The building number, the id the game passes around.
     pub num: u16,
     /// The alias for human editing.
@@ -605,6 +632,113 @@ pub struct RetortDef {
     /// (`RealmIs`, `SpellIs`).
     #[serde(default)]
     pub effects: Vec<super::effects::EffectRule>,
+    /// Retorts (by number) this one is not picked with, either way round.
+    #[serde(default)]
+    pub excludes: Vec<u16>,
+    /// What it adds to the wizard's units in a battle.
+    #[serde(default)]
+    pub battle: Vec<RetortBattle>,
+    /// People its cities of the home race can hold beyond the land's limit.
+    #[serde(default)]
+    pub home_race_size: u32,
+    /// What it does for the realm of which the wizard holds the most books.
+    #[serde(default)]
+    pub primary_realm: Option<PrimaryRealm>,
+    /// What each city gains for the wizard's books.
+    #[serde(default)]
+    pub per_book: Option<PerBook>,
+    /// Power each node the wizard holds makes more, for every year since the start.
+    #[serde(default)]
+    pub node_power_per_year: i32,
+    /// Percent off the overland cost of every spell that neither summons nor makes items.
+    #[serde(default)]
+    pub overland_cost_cut: i32,
+    /// Research each turn on top of what the cities and the power make.
+    #[serde(default)]
+    pub research_per_turn: i32,
+    /// Percent by which all the wizard's spells resist dispelling more.
+    #[serde(default)]
+    pub dispel_resist_percent: u32,
+}
+
+/// Which of a wizard's units a retort's battle bonus is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum RetortUnits {
+    #[default]
+    All,
+    Heroes,
+    NotHeroes,
+}
+
+/// A retort's bonus to units in a battle. A bonus to an attack only helps a unit that has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct RetortBattle {
+    pub units: RetortUnits,
+    /// Only while the units defend one of the wizard's cities.
+    pub at_home: bool,
+    pub melee: i32,
+    pub ranged: i32,
+    pub defense: i32,
+    pub resistance: i32,
+    pub to_hit: i32,
+}
+
+/// See `RetortDef::primary_realm`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrimaryRealm {
+    pub cost_cut: i32,
+    pub research_percent: i32,
+    pub dispel_resist_percent: u32,
+}
+
+/// What a city gains for the books of its wizard: percents for the first book of a realm and
+/// in tenths of a percent for each further one; people for the first Nature book and in
+/// quarters for each further one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PerBook {
+    pub first_percent: i32,
+    pub more_tenths: i32,
+    pub first_people: u32,
+    pub more_quarters: u32,
+}
+
+impl PerBook {
+    /// The percent for `books` books of a realm.
+    pub fn percent(&self, books: i32) -> i32 {
+        if books <= 0 {
+            0
+        } else {
+            self.first_percent + self.more_tenths * (books - 1) / 10
+        }
+    }
+
+    /// The people for `books` books of Nature.
+    pub fn people(&self, books: i32) -> u32 {
+        u32::try_from(books).map_or(0, |n| {
+            if n == 0 {
+                0
+            } else {
+                self.first_people + self.more_quarters * (n - 1) / 4
+            }
+        })
+    }
+}
+
+/// The realm of which `books` holds the most: the first of Nature, Sorcery, Chaos, Life and
+/// Death among equals; none without books.
+pub fn primary_realm(books: impl Fn(Realm) -> u32) -> Option<Realm> {
+    let order = [
+        Realm::Nature,
+        Realm::Sorcery,
+        Realm::Chaos,
+        Realm::Life,
+        Realm::Death,
+    ];
+    let most = order.iter().map(|&r| books(r)).max()?;
+    order.into_iter().find(|&r| most > 0 && books(r) == most)
 }
 
 impl RetortDef {
@@ -699,18 +833,6 @@ pub enum Duration {
     Permanent,
 }
 
-/// Which units a spell on a unit may be aimed at, beyond its side (`SpellDef::unit_only`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum UnitOnly {
-    /// Any unit.
-    #[default]
-    Any,
-    /// A normal unit or a hero, not a fantastic creature and not undead. A unit that is several
-    /// things at once, as Torin is a hero and a Life creature, is a valid target when any one of
-    /// them is.
-    NormalOrHero,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpellDef {
@@ -771,9 +893,19 @@ pub struct SpellDef {
     /// unit that has one (a unit that flies by nature cannot be given Wind Walking).
     #[serde(default)]
     pub already_able: Vec<Id<AbilityDef>>,
-    /// The kinds of unit the spell may be aimed at.
+    /// The kinds of unit the spell may be aimed at; none listed means any unit. A unit that is
+    /// several things at once, as Torin is a hero and a Life creature, is a valid target when any
+    /// one of them is listed. An undead unit passes only as undead.
     #[serde(default)]
-    pub unit_only: UnitOnly,
+    pub unit_only: Vec<UnitKind>,
+    /// The spell's bonuses to the attacks only strengthen arms the unit has: its melee attack if
+    /// it has one, and a drawn or thrown shot (`weapon::drawn_shot_of`), not a boulder, a spell
+    /// shot or a breath (Flame Blade).
+    #[serde(default)]
+    pub arms_only: bool,
+    /// Nothing changes what the spell costs: no books, retorts or enchantments (Wave of Despair).
+    #[serde(default)]
+    pub fixed_cost: bool,
     /// What the spell does against some attacks to the unit it lasts on (Elemental Armor, Bless,
     /// Righteousness): the same rules as an ability's `defence`.
     #[serde(default)]
@@ -1084,6 +1216,11 @@ pub struct BattleRules {
     pub node_aura_bonus: i32,
     /// What each enemy spell takes from a Counter Magic reserve.
     pub counter_magic_drain: u32,
+    /// A Counter Magic of this strength whatever was paid for it, which lets a spell through
+    /// with a chance of its cost over what is left, in place of the dispel roll (none: the
+    /// strength is the mana paid).
+    #[serde(default)]
+    pub counter_magic_pool: Option<u32>,
     /// The mana one spell shot costs a caster.
     pub shot_mana: i32,
     /// The hit points of the web that holds a unit.
@@ -1207,11 +1344,6 @@ impl BattleRules {
                 "range_penalty_squares",
                 i64::from(self.to_hit.range_penalty_squares),
             ),
-            (
-                "spells",
-                "life_drain_mana_per_penalty",
-                i64::from(self.spells.life_drain_mana_per_penalty),
-            ),
             ("call_lightning", "one_in", i64::from(lightning.one_in)),
             ("", "demon_squares", self.demon_squares as i64),
         ] {
@@ -1325,6 +1457,65 @@ pub struct RenownRules {
     pub charmed_resistance: i32,
 }
 
+/// Focus Magic: what a magical ranged or breath attack gains, the least strength and the shots
+/// of one made new, the attack a unit without either gets, and the ability that gives a caster
+/// more mana.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FocusNumbers {
+    pub ranged: i32,
+    pub least: i32,
+    pub ammo: i32,
+    pub bolt: Option<Ability>,
+    pub casting: Option<Ability>,
+}
+
+/// Altar of Peace: the research of the city is `base` plus `percent` of the average standing with
+/// the wizards met, from 0 to `most`; a standing is the number of the treaty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AltarNumbers {
+    pub base: i32,
+    pub percent: i32,
+    pub most: i32,
+    pub war: i32,
+    pub no_treaty: i32,
+    pub pact: i32,
+    pub alliance: i32,
+}
+
+/// Uranus' Blessing: the power each of `power_buildings` of the city gives on top, the casting
+/// skill points each of `skill_buildings` gives, and the Counter Magic its defender starts with.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UranusNumbers {
+    pub power: i32,
+    pub power_buildings: Vec<BuildingId>,
+    pub skill: i32,
+    pub skill_buildings: Vec<BuildingId>,
+    pub counter_magic: u32,
+}
+
+/// Power Link: a spell that costs less than `cheap_below` gives `cheap_times` its cost, a dearer
+/// one what it is short of `up_to`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PowerLinkNumbers {
+    pub cheap_below: u32,
+    pub cheap_times: u32,
+    pub up_to: u32,
+}
+
+/// Divine Order: what it adds to casting costs, in percent (negative: cheaper).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DivineOrderNumbers {
+    pub city_and_unit_percent: i32,
+    pub global_percent: i32,
+    pub summon_percent: i32,
+    pub combat_percent: i32,
+}
+
 /// What the overland spells do: chances in percent of a hundred, strengths, penalties, and the
 /// buildings and realms they single out (numbers of `buildings.ron`, `realms.ron`, `units.ron`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -1388,6 +1579,38 @@ pub struct SpellEffectRules {
     pub square_spread: u32,
     pub scatter_tries: u32,
     pub sea_percent: u32,
+    /// The power a sanctified unit makes each turn.
+    pub sanctify_power: i32,
+    /// Drought: the citizens taken off the city's size limit, and the tens of people a city over
+    /// its limit loses each turn on top of the usual.
+    pub drought_size_penalty: u32,
+    pub drought_shrink: i32,
+    /// Dark Ritual: the power of the city's religious buildings, in percent.
+    pub dark_ritual_percent: i32,
+    /// Enlightenment: research per citizen, and the experience a hero gains each turn.
+    pub enlightenment_research: i32,
+    /// AEther Binding: how many times as strong its caster's dispels are.
+    pub aether_dispel_power: u32,
+    /// Seismic Mastery: the listed cost from which a spell of its wizard shakes an enemy city,
+    /// and the power each of its wizard's nodes gives on top.
+    pub seismic_cast_cost: u32,
+    pub seismic_node_power: i32,
+    /// Fairy Ring: the listed cost from which another wizard's spell brings a creature.
+    pub fairy_ring_cast_cost: u32,
+    pub power_link: PowerLinkNumbers,
+    pub divine_order: DivineOrderNumbers,
+    pub altar_of_peace: AltarNumbers,
+    pub uranus: UranusNumbers,
+    pub focus_magic: FocusNumbers,
+    /// Blood Lust: the percent of its melee strength a unit strikes a normal unit with.
+    pub blood_lust_percent: i32,
+    pub enlightenment_hero_xp: u32,
+    /// Doomsday: `doomsday_min_squares` plus up to `doomsday_square_spread - 1` corrupted squares
+    /// a turn, the unrest in other wizards' cities and their extra shrinking when over the limit.
+    pub doomsday_min_squares: u32,
+    pub doomsday_square_spread: u32,
+    pub doomsday_unrest: i32,
+    pub doomsday_shrink: i32,
     /// The unit Lycanthropy makes of a normal unit.
     pub werewolves: Id<UnitDef>,
     /// Black Wind's and Great Unsummoning's penalty to the resistance roll.
@@ -1581,6 +1804,10 @@ pub struct WizardRules {
     pub start_ship: Id<UnitDef>,
     /// The most retorts a wizard has, and how many spells are offered for research at once.
     pub max_retorts: usize,
+    /// The most retorts a wizard may be made with (`max_retorts` still caps those found later).
+    pub max_chosen_retorts: usize,
+    /// Picks the creation screen gives for books and retorts.
+    pub creation_picks: u8,
     pub research_slots: usize,
     /// A wizard with less casting skill than this does not resign to the Spell of Return.
     pub resign_below_skill: i32,
@@ -1744,6 +1971,25 @@ pub struct OutpostRules {
     /// A growing outpost gains `Random(gain_die)` tens, a shrinking one loses `Random(loss_die)`.
     pub gain_die: u32,
     pub loss_die: u32,
+    /// Growth by a formula each turn in place of the chance and `gain_die`.
+    #[serde(default)]
+    pub steady: Option<SteadyOutpost>,
+    /// The buildings a new outpost starts with.
+    #[serde(default)]
+    pub buildings: Vec<Id<BuildingDef>>,
+}
+
+/// An outpost that grows every turn by `(largest size + extra_size) * factor` people, more by
+/// the race's, the minerals' and the spells' percents (the land's size is not one of them);
+/// shrinks with a chance of `shrink_from - largest size` percent (and the curses') by
+/// `shrink_tens` tens of people.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SteadyOutpost {
+    pub extra_size: i32,
+    pub factor: i32,
+    pub shrink_from: i32,
+    pub shrink_tens: u32,
 }
 
 /// A chance in percent that grows with the damage of a battle: `base + per_damage * damage`, at
@@ -1766,6 +2012,9 @@ impl DamageChance {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct CityRules {
+    /// The rows at the top and at the bottom of a map where no city may be founded.
+    #[serde(default)]
+    pub polar_rows: u32,
     /// Gold to finish an item: this many times what is left when nothing is done, when less than
     /// half of it is done, and otherwise.
     pub buy_factor: [u32; 3],
@@ -1796,6 +2045,12 @@ pub struct CityRules {
     pub citizen_toll: DamageChance,
     pub building_toll: DamageChance,
     pub razing_loot_percent: u32,
+    /// The fame razing a city brings, as a percent of its size class (negative: it costs fame).
+    pub razing_fame_percent: i32,
+    /// Production above an item's cost goes to the next one, whatever the game's setting
+    /// `keep_surplus_production` says.
+    #[serde(default)]
+    pub keep_surplus: bool,
     pub kept_fame_less: i32,
     /// A unit heals 1 in `heal_field` of its hits a turn (the rest by chance), 1 in `heal_city` in
     /// its owner's city, and 1 in the number of a building of the city listed here (building
@@ -1882,6 +2137,8 @@ pub struct NodeRules {
     pub rival_guarded_meld_percent: u32,
     /// The power a warped node gives its owner (a loss).
     pub warped_power: i32,
+    /// Turns in a year of the calendar (`RetortDef::node_power_per_year`).
+    pub turns_per_year: u32,
     /// A node's power when the map is made: `base` plus 0 to `spread - 1`, on Arcanus and on Myrror.
     pub start_power: [(u8, u8); 2],
 }
@@ -1972,6 +2229,13 @@ pub struct CastingRange {
     pub step: i32,
     pub beyond: Vec<u32>,
     pub far: u32,
+    /// The cost beyond each distance of `beyond`, in place of `base` and `step` (empty: none).
+    #[serde(default)]
+    pub values: Vec<i32>,
+    /// What a banished wizard pays in a battle, in tenths: the plain cost, and that of one whose
+    /// retorts fix the casting distance (Channeler). None: a banished wizard cannot cast.
+    #[serde(default)]
+    pub banished: Option<(i32, i32)>,
 }
 
 macro_rules! impl_numbered_def {
@@ -2154,6 +2418,32 @@ impl Def for BuildingDef {
 }
 
 impl SpellDef {
+    /// Drop from `mods`, which this spell gives, the bonuses to attacks the unit cannot take
+    /// them with (see `arms_only`): `melee` and `shot` say which it has.
+    pub fn fit_to_arms(&self, mods: &mut Vec<Modifier>, melee: bool, shot: bool) {
+        if self.arms_only {
+            mods.retain(|m| match m.stat {
+                Stat::Melee => melee,
+                Stat::Ranged => shot,
+                _ => true,
+            });
+        }
+    }
+
+    /// What the spell is aimed at in a battle. A dispel aimed at a square on the map takes every
+    /// unit of the battle, the one square it is fought on, so there is nothing to pick there.
+    pub fn battle_target(&self) -> SpellTarget {
+        let dispels = matches!(
+            super::counter_effect::CounterEffect::of(self),
+            Some((super::counter_effect::CounterEffect::Dispel, _))
+        );
+        if dispels && self.target == SpellTarget::Tile {
+            SpellTarget::Battlefield
+        } else {
+            self.target
+        }
+    }
+
     /// The types the spell harms with that a unit's immunity can stop: `harm_types`, less the
     /// death type when the spell is an exception to death immunity and the rule
     /// `death_immunity_exceptions` is on, and less the magic type likewise for magic immunity.

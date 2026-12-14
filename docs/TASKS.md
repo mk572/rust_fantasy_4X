@@ -52,12 +52,12 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 993 | Medium | Tests | Speed up the deep `f4x-master` `matrix::the_game_holds_under_every_value_of_every_rule_setting` (640 s) |
 | 994 | Medium | Tests | Speed up the deep `f4x-battle` `c4_legal::the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix` (398 s) |
 | 1015 | Low | Tests | Test the language box's placement with the local art: its background, rows and Cancel button sit inside the box picture (26 mutants of `language.rs` the mutation run left missed) |
-| 1016 | Low | Rules / Mod | Caster of Magic: the 27 new spells that need engine code |
-| 1017 | Low | Rules / Mod | Caster of Magic: new retorts and retort effects the engine cannot say |
-| 1018 | Low | Rules / Mod | Caster of Magic: city, economy and battle rules the engine cannot say |
-| 1019 | Low | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have |
-| 1020 | Low | AI / Rules | Measure the value of the new Caster of Magic abilities with the duel engine, in place of the fallback value *Needs:* 1019 |
+| 1016 | Low | Rules / Mod | Caster of Magic: the spells that are still reduced or approximate |
+| 1017 | Low | Rules / Mod | Caster of Magic: the retort effects that are still missing |
+| 1018 | Low | Rules / Mod | Caster of Magic: city and battle rules still to confirm |
+| 1020 | Low | AI / Rules | Measure the value of the new Caster of Magic abilities with the duel engine, in place of the fallback value |
 | 1021 | Low | Rules / Mod | Caster of Magic: read the open item power rules from the program (Necromancy, Teleportation) |
+| 1023 | Low | Rules | Mark the undead creatures (skeletons, ghouls, zombies, wraiths, death knights) as undead in the unit data |
 
 ## Descriptions
 
@@ -314,43 +314,47 @@ costs and how many cases and steps the deep run makes. *Needs:* nothing.
 
 **1015. Test the language box's placement with the local art.** The mutation run of 13 December 2026 (task 755, `docs/mutation-testing.md`) left 26 mutants of `LanguageList::frame` (`language.rs` lines 160 to 194) missed: the sums that place the box's background picture (`draw_pic_rows`, `draw_pic`), the rows and the Cancel button, and the colour of the lit row. The rows, their hit rectangles and the drawn words share one `row_y`, so a click on the words always lands, whatever the sums say; only the picture can show a wrong placement, and it is drawn only with the extracted art (`assets-local/art`, `App::for_test_with_art`, skipped where it is absent). A test with the art: the box's pictures enclose every row and the Cancel button, the rows start below the top picture, the Cancel button is inside the bottom one, and the box is centred in the window; then rerun the 26 mutants (`--re` on `LanguageList::frame`) and list the ones that stay as equivalent. The lit-row colour needs the ink of a draw, which the seam does not record yet: add it to `Draw::Text` or leave that one out. *Needs:* nothing.
 
-**1016. Caster of Magic: the new spells that need engine code.** `mods/caster_of_magic` adds 13 of Caster of Magic's new spells; 27
-more are no effect primitive and are not in it so the Sage hero lacks Dispelling Wave
-and 13 premade items lack their spell charges. Also approximate: spells of the original that Caster of Magic changed more than the
-numbers the mod sets, and added ones that are reduced (Exaltation is a plain heal, Call to Arms summons one unit, the pumpable damage
-spells are flat). Compare with the spell section of `reference/CASTEROFMAGIC.HTML`. *Needs:* nothing.
+**1016. Caster of Magic: the spells that are still approximate.** All of Caster of Magic's new spells are in the mod, and
+every spell's realm, rarity, cost, research cost and upkeep match the DOS files (`SPELLDAT.LBX`, `HELP.LBX`). Left are these
+readings of behaviour: Seismic Mastery's earthquake picks its own target (the help lets the wizard choose); Altar of Peace
+reads treaties, not the relation score of the help's formula; Syphon Life and Life Drain give a casting creature the life
+taken, and a wizard nothing; Gate of Hades strikes at the start of a turn and the weights of Fairy Ring's creature are ours
+(the help says neither; `WIZARDS.EXE` would); Focus Magic cast by Mystic Surge in a battle does nothing. Also the spells of
+the original that Caster of Magic changed beyond the numbers the mod sets: compare each spell's help text. *Needs:* nothing.
 
-**1017. Caster of Magic: retorts the engine cannot say.** Guardian, Tactician, Specialist and Omniscient are not in the mod; Cult
-Leader, Spellweaver, Astrologer, Archmage and Runemaster have only part of their effect; exclusive pairs (Warlord and Tactician,
-Archmage and Spellweaver) are not expressible. *Needs:* nothing.
+**1017. Caster of Magic: retorts and pick rules still open.** All retorts of Caster of Magic are in the mod, and
+their pick costs match `MAGIC.EXE` of the DLC (the new-game screen: five cost 2, listed at `DS:0x2F7A`, data segment at file
+offset `0x24510`; all others, Myrran too, cost 1). The same screen's 12
+picks and at most 4 chosen retorts are in the mod (`creation_picks`, `max_chosen_retorts` in `rules.ron`). The ready-made
+wizards are the program's (`DS:0x2AD0`, 22 bytes each: name, five book counts, two retorts as bytes). Not read yet: whether computer wizards get more
+picks by difficulty as the document says (12, 13, 14; ours follow the game's settings). Also left: the chances of the starting books (Channeler: combat spells; Runemaster: global enchantments; in
+the program, not read), whether Conjurer's and Specialist's cost cuts multiply with the others (an experimental change in the
+document; ours add), Famous's better chance of heroes that need fame; Guardian does not reach units summoned during a battle;
+Specialist reads the books the wizard has now, not the ones at the start. *Needs:* nothing.
 
-**1018. Caster of Magic: city, economy and battle rules.** Not said by the mod: the racial growth and outpost growth formulas; one
-gold for each excess food; fame for razing; production kept after a purchase or a change; the year before which Armorers' Guild and
-Fantastic Stable cannot be built; a Smithy in a new outpost; the casting range multipliers; the fleeing rules; Regeneration with a
-number; the Alchemy retort's 1:1 gold to mana. Each needs a rule number or a primitive in `f4x-def` first. *Needs:* nothing.
-
-**1019. Caster of Magic: unit, hero and item abilities the engine does not have.** Each ability is a rule in `f4x-def` and
-`f4x-core`, with its numbers in content; the base game gives it to nobody and the mod assigns it. In groups: Destruction and Doom
-(done); Supernatural, Quick Casting, Sharpshooting; the army-wide hero abilities
-Guiding Beacon, Divine Barrier, Soul Linker, Logistics, Supply Commander; Capacity and Battlemage; Ritual Master, AEther Master and
-Primal Force (done); the eight new item powers (done, beside the originals; Pandora's Box's budgets are read from the program). The random hero picks are a table in content (done): the base game
-draws as before and the mod adds its abilities. A new ability without a measured value gets a fallback value, about the mean multiplier of the present
-abilities (measuring: task 1020). Abilities Caster of Magic changed: a bug fix goes into the game as it is; a change of the design is
-a value on the ability's row in `abilities.ron` (today's behaviour in the base game), which the mod patches. The changed
-abilities are in the mod (hero abilities per level, shields, immunities, movement, undead, First Strike, settlers leaving
-swordsmen; Healer, Leadership and Wind Walking matched already). Open among them: the Cold and Death Immunity wording (no rule
-given) and no cities on the poles (no rule says how many rows). Tests with the mod are missing for heroes against Weapon
-Immunity, sleepers not raised and raised units not regenerating. *Needs:* nothing.
+**1018. Caster of Magic: city and battle rules still to confirm.** The mod now says the rules it was missing; what follows
+was chosen because the documents do not say it. The city growth formula is the original's with Caster of Magic's race
+modifiers (no document gives its base). Razing gains as much fame as it cost (the size class). Werewolves heal the common 2
+with Regeneration. Fleeing goes by speed only, for heroes too. The city screen and the computer wizards do not look ahead to
+the fleeing, casting range and outpost rules. *Needs:* nothing.
 
 **1020. Measure the value of the new Caster of Magic abilities.** The abilities of task 1019 start with a fallback value. Measure each
-with the duel engine and put the measured value in its place; this takes long runs (`scripts/cool_run.sh`). *Needs:* 1019.
+with the duel engine and put the measured value in its place; this takes long runs (`scripts/cool_run.sh`).
+*Needs:* nothing.
 
-**1021. Caster of Magic: read the open item power rules from the program.** The mod's item powers were built from the game's help
-and, for Pandora's Box and Shadow, from `WIZARDS.EXE` of the DLC. Still open: whether Necromancy raises the fallen of a side
-that lost the battle (ours: only of the winner); whether its budget is 140 per hero level as the help says (not found in the
-code) and which units it takes; whether Teleportation also moves the hero that way on the overland map (ours: battle only);
-whether Inner Fire adds +1 attack, as an older change log says (the code read sets Immolation only). To find the code:
-`capstone` in `.venv`; a battle unit is `0x6e` bytes (ReMoM `s_BATTLE_UNIT`); item powers are a 32-bit mask at offset `0x2E`
-of an item, the original's `IP_` bits (`MOM_DEF.h`), so Necromancy is bit `0x10000000` and Teleportation `0x2000`; the
-function at file offset `0x8e039` turns them into flags (Necromancy: enchantment bit `0x10000000`, asked by the function at
-`0x51f32`); the next step is the code that calls that one after a battle. *Needs:* nothing.
+**1021. Caster of Magic: read the open item power rules from the program.** Read and confirmed in `WIZARDS.EXE` of the DLC:
+Necromancy raises only the winner's own dead, no heroes and no undead, up to 140 per level of its best living bearer (the
+routine at file offset `0x9e29a`), as ours does (ours also leaves out creatures of the Death realm and those immune to
+death). Still open: whether Teleportation also moves the hero that way on the overland map (ours: battle only); whether
+Inner Fire adds +1 attack, as an older change log says (the code read sets Immolation only); which units or heroes have
+Sharpshooting (no document names one, and the mod gives it to nobody). To find the code: `capstone` in `.venv`, and
+`docs/KNOWLEDGE.md` on its overlays; a battle unit is `0x6e` bytes (ReMoM `s_BATTLE_UNIT`); item powers are a 32-bit mask at
+offset `0x2E` of an item, the original's `IP_` bits (`MOM_DEF.h`), so Necromancy is bit `0x10000000` and Teleportation
+`0x2000`. *Needs:* nothing.
+
+**1023. Mark the undead creatures as undead.** Skeletons, ghouls, zombies, wraiths and death knights are undead by nature (decided by
+the user, 14 December 2026); demons and werewolves are not. Today only a unit made undead counts as `UnitKind::Undead`; these are
+`Summoned`. To decide before building: what the mark does. Proposed: a separate `undead: true` on the unit row that counts for spell
+targets and `KindIs` conditions while the unit stays `Summoned`, with upkeep and saves unchanged. The full status of a made-undead unit
+would instead raise their upkeep by half and make Dispel Evil and Holy Word harder on them, which the original does only to raised
+units. *Needs:* nothing.

@@ -139,6 +139,8 @@ pub struct CityFacts {
     pub cloud_of_shadow: Option<SpellId>,
     /// The spell of a Heavenly Light over it, which gives the defender True Light.
     pub heavenly_light: Option<SpellId>,
+    /// The strength of the Counter Magic the defender starts with (Uranus' Blessing).
+    pub counter_magic: u32,
 }
 
 /// The ground of a fight.
@@ -480,6 +482,9 @@ impl Battle {
         }
         battle.note_invisibility();
         if let Some(c) = city {
+            if c.counter_magic > 0 {
+                battle.cast_counter_magic(Side::Defender, c.counter_magic);
+            }
             battle.wall_of_fire = c.wall_of_fire;
             battle.wall_of_darkness = c.wall_of_darkness;
             battle.warded_realms = c.warded_realms.clone();

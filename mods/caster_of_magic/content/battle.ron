@@ -4,6 +4,13 @@
 Patch(
     turn_limit: 50,
     regeneration_heals: 2,
+    // Counter Magic is a fixed pool of 70 that each countered or passed spell lowers by 10.
+    counter_magic_pool: Some(70),
+    counter_magic_drain: 10,
+    // Life Drain takes no extra mana, and a wizard gets none back from it.
+    spells: (life_drain_mana_per_penalty: 0, life_drain_mana_per_point: 0),
+    // Fleeing goes by the speeds: see `FleeRules`.
+    flee: (by_speed: Some((50, 50, 34, 25))),
     // Invisibility is a chance to miss (`abilities.ron`), not a penalty by distance.
     to_hit: (range_penalty_squares: 4, invisibility_penalty_per_square: 0),
 )

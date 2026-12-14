@@ -108,6 +108,8 @@ pub enum Effect {
         traits: DamageTraits,
     },
     Heal(i32),
+    /// Battle only: a healing whose surplus becomes extra hit points of the figures.
+    Exalt(i32),
     /// Battle only: each figure of the target must resist (a check against `realm` with
     /// `modifier` added to the resistance) or is destroyed. A target immune to one of the `types`
     /// takes no harm. `below`: the target is destroyed outright if its resistance
@@ -127,6 +129,9 @@ pub enum Effect {
         /// Added to the modifier against the undead.
         #[serde(default)]
         undead_modifier: i32,
+        /// Added to the modifier against fantastic creatures.
+        #[serde(default)]
+        fantastic_modifier: i32,
     },
     Summon {
         unit: super::UnitId,

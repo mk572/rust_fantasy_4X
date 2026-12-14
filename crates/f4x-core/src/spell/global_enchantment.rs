@@ -150,7 +150,7 @@ impl World {
             return;
         };
         let (w, h) = (map.width(), map.height());
-        if self.has_global_effect(player, GlobalEffect::NatureAwareness) {
+        if self.sees_all(player) {
             for plane in crate::map::Plane::all() {
                 // One square large enough to cover the whole plane.
                 let at = crate::map::Position {
@@ -229,7 +229,7 @@ impl UnitView<'_> {
             realm: self.unit_realm(unit),
             // The undead are not normal units: Holy Arms and Crusade pass them by.
             kind: Some(if self.unit_is_undead(unit) {
-                crate::rules::UnitKind::Summoned
+                crate::rules::UnitKind::Undead
             } else {
                 def.kind
             }),

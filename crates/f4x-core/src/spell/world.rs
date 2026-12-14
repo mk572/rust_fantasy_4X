@@ -32,6 +32,12 @@ impl World {
             }
             if self.has_global_effect(
                 player,
+                crate::spell::global_enchantment::GlobalEffect::Doomsday,
+            ) {
+                events.extend(self.doomsday(player, rng));
+            }
+            if self.has_global_effect(
+                player,
                 crate::spell::global_enchantment::GlobalEffect::Armageddon,
             ) {
                 events.extend(self.armageddon(player, rng));
@@ -70,6 +76,7 @@ impl World {
         &mut self,
         player: PlayerId,
         spare_cities: bool,
+        (min, spread): (u32, u32),
         sea_percent: u32,
         fit: impl Fn(&World, Position) -> bool,
         rng: &mut GameRng,
@@ -77,9 +84,7 @@ impl World {
         let Some((w, h)) = self.map.as_ref().map(|m| (m.width(), m.height())) else {
             return Vec::new();
         };
-        let wanted = self.content.rules.config.spell_effects.min_squares
-            + rng.roll(self.content.rules.config.spell_effects.square_spread)
-            - 1;
+        let wanted = min + rng.roll(spread) - 1;
         let mut found: Vec<Position> = Vec::new();
         for _ in 0..wanted {
             for _ in 0..self.content.rules.config.spell_effects.scatter_tries {
@@ -112,8 +117,34 @@ impl World {
     /// Great Wasting: any land squares, the caster's own cities' too, are corrupted (the caster
     /// is proof against it, see `city/economy.rs`).
     fn great_wasting(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
-        let squares =
-            self.pick_squares(player, false, 100, |w, at| w.check_corrupt(at).is_ok(), rng);
+        let spells = &self.content.rules.config.spell_effects;
+        let count = (spells.min_squares, spells.square_spread);
+        let squares = self.pick_squares(
+            player,
+            false,
+            count,
+            100,
+            |w, at| w.check_corrupt(at).is_ok(),
+            rng,
+        );
+        squares
+            .into_iter()
+            .flat_map(|at| self.corrupt(at))
+            .collect()
+    }
+
+    /// Doomsday: land squares away from the caster's cities are corrupted.
+    fn doomsday(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
+        let spells = &self.content.rules.config.spell_effects;
+        let count = (spells.doomsday_min_squares, spells.doomsday_square_spread);
+        let squares = self.pick_squares(
+            player,
+            true,
+            count,
+            100,
+            |w, at| w.check_corrupt(at).is_ok(),
+            rng,
+        );
         squares
             .into_iter()
             .flat_map(|at| self.corrupt(at))
@@ -123,10 +154,13 @@ impl World {
     /// Armageddon: volcanoes rise on any square, the caster's cities included and the sea too
     /// (seldom), owned by the caster, who gains a point of power from each.
     fn armageddon(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
+        let spells = &self.content.rules.config.spell_effects;
+        let count = (spells.min_squares, spells.square_spread);
         let squares = self.pick_squares(
             player,
             false,
-            self.content.rules.config.spell_effects.sea_percent,
+            count,
+            spells.sea_percent,
             |w, at| w.can_armageddon_volcano(at),
             rng,
         );

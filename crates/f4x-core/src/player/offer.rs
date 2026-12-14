@@ -21,7 +21,7 @@ use crate::item::make::{make_item, Grade};
 use crate::item::Item;
 use crate::map::Position;
 use crate::player::{Offers, PlayerId};
-use crate::rules::{MovementType, Rules, Stat, UnitDef, UnitId, UnitKind};
+use crate::rules::{MovementType, Rules, Stat, UnitDef, UnitId};
 use crate::unit::Experience;
 use crate::world::{Event, World};
 
@@ -206,7 +206,7 @@ pub fn mercenary_pool(rules: &Rules, arcanus: bool, myrror: bool) -> Vec<&UnitDe
         .defs()
         .iter()
         .filter(|u| {
-            u.kind == UnitKind::Normal
+            u.kind.is_normal()
                 && u.movement != MovementType::Sailing
                 && !u.is_settler()
                 && u.hireable

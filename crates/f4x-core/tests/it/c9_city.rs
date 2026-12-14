@@ -78,8 +78,10 @@ fn may_build(w: &World, city: hecs::Entity, item: ProductionItem) -> Result<(), 
             let def = rules.units.get(u);
             let may = match def.kind {
                 UnitKind::Normal => rules.races.get(race).units.contains(&u),
-                UnitKind::Fantastic => true,
-                UnitKind::Hero | UnitKind::Summoned => false,
+                UnitKind::Construct | UnitKind::Ship => {
+                    def.race.is_none() || rules.races.get(race).units.contains(&u)
+                }
+                UnitKind::Hero | UnitKind::Summoned | UnitKind::Undead => false,
             };
             if !may {
                 Err(ProductionError::WrongRace)

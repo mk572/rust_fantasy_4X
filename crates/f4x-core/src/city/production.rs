@@ -56,6 +56,8 @@ pub enum ProductionError {
     AlreadyBuilt,
     /// The race cannot build it.
     WrongRace,
+    /// The building cannot be started this early in the game.
+    TooEarly,
     /// A building it needs is missing.
     MissingBuilding,
     NothingToBuy,
@@ -80,6 +82,7 @@ impl ProductionError {
             Self::NotACity => "refuse_wizard.production_error_not_a_city",
             Self::AlreadyBuilt => "refuse_wizard.production_error_already_built",
             Self::WrongRace => "refuse_wizard.production_error_wrong_race",
+            Self::TooEarly => "refuse_wizard.production_error_too_early",
             Self::MissingBuilding => "refuse_wizard.production_error_missing_building",
             Self::NothingToBuy => "refuse_wizard.production_error_nothing_to_buy",
             Self::NotEnoughGold => "refuse_wizard.production_error_not_enough_gold",
@@ -206,6 +209,9 @@ impl Economy<'_> {
                 if !def.buildable_by(race_id) {
                     return Err(ProductionError::WrongRace);
                 }
+                if self.round < def.not_before_turn {
+                    return Err(ProductionError::TooEarly);
+                }
                 if def.coastal && !self.city_is_coastal(city) {
                     return Err(ProductionError::NotCoastal);
                 }
@@ -243,8 +249,11 @@ impl Economy<'_> {
         let def = rules.units.get(u);
         let allowed = match def.kind {
             UnitKind::Normal => rules.races.get(race).units.contains(&u),
-            UnitKind::Fantastic => true,
-            UnitKind::Hero | UnitKind::Summoned => false,
+            // A construct of no race is built anywhere that has its buildings.
+            UnitKind::Construct | UnitKind::Ship => def
+                .race
+                .is_none_or(|_| rules.races.get(race).units.contains(&u)),
+            UnitKind::Hero | UnitKind::Summoned | UnitKind::Undead => false,
         };
         if !allowed {
             return Err(ProductionError::WrongRace);
@@ -654,6 +663,10 @@ impl Economy<'_> {
             );
             weapons = u8::try_from(better).unwrap_or(weapons);
         }
+        // Uranus' Blessing: magic weapons at least.
+        if self.city_has_effect(city, crate::spell::city::CityEffect::UranusBlessing) {
+            weapons = weapons.max(1);
+        }
         (self.city_starting_xp(city), weapons)
     }
 }
@@ -877,7 +890,9 @@ impl World {
             } => (item, production, at, owner),
         };
         let cost = self.economy().item_cost(city, item);
-        let kept = if self.settings.rules.keep_surplus_production {
+        let kept = if self.settings.rules.keep_surplus_production
+            || self.content.rules.config.city.keep_surplus
+        {
             (p.progress - HalfInt::from_int(cost as i32)).max(HalfInt::ZERO)
         } else {
             HalfInt::ZERO

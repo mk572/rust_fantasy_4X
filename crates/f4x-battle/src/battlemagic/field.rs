@@ -33,6 +33,7 @@ pub enum Field {
     BlackPrayer,
     Wrack,
     MetalFires,
+    BlazingMarch,
     Prayer,
     HighPrayer,
     Terror,
@@ -41,6 +42,8 @@ pub enum Field {
     Entangle,
     ManaLeak,
     Blur,
+    GateOfHades,
+    SupremeLight,
 }
 
 impl Field {
@@ -52,6 +55,7 @@ impl Field {
         "black_prayer",
         "wrack",
         "metal_fires",
+        "blazing_march",
         "prayer",
         "high_prayer",
         "terror",
@@ -60,6 +64,8 @@ impl Field {
         "entangle",
         "mana_leak",
         "blur",
+        "gate_of_hades",
+        "supreme_light",
     ];
 
     /// The argument of the `battlefield` hook for this enchantment.
@@ -71,6 +77,7 @@ impl Field {
             Field::BlackPrayer => "black_prayer",
             Field::Wrack => "wrack",
             Field::MetalFires => "metal_fires",
+            Field::BlazingMarch => "blazing_march",
             Field::Prayer => "prayer",
             Field::HighPrayer => "high_prayer",
             Field::Terror => "terror",
@@ -79,6 +86,8 @@ impl Field {
             Field::Entangle => "entangle",
             Field::ManaLeak => "mana_leak",
             Field::Blur => "blur",
+            Field::GateOfHades => "gate_of_hades",
+            Field::SupremeLight => "supreme_light",
         }
     }
 
@@ -91,6 +100,7 @@ impl Field {
             "black_prayer" => Some(Field::BlackPrayer),
             "wrack" => Some(Field::Wrack),
             "metal_fires" => Some(Field::MetalFires),
+            "blazing_march" => Some(Field::BlazingMarch),
             "prayer" => Some(Field::Prayer),
             "high_prayer" => Some(Field::HighPrayer),
             "terror" => Some(Field::Terror),
@@ -99,6 +109,8 @@ impl Field {
             "entangle" => Some(Field::Entangle),
             "mana_leak" => Some(Field::ManaLeak),
             "blur" => Some(Field::Blur),
+            "gate_of_hades" => Some(Field::GateOfHades),
+            "supreme_light" => Some(Field::SupremeLight),
             _ => None,
         }
     }
@@ -226,8 +238,14 @@ impl Battle {
             && !u.is_fantastic()
             && !u.enchantments.contains(&SpellId::new(94) /* flame_blade */)
         {
-            let shoots = u.weapon_shot(&self.content.rules).is_some();
+            let shoots = f4x_def::rules::weapon::drawn_shot_of(&u.abilities, &self.content.rules);
             b.add(fields.metal_fires, u.own_melee > 0, shoots);
+            b.magical = true;
+        }
+        // Every unit of the side, creatures and Flame Blade's too.
+        if own(Field::BlazingMarch) {
+            let shoots = f4x_def::rules::weapon::drawn_shot_of(&u.abilities, &self.content.rules);
+            b.add(fields.blazing_march, u.own_melee > 0, shoots);
             b.magical = true;
         }
         // Holy Bonus and Resistance to All: the highest level among the side's standing units,
@@ -277,6 +295,13 @@ impl Battle {
         b.ranged += gain.ranged;
         b.defense += gain.defense;
         b.resistance += gain.resistance;
+        if self.lit_by_supreme_light(u) {
+            let light = self.rules().fields.supreme_light;
+            b.melee += if u.own_melee > 0 { light.melee } else { 0 };
+            b.ranged += if u.own_ranged > 0 { light.ranged } else { 0 };
+            b.defense +=
+                (u.own_resistance + b.resistance).max(0) / light.resistance_per_defense.max(1);
+        }
         // The army abilities of the side's heroes, the best of each.
         if u.own_ranged > 0 {
             b.ranged += best(|x| x.beacon);
@@ -343,6 +368,9 @@ impl Battle {
             if self.has_field(caster, Field::Wrack) {
                 events.extend(self.wrack(caster));
             }
+            if self.has_field(caster, Field::GateOfHades) {
+                events.extend(self.gate_of_hades(caster));
+            }
         }
         events.extend(self.vortex_round());
         events
@@ -397,14 +425,52 @@ impl Battle {
         events
     }
 
+    /// Whether Supreme Light of its side shines on the unit: a creature of life, or one that
+    /// casts or shoots magic.
+    pub fn lit_by_supreme_light(&self, u: &BattleUnit) -> bool {
+        self.has_field(u.side, Field::SupremeLight)
+            && (u.realm == Some(Realm::Life)
+                || u.ranged_kind == RangedKind::Magic
+                || f4x_def::rules::weapon::caster_mana_of(&u.abilities, &self.content.rules) > 0)
+    }
+
+    /// Whether the unit comes back to full health, or from the dead, when the battle ends.
+    pub fn regenerates_at_end(&self, u: &BattleUnit) -> bool {
+        u.regenerates(&self.content.rules) || self.lit_by_supreme_light(u)
+    }
+
     /// Every figure of every enemy unit without death immunity must resist (`wrack_modifier`) or
     /// lose hit points (`wrack_damage`). Wraith Form gives no shelter: the original's code skips such units and marks that
     /// as a bug, and Call Lightning's identical skip is fixed by the Unofficial Patch.
     pub fn wrack(&mut self, caster: Side) -> Vec<BattleEvent> {
+        let fields = &self.content.rules.battle.fields;
+        let (modifier, damage) = (fields.wrack_modifier, fields.wrack_damage);
+        self.wither(caster, Field::Wrack, modifier, damage, false)
+    }
+
+    /// Gate of Hades: as [`Battle::wrack`], with its own numbers (`gate_of_hades_modifier`,
+    /// `gate_of_hades_damage`), and what it takes cannot be healed or brought back. The spell
+    /// has no `harm_types`, so death immunity does not stop it.
+    pub fn gate_of_hades(&mut self, caster: Side) -> Vec<BattleEvent> {
+        let fields = &self.content.rules.battle.fields;
+        let (modifier, damage) = (fields.gate_of_hades_modifier, fields.gate_of_hades_damage);
+        self.wither(caster, Field::GateOfHades, modifier, damage, true)
+    }
+
+    /// A resistance check for every figure of the caster's enemies that `field` does not spare:
+    /// a figure that fails costs its unit `damage` hit points.
+    fn wither(
+        &mut self,
+        caster: Side,
+        field: Field,
+        modifier: i32,
+        damage: i32,
+        for_good: bool,
+    ) -> Vec<BattleEvent> {
         let mut events = Vec::new();
         for id in 0..self.units.len() {
             let u = &self.units[id];
-            if u.side == caster || !u.is_active() || self.field_spares(u, Field::Wrack) {
+            if u.side == caster || !u.is_active() || self.field_spares(u, field) {
                 continue;
             }
             let mut state = u.defender_state(&self.content.rules, self.field_bonus_for(u));
@@ -412,10 +478,12 @@ impl Battle {
             let battle = &self.content.rules.battle;
             let mut lost = Damage::default();
             for _ in 0..state.figures {
-                let modifier = battle.fields.wrack_modifier;
                 if state.resistance_failure(battle, Some(Realm::Death), modifier, rng) > 0 {
-                    lost += unblockable(&mut state, battle.fields.wrack_damage);
+                    lost += unblockable(&mut state, damage);
                 }
+            }
+            if for_good {
+                lost = lost.all_gone();
             }
             if lost.points > 0 {
                 self.units[id].set_from(&state);
@@ -548,11 +616,20 @@ impl Battle {
     /// A regenerating unit (the ability, or the Regeneration spell) heals as its side's turn
     /// begins (`regeneration_heals`).
     pub fn regenerate(&mut self, id: usize) -> Option<BattleEvent> {
-        let heals = self.content.rules.battle.regeneration_heals;
+        let rules = &self.content.rules;
         let u = &mut self.units[id];
-        if !u.regenerates(&self.content.rules) {
+        if !u.regenerates(rules) {
             return None;
         }
+        let common = rules.battle.regeneration_heals;
+        let own = u
+            .abilities
+            .iter()
+            .filter_map(|&a| rules.abilities.try_get(a))
+            .filter_map(|d| d.regeneration_heals)
+            .max();
+        let given = u.granted.contains(&Ability::new(55 /* regeneration */));
+        let heals = own.map_or(common, |n| if given { n.max(common) } else { n });
         let healed = u.heal_points(heals, false);
         (healed > 0).then_some(BattleEvent::SpellHealed { unit: id, healed })
     }

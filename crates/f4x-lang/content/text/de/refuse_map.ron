@@ -36,6 +36,7 @@
     "refuse_map.found_city_error_bad_terrain": "Auf diesem Gelände kann keine Stadt gegründet werden.",
     "refuse_map.found_city_error_blocked_by_feature": "Ein Turm, Knoten oder Ort belegt dieses Feld.",
     "refuse_map.found_city_error_city_already_here": "Hier gibt es bereits eine Stadt.",
+    "refuse_map.found_city_error_polar": "So nahe an einem Pol kann keine Stadt stehen.",
     "refuse_map.found_city_error_too_close_to_city": "Dieses Feld ist zu nah an einer anderen Stadt.",
     "refuse_map.found_city_error_time_stopped": "Die Zeit steht still: Nur der Magier, der sie angehalten hat, kann eine Stadt gründen.",
     "refuse_map.road_error_bad_selection": "Diese Einheiten sind nicht ein Stapel auf einem Feld.",

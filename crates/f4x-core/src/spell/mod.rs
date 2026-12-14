@@ -9,6 +9,7 @@ pub mod facts;
 pub mod global_enchantment;
 pub mod hero;
 pub mod instance;
+mod reactions;
 pub mod special;
 pub mod stacking;
 pub mod strike;

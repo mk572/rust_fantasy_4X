@@ -164,10 +164,9 @@ impl Economy<'_> {
             counts: [Vec::new(), Vec::new()],
             sights: FastMap::default(),
         };
-        if self.units().has_global_effect(
-            player,
-            crate::spell::global_enchantment::GlobalEffect::NatureAwareness,
-        ) {
+        let kept = |e| self.units().has_global_effect(player, e);
+        use crate::spell::global_enchantment::GlobalEffect as G;
+        if kept(G::NatureAwareness) || kept(G::SeismicMastery) {
             grid.all = true;
             return grid;
         }

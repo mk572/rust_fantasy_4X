@@ -295,10 +295,11 @@ impl<'a> Economy<'a> {
     /// Does a spell of `player` show them the units on a square? Nature Awareness shows the
     /// whole world; Nature's Eye widens the sight of its city, and the units in it show.
     pub(crate) fn spell_shows_units(&self, at: Position, player: PlayerId) -> bool {
-        if self.units().has_global_effect(
-            player,
-            crate::spell::global_enchantment::GlobalEffect::NatureAwareness,
-        ) {
+        use crate::spell::global_enchantment::GlobalEffect;
+        let units = self.units();
+        if units.has_global_effect(player, GlobalEffect::NatureAwareness)
+            || units.has_global_effect(player, GlobalEffect::SeismicMastery)
+        {
             return true;
         }
         let Some(map) = self.map else {

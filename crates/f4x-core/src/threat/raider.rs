@@ -8,7 +8,7 @@
 
 use crate::map::Position;
 use crate::player::PlayerId;
-use crate::rules::{Stat, UnitId, UnitKind};
+use crate::rules::{Stat, UnitId};
 use crate::unit::{Experience, Unit, Unpaid};
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
@@ -162,9 +162,7 @@ impl World {
     /// a ship.
     fn raids(&self, unit: hecs::Entity) -> bool {
         let units = self.units();
-        units
-            .unit_def(unit)
-            .is_some_and(|d| d.kind == UnitKind::Normal)
+        units.unit_def(unit).is_some_and(|d| d.kind.is_normal())
             && !units.unit_is_settler(unit)
             && units.unit_stat(unit, Stat::Transport) == 0
             && units

@@ -23,6 +23,7 @@ use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::exec::Target;
 use crate::rules::SpellId;
+use crate::spell::global_enchantment::GlobalEffect;
 use crate::spell::instance::SpellTarget;
 use crate::spell::target_error::TargetError;
 use crate::wizard::magic::MagicError;
@@ -86,15 +87,16 @@ impl World {
         Ok(events)
     }
 
-    /// How many times its cost a spell cast by `caster` resists: one, plus one for the
-    /// caster's mastery of its realm and one for Archmage (`DispelMultiplier`).
-    pub fn dispel_multiplier(
+    /// The percent of its cost a spell cast by `caster` resists a dispel with: 100 times one,
+    /// plus one for the caster's mastery of its realm and one for Archmage
+    /// (`DispelMultiplier`), and more by the percents of Runemaster and Specialist.
+    pub fn dispel_percent(
         &self,
         realm: Option<crate::rules::Realm>,
         caster: Option<PlayerId>,
     ) -> u32 {
         let Some(m) = caster.and_then(|c| self.wizard(c)) else {
-            return 1;
+            return 100;
         };
         let facts = crate::rules::exec::Facts {
             realm,
@@ -107,10 +109,11 @@ impl World {
             1,
             &facts,
         );
-        u32::try_from(times).unwrap_or(1)
+        let extra = m.dispel_resist_percent(&self.content.rules, realm);
+        u32::try_from(times).unwrap_or(1) * (100 + extra)
     }
 
-    /// How many times as strong the dispels `player` casts are (Runemaster: twice). The same for
+    /// How many times as strong the dispels `player` casts are (Runemaster and AEther Binding: twice each). The same for
     /// every wizard, human or AI, overland and in a battle; it is for Dispel Magic, Disenchant
     /// Area and Disjunction and their True versions, which count it on top of their own factor
     /// (the wiki: a Runemaster's Disenchant True works as six times the mana).
@@ -125,7 +128,12 @@ impl World {
             1,
             &crate::rules::exec::Facts::default(),
         );
-        u32::try_from(times).unwrap_or(1).max(1)
+        let bound = if self.has_global_effect(player, GlobalEffect::AetherBinding) {
+            self.content.rules.config.spell_effects.aether_dispel_power
+        } else {
+            1
+        };
+        u32::try_from(times).unwrap_or(1).max(1) * bound
     }
 
     /// The strength `by` attacks a global enchantment with when it casts `spell` with `extra`
@@ -203,7 +211,7 @@ impl World {
         } else {
             def.cost
         };
-        base * self.dispel_multiplier(Some(def.realm), caster)
+        base * self.dispel_percent(Some(def.realm), caster) / 100
     }
 
     /// Try each enchantment in `list` cast by someone other than `by`; returns what is left
@@ -226,7 +234,8 @@ impl World {
                     .config
                     .spell_effects
                     .spell_lock_difficulty
-                    * self.dispel_multiplier(Some(crate::rules::Realm::Sorcery), Some(caster));
+                    * self.dispel_percent(Some(crate::rules::Realm::Sorcery), Some(caster))
+                    / 100;
                 if dispel_roll(&self.content.rules.battle, strength, difficulty, rng) {
                     let (gone, kept) = list.into_iter().partition(|&(s, _)| Some(s) == lock);
                     return (kept, gone);
@@ -493,10 +502,10 @@ impl World {
             .collect();
         let difficulty = match cost {
             Some(cost) => {
-                cost * self.dispel_multiplier(
+                cost * self.dispel_percent(
                     Some(self.content.rules.spells.get(spell).realm),
                     Some(caster),
-                )
+                ) / 100
             }
             None => self.dispel_difficulty(spell, Some(caster)),
         };

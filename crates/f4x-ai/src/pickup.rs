@@ -335,8 +335,8 @@ fn book(
 mod tests {
     use super::*;
     use crate::roles::Crossing;
-    use crate::testworld::levers;
     use crate::testworld::{at, game, spawn, spawn_site, COAST_CITY, ENEMY_CITY, P0};
+    use crate::testworld::{feed, levers};
     use f4x_core::map::terrain::TerrainClass;
     use f4x_core::unit::voyage::{candidates, sea_beside, turns};
     use f4x_core::world::World;
@@ -586,7 +586,8 @@ mod tests {
         let ship = spawn(&mut w, P0, port(), 36 /* galley */, 1)[0];
         let room = w.economy().ship_room(ship) as usize;
         let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, room + 1);
-        w.balance_farmers(P0);
+        // Enough citizens that the army and the ship are fed: a ship eats too.
+        feed(&mut w, port());
         let mut ai = Ai::new(P0);
         strand(&mut ai, &mut w, &soldiers, port());
         // The plan holds more units than the ship has room for.

@@ -24,9 +24,10 @@ use f4x_core::spell::global_enchantment::GlobalEffect;
 use f4x_core::spell::terraform::TerrainEffect;
 use f4x_core::spell::unit_effect::UnitEffect;
 use f4x_core::spell::wizard::WorldKill;
+use f4x_def::half_int::HalfInt;
 use f4x_def::rules::effects::{Effect, TargetSel};
 use f4x_def::rules::Rules;
-use f4x_def::rules::{Realm, SpellDef, SpellId, SpellTarget, Stat, UnitKind};
+use f4x_def::rules::{Duration, Realm, SpellDef, SpellId, SpellTarget, Stat, UnitKind};
 
 use crate::view::{fighting_strength, is_fighter};
 
@@ -70,13 +71,22 @@ pub(crate) fn global_use(rules: &Rules, effect: GlobalEffect) -> GlobalUse<'_> {
         | E::Crusade
         | E::CharmOfLife
         | E::DetectMagic
-        | E::Awareness => GlobalUse::Boon,
+        | E::Awareness
+        | E::AetherBinding
+        | E::SeismicMastery
+        | E::FairyRing
+        | E::PowerLink
+        | E::DivineOrder
+        | E::Enlightenment => GlobalUse::Boon,
         // Help the creatures, the zombies and the darkness of one realm: a wizard of that realm.
         E::ChaosSurge | E::DoomMastery | E::ZombieMastery | E::EternalNight => GlobalUse::Realm,
         // Strike at every other wizard while at war.
-        E::TimeStop | E::MeteorStorm | E::GreatWasting | E::Armageddon | E::SuppressMagic => {
-            GlobalUse::War
-        }
+        E::TimeStop
+        | E::MeteorStorm
+        | E::GreatWasting
+        | E::Armageddon
+        | E::Doomsday
+        | E::SuppressMagic => GlobalUse::War,
         // Strike the spells of the realms they are set against.
         E::NaturesWrath => GlobalUse::Against(&realms.natures_wrath_realms, &[]),
         E::LifeForce => GlobalUse::Against(&realms.life_force_realms, &[]),
@@ -95,11 +105,21 @@ pub(crate) fn global_use_of<'r>(rules: &'r Rules, def: &SpellDef) -> Option<Glob
     if let Some(effect) = global_effect(def) {
         return Some(global_use(rules, effect));
     }
-    WorldKill::NAMES
+    let kill = WorldKill::NAMES
         .iter()
         .filter_map(|n| WorldKill::named(n))
-        .find(|k| k.is_in(def))
-        .map(|_| GlobalUse::War)
+        .any(|k| k.is_in(def));
+    if kill {
+        return Some(GlobalUse::War);
+    }
+    // A lasting spell that only strengthens its wizard's units, with no hook of its own (a mod's).
+    let strengthens = def.duration == Duration::Permanent
+        && !def.effects.is_empty()
+        && def.effects.iter().all(|r| {
+            matches!(r.effect, Effect::Modify { stat, value, .. }
+                if gain_when_added(stat, value >= HalfInt::ZERO))
+        });
+    strengthens.then_some(GlobalUse::Boon)
 }
 
 /// Whether the wizard's books lean to the realm: `lean_share_pct` of them or more.
@@ -136,7 +156,7 @@ fn hurts_own_creatures(view: &PlayerView, def: &SpellDef) -> bool {
     WorldKill::GreatUnsummoning.is_in(def)
         && view.my_units().into_iter().any(|u| {
             view.unit_def(u)
-                .is_some_and(|d| matches!(d.kind, UnitKind::Summoned | UnitKind::Fantastic))
+                .is_some_and(|d| d.kind == UnitKind::Summoned)
         })
 }
 
@@ -314,6 +334,16 @@ mod tests {
             &PlayerView::new(w, P0),
             w.content().rules.spells.get(id),
         ))
+    }
+
+    #[test]
+    fn a_lasting_spell_that_only_strengthens_units_is_a_boon_without_a_hook() -> TestResult {
+        let rules = &shipped().rules;
+        let mut def = rules.spells.get(spell(116 /* chaos_surge */)?).clone();
+        def.effects
+            .retain(|r| matches!(r.effect, Effect::Modify { .. }));
+        assert!(matches!(global_use_of(rules, &def), Some(GlobalUse::Boon)));
+        Ok(())
     }
 
     #[test]

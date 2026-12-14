@@ -237,6 +237,7 @@ impl Battle {
                     points,
                     all,
                     except,
+                    over,
                 },
                 aim,
             ) => {
@@ -250,27 +251,60 @@ impl Battle {
                     if except.is_some() && self.units[t].realm == *except {
                         continue;
                     }
-                    let healed = self.spell_heal(t, *points);
+                    let healed = if *over {
+                        self.units[t].heal_points(*points, true)
+                    } else {
+                        self.spell_heal(t, *points)
+                    };
                     events.push(BattleEvent::SpellHealed { unit: t, healed });
                 }
                 events
             }
-            (SpellType::Dispel(per_mana), SpellAim::Unit(t)) => {
-                let strength = pool as u32 * per_mana * self.magic[side.index()].dispel_power;
-                let mut events = self.dispel_unit(t, strength, player);
-                events.extend(self.dispel_fields(side, strength));
-                events
+            (
+                SpellType::Dispel {
+                    strength,
+                    cost,
+                    all,
+                },
+                aim,
+            ) => {
+                let strength =
+                    pool as u32 * strength / cost * self.magic[side.index()].dispel_power;
+                match aim {
+                    SpellAim::Unit(t) if !all => {
+                        let mut events = self.dispel_unit(t, strength, player);
+                        events.extend(self.dispel_fields(side, strength));
+                        events
+                    }
+                    // Every unit's spells; the battlefield's enchantments stay.
+                    SpellAim::None if *all => {
+                        let units: Vec<usize> = self
+                            .units
+                            .iter()
+                            .filter(|u| u.is_active())
+                            .map(|u| u.id)
+                            .collect();
+                        units
+                            .into_iter()
+                            .flat_map(|t| self.dispel_unit(t, strength, player))
+                            .filter(|e| {
+                                !matches!(e, BattleEvent::SpellDispelled { removed: 0, .. })
+                            })
+                            .collect()
+                    }
+                    _ => Vec::new(),
+                }
             }
             (SpellType::CallChaos, _) => self.call_chaos(side, player),
+            (SpellType::WaveOfDespair, _) => self.wave_of_despair(side),
+            (SpellType::Apocalypse, _) => self.apocalypse(side, player),
             (SpellType::Channel, SpellAim::Unit(t)) => self.channel_event(spell, t),
             (SpellType::Raise, SpellAim::Unit(t)) => self.raise_dead(side, t),
             (SpellType::Animate, SpellAim::Unit(t)) => self.animate_dead(side, t),
             (SpellType::CounterMagic, _) => {
-                self.cast_counter_magic(side, pool as u32);
-                vec![BattleEvent::CounterMagicRaised {
-                    side,
-                    strength: pool as u32,
-                }]
+                let strength = self.rules().counter_magic_pool.unwrap_or(pool as u32);
+                self.cast_counter_magic(side, strength);
+                vec![BattleEvent::CounterMagicRaised { side, strength }]
             }
             (SpellType::Field(field), _) => {
                 self.raise_field(side, *field, spell);
@@ -298,8 +332,13 @@ impl Battle {
             (SpellType::CracksCall, SpellAim::Tile(cell)) => self.open_fissure(spell, cell),
             (SpellType::LifeDrain, SpellAim::Unit(target)) => {
                 let per_penalty = self.rules().spells.life_drain_mana_per_penalty;
-                let extra = (extra_mana / per_penalty.max(1)).max(0);
-                let dmg = self.drain_life(target, -extra, spell);
+                let extra = extra_mana
+                    .checked_div(per_penalty as i32)
+                    .unwrap_or(0)
+                    .max(0);
+                let save = self.content.rules.spells.get(spell).save.as_ref();
+                let modifier = save.map_or(0, |s| s.modifier);
+                let dmg = self.drain_life(target, modifier - extra, spell);
                 let mut events = self.spell_events_for_damage(
                     target,
                     dmg,
@@ -377,6 +416,7 @@ impl Battle {
                     below,
                     mana_per_step,
                     undead_modifier,
+                    fantastic_modifier,
                     all,
                 },
                 aim,
@@ -407,11 +447,13 @@ impl Battle {
                     if !slay_allows(*only, &self.units[t]) || locked {
                         continue;
                     }
-                    let modifier = if self.units[t].undead {
-                        modifier + undead_modifier
-                    } else {
-                        modifier
-                    };
+                    let mut modifier = modifier;
+                    if self.units[t].undead {
+                        modifier += undead_modifier;
+                    }
+                    if self.units[t].is_fantastic() {
+                        modifier += fantastic_modifier;
+                    }
                     match self.spell_slay(t, *realm, modifier, &immune_types, *below) {
                         None => events.push(BattleEvent::SpellImmune {
                             unit: t,

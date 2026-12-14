@@ -267,7 +267,7 @@ fn effect_problems(
                 fail(format!("unit {t} gained from Life Drain"));
             }
         }
-        SpellType::Dispel(_) => {
+        SpellType::Dispel { .. } => {
             let t = target.expect("a unit");
             let said: Vec<_> = events
                 .iter()
@@ -298,13 +298,22 @@ fn effect_problems(
                 ));
             }
         }
-        SpellType::CallChaos => {
+        SpellType::CallChaos | SpellType::Apocalypse => {
             let called = events
                 .iter()
                 .filter(|e| matches!(e, BattleEvent::ChaosCalled { .. }))
                 .count();
             if called != before.active_units(side.other()).count() {
                 fail(format!("{called} enemies called"));
+            }
+        }
+        // Only the other side is hurt.
+        SpellType::WaveOfDespair => {
+            for u in units {
+                let (was, now) = (hp(before, u), hp(after, u));
+                if now > was || (before.units[u].side == side && now != was && !ended_taken(u)) {
+                    fail(format!("unit {u} went from {was} to {now}"));
+                }
             }
         }
         SpellType::Animate | SpellType::Raise => {

@@ -88,17 +88,35 @@ impl World {
                 &facts,
             );
             power <<= doublings.clamp(0, 8);
+            // Astrologer: more for every year that has passed.
+            let per_year: i32 = m
+                .retorts()
+                .iter()
+                .filter_map(|&r| self.content.rules.retorts.try_get(r))
+                .map(|d| d.node_power_per_year)
+                .sum();
+            let turns = self.content.rules.config.node.turns_per_year.max(1);
+            let years = self.tally.round.saturating_sub(1) / turns;
+            power += per_year * i32::try_from(years).unwrap_or(0);
         }
         power
     }
 
     /// Power from all the nodes `player` owns.
     pub fn node_income(&self, player: PlayerId) -> i32 {
+        let bonus = if self.has_global_effect(
+            player,
+            crate::spell::global_enchantment::GlobalEffect::SeismicMastery,
+        ) {
+            self.content.rules.config.spell_effects.seismic_node_power
+        } else {
+            0
+        };
         self.economy()
             .nodes()
             .iter()
             .filter(|n| n.owner == Some(player))
-            .map(|n| self.node_power(n))
+            .map(|n| self.node_power(n) + bonus)
             .sum()
     }
 

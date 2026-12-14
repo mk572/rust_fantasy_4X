@@ -85,6 +85,8 @@ pub enum Stat {
     NodePowerDoublings,
     /// Percent of the power and pacifying of the religious buildings (100 normally).
     ReligiousPercent,
+    /// Added to `ReligiousPercent` for the pacifying alone (Caster of Magic's Cult Leader).
+    ReligiousPacifyPercent,
     // Cities
     CityFood,
     /// Food added after the farmland cap is applied (granaries, markets).

@@ -8,6 +8,7 @@
 //!
 //! Tests: `tests/it/c10_magic.rs`, `c13_casting.rs`.
 
+use crate::attack::roll_successes;
 use f4x_def::half_int::HalfInt;
 use f4x_def::id::PlayerId;
 use f4x_def::rules::attack_nature::AttackNature;
@@ -15,9 +16,9 @@ use f4x_def::rules::damage_type::{DamageType, DamageTypes};
 use f4x_def::rules::effects::DamageTraits;
 use f4x_def::rules::immunity::effective_resistance;
 use f4x_def::rules::realm::Realm;
-use f4x_def::rules::stats::Modifier;
+use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};
 use f4x_def::rules::unit_effect::{UnitEffect, UnitEffects};
-use f4x_def::rules::{Ability, Rules, SpellId};
+use f4x_def::rules::{Ability, RetortUnits, Rules, SpellId};
 use rand::Rng;
 
 use super::caster::BattleCaster;
@@ -229,9 +230,49 @@ impl Battle {
         unit.status = Status::Active;
         unit.bind(&self.content.arc());
         unit.set_wizards(self.wizards.clone());
+        self.add_retort_bonuses(side, &mut unit);
         self.units.push(unit);
         self.note_invisibility();
         id
+    }
+
+    /// What the retorts of `side`'s wizard add to a unit that joins the battle (Tactician): the
+    /// bonuses for units that are not heroes. Those for defending a home city are not given.
+    fn add_retort_bonuses(&self, side: Side, unit: &mut BattleUnit) {
+        let rules = &self.content.rules;
+        let Some(def) = unit.unit_id.and_then(|id| rules.units.try_get(id)) else {
+            return;
+        };
+        let has = |s: Stat| def.stats.get(&s).map_or(0, |v| v.floor()) > 0;
+        let mut sheet = unit.sheet().clone();
+        for &r in &self.wizards[side.index()].retorts {
+            let Some(row) = rules.retorts.try_get(r) else {
+                continue;
+            };
+            for bonus in &row.battle {
+                if bonus.units == RetortUnits::Heroes || bonus.at_home {
+                    continue;
+                }
+                for (stat, value) in [
+                    (Stat::Melee, bonus.melee),
+                    (Stat::Ranged, bonus.ranged),
+                    (Stat::Defense, bonus.defense),
+                    (Stat::Resistance, bonus.resistance),
+                    (Stat::ToHit, bonus.to_hit),
+                ] {
+                    let attack = matches!(stat, Stat::Melee | Stat::Ranged);
+                    if value != 0 && (!attack || has(stat)) {
+                        sheet.modifiers.push(Modifier::new(
+                            stat,
+                            ModOp::Add,
+                            value,
+                            Source::Retort(r),
+                        ));
+                    }
+                }
+            }
+        }
+        unit.set_sheet(sheet);
     }
 
     /// A damage spell of `strength` on a unit. It is stopped outright by magic immunity, and by
@@ -344,6 +385,48 @@ impl Battle {
         Some(dmg)
     }
 
+    /// The dice Wave of Despair rolls against `target`, cast by `side`: the fewer units it
+    /// goes against and the lower the target's resistance, the more (`spells.wave_of_despair`).
+    pub fn despair_dice(&self, side: Side, target: usize) -> i32 {
+        let numbers = self.content.rules.battle.spells.wave_of_despair;
+        let unit = &self.units[target];
+        if unit.is_immune_to(&[DamageType::Cold, DamageType::Magic], &self.content.rules) {
+            return 0;
+        }
+        let state = unit.defender_state(&self.content.rules, self.field_bonus_for(unit));
+        let crowd = numbers.crowd + self.enemies_of(side).len() as i32;
+        (numbers.pool / crowd.max(1) - numbers.less - state.resistance).max(0)
+    }
+
+    /// Wave of Despair: an attack of cold on every enemy unit at once. No defence is rolled
+    /// against it, and what it takes is gone for good.
+    pub fn wave_of_despair(&mut self, side: Side) -> Vec<BattleEvent> {
+        let die = self.content.rules.battle.combat_die;
+        // All the dice are fixed by the number of units there were when it was cast.
+        let dice: Vec<(usize, i32)> = self
+            .enemies_of(side)
+            .into_iter()
+            .map(|t| (t, self.despair_dice(side, t)))
+            .collect();
+        let mut events = Vec::new();
+        for (target, dice) in dice {
+            let unit = &self.units[target];
+            let mut state = unit.defender_state(&self.content.rules, self.field_bonus_for(unit));
+            let hits = roll_successes(die, dice, 0, &mut self.rng);
+            let dmg = unblockable(&mut state, hits).all_gone();
+            if dmg.points > 0 {
+                self.units[target].set_from(&state);
+                self.units[target].record(dmg);
+                events.extend(self.spell_events_for_damage(
+                    target,
+                    Some(dmg),
+                    DamageTypes::of(&[DamageType::Cold]),
+                ));
+            }
+        }
+        events
+    }
+
     /// Turn the squares round `center` to mud (Earth to Mud): those within `mud_radius`.
     pub fn spread_mud(&mut self, center: Pos) {
         let radius = self.rules().spells.mud_radius;
@@ -416,6 +499,9 @@ impl Battle {
         });
         if webbing {
             unit.web_closes(web_hits);
+        }
+        if effects.contains(UnitEffect::MysticSurge) && !unit.surged {
+            self.surge(target, caster);
         }
     }
 

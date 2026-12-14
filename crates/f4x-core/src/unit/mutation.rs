@@ -30,7 +30,7 @@ impl World {
     pub fn check_mutate(&self, unit: hecs::Entity) -> Result<(), TargetError> {
         let units = self.units();
         let def = units.unit_def(unit).ok_or(TargetError::WrongTarget)?;
-        if !matches!(def.kind, UnitKind::Normal | UnitKind::Hero) {
+        if !(def.kind.is_normal() || def.kind == UnitKind::Hero) {
             return Err(TargetError::NotNormalUnit);
         }
         if units.unit_counts_as_undead(unit) {

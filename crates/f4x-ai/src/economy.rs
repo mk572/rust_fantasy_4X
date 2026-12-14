@@ -125,7 +125,7 @@ fn scout_item(
         .units
         .iter()
         .filter(|(_, d)| {
-            d.kind == f4x_def::rules::UnitKind::Normal
+            d.kind.is_normal()
                 && !d.is_settler()
                 && d.stats
                     .get(&f4x_def::rules::Stat::Melee)

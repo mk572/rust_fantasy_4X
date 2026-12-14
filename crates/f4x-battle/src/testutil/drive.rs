@@ -74,7 +74,7 @@ pub fn check_wizard_spell(
     let kind = SpellType::of(spell, def).ok_or(err(SpellError::Unsupported))?;
     // As core's check: no mana named is the cost; less than the cost is refused (a mana past
     // `i32::MAX` wraps below it there too: the design's open questions).
-    let pool = if !kind.takes_extra_mana() || mana == 0 {
+    let pool = if !kind.takes_extra_mana(&b.content.rules.battle) || mana == 0 {
         def.cost as i32
     } else {
         mana as i32

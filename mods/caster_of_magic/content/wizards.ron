@@ -1,7 +1,19 @@
-// Premade wizards: books moved so that the pick totals stay under the new retort costs.
+// The ready-made wizards of Caster of Magic (the table in `MAGIC.EXE` of the DLC): 12 picks each.
 (
     change: [
-        (id: "sssra", books: [(Life, 6), (Chaos, 4)], retorts: [9]),
-        (id: "kali", without_heroes: Some((books: [(Sorcery, 6), (Death, 5)], retorts: []))),
+        (id: "merlin", books: [(Life, 6), (Nature, 5)], retorts: ["sage_master"]),
+        (id: "raven", books: [(Sorcery, 6), (Nature, 6)], retorts: []),
+        (id: "sharee", books: [(Death, 6), (Chaos, 5)], retorts: ["conjurer"]),
+        (id: "lo_pan", books: [(Sorcery, 5), (Chaos, 6)], retorts: ["alchemy"]),
+        (id: "jafar", books: [(Sorcery, 10)], retorts: ["warlord"]),
+        (id: "oberic", books: [(Nature, 6), (Chaos, 5)], retorts: ["astrologer"]),
+        (id: "rjak", books: [(Death, 10)], retorts: ["spellweaver"]),
+        (id: "sssra", books: [(Life, 5), (Chaos, 6)], retorts: ["myrran"]),
+        (id: "tauron", books: [(Chaos, 10)], retorts: ["channeler"]),
+        (id: "freya", books: [(Nature, 10)], retorts: ["guardian"]),
+        (id: "horus", books: [(Life, 6), (Sorcery, 5)], retorts: ["archmage"]),
+        (id: "ariel", books: [(Life, 10)], retorts: ["runemaster"]),
+        (id: "tlaloc", books: [(Nature, 5), (Death, 6)], retorts: ["cult_leader"]),
+        (id: "kali", books: [(Sorcery, 6), (Death, 5)], retorts: ["artificer"], without_heroes: Some((books: [(Sorcery, 6), (Death, 6)], retorts: []))),
     ],
 )

@@ -84,7 +84,8 @@ pub fn realm_tint(realm: usize) -> (f32, f32, f32) {
 /// (`Combat_Battlefield_Instant`), and whether it is the opponent's units they strike.
 pub fn strikes_a_side(spell: &str) -> Option<bool> {
     match spell {
-        "flame_strike" | "death_spell" | "holy_word" | "call_chaos" => Some(true),
+        "flame_strike" | "death_spell" | "holy_word" | "call_chaos" | "apocalypse"
+        | "wave_of_despair" => Some(true),
         "mass_healing" => Some(false),
         _ => None,
     }
@@ -138,7 +139,7 @@ pub fn fx_for(art: &SpellArt, id: &str, realm: &str, summons: bool, field: bool)
         "cracks_call" => own
             .clone()
             .map(|(lbx, entry)| SpellFx::Ground { lbx, entry }),
-        "call_chaos" => Some(SpellFx::Chaos),
+        "call_chaos" | "apocalypse" => Some(SpellFx::Chaos),
         // Three spells play a big picture of their own.
         "earth_to_mud" | "black_wind" | "petrify" => own.clone().map(|pic| cell(pic, true)),
         _ => own.clone().map(|pic| cell(pic, false)),

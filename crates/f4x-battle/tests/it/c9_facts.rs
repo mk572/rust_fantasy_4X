@@ -82,6 +82,7 @@ fn city() -> CityFacts {
         warded_realms: Vec::new(),
         cloud_of_shadow: None,
         heavenly_light: None,
+        counter_magic: 0,
     }
 }
 
@@ -364,13 +365,11 @@ fn crusade_lifts_the_normal_units_of_its_wizard_but_not_their_undead_nor_the_foe
         let fighters = Battle::from_facts(&f).fighters;
         let (which, k) = fighters[i];
         let lifted = which == Side::Attacker && !f.attackers.units[k].undead;
-        let normal = matches!(
-            rules
-                .units
-                .get(plain.units[i].unit_id.expect("a unit"))
-                .kind,
-            f4x_def::rules::UnitKind::Normal | f4x_def::rules::UnitKind::Hero
-        );
+        let kind = rules
+            .units
+            .get(plain.units[i].unit_id.expect("a unit"))
+            .kind;
+        let normal = kind.is_normal() || kind == f4x_def::rules::UnitKind::Hero;
         let expected = if lifted && normal {
             (plain.units[i].level() + lift).min(cap(&plain, i))
         } else {

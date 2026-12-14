@@ -290,6 +290,11 @@ impl Scene<'_> {
                     + levers.unit_spells.arm_share * self.sum(&self.blocked(), |_| true),
                 0.0,
             ),
+            Field::BlazingMarch => (
+                f.blazing_march_share * self.sum(own, all)
+                    + levers.unit_spells.arm_share * self.sum(&self.blocked(), |_| true),
+                0.0,
+            ),
             Field::MassInvisibility => (f.mass_invisibility_share * self.sum(own, all), 0.0),
             // Blur only matters against shooters: scaled by their share of the enemy's worth.
             Field::Blur => {
@@ -299,8 +304,18 @@ impl Scene<'_> {
             }
             Field::Terror => (0.0, f.terror_share * self.sum(foe, |u| !spared(u))),
             Field::Entangle => (0.0, f.entangle_share * self.sum(foe, all)),
-            Field::Wrack => (0.0, f.wrack_share * self.sum(foe, |u| !spared(u))),
+            Field::Wrack | Field::GateOfHades => {
+                (0.0, f.wrack_share * self.sum(foe, |u| !spared(u)))
+            }
             Field::CallLightning => (0.0, f.lightning_share * self.sum(foe, all)),
+            // The lit units gain about what a High Prayer gives.
+            Field::SupremeLight => (
+                f.high_prayer_share
+                    * self.sum(own, |u| {
+                        u.realm == Some(Realm::Life) || u.ranged_kind == RangedKind::Magic
+                    }),
+                0.0,
+            ),
             Field::ManaLeak => {
                 // The enemy's reserve is not seen: a wizard on the other side is taken to have mana.
                 let has_mana = self.battle.caster(self.side.other()).is_some();
@@ -503,6 +518,21 @@ impl Scene<'_> {
                         .sum();
                     (v, v)
                 }
+                // The hits it is likely to score on each enemy, as a share of its life.
+                Effect::Custom { .. } if own == Some(BattleEffect::WaveOfDespair) => {
+                    let die = self.battle.content.rules.battle.combat_die;
+                    let chance = die.odds(0);
+                    let v = self
+                        .enemies
+                        .iter()
+                        .map(|u| {
+                            let life = u.hit_points().max(1) as f32;
+                            let hits = self.battle.despair_dice(self.side, u.id) as f32 * chance;
+                            hits.min(life) / life * worth(self.battle, u)
+                        })
+                        .sum();
+                    (v, v)
+                }
                 Effect::Custom { .. } if own == Some(BattleEffect::Vortex) => match aim {
                     SpellAim::Tile(cell) => {
                         let v = vortex_reach_value(self.battle, cell, self.friends, self.enemies);
@@ -523,7 +553,11 @@ impl Scene<'_> {
                     (v, v)
                 }
                 Effect::Custom { name, .. } if name == "battlefield" => {
-                    if Field::of(def) == Some(Field::MetalFires) && !self.blocked().is_empty() {
+                    if matches!(
+                        Field::of(def),
+                        Some(Field::MetalFires | Field::BlazingMarch)
+                    ) && !self.blocked().is_empty()
+                    {
                         out.arms = true;
                     }
                     Field::of(def).map_or((0.0, 0.0), |f| self.field_value(f))
@@ -560,12 +594,17 @@ impl Scene<'_> {
                 Effect::Custom { name, args } if name == "counter_effect" => {
                     match args.first().map(String::as_str) {
                         Some("dispel") => {
-                            let v = aimed.filter(|u| u.side != self.side).map_or(0.0, |u| {
+                            let off = |u: &BattleUnit| {
                                 let most = spells.dispel_most_spells as usize;
                                 spells.dispel_share
                                     * worth(self.battle, u)
                                     * u.enchantments.len().min(most) as f32
-                            });
+                            };
+                            let v = if def.battle_target() == def.target {
+                                aimed.filter(|u| u.side != self.side).map_or(0.0, off)
+                            } else {
+                                self.enemies.iter().map(|u| off(u)).sum()
+                            };
                             (v, v)
                         }
                         Some("counter_magic") => (self.counter_value(), 0.0),
@@ -767,6 +806,7 @@ fn rule_value(
             realm,
             modifier,
             only,
+            fantastic_modifier,
             ..
         } => on
             .iter()
@@ -778,7 +818,12 @@ fn rule_value(
                     && !u.effects(&battle.content.rules).contains(UnitEffect::SpellLock)
             })
             .map(|u| {
-                let chance = battle.failure_chance(u.id, Some(*realm), *modifier);
+                let extra = if u.is_fantastic() {
+                    *fantastic_modifier
+                } else {
+                    0
+                };
+                let chance = battle.failure_chance(u.id, Some(*realm), modifier + extra);
                 spells.slay_share * worth(battle, u) * chance
             })
             .sum(),
@@ -792,6 +837,14 @@ fn rule_value(
                 (missing.min(*points as f32) / u.max_hit_points().max(1) as f32) * worth(battle, u)
             })
             .sum(),
+        // Extra hit points are worth having for an unhurt unit too.
+        Effect::Exalt(points) => on
+            .iter()
+            .filter(|u| ours(u))
+            .map(|u| {
+                (*points as f32 / u.max_hit_points().max(1) as f32).min(1.0) * worth(battle, u)
+            })
+            .fold(0.0, f32::max),
         Effect::Summon {
             unit: id, count, ..
         } => {
@@ -1854,13 +1907,13 @@ mod tests {
         use f4x_battle::battle::BattleEvent;
         use f4x_battle::Status;
         use f4x_core::world::Event;
-        use f4x_def::rules::{CastContext, UnitKind};
+        use f4x_def::rules::CastContext;
         let rules = &shipped().rules;
         let kinds: Vec<_> = rules
             .units
             .defs()
             .iter()
-            .filter(|d| matches!(d.kind, UnitKind::Normal | UnitKind::Fantastic))
+            .filter(|d| d.kind.is_normal())
             .map(|d| rules.units.id_numbered(d.num).ok_or("no unit"))
             .collect::<Result<_, _>>()?;
         let spells: Vec<_> = rules

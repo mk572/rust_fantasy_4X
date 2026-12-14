@@ -129,4 +129,8 @@
     128: "AEther Master",  // aether_master
     129: "Super AEther Master",  // super_aether_master
     130: "Primal Force",  // primal_force
+    131: "Focused Casting",  // focused_casting
+    132: "Regeneration 1",  // regeneration_1
+    133: "Regeneration 3",  // regeneration_3
+    134: "Regeneration 7",  // regeneration_7
 }

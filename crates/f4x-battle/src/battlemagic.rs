@@ -10,6 +10,7 @@ pub mod casting;
 pub mod dispel;
 pub mod error;
 pub mod field;
+mod gamble;
 pub mod mutate;
 pub mod spell;
 pub mod spell_type;

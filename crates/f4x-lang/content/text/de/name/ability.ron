@@ -129,4 +129,8 @@
     128: "Äthermeister",  // aether_master
     129: "Mächtiger Äthermeister",  // super_aether_master
     130: "Urgewalt",  // primal_force
+    131: "Gebündelte Magie",  // focused_casting
+    132: "Regeneration 1",  // regeneration_1
+    133: "Regeneration 3",  // regeneration_3
+    134: "Regeneration 7",  // regeneration_7
 }

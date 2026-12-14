@@ -7,7 +7,7 @@
 
 use super::target_error::TargetError;
 use super::unit_effect::UnitEffects;
-use super::{AbilityId, SpellDef, SpellId, UnitKind, UnitOnly};
+use super::{AbilityId, SpellDef, SpellId, UnitKind};
 
 /// Why a lasting spell is of no use on a unit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,15 +67,21 @@ pub fn stacking_refusal(
     None
 }
 
-/// Whether a unit of this kind may take a spell that is for `only`. A unit is a valid target when
-/// any one thing it is passes: a hero passes as a hero though it is also a creature of a realm.
-/// Undead pass as neither.
-pub fn unit_only_refusal(only: UnitOnly, kind: UnitKind, undead: bool) -> Option<TargetError> {
-    match only {
-        UnitOnly::Any => None,
-        UnitOnly::NormalOrHero => {
-            let passes = !undead && matches!(kind, UnitKind::Normal | UnitKind::Hero);
-            (!passes).then_some(TargetError::NotNormalOrHero)
-        }
+/// Whether a unit of this kind may take a spell that is for the kinds `only` (none listed: any).
+/// A unit made undead counts as [`UnitKind::Undead`] and no longer as its own kind.
+pub fn unit_only_refusal(only: &[UnitKind], kind: UnitKind, undead: bool) -> Option<TargetError> {
+    let counts_as = if undead { UnitKind::Undead } else { kind };
+    if only.is_empty() || only.iter().any(|&k| counts_as.is(k)) {
+        return None;
     }
+    let has = |k| only.contains(&k);
+    let others = only
+        .iter()
+        .any(|&k| !matches!(k, UnitKind::Normal | UnitKind::Hero));
+    Some(match (has(UnitKind::Normal), has(UnitKind::Hero), others) {
+        (true, false, false) => TargetError::NotNormalUnit,
+        (false, true, false) => TargetError::NotHero,
+        (true, true, false) => TargetError::NotNormalOrHero,
+        _ => TargetError::WrongKind,
+    })
 }

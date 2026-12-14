@@ -22,7 +22,7 @@ pub fn eval(cond: &Condition, facts: &Facts) -> bool {
     match cond {
         Condition::Always => true,
         Condition::RealmIs(r) => facts.realm == Some(*r),
-        Condition::KindIs(k) => facts.kind == Some(*k),
+        Condition::KindIs(k) => facts.kind.is_some_and(|kind| kind.is(*k)),
         Condition::SpellIs(t) => facts.spell_tags.contains(t),
         Condition::Not(c) => !eval(c, facts),
     }

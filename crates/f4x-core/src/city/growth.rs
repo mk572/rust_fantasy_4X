@@ -104,6 +104,9 @@ impl World {
 
     /// Outposts grow a few tens of people at a time, by chance. One left with none is lost.
     pub(crate) fn grow_outpost(&mut self, city: hecs::Entity, rng: &mut GameRng) -> OutpostTurn {
+        if let Some(steady) = self.content.rules.config.outpost.steady {
+            return self.grow_outpost_steadily(city, steady, rng);
+        }
         if self.ecs.get::<&Position>(city).is_err() {
             return OutpostTurn::Stays;
         }
@@ -118,6 +121,57 @@ impl World {
             .map(|p| *p)
             .unwrap_or_default();
         let pop = outpost_step(&self.content.rules.config.outpost, pop, grow, shrink, rng);
+        self.change_population(city, |p| *p = pop);
+        if pop.figures > 0 {
+            OutpostTurn::BecameCity
+        } else if pop.tens == 0 {
+            OutpostTurn::Lost
+        } else {
+            OutpostTurn::Stays
+        }
+    }
+
+    /// [`Self::grow_outpost`] by the formula of `SteadyOutpost`.
+    fn grow_outpost_steadily(
+        &mut self,
+        city: hecs::Entity,
+        steady: f4x_def::rules::SteadyOutpost,
+        rng: &mut GameRng,
+    ) -> OutpostTurn {
+        if self.ecs.get::<&Position>(city).is_err() {
+            return OutpostTurn::Stays;
+        }
+        let size = self
+            .economy()
+            .city_economy_with(city, 0)
+            .map_or(0, |e| e.max_size as i32);
+        let percent = self.economy().outpost_growth_chance(city);
+        let people = (size + steady.extra_size) * steady.factor * (100 + percent).max(0) / 100;
+        let spells = self.spells().city_enchantments(city);
+        let curses: i32 = self
+            .content
+            .rules
+            .config
+            .outpost
+            .curse_shrink
+            .iter()
+            .filter(|(n, _)| spells.iter().any(|&(s, _)| s == *n))
+            .map(|&(_, more)| more)
+            .sum();
+        let shrink = (steady.shrink_from - size).max(0) + curses;
+        let city_tens = self.content.rules.config.outpost.city_tens;
+        let mut pop = self
+            .ecs
+            .get::<&Population>(city)
+            .map(|p| *p)
+            .unwrap_or_default();
+        pop.tens += u32::try_from((people + 5) / 10).unwrap_or(0);
+        if rng.roll(100) as i32 <= shrink {
+            pop.tens = pop.tens.saturating_sub(steady.shrink_tens);
+        }
+        if pop.tens >= city_tens {
+            pop.figures = 1;
+        }
         self.change_population(city, |p| *p = pop);
         if pop.figures > 0 {
             OutpostTurn::BecameCity
@@ -166,6 +220,15 @@ impl World {
             buildings,
             garrison,
         } = founding;
+        // A new outpost starts with what the rules give one.
+        let mut buildings = buildings;
+        if figures == 0 {
+            for &b in &self.content.rules.config.outpost.buildings {
+                if !buildings.contains(&b) {
+                    buildings.push(b);
+                }
+            }
+        }
         let serial = self.take_serial();
         let city = self.ecs.spawn((
             serial,
@@ -260,13 +323,16 @@ impl Economy<'_> {
         let race = self.ecs.get::<&CityRace>(city).ok().map(|r| r.0);
         let outpost = &self.content.rules.config.outpost;
         let mut grow = race.map_or(outpost.raceless_growth, |r| {
-            i32::from(self.content.rules.races.get(r).outpost_growth)
+            self.content.rules.races.get(r).outpost_growth
         });
         if let Some(grid) = self.map.map(|m| m.plane(at.plane)) {
-            // Food from the land, wild game included (it counts in the city's food).
-            grow += self
-                .city_economy_with(city, 0)
-                .map_or(0, |e| e.max_size as i32);
+            // Food from the land, wild game included (it counts in the city's food). A steady
+            // outpost has the size in its formula instead.
+            if outpost.steady.is_none() {
+                grow += self
+                    .city_economy_with(city, 0)
+                    .map_or(0, |e| e.max_size as i32);
+            }
             for (p, _) in self.city_area(at) {
                 if let Some(f) = grid
                     .mineral(p.x as i32, p.y as i32)

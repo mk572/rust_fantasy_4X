@@ -830,6 +830,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1011 | Client / Modding | (done) A row a mod adds whose picture or sound no layer has is a Degrade issue of that mod, shown on the mods screen (the client's art and audio lookup of 1000 answers) *Needs:* 1004 |
 | 1012 | Client / Modding | Loading a save with its mods (1003) and turning mods on or off apply at once: content, pictures, sounds and text are read again, with no restart (done) *Needs:* 1004 |
 | 1014 | Tools | Download the DOS Caster of Magic DLC of the Steam copy (app 1250690) into `reference/mom-classic` with `steamcmd`, then see what it adds (done) |
+| 1019 | Rules / Mod | Caster of Magic: unit, hero and item abilities the engine does not have (done) |
 | 1022 | Client | One art table of game element to picture file and position, in place of the original's `(lbx, entry)` numbers (done) |
 
 ## Descriptions
@@ -2146,6 +2147,11 @@ aggressiveness of every player is the follow-up (the user, 11 December 2026).
 **1012. Mods without a restart (done).** The mods screen keeps the choice and the client reads everything at start. Make the start's steps (content, names, texts, help, art, audio, client data) one function of a mod list that can run again, so that the screen's OK and *Load with its mods* (task 1003) apply the list at once, with the old state kept when the new one does not load (as `switch_language` does). *Needs:* 1004.
 
 **1014. Download the DOS Caster of Magic DLC of the Steam copy (done).** Downloaded on 13 December 2026: `appmanifest_1146370.acf` lists depots 1146375 and 1146376 (app 1250690), and what the folder holds is noted in [`local-assets.md`](local-assets.md). "Caster of Magic for Windows" (app 1557960) is not downloaded: the user decided that only the DOS version is relevant.
+
+**1019. Caster of Magic: unit, hero and item abilities the engine does not have. (done)** All are rules in `f4x-def` and
+`f4x-core` with their numbers in content, and the mod assigns them; the tests are in
+`crates/f4x-ai/tests/it/mod_caster_of_magic.rs`. Who has Sharpshooting is open (task 1021). Cold and Death Immunity keep the
+base wording, which says what the game's help says.
 
 **1022. One art table of game element to picture file and position (done).** A picture of a spell, unit, hero portrait, item,
 wizard, lasting spell icon or building is found in two steps today: a client table or a constant in the code gives the

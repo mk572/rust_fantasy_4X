@@ -74,26 +74,28 @@ impl World {
         let mut def = self.content.rules.spells.get(spell).clone();
         def.cost += extra.max(0) as u32;
         let evil_omens = self.evil_omens_active();
-        crate::wizard::sheet::casting_cost(
+        let cost = crate::wizard::sheet::casting_cost(
             &self.content.rules,
             self.wizard(player).as_ref(),
             &def,
             false,
             evil_omens,
-        )
+        );
+        self.divine_order_cost(&def, cost, false)
     }
 
     /// Mana needed to cast `spell` (`sheet::casting_cost`).
     pub fn casting_cost(&self, player: PlayerId, spell: SpellId, in_battle: bool) -> i32 {
         let def = self.content.rules.spells.get(spell);
         let evil_omens = self.evil_omens_active();
-        crate::wizard::sheet::casting_cost(
+        let cost = crate::wizard::sheet::casting_cost(
             &self.content.rules,
             self.wizard(player).as_ref(),
             def,
             in_battle,
             evil_omens,
-        )
+        );
+        self.divine_order_cost(def, cost, in_battle)
     }
 
     // ---- commands ----------------------------------------------------------------

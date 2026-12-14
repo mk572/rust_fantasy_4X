@@ -94,7 +94,9 @@ fn the_mana_put_in_beyond_the_cost_is_cut_by_the_wizards_reduction() {
     let rules = &content().rules;
     let spell = battle_spells()
         .into_iter()
-        .find(|&s| SpellType::of(s, rules.spells.get(s)).is_some_and(|k| k.takes_extra_mana()))
+        .find(|&s| {
+            SpellType::of(s, rules.spells.get(s)).is_some_and(|k| k.takes_extra_mana(&rules.battle))
+        })
         .expect("a spell that takes extra mana");
     let cost = rules.spells.get(spell).cost;
     let plain = duel_knowing(&[spell], 0);
@@ -134,7 +136,7 @@ fn a_dispel_takes_off_the_overland_spells_the_facts_name_and_the_outcome_says_wh
         .find(|&s| {
             matches!(
                 SpellType::of(s, rules.spells.get(s)),
-                Some(SpellType::Dispel(_))
+                Some(SpellType::Dispel { .. })
             )
         })
         .expect("a dispel");

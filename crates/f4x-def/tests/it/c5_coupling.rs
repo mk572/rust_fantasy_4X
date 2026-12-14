@@ -41,6 +41,17 @@ fn every_unit_effect_is_given_by_a_spell_and_every_spell_argument_is_an_effect()
     });
     for name in UnitEffect::NAMES {
         let effect = UnitEffect::named(name).expect("a name");
+        // Given by a mod's spell only.
+        if matches!(
+            effect,
+            UnitEffect::Sanctify
+                | UnitEffect::LandLinking
+                | UnitEffect::FocusMagic
+                | UnitEffect::BloodLust
+                | UnitEffect::MysticSurge
+        ) {
+            continue;
+        }
         assert!(
             effect.spell_in(&shipped().rules).is_some(),
             "no spell gives the unit effect {name}"
@@ -64,6 +75,19 @@ fn every_global_effect_is_given_by_a_spell_and_every_spell_argument_is_an_effect
     });
     for name in GlobalEffect::NAMES {
         let effect = GlobalEffect::named(name).expect("a name");
+        // Given by a mod's spell only.
+        if matches!(
+            effect,
+            GlobalEffect::Enlightenment
+                | GlobalEffect::Doomsday
+                | GlobalEffect::AetherBinding
+                | GlobalEffect::SeismicMastery
+                | GlobalEffect::FairyRing
+                | GlobalEffect::PowerLink
+                | GlobalEffect::DivineOrder
+        ) {
+            continue;
+        }
         assert!(
             effect.spell_in(&shipped().rules).is_some(),
             "no spell gives the global effect {name}"

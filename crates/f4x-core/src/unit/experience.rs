@@ -54,7 +54,7 @@ impl UnitView<'_> {
     /// nothing changes.
     pub(crate) fn xp_after(&self, unit: hecs::Entity, amount: u32) -> Option<u32> {
         let def = self.unit_def(unit)?;
-        if !matches!(def.kind, UnitKind::Normal | UnitKind::Hero) || self.unit_is_undead(unit) {
+        if !(def.kind.is_normal() || def.kind == UnitKind::Hero) || self.unit_is_undead(unit) {
             return None;
         }
         let cap = def
@@ -77,7 +77,12 @@ pub(crate) fn gain_xp(ecs: &mut hecs::World, content: &Content, unit: hecs::Enti
 
 /// The turn change for experience: a point for everyone, Heroism ending where it has done its
 /// work, and the Armsmasters training their squares.
-pub(crate) fn process(ecs: &mut hecs::World, content: &Content, only: Option<PlayerId>) {
+pub(crate) fn process(
+    ecs: &mut hecs::World,
+    content: &Content,
+    only: Option<PlayerId>,
+    enlightened: &[PlayerId],
+) {
     let mut units = UnitView::new(ecs, content).all_units();
     // While a wizard's Time Stop lasts, only their units gain experience.
     if let Some(keeper) = only {
@@ -85,7 +90,22 @@ pub(crate) fn process(ecs: &mut hecs::World, content: &Content, only: Option<Pla
         units.retain(|&u| view.unit_owner(u) == Some(keeper));
     }
     for &unit in &units {
-        gain_xp(ecs, content, unit, content.rules.config.renown.xp_per_turn);
+        let amount = {
+            let view = UnitView::new(ecs, content);
+            let hero = view
+                .unit_def(unit)
+                .is_some_and(|d| d.kind == UnitKind::Hero);
+            if hero
+                && view
+                    .unit_owner(unit)
+                    .is_some_and(|o| enlightened.contains(&o))
+            {
+                content.rules.config.spell_effects.enlightenment_hero_xp
+            } else {
+                content.rules.config.renown.xp_per_turn
+            }
+        };
+        gain_xp(ecs, content, unit, amount);
     }
     for &unit in &units {
         let done = {
@@ -163,6 +183,15 @@ impl World {
         if self.time_stopper().is_some_and(|keeper| keeper != player) {
             return;
         }
-        process(&mut self.ecs, &self.content, Some(player));
+        let enlightened: Vec<PlayerId> = crate::player::ids(&self.ecs)
+            .into_iter()
+            .filter(|&p| {
+                self.has_global_effect(
+                    p,
+                    crate::spell::global_enchantment::GlobalEffect::Enlightenment,
+                )
+            })
+            .collect();
+        process(&mut self.ecs, &self.content, Some(player), &enlightened);
     }
 }

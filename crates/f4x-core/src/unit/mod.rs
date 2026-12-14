@@ -41,9 +41,11 @@ use crate::player::{Owner, PlayerId};
 use crate::world::serial::Serial;
 use f4x_def::content::Content;
 
-use crate::rules::stats::{compute, compute_half, passive_modifiers, Modifier, Source};
+use crate::rules::stats::{compute, compute_half, passive_modifiers, ModOp, Modifier, Source};
+use crate::rules::SpellId;
 use crate::rules::{LevelPathDef, Stat, UnitDef, UnitId, UnitKind};
 use crate::world::{Event, World};
+use f4x_def::rules::effects::{Condition, Effect};
 
 /// Marks an entity as a unit of this definition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -237,7 +239,18 @@ impl<'a> UnitView<'a> {
             .filter_map(|&a| rules.abilities.try_get(a))
             .map(|a| a.power)
             .sum();
-        ritual + primal
+        let sanctified = self
+            .player_units(player)
+            .into_iter()
+            .filter(|&u| self.unit_is_sanctified(u))
+            .count() as i32;
+        ritual + primal + sanctified * rules.config.spell_effects.sanctify_power
+    }
+
+    /// Whether a spell has made the unit serve without pay.
+    pub fn unit_is_sanctified(&self, unit: hecs::Entity) -> bool {
+        self.unit_effects(unit)
+            .contains(crate::spell::unit_effect::UnitEffect::Sanctify)
     }
 
     /// Casting skill points the wizard's AEther Master heroes add each turn.
@@ -419,12 +432,9 @@ impl<'a> UnitView<'a> {
                     usize::try_from(m.stat(&self.content.rules, crate::rules::Stat::UnitLevels, 0))
                         .unwrap_or(0);
             }
-            let normal = self.unit_def(unit).is_some_and(|d| {
-                matches!(
-                    d.kind,
-                    crate::rules::UnitKind::Normal | crate::rules::UnitKind::Hero
-                )
-            });
+            let normal = self
+                .unit_def(unit)
+                .is_some_and(|d| d.kind.is_normal() || d.kind == crate::rules::UnitKind::Hero);
             if normal
                 && self.has_global_effect(
                     owner,
@@ -529,26 +539,94 @@ impl<'a> UnitView<'a> {
     /// What the unit's lasting spells and the spells of its items do to its stats.
     fn spell_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
         let rules = &self.content.rules;
+        let lasting = crate::spell::instance::Spells::new(self.ecs)
+            .unit_enchantments(unit)
+            .into_iter()
+            .map(|(spell, _)| spell);
         let mut mods = Vec::new();
-        for (spell, _) in crate::spell::instance::Spells::new(self.ecs).unit_enchantments(unit) {
+        for spell in lasting.chain(self.items().spells(unit)) {
             if self.unit_spell_superseded(unit, spell) {
                 continue;
             }
-            mods.extend(passive_modifiers(
-                &rules.spells.get(spell).effects,
-                Source::Spell(spell),
-            ));
-        }
-        for spell in self.items().spells(unit) {
-            if self.unit_spell_superseded(unit, spell) {
-                continue;
+            let def = rules.spells.get(spell);
+            let mut found = passive_modifiers(&def.effects, Source::Spell(spell));
+            if def.arms_only {
+                let melee = self
+                    .unit_def(unit)
+                    .and_then(|d| d.stats.get(&Stat::Melee))
+                    .is_some_and(|v| v.floor() > 0);
+                let shot = f4x_def::rules::weapon::drawn_shot_of(&self.unit_abilities(unit), rules);
+                def.fit_to_arms(&mut found, melee, shot);
             }
-            mods.extend(passive_modifiers(
-                &rules.spells.get(spell).effects,
-                Source::Spell(spell),
-            ));
+            match f4x_def::rules::unit_effect::UnitEffect::of(def) {
+                Some(f4x_def::rules::unit_effect::UnitEffect::LandLinking) => {
+                    self.creature_bonuses(unit, spell, &mut found);
+                }
+                Some(f4x_def::rules::unit_effect::UnitEffect::FocusMagic) => {
+                    self.focus_bonuses(unit, spell, &mut found);
+                }
+                _ => {}
+            }
+            mods.extend(found);
         }
         mods
+    }
+
+    /// The bonuses of a spell that only a creature gets (Land Linking); a ranged one is for
+    /// breath.
+    fn creature_bonuses(&self, unit: hecs::Entity, spell: SpellId, mods: &mut Vec<Modifier>) {
+        let rules = &self.content.rules;
+        let creature = self
+            .unit_def(unit)
+            .is_some_and(|d| d.kind == UnitKind::Summoned)
+            || self.unit_counts_as_undead(unit)
+            || self.unit_is_mutated(unit);
+        if !creature {
+            return;
+        }
+        let breath = f4x_def::rules::weapon::has_breath(&self.unit_abilities(unit), rules);
+        for r in &rules.spells.get(spell).effects {
+            if let (
+                Condition::KindIs(_),
+                Effect::Modify {
+                    stat, op, value, ..
+                },
+            ) = (&r.condition, &r.effect)
+            {
+                if *stat != Stat::Ranged || breath {
+                    mods.push(Modifier::amount(*stat, *op, *value, Source::Spell(spell)));
+                }
+            }
+        }
+    }
+
+    /// Focus Magic: a stronger magical or breath attack, or one of at least the least strength
+    /// made from what the unit shoots.
+    fn focus_bonuses(&self, unit: hecs::Entity, spell: SpellId, mods: &mut Vec<Modifier>) {
+        let rules = &self.content.rules;
+        let numbers = rules.config.spell_effects.focus_magic;
+        let Some(def) = self.unit_def(unit) else {
+            return;
+        };
+        let value = |stat| def.stats.get(&stat).map_or(0, |v| v.floor());
+        let mut add = |stat, amount: i32| {
+            if amount > 0 {
+                mods.push(Modifier::new(
+                    stat,
+                    ModOp::Add,
+                    amount,
+                    Source::Spell(spell),
+                ));
+            }
+        };
+        if f4x_def::rules::weapon::has_magic_or_breath(&def.abilities, rules) {
+            add(Stat::Ranged, numbers.ranged);
+        } else {
+            add(Stat::Ranged, numbers.least - value(Stat::Ranged));
+            if value(Stat::Ammo) == 0 {
+                add(Stat::Ammo, numbers.ammo);
+            }
+        }
     }
 
     fn compute_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
@@ -932,11 +1010,15 @@ impl<'a> UnitView<'a> {
         let Some(def) = self.unit_def(unit) else {
             return HalfInt::ZERO;
         };
-        if self.unit_is_undead(unit) || self.unit_is_unpaid(unit) || !self.pays_upkeep(unit) {
+        if self.unit_is_undead(unit)
+            || self.unit_is_unpaid(unit)
+            || !self.pays_upkeep(unit)
+            || self.unit_is_sanctified(unit)
+        {
             return HalfInt::ZERO;
         }
         let gold = match def.kind {
-            UnitKind::Normal => def.upkeep.gold,
+            UnitKind::Normal | UnitKind::Construct | UnitKind::Ship => def.upkeep.gold,
             UnitKind::Hero if !self.unit_has_ability(unit, Ability::new(96 /* noble */)) => {
                 def.upkeep.gold
             }
@@ -981,7 +1063,7 @@ impl<'a> UnitView<'a> {
     /// Whether the unit counts towards a city's garrison for keeping order.
     pub fn is_garrison(&self, unit: hecs::Entity) -> bool {
         self.unit_def(unit)
-            .is_some_and(|d| matches!(d.kind, UnitKind::Normal | UnitKind::Hero))
+            .is_some_and(|d| d.kind.is_normal() || d.kind == UnitKind::Hero)
     }
 }
 

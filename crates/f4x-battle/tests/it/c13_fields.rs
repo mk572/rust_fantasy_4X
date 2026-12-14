@@ -8,7 +8,9 @@
 
 use f4x_battle::battle::Battle;
 use f4x_battle::battle::BattleEvent;
+use f4x_battle::battlemagic::caster::SpellAim;
 use f4x_battle::battlemagic::field::Field;
+use f4x_battle::battlemagic::wizard_cast::KnownSpell;
 use f4x_battle::testutil::*;
 use f4x_battle::{Confusion, FieldBonus, Side, Status};
 use f4x_def::half_int::HalfInt;
@@ -802,4 +804,38 @@ fn an_invisible_creature_is_harder_to_hit_unless_the_attacker_sees_through_illus
 /// A battle of shipped units, the sides' first units standing far apart, and the dice seeded 3.
 fn pair(ours: u16, theirs: u16) -> Battle {
     battle_of(&[(ours, (3, 5))], &[(theirs, (17, 5))], 3)
+}
+
+#[test]
+fn flame_blade_strengthens_only_the_arms_a_unit_has() -> Result<(), String> {
+    let blade = SpellId::new(94 /* flame_blade */);
+    // Spearmen with a throw, a catapult with a boulder and no melee.
+    for (unit, strengthens) in [
+        (104 /* high_men_spearmen */, true),
+        (37 /* catapult */, false),
+    ] {
+        let mut b = face_to_face(unit, 104 /* high_men_spearmen */, 1);
+        // A unit made in the battle would count as a conjured creature.
+        StubWorld::sourced(&b).install(&mut b);
+        let cost = b.content.rules.spells.get(blade).cost as i32;
+        b.magic[Side::Attacker.index()].spells = vec![KnownSpell {
+            spell: blade,
+            cost,
+            cut: 0,
+        }];
+        let attacks = |b: &Battle| {
+            let now = b.now_of(&b.units[0]);
+            (now.melee(), now.ranged())
+        };
+        let before = attacks(&b);
+        b.cast(blade, SpellAim::Unit(0), 0)
+            .map_err(|e| format!("{e:?}"))?;
+        let after = attacks(&b);
+        if strengthens {
+            assert!(after.0 > before.0, "{unit}: {before:?} to {after:?}");
+        } else {
+            assert_eq!(after, before, "{unit}");
+        }
+    }
+    Ok(())
 }

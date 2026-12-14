@@ -230,6 +230,8 @@ pub struct Economy<'a> {
     pub(crate) max_tile: usize,
     /// The size at which a city stops growing (`RuleSettings::max_city_size`).
     pub(crate) max_city_size: u32,
+    /// The round the view is of (`BuildingDef::not_before_turn`).
+    pub(crate) round: u32,
     /// The least distance between two cities (`RuleSettings::min_city_distance`).
     pub(crate) min_city_distance: u32,
     /// Most units one side fights with in a battle (`RuleSettings::max_battle_side`).
@@ -296,6 +298,7 @@ impl<'a> Economy<'a> {
             max_tile: f4x_def::settings::DEFAULT_MAX_TILE,
             max_city_size: u32::from(f4x_def::settings::DEFAULT_MAX_CITY_SIZE),
             min_city_distance: u32::from(f4x_def::settings::DEFAULT_MIN_CITY_DISTANCE),
+            round: 0,
             max_battle_side: crate::unit::MAX_STACK,
             miners_half_ore: false,
             ship_room: None,
@@ -412,6 +415,12 @@ impl<'a> Economy<'a> {
 
     /// The same view with the game's city limits: the size at which a city stops growing and the
     /// least distance between two cities.
+    /// The same view in the round `round`, for what may not be built before a turn.
+    pub fn with_round(mut self, round: u32) -> Self {
+        self.round = round;
+        self
+    }
+
     pub fn with_city_limits(mut self, max_size: u32, min_distance: u32) -> Self {
         self.max_city_size = max_size;
         self.min_city_distance = min_distance;
@@ -664,8 +673,8 @@ impl<'a> Economy<'a> {
     /// Whether a wizard other than `owner` keeps Armageddon, and whether one keeps Great Wasting
     /// (`city_modifiers`: the unrest it brings to the city). One pass over the players, no list
     /// of them made or sorted: the answer does not depend on the order.
-    fn others_keep_curses(&self, owner: Option<PlayerId>) -> (bool, bool) {
-        let (mut armageddon, mut wasting) = (false, false);
+    fn others_keep_curses(&self, owner: Option<PlayerId>) -> (bool, bool, bool) {
+        let (mut armageddon, mut wasting, mut doomsday) = (false, false, false);
         for (player, &id) in self.ecs.query::<(hecs::Entity, &PlayerId)>().iter() {
             if id == crate::player::MONSTERS || Some(id) == owner {
                 continue;
@@ -676,8 +685,9 @@ impl<'a> Economy<'a> {
             let keeps = |effect| self.keeps_global_as(id, wizard, effect);
             armageddon = armageddon || keeps(GlobalEffect::Armageddon);
             wasting = wasting || keeps(GlobalEffect::GreatWasting);
+            doomsday = doomsday || keeps(GlobalEffect::Doomsday);
         }
-        (armageddon, wasting && !armageddon)
+        (armageddon, wasting && !armageddon, doomsday)
     }
 
     /// Modifiers from the city's race, buildings and enchantments.
@@ -699,7 +709,7 @@ impl<'a> Economy<'a> {
             let (mut power, mut pacify) = (0, 0);
             // While another wizard keeps Armageddon going, the city has two more rebels' worth of
             // unrest (the buildings still calm it, as in the community patch).
-            let (armageddon, wasting) = self.others_keep_curses(owner);
+            let (armageddon, wasting, doomsday) = self.others_keep_curses(owner);
             for &b in &buildings.0 {
                 let def = rules.buildings.get(b);
                 let mut found = passive_modifiers(&def.effects, Source::Building(b));
@@ -729,6 +739,16 @@ impl<'a> Economy<'a> {
                 }
                 mods.extend(found);
             }
+            mods.extend(owner.map_or_else(Vec::new, |o| self.book_modifiers(o)));
+            if owner.is_some_and(|o| self.keeps_global(o, GlobalEffect::Enlightenment)) {
+                let figures = self.ecs.get::<&Population>(city).map_or(0, |p| p.figures);
+                mods.push(Modifier::new(
+                    Stat::CityResearch,
+                    crate::rules::ModOp::Add,
+                    rules.config.spell_effects.enlightenment_research * figures as i32,
+                    Source::Other,
+                ));
+            }
             // Great Wasting adds one.
             if armageddon || wasting {
                 mods.push(Modifier::new(
@@ -742,10 +762,25 @@ impl<'a> Economy<'a> {
                     Source::Other,
                 ));
             }
+            if doomsday {
+                mods.push(Modifier::new(
+                    Stat::CityUnrest,
+                    crate::rules::ModOp::Add,
+                    rules.config.spell_effects.doomsday_unrest,
+                    Source::Other,
+                ));
+            }
             // Divine and Infernal Power take 150 percent (`ReligiousPercent`) of the religious buildings' power,
             // Dark Rituals doubles it, and the two together make 300 percent (`CITYCALC.c`).
             let rituals = self.city_has_effect(city, CityEffect::DarkRituals);
-            let percent = devout * if rituals { 2 } else { 1 };
+            let factor = if self.city_has_effect(city, CityEffect::DarkRitual) {
+                rules.config.spell_effects.dark_ritual_percent
+            } else if rituals {
+                200
+            } else {
+                100
+            };
+            let percent = devout * factor / 100;
             let religious = power * percent / 100;
             if religious > power {
                 mods.push(Modifier::new(
@@ -755,11 +790,14 @@ impl<'a> Economy<'a> {
                     Source::Other,
                 ));
             }
-            if devout > 100 && pacify > 0 {
+            let calming = owner.and_then(|o| self.wizard(o)).map_or(devout, |m| {
+                m.stat(&self.content.rules, Stat::ReligiousPacifyPercent, devout)
+            });
+            if calming > 100 && pacify > 0 {
                 mods.push(Modifier::new(
                     Stat::CityUnrest,
                     crate::rules::ModOp::Add,
-                    -(pacify * devout / 100 - pacify),
+                    -(pacify * calming / 100 - pacify),
                     Source::Other,
                 ));
             }
@@ -801,6 +839,64 @@ impl<'a> Economy<'a> {
         }
         mods.extend(self.units().temp_modifiers(city));
         mods
+    }
+
+    /// What the owner's books give each of its cities (Omniscient).
+    fn book_modifiers(&self, owner: PlayerId) -> Vec<Modifier> {
+        let Some(m) = self.wizard(owner) else {
+            return Vec::new();
+        };
+        let mut mods = Vec::new();
+        for r in m.retorts() {
+            let Some(per) = self
+                .content
+                .rules
+                .retorts
+                .try_get(r)
+                .and_then(|d| d.per_book)
+            else {
+                continue;
+            };
+            for (realm, stat) in [
+                (Realm::Life, Stat::CityGold),
+                (Realm::Sorcery, Stat::CityResearch),
+                (Realm::Chaos, Stat::CityMana),
+                (Realm::Death, Stat::CityProduction),
+            ] {
+                let percent = per.percent(m.books_in(realm));
+                if percent != 0 {
+                    mods.push(Modifier::new(
+                        stat,
+                        crate::rules::ModOp::Percent,
+                        percent,
+                        Source::Retort(r),
+                    ));
+                }
+            }
+        }
+        mods
+    }
+
+    /// People a city holds beyond the land's limit by its owner's retorts: Guardian for the
+    /// cities of the home race, Omniscient for the Nature books.
+    fn retort_room(&self, city: hecs::Entity, race: Option<crate::rules::RaceId>) -> u32 {
+        let Some(owner) = self.city_owner(city) else {
+            return 0;
+        };
+        let Some(m) = self.wizard(owner) else {
+            return 0;
+        };
+        let home = race.is_some() && self.capital_race(owner) == race;
+        m.retorts()
+            .iter()
+            .filter_map(|&r| self.content.rules.retorts.try_get(r))
+            .map(|d| {
+                let books = d
+                    .per_book
+                    .map_or(0, |p| p.people(m.books_in(Realm::Nature)));
+                books + if home { d.home_race_size } else { 0 }
+            })
+            .sum()
     }
 
     pub fn city_has_building(
@@ -1193,10 +1289,7 @@ impl<'a> Economy<'a> {
                 .filter(|&u| self.units().unit_owner(u) == Some(owner))
                 .filter(|&u| {
                     self.units().unit_def(u).is_some_and(|d| {
-                        matches!(
-                            d.kind,
-                            crate::rules::UnitKind::Normal | crate::rules::UnitKind::Hero
-                        )
+                        d.kind.is_normal() || d.kind == crate::rules::UnitKind::Hero
                     })
                 })
                 .count()
@@ -1337,6 +1430,14 @@ impl<'a> Economy<'a> {
             max_size = max_size / 2;
         }
         let max_size = (max_size + pre_cap_adds + flat + wild_food).floor().max(0) as u32;
+        let spells = &self.content.rules.config.spell_effects;
+        let drought = self.city_has_effect(city, CityEffect::Drought);
+        let max_size = if drought {
+            max_size.saturating_sub(spells.drought_size_penalty)
+        } else {
+            max_size
+        };
+        let max_size = max_size + self.retort_room(city, race_id);
         let max_size = max_size.min(self.max_city_size);
 
         // Production.
@@ -1350,6 +1451,11 @@ impl<'a> Economy<'a> {
             production_percent,
             Source::Other,
         ));
+        // Drought leaves no production bonus in percent, whatever gave it.
+        if drought {
+            production_mods
+                .retain(|m| m.stat != Stat::CityProduction || m.op != crate::rules::ModOp::Percent);
+        }
         let production = compute_half(Stat::CityProduction, base_production, &production_mods);
 
         // Gold: taxes, trade bonus, mines, then percentage buildings.
@@ -1411,6 +1517,17 @@ impl<'a> Economy<'a> {
             &mods,
             housing,
         );
+        // A city over its limit under Drought or another's Doomsday loses more people.
+        let mut excess_shrink = 0;
+        if figures > max_size {
+            if drought {
+                excess_shrink += spells.drought_shrink;
+            }
+            if self.others_keep_curses(Some(owner)).2 {
+                excess_shrink += spells.doomsday_shrink;
+            }
+        }
+        let growth_tens = growth_tens - excess_shrink;
 
         // A computer wizard's difficulty bonuses come last, on the finished figures, as in the
         // original's `Do_City_Calculations`.
@@ -1587,6 +1704,7 @@ impl World {
                 self.settings.rules.min_city_distance.into(),
             )
             .with_miners_half_ore(self.settings.rules.miners_guild_half_ore)
+            .with_round(self.tally.round)
     }
 
     /// What the city would make with a lasting spell it does not have counted as cast (task 875):

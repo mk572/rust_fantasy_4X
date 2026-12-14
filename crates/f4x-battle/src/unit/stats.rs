@@ -189,7 +189,7 @@ impl BattleUnit {
             &Facts::default(),
         ))
         .unwrap_or(0);
-        let normal = matches!(def.kind, UnitKind::Normal | UnitKind::Hero);
+        let normal = def.kind.is_normal() || def.kind == UnitKind::Hero;
         if normal
             && !self.undead
             && owner
@@ -246,7 +246,7 @@ impl BattleUnit {
             // The undead are not normal units: Holy Arms and Crusade pass them by.
             kind: def.map(|d| {
                 if self.undead {
-                    UnitKind::Summoned
+                    UnitKind::Undead
                 } else {
                     d.kind
                 }
@@ -456,7 +456,15 @@ impl BattleUnit {
         // The battle's lasting spells, one after another.
         for l in &self.lasting {
             s.enchantments.push(l.spell);
-            s.apply(&l.mods, &l.grants);
+            match rules.map(|r| (r, r.spells.get(l.spell))) {
+                Some((rules, def)) if def.arms_only => {
+                    let mut mods = l.mods.clone();
+                    let shot = f4x_def::rules::weapon::drawn_shot_of(&s.abilities, rules);
+                    def.fit_to_arms(&mut mods, s.own_melee > 0, shot);
+                    s.apply(&mods, &l.grants);
+                }
+                _ => s.apply(&l.mods, &l.grants),
+            }
         }
         // Charm of Life comes last, on the hits with all the other bonuses in.
         if let Some(rules) = rules {

@@ -10,7 +10,7 @@
 
 use crate::map::terrain::TerrainClass;
 use crate::map::{Plane, Position};
-use crate::rules::{RaceId, Stat, UnitId, UnitKind};
+use crate::rules::{RaceId, Stat, UnitId};
 use crate::unit::{Experience, Unpaid};
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
@@ -132,7 +132,7 @@ impl World {
         let mut settler = None;
         for &u in &rules.races.get(race).units {
             let def = rules.units.get(u);
-            if def.kind != UnitKind::Normal {
+            if !def.kind.is_normal() {
                 continue;
             }
             if def.is_settler() {

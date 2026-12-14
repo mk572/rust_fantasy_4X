@@ -487,6 +487,10 @@ impl Battle {
         let reserve = &mut self.counter_magic[side.other().index()];
         let strength = *reserve;
         *reserve = reserve.saturating_sub(drain);
+        if self.content.rules.battle.counter_magic_pool.is_some() {
+            // Cost over reserve is the chance to get through.
+            return difficulty < strength && self.rng.roll(strength) > difficulty;
+        }
         f4x_def::rules::resistance::dispel_roll(
             &self.content.rules.battle,
             strength,
@@ -1301,6 +1305,20 @@ impl Battle {
         (lost > 0).then_some(BattleEvent::PowerDrained { unit, amount: lost })
     }
 
+    /// Blood Lust: the blows of `by` against a normal unit (no creature, no hero) count double
+    /// (`spell_effects.blood_lust_percent`).
+    fn bloodlust_strength(&self, by: usize, against: usize, strength: i32) -> i32 {
+        let rules = &self.content.rules;
+        let target = &self.units[against];
+        let lusting = self.units[by]
+            .effects(rules)
+            .contains(f4x_def::rules::unit_effect::UnitEffect::BloodLust);
+        if !lusting || target.is_fantastic() || target.sheet().hero.is_some() {
+            return strength;
+        }
+        strength * rules.config.spell_effects.blood_lust_percent / 100
+    }
+
     pub fn melee(&mut self, att: usize, def: usize) -> Vec<BattleEvent> {
         let reach_blocked =
             self.units[def].flag(UnitFlag::Flies) && !self.units[att].flag(UnitFlag::Flies);
@@ -1318,6 +1336,8 @@ impl Battle {
                 t.miss_percent = fighter.melee.miss_percent;
             }
         }
+        a.melee.strength = self.bloodlust_strength(att, def, a.melee.strength);
+        d.melee.strength = self.bloodlust_strength(def, att, d.melee.strength);
         // Which immunity, if any, will stop the blows of each side (for the log).
         let stopped_def = d.state.immunities.stopped_by(a.melee.types());
         let stopped_att = a.state.immunities.stopped_by(d.melee.types());

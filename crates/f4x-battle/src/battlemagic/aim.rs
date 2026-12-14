@@ -62,7 +62,7 @@ impl Battle {
         if circle.is_some() && !matches!(kind, SpellType::Recall { .. }) {
             return Err(SpellError::Target(TargetError::WrongCircle));
         }
-        match (def.target, aim) {
+        match (def.battle_target(), aim) {
             (SpellTarget::None | SpellTarget::Battlefield, SpellAim::None) => {
                 // A spell on every enemy needs one it can touch.
                 let hits = |ok: &dyn Fn(&BattleUnit) -> bool| {
@@ -261,7 +261,7 @@ impl Battle {
                     let (unit_kind, undead) =
                         self.source_kind(u).unwrap_or((UnitKind::Summoned, false));
                     if let Some(why) =
-                        unit_only_refusal(def.unit_only, unit_kind, undead || u.undead)
+                        unit_only_refusal(&def.unit_only, unit_kind, undead || u.undead)
                     {
                         return Err(SpellError::Target(why));
                     }
@@ -360,7 +360,7 @@ impl Battle {
         let Some((kind, undead)) = self.source_kind(unit) else {
             return Some(TargetError::NotNormalUnit);
         };
-        if !matches!(kind, UnitKind::Normal | UnitKind::Hero) {
+        if !(kind.is_normal() || kind == UnitKind::Hero) {
             return Some(TargetError::NotNormalUnit);
         }
         if undead {

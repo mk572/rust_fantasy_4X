@@ -2,4 +2,8 @@
     "cult_leader": (text: "Cult Leader", an: false),
     "spellweaver": (text: "Spellweaver", an: false),
     "astrologer": (text: "Astrologer", an: true),
+    "guardian": (text: "Guardian", an: false),
+    "tactician": (text: "Tactician", an: false),
+    "specialist": (text: "Specialist", an: false),
+    "omniscient": (text: "Omniscient", an: true),
 }

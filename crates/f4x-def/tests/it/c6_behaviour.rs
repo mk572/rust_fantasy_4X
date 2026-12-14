@@ -11,7 +11,7 @@ use f4x_def::rules::damage_type::{DamageType, DamageTypes, DefenceEffect};
 use f4x_def::rules::effects::{Condition, Effect, EffectRule, SpellTag, TargetSel, Trigger};
 use f4x_def::rules::facts::{eval, Facts};
 use f4x_def::rules::immunity::Immunities;
-use f4x_def::rules::stacking::{stacking_refusal, Carrier, Stacking};
+use f4x_def::rules::stacking::{stacking_refusal, unit_only_refusal, Carrier, Stacking};
 use f4x_def::rules::stats::{passive_modifiers, ModOp, Source, Stat};
 use f4x_def::rules::unit_effect::UnitEffects;
 use f4x_def::rules::{Ability, Id, Realm, SpellId, UnitKind};
@@ -935,13 +935,47 @@ fn a_unit_effect_is_in_exactly_the_spells_that_name_it() {
     for name in UnitEffect::NAMES {
         let e = UnitEffect::named(name).expect("a name");
         let carriers = spells.iter().filter(|s| e.is_in(s)).count();
-        assert!(carriers >= 1, "{name}");
+        // Some are given by a mod's spell only.
+        let modded = matches!(
+            e,
+            UnitEffect::Sanctify
+                | UnitEffect::LandLinking
+                | UnitEffect::FocusMagic
+                | UnitEffect::BloodLust
+                | UnitEffect::MysticSurge
+        );
+        assert!(carriers >= 1 || modded, "{name}");
         assert!(carriers < spells.len(), "{name} is not in every spell");
         for s in spells.iter().filter(|s| e.is_in(s)) {
             assert!(s
                 .hook_args("unit_effect")
                 .is_some_and(|a| a.iter().any(|x| x == name)));
         }
+    }
+}
+
+#[test]
+fn a_unit_made_undead_is_a_target_as_undead_and_no_longer_as_its_own_kind() {
+    use f4x_def::rules::UnitKind as K;
+    for kind in [K::Normal, K::Construct, K::Ship, K::Hero, K::Summoned] {
+        assert_eq!(unit_only_refusal(&[], kind, true), None);
+        assert_eq!(unit_only_refusal(&[K::Undead], kind, true), None);
+        assert_eq!(unit_only_refusal(&[kind], kind, false), None);
+        assert!(unit_only_refusal(&[kind], kind, true).is_some());
+        assert!(unit_only_refusal(&[K::Undead], kind, false).is_some());
+    }
+}
+
+#[test]
+fn a_ship_is_a_construct_and_a_construct_a_normal_unit_and_not_the_other_way_round() {
+    use f4x_def::rules::UnitKind as K;
+    for (kind, wider) in [
+        (K::Construct, K::Normal),
+        (K::Ship, K::Construct),
+        (K::Ship, K::Normal),
+    ] {
+        assert_eq!(unit_only_refusal(&[wider], kind, false), None);
+        assert!(unit_only_refusal(&[kind], wider, false).is_some());
     }
 }
 

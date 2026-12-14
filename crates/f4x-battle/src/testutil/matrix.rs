@@ -67,7 +67,16 @@ pub fn matrix() -> Vec<Case> {
         }
     }
     // The field spells one at a time.
-    for (k, field) in Field::iter().enumerate() {
+    for (k, field) in Field::iter()
+        // Raised by a mod's spell only.
+        .filter(|&f| {
+            !matches!(
+                f,
+                Field::BlazingMarch | Field::GateOfHades | Field::SupremeLight
+            )
+        })
+        .enumerate()
+    {
         let mut case = Case::new(&picked(&mut rng, 3), &picked(&mut rng, 3), k as u64);
         let side = if k % 2 == 0 {
             Side::Attacker
