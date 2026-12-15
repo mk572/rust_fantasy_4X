@@ -2,11 +2,11 @@
 """Copy the pictures of `mods/warlord` into its `assets-local/` (gitignored): the unit, building and spell
 pictures of the Warlord mod's folder, and from the author's copy of the DOS Caster of Magic DLC the two buildings
 Warlord takes over from Caster of Magic (runs `f4x-extract`). The mod's `client/*.ron` names the files;
-this script touches no settings. Monument and Linking Towers have no picture in either source and
-borrow the Amplifying Tower's; Fortification has none. A unit's figures and map picture get a mask of
+this script touches no settings. Monument and Linking Towers come from Caster of Magic for Windows
+(`--windows`); Fortification has no picture in any source. A unit's figures and map picture get a mask of
 their player-colour pixels (`_banner` files). Needs Pillow (`.venv`).
 
-    .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR]
+    .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR] [--windows DIR]
 """
 import argparse
 import shutil
@@ -30,7 +30,9 @@ WARLORD = {
     "sancta_basilica": 64, "mother_fungus": 65,
 }
 # Caster of Magic's building slot (`cityscap.lbx` entry 42 + slot), and who else borrows the picture.
-DLC = {13: ["magic_market"], 23: ["amplifying_tower", "monument", "linking_towers"]}
+DLC = {13: ["magic_market"], 23: ["amplifying_tower"]}
+# Caster of Magic for Windows' `Data/Building<N>_<frame>.png` (its own numbering) of the buildings the DLC lacks.
+WINDOWS = {35: "monument", 36: "linking_towers"}
 # The size of the original's picture of a global enchantment, which fills the mirror.
 GLOBAL_SIZE = (110, 113)
 
@@ -163,7 +165,7 @@ def framed(source, target):
     canvas.save(target)
 
 
-def copy_art(source, game_dir):
+def copy_art(source, game_dir, windows):
     assets = MOD / "assets-local"
     if assets.exists():
         shutil.rmtree(assets)
@@ -195,6 +197,9 @@ def copy_art(source, game_dir):
                 for name in names:
                     shutil.copyfile(path, buildings / f"{name}_{path.stem.split('_', 2)[2]}.png")
                     count += 1
+    for number, name in WINDOWS.items():
+        shutil.copyfile(windows / f"Building{number}_0.png", buildings / f"{name}_00.png")
+        count += 1
     return count
 
 
@@ -205,8 +210,11 @@ def main():
                     help="the Warlord mod's WARLORD folder")
     ap.add_argument("--game", type=Path, default=REPO / "reference/mom-classic",
                     help="the folder that holds the DLC's folder")
+    ap.add_argument("--windows", type=Path,
+                    default=REPO / "reference/com-windows/Master of Magic Caster Windows/Data",
+                    help="the Data folder of Caster of Magic for Windows")
     args = ap.parse_args()
-    print(f"copied {copy_art(args.mod_source, args.game)} pictures to {MOD / 'assets-local'}")
+    print(f"copied {copy_art(args.mod_source, args.game, args.windows)} pictures to {MOD / 'assets-local'}")
 
 
 if __name__ == "__main__":
