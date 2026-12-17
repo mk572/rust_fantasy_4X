@@ -182,4 +182,9 @@ impl<T: Def> Registry<T> {
     pub fn defs(&self) -> &[T] {
         &self.defs
     }
+
+    /// The id of the first definition (lowest number) for which `wanted` holds.
+    pub fn first_where(&self, wanted: impl Fn(&T) -> bool) -> Option<Id<T>> {
+        self.iter().find(|(_, d)| wanted(d)).map(|(id, _)| id)
+    }
 }

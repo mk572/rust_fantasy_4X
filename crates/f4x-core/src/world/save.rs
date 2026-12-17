@@ -1006,7 +1006,7 @@ impl World {
             .filter_map(|(serial, e)| {
                 let at = *self.ecs.get::<&Position>(e).ok()?;
                 let feature = match self.ecs.get::<&crate::feature::entity::TerrainFeature>(e) {
-                    Ok(f) => Some(f.0 .0),
+                    Ok(f) => Some(f.0.num()),
                     Err(_) => None,
                 };
                 let owner = self
@@ -1118,7 +1118,7 @@ impl World {
                         .iter()
                         .enumerate()
                         .filter_map(|(i, f)| {
-                            let def = self.content.features.get((*f)?)?;
+                            let def = self.content.features.try_get((*f)?)?;
                             Some((i as u32, intern(&mut features, def.num)))
                         })
                         .collect();

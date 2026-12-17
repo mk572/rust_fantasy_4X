@@ -136,7 +136,7 @@ impl World {
         let def = self
             .content
             .features
-            .get(feature)
+            .try_get(feature)
             .ok_or("no such feature")?;
         let map = self.map.as_ref().ok_or("there is no map")?;
         let planes: Vec<Plane> = if def.kind == crate::feature::def::FeatureKind::Tower {
@@ -175,7 +175,7 @@ impl World {
         if pos.x >= grid.width() || pos.y >= grid.height() {
             return false;
         }
-        let kind = feature.and_then(|id| self.content.features.get(id).map(|d| d.kind));
+        let kind = feature.and_then(|id| self.content.features.try_get(id).map(|d| d.kind));
         self.clear_for(pos, kind);
         let Some(id) = feature else {
             return true;
@@ -370,7 +370,7 @@ impl World {
         let def = self
             .content
             .features
-            .get(feature)
+            .try_get(feature)
             .ok_or("no such feature")?;
         let kind = def.kind;
         if !matches!(kind, FeatureKind::Encounter | FeatureKind::Tower) {

@@ -377,6 +377,7 @@ impl Names {
                 "races.ron" => rules.races.off_nums().collect(),
                 "retorts.ron" => rules.retorts.off_nums().collect(),
                 "spells.ron" => rules.spells.off_nums().collect(),
+                "features.ron" => content.features.off_nums().collect(),
                 "items.ron" => rules.items.off_nums().collect(),
                 "item_powers.ron" => rules.item_powers.off_nums().collect(),
                 _ => Vec::new(),

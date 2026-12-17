@@ -1,6 +1,6 @@
 // Caster of Magic's minerals: what they give, where they lie (the program's table for the Fair
-// mineral setting, in MAGIC.EXE) and Orihalcon, which is new. Transmute turns the ores in two
-// cycles; gems and Orihalcon are left alone.
+// mineral setting, in MAGIC.EXE). Transmute turns the ores in two
+// cycles; gems are left alone.
 (
     change: [
         (num: 19 /* silver_ore */, transmute: Some(12), city: (gold: 4, outpost_growth: 5), spawn: [(terrain: [Hills], planes: [Arcanus], weight: 25), (terrain: [Hills], planes: [Myrror], weight: 18), (terrain: [Mountains], planes: [Arcanus], weight: 12), (terrain: [Mountains], planes: [Myrror], weight: 18)]),
@@ -14,8 +14,5 @@
         (num: 9 /* gem */, transmute: None, city: (gold: 12, outpost_growth: 5), spawn: [(terrain: [Desert], planes: [Arcanus], weight: 65), (terrain: [Desert], planes: [Myrror], weight: 20)]),
         (num: 16 /* nightshade */, city: (outpost_growth: 5)),
         (num: 22 /* wild_game */, city: (food: 2, outpost_growth: 5)),
-    ],
-    add: [
-        (num: 23, id: "orihalcon_ore", kind: Mineral, city: (mana: 3, outpost_growth: 5, recruit_ability: Some(147 /* orihalcon_armor */)), spawn: [(terrain: [Hills], planes: [Arcanus, Myrror], weight: 2), (terrain: [Mountains], planes: [Arcanus, Myrror], weight: 2), (terrain: [Desert], planes: [Arcanus, Myrror], weight: 5)]),
     ],
 )

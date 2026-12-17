@@ -311,3 +311,21 @@ fn a_version_mod_that_sets_the_rules_is_the_only_set_on_offer_and_the_base_has_n
         assert!(list.is_ok(), "{id}: {:?}", list.err());
     }
 }
+
+#[test]
+fn a_version_has_the_minerals_it_has_and_switches_the_others_off() {
+    let base = f4x_def::testdir::shipped_base();
+    let mut seen = Vec::new();
+    for id in version_mods() {
+        let c = with(&[&id]);
+        // The base holds every version's features: each is on or off, none is lost.
+        assert_eq!(
+            c.features.len() + c.features.off_nums().count(),
+            base.features.len(),
+            "{id}"
+        );
+        seen.push((id, c.features.len()));
+    }
+    // The versions do not all have the same features (Caster of Magic has one more).
+    assert!(seen.iter().any(|(_, n)| *n != seen[0].1), "{seen:?}");
+}

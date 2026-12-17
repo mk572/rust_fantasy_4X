@@ -1327,7 +1327,7 @@ impl<'a> PlayerView<'a> {
             if Some(id) == nightshade {
                 out.nightshade += 1;
             }
-            let Some(def) = features.get(id) else {
+            let Some(def) = features.try_get(id) else {
                 continue;
             };
             out.gold += def.city.gold.as_f32();

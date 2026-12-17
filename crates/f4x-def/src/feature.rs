@@ -102,27 +102,26 @@ impl FeatureDef {
     }
 }
 
-/// The loaded feature table, sorted by number; a [`FeatureId`] is a definition's number.
-pub type Features = crate::table::Table<FeatureDef, FeatureId>;
+/// The loaded feature table: a registry like the rules' tables, so a mod can switch a feature off
+/// (`disable`); a [`FeatureId`] is a definition's number.
+pub type Features = crate::rules::registry::Registry<FeatureDef>;
 
-impl crate::table::Numbered for FeatureDef {
-    fn number(&self) -> u16 {
+impl crate::rules::registry::Def for FeatureDef {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn num(&self) -> u16 {
         self.num
-    }
-}
-
-impl crate::table::TableId for FeatureId {
-    fn from_number(num: u16) -> Self {
-        Self(num)
-    }
-    fn number(self) -> u16 {
-        self.0
     }
 }
 
 impl Features {
     pub fn first_of_kind(&self, kind: FeatureKind) -> Option<FeatureId> {
-        self.first_where(|d| d.kind == kind)
+        self.defs()
+            .iter()
+            .find(|d| d.kind == kind)
+            .map(|d| FeatureId::new(d.num))
     }
 
     /// Features of `kind` that can spawn on `terrain` on `plane`, with summed weights.
@@ -142,7 +141,7 @@ impl Features {
                     .filter(|r| r.terrain.contains(&terrain) && r.planes.contains(&plane))
                     .map(|r| r.weight)
                     .sum();
-                (w > 0).then_some((FeatureId(d.num), w))
+                (w > 0).then_some((FeatureId::new(d.num), w))
             })
             .collect()
     }

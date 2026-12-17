@@ -71,7 +71,7 @@ pub fn place_features(
     // kinds that have some left.
     let kinds: Vec<FeatureId> = (content.features.defs().iter())
         .filter(|d| d.kind == FeatureKind::Node)
-        .map(|d| FeatureId(d.num))
+        .map(|d| FeatureId::new(d.num))
         .collect();
     let total: usize = params.planes.iter().map(|p| p.node_count as usize).sum();
     let mut left: Vec<usize> = (0..kinds.len())
@@ -183,7 +183,7 @@ fn place_random_sites(
             for x in 0..w {
                 let is_node = placed_features
                     .get(plane, x as i32, y as i32)
-                    .and_then(|f| content.features.get(f))
+                    .and_then(|f| content.features.try_get(f))
                     .is_some_and(|d| d.kind == FeatureKind::Node);
                 if is_node {
                     taken.add(x, y);
@@ -429,7 +429,7 @@ fn put_node_terrain(
 ) {
     let terrain = content
         .features
-        .get(node)
+        .try_get(node)
         .and_then(|d| d.realm)
         .and_then(TerrainClass::of_node_realm)
         .and_then(|class| content.terrains.first_of_class(class, plane));
@@ -527,9 +527,11 @@ mod tests {
         c: &'a Content,
         kind: FeatureKind,
     ) -> impl Iterator<Item = &'a f4x_core::feature::entity::Placement> {
-        g.placements
-            .iter()
-            .filter(move |p| c.features.get(p.feature).is_some_and(|d| d.kind == kind))
+        g.placements.iter().filter(move |p| {
+            c.features
+                .try_get(p.feature)
+                .is_some_and(|d| d.kind == kind)
+        })
     }
 
     #[test]
@@ -585,7 +587,7 @@ mod tests {
         }
         let mut per_kind = std::collections::BTreeMap::new();
         for n in &nodes {
-            *per_kind.entry(n.feature.0).or_insert(0usize) += 1;
+            *per_kind.entry(n.feature.num()).or_insert(0usize) += 1;
         }
         let (least, most) = (
             per_kind.values().min().copied().unwrap_or(0),
@@ -656,10 +658,10 @@ mod tests {
     #[test]
     fn a_placed_layer_reads_none_off_the_map_and_wraps_east_and_west() {
         let mut placed = Placed::new(10, 6);
-        placed.set(Plane::Arcanus, 9, 2, FeatureId(4));
-        assert_eq!(placed.get(Plane::Arcanus, 9, 2), Some(FeatureId(4)));
-        assert_eq!(placed.get(Plane::Arcanus, -1, 2), Some(FeatureId(4)));
-        assert_eq!(placed.get(Plane::Arcanus, 19, 2), Some(FeatureId(4)));
+        placed.set(Plane::Arcanus, 9, 2, FeatureId::new(4));
+        assert_eq!(placed.get(Plane::Arcanus, 9, 2), Some(FeatureId::new(4)));
+        assert_eq!(placed.get(Plane::Arcanus, -1, 2), Some(FeatureId::new(4)));
+        assert_eq!(placed.get(Plane::Arcanus, 19, 2), Some(FeatureId::new(4)));
         assert_eq!(placed.get(Plane::Myrror, 9, 2), None, "the other plane");
         assert_eq!(placed.get(Plane::Arcanus, 9, -1), None);
         assert_eq!(placed.get(Plane::Arcanus, 9, 6), None);

@@ -22,4 +22,5 @@
     20: "Sorcery Node",  // sorcery_node
     21: "Tower",  // tower
     22: "Wild Game",  // wild_game
+    23: (text: "Orihalcon Ore", an: true),  // orihalcon_ore
 }

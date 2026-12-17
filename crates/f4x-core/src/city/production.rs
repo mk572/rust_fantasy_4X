@@ -618,7 +618,7 @@ impl Economy<'_> {
             }
             let id = grid
                 .mineral(p.x as i32, p.y as i32)
-                .and_then(|f| self.content.features.get(f))
+                .and_then(|f| self.content.features.try_get(f))
                 .map(|f| f.id.as_str());
             match id {
                 Some("adamantium_ore") => quality = WEAPON_ADAMANTIUM,
@@ -748,7 +748,7 @@ impl Economy<'_> {
             }
             let ability = grid
                 .mineral(p.x as i32, p.y as i32)
-                .and_then(|f| self.content.features.get(f))
+                .and_then(|f| self.content.features.try_get(f))
                 .and_then(|f| f.city.recruit_ability)
                 .map(crate::rules::Ability::new);
             if let Some(a) = ability {

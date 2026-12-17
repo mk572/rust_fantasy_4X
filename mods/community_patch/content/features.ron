@@ -1,0 +1,4 @@
+// Caster of Magic's mineral is not in this version.
+(
+    disable: [23 /* orihalcon_ore */],
+)

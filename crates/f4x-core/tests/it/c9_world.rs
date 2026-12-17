@@ -270,7 +270,11 @@ fn terrain_rivers_and_features_are_set_on_the_map_and_nowhere_else() {
         for &id in &features {
             assert!(w.cheat_set_feature(at, Some(id)), "{name}");
             let found = w.economy().feature_at(at).map(|d| d.num);
-            assert_eq!(found, w.content().features.get(id).map(|d| d.num), "{name}");
+            assert_eq!(
+                found,
+                w.content().features.try_get(id).map(|d| d.num),
+                "{name}"
+            );
             assert!(!w.cheat_set_feature(off, Some(id)), "{name}");
         }
         assert!(w.cheat_set_feature(at, None), "{name}");

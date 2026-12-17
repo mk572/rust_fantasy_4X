@@ -63,7 +63,7 @@ fn the_generated_map_has_as_many_nodes_as_the_settings_name() -> TestResult {
             .filter(|p| {
                 content
                     .features
-                    .get(p.feature)
+                    .try_get(p.feature)
                     .is_some_and(|d| d.kind == FeatureKind::Node)
             })
             .count()

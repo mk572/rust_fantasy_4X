@@ -892,7 +892,7 @@ fn transmute_turns_a_mineral_into_the_one_its_row_names_and_is_refused_on_one_wi
                 assert_eq!(refusal(&events), None, "{name}: mineral {from}: {events:?}");
                 let made = w.economy().feature_id_at(q).expect("a mineral");
                 assert_eq!(
-                    w.content().features.get(made).map(|d| d.num),
+                    w.content().features.try_get(made).map(|d| d.num),
                     Some(to),
                     "{name}"
                 );

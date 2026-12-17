@@ -248,7 +248,7 @@ pub fn extend_islands(rng: &mut Pcg64Mcg, map: &mut Map, placed: &Placed, conten
     let marks = |plane, x, y| {
         placed
             .get(plane, x, y)
-            .and_then(|f| content.features.get(f))
+            .and_then(|f| content.features.try_get(f))
             .is_some_and(|d| matches!(d.kind, FeatureKind::Node | FeatureKind::Tower))
     };
     for plane in Plane::all() {

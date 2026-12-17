@@ -31,7 +31,7 @@ impl World {
         (|| {
             let here = map.plane(at.plane).mineral(at.x as i32, at.y as i32)?;
             // The mineral's row says what Transmute makes of it; adamantium and the crystals have none.
-            let to = self.content.features.get(here)?.transmute?;
+            let to = self.content.features.try_get(here)?.transmute?;
             self.content.features.id_numbered(to)
         })()
         .ok_or(TargetError::NothingToTransmute)

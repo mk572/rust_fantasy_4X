@@ -210,7 +210,7 @@ fn map_counts(c: &Content, g: &f4x_newgame::mapgen::Generated) -> BTreeMap<Strin
                 if let Some(class) = class {
                     add(format!("tiles: {class:?}"), 1.0);
                 }
-                if let Some(m) = grid.mineral(x, y).and_then(|f| c.features.get(f)) {
+                if let Some(m) = grid.mineral(x, y).and_then(|f| c.features.try_get(f)) {
                     add(format!("mineral: {}", m.id), 1.0);
                 }
                 add("rivers".into(), f64::from(u8::from(grid.has_river(x, y))));
@@ -250,7 +250,7 @@ fn map_counts(c: &Content, g: &f4x_newgame::mapgen::Generated) -> BTreeMap<Strin
         );
     }
     for p in &g.placements {
-        if let Some(d) = c.features.get(p.feature) {
+        if let Some(d) = c.features.try_get(p.feature) {
             add(format!("{:?}: {}", d.kind, d.id), 1.0);
         }
     }
@@ -380,14 +380,14 @@ fn tile_glyph(
     let placed = placements.iter().find(|p| {
         let tower = c
             .features
-            .get(p.feature)
+            .try_get(p.feature)
             .is_some_and(|d| d.kind == FeatureKind::Tower);
         (p.at.plane == plane || tower) && p.at.x as i32 == x && p.at.y as i32 == y
     });
     let feature = placed
         .map(|p| p.feature)
         .or_else(|| grid.mineral(x, y))
-        .and_then(|f| c.features.get(f));
+        .and_then(|f| c.features.try_get(f));
     match feature.map(|f| f.kind) {
         Some(FeatureKind::Tower) => 'T',
         Some(FeatureKind::Node) => 'N',
@@ -493,7 +493,9 @@ mod tests {
                         rivers += f64::from(u8::from(grid.has_river(x, y)));
                         lakes += f64::from(u8::from(grid.is_lake(x, y)));
                         minerals += f64::from(u8::from(
-                            grid.mineral(x, y).and_then(|f| c.features.get(f)).is_some(),
+                            grid.mineral(x, y)
+                                .and_then(|f| c.features.try_get(f))
+                                .is_some(),
                         ));
                     }
                 }
@@ -518,7 +520,7 @@ mod tests {
             let placed = g
                 .placements
                 .iter()
-                .filter(|p| c.features.get(p.feature).is_some())
+                .filter(|p| c.features.try_get(p.feature).is_some())
                 .count() as f64;
             let kinds = ["Tower: ", "Node: ", "Encounter: ", "Mineral: "];
             let counted: f64 = kinds.iter().map(|k| total(&n, k)).sum();

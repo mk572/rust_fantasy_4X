@@ -215,7 +215,7 @@ fn a_new_site_is_guarded_by_creatures_of_one_realm_its_kind_allows() {
         let mut seen: HashMap<&str, BTreeSet<Realm>> = HashMap::new();
         for &(feature, holy) in &features {
             let is_tower =
-                s.w.content().features.get(feature).map(|d| d.kind) == Some(FeatureKind::Tower);
+                s.w.content().features.try_get(feature).map(|d| d.kind) == Some(FeatureKind::Tower);
             let (list, weights) = match (is_tower, holy) {
                 (true, _) => ("tower", &rules.tower_realms),
                 (false, true) => ("holy", &rules.holy_realms),

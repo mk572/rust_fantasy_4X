@@ -86,11 +86,25 @@ pub(crate) fn id_problem(file: &str, kind: &str, id: &str) -> Option<ContentIssu
 }
 
 pub fn parse_features(src: &str) -> Result<Features, ContentError> {
-    let defs: Vec<FeatureDef> =
+    parse_features_with_off(src, &[])
+}
+
+/// [`parse_features`] where the rows numbered in `off` are switched off (`disable`).
+pub fn parse_features_with_off(src: &str, off: &[u16]) -> Result<Features, ContentError> {
+    let mut defs: Vec<FeatureDef> =
         ron::from_str(src).map_err(|e| ContentError::parse("features.ron", src, &e))?;
     let problems = validate_features(&defs);
     if problems.is_empty() {
-        Ok(Features::new(defs))
+        // The file may list the rows in any order (by id, say): the table runs by number.
+        defs.sort_by_key(|d| d.num);
+        Features::try_new_with_off(defs, |n| off.contains(&n)).map_err(|e| {
+            ContentError::new(vec![ContentIssue::new(
+                "features.ron",
+                "rows",
+                IssueKind::Conflict,
+            )
+            .with([e])])
+        })
     } else {
         Err(ContentError::new(problems))
     }
@@ -248,7 +262,8 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
         &mut issues,
     );
     let features = step_of(
-        patch::read_table::<FeatureDef>(dirs, "features.ron").and_then(|t| parse_features(&t)),
+        patch::read_table_with_off::<FeatureDef>(dirs, "features.ron")
+            .and_then(|(t, off)| parse_features_with_off(&t, &off)),
         &mut issues,
     );
     let settings = step_of(load_settings(dirs), &mut issues);
@@ -258,6 +273,8 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
     else {
         return Err(ContentError::new(issues.into_vec()));
     };
+    let (mut features, mut rules) = (features, rules);
+    cascade_features(&mut features, &mut rules);
     check_feature_references(&features, &rules)?;
     check_spell_library(&settings, &rules)?;
     let mut settings = settings;
@@ -280,6 +297,25 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
         removed: patch::take_removed(),
         loaded: None,
     })
+}
+
+/// What a switched-off feature takes with it (as `cascade` of the rules does for the other tables): a mineral
+/// Transmute made of it is no longer made, and a world event no longer puts it on the map.
+fn cascade_features(features: &mut Features, rules: &mut crate::rules::Rules) {
+    let off: Vec<u16> = features.off_nums().collect();
+    if off.is_empty() {
+        return;
+    }
+    let nums: Vec<u16> = features.defs().iter().map(|f| f.num).collect();
+    for n in nums {
+        if let Some(f) = features
+            .by_num_mut(n)
+            .filter(|f| f.transmute.is_some_and(|t| off.contains(&t)))
+        {
+            f.transmute = None;
+        }
+    }
+    rules.config.event_ores.retain(|n| !off.contains(n));
 }
 
 /// What the features and the rules say about each other must exist: the realm of a node and of

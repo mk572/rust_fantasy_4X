@@ -177,10 +177,7 @@ fn rows_numbered(content: &Content, number: u16) -> [Option<String>; 8] {
             .id_numbered(number)
             .and_then(|x| terrains.get(x))
             .map(|d| d.id.clone()),
-        features
-            .id_numbered(number)
-            .and_then(|x| features.get(x))
-            .map(|d| d.id.clone()),
+        features.by_num(number).map(|d| d.id.clone()),
     ]
 }
 

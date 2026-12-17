@@ -32,10 +32,10 @@ fn a_feature_spawns_where_a_rule_of_it_says_and_weights_add_up() {
     ];
     for kind in kinds {
         if let Some(id) = f.first_of_kind(kind) {
-            assert_eq!(f.get(id).map(|d| d.kind), Some(kind));
+            assert_eq!(f.try_get(id).map(|d| d.kind), Some(kind));
             assert_eq!(
                 f.defs().iter().find(|d| d.kind == kind).map(|d| d.num),
-                Some(id.0),
+                Some(id.num()),
                 "the first of its kind"
             );
         }
@@ -54,7 +54,10 @@ fn a_feature_spawns_where_a_rule_of_it_says_and_weights_add_up() {
                         .filter(|r| r.terrain.contains(&terrain) && r.planes.contains(&plane))
                         .map(|r| r.weight)
                         .sum();
-                    let found = got.iter().find(|(id, _)| id.0 == d.num).map(|(_, w)| *w);
+                    let found = got
+                        .iter()
+                        .find(|(id, _)| id.num() == d.num)
+                        .map(|(_, w)| *w);
                     assert_eq!(
                         found,
                         (want > 0).then_some(want),
@@ -64,7 +67,7 @@ fn a_feature_spawns_where_a_rule_of_it_says_and_weights_add_up() {
                 }
                 assert!(got
                     .iter()
-                    .all(|(id, _)| f.get(*id).is_some_and(|d| d.kind == kind)));
+                    .all(|(id, _)| f.try_get(*id).is_some_and(|d| d.kind == kind)));
             }
         }
     }

@@ -138,7 +138,7 @@ impl<'a> Economy<'a> {
 
     /// The definition of the feature on a square.
     pub fn feature_at(&self, at: Position) -> Option<&'a FeatureDef> {
-        self.content.features.get(self.feature_id_at(at)?)
+        self.content.features.try_get(self.feature_id_at(at)?)
     }
 
     /// The kind of the feature on a square.
@@ -167,7 +167,7 @@ impl<'a> Economy<'a> {
         let lair = self.ecs.get::<&Lair>(entity).ok()?;
         let pos = *self.ecs.get::<&Position>(entity).ok()?;
         let site = self.ecs.get::<&TerrainFeature>(entity).ok()?.0;
-        let reward = self.content.features.get(site).and_then(|d| d.reward);
+        let reward = self.content.features.try_get(site).and_then(|d| d.reward);
         Some(LairInfo {
             entity,
             pos,
@@ -340,7 +340,7 @@ impl<'a> Economy<'a> {
         {
             let _ = e;
             found.push(*pos);
-            if self.content.features.get(f.0).map(|d| d.kind) == Some(FeatureKind::Tower) {
+            if self.content.features.try_get(f.0).map(|d| d.kind) == Some(FeatureKind::Tower) {
                 found.push(pos.on_other_plane());
             }
         }
@@ -354,7 +354,7 @@ impl<'a> Economy<'a> {
             .ecs
             .get::<&TerrainFeature>(e)
             .ok()
-            .and_then(|f| self.content.features.get(f.0))
+            .and_then(|f| self.content.features.try_get(f.0))
             .is_some_and(|d| d.kind == FeatureKind::Tower);
         is_tower.then(|| owner_of(self.ecs, e)).flatten()
     }
@@ -390,7 +390,11 @@ impl World {
 
     /// [`World::spawn_feature`] with a creation number already taken (a load).
     pub(crate) fn spawn_feature_with(&mut self, serial: Serial, placement: Placement) -> Entity {
-        let kind = self.content.features.get(placement.feature).map(|d| d.kind);
+        let kind = self
+            .content
+            .features
+            .try_get(placement.feature)
+            .map(|d| d.kind);
         let e = self
             .ecs
             .spawn((TerrainFeature(placement.feature), placement.at, serial));
@@ -459,7 +463,7 @@ impl World {
             .ecs
             .get::<&TerrainFeature>(entity)
             .ok()
-            .and_then(|f| self.content.features.get(f.0).map(|d| d.kind))
+            .and_then(|f| self.content.features.try_get(f.0).map(|d| d.kind))
             == Some(FeatureKind::Tower);
         if let Some(map) = self.map.as_mut() {
             map.unindex_feature(at, both);

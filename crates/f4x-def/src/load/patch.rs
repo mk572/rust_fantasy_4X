@@ -230,6 +230,16 @@ pub(super) fn read_table<T: DeserializeOwned>(
     Ok(merged.text)
 }
 
+/// [`read_table`] for a table whose rows can be switched off: the text and the numbers `disable` left off.
+pub(super) fn read_table_with_off<T: DeserializeOwned>(
+    dirs: &[&Path],
+    name: &str,
+) -> Result<(String, Vec<u16>), ContentError> {
+    let merged = merge_table(dirs, name)?;
+    merged.check::<T>()?;
+    Ok((merged.text, merged.disabled))
+}
+
 // ---- what two mods did to the same field ----
 
 /// A field two mods set: the later one wins, and the earlier one is named so that the player can see it.

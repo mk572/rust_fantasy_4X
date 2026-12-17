@@ -336,7 +336,7 @@ impl Economy<'_> {
             for (p, _) in self.city_area(at) {
                 if let Some(f) = grid
                     .mineral(p.x as i32, p.y as i32)
-                    .and_then(|f| self.content.features.get(f))
+                    .and_then(|f| self.content.features.try_get(f))
                 {
                     grow += f.city.outpost_growth;
                 }

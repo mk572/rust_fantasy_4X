@@ -1120,7 +1120,7 @@ impl<'a> Economy<'a> {
         }
         if let Some(f) = grid
             .mineral(x, y)
-            .and_then(|f| self.content.features.get(f))
+            .and_then(|f| self.content.features.try_get(f))
         {
             let b = f.city;
             let scale = |mut v: HalfInt, miners_factor: (i64, i64)| {
@@ -1445,7 +1445,7 @@ impl<'a> Economy<'a> {
     fn mineral_squares(&self, city: hecs::Entity, num: u16) -> u32 {
         self.squares_of(city, |grid, x, y| {
             grid.mineral(x, y)
-                .and_then(|f| self.content.features.get(f))
+                .and_then(|f| self.content.features.try_get(f))
                 .is_some_and(|f| f.num == num)
         })
     }

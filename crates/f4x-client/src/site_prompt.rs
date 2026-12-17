@@ -147,7 +147,7 @@ impl App {
         let Some(lair) = self.game.economy().lair_at(to) else {
             return;
         };
-        let site = lair.site.0;
+        let site = lair.site.num();
         let first = lair.guards.first().map(|&(id, _)| {
             let unit = self.game.content().rules.units.get(id);
             let figures = unit
@@ -172,7 +172,7 @@ impl App {
         guarded: bool,
         loot: &Loot,
     ) {
-        let kind = site.0;
+        let kind = site.num();
         if !guarded {
             self.modals.enqueue(SiteNotice::Found {
                 text: found_text(&self.texts, kind, None),
@@ -201,13 +201,13 @@ impl App {
     /// guarded site of the map (the treasure is a made-up one).
     pub fn open_test_site(&mut self, kind: &str) {
         let Some(lair) = self.game.economy().lairs().into_iter().find(|l| {
-            l.intact && !l.guards.is_empty() && l.site.0 != 21
+            l.intact && !l.guards.is_empty() && l.site.num() != 21
         } /* tower */) else {
             return;
         };
         let to = lair.pos;
         self.center_on(to);
-        let site = lair.site.0;
+        let site = lair.site.num();
         match kind {
             "ask" => {
                 let first = lair.guards.first().map(|&(id, _)| {

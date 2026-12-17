@@ -183,7 +183,7 @@ impl World {
         let Some(site) = self.economy().lair_of(zone).map(|l| l.site) else {
             return Vec::new();
         };
-        let Some(kind) = self.content.features.get(site).map(create::site_type) else {
+        let Some(kind) = self.content.features.try_get(site).map(create::site_type) else {
             return Vec::new();
         };
         // The units settle: they stand on the site's own square, hiding.

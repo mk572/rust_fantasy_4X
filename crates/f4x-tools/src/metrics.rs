@@ -1473,7 +1473,7 @@ impl Tally {
                     let tower = world
                         .content()
                         .features
-                        .get(*site)
+                        .try_get(*site)
                         .is_some_and(|f| f.kind == f4x_def::feature::FeatureKind::Tower);
                     self.bump(*player, |m| {
                         m.sites_cleared += 1;

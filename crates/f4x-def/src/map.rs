@@ -25,9 +25,8 @@ impl Plane {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TerrainId(pub u16);
 
-/// The number (`num`) of a feature definition in the loaded [`crate::feature::def::Features`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct FeatureId(pub u16);
+/// The number (`num`) of a feature definition in the loaded [`crate::feature::Features`].
+pub type FeatureId = crate::rules::Id<crate::feature::FeatureDef>;
 
 /// Coarse terrain category. Map generation works on classes; concrete
 /// definitions (and modded variants) are picked from the data files.

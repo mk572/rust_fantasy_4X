@@ -950,8 +950,8 @@ impl App {
                 Event::MonstersSettled { pos, site, count }
                 | Event::MonstersRaided { pos, site, count } => {
                     self.game.is_explored(HUMAN, pos).then(|| {
-                        let name = self.game.content().features.get(site).map_or_else(
-                            || f4x_lang::text::Term::plain(site.0.to_string()),
+                        let name = self.game.content().features.try_get(site).map_or_else(
+                            || f4x_lang::text::Term::plain(site.num().to_string()),
                             |def| self.names.feature_term(def.num),
                         );
                         let args = Args::new().term("site", name).count("n", count);

@@ -422,8 +422,8 @@ impl World {
         if let Ok(mut l) = self.ecs.get::<&mut Lair>(entity) {
             l.intact = false;
         }
-        let is_encounter =
-            self.content.features.get(lair.site).map(|d| d.kind) == Some(FeatureKind::Encounter);
+        let is_encounter = self.content.features.try_get(lair.site).map(|d| d.kind)
+            == Some(FeatureKind::Encounter);
         if is_encounter {
             self.despawn_feature(entity);
         }

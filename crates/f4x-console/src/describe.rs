@@ -473,7 +473,7 @@ pub fn event(world: &World, e: &Event) -> String {
             "{count} monsters raid from the {} at {}",
             world.content()
                 .features
-                .get(*site)
+                .try_get(*site)
                 .map_or("site", |d| d.id.as_str()),
             pos(*at)
         ),
@@ -485,7 +485,7 @@ pub fn event(world: &World, e: &Event) -> String {
             "{count} monsters settle in the {} at {}",
             world.content()
                 .features
-                .get(*site)
+                .try_get(*site)
                 .map_or("site", |d| d.id.as_str()),
             pos(*at)
         ),

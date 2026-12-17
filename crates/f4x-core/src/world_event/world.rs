@@ -465,8 +465,8 @@ impl World {
                     .rules
                     .config
                     .event_ores
-                    .contains(&d.ore.0)
-                    .then_some(d.ore.0);
+                    .contains(&d.ore.num())
+                    .then_some(d.ore.num());
                 notice.city = Some(d.city);
             }
             EventKind::PopulationBoom => {

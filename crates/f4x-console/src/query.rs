@@ -602,7 +602,7 @@ fn lairinfo(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         .game
         .content()
         .features
-        .get(lair.site)
+        .try_get(lair.site)
         .map_or("site", |d| d.id.as_str());
     let head = format!("{}: {site}", describe::pos(p));
     let me = ctx.session.player;

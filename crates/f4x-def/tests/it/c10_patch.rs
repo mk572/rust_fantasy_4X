@@ -790,6 +790,46 @@ fn a_table_that_cannot_hold_a_switched_off_row_refuses_the_part() {
     assert!(found.iter().any(|i| i.file == "terrain.ron"));
 }
 
+#[test]
+fn a_disabled_feature_is_not_offered_and_takes_its_transmute_and_world_event_with_it() {
+    let root = TestDir::new("c10-disable-feature");
+    let base = shipped();
+    // A mineral that another mineral turns into and that a world event can put on the map.
+    let target = base
+        .features
+        .defs()
+        .iter()
+        .find(|f| {
+            base.rules.config.event_ores.contains(&f.num)
+                && base
+                    .features
+                    .defs()
+                    .iter()
+                    .any(|o| o.transmute == Some(f.num))
+        })
+        .expect("a mineral that is both");
+    let m = layer(
+        &root,
+        "m",
+        &[("features.ron", &format!("(disable: [{}])", target.num))],
+    );
+    let c = load(&[&m]).expect("loads");
+    assert!(c.features.defs().iter().all(|f| f.num != target.num));
+    assert_eq!(c.features.len() + 1, base.features.len());
+    assert!(!c.features.is_on(target.num));
+    assert_eq!(
+        c.features.by_num(target.num),
+        Some(target),
+        "found by number"
+    );
+    assert!(c
+        .features
+        .defs()
+        .iter()
+        .all(|f| f.transmute != Some(target.num)));
+    assert!(!c.rules.config.event_ores.contains(&target.num));
+}
+
 // ---- what a switched-off row takes with it (task 1063) ----
 
 /// The numbers of the buildings that go when building `base` does: itself and what requires it, to the end.

@@ -54,7 +54,7 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         .placements
         .iter()
         .filter_map(|pl| {
-            let kind = c.features.get(pl.feature)?.kind;
+            let kind = c.features.try_get(pl.feature)?.kind;
             Some(Site {
                 at: pl.at,
                 kind,
@@ -144,7 +144,7 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
     // each has a node record whose aura lies on the map.
     for s in of_kind(FeatureKind::Node) {
         let (plane, x, y) = (s.at.plane, s.at.x, s.at.y);
-        let def = c.features.get(s.p.feature).expect("a node feature");
+        let def = c.features.try_get(s.p.feature).expect("a node feature");
         let want = def.realm.and_then(TerrainClass::of_node_realm);
         if want.is_none() || class_at(g, c, plane, x, y) != want {
             say(
@@ -305,7 +305,7 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
                 let Some(m) = grid.mineral(x as i32, y as i32) else {
                     continue;
                 };
-                let Some(def) = c.features.get(m) else {
+                let Some(def) = c.features.try_get(m) else {
                     say("mineral", format!("{plane:?} {x},{y} names no feature"));
                     continue;
                 };
@@ -498,7 +498,7 @@ fn first(g: &Generated, kind: FeatureKind) -> usize {
         .position(|p| {
             content()
                 .features
-                .get(p.feature)
+                .try_get(p.feature)
                 .is_some_and(|d| d.kind == kind)
         })
         .unwrap_or_else(|| panic!("the standard map has no {kind:?}"))
@@ -536,7 +536,7 @@ fn two_towers_side_by_side_are_found() {
         .filter(|&i| {
             content()
                 .features
-                .get(g.placements[i].feature)
+                .try_get(g.placements[i].feature)
                 .is_some_and(|d| d.kind == FeatureKind::Tower)
         })
         .collect();
@@ -625,11 +625,11 @@ fn a_mineral_under_a_feature_is_found() {
     let n = first(&g, FeatureKind::Node);
     let at = g.placements[n].at;
     let mineral = (0..content().features.defs().len() as u16)
-        .map(f4x_core::map::FeatureId)
+        .map(f4x_core::map::FeatureId::new)
         .find(|&f| {
             content()
                 .features
-                .get(f)
+                .try_get(f)
                 .is_some_and(|d| d.kind == FeatureKind::Mineral)
         })
         .expect("a mineral kind");
@@ -644,11 +644,11 @@ fn a_mineral_in_the_sea_is_found() {
     let mut g = standard_map();
     let (x, y) = ocean(&g, Plane::Arcanus);
     let mineral = (0..content().features.defs().len() as u16)
-        .map(f4x_core::map::FeatureId)
+        .map(f4x_core::map::FeatureId::new)
         .find(|&f| {
             content()
                 .features
-                .get(f)
+                .try_get(f)
                 .is_some_and(|d| d.kind == FeatureKind::Mineral)
         })
         .expect("a mineral kind");
@@ -792,7 +792,7 @@ fn the_minerals_are_the_share_of_the_land_the_settings_ask_for() {
                         (s.at.x, s.at.y) == (x, y)
                             && (s.at.plane == plane
                                 || c.features
-                                    .get(s.feature)
+                                    .try_get(s.feature)
                                     .is_some_and(|d| d.kind == FeatureKind::Tower))
                     });
                     !occupied
@@ -825,10 +825,10 @@ fn every_node_kind_has_its_share_of_the_nodes() {
         let mut by_kind = std::collections::BTreeMap::new();
         for s in &g.placements {
             if c.features
-                .get(s.feature)
+                .try_get(s.feature)
                 .is_some_and(|d| d.kind == FeatureKind::Node)
             {
-                *by_kind.entry(s.feature.0).or_insert(0usize) += 1;
+                *by_kind.entry(s.feature.num()).or_insert(0usize) += 1;
             }
         }
         let have: usize = by_kind.values().sum();
@@ -923,7 +923,7 @@ fn every_mineral_kind_a_plane_allows_is_made_on_it_somewhere_in_the_matrix() {
             for y in 0..grid.height() {
                 for x in 0..grid.width() {
                     if let Some(m) = grid.mineral(x as i32, y as i32) {
-                        made.insert((plane.index(), m.0));
+                        made.insert((plane.index(), m.num()));
                     }
                 }
             }
@@ -936,7 +936,7 @@ fn every_mineral_kind_a_plane_allows_is_made_on_it_somewhere_in_the_matrix() {
             .iter()
             .map(|d| d.class)
             .flat_map(|k| c.features.weighted(FeatureKind::Mineral, k, plane))
-            .map(|(f, _)| f.0)
+            .map(|(f, _)| f.num())
             .collect();
         assert!(!allowed.is_empty());
         for f in allowed {

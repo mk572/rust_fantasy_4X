@@ -96,7 +96,7 @@ A file under `content/` has the same name as the shipped file. A layer's file is
 A fourth part, `disable: [ 35 /* name */ ]`, switches a row off without taking it out (`docs/mod-versions.md`): the row keeps its number
 and every field, a lookup by number finds it (a save, a name, a reference), but no list of the table has it (`Registry::iter`, `defs`,
 `len`), so nothing offers, rolls or chooses it, the AI included. `enable: [ 35 ]` in a higher layer switches it on again. Both name a row
-that is there (else a `Dangling` issue at `disable[35]`) and are for the tables of numbers; `terrain.ron` and `features.ron` refuse them.
+that is there (else a `Dangling` issue at `disable[35]`) and are for the tables of numbers; `terrain.ron` refuses them (a terrain has a class the code works on, and a tile holds its number). A switched-off feature (`features.ron` is a registry like the others) takes with it the `transmute` that names it and its place in `event_ores`.
 `Registry::is_on(num)` is the one test. What a disabled row takes with it is worked out once at load (`cascade` in `load/rules.rs`): a building that requires a disabled one, a unit of a disabled race or that needs a disabled building, are disabled too; a hero template of a disabled unit goes; the lists of races (units, start army, buildings, neutral buildings), of buildings (races) and the building and race lists of `rules.ron` drop what is off. A race left with no unit it can build, or that must start with a disabled unit, is an issue: the mod changes its `start_army`. The other lists that name rows are task 1070.
 
 The parts are optional and apply in the order change, remove, disable and enable, add; the layers apply from the game's file up, each over the

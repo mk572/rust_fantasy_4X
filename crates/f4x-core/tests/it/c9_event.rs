@@ -382,7 +382,7 @@ fn minerals_are_found_and_used_up_in_the_wizards_land() {
                 .flat_map(|(_, at)| w.economy().city_area(at))
                 .filter_map(|(q, _)| {
                     let found = map.plane(q.plane).mineral(q.x as i32, q.y as i32)?;
-                    Some((q, found.0))
+                    Some((q, found.num()))
                 })
                 .collect()
         };

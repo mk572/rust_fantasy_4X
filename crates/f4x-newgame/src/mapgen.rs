@@ -207,7 +207,7 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
                 for x in 0..map.width() {
                     let kind = placed
                         .get(plane, x as i32, y as i32)
-                        .and_then(|f| content.features.get(f))
+                        .and_then(|f| content.features.try_get(f))
                         .map(|d| d.kind);
                     if matches!(kind, Some(FeatureKind::Node | FeatureKind::Tower)) {
                         sites.push(Position { plane, x, y });
@@ -227,7 +227,7 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
                 let Some(feature) = placed.get(plane, x as i32, y as i32) else {
                     continue;
                 };
-                let Some(def) = content.features.get(feature) else {
+                let Some(def) = content.features.try_get(feature) else {
                     continue;
                 };
                 let at = Position { plane, x, y };
@@ -792,7 +792,7 @@ mod tests {
                 .iter()
                 .filter(|p| {
                     c.features
-                        .get(p.feature)
+                        .try_get(p.feature)
                         .is_some_and(|f| f.kind == FeatureKind::Tower)
                 })
                 .count();

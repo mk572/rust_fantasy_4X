@@ -66,7 +66,7 @@ pub fn generate_nodes(
             for x in 0..map.width() {
                 let Some(def) = placed
                     .get(plane, x as i32, y as i32)
-                    .and_then(|f| content.features.get(f))
+                    .and_then(|f| content.features.try_get(f))
                 else {
                     continue;
                 };
