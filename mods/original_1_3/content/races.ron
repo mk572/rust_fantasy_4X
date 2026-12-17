@@ -1,0 +1,21 @@
+(
+    change: [
+        (num: 0 /* barbarian */, units: [39,40,41,42,43,44,45], neutral_buildings: [], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityGrowth,op:Add,value:20,types:[]))], outpost_growth: 15),
+        (num: 1 /* beastmen */, units: [46,47,48,49,50,51,52,53,54,55,56], neutral_buildings: [], effects: [], outpost_growth: 5),
+        (num: 2 /* dark_elf */, units: [57,58,59,60,61,62,63,64,65], neutral_buildings: [], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityGrowth,op:Add,value:-20,types:[]))], outpost_growth: 2),
+        (num: 3 /* draconian */, units: [66,67,68,69,70,71,72,73,74,75], neutral_buildings: [], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityGrowth,op:Add,value:-10,types:[]))], outpost_growth: 5),
+        (num: 4 /* dwarven */, units: [76,77,78,79,80,81,82], neutral_buildings: [], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityGrowth,op:Add,value:-20,types:[]))], outpost_growth: 7),
+        (num: 5 /* gnoll */, units: [83,84,85,86,87,88], neutral_buildings: [], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityGrowth,op:Add,value:-10,types:[]))], outpost_growth: 5),
+        (num: 6 /* halfling */, units: [89,90,91,92,93,94], neutral_buildings: [], effects: [], outpost_growth: 15),
+        (num: 7 /* high_elf */, units: [95,96,97,98,99,100,101,102,103], neutral_buildings: [], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityGrowth,op:Add,value:-20,types:[]))], outpost_growth: 5),
+        (num: 8 /* high_men */, units: [104,105,106,107,108,109,110,111,112,113], neutral_buildings: [], effects: []),
+        (num: 9 /* klackon */, units: [114,115,116,117,118,119], neutral_buildings: [], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityGrowth,op:Add,value:-10,types:[]))], outpost_growth: 5),
+        (num: 10 /* lizardman */, units: [120,121,122,123,124,125,126], neutral_buildings: [], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityGrowth,op:Add,value:10,types:[]))], room_per_terrain: [], outpost_growth: 10),
+        (num: 11 /* nomad */, units: [127,128,129,130,131,132,133,134,135,136], neutral_buildings: [], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityGrowth,op:Add,value:-10,types:[]))], room_per_terrain: [], outpost_growth: 10),
+        (num: 12 /* orc */, units: [137,138,139,140,141,142,143,144,145,146], neutral_buildings: [], effects: [], outpost_growth: 10),
+        (num: 13 /* troll */, units: [147,148,149,150,151,152,153], neutral_buildings: [], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityGrowth,op:Add,value:-20,types:[]))], room_per_terrain: [], outpost_growth: 3),
+    ],
+    disable: [
+        14 /* xuanyuan */, 15 /* rakhshasa */, 16 /* hawkmen */, 17 /* goblin */,
+    ],
+)

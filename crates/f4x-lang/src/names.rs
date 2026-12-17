@@ -369,7 +369,20 @@ impl Names {
                 "level_path" => "level_paths.ron",
                 other => other,
             };
-            let taken_out = |n: &u16| content.removed.contains(&(table.to_string(), *n));
+            // A row a mod took out, or switched off (a game version has not got it), keeps its names.
+            let off: Vec<u16> = match table {
+                "units.ron" => rules.units.off_nums().collect(),
+                "abilities.ron" => rules.abilities.off_nums().collect(),
+                "buildings.ron" => rules.buildings.off_nums().collect(),
+                "races.ron" => rules.races.off_nums().collect(),
+                "retorts.ron" => rules.retorts.off_nums().collect(),
+                "spells.ron" => rules.spells.off_nums().collect(),
+                "items.ron" => rules.items.off_nums().collect(),
+                "item_powers.ron" => rules.item_powers.off_nums().collect(),
+                _ => Vec::new(),
+            };
+            let taken_out =
+                |n: &u16| off.contains(n) || content.removed.contains(&(table.to_string(), *n));
             for n in named.iter().filter(|n| !have.contains(n) && !taken_out(n)) {
                 out.push(format!(
                     "name: text/<language>/name/{file}.ron names the unknown {kind} {n}"

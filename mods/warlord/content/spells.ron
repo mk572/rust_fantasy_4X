@@ -1,7 +1,5 @@
-// The spell that opens Warlord's later buildings (spells.ini, section 215). Warlord's other spells
-// are decided after the first cut is played (docs/warlord.md).
 (
-    add: [
-        (num: 214, id: "tree_of_knowledge", help: Some(3529), realm: Arcane, rarity: Uncommon, cost: 250, research_cost: 2000, contexts: [Overland], target: None, duration: Permanent, dispel_difficulty: 250, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["building_tree"]))]),
+    disable: [
+        215 /* fairy_dust */, 216 /* construct_catapult */, 217 /* great_lizard */, 218 /* blizzard */, 219 /* aether_sparks */, 220 /* water_elemental */, 221 /* exorcise */, 222 /* exaltation */, 223 /* call_to_arms */, 224 /* zombies */, 225 /* reaper_slash */, 226 /* summon_demon */, 227 /* dispelling_wave */, 228 /* survival_instinct */, 229 /* heroic_heart */, 230 /* blazing_march */, 231 /* annihilate */, 232 /* massacre */, 233 /* final_wave */, 234 /* sanctify */, 235 /* drought */, 236 /* dark_ritual */, 237 /* enlightenment */, 238 /* doomsday */, 239 /* syphon_life */, 240 /* gate_of_hades */, 241 /* wave_of_despair */, 242 /* aether_binding */, 243 /* seismic_mastery */, 244 /* fairy_ring */, 245 /* power_link */, 246 /* divine_order */, 247 /* altar_of_peace */, 248 /* uranus_blessing */, 249 /* land_linking */, 250 /* focus_magic */, 251 /* blood_lust */, 252 /* mystic_surge */, 253 /* apocalypse */, 254 /* supreme_light */, 255 /* wild_boars */,
     ],
 )

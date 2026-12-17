@@ -231,15 +231,9 @@ fn every_number_the_tests_name_is_the_row_of_its_comment() {
     );
     for (file, number, alias) in found {
         let ids = [
-            r.units
-                .id_numbered(number)
-                .map(|u| r.units.get(u).id.clone()),
-            r.spells
-                .id_numbered(number)
-                .map(|s| r.spells.get(s).id.clone()),
-            r.abilities
-                .id_numbered(number)
-                .map(|a| r.abilities.get(a).id.clone()),
+            r.units.by_num(number).map(|d| d.id.clone()),
+            r.spells.by_num(number).map(|d| d.id.clone()),
+            r.abilities.by_num(number).map(|d| d.id.clone()),
         ];
         assert!(
             ids.iter().flatten().any(|id| *id == alias),

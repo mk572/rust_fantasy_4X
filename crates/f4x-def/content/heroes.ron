@@ -44,4 +44,10 @@
     (unit: 32, picks: 2, paths: [Mage], abilities: [86], casting_skill: 4, spells: [161, 164, 194, 181], gender: Masculine, class: Champion, books: [Death]),
     (unit: 33, picks: 3, paths: [Warrior, Mage], abilities: [82, 86], casting_skill: 3, spells: [], gender: Neuter, class: Champion),
     (unit: 34, picks: 2, paths: [Warrior, Mage], abilities: [75, 82, 85, 90], casting_skill: 5, spells: [127, 124, 125, 140], gender: Masculine, class: Unique),
+    (unit: 337 /* beast_hunter */, picks: 1, paths: [Mage, Leader], abilities: [110], casting_skill: 1, spells: [1, 255 /* wild_boars */], gender: Masculine, class: Hero),
+    (unit: 338 /* orc_archer */, picks: 1, paths: [Warrior, Leader], abilities: [114], casting_skill: 0, spells: [], gender: Masculine, class: Hero),
+    (unit: 339 /* spellsword */, picks: 1, paths: [Warrior, Mage], abilities: [92], casting_skill: 2, spells: [4, 55, 89, 164], gender: Masculine, class: Hero),
+    (unit: 340 /* templar */, picks: 2, paths: [Warrior], abilities: [78, 92, 82, 80], casting_skill: 2, spells: [136, 124], gender: Masculine, class: Champion),
+    (unit: 341 /* arcane_archer */, picks: 4, paths: [Warrior, Mage, Leader], abilities: [78, 116, 96], casting_skill: 3, spells: [20, 55, 67], gender: Feminine, class: Champion),
+    (unit: 342 /* death_lord */, picks: 0, paths: [Mage, Leader], abilities: [87, 89, 111, 124 /* ritual_master */], casting_skill: 5, spells: [194, 224 /* zombies */, 161], gender: Masculine, class: Champion, books: [Death]),
 ]

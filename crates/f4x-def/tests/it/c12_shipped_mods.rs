@@ -19,10 +19,25 @@ fn with(ids: &[&str]) -> Content {
     let list = ModList::load(&dirs, GAME_VERSION).unwrap_or_else(|e| panic!("{e}"));
     let content = list.layers(Part::Content);
     let shipped = shipped_dir();
+    // A game is played with one version mod: the shipped game's, unless one of these is another.
+    let a_version = ids.iter().any(|id| {
+        std::fs::read_to_string(mods_dir().join(id).join("mod.ron"))
+            .is_ok_and(|t| t.contains("version_of: Some"))
+    });
+    let version = f4x_def::testdir::shipped_version_dir();
     let mut all: Vec<&std::path::Path> = content.iter().map(PathBuf::as_path).collect();
+    if !a_version {
+        all.push(&version);
+    }
     all.push(&shipped);
     let loaded = load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"));
-    assert!(loaded.notes.is_empty(), "{:?}", loaded.notes);
+    // A version mod states the version's values; a mod over it that sets the same field wins by design.
+    let notes: Vec<_> = loaded
+        .notes
+        .iter()
+        .filter(|n| !n.earlier.starts_with(&*version.to_string_lossy()))
+        .collect();
+    assert!(notes.is_empty(), "{notes:?}");
     loaded
 }
 
@@ -273,7 +288,10 @@ fn rule_set_mods() -> Vec<String> {
 #[test]
 fn a_version_mod_that_sets_the_rules_is_the_only_set_on_offer_and_the_base_has_none() {
     assert!(
-        shipped().settings.setting_sets.is_empty(),
+        f4x_def::testdir::shipped_base()
+            .settings
+            .setting_sets
+            .is_empty(),
         "the base game is every version at once; the sets come with the version mods"
     );
     let sets = rule_set_mods();

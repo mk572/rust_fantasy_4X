@@ -250,4 +250,186 @@
     247: "The Scarlet Bow",  // the_scarlet_bow
     248: "Raindancer",  // raindancer
     249: "Light Mail Shirt",  // light_mail_shirt
+    250: "Vanilla Helmet",  // vanilla_helmet
+    251: "Cloak of Seravy",  // cloak_of_seravy
+    252: "Laevateinn",  // laevateinn
+    253: "Sword of Seravy",  // sword_of_seravy
+    254: "Sword of the Flame Soul",  // sword_of_the_flame_soul
+    255: "Clow Staff",  // clow_staff
+    256: "Sword of the Legends",  // sword_of_the_legends
+    257: "Muramasa",  // muramasa
+    258: "Masamune",  // masamune
+    259: "Mace of Denial",  // mace_of_denial
+    260: "Ibuki Gourd",  // ibuki_gourd
+    261: "Excalibur",  // excalibur
+    262: "Lightning Rod",  // lightning_rod
+    263: "Travellers Ring",  // travellers_ring
+    264: "Wall Plate",  // wall_plate
+    265: "Key of Twilight",  // key_of_twilight
+    266: "Axe of the Reaper",  // axe_of_the_reaper
+    267: "Twilight Bracelet",  // twilight_bracelet
+    268: "Bardiche",  // bardiche
+    269: "Raising Heart",  // raising_heart
+    270: "Yatagarasu",  // yatagarasu
+    271: "Axe of the Apocalypse",  // axe_of_the_apocalypse
+    272: "Rod of Revival",  // rod_of_revival
+    273: "Catapult Soul",  // catapult_soul
+    274: "Immaterial Stick",  // immaterial_stick
+    275: "Bow of Madoka",  // bow_of_madoka
+    276: "Comet",  // comet
+    277: "Hypnotic Bow",  // hypnotic_bow
+    278: "Stick of Shapeshifting",  // stick_of_shapeshifting
+    279: "Crayon Pen",  // crayon_pen
+    280: "Wand of the Pixie",  // wand_of_the_pixie
+    281: "Heart of Darkness",  // heart_of_darkness
+    282: "Clow Key",  // clow_key
+    283: "Gates of Hell",  // gates_of_hell
+    284: "Brave Mace",  // brave_mace
+    285: "Mind Flayer",  // mind_flayer
+    286: "Satori Trickster",  // satori_trickster
+    287: "Soul Eater",  // soul_eater
+    288: "Mystic Silver Crystal",  // mystic_silver_crystal
+    289: "Rod of Princess Pikeru",  // rod_of_princess_pikeru
+    290: "Force of Nature",  // force_of_nature
+    291: "Swimmers Trophy",  // swimmers_trophy
+    292: "Space-Time Key",  // space_time_key
+    293: "Heroic Plate",  // heroic_plate
+    294: "Wand of Hardening",  // wand_of_hardening
+    295: "Miko Gohei",  // miko_gohei
+    296: "Hakurei Gohei",  // hakurei_gohei
+    297: "Hakurei Divine Skirt",  // hakurei_divine_skirt
+    298: "Orb of Advancing",  // orb_of_advancing
+    299: "Staff of Shia",  // staff_of_shia
+    300: "Ruby Prism",  // ruby_prism
+    301: "Philosophers Stone",  // philosophers_stone
+    302: "Orb of Heavens",  // orb_of_heavens
+    303: "Cross of the Angel",  // cross_of_the_angel
+    304: "Glove of the Gravedigger",  // glove_of_the_gravedigger
+    305: "The Dark Force",  // the_dark_force
+    306: "Strategic Shield",  // strategic_shield
+    307: "Shield of the Waifu",  // shield_of_the_waifu
+    308: "Shield of Blessings",  // shield_of_blessings
+    309: "Nurse Wand of Komugi",  // nurse_wand_of_komugi
+    310: "Wind Shield",  // wind_shield
+    311: "Devil Shield",  // devil_shield
+    312: "Skirt of Sailor",  // skirt_of_sailor
+    313: "Ojamajo Poron",  // ojamajo_poron
+    314: "Shield of the 4 Horseman",  // shield_of_the_4_horseman
+    315: "Diamond Chara Egg",  // diamond_chara_egg
+    316: "Club Chara Egg",  // club_chara_egg
+    317: "Spade Chara Egg",  // spade_chara_egg
+    318: "Heart Chara Egg",  // heart_chara_egg
+    319: "Staff of Helba",  // staff_of_helba
+    320: "Cirno Core mk9",  // cirno_core_mk9
+    321: "Shiori Stick",  // shiori_stick
+    322: "Escudo Mail",  // escudo_mail
+    323: "Ohm Shield",  // ohm_shield
+    324: "Archangel Shield",  // archangel_shield
+    325: "Piros Mail",  // piros_mail
+    326: "The Wave",  // the_wave
+    327: "Inferno Stick",  // inferno_stick
+    328: "Ninja Vest",  // ninja_vest
+    329: "Capes of Pikeru",  // capes_of_pikeru
+    330: "Tomoyo Hairpin",  // tomoyo_hairpin
+    331: "Plate of the Spellcaster",  // plate_of_the_spellcaster
+    332: "Sword of Time",  // sword_of_time
+    333: "Patchouli Robe",  // patchouli_robe
+    334: "Sword of Hisou",  // sword_of_hisou
+    335: "Orb of Protection",  // orb_of_protection
+    336: "Crusading Sword",  // crusading_sword
+    337: "Aries Helm",  // aries_helm
+    338: "Tetra Vortex",  // tetra_vortex
+    339: "Wand of the Black Lion",  // wand_of_the_black_lion
+    340: "Axe of Despair",  // axe_of_despair
+    341: "Pin of Earth",  // pin_of_earth
+    342: "Phantasm Medal",  // phantasm_medal
+    343: "Hero Medal",  // hero_medal
+    344: "White Wing",  // white_wing
+    345: "Phantom Thief Wand",  // phantom_thief_wand
+    346: "Phantom Thief Mantle",  // phantom_thief_mantle
+    347: "That Which Pierces Heaven",  // that_which_pierces_heaven
+    348: "Psionic Staff",  // psionic_staff
+    349: "Lich Stick",  // lich_stick
+    350: "Soul Collector",  // soul_collector
+    351: "Ring of Guidance",  // ring_of_guidance
+    352: "Staff of Marron",  // staff_of_marron
+    353: "Helm of the Warlord",  // helm_of_the_warlord
+    354: "Poron of Onpu",  // poron_of_onpu
+    355: "Heart of Gaia",  // heart_of_gaia
+    356: "Trinket of Protection",  // trinket_of_protection
+    357: "Lesser Wand of Removal",  // lesser_wand_of_removal
+    358: "Eradicator",  // eradicator
+    359: "Alucard Soul",  // alucard_soul
+    360: "Debugger",  // debugger
+    361: "Bird Shield",  // bird_shield
+    362: "Archbishops Cane",  // archbishops_cane
+    363: "Obsidian Shield",  // obsidian_shield
+    364: "Akarin Mail",  // akarin_mail
+    365: "Zodiac Shield",  // zodiac_shield
+    366: "Katana of Youmu",  // katana_of_youmu
+    367: "Armor of the Paladin",  // armor_of_the_paladin
+    368: "Shady Mace",  // shady_mace
+    369: "Atma Weapon",  // atma_weapon
+    370: "Yuyuko Fan",  // yuyuko_fan
+    371: "Wand of Junko",  // wand_of_junko
+    372: "Angel Halo",  // angel_halo
+    373: "Dreamer Medal",  // dreamer_medal
+    374: "Witch Doctor Helm",  // witch_doctor_helm
+    375: "Valkyrie Lance",  // valkyrie_lance
+    376: "Mace of Darkness",  // mace_of_darkness
+    377: "Kaguya Hairpin",  // kaguya_hairpin
+    378: "Eclipse",  // eclipse
+    379: "Fairy Medal",  // fairy_medal
+    380: "Unicorn Horn",  // unicorn_horn
+    381: "Staff of the Archangel",  // staff_of_the_archangel
+    382: "Blue Planet",  // blue_planet
+    383: "Staff of Gnome",  // staff_of_gnome
+    384: "Megiddo Master",  // megiddo_master
+    385: "Hood of the Demon Lord",  // hood_of_the_demon_lord
+    386: "Great Guardian Gloves",  // great_guardian_gloves
+    387: "Wand of Dizzyness",  // wand_of_dizzyness
+    388: "Shield of Flames",  // shield_of_flames
+    389: "Crystal Ball",  // crystal_ball
+    390: "Chutulu Sword",  // chutulu_sword
+    391: "Efreet Horn",  // efreet_horn
+    392: "Will of Volt",  // will_of_volt
+    393: "Triforce",  // triforce
+    394: "Plate of Ra",  // plate_of_ra
+    395: "Shield of the Clouds",  // shield_of_the_clouds
+    396: "Staff of Celsius",  // staff_of_celsius
+    397: "Sylph Chain",  // sylph_chain
+    398: "Mars Earrings",  // mars_earrings
+    399: "Undine Plate",  // undine_plate
+    400: "Garnet Orb",  // garnet_orb
+    401: "Helm of Headless Knights",  // helm_of_headless_knights
+    402: "Twilight Rod",  // twilight_rod
+    403: "Hussar Bow",  // hussar_bow
+    404: "Fire Ruby",  // fire_ruby
+    405: "Black Opal",  // black_opal
+    406: "Moe Material",  // moe_material
+    407: "Gem of the Elements",  // gem_of_the_elements
+    408: "Goth Armor Set",  // goth_armor_set
+    409: "Mercury Mail",  // mercury_mail
+    410: "Pixie Favor",  // pixie_favor
+    411: "Tyrant Eye",  // tyrant_eye
+    412: "Maze Master",  // maze_master
+    413: "Caduceus",  // caduceus
+    414: "Brisingamen",  // brisingamen
+    415: "Megingjard",  // megingjard
+    416: "Shield of Superconduction",  // shield_of_superconduction
+    417: "Sleipnir",  // sleipnir
+    418: "Bow of Lucifer",  // bow_of_lucifer
+    419: "Sword of Lucifer",  // sword_of_lucifer
+    420: "The One Ring",  // the_one_ring
+    421: "Artemis Bow",  // artemis_bow
+    422: "Staff of Doom",  // staff_of_doom
+    423: "Warrior Mage Armor",  // warrior_mage_armor
+    424: "Axe of Doom",  // axe_of_doom
+    425: "Archmage Staff",  // archmage_staff
+    426: "The Illusion",  // the_illusion
+    427: "Pretty Baton",  // pretty_baton
+    428: "Divine Intervention",  // divine_intervention
+    429: "Ring of Magic",  // ring_of_magic
+    430: "Wheelbarrow Key",  // wheelbarrow_key
+    431: "Plate of Seravy",  // plate_of_seravy
 }

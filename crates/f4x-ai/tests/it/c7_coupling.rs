@@ -167,24 +167,12 @@ fn rows_numbered(content: &Content, number: u16) -> [Option<String>; 8] {
     let r = &content.rules;
     let (terrains, features) = (&content.terrains, &content.features);
     [
-        r.units
-            .id_numbered(number)
-            .map(|u| r.units.get(u).id.clone()),
-        r.spells
-            .id_numbered(number)
-            .map(|s| r.spells.get(s).id.clone()),
-        r.abilities
-            .id_numbered(number)
-            .map(|a| r.abilities.get(a).id.clone()),
-        r.buildings
-            .id_numbered(number)
-            .map(|b| r.buildings.get(b).id.clone()),
-        r.races
-            .id_numbered(number)
-            .map(|x| r.races.get(x).id.clone()),
-        r.items
-            .id_numbered(number)
-            .map(|x| r.items.get(x).id.clone()),
+        r.units.by_num(number).map(|d| d.id.clone()),
+        r.spells.by_num(number).map(|d| d.id.clone()),
+        r.abilities.by_num(number).map(|d| d.id.clone()),
+        r.buildings.by_num(number).map(|d| d.id.clone()),
+        r.races.by_num(number).map(|d| d.id.clone()),
+        r.items.by_num(number).map(|d| d.id.clone()),
         terrains
             .id_numbered(number)
             .and_then(|x| terrains.get(x))

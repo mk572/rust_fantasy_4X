@@ -1,0 +1,5 @@
+(
+    disable: [
+        18 /* cult_leader */, 19 /* spellweaver */, 20 /* astrologer */, 21 /* guardian */, 22 /* tactician */, 23 /* specialist */, 24 /* omniscient */,
+    ],
+)

@@ -135,4 +135,17 @@
     132: "Regeneration 7",  // regeneration_7
     133: "Regeneration 0",  // regeneration_0
     134: "Regeneration 2",  // regeneration_2
+    135: "Mystic Power",  // mystic_power
+    136: "Lightning Resistance",  // lightning_resistance
+    137: "Nature Link",  // nature_link
+    138: "Stealth",  // stealth
+    139: "Bloodsucker",  // bloodsucker
+    140: "Healing Aura",  // healing_aura
+    141: "Mechanical",  // mechanical
+    142: "Mechanical Expert",  // mechanical_expert
+    143: "Primal Lord",  // primal_lord
+    144: "Create Power 7",  // create_power_7
+    145: "Create Power 12",  // create_power_12
+    146: "Create Power 24",  // create_power_24
+    147: (text: "Orihalcon Armor"),  // orihalcon_armor
 }

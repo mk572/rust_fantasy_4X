@@ -15,7 +15,7 @@ use f4x_def::map::{Plane, TerrainClass, TerrainDef};
 use f4x_def::rules::effects::{Condition, Effect, EffectRule, Trigger};
 use f4x_def::rules::lair::LairRules;
 use f4x_def::rules::*;
-use f4x_def::testdir::shipped;
+use f4x_def::testdir::shipped_base as shipped;
 use serde::{de::DeserializeOwned, Serialize};
 
 /// The problems the loader names for a copy of the shipped content with one file changed.

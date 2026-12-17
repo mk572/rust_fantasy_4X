@@ -1,0 +1,4 @@
+// The version's own names where the base (Warlord's) differs.
+{
+    61: "Pathfinding",  // pathfinding
+}

@@ -1,0 +1,8 @@
+(
+    change: [
+        (num: 32 /* invisibility */, unseen_overland: false),
+    ],
+    disable: [
+        135 /* mystic_power */, 136 /* lightning_resistance */, 137 /* nature_link */, 138 /* stealth */, 139 /* bloodsucker */, 140 /* healing_aura */, 141 /* mechanical */, 142 /* mechanical_expert */, 143 /* primal_lord */, 144 /* create_power_7 */, 145 /* create_power_12 */, 146 /* create_power_24 */, 147 /* orihalcon_armor */,
+    ],
+)

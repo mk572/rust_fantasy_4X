@@ -4,7 +4,7 @@
 use crate::c10_patch::{issues, layer, load, one};
 use f4x_def::issue::IssueKind;
 use f4x_def::rules::UnitDef;
-use f4x_def::testdir::{shipped, shipped_dir, TestDir};
+use f4x_def::testdir::{shipped_base as shipped, shipped_dir, TestDir};
 
 /// A shipped unit with at least two abilities.
 fn unit() -> &'static UnitDef {

@@ -28,15 +28,32 @@ pub fn example_mod_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods-example/example")
 }
 
-/// The game's own content folder, loaded by the real loader (checks, names and messages
-/// included), once per test process. Every test in the workspace gets its content here; a test
-/// that needs its own copy (a `World` owns its content) clones it.
+/// The folder of the version mod the tests play: the original game, 1.31 (`docs/mod-versions.md`).
+/// A game is played with one version mod on, so the content a test reads is the base content with a
+/// version mod over it; the base alone is the sandbox with the rows of every version (`shipped_base`).
+pub fn shipped_version_dir() -> PathBuf {
+    mods_dir().join("original_1_3").join("content")
+}
+
+/// The content of a game played as the shipped game is: the base content with one version mod
+/// (`shipped_version_dir`), loaded by the real loader (checks, names and messages included), once per
+/// test process. Every test in the workspace gets its content here; a test that needs its own copy
+/// (a `World` owns its content) clones it.
 pub fn shipped() -> &'static crate::content::Content {
     static SHIPPED: std::sync::OnceLock<crate::content::Content> = std::sync::OnceLock::new();
     SHIPPED.get_or_init(|| {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("content");
-        crate::load::load_content(&dir).expect("the shipped content loads")
+        let base = shipped_dir();
+        let version = shipped_version_dir();
+        crate::load::load_content_layers(&[version.as_path(), base.as_path()])
+            .expect("the shipped content loads")
     })
+}
+
+/// The base content alone: the sandbox, every row of every version on. For a test of what the union
+/// holds as a whole; a test of one rule reads [`shipped`].
+pub fn shipped_base() -> &'static crate::content::Content {
+    static BASE: std::sync::OnceLock<crate::content::Content> = std::sync::OnceLock::new();
+    BASE.get_or_init(|| crate::load::load_content(&shipped_dir()).expect("the base content loads"))
 }
 
 /// The shipped settings with the setting sets of every version mod (`version_of` in a manifest, a

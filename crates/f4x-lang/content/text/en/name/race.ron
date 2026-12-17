@@ -14,4 +14,8 @@
     11: ("Nomad", "Nomads", "Nomad"),  // nomad
     12: ("Orc", "Orcs", "Orcish"),  // orc
     13: ("Troll", "Trolls", "Troll"),  // troll
+    14: ("Xuanyuan", "Xuanyuan", "Xuanyuan"),  // xuanyuan
+    15: ("Rakhshasa", "Rakhshasas", "Rakhshasa"),  // rakhshasa
+    16: ("Hawkman", "Hawkmen", "Hawkman"),  // hawkmen
+    17: ("Goblin", "Goblins", "Goblin"),  // goblin
 }

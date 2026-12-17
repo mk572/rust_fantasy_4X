@@ -5,7 +5,7 @@ use crate::support::*;
 use f4x_def::content::Content;
 use f4x_def::issue::{ContentIssue, Element, Outcome};
 use f4x_def::rules::*;
-use f4x_def::testdir::shipped;
+use f4x_def::testdir::shipped_base as shipped;
 use serde::{de::DeserializeOwned, Serialize};
 
 const NOWHERE: u16 = 64_000;

@@ -118,7 +118,8 @@ mod tests {
         // A topic that another topic includes is shown with it.
         opened.extend(help.topics.iter().filter_map(|t| t.include.map(i32::from)));
         // An ability, a spell, a building or a ready-made wizard, a retort, a race or a realm names its own topic.
-        let content = shipped::content();
+        // The base holds every version's rows: a topic of a row a version has switched off is opened too.
+        let content = f4x_def::testdir::shipped_base();
         opened.extend(
             content
                 .rules
@@ -182,12 +183,14 @@ mod tests {
                 .iter()
                 .map(|&p| i32::from(crate::settings_screen::help_topic(p))),
         );
+        let orphans: Vec<_> = help
+            .topics
+            .iter()
+            .filter(|t| !opened.contains(&i32::from(t.index)))
+            .map(|t| format!("{} ({})", t.index, t.title))
+            .collect();
+        assert!(orphans.is_empty(), "topics no area opens: {orphans:?}");
         for t in &help.topics {
-            assert!(
-                opened.contains(&i32::from(t.index)),
-                "topic {} has no area",
-                t.index
-            );
             assert!(!t.text.trim().is_empty(), "topic {} is empty", t.index);
         }
         // The main screen's Done button is first at a point that Next Turn also covers.

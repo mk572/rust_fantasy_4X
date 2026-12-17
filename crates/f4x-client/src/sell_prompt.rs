@@ -675,14 +675,12 @@ mod tests {
         let (city, _, _) = city_with_smithy_and_market(&mut app)?;
         let mut panel = CityPanel::default();
         // A number no building of the content has: a click that is on no building of the table.
-        let none = app
-            .game
-            .content()
-            .rules
-            .buildings
+        let table = &app.game.content().rules.buildings;
+        let none = table
             .defs()
             .iter()
             .map(|b| b.num)
+            .chain(table.off_nums())
             .max()
             .map_or(0, |n| n + 1);
         app.start_sale(&mut panel, city, none);

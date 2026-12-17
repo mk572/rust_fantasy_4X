@@ -1,10 +1,5 @@
+// The version's own names where the base (Warlord's) differs.
 {
-    66: "Doom",  // doom
-    67: "Divine Protection",  // divine_protection
-    68: "Exorcist",  // exorcist
-    69: "Inner Fire",  // inner_fire
-    70: "Pandora's Box",  // pandoras_box
-    71: "Shadow",  // shadow
-    72: "Teleportation",  // teleportation
-    73: "Necromancy",  // necromancy
+    61: "Pathfinding",  // pathfinding
+    76: "Shadow",  // shadow
 }

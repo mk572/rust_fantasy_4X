@@ -408,21 +408,22 @@ mod tests {
     #[test]
     fn default_game_settings_start_a_new_game_and_survive_a_new_difficulty() {
         use f4x_def::settings::DefaultGame;
-        let settings = shipped_settings();
-        let mut rec = DefaultGame::factory(settings);
+        let mut app = crate::view::App::for_test();
+        // The game's own settings: the shipped base with the version the game is played in.
+        let settings = app.game.content().as_loaded().settings.clone();
+        let mut rec = DefaultGame::factory(&settings);
         let shipped = rec.settings.rules.limit_ai_races;
         // Untouched defaults change nothing.
-        let mut app = crate::view::App::for_test();
         app.apply_default_game(rec.clone());
         assert!(app.options.custom.is_none());
         // "Limit AI races" changed in the defaults: the new game has it so, at any difficulty.
         rec.settings.rules.limit_ai_races = !shipped;
         app.apply_default_game(rec);
         let o = &mut app.options;
-        assert_eq!(o.settings(settings).rules.limit_ai_races, !shipped);
+        assert_eq!(o.settings(&settings).rules.limit_ai_races, !shipped);
         o.difficulty = 4;
-        o.changed_here(true, settings);
-        let made = o.settings(settings);
+        o.changed_here(true, &settings);
+        let made = o.settings(&settings);
         assert_eq!(made.rules.limit_ai_races, !shipped);
         assert_eq!(made.basic.difficulty, 4, "the level's own figures");
         assert_eq!(made.ai.production_percent, 300);

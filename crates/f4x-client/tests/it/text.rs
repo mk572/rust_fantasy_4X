@@ -121,11 +121,11 @@ fn every_key_that_is_written_is_used() -> TestResult {
     let used = named_in_code(&areas)?;
     // Some messages are named by a thing's number, not by a key written in the code: a race's
     // summary, a site's announcement and name, an item power's card line.
-    let rules = &f4x_def::testdir::shipped().rules;
+    let rules = &f4x_def::testdir::shipped_base().rules;
     let mut by_row: BTreeSet<String> = (rules.races.defs().iter())
         .map(|r| format!("create.race.{}", r.num))
         .collect();
-    for f in f4x_def::testdir::shipped().features.defs() {
+    for f in f4x_def::testdir::shipped_base().features.defs() {
         by_row.insert(format!("site.found.{}", f.num));
         by_row.insert(format!("site.name.{}", f.num));
     }

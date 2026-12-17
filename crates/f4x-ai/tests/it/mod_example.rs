@@ -50,14 +50,14 @@ fn the_example_mod_changes_one_unit_adds_one_and_takes_a_building_out() -> TestR
         .find(|r| r.id == "dwarven")
         .ok_or("no dwarves")?;
     assert!(race.units.iter().any(|u| u.num() == new.num));
-    let college = |c: &Content| {
+    let guild = |c: &Content| {
         c.rules
             .buildings
             .defs()
             .iter()
-            .any(|b| b.id == "war_college")
+            .any(|b| b.id == "merchants_guild")
     };
-    assert!(college(shipped) && !college(&mine));
+    assert!(guild(shipped) && !guild(&mine));
     Ok(())
 }
 
@@ -110,7 +110,16 @@ fn with_a_new_hero() -> Result<Content, Box<dyn std::error::Error>> {
     let unit = shipped.rules.units.get(model.unit);
     let text = std::fs::read_to_string(shipped_dir().join("units.ron"))?;
     let start = format!("(num: {}, id: \"{}\", ", unit.num, unit.id);
-    let free = shipped.rules.units.defs().last().ok_or("no units")?.num + 1;
+    // A number no row has, switched-off rows of the base included (the layers below are the base alone).
+    let units = &shipped.rules.units;
+    let free = units
+        .defs()
+        .iter()
+        .map(|u| u.num)
+        .chain(units.off_nums())
+        .max()
+        .ok_or("no units")?
+        + 1;
     let line = text
         .lines()
         .map(str::trim)

@@ -29,10 +29,20 @@ pub(crate) mod shipped {
 
     pub(crate) use f4x_def::testdir::shipped as content;
 
+    /// The folder of the version mod the shipped game is played with (`f4x_def::testdir::shipped`): its
+    /// texts say what the base's say not, for the rows that version has otherwise.
+    fn version_mod() -> PathBuf {
+        f4x_def::testdir::shipped_version_dir()
+            .parent()
+            .map(Path::to_path_buf)
+            .expect("the version mod's folder")
+    }
+
     pub(crate) fn texts() -> &'static Texts {
         static CELL: OnceLock<Texts> = OnceLock::new();
         CELL.get_or_init(|| {
-            crate::text::load_texts(&[Path::new(LANG_CONTENT)], "en")
+            let version = version_mod();
+            crate::text::load_texts(&[version.as_path(), Path::new(LANG_CONTENT)], "en")
                 .expect("the shipped texts load")
         })
     }
@@ -83,7 +93,8 @@ pub(crate) mod shipped {
     pub(crate) fn names() -> &'static crate::names::Names {
         static CELL: OnceLock<crate::names::Names> = OnceLock::new();
         CELL.get_or_init(|| {
-            crate::names::Names::load(&[Path::new(LANG_CONTENT)], "en")
+            let version = version_mod();
+            crate::names::Names::load(&[version.as_path(), Path::new(LANG_CONTENT)], "en")
                 .expect("the shipped names load")
         })
     }
@@ -91,10 +102,18 @@ pub(crate) mod shipped {
     pub(crate) fn help() -> &'static f4x_def::help::Help {
         static CELL: OnceLock<f4x_def::help::Help> = OnceLock::new();
         CELL.get_or_init(|| {
-            f4x_def::load::load_help(&[Path::new(LANG_CONTENT), Path::new(CLIENT_CONTENT)], "en")
-                .map_err(|e| e.to_string())
-                .and_then(f4x_lang::symbol::expand_help)
-                .expect("the shipped help loads")
+            let version = version_mod();
+            f4x_def::load::load_help(
+                &[
+                    version.as_path(),
+                    Path::new(LANG_CONTENT),
+                    Path::new(CLIENT_CONTENT),
+                ],
+                "en",
+            )
+            .map_err(|e| e.to_string())
+            .and_then(f4x_lang::symbol::expand_help)
+            .expect("the shipped help loads")
         })
     }
 

@@ -59,7 +59,7 @@
     (num: 29, id: "illusion_attack", help: Some(1029), description: "Cannot be blocked by those who cannot see it.", attack: Some((magic_immunity_exception: true, types: [Magic, Illusion])), effects: []),
     (num: 30, id: "illusion_immunity", help: Some(1030), description: "Sees through illusions, so they do not ignore its defence.", defence: [(against: [Illusion], effect: SeeThrough)], effects: []),
     (num: 31, id: "immolation", help: Some(1031), description: "Burns attackers in melee.", effects: []),
-    (num: 32, id: "invisibility", help: Some(1032), description: "Cannot be seen by ordinary units.", effects: []),
+    (num: 32, id: "invisibility", help: Some(1032), description: "Cannot be seen by ordinary units.", effects: [], unseen_overland: true),
     (num: 33, id: "large_shield", help: Some(1033), description: "Extra defence against missiles.", defence: [(with: [Ranged], effect: DefenceBonus(2))], effects: []),
     (num: 34, id: "life_steal", help: Some(1034), description: "Drains life from its victims.", effects: []),
     (num: 35, id: "lightning_bolt", help: Some(1035), description: "Ranged attack type: Lightning Bolt.", attack: Some((delivery: Ranged, kind: Magic, types: [Lightning, Magic, ChaosRealm])), effects: []),
@@ -162,4 +162,24 @@
     (num: 132, id: "regeneration_7", help: Some(1133), description: "Regeneration heals 7 hit points a turn.", regeneration_heals: Some(7), effects: []),
     (num: 133, id: "regeneration_0", help: Some(1134), description: "Regenerates after the battle, heals nothing in it.", regeneration_heals: Some(0), effects: []),
     (num: 134, id: "regeneration_2", help: Some(1135), description: "Regeneration heals 2 hit points a turn.", regeneration_heals: Some(2), effects: []),
+    (num: 135, id: "mystic_power", help: Some(3530), description: "Given by an item: Mystic Power.", unmeasured: true, effects: [
+            (effect: Modify(stat: Melee, op: Add, value: 3)),
+            (effect: Modify(stat: Resistance, op: Add, value: 2)),
+            (effect: Modify(stat: MaxHp, op: Add, value: 8)),
+        ]),
+    (num: 136, id: "lightning_resistance", help: Some(3531), description: "Armour piercing lightning meets its whole defence.", unmeasured: true, defence: [(against: [Lightning], effect: Unpierced)], effects: []),
+    (num: 137, id: "nature_link", help: Some(3532), description: "Given by an item: Nature Link.", unmeasured: true, effects: [
+            (effect: Modify(stat: Resistance, op: Add, value: 1)),
+        ]),
+    // Unit abilities (task 1042).
+        (num: 138, id: "stealth", help: Some(3533), description: "Other players do not see this unit on the map.", unmeasured: true, unseen_overland: true, effects: []),
+    (num: 139, id: "bloodsucker", help: Some(3534), description: "A blow that hurts the enemy deals 3 damage more, which no armor blocks, and gives this unit back 3 hit points.", unmeasured: true, wound: Some((damage: 3, heals: 3)), effects: []),
+    (num: 140, id: "healing_aura", help: Some(3535), description: "Each turn of a battle it heals up to 10 damage, spread at random among the hurt normal units of its side.", unmeasured: true, side_healing: 10, effects: []),
+    (num: 141, id: "mechanical", help: Some(3539), description: "A machine: a mechanical expert helps it in battle.", effects: []),
+    (num: 142, id: "mechanical_expert", help: Some(3540), description: "While it stands, the machines of its side hit 20% more often and block 10% more often.", unmeasured: true, side_skill: Some((mark: 141 /* mechanical */, to_hit: 2, to_block: 1)), effects: []),
+    (num: 143, id: "primal_lord", help: Some(3541), description: "Adds 24 to its wizard's power each turn.", unmeasured: true, power: 24, effects: []),
+    (num: 144, id: "create_power_7", help: Some(3536), description: "Adds 7 to its wizard's power each turn.", unmeasured: true, power: 7, effects: []),
+    (num: 145, id: "create_power_12", help: Some(3537), description: "Adds 12 to its wizard's power each turn.", unmeasured: true, power: 12, effects: []),
+    (num: 146, id: "create_power_24", help: Some(3538), description: "Adds 24 to its wizard's power each turn.", unmeasured: true, power: 24, effects: []),
+    (num: 147, id: "orihalcon_armor", help: Some(3061), description: "Armor set with Orihalcon crystals: more resistance, and a stronger magical ranged attack.", magic_ranged_bonus: 2, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1))]),
 ]

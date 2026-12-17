@@ -148,6 +148,9 @@ fn a_save_made_with_a_mod_is_not_loaded_without_it() -> Result<(), Box<dyn std::
     // The same player without the mod at hand.
     let mut other = super::support::app();
     other.mod_pool = Vec::new();
+    // The test app is built on the shipped game (the base with a version mod); a load with no mods
+    // at hand puts the plain mod-free content in, so the state to compare with is that one.
+    other.apply_mods(Vec::new())?;
     let before = state(&mut other, &dir);
     let refused = other.load_with_saved_mods(&file);
     assert!(refused.is_err(), "taken without its mod");

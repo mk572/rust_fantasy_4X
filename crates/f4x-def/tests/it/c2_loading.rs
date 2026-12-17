@@ -7,7 +7,7 @@ use crate::support::*;
 use f4x_def::content::Content;
 use f4x_def::issue::IssueKind;
 use f4x_def::load::{load_content, load_content_layers, load_help, load_settings, ContentError};
-use f4x_def::testdir::{shipped, shipped_dir, TestDir};
+use f4x_def::testdir::{shipped_base as shipped, shipped_dir, TestDir};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 

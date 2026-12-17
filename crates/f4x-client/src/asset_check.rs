@@ -297,11 +297,16 @@ mod tests {
             content,
             "en",
         )?;
-        assert_eq!(tables.icons.items.len(), rules.items.len());
+        // The tables hold the rows the game version has switched off as well (the base is the union).
+        assert_eq!(
+            tables.icons.items.len(),
+            rules.items.len() + rules.items.off_nums().count()
+        );
         // Every line of the table names a line of the battle information (the check above).
         assert!(!tables.icons.battle_info.is_empty());
+        let units = rules.units.len() + rules.units.off_nums().count();
         assert_eq!(tables.sounds.units.len(), rules.units.len());
-        assert_eq!(tables.units.len(), rules.units.len());
+        assert_eq!(tables.units.len(), units);
         assert_eq!(tables.wizards.len(), rules.wizards.len());
         Ok(())
     }

@@ -1,6 +1,0 @@
-// `scripts/warlord_mod_art.py` copies the picture into `assets/`.
-(
-    spells: {
-        214 /* tree_of_knowledge */: [(file: "spells/tree_of_knowledge/global", role: Global)],
-    },
-)

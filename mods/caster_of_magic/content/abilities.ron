@@ -1,9 +1,6 @@
 // Abilities Caster of Magic changed. Hero abilities: what one gives per level,
 // the doubled one half as much again.
 (
-    add: [
-        (num: 147, id: "orihalcon_armor", help: Some(3061), description: "Armor set with Orihalcon crystals: more resistance, and a stronger magical ranged attack.", magic_ranged_bonus: 2, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1))]),
-    ],
     change: [
         (num: 88 /* sage */, per_level: Some((numerator: 10, denominator: 1, level_offset: 0))),
         (num: 89 /* super_sage */, per_level: Some((numerator: 15, denominator: 1, level_offset: 0))),
@@ -17,7 +14,7 @@
         (num: 48 /* non_corporeal */, full_move_step: true),
         (num: 49 /* pathfinding */, full_move_step: true),
         (num: 27 /* holy_bonus */, ranged_percent: 100),
-        (num: 32 /* invisibility */, miss_percent: 20),
+        (num: 32 /* invisibility */, miss_percent: 20, unseen_overland: false),
         (num: 80 /* armsmaster */, hero_xp_most: 2),
         (num: 81 /* super_armsmaster */, hero_xp_most: 2),
         // Magic Immunity no longer stops breath.
@@ -26,5 +23,8 @@
         (num: 54 /* regeneration */, lost_by_raised: true),
         (num: 71 /* weapon_immunity */, defence: [(against: [MundaneWeapon], effect: DefenceBonus(8))], ignored_by_heroes: true),
         (num: 33 /* large_shield */, defence: [(with: [Ranged], effect: DefenceBonus(3))]),
+    ],
+    disable: [
+        135 /* mystic_power */, 136 /* lightning_resistance */, 137 /* nature_link */, 138 /* stealth */, 139 /* bloodsucker */, 140 /* healing_aura */, 141 /* mechanical */, 142 /* mechanical_expert */, 143 /* primal_lord */, 144 /* create_power_7 */, 145 /* create_power_12 */, 146 /* create_power_24 */,
     ],
 )

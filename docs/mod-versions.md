@@ -70,6 +70,17 @@ with a hole at ability 102); the other numbered tables already were. The map is 
 version mods' rows moved with it. `terrain` and `features` stay 1-based: their ids are not `Id<T>` and 0 means "none" on a tile.
 `scripts/sound_table.py` names the global enchantments by id and reads the rows in file order, so it writes the current numbers.
 
+## The union base (task 1065, second part; 1066)
+
+The base now holds the union: Warlord's rows and values (races 14..17 included), plus the rows only Caster of Magic has (units 327..342, item
+powers 72..78 and 83, spell 255; the four units both mods have are Warlord's). The numbers are closed. Every version mod is a set of `disable`
+lists (cascading) and `change` rows that restore the version's own values; `warlord` is `disable` lists only. Caster of Magic's `features` and
+`terrain` adds stay in its mod because those tables refuse `disable`. Names and help for the shared rows are Warlord's in the base; the other
+version mods carry the old names and help (`text/en/name/*.ron`, `help/help.ron`) as overrides. The art tables of the units, spells, races and
+icons are in the base (`client/*_art.ron`); their pictures stay in the mods that bring the rows.
+The tests play the **base with `original_1_3`** (`f4x_def::testdir::shipped`, one version is always in play); `shipped_base` is the sandbox and
+is what the tests of the patch machinery read. A name, art or sound table may hold rows the version in play has switched off.
+
 ## Order of work
 
 1. The mechanism (`disable`, cascade, `Registry::is_on`, `version_of`), tested on `mods-example/example`.

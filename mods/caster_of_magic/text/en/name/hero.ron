@@ -1,8 +1,0 @@
-{
-    212: ["Orsa", "Kael", "Bryn", "Tamsin", "Ulric"],  // beast_hunter
-    213: ["Grazz", "Murk", "Ska", "Urga", "Nobb"],  // orc_archer
-    214: ["Caddoc", "Ysolde", "Ferran", "Maelis", "Oren"],  // spellsword
-    215: ["Aldous", "Berengar", "Odo", "Ysanne", "Roland"],  // templar
-    216: ["Ilvara", "Saelind", "Nimriel", "Thessaly", "Aeris"],  // arcane_archer
-    217: ["Vorgrim", "Malachar", "Ezra", "Nocturne", "Sable"],  // death_lord
-}

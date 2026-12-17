@@ -13,10 +13,18 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
     else {
         return;
     };
+    // The tables name the pictures of every version's rows (the base holds the union); the pictures of
+    // the rows a version brings are in that version mod's folder.
+    let mods: Vec<std::path::PathBuf> = std::fs::read_dir(crate::test_app::MODS)
+        .expect("the mods")
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|d| d.join("mod.ron").is_file())
+        .flat_map(|d| [d.join("assets/art"), d.join("assets-local/art")])
+        .collect();
     let mut missing = Vec::new();
     for u in shipped::unit_art() {
         for file in u.picture.iter().chain(&u.portrait) {
-            if !app.art.has_file_in(&[], file) {
+            if !app.art.has_file_in(&mods, file) {
                 missing.push(format!("unit {}: {file}", u.num));
             }
         }
@@ -30,7 +38,7 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
         .chain(icons.battle_info.values().map(String::as_str))
         .chain(icons.buildings.values().map(String::as_str));
     for file in files {
-        if !app.art.has_file_in(&[], file) {
+        if !app.art.has_file_in(&mods, file) {
             missing.push(format!("icon: {file}"));
         }
     }
@@ -57,7 +65,7 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
             &p.parade_rival,
         ];
         for file in files {
-            if !app.art.has_file_in(&[], file) {
+            if !app.art.has_file_in(&mods, file) {
                 missing.push(format!("wizard {}: {file}", w.num));
             }
         }
@@ -71,7 +79,7 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
     {
         if !icons
             .line(key)
-            .is_some_and(|(file, _)| app.art.has_file_in(&[], file))
+            .is_some_and(|(file, _)| app.art.has_file_in(&mods, file))
         {
             missing.push(format!("line {key}"));
         }
@@ -83,14 +91,14 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
         .flat_map(|(id, ps)| ps.iter().map(move |p| (format!("spell {id}"), p)))
         .chain(spells.shared.iter().map(|p| ("shared".to_string(), p)));
     for (at, p) in pictures {
-        if !app.art.has_file_in(&[], &p.file) {
+        if !app.art.has_file_in(&mods, &p.file) {
             missing.push(format!("{at}: {}", p.file));
         }
     }
     missing.sort();
     assert!(
         missing.is_empty(),
-        "{} pictures the tables name that the art folder lacks:\n{}",
+        "{} pictures the tables name that neither the art folder nor a mod has:\n{}",
         missing.len(),
         missing.join("\n")
     );

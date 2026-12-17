@@ -405,9 +405,15 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         b.races.retain(|r| !races.contains(&r.num()));
     }
     p.hero_templates.retain(|t| !units.contains(&t.unit.num()));
-    // The list of `rules.ron` that names rows: what is off is not limited.
+    // The lists of `rules.ron` that name rows: what is off is not limited and has no unrest.
     let c = &mut p.config;
     c.limited_ai_races.retain(|r| !races.contains(&r.num()));
+    // The racial unrest table keeps no row or column of a race that is off.
+    c.racial_unrest
+        .retain(|capital, _| !races.contains(capital));
+    for row in c.racial_unrest.values_mut() {
+        row.retain(|city, _| !races.contains(city));
+    }
     for (file, nums) in [
         ("races.ron", races),
         ("units.ron", units),

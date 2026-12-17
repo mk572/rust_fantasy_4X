@@ -33,4 +33,8 @@
     "create.myrran": "Myrran:",
     "create.need_myrran": "You can not select a Myrran race unless you have the Myrran special.",
     "create.select_banner": "Select Banner",
+    "create.race.14": "Disciplined Myrrans of old human stock. Conscription gives them big, cheap companies with little armour and a late army of dragons and alchemists. Good farmers.", // xuanyuan
+    "create.race.15": "Cat folk of Myrror, born hunters and mystics. Their troops are quick, tough and drink blood, their cities make some power and they thrive in forests. Grow slowly.", // rakhshasa
+    "create.race.16": "A winged people of Arcanus: every soldier flies and strikes first, in smaller companies. Very slow growth, no harbours, and room to live among mountains.", // hawkmen
+    "create.race.17": "Fungus folk of Myrror. They breed at a furious rate and field large, cheap, frail companies with strange specialists that need the right land. Restless everywhere.", // goblin
 }

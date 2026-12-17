@@ -1,0 +1,8 @@
+// The version's own names where the base (Warlord's) differs.
+{
+    9: "Ship Wrights Guild",  // ship_wrights_guild
+    10: "Ship Yard",  // ship_yard
+    12: "Sawmill",  // sawmill
+    21: "Parthenon",  // parthenon
+    29: "Builders Hall",  // builders_hall
+}

@@ -35,4 +35,10 @@
     32: ["Ravashack", "Ulrik", "Narlok", "Lazarus", "Lucian"],  // necromancer
     33: ["Warrax", "Kolimak", "Harlak", "Ruel", "Moray"],  // chaos_warrior
     34: ["Torin", "Azrael", "Lawrence", "Purseus", "Heuron"],  // chosen
+    337: ["Orsa", "Kael", "Bryn", "Tamsin", "Ulric"],  // beast_hunter
+    338: ["Grazz", "Murk", "Ska", "Urga", "Nobb"],  // orc_archer
+    339: ["Caddoc", "Ysolde", "Ferran", "Maelis", "Oren"],  // spellsword
+    340: ["Aldous", "Berengar", "Odo", "Ysanne", "Roland"],  // templar
+    341: ["Ilvara", "Saelind", "Nimriel", "Thessaly", "Aeris"],  // arcane_archer
+    342: ["Vorgrim", "Malachar", "Ezra", "Nocturne", "Sable"],  // death_lord
 }

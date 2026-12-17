@@ -10,7 +10,8 @@ Patch(
         // Neutral cities: 1 to 5 citizens, above the easiest level one in five bigger; half the
         // garrison melee and half ranged.
         neutral: (base: 0, die: 5, big_from_difficulty: 1, big_chance_die: 5, big_die: 5, big_base: 4, big_bonus: 1,
-            big_bonus_below: 3, citizens_per_defender: 4, garrison: Halves(max: 9))),
+            big_bonus_below: 3, citizens_per_defender: 4, garrison: Halves(max: 9),
+    big_level_bonus: 0,)),
     // Taxes from 1 gold and 1% unrest to 2.5 gold and 55%: a gold each citizen pays, and half
     // the original's rate on top.
     tax_unrest_percent: [1, 9, 18, 27, 36, 45, 55],

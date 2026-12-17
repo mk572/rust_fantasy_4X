@@ -6,7 +6,7 @@ use f4x_def::content::Content;
 use f4x_def::issue::{ContentError, ContentIssue, IssueKind};
 use f4x_def::load::load_content_layers;
 use f4x_def::rules::UnitDef;
-use f4x_def::testdir::{shipped, shipped_dir, TestDir};
+use f4x_def::testdir::{shipped_base as shipped, shipped_dir, TestDir};
 use std::path::PathBuf;
 
 /// A folder with the given files, as a layer over the shipped content.
@@ -70,9 +70,11 @@ fn model_unit() -> &'static UnitDef {
         .expect("a unit of no race and no building")
 }
 
-/// The first number no shipped unit has, and `n` more.
+/// The first number no shipped unit has (one a version mod switched off still has its), and `n` more.
 fn free(n: u16) -> u16 {
-    shipped().rules.units.defs().last().expect("units").num + 1 + n
+    let units = &shipped().rules.units;
+    let last = units.defs().last().expect("units").num;
+    last.max(units.off_nums().max().unwrap_or(0)) + 1 + n
 }
 
 fn add_unit(num: u16, id: &str) -> String {

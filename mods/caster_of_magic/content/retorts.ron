@@ -13,13 +13,4 @@
         (num: 16 /* charismatic */, cost: 1, requires: []),
         (num: 17 /* artificer */, cost: 1, requires: [], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)), (condition: All([RealmIs(Arcane), Not(SpellIs(Crafting))]), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))]),
     ],
-    add: [
-        (num: 18, id: "cult_leader", help: Some(3041), cost: 1, requires: [], effects: [(effect: Modify(stat: ReligiousPercent, op: Percent, value: 75)), (effect: Modify(stat: ReligiousPacifyPercent, op: Add, value: -25))]),
-        (num: 19, id: "spellweaver", help: Some(3042), cost: 2, requires: [], excludes: [10 /* archmage */], overland_cost_cut: 33),
-        (num: 20, id: "astrologer", help: Some(3043), cost: 1, requires: [], effects: [(effect: Modify(stat: NodeImmunity, op: Add, value: 1))], node_power_per_year: 2),
-        (num: 21, id: "guardian", help: Some(3044), cost: 2, requires: [], battle: [(at_home: true, to_hit: 1, defense: 1, resistance: 1)], home_race_size: 6),
-        (num: 22, id: "tactician", help: Some(3045), cost: 1, requires: [], excludes: [1 /* warlord */], battle: [(units: NotHeroes, defense: 1), (units: Heroes, melee: 2, ranged: 2, defense: 2, resistance: 2)]),
-        (num: 23, id: "specialist", help: Some(3046), cost: 1, requires: [], primary_realm: Some((cost_cut: 12, research_percent: 12, dispel_resist_percent: 50))),
-        (num: 24, id: "omniscient", help: Some(3047), cost: 1, requires: [], per_book: Some((first_percent: 16, more_tenths: 35, first_people: 2, more_quarters: 1))),
-    ],
 )
