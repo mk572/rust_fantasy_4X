@@ -856,6 +856,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1063 | Mod / Def | `disable` cascade: buildings, units, races, hero templates, the building and race lists of `rules.ron` (done) |
 | 1064 | Mod / Client | `version_of` in `mod.ron`: the four version mods exclude each other (done) |
 | 1066 | Mod / Content | (done) `caster_of_magic` and `warlord` become patches over the new base: `change` for values, `disable` for what a version lacks *Needs:* 1065 |
+| 1067 | Mod / Rules | (done) `original_1_3` and `community_patch`, remaining work: the content rows where 1.31 and the patch differ become `change` patches of one of the two mods *Needs:* 1062, 1064 |
 | 1068 | Mod / Tests | (done) Version mods: each loads, plays, and sets every value the old mod set; pins, hashes, `modding.md` and `warlord.md` brought up to date *Needs:* 1065, 1066, 1067 |
 
 ## Descriptions
@@ -2295,6 +2296,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1065. The base built on Warlord's data (done).** Owner's decision 17 December 2026 ([`mod-versions.md`](mod-versions.md)): the base content takes Warlord's rows and values, plus what the original and Caster of Magic have that Warlord lacks. **Done so far:** the numbers of `abilities`, `buildings`, `spells` and `level_paths` are renumbered from 0 without gaps (one throw-away script rewrote every reference: content, client files, names, art and sound tables, mods, `mods-example`, code, tests, the old-save fixture; a soak of 4 seeds x 60 turns plays the same before and after). `terrain` and `features` stay 1-based (0 is "none" on a tile). **To do:** merge the rows (Warlord's values and its rows 14..17 of races, units, buildings, abilities, item powers; the Caster of Magic rows it lacks appended; numbers closed again), so that the version mods can become patches (1066, 1067). Tests that break on the new content are rewritten to read the content, never moved to new literals. Old saves are not carried over. *Needs:* 1062, 1063.
 
 **1066. The version mods as patches (done).** `mods/warlord` becomes (nearly) empty, `mods/caster_of_magic` the `change` and `disable` that make the base Caster of Magic; names, art tables and settings move with their rows. *Needs:* 1065.
+
+**1067. `original_1_3` and `community_patch`, remaining work (done).** The two mods exist and hold the rule sets (see [`mod-versions.md`](mod-versions.md), "Built so far"); the presets are out of the base. Left: the rows where 1.31 and the community patch differ (`docs/divergences.md`: volcano and mountain costs, the Mountaineer, the patch's bugfixes the base takes) become `change` patches of one of the two mods, so that the base holds one value and the other mod overrides it. *Needs:* 1062, 1064.
 
 **1068. Tests and records of the version mods (done).** Each version mod loads over the base, plays (the AI test `mods.rs`) and holds every value the old mod set (`c12_shipped_mods.rs`); `scripts/ron_hashes.py --update`, `scripts/refresh_records.sh`, then `modding.md` and `warlord.md`. Also: *Needs:* 1065, 1066, 1067.
 

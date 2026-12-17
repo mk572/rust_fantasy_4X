@@ -68,10 +68,10 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1060 | Medium | Mod / Rules | Caster of Magic: close the remaining gaps of `caster_of_magic_gaps.md` |
 | 1061 | Medium | Mod | Caster of Magic: check the starting buildings settings against the program |
 | 1070 | Medium | Mod / Def | `disable` cascade for the other lists that name rows: lair costs, wizard races and retorts, garrison halls, spell and item references, events *Needs:* 1063 |
-| 1067 | Medium | Mod / Rules | `original_1_3` and `community_patch`, remaining work: the content rows where 1.31 and the patch differ become `change` patches of one of the two mods *Needs:* 1062, 1064 |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
+| 1074 | Low | Mod / Rules | Versions differ in two engine behaviours: a volcano's movement cost (1.31: 3, the patch: a mountain's) and the Mountaineer slowdown (1.31: 3 on grassland, 2 on forest), each a content field the version mods set |
 | 1035 | Medium | Mod | Warlord: the heroes |
 | 1036 | Low | Mod / Legal | Warlord: check the rights to the Civizard map tiles, then decide whether to copy them |
 | 1039 | Medium | Rules / Mod | Warlord item powers: Colossal Power, Sacred, Vampiric |
@@ -395,8 +395,6 @@ units. *Needs:* nothing.
 
 **1061. Caster of Magic: starting buildings.** Check what a wizard's capital starts with (`capital_buildings`) and what an outpost starts with against the program and the manual. The mod keeps the original's capital list for every race, so a Halfling capital starts with a Barracks that Halflings cannot build; the manual says each wizard starts with a Sawmill.
 
-**1067. `original_1_3` and `community_patch`, remaining work.** The two mods exist and hold the rule sets (see [`mod-versions.md`](mod-versions.md), "Built so far"); the presets are out of the base. Left: the rows where 1.31 and the community patch differ (`docs/divergences.md`: volcano and mountain costs, the Mountaineer, the patch's bugfixes the base takes) become `change` patches of one of the two mods, so that the base holds one value and the other mod overrides it. *Needs:* 1062, 1064.
-
 **1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
 
 **1070. `disable` cascade for the other lists.** Task 1063 cleans the tables' own relations (race unit, army and building lists, building races and requires, hero templates) and the building and race lists of `rules.ron` (`autobuild_order`, `starting_buildings`, `limited_ai_races`, the religious, nightshade and Uranus buildings). Still naming switched-off rows after a mod: lair costs and guards (`lairs.ron`), wizard and garrison-hall race and retort lists, spell `not_with` and `already_able`, item and item-power references, the events' lists, `spell_library`. A list that names a switched-off row skips it; where a single id names one (`city_walls`, `trireme_unit`) switching it off is an issue. Find each by a test that switches off every row of each table in turn and checks nothing on offer names it.
@@ -404,6 +402,8 @@ units. *Needs:* nothing.
 **1071. Rebuild MK's mod.** The set `mk_mod` (the author's own options: two-pick Myrran, extended tiny islands, sea raids, river roads, no Spell of Return, half melee against fliers, combat forecast, colour-wheel relations, and what 1.6 has) was deprecated and removed with the presets on 17 December 2026. Build it again on the rules of the Warlord mod, once Warlord is the base (task 1066), as a mod of its own. *Needs:* 1066.
 
 **1073. Terrain rework: the table into the class, and nodes as features.** Two parts, to be decided together (owner, 18 December 2026: not now, the change goes deep).
+
+**1074. Version differences in the engine.** What is left of 1067: no content row differs between `original_1_3` and `community_patch` (their files are equal but for the rule set), but two behaviours do, and both are fixed in code today (`docs/divergences.md` section 34). (a) A volcano's movement cost: `TERRSTAT.LBX` gives id 179 a walking cost of 6 half-moves (3), forester 6, Mountaineer 6; the patch gives it a mountain's (8, 8, 2); ours uses the mountain beneath it, the patch's. (b) The Mountaineer column of 1.31 makes grassland cost 3 and forest 2 for a Mountaineer; ours treats that as a bug (the patch's rule). Each becomes a field of `rules.ron` (a volcano's own cost; whether the Mountaineer is slowed), the base holds the patch's value and `original_1_3` changes it, with tests that read the rows. *Needs:* 1067.
 
 *Fold `table.rs` into `TerrainClass`.* `f4x-def/src/table.rs` now serves the terrains only (the features are a `Registry` since 1065). Every one of the 11 shipped terrains has a class of its own, so the class already names the row and the table is a lookup from class to the numbers a mod can patch (food, move cost, production, planes). The idea: a tile stores the class (or a stable class number), `terrain.ron` becomes a patchable record keyed by class, and `Terrains`, `TerrainId`, `Table`, the 1-based numbers and the "0 is none" rule go. Costs: modded variants of a class (several terrains of one class, which the `TerrainClass` doc allows) stop being possible; the content rule that every thing has a number written in the data needs the class as that identifier; the map, the save format and the fixtures change (about 100 uses of `TerrainId`, 180 matches on the class). `disable` has no use on terrains (no version drops one), so it does not need this.
 
