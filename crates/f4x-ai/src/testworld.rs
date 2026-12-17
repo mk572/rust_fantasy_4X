@@ -389,7 +389,7 @@ pub fn learn_a_battle_spell(w: &mut World) -> Result<(), Box<dyn std::error::Err
         .content()
         .rules
         .spells
-        .id_numbered(5)
+        .id_numbered(4)
         .ok_or("a battle spell is in the content")?;
     let spell = w.content().rules.spells.get(id);
     assert!(spell

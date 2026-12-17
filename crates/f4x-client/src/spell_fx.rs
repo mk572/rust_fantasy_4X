@@ -170,39 +170,39 @@ mod tests {
     #[test]
     fn spells_find_their_pictures() {
         let art = art();
-        let fireball = own(96 /* fireball */, Role::Cast).0;
+        let fireball = own(95 /* fireball */, Role::Cast).0;
         assert!(matches!(
-            fx_for(art, 96 /* fireball */, "chaos", false, false),
+            fx_for(art, 95 /* fireball */, "chaos", false, false),
             SpellFx::Bolt { lbx, .. } if lbx == fireball
         ));
         assert!(matches!(
-            fx_for(art, 140 /* prayer */, "life", false, true),
+            fx_for(art, 139 /* prayer */, "life", false, true),
             SpellFx::Tint { realm: 3 }
         ));
         // A spell without a picture of its own plays its realm's.
         assert_eq!(
-            fx_for(art, 130 /* heroism */, "life", false, false),
+            fx_for(art, 129 /* heroism */, "life", false, false),
             cell(realm("life"), true)
         );
         // Recall Hero has none, so it plays the Arcane picture on the hero it takes out.
         assert_eq!(
-            fx_for(art, 205 /* recall_hero */, "arcane", false, false),
+            fx_for(art, 204 /* recall_hero */, "arcane", false, false),
             cell(realm("arcane"), true)
         );
         let summon = art.shared(&Role::Summon).expect("the summon picture");
         assert_eq!(
-            fx_for(art, 111 /* hydra */, "chaos", true, false),
+            fx_for(art, 110 /* hydra */, "chaos", true, false),
             cell((summon.0.to_string(), summon.1), false)
         );
         // Flame Strike plays over each unit, not as a tint.
-        let flame = own(109 /* flame_strike */, Role::Cast).0;
+        let flame = own(108 /* flame_strike */, Role::Cast).0;
         assert!(matches!(
-            fx_for(art, 109 /* flame_strike */, "chaos", false, false),
+            fx_for(art, 108 /* flame_strike */, "chaos", false, false),
             SpellFx::Cell { lbx, .. } if lbx == flame
         ));
         assert_eq!(
-            fx_for(art, 1 /* earth_to_mud */, "nature", false, false),
-            cell(own(1 /* earth_to_mud */, Role::Cast), true)
+            fx_for(art, 0 /* earth_to_mud */, "nature", false, false),
+            cell(own(0 /* earth_to_mud */, Role::Cast), true)
         );
     }
 
@@ -211,7 +211,7 @@ mod tests {
         let art = art();
         assert_eq!(chaos_effect(art, 0), None);
         for n in 1..8 {
-            let (file, entry) = own(115 /* call_chaos */, Role::Chaos(n));
+            let (file, entry) = own(114 /* call_chaos */, Role::Chaos(n));
             assert!(
                 matches!(chaos_effect(art, n), Some((f, e, _)) if f == file && e == entry),
                 "outcome {n}"

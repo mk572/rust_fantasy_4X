@@ -823,15 +823,15 @@ mod tests {
             owed: f4x_def::half_int::HalfInt::from_int(60),
             lines: vec![
                 line(
-                    158, /* crusade */
+                    157, /* crusade */
                     f4x_def::half_int::HalfInt::from_int(10),
                 )?,
                 line(
-                    116, /* chaos_surge */
+                    115, /* chaos_surge */
                     f4x_def::half_int::HalfInt::from_int(20),
                 )?,
                 line(
-                    120, /* armageddon */
+                    119, /* armageddon */
                     f4x_def::half_int::HalfInt::from_int(30),
                 )?,
             ],

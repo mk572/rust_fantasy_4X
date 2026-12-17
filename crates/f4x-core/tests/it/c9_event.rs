@@ -359,7 +359,7 @@ fn the_gift_puts_an_item_in_the_wizards_armory() {
 fn a_disjunction_needs_a_global_spell_and_ends_every_one() {
     for mut g in games() {
         refused(&mut g.w, EventKind::Disjunction, g.p, &g.name);
-        let spell = SpellId::new(158 /* crusade */);
+        let spell = SpellId::new(157 /* crusade */);
         g.w.scenario_add_global(g.other, spell);
         g.w.scenario_add_global(g.p, spell);
         let told = happen(&mut g.w, EventKind::Disjunction, g.p);

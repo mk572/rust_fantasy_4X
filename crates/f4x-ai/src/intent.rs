@@ -340,7 +340,7 @@ mod tests {
     #[test]
     fn a_lasting_spell_that_only_strengthens_units_is_a_boon_without_a_hook() -> TestResult {
         let rules = &shipped().rules;
-        let mut def = rules.spells.get(spell(116 /* chaos_surge */)?).clone();
+        let mut def = rules.spells.get(spell(115 /* chaos_surge */)?).clone();
         def.effects
             .retain(|r| matches!(r.effect, Effect::Modify { .. }));
         assert!(matches!(global_use_of(rules, &def), Some(GlobalUse::Boon)));
@@ -392,18 +392,18 @@ mod tests {
     ) -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
-        assert!(wanted(&w, 34 /* nature_awareness */)?, "a boon, at peace");
-        assert!(!wanted(&w, 199 /* death_wish */)?, "a strike needs a war");
+        assert!(wanted(&w, 33 /* nature_awareness */)?, "a boon, at peace");
+        assert!(!wanted(&w, 198 /* death_wish */)?, "a strike needs a war");
         books(&mut w, P0, &[(Realm::Life, 5)]);
         assert!(
-            !wanted(&w, 116 /* chaos_surge */)?,
+            !wanted(&w, 115 /* chaos_surge */)?,
             "a life wizard has no use for it"
         );
         books(&mut w, P0, &[(Realm::Chaos, 5)]);
-        assert!(wanted(&w, 116 /* chaos_surge */)?, "a chaos wizard does");
+        assert!(wanted(&w, 115 /* chaos_surge */)?, "a chaos wizard does");
         war(&mut w);
-        assert!(wanted(&w, 199 /* death_wish */)?, "at war");
-        assert!(!wanted(&w, 135 /* planar_seal */)?, "never");
+        assert!(wanted(&w, 198 /* death_wish */)?, "at war");
+        assert!(!wanted(&w, 134 /* planar_seal */)?, "never");
         Ok(())
     }
 
@@ -414,21 +414,21 @@ mod tests {
         war(&mut w);
         books(&mut w, P1, &[(Realm::Life, 5)]);
         assert!(
-            !wanted(&w, 156 /* life_force */)?,
+            !wanted(&w, 155 /* life_force */)?,
             "no death books on the other side"
         );
         assert!(
-            wanted(&w, 198 /* evil_omens */)?,
+            wanted(&w, 197 /* evil_omens */)?,
             "life books on the other side"
         );
         books(&mut w, P0, &[(Realm::Nature, 3)]);
         assert!(
-            !wanted(&w, 198 /* evil_omens */)?,
+            !wanted(&w, 197 /* evil_omens */)?,
             "it would cost the caster's own nature spells as well"
         );
         books(&mut w, P1, &[(Realm::Death, 5)]);
         assert!(
-            wanted(&w, 156 /* life_force */)?,
+            wanted(&w, 155 /* life_force */)?,
             "death books on the other side"
         );
         Ok(())
@@ -438,7 +438,7 @@ mod tests {
     fn great_unsummoning_is_not_cast_while_the_wizard_has_creatures_of_its_own() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         war(&mut w);
-        assert!(wanted(&w, 75 /* great_unsummoning */)?);
+        assert!(wanted(&w, 74 /* great_unsummoning */)?);
         spawn(
             &mut w,
             P0,
@@ -447,7 +447,7 @@ mod tests {
             1,
         );
         assert!(
-            !wanted(&w, 75 /* great_unsummoning */)?,
+            !wanted(&w, 74 /* great_unsummoning */)?,
             "it would banish the bears too"
         );
         Ok(())
@@ -457,7 +457,7 @@ mod tests {
     fn a_storm_goes_to_an_enemy_stack_by_a_city_and_only_at_war() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
-        let storm = spell(25 /* ice_storm */)?;
+        let storm = spell(24 /* ice_storm */)?;
         spawn(
             &mut w,
             P1,
@@ -500,7 +500,7 @@ mod tests {
         let mut w = game_rival_across(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
         w.reveal_map(P0);
-        let corruption = spell(85 /* corruption */)?;
+        let corruption = spell(84 /* corruption */)?;
         assert_eq!(
             land_curse_target(&PlayerView::new(&w, P0), corruption),
             None,
@@ -529,7 +529,7 @@ mod tests {
     #[test]
     fn a_volcano_goes_to_a_free_square_an_own_city_works() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let volcano = spell(98 /* raise_volcano */)?;
+        let volcano = spell(97 /* raise_volcano */)?;
         let Some(Target::Tile(square)) = land_boost_target(&PlayerView::new(&w, P0), volcano)
         else {
             return Err("no square for a volcano".into());

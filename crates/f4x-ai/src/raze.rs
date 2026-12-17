@@ -393,7 +393,7 @@ mod tests {
         t.w.scenario_set_citizens(t.city, 2);
         t.w.scenario_set_building(
             t.city,
-            f4x_def::rules::BuildingId::new(24 /* parthenon */),
+            f4x_def::rules::BuildingId::new(21 /* parthenon */),
             true,
         );
         assert!(t.parts()?.size < small);

@@ -78,12 +78,12 @@ fn wall_of_stone_gives_a_city_walls_once() {
         // `spell_effects.city_walls`: the building Wall of Stone raises.
         let walls = w.content().rules.config.spell_effects.city_walls;
         w.scenario_set_building(city, walls, false);
-        // Spell 3, wall_of_stone.
-        let events = cast_at(&mut w, p, 3, Target::City(city));
+        // Spell 2, wall_of_stone.
+        let events = cast_at(&mut w, p, 2, Target::City(city));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(w.city_buildings(city).contains(&walls), "{name}: no walls");
         let before = w.city_buildings(city);
-        let events = cast_at(&mut w, p, 3, Target::City(city));
+        let events = cast_at(&mut w, p, 2, Target::City(city));
         assert_eq!(
             refusal(&events),
             Some(Rejection::Magic(MagicError::Target(TargetError::Walled))),
@@ -99,10 +99,10 @@ fn a_spell_ward_turns_away_the_curses_of_its_realm_only_and_is_set_once_per_real
         let (city, _) = w.economy().cities_of(p)[0];
         let curses = city_curses(&w);
         let (_, warded) = curses[0];
-        // Spell 72, spell_ward, against the realm of the first curse.
-        let events = cast_at(&mut w, p, 72, Target::CityRealm(city, warded));
+        // Spell 71, spell_ward, against the realm of the first curse.
+        let events = cast_at(&mut w, p, 71, Target::CityRealm(city, warded));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
-        let events = cast_at(&mut w, p, 72, Target::CityRealm(city, warded));
+        let events = cast_at(&mut w, p, 71, Target::CityRealm(city, warded));
         assert_eq!(
             refusal(&events),
             Some(Rejection::Magic(MagicError::Target(TargetError::Warded))),
@@ -136,8 +136,8 @@ fn a_spell_ward_turns_away_the_curses_of_its_realm_only_and_is_set_once_per_real
 fn consecration_turns_away_the_curses_of_the_realms_it_names() {
     for (name, mut w, p, other) in rivals() {
         let (city, _) = w.economy().cities_of(p)[0];
-        // Spell 155, consecration; `spell_effects.consecration_realms`: the realms it keeps out.
-        let events = cast_at(&mut w, p, 155, Target::City(city));
+        // Spell 154, consecration; `spell_effects.consecration_realms`: the realms it keeps out.
+        let events = cast_at(&mut w, p, 154, Target::City(city));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let kept_out = w
             .content()
@@ -175,8 +175,8 @@ fn consecration_turns_away_the_curses_of_the_realms_it_names() {
 fn a_chaos_rift_strikes_the_city_each_turn_and_fells_only_buildings_no_other_needs() {
     let (name, mut w, p, other) = rivals().remove(0);
     let (city, at) = w.economy().cities_of(other)[0];
-    // Spell 110, chaos_rift.
-    let events = cast_at(&mut w, p, 110, Target::City(city));
+    // Spell 109, chaos_rift.
+    let events = cast_at(&mut w, p, 109, Target::City(city));
     assert_eq!(refusal(&events), None, "{name}: {events:?}");
     let normals: Vec<_> = w
         .content()
@@ -273,8 +273,8 @@ fn evil_presence_takes_the_power_of_the_temples_unless_their_owner_knows_death_m
         w.cheat_set_books(other, Realm::Death, 0);
         let power = |w: &World| w.economy().city_economy(city).expect("a city").mana;
         let before = power(&w);
-        // Spell 183, evil_presence.
-        let events = cast_at(&mut w, p, 183, Target::City(city));
+        // Spell 182, evil_presence.
+        let events = cast_at(&mut w, p, 182, Target::City(city));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(
             power(&w) < before,
@@ -382,8 +382,8 @@ fn a_spell_ward_turns_away_a_rivals_spell_on_the_square_of_its_city_and_never_it
             .map(|d| (d.num, d.realm))
             .collect();
         for (_, realm) in &square {
-            // Spell 72, spell_ward, on the city against this realm (once per realm).
-            let _ = cast_at(&mut w, p, 72, Target::CityRealm(city, *realm));
+            // Spell 71, spell_ward, on the city against this realm (once per realm).
+            let _ = cast_at(&mut w, p, 71, Target::CityRealm(city, *realm));
         }
         for &(spell, _) in &square {
             let mine = cast_at(&mut w, p, spell, Target::Tile(at));

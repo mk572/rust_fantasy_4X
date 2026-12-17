@@ -453,7 +453,7 @@ mod tests {
     fn the_fire_elemental_is_drawn_from_our_own_picture_and_nothing_else_is() {
         let app = App::for_test();
         let rules = &app.game.content().rules;
-        let spell = rules.spells.by_num(90 /* fire_elemental */).expect("spell");
+        let spell = rules.spells.by_num(89 /* fire_elemental */).expect("spell");
         let Some(Summoned::Creature(unit)) = summoned_by(spell) else {
             panic!("Fire Elemental summons a creature");
         };

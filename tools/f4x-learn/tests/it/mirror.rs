@@ -71,7 +71,7 @@ fn bolt_scenario(content: &Content, mana: i32) -> f4x_learn::scenario::BattleSce
             },
         ],
         attacker_wizard: Some(WizardSpec {
-            spells: vec![83 /* fire_bolt */],
+            spells: vec![82 /* fire_bolt */],
             mana,
             skill_points: 100,
         }),
@@ -83,7 +83,7 @@ fn bolt_scenario(content: &Content, mana: i32) -> f4x_learn::scenario::BattleSce
 fn a_wizard_with_a_bolt_casts_it_on_the_first_turn() {
     let content = f4x_def::testdir::shipped().clone();
     let env = BattleEnv::new(&content, bolt_scenario(&content, 100)).unwrap();
-    let bolt = content.rules.spells.id_numbered(83).unwrap();
+    let bolt = content.rules.spells.id_numbered(82).unwrap();
     let mut world = env.world;
     match world.next_battle_command() {
         Some(BattleCommand::Cast { spell, .. }) => assert_eq!(spell, bolt),

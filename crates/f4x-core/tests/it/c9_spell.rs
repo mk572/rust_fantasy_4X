@@ -438,7 +438,7 @@ fn with_several_circles_word_of_recall_asks_for_the_circle_and_sends_the_unit_th
     assert_eq!(w.units().unit_position(unit), Some(b));
 }
 
-/// A wizard who knows Time Stop (spell 80, `time_stop`, the dearest spell with no target) and has the
+/// A wizard who knows Time Stop (spell 79, `time_stop`, the dearest spell with no target) and has the
 /// mana for it: a cast that takes many turns to pay.
 fn slow_caster() -> Vec<(String, Table, PlayerId, SpellId)> {
     worlds()
@@ -449,7 +449,7 @@ fn slow_caster() -> Vec<(String, Table, PlayerId, SpellId)> {
                 .into_iter()
                 .find(|&p| w.wizard(p).is_some())
                 .expect("a wizard");
-            let spell = w.content().rules.spells.id_numbered(80).expect("time_stop");
+            let spell = w.content().rules.spells.id_numbered(79).expect("time_stop");
             w.cheat_learn_spell(p, spell);
             w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(100_000);
             (name, w, p, spell)
@@ -559,7 +559,7 @@ fn a_wizard_who_cannot_pay_the_upkeep_gives_up_the_dearest_spells_first() {
                     && d.target == SpellTarget::None
                     && d.upkeep > 0
                     // Its keeper pays for that spell alone.
-                    && d.num != 80 /* time_stop */
+                    && d.num != 79 /* time_stop */
                     && d.duration == f4x_def::rules::Duration::Permanent
             })
             .map(|d| SpellId::new(d.num))
@@ -778,7 +778,7 @@ fn a_strong_disenchant_area_takes_off_the_other_wizards_spells_and_leaves_the_ca
         let events = cast_at(
             &mut w,
             p,
-            204, /* disenchant_area */
+            203, /* disenchant_area */
             Target::Tile(at),
             100_000,
         );
@@ -801,7 +801,7 @@ fn a_dispel_on_a_bare_square_is_refused_as_there_being_nothing_to_dispel() {
         let events = cast_at(
             &mut w,
             p,
-            204, /* disenchant_area */
+            203, /* disenchant_area */
             Target::Tile(at),
             0,
         );
@@ -818,7 +818,7 @@ fn a_dispel_on_a_bare_square_is_refused_as_there_being_nothing_to_dispel() {
 #[test]
 fn a_strong_disjunction_takes_a_rivals_global_spell_and_is_refused_on_the_casters_own() {
     for (name, mut w, p, other) in rivals() {
-        let global = SpellId::new(158 /* crusade */);
+        let global = SpellId::new(157 /* crusade */);
         w.scenario_add_global(other, global);
         w.scenario_add_global(p, global);
         let theirs = w.global_instance(other, global).expect("an instance");
@@ -826,7 +826,7 @@ fn a_strong_disjunction_takes_a_rivals_global_spell_and_is_refused_on_the_caster
         let events = cast_at(
             &mut w,
             p,
-            210, /* disjunction */
+            209, /* disjunction */
             Target::Spell(own),
             100_000,
         );
@@ -838,7 +838,7 @@ fn a_strong_disjunction_takes_a_rivals_global_spell_and_is_refused_on_the_caster
             "{name}: {events:?}"
         );
         assert!(w.has_global(p, global), "{name}");
-        let events = cast_at(&mut w, p, 210, Target::Spell(theirs), 100_000);
+        let events = cast_at(&mut w, p, 209, Target::Spell(theirs), 100_000);
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(!w.has_global(other, global), "{name}: the rival keeps it");
         assert!(w.has_global(p, global), "{name}: the caster lost its own");
@@ -855,7 +855,7 @@ fn a_strong_disjunction_takes_a_rivals_global_spell_and_is_refused_on_the_caster
 #[test]
 fn spell_blast_ends_a_cast_at_the_price_of_what_its_wizard_had_spent() {
     for (name, mut w, p, other) in rivals() {
-        let spell = SpellId::new(80 /* time_stop */);
+        let spell = SpellId::new(79 /* time_stop */);
         let cost = i32::try_from(w.content().rules.spells.get(spell).cost).expect("a cost");
         let owed = cost / 3;
         w.cheat_learn_spell(other, spell);
@@ -864,7 +864,7 @@ fn spell_blast_ends_a_cast_at_the_price_of_what_its_wizard_had_spent() {
         let events = cast_at(
             &mut w,
             p,
-            58, /* spell_blast */
+            57, /* spell_blast */
             Target::Player(other),
             0,
         );
@@ -891,11 +891,11 @@ fn spell_blast_ends_a_cast_at_the_price_of_what_its_wizard_had_spent() {
 #[test]
 fn spell_blast_is_refused_when_the_caster_cannot_match_the_mana() {
     for (name, mut w, p, other) in rivals() {
-        let spell = SpellId::new(80 /* time_stop */);
+        let spell = SpellId::new(79 /* time_stop */);
         w.cheat_learn_spell(other, spell);
         w.scenario_casting(other, spell, 1);
         w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(1);
-        let events = cast_at(&mut w, p, 58, Target::Player(other), 0);
+        let events = cast_at(&mut w, p, 57, Target::Player(other), 0);
         assert!(refusal(&events).is_some(), "{name}: {events:?}");
         assert!(
             w.wizard(other).expect("a wizard").casting().is_some(),
@@ -1048,9 +1048,9 @@ fn a_unit_alive_only_by_a_spell_dies_when_it_is_turned_off_in_a_computer_wizards
 fn the_strength_against_a_global_spell_is_the_mana_times_the_spells_factor_and_a_runemasters() {
     for (name, mut w, p, _) in rivals() {
         for spell in [
-            SpellId::new(210 /* disjunction */),
-            SpellId::new(61 /* disjunction_true */),
-            SpellId::new(76 /* spell_binding */),
+            SpellId::new(209 /* disjunction */),
+            SpellId::new(60 /* disjunction_true */),
+            SpellId::new(75 /* spell_binding */),
         ] {
             let def = w.content().rules.spells.get(spell);
             let (effect, factor) = CounterEffect::of(def).expect("an attack on a spell");
@@ -1075,7 +1075,7 @@ fn the_strength_against_a_global_spell_is_the_mana_times_the_spells_factor_and_a
                 "{name}"
             );
         }
-        let dispel = SpellId::new(202 /* dispel_magic */);
+        let dispel = SpellId::new(201 /* dispel_magic */);
         assert_eq!(w.global_attack_strength(p, dispel, 0), None, "{name}");
     }
 }
@@ -1136,31 +1136,31 @@ fn the_facts_name_the_kind_and_the_target_of_a_spell() {
     let said = |n: u16| (of(n).kind, of(n).aimed_at);
     let target = SpellAimedAt::Target;
     let circle = SpellAimedAt::SummoningCircle;
-    assert_eq!(said(6 /* war_bears */), (SpellKind::Summon, circle));
-    assert_eq!(said(133 /* resurrection */), (SpellKind::Summon, circle));
-    assert_eq!(said(208 /* summon_hero */), (SpellKind::Summon, circle));
+    assert_eq!(said(5 /* war_bears */), (SpellKind::Summon, circle));
+    assert_eq!(said(132 /* resurrection */), (SpellKind::Summon, circle));
+    assert_eq!(said(207 /* summon_hero */), (SpellKind::Summon, circle));
     assert_eq!(
-        said(45 /* phantom_warriors */),
+        said(44 /* phantom_warriors */),
         (SpellKind::Summon, target(SpellTarget::Tile))
     );
     assert_eq!(
-        said(83 /* fire_bolt */),
+        said(82 /* fire_bolt */),
         (SpellKind::Battle, target(SpellTarget::EnemyUnit))
     );
     assert_eq!(
-        said(7 /* stone_skin */),
+        said(6 /* stone_skin */),
         (SpellKind::Enchantment, target(SpellTarget::OwnUnit))
     );
     assert_eq!(
-        said(163 /* dark_rituals */),
+        said(162 /* dark_rituals */),
         (SpellKind::Enchantment, target(SpellTarget::OwnCity))
     );
     assert_eq!(
-        said(3 /* wall_of_stone */),
+        said(2 /* wall_of_stone */),
         (SpellKind::OverlandAndBattle, target(SpellTarget::OwnCity))
     );
     assert_eq!(
-        said(10 /* earth_lore */),
+        said(9 /* earth_lore */),
         (SpellKind::Overland, target(SpellTarget::Tile))
     );
 }
@@ -1169,8 +1169,8 @@ fn the_facts_name_the_kind_and_the_target_of_a_spell() {
 fn the_upkeep_in_the_facts_is_what_the_wizard_pays_a_turn() {
     let (_, mut w, p, _) = rivals().remove(0);
     let (skin, bears) = (
-        SpellId::new(7 /* stone_skin */),
-        SpellId::new(6 /* war_bears */),
+        SpellId::new(6 /* stone_skin */),
+        SpellId::new(5 /* war_bears */),
     );
     let (channeler, conjurer) = (
         Retort::new(8 /* channeler */),
@@ -1278,7 +1278,7 @@ fn the_facts_say_how_the_wizard_can_come_by_a_spell() {
             "{name}: a forgotten spell the books allow can be researched"
         );
 
-        let mastery = SpellId::new(213 /* spell_of_mastery */);
+        let mastery = SpellId::new(212 /* spell_of_mastery */);
         w.cheat_forget_spell(p, mastery);
         let want = if w.mastery_open_to(p) {
             SpellLearn::Mastery
@@ -1478,7 +1478,7 @@ fn the_preview_of_a_city_spell_gives_the_experience_its_recruits_start_with_once
     }
 }
 
-/// How often a plain Disenchant Area (spell 204, no extra mana) of `p` takes `spell` of `other` off its city,
+/// How often a plain Disenchant Area (spell 203, no extra mana) of `p` takes `spell` of `other` off its city,
 /// in `casts` tries.
 fn dispel_rate(w: &mut Table, p: PlayerId, other: PlayerId, spell: SpellId, casts: u32) -> f32 {
     use f4x_core::spell::instance::SpellTarget as On;
@@ -1488,7 +1488,7 @@ fn dispel_rate(w: &mut Table, p: PlayerId, other: PlayerId, spell: SpellId, cast
         if !w.spells().has(On::City(city), spell) {
             w.scenario_enchant_city(city, spell, other);
         }
-        let events = cast_at(w, p, 204 /* disenchant_area */, Target::Tile(at), 0);
+        let events = cast_at(w, p, 203 /* disenchant_area */, Target::Tile(at), 0);
         assert_eq!(refusal(&events), None, "{events:?}");
         removed += u32::from(!w.spells().has(On::City(city), spell));
     }
@@ -1506,7 +1506,7 @@ fn a_dispel_succeeds_as_often_as_its_odds_say_and_the_retorts_move_them() {
     for (who, retort) in [(other, archmage), (p, runemaster)] {
         w.cheat_set_retort(who, retort, false);
     }
-    let dispel = SpellId::new(204 /* disenchant_area */);
+    let dispel = SpellId::new(203 /* disenchant_area */);
     let casts = 400;
     // Each rate within a margin of its odds that a fair draw leaves only once in many thousand runs.
     let margin = 4.0 * (0.25 / casts as f32).sqrt();
@@ -1542,7 +1542,7 @@ fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_
     use f4x_core::spell::cast::UpkeepKind;
     let (name, mut w, p, other) = rivals().remove(0);
     // The lasting global spells of the content that cost upkeep, and a creature of a summoning spell
-    // (spell 6, war_bears).
+    // (spell 5, war_bears).
     let held: Vec<SpellId> = w
         .content()
         .rules
@@ -1553,7 +1553,7 @@ fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_
             d.contexts.contains(&CastContext::Overland)
                 && d.target == SpellTarget::None
                 && d.upkeep > 0
-                && d.num != 80 /* time_stop */
+                && d.num != 79 /* time_stop */
                 && d.duration == f4x_def::rules::Duration::Permanent
         })
         .map(|d| SpellId::new(d.num))
@@ -1565,7 +1565,7 @@ fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_
         .content()
         .rules
         .spells
-        .get(SpellId::new(6))
+        .get(SpellId::new(5))
         .effects
         .iter()
         .find_map(|r| match r.effect {

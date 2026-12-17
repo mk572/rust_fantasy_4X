@@ -248,7 +248,7 @@ mod tests {
         Ok(w.content()
             .rules
             .spells
-            .id_numbered(55 /* enchant_road */)
+            .id_numbered(54 /* enchant_road */)
             .ok_or("no enchant road")?)
     }
 

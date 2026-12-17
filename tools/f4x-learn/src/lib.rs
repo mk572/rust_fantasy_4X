@@ -242,7 +242,7 @@ mod tests {
         use f4x_core::battle::Status;
         let content = content();
         let spec = ObsSpec::new(&content);
-        let spell = content.rules.spells.id_numbered(195).unwrap();
+        let spell = content.rules.spells.id_numbered(194).unwrap();
         // A scenario with a wizard on the side to play.
         let mut env = (0..40)
             .map(|seed| BattleEnv::new(&content, generate(&content, seed)).unwrap())

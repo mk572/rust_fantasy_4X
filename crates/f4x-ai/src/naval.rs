@@ -446,11 +446,11 @@ mod tests {
         // A forest, so the Sawmill the Ship Yard needs is open to the port.
         plant_forest(&mut w, at(COAST_CITY.0 - 1, COAST_CITY.1 - 1));
         assert_eq!(port_builds(&w).as_deref(), Some("ship_wrights_guild"));
-        build(&mut w, port(), &[12 /* ship_wrights_guild */]);
+        build(&mut w, port(), &[9 /* ship_wrights_guild */]);
         assert_eq!(port_builds(&w).as_deref(), Some("sawmill"));
-        build(&mut w, port(), &[15 /* sawmill */]);
+        build(&mut w, port(), &[12 /* sawmill */]);
         assert_eq!(port_builds(&w).as_deref(), Some("ship_yard"));
-        build(&mut w, port(), &[13 /* ship_yard */]);
+        build(&mut w, port(), &[10 /* ship_yard */]);
         assert_eq!(port_builds(&w).as_deref(), Some("galley"));
     }
 
@@ -459,7 +459,7 @@ mod tests {
         // Beastmen may build a Ship Wrights Guild but no Ship Yard.
         let mut w = game(COAST_CITY, 1 /* beastmen */);
         assert_eq!(port_builds(&w).as_deref(), Some("ship_wrights_guild"));
-        build(&mut w, port(), &[12 /* ship_wrights_guild */]);
+        build(&mut w, port(), &[9 /* ship_wrights_guild */]);
         assert_eq!(port_builds(&w).as_deref(), Some("trireme"));
     }
 
@@ -472,9 +472,9 @@ mod tests {
             &mut w,
             inland,
             &[
-                12, /* ship_wrights_guild */
-                15, /* sawmill */
-                13, /* ship_yard */
+                9,  /* ship_wrights_guild */
+                12, /* sawmill */
+                10, /* ship_yard */
             ],
         );
         let view = PlayerView::new(&w, P0);

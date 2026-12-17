@@ -167,7 +167,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(213)
+            .id_numbered(212)
             .ok_or("spell_of_mastery is shipped")?;
         Ok((w, mastery))
     }

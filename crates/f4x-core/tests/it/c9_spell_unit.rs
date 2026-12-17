@@ -92,8 +92,8 @@ fn chaos_channels_leaves_a_lasting_mutation_the_content_describes_and_works_once
                 continue;
             };
             let defense = w.units().unit_stat(u, Stat::Defense);
-            // Spell 93, chaos_channels.
-            let events = cast_at(&mut w, p, 93, Target::Unit(u));
+            // Spell 92, chaos_channels.
+            let events = cast_at(&mut w, p, 92, Target::Unit(u));
             assert_eq!(refusal(&events), None, "{name}: unit {unit:?}: {events:?}");
             let mutation = events
                 .iter()
@@ -133,7 +133,7 @@ fn chaos_channels_leaves_a_lasting_mutation_the_content_describes_and_works_once
             if !seen.contains(&mutation) {
                 seen.push(mutation);
             }
-            let events = cast_at(&mut w, p, 93, Target::Unit(u));
+            let events = cast_at(&mut w, p, 92, Target::Unit(u));
             assert_eq!(
                 refusal(&events),
                 Some(Rejection::Magic(MagicError::Target(
@@ -155,7 +155,7 @@ fn chaos_channels_leaves_a_lasting_mutation_the_content_describes_and_works_once
         else {
             panic!("{name}: no unit made");
         };
-        cast_at(&mut w, p, 93, Target::Unit(u));
+        cast_at(&mut w, p, 92, Target::Unit(u));
         let saved = text(&w);
         let back = Snapshot::from_text(&saved)
             .expect("reads")
@@ -203,8 +203,8 @@ fn natures_cures_heals_every_unit_on_the_square_but_the_creatures_of_death() {
         for &u in stack.iter().chain([&ghoul]) {
             w.scenario_set_hurt(u, 1);
         }
-        // Spell 19, natures_cures, aimed at one unit of the stack.
-        let events = cast_at(&mut w, p, 19, Target::Unit(first));
+        // Spell 18, natures_cures, aimed at one unit of the stack.
+        let events = cast_at(&mut w, p, 18, Target::Unit(first));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         for &u in &stack {
             let (left, most) = w.units().unit_hits(u);
@@ -241,8 +241,8 @@ fn plane_shift_takes_the_whole_stack_across_unless_an_enemy_holds_the_other_side
         };
         // An enemy on the other side.
         let foe = create(&mut w, other, across, kind).expect("an enemy across");
-        // Spell 132, plane_shift.
-        let events = cast_at(&mut w, p, 132, Target::Unit(u));
+        // Spell 131, plane_shift.
+        let events = cast_at(&mut w, p, 131, Target::Unit(u));
         assert_eq!(
             refusal(&events),
             Some(Rejection::Magic(MagicError::Target(
@@ -252,7 +252,7 @@ fn plane_shift_takes_the_whole_stack_across_unless_an_enemy_holds_the_other_side
         );
         assert_eq!(w.units().unit_position(u), Some(q), "{name}");
         w.cheat_remove_unit(foe);
-        let events = cast_at(&mut w, p, 132, Target::Unit(u));
+        let events = cast_at(&mut w, p, 131, Target::Unit(u));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         for x in [u, mate] {
             assert_eq!(
@@ -290,8 +290,8 @@ fn black_wind_strikes_only_the_square_and_takes_whole_figures() {
         let hits = |w: &World, u| w.units().unit_hits(u).0;
         let before: Vec<u32> = struck.iter().map(|&u| hits(&w, u)).collect();
         let kept: Vec<u32> = elsewhere.iter().map(|&u| hits(&w, u)).collect();
-        // Spell 187, black_wind.
-        let events = cast_at(&mut w, p, 187, Target::Tile(q));
+        // Spell 186, black_wind.
+        let events = cast_at(&mut w, p, 186, Target::Tile(q));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         for (&u, &was) in struck.iter().zip(&before) {
             if w.units().unit_def(u).is_none() {
@@ -321,8 +321,8 @@ fn freeing_chance(w: &World, resistance: i32) -> f32 {
 fn stasis_holds_the_enemy_units_of_a_square_a_turn_and_then_frees_each_as_its_resistance_says() {
     let (name, mut w, p) = casters().remove(0);
     let other = w.wizards()[1];
-    // Spell 68, stasis.
-    let stasis = 68;
+    // Spell 67, stasis.
+    let stasis = 67;
     // Of the units that can be held, the one whose chance to break free is nearest an even one.
     let mut best: Option<(f32, Position, hecs::Entity)> = None;
     let units: Vec<UnitId> = w
@@ -408,7 +408,7 @@ fn stasis_passes_over_a_unit_with_magic_immunity_and_holds_the_others_on_its_squ
             .iter()
             .filter(|d| {
                 d.kind != UnitKind::Hero
-                    && d.abilities.contains(&Ability::new(40 /* magic_immunity */)) == immune
+                    && d.abilities.contains(&Ability::new(39 /* magic_immunity */)) == immune
             })
             .map(|d| UnitId::new(d.num))
             .collect()
@@ -423,8 +423,8 @@ fn stasis_passes_over_a_unit_with_magic_immunity_and_holds_the_others_on_its_squ
         .iter()
         .find_map(|&k| create(&mut w, other, at, k))
         .expect("an immune unit on the same square");
-    // Spell 68, stasis.
-    let events = cast_at(&mut w, p, 68, Target::Tile(at));
+    // Spell 67, stasis.
+    let events = cast_at(&mut w, p, 67, Target::Tile(at));
     assert_eq!(refusal(&events), None, "{name}: {events:?}");
     assert!(w.unit_in_stasis(held), "{name}: the plain unit is not held");
     assert!(

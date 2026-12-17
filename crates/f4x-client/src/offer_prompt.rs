@@ -331,7 +331,7 @@ impl App {
                 .and_then(|k| rules.hero_templates.get(k))
                 .is_some_and(|t| {
                     t.abilities.contains(
-                        &f4x_def::rules::Ability::new(96 /* noble */), /* noble */
+                        &f4x_def::rules::Ability::new(95 /* noble */), /* noble */
                     )
                 });
             if let (true, Some(upkeep)) = (noble, sheet.upkeep.as_mut()) {

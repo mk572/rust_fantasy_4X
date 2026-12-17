@@ -208,10 +208,10 @@ pub fn expected_damage(
     let p_block = rules.battle.combat_die.odds(target.to_block());
     // An invisible target loses a part of the hits.
     let p_lands = 1.0
-        - if target.is_invisible() && !attacker.has(Ability::new(31 /* illusion_immunity */)) {
+        - if target.is_invisible() && !attacker.has(Ability::new(30 /* illusion_immunity */)) {
             rules
                 .abilities
-                .by_num(33 /* invisibility */)
+                .by_num(32 /* invisibility */)
                 .map_or(0, |a| a.miss_percent) as f32
                 / 100.0
         } else {

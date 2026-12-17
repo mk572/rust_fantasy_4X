@@ -616,7 +616,7 @@ pub(crate) mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(213 /* spell_of_mastery */)
+            .id_numbered(212 /* spell_of_mastery */)
             .expect("the spell is shipped");
         assert_eq!(
             leader_of(&PlayerView::new(&w, P0), P0),

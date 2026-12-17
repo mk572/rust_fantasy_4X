@@ -23,45 +23,45 @@
     // No input: what acts only on the map, in one kind of battle (walls), or for the other units of
     // the side (the ladder fights one against one, task 900; the bearer's own share is in its stats).
     ignored: [
-        12, // create_outpost
-        13, // create_undead
-        25, // forester
-        27, // healer
-        42, // meld
-        45, // mountaineer
-        50, // pathfinding
-        51, // planar_travel
-        54, // purify
-        70, // wall_crusher
-        71, // water_walking
-        74, // wind_walking
-        77, // legendary
-        78, // super_legendary
-        89, // sage
-        90, // super_sage
-        96, // noble
-        97, // female
-        6, // casts_healing
-        28, // holy_bonus
-        56, // resist_all
-        67, // summon_demon
-        75, // leadership
-        76, // super_leadership
-        91, // prayermaster
-        92, // super_prayermaster
+        11, // create_outpost
+        12, // create_undead
+        24, // forester
+        26, // healer
+        41, // meld
+        44, // mountaineer
+        49, // pathfinding
+        50, // planar_travel
+        53, // purify
+        69, // wall_crusher
+        70, // water_walking
+        73, // wind_walking
+        76, // legendary
+        77, // super_legendary
+        88, // sage
+        89, // super_sage
+        95, // noble
+        96, // female
+        5, // casts_healing
+        27, // holy_bonus
+        55, // resist_all
+        66, // summon_demon
+        74, // leadership
+        75, // super_leadership
+        90, // prayermaster
+        91, // super_prayermaster
     ],
     // Kill whole figures on a failed resistance roll: one input, the kill chance.
     figure_killers: [
-        15, // death_gaze
-        64, // stoning_gaze
-        66, // stoning_touch
-        99, // death_touch
-        100, // destruction
+        14, // death_gaze
+        63, // stoning_gaze
+        65, // stoning_touch
+        98, // death_touch
+        99, // destruction
     ],
     // Set by hand: too few units have them to measure what they are worth.
     fixed: [
-        (ability: 46, factor: 4), // doom_gaze
-        (ability: 33, factor: 2.5), // invisibility
+        (ability: 45, factor: 4), // doom_gaze
+        (ability: 32, factor: 2.5), // invisibility
     ],
     weights: [
         (term: Bias, weight: -2.8913481),
@@ -86,7 +86,7 @@
         (term: Product(Resistance, Moves), weight: 0.011365052),
         (term: Product(Moves, Moves), weight: -0.036825765),
         (term: Hero, weight: 0.2813557),
-        (term: Ability(9), weight: -0.049520843), // cavalry
+        (term: Ability(8), weight: -0.049520843), // cavalry
         (term: Base(LogRanged), weight: 0.62333167),
         (term: Product(LogMelee, LogRanged), weight: -0.23901467),
         (term: Product(LogRanged, LogRanged), weight: 0.109236114),
@@ -107,42 +107,42 @@
         (term: AttackType(Fire), weight: 0.1975041),
         (term: AttackType(ChaosRealm), weight: -0.19476037),
         (term: Immune(Missile), weight: 0.27444598),
-        (term: Ability(53), weight: 0.2710221), // poison_touch
+        (term: Ability(52), weight: 0.2710221), // poison_touch
         (term: AttackType(Cold), weight: 0.041192807),
-        (term: Ability(24), weight: 0.12571466), // flying
+        (term: Ability(23), weight: 0.12571466), // flying
         (term: AttackType(Lightning), weight: 0.23193058),
         (term: AttackType(Illusion), weight: 0.062228147),
         (term: PassesMagicImmunity, weight: 0.062228147),
         (term: Immune(Magic), weight: 0.12767944),
         (term: ResistanceBonus, weight: 0.004255981),
         (term: ArmourPiercing, weight: 0.317126),
-        (term: Ability(23), weight: 0.2648673), // first_strike
-        (term: Ability(35), weight: 0.016406521), // life_steal
+        (term: Ability(22), weight: 0.2648673), // first_strike
+        (term: Ability(34), weight: 0.016406521), // life_steal
         (term: AttackType(DeathRealm), weight: 0.08292938),
-        (term: Ability(38), weight: 0.3219674), // long_range
+        (term: Ability(37), weight: 0.3219674), // long_range
         (term: Bodily, weight: 0.408855),
         (term: DefenceBonus, weight: 0.070848145),
-        (term: Ability(5), weight: 0.0068651573), // casts_fireball
-        (term: Ability(4), weight: 0.31952575), // casts_doom_bolt
+        (term: Ability(4), weight: 0.0068651573), // casts_fireball
+        (term: Ability(3), weight: 0.31952575), // casts_doom_bolt
         (term: Immune(Death), weight: 0.2169986),
         (term: Immune(Poison), weight: 0.1561545),
-        (term: Ability(48), weight: 0.06938871), // negate_first_strike
-        (term: Ability(39), weight: 0.48468754), // lucky
-        (term: Ability(55), weight: 0.07444573), // regeneration
-        (term: Ability(49), weight: 0.13501443), // non_corporeal
+        (term: Ability(47), weight: 0.06938871), // negate_first_strike
+        (term: Ability(38), weight: 0.48468754), // lucky
+        (term: Ability(54), weight: 0.07444573), // regeneration
+        (term: Ability(48), weight: 0.13501443), // non_corporeal
         (term: Immune(Stoning), weight: 0.10552354),
         (term: Immune(Fire), weight: 0.15835448),
-        (term: Ability(8), weight: 0.24379295), // cause_fear
+        (term: Ability(7), weight: 0.24379295), // cause_fear
         (term: FigureKiller, weight: 0.42933878),
-        (term: Ability(32), weight: 0.20731142), // immolation
-        (term: Ability(61), weight: 0.15779045), // spellcaster
+        (term: Ability(31), weight: 0.20731142), // immolation
+        (term: Ability(60), weight: 0.15779045), // spellcaster
         (term: SeesThrough(Illusion), weight: 0.083397105),
         (term: Immune(Cold), weight: -0.33831784),
         (term: DefenceFloorGain, weight: 0.013632929),
-        (term: Ability(68), weight: -0.06041156), // teleport
-        (term: Ability(17), weight: 0.06203637), // dispel_evil
-        (term: Ability(62), weight: 0.043733254), // spellcaster_major
-        (term: Ability(7), weight: 0.14161915), // casts_web
-        (term: Ability(43), weight: -0.33644113), // merging
+        (term: Ability(67), weight: -0.06041156), // teleport
+        (term: Ability(16), weight: 0.06203637), // dispel_evil
+        (term: Ability(61), weight: 0.043733254), // spellcaster_major
+        (term: Ability(6), weight: 0.14161915), // casts_web
+        (term: Ability(42), weight: -0.33644113), // merging
     ],
 )

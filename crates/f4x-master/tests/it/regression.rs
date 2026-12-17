@@ -63,9 +63,9 @@ fn enchanted() -> Result<Game, String> {
     let me = w.player_ids()[0];
     w.treasury_mut(me).ok_or("no treasury")?.mana = f4x_def::half_int::HalfInt::from_int(30_000);
     for id in [
-        57,  /* wind_mastery */
-        158, /* crusade */
-        157, /* tranquility */
+        56,  /* wind_mastery */
+        157, /* crusade */
+        156, /* tranquility */
     ] {
         let spell = w
             .content()
@@ -96,9 +96,9 @@ fn enchanted() -> Result<Game, String> {
         }
     }
     for id in [
-        57,  /* wind_mastery */
-        158, /* crusade */
-        157, /* tranquility */
+        56,  /* wind_mastery */
+        157, /* crusade */
+        156, /* tranquility */
     ] {
         let spell = w.content().rules.spells.id_numbered(id).ok_or("no spell")?;
         if w.global_instance(me, spell).is_none() {

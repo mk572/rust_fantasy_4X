@@ -34,7 +34,7 @@ impl Economy<'_> {
             return false;
         }
         if units.unit_owner(unit) == Some(viewer)
-            || !units.unit_has_ability(unit, Ability::new(33 /* invisibility */))
+            || !units.unit_has_ability(unit, Ability::new(32 /* invisibility */))
         {
             return true;
         }
@@ -46,7 +46,7 @@ impl Economy<'_> {
         };
         let grid = map.plane(at.plane);
         units.player_units(viewer).into_iter().any(|u| {
-            units.unit_has_ability(u, Ability::new(31 /* illusion_immunity */))
+            units.unit_has_ability(u, Ability::new(30 /* illusion_immunity */))
                 && units.unit_position(u).is_some_and(|p| {
                     p.plane == at.plane
                         && HalfInt::from_int(grid.chebyshev((p.x, p.y), (at.x, at.y)) as i32)

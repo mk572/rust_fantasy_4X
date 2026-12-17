@@ -863,7 +863,7 @@ impl Battle {
         }
         if winner.is_some() {
             let changes = self.content.rules.battle.changes.clone();
-            let confusion = self.content.rules.spells.id_numbered(46) /* confusion */;
+            let confusion = self.content.rules.spells.id_numbered(45) /* confusion */;
             for u in &mut self.units {
                 let deserts = changes.confused_desert
                     && confusion.is_some_and(|c| u.enchantments.contains(&c));
@@ -1001,7 +1001,7 @@ impl Battle {
     /// attacker is immune to illusions.
     pub fn blur_penalty(&self, attacker: usize, hit: usize) -> i32 {
         let blurred = self.now(hit).is_some_and(|u| u.blur())
-            && !self.units[attacker].has(Ability::new(31 /* illusion_immunity */))
+            && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
             && !self.field_spares(&self.units[attacker], Field::Blur);
         if blurred {
             self.rules().to_hit.blur_penalty
@@ -1014,7 +1014,7 @@ impl Battle {
     /// distance (`invisibility_penalty_per_square`), none if the attacker is immune to illusions.
     pub fn invisibility_penalty(&self, attacker: usize, hit: usize) -> i32 {
         if self.now(hit).is_some_and(|u| u.is_invisible())
-            && !self.units[attacker].has(Ability::new(31 /* illusion_immunity */))
+            && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
         {
             distance(self.units[attacker].cell, self.units[hit].cell) as i32
                 * self.rules().to_hit.invisibility_penalty_per_square
@@ -1029,7 +1029,7 @@ impl Battle {
         let rules = &self.rules().to_hit;
         let invisible = self.invisibility_miss(attacker, hit);
         let blurred = self.now(hit).is_some_and(|u| u.blur())
-            && !self.units[attacker].has(Ability::new(31 /* illusion_immunity */))
+            && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
             && !self.field_spares(&self.units[attacker], Field::Blur);
         match (invisible > 0, blurred) {
             (true, true) if rules.blur_invisible_miss_percent > 0 => {
@@ -1044,12 +1044,12 @@ impl Battle {
     /// invisible (`miss_percent` of Invisibility), none if the attacker is immune to illusions.
     pub fn invisibility_miss(&self, attacker: usize, hit: usize) -> i32 {
         if self.now(hit).is_some_and(|u| u.is_invisible())
-            && !self.units[attacker].has(Ability::new(31 /* illusion_immunity */))
+            && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
         {
             self.content
                 .rules
                 .abilities
-                .by_num(33 /* invisibility */)
+                .by_num(32 /* invisibility */)
                 .map_or(0, |a| a.miss_percent)
         } else {
             0
@@ -1069,7 +1069,7 @@ impl Battle {
             return true;
         }
         self.active_units(viewer).any(|e| {
-            e.has(Ability::new(31 /* illusion_immunity */)) || distance(e.cell, u.cell) == 1
+            e.has(Ability::new(30 /* illusion_immunity */)) || distance(e.cell, u.cell) == 1
         })
     }
 
@@ -1110,7 +1110,7 @@ impl Battle {
         };
         self.wall_of_darkness
             && across
-            && !self.units[unit].has(Ability::new(31 /* illusion_immunity */))
+            && !self.units[unit].has(Ability::new(30 /* illusion_immunity */))
     }
 
     pub fn check_target(&self, unit: usize, target: usize) -> Result<&BattleUnit, BattleError> {
@@ -1409,7 +1409,7 @@ impl Battle {
             negate_first_strike: u.flag(UnitFlag::NegatesFirstStrike),
             first_strike_most: rules
                 .abilities
-                .by_num(23 /* first_strike */)
+                .by_num(22 /* first_strike */)
                 .map_or(0, |a| a.first_blow_most),
             hasted: u.is_hasted(),
             state: u.defender_state(rules),

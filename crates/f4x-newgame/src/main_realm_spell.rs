@@ -107,23 +107,23 @@ mod tests {
         for (books, spell) in [
             (
                 vec![(Realm::Nature, 4), (Realm::Life, 2)],
-                9, /* sprites */
+                8, /* sprites */
             ),
             (
                 vec![(Realm::Sorcery, 3), (Realm::Chaos, 3)],
-                49, /* nagas */
+                48, /* nagas */
             ),
             (
                 vec![(Realm::Chaos, 1), (Realm::Life, 5)],
-                129, /* guardian_spirit */
+                128, /* guardian_spirit */
             ),
             (
                 vec![(Realm::Death, 2), (Realm::Life, 2)],
-                129, /* guardian_spirit */
+                128, /* guardian_spirit */
             ),
             (
                 vec![(Realm::Death, 3), (Realm::Life, 2)],
-                166, /* ghouls */
+                165, /* ghouls */
             ),
         ] {
             let mut w = game(|s| s.ai.wizards.guaranteed_summoning_spell = true);
@@ -147,7 +147,7 @@ mod tests {
             .wizard(P0)
             .ok_or("wizard is missing")?
             .known()
-            .contains(&spell_id(&w, 9 /* sprites */)));
+            .contains(&spell_id(&w, 8 /* sprites */)));
         Ok(())
     }
 
@@ -159,7 +159,7 @@ mod tests {
                 .map_err(|e| format!("{e:?}"))?;
             give_main_realm_spell(&mut w.world, P0, &mut w.rng);
             let m = w.wizard(P0).ok_or("wizard is missing")?;
-            let basilisk = spell_id(&w, 20 /* basilisk */);
+            let basilisk = spell_id(&w, 19 /* basilisk */);
             assert_eq!(m.can_research(basilisk), open, "difficulty {difficulty}");
             assert!(!m.knows(basilisk));
         }

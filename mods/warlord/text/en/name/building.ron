@@ -1,39 +1,39 @@
 {
-    12: (text: "Dock", an: false),  // ship_wrights_guild
-    13: (text: "Shipyard", an: false),  // ship_yard
-    15: (text: "Mill", an: false),  // sawmill
-    24: (text: "Monastery", an: false),  // parthenon
-    32: (text: "City Hall", an: false),  // builders_hall
-    36: (text: "Coliseum", an: false),  // colosseum
-    37: (text: "Magic Market", an: false),  // magic_market
-    38: (text: "Amplifying Tower", an: true),  // amplifying_tower
-    36: (text: "Coliseum", an: false),  // colosseum
-    37: (text: "Magic Market", an: false),  // magic_market
-    38: (text: "Amplifying Tower", an: true),  // amplifying_tower
-    39: (text: "Monument", an: false),  // monument
-    40: (text: "Linking Towers", an: false),  // linking_towers
-    41: (text: "Fortification", an: false),  // fortification
-    42: (text: "Hangar", an: false),  // hangar
-    43: (text: "Brewery", an: false),  // brewery
-    44: (text: "Lava Smelter", an: false),  // lava_smelter
-    45: (text: "Tree of Life", an: false),  // tree_of_life
-    46: (text: "Caravanserai", an: false),  // caravanserai
-    47: (text: "Undercity Hive Network", an: true),  // undercity_hive_network
-    48: (text: "Baray", an: false),  // baray
-    49: (text: "Hillfort", an: false),  // hillfort
-    50: (text: "Warlord's Hold", an: false),  // warlords_hold
-    51: (text: "Witches' Convent", an: false),  // witches_convent
-    52: (text: "Academy", an: true),  // academy
-    53: (text: "Military Workshop", an: false),  // military_workshop
-    54: (text: "Idol of Divine Bull", an: true),  // idol_of_divine_bull
-    55: (text: "Tree of Magic", an: false),  // tree_of_magic
-    56: (text: "Pool of Repentance", an: false),  // pool_of_repentance
-    57: (text: "Dragon Mound", an: false),  // dragon_mound
-    58: (text: "Altar of Storm", an: true),  // altar_of_storm
-    59: (text: "Ludus Agoge", an: false),  // ludus_agoge
-    60: (text: "Altar of the Sun", an: true),  // altar_of_the_sun
-    61: (text: "Altar of the Moon", an: true),  // altar_of_the_moon
-    62: (text: "Frost Club Hall", an: false),  // frost_club_hall
-    63: (text: "Sancta Basilica", an: false),  // sancta_basilica
-    64: (text: "Mother Fungus", an: false),  // mother_fungus
+    9: (text: "Dock", an: false),  // ship_wrights_guild
+    10: (text: "Shipyard", an: false),  // ship_yard
+    12: (text: "Mill", an: false),  // sawmill
+    21: (text: "Monastery", an: false),  // parthenon
+    29: (text: "City Hall", an: false),  // builders_hall
+    33: (text: "Coliseum", an: false),  // colosseum
+    34: (text: "Magic Market", an: false),  // magic_market
+    35: (text: "Amplifying Tower", an: true),  // amplifying_tower
+    33: (text: "Coliseum", an: false),  // colosseum
+    34: (text: "Magic Market", an: false),  // magic_market
+    35: (text: "Amplifying Tower", an: true),  // amplifying_tower
+    36: (text: "Monument", an: false),  // monument
+    37: (text: "Linking Towers", an: false),  // linking_towers
+    38: (text: "Fortification", an: false),  // fortification
+    39: (text: "Hangar", an: false),  // hangar
+    40: (text: "Brewery", an: false),  // brewery
+    41: (text: "Lava Smelter", an: false),  // lava_smelter
+    42: (text: "Tree of Life", an: false),  // tree_of_life
+    43: (text: "Caravanserai", an: false),  // caravanserai
+    44: (text: "Undercity Hive Network", an: true),  // undercity_hive_network
+    45: (text: "Baray", an: false),  // baray
+    46: (text: "Hillfort", an: false),  // hillfort
+    47: (text: "Warlord's Hold", an: false),  // warlords_hold
+    48: (text: "Witches' Convent", an: false),  // witches_convent
+    49: (text: "Academy", an: true),  // academy
+    50: (text: "Military Workshop", an: false),  // military_workshop
+    51: (text: "Idol of Divine Bull", an: true),  // idol_of_divine_bull
+    52: (text: "Tree of Magic", an: false),  // tree_of_magic
+    53: (text: "Pool of Repentance", an: false),  // pool_of_repentance
+    54: (text: "Dragon Mound", an: false),  // dragon_mound
+    55: (text: "Altar of Storm", an: true),  // altar_of_storm
+    56: (text: "Ludus Agoge", an: false),  // ludus_agoge
+    57: (text: "Altar of the Sun", an: true),  // altar_of_the_sun
+    58: (text: "Altar of the Moon", an: true),  // altar_of_the_moon
+    59: (text: "Frost Club Hall", an: false),  // frost_club_hall
+    60: (text: "Sancta Basilica", an: false),  // sancta_basilica
+    61: (text: "Mother Fungus", an: false),  // mother_fungus
 }

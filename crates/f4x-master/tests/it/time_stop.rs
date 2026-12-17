@@ -20,7 +20,7 @@ fn people(w: &World, p: PlayerId) -> Vec<(u32, u32)> {
         .collect()
 }
 
-/// Wizard 0 keeps Time Stop (spell 80, `time_stop`) with mana to pay for it.
+/// Wizard 0 keeps Time Stop (spell 79, `time_stop`) with mana to pay for it.
 fn stopped() -> Vec<(String, Game, Vec<PlayerId>)> {
     games()
         .into_iter()
@@ -31,7 +31,7 @@ fn stopped() -> Vec<(String, Game, Vec<PlayerId>)> {
                 t.gold = HalfInt::from_int(500);
                 t.mana = HalfInt::from_int(2000);
             }
-            let spell = w.content().rules.spells.id_numbered(80).expect("time_stop");
+            let spell = w.content().rules.spells.id_numbered(79).expect("time_stop");
             w.scenario_add_global(ids[0], spell);
             idle_cities(&mut w);
             (name, w, ids)

@@ -153,8 +153,8 @@ fn a_neutral_player_meets_answers_proposals_and_trades_no_spells() {
         PlayerId(0),
         race,
         ProposalKind::Trade {
-            give: f4x_core::diplomacy::Goods::spell(f4x_core::rules::SpellId::new(1)),
-            get: f4x_core::diplomacy::Goods::spell(f4x_core::rules::SpellId::new(2)),
+            give: f4x_core::diplomacy::Goods::spell(f4x_core::rules::SpellId::new(0)),
+            get: f4x_core::diplomacy::Goods::spell(f4x_core::rules::SpellId::new(1)),
         },
     );
     assert!(swap.is_err(), "{swap:?}");

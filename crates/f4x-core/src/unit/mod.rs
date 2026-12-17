@@ -376,12 +376,12 @@ impl<'a> UnitView<'a> {
 
     /// Whether the unit is a spirit that can meld with a node.
     pub fn unit_can_meld(&self, unit: hecs::Entity) -> bool {
-        self.unit_has_ability(unit, Ability::new(42 /* meld */))
+        self.unit_has_ability(unit, Ability::new(41 /* meld */))
     }
 
     /// Whether the unit heals the units that stand with it.
     pub fn unit_is_healer(&self, unit: hecs::Entity) -> bool {
-        self.unit_has_ability(unit, Ability::new(27 /* healer */))
+        self.unit_has_ability(unit, Ability::new(26 /* healer */))
     }
 
     /// The flags the abilities set (`flags` in `abilities.ron`).
@@ -403,7 +403,7 @@ impl<'a> UnitView<'a> {
 
     /// Whether the unit can found a city.
     pub fn unit_is_settler(&self, unit: hecs::Entity) -> bool {
-        self.unit_has_ability(unit, Ability::new(12 /* create_outpost */))
+        self.unit_has_ability(unit, Ability::new(11 /* create_outpost */))
     }
 
     pub(crate) fn unit_level_path(&self, unit: hecs::Entity) -> Option<&'a LevelPathDef> {
@@ -1055,7 +1055,7 @@ impl<'a> UnitView<'a> {
         }
         let gold = match def.kind {
             UnitKind::Normal | UnitKind::Construct | UnitKind::Ship => def.upkeep.gold,
-            UnitKind::Hero if !self.unit_has_ability(unit, Ability::new(96 /* noble */)) => {
+            UnitKind::Hero if !self.unit_has_ability(unit, Ability::new(95 /* noble */)) => {
                 def.upkeep.gold
             }
             _ => HalfInt::ZERO,

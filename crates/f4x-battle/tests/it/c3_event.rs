@@ -88,7 +88,7 @@ fn a_creature_still_bound_at_the_end_is_destroyed_with_a_death() {
     let mut world = StubWorld::sourced(&b);
     world.confirmed = true;
     let bind = BattleCommand::Cast {
-        spell: spell_id(73 /* creature_binding */),
+        spell: spell_id(72 /* creature_binding */),
         aim: SpellAim::Unit(1),
         mana: 0,
     };
@@ -137,7 +137,7 @@ fn after_the_end_every_command_is_refused_and_tells_nothing() {
         BattleCommand::Done { unit: 1 },
         BattleCommand::SummonDemon { unit: 0 },
         BattleCommand::Cast {
-            spell: spell_id(83 /* fire_bolt */),
+            spell: spell_id(82 /* fire_bolt */),
             aim: SpellAim::Unit(0),
             mana: 0,
         },

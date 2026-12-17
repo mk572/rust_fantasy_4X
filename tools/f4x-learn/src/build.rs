@@ -149,7 +149,7 @@ pub fn build(content: &Content, s: &BattleScenario) -> Result<World, String> {
     let (from, to) = match s.ground {
         Ground::City { walls } => {
             let (city, at) = capital;
-            let wall = f4x_def::rules::BuildingId::new(35); // city_walls
+            let wall = f4x_def::rules::BuildingId::new(32); // city_walls
             world.scenario_set_building(city, wall, walls);
             let from = around(at)
                 .find(|&p| walkable(&world, p))

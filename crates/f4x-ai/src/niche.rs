@@ -1,4 +1,4 @@
-//! The spells that pay only in a narrow situation (`docs/ai-design.md` section 18): Transmute,
+//! The spells that pay only in a narrow situation (`docs/ai-design.md` section 17): Transmute,
 //! Dark Rituals, Spell Lock and Planar Seal. `wizardry.rs` decides when each is cast.
 //!
 //! Tests: at the end of this file, on the shipped rules.
@@ -238,7 +238,7 @@ mod tests {
     #[test]
     fn transmute_makes_mithril_of_the_silver_of_a_city_with_an_alchemists_guild() -> TestResult {
         let (mut w, transmute, _) =
-            home(game(COAST_CITY, 8 /* high_men */), 18 /* transmute */)?;
+            home(game(COAST_CITY, 8 /* high_men */), 17 /* transmute */)?;
         let features = &shipped().features;
         let silver = features.id_numbered(19); // silver_ore
         let mithril = features.id_numbered(12); // mithril_ore
@@ -259,7 +259,7 @@ mod tests {
         build(
             &mut w,
             at(COAST_CITY.0, COAST_CITY.1),
-            &[19 /* alchemists_guild */],
+            &[16 /* alchemists_guild */],
         );
         assert_eq!(
             aim(&w),
@@ -274,7 +274,7 @@ mod tests {
     fn dark_rituals_waits_for_a_full_city_with_many_religious_buildings() -> TestResult {
         let (mut w, rituals, city) = home(
             game(COAST_CITY, 8 /* high_men */),
-            163, /* dark_rituals */
+            162, /* dark_rituals */
         )?;
         let square = at(COAST_CITY.0, COAST_CITY.1);
         let aim = |w: &Game| rituals_target(&PlayerView::new(w, P0), rituals);
@@ -285,10 +285,10 @@ mod tests {
             w.scenario_set_citizens(city, full);
             Ok(())
         };
-        build(&mut w, square, &[22 /* shrine */, 23 /* temple */]);
+        build(&mut w, square, &[19 /* shrine */, 20 /* temple */]);
         fill(&mut w)?;
         assert_eq!(aim(&w), None, "too little mana to gain");
-        build(&mut w, square, &[24 /* parthenon */, 25 /* cathedral */]);
+        build(&mut w, square, &[21 /* parthenon */, 22 /* cathedral */]);
         fill(&mut w)?;
         assert_eq!(aim(&w), Some(Target::City(city)));
         w.scenario_set_citizens(city, 4);
@@ -301,16 +301,16 @@ mod tests {
 
     #[test]
     fn spell_lock_guards_a_champion_that_carries_many_spells() -> TestResult {
-        let (mut w, lock, _) = home(game(COAST_CITY, 8 /* high_men */), 54 /* spell_lock */)?;
+        let (mut w, lock, _) = home(game(COAST_CITY, 8 /* high_men */), 53 /* spell_lock */)?;
         let square = at(COAST_CITY.0 - 1, COAST_CITY.1);
         spawn(&mut w, P0, square, 104 /* high_men_spearmen */, 6);
         let champion = spawn(&mut w, P0, square, 164 /* great_drake */, 1)[0];
         let aim = |w: &Game| lock_target(&PlayerView::new(w, P0), lock);
-        for number in [4 /* giant_strength */, 24 /* iron_skin */] {
+        for number in [3 /* giant_strength */, 23 /* iron_skin */] {
             w.scenario_enchant_unit(champion, spell(number)?, P0);
         }
         assert_eq!(aim(&w), None, "two spells are soon cast again");
-        w.scenario_enchant_unit(champion, spell(21 /* elemental_armor */)?, P0);
+        w.scenario_enchant_unit(champion, spell(20 /* elemental_armor */)?, P0);
         assert_eq!(aim(&w), Some(Target::Unit(champion)));
         w.scenario_enchant_unit(champion, lock, P0);
         assert_eq!(aim(&w), None, "it is locked");
@@ -322,7 +322,7 @@ mod tests {
     {
         let (mut w, _, _) = home(
             game_rival_across(COAST_CITY, 8 /* high_men */),
-            135, /* planar_seal */
+            134, /* planar_seal */
         )?;
         let far = Position {
             plane: Plane::Myrror,

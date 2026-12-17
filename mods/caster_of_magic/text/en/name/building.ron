@@ -1,5 +1,5 @@
 {
-    36: (text: "Colosseum", an: false),  // colosseum
-    37: (text: "Magic Market", an: false),  // magic_market
-    38: (text: "Amplifying Tower", an: true),  // amplifying_tower
+    33: (text: "Colosseum", an: false),  // colosseum
+    34: (text: "Magic Market", an: false),  // magic_market
+    35: (text: "Amplifying Tower", an: true),  // amplifying_tower
 }

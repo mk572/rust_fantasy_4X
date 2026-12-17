@@ -735,7 +735,7 @@ mod tests {
         let land = shore(&w)?;
         let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 2);
         let flier = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 1)[0];
-        w.scenario_enchant_unit(flier, f4x_def::rules::SpellId::new(56 /* flight */), P0);
+        w.scenario_enchant_unit(flier, f4x_def::rules::SpellId::new(55 /* flight */), P0);
         spawn(&mut w, P0, port(), 36 /* galley */, 1);
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
@@ -1144,7 +1144,7 @@ mod tests {
         let mut ai = Ai::new(P0);
         ai.record_refusals(true);
         let flier = booked(&mut w, &mut ai, land, land);
-        w.scenario_enchant_unit(flier, f4x_def::rules::SpellId::new(56 /* flight */), P0);
+        w.scenario_enchant_unit(flier, f4x_def::rules::SpellId::new(55 /* flight */), P0);
         tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         let said_flier = said(&ai);
         assert!(

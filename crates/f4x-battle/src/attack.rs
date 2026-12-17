@@ -865,10 +865,10 @@ mod tests {
         };
         let mut d = def(1, 10, 2);
         assert_eq!(d.defense_versus(&bolt, &rules()), Some(2));
-        d.put_enchantment(SpellId::new(21 /* elemental_armor */));
+        d.put_enchantment(SpellId::new(20 /* elemental_armor */));
         assert_eq!(d.defense_versus(&bolt, &rules()), Some(12));
         // Righteousness: a chaos bolt does nothing.
-        d.put_enchantment(SpellId::new(144 /* righteousness */));
+        d.put_enchantment(SpellId::new(143 /* righteousness */));
         assert_eq!(d.defense_versus(&bolt, &rules()), None);
     }
 
@@ -880,8 +880,8 @@ mod tests {
             ..combatant(5, 0)
         };
         let mut d = def(1, 10, 4);
-        d.put_enchantment(SpellId::new(21 /* elemental_armor */));
-        d.put_enchantment(SpellId::new(179 /* berserk */));
+        d.put_enchantment(SpellId::new(20 /* elemental_armor */));
+        d.put_enchantment(SpellId::new(178 /* berserk */));
         assert_eq!(d.defense_versus(&bolt, &rules()), Some(0));
     }
 

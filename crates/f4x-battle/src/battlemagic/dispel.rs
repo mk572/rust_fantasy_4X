@@ -46,7 +46,7 @@ impl Battle {
 
     /// A lasting spell cast in the battle, as a dispel meets it.
     fn met(&self, spell: SpellId, caster: PlayerId) -> Met {
-        let lock = self.content.rules.spells.id_numbered(54) /* spell_lock */;
+        let lock = self.content.rules.spells.id_numbered(53) /* spell_lock */;
         let lock_difficulty = if Some(spell) == lock {
             self.content
                 .rules
@@ -71,7 +71,7 @@ impl Battle {
     /// Try each spell of `list` cast by someone other than `by`; returns what is left and what
     /// was removed. A unit under another wizard's Spell Lock can only have the lock attacked.
     fn dispel_list(&mut self, list: Vec<Met>, strength: u32, by: PlayerId) -> (Vec<Met>, Vec<Met>) {
-        let lock = self.content.rules.spells.id_numbered(54) /* spell_lock */;
+        let lock = self.content.rules.spells.id_numbered(53) /* spell_lock */;
         if let Some(l) = list
             .iter()
             .find(|m| Some(m.spell) == lock && m.caster != by)
@@ -270,8 +270,8 @@ impl Battle {
         // note 742).
         if theirs == Side::Defender {
             for (number, wall) in [
-                (87 /* wall_of_fire */, true),
-                (178 /* wall_of_darkness */, false),
+                (86 /* wall_of_fire */, true),
+                (177 /* wall_of_darkness */, false),
             ] {
                 let up = if wall {
                     self.wall_of_fire

@@ -138,13 +138,13 @@ fn power(content: &Content, army: &[UnitPick]) -> f32 {
 /// they change a unit for good (Chaos Channels, added to battles later than the learned
 /// brains). They stay out of the generated wizards, so the learned brains keep their shape.
 const NOT_TRAINED: [u16; 7] = [
-    93,  // chaos_channels
-    1,   // earth_to_mud
-    11,  // cracks_call
-    82,  // disrupt
-    167, // life_drain
-    47,  // word_of_recall
-    105, // magic_vortex
+    92,  // chaos_channels
+    0,   // earth_to_mud
+    10,  // cracks_call
+    81,  // disrupt
+    166, // life_drain
+    46,  // word_of_recall
+    104, // magic_vortex
 ];
 
 /// A spell the game can cast in a battle at all: not a placeholder (`unimplemented`), and one

@@ -682,7 +682,7 @@ mod tests {
     fn the_places_are_all_there_are_and_the_charges_take_one() -> TestResult {
         let rules = item_rules();
         let mut ui = CraftUi::new(Craft::CreateArtifact);
-        ui.design.charges = Some((SpellId::new(83) /* fire_bolt */, 2));
+        ui.design.charges = Some((SpellId::new(82) /* fire_bolt */, 2));
         // The special powers combine freely, so only the places limit them.
         let special: Vec<u16> = shipped::content()
             .rules
@@ -732,7 +732,7 @@ mod tests {
             ItemPowerId::new(4), /* attack_5 */
             ItemPowerId::new(6), /* defense_1 */
         ];
-        ui.design.charges = Some((SpellId::new(83) /* fire_bolt */, 1));
+        ui.design.charges = Some((SpellId::new(82) /* fire_bolt */, 1));
         ui.set_kind(
             ItemKind::Shield,
             &[ItemPowerId::new(6) /* defense_1 */],

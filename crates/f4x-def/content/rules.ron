@@ -48,8 +48,8 @@
     // An outpost: its start and the tens at which it is a city of one; its chance to grow without a race and
     // what spells add (Gaia's Blessing, Stream of Life); its chance to shrink and what curses add (Evil
     // Presence, Pestilence, Famine, Chaos Rift); the dice of tens gained and lost.
-    outpost: (start_tens: 3, city_tens: 10, raceless_growth: 10, spell_growth: [(29 /* gaias_blessing */, 20), (148 /* stream_of_life */, 10)],
-        shrink_percent: 5, curse_shrink: [(183 /* evil_presence */, 5), (196 /* pestilence */, 10), (189 /* famine */, 10), (110 /* chaos_rift */, 10)],
+    outpost: (start_tens: 3, city_tens: 10, raceless_growth: 10, spell_growth: [(28 /* gaias_blessing */, 20), (147 /* stream_of_life */, 10)],
+        shrink_percent: 5, curse_shrink: [(182 /* evil_presence */, 5), (195 /* pestilence */, 10), (188 /* famine */, 10), (109 /* chaos_rift */, 10)],
         gain_die: 3, loss_die: 2),
     // A city: buying (times what is left: nothing done, less than half done, else), selling (a third, walls a
     // sixth), the least a unit costs after minerals, the housing bonus (a city of one; sawmill, builders hall),
@@ -58,12 +58,12 @@
     // razing's loot, the fame of keeping it; healing (1 in field, city, a building's number; a healer 1 in
     // heal_healer more); landing from a sunk ship; a neutral city's size and garrison.
     city: (buy_factor: (4, 3, 2), sale_divisor: 3, walls_sale_divisor: 2, unit_cost_floor_percent: 50,
-        housing_one_citizen: 50, housing_buildings: [(15 /* sawmill */, 10), (32 /* builders_hall */, 15)],
+        housing_one_citizen: 50, housing_buildings: [(12 /* sawmill */, 10), (29 /* builders_hall */, 15)],
         housing_formula: None, food_buildings_raise_size: true,
         shore_trade: 10, river_trade: 20, river_mouth_trade: 30, police_per_rebel: 2, starve_tens: 5, pestilence_die: 10,
         citizen_toll: (base: 10, per_damage: 2, most: 50), building_toll: (base: 10, per_damage: 1, most: 75),
         razing_loot_percent: 10, razing_fame_percent: -100, kept_fame_less: 2,
-        heal_field: 20, heal_city: 10, heal_buildings: [(10 /* animists_guild */, 6)], heal_healer: 5,
+        heal_field: 20, heal_city: 10, heal_buildings: [(7 /* animists_guild */, 6)], heal_healer: 5,
         sunk_hero_lands_percent: 75, sunk_unit_lands_percent: 50,
         neutral: (base: 1, die: 4, big_from_difficulty: 3, big_chance_die: 5, big_die: 10, citizens_per_defender: 4)),
     // The final score: citizens per point, points for a banished wizard, a point of fame and the Spell of
@@ -99,7 +99,7 @@
     node: (rival_guarded_meld_percent: 25, turns_per_year: 12, warped_power: -5, start_power: ((5, 6), (10, 11))),
     // Work on the land: a road's turns by land and for a bridge; Endurance's extra road building; purifying.
     work: (road_turns: [(Grassland, 3), (Desert, 4), (Forest, 6), (Hills, 6), (Tundra, 6), (Mountains, 8), (Swamp, 8), (SorceryNode, 4), (NatureNode, 5), (ChaosNode, 5)],
-        bridge_turns: 2, endurance: 123 /* endurance */, endurance_construction: 1, purify_turns: 3),
+        bridge_turns: 2, endurance: 122 /* endurance */, endurance_construction: 1, purify_turns: 3),
     // Raiders and monsters: the monsters' start setting from Average; their clock (base less step a difficulty
     // level), budget (turns over this) and its share on the computer wizards' land; ruins and their guards;
     // the raiders' clock when nobody can raid, their share from a fortress, their count on Myrror, their level.
@@ -115,7 +115,7 @@
     city_size_from: [1, 5, 9, 13, 17],
     // (population - 2 at or above, building): barracks, smithy, builders hall, armory, granary, stables,
     // city walls, fighters guild, armorers guild, shrine
-    starting_buildings: [(0, 3), (1, 8), (2, 32), (3, 4), (5, 29), (6, 9), (8, 35), (10, 5), (11, 6), (12, 22)],
+    starting_buildings: [(0, 0), (1, 5), (2, 29), (3, 1), (5, 26), (6, 6), (8, 32), (10, 2), (11, 3), (12, 19)],
     // Halfling, High Elf, High Men, Klackon, Nomad
     limited_ai_races: [6, 7, 8, 9, 11],
     // The pairs of realms a computer wizard's books may be merged in, in the order they are tried, as the original's
@@ -128,7 +128,7 @@
     // turn, and the empire's spare food sells at 2 for a gold. The capital starts with 4 citizens (3 farm) and a smithy, barracks and builders hall; a spell cast
     // overland costs 5 times its battle price; each book beyond the 7th takes 10 percent off a cost; Evil
     // Omens adds half; a hero's battle mana is (skill + 1) * (level + 1) * 2.5.
-    wizard: (start_tax_rate: 2, start_gold: 100, min_start_size: 5, skill_per_book: 2, mastery_gained_percent: 50, undead_upkeep_percent: 150, noble_hero_gold: 10, ai_picks_by_level: [], cost_cuts_multiply: false, food_per_gold: 2, capital_figures: 4, capital_farmers: 3, capital_buildings: [8, 3, 32], start_spirit: 154 /* magic_spirit */, start_ship: 35 /* trireme */, max_retorts: 6, max_chosen_retorts: 6, creation_picks: 11, research_slots: 8, resign_below_skill: 40, overland_cost_factor: 5, alchemy_percent: 50, evil_omens_percent: 50, book_steps_from: 7, book_step_percent: 10, mastery_discount_books: 11, mastery_discount: 3000, hero_mana_percent: 250),
+    wizard: (start_tax_rate: 2, start_gold: 100, min_start_size: 5, skill_per_book: 2, mastery_gained_percent: 50, undead_upkeep_percent: 150, noble_hero_gold: 10, ai_picks_by_level: [], cost_cuts_multiply: false, food_per_gold: 2, capital_figures: 4, capital_farmers: 3, capital_buildings: [5, 0, 29], start_spirit: 154 /* magic_spirit */, start_ship: 35 /* trireme */, max_retorts: 6, max_chosen_retorts: 6, creation_picks: 11, research_slots: 8, resign_below_skill: 40, overland_cost_factor: 5, alchemy_percent: 50, evil_omens_percent: 50, book_steps_from: 7, book_step_percent: 10, mastery_discount_books: 11, mastery_discount: 3000, hero_mana_percent: 250),
     // Items: the plain item's cost by kind, the mail's own defence, the limits of a design, the mana to move an item to a hero far away, and the random item.
     item: (
         base_cost: [(Sword, 100), (Mace, 100), (Axe, 100), (Bow, 100), (Staff, 300), (Wand, 200), (Misc, 50), (Shield, 100), (Chainmail, 100), (Platemail, 300)],
@@ -148,32 +148,32 @@
     // carriers of a whole stack, the undead's immunities, the magic ranged attacks, the armsmasters and
     // the chaos mutations.
     abilities: (
-        mobility: [(49 /* non_corporeal */, 300), (74 /* wind_walking */, 300), (24 /* flying */, 200), (50 /* pathfinding */, 200), (45 /* mountaineer */, 120), (25 /* forester */, 120), (71 /* water_walking */, 120)],
+        mobility: [(48 /* non_corporeal */, 300), (73 /* wind_walking */, 300), (23 /* flying */, 200), (49 /* pathfinding */, 200), (44 /* mountaineer */, 120), (24 /* forester */, 120), (70 /* water_walking */, 120)],
         flying_movement_pct: 200, swimming_movement_pct: 150,
-        stack_carriers: [50, 74],
-        undead_immunities: [16 /* death */, 10 /* cold */, 52 /* poison */, 31 /* illusion */],
-        magic_ranged: [36 /* lightning bolt */, 22 /* fireball */, 60 /* sorcery bolt */, 14 /* death bolt */, 29 /* ice bolt */, 58 /* shaman bolt */, 47 /* nature bolt */],
-        armsmaster: 81, super_armsmaster: 82,
-        mutation: (mutated: 98, armor_marker: 104, wings_marker: 105, breath_marker: 106, wings_ability: 24, breath_ability: 20, thrown_ability: 69, thrown_most: 3, armor_defense: 3, wings_moves: 2, breath_strength: 2, breath_ammo: 1),
+        stack_carriers: [49, 73],
+        undead_immunities: [15 /* death */, 9 /* cold */, 51 /* poison */, 30 /* illusion */],
+        magic_ranged: [35 /* lightning bolt */, 21 /* fireball */, 59 /* sorcery bolt */, 13 /* death bolt */, 28 /* ice bolt */, 57 /* shaman bolt */, 46 /* nature bolt */],
+        armsmaster: 80, super_armsmaster: 81,
+        mutation: (mutated: 97, armor_marker: 102, wings_marker: 103, breath_marker: 104, wings_ability: 23, breath_ability: 19, thrown_ability: 68, thrown_most: 3, armor_defense: 3, wings_moves: 2, breath_strength: 2, breath_ammo: 1),
     ),
     // Experience and fame: per dead enemy unit and per turn, the dead that cost a point of fame, the cost of a very rare
     // foe, Just Cause and the fortress prize, the level Heroism gives (from 0) and the resistance Charmed adds.
     // A hero's random picks (`Init_Heroes`): the order of the rows is part of what a seed rolls.
     hero_picks: [
-        (gain: Ability(75 /* leadership */), needs: [Warrior]),
-        (gain: Ability(77 /* legendary */), needs: [Warrior]),
-        (gain: Ability(81 /* armsmaster */), needs: [Warrior]),
-        (gain: Ability(79 /* blademaster */), needs: [Warrior]),
-        (gain: Ability(85 /* might */), needs: [Warrior]),
-        (gain: Ability(83 /* constitution */), needs: [Warrior]),
-        (gain: Ability(87 /* arcane_power */), needs: [Mage], magic_ranged_only: true),
-        (gain: Ability(91 /* prayermaster */), needs: [Mage]),
+        (gain: Ability(74 /* leadership */), needs: [Warrior]),
+        (gain: Ability(76 /* legendary */), needs: [Warrior]),
+        (gain: Ability(80 /* armsmaster */), needs: [Warrior]),
+        (gain: Ability(78 /* blademaster */), needs: [Warrior]),
+        (gain: Ability(84 /* might */), needs: [Warrior]),
+        (gain: Ability(82 /* constitution */), needs: [Warrior]),
+        (gain: Ability(86 /* arcane_power */), needs: [Mage], magic_ranged_only: true),
+        (gain: Ability(90 /* prayermaster */), needs: [Mage]),
         (gain: Skill, needs: [Mage]),
-        (gain: Ability(96 /* noble */)),
-        (gain: Ability(95 /* charmed */), not_with: Some(40 /* magic_immunity */)),
-        (gain: Ability(39 /* lucky */)),
-        (gain: Ability(93 /* agility */), needs: [Warrior]),
-        (gain: Ability(89 /* sage */), needs: [Mage]),
+        (gain: Ability(95 /* noble */)),
+        (gain: Ability(94 /* charmed */), not_with: Some(39 /* magic_immunity */)),
+        (gain: Ability(38 /* lucky */)),
+        (gain: Ability(92 /* agility */), needs: [Warrior]),
+        (gain: Ability(88 /* sage */), needs: [Mage]),
     ],
     renown: (xp_per_kill: 2, xp_per_turn: 1, fame_kills: 4, rare_foe_cost: 600, just_cause_fame: 10, fortress_prize_fame: 5, heroism_level: 3, charmed_resistance: 30,
         // A winner's foe loses a point of fame for each this many levels (rounded up) of a fallen hero.
@@ -188,7 +188,7 @@
         wrath_unit_percent: 10, wrath_building_percent: 5,
         safe_distance: 2, min_squares: 3, square_spread: 4, scatter_tries: 50, sea_percent: 20,
         sanctify_power: 3, drought_size_penalty: 6, drought_shrink: 12, dark_ritual_percent: 300,
-        aether_dispel_power: 2, seismic_cast_cost: 370, seismic_node_power: 15, fairy_ring_cast_cost: 301, fairy_ring_skill_per_roll: 30, fairy_ring_roll_percent: 10, power_link: (cheap_below: 100, cheap_times: 4, up_to: 500), altar_of_peace: (base: 12, percent: 30, most: 24, war: -100, no_treaty: 0, pact: 50, alliance: 100), uranus: (power: 11, power_buildings: [8 /* wizards_guild */], skill: 4, skill_buildings: [], counter_magic: 50), focus_magic: (ranged: 3, least: 3, ammo: 3, bolt: Some(60 /* sorcery_bolt */), casting: Some(131 /* focused_casting */)), blood_lust_percent: 200, divine_order: (city_and_unit_percent: -25, global_percent: -10, summon_percent: 10, combat_percent: 20), enlightenment_research: 2, enlightenment_hero_xp: 10,
+        aether_dispel_power: 2, seismic_cast_cost: 370, seismic_node_power: 15, fairy_ring_cast_cost: 301, fairy_ring_skill_per_roll: 30, fairy_ring_roll_percent: 10, power_link: (cheap_below: 100, cheap_times: 4, up_to: 500), altar_of_peace: (base: 12, percent: 30, most: 24, war: -100, no_treaty: 0, pact: 50, alliance: 100), uranus: (power: 11, power_buildings: [5 /* wizards_guild */], skill: 4, skill_buildings: [], counter_magic: 50), focus_magic: (ranged: 3, least: 3, ammo: 3, bolt: Some(59 /* sorcery_bolt */), casting: Some(129 /* focused_casting */)), blood_lust_percent: 200, divine_order: (city_and_unit_percent: -25, global_percent: -10, summon_percent: 10, combat_percent: 20), enlightenment_research: 2, enlightenment_hero_xp: 10,
         doomsday_min_squares: 4, doomsday_square_spread: 17, doomsday_unrest: 5, doomsday_shrink: 20,
         werewolves: 168 /* werewolves */,
         black_wind_modifier: -1, unsummoning_modifier: -2, unsummoning_strikes_own: true, drain_rolls: 10, drain_die: 20,
@@ -203,9 +203,9 @@
         // Suppress Magic's die, Cruel Unminding's die (percent of the skill), Call the Void's reach.
         suppress_magic_die: 250, unminding_die: 10, void_radius: 2,
         consecration_realms: [Death, Chaos],
-        religious_buildings: [22 /* shrine */, 23 /* temple */, 24 /* parthenon */, 25 /* cathedral */],
-        city_walls: 35,
-        nightshade_buildings: [22 /* shrine */, 10 /* animists_guild */, 23 /* temple */, 24 /* parthenon */, 25 /* cathedral */, 17 /* sages_guild */, 18 /* oracle */, 19 /* alchemists_guild */, 21 /* wizards_guild */],
+        religious_buildings: [19 /* shrine */, 20 /* temple */, 21 /* parthenon */, 22 /* cathedral */],
+        city_walls: 32,
+        nightshade_buildings: [19 /* shrine */, 7 /* animists_guild */, 20 /* temple */, 21 /* parthenon */, 22 /* cathedral */, 14 /* sages_guild */, 15 /* oracle */, 16 /* alchemists_guild */, 18 /* wizards_guild */],
         nightshade_strength: 100,
         earth_lore_width: 12, earth_lore_height: 10, enchant_road_radius: 2, floating_island: 190 /* floating_island */,
         evil_omens_realms: [Life, Nature],
@@ -216,7 +216,7 @@
     // The retorts that cost two picks under the Adamant Alchemy and 2-Pick Myrran settings, and the
     // ships whose capacity the player sets.
     targets: (
-        alchemy_retort: 0, myrran_retort: 9, trireme_unit: 35, galley_unit: 36, miners_guild: 34 /* miners_guild */,
+        alchemy_retort: 0, myrran_retort: 9, trireme_unit: 35, galley_unit: 36, miners_guild: 31 /* miners_guild */,
     ),
-    autobuild_order: [29, 32, 26, 16, 23, 3, 8, 15, 22, 30, 17, 31, 34, 27, 35, 20, 4, 19, 9, 18, 24, 25, 28, 33, 14, 5, 21],
+    autobuild_order: [26, 29, 23, 13, 20, 0, 5, 12, 19, 27, 14, 28, 31, 24, 32, 17, 1, 16, 6, 15, 21, 22, 25, 30, 11, 2, 18],
 )

@@ -62,9 +62,9 @@ impl App {
         });
         if builds {
             Special::Build
-        } else if any(Ability::new(42 /* meld */)) {
+        } else if any(Ability::new(41 /* meld */)) {
             Special::Meld
-        } else if any(Ability::new(54 /* purify */)) {
+        } else if any(Ability::new(53 /* purify */)) {
             Special::Purify
         } else {
             Special::None

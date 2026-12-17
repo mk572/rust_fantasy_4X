@@ -206,9 +206,9 @@ mod tests {
     #[test]
     fn a_changed_square_is_previewed_as_it_will_be() -> Result<(), String> {
         for num in [
-            15, /* change_terrain */
-            85, /* corruption */
-            98, /* raise_volcano */
+            14, /* change_terrain */
+            84, /* corruption */
+            97, /* raise_volcano */
         ] {
             let mut w = fresh(2, 7)?;
             let (_, home) = *w.economy().cities_of(P0).first().ok_or("a city")?;
@@ -219,7 +219,7 @@ mod tests {
             // Raise Volcano's new mineral is not previewed: the test takes it away (only there: the
             // other spells keep the square's mineral, a forest's wild game say).
             let settle = move |world: &mut World| {
-                if num == 98
+                if num == 96
                 /* raise_volcano */
                 {
                     if let Some(m) = world.map.as_mut() {
@@ -242,7 +242,7 @@ mod tests {
     fn a_transmuted_mineral_is_previewed_as_it_will_be() -> Result<(), String> {
         let mut w = fresh(2, 7)?;
         let (_, home) = *w.economy().cities_of(P0).first().ok_or("a city")?;
-        let at = worked_square(&w, 15 /* change_terrain */, home)?;
+        let at = worked_square(&w, 14 /* change_terrain */, home)?;
         let coal = w
             .content()
             .features
@@ -255,7 +255,7 @@ mod tests {
             .ok_or("a map")?
             .plane_mut(at.plane)
             .set_mineral(at.x, at.y, Some(coal));
-        let num = 18 /* transmute */;
+        let num = 17 /* transmute */;
         let change = w
             .square_change(P0, spell(&w, num)?, at)
             .ok_or("no change of transmute")?;
@@ -284,7 +284,7 @@ mod tests {
             .ecs
             .insert_one(node.entity, crate::player::Owner(owner))
             .map_err(|e| e.to_string())?;
-        let id = spell(&w, 186 /* warp_node */)?;
+        let id = spell(&w, 185 /* warp_node */)?;
         let change = w
             .square_change(P0, id, node.pos)
             .ok_or("no change of warp node")?;
@@ -348,7 +348,7 @@ mod tests {
             })
             .ok_or("grassland away from the cities")?;
         let city = w.scenario_found_city(P0, far, "Far", Some(race), 6);
-        let num = 28 /* move_fortress */;
+        let num = 27 /* move_fortress */;
         let supposed = w
             .fortress_change(P0, spell(&w, num)?, city)
             .ok_or("no fortress change")?;

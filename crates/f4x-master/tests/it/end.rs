@@ -135,7 +135,7 @@ fn a_game_that_is_over_takes_no_commands_and_no_turns() {
 fn a_casting_of_the_spell_of_mastery_finished_in_a_turn_ends_the_game_there() {
     let (mut game, w) = three(false);
     // `spell_of_mastery`.
-    let spell = SpellId::new(213);
+    let spell = SpellId::new(212);
     game.cheat_learn_spell(w[0], spell);
     game.scenario_casting(w[0], spell, 0);
     let events = game.end_player_turn(w[0]);

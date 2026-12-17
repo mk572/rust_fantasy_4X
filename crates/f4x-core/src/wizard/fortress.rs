@@ -523,7 +523,7 @@ impl World {
             return self.defeat(loser, winner, Fall::Defeated, rng);
         }
         self.conquest_relations(winner, loser, false);
-        let spell = self.content.rules.spells.id_numbered(214) /* spell_of_return */;
+        let spell = self.content.rules.spells.id_numbered(213) /* spell_of_return */;
         let cost = spell.map(|s| self.casting_cost(loser, s, false));
         if let Some(mut w) = self.wizard_mut(loser) {
             // The Return takes the place of what the wizard was casting.
@@ -555,7 +555,7 @@ impl World {
         if !idle || !self.return_open_to(player) {
             return;
         }
-        let Some(spell) = self.content.rules.spells.id_numbered(214)
+        let Some(spell) = self.content.rules.spells.id_numbered(213)
         /* spell_of_return */
         else {
             return;

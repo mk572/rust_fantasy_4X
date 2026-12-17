@@ -399,8 +399,8 @@ impl Rules {
             })
         };
         let own = SideBonus {
-            holy: if has(28 /* holy_bonus */) { special } else { 0 },
-            resist_all: (if has(56 /* resist_all */) { special } else { 0 })
+            holy: if has(27 /* holy_bonus */) { special } else { 0 },
+            resist_all: (if has(55 /* resist_all */) { special } else { 0 })
                 .max(level_of("prayermaster")),
             leadership: level_of("leadership"),
         };
@@ -413,7 +413,7 @@ impl Rules {
             },
             self.battle.fields.leadership_ranged_percent,
             self.abilities
-                .by_num(28 /* holy_bonus */)
+                .by_num(27 /* holy_bonus */)
                 .map_or(0, |a| a.ranged_percent),
         );
         for (k, v) in &mut stats {
@@ -531,7 +531,7 @@ mod tests {
     #[test]
     fn the_bearer_of_holy_bonus_counts_its_own_share_in_defence() {
         let r = rules();
-        let holy = Ability::new(28 /* holy_bonus */);
+        let holy = Ability::new(27 /* holy_bonus */);
         let bearer = r
             .units
             .iter()
@@ -557,7 +557,7 @@ mod tests {
     #[test]
     fn a_hero_counts_the_abilities_of_its_template_as_stats_that_grow_with_its_level() {
         let r = rules();
-        let might = crate::hero::HeroAbilities::from_ids(&[Ability::new(85 /* might */)]);
+        let might = crate::hero::HeroAbilities::from_ids(&[Ability::new(84 /* might */)]);
         let t = r
             .hero_templates
             .iter()

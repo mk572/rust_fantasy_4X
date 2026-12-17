@@ -227,7 +227,7 @@ mod tests {
         let rules = &crate::testdir::shipped().rules;
         let bonus: i32 = rules
             .abilities
-            .get(Ability::new(40 /* magic_immunity */))
+            .get(Ability::new(39 /* magic_immunity */))
             .defence
             .iter()
             .filter_map(|r| match r.effect {
@@ -238,10 +238,10 @@ mod tests {
         assert!(bonus > 0, "the content gives magic immunity resistance");
         // An ability held twice (the unit's own and an item's) counts once.
         for held in [
-            vec![Ability::new(40 /* magic_immunity */)],
+            vec![Ability::new(39 /* magic_immunity */)],
             vec![
-                Ability::new(40 /* magic_immunity */),
-                Ability::new(40 /* magic_immunity */),
+                Ability::new(39 /* magic_immunity */),
+                Ability::new(39 /* magic_immunity */),
             ],
         ] {
             let unit = Immunities::of(&held, &[], rules);

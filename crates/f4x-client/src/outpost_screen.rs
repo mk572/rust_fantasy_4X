@@ -134,7 +134,7 @@ impl App {
             }
         }
         let flying = self.game.spells().city_enchantments(city).iter().any(
-            |&(s, _)| s == f4x_def::rules::SpellId::new(77), /* flying_fortress */
+            |&(s, _)| s == f4x_def::rules::SpellId::new(76), /* flying_fortress */
         );
         let house_type = self.game.city_race(city).map_or(0, |r| {
             self.game.content().rules.races.get(r).house_type as usize

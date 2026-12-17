@@ -224,7 +224,7 @@ fn a_side_under_confusion_is_ordered_as_its_rules_say() {
             break;
         }
         for i in 0..battle.units.len() {
-            battle.enchant_unit(i, spell_id(46 /* confusion */), A, &[], &[]);
+            battle.enchant_unit(i, spell_id(45 /* confusion */), A, &[], &[]);
         }
         let fought = fight(battle, &format!("{label} under confusion"), &mut found);
         lent |= fought.lent;

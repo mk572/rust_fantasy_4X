@@ -69,24 +69,24 @@ impl SpecialAttacks {
         let has = |name: Ability| abilities.contains(&name);
         let level = special_level.abs();
         SpecialAttacks {
-            poison: if has(Ability::new(53 /* poison_touch */)) {
+            poison: if has(Ability::new(52 /* poison_touch */)) {
                 level
             } else {
                 0
             },
-            life_steal: has(Ability::new(35 /* life_steal */)),
-            stoning_touch: has(Ability::new(66 /* stoning_touch */)),
-            death_touch: has(Ability::new(99 /* death_touch */)),
-            destruction: has(Ability::new(100 /* destruction */)),
-            dispel_evil: has(Ability::new(17 /* dispel_evil */)),
-            exorcise: has(Ability::new(122 /* exorcise */)),
-            create_undead: has(Ability::new(13 /* create_undead */)),
-            power_drain: has(Ability::new(103 /* power_drain */)),
+            life_steal: has(Ability::new(34 /* life_steal */)),
+            stoning_touch: has(Ability::new(65 /* stoning_touch */)),
+            death_touch: has(Ability::new(98 /* death_touch */)),
+            destruction: has(Ability::new(99 /* destruction */)),
+            dispel_evil: has(Ability::new(16 /* dispel_evil */)),
+            exorcise: has(Ability::new(120 /* exorcise */)),
+            create_undead: has(Ability::new(12 /* create_undead */)),
+            power_drain: has(Ability::new(101 /* power_drain */)),
             penalty: level,
-            stoning_given: granted.contains(&Ability::new(66 /* stoning_touch */)),
-            death_given: granted.contains(&Ability::new(99 /* death_touch */)),
-            stoning_gaze: has(Ability::new(64 /* stoning_gaze */)),
-            death_gaze: has(Ability::new(15 /* death_gaze */)),
+            stoning_given: granted.contains(&Ability::new(65 /* stoning_touch */)),
+            death_given: granted.contains(&Ability::new(98 /* death_touch */)),
+            stoning_gaze: has(Ability::new(63 /* stoning_gaze */)),
+            death_gaze: has(Ability::new(14 /* death_gaze */)),
             wound: None,
         }
     }

@@ -1456,7 +1456,7 @@ mod tests {
         });
         w.explore(P0, far_city, HalfInt::from_raw(3));
         // The campaign is set by a means the plan knows (Plane Shift); the demons need none of it.
-        w.cheat_learn_spell(P0, f4x_def::rules::SpellId::new(132 /* plane_shift */));
+        w.cheat_learn_spell(P0, f4x_def::rules::SpellId::new(131 /* plane_shift */));
         w.treasury_mut(P0).ok_or("a treasury")?.mana = HalfInt::from_int(5_000);
         w.wizard_mut(P0)
             .ok_or("a wizard")?
@@ -1503,7 +1503,7 @@ mod tests {
             population: 3,
         });
         w.explore(P0, far_city, HalfInt::from_raw(3));
-        w.cheat_learn_spell(P0, f4x_def::rules::SpellId::new(132) /* plane_shift */);
+        w.cheat_learn_spell(P0, f4x_def::rules::SpellId::new(131) /* plane_shift */);
         w.treasury_mut(P0).ok_or("a treasury")?.mana = HalfInt::from_int(5_000);
         w.wizard_mut(P0)
             .ok_or("a wizard")?
@@ -1622,9 +1622,9 @@ mod tests {
             &mut w,
             at(COAST_CITY.0, COAST_CITY.1),
             &[
-                12, /* ship_wrights_guild */
-                15, /* sawmill */
-                13, /* ship_yard */
+                9,  /* ship_wrights_guild */
+                12, /* sawmill */
+                10, /* ship_yard */
             ],
         );
         w.reveal_map(P0);

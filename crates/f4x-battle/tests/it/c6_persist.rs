@@ -285,7 +285,7 @@ fn a_save_that_breaks_the_battle_rules_is_refused() {
     known.units[0]
         .casting
         .innate
-        .push(spell_id(83 /* fire_bolt */));
+        .push(spell_id(82 /* fire_bolt */));
     assert_eq!(refused(&known), (Ok(()), Ok(())));
 }
 

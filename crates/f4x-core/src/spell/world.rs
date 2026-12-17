@@ -174,7 +174,7 @@ impl World {
     /// Meteor Storm: every unit outside a city is struck, the caster's too, and buildings of
     /// other wizards' cities may fall. The caster's cities are safe.
     fn meteor_storm(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
-        let Some(spell) = self.content.rules.spells.id_numbered(113)
+        let Some(spell) = self.content.rules.spells.id_numbered(112)
         /* meteor_storm */
         else {
             return Vec::new();
@@ -349,7 +349,7 @@ impl World {
         }) {
             return Vec::new();
         }
-        let Some(wrath) = self.content.rules.spells.id_numbered(40)
+        let Some(wrath) = self.content.rules.spells.id_numbered(39)
         /* natures_wrath */
         else {
             return Vec::new();

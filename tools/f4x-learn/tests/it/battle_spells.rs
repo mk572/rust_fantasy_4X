@@ -11,10 +11,10 @@ use f4x_learn::scenario::{generate_raw, Ground, WizardSpec};
 /// Spells that no scenario of this test can offer, with the reason: they need a fallen unit of the
 /// caster's, a hero, or a node.
 const NEEDS_SETUP: [u16; 4] = [
-    137, // raise_dead
-    195, // animate_dead
-    205, // recall_hero
-    105, // magic_vortex
+    136, // raise_dead
+    194, // animate_dead
+    204, // recall_hero
+    104, // magic_vortex
 ];
 
 #[test]

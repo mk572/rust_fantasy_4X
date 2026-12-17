@@ -1281,7 +1281,7 @@ mod tests {
         explore_columns(&mut w, Plane::Arcanus, 0..=39);
         // The far side of the tower is seen: no planar scout goes to look at it.
         explore_columns(&mut w, Plane::Myrror, 0..=5);
-        let seal = f4x_def::rules::SpellId::new(135 /* planar_seal */);
+        let seal = f4x_def::rules::SpellId::new(134 /* planar_seal */);
         w.cheat_learn_spell(crate::testworld::P1, seal);
         w.scenario_add_global(crate::testworld::P1, seal);
         let mut ai = Ai::new(P0);

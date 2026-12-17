@@ -406,22 +406,22 @@
             (common: 0, uncommon: 2, rare: 1, very_rare: 0),   // 11
         ],
         // Spells every wizard knows at the start (spell ids).
-        always_known: [201, 214],
+        always_known: [200, 213],
         // Spells a retort gives at the start.
         retort_known: {
-            17: [207, 211],
+            17: [206, 210],
         },
         // Arcane spells nobody may research at the start. (Spell of Mastery is offered last, when
         // nothing else is left to research; Spell of Return is known.)
-        arcane_closed: [213, 214],
+        arcane_closed: [212, 213],
         // A computer wizard also knows this spell of its main realm (the realm with most books;
         // the first of the realms on a tie). Leave it empty for no such spell.
         ai_main_realm_known: {
-            Nature: 9,
-            Sorcery: 49,
-            Chaos: 84,
-            Life: 129,
-            Death: 166,
+            Nature: 8,
+            Sorcery: 48,
+            Chaos: 83,
+            Life: 128,
+            Death: 165,
         },
         // From the difficulty `ai_main_realm_researchable_from` on (3 is Hard), a computer
         // wizard may also research this spell of its main realm. The original's code checks the
@@ -429,11 +429,11 @@
         // wiki lists these as the spells it means.
         ai_main_realm_researchable_from: 3,
         ai_main_realm_researchable: {
-            Nature: 20,
-            Sorcery: 60,
-            Chaos: 100,
-            Life: 136,
-            Death: 180,
+            Nature: 19,
+            Sorcery: 59,
+            Chaos: 99,
+            Life: 135,
+            Death: 179,
         },
         // Patch 1.40 of the original: while another realm has spells to research, at most this
         // many arcane spells are on offer at once (the patch uses 4). 0 is off, as in the

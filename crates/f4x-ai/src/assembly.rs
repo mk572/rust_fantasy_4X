@@ -473,7 +473,7 @@ mod tests {
     fn earth_gates(w: &mut World, at_squares: &[Position]) -> TestResult {
         for &p in at_squares {
             let city = w.economy().city_at(p).ok_or("a city")?;
-            w.scenario_enchant_city(city, f4x_def::rules::SpellId::new(37 /* earth_gate */), P0);
+            w.scenario_enchant_city(city, f4x_def::rules::SpellId::new(36 /* earth_gate */), P0);
         }
         Ok(())
     }

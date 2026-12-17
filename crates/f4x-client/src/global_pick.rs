@@ -419,7 +419,7 @@ impl App {
     /// first four rows of the list get 1, 4, 2 and 0 so the arrows of a long list show).
     pub(crate) fn open_test_global_pick(&mut self) {
         let rules = &self.game.content().rules;
-        let Some(spell) = rules.spells.id_numbered(210 /* disjunction */) else {
+        let Some(spell) = rules.spells.id_numbered(209 /* disjunction */) else {
             return;
         };
         let globals: Vec<SpellId> = [59, 118, 119, 120, 121]

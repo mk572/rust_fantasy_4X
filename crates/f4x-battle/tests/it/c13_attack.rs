@@ -86,7 +86,7 @@ fn shooting_draws_no_reply() {
 fn a_defender_rolls_the_defense_its_immunities_give_it() {
     use f4x_def::rules::attack_nature::AttackNature;
     use f4x_def::rules::immunity::Immunities;
-    let golem = Immunities::of_numbers(&[72]);
+    let golem = Immunities::of_numbers(&[71]);
     let armoured = |immunities| DefenderState {
         immunities,
         ..def(100, 100, 0)
@@ -129,10 +129,10 @@ fn a_defender_rolls_the_defense_its_immunities_give_it() {
     let arrows = Combatant {
         strength: 6,
         mode: Mode::Ranged,
-        nature: AttackNature::of_numbers(Mode::Ranged, &[3], false),
+        nature: AttackNature::of_numbers(Mode::Ranged, &[2], false),
         ..Combatant::default()
     };
-    let archer_proof = Immunities::of_numbers(&[44]);
+    let archer_proof = Immunities::of_numbers(&[43]);
     let mut through = 0;
     for _ in 0..1_000 {
         through += process_attack(
@@ -207,11 +207,11 @@ fn a_touch_that_is_not_resisted_kills_a_figure_for_each_attacker() {
     assert!((k - 5.4).abs() < 0.3, "{k}");
     // Stoning immunity and magic immunity both stop it.
     let stone_proof = || DefenderState {
-        immunities: Immunities::of_numbers(&[65]),
+        immunities: Immunities::of_numbers(&[64]),
         ..soft(40, 100, 4)
     };
     let warded = || DefenderState {
-        immunities: Immunities::of_numbers(&[40]),
+        immunities: Immunities::of_numbers(&[39]),
         ..soft(40, 100, 4)
     };
     assert!(mean_kills(&touch(stoner), 6, stone_proof) < 1.0);
@@ -304,13 +304,13 @@ fn poison_makes_each_point_of_strength_resisted_or_hurt() {
     // Six checks at resistance 4: six in ten fail, so 3.6 points a time.
     let mean = f64::from(hurt) / f64::from(n);
     assert!((mean - 3.6).abs() < 0.2, "{mean}");
-    let proof = Immunities::of_numbers(&[52]);
+    let proof = Immunities::of_numbers(&[51]);
     let none: i32 = (0..200)
         .map(|_| process_attack(&rules(), &spider, 1, &mut armoured(proof.clone()), &mut r).points)
         .sum();
     assert_eq!(none, 0);
     // Magic immunity does not stop poison.
-    let warded = Immunities::of_numbers(&[40]);
+    let warded = Immunities::of_numbers(&[39]);
     let still: i32 = (0..200)
         .map(|_| process_attack(&rules(), &spider, 1, &mut armoured(warded.clone()), &mut r).points)
         .sum();
@@ -345,7 +345,7 @@ fn life_steal_hurts_past_armour_and_heals_the_thief() {
     assert_eq!(dealt, healed, "what it steals it takes from the target");
     // Death immunity protects against it.
     let proof = DefenderState {
-        immunities: Immunities::of_numbers(&[16]),
+        immunities: Immunities::of_numbers(&[15]),
         ..target()
     };
     let d = process_attack(&rules(), &wraith, 1, &mut proof.clone(), &mut r);
@@ -386,7 +386,7 @@ fn damage_is_sorted_by_what_dealt_it_so_the_dead_know_how_they_fell() {
     assert_eq!((d.drained, d.gone), (d.points, 0));
     // Magic immunity keeps the victim from being raised.
     let warded = DefenderState {
-        immunities: Immunities::of_numbers(&[40]),
+        immunities: Immunities::of_numbers(&[39]),
         ..target()
     };
     let d = process_attack(&rules(), &ghoul, 4, &mut warded.clone(), &mut r);
@@ -478,7 +478,7 @@ fn a_gaze_makes_each_figure_resist_in_the_thrown_step_only() {
     assert!((multi - 9.6).abs() < 0.4, "{multi}");
     let death = mean_kills(&gazer(false, true, Mode::ThrownOrBreath), 1, || {
         DefenderState {
-            immunities: Immunities::of_numbers(&[16]),
+            immunities: Immunities::of_numbers(&[15]),
             ..soft(10, 100, 4)
         }
     });
@@ -517,7 +517,7 @@ fn invulnerability_blocks_two_more_points_of_each_hit() {
     for _ in 0..2_000 {
         let mut a = def(100, 100, 0);
         let mut b = def(100, 100, 0);
-        b.put_enchantment(SpellId::new(143));
+        b.put_enchantment(SpellId::new(142));
         plain += process_attack(&rules(), &combatant(5, 0), 4, &mut a, &mut r).points;
         invulnerable += process_attack(&rules(), &combatant(5, 0), 4, &mut b, &mut r).points;
     }
@@ -529,7 +529,7 @@ fn invulnerability_blocks_two_more_points_of_each_hit() {
 fn a_sleeper_takes_every_blow_at_full_strength() {
     let mut r = rng(5);
     let mut d = def(1, 100, 100);
-    d.put_enchantment(SpellId::new(165));
+    d.put_enchantment(SpellId::new(164));
     d.figures = 1;
     d.figures_max = 1;
     let hit = process_attack(&rules(), &combatant(5, 0), 1, &mut d, &mut r);
@@ -607,13 +607,13 @@ fn immolation_burns_the_defender_on_top_of_the_blows() {
     // No melee dice, so every point comes from the strength-four fire.
     assert!(dealt.points > 0, "the fire hurt");
     let mut immune = def(4, 10, 0);
-    immune.immunities = Immunities::of_numbers(&[21]);
+    immune.immunities = Immunities::of_numbers(&[20]);
     assert_eq!(
         process_attack(&rules(), &burning, 1, &mut immune, &mut r).points,
         0
     );
     let mut warded = def(4, 10, 0);
-    warded.immunities = Immunities::of_numbers(&[40]);
+    warded.immunities = Immunities::of_numbers(&[39]);
     assert_eq!(
         process_attack(&rules(), &burning, 1, &mut warded, &mut r).points,
         0
@@ -650,7 +650,7 @@ fn fear_keeps_figures_from_striking_back() {
     // A defender immune to death is not frightened.
     let mut r = rng(14);
     let mut steady = fighter(false, 4);
-    steady.state.immunities = Immunities::of_numbers(&[16]);
+    steady.state.immunities = Immunities::of_numbers(&[15]);
     let scary = fighter(true, 0);
     let total: i32 = (0..500)
         .map(|_| {
@@ -754,21 +754,21 @@ fn fire_dice_do_nothing_to_a_defender_immune_to_fire() {
         ..combatant(5, 0)
     };
     assert_eq!(blade.strength_against(&Immunities::default()), 5);
-    assert_eq!(blade.strength_against(&Immunities::of_numbers(&[21])), 3);
+    assert_eq!(blade.strength_against(&Immunities::of_numbers(&[20])), 3);
     // Cold immunity does not stop them, and they never count for more than the blow has.
-    assert_eq!(blade.strength_against(&Immunities::of_numbers(&[10])), 5);
+    assert_eq!(blade.strength_against(&Immunities::of_numbers(&[9])), 5);
     let weak = Combatant {
         parts: vec![(2, fire)],
         ..combatant(1, 0)
     };
-    assert_eq!(weak.strength_against(&Immunities::of_numbers(&[21])), 0);
+    assert_eq!(weak.strength_against(&Immunities::of_numbers(&[20])), 0);
     // A part of two types is lost to an immunity to either.
     let both = Combatant {
         parts: vec![(2, DamageTypes::of(&[DamageType::Fire, DamageType::Cold]))],
         ..combatant(5, 0)
     };
-    assert_eq!(both.strength_against(&Immunities::of_numbers(&[10])), 3);
-    assert_eq!(both.strength_against(&Immunities::of_numbers(&[21])), 3);
+    assert_eq!(both.strength_against(&Immunities::of_numbers(&[9])), 3);
+    assert_eq!(both.strength_against(&Immunities::of_numbers(&[20])), 3);
 }
 
 #[test]
@@ -879,7 +879,7 @@ fn a_weapons_ability_counts_for_the_attacks_of_that_weapon_and_no_others() {
     use f4x_battle::unit::FieldBonus;
 
     let content = f4x_battle::testutil::content();
-    let life_steal = f4x_def::rules::Ability::new(35 /* life_steal */);
+    let life_steal = f4x_def::rules::Ability::new(34 /* life_steal */);
     let mut unit =
         f4x_battle::testutil::unit_as(104 /* high_men_spearmen */, f4x_battle::Side::Attacker);
     let mut sheet = unit.sheet().clone();
@@ -919,7 +919,7 @@ fn a_supernatural_blow_of_many_hits_hurts_through_any_defence() {
     let rules = &f4x_battle::testutil::content().rules;
     let unit = with_ability(
         104, /* high_men_spearmen */
-        107, /* supernatural */
+        105, /* supernatural */
     );
     let least = unit
         .combatant(Mode::Melee, 30, 7, rules, false, FieldBonus::default())
@@ -960,10 +960,10 @@ fn a_quick_casters_spell_leaves_it_moves_and_its_attack() {
     let rules = &f4x_battle::testutil::content().rules;
     let cost = rules
         .abilities
-        .get(f4x_def::rules::Ability::new(108 /* quick_casting */))
+        .get(f4x_def::rules::Ability::new(106 /* quick_casting */))
         .cast_moves;
     let mut battle = f4x_battle::testutil::face_to_face(104 /* high_men_spearmen */, 104, 1);
-    battle.units[0] = with_ability(104, 108 /* quick_casting */);
+    battle.units[0] = with_ability(104, 106 /* quick_casting */);
     battle.units[0].refill_moves();
     let before = battle.units[0].moves_left;
     battle.pay_unit_cast(
@@ -988,7 +988,7 @@ fn a_sharpshooter_hurts_a_distant_target_more_than_others_do() {
                     seed,
                 );
                 if sharp {
-                    let mut unit = with_ability(106, 109 /* sharpshooting */);
+                    let mut unit = with_ability(106, 107 /* sharpshooting */);
                     unit.cell = battle.units[0].cell;
                     battle.units[0] = unit;
                 }
@@ -1013,7 +1013,7 @@ fn magic_arrows_are_shot_without_mana() {
     let content = f4x_battle::testutil::content();
     let shots_left = |arrows: bool| {
         let mut unit = if arrows {
-            with_ability(13 /* magician */, 121 /* own_arrows */)
+            with_ability(13 /* magician */, 119 /* own_arrows */)
         } else {
             f4x_battle::testutil::unit_as(13, f4x_battle::Side::Attacker)
         };
@@ -1068,7 +1068,7 @@ fn a_heros_army_abilities_help_its_side() {
         item_spell_skill: 0,
     });
     sheet.abilities.push(f4x_def::rules::Ability::new(
-        116, /* supply_commander */
+        114, /* supply_commander */
     ));
     unit.set_sheet(sheet);
     unit.bind(&content);
@@ -1103,7 +1103,7 @@ fn a_heros_army_abilities_help_its_side() {
 fn exorcise_banishes_figures_of_a_fantastic_unit_and_leaves_others() {
     use f4x_battle::unit::FieldBonus;
     let rules = &f4x_battle::testutil::content().rules;
-    let attacker = with_ability(104, 122 /* exorcise */).combatant(
+    let attacker = with_ability(104, 120 /* exorcise */).combatant(
         Mode::Melee,
         1,
         0,
@@ -1141,7 +1141,7 @@ fn a_shadow_strike_gives_a_melee_unit_a_throw() {
         .is_none());
     let shadow = with_ability(
         105, /* high_men_swordsmen */
-        123, /* shadow_strike */
+        121, /* shadow_strike */
     );
     let thrown = shadow
         .thrown_combatant(rules, false, FieldBonus::default())
@@ -1167,7 +1167,7 @@ fn necromancy_raises_the_winners_fallen() {
     };
     assert!(raised(&battle) == Raised::No);
     // A carrier experienced enough to pay for it.
-    let mut carrier = with_ability(104, 124 /* necromancy */);
+    let mut carrier = with_ability(104, 122 /* necromancy */);
     carrier.cell = battle.units[0].cell;
     battle.units[0] = carrier;
     assert!(raised(&battle) == Raised::Undead);
@@ -1178,7 +1178,7 @@ fn a_box_calls_creatures_up_to_what_its_carriers_level_pays() {
     let content = f4x_battle::testutil::content();
     let mut battle = f4x_battle::testutil::battle_of(&[(104, (2, 5))], &[(104, (12, 5))], 1);
     let mut carrier = {
-        let mut u = with_ability(104, 125 /* pandoras_box */);
+        let mut u = with_ability(104, 123 /* pandoras_box */);
         let mut sheet = u.sheet().clone();
         sheet.xp = 100_000;
         u.set_sheet(sheet);
@@ -1190,7 +1190,7 @@ fn a_box_calls_creatures_up_to_what_its_carriers_level_pays() {
     let budgets = &content
         .rules
         .abilities
-        .get(f4x_def::rules::Ability::new(125 /* pandoras_box */))
+        .get(f4x_def::rules::Ability::new(123 /* pandoras_box */))
         .summon_budgets;
     let level = battle.units[0].level().min(budgets.len() - 1);
     // A call may overdraw the budget by its surcharge only.
@@ -1198,7 +1198,7 @@ fn a_box_calls_creatures_up_to_what_its_carriers_level_pays() {
         + content
             .rules
             .abilities
-            .get(f4x_def::rules::Ability::new(125 /* pandoras_box */))
+            .get(f4x_def::rules::Ability::new(123 /* pandoras_box */))
             .summon_surcharge;
     battle.start();
     for _ in 0..10 {

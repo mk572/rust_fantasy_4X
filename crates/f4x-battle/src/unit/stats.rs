@@ -332,7 +332,7 @@ impl BattleUnit {
         let extra = rules.map_or(0, |r| r.battle.weapon_bonus(self.weapon_quality));
         let physical_shot = rules.is_some_and(|r| weapon_shot_of(&sheet.abilities, r).is_some());
         let lucky = rules
-            .filter(|_| sheet.abilities.contains(&Ability::new(39 /* lucky */)))
+            .filter(|_| sheet.abilities.contains(&Ability::new(38 /* lucky */)))
             .map(|r| r.battle.lucky)
             .unwrap_or_default();
         let (melee, ranged) = (stat(Stat::Melee), stat(Stat::Ranged));
@@ -371,7 +371,7 @@ impl BattleUnit {
                 .map(|d| d.thrown_percent)
                 .max()
                 .unwrap_or(0);
-            let thrown = Ability::new(69 /* thrown */);
+            let thrown = Ability::new(68 /* thrown */);
             if percent > 0 && (s.ranged_kind == RangedKind::None || s.abilities.contains(&thrown)) {
                 s.ranged_kind = RangedKind::Short;
                 s.own_ranged = s.own_melee * percent / 100;

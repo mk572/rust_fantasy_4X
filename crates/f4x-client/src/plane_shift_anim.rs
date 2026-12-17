@@ -200,7 +200,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(132 /* plane_shift */)
+            .id_numbered(131 /* plane_shift */)
             .ok_or("no plane_shift")?;
         app.announce_square_spell(HUMAN, spell, from);
         assert!(!app.modals.has(kind::SQUARE_ANIM));

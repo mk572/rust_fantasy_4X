@@ -87,8 +87,8 @@ mod tests {
     fn the_shipped_table_reads() -> TestResult {
         let table = load_sound(&[&crate::testutil::content_dir()])?;
         assert!(validate_sound(&table).is_empty());
-        assert_eq!(table.spells[&96 /* fireball */], 93);
-        assert_eq!(table.global_music[&80 /* time_stop */], 25);
+        assert_eq!(table.spells[&95 /* fireball */], 93);
+        assert_eq!(table.global_music[&79 /* time_stop */], 25);
         Ok(())
     }
 }

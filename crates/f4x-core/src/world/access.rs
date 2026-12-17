@@ -284,7 +284,7 @@ impl World {
             }
         }
         if bonus >= 2 {
-            if let Some(crusade) = self.content.rules.spells.id_numbered(158 /* crusade */) {
+            if let Some(crusade) = self.content.rules.spells.id_numbered(157 /* crusade */) {
                 self.add_global(player, crusade);
             }
         }

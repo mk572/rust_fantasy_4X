@@ -76,7 +76,7 @@ fn a_seized_unit_acts_for_the_enemy_for_a_turn_and_goes_home_when_its_side_has_o
             ],
             seed,
         );
-        b.units[1].put_enchantment(SpellId::new(46 /* confusion */));
+        b.units[1].put_enchantment(SpellId::new(45 /* confusion */));
         let events = end_turns(&mut b, 1);
         let seized = events.iter().any(|e| {
             matches!(
@@ -661,7 +661,7 @@ fn wrack_and_call_lightning_hurt_the_casters_enemies_at_the_start_of_each_turn()
         104, /* high_men_spearmen */
     );
     b.units[1].force(f4x_def::rules::stats::Stat::Resistance, 0);
-    b.units[1].put_enchantment(SpellId::new(181 /* wraith_form */));
+    b.units[1].put_enchantment(SpellId::new(180 /* wraith_form */));
     b.raise_field(Side::Attacker, Field::Wrack, spell_for(Field::Wrack));
     end_turns(&mut b, 4);
     assert!(b.units[1].hit_points() < b.units[1].max_hit_points());
@@ -713,8 +713,8 @@ fn wrack_spares_a_resistance_of_nine_and_the_immune_and_hurts_a_resistance_of_ei
         wrack_strikes(9, &[]).is_empty(),
         "nine and the +1 cannot fail"
     );
-    assert!(wrack_strikes(0, &[16 /* death_immunity */]).is_empty());
-    assert!(wrack_strikes(0, &[40 /* magic_immunity */]).is_empty());
+    assert!(wrack_strikes(0, &[15 /* death_immunity */]).is_empty());
+    assert!(wrack_strikes(0, &[39 /* magic_immunity */]).is_empty());
     assert!(
         !wrack_strikes(8, &[]).is_empty(),
         "a roll of ten still beats eight and the +1"
@@ -808,7 +808,7 @@ fn pair(ours: u16, theirs: u16) -> Battle {
 
 #[test]
 fn flame_blade_strengthens_only_the_arms_a_unit_has() -> Result<(), String> {
-    let blade = SpellId::new(94 /* flame_blade */);
+    let blade = SpellId::new(93 /* flame_blade */);
     // Spearmen with a throw, a catapult with a boulder and no melee.
     for (unit, strengthens) in [
         (104 /* high_men_spearmen */, true),

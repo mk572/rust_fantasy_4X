@@ -52,13 +52,13 @@ pub(crate) fn healing(
         if units.unit_is_death(unit) {
             continue;
         }
-        let regeneration = Ability::new(55 /* regeneration */);
+        let regeneration = Ability::new(54 /* regeneration */);
         let lost = units.unit_is_undead(unit)
             && units
                 .content
                 .rules
                 .abilities
-                .by_num(55 /* regeneration */)
+                .by_num(54 /* regeneration */)
                 .is_some_and(|a| a.lost_by_raised);
         if units.unit_has_ability(unit, regeneration) && !lost {
             out.push((unit, 0));

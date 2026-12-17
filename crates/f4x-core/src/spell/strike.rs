@@ -714,10 +714,10 @@ mod tests {
         let at = w.city_position(city).ok_or("the city's square")?;
         // A chain of buildings, each needed by the next: one falls only after those that need it.
         for n in [
-            3, /* barracks */
-            8, /* smithy */
-            4, /* armory */
-            5, /* fighters_guild */
+            0, /* barracks */
+            5, /* smithy */
+            1, /* armory */
+            2, /* fighters_guild */
         ] {
             let b = w
                 .content()
@@ -729,7 +729,7 @@ mod tests {
         }
         // A copy of the world has handles of its own: the city is found by its square.
         let there = |w: &World| w.economy().city_at(at).map(Target::City);
-        for spell in [26 /* earthquake */, 119 /* call_the_void */] {
+        for spell in [25 /* earthquake */, 118 /* call_the_void */] {
             holds(&w, spell, Some(Target::City(city)), false, |w, s, rng| {
                 let target = there(w);
                 cast(w, s, target, rng)
@@ -738,7 +738,7 @@ mod tests {
         // One turn of a Chaos Rift on the city.
         holds(
             &w,
-            110, /* chaos_rift */
+            109, /* chaos_rift */
             Some(Target::City(city)),
             true,
             |w, s, rng| {
@@ -755,9 +755,9 @@ mod tests {
         let (w, _, outside) = victims()?;
         let at = Some(Target::Tile(outside));
         for (spell, sampled) in [
-            (25 /* ice_storm */, true),
-            (107 /* fire_storm */, true),
-            (187 /* black_wind */, false),
+            (24 /* ice_storm */, true),
+            (106 /* fire_storm */, true),
+            (186 /* black_wind */, false),
         ] {
             holds(&w, spell, at, sampled, |w, s, rng| cast(w, s, at, rng))?;
         }
@@ -767,13 +767,13 @@ mod tests {
     #[test]
     fn a_strike_on_the_world_costs_what_its_preview_says() -> Result<(), String> {
         let (w, _, _) = victims()?;
-        for spell in [75 /* great_unsummoning */, 199 /* death_wish */] {
+        for spell in [74 /* great_unsummoning */, 198 /* death_wish */] {
             holds(&w, spell, None, false, |w, s, rng| cast(w, s, None, rng))?;
         }
         // One turn of each world spell kept by the caster.
         for (spell, sampled) in [
-            (113 /* meteor_storm */, true),
-            (120 /* armageddon */, false),
+            (112 /* meteor_storm */, true),
+            (119 /* armageddon */, false),
         ] {
             holds(&w, spell, None, sampled, |w, s, rng| {
                 w.scenario_add_global(P0, s);
@@ -806,7 +806,7 @@ mod tests {
                 }
             }
         }
-        holds(&w, 114 /* great_wasting */, None, false, |w, s, rng| {
+        holds(&w, 113 /* great_wasting */, None, false, |w, s, rng| {
             w.scenario_add_global(P0, s);
             w.process_world_enchantments(rng);
         })
@@ -820,7 +820,7 @@ mod tests {
         let rules = &w.content().rules;
         let wish = rules
             .spells
-            .id_numbered(199 /* death_wish */)
+            .id_numbered(198 /* death_wish */)
             .ok_or("death wish")?;
         let preview = w.strike_preview(P0, wish, None);
         assert!(
@@ -830,7 +830,7 @@ mod tests {
         assert!(!preview.units.is_empty());
         let quake = rules
             .spells
-            .id_numbered(26 /* earthquake */)
+            .id_numbered(25 /* earthquake */)
             .ok_or("earthquake")?;
         let target = Some(Target::City(city));
         let all = w.strike_preview(P0, quake, target);

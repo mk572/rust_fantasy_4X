@@ -831,7 +831,7 @@ fn a_hurt_unit_mends_faster_in_its_city_than_in_the_field_and_faster_with_a_heal
             if w.units().unit_is_healer(u)
                 || w.units().unit_is_death(u)
                 || w.units()
-                    .unit_has_ability(u, Ability::new(55 /* regeneration */))
+                    .unit_has_ability(u, Ability::new(54 /* regeneration */))
             {
                 w.scenario_remove_unit(u);
                 continue;

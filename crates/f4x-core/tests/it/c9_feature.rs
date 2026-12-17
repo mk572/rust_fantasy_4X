@@ -566,7 +566,7 @@ fn the_guards_stand_for_the_fight_and_a_lost_assault_leaves_the_site() {
             // Visible to all, but for a guard that is invisible by its own ability.
             let invisible =
                 s.w.units()
-                    .unit_has_ability(u, f4x_def::rules::Ability::new(33 /* invisibility */));
+                    .unit_has_ability(u, f4x_def::rules::Ability::new(32 /* invisibility */));
             assert!(
                 invisible || s.w.economy().unit_visible_to(u, s.p),
                 "{}",
@@ -597,7 +597,7 @@ fn nature_awareness_shows_the_guards_of_every_site() {
     for mut s in scenes() {
         let feature = encounter(&s.w);
         let lair = put_lair(&mut s.w, s.site, feature, true);
-        let spell = SpellId::new(34 /* nature_awareness */);
+        let spell = SpellId::new(33 /* nature_awareness */);
         s.w.scenario_add_global(s.p, spell);
         assert_eq!(
             s.w.economy().lair_guards_known_to(s.site, s.p),
@@ -1285,7 +1285,7 @@ fn a_node_pays_its_owner_more_with_stronger_magic_and_with_node_mastery() {
 fn a_raised_volcano_gives_its_wizard_power_until_it_goes_out() {
     for mut s in scenes() {
         s.w.cheat_reveal(s.p);
-        let spell = SpellId::new(98 /* raise_volcano */);
+        let spell = SpellId::new(97 /* raise_volcano */);
         s.w.cheat_learn_spell(s.p, spell);
         s.w.treasury_mut(s.p).expect("a treasury").mana =
             f4x_def::half_int::HalfInt::from_int(10_000);
@@ -1525,7 +1525,7 @@ fn a_hiding_guard_is_no_target_for_a_unit_spell_until_a_spell_shows_it() {
             aimed(&s.w)
         );
         // Nature Awareness shows the units there: the guard can be aimed at, and seen.
-        s.w.scenario_add_global(s.p, SpellId::new(34 /* nature_awareness */));
+        s.w.scenario_add_global(s.p, SpellId::new(33 /* nature_awareness */));
         assert!(s.w.economy().unit_visible_to(guard, s.p), "{}", s.name);
         assert_eq!(aimed(&s.w), Ok(()), "{}", s.name);
         assert!(!s.w.economy().unit_visible_to(guard, s.other), "{}", s.name);

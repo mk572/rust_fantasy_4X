@@ -1170,15 +1170,15 @@ mod tests {
                 })
                 .expect("a spell the levers list")
         };
-        assert_eq!(felt(&w, curse(85)), listed(85), "corruption");
+        assert_eq!(felt(&w, curse(84)), listed(84), "corruption");
         assert_eq!(felt(&w, curse(1)), 0, "a spell that is no curse");
         let cast = |n| DiplomacyEvent::EnchantmentCast {
             caster: P1,
             spell: spell(n),
         };
-        assert_eq!(felt(&w, cast(213)), listed(213), "the Spell of Mastery");
-        assert_eq!(felt(&w, cast(120)), listed(120), "armageddon");
-        assert!(felt(&w, cast(59)) > 0, "the Aura of Majesty pleases");
+        assert_eq!(felt(&w, cast(212)), listed(212), "the Spell of Mastery");
+        assert_eq!(felt(&w, cast(119)), listed(119), "armageddon");
+        assert!(felt(&w, cast(58)) > 0, "the Aura of Majesty pleases");
         assert_eq!(felt(&w, cast(1)), 0, "an enchantment nobody minds");
     }
 
@@ -1251,7 +1251,7 @@ mod tests {
     #[test]
     fn an_enchantment_kept_up_sours_the_feeling_every_turn_and_one_look_a_turn_counts() {
         let mut w = pair(8, 8, 100);
-        w.scenario_add_global(P1, f4x_core::rules::SpellId::new(120 /* armageddon */));
+        w.scenario_add_global(P1, f4x_core::rules::SpellId::new(119 /* armageddon */));
         let mut m = mind(&w, 0);
         looks(&mut w, &mut m, 3);
         assert!(

@@ -621,7 +621,7 @@ mod tests {
         let spell = content
             .rules
             .spells
-            .id_numbered(11 /* cracks_call */)
+            .id_numbered(10 /* cracks_call */)
             .expect("a spell of the content");
         let under = (10, 5);
         let battle = battle_of(

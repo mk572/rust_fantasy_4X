@@ -1218,7 +1218,7 @@ pub(crate) fn battle_spell_gain(view: &PlayerView) -> f32 {
 
 /// The share (0 to 1) of `units` units the wizard can give magical weapons before a fight: it
 /// knows a spell for the battle that does it (a unit's lasting spell that grants `magical_weapon`,
-/// 41, one cast for each unit as far as the usable mana goes, or the battlefield spell Metal Fires,
+/// 40, one cast for each unit as far as the usable mana goes, or the battlefield spell Metal Fires,
 /// one cast for all of them).
 pub(crate) fn arming_share(view: &PlayerView, units: usize) -> f32 {
     let Some(w) = view.wizard() else {
@@ -1482,7 +1482,7 @@ mod tests {
             .filter(|&&s| city_change(&view, big, s, P0) != city_change(&view, small, s, P0))
             .count();
         assert!(differ > 0, "no city spell tells the cities apart");
-        let prosperity = SpellId::new(145 /* prosperity */);
+        let prosperity = SpellId::new(144 /* prosperity */);
         let (on_big, on_small) = (
             city_change(&view, big, prosperity, P0),
             city_change(&view, small, prosperity, P0),
@@ -1519,8 +1519,8 @@ mod tests {
     fn a_defending_spell_is_worth_more_with_an_enemy_by_the_city() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
         let home = at(INLAND_CITY.0, INLAND_CITY.1);
-        let wall = SpellId::new(3 /* wall_of_stone */);
-        let eye = SpellId::new(12 /* natures_eye */);
+        let wall = SpellId::new(2 /* wall_of_stone */);
+        let eye = SpellId::new(11 /* natures_eye */);
         let city = PlayerView::new(&w, P0).city_at(home).ok_or("the city")?;
         let worth = |w: &f4x_core::world::World, spell| {
             defence_worth(&PlayerView::new(w, P0), city, home, spell)
@@ -1598,7 +1598,7 @@ mod tests {
     #[test]
     fn a_strike_counts_a_foes_losses_for_it_and_its_own_against_it() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
-        let unsummoning = SpellId::new(75 /* great_unsummoning */);
+        let unsummoning = SpellId::new(74 /* great_unsummoning */);
         // The rival's creatures by the wizard's city, where it sees them.
         spawn(
             &mut w,
@@ -1633,7 +1633,7 @@ mod tests {
     #[test]
     fn a_strike_on_a_city_goes_where_it_causes_the_most_loss() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
-        let quake = SpellId::new(26 /* earthquake */);
+        let quake = SpellId::new(25 /* earthquake */);
         let small = second_city(&mut w, P1, 9, 2);
         // A scout of the wizard's by the small city sees what stands in it.
         spawn(&mut w, P0, at(9, 9), 104 /* high_men_spearmen */, 1);
@@ -1663,7 +1663,7 @@ mod tests {
     fn a_spell_on_the_land_is_worth_what_it_changes_for_whom() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
         w.cheat_reveal(P0);
-        let corruption = SpellId::new(85 /* corruption */);
+        let corruption = SpellId::new(84 /* corruption */);
         let view = PlayerView::new(&w, P0);
         let own = (1..=2)
             .filter_map(|d| view.shift(at(INLAND_CITY.0, INLAND_CITY.1), d, 0))
@@ -1687,7 +1687,7 @@ mod tests {
             land_worth(&view, corruption, theirs) > 0.0,
             "a rival at war"
         );
-        let change = SpellId::new(15 /* change_terrain */);
+        let change = SpellId::new(14 /* change_terrain */);
         if let Some((_, t)) = crate::change_terrain::choice(&view, change) {
             assert!(land_worth(&view, change, t) > 0.0, "more food");
         }
@@ -1698,7 +1698,7 @@ mod tests {
     #[test]
     fn earth_lore_is_worth_the_ground_it_shows() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
-        let lore = SpellId::new(10 /* earth_lore */);
+        let lore = SpellId::new(9 /* earth_lore */);
         let far = Target::Tile(at(30, 6));
         let unexplored = land_worth(&PlayerView::new(&w, P0), lore, far);
         assert!(unexplored > 0.0);
@@ -1750,8 +1750,8 @@ mod tests {
     #[test]
     fn a_spell_on_every_wizards_units_weighs_the_foes_at_war() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
-        let surge = SpellId::new(116 /* chaos_surge */);
-        let night = SpellId::new(197 /* eternal_night */);
+        let surge = SpellId::new(115 /* chaos_surge */);
+        let night = SpellId::new(196 /* eternal_night */);
         spawn(
             &mut w,
             P0,
@@ -1791,8 +1791,8 @@ mod tests {
     #[test]
     fn the_masteries_of_units_to_come_are_worth_the_army_they_change() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
-        let doom = SpellId::new(117 /* doom_mastery */);
-        let zombies = SpellId::new(188 /* zombie_mastery */);
+        let doom = SpellId::new(116 /* doom_mastery */);
+        let zombies = SpellId::new(187 /* zombie_mastery */);
         assert_eq!(mastery_worth(&PlayerView::new(&w, P0), doom), 0.0);
         spawn(
             &mut w,
@@ -1817,17 +1817,17 @@ mod tests {
     #[test]
     fn the_spells_of_sight_and_standing_are_worth_something_when_they_serve() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
-        let detect = SpellId::new(206 /* detect_magic */);
-        let awareness = SpellId::new(209 /* awareness */);
-        let aura = SpellId::new(59 /* aura_of_majesty */);
-        let seal = SpellId::new(135 /* planar_seal */);
+        let detect = SpellId::new(205 /* detect_magic */);
+        let awareness = SpellId::new(208 /* awareness */);
+        let aura = SpellId::new(58 /* aura_of_majesty */);
+        let seal = SpellId::new(134 /* planar_seal */);
         let worth = |w: &f4x_core::world::World, s, before: &[u16]| {
             let view = PlayerView::new(w, P0);
             let k = crate::wizardry::kind(&view.content().rules, view.spell(s));
             worth_at(&view, s, k, None, before)
         };
         assert_eq!(worth(&w, detect, &[]), 0.0, "no Spell Blast known");
-        let blast = SpellId::new(58 /* spell_blast */);
+        let blast = SpellId::new(57 /* spell_blast */);
         assert!(w.cheat_learn_spell(P0, blast));
         assert!(worth(&w, detect, &[]) > 0.0, "Spell Blast known");
         let fresh = worth(&w, awareness, &[]);
@@ -1849,13 +1849,13 @@ mod tests {
         w.make_contact(P0, P1);
         let home = at(INLAND_CITY.0, INLAND_CITY.1);
         let city = w.economy().city_at(home).ok_or("a city")?;
-        let area = SpellId::new(204 /* disenchant_area */);
+        let area = SpellId::new(203 /* disenchant_area */);
         let view = PlayerView::new(&w, P0);
         assert_eq!(disenchant_worth(&view, area, home), 0.0, "no curse");
-        w.scenario_enchant_city(city, SpellId::new(189 /* famine */), P1);
+        w.scenario_enchant_city(city, SpellId::new(188 /* famine */), P1);
         assert!(disenchant_worth(&PlayerView::new(&w, P0), area, home) > 0.0);
         w.declare_war(P0, P1);
-        w.scenario_add_global(P1, SpellId::new(158 /* crusade */));
+        w.scenario_add_global(P1, SpellId::new(157 /* crusade */));
         spawn(
             &mut w,
             P1,
@@ -1868,10 +1868,10 @@ mod tests {
             .globals_of_enemies()
             .first()
             .ok_or("the foe's Crusade")?;
-        let disjunction = SpellId::new(210 /* disjunction */);
+        let disjunction = SpellId::new(209 /* disjunction */);
         let ended = disjunction_worth(&view, disjunction, crusade);
         assert!(ended > 0.0, "{ended}");
-        let odds = view.dispel_odds(disjunction, SpellId::new(158 /* crusade */), P1);
+        let odds = view.dispel_odds(disjunction, SpellId::new(157 /* crusade */), P1);
         assert!(odds > 0.0 && odds < 1.0, "{odds}");
         assert_eq!(blast_worth(&view, P1), 0.0, "nothing cast");
         Ok(())
@@ -1883,7 +1883,7 @@ mod tests {
     fn a_counter_spell_is_worth_the_foes_books_in_its_realms() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
-        let omens = SpellId::new(198 /* evil_omens */);
+        let omens = SpellId::new(197 /* evil_omens */);
         let realms = &w
             .content()
             .rules
@@ -1924,7 +1924,7 @@ mod tests {
     fn the_curses_and_unit_spells_are_worth_what_they_do() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
-        let drain = SpellId::new(171 /* drain_power */);
+        let drain = SpellId::new(170 /* drain_power */);
         let worth = |w: &f4x_core::world::World, s, t| {
             let view = PlayerView::new(w, P0);
             let k = crate::wizardry::kind(&view.content().rules, view.spell(s));
@@ -1934,20 +1934,20 @@ mod tests {
         let home = at(INLAND_CITY.0, INLAND_CITY.1);
         let stack = spawn(&mut w, P0, home, 104 /* high_men_spearmen */, 2);
         let first = *stack.first().ok_or("a unit")?;
-        let cures = SpellId::new(19 /* natures_cures */);
+        let cures = SpellId::new(18 /* natures_cures */);
         assert_eq!(worth(&w, cures, Target::Unit(first)), 0.0, "nobody hurt");
         w.scenario_set_hurt(first, 1);
         assert!(worth(&w, cures, Target::Unit(first)) > 0.0, "a wound");
         let there = at(INLAND_CITY.0 + 1, INLAND_CITY.1);
         spawn(&mut w, P1, there, 104 /* high_men_spearmen */, 2);
-        let stasis = SpellId::new(68 /* stasis */);
+        let stasis = SpellId::new(67 /* stasis */);
         assert_eq!(worth(&w, stasis, Target::Tile(there)), 0.0, "at peace");
         w.declare_war(P0, P1);
         assert!(worth(&w, drain, Target::Player(P1)) > 0.0, "at war");
         assert!(worth(&w, stasis, Target::Tile(there)) > 0.0, "the foe held");
         let view = PlayerView::new(&w, P0);
         assert_eq!(
-            resurrection_worth(&view, SpellId::new(133 /* resurrection */)),
+            resurrection_worth(&view, SpellId::new(132 /* resurrection */)),
             0.0
         );
         Ok(())
@@ -1968,12 +1968,12 @@ mod tests {
             let k = crate::wizardry::kind(&view.content().rules, view.spell(s));
             move_worth(&view, s, k, Some(t))
         };
-        let alone = worth(8 /* water_walking */, Target::Unit(one));
+        let alone = worth(7 /* water_walking */, Target::Unit(one));
         assert!(alone > 0.0);
         for num in [
-            63,  /* wind_walking */
-            47,  /* word_of_recall */
-            132, /* plane_shift */
+            62,  /* wind_walking */
+            46,  /* word_of_recall */
+            131, /* plane_shift */
         ] {
             let carried = worth(num, Target::Unit(one));
             assert!(
@@ -1986,7 +1986,7 @@ mod tests {
             .city_at(at(INLAND_CITY.0, INLAND_CITY.1))
             .ok_or("a city")?;
         assert_eq!(
-            worth(153 /* astral_gate */, Target::City(city)),
+            worth(152 /* astral_gate */, Target::City(city)),
             0.0,
             "no fighters in it"
         );
@@ -2029,7 +2029,7 @@ mod tests {
         let big = view
             .city_at(at(INLAND_CITY.0, INLAND_CITY.1))
             .ok_or("the first city")?;
-        let altar = SpellId::new(146 /* altar_of_battle */);
+        let altar = SpellId::new(145 /* altar_of_battle */);
         let (on_big, on_small) = (
             trained_worth(&view, big, altar),
             trained_worth(&view, small, altar),
@@ -2038,7 +2038,7 @@ mod tests {
         assert_eq!(best_city(&view, altar).map(|b| b.0), Some(big));
         // A spell that trains no one adds nothing to the fighters.
         assert_eq!(
-            trained_worth(&view, big, SpellId::new(145 /* prosperity */)),
+            trained_worth(&view, big, SpellId::new(144 /* prosperity */)),
             0.0
         );
         Ok(())
@@ -2056,7 +2056,7 @@ mod tests {
             .city_at(at(INLAND_CITY.0, INLAND_CITY.1))
             .ok_or("the first city")?;
         let rules = &view.content().rules;
-        let altar = SpellId::new(146 /* altar_of_battle */);
+        let altar = SpellId::new(145 /* altar_of_battle */);
         let xp = view
             .city_starting_xp(city, Some(altar))
             .ok_or("starting xp")?;

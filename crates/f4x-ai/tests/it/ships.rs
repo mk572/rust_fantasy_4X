@@ -113,24 +113,24 @@ fn each_ship_needs_its_building() -> TestResult {
     assert!(can_build(&w, 35 /* trireme */)?.is_err());
     assert!(can_build(&w, 36 /* galley */)?.is_err());
     assert!(can_build(&w, 38 /* warship */)?.is_err());
-    ship_building(&mut w, &[12 /* ship_wrights_guild */]);
+    ship_building(&mut w, &[9 /* ship_wrights_guild */]);
     assert_eq!(can_build(&w, 35 /* trireme */)?, Ok(()));
     assert!(
         can_build(&w, 36 /* galley */)?.is_err(),
         "a guild is not a yard"
     );
-    ship_building(&mut w, &[15 /* sawmill */, 13 /* ship_yard */]);
+    ship_building(&mut w, &[12 /* sawmill */, 10 /* ship_yard */]);
     assert_eq!(can_build(&w, 36 /* galley */)?, Ok(()));
     assert!(
         can_build(&w, 38 /* warship */)?.is_err(),
         "a yard is not a maritime guild"
     );
-    ship_building(&mut w, &[4 /* armory */, 14 /* maritime_guild */]);
+    ship_building(&mut w, &[1 /* armory */, 11 /* maritime_guild */]);
     assert!(
         can_build(&w, 38 /* warship */)?.is_err(),
         "a warship also needs barracks"
     );
-    ship_building(&mut w, &[3 /* barracks */]);
+    ship_building(&mut w, &[0 /* barracks */]);
     assert_eq!(can_build(&w, 38 /* warship */)?, Ok(()));
     Ok(())
 }
@@ -139,7 +139,7 @@ fn each_ship_needs_its_building() -> TestResult {
 fn a_race_that_may_not_build_a_ship_yard_cannot_have_a_galley() -> TestResult {
     // Beastmen: a Ship Wrights Guild but no Ship Yard (help 280 and the building's race list).
     let mut w = game(COAST_CITY, 1 /* beastmen */);
-    ship_building(&mut w, &[12 /* ship_wrights_guild */, 15 /* sawmill */]);
+    ship_building(&mut w, &[9 /* ship_wrights_guild */, 12 /* sawmill */]);
     assert_eq!(can_build(&w, 35 /* trireme */)?, Ok(()));
     assert!(can_build(&w, 36 /* galley */)?.is_err());
     Ok(())
@@ -289,44 +289,44 @@ fn the_ship_buildings_can_only_be_built_in_a_coastal_city() -> TestResult {
     // The inland city has every other requirement met.
     let mut w = game(INLAND_CITY, 8 /* high_men */);
     let inland = at(INLAND_CITY.0, INLAND_CITY.1);
-    build(&mut w, inland, &[15 /* sawmill */, 4 /* armory */]);
+    build(&mut w, inland, &[12 /* sawmill */, 1 /* armory */]);
     assert_eq!(
-        can_build_building(&w, inland, 12 /* ship_wrights_guild */)?,
+        can_build_building(&w, inland, 9 /* ship_wrights_guild */)?,
         Err(ProductionError::NotCoastal)
     );
     // Give it the guild and the yard anyway (as a captured city might have) to reach the next.
-    build(&mut w, inland, &[12 /* ship_wrights_guild */]);
+    build(&mut w, inland, &[9 /* ship_wrights_guild */]);
     assert_eq!(
-        can_build_building(&w, inland, 13 /* ship_yard */)?,
+        can_build_building(&w, inland, 10 /* ship_yard */)?,
         Err(ProductionError::NotCoastal)
     );
-    build(&mut w, inland, &[13 /* ship_yard */]);
+    build(&mut w, inland, &[10 /* ship_yard */]);
     assert_eq!(
-        can_build_building(&w, inland, 14 /* maritime_guild */)?,
+        can_build_building(&w, inland, 11 /* maritime_guild */)?,
         Err(ProductionError::NotCoastal)
     );
     // The same buildings are open to the city on the coast.
     let mut coast = game(COAST_CITY, 8 /* high_men */);
     assert_eq!(
-        can_build_building(&coast, port(), 12 /* ship_wrights_guild */)?,
+        can_build_building(&coast, port(), 9 /* ship_wrights_guild */)?,
         Ok(())
     );
     build(
         &mut coast,
         port(),
         &[
-            12, /* ship_wrights_guild */
-            15, /* sawmill */
-            4,  /* armory */
+            9,  /* ship_wrights_guild */
+            12, /* sawmill */
+            1,  /* armory */
         ],
     );
     assert_eq!(
-        can_build_building(&coast, port(), 13 /* ship_yard */)?,
+        can_build_building(&coast, port(), 10 /* ship_yard */)?,
         Ok(())
     );
-    build(&mut coast, port(), &[13 /* ship_yard */]);
+    build(&mut coast, port(), &[10 /* ship_yard */]);
     assert_eq!(
-        can_build_building(&coast, port(), 14 /* maritime_guild */)?,
+        can_build_building(&coast, port(), 11 /* maritime_guild */)?,
         Ok(())
     );
     Ok(())
@@ -338,6 +338,6 @@ fn other_buildings_do_not_need_the_coast() -> TestResult {
     let inland = at(INLAND_CITY.0, INLAND_CITY.1);
     // The Sawmill asks for a forest, not the coast.
     plant_forest(&mut w, at(INLAND_CITY.0 + 1, INLAND_CITY.1));
-    assert_eq!(can_build_building(&w, inland, 15 /* sawmill */)?, Ok(()));
+    assert_eq!(can_build_building(&w, inland, 12 /* sawmill */)?, Ok(()));
     Ok(())
 }

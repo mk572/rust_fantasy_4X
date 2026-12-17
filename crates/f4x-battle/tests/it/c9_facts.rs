@@ -360,7 +360,7 @@ fn crusade_lifts_the_normal_units_of_its_wizard_but_not_their_undead_nor_the_foe
     f.attackers.units[1].undead = true;
     let plain = Battle::from_facts(&f).battle;
     f.attackers.wizard = WizardSheet {
-        globals: vec![spell_id(158 /* crusade */)],
+        globals: vec![spell_id(157 /* crusade */)],
         ..Default::default()
     };
     let held = Battle::from_facts(&f).battle;
@@ -420,7 +420,7 @@ fn heroism_lifts_a_low_unit_to_the_level_of_the_rules_and_no_higher_one_down() {
     f.attackers.units[0]
         .sheet
         .enchantments
-        .push(spell_id(130 /* heroism */));
+        .push(spell_id(129 /* heroism */));
     assert_eq!(levels(&f)[0], lifted.min(cap), "from level {}", plain[0]);
     // Plenty of experience puts the unit above the lift: Heroism leaves it there.
     f.attackers.units[0].sheet.xp = u32::MAX / 2;

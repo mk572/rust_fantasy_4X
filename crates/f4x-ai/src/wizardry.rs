@@ -2181,7 +2181,7 @@ mod tests {
     fn an_open_node_and_no_spirit_make_the_spirit_the_first_summon() -> TestResult {
         use f4x_core::feature::entity::Placement;
         let mut w = fresh_game()?;
-        let spirit = spell(201 /* magic_spirit */)?;
+        let spirit = spell(200 /* magic_spirit */)?;
         w.cheat_learn_spell(P1, spirit);
         let dearest = w
             .content()
@@ -2280,61 +2280,61 @@ mod tests {
     #[test]
     fn spells_are_sorted_into_the_kinds_the_ai_casts() -> TestResult {
         let cases = [
-            (213 /* spell_of_mastery */, Kind::Mastery),
-            (6 /* war_bears */, Kind::Summon),
-            (4 /* giant_strength */, Kind::UnitBuff),
-            (8 /* water_walking */, Kind::Cross),
-            (63 /* wind_walking */, Kind::Cross),
-            (43 /* floating_island */, Kind::Cross),
-            (56 /* flight */, Kind::UnitBuff),
-            (130 /* heroism */, Kind::UnitBuff),
-            (21 /* elemental_armor */, Kind::UnitBuff),
-            (12 /* natures_eye */, Kind::CityBuff),
-            (38 /* herb_mastery */, Kind::GlobalBuff),
-            (10 /* earth_lore */, Kind::Explore),
-            (55 /* enchant_road */, Kind::EnchantRoad),
-            (15 /* change_terrain */, Kind::ChangeTerrain),
-            (19 /* natures_cures */, Kind::Cure),
-            (204 /* disenchant_area */, Kind::Disenchant),
-            (52 /* disenchant_true */, Kind::Disenchant),
-            (93 /* chaos_channels */, Kind::Mutate),
-            (173 /* lycanthropy */, Kind::Lycanthropy),
-            (47 /* word_of_recall */, Kind::Recall),
-            (210 /* disjunction */, Kind::Disjunction),
-            (76 /* spell_binding */, Kind::Disjunction),
-            (189 /* famine */, Kind::CityCurse),
-            (26 /* earthquake */, Kind::CityCurse),
-            (191 /* cruel_unminding */, Kind::WizardCurse),
-            (113 /* meteor_storm */, Kind::WorldSpell),
-            (120 /* armageddon */, Kind::WorldSpell),
-            (80 /* time_stop */, Kind::WorldSpell),
-            (114 /* great_wasting */, Kind::WorldSpell),
-            (40 /* natures_wrath */, Kind::WorldSpell),
-            (58 /* spell_blast */, Kind::Blast),
-            (68 /* stasis */, Kind::Stasis),
-            (18 /* transmute */, Kind::Transmute),
-            (28 /* move_fortress */, Kind::MoveFortress),
-            (203 /* summoning_circle */, Kind::SummoningCircle),
-            (163 /* dark_rituals */, Kind::DarkRituals),
-            (54 /* spell_lock */, Kind::SpellLock),
-            (132 /* plane_shift */, Kind::PlaneShift),
-            (34 /* nature_awareness */, Kind::GlobalBuff),
-            (116 /* chaos_surge */, Kind::GlobalBuff),
-            (79 /* suppress_magic */, Kind::WorldSpell),
-            (156 /* life_force */, Kind::WorldSpell),
-            (199 /* death_wish */, Kind::WorldSpell),
-            (135 /* planar_seal */, Kind::PlanarSeal),
-            (139 /* heavenly_light */, Kind::CityBuff),
-            (155 /* consecration */, Kind::CityBuff),
-            (3 /* wall_of_stone */, Kind::CityBuff),
-            (25 /* ice_storm */, Kind::StackStrike),
-            (107 /* fire_storm */, Kind::StackStrike),
-            (187 /* black_wind */, Kind::StackStrike),
-            (85 /* corruption */, Kind::LandCurse),
-            (186 /* warp_node */, Kind::LandCurse),
-            (98 /* raise_volcano */, Kind::LandBoost),
-            (153 /* astral_gate */, Kind::Gate),
-            (37 /* earth_gate */, Kind::EarthGate),
+            (212 /* spell_of_mastery */, Kind::Mastery),
+            (5 /* war_bears */, Kind::Summon),
+            (3 /* giant_strength */, Kind::UnitBuff),
+            (7 /* water_walking */, Kind::Cross),
+            (62 /* wind_walking */, Kind::Cross),
+            (42 /* floating_island */, Kind::Cross),
+            (55 /* flight */, Kind::UnitBuff),
+            (129 /* heroism */, Kind::UnitBuff),
+            (20 /* elemental_armor */, Kind::UnitBuff),
+            (11 /* natures_eye */, Kind::CityBuff),
+            (37 /* herb_mastery */, Kind::GlobalBuff),
+            (9 /* earth_lore */, Kind::Explore),
+            (54 /* enchant_road */, Kind::EnchantRoad),
+            (14 /* change_terrain */, Kind::ChangeTerrain),
+            (18 /* natures_cures */, Kind::Cure),
+            (203 /* disenchant_area */, Kind::Disenchant),
+            (51 /* disenchant_true */, Kind::Disenchant),
+            (92 /* chaos_channels */, Kind::Mutate),
+            (172 /* lycanthropy */, Kind::Lycanthropy),
+            (46 /* word_of_recall */, Kind::Recall),
+            (209 /* disjunction */, Kind::Disjunction),
+            (75 /* spell_binding */, Kind::Disjunction),
+            (188 /* famine */, Kind::CityCurse),
+            (25 /* earthquake */, Kind::CityCurse),
+            (190 /* cruel_unminding */, Kind::WizardCurse),
+            (112 /* meteor_storm */, Kind::WorldSpell),
+            (119 /* armageddon */, Kind::WorldSpell),
+            (79 /* time_stop */, Kind::WorldSpell),
+            (113 /* great_wasting */, Kind::WorldSpell),
+            (39 /* natures_wrath */, Kind::WorldSpell),
+            (57 /* spell_blast */, Kind::Blast),
+            (67 /* stasis */, Kind::Stasis),
+            (17 /* transmute */, Kind::Transmute),
+            (27 /* move_fortress */, Kind::MoveFortress),
+            (202 /* summoning_circle */, Kind::SummoningCircle),
+            (162 /* dark_rituals */, Kind::DarkRituals),
+            (53 /* spell_lock */, Kind::SpellLock),
+            (131 /* plane_shift */, Kind::PlaneShift),
+            (33 /* nature_awareness */, Kind::GlobalBuff),
+            (115 /* chaos_surge */, Kind::GlobalBuff),
+            (78 /* suppress_magic */, Kind::WorldSpell),
+            (155 /* life_force */, Kind::WorldSpell),
+            (198 /* death_wish */, Kind::WorldSpell),
+            (134 /* planar_seal */, Kind::PlanarSeal),
+            (138 /* heavenly_light */, Kind::CityBuff),
+            (154 /* consecration */, Kind::CityBuff),
+            (2 /* wall_of_stone */, Kind::CityBuff),
+            (24 /* ice_storm */, Kind::StackStrike),
+            (106 /* fire_storm */, Kind::StackStrike),
+            (186 /* black_wind */, Kind::StackStrike),
+            (84 /* corruption */, Kind::LandCurse),
+            (185 /* warp_node */, Kind::LandCurse),
+            (97 /* raise_volcano */, Kind::LandBoost),
+            (152 /* astral_gate */, Kind::Gate),
+            (36 /* earth_gate */, Kind::EarthGate),
         ];
         for (id, expected) in cases {
             assert_eq!(kind_of(id)?, expected, "{id}");
@@ -2345,7 +2345,7 @@ mod tests {
     #[test]
     fn what_the_ai_cannot_use_is_left_alone() -> TestResult {
         // A curse on the whole world, a bolt for battle, a spell that is not done yet.
-        for id in [83 /* fire_bolt */, 1 /* earth_to_mud */] {
+        for id in [82 /* fire_bolt */, 0 /* earth_to_mud */] {
             assert_eq!(kind_of(id)?, Kind::Other, "{id}");
         }
         Ok(())
@@ -2356,7 +2356,7 @@ mod tests {
     {
         let mut w = fresh_game()?;
         let mut ai = Ai::new(P1);
-        let resurrection = f4x_def::rules::SpellId::new(133) /* resurrection */;
+        let resurrection = f4x_def::rules::SpellId::new(132) /* resurrection */;
         treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
         let hero = w.hire_hero(P1, 1).map_err(|e| format!("{e:?}"))?;
         w.cheat_slay_unit(hero);
@@ -2387,13 +2387,13 @@ mod tests {
             let view = PlayerView::new(w, P0);
             research_value(&ai, &view, s, view.income().research, &traits(w))
         };
-        let area = spell(204 /* disenchant_area */)?;
+        let area = spell(203 /* disenchant_area */)?;
         let calm = value(&w, area);
         let city = w
             .economy()
             .city_at(at(COAST_CITY.0, COAST_CITY.1))
             .ok_or("a city")?;
-        w.scenario_enchant_city(city, spell(189 /* famine */)?, P1);
+        w.scenario_enchant_city(city, spell(188 /* famine */)?, P1);
         let cursed = value(&w, area);
         assert!(cursed.1 > calm.1, "{cursed:?} {calm:?}");
         let mastery = w
@@ -2412,7 +2412,7 @@ mod tests {
     fn a_wizard_stops_time_when_it_can_keep_it_going() -> TestResult {
         let mut w = fresh_game()?;
         let ai = Ai::new(P1);
-        let time_stop = spell(80 /* time_stop */)?;
+        let time_stop = spell(79 /* time_stop */)?;
         w.cheat_learn_spell(P1, time_stop);
         let cost = w.casting_cost(P1, time_stop, false);
         let upkeep = PlayerView::new(&w, P1)
@@ -2449,7 +2449,7 @@ mod tests {
             !stop_time(&ai, &mut Seat::new(&mut w, P1), &mut events),
             "going for Mastery"
         );
-        w.scenario_set_research(P1, spell(1 /* earth_to_mud */)?);
+        w.scenario_set_research(P1, spell(0 /* earth_to_mud */)?);
         assert!(
             stop_time(&ai, &mut Seat::new(&mut w, P1), &mut events),
             "{events:?}"
@@ -2462,7 +2462,7 @@ mod tests {
     fn a_wizard_that_knows_resurrection_raises_the_last_dead_hero() -> TestResult {
         let mut w = fresh_game()?;
         let mut ai = Ai::new(P1);
-        let resurrection = f4x_def::rules::SpellId::new(133) /* resurrection */;
+        let resurrection = f4x_def::rules::SpellId::new(132) /* resurrection */;
         treasury(&mut w, P1)?.gold = f4x_def::half_int::HalfInt::from_int(50_000);
         treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
         for k in [1, 4] {
@@ -2510,7 +2510,7 @@ mod tests {
 
     #[test]
     fn a_wizard_that_knows_summon_hero_casts_it_whatever_the_number_of_its_heroes() -> TestResult {
-        let summon_hero = f4x_def::rules::SpellId::new(208) /* summon_hero */;
+        let summon_hero = f4x_def::rules::SpellId::new(207) /* summon_hero */;
         for hired in [0, 6] {
             let mut w = fresh_game()?;
             let mut ai = Ai::new(P1);
@@ -2675,7 +2675,7 @@ mod tests {
     fn an_objective_researches_the_sort_of_spell_it_likes_first() -> TestResult {
         use crate::objective::{traits_of, Like};
         let spells = &shipped().rules.spells;
-        let bears = spells.get(spell(6 /* war_bears */)?);
+        let bears = spells.get(spell(5 /* war_bears */)?);
         let militarist = traits_of(crate::testworld::levers(), Some(Objective::Militarist));
         assert!(liked(bears, kind(&shipped().rules, bears), &militarist));
         assert!(!liked(
@@ -2695,7 +2695,7 @@ mod tests {
     #[test]
     fn a_banished_wizard_turns_just_enough_gold_into_mana_for_the_return() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let spell = spell(214 /* spell_of_return */)?;
+        let spell = spell(213 /* spell_of_return */)?;
         let mut wizard = w.wizard_mut(P0).ok_or("player 0 is a wizard")?;
         wizard.put(Some(f4x_core::wizard::fortress::Banishment {
             by: Some(P1),
@@ -2731,7 +2731,7 @@ mod tests {
         w.wizard_mut(P0).ok_or("player 0 is a wizard")?.put(Some(
             f4x_core::wizard::fortress::Banishment { by: Some(P1) },
         ));
-        w.scenario_casting(P0, spell(214 /* spell_of_return */)?, 0);
+        w.scenario_casting(P0, spell(213 /* spell_of_return */)?, 0);
         assert!(w.wizard(P0).ok_or("a wizard")?.is_banished());
         resolve_paid(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
         let wizard = w.wizard(P0).ok_or("a wizard")?;
@@ -2744,7 +2744,7 @@ mod tests {
     #[test]
     fn a_paid_spell_whose_reason_is_gone_is_given_up() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let rituals = spell(163 /* dark_rituals */)?;
+        let rituals = spell(162 /* dark_rituals */)?;
         w.cheat_learn_spell(P0, rituals);
         w.scenario_casting(P0, rituals, 0);
         resolve_paid(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
@@ -2762,7 +2762,7 @@ mod tests {
         assert!(!wanted.is_empty(), "unexplored land calls for Earth Lore");
         assert!(wanted.iter().all(|&(_, turns)| turns == 1), "{wanted:?}");
         // A kind the wizard has a spell of is not missed.
-        let lore = spell(10 /* earth_lore */)?;
+        let lore = spell(9 /* earth_lore */)?;
         let ai = Ai::new(P0);
         note_unmet(&ai, &view, w.round(), &[(Kind::Explore, 1, lore)]);
         assert!(ai.unmet_spell_wants().iter().all(|&(n, _)| n != "explore"));
@@ -2772,7 +2772,7 @@ mod tests {
     #[test]
     fn planar_seal_is_ended_when_it_no_longer_pays() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let seal = spell(135 /* planar_seal */)?;
+        let seal = spell(134 /* planar_seal */)?;
         w.cheat_learn_spell(P0, seal);
         w.scenario_add_global(P0, seal);
         let sealed = |w: &Game| {
@@ -2788,7 +2788,7 @@ mod tests {
     #[test]
     fn a_wizard_that_is_not_banished_keeps_its_gold() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        w.scenario_casting(P0, spell(214 /* spell_of_return */)?, 500);
+        w.scenario_casting(P0, spell(213 /* spell_of_return */)?, 500);
         treasury(&mut w, P0)?.mana = f4x_def::half_int::HalfInt::from_int(0);
         let gold = w.player(P0).ok_or("player 0 exists")?.treasury().gold;
         fund_return(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
@@ -2801,7 +2801,7 @@ mod tests {
     ) -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
-        let famine = spell(189 /* famine */)?;
+        let famine = spell(188 /* famine */)?;
         w.cheat_learn_spell(P0, famine);
         treasury(&mut w, P0)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
         w.wizard_mut(P0)
@@ -2852,7 +2852,7 @@ mod tests {
     fn a_wizard_begins_a_spell_on_the_world_only_while_at_war() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
-        let storm = spell(113 /* meteor_storm */)?;
+        let storm = spell(112 /* meteor_storm */)?;
         w.cheat_learn_spell(P0, storm);
         treasury(&mut w, P0)?.mana = f4x_def::half_int::HalfInt::from_int(20_000);
         let mut wizard = w.wizard_mut(P0).ok_or("player 0 is a wizard")?;
@@ -2940,7 +2940,7 @@ mod tests {
     /// has a ship coming is left alone.
     #[test]
     fn a_walker_that_waits_for_a_ship_is_given_water_walking() -> TestResult {
-        let (mut w, mut ai) = strait_wizard(&[8 /* water_walking */])?;
+        let (mut w, mut ai) = strait_wizard(&[7 /* water_walking */])?;
         let ship = spawn(&mut w, P0, at(25, 1), 36 /* galley */, 1)[0];
         let walkers = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 3);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
@@ -2953,9 +2953,9 @@ mod tests {
         ai.write(&mut Seat::new(&mut w, P0))
             .board_at(rider, carrier, at(9, 6));
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
-        assert!(!has(&w, walkers[0], 8)?, "its ship is coming");
-        assert!(has(&w, walkers[1], 8)?, "the first that waits with no ship");
-        assert!(!has(&w, walkers[2], 8)?, "one spell, one unit");
+        assert!(!has(&w, walkers[0], 7)?, "its ship is coming");
+        assert!(has(&w, walkers[1], 7)?, "the first that waits with no ship");
+        assert!(!has(&w, walkers[2], 7)?, "one spell, one unit");
         // The unit now walks on water: it needs no ship.
         assert!(!PlayerView::new(&w, P0).is_walker(walkers[1]));
         assert!(w.find_path(&[walkers[1]], at(30, 6)).is_some());
@@ -2965,19 +2965,19 @@ mod tests {
     #[test]
     fn nothing_is_cast_for_units_that_wait_for_nothing_or_need_no_ship() -> TestResult {
         let (mut w, mut ai) =
-            strait_wizard(&[8 /* water_walking */, 63 /* wind_walking */])?;
+            strait_wizard(&[7 /* water_walking */, 62 /* wind_walking */])?;
         let walkers = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 2);
         let flier = spawn(&mut w, P0, at(9, 6), 164 /* great_drake */, 1)[0];
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         // Nobody waits for a ship.
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         for &u in &walkers {
-            assert!(!has(&w, u, 8)? && !has(&w, u, 63)?);
+            assert!(!has(&w, u, 7)? && !has(&w, u, 62)?);
         }
         // A flier that carries the sea tag is no walker: it is not aimed at.
         wait_for_a_ship(&mut ai, &mut w, &[flier]);
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
-        assert!(!has(&w, flier, 8)? && !has(&w, flier, 63)?);
+        assert!(!has(&w, flier, 7)? && !has(&w, flier, 62)?);
         Ok(())
     }
 
@@ -2986,7 +2986,7 @@ mod tests {
     /// once. With Water Walking known as well, the cheaper one is chosen.
     #[test]
     fn wind_walking_is_cast_once_on_the_largest_waiting_stack() -> TestResult {
-        let (mut w, mut ai) = strait_wizard(&[63 /* wind_walking */])?;
+        let (mut w, mut ai) = strait_wizard(&[62 /* wind_walking */])?;
         let lone = spawn(&mut w, P0, at(8, 6), 104 /* high_men_spearmen */, 1);
         let stack = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 3);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
@@ -2994,14 +2994,14 @@ mod tests {
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let carriers: Vec<_> = stack
             .iter()
-            .filter(|&&u| has(&w, u, 63) == Ok(true))
+            .filter(|&&u| has(&w, u, 62) == Ok(true))
             .collect();
         assert_eq!(carriers.len(), 1, "one Wind Walker in the big stack");
-        assert!(!has(&w, lone[0], 63)?);
+        assert!(!has(&w, lone[0], 62)?);
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let again = stack
             .iter()
-            .filter(|&&u| has(&w, u, 63) == Ok(true))
+            .filter(|&&u| has(&w, u, 62) == Ok(true))
             .count();
         assert_eq!(again, 1, "the stack is carried: no second cast");
         // The stack crosses the strait as one.
@@ -3012,13 +3012,13 @@ mod tests {
     #[test]
     fn the_cheaper_crossing_spell_goes_first() -> TestResult {
         let (mut w, mut ai) =
-            strait_wizard(&[63 /* wind_walking */, 8 /* water_walking */])?;
+            strait_wizard(&[62 /* wind_walking */, 7 /* water_walking */])?;
         let units = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 2);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         wait_for_a_ship(&mut ai, &mut w, &units);
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
-        assert!(units.iter().any(|&u| has(&w, u, 8) == Ok(true)));
-        assert!(units.iter().all(|&u| has(&w, u, 63) == Ok(false)));
+        assert!(units.iter().any(|&u| has(&w, u, 7) == Ok(true)));
+        assert!(units.iter().all(|&u| has(&w, u, 62) == Ok(false)));
         Ok(())
     }
 
@@ -3026,14 +3026,14 @@ mod tests {
     /// but a walker that waits for a ship comes first.
     #[test]
     fn flight_goes_to_the_walker_that_waits_for_a_ship() -> TestResult {
-        let (mut w, mut ai) = strait_wizard(&[56 /* flight */])?;
+        let (mut w, mut ai) = strait_wizard(&[55 /* flight */])?;
         let units = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 3);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         // The last one waits: by serial order the buff would go to the first.
         wait_for_a_ship(&mut ai, &mut w, &units[2..]);
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
-        assert!(has(&w, units[2], 56)?);
-        assert!(!has(&w, units[0], 56)? && !has(&w, units[1], 56)?);
+        assert!(has(&w, units[2], 55)?);
+        assert!(!has(&w, units[0], 55)? && !has(&w, units[1], 55)?);
         Ok(())
     }
 
@@ -3041,7 +3041,7 @@ mod tests {
     /// is free, once, and the units that wait are then fetched like any ship's passengers.
     #[test]
     fn a_floating_island_is_raised_in_the_strait_for_units_that_wait_for_a_ship() -> TestResult {
-        let (mut w, mut ai) = strait_wizard(&[43 /* floating_island */])?;
+        let (mut w, mut ai) = strait_wizard(&[42 /* floating_island */])?;
         let units = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 2);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         let islands = |w: &World| {
@@ -3071,7 +3071,7 @@ mod tests {
     fn an_earth_gate_goes_to_the_rally_city_and_then_to_a_far_city() -> TestResult {
         let mut w = fresh_game()?;
         let mut ai = Ai::new(P0);
-        let gate = spell(37 /* earth_gate */)?;
+        let gate = spell(36 /* earth_gate */)?;
         w.cheat_learn_spell(P0, gate);
         w.reveal_map(P0);
         let enemy = PlayerView::new(&w, P0)
@@ -3137,10 +3137,10 @@ mod tests {
     /// The overland spells the AI leaves alone, and why (task 509). Each is cast by something else
     /// or has no worth the AI can weigh yet.
     const LEFT_ALONE: &[(u16, &str)] = &[
-        (207 /* enchant_item */, "cast by `craft.rs`"),
-        (211 /* create_artifact */, "cast by `craft.rs`"),
+        (206 /* enchant_item */, "cast by `craft.rs`"),
+        (210 /* create_artifact */, "cast by `craft.rs`"),
         (
-            214, /* spell_of_return */
+            213, /* spell_of_return */
             "begun by the game when a wizard is banished; `fund_return` pays for it",
         ),
     ];
@@ -3166,7 +3166,7 @@ mod tests {
 
     #[test]
     fn change_terrain_is_cast_on_a_desert_by_a_city() -> TestResult {
-        let change = spell(15 /* change_terrain */)?;
+        let change = spell(14 /* change_terrain */)?;
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         treasury(&mut w, P0)?.mana = HalfInt::from_int(5_000);
@@ -3223,7 +3223,7 @@ mod tests {
             !events.iter().any(|e| matches!(e, Event::Rejected(_))),
             "{events:?}"
         );
-        let wall = spell(3 /* wall_of_stone */)?;
+        let wall = spell(2 /* wall_of_stone */)?;
         w.cheat_learn_spell(P0, wall);
         w.make_contact(P0, P1);
         w.command(Command::Diplomacy(DiplomacyCommand::DeclareWar {
@@ -3252,8 +3252,8 @@ mod tests {
     fn natures_wrath_has_a_victim_only_in_an_enemy_with_death_or_chaos_books() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
-        let wrath = spell(40 /* natures_wrath */)?;
-        let storm = spell(113 /* meteor_storm */)?;
+        let wrath = spell(39 /* natures_wrath */)?;
+        let storm = spell(112 /* meteor_storm */)?;
         w.wizard_mut(P1).ok_or("player 1 is a wizard")?.found(
             &f4x_def::testdir::shipped().rules,
             &[(Realm::Life, 5)],
@@ -3283,9 +3283,9 @@ mod tests {
     fn a_wizard_disenchants_the_city_an_enemy_has_cursed_and_otherwise_leaves_it() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let (area, famine, own) = (
-            spell(204 /* disenchant_area */)?,
-            spell(189 /* famine */)?,
-            spell(12 /* natures_eye */)?,
+            spell(203 /* disenchant_area */)?,
+            spell(188 /* famine */)?,
+            spell(11 /* natures_eye */)?,
         );
         w.cheat_learn_spell(P0, area);
         treasury(&mut w, P0)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
@@ -3310,7 +3310,7 @@ mod tests {
     ) -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
-        let (disjunction, awareness) = (spell(210 /* disjunction */)?, spell(209 /* awareness */)?);
+        let (disjunction, awareness) = (spell(209 /* disjunction */)?, spell(208 /* awareness */)?);
         w.cheat_learn_spell(P0, disjunction);
         w.scenario_add_global(P1, awareness);
         let aim = |w: &World| pick_target(&PlayerView::new(w, P0), disjunction);
@@ -3340,9 +3340,9 @@ mod tests {
             .collect();
         assert!(!globals.is_empty());
         for attack in [
-            spell(210 /* disjunction */)?,
-            spell(61 /* disjunction_true */)?,
-            spell(76 /* spell_binding */)?,
+            spell(209 /* disjunction */)?,
+            spell(60 /* disjunction_true */)?,
+            spell(75 /* spell_binding */)?,
         ] {
             for &global in &globals {
                 let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -3373,7 +3373,7 @@ mod tests {
     fn a_wizard_blasts_a_rival_at_war_it_sees_casting_and_leaves_one_who_is_not() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
-        let blast = spell(58 /* spell_blast */)?;
+        let blast = spell(57 /* spell_blast */)?;
         w.cheat_learn_spell(P0, blast);
         treasury(&mut w, P0)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
         let aim = |w: &World| pick_target(&PlayerView::new(w, P0), blast);
@@ -3382,12 +3382,12 @@ mod tests {
             on: P1,
         }));
         assert!(aim(&w).is_none(), "the rival casts nothing");
-        w.scenario_casting(P1, spell(113 /* meteor_storm */)?, 100);
+        w.scenario_casting(P1, spell(112 /* meteor_storm */)?, 100);
         assert!(
             aim(&w).is_none(),
             "the cast is not seen without Detect Magic"
         );
-        w.scenario_add_global(P0, spell(206 /* detect_magic */)?);
+        w.scenario_add_global(P0, spell(205 /* detect_magic */)?);
         assert_eq!(aim(&w), Some(Target::Player(P1)));
         Ok(())
     }
@@ -3396,10 +3396,10 @@ mod tests {
     #[test]
     fn a_wizard_blasts_nobody_it_has_not_met() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let blast = spell(58 /* spell_blast */)?;
+        let blast = spell(57 /* spell_blast */)?;
         w.cheat_learn_spell(P0, blast);
         treasury(&mut w, P0)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
-        w.scenario_casting(P1, spell(113 /* meteor_storm */)?, 100);
+        w.scenario_casting(P1, spell(112 /* meteor_storm */)?, 100);
         w.command(Command::Diplomacy(DiplomacyCommand::DeclareWar {
             player: P0,
             on: P1,
@@ -3413,7 +3413,7 @@ mod tests {
     ) -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.make_contact(P0, P1);
-        let stasis = spell(68 /* stasis */)?;
+        let stasis = spell(67 /* stasis */)?;
         w.cheat_learn_spell(P0, stasis);
         let near = at(COAST_CITY.0 - 1, COAST_CITY.1);
         spawn(&mut w, P1, near, 104 /* high_men_spearmen */, 8);
@@ -3449,7 +3449,7 @@ mod tests {
     #[test]
     fn a_hurt_stack_far_from_home_is_recalled_and_one_in_a_city_is_not() -> TestResult {
         let mut w = fresh_game()?;
-        let recall = spell(47 /* word_of_recall */)?;
+        let recall = spell(46 /* word_of_recall */)?;
         w.cheat_learn_spell(P1, recall);
         let circle = w
             .wizard(P1)
@@ -3479,7 +3479,7 @@ mod tests {
     #[test]
     fn heroism_is_aimed_at_a_fighter_and_not_at_one_that_has_it() -> TestResult {
         let mut w = fresh_game()?;
-        let heroism = spell(130 /* heroism */)?;
+        let heroism = spell(129 /* heroism */)?;
         w.cheat_learn_spell(P1, heroism);
         let aim = |w: &World| pick_target(&PlayerView::new(w, P1), heroism);
         let Some(Target::Unit(first)) = aim(&w) else {
@@ -3520,7 +3520,7 @@ mod tests {
     #[test]
     fn lycanthropy_is_aimed_at_an_obsolete_unit_and_its_cost_lowers_the_rate() -> TestResult {
         let mut w = fresh_game()?;
-        let lycanthropy = spell(173)?;
+        let lycanthropy = spell(172)?;
         w.cheat_learn_spell(P1, lycanthropy);
         let circle = w
             .wizard(P1)
@@ -3572,7 +3572,7 @@ mod tests {
     #[test]
     fn a_unit_buff_is_aimed_at_the_unit_it_adds_most_to() -> TestResult {
         let mut w = fresh_game()?;
-        let iron_skin = spell(24)?;
+        let iron_skin = spell(23)?;
         w.cheat_learn_spell(P1, iron_skin);
         let circle = w
             .wizard(P1)
@@ -3600,7 +3600,7 @@ mod tests {
     #[test]
     fn heroism_is_worth_the_levels_it_lifts() -> TestResult {
         let mut w = fresh_game()?;
-        let heroism = spell(130 /* heroism */)?;
+        let heroism = spell(129 /* heroism */)?;
         w.cheat_learn_spell(P1, heroism);
         let circle = w
             .wizard(P1)
@@ -3623,7 +3623,7 @@ mod tests {
     #[test]
     fn a_unit_buff_with_nothing_to_add_has_no_aim() -> TestResult {
         let mut w = fresh_game()?;
-        let regeneration = spell(31)?;
+        let regeneration = spell(30)?;
         w.cheat_learn_spell(P1, regeneration);
         let circle = w
             .wizard(P1)
@@ -3652,7 +3652,7 @@ mod tests {
     #[test]
     fn lycanthropy_needs_only_the_spells_own_mana() -> TestResult {
         let mut w = fresh_game()?;
-        let lycanthropy = spell(173)?;
+        let lycanthropy = spell(172)?;
         w.cheat_learn_spell(P1, lycanthropy);
         let circle = w
             .wizard(P1)

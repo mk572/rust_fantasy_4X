@@ -381,7 +381,7 @@ pub struct UnitDef {
 impl UnitDef {
     /// Whether the unit is a spirit that can meld with a node.
     pub fn can_meld(&self) -> bool {
-        self.abilities.contains(&Ability::new(42 /* meld */))
+        self.abilities.contains(&Ability::new(41 /* meld */))
     }
 
     /// Whether the unit's normal attacks count as magical by what it is: heroes and creatures,
@@ -391,7 +391,7 @@ impl UnitDef {
         !self.kind.is_normal()
             || self
                 .abilities
-                .contains(&Ability::new(41 /* magical_weapon */))
+                .contains(&Ability::new(40 /* magical_weapon */))
     }
 
     /// The unit's base value of a stat as a number (0 for a stat it has none of).
@@ -401,7 +401,7 @@ impl UnitDef {
 
     /// Whether the unit can found a city.
     pub fn is_settler(&self) -> bool {
-        self.abilities.contains(&Id::new(12 /* create_outpost */))
+        self.abilities.contains(&Id::new(11 /* create_outpost */))
     }
 
     /// Whether the unit is a settler, an engineer or a melder (a mana spirit): the units that
@@ -409,7 +409,7 @@ impl UnitDef {
     pub fn is_worker(&self) -> bool {
         self.is_settler()
             || self.stat(Stat::Construction) > 0.0
-            || self.abilities.contains(&Id::new(42 /* meld */))
+            || self.abilities.contains(&Id::new(41 /* meld */))
     }
 
     /// Whether the unit fights on land: it has an attack and is neither a settler, an engineer

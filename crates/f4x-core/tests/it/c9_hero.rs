@@ -166,7 +166,7 @@ fn the_roll_spends_exactly_the_picks_of_the_template_on_what_the_hero_may_have()
             let unit = rules.units.get(t.unit);
             if unit
                 .abilities
-                .contains(&Ability::new(40 /* magic_immunity */))
+                .contains(&Ability::new(39 /* magic_immunity */))
             {
                 assert_eq!(hero.abilities.charmed, fixed.charmed, "{what}");
             }
@@ -482,7 +482,7 @@ fn a_noble_hero_costs_nothing_to_keep_and_brings_gold() {
         let noble = changed_hero(&mut w, p, at, 1, |h| h.abilities.noble = true);
         assert!(
             w.units()
-                .unit_has_ability(noble, Ability::new(96 /* noble */)),
+                .unit_has_ability(noble, Ability::new(95 /* noble */)),
             "{name}"
         );
         assert_eq!(w.units().unit_gold_upkeep(noble), 0, "{name}");
@@ -915,11 +915,11 @@ fn summon_hero_and_summon_champion_bring_a_free_hero_of_their_class_to_the_circl
     for (name, mut w) in worlds() {
         let p = computer(&w);
         let circle = w.summon_point(p).expect("a summoning circle");
-        // Spell 208, summon_hero: a type of class Hero; spell 212, summon_champion: a champion.
+        // Spell 207, summon_hero: a type of class Hero; spell 211, summon_champion: a champion.
         let rules = w.content().rules.clone();
         for (spell, types) in [
-            (208, kind::kinds_of(&rules, Class::Hero)),
-            (212, kind::kinds_of(&rules, Class::Champion)),
+            (207, kind::kinds_of(&rules, Class::Hero)),
+            (211, kind::kinds_of(&rules, Class::Champion)),
         ] {
             let events = cast_hero_spell(&mut w, p, spell, None);
             let (unit, kind) =
@@ -940,8 +940,8 @@ fn a_summoned_hero_is_offered_to_the_human_wizard_instead_of_joining() {
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
         w.set_human(Some(p));
-        // Spell 208, summon_hero.
-        let events = cast_hero_spell(&mut w, p, 208, None);
+        // Spell 207, summon_hero.
+        let events = cast_hero_spell(&mut w, p, 207, None);
         assert_eq!(joined(&events, p), None, "{name}: joined unasked");
         assert!(
             events
@@ -967,8 +967,8 @@ fn incarnation_brings_torin_once_and_finds_nobody_while_he_serves() {
     for (name, mut w) in worlds() {
         let p = computer(&w);
         let torin = f4x_core::spell::hero::torin(&w.content().rules).expect("a unique hero");
-        // Spell 142, incarnation.
-        let events = cast_hero_spell(&mut w, p, 142, None);
+        // Spell 141, incarnation.
+        let events = cast_hero_spell(&mut w, p, 141, None);
         assert_eq!(
             joined(&events, p).map(|(_, k)| k),
             Some(torin),
@@ -976,7 +976,7 @@ fn incarnation_brings_torin_once_and_finds_nobody_while_he_serves() {
         );
         let blocked = w
             .units()
-            .hero_spell_blocked(p, f4x_core::rules::SpellId::new(142));
+            .hero_spell_blocked(p, f4x_core::rules::SpellId::new(141));
         assert_eq!(
             blocked,
             Some(HeroError::NotAvailable),
@@ -1002,16 +1002,16 @@ fn resurrection_raises_the_dead_hero_chosen_and_never_torin_or_a_living_one() {
             vec![0],
             "{name}: Torin is not raisable"
         );
-        // Spell 133, resurrection: on a living hero and on Torin the spell finds nobody.
+        // Spell 132, resurrection: on a living hero and on Torin the spell finds nobody.
         for k in [1, torin] {
-            let events = cast_hero_spell(&mut w, p, 133, Some(Target::Hero(k)));
+            let events = cast_hero_spell(&mut w, p, 132, Some(Target::Hero(k)));
             assert_eq!(
                 joined(&events, p),
                 None,
                 "{name}: hero {k} rose: {events:?}"
             );
         }
-        let events = cast_hero_spell(&mut w, p, 133, Some(Target::Hero(0)));
+        let events = cast_hero_spell(&mut w, p, 132, Some(Target::Hero(0)));
         let (unit, kind) = joined(&events, p).unwrap_or_else(|| panic!("{name}: {events:?}"));
         assert_eq!(kind, 0, "{name}");
         assert_eq!(state_of(&w, 0), HeroState::Serving, "{name}");

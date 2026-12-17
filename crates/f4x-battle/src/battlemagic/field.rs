@@ -239,7 +239,7 @@ impl Battle {
         }
         if own(Field::MetalFires)
             && !u.is_fantastic()
-            && !u.enchantments.contains(&SpellId::new(94) /* flame_blade */)
+            && !u.enchantments.contains(&SpellId::new(93) /* flame_blade */)
         {
             let shoots = f4x_def::rules::weapon::drawn_shot_of(&u.abilities, &self.content.rules);
             b.add(fields.metal_fires, u.own_melee > 0, shoots);
@@ -262,7 +262,7 @@ impl Battle {
                 .max()
                 .unwrap_or(0)
         };
-        let holy = level(Ability::new(28 /* holy_bonus */));
+        let holy = level(Ability::new(27 /* holy_bonus */));
         let best = |f: fn(&BattleUnit) -> i32| {
             self.units
                 .iter()
@@ -272,7 +272,7 @@ impl Battle {
                 .unwrap_or(0)
         };
         // A hero's Prayermaster counts as Resistance to All; the better of the two applies.
-        let resist_all = level(Ability::new(56 /* resist_all */)).max(best(|x| x.prayermaster));
+        let resist_all = level(Ability::new(55 /* resist_all */)).max(best(|x| x.prayermaster));
         // Leadership: the best hero's bonus to the melee (and a part of it to the ranged, but not
         // magic) attack of every normal unit, not the fantastic ones or the undead.
         let side = f4x_def::rules::side_bonus::SideBonus {
@@ -291,7 +291,7 @@ impl Battle {
             self.content
                 .rules
                 .abilities
-                .by_num(28 /* holy_bonus */)
+                .by_num(27 /* holy_bonus */)
                 .map_or(0, |a| a.ranged_percent),
         );
         b.melee += gain.melee;
@@ -612,7 +612,7 @@ impl Battle {
     pub fn confusion(&mut self, id: usize) -> Option<BattleEvent> {
         if !self.units[id]
             .enchantments
-            .contains(&SpellId::new(46) /* confusion */)
+            .contains(&SpellId::new(45) /* confusion */)
         {
             return None;
         }

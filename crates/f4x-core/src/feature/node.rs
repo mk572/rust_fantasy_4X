@@ -182,7 +182,7 @@ impl World {
             .copied()
             .filter(|&u| {
                 self.units()
-                    .unit_has_ability(u, Ability::new(42 /* meld */))
+                    .unit_has_ability(u, Ability::new(41 /* meld */))
             })
             .collect();
         let guardian = melders.iter().copied().find(|&u| {

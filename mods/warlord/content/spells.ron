@@ -2,6 +2,6 @@
 // are decided after the first cut is played (docs/warlord.md).
 (
     add: [
-        (num: 215, id: "tree_of_knowledge", help: Some(3529), realm: Arcane, rarity: Uncommon, cost: 250, research_cost: 2000, contexts: [Overland], target: None, duration: Permanent, dispel_difficulty: 250, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["building_tree"]))]),
+        (num: 214, id: "tree_of_knowledge", help: Some(3529), realm: Arcane, rarity: Uncommon, cost: 250, research_cost: 2000, contexts: [Overland], target: None, duration: Permanent, dispel_difficulty: 250, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["building_tree"]))]),
     ],
 )

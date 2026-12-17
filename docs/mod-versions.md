@@ -63,6 +63,13 @@ deprecated** (17 December 2026; to be rebuilt on the Warlord rules, task 1071). 
 and loads it; the tests of the setting sets read the sets from the version mods (`f4x_def::testdir::version_settings`). Still to do: the rows
 where 1.31 and the patch differ (volcano and mountain costs, the Mountaineer, `docs/divergences.md`) as `change` patches of one of the two mods.
 
+## Renumbering (task 1065, first part)
+
+`abilities`, `buildings`, `spells` and `level_paths` are numbered from 0 without gaps (they had the original game's internal numbers, 1-based
+with a hole at ability 102); the other numbered tables already were. The map is monotone, so the order of every list is unchanged. The
+version mods' rows moved with it. `terrain` and `features` stay 1-based: their ids are not `Id<T>` and 0 means "none" on a tile.
+`scripts/sound_table.py` keys by the original's numbers: rerun, it would write the old keys again.
+
 ## Order of work
 
 1. The mechanism (`disable`, cascade, `Registry::is_on`, `version_of`), tested on `mods-example/example`.

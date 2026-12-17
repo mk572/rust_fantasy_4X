@@ -802,7 +802,7 @@ mod tests {
             111, /* high_men_settlers */
             1,
         )[0];
-        w.scenario_enchant_unit(flier, f4x_def::rules::SpellId::new(56 /* flight */), P0);
+        w.scenario_enchant_unit(flier, f4x_def::rules::SpellId::new(55 /* flight */), P0);
         let view = PlayerView::new(&w, P0);
         let list = scan(&view);
         assert!(list.iter().all(|s| s.reach == Reach::Sea), "{list:?}");

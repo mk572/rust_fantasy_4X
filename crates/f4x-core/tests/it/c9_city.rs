@@ -536,7 +536,7 @@ fn a_building_sells_for_a_third_of_its_cost_once_a_turn_and_not_while_another_ne
         assert!(w.economy().has_building(city, base));
         // The one that needs it is: its price is a third of its cost.
         let def = rules.buildings.get(upper);
-        let price = sale(def.cost, def.num == 35 /* city_walls */);
+        let price = sale(def.cost, def.num == 32 /* city_walls */);
         assert_eq!(
             refusal(&w.apply(Command::SellBuilding {
                 city,
@@ -560,7 +560,7 @@ fn a_building_sells_for_a_third_of_its_cost_once_a_turn_and_not_while_another_ne
         w.start_round(2);
         w.start_player_turn(p, 2);
         let def = rules.buildings.get(base);
-        let price = sale(def.cost, def.num == 35);
+        let price = sale(def.cost, def.num == 32 /* city_walls */);
         let before = gold(&w, p);
         assert_eq!(
             refusal(&w.apply(Command::SellBuilding {

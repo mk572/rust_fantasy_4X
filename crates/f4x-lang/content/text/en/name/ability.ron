@@ -1,138 +1,138 @@
 // The names of the ability definitions, by the definition's number (`num` in abilities.ron). A language has the same file in its own folder.
 {
-    1: (text: "Armour Piercing", an: true),  // armor_piercing
-    2: (text: "Asleep", an: true),  // asleep
-    3: "Bow",  // bow
-    4: "Doom Bolt Spell",  // casts_doom_bolt
-    5: "Fireball Spell",  // casts_fireball
-    6: "Healing Spell",  // casts_healing
-    7: "Web Spell",  // casts_web
-    8: "Cause Fear",  // cause_fear
-    9: "Cavalry",  // cavalry
-    10: "Cold Immunity",  // cold_immunity
-    11: "Confused",  // confused
-    12: "Create Outpost",  // create_outpost
-    13: "Create Undead",  // create_undead
-    14: "Death Bolt",  // death_bolt
-    15: "Death Gaze",  // death_gaze
-    16: "Death Immunity",  // death_immunity
-    17: "Dispel Evil",  // dispel_evil
-    18: "Drow Bolt",  // drow_bolt
-    19: (text: "Eldritch Weapon", an: true),  // eldritch_weapon
-    20: "Fire Breath",  // fire_breath
-    21: "Fire Immunity",  // fire_immunity
-    22: "Fireball",  // fireball_attack
-    23: "First Strike",  // first_strike
-    24: "Flying",  // flying
-    25: "Forester",  // forester
-    26: "Haste",  // hasted
-    27: "Healer",  // healer
-    28: "Holy Bonus",  // holy_bonus
-    29: (text: "Ice Bolt", an: true),  // ice_bolt
-    30: (text: "Illusion", an: true),  // illusion_attack
-    31: (text: "Illusion Immunity", an: true),  // illusion_immunity
-    32: (text: "Immolation", an: true),  // immolation
-    33: (text: "Invisibility", an: true),  // invisibility
-    34: "Large Shield",  // large_shield
-    35: "Life Steal",  // life_steal
-    36: "Lightning Bolt",  // lightning_bolt
-    37: "Lightning Breath",  // lightning_breath
-    38: "Long Range",  // long_range
-    39: "Lucky",  // lucky
-    40: "Magic Immunity",  // magic_immunity
-    41: "Magical Weapon",  // magical_weapon
-    42: "Meld",  // meld
-    43: "Merging",  // merging
-    44: "Missile Immunity",  // missile_immunity
-    45: "Mountaineer",  // mountaineer
-    46: "Doom Gaze",  // doom_gaze
-    47: "Nature Bolt",  // nature_bolt
-    48: "Negate First Strike",  // negate_first_strike
-    49: "Non-Corporeal",  // non_corporeal
-    50: "Path Finding",  // pathfinding
-    51: "Planar Travel",  // planar_travel
-    52: "Poison Immunity",  // poison_immunity
-    53: "Poison Touch",  // poison_touch
-    54: "Purify",  // purify
-    55: "Regeneration",  // regeneration
-    56: "Resist All",  // resist_all
-    57: "Rock Throwing",  // rock_throwing
-    58: "Shaman Bolt",  // shaman_bolt
-    59: "Sling",  // sling
-    60: "Sorcery Bolt",  // sorcery_bolt
-    61: "Spell Caster",  // spellcaster
-    62: "Major Spell Caster",  // spellcaster_major
-    63: "Sprite Bolt",  // sprite_bolt
-    64: "Stoning Gaze",  // stoning_gaze
-    65: "Stoning Immunity",  // stoning_immunity
-    66: "Stoning Touch",  // stoning_touch
-    67: "Creature Summoning",  // summon_demon
-    68: "Teleport",  // teleport
-    69: "Thrown",  // thrown
-    70: "Wall Crusher",  // wall_crusher
-    71: "Water Walking",  // water_walking
-    72: "Weapon Immunity",  // weapon_immunity
-    73: "Webbed",  // webbed
-    74: "Wind Walking",  // wind_walking
-    75: "Leadership",  // leadership
-    76: "Super Leadership",  // super_leadership
-    77: "Legendary",  // legendary
-    78: "Super Legendary",  // super_legendary
-    79: "Blademaster",  // blademaster
-    80: "Super Blademaster",  // super_blademaster
-    81: (text: "Armsmaster", an: true),  // armsmaster
-    82: "Super Armsmaster",  // super_armsmaster
-    83: "Constitution",  // constitution
-    84: "Super Constitution",  // super_constitution
-    85: "Might",  // might
-    86: "Super Might",  // super_might
-    87: (text: "Arcane Power", an: true),  // arcane_power
-    88: "Super Arcane Power",  // super_arcane_power
-    89: "Sage",  // sage
-    90: "Super Sage",  // super_sage
-    91: "Prayermaster",  // prayermaster
-    92: "Super Prayermaster",  // super_prayermaster
-    93: (text: "Agility", an: true),  // agility
-    94: "Super Agility",  // super_agility
-    95: "Charmed",  // charmed
-    96: "Noble",  // noble
-    97: "Female",  // female
-    98: "Chaos Channeled",  // chaos_channeled
-    99: "Death Touch",  // death_touch
-    100: "Destruction",  // destruction
-    101: "Doom Damage",  // doom_damage
-    103: "Power Drain",  // power_drain
-    104: "Demon Skin",  // mutation_armor
-    105: "Demon Wings",  // mutation_wings
-    106: "Demon Breath",  // mutation_breath
-    107: "Supernatural",  // supernatural
-    108: "Quick Casting",  // quick_casting
-    109: "Sharpshooting",  // sharpshooting
-    110: "Divine Barrier",  // divine_barrier
-    111: "Super Divine Barrier",  // super_divine_barrier
-    112: "Soul Linker",  // soul_linker
-    113: "Super Soul Linker",  // super_soul_linker
-    114: "Guiding Beacon",  // guiding_beacon
-    115: "Logistics",  // logistics
-    116: "Supply Commander",  // supply_commander
-    117: "Capacity",  // capacity
-    118: "Super Capacity",  // super_capacity
-    119: "Battlemage",  // battlemage
-    120: "Super Battlemage",  // super_battlemage
-    121: "Magic Arrows",  // own_arrows
-    122: "Exorcise",  // exorcise
-    123: "Shadow Strike",  // shadow_strike
-    124: "Necromancy",  // necromancy
-    125: "Pandora's Box",  // pandoras_box
-    126: "Ritual Master",  // ritual_master
-    127: "Super Ritual Master",  // super_ritual_master
-    128: "AEther Master",  // aether_master
-    129: "Super AEther Master",  // super_aether_master
-    130: "Primal Force",  // primal_force
-    131: "Focused Casting",  // focused_casting
-    132: "Regeneration 1",  // regeneration_1
-    133: "Regeneration 3",  // regeneration_3
-    134: "Regeneration 7",  // regeneration_7
-    135: "Regeneration 0",  // regeneration_0
-    136: "Regeneration 2",  // regeneration_2
+    0: (text: "Armour Piercing", an: true),  // armor_piercing
+    1: (text: "Asleep", an: true),  // asleep
+    2: "Bow",  // bow
+    3: "Doom Bolt Spell",  // casts_doom_bolt
+    4: "Fireball Spell",  // casts_fireball
+    5: "Healing Spell",  // casts_healing
+    6: "Web Spell",  // casts_web
+    7: "Cause Fear",  // cause_fear
+    8: "Cavalry",  // cavalry
+    9: "Cold Immunity",  // cold_immunity
+    10: "Confused",  // confused
+    11: "Create Outpost",  // create_outpost
+    12: "Create Undead",  // create_undead
+    13: "Death Bolt",  // death_bolt
+    14: "Death Gaze",  // death_gaze
+    15: "Death Immunity",  // death_immunity
+    16: "Dispel Evil",  // dispel_evil
+    17: "Drow Bolt",  // drow_bolt
+    18: (text: "Eldritch Weapon", an: true),  // eldritch_weapon
+    19: "Fire Breath",  // fire_breath
+    20: "Fire Immunity",  // fire_immunity
+    21: "Fireball",  // fireball_attack
+    22: "First Strike",  // first_strike
+    23: "Flying",  // flying
+    24: "Forester",  // forester
+    25: "Haste",  // hasted
+    26: "Healer",  // healer
+    27: "Holy Bonus",  // holy_bonus
+    28: (text: "Ice Bolt", an: true),  // ice_bolt
+    29: (text: "Illusion", an: true),  // illusion_attack
+    30: (text: "Illusion Immunity", an: true),  // illusion_immunity
+    31: (text: "Immolation", an: true),  // immolation
+    32: (text: "Invisibility", an: true),  // invisibility
+    33: "Large Shield",  // large_shield
+    34: "Life Steal",  // life_steal
+    35: "Lightning Bolt",  // lightning_bolt
+    36: "Lightning Breath",  // lightning_breath
+    37: "Long Range",  // long_range
+    38: "Lucky",  // lucky
+    39: "Magic Immunity",  // magic_immunity
+    40: "Magical Weapon",  // magical_weapon
+    41: "Meld",  // meld
+    42: "Merging",  // merging
+    43: "Missile Immunity",  // missile_immunity
+    44: "Mountaineer",  // mountaineer
+    45: "Doom Gaze",  // doom_gaze
+    46: "Nature Bolt",  // nature_bolt
+    47: "Negate First Strike",  // negate_first_strike
+    48: "Non-Corporeal",  // non_corporeal
+    49: "Path Finding",  // pathfinding
+    50: "Planar Travel",  // planar_travel
+    51: "Poison Immunity",  // poison_immunity
+    52: "Poison Touch",  // poison_touch
+    53: "Purify",  // purify
+    54: "Regeneration",  // regeneration
+    55: "Resist All",  // resist_all
+    56: "Rock Throwing",  // rock_throwing
+    57: "Shaman Bolt",  // shaman_bolt
+    58: "Sling",  // sling
+    59: "Sorcery Bolt",  // sorcery_bolt
+    60: "Spell Caster",  // spellcaster
+    61: "Major Spell Caster",  // spellcaster_major
+    62: "Sprite Bolt",  // sprite_bolt
+    63: "Stoning Gaze",  // stoning_gaze
+    64: "Stoning Immunity",  // stoning_immunity
+    65: "Stoning Touch",  // stoning_touch
+    66: "Creature Summoning",  // summon_demon
+    67: "Teleport",  // teleport
+    68: "Thrown",  // thrown
+    69: "Wall Crusher",  // wall_crusher
+    70: "Water Walking",  // water_walking
+    71: "Weapon Immunity",  // weapon_immunity
+    72: "Webbed",  // webbed
+    73: "Wind Walking",  // wind_walking
+    74: "Leadership",  // leadership
+    75: "Super Leadership",  // super_leadership
+    76: "Legendary",  // legendary
+    77: "Super Legendary",  // super_legendary
+    78: "Blademaster",  // blademaster
+    79: "Super Blademaster",  // super_blademaster
+    80: (text: "Armsmaster", an: true),  // armsmaster
+    81: "Super Armsmaster",  // super_armsmaster
+    82: "Constitution",  // constitution
+    83: "Super Constitution",  // super_constitution
+    84: "Might",  // might
+    85: "Super Might",  // super_might
+    86: (text: "Arcane Power", an: true),  // arcane_power
+    87: "Super Arcane Power",  // super_arcane_power
+    88: "Sage",  // sage
+    89: "Super Sage",  // super_sage
+    90: "Prayermaster",  // prayermaster
+    91: "Super Prayermaster",  // super_prayermaster
+    92: (text: "Agility", an: true),  // agility
+    93: "Super Agility",  // super_agility
+    94: "Charmed",  // charmed
+    95: "Noble",  // noble
+    96: "Female",  // female
+    97: "Chaos Channeled",  // chaos_channeled
+    98: "Death Touch",  // death_touch
+    99: "Destruction",  // destruction
+    100: "Doom Damage",  // doom_damage
+    101: "Power Drain",  // power_drain
+    102: "Demon Skin",  // mutation_armor
+    103: "Demon Wings",  // mutation_wings
+    104: "Demon Breath",  // mutation_breath
+    105: "Supernatural",  // supernatural
+    106: "Quick Casting",  // quick_casting
+    107: "Sharpshooting",  // sharpshooting
+    108: "Divine Barrier",  // divine_barrier
+    109: "Super Divine Barrier",  // super_divine_barrier
+    110: "Soul Linker",  // soul_linker
+    111: "Super Soul Linker",  // super_soul_linker
+    112: "Guiding Beacon",  // guiding_beacon
+    113: "Logistics",  // logistics
+    114: "Supply Commander",  // supply_commander
+    115: "Capacity",  // capacity
+    116: "Super Capacity",  // super_capacity
+    117: "Battlemage",  // battlemage
+    118: "Super Battlemage",  // super_battlemage
+    119: "Magic Arrows",  // own_arrows
+    120: "Exorcise",  // exorcise
+    121: "Shadow Strike",  // shadow_strike
+    122: "Necromancy",  // necromancy
+    123: "Pandora's Box",  // pandoras_box
+    124: "Ritual Master",  // ritual_master
+    125: "Super Ritual Master",  // super_ritual_master
+    126: "AEther Master",  // aether_master
+    127: "Super AEther Master",  // super_aether_master
+    128: "Primal Force",  // primal_force
+    129: "Focused Casting",  // focused_casting
+    130: "Regeneration 1",  // regeneration_1
+    131: "Regeneration 3",  // regeneration_3
+    132: "Regeneration 7",  // regeneration_7
+    133: "Regeneration 0",  // regeneration_0
+    134: "Regeneration 2",  // regeneration_2
 }

@@ -211,7 +211,7 @@ fn a_unit_is_enchanted_by_cheat_only_while_it_is_there() {
         let p = w.wizards()[0];
         let at = beside_home(&w);
         let unit = create(&mut w, p, at);
-        let spell = f4x_core::rules::SpellId::new(2); // resist_elements
+        let spell = f4x_core::rules::SpellId::new(1); // resist_elements
         assert!(w.cheat_enchant_unit(unit, spell, p), "{name}");
         assert_eq!(
             w.spells().unit_enchantments(unit),

@@ -167,30 +167,30 @@ pub(crate) fn melee_icon(quality: u8) -> char {
 /// The symbol of the ranged row for a unit's abilities.
 pub(crate) fn ranged_icon(abilities: &[Ability]) -> char {
     let has = |a: Ability| abilities.contains(&a);
-    if has(Ability::new(20 /* fire_breath */))
-        || has(Ability::new(37 /* lightning_breath */))
-        || has(Ability::new(64 /* stoning_gaze */))
-        || has(Ability::new(15 /* death_gaze */))
-        || has(Ability::new(46 /* doom_gaze */))
+    if has(Ability::new(19 /* fire_breath */))
+        || has(Ability::new(36 /* lightning_breath */))
+        || has(Ability::new(63 /* stoning_gaze */))
+        || has(Ability::new(14 /* death_gaze */))
+        || has(Ability::new(45 /* doom_gaze */))
     {
         stat::BREATH
-    } else if has(Ability::new(69 /* thrown */)) {
+    } else if has(Ability::new(68 /* thrown */)) {
         stat::THROWN
-    } else if has(Ability::new(57 /* rock_throwing */)) || has(Ability::new(59 /* sling */)) {
+    } else if has(Ability::new(56 /* rock_throwing */)) || has(Ability::new(58 /* sling */)) {
         stat::ROCK
-    } else if has(Ability::new(3 /* bow */)) {
+    } else if has(Ability::new(2 /* bow */)) {
         stat::BOW
     } else if [
-        Ability::new(22 /* fireball_attack */), // fireball attack
-        Ability::new(36 /* lightning_bolt */),  // lightning bolt
-        Ability::new(29 /* ice_bolt */),        // ice bolt
-        Ability::new(58 /* shaman_bolt */),     // shaman bolt
-        Ability::new(60 /* sorcery_bolt */),    // sorcery bolt
-        Ability::new(14 /* death_bolt */),      // death bolt
-        Ability::new(18 /* drow_bolt */),       // drow bolt
-        Ability::new(63 /* sprite_bolt */),     // sprite bolt
-        Ability::new(47 /* nature_bolt */),     // nature bolt
-        Ability::new(30 /* illusion_attack */), // illusion attack
+        Ability::new(21 /* fireball_attack */), // fireball attack
+        Ability::new(35 /* lightning_bolt */),  // lightning bolt
+        Ability::new(28 /* ice_bolt */),        // ice bolt
+        Ability::new(57 /* shaman_bolt */),     // shaman bolt
+        Ability::new(59 /* sorcery_bolt */),    // sorcery bolt
+        Ability::new(13 /* death_bolt */),      // death bolt
+        Ability::new(17 /* drow_bolt */),       // drow bolt
+        Ability::new(62 /* sprite_bolt */),     // sprite bolt
+        Ability::new(46 /* nature_bolt */),     // nature bolt
+        Ability::new(29 /* illusion_attack */), // illusion attack
     ]
     .iter()
     .any(|&a| has(a))
@@ -204,13 +204,13 @@ pub(crate) fn ranged_icon(abilities: &[Ability]) -> char {
 /// The quiver line ("Arrows x8", "Spells x3") for a ranged unit that is not a spell caster.
 pub(crate) fn quiver_name(texts: &Texts, abilities: &[Ability], ammo: i32) -> Option<String> {
     let has = |a: Ability| abilities.contains(&a);
-    let caster = has(Ability::new(61 /* spellcaster */))
-        || has(Ability::new(62 /* spellcaster_major */));
-    let key = if has(Ability::new(57 /* rock_throwing */)) {
+    let caster = has(Ability::new(60 /* spellcaster */))
+        || has(Ability::new(61 /* spellcaster_major */));
+    let key = if has(Ability::new(56 /* rock_throwing */)) {
         "unit.quiver_rock"
-    } else if has(Ability::new(3 /* bow */)) {
+    } else if has(Ability::new(2 /* bow */)) {
         "unit.quiver_arrow"
-    } else if has(Ability::new(59 /* sling */)) {
+    } else if has(Ability::new(58 /* sling */)) {
         "unit.quiver_bullet"
     } else if !caster && ranged_icon(abilities) == stat::BOLT {
         "unit.quiver_spell"
@@ -222,71 +222,71 @@ pub(crate) fn quiver_name(texts: &Texts, abilities: &[Ability], ammo: i32) -> Op
 
 const LISTED: &[Ability] = &[
     // Movement and special unit abilities (`USW_Abilities`).
-    Ability::new(68 /* teleport */),
-    Ability::new(25 /* forester */),
-    Ability::new(45 /* mountaineer */),
-    Ability::new(50 /* pathfinding */),
-    Ability::new(34 /* large_shield */),
-    Ability::new(70 /* wall_crusher */),
-    Ability::new(27 /* healer */),
-    Ability::new(12 /* create_outpost */),
-    Ability::new(33 /* invisibility */),
-    Ability::new(13 /* create_undead */),
-    Ability::new(38 /* long_range */),
-    Ability::new(108 /* quick_casting */),
-    Ability::new(42 /* meld */),
-    Ability::new(49 /* non_corporeal */),
-    Ability::new(74 /* wind_walking */),
-    Ability::new(55 /* regeneration */),
-    Ability::new(54 /* purify */),
-    Ability::new(48 /* negate_first_strike */),
-    Ability::new(51 /* planar_travel */),
-    Ability::new(71 /* water_walking */),
+    Ability::new(67 /* teleport */),
+    Ability::new(24 /* forester */),
+    Ability::new(44 /* mountaineer */),
+    Ability::new(49 /* pathfinding */),
+    Ability::new(33 /* large_shield */),
+    Ability::new(69 /* wall_crusher */),
+    Ability::new(26 /* healer */),
+    Ability::new(11 /* create_outpost */),
+    Ability::new(32 /* invisibility */),
+    Ability::new(12 /* create_undead */),
+    Ability::new(37 /* long_range */),
+    Ability::new(106 /* quick_casting */),
+    Ability::new(41 /* meld */),
+    Ability::new(48 /* non_corporeal */),
+    Ability::new(73 /* wind_walking */),
+    Ability::new(54 /* regeneration */),
+    Ability::new(53 /* purify */),
+    Ability::new(47 /* negate_first_strike */),
+    Ability::new(50 /* planar_travel */),
+    Ability::new(70 /* water_walking */),
     // Summoning and spell casting.
-    Ability::new(67 /* summon_demon */),
-    Ability::new(61 /* spellcaster */),
-    Ability::new(62 /* spellcaster_major */),
+    Ability::new(66 /* summon_demon */),
+    Ability::new(60 /* spellcaster */),
+    Ability::new(61 /* spellcaster_major */),
     // Immunities and bonuses (`USW_Attributes_1` and `_2`).
-    Ability::new(39 /* lucky */),
-    Ability::new(52 /* poison_immunity */),
-    Ability::new(21 /* fire_immunity */),
-    Ability::new(65 /* stoning_immunity */),
-    Ability::new(72 /* weapon_immunity */),
-    Ability::new(44 /* missile_immunity */),
-    Ability::new(31 /* illusion_immunity */),
-    Ability::new(10 /* cold_immunity */),
-    Ability::new(40 /* magic_immunity */),
-    Ability::new(16 /* death_immunity */),
-    Ability::new(6 /* casts_healing */),
-    Ability::new(5 /* casts_fireball */),
-    Ability::new(4 /* casts_doom_bolt */),
-    Ability::new(32 /* immolation */),
-    Ability::new(8 /* cause_fear */),
-    Ability::new(7 /* casts_web */),
-    Ability::new(56 /* resist_all */),
-    Ability::new(28 /* holy_bonus */),
+    Ability::new(38 /* lucky */),
+    Ability::new(51 /* poison_immunity */),
+    Ability::new(20 /* fire_immunity */),
+    Ability::new(64 /* stoning_immunity */),
+    Ability::new(71 /* weapon_immunity */),
+    Ability::new(43 /* missile_immunity */),
+    Ability::new(30 /* illusion_immunity */),
+    Ability::new(9 /* cold_immunity */),
+    Ability::new(39 /* magic_immunity */),
+    Ability::new(15 /* death_immunity */),
+    Ability::new(5 /* casts_healing */),
+    Ability::new(4 /* casts_fireball */),
+    Ability::new(3 /* casts_doom_bolt */),
+    Ability::new(31 /* immolation */),
+    Ability::new(7 /* cause_fear */),
+    Ability::new(6 /* casts_web */),
+    Ability::new(55 /* resist_all */),
+    Ability::new(27 /* holy_bonus */),
     // Attack flags (`USW_ATK_Flags`) and the special ranged attacks (`USW_SR_Attacks`).
-    Ability::new(1 /* armor_piercing */),
-    Ability::new(53 /* poison_touch */),
-    Ability::new(35 /* life_steal */),
-    Ability::new(101 /* doom_damage */),
-    Ability::new(100 /* destruction */),
-    Ability::new(30 /* illusion_attack */),
-    Ability::new(66 /* stoning_touch */),
-    Ability::new(99 /* death_touch */),
-    Ability::new(103 /* power_drain */),
-    Ability::new(17 /* dispel_evil */),
-    Ability::new(23 /* first_strike */),
-    Ability::new(69 /* thrown */),
-    Ability::new(20 /* fire_breath */),
-    Ability::new(37 /* lightning_breath */),
-    Ability::new(64 /* stoning_gaze */),
-    Ability::new(15 /* death_gaze */),
-    Ability::new(46 /* doom_gaze */),
+    Ability::new(0 /* armor_piercing */),
+    Ability::new(52 /* poison_touch */),
+    Ability::new(34 /* life_steal */),
+    Ability::new(100 /* doom_damage */),
+    Ability::new(99 /* destruction */),
+    Ability::new(29 /* illusion_attack */),
+    Ability::new(65 /* stoning_touch */),
+    Ability::new(98 /* death_touch */),
+    Ability::new(101 /* power_drain */),
+    Ability::new(16 /* dispel_evil */),
+    Ability::new(22 /* first_strike */),
+    Ability::new(68 /* thrown */),
+    Ability::new(19 /* fire_breath */),
+    Ability::new(36 /* lightning_breath */),
+    Ability::new(63 /* stoning_gaze */),
+    Ability::new(14 /* death_gaze */),
+    Ability::new(45 /* doom_gaze */),
     // Ours and Caster of Magic's.
-    Ability::new(130 /* primal_force */),
-    Ability::new(107 /* supernatural */),
-    Ability::new(109 /* sharpshooting */),
+    Ability::new(128 /* primal_force */),
+    Ability::new(105 /* supernatural */),
+    Ability::new(107 /* sharpshooting */),
 ];
 
 /// The spell whose curse shows over a unit with these lasting spells in a battle, the first of
@@ -406,14 +406,14 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
         });
     }
     for (on, id) in [
-        (abilities.lucky, 39),
-        (abilities.charmed, 95),
-        (abilities.noble, 96),
+        (abilities.lucky, 38),
+        (abilities.charmed, 94),
+        (abilities.noble, 95),
     ] {
         if on {
             let id = Ability::new(id);
             // A hero's Lucky has another picture than a unit's, which is the ability's in the table.
-            let own = (id == Ability::new(39 /* lucky */)).then_some("hero_lucky");
+            let own = (id == Ability::new(38 /* lucky */)).then_some("hero_lucky");
             out.push(Special {
                 name: (input.ability_name)(id),
                 icon: own,
@@ -473,11 +473,11 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
         out.push(plain(input.texts.get("unit.carries", &args), None));
     }
     let has = |a: Ability| input.abilities.contains(&a);
-    if has(Ability::new(43 /* merging */)) {
+    if has(Ability::new(42 /* merging */)) {
         out.push(Special {
-            help: (input.ability_help)(Ability::new(43 /* merging */)),
+            help: (input.ability_help)(Ability::new(42 /* merging */)),
             item: Some(ItemIcon::Power("merging")),
-            ..plain((input.ability_name)(Ability::new(43 /* merging */)), None)
+            ..plain((input.ability_name)(Ability::new(42 /* merging */)), None)
         });
     }
     // Some abilities show a number: poison strength, the strength of a thrown weapon or a
@@ -490,11 +490,11 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     );
     let number = |id: Ability| -> Option<i32> {
         match id.num() {
-            53 => Some(special.poison),
-            69 | 20 | 37 => Some(input.ranged),
-            35 | 64 | 15 | 46 => Some(-special.penalty),
-            99 => Some(-(special.penalty + special.death_extra(&input.rules.battle))),
-            66 => Some(-(special.penalty + special.stoning_extra(&input.rules.battle))),
+            52 => Some(special.poison),
+            68 | 19 | 36 => Some(input.ranged),
+            34 | 63 | 14 | 45 => Some(-special.penalty),
+            98 => Some(-(special.penalty + special.death_extra(&input.rules.battle))),
+            65 => Some(-(special.penalty + special.stoning_extra(&input.rules.battle))),
             _ => None,
         }
         .filter(|&n| n != 0)
@@ -504,13 +504,13 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
             continue;
         }
         // A hero's Lucky is one of its hero abilities, listed with them.
-        if id == Ability::new(39 /* lucky */) && input.hero_level.is_some() {
+        if id == Ability::new(38 /* lucky */) && input.hero_level.is_some() {
             continue;
         }
         // Pathfinding replaces the forester and mountaineer lines it contains.
-        if has(Ability::new(50 /* pathfinding */))
-            && (id == Ability::new(25 /* forester */)
-                || id == Ability::new(45 /* mountaineer */))
+        if has(Ability::new(49 /* pathfinding */))
+            && (id == Ability::new(24 /* forester */)
+                || id == Ability::new(44 /* mountaineer */))
         {
             continue;
         }
@@ -519,8 +519,8 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
             let args = Args::new().text("name", name).count("n", n);
             name = input.texts.get("unit.ability_value", &args);
         }
-        if (id == Ability::new(61 /* spellcaster */)
-            || id == Ability::new(62 /* spellcaster_major */))
+        if (id == Ability::new(60 /* spellcaster */)
+            || id == Ability::new(61 /* spellcaster_major */))
             && input.mana > 0
         {
             name = input
@@ -547,15 +547,15 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     }
     for (marker, key) in [
         (
-            Ability::new(104 /* mutation_armor */),
+            Ability::new(102 /* mutation_armor */),
             "unit.mutation_armor",
         ),
         (
-            Ability::new(105 /* mutation_wings */),
+            Ability::new(103 /* mutation_wings */),
             "unit.mutation_wings",
         ),
         (
-            Ability::new(106 /* mutation_breath */),
+            Ability::new(104 /* mutation_breath */),
             "unit.mutation_breath",
         ),
     ] {
@@ -735,9 +735,9 @@ impl App {
                 )
             })
             .collect();
-        let mana = if abilities.contains(&Ability::new(62 /* spellcaster_major */)) {
+        let mana = if abilities.contains(&Ability::new(61 /* spellcaster_major */)) {
             40
-        } else if abilities.contains(&Ability::new(61 /* spellcaster */)) {
+        } else if abilities.contains(&Ability::new(60 /* spellcaster */)) {
             20
         } else {
             0
@@ -892,9 +892,9 @@ impl App {
                 .to_string()
         };
         let ability_help = |id: Ability| content.rules.abilities.get(id).help;
-        let mana = if abilities.contains(&Ability::new(62 /* spellcaster_major */)) {
+        let mana = if abilities.contains(&Ability::new(61 /* spellcaster_major */)) {
             40
-        } else if abilities.contains(&Ability::new(61 /* spellcaster */)) {
+        } else if abilities.contains(&Ability::new(60 /* spellcaster */)) {
             20
         } else {
             0
@@ -1071,10 +1071,10 @@ mod tests {
         let curses = &crate::test_app::shipped::spell_art().curses;
         let (first, second) = (s(curses[0]), s(curses[1]));
         assert_eq!(curse_spell(curses, &[second, first]), Some(first));
-        let asleep = s(165) /* black_sleep */;
+        let asleep = s(164) /* black_sleep */;
         assert_eq!(curse_spell(curses, &[asleep]), None);
         assert_eq!(curse_spell(curses, &[asleep, second]), Some(second));
-        assert_eq!(curse_spell(curses, &[s(70) /* haste */]), None);
+        assert_eq!(curse_spell(curses, &[s(69) /* haste */]), None);
     }
 
     /// The English messages of the shipped content.
@@ -1129,9 +1129,9 @@ mod tests {
     fn the_list_runs_level_quiver_to_hit_abilities_then_spells() {
         // bow, first strike, poison immunity
         let abilities = [
-            Ability::new(3 /* bow */),
-            Ability::new(23 /* first_strike */),
-            Ability::new(52 /* poison_immunity */),
+            Ability::new(2 /* bow */),
+            Ability::new(22 /* first_strike */),
+            Ability::new(51 /* poison_immunity */),
         ];
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
@@ -1157,7 +1157,7 @@ mod tests {
         });
         assert_eq!(
             names(&list),
-            ["Arrows x8", "+1 To Hit", "ability 52", "ability 23"]
+            ["Arrows x8", "+1 To Hit", "ability 51", "ability 22"]
         );
         // The rank is no line of the list: the sheet draws it in its top right corner.
         let rank = level_special(Some(("Veteran", 65, 2)), en()).expect("a level has a line");
@@ -1170,9 +1170,9 @@ mod tests {
     fn pathfinding_stands_in_for_forester_and_mountaineer() {
         // forester, mountaineer, pathfinding
         let abilities = [
-            Ability::new(25 /* forester */),
-            Ability::new(45 /* mountaineer */),
-            Ability::new(50 /* pathfinding */),
+            Ability::new(24 /* forester */),
+            Ability::new(44 /* mountaineer */),
+            Ability::new(49 /* pathfinding */),
         ];
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
@@ -1196,15 +1196,15 @@ mod tests {
             granted: &[],
             hero_level: None,
         });
-        assert_eq!(names(&list), ["ability 50"]);
+        assert_eq!(names(&list), ["ability 49"]);
     }
 
     #[test]
     fn spell_casters_show_their_mana_and_no_quiver() {
         // spellcaster, fireball attack
         let abilities = [
-            Ability::new(61 /* spellcaster */),
-            Ability::new(22 /* fireball_attack */),
+            Ability::new(60 /* spellcaster */),
+            Ability::new(21 /* fireball_attack */),
         ];
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
@@ -1241,21 +1241,21 @@ mod tests {
     #[test]
     fn life_steal_and_death_touch_show_what_they_take_off_the_save() {
         let name = |id: Ability| match id.num() {
-            35 => "Life Steal".to_string(),
-            99 => "Death Touch".to_string(),
+            34 => "Life Steal".to_string(),
+            98 => "Death Touch".to_string(),
             n => format!("ability {n}"),
         };
         let no_help = |_: Ability| None;
         // Life steal, destruction, death touch, power drain and doom damage.
         let abilities = [
-            Ability::new(103 /* power_drain */),
-            Ability::new(99 /* death_touch */),
-            Ability::new(100 /* destruction */),
-            Ability::new(101 /* doom_damage */),
-            Ability::new(35 /* life_steal */),
+            Ability::new(101 /* power_drain */),
+            Ability::new(98 /* death_touch */),
+            Ability::new(99 /* destruction */),
+            Ability::new(100 /* doom_damage */),
+            Ability::new(34 /* life_steal */),
         ];
         // Special level 2; the unit's own life steal costs 2, a death touch an item gave 2 + 3.
-        let granted = [Ability::new(99 /* death_touch */)];
+        let granted = [Ability::new(98 /* death_touch */)];
         let list = specials(&SpecialsInput {
             abilities: &abilities,
             ammo: 0,
@@ -1280,10 +1280,10 @@ mod tests {
             names(&list),
             [
                 "Life Steal -2",
-                "ability 101",
                 "ability 100",
+                "ability 99",
                 "Death Touch -5",
-                "ability 103"
+                "ability 101"
             ]
         );
     }
@@ -1320,32 +1320,32 @@ mod tests {
 
     #[test]
     fn a_hero_lists_its_abilities_with_their_values_for_its_level() {
-        // Super Might (86), Leadership (75), Armsmaster (81), Sage (89), Lucky (39), Charmed (95),
-        // Noble (96), at level 2 (the third): x = 3.
+        // Super Might (85), Leadership (74), Armsmaster (80), Sage (88), Lucky (38), Charmed (94),
+        // Noble (95), at level 2 (the third): x = 3.
         let abilities = [
-            Ability::new(86 /* super_might */),
-            Ability::new(75 /* leadership */),
-            Ability::new(81 /* armsmaster */),
-            Ability::new(89 /* sage */),
-            Ability::new(39 /* lucky */),
-            Ability::new(95 /* charmed */),
-            Ability::new(96 /* noble */),
+            Ability::new(85 /* super_might */),
+            Ability::new(74 /* leadership */),
+            Ability::new(80 /* armsmaster */),
+            Ability::new(88 /* sage */),
+            Ability::new(38 /* lucky */),
+            Ability::new(94 /* charmed */),
+            Ability::new(95 /* noble */),
         ];
         let list = listed(&abilities, 0, 0, Some(2));
         assert_eq!(
             names(&list),
             [
-                "ability 75 +1",
-                "ability 81 +6",
-                "ability 86 +4",
-                "ability 89 +6",
-                "ability 39",
-                "ability 95",
-                "ability 96"
+                "ability 74 +1",
+                "ability 80 +6",
+                "ability 85 +4",
+                "ability 88 +6",
+                "ability 38",
+                "ability 94",
+                "ability 95"
             ]
         );
-        assert_eq!(list[5].ability, Some(Ability::new(95 /* charmed */)));
-        assert_eq!(list[6].ability, Some(Ability::new(96 /* noble */)));
+        assert_eq!(list[5].ability, Some(Ability::new(94 /* charmed */)));
+        assert_eq!(list[6].ability, Some(Ability::new(95 /* noble */)));
         // A unit that is no hero lists none of them (they are not its abilities).
         assert_eq!(listed(&abilities, 0, 0, None).len(), 1, "only Lucky");
     }
@@ -1354,14 +1354,14 @@ mod tests {
     fn merging_is_listed_with_the_picture_of_its_item_power() {
         let list = listed(
             &[
-                Ability::new(43 /* merging */),
-                Ability::new(68 /* teleport */),
+                Ability::new(42 /* merging */),
+                Ability::new(67 /* teleport */),
             ],
             0,
             0,
             None,
         );
-        assert_eq!(names(&list), ["ability 43", "ability 68"]);
+        assert_eq!(names(&list), ["ability 42", "ability 67"]);
         assert_eq!(list[0].item, Some(ItemIcon::Power("merging")));
     }
 
@@ -1369,29 +1369,29 @@ mod tests {
     fn strengths_and_saves_follow_the_name_of_the_ability_that_has_one() {
         // Poison touch 4, thrown 3, fire breath 5, a stoning gaze -2 and a stoning touch -1.
         assert_eq!(
-            names(&listed(&[Ability::new(53 /* poison_touch */)], 4, 0, None)),
-            ["ability 53 4"]
+            names(&listed(&[Ability::new(52 /* poison_touch */)], 4, 0, None)),
+            ["ability 52 4"]
         );
         assert_eq!(
-            names(&listed(&[Ability::new(69 /* thrown */)], 0, 3, None)),
-            ["ability 69 3"]
+            names(&listed(&[Ability::new(68 /* thrown */)], 0, 3, None)),
+            ["ability 68 3"]
         );
         assert_eq!(
-            names(&listed(&[Ability::new(20 /* fire_breath */)], 0, 5, None)),
-            ["ability 20 5"]
+            names(&listed(&[Ability::new(19 /* fire_breath */)], 0, 5, None)),
+            ["ability 19 5"]
         );
         assert_eq!(
-            names(&listed(&[Ability::new(64 /* stoning_gaze */)], 2, 1, None)),
-            ["ability 64 -2"]
+            names(&listed(&[Ability::new(63 /* stoning_gaze */)], 2, 1, None)),
+            ["ability 63 -2"]
         );
         assert_eq!(
-            names(&listed(&[Ability::new(66 /* stoning_touch */)], 1, 0, None)),
-            ["ability 66 -1"]
+            names(&listed(&[Ability::new(65 /* stoning_touch */)], 1, 0, None)),
+            ["ability 65 -1"]
         );
         // Nothing to show: a touch with no penalty stays plain.
         assert_eq!(
-            names(&listed(&[Ability::new(66 /* stoning_touch */)], 0, 0, None)),
-            ["ability 66"]
+            names(&listed(&[Ability::new(65 /* stoning_touch */)], 0, 0, None)),
+            ["ability 65"]
         );
     }
 
@@ -1438,16 +1438,16 @@ mod tests {
         assert_eq!(melee_icon(0), stat::MELEE);
         assert_eq!(melee_icon(2), stat::MELEE_MITHRIL);
         // bow, fire breath, rock throwing, ice bolt
-        assert_eq!(ranged_icon(&[Ability::new(3 /* bow */)]), stat::BOW);
+        assert_eq!(ranged_icon(&[Ability::new(2 /* bow */)]), stat::BOW);
         assert_eq!(
-            ranged_icon(&[Ability::new(20 /* fire_breath */)]),
+            ranged_icon(&[Ability::new(19 /* fire_breath */)]),
             stat::BREATH
         );
         assert_eq!(
-            ranged_icon(&[Ability::new(57 /* rock_throwing */)]),
+            ranged_icon(&[Ability::new(56 /* rock_throwing */)]),
             stat::ROCK
         );
-        assert_eq!(ranged_icon(&[Ability::new(29 /* ice_bolt */)]), stat::BOLT);
+        assert_eq!(ranged_icon(&[Ability::new(28 /* ice_bolt */)]), stat::BOLT);
     }
 
     #[test]

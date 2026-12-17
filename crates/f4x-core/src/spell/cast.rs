@@ -749,7 +749,7 @@ impl World {
                 None => Err(MagicError::NeedsTarget),
             };
         }
-        if spell == crate::rules::SpellId::new(183)
+        if spell == crate::rules::SpellId::new(182)
         /* evil_presence */
         {
             if let Some(Target::City(c)) = target {
@@ -1213,7 +1213,7 @@ impl World {
                     continue;
                 };
                 if only_time_stop
-                    && !(target == Placed::Global && s == crate::rules::SpellId::new(80)/* time_stop */)
+                    && !(target == Placed::Global && s == crate::rules::SpellId::new(79)/* time_stop */)
                 {
                     continue;
                 }

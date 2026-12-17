@@ -774,11 +774,11 @@ impl App {
         use f4x_battle::battlemagic::field::Field;
         let spells = &self.game.content().rules.spells;
         let raised: Vec<_> = [
-            (Side::Attacker, SpellId::new(140) /* prayer */),
-            (Side::Attacker, SpellId::new(51) /* blur */),
-            (Side::Defender, SpellId::new(182) /* wrack */),
-            (Side::Defender, SpellId::new(168) /* terror */),
-            (Side::Defender, SpellId::new(33) /* entangle */),
+            (Side::Attacker, SpellId::new(139) /* prayer */),
+            (Side::Attacker, SpellId::new(50) /* blur */),
+            (Side::Defender, SpellId::new(181) /* wrack */),
+            (Side::Defender, SpellId::new(167) /* terror */),
+            (Side::Defender, SpellId::new(32) /* entangle */),
         ]
         .into_iter()
         .filter_map(|(side, spell)| Some((side, Field::of(spells.get(spell))?, spell)))
@@ -815,11 +815,11 @@ impl App {
             }
             "glow" => {
                 for (u, spell) in battle.units.iter_mut().zip([
-                    SpellId::new(121), /* bless */
-                    SpellId::new(94),  /* flame_blade */
-                    SpellId::new(31),  /* regeneration */
-                    SpellId::new(181), /* wraith_form */
-                    SpellId::new(56),  /* flight */
+                    SpellId::new(120), /* bless */
+                    SpellId::new(93),  /* flame_blade */
+                    SpellId::new(30),  /* regeneration */
+                    SpellId::new(180), /* wraith_form */
+                    SpellId::new(55),  /* flight */
                 ]) {
                     u.sheet_mut().enchantments.push(spell);
                 }
@@ -865,7 +865,7 @@ impl App {
     fn test_spell_fx(&mut self, ui: &mut BattleUi, id: u16) {
         // A Wall of Stone shows the field without walls first and the battle as it stands
         // (walled) after.
-        let unwalled = if id == 3
+        let unwalled = if id == 2
         /* wall_of_stone */
         {
             let Some(battle) = self.game.battle_mut() else {
@@ -882,8 +882,8 @@ impl App {
         };
         // The magic walls too: the flag is set in the battle, not in the one shown first.
         let unwalled = unwalled.or_else(|| {
-            let fire = id == 87 /* wall_of_fire */;
-            if !fire && id != 178
+            let fire = id == 86 /* wall_of_fire */;
+            if !fire && id != 177
             /* wall_of_darkness */
             {
                 return None;
@@ -1660,7 +1660,7 @@ impl App {
             // A wall crusher strikes a wall section: with its blows next to it, or by shooting.
             (None, Some(u))
                 if battle.map.has_wall(cell)
-                    && u.has(Ability::new(70 /* wall_crusher */))
+                    && u.has(Ability::new(69 /* wall_crusher */))
                     && u.side == Side::Attacker
                     && u.can_attack() =>
             {
@@ -1706,7 +1706,7 @@ impl App {
             return;
         }
         // Animate Dead and Raise Dead choose among the fallen, who are not on the field to click.
-        if [195, 137].contains(&spell.spell.num())
+        if [194, 136].contains(&spell.spell.num())
         /* animate_dead, raise_dead */
         {
             // Only the wizard raises the fallen.
@@ -2415,7 +2415,7 @@ impl App {
             let blink = (get_time() * 3.0) as i64 % 2 == 0;
             diamond(sx, sy, scale, if blink { GOLD } else { WHITE }, false);
             if my_turn {
-                if u.has(Ability::new(70 /* wall_crusher */))
+                if u.has(Ability::new(69 /* wall_crusher */))
                     && u.side == Side::Attacker
                     && u.can_attack()
                 {
@@ -2937,7 +2937,7 @@ mod tests {
     #[test]
     fn only_an_open_combat_book_gives_a_spells_help_with_its_price_here() {
         let app = App::for_test();
-        let spell = SpellId::new(83 /* fire_bolt */);
+        let spell = SpellId::new(82 /* fire_bolt */);
         let mut ui = BattleUi::default();
         ui.book.pages = app.book_pages(&[spell], crate::spellbook::SMALL_PAGE);
         let entry = crate::spellbook::CombatEntry {

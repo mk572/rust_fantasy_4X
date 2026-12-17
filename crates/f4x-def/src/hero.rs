@@ -102,10 +102,10 @@ impl HeroAbilities {
                 }
             }
             match n {
-                39 => out.lucky = true,
-                95 => out.charmed = true,
-                96 => out.noble = true,
-                97 => out.female = true,
+                38 => out.lucky = true,
+                94 => out.charmed = true,
+                95 => out.noble = true,
+                96 => out.female = true,
                 _ => {}
             }
         }
@@ -132,9 +132,9 @@ impl HeroAbilities {
             return true;
         }
         let flag = match n {
-            39 => &mut self.lucky,
-            95 => &mut self.charmed,
-            96 => &mut self.noble,
+            38 => &mut self.lucky,
+            94 => &mut self.charmed,
+            95 => &mut self.noble,
             _ => return false,
         };
         !std::mem::replace(flag, true)
@@ -191,10 +191,10 @@ impl HeroAbilities {
             }
         }
         for (on, number) in [
-            (self.lucky, 39),
-            (self.charmed, 95),
-            (self.noble, 96),
-            (self.female, 97),
+            (self.lucky, 38),
+            (self.charmed, 94),
+            (self.noble, 95),
+            (self.female, 96),
         ] {
             if on {
                 out.push(Ability::new(number));
@@ -207,25 +207,25 @@ impl HeroAbilities {
 /// The number of a tiered ability's plain form in `abilities.ron`; the doubled form is the next.
 pub fn tiered_number(name: &str) -> u16 {
     match name {
-        "leadership" => 75,
-        "legendary" => 77,
-        "blademaster" => 79,
-        "armsmaster" => 81,
-        "constitution" => 83,
-        "might" => 85,
-        "arcane_power" => 87,
-        "sage" => 89,
-        "prayermaster" => 91,
-        "divine_barrier" => 110,
-        "soul_linker" => 112,
-        "guiding_beacon" => 114,
-        "logistics" => 115,
-        "supply_commander" => 116,
-        "capacity" => 117,
-        "battlemage" => 119,
-        "ritual_master" => 126,
-        "aether_master" => 128,
-        _ => 93, // agility
+        "leadership" => 74,
+        "legendary" => 76,
+        "blademaster" => 78,
+        "armsmaster" => 80,
+        "constitution" => 82,
+        "might" => 84,
+        "arcane_power" => 86,
+        "sage" => 88,
+        "prayermaster" => 90,
+        "divine_barrier" => 108,
+        "soul_linker" => 110,
+        "guiding_beacon" => 112,
+        "logistics" => 113,
+        "supply_commander" => 114,
+        "capacity" => 115,
+        "battlemage" => 117,
+        "ritual_master" => 124,
+        "aether_master" => 126,
+        _ => 92, // agility
     }
 }
 

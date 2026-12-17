@@ -181,7 +181,7 @@ impl World {
     pub(crate) fn black_wind_unit(&mut self, unit: hecs::Entity, rng: &mut GameRng) -> bool {
         use crate::unit::Hurt;
         let units = self.units();
-        let spell = self.content.rules.spells.id_numbered(187 /* black_wind */);
+        let spell = self.content.rules.spells.id_numbered(186 /* black_wind */);
         if units.unit_protected_from(unit, Some(Realm::Death))
             || spell.is_some_and(|s| self.spell_spares_unit(unit, s))
         {
@@ -308,7 +308,7 @@ impl World {
             .content
             .rules
             .spells
-            .id_numbered(75 /* great_unsummoning */);
+            .id_numbered(74 /* great_unsummoning */);
         self.slay_units(
             Realm::Sorcery,
             self.content.rules.config.spell_effects.unsummoning_modifier,
@@ -320,7 +320,7 @@ impl World {
 
     /// Death Wish: every normal unit of the other wizards must resist or die.
     pub(crate) fn death_wish(&mut self, caster: PlayerId, rng: &mut GameRng) -> u32 {
-        let spell = self.content.rules.spells.id_numbered(199 /* death_wish */);
+        let spell = self.content.rules.spells.id_numbered(198 /* death_wish */);
         self.slay_units(Realm::Death, 0, rng, spell, |w, u, owner| {
             owner != caster
                 && w.units().unit_realm(u).is_none()

@@ -164,7 +164,7 @@ fn every_error() -> Vec<f4x_newgame::error::NewGameError> {
         E::Wizard(B::TooManyBooks(realm)),
         E::Wizard(B::TooManyBooksInAll),
         E::Wizard(B::Magic(f4x_core::wizard::magic::MagicError::UnknownPlayer)),
-        E::Wizard(B::BadSpell(f4x_core::rules::SpellId::new(1))),
+        E::Wizard(B::BadSpell(f4x_core::rules::SpellId::new(0))),
         E::RaceNotOnPlane {
             race: 3,
             myrror: false,

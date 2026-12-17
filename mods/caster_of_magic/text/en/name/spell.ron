@@ -1,43 +1,43 @@
 {
-    215: "Wild Boars",  // wild_boars
-    216: "Fairy Dust",  // fairy_dust
-    217: "Construct Catapult",  // construct_catapult
-    218: "Great Lizard",  // great_lizard
-    219: "Blizzard",  // blizzard
-    220: "AEther Sparks",  // aether_sparks
-    221: "Water Elemental",  // water_elemental
-    222: "Exorcise",  // exorcise
-    223: "Exaltation",  // exaltation
-    224: "Call to Arms",  // call_to_arms
-    225: "Zombies",  // zombies
-    226: "Reaper Slash",  // reaper_slash
-    227: "Summon Demon",  // summon_demon
-    228: "Dispelling Wave",  // dispelling_wave
-    229: "Survival Instinct",  // survival_instinct
-    230: "Heroic Heart",  // heroic_heart
-    231: "Blazing March",  // blazing_march
-    232: "Annihilate",  // annihilate
-    233: "Massacre",  // massacre
-    234: "Final Wave",  // final_wave
-    235: "Sanctify",  // sanctify
-    236: "Drought",  // drought
-    237: "Dark Ritual",  // dark_ritual
-    238: "Enlightenment",  // enlightenment
-    239: "Doomsday",  // doomsday
-    240: "Syphon Life",  // syphon_life
-    241: "Gate of Hades",  // gate_of_hades
-    242: "Wave of Despair",  // wave_of_despair
-    243: "AEther Binding",  // aether_binding
-    244: "Seismic Mastery",  // seismic_mastery
-    245: "Fairy Ring",  // fairy_ring
-    246: "Power Link",  // power_link
-    247: "Divine Order",  // divine_order
-    248: "Altar of Peace",  // altar_of_peace
-    250: "Land Linking",  // land_linking
-    251: "Focus Magic",  // focus_magic
-    252: "Blood Lust",  // blood_lust
-    249: "Uranus' Blessing",  // uranus_blessing
-    253: "Mystic Surge",  // mystic_surge
-    254: "Apocalypse",  // apocalypse
-    255: "Supreme Light",  // supreme_light
+    214: "Wild Boars",  // wild_boars
+    215: "Fairy Dust",  // fairy_dust
+    216: "Construct Catapult",  // construct_catapult
+    217: "Great Lizard",  // great_lizard
+    218: "Blizzard",  // blizzard
+    219: "AEther Sparks",  // aether_sparks
+    220: "Water Elemental",  // water_elemental
+    221: "Exorcise",  // exorcise
+    222: "Exaltation",  // exaltation
+    223: "Call to Arms",  // call_to_arms
+    224: "Zombies",  // zombies
+    225: "Reaper Slash",  // reaper_slash
+    226: "Summon Demon",  // summon_demon
+    227: "Dispelling Wave",  // dispelling_wave
+    228: "Survival Instinct",  // survival_instinct
+    229: "Heroic Heart",  // heroic_heart
+    230: "Blazing March",  // blazing_march
+    231: "Annihilate",  // annihilate
+    232: "Massacre",  // massacre
+    233: "Final Wave",  // final_wave
+    234: "Sanctify",  // sanctify
+    235: "Drought",  // drought
+    236: "Dark Ritual",  // dark_ritual
+    237: "Enlightenment",  // enlightenment
+    238: "Doomsday",  // doomsday
+    239: "Syphon Life",  // syphon_life
+    240: "Gate of Hades",  // gate_of_hades
+    241: "Wave of Despair",  // wave_of_despair
+    242: "AEther Binding",  // aether_binding
+    243: "Seismic Mastery",  // seismic_mastery
+    244: "Fairy Ring",  // fairy_ring
+    245: "Power Link",  // power_link
+    246: "Divine Order",  // divine_order
+    247: "Altar of Peace",  // altar_of_peace
+    249: "Land Linking",  // land_linking
+    250: "Focus Magic",  // focus_magic
+    251: "Blood Lust",  // blood_lust
+    248: "Uranus' Blessing",  // uranus_blessing
+    252: "Mystic Surge",  // mystic_surge
+    253: "Apocalypse",  // apocalypse
+    254: "Supreme Light",  // supreme_light
 }

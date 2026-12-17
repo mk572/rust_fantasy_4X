@@ -240,21 +240,21 @@ mod tests {
         let scroll = |id: u16| {
             app.city_scroll_for(HUMAN, spells.id_numbered(id).expect("spell"), city, None)
         };
-        let good = scroll(12 /* natures_eye */).expect("a city spell");
+        let good = scroll(11 /* natures_eye */).expect("a city spell");
         // The realm's good tune: its slot in the table of tunes.
-        let realm = spells.get(spells.id_numbered(12).expect("spell")).realm;
+        let realm = spells.get(spells.id_numbered(11).expect("spell")).realm;
         assert_eq!(
             good.music,
             Track::piece(GOOD_MUSIC[realm_slot(Some(realm))])
         );
         assert!(
-            scroll(7 /* stone_skin */).is_none(),
+            scroll(6 /* stone_skin */).is_none(),
             "a unit spell has no scroll"
         );
-        let curse = scroll(26 /* earthquake */).expect("a city spell");
+        let curse = scroll(25 /* earthquake */).expect("a city spell");
         assert!(curse.shakes);
         assert_eq!(good.appears, None);
-        let gate = scroll(37 /* earth_gate */).expect("a city spell");
+        let gate = scroll(36 /* earth_gate */).expect("a city spell");
         assert!(matches!(
             gate.appears,
             Some(crate::cityscape::Cell::Magic(_))

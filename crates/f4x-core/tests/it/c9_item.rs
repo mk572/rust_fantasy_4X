@@ -684,9 +684,9 @@ fn an_item_that_keeps_a_hero_afloat_cannot_be_taken_away_over_the_sea() {
             .filter(|i| {
                 i.granted_spells(&rules).iter().any(|s| {
                     [
-                        8,  /* water_walking */
-                        56, /* flight */
-                        63, /* wind_walking */
+                        7,  /* water_walking */
+                        55, /* flight */
+                        62, /* wind_walking */
                     ]
                     .contains(&s.num())
                 })

@@ -72,8 +72,8 @@ impl Economy<'_> {
     }
 
     /// Whether the unit is a walker: it walks by nature and nothing it carries (an item) or has
-    /// cast on it (an enchantment) lifts it off the ground: no flight (24), no Wind Walking (74),
-    /// no Water Walking (71), no Non-Corporeal (49). Only a walker is fetched by a ship or counted
+    /// cast on it (an enchantment) lifts it off the ground: no flight (24), no Wind Walking (73),
+    /// no Water Walking (70), no Non-Corporeal (49). Only a walker is fetched by a ship or counted
     /// on to walk the way a route plans; the abilities are the unit's own, its enchantments' and
     /// its items' (`Units::unit_abilities`). The unit alone: [`Economy::is_walker_in_stack`] adds
     /// the stack it stands in.

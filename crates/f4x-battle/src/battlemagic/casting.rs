@@ -209,7 +209,7 @@ impl Battle {
                 .content
                 .rules
                 .spells
-                .id_numbered(193 /* animate_dead */);
+                .id_numbered(192 /* animate_dead */);
             if let Some(spell) = spell {
                 for stat in [Stat::Melee, Stat::Defense, Stat::ToHit] {
                     sheet.modifiers.push(Modifier::new(
@@ -220,7 +220,7 @@ impl Battle {
                     ));
                 }
             }
-            sheet.abilities.push(Ability::new(72 /* weapon_immunity */));
+            sheet.abilities.push(Ability::new(71 /* weapon_immunity */));
             self.rebuild_unit(id, sheet, lasting);
             self.units[id].animated_enemy = enemy;
         }

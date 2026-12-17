@@ -254,7 +254,7 @@ impl World {
             .get::<&Hurt>(unit)
             .map_or(0, |h| h.0 as i32)
             .min(hits * figures as i32 - 1);
-        let lucky = abilities.contains(&Ability::new(39 /* lucky */));
+        let lucky = abilities.contains(&Ability::new(38 /* lucky */));
         let figures_left = ((hits * figures as i32 - hurt + hits - 1) / hits) as u32;
         Some(super::attack::DefenderState {
             hits,

@@ -706,7 +706,7 @@ mod tests {
         let rules = &game(COAST_CITY, 8).content().rules.clone();
         let ability = rules
             .abilities
-            .id_numbered(72 /* weapon_immunity */)
+            .id_numbered(71 /* weapon_immunity */)
             .ok_or("no weapon immunity")?;
         let immune = rules
             .units
@@ -745,7 +745,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(94)
+            .id_numbered(93)
             .ok_or("no flame blade")?;
         w.cheat_learn_spell(P0, blade);
         w.wizard_mut(P0)

@@ -240,7 +240,7 @@ impl World {
         guarded_by_lock: bool,
         rng: &mut dyn Rng,
     ) -> (Spells, Spells) {
-        let lock = self.content.rules.spells.id_numbered(54) /* spell_lock */;
+        let lock = self.content.rules.spells.id_numbered(53) /* spell_lock */;
         if guarded_by_lock {
             if let Some(&(_, caster)) = list.iter().find(|&&(s, c)| Some(s) == lock && c != by) {
                 let difficulty = self
@@ -371,7 +371,7 @@ impl World {
             .content
             .rules
             .spells
-            .id_numbered(55) /* enchant_road */
+            .id_numbered(54) /* enchant_road */
             .map_or(100, |s| self.dispel_difficulty(s, None));
         if !dispel_roll(&self.content.rules.battle, strength, difficulty, rng) {
             return 0;
@@ -581,21 +581,21 @@ impl World {
         cost: Option<u32>,
         rng: &mut GameRng,
     ) -> Option<(PlayerId, SpellId)> {
-        if self.settings.rules.suppress_spares_return && spell == SpellId::new(214) {
+        if self.settings.rules.suppress_spares_return && spell == SpellId::new(213) {
             return None; // spell_of_return (patch IW114)
         }
         let realm = self.content.rules.spells.get(spell).realm;
         let guards: Vec<SpellId> = [
-            SpellId::new(79),  /* suppress_magic */
-            SpellId::new(156), /* life_force */
-            SpellId::new(157), /* tranquility */
+            SpellId::new(78),  /* suppress_magic */
+            SpellId::new(155), /* life_force */
+            SpellId::new(156), /* tranquility */
         ]
         .into_iter()
         .filter(|&g| {
             let effects = &self.content.rules.config.spell_effects;
             match g.num() {
-                156 /* life_force */ => effects.life_force_realms.contains(&realm),
-                157 /* tranquility */ => effects.tranquility_realms.contains(&realm),
+                155 /* life_force */ => effects.life_force_realms.contains(&realm),
+                156 /* tranquility */ => effects.tranquility_realms.contains(&realm),
                 _ => true,
             }
         })

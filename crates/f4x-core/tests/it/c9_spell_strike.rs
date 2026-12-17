@@ -102,11 +102,11 @@ fn alive(w: &World, unit: hecs::Entity) -> bool {
 #[test]
 fn drain_power_takes_what_it_tells_and_no_more_than_the_victim_has() {
     for (name, mut w, p, other) in rivals() {
-        // Spell 171, drain_power. The rolls and the die are `spell_effects.drain_rolls` and `drain_die`.
+        // Spell 170, drain_power. The rolls and the die are `spell_effects.drain_rolls` and `drain_die`.
         let e = w.content().rules.config.spell_effects.clone();
         let (least, most) = (e.drain_rolls as i32, (e.drain_rolls * e.drain_die) as i32);
         w.treasury_mut(other).expect("a treasury").mana = HalfInt::from_int(most * 2);
-        let events = cast_at(&mut w, p, 171, Some(Target::Player(other)));
+        let events = cast_at(&mut w, p, 170, Some(Target::Player(other)));
         let taken = events
             .iter()
             .find_map(|e| match e {
@@ -127,7 +127,7 @@ fn drain_power_takes_what_it_tells_and_no_more_than_the_victim_has() {
         // A victim with less than the least roll loses all of it, and no more.
         let little = HalfInt::from_int(least - 1);
         w.treasury_mut(other).expect("a treasury").mana = little;
-        let events = cast_at(&mut w, p, 171, Some(Target::Player(other)));
+        let events = cast_at(&mut w, p, 170, Some(Target::Player(other)));
         assert!(
             events.iter().any(|e| matches!(e,
                 Event::PowerDrained { victim, amount, .. } if *victim == other && *amount == little)),
@@ -141,8 +141,8 @@ fn drain_power_takes_what_it_tells_and_no_more_than_the_victim_has() {
 fn cruel_unminding_takes_at_least_a_point_of_skill_for_good_and_tells_how_much() {
     for (name, mut w, p, other) in rivals() {
         let before = skill(&w, other);
-        // Spell 191, cruel_unminding.
-        let events = cast_at(&mut w, p, 191, Some(Target::Player(other)));
+        // Spell 190, cruel_unminding.
+        let events = cast_at(&mut w, p, 190, Some(Target::Player(other)));
         let lost = events
             .iter()
             .find_map(|e| match e {
@@ -195,8 +195,8 @@ fn subversion_ends_the_peace_its_victim_has_made_with_a_wizard_who_knows_them() 
             PlayerView::new(&w, third).peace_period_with(other),
             "{name}: no peace was made"
         );
-        // Spell 177, subversion.
-        let events = cast_at(&mut w, p, 177, Some(Target::Player(other)));
+        // Spell 176, subversion.
+        let events = cast_at(&mut w, p, 176, Some(Target::Player(other)));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(
             events.iter().any(|e| matches!(e,
@@ -209,7 +209,7 @@ fn subversion_ends_the_peace_its_victim_has_made_with_a_wizard_who_knows_them() 
             "{name}: the peace held"
         );
         // Not on the caster.
-        let events = cast_at(&mut w, p, 177, Some(Target::Player(p)));
+        let events = cast_at(&mut w, p, 176, Some(Target::Player(p)));
         assert!(refusal(&events).is_some(), "{name}: cast on its own caster");
         tried += 1;
     }
@@ -244,8 +244,8 @@ fn great_unsummoning_spares_the_normal_units_and_slays_creatures_of_anybody_as_i
     let mut slain = 0;
     for _ in 0..TRIES {
         let before: Vec<bool> = summoned.iter().map(|&u| alive(&w, u)).collect();
-        // Spell 75, great_unsummoning.
-        let events = cast_at(&mut w, p, 75, None);
+        // Spell 74, great_unsummoning.
+        let events = cast_at(&mut w, p, 74, None);
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let told = events
             .iter()
@@ -305,8 +305,8 @@ fn death_wish_slays_only_the_normal_units_of_the_other_wizards() {
         "{name}: units not placed"
     );
     for _ in 0..TRIES {
-        // Spell 199, death_wish.
-        let events = cast_at(&mut w, p, 199, None);
+        // Spell 198, death_wish.
+        let events = cast_at(&mut w, p, 198, None);
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(
             own.iter().all(|&u| alive(&w, u)),
@@ -354,8 +354,8 @@ fn an_earthquake_tells_the_units_and_buildings_the_city_lost_and_spares_the_flie
     for _ in 0..TRIES {
         let units = w.units().units_at(at).len() as u32;
         let buildings = w.city_buildings(city).len() as u32;
-        // Spell 26, earthquake.
-        let events = cast_at(&mut w, p, 26, Some(Target::City(city)));
+        // Spell 25, earthquake.
+        let events = cast_at(&mut w, p, 25, Some(Target::City(city)));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let (units_lost, buildings_lost) = events
             .iter()
@@ -406,8 +406,8 @@ fn lycanthropy_makes_a_normal_unit_a_werewolf_and_is_refused_on_heroes_creatures
             continue;
         };
         w.scenario_set_experience(unit, 100);
-        // Spell 173, lycanthropy.
-        let events = cast_at(&mut w, p, 173, Some(Target::Unit(unit)));
+        // Spell 172, lycanthropy.
+        let events = cast_at(&mut w, p, 172, Some(Target::Unit(unit)));
         let normal = kind == UnitKind::Normal && !magic && !w.units().unit_counts_as_undead(unit);
         if normal {
             assert_eq!(refusal(&events), None, "{name}: unit {def:?}: {events:?}");
@@ -495,11 +495,11 @@ fn call_the_void_hurts_every_unit_in_the_city_by_its_damage_and_never_empties_it
             .collect();
         let people = w.city_population(city).figures;
         let buildings = w.city_buildings(city).len() as u32;
-        // Spell 119, call_the_void.
-        let events = cast_at(&mut w, p, 119, Some(Target::City(city)));
+        // Spell 118, call_the_void.
+        let events = cast_at(&mut w, p, 118, Some(Target::City(city)));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let (units_lost, buildings_lost, citizens_lost) =
-            struck(&events, 119).unwrap_or_else(|| panic!("{name}: nothing told: {events:?}"));
+            struck(&events, 118).unwrap_or_else(|| panic!("{name}: nothing told: {events:?}"));
         let mut dead = 0;
         for (u, left) in before {
             if alive(&w, u) {
@@ -534,7 +534,7 @@ fn call_the_void_hurts_every_unit_in_the_city_by_its_damage_and_never_empties_it
         // The last citizen is never taken.
         w.scenario_set_citizens(city, 1);
         for _ in 0..TRIES / 10 {
-            cast_at(&mut w, p, 119, Some(Target::City(city)));
+            cast_at(&mut w, p, 118, Some(Target::City(city)));
             assert_eq!(
                 w.city_population(city).figures,
                 1,
@@ -546,7 +546,7 @@ fn call_the_void_hurts_every_unit_in_the_city_by_its_damage_and_never_empties_it
 
 #[test]
 fn natures_wrath_shakes_the_cities_of_a_wizard_who_casts_a_spell_of_the_realms_it_names() {
-    // `spell_effects.natures_wrath_realms`: the realms whose spells set it off. Spell 40, natures_wrath.
+    // `spell_effects.natures_wrath_realms`: the realms whose spells set it off. Spell 39, natures_wrath.
     let (name, mut w, p, other) = rivals().remove(0);
     let shaking = w
         .content()
@@ -557,26 +557,26 @@ fn natures_wrath_shakes_the_cities_of_a_wizard_who_casts_a_spell_of_the_realms_i
         .clone();
     let (city, _) = w.economy().cities_of(other)[0];
     let realm = |w: &World, n: u16| w.content().rules.spells.get(SpellId::new(n)).realm;
-    // Spells 171, drain_power, and 26, earthquake: each aimed at the rival.
-    let tries = [(171, Target::Player(other)), (26, Target::City(city))];
+    // Spells 170, drain_power, and 25, earthquake: each aimed at the rival.
+    let tries = [(170, Target::Player(other)), (25, Target::City(city))];
     let mut seen = (false, false);
     for (spell, target) in tries {
         let sets_off = shaking.contains(&realm(&w, spell));
         // Kept by the one who casts: no wrath.
-        w.scenario_add_global(p, SpellId::new(40));
+        w.scenario_add_global(p, SpellId::new(39));
         let events = cast_at(&mut w, p, spell, Some(target));
         assert_eq!(
-            struck(&events, 40),
+            struck(&events, 39),
             None,
             "{name}: spell {spell}: the keeper's own cast"
         );
         // Kept by another.
-        w.scenario_add_global(other, SpellId::new(40));
+        w.scenario_add_global(other, SpellId::new(39));
         let events = cast_at(&mut w, p, spell, Some(target));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let wrath = events.iter().any(|e| {
             matches!(e, Event::WorldSpellStruck { spell: s, victim, .. }
-                if *s == SpellId::new(40) && *victim == Some(p))
+                if *s == SpellId::new(39) && *victim == Some(p))
         });
         assert_eq!(wrath, sets_off, "{name}: spell {spell}: {events:?}");
         if sets_off {
@@ -595,8 +595,8 @@ fn natures_wrath_shakes_the_cities_of_a_wizard_who_casts_a_spell_of_the_realms_i
 #[test]
 fn meteor_storm_spares_the_units_in_cities_and_its_keepers_buildings_and_tells_what_fell() {
     let (name, mut w, p, other) = rivals().remove(0);
-    // Spell 113, meteor_storm, kept by `p`.
-    w.scenario_add_global(p, SpellId::new(113));
+    // Spell 112, meteor_storm, kept by `p`.
+    w.scenario_add_global(p, SpellId::new(112));
     let normals = units_of(&w, UnitKind::Normal, false);
     for owner in [p, other] {
         for &u in normals.iter().take(3) {
@@ -629,7 +629,7 @@ fn meteor_storm_spares_the_units_in_cities_and_its_keepers_buildings_and_tells_w
         let (own, others) = (buildings(&w, true), buildings(&w, false));
         let events = w.end_round();
         let (units_lost, buildings_lost, _) =
-            struck(&events, 113).unwrap_or_else(|| panic!("{name}: no storm told: {events:?}"));
+            struck(&events, 112).unwrap_or_else(|| panic!("{name}: no storm told: {events:?}"));
         for (u, left) in sheltered {
             assert_eq!(
                 w.units().unit_hits(u).0,
@@ -660,8 +660,8 @@ fn meteor_storm_spares_the_units_in_cities_and_its_keepers_buildings_and_tells_w
 #[test]
 fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
     let (name, mut w, p, other) = rivals().remove(0);
-    // Spell 114, great_wasting, kept by `p`.
-    w.scenario_add_global(p, SpellId::new(114));
+    // Spell 113, great_wasting, kept by `p`.
+    w.scenario_add_global(p, SpellId::new(113));
     let mut corrupted = 0;
     for _ in 0..TRIES {
         let events = w.end_round();
@@ -684,7 +684,7 @@ fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
     }
     assert!(corrupted > 0, "{name}: no land corrupted in {TRIES} rounds");
 
-    // The keeper's city works a square the rival corrupts (spell 85, corruption): it yields as before.
+    // The keeper's city works a square the rival corrupts (spell 84, corruption): it yields as before.
     let (city, at) = w.economy().cities_of(p)[0];
     let clean = w.economy().city_economy(city);
     let worked: Vec<Position> = w
@@ -697,7 +697,7 @@ fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
     w.make_contact(other, p);
     w.treasury_mut(other).expect("a treasury").mana = HalfInt::from_int(100_000);
     for sq in worked {
-        cast_at(&mut w, other, 85, Some(Target::Tile(sq)));
+        cast_at(&mut w, other, 84, Some(Target::Tile(sq)));
     }
     assert_eq!(
         w.economy().city_economy(city),
@@ -706,7 +706,7 @@ fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
     );
     w.apply(Command::TurnOffSpell {
         player: p,
-        spell: SpellId::new(114),
+        spell: SpellId::new(113),
     });
     assert_ne!(
         w.economy().city_economy(city),
@@ -718,8 +718,8 @@ fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
 #[test]
 fn armageddon_raises_volcanoes_that_belong_to_its_keeper() {
     let (name, mut w, p, _) = rivals().remove(0);
-    // Spell 120, armageddon, kept by `p`.
-    w.scenario_add_global(p, SpellId::new(120));
+    // Spell 119, armageddon, kept by `p`.
+    w.scenario_add_global(p, SpellId::new(119));
     for _ in 0..TRIES {
         let events = w.end_round();
         let raised: Vec<_> = events
@@ -740,8 +740,8 @@ fn armageddon_raises_volcanoes_that_belong_to_its_keeper() {
 #[test]
 fn the_blight_a_great_wasting_keeper_works_adds_its_squares_to_the_power_base() {
     let (name, mut w, p, other) = rivals().remove(0);
-    // Spell 114, great_wasting, kept by `p`; spell 85, corruption, cast by the rival.
-    w.scenario_add_global(p, SpellId::new(114));
+    // Spell 113, great_wasting, kept by `p`; spell 84, corruption, cast by the rival.
+    w.scenario_add_global(p, SpellId::new(113));
     let (_, at) = w.economy().cities_of(p)[0];
     let (blight0, base0) = (w.economy().blight_power(p), w.income(p).power_base);
     let worked: Vec<Position> = w
@@ -754,7 +754,7 @@ fn the_blight_a_great_wasting_keeper_works_adds_its_squares_to_the_power_base() 
     w.make_contact(other, p);
     w.treasury_mut(other).expect("a treasury").mana = HalfInt::from_int(100_000);
     for sq in worked {
-        cast_at(&mut w, other, 85, Some(Target::Tile(sq)));
+        cast_at(&mut w, other, 84, Some(Target::Tile(sq)));
     }
     let (blight1, base1) = (w.economy().blight_power(p), w.income(p).power_base);
     assert!(blight1 > blight0, "{name}: no blight in the city's area");

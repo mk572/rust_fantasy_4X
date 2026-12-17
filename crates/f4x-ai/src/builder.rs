@@ -481,7 +481,7 @@ mod tests {
     /// `docs/f4x-ai-test-design.md`). Each is built only when the list of the buildings a city may
     /// start comes to it (`listed_buildings`: the autobuild order, then the rest by number).
     const BY_THE_LIST_ONLY: &[(u16, &str)] = &[(
-        7, /* war_college */
+        4, /* war_college */
         "no stat the builder asks for, no unit needs it, not in the autobuild order",
     )];
 

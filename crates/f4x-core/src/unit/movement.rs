@@ -302,7 +302,7 @@ impl Economy<'_> {
         // Half a move onto any square, water too (a ship with Wraith Form crosses land), and no
         // road helps or hinders it.
         if flags.non_corporeal {
-            return Ok(StepEntry::Flat(self.easy_step(49 /* non_corporeal */)));
+            return Ok(StepEntry::Flat(self.easy_step(48 /* non_corporeal */)));
         }
         if stack_flies
             || def.movement == MovementType::Flying
@@ -339,7 +339,7 @@ impl Economy<'_> {
         }
         let mut cost = HalfInt::from_int(i32::from(terrain.move_cost).max(1));
         if flags.pathfinder || traits.pathfinding {
-            cost = cost.min(self.easy_step(50 /* pathfinding */));
+            cost = cost.min(self.easy_step(49 /* pathfinding */));
         }
         if (flags.forester || traits.forester) && terrain.class.is_forest() {
             cost = cost.min(FULL_MOVE);

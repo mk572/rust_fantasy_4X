@@ -346,7 +346,7 @@ mod tests {
         assert_eq!(app.names.race(4), "Zwerg");
         assert_eq!(app.names.race_adjective(4), "zwergisch");
         assert_eq!(
-            app.names.building_term(35).gender,
+            app.names.building_term(32 /* city_walls */).gender,
             Some(f4x_def::text::Gender::Feminine)
         );
         assert_eq!(app.text("menu.quit_question"), "Zum Desktop zurückkehren?");
@@ -386,19 +386,19 @@ mod tests {
         let built = Args::new()
             .term("size", app.names.word("city_size.city"))
             .text("city", "Waldheim")
-            .term("building", app.names.building_term(16));
+            .term("building", app.names.building_term(13 /* library */));
         assert_eq!(
             say("city.built", &built),
             "Die Stadt Waldheim hat die Bibliothek fertiggestellt."
         );
         let sold = Args::new()
-            .term("building", app.names.building_term(16))
+            .term("building", app.names.building_term(13 /* library */))
             .count("gold", 60);
         assert_eq!(
             say("sell.ask", &sold),
             "Willst du die Bibliothek für 60 Gold zurückverkaufen?"
         );
-        let cast = Args::new().term("spell", app.names.spell_term(96));
+        let cast = Args::new().term("spell", app.names.spell_term(95 /* fireball */));
         assert_eq!(say("spell.you_cast", &cast), "Du wirkst den Feuerball");
         assert_eq!(
             say("spell.abort", &cast),

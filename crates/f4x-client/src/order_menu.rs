@@ -124,7 +124,7 @@ impl App {
         let units = self.game.units();
         let any = |test: &dyn Fn(hecs::Entity) -> bool| self.selection.iter().any(|&u| test(u));
         let mut choices = vec![Choice::GoTo, Choice::Scout];
-        if any(&|u| units.unit_has_ability(u, Ability::new(42 /* meld */))) {
+        if any(&|u| units.unit_has_ability(u, Ability::new(41 /* meld */))) {
             choices.push(Choice::Meld);
         }
         if any(&|u| units.unit_is_settler(u)) {

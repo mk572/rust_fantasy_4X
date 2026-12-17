@@ -250,10 +250,10 @@ impl UnitCasting {
         };
         for ability in abilities {
             let spell = match ability.num() {
-                4 => SpellId::new(104), /* doom_bolt */
-                5 => SpellId::new(96),  /* fireball */
-                6 => SpellId::new(125), /* healing */
-                7 => SpellId::new(5),   /* web */
+                3 => SpellId::new(103), /* doom_bolt */
+                4 => SpellId::new(95),  /* fireball */
+                5 => SpellId::new(124), /* healing */
+                6 => SpellId::new(4),   /* web */
                 _ => continue,
             };
             casting.abilities.push(spell);
@@ -653,19 +653,19 @@ impl BattleUnit {
     /// Whether the fissure of a Cracks Call can take the unit: it is on the ground and has no
     /// Merging, which passes through it.
     pub fn can_fall_in_fissure(&self) -> bool {
-        self.on_the_ground() && !self.has(Ability::new(43 /* merging */))
+        self.on_the_ground() && !self.has(Ability::new(42 /* merging */))
     }
 
     /// Whether the unit can strike a city's wall down.
     pub fn crushes_walls(&self) -> bool {
-        self.has(Ability::new(70 /* wall_crusher */))
+        self.has(Ability::new(69 /* wall_crusher */))
     }
 
     /// Whether the unit can sink into the ground now: it has Merging, half a move left, and did
     /// not come up this turn.
     pub fn can_merge(&self) -> bool {
         self.is_active()
-            && self.has(Ability::new(43 /* merging */))
+            && self.has(Ability::new(42 /* merging */))
             && self.moves_left > HalfInt::ZERO
             && !self.surfaced
     }
@@ -693,7 +693,7 @@ impl BattleUnit {
     /// Whether Haste is on the unit: its attack is doubled (a second swing in the exchange, a
     /// second volley of a shot).
     pub fn is_hasted(&self) -> bool {
-        self.has(Ability::new(26 /* hasted */))
+        self.has(Ability::new(25 /* hasted */))
     }
 
     pub fn is_active(&self) -> bool {
@@ -747,7 +747,7 @@ impl BattleUnit {
             to_block: self.own_to_block + bonus.to_block,
             figures: self.figures,
             front_damage: self.front_damage,
-            lucky: self.has(Ability::new(39 /* lucky */)),
+            lucky: self.has(Ability::new(38 /* lucky */)),
         }
     }
 
@@ -772,7 +772,7 @@ impl BattleUnit {
 
     /// Whether the unit can found a city.
     pub fn is_settler(&self) -> bool {
-        self.has(Ability::new(12 /* create_outpost */))
+        self.has(Ability::new(11 /* create_outpost */))
     }
 
     /// What its lasting spells do (the `unit_effect` hook), and Stasis.
@@ -821,7 +821,7 @@ impl BattleUnit {
         } else if self.ranged_kind == RangedKind::Short {
             strength += ranged;
         }
-        if self.has(Ability::new(32 /* immolation */)) {
+        if self.has(Ability::new(31 /* immolation */)) {
             strength += rules.battle.immolation_strength;
         }
         strength
@@ -847,12 +847,12 @@ impl BattleUnit {
 
     /// Whether the unit regenerates: the ability, or the Regeneration spell, which grants it.
     pub fn regenerates(&self, rules: &Rules) -> bool {
-        let ability = Ability::new(55 /* regeneration */);
+        let ability = Ability::new(54 /* regeneration */);
         self.has(ability)
             && !(self.undead
                 && rules
                     .abilities
-                    .by_num(55 /* regeneration */)
+                    .by_num(54 /* regeneration */)
                     .is_some_and(|a| a.lost_by_raised))
     }
 
@@ -879,7 +879,7 @@ impl BattleUnit {
         self.sheet().hero.is_some()
             && rules
                 .abilities
-                .by_num(72 /* weapon_immunity */)
+                .by_num(71 /* weapon_immunity */)
                 .is_some_and(|a| a.ignored_by_heroes)
     }
 
@@ -980,8 +980,8 @@ impl BattleUnit {
             .iter()
             .find_map(|&a| rules.abilities.try_get(a).and_then(|d| d.wound));
         // Doom damage that an item or a spell gives is weaker.
-        let strength = if has(101 /* doom_damage */)
-            && self.granted.contains(&Ability::new(101 /* doom_damage */))
+        let strength = if has(100 /* doom_damage */)
+            && self.granted.contains(&Ability::new(100 /* doom_damage */))
         {
             strength * rules.battle.touches.given_doom_percent / 100
         } else {
@@ -1011,15 +1011,15 @@ impl BattleUnit {
                 rules,
             ),
             special,
-            eldritch: has(19 /* eldritch_weapon */)
+            eldritch: has(18 /* eldritch_weapon */)
                 && (mode == Mode::Melee || self.weapon_shot(rules).is_some()),
             block_penalty: if self.surged {
                 rules.battle.spells.mystic_surge.to_block
             } else {
                 0
             },
-            immolation: has(32 /* immolation */),
-            fear: has(8 /* cause_fear */),
+            immolation: has(31 /* immolation */),
+            fear: has(7 /* cause_fear */),
         }
     }
 
@@ -1059,7 +1059,7 @@ impl BattleUnit {
 
     /// The plus to hit the unit's weapons give.
     pub fn weapon_plus(&self, rules: &Rules) -> i32 {
-        if self.weapon_quality > 0 || self.has(Ability::new(19 /* eldritch_weapon */)) {
+        if self.weapon_quality > 0 || self.has(Ability::new(18 /* eldritch_weapon */)) {
             rules.battle.to_hit.magic_weapon_bonus
         } else {
             0

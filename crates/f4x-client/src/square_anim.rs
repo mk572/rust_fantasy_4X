@@ -170,7 +170,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(1)
+            .id_numbered(0)
             .ok_or("no earth_to_mud")?;
         app.prefs.set(Pref::SpellAnimations, false);
         app.announce_square_spell(HUMAN, spell, at);
@@ -185,7 +185,7 @@ mod tests {
     fn summons_and_global_enchantments_have_scenes_of_their_own() -> TestResult {
         let mut app = App::for_test();
         let at = tile(&app)?;
-        for id in [201 /* magic_spirit */, 120 /* armageddon */] {
+        for id in [200 /* magic_spirit */, 119 /* armageddon */] {
             let spell = app
                 .game
                 .content()

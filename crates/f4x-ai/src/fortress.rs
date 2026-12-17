@@ -252,7 +252,7 @@ mod tests {
             .find(|&a| feeling(a) >= feeling(high_men) + 2)
             .ok_or("a race high men dislike")?;
         let (mut w, fortress) =
-            two_cities(high_men, NEAR, COAST_CITY, 28 /* move_fortress */)?;
+            two_cities(high_men, NEAR, COAST_CITY, 27 /* move_fortress */)?;
         let capital_is = |w: &mut Game, race| -> TestResult {
             w.wizard_mut(P0)
                 .ok_or("player 0 is a wizard")?
@@ -272,7 +272,7 @@ mod tests {
     #[test]
     fn the_fortress_moves_nearer_the_war_unless_distance_costs_the_wizard_nothing() -> TestResult {
         let high_men = shipped().rules.races.id_numbered(8).ok_or("high men")?;
-        let (mut w, fortress) = two_cities(high_men, FAR, FAR, 28 /* move_fortress */)?;
+        let (mut w, fortress) = two_cities(high_men, FAR, FAR, 27 /* move_fortress */)?;
         guard(&mut w, COAST_CITY);
         let front = Some(at(COAST_CITY.0, COAST_CITY.1 + 1));
         let aim = |w: &Game, goal| move_target(&PlayerView::new(w, P0), goal, fortress);
@@ -287,11 +287,11 @@ mod tests {
     #[test]
     fn the_circle_goes_toward_the_campaign_and_home_again_in_peace() -> TestResult {
         let high_men = shipped().rules.races.id_numbered(8).ok_or("high men")?;
-        let (mut w, circle) = two_cities(high_men, FAR, FAR, 203 /* summoning_circle */)?;
+        let (mut w, circle) = two_cities(high_men, FAR, FAR, 202 /* summoning_circle */)?;
         let goal = Some(at(COAST_CITY.0, COAST_CITY.1 + 1));
         let aim = |w: &Game, goal| circle_target(&PlayerView::new(w, P0), goal, circle);
         assert_eq!(aim(&w, goal), None, "nothing to summon");
-        w.cheat_learn_spell(P0, spell(6 /* war_bears */)?);
+        w.cheat_learn_spell(P0, spell(5 /* war_bears */)?);
         assert_eq!(aim(&w, goal), Some(city(&w, COAST_CITY)?));
         assert_eq!(aim(&w, None), None, "it is at the fortress");
         w.wizard_mut(P0)

@@ -112,7 +112,7 @@ impl World {
             CityFacts {
                 population: self.city_population(c).figures,
                 walled: economy
-                    .city_has_building(c, crate::rules::BuildingId::new(35 /* city_walls */)),
+                    .city_has_building(c, crate::rules::BuildingId::new(32 /* city_walls */)),
                 fortress: economy.is_fortress_city(c),
                 flying_fortress: economy.city_has_effect(c, CityEffect::FlyingFortress),
                 house_type: self
@@ -270,7 +270,7 @@ impl World {
         if !revive && !dispel {
             return;
         }
-        let lock = rules.spells.id_numbered(54) /* spell_lock */;
+        let lock = rules.spells.id_numbered(53) /* spell_lock */;
         for (side, group, units) in [
             (Side::Attacker, attackers, &mut facts.attackers.units),
             (Side::Defender, defenders, &mut facts.defenders.units),

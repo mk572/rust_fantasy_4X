@@ -88,7 +88,7 @@ impl World {
             .copied()
             .filter(|&u| {
                 self.units()
-                    .unit_has_ability(u, Ability::new(54 /* purify */))
+                    .unit_has_ability(u, Ability::new(53 /* purify */))
             })
             .collect();
         if workers.is_empty() {

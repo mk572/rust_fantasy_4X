@@ -107,7 +107,7 @@ impl<'a> UnitNow<'a> {
 
     /// Invisible: attackers without immunity to illusions have a penalty to hit it.
     pub fn is_invisible(&self) -> bool {
-        self.unit.has(Ability::new(33 /* invisibility */)) || self.bonus.invisible
+        self.unit.has(Ability::new(32 /* invisibility */)) || self.bonus.invisible
     }
 
     /// Blur makes it hard to hit.

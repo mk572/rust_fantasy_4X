@@ -42,8 +42,8 @@ pub enum Craft {
 impl Craft {
     pub fn spell(self) -> SpellId {
         match self {
-            Craft::EnchantItem => SpellId::new(207), /* enchant_item */
-            Craft::CreateArtifact => SpellId::new(211), /* create_artifact */
+            Craft::EnchantItem => SpellId::new(206), /* enchant_item */
+            Craft::CreateArtifact => SpellId::new(210), /* create_artifact */
         }
     }
 

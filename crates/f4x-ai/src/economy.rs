@@ -791,7 +791,7 @@ mod tests {
         build(
             &mut w,
             at(COAST_CITY.0, COAST_CITY.1),
-            &[12 /* ship_wrights_guild */],
+            &[9 /* ship_wrights_guild */],
         );
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
@@ -849,9 +849,9 @@ mod tests {
             &mut w,
             port,
             &[
-                12, /* ship_wrights_guild */
-                15, /* sawmill */
-                13, /* ship_yard */
+                9,  /* ship_wrights_guild */
+                12, /* sawmill */
+                10, /* ship_yard */
             ],
         );
         let stranded = spawn(&mut w, P0, at(9, 9), 104 /* high_men_spearmen */, 2);
@@ -892,9 +892,9 @@ mod tests {
                 &mut w,
                 port,
                 &[
-                    12, /* ship_wrights_guild */
-                    15, /* sawmill */
-                    13, /* ship_yard */
+                    9,  /* ship_wrights_guild */
+                    12, /* sawmill */
+                    10, /* ship_yard */
                 ],
             );
             spawn(&mut w, P0, port, 35 /* trireme */, 1);

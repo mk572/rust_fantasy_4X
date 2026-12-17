@@ -266,7 +266,7 @@ impl World {
         caster: PlayerId,
         rng: &mut dyn Rng,
     ) -> Vec<Event> {
-        let Some(spell) = self.content.rules.spells.id_numbered(120)
+        let Some(spell) = self.content.rules.spells.id_numbered(119)
         /* armageddon */
         else {
             return Vec::new();

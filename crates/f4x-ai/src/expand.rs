@@ -342,9 +342,9 @@ mod tests {
             &mut w,
             port,
             &[
-                12, /* ship_wrights_guild */
-                15, /* sawmill */
-                13, /* ship_yard */
+                9,  /* ship_wrights_guild */
+                12, /* sawmill */
+                10, /* ship_yard */
             ],
         );
         w.explore(P0, port, HalfInt::from_int(12));

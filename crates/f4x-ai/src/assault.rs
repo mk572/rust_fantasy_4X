@@ -17,7 +17,7 @@ pub(crate) fn guard_strength(view: &PlayerView, site: Position) -> Option<f32> {
 }
 
 /// The guards of a site as [`guard_strength`] measures them, and of that the part with weapon
-/// immunity (`weapon_immunity`, 72): normal weapons barely hurt those.
+/// immunity (`weapon_immunity`, 71): normal weapons barely hurt those.
 pub(crate) fn guard_parts(view: &PlayerView, site: Position) -> Option<(f32, f32)> {
     let rules = &view.content().rules;
     let guards = view.lair_guards(site)?;
@@ -27,7 +27,7 @@ pub(crate) fn guard_parts(view: &PlayerView, site: Position) -> Option<(f32, f32
         let worth = rules.unit_worth(def, 0) * *n as f32;
         all += worth;
         if def.abilities.contains(&f4x_core::rules::Ability::new(
-            72, /* weapon_immunity */
+            71, /* weapon_immunity */
         )) {
             immune += worth;
         }

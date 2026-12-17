@@ -617,8 +617,8 @@ mod tests {
             .iter()
             .find(|c| c.1.owner == HUMAN)
             .ok_or("the human has no city")?;
-        let smithy = BuildingId::new(8) /* smithy */;
-        let market = BuildingId::new(26) /* marketplace */;
+        let smithy = BuildingId::new(5) /* smithy */;
+        let market = BuildingId::new(23) /* marketplace */;
         app.game.scenario_set_building(city, smithy, true);
         app.game.scenario_set_building(city, market, true);
         Ok((city, smithy, market))
@@ -674,7 +674,18 @@ mod tests {
         let mut app = App::for_test();
         let (city, _, _) = city_with_smithy_and_market(&mut app)?;
         let mut panel = CityPanel::default();
-        app.start_sale(&mut panel, city, 0);
+        // A number no building of the content has: a click that is on no building of the table.
+        let none = app
+            .game
+            .content()
+            .rules
+            .buildings
+            .defs()
+            .iter()
+            .map(|b| b.num)
+            .max()
+            .map_or(0, |n| n + 1);
+        app.start_sale(&mut panel, city, none);
         assert!(panel.sell.is_none());
         Ok(())
     }

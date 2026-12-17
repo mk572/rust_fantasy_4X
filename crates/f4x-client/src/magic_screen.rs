@@ -859,7 +859,7 @@ mod tests {
                 spell: research,
             },
         );
-        let global = SpellId::new(34 /* nature_awareness */);
+        let global = SpellId::new(33 /* nature_awareness */);
         app.game.world_mut().scenario_add_global(HUMAN, global);
         let mut ui = MagicUi::default();
         let at = |ui: &MagicUi, app: &App, x, y| ui.spell_at(app, x, y).map(|h| h.spell);

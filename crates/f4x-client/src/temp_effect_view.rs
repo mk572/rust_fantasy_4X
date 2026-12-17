@@ -130,7 +130,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(93 /* chaos_channels */)
+            .id_numbered(92 /* chaos_channels */)
             .expect("chaos_channels is a spell");
         app.game.cheat_learn_spell(HUMAN, spell);
         app.game.treasury_mut(HUMAN).expect("a treasury").mana =

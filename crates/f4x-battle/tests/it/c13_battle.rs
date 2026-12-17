@@ -333,7 +333,7 @@ fn the_log_names_the_immunity_that_stopped_a_shot() {
         "{events:?}"
     );
     // Without the immunity nothing is reported as stopped.
-    let open = without(&proof, 1, 44 /* missile_immunity */);
+    let open = without(&proof, 1, 43 /* missile_immunity */);
     let events = reseeded(&open, 1)
         .apply(BattleCommand::Shoot { unit: 0, target: 1 })
         .expect("apply succeeds");
@@ -354,7 +354,7 @@ fn a_defender_with_a_gaze_stones_the_attackers_before_they_strike() -> TestResul
         1,
     );
     let figures = start.units[0].figures;
-    let plain = without(&start, 1, 64 /* stoning_gaze */);
+    let plain = without(&start, 1, 63 /* stoning_gaze */);
     let (mut lost, mut gazeless_lost) = (0, 0);
     for seed in 0..100 {
         for (battle, total) in [(&start, &mut lost), (&plain, &mut gazeless_lost)] {
@@ -379,7 +379,7 @@ fn a_gaze_works_when_the_attack_strength_is_down_to_zero() -> TestResult {
         1,
     );
     start.units[1].force(f4x_def::rules::stats::Stat::Ranged, 0);
-    let mut plain = without(&start, 1, 64 /* stoning_gaze */);
+    let mut plain = without(&start, 1, 63 /* stoning_gaze */);
     plain.units[1].force(f4x_def::rules::stats::Stat::Ranged, 0);
     let figures = start.units[0].figures;
     let (mut lost, mut gazeless_lost) = (0, 0);
@@ -657,7 +657,7 @@ fn invisibility_that_begins_in_battle_hides_the_unit_at_once() {
     b.raise_field(
         Side::Defender,
         Field::MassInvisibility,
-        SpellId::new(74 /* mass_invisibility */),
+        SpellId::new(73 /* mass_invisibility */),
     );
     b.note_invisibility();
     assert!(!b.units[1].revealed);
@@ -771,10 +771,10 @@ fn flame_blade_and_the_flaming_power_add_fire_dice() {
 #[test]
 fn an_item_gives_life_steal_no_extra_penalty() {
     let level = 3;
-    let innate = SpecialAttacks::of_unit(&[Ability::new(35 /* life_steal */)], &[], level);
+    let innate = SpecialAttacks::of_unit(&[Ability::new(34 /* life_steal */)], &[], level);
     let given = SpecialAttacks::of_unit(
-        &[Ability::new(35 /* life_steal */)],
-        &[Ability::new(35 /* life_steal */)],
+        &[Ability::new(34 /* life_steal */)],
+        &[Ability::new(34 /* life_steal */)],
         level,
     );
     assert_eq!(given.penalty, innate.penalty, "the same penalty");
@@ -891,33 +891,33 @@ fn ranged_abilities_map_to_battle_kinds() {
     use f4x_def::rules::weapon::ranged_kind_of;
     let rules = &shipped().rules;
     assert_eq!(
-        ranged_kind_of(&[Ability::new(3 /* bow */)], rules),
+        ranged_kind_of(&[Ability::new(2 /* bow */)], rules),
         RangedKind::Missile
     );
     assert_eq!(
-        ranged_kind_of(&[Ability::new(57 /* rock_throwing */)], rules),
+        ranged_kind_of(&[Ability::new(56 /* rock_throwing */)], rules),
         RangedKind::Missile
     );
     assert_eq!(
-        ranged_kind_of(&[Ability::new(69 /* thrown */)], rules),
+        ranged_kind_of(&[Ability::new(68 /* thrown */)], rules),
         RangedKind::Short
     );
     assert_eq!(
         ranged_kind_of(
             &[
-                Ability::new(20 /* fire_breath */),
-                Ability::new(24 /* flying */)
+                Ability::new(19 /* fire_breath */),
+                Ability::new(23 /* flying */)
             ],
             rules
         ),
         RangedKind::Short
     );
     assert_eq!(
-        ranged_kind_of(&[Ability::new(29 /* ice_bolt */)], rules),
+        ranged_kind_of(&[Ability::new(28 /* ice_bolt */)], rules),
         RangedKind::Magic
     );
     assert_eq!(
-        ranged_kind_of(&[Ability::new(25 /* forester */)], rules),
+        ranged_kind_of(&[Ability::new(24 /* forester */)], rules),
         RangedKind::None
     );
 }
@@ -1007,7 +1007,7 @@ fn weapon_immunity_blunts_normal_blows_but_not_magical_ones() {
         &[(168 /* werewolves */, (4, 10))],
         1,
     );
-    let open = without(&stone, 1, 72 /* weapon_immunity */);
+    let open = without(&stone, 1, 71 /* weapon_immunity */);
     let mut magic = stone.clone();
     magic.units[0].put_flag(UnitFlag::MagicalWeapon);
     let (open, stone, stone_vs_magic) = (
@@ -1028,7 +1028,7 @@ fn missile_immunity_stops_arrows_completely() {
         &[(32 /* necromancer */, (5, 10))],
         1,
     );
-    let open = without(&proof, 1, 44 /* missile_immunity */);
+    let open = without(&proof, 1, 43 /* missile_immunity */);
     let (open, proof) = (
         damage_over_seeds(&open, true),
         damage_over_seeds(&proof, true),
@@ -1045,7 +1045,7 @@ fn magic_immunity_and_fire_immunity_each_stop_a_fireball() {
         &[(113 /* high_men_paladins */, (5, 10))],
         1,
     );
-    let open = damage_over_seeds(&without(&warded, 1, 40 /* magic_immunity */), true);
+    let open = damage_over_seeds(&without(&warded, 1, 39 /* magic_immunity */), true);
     assert!(open > 20, "{open}");
     assert_eq!(damage_over_seeds(&warded, true), 0);
     let fireproof = battle_of(
@@ -1054,7 +1054,7 @@ fn magic_immunity_and_fire_immunity_each_stop_a_fireball() {
         1,
     );
     // The fireball is fire as well as magic, so fire immunity stops it too.
-    let open = damage_over_seeds(&without(&fireproof, 1, 21 /* fire_immunity */), true);
+    let open = damage_over_seeds(&without(&fireproof, 1, 20 /* fire_immunity */), true);
     assert!(open > 20, "{open}");
     assert_eq!(damage_over_seeds(&fireproof, true), 0);
 }
@@ -1063,10 +1063,10 @@ fn magic_immunity_and_fire_immunity_each_stop_a_fireball() {
 fn fire_breath_is_stopped_by_fire_immunity_and_magic_immunity() {
     // Doom drakes (fire breath, then melee) against a fire elemental and against paladins.
     for (foe, ability) in [
-        (158 /* fire_elemental */, 21 /* fire_immunity */),
+        (158 /* fire_elemental */, 20 /* fire_immunity */),
         (
             113, /* high_men_paladins */
-            40,  /* magic_immunity */
+            39,  /* magic_immunity */
         ),
     ] {
         let shielded = battle_of(
@@ -1090,7 +1090,7 @@ fn an_illusion_ignores_armor_unless_the_defender_sees_through_it() {
         &[(165 /* skeletons */, (4, 10))],
         1,
     );
-    let plain = damage_over_seeds(&without(&seen, 1, 31 /* illusion_immunity */), false);
+    let plain = damage_over_seeds(&without(&seen, 1, 30 /* illusion_immunity */), false);
     let seen = damage_over_seeds(&seen, false);
     assert!(plain > seen * 2, "{plain} vs {seen}");
 }

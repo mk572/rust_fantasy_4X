@@ -220,13 +220,13 @@ fn a_released_upkeep_names_its_unit_by_creation_number_and_plays_again() {
     use f4x_def::rules::SpellId;
     for (name, mut game) in games() {
         let p = game.player_ids()[0];
-        // The creature of a summoning spell (spell 6, war_bears).
+        // The creature of a summoning spell (spell 5, war_bears).
         let bears = game
             .world()
             .content()
             .rules
             .spells
-            .get(SpellId::new(6))
+            .get(SpellId::new(5))
             .effects
             .iter()
             .find_map(|r| match r.effect {

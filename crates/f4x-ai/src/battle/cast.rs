@@ -245,7 +245,7 @@ impl Scene<'_> {
 
     /// Our units that cannot hurt the enemy: normal weapons against a side with weapon immunity
     /// (a defence floor against the weapon type) in it, where a unit's weapons are magical for fantastic creatures,
-    /// heroes and what a spell armed (`magical_weapon`, 41). None when no enemy is immune.
+    /// heroes and what a spell armed (`magical_weapon`, 40). None when no enemy is immune.
     fn blocked(&self) -> Vec<&BattleUnit> {
         let rules = &self.battle.content.rules;
         let immune = self.enemies.iter().any(|u| {
@@ -943,11 +943,11 @@ mod tests {
 
     #[test]
     fn the_scripted_wizard_casts_a_damage_spell_at_an_enemy_when_it_can_pay() -> TestResult {
-        let w = spell_duel(83 /* fire_bolt */, 2, 50, 50)?;
+        let w = spell_duel(82 /* fire_bolt */, 2, 50, 50)?;
         let bolt = shipped()
             .rules
             .spells
-            .id_numbered(83)
+            .id_numbered(82)
             .ok_or("no fire bolt")?;
         let Some(BattleCommand::Cast { spell, aim, .. }) =
             next_command(w.battle().expect("a battle"))
@@ -969,7 +969,7 @@ mod tests {
     #[test]
     fn the_scripted_wizard_casts_call_chaos_and_a_magic_vortex_when_enemies_are_there() -> TestResult
     {
-        for name in [115 /* call_chaos */, 105 /* magic_vortex */] {
+        for name in [114 /* call_chaos */, 104 /* magic_vortex */] {
             let w = spell_duel(name, 3, 200, 200)?;
             let id = shipped()
                 .rules
@@ -1026,13 +1026,13 @@ mod tests {
 
     #[test]
     fn the_scripted_wizard_with_no_mana_to_spare_moves_its_units_instead() -> TestResult {
-        let w = spell_duel(83 /* fire_bolt */, 2, 0, 50)?;
+        let w = spell_duel(82 /* fire_bolt */, 2, 0, 50)?;
         assert!(!matches!(
             next_command(w.battle().expect("a battle")),
             Some(BattleCommand::Cast { .. })
         ));
         // Mana in the reserve, but the upkeep takes it: the upkeep comes first.
-        let mut w = spell_duel(83 /* fire_bolt */, 2, 50, 50)?;
+        let mut w = spell_duel(82 /* fire_bolt */, 2, 50, 50)?;
         w.scenario_edit_battle(|b| {
             let mut caster = f4x_battle::battlemagic::caster::BattleCaster::new(50, 50, 10);
             caster.upkeep = f4x_def::half_int::HalfInt::from_int(60);
@@ -1048,7 +1048,7 @@ mod tests {
     #[test]
     fn the_scripted_wizard_heals_a_unit_down_to_half_but_not_a_whole_or_scratched_one() -> TestResult
     {
-        let w = spell_duel(125 /* healing */, 1, 50, 50)?;
+        let w = spell_duel(124 /* healing */, 1, 50, 50)?;
         assert!(
             !matches!(
                 next_command(w.battle().expect("a battle")),
@@ -1057,7 +1057,7 @@ mod tests {
             "nothing is hurt"
         );
         let hits = cavalry_hit_points()?;
-        let w = spell_duel_hurt(125 /* healing */, 1, 50, 50, hits.div_ceil(2) - 1)?;
+        let w = spell_duel_hurt(124 /* healing */, 1, 50, 50, hits.div_ceil(2) - 1)?;
         assert!(
             !matches!(
                 next_command(w.battle().expect("a battle")),
@@ -1065,7 +1065,7 @@ mod tests {
             ),
             "a unit above half health is left alone"
         );
-        let w = spell_duel_hurt(125 /* healing */, 1, 50, 50, hits.div_ceil(2))?;
+        let w = spell_duel_hurt(124 /* healing */, 1, 50, 50, hits.div_ceil(2))?;
         let Some(BattleCommand::Cast { aim, .. }) = next_command(w.battle().expect("a battle"))
         else {
             return Err("the wizard did not heal".into());
@@ -1161,9 +1161,9 @@ mod tests {
     #[test]
     fn the_strategic_ai_starts_its_fights_with_a_budget_the_battle_ai_keeps_to() -> TestResult {
         let spells = [
-            4,   /* giant_strength */
-            7,   /* stone_skin */
-            121, /* bless */
+            3,   /* giant_strength */
+            6,   /* stone_skin */
+            120, /* bless */
         ];
         // Three against six in the open, far from home: an even fight of little stake, so a
         // part of what is spare, and the battle spends no more than it.
@@ -1186,9 +1186,9 @@ mod tests {
     #[test]
     fn the_battle_ai_spends_mana_in_a_strategic_fight_and_a_limit_stops_it() -> TestResult {
         let spells = [
-            4,   /* giant_strength */
-            7,   /* stone_skin */
-            121, /* bless */
+            3,   /* giant_strength */
+            6,   /* stone_skin */
+            120, /* bless */
         ];
         let free = strategic_fight(&spells, 500, None)?;
         assert!(free > 3, "the AI casts when it may: spent {free}");
@@ -1201,8 +1201,8 @@ mod tests {
     #[test]
     fn a_unit_that_casts_by_its_ability_makes_the_cast_at_the_enemy() -> TestResult {
         let rules = &shipped().rules;
-        let ability = rules.abilities.id_numbered(5).ok_or("no casts_fireball")?;
-        let fireball = rules.spells.id_numbered(96).ok_or("no fireball")?;
+        let ability = rules.abilities.id_numbered(4).ok_or("no casts_fireball")?;
+        let fireball = rules.spells.id_numbered(95).ok_or("no fireball")?;
         let caster = rules
             .units
             .defs()
@@ -1347,10 +1347,10 @@ mod tests {
         let flame_blade = shipped()
             .rules
             .spells
-            .id_numbered(94)
+            .id_numbered(93)
             .ok_or("no flame blade")?;
-        let immune = unit_with_ability(72 /* weapon_immunity */)?;
-        let w = duel_with(&[83 /* fire_bolt */, 94 /* flame_blade */], immune)?;
+        let immune = unit_with_ability(71 /* weapon_immunity */)?;
+        let w = duel_with(&[82 /* fire_bolt */, 93 /* flame_blade */], immune)?;
         let Some(BattleCommand::Cast { spell, aim, .. }) =
             next_command(w.battle().expect("a battle"))
         else {
@@ -1368,7 +1368,7 @@ mod tests {
                 .side,
             Side::Attacker
         );
-        let w = duel_with(&[83 /* fire_bolt */, 94 /* flame_blade */], cavalry()?)?;
+        let w = duel_with(&[82 /* fire_bolt */, 93 /* flame_blade */], cavalry()?)?;
         assert!(
             !matches!(next_command(w.battle().expect("a battle")), Some(BattleCommand::Cast { spell, .. }) if spell == flame_blade),
             "no rush to arm the cavalry against an enemy that weapons hurt"
@@ -1378,8 +1378,8 @@ mod tests {
 
     #[test]
     fn a_fire_bolt_is_not_cast_at_a_unit_that_is_immune_to_fire_but_a_blessing_is() -> TestResult {
-        let foe = unit_with_ability(21 /* fire_immunity */)?;
-        let w = duel_with(&[83 /* fire_bolt */], foe)?;
+        let foe = unit_with_ability(20 /* fire_immunity */)?;
+        let w = duel_with(&[82 /* fire_bolt */], foe)?;
         assert!(
             !matches!(
                 next_command(w.battle().expect("a battle")),
@@ -1389,8 +1389,8 @@ mod tests {
             next_command(w.battle().expect("a battle"))
         );
         // With a blessing known, the wizard falls back on strengthening its own unit.
-        let w = duel_with(&[83 /* fire_bolt */, 121 /* bless */], foe)?;
-        let bless = shipped().rules.spells.id_numbered(121).ok_or("no bless")?;
+        let w = duel_with(&[82 /* fire_bolt */, 120 /* bless */], foe)?;
+        let bless = shipped().rules.spells.id_numbered(120).ok_or("no bless")?;
         let Some(BattleCommand::Cast { spell, aim, .. }) =
             next_command(w.battle().expect("a battle"))
         else {
@@ -1454,7 +1454,7 @@ mod tests {
             f4x_core::rules::UnitId::new(weak.num),
             f4x_core::rules::UnitId::new(strong.num),
         );
-        let against = |foe| curse_value(88 /* shatter */, foe);
+        let against = |foe| curse_value(87 /* shatter */, foe);
         let (easy, hard) = (against(weak)?, against(strong)?);
         assert!(
             easy > 0.0,
@@ -1608,7 +1608,7 @@ mod tests {
     {
         let hits = cavalry_hit_points()?;
         let half = hits.div_ceil(2);
-        for spell in [125 /* healing */, 149 /* mass_healing */] {
+        for spell in [124 /* healing */, 148 /* mass_healing */] {
             needs(spell, cavalry()?, |w, ours, _| {
                 w.scenario_set_hurt(ours, half)
             })?;
@@ -1628,7 +1628,7 @@ mod tests {
     fn healer_hero_battle(hurt: u32) -> Result<Game, Box<dyn std::error::Error>> {
         use f4x_core::hero::{Hero, HeroAbilities};
         let rules = &shipped().rules;
-        let healing = rules.spells.id_numbered(125).ok_or("no healing")?;
+        let healing = rules.spells.id_numbered(124).ok_or("no healing")?;
         let kind = rules
             .units
             .defs()
@@ -1666,7 +1666,7 @@ mod tests {
         assert!(
             !matches!(
                 unit_cast_choice(b),
-                Some(BattleCommand::UnitCast { spell, .. }) if spell == shipped().rules.spells.id_numbered(125).ok_or("no healing")?
+                Some(BattleCommand::UnitCast { spell, .. }) if spell == shipped().rules.spells.id_numbered(124).ok_or("no healing")?
             ),
             "a friend above half health is left alone"
         );
@@ -1688,8 +1688,8 @@ mod tests {
 
     #[test]
     fn a_dispel_is_worth_something_only_against_a_lasting_spell_on_an_enemy() -> TestResult {
-        let bless = shipped().rules.spells.id_numbered(121).ok_or("no bless")?;
-        for spell in [202 /* dispel_magic */, 42 /* dispel_magic_true */] {
+        let bless = shipped().rules.spells.id_numbered(120).ok_or("no bless")?;
+        for spell in [201 /* dispel_magic */, 41 /* dispel_magic_true */] {
             needs(spell, cavalry()?, |w, _, theirs| {
                 w.scenario_enchant_unit(theirs, bless, P1);
             })?;
@@ -1704,7 +1704,7 @@ mod tests {
             let stat = |s: Stat| def.stats.get(&s).map_or(0, |v| v.floor()).max(1) as u32;
             stat(Stat::MaxHp) * stat(Stat::Figures)
         };
-        for spell in [47 /* word_of_recall */, 205 /* recall_hero */] {
+        for spell in [46 /* word_of_recall */, 204 /* recall_hero */] {
             needs(spell, cavalry()?, |w, ours, _| {
                 w.scenario_set_hurt(ours, hits - 1);
             })?;
@@ -1714,9 +1714,9 @@ mod tests {
 
     #[test]
     fn blur_is_worth_something_only_against_shooters() -> TestResult {
-        let shooter = unit_with_ability(3 /* bow */)?;
-        let plain = best_worth(&duel_with(&[], cavalry()?)?, 51 /* blur */)?;
-        let shot = best_worth(&duel_with(&[], shooter)?, 51 /* blur */)?;
+        let shooter = unit_with_ability(2 /* bow */)?;
+        let plain = best_worth(&duel_with(&[], cavalry()?)?, 50 /* blur */)?;
+        let shot = best_worth(&duel_with(&[], shooter)?, 50 /* blur */)?;
         assert_eq!(plain, 0.0, "no shooter, no use for blur");
         assert!(shot > 0.0, "against archers blur is worth {shot}");
         Ok(())
@@ -1729,13 +1729,13 @@ mod tests {
         let skeletons = rules.units.id_numbered(165).ok_or("no skeletons")?;
         let angel = rules.units.id_numbered(177).ok_or("no angel")?;
         // True Light hurts the dead, Darkness the creatures of life.
-        needs_foe(128 /* true_light */, skeletons)?;
-        needs_foe(169 /* darkness */, angel)?;
+        needs_foe(127 /* true_light */, skeletons)?;
+        needs_foe(168 /* darkness */, angel)?;
         // Banish, Holy Word and Dispel Evil slay only what they are meant for.
         for spell in [
-            64,  /* banish */
-            150, /* holy_word */
-            134, /* dispel_evil */
+            63,  /* banish */
+            149, /* holy_word */
+            133, /* dispel_evil */
         ] {
             needs_foe(spell, skeletons)?;
         }
@@ -1764,9 +1764,9 @@ mod tests {
         // A dearer walker of theirs than ours, so that mud and a vortex near both do net good.
         let mammoth = shipped().rules.units.id_numbered(153).ok_or("no mammoth")?;
         for spell in [
-            1,   /* earth_to_mud */
-            11,  /* cracks_call */
-            105, /* magic_vortex */
+            0,   /* earth_to_mud */
+            10,  /* cracks_call */
+            104, /* magic_vortex */
         ] {
             let plain = best_worth(&duel_with(&[], cavalry()?)?, spell)?;
             let met = best_worth(&duel_with(&[], mammoth)?, spell)?;
@@ -1818,7 +1818,7 @@ mod tests {
     #[test]
     fn a_damage_spell_that_cannot_kill_is_fed_mana_until_it_does() -> TestResult {
         let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
-        let w = duel_with(&[83 /* fire_bolt */], walker)?;
+        let w = duel_with(&[82 /* fire_bolt */], walker)?;
         let battle = w.battle().ok_or("no battle")?;
         let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
         let friends: Vec<&BattleUnit> = battle.active_units(Side::Attacker).collect();
@@ -1828,7 +1828,7 @@ mod tests {
             friends: &friends,
             enemies: &enemy,
         };
-        let bolt = shipped().rules.spells.id_numbered(83).ok_or("no bolt")?;
+        let bolt = shipped().rules.spells.id_numbered(82).ok_or("no bolt")?;
         let def = w.content().rules.spells.get(bolt);
         let aim = SpellAim::Unit(enemy[0].id);
         let cheap = scene.judge(bolt, def, aim, 5, 5);
@@ -1845,11 +1845,11 @@ mod tests {
     #[test]
     fn warp_wood_is_worth_something_only_against_archers_with_arrows() -> TestResult {
         let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
-        let w = duel_with(&[81 /* warp_wood */], walker)?;
+        let w = duel_with(&[80 /* warp_wood */], walker)?;
         let wood = shipped()
             .rules
             .spells
-            .id_numbered(81)
+            .id_numbered(80)
             .ok_or("no warp wood")?;
         let def = w.content().rules.spells.get(wood);
         // Longbowmen of the other side, numbered 7 for the aim.

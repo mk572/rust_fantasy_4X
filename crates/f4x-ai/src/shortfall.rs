@@ -227,19 +227,19 @@ mod tests {
             &mut w,
             pos,
             &[
-                3,  /* barracks */
-                8,  /* smithy */
-                16, /* library */
+                0,  /* barracks */
+                5,  /* smithy */
+                13, /* library */
             ],
         );
         let city = w.economy().city_at(pos).ok_or("player 0 has a city")?;
-        let smithy = f4x_def::rules::BuildingId::new(8) /* smithy */;
-        let library = f4x_def::rules::BuildingId::new(16) /* library */;
+        let smithy = f4x_def::rules::BuildingId::new(5) /* smithy */;
+        let library = f4x_def::rules::BuildingId::new(13) /* library */;
         let name = |w: &World, b| w.content().rules.buildings.get(b).id.clone();
         let sale = |w: &World| next_sale(&PlayerView::new(w, P0)).map(|(_, b)| name(w, b));
         assert_eq!(sale(&w).as_deref(), Some("library"));
         // The stables need the smithy: the smithy is no longer on offer, the library still is.
-        crate::testworld::build(&mut w, pos, &[9 /* stables */]);
+        crate::testworld::build(&mut w, pos, &[6 /* stables */]);
         assert!(w.economy().sale_price(city, smithy).is_err());
         assert_eq!(sale(&w).as_deref(), Some("library"));
         // Without the library nothing else is both dispensable and free to sell.

@@ -1119,7 +1119,7 @@ impl App {
                 }
                 Event::StasisEnded { unit } => {
                     // The box of a dispelled lasting spell, for a unit of the human's (message 20).
-                    let stasis = self.game.content().rules.spells.id_numbered(68) /* stasis */;
+                    let stasis = self.game.content().rules.spells.id_numbered(67) /* stasis */;
                     if let Some(spell) = stasis {
                         if self.game.units().unit_owner(unit) == Some(HUMAN) {
                             self.announce_dispelled(

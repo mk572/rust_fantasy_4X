@@ -215,13 +215,13 @@ fn ability_alias(n: u16) -> &'static str {
 #[test]
 fn the_abilities_the_code_asks_for_by_number_are_those_it_says() {
     // The unit helpers `is_settler` and `is_worker` ask for these two by number.
-    assert_eq!(ability_alias(12), "create_outpost");
-    assert_eq!(ability_alias(42), "meld");
+    assert_eq!(ability_alias(11), "create_outpost");
+    assert_eq!(ability_alias(41), "meld");
     let rules = &shipped().rules;
     let settlers = rules.units.defs().iter().filter(|u| u.is_settler()).count();
     assert!(settlers > 0, "no unit of the shipped content is a settler");
     for u in rules.units.defs().iter().filter(|u| u.is_settler()) {
-        assert!(u.abilities.contains(&Id::new(12)));
+        assert!(u.abilities.contains(&Id::new(11 /* create_outpost */)));
     }
 }
 
@@ -262,10 +262,10 @@ fn the_hero_abilities_the_code_numbers_are_the_rows_of_their_names() {
         assert!(HeroAbilities::default().tier(name).is_some());
     }
     for (n, name) in [
-        (39, "lucky"),
-        (95, "charmed"),
-        (96, "noble"),
-        (97, "female"),
+        (38, "lucky"),
+        (94, "charmed"),
+        (95, "noble"),
+        (96, "female"),
     ] {
         assert_eq!(ability_alias(n), name);
     }

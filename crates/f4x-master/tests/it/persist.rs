@@ -54,8 +54,8 @@ fn a_loaded_game_goes_on_as_the_saved_one_would_have() {
 }
 
 /// The spells the attacking wizard casts in [`next_order`]: a field spell and one at a unit.
-const PRAYER: u16 = 140 /* prayer */;
-const FIRE_BOLT: u16 = 83 /* fire_bolt */;
+const PRAYER: u16 = 139 /* prayer */;
+const FIRE_BOLT: u16 = 82 /* fire_bolt */;
 
 fn spell(game: &Game, number: u16) -> SpellId {
     game.content()

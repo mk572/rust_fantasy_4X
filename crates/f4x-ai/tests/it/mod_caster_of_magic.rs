@@ -55,7 +55,7 @@ pub(crate) fn with_mod() -> Result<Content, Box<dyn std::error::Error>> {
 
 #[test]
 fn an_invisible_unit_is_missed_by_chance_and_no_longer_by_distance() -> TestResult {
-    let invisibility = Ability::new(33 /* invisibility */);
+    let invisibility = Ability::new(32 /* invisibility */);
     let mut battle = face_to_face(
         104, /* high_men_spearmen */
         63,  /* dark_elf_nightblades */
@@ -148,8 +148,8 @@ fn a_unit_with_pathfinding_pays_a_whole_move_for_every_step_off_a_road() -> Test
     let home = w.economy().cities_of(player)[0].1;
     // A Non-Corporeal unit has its own ability; Pathfinding is shared by the stack.
     let walkers = [
-        (49 /* non_corporeal */, false),
-        (31 /* illusion_immunity: any such walker */, true),
+        (48 /* non_corporeal */, false),
+        (30 /* illusion_immunity: any such walker */, true),
     ];
     for (ability, pathfinding) in walkers {
         let walker = w
@@ -274,7 +274,7 @@ fn an_arch_angel_adds_its_primal_force_to_the_owners_power() -> TestResult {
     let mut w = Table::new(world, rng);
     let player = w.wizards()[0];
     let home = w.economy().cities_of(player)[0].1;
-    let primal = Ability::new(130 /* primal_force */);
+    let primal = Ability::new(128 /* primal_force */);
     let angel = w
         .content()
         .rules
@@ -315,7 +315,7 @@ fn dispelling_wave_takes_the_spells_off_every_unit_of_a_battle() -> TestResult {
     let content = with_mod()?;
     let wave = added_spell(&content, "dispelling_wave")?;
     let cost = content.rules.spells.get(wave).cost as i32;
-    let blessing = SpellId::new(130 /* heroism */);
+    let blessing = SpellId::new(129 /* heroism */);
     let mut battle = face_to_face(
         104, /* high_men_spearmen */
         104, /* high_men_spearmen */
@@ -945,7 +945,7 @@ fn tactician_and_warlord_are_not_picked_together() -> TestResult {
 #[test]
 fn an_armorers_guild_waits_for_its_year() -> TestResult {
     let (mut w, _, city) = home_game()?;
-    let guild = BuildingId::new(6 /* armorers_guild */);
+    let guild = BuildingId::new(3 /* armorers_guild */);
     let needs = w.content().rules.buildings.get(guild).requires.clone();
     for need in needs {
         w.cheat_add_building(city, need);
@@ -1048,7 +1048,7 @@ fn exaltation_gives_an_unhurt_unit_more_life() -> TestResult {
 #[test]
 fn counter_magic_and_life_drain_take_no_extra_mana() -> TestResult {
     let content = with_mod()?;
-    for (number, id) in [(48, "counter_magic"), (167, "life_drain")] {
+    for (number, id) in [(47, "counter_magic"), (166, "life_drain")] {
         let spell = SpellId::new(number);
         let def = content.rules.spells.get(spell);
         assert_eq!(def.id, id);
@@ -1587,7 +1587,7 @@ fn a_side_that_could_save_nothing_by_fleeing_fights_on() {
 fn every_hero_with_a_bow_shoots_without_range_penalty() -> TestResult {
     let content = with_mod()?;
     let rules = &content.rules;
-    let bow = Ability::new(3 /* bow */);
+    let bow = Ability::new(2 /* bow */);
     let mut heroes = 0;
     for def in rules.units.defs() {
         if def.kind != UnitKind::Hero || !def.abilities.contains(&bow) {

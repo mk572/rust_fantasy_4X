@@ -455,7 +455,7 @@ fn the_corruption_spell_spoils_land_and_the_city_gets_nothing_from_it() {
                 continue;
             }
             assert_eq!(w.check_corrupt(q), Ok(()), "{name}: {q:?}");
-            let events = cast(&mut w, p, 85 /* corruption */, Target::Tile(q));
+            let events = cast(&mut w, p, 84 /* corruption */, Target::Tile(q));
             assert_eq!(refusal(&events), None, "{name} {q:?}: {events:?}");
             assert!(w.is_corrupted(q), "{name}: {q:?}");
             assert_eq!(
@@ -500,7 +500,7 @@ fn water_and_magic_nodes_cannot_be_corrupted() {
             (node, TargetError::CorruptNode),
         ] {
             assert_eq!(w.check_corrupt(q), Err(why), "{name}");
-            let events = cast(&mut w, p, 85 /* corruption */, Target::Tile(q));
+            let events = cast(&mut w, p, 84 /* corruption */, Target::Tile(q));
             assert!(refusal(&events).is_some(), "{name}: {events:?}");
             assert!(!w.is_corrupted(q), "{name}");
         }
@@ -530,7 +530,7 @@ fn a_purifier_cleans_its_square_in_its_turns_and_gives_up_when_moved() {
             );
             assert_eq!(state(&w), before, "{name}: {why:?}");
         }
-        cast(&mut w, p, 85 /* corruption */, Target::Tile(q));
+        cast(&mut w, p, 84 /* corruption */, Target::Tile(q));
         assert!(w.is_corrupted(q), "{name}");
         let events = purify(&mut w, vec![spearmen, shaman]);
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
@@ -547,7 +547,7 @@ fn a_purifier_cleans_its_square_in_its_turns_and_gives_up_when_moved() {
         );
 
         // Moved away in the middle, the work is lost.
-        cast(&mut w, p, 85 /* corruption */, Target::Tile(q));
+        cast(&mut w, p, 84 /* corruption */, Target::Tile(q));
         purify(&mut w, vec![shaman]);
         let aside = around(&w, q)
             .into_iter()
@@ -572,7 +572,7 @@ fn corrupted_land_heals_by_itself_in_time() {
         let p = w.wizards()[0];
         w.cheat_reveal(p);
         let (_, q) = field(&w, p);
-        cast(&mut w, p, 85 /* corruption */, Target::Tile(q));
+        cast(&mut w, p, 84 /* corruption */, Target::Tile(q));
         assert!(w.is_corrupted(q), "{name}");
         let chance = w
             .content()
@@ -612,7 +612,7 @@ fn change(w: &mut Table, p: PlayerId, q: Position, name: &str) -> TerrainClass {
     let next = w
         .change_terrain_result(q)
         .unwrap_or_else(|e| panic!("{name} {q:?}: {e:?}"));
-    let events = cast(w, p, 15 /* change_terrain */, Target::Tile(q));
+    let events = cast(w, p, 14 /* change_terrain */, Target::Tile(q));
     assert_eq!(refusal(&events), None, "{name} {q:?}: {events:?}");
     assert_eq!(w.economy().terrain_class_at(q), Some(next), "{name} {q:?}");
     next
@@ -743,7 +743,7 @@ fn change_terrain_turns_a_volcano_into_mountains() {
             .find(|&q| bare(&w, q) && !river(&w, q))
             .expect("a bare square");
         lay(&mut w, q, TerrainClass::Grassland);
-        cast(&mut w, p, 98 /* raise_volcano */, Target::Tile(q));
+        cast(&mut w, p, 97 /* raise_volcano */, Target::Tile(q));
         assert!(w.economy().volcano_at(q).is_some(), "{name}");
         let class = change(&mut w, p, q, &name);
         assert_eq!(class, TerrainClass::Mountains, "{name}");
@@ -778,7 +778,7 @@ fn a_volcano_rises_on_low_land_for_its_caster_and_is_refused_on_heights_rivers_a
             (site, TargetError::VolcanoOnSite),
         ] {
             let before = w.economy().terrain_class_at(q);
-            let events = cast(&mut w, p, 98 /* raise_volcano */, Target::Tile(q));
+            let events = cast(&mut w, p, 97 /* raise_volcano */, Target::Tile(q));
             assert_eq!(
                 refusal(&events),
                 Some(&Rejection::Magic(
@@ -789,7 +789,7 @@ fn a_volcano_rises_on_low_land_for_its_caster_and_is_refused_on_heights_rivers_a
             assert_eq!(w.economy().terrain_class_at(q), before, "{name}: {q:?}");
             assert_eq!(w.economy().volcano_at(q), None, "{name}: {q:?}");
         }
-        let events = cast(&mut w, p, 98 /* raise_volcano */, Target::Tile(low));
+        let events = cast(&mut w, p, 97 /* raise_volcano */, Target::Tile(low));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert_eq!(
             w.economy().terrain_class_at(low),
@@ -824,7 +824,7 @@ fn a_volcano_under_a_city_tells_the_buildings_that_fell_and_one_at_sea_sinks_the
             w.scenario_set_building(city, b, true);
         }
         let before = w.city_buildings(city).len() as u32;
-        let events = cast(&mut w, p, 98 /* raise_volcano */, Target::Tile(home));
+        let events = cast(&mut w, p, 97 /* raise_volcano */, Target::Tile(home));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let told = events
             .iter()
@@ -853,7 +853,7 @@ fn a_volcano_under_a_city_tells_the_buildings_that_fell_and_one_at_sea_sinks_the
             })
             .expect("open sea");
         let boat = create(&mut w, other, sea, ship);
-        cast(&mut w, p, 98 /* raise_volcano */, Target::Tile(sea));
+        cast(&mut w, p, 97 /* raise_volcano */, Target::Tile(sea));
         assert_eq!(
             w.economy().terrain_class_at(sea),
             Some(TerrainClass::Mountains),
@@ -886,7 +886,7 @@ fn transmute_turns_a_mineral_into_the_one_its_row_names_and_is_refused_on_one_wi
     for (from, to) in rows {
         let id = w.content().features.id_numbered(from).expect("a mineral");
         assert!(w.cheat_set_feature(q, Some(id)), "{name}: mineral {from}");
-        let events = cast(&mut w, p, 18 /* transmute */, Target::Tile(q));
+        let events = cast(&mut w, p, 17 /* transmute */, Target::Tile(q));
         match to {
             Some(to) => {
                 assert_eq!(refusal(&events), None, "{name}: mineral {from}: {events:?}");
@@ -932,7 +932,7 @@ fn enchant_road_enchants_every_road_within_its_reach_and_no_road_beyond() {
         for dx in 0..=(reach as u32 + 2) {
             w.scenario_set_road(at(home.plane, (home.x + dx) % width, home.y), true);
         }
-        let events = cast(&mut w, p, 55 /* enchant_road */, Target::Tile(home));
+        let events = cast(&mut w, p, 54 /* enchant_road */, Target::Tile(home));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let map = w.map().expect("a map");
         let grid = map.plane(home.plane);
@@ -963,7 +963,7 @@ fn earth_lore_explores_the_block_its_setting_names_around_the_square() {
         // `spell_effects.earth_lore_width` and `earth_lore_height`: the block.
         let e = &w.content().rules.config.spell_effects;
         let (width, height) = (e.earth_lore_width as i32, e.earth_lore_height as i32);
-        let events = cast(&mut w, p, 10 /* earth_lore */, Target::Tile(unknown));
+        let events = cast(&mut w, p, 9 /* earth_lore */, Target::Tile(unknown));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(w.is_explored(p, unknown), "{name}: the square itself");
         let block = squares(&w, Plane::Myrror)
@@ -999,7 +999,7 @@ fn a_floating_island_is_raised_on_water_for_its_caster_and_refused_on_land() {
         let land = squares(&w, Plane::Arcanus)
             .find(|&q| bare(&w, q))
             .expect("land");
-        let events = cast(&mut w, p, 43 /* floating_island */, Target::Tile(land));
+        let events = cast(&mut w, p, 42 /* floating_island */, Target::Tile(land));
         assert_eq!(
             refusal(&events),
             Some(&Rejection::Magic(
@@ -1007,7 +1007,7 @@ fn a_floating_island_is_raised_on_water_for_its_caster_and_refused_on_land() {
             )),
             "{name}"
         );
-        let events = cast(&mut w, p, 43 /* floating_island */, Target::Tile(sea));
+        let events = cast(&mut w, p, 42 /* floating_island */, Target::Tile(sea));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let made = w.units().units_at(sea);
         assert_eq!(made.len(), 1, "{name}");
@@ -1023,14 +1023,14 @@ fn a_floating_island_is_raised_on_water_for_its_caster_and_refused_on_land() {
 #[test]
 fn consecration_cleans_a_citys_land_at_once_and_gaias_blessing_in_time() {
     for (spell, at_once) in [
-        (155 /* consecration */, true),
-        (29 /* gaias_blessing */, false),
+        (154 /* consecration */, true),
+        (28 /* gaias_blessing */, false),
     ] {
         for (name, mut w) in worlds() {
             let p = w.wizards()[0];
             w.cheat_reveal(p);
             let (city, q) = field(&w, p);
-            cast(&mut w, p, 85 /* corruption */, Target::Tile(q));
+            cast(&mut w, p, 84 /* corruption */, Target::Tile(q));
             assert!(w.is_corrupted(q), "{name}");
             w.scenario_enchant_city(city, SpellId::new(spell), p);
             let mut turns = 0;
@@ -1057,7 +1057,7 @@ fn gaias_blessing_greens_the_deserts_of_its_city() {
             .and_then(|r| w.map()?.plane(r.plane).get(r.x as i32, r.y as i32))
             .unwrap_or_else(|| panic!("{name}: a world without desert"));
         w.scenario_set_terrain(q, sand);
-        w.scenario_enchant_city(city, SpellId::new(29 /* gaias_blessing */), p);
+        w.scenario_enchant_city(city, SpellId::new(28 /* gaias_blessing */), p);
         let mut turns = 0;
         while desert(&w, q) {
             turns += 1;
@@ -1107,7 +1107,7 @@ fn a_warped_node_turns_against_its_owner() {
         let paid = w.node_income(other);
         assert!(paid > 0, "{name}");
         assert_eq!(w.check_warp_node(q, p), Ok(()), "{name}");
-        let events = cast(&mut w, p, 186 /* warp_node */, Target::Tile(q));
+        let events = cast(&mut w, p, 185 /* warp_node */, Target::Tile(q));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let warped = w.economy().node_at(q).expect("the node");
         assert!(warped.warped, "{name}");
@@ -1245,17 +1245,17 @@ fn walls_an_oracle_and_natures_eye_make_a_city_see_further() {
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
         let (city, _) = w.economy().cities_of(p)[0];
-        w.scenario_set_building(city, BuildingId::new(35 /* city_walls */), false);
-        w.scenario_set_building(city, BuildingId::new(18 /* oracle */), false);
+        w.scenario_set_building(city, BuildingId::new(32 /* city_walls */), false);
+        w.scenario_set_building(city, BuildingId::new(15 /* oracle */), false);
         let sight = |w: &Table| w.economy().city_sight(city);
         let (plain, seen) = (sight(&w), in_view(&w, p));
-        for what in [35 /* city_walls */, 18 /* oracle */] {
+        for what in [32 /* city_walls */, 15 /* oracle */] {
             w.scenario_set_building(city, BuildingId::new(what), true);
             assert!(sight(&w) > plain, "{name}: building {what}");
             w.scenario_set_building(city, BuildingId::new(what), false);
             assert_eq!(sight(&w), plain, "{name}: building {what} gone");
         }
-        w.scenario_enchant_city(city, SpellId::new(12 /* natures_eye */), p);
+        w.scenario_enchant_city(city, SpellId::new(11 /* natures_eye */), p);
         assert!(sight(&w) > plain, "{name}: Nature's Eye");
         assert!(in_view(&w, p) >= seen, "{name}");
     }
@@ -1266,7 +1266,7 @@ fn nature_awareness_shows_the_whole_world() {
     for (name, mut w) in worlds() {
         let (p, other) = (w.wizards()[0], w.wizards()[1]);
         let theirs = in_view(&w, other);
-        w.scenario_add_global(p, SpellId::new(34 /* nature_awareness */));
+        w.scenario_add_global(p, SpellId::new(33 /* nature_awareness */));
         let all: usize = Plane::all().map(|plane| squares(&w, plane).count()).sum();
         assert_eq!(in_view(&w, p), all, "{name}");
         assert_eq!(in_view(&w, other), theirs, "{name}");

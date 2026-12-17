@@ -895,7 +895,7 @@ fn casters() -> Vec<Faceoff> {
     faceoffs()
         .into_iter()
         .map(|mut f| {
-            for spell in [83 /* fire_bolt */, 130 /* heroism */] {
+            for spell in [82 /* fire_bolt */, 129 /* heroism */] {
                 let id =
                     f.w.content()
                         .rules
@@ -929,7 +929,7 @@ fn a_battle_spell_is_paid_from_the_reserve_and_once_a_turn() {
     for mut f in casters() {
         let foe = ids(&f.w, Side::Defender)[0];
         let before = mana(&f.w, f.a);
-        let events = cast(&mut f.w, 83 /* fire_bolt */, SpellAim::Unit(foe), 5);
+        let events = cast(&mut f.w, 82 /* fire_bolt */, SpellAim::Unit(foe), 5);
         assert_eq!(battle_error(&events), None, "{}: {events:?}", f.name);
         let paid = events
             .iter()
@@ -1000,7 +1000,7 @@ fn a_battle_spell_on_the_wrong_target_or_not_known_is_refused_and_costs_nothing(
             f.name
         );
         // And the wizard can still cast after all that.
-        let events = cast(&mut f.w, 83 /* fire_bolt */, SpellAim::Unit(foe), 5);
+        let events = cast(&mut f.w, 82 /* fire_bolt */, SpellAim::Unit(foe), 5);
         assert_eq!(battle_error(&events), None, "{}: {events:?}", f.name);
     }
 }
@@ -1956,7 +1956,7 @@ fn the_facts_of_a_city_say_its_people_its_walls_and_its_race() {
         assert_eq!(
             got.walled,
             f.w.economy()
-                .city_has_building(city, f4x_core::rules::BuildingId::new(35 /* city_walls */)),
+                .city_has_building(city, f4x_core::rules::BuildingId::new(32 /* city_walls */)),
             "{}",
             f.name
         );

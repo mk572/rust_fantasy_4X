@@ -877,7 +877,7 @@ impl<'a> WizardMut<'a> {
         // With nothing left to offer, the Spell of Mastery is: the last thing to research (when
         // the game's rules open it to this wizard).
         if mastery_open && candidates.len() < slots {
-            if let Some(som) = content.rules.spells.id_numbered(213)
+            if let Some(som) = content.rules.spells.id_numbered(212)
             /* spell_of_mastery */
             {
                 if !self.view().knows(som)

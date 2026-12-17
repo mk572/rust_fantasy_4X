@@ -168,7 +168,7 @@ mod tests {
         crate::testworld::shipped()
             .rules
             .spells
-            .id_numbered(15 /* change_terrain */)
+            .id_numbered(14 /* change_terrain */)
             .ok_or("Change Terrain is shipped".into())
     }
 
@@ -259,7 +259,7 @@ mod tests {
         let (desert, volcano) = (by_home(-1, 0), by_home(-2, 0));
         let mut w = land(&[(desert, Desert)])?;
         w.reveal_map(P1);
-        cast_now(&mut w, P1, 98 /* raise_volcano */, volcano)?;
+        cast_now(&mut w, P1, 97 /* raise_volcano */, volcano)?;
         assert_eq!(pick(&w)?, Some((Tier::Volcano, volcano)));
         let view = PlayerView::new(&w, P0);
         let city = view.city_at(by_home(0, 0)).ok_or("the home city")?;
@@ -267,7 +267,7 @@ mod tests {
         let max = u8::try_from(max)?;
         w.scenario_change_settings(|s| s.rules.max_city_size = max);
         assert_eq!(pick(&w)?, Some((Tier::Volcano, volcano)), "at the cap");
-        cast_now(&mut w, P0, 15 /* change_terrain */, volcano)?;
+        cast_now(&mut w, P0, 14 /* change_terrain */, volcano)?;
         assert_eq!(PlayerView::new(&w, P0).volcano_owner(volcano), None);
         Ok(())
     }
@@ -329,7 +329,7 @@ mod tests {
         map.plane_mut(spoiled.plane)
             .set_corrupted(spoiled.x, spoiled.y, true);
         w.set_map(map);
-        cast_now(&mut w, P0, 98 /* raise_volcano */, volcano)?;
+        cast_now(&mut w, P0, 97 /* raise_volcano */, volcano)?;
         assert_eq!(PlayerView::new(&w, P0).volcano_owner(volcano), Some(P0));
         fill_home(&mut w)?;
         // The volcano is mountains too, so the other mountains are not the city's last.

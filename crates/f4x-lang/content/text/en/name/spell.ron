@@ -1,217 +1,217 @@
 // The names of the spell definitions, by the definition's number (`num` in spells.ron). A language has the same file in its own folder.
 {
-    1: (text: "Earth to Mud", an: true),  // earth_to_mud
-    2: "Resist Elements",  // resist_elements
-    3: "Wall of Stone",  // wall_of_stone
-    4: "Giant Strength",  // giant_strength
-    5: "Web",  // web
-    6: "War Bears",  // war_bears
-    7: "Stone Skin",  // stone_skin
-    8: "Water Walking",  // water_walking
-    9: "Sprites",  // sprites
-    10: (text: "Earth Lore", an: true),  // earth_lore
-    11: "Cracks Call",  // cracks_call
-    12: "Nature's Eye",  // natures_eye
-    13: (text: "Ice Bolt", an: true),  // ice_bolt
-    14: "Giant Spiders",  // giant_spiders
-    15: "Change Terrain",  // change_terrain
-    16: "Path Finding",  // path_finding
-    17: "Cockatrices",  // cockatrices
-    18: "Transmute",  // transmute
-    19: "Nature's Cures",  // natures_cures
-    20: "Basilisk",  // basilisk
-    21: (text: "Elemental Armor", an: true),  // elemental_armor
-    22: "Petrify",  // petrify
-    23: "Stone Giant",  // stone_giant
-    24: (text: "Iron Skin", an: true),  // iron_skin
-    25: (text: "Ice Storm", an: true),  // ice_storm
-    26: (text: "Earthquake", an: true),  // earthquake
-    27: "Gorgons",  // gorgons
-    28: "Move Fortress",  // move_fortress
-    29: "Gaia's Blessing",  // gaias_blessing
-    30: (text: "Earth Elemental", an: true),  // earth_elemental
-    31: "Regeneration",  // regeneration
-    32: "Behemoth",  // behemoth
-    33: (text: "Entangle", an: true),  // entangle
-    34: "Nature Awareness",  // nature_awareness
-    35: "Call Lightning",  // call_lightning
-    36: "Colossus",  // colossus
-    37: (text: "Earth Gate", an: true),  // earth_gate
-    38: "Herb Mastery",  // herb_mastery
-    39: "Great Wyrm",  // great_wyrm
-    40: "Nature's Wrath",  // natures_wrath
-    41: "Resist Magic",  // resist_magic
-    42: "Dispel Magic True",  // dispel_magic_true
-    43: "Floating Island",  // floating_island
-    44: "Guardian Wind",  // guardian_wind
-    45: "Phantom Warriors",  // phantom_warriors
-    46: "Confusion",  // confusion
-    47: "Word of Recall",  // word_of_recall
-    48: "Counter Magic",  // counter_magic
-    49: "Nagas",  // nagas
-    50: "Psionic Blast",  // psionic_blast
-    51: "Blur",  // blur
-    52: "Disenchant True",  // disenchant_true
-    53: "Vertigo",  // vertigo
-    54: "Spell Lock",  // spell_lock
-    55: (text: "Enchant Road", an: true),  // enchant_road
-    56: "Flight",  // flight
-    57: "Wind Mastery",  // wind_mastery
-    58: "Spell Blast",  // spell_blast
-    59: (text: "Aura of Majesty", an: true),  // aura_of_majesty
-    60: "Phantom Beast",  // phantom_beast
-    61: "Disjunction True",  // disjunction_true
-    62: (text: "Invisibility", an: true),  // invisibility
-    63: "Wind Walking",  // wind_walking
-    64: "Banish",  // banish
-    65: "Storm Giant",  // storm_giant
-    66: (text: "Air Elemental", an: true),  // air_elemental
-    67: "Mind Storm",  // mind_storm
-    68: "Stasis",  // stasis
-    69: "Magic Immunity",  // magic_immunity
-    70: "Haste",  // haste
-    71: "Djinn",  // djinn
-    72: "Spell Ward",  // spell_ward
-    73: "Creature Binding",  // creature_binding
-    74: "Mass Invisibility",  // mass_invisibility
-    75: "Great Unsummoning",  // great_unsummoning
-    76: "Spell Binding",  // spell_binding
-    77: "Flying Fortress",  // flying_fortress
-    78: "Sky Drake",  // sky_drake
-    79: "Suppress Magic",  // suppress_magic
-    80: "Time Stop",  // time_stop
-    81: "Warp Wood",  // warp_wood
-    82: "Disrupt",  // disrupt
-    83: "Fire Bolt",  // fire_bolt
-    84: "Hell Hounds",  // hell_hounds
-    85: "Corruption",  // corruption
-    86: (text: "Eldritch Weapon", an: true),  // eldritch_weapon
-    87: "Wall of Fire",  // wall_of_fire
-    88: "Shatter",  // shatter
-    89: "Warp Creature",  // warp_creature
-    90: "Fire Elemental",  // fire_elemental
-    91: "Lightning Bolt",  // lightning_bolt
-    92: "Fire Giant",  // fire_giant
-    93: "Chaos Channels",  // chaos_channels
-    94: "Flame Blade",  // flame_blade
-    95: "Gargoyles",  // gargoyles
-    96: "Fireball",  // fireball
-    97: "Doom Bat",  // doom_bat
-    98: "Raise Volcano",  // raise_volcano
-    99: (text: "Immolation", an: true),  // immolation
-    100: "Chimeras",  // chimeras
-    101: "Warp Lightning",  // warp_lightning
-    102: "Metal Fires",  // metal_fires
-    103: "Chaos Spawn",  // chaos_spawn
-    104: "Doom Bolt",  // doom_bolt
-    105: "Magic Vortex",  // magic_vortex
-    106: (text: "Efreet", an: true),  // efreet
-    107: "Fire Storm",  // fire_storm
-    108: "Warp Reality",  // warp_reality
-    109: "Flame Strike",  // flame_strike
-    110: "Chaos Rift",  // chaos_rift
-    111: "Hydra",  // hydra
-    112: "Disintegrate",  // disintegrate
-    113: "Meteor Storm",  // meteor_storm
-    114: "Great Wasting",  // great_wasting
-    115: "Call Chaos",  // call_chaos
-    116: "Chaos Surge",  // chaos_surge
-    117: "Doom Mastery",  // doom_mastery
-    118: "Great Drake",  // great_drake
-    119: "Call the Void",  // call_the_void
-    120: (text: "Armageddon", an: true),  // armageddon
-    121: "Bless",  // bless
-    122: "Star Fires",  // star_fires
-    123: (text: "Endurance", an: true),  // endurance
-    124: "Holy Weapon",  // holy_weapon
-    125: "Healing",  // healing
-    126: "Holy Armor",  // holy_armor
-    127: "Just Cause",  // just_cause
-    128: "True Light",  // true_light
-    129: "Guardian Spirit",  // guardian_spirit
-    130: "Heroism",  // heroism
-    131: "True Sight",  // true_sight
-    132: "Plane Shift",  // plane_shift
-    133: "Resurrection",  // resurrection
-    134: "Dispel Evil",  // dispel_evil
-    135: "Planar Seal",  // planar_seal
-    136: "Unicorns",  // unicorns
-    137: "Raise Dead",  // raise_dead
-    138: "Planar Travel",  // planar_travel
-    139: "Heavenly Light",  // heavenly_light
-    140: "Prayer",  // prayer
-    141: "Lionheart",  // lionheart
-    142: (text: "Incarnation", an: true),  // incarnation
-    143: (text: "Invulnerability", an: true),  // invulnerability
-    144: "Righteousness",  // righteousness
-    145: "Prosperity",  // prosperity
-    146: (text: "Altar of Battle", an: true),  // altar_of_battle
-    147: (text: "Angel", an: true),  // angel
-    148: "Stream of Life",  // stream_of_life
-    149: "Mass Healing",  // mass_healing
-    150: "Holy Word",  // holy_word
-    151: "High Prayer",  // high_prayer
-    152: (text: "Inspirations", an: true),  // inspirations
-    153: (text: "Astral Gate", an: true),  // astral_gate
-    154: "Holy Arms",  // holy_arms
-    155: "Consecration",  // consecration
-    156: "Life Force",  // life_force
-    157: "Tranquility",  // tranquility
-    158: "Crusade",  // crusade
-    159: (text: "Arch Angel", an: true),  // arch_angel
-    160: "Charm of Life",  // charm_of_life
-    161: "Skeletons",  // skeletons
-    162: "Weakness",  // weakness
-    163: "Dark Rituals",  // dark_rituals
-    164: "Cloak of Fear",  // cloak_of_fear
-    165: "Black Sleep",  // black_sleep
-    166: "Ghouls",  // ghouls
-    167: "Life Drain",  // life_drain
-    168: "Terror",  // terror
-    169: "Darkness",  // darkness
-    170: "Mana Leak",  // mana_leak
-    171: "Drain Power",  // drain_power
-    172: "Possession",  // possession
-    173: "Lycanthropy",  // lycanthropy
-    174: "Black Prayer",  // black_prayer
-    175: "Black Channels",  // black_channels
-    176: "Night Stalker",  // night_stalker
-    177: "Subversion",  // subversion
-    178: "Wall of Darkness",  // wall_of_darkness
-    179: "Berserk",  // berserk
-    180: "Shadow Demons",  // shadow_demons
-    181: "Wraith Form",  // wraith_form
-    182: "Wrack",  // wrack
-    183: (text: "Evil Presence", an: true),  // evil_presence
-    184: "Wraiths",  // wraiths
-    185: "Cloud of Shadow",  // cloud_of_shadow
-    186: "Warp Node",  // warp_node
-    187: "Black Wind",  // black_wind
-    188: "Zombie Mastery",  // zombie_mastery
-    189: "Famine",  // famine
-    190: "Cursed Lands",  // cursed_lands
-    191: "Cruel Unminding",  // cruel_unminding
-    192: "Word of Death",  // word_of_death
-    193: "Death Knights",  // death_knights
-    194: "Death Spell",  // death_spell
-    195: (text: "Animate Dead", an: true),  // animate_dead
-    196: "Pestilence",  // pestilence
-    197: (text: "Eternal Night", an: true),  // eternal_night
-    198: (text: "Evil Omens", an: true),  // evil_omens
-    199: "Death Wish",  // death_wish
-    200: "Demon Lord",  // demon_lord
-    201: "Magic Spirit",  // magic_spirit
-    202: "Dispel Magic",  // dispel_magic
-    203: "Summoning Circle",  // summoning_circle
-    204: "Disenchant Area",  // disenchant_area
-    205: "Recall Hero",  // recall_hero
-    206: "Detect Magic",  // detect_magic
-    207: (text: "Enchant Item", an: true),  // enchant_item
-    208: "Summon Hero",  // summon_hero
-    209: (text: "Awareness", an: true),  // awareness
-    210: "Disjunction",  // disjunction
-    211: "Create Artifact",  // create_artifact
-    212: "Summon Champion",  // summon_champion
-    213: "Spell of Mastery",  // spell_of_mastery
-    214: "Spell of Return",  // spell_of_return
+    0: (text: "Earth to Mud", an: true),  // earth_to_mud
+    1: "Resist Elements",  // resist_elements
+    2: "Wall of Stone",  // wall_of_stone
+    3: "Giant Strength",  // giant_strength
+    4: "Web",  // web
+    5: "War Bears",  // war_bears
+    6: "Stone Skin",  // stone_skin
+    7: "Water Walking",  // water_walking
+    8: "Sprites",  // sprites
+    9: (text: "Earth Lore", an: true),  // earth_lore
+    10: "Cracks Call",  // cracks_call
+    11: "Nature's Eye",  // natures_eye
+    12: (text: "Ice Bolt", an: true),  // ice_bolt
+    13: "Giant Spiders",  // giant_spiders
+    14: "Change Terrain",  // change_terrain
+    15: "Path Finding",  // path_finding
+    16: "Cockatrices",  // cockatrices
+    17: "Transmute",  // transmute
+    18: "Nature's Cures",  // natures_cures
+    19: "Basilisk",  // basilisk
+    20: (text: "Elemental Armor", an: true),  // elemental_armor
+    21: "Petrify",  // petrify
+    22: "Stone Giant",  // stone_giant
+    23: (text: "Iron Skin", an: true),  // iron_skin
+    24: (text: "Ice Storm", an: true),  // ice_storm
+    25: (text: "Earthquake", an: true),  // earthquake
+    26: "Gorgons",  // gorgons
+    27: "Move Fortress",  // move_fortress
+    28: "Gaia's Blessing",  // gaias_blessing
+    29: (text: "Earth Elemental", an: true),  // earth_elemental
+    30: "Regeneration",  // regeneration
+    31: "Behemoth",  // behemoth
+    32: (text: "Entangle", an: true),  // entangle
+    33: "Nature Awareness",  // nature_awareness
+    34: "Call Lightning",  // call_lightning
+    35: "Colossus",  // colossus
+    36: (text: "Earth Gate", an: true),  // earth_gate
+    37: "Herb Mastery",  // herb_mastery
+    38: "Great Wyrm",  // great_wyrm
+    39: "Nature's Wrath",  // natures_wrath
+    40: "Resist Magic",  // resist_magic
+    41: "Dispel Magic True",  // dispel_magic_true
+    42: "Floating Island",  // floating_island
+    43: "Guardian Wind",  // guardian_wind
+    44: "Phantom Warriors",  // phantom_warriors
+    45: "Confusion",  // confusion
+    46: "Word of Recall",  // word_of_recall
+    47: "Counter Magic",  // counter_magic
+    48: "Nagas",  // nagas
+    49: "Psionic Blast",  // psionic_blast
+    50: "Blur",  // blur
+    51: "Disenchant True",  // disenchant_true
+    52: "Vertigo",  // vertigo
+    53: "Spell Lock",  // spell_lock
+    54: (text: "Enchant Road", an: true),  // enchant_road
+    55: "Flight",  // flight
+    56: "Wind Mastery",  // wind_mastery
+    57: "Spell Blast",  // spell_blast
+    58: (text: "Aura of Majesty", an: true),  // aura_of_majesty
+    59: "Phantom Beast",  // phantom_beast
+    60: "Disjunction True",  // disjunction_true
+    61: (text: "Invisibility", an: true),  // invisibility
+    62: "Wind Walking",  // wind_walking
+    63: "Banish",  // banish
+    64: "Storm Giant",  // storm_giant
+    65: (text: "Air Elemental", an: true),  // air_elemental
+    66: "Mind Storm",  // mind_storm
+    67: "Stasis",  // stasis
+    68: "Magic Immunity",  // magic_immunity
+    69: "Haste",  // haste
+    70: "Djinn",  // djinn
+    71: "Spell Ward",  // spell_ward
+    72: "Creature Binding",  // creature_binding
+    73: "Mass Invisibility",  // mass_invisibility
+    74: "Great Unsummoning",  // great_unsummoning
+    75: "Spell Binding",  // spell_binding
+    76: "Flying Fortress",  // flying_fortress
+    77: "Sky Drake",  // sky_drake
+    78: "Suppress Magic",  // suppress_magic
+    79: "Time Stop",  // time_stop
+    80: "Warp Wood",  // warp_wood
+    81: "Disrupt",  // disrupt
+    82: "Fire Bolt",  // fire_bolt
+    83: "Hell Hounds",  // hell_hounds
+    84: "Corruption",  // corruption
+    85: (text: "Eldritch Weapon", an: true),  // eldritch_weapon
+    86: "Wall of Fire",  // wall_of_fire
+    87: "Shatter",  // shatter
+    88: "Warp Creature",  // warp_creature
+    89: "Fire Elemental",  // fire_elemental
+    90: "Lightning Bolt",  // lightning_bolt
+    91: "Fire Giant",  // fire_giant
+    92: "Chaos Channels",  // chaos_channels
+    93: "Flame Blade",  // flame_blade
+    94: "Gargoyles",  // gargoyles
+    95: "Fireball",  // fireball
+    96: "Doom Bat",  // doom_bat
+    97: "Raise Volcano",  // raise_volcano
+    98: (text: "Immolation", an: true),  // immolation
+    99: "Chimeras",  // chimeras
+    100: "Warp Lightning",  // warp_lightning
+    101: "Metal Fires",  // metal_fires
+    102: "Chaos Spawn",  // chaos_spawn
+    103: "Doom Bolt",  // doom_bolt
+    104: "Magic Vortex",  // magic_vortex
+    105: (text: "Efreet", an: true),  // efreet
+    106: "Fire Storm",  // fire_storm
+    107: "Warp Reality",  // warp_reality
+    108: "Flame Strike",  // flame_strike
+    109: "Chaos Rift",  // chaos_rift
+    110: "Hydra",  // hydra
+    111: "Disintegrate",  // disintegrate
+    112: "Meteor Storm",  // meteor_storm
+    113: "Great Wasting",  // great_wasting
+    114: "Call Chaos",  // call_chaos
+    115: "Chaos Surge",  // chaos_surge
+    116: "Doom Mastery",  // doom_mastery
+    117: "Great Drake",  // great_drake
+    118: "Call the Void",  // call_the_void
+    119: (text: "Armageddon", an: true),  // armageddon
+    120: "Bless",  // bless
+    121: "Star Fires",  // star_fires
+    122: (text: "Endurance", an: true),  // endurance
+    123: "Holy Weapon",  // holy_weapon
+    124: "Healing",  // healing
+    125: "Holy Armor",  // holy_armor
+    126: "Just Cause",  // just_cause
+    127: "True Light",  // true_light
+    128: "Guardian Spirit",  // guardian_spirit
+    129: "Heroism",  // heroism
+    130: "True Sight",  // true_sight
+    131: "Plane Shift",  // plane_shift
+    132: "Resurrection",  // resurrection
+    133: "Dispel Evil",  // dispel_evil
+    134: "Planar Seal",  // planar_seal
+    135: "Unicorns",  // unicorns
+    136: "Raise Dead",  // raise_dead
+    137: "Planar Travel",  // planar_travel
+    138: "Heavenly Light",  // heavenly_light
+    139: "Prayer",  // prayer
+    140: "Lionheart",  // lionheart
+    141: (text: "Incarnation", an: true),  // incarnation
+    142: (text: "Invulnerability", an: true),  // invulnerability
+    143: "Righteousness",  // righteousness
+    144: "Prosperity",  // prosperity
+    145: (text: "Altar of Battle", an: true),  // altar_of_battle
+    146: (text: "Angel", an: true),  // angel
+    147: "Stream of Life",  // stream_of_life
+    148: "Mass Healing",  // mass_healing
+    149: "Holy Word",  // holy_word
+    150: "High Prayer",  // high_prayer
+    151: (text: "Inspirations", an: true),  // inspirations
+    152: (text: "Astral Gate", an: true),  // astral_gate
+    153: "Holy Arms",  // holy_arms
+    154: "Consecration",  // consecration
+    155: "Life Force",  // life_force
+    156: "Tranquility",  // tranquility
+    157: "Crusade",  // crusade
+    158: (text: "Arch Angel", an: true),  // arch_angel
+    159: "Charm of Life",  // charm_of_life
+    160: "Skeletons",  // skeletons
+    161: "Weakness",  // weakness
+    162: "Dark Rituals",  // dark_rituals
+    163: "Cloak of Fear",  // cloak_of_fear
+    164: "Black Sleep",  // black_sleep
+    165: "Ghouls",  // ghouls
+    166: "Life Drain",  // life_drain
+    167: "Terror",  // terror
+    168: "Darkness",  // darkness
+    169: "Mana Leak",  // mana_leak
+    170: "Drain Power",  // drain_power
+    171: "Possession",  // possession
+    172: "Lycanthropy",  // lycanthropy
+    173: "Black Prayer",  // black_prayer
+    174: "Black Channels",  // black_channels
+    175: "Night Stalker",  // night_stalker
+    176: "Subversion",  // subversion
+    177: "Wall of Darkness",  // wall_of_darkness
+    178: "Berserk",  // berserk
+    179: "Shadow Demons",  // shadow_demons
+    180: "Wraith Form",  // wraith_form
+    181: "Wrack",  // wrack
+    182: (text: "Evil Presence", an: true),  // evil_presence
+    183: "Wraiths",  // wraiths
+    184: "Cloud of Shadow",  // cloud_of_shadow
+    185: "Warp Node",  // warp_node
+    186: "Black Wind",  // black_wind
+    187: "Zombie Mastery",  // zombie_mastery
+    188: "Famine",  // famine
+    189: "Cursed Lands",  // cursed_lands
+    190: "Cruel Unminding",  // cruel_unminding
+    191: "Word of Death",  // word_of_death
+    192: "Death Knights",  // death_knights
+    193: "Death Spell",  // death_spell
+    194: (text: "Animate Dead", an: true),  // animate_dead
+    195: "Pestilence",  // pestilence
+    196: (text: "Eternal Night", an: true),  // eternal_night
+    197: (text: "Evil Omens", an: true),  // evil_omens
+    198: "Death Wish",  // death_wish
+    199: "Demon Lord",  // demon_lord
+    200: "Magic Spirit",  // magic_spirit
+    201: "Dispel Magic",  // dispel_magic
+    202: "Summoning Circle",  // summoning_circle
+    203: "Disenchant Area",  // disenchant_area
+    204: "Recall Hero",  // recall_hero
+    205: "Detect Magic",  // detect_magic
+    206: (text: "Enchant Item", an: true),  // enchant_item
+    207: "Summon Hero",  // summon_hero
+    208: (text: "Awareness", an: true),  // awareness
+    209: "Disjunction",  // disjunction
+    210: "Create Artifact",  // create_artifact
+    211: "Summon Champion",  // summon_champion
+    212: "Spell of Mastery",  // spell_of_mastery
+    213: "Spell of Return",  // spell_of_return
 }

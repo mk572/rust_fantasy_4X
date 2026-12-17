@@ -458,7 +458,7 @@ fn every_refusal() -> Vec<Refusal> {
     throws.units[0]
         .sheet_mut()
         .abilities
-        .push(f4x_def::rules::Ability::new(70 /* wall_crusher */));
+        .push(f4x_def::rules::Ability::new(69 /* wall_crusher */));
     let wall = throws.map.standing_walls()[0];
     out.push(refusal(
         "a thrower's shot at a wall",
@@ -544,7 +544,7 @@ fn every_refusal() -> Vec<Refusal> {
 
     // Spells.
     let bolt = C::Cast {
-        spell: spell(83 /* fire_bolt */),
+        spell: spell(82 /* fire_bolt */),
         aim: SpellAim::Unit(2),
         mana: 0,
     };
@@ -575,7 +575,7 @@ fn every_refusal() -> Vec<Refusal> {
         "a bolt at a friend",
         plain(),
         C::Cast {
-            spell: spell(83 /* fire_bolt */),
+            spell: spell(82 /* fire_bolt */),
             aim: SpellAim::Unit(0),
             mana: 0,
         },
@@ -585,7 +585,7 @@ fn every_refusal() -> Vec<Refusal> {
         "a healing on an enemy",
         plain(),
         C::Cast {
-            spell: spell(125 /* healing */),
+            spell: spell(124 /* healing */),
             aim: SpellAim::Unit(2),
             mana: 0,
         },
@@ -613,7 +613,7 @@ fn every_refusal() -> Vec<Refusal> {
         s(SpellError::AlreadyUp),
     ));
     let iron = C::Cast {
-        spell: spell(24 /* iron_skin */),
+        spell: spell(23 /* iron_skin */),
         aim: SpellAim::Unit(0),
         mana: 0,
     };
@@ -624,7 +624,7 @@ fn every_refusal() -> Vec<Refusal> {
         s(SpellError::AlreadyEnchanted),
     ));
     let stone = C::Cast {
-        spell: spell(7 /* stone_skin */),
+        spell: spell(6 /* stone_skin */),
         aim: SpellAim::Unit(0),
         mana: 0,
     };
@@ -634,7 +634,7 @@ fn every_refusal() -> Vec<Refusal> {
             plain(),
             &[
                 C::Cast {
-                    spell: spell(24 /* iron_skin */),
+                    spell: spell(23 /* iron_skin */),
                     aim: SpellAim::Unit(0),
                     mana: 0,
                 },
@@ -653,7 +653,7 @@ fn every_refusal() -> Vec<Refusal> {
             1,
         ),
         C::Cast {
-            spell: spell(181 /* wraith_form */),
+            spell: spell(180 /* wraith_form */),
             aim: SpellAim::Unit(0),
             mana: 0,
         },
@@ -665,7 +665,7 @@ fn every_refusal() -> Vec<Refusal> {
         "a summon with the side full",
         full,
         C::Cast {
-            spell: spell(90 /* fire_elemental */),
+            spell: spell(89 /* fire_elemental */),
             aim: SpellAim::Tile((3, 3)),
             mana: 0,
         },
@@ -686,7 +686,7 @@ fn every_refusal() -> Vec<Refusal> {
     out.push(refusal(
         "a healing on a fallen unit",
         gone,
-        cast(125 /* healing */, SpellAim::Unit(1)),
+        cast(124 /* healing */, SpellAim::Unit(1)),
         t(TargetError::NotInBattle),
     ));
     out.push(refusal(
@@ -695,31 +695,31 @@ fn every_refusal() -> Vec<Refusal> {
             104, /* high_men_spearmen */
             167, /* night_stalker */
         ),
-        cast(83 /* fire_bolt */, SpellAim::Unit(1)),
+        cast(82 /* fire_bolt */, SpellAim::Unit(1)),
         t(TargetError::Unseen),
     ));
     out.push(refusal(
         "a healing on a death creature",
         duel(165 /* skeletons */, 104 /* high_men_spearmen */),
-        cast(125 /* healing */, SpellAim::Unit(0)),
+        cast(124 /* healing */, SpellAim::Unit(0)),
         t(TargetError::Deathly),
     ));
     out.push(refusal(
         "a life drain on a death creature",
         duel(104 /* high_men_spearmen */, 165 /* skeletons */),
-        cast(167 /* life_drain */, SpellAim::Unit(1)),
+        cast(166 /* life_drain */, SpellAim::Unit(1)),
         t(TargetError::Deathly),
     ));
     out.push(refusal(
         "a creature binding on spearmen",
         plain(),
-        cast(73 /* creature_binding */, SpellAim::Unit(2)),
+        cast(72 /* creature_binding */, SpellAim::Unit(2)),
         t(TargetError::CannotBind),
     ));
     out.push(refusal(
         "a possession on a creature",
         duel(104 /* high_men_spearmen */, 189 /* great_wyrm */),
-        cast(172 /* possession */, SpellAim::Unit(1)),
+        cast(171 /* possession */, SpellAim::Unit(1)),
         t(TargetError::NotNormalUnit),
     ));
     let spearmen = || {
@@ -732,7 +732,7 @@ fn every_refusal() -> Vec<Refusal> {
         ..refusal(
             "a chaos channels on spearmen undead overland",
             spearmen(),
-            cast(93 /* chaos_channels */, SpellAim::Unit(0)),
+            cast(92 /* chaos_channels */, SpellAim::Unit(0)),
             t(TargetError::Undead),
         )
     };
@@ -747,7 +747,7 @@ fn every_refusal() -> Vec<Refusal> {
     out.push(refusal(
         "a chaos channels on spearmen mutated already",
         mutated,
-        cast(93 /* chaos_channels */, SpellAim::Unit(0)),
+        cast(92 /* chaos_channels */, SpellAim::Unit(0)),
         t(TargetError::AlreadyMutated),
     ));
     let mut taken = plain();
@@ -756,19 +756,19 @@ fn every_refusal() -> Vec<Refusal> {
     out.push(refusal(
         "a possession on a unit taken already",
         taken,
-        cast(172 /* possession */, SpellAim::Unit(0)),
+        cast(171 /* possession */, SpellAim::Unit(0)),
         t(TargetError::AlreadyBound),
     ));
     out.push(refusal(
         "a recall of an enemy",
         plain(),
-        cast(205 /* recall_hero */, SpellAim::Unit(2)),
+        cast(204 /* recall_hero */, SpellAim::Unit(2)),
         t(TargetError::NotYourUnit),
     ));
     out.push(refusal(
         "a recall of spearmen",
         plain(),
-        cast(205 /* recall_hero */, SpellAim::Unit(0)),
+        cast(204 /* recall_hero */, SpellAim::Unit(0)),
         t(TargetError::RecallOnlyHeroes),
     ));
     let hero = || duel(0 /* dwarf */, 104 /* high_men_spearmen */);
@@ -788,7 +788,7 @@ fn every_refusal() -> Vec<Refusal> {
     out.push(refusal(
         "a recall with no summoning circle",
         hero(),
-        cast(205 /* recall_hero */, SpellAim::Unit(0)),
+        cast(204 /* recall_hero */, SpellAim::Unit(0)),
         t(TargetError::NoCircle),
     ));
     out.push(Refusal {
@@ -796,7 +796,7 @@ fn every_refusal() -> Vec<Refusal> {
         ..refusal(
             "a recall to a square that is no circle",
             hero(),
-            cast(205 /* recall_hero */, SpellAim::UnitTo(0, circle(2))),
+            cast(204 /* recall_hero */, SpellAim::UnitTo(0, circle(2))),
             t(TargetError::WrongCircle),
         )
     });
@@ -805,7 +805,7 @@ fn every_refusal() -> Vec<Refusal> {
         ..refusal(
             "a recall that names no circle of two",
             hero(),
-            cast(205 /* recall_hero */, SpellAim::Unit(0)),
+            cast(204 /* recall_hero */, SpellAim::Unit(0)),
             t(TargetError::NeedsCircle),
         )
     });
@@ -816,38 +816,38 @@ fn every_refusal() -> Vec<Refusal> {
         ..refusal(
             "a recall in a fight at the circle",
             at_home,
-            cast(205 /* recall_hero */, SpellAim::Unit(0)),
+            cast(204 /* recall_hero */, SpellAim::Unit(0)),
             t(TargetError::CircleHere),
         )
     });
     out.push(refusal(
         "a circle named for a bolt",
         plain(),
-        cast(83 /* fire_bolt */, SpellAim::UnitTo(2, circle(1))),
+        cast(82 /* fire_bolt */, SpellAim::UnitTo(2, circle(1))),
         t(TargetError::WrongCircle),
     ));
     out.push(refusal(
         "star fires at a unit of no realm it strikes",
         plain(),
-        cast(122 /* star_fires */, SpellAim::Unit(2)),
+        cast(121 /* star_fires */, SpellAim::Unit(2)),
         t(TargetError::NotAffected),
     ));
     out.push(refusal(
         "a black sleep on a unit immune to its save",
         duel(104 /* high_men_spearmen */, 165 /* skeletons */),
-        cast(165 /* black_sleep */, SpellAim::Unit(1)),
+        cast(164 /* black_sleep */, SpellAim::Unit(1)),
         t(TargetError::NotAffected),
     ));
     out.push(refusal(
         "a web on a unit of no body",
         duel(104 /* high_men_spearmen */, 170 /* wraiths */),
-        cast(5 /* web */, SpellAim::Unit(1)),
+        cast(4 /* web */, SpellAim::Unit(1)),
         t(TargetError::NonCorporeal),
     ));
     out.push(refusal(
         "warp wood on spearmen",
         plain(),
-        cast(81 /* warp_wood */, SpellAim::Unit(2)),
+        cast(80 /* warp_wood */, SpellAim::Unit(2)),
         t(TargetError::NeedsMissile),
     ));
     let mut warped = plain();
@@ -855,25 +855,25 @@ fn every_refusal() -> Vec<Refusal> {
     out.push(refusal(
         "a warp on a unit warped already",
         warped,
-        cast(89 /* warp_creature */, SpellAim::Unit(2)),
+        cast(88 /* warp_creature */, SpellAim::Unit(2)),
         t(TargetError::AlreadyWarped),
     ));
     out.push(refusal(
         "a disrupt where no wall stands",
         plain(),
-        cast(82 /* disrupt */, SpellAim::Tile((10, 10))),
+        cast(81 /* disrupt */, SpellAim::Tile((10, 10))),
         t(TargetError::NoWall),
     ));
     out.push(refusal(
         "a vortex on a unit",
         plain(),
-        cast(105 /* magic_vortex */, SpellAim::Tile((15, 10))),
+        cast(104 /* magic_vortex */, SpellAim::Tile((15, 10))),
         t(TargetError::NoVortexRoom),
     ));
     out.push(refusal(
         "earth to mud off the field",
         plain(),
-        cast(1 /* earth_to_mud */, SpellAim::Tile((200, 200))),
+        cast(0 /* earth_to_mud */, SpellAim::Tile((200, 200))),
         t(TargetError::BadSquare),
     ));
     let fallen = |n: u16| {
@@ -889,7 +889,7 @@ fn every_refusal() -> Vec<Refusal> {
     out.push(refusal(
         "a raise dead on a fallen creature",
         fallen(189 /* great_wyrm */),
-        cast(137 /* raise_dead */, SpellAim::Unit(1)),
+        cast(136 /* raise_dead */, SpellAim::Unit(1)),
         t(TargetError::NothingToRaise),
     ));
     let mut full_raise = fallen(104 /* high_men_spearmen */);
@@ -897,19 +897,19 @@ fn every_refusal() -> Vec<Refusal> {
     out.push(refusal(
         "a raise dead with the side full",
         full_raise.clone(),
-        cast(137 /* raise_dead */, SpellAim::Unit(1)),
+        cast(136 /* raise_dead */, SpellAim::Unit(1)),
         s(SpellError::NoRoom),
     ));
     out.push(refusal(
         "an animate dead with the side full",
         full_raise,
-        cast(195 /* animate_dead */, SpellAim::Unit(1)),
+        cast(194 /* animate_dead */, SpellAim::Unit(1)),
         s(SpellError::NoRoom),
     ));
     out.push(refusal(
         "an animate dead on a unit standing",
         fallen(104 /* high_men_spearmen */),
-        cast(195 /* animate_dead */, SpellAim::Unit(0)),
+        cast(194 /* animate_dead */, SpellAim::Unit(0)),
         t(TargetError::NothingToAnimate),
     ));
     let mut no_arrows = plain();
@@ -917,14 +917,14 @@ fn every_refusal() -> Vec<Refusal> {
     out.push(refusal(
         "warp wood on bowmen with no arrows left",
         no_arrows,
-        cast(81 /* warp_wood */, SpellAim::Unit(3)),
+        cast(80 /* warp_wood */, SpellAim::Unit(3)),
         t(TargetError::NeedsMissile),
     ));
     // A blessing for normal units and heroes: not a creature, not one undead overland or here.
     out.push(refusal(
         "heroism on a creature",
         duel(189 /* great_wyrm */, 104 /* high_men_spearmen */),
-        cast(130 /* heroism */, SpellAim::Unit(0)),
+        cast(129 /* heroism */, SpellAim::Unit(0)),
         t(TargetError::NotNormalOrHero),
     ));
     // No shipped spell is for heroes only: a mod's is, here a copy of Heroism narrowed to them.
@@ -933,13 +933,13 @@ fn every_refusal() -> Vec<Refusal> {
         104, /* high_men_spearmen */
     );
     let mut content = f4x_def::content::Content::clone(&narrowed.content);
-    let heroism = content.rules.spells.by_num_mut(130 /* heroism */);
+    let heroism = content.rules.spells.by_num_mut(129 /* heroism */);
     heroism.expect("heroism").unit_only = vec![UnitKind::Hero];
     narrowed.content = ContentRef::new(Arc::new(content));
     out.push(refusal(
         "a heroes' spell on spearmen",
         narrowed,
-        cast(130 /* heroism */, SpellAim::Unit(0)),
+        cast(129 /* heroism */, SpellAim::Unit(0)),
         t(TargetError::NotHero),
     ));
     // A list with creatures on it has no message of its own.
@@ -948,13 +948,13 @@ fn every_refusal() -> Vec<Refusal> {
         104, /* high_men_spearmen */
     );
     let mut content = f4x_def::content::Content::clone(&creatures_only.content);
-    let heroism = content.rules.spells.by_num_mut(130 /* heroism */);
+    let heroism = content.rules.spells.by_num_mut(129 /* heroism */);
     heroism.expect("heroism").unit_only = vec![UnitKind::Summoned];
     creatures_only.content = ContentRef::new(Arc::new(content));
     out.push(refusal(
         "a creatures' spell on spearmen",
         creatures_only,
-        cast(130 /* heroism */, SpellAim::Unit(0)),
+        cast(129 /* heroism */, SpellAim::Unit(0)),
         t(TargetError::WrongKind),
     ));
     let raised = duel(
@@ -970,7 +970,7 @@ fn every_refusal() -> Vec<Refusal> {
         ..refusal(
             "heroism on spearmen raised as undead overland",
             raised.clone(),
-            cast(130 /* heroism */, SpellAim::Unit(0)),
+            cast(129 /* heroism */, SpellAim::Unit(0)),
             t(TargetError::NotNormalOrHero),
         )
     });
@@ -979,25 +979,25 @@ fn every_refusal() -> Vec<Refusal> {
     out.push(refusal(
         "heroism on spearmen risen in this battle",
         undead_here,
-        cast(130 /* heroism */, SpellAim::Unit(0)),
+        cast(129 /* heroism */, SpellAim::Unit(0)),
         t(TargetError::NotNormalOrHero),
     ));
     out.push(refusal(
         "an animate dead on a fallen hero",
         fallen(0 /* dwarf */),
-        cast(195 /* animate_dead */, SpellAim::Unit(1)),
+        cast(194 /* animate_dead */, SpellAim::Unit(1)),
         t(TargetError::NothingToAnimate),
     ));
     out.push(refusal(
         "a holy word with no creature of chaos or death to strike",
         plain(),
-        cast(150 /* holy_word */, SpellAim::None),
+        cast(149 /* holy_word */, SpellAim::None),
         t(TargetError::NothingToHit),
     ));
     out.push(refusal(
         "a bolt at no unit",
         plain(),
-        cast(83 /* fire_bolt */, SpellAim::None),
+        cast(82 /* fire_bolt */, SpellAim::None),
         t(TargetError::WrongTarget),
     ));
 
@@ -1019,7 +1019,7 @@ fn every_refusal() -> Vec<Refusal> {
         plain(),
         C::UnitCast {
             unit: 0,
-            spell: spell(83 /* fire_bolt */),
+            spell: spell(82 /* fire_bolt */),
             aim: SpellAim::Unit(2),
             mana: 0,
         },
@@ -1027,10 +1027,10 @@ fn every_refusal() -> Vec<Refusal> {
     ));
     out.push(refusal(
         "a unit's spell beyond its mana",
-        efreet(None, 172 /* possession */),
+        efreet(None, 171 /* possession */),
         C::UnitCast {
             unit: 0,
-            spell: spell(172 /* possession */),
+            spell: spell(171 /* possession */),
             aim: SpellAim::Unit(1),
             mana: 0,
         },
@@ -1038,23 +1038,23 @@ fn every_refusal() -> Vec<Refusal> {
     ));
     out.push(refusal(
         "less mana than the spell's cost",
-        efreet(None, 83 /* fire_bolt */),
+        efreet(None, 82 /* fire_bolt */),
         C::UnitCast {
             unit: 0,
-            spell: spell(83 /* fire_bolt */),
+            spell: spell(82 /* fire_bolt */),
             aim: SpellAim::Unit(1),
             mana: 1,
         },
         s(SpellError::TooLittle),
     ));
-    let mut warded = efreet(None, 83 /* fire_bolt */);
+    let mut warded = efreet(None, 82 /* fire_bolt */);
     warded.warded_realms.push(Realm::Chaos);
     out.push(refusal(
         "a unit's chaos spell against a Spell Ward",
         warded,
         C::UnitCast {
             unit: 0,
-            spell: spell(83 /* fire_bolt */),
+            spell: spell(82 /* fire_bolt */),
             aim: SpellAim::Unit(1),
             mana: 0,
         },
@@ -1065,7 +1065,7 @@ fn every_refusal() -> Vec<Refusal> {
         after(efreet(None, 83), &[C::Done { unit: 0 }]),
         C::UnitCast {
             unit: 0,
-            spell: spell(83 /* fire_bolt */),
+            spell: spell(82 /* fire_bolt */),
             aim: SpellAim::Unit(1),
             mana: 0,
         },
@@ -1239,7 +1239,7 @@ fn a_spell_is_refused_by_kind_where_the_stacking_rules_say_and_the_wizard_may_co
         plain(),
         &[
             BattleCommand::Cast {
-                spell: spell(24 /* iron_skin */),
+                spell: spell(23 /* iron_skin */),
                 aim: SpellAim::Unit(0),
                 mana: 0,
             },
@@ -1247,7 +1247,7 @@ fn a_spell_is_refused_by_kind_where_the_stacking_rules_say_and_the_wizard_may_co
             BattleCommand::EndTurn,
         ],
     );
-    let iron = spell(24 /* iron_skin */);
+    let iron = spell(23 /* iron_skin */);
     let def = b.content.rules.spells.get(iron).clone();
     let kind = SpellType::of(iron, &def).expect("a battle spell");
     let mut world = StubWorld::sourced(&b);
@@ -1344,25 +1344,25 @@ fn the_aims_beside_the_refusals_are_taken() {
             "a raise dead on fallen spearmen",
             fallen(),
             StubWorld::sourced(&fallen()),
-            cast(137 /* raise_dead */, SpellAim::Unit(1)),
+            cast(136 /* raise_dead */, SpellAim::Unit(1)),
         ),
         (
             "an animate dead on fallen spearmen",
             fallen(),
             StubWorld::sourced(&fallen()),
-            cast(195 /* animate_dead */, SpellAim::Unit(1)),
+            cast(194 /* animate_dead */, SpellAim::Unit(1)),
         ),
         (
             "a recall to one of two circles, named",
             hero.clone(),
             two_circles,
-            cast(205 /* recall_hero */, SpellAim::UnitTo(0, circle(2))),
+            cast(204 /* recall_hero */, SpellAim::UnitTo(0, circle(2))),
         ),
         (
             "warp wood on bowmen with arrows",
             plain(),
             StubWorld::sourced(&plain()),
-            cast(81 /* warp_wood */, SpellAim::Unit(3)),
+            cast(80 /* warp_wood */, SpellAim::Unit(3)),
         ),
     ];
     for (what, mut b, world, command) in cases {
@@ -1375,7 +1375,7 @@ fn the_aims_beside_the_refusals_are_taken() {
 fn a_web_on_a_unit_held_by_one_is_refused_and_one_broken_may_be_cast_again() {
     use BattleCommand as C;
     let web = C::Cast {
-        spell: spell(5 /* web */),
+        spell: spell(4 /* web */),
         aim: SpellAim::Unit(2),
         mana: 0,
     };

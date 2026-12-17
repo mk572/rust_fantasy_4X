@@ -4,6 +4,6 @@
         (num: 76 /* dwarven_swordsmen */, cost: 45),
     ],
     add: [
-        (num: 1000, id: "dwarven_slingers", kind: Normal, hireable: true, race: Some(4 /* dwarven */), cost: 60, upkeep: (gold: 2, food: 1), stats: {Melee: 2, Defense: 2, Resistance: 8, MaxHp: 3, Figures: 6, Moves: 1, Sight: 1.5, Ranged: 3, Ammo: 8}, movement: Walking, abilities: [34 /* large_shield */, 45 /* mountaineer */], requires: [3 /* barracks */, 8 /* smithy */], level_path: Some(2)),
+        (num: 1000, id: "dwarven_slingers", kind: Normal, hireable: true, race: Some(4 /* dwarven */), cost: 60, upkeep: (gold: 2, food: 1), stats: {Melee: 2, Defense: 2, Resistance: 8, MaxHp: 3, Figures: 6, Moves: 1, Sight: 1.5, Ranged: 3, Ammo: 8}, movement: Walking, abilities: [33 /* large_shield */, 44 /* mountaineer */], requires: [0 /* barracks */, 5 /* smithy */], level_path: Some(1)),
     ],
 )

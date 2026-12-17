@@ -599,7 +599,7 @@ impl Economy<'_> {
         if !without_guild
             && !self.city_has_building(
                 city,
-                crate::rules::BuildingId::new(19), /* alchemists_guild */
+                crate::rules::BuildingId::new(16), /* alchemists_guild */
             )
         {
             return 0;

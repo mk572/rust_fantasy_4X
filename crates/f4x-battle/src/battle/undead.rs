@@ -54,7 +54,7 @@ impl Battle {
                 && !(u.effects(rules).contains(UnitEffect::BlackSleep)
                     && rules
                         .abilities
-                        .by_num(13 /* create_undead */)
+                        .by_num(12 /* create_undead */)
                         .is_some_and(|a| a.spares_sleepers))
                 && kind.is_some_and(|k| k != UnitKind::Hero))
     }

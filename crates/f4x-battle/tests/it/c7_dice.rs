@@ -272,7 +272,7 @@ fn doom_damage_rolls_no_die_and_lands_in_full() {
 #[test]
 fn an_attack_a_defender_is_immune_to_does_nothing_and_rolls_no_die() {
     let r = &content().rules;
-    let fire = Ability::new(21 /* fire_immunity */);
+    let fire = Ability::new(20 /* fire_immunity */);
     let mut def = target(2, 5, 1, 0);
     def.immunities = Immunities::of(&[fire], &[], r);
     let burn = Combatant {
@@ -309,7 +309,7 @@ fn armour_piercing_never_lets_a_shield_roll_more_dice() {
 #[test]
 fn a_large_shield_counts_against_shots_and_not_against_blows() {
     let r = &content().rules;
-    let shield = Ability::new(34 /* large_shield */);
+    let shield = Ability::new(33 /* large_shield */);
     let mut def = target(1, 100, 2, 0);
     def.immunities = Immunities::of(&[shield], &[], r);
     let sides = r.battle.combat_die.sides;
@@ -440,7 +440,7 @@ fn power_drain_takes_mana_in_the_rules_range_only_from_a_touchable_hurt_target_t
         );
         assert!(d.points > 0 && range.contains(&d.mana_lost), "{d:?}");
         // Magic immunity: no touch reaches it.
-        let mut def = immune(target(1, 1000, 0, 0), 40 /* magic_immunity */);
+        let mut def = immune(target(1, 1000, 0, 0), 39 /* magic_immunity */);
         let d = process_attack(&r, &drainer(30), 1, &mut def, &mut seeded(seed));
         assert_eq!(d.mana_lost, 0, "magic immune");
         // A resistance no face beats.
@@ -504,7 +504,7 @@ fn immolation_is_chaos_fire_that_a_fire_immune_defender_shrugs_off() {
     for seed in 0..40 {
         let d = process_attack(&r, &burner, 1, &mut target(3, 10, 0, 0), &mut seeded(seed));
         hurt += d.points;
-        let mut def = immune(target(3, 10, 0, 0), 21 /* fire_immunity */);
+        let mut def = immune(target(3, 10, 0, 0), 20 /* fire_immunity */);
         let d = process_attack(&r, &burner, 1, &mut def, &mut seeded(seed));
         assert_eq!(d.points, 0, "fire immune");
     }
@@ -795,7 +795,7 @@ fn a_large_shield_counts_against_immolation_as_against_any_shot() {
             &mut seeded(seed),
         )
         .points;
-        let mut def = immune(target(4, 10, 1, 0), 34 /* large_shield */);
+        let mut def = immune(target(4, 10, 1, 0), 33 /* large_shield */);
         shielded += process_attack(&r.battle, &burner, 1, &mut def, &mut seeded(seed)).points;
     }
     assert!(shielded < bare, "shielded {shielded}, bare {bare}");

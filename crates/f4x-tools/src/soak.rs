@@ -1651,7 +1651,7 @@ fn detail_lines(world: &World, round: u32, ais: &[Box<dyn Contestant>]) -> Vec<S
 /// Give every wizard the Spell of Mastery with the mana and skill to cast it, so a game shows
 /// whether the AI casts it and wins without waiting for the 60,000 research points.
 fn grant_mastery_to_all(world: &mut World) {
-    let Some(spell) = world.content().rules.spells.id_numbered(213)
+    let Some(spell) = world.content().rules.spells.id_numbered(212)
     /* spell_of_mastery */
     else {
         return;

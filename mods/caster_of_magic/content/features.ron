@@ -16,6 +16,6 @@
         (num: 22 /* wild_game */, city: (food: 2, outpost_growth: 5)),
     ],
     add: [
-        (num: 23, id: "orihalcon_ore", kind: Mineral, city: (mana: 3, outpost_growth: 5, recruit_ability: Some(149 /* orihalcon_armor */)), spawn: [(terrain: [Hills], planes: [Arcanus, Myrror], weight: 2), (terrain: [Mountains], planes: [Arcanus, Myrror], weight: 2), (terrain: [Desert], planes: [Arcanus, Myrror], weight: 5)]),
+        (num: 23, id: "orihalcon_ore", kind: Mineral, city: (mana: 3, outpost_growth: 5, recruit_ability: Some(147 /* orihalcon_armor */)), spawn: [(terrain: [Hills], planes: [Arcanus, Myrror], weight: 2), (terrain: [Mountains], planes: [Arcanus, Myrror], weight: 2), (terrain: [Desert], planes: [Arcanus, Myrror], weight: 5)]),
     ],
 )

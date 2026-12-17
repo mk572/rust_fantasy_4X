@@ -5,13 +5,13 @@
 // rows that lack it (the new ability goes at the end of the row's list; a list is replaced whole).
 (
     change: [
-        (num: 141 /* orc_cavalry */, abilities: [9 /* cavalry */, 23 /* first_strike */]),
-        (num: 48 /* beastmen_halberdiers */, abilities: [48 /* negate_first_strike */]),
-        (num: 59 /* dark_elf_halberdiers */, abilities: [18 /* drow_bolt */, 48 /* negate_first_strike */]),
-        (num: 68 /* draconian_halberdiers */, abilities: [24 /* flying */, 20 /* fire_breath */, 48 /* negate_first_strike */]),
-        (num: 77 /* dwarven_halberdiers */, abilities: [45 /* mountaineer */, 48 /* negate_first_strike */]),
-        (num: 97 /* high_elf_halberdiers */, abilities: [25 /* forester */, 48 /* negate_first_strike */]),
-        (num: 116 /* klackon_halberdiers */, abilities: [48 /* negate_first_strike */]),
-        (num: 139 /* orc_halberdiers */, abilities: [48 /* negate_first_strike */]),
+        (num: 141 /* orc_cavalry */, abilities: [8 /* cavalry */, 22 /* first_strike */]),
+        (num: 48 /* beastmen_halberdiers */, abilities: [47 /* negate_first_strike */]),
+        (num: 59 /* dark_elf_halberdiers */, abilities: [17 /* drow_bolt */, 47 /* negate_first_strike */]),
+        (num: 68 /* draconian_halberdiers */, abilities: [23 /* flying */, 19 /* fire_breath */, 47 /* negate_first_strike */]),
+        (num: 77 /* dwarven_halberdiers */, abilities: [44 /* mountaineer */, 47 /* negate_first_strike */]),
+        (num: 97 /* high_elf_halberdiers */, abilities: [24 /* forester */, 47 /* negate_first_strike */]),
+        (num: 116 /* klackon_halberdiers */, abilities: [47 /* negate_first_strike */]),
+        (num: 139 /* orc_halberdiers */, abilities: [47 /* negate_first_strike */]),
     ],
 )

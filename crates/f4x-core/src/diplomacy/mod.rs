@@ -2200,7 +2200,7 @@ mod fact_tests {
                 w.make_contact(x, y);
             }
         }
-        let spell = SpellId::new(85);
+        let spell = SpellId::new(84);
         let events = raised(&mut w, |w| w.city_held_relations(a, b, true));
         assert!(events.contains(&DiplomacyEvent::AssaultFailed {
             attacker: a,
