@@ -1,0 +1,17 @@
+// The original's pictures of the ten buildings Warlord redrew; the base has Warlord's (`buildings/<name>`).
+(
+    items: [],
+    battle_info: {},
+    buildings: {
+        0 /* barracks */: "screens/city_screen/cityscape/cityscap_045",
+        1 /* armory */: "screens/city_screen/cityscape/cityscap_046",
+        2 /* fighters_guild */: "screens/city_screen/cityscape/cityscap_047",
+        4 /* war_college */: "screens/city_screen/cityscape/cityscap_049",
+        9 /* ship_wrights_guild */: "screens/city_screen/cityscape/cityscap_054",
+        10 /* ship_yard */: "screens/city_screen/cityscape/cityscap_055",
+        11 /* maritime_guild */: "screens/city_screen/cityscape/cityscap_056",
+        20 /* temple */: "screens/city_screen/cityscape/cityscap_065",
+        21 /* parthenon */: "screens/city_screen/cityscape/cityscap_066",
+        29 /* builders_hall */: "screens/city_screen/cityscape/cityscap_073",
+    },
+)

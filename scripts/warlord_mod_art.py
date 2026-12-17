@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copy the pictures of `mods/warlord` into its `assets-local/` (gitignored): the unit, building and spell
 pictures of the Warlord mod's folder, and from the author's copy of the DOS Caster of Magic DLC the two buildings
-Warlord takes over from Caster of Magic (runs `f4x-extract`). The mod's `client/*.ron` names the files;
+Warlord takes over from Caster of Magic (runs `f4x-extract`). The base's `icon_art.ron` and `unit_art.ron` name the files;
 this script touches no settings. Monument and Linking Towers come from Caster of Magic for Windows
 (`--windows`); Fortification has no picture in any source. A unit's figures and map picture get a mask of
 their player-colour pixels (`_banner` files). Needs Pillow (`.venv`).

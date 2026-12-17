@@ -280,7 +280,10 @@ mod tests {
         let text = [warlord.as_path(), lang];
         let help = f4x_def::load::load_help(&text, "en")?;
         let names = crate::names::Names::load(&text, "en")?;
-        let art = crate::icon_art::load_icon_art(&[&warlord.join("client")])?;
+        let art = crate::icon_art::load_icon_art(&[
+            std::path::Path::new(crate::test_app::CLIENT_CONTENT),
+            &warlord.join("client"),
+        ])?;
         let mut added = 0;
         for (_, def) in content.rules.buildings.iter() {
             let topic = help
