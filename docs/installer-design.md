@@ -339,7 +339,7 @@ Measured on 16 November 2026: `f4x-client` release binary 15 MB.
 | the 8 font styles | `crates/f4x-client/assets/fonts/` | the original's glyphs, hand-fixed; accepted 16 November 2026 |
 | the text-free buttons | `assets/button/` (52 files) | copies of the original's buttons without lettering; the labels are text keys; accepted |
 | the battlefield river pictures | `assets/rivers/` (60) | accepted 17 October and 16 November 2026 |
-| the neutral races' pictures | `assets/neutral/` (56) | new art |
+| the neutral races' pictures | `assets/neutral/` (72) | new art |
 | the summon scene picture | `assets/summoning/` | new art |
 
 **Shipped as files in the app** (`Contents/Resources`, found relative to the working directory today; 3.5 replaces that): `crates/f4x-def/content/` (304 KB, the rules), `crates/f4x-lang/content/` (460 KB, all texts), `crates/f4x-client/content/` (132 KB, hotkeys, art tables, text). These are needed and are not embedded; embedding them is possible later but not planned.

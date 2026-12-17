@@ -193,6 +193,54 @@ const CARRIED: &[(&str, &[u8])] = &[
         "neutral/troll/hall",
         include_bytes!("../assets/neutral/troll/hall.png"),
     ),
+    (
+        "neutral/xuanyuan/portrait",
+        include_bytes!("../assets/neutral/xuanyuan/portrait.png"),
+    ),
+    (
+        "neutral/xuanyuan/gem",
+        include_bytes!("../assets/neutral/xuanyuan/gem.png"),
+    ),
+    (
+        "neutral/xuanyuan/hall",
+        include_bytes!("../assets/neutral/xuanyuan/hall.png"),
+    ),
+    (
+        "neutral/rakhshasa/portrait",
+        include_bytes!("../assets/neutral/rakhshasa/portrait.png"),
+    ),
+    (
+        "neutral/rakhshasa/gem",
+        include_bytes!("../assets/neutral/rakhshasa/gem.png"),
+    ),
+    (
+        "neutral/rakhshasa/hall",
+        include_bytes!("../assets/neutral/rakhshasa/hall.png"),
+    ),
+    (
+        "neutral/hawkmen/portrait",
+        include_bytes!("../assets/neutral/hawkmen/portrait.png"),
+    ),
+    (
+        "neutral/hawkmen/gem",
+        include_bytes!("../assets/neutral/hawkmen/gem.png"),
+    ),
+    (
+        "neutral/hawkmen/hall",
+        include_bytes!("../assets/neutral/hawkmen/hall.png"),
+    ),
+    (
+        "neutral/goblin/portrait",
+        include_bytes!("../assets/neutral/goblin/portrait.png"),
+    ),
+    (
+        "neutral/goblin/gem",
+        include_bytes!("../assets/neutral/goblin/gem.png"),
+    ),
+    (
+        "neutral/goblin/hall",
+        include_bytes!("../assets/neutral/goblin/hall.png"),
+    ),
 ];
 
 fn carried(name: &str) -> Option<&'static [u8]> {
