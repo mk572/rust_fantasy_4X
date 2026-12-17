@@ -405,9 +405,196 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         b.races.retain(|r| !races.contains(&r.num()));
     }
     p.hero_templates.retain(|t| !units.contains(&t.unit.num()));
+    // What the other tables name: a list drops what is off, a row that needs a switched-off row is off
+    // itself (an item power of an off spell, an item with an off power), and one id that a rule must have
+    // (`city_walls`, `trireme_unit`) is an issue.
+    let spells = set(p, "spells.ron");
+    let abilities = set(p, "abilities.ron");
+    let retorts = set(p, "retorts.ron");
+    let mut powers = set(p, "item_powers.ron");
+    let mut items = set(p, "items.ron");
+    for power in &p.item_powers {
+        let spell_off = power.spell.is_some_and(|s| spells.contains(&s.num()));
+        let attack_off = power.attack.is_some_and(|a| abilities.contains(&a.num()));
+        if spell_off || attack_off {
+            powers.insert(power.num);
+        }
+    }
+    for item in &p.items {
+        let power_off = item.powers.iter().any(|x| powers.contains(&x.num()));
+        let charges_off = item.charges.is_some_and(|(s, _)| spells.contains(&s.num()));
+        if power_off || charges_off {
+            items.insert(item.num);
+        }
+    }
+    for power in &mut p.item_powers {
+        power.abilities.retain(|a| !abilities.contains(&a.num()));
+    }
+    for u in &mut p.units {
+        u.abilities.retain(|a| !abilities.contains(&a.num()));
+    }
+    for s in &mut p.spells {
+        s.not_with.retain(|x| !spells.contains(&x.num()));
+        s.already_able.retain(|x| !abilities.contains(&x.num()));
+    }
+    for r in &mut p.retorts {
+        r.excludes.retain(|x| !retorts.contains(x));
+    }
+    for t in &mut p.hero_templates {
+        t.abilities.retain(|a| !abilities.contains(&a.num()));
+        t.spells.retain(|s| !spells.contains(&s.num()));
+    }
+    for r in &mut p.realms {
+        r.default_spells.retain(|s| !spells.contains(&s.num()));
+    }
+    for w in &mut p.wizards {
+        w.retorts.retain(|r| !retorts.contains(&r.num()));
+        if let Some(load) = &mut w.without_heroes {
+            load.retorts.retain(|r| !retorts.contains(&r.num()));
+        }
+    }
+    for b in &mut p.buildings {
+        b.discounts.retain(|d| match d {
+            Discount::Race(r, _) => !races.contains(&r.num()),
+            Discount::Retort(r, _) => !retorts.contains(&r.num()),
+        });
+        if let Some(hall) = &mut b.garrison_hall {
+            hall.races.retain(|r| !races.contains(&r.num()));
+            hall.retorts.retain(|r| !retorts.contains(&r.num()));
+        }
+        if b.replaces.is_some_and(|x| buildings.contains(&x.num())) {
+            b.replaces = None;
+        }
+        for s in &mut b.scaled {
+            if s.needs.is_some_and(|x| buildings.contains(&x.num())) {
+                s.needs = None;
+            }
+            if s.better_with
+                .is_some_and(|(x, _, _)| buildings.contains(&x.num()))
+            {
+                s.better_with = None;
+            }
+        }
+    }
+    p.lairs
+        .patch_150
+        .costs
+        .retain(|(u, _)| !units.contains(&u.num()));
+    let strategy = &mut p.ai_strategy;
+    strategy
+        .spell_value
+        .army_spells
+        .retain(|s| !spells.contains(&s.spell.num()));
+    strategy
+        .spell_value
+        .defence_spells
+        .retain(|s| !spells.contains(&s.spell.num()));
+    strategy
+        .opinion
+        .enchantments
+        .retain(|s| !spells.contains(&s.spell.num()));
+    strategy
+        .opinion
+        .city_spells
+        .retain(|(s, _)| !spells.contains(&s.num()));
     // The lists of `rules.ron` that name rows: what is off is not limited and has no unrest.
     let c = &mut p.config;
+    let ab = &mut c.abilities;
+    ab.mobility.retain(|(a, _)| !abilities.contains(&a.num()));
+    ab.stack_carriers.retain(|a| !abilities.contains(&a.num()));
+    ab.undead_immunities
+        .retain(|a| !abilities.contains(&a.num()));
+    ab.magic_ranged.retain(|a| !abilities.contains(&a.num()));
+    c.outpost
+        .spell_growth
+        .retain(|(s, _)| !spells.contains(&s.num()));
+    c.outpost
+        .curse_shrink
+        .retain(|(s, _)| !spells.contains(&s.num()));
+    c.outpost
+        .buildings
+        .retain(|b| !buildings.contains(&b.num()));
+    c.threat
+        .sea_raid
+        .ships
+        .retain(|(_, u)| !units.contains(&u.num()));
     c.limited_ai_races.retain(|r| !races.contains(&r.num()));
+    // The rules that name one row they cannot do without: switching it off is an issue.
+    let mutation = &c.abilities.mutation;
+    let one = |set: &BTreeSet<u16>, label: &str, num: u16, problems: &mut Issues| {
+        if set.contains(&num) {
+            problems.conflict(
+                "rules.ron",
+                label.to_string(),
+                "names a row that is switched off",
+            );
+        }
+    };
+    for (label, num) in [
+        ("targets alchemy_retort", c.targets.alchemy_retort.num()),
+        ("targets myrran_retort", c.targets.myrran_retort.num()),
+    ] {
+        one(&retorts, label, num, &mut problems);
+    }
+    for (label, num) in [
+        ("spell_effects werewolves", c.spell_effects.werewolves.num()),
+        (
+            "spell_effects floating_island",
+            c.spell_effects.floating_island.num(),
+        ),
+        ("targets trireme_unit", c.targets.trireme_unit.num()),
+        ("targets galley_unit", c.targets.galley_unit.num()),
+        ("wizard start_spirit", c.wizard.start_spirit.num()),
+        ("wizard start_ship", c.wizard.start_ship.num()),
+    ] {
+        one(&units, label, num, &mut problems);
+    }
+    for (label, num) in [
+        ("spell_effects city_walls", c.spell_effects.city_walls.num()),
+        ("targets miners_guild", c.targets.miners_guild.num()),
+    ] {
+        one(&buildings, label, num, &mut problems);
+    }
+    for (label, num) in [
+        ("abilities armsmaster", c.abilities.armsmaster.num()),
+        (
+            "abilities super_armsmaster",
+            c.abilities.super_armsmaster.num(),
+        ),
+        ("abilities mutation mutated", mutation.mutated.num()),
+        (
+            "abilities mutation armor_marker",
+            mutation.armor_marker.num(),
+        ),
+        (
+            "abilities mutation wings_marker",
+            mutation.wings_marker.num(),
+        ),
+        (
+            "abilities mutation breath_marker",
+            mutation.breath_marker.num(),
+        ),
+        (
+            "abilities mutation wings_ability",
+            mutation.wings_ability.num(),
+        ),
+        (
+            "abilities mutation breath_ability",
+            mutation.breath_ability.num(),
+        ),
+        (
+            "abilities mutation thrown_ability",
+            mutation.thrown_ability.num(),
+        ),
+    ] {
+        one(&abilities, label, num, &mut problems);
+    }
+    one(
+        &spells,
+        "work endurance",
+        c.work.endurance.num(),
+        &mut problems,
+    );
     // The racial unrest table keeps no row or column of a race that is off.
     c.racial_unrest
         .retain(|capital, _| !races.contains(capital));
@@ -418,6 +605,8 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         ("races.ron", races),
         ("units.ron", units),
         ("buildings.ron", buildings),
+        ("item_powers.ron", powers),
+        ("items.ron", items),
     ] {
         if !nums.is_empty() {
             p.off.insert(file, nums.into_iter().collect());

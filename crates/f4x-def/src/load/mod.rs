@@ -276,8 +276,9 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
     let (mut features, mut rules) = (features, rules);
     cascade_features(&mut features, &mut rules);
     check_feature_references(&features, &rules)?;
-    check_spell_library(&settings, &rules)?;
     let mut settings = settings;
+    cascade_spell_library(&mut settings, &rules);
+    check_spell_library(&settings, &rules)?;
     // `ai_picks_by_level` of the rules stands in for the levels' own.
     for (level, &picks) in settings
         .levels
@@ -337,6 +338,24 @@ fn check_feature_references(
         problems.dangling("rules.ron", "", "event_ores", "feature", n);
     }
     problems.into_result(())
+}
+
+/// A spell a mod switched off leaves the spell library (what a new wizard starts with, what the AI is
+/// guaranteed in its main realm), and so does a retort that is off.
+fn cascade_spell_library(settings: &mut SettingsDef, rules: &crate::rules::Rules) {
+    let library = &mut settings.spell_library;
+    // Only a row that exists and is off goes: a number that is nowhere stays, to be refused.
+    let on = |s: &crate::rules::SpellId| !rules.spells.off_nums().any(|n| n == s.num());
+    library.always_known.retain(on);
+    library.arcane_closed.retain(on);
+    library
+        .retort_known
+        .retain(|r, _| !rules.retorts.off_nums().any(|n| n == r.num()));
+    for spells in library.retort_known.values_mut() {
+        spells.retain(on);
+    }
+    library.ai_main_realm_known.retain(|_, s| on(s));
+    library.ai_main_realm_researchable.retain(|_, s| on(s));
 }
 
 fn check_spell_library(

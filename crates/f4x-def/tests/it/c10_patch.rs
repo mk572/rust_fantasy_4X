@@ -1091,3 +1091,291 @@ fn a_building_that_is_switched_off_leaves_the_sets_the_rules_look_for() {
     assert!(!expected.contains(&listed.num()));
     assert_eq!(marked(&c.rules), expected);
 }
+
+// ---- nothing on offer names a switched-off row (task 1070) ----
+
+/// Every reference the loaded rules make to a row of another table, where the rules hold it as a list or an
+/// option: the table it points into, the number, and where it stands.
+fn named(c: &Content) -> Vec<(&'static str, u16, String)> {
+    let r = &c.rules;
+    let mut out: Vec<(&'static str, u16, String)> = Vec::new();
+    let mut add = |table: &'static str, num: u16, at: String| out.push((table, num, at));
+    for race in r.races.defs() {
+        for u in race.units.iter().chain(&race.start_army) {
+            add("units", u.num(), format!("race {} units", race.id));
+        }
+        for b in &race.buildings {
+            add("buildings", b.num(), format!("race {} buildings", race.id));
+        }
+        for (_, b) in &race.neutral_buildings {
+            add("buildings", b.num(), format!("race {} neutral", race.id));
+        }
+    }
+    for u in r.units.defs() {
+        if let Some(race) = u.race {
+            add("races", race.num(), format!("unit {} race", u.id));
+        }
+        for a in &u.abilities {
+            add("abilities", a.num(), format!("unit {} abilities", u.id));
+        }
+        for b in &u.requires {
+            add("buildings", b.num(), format!("unit {} requires", u.id));
+        }
+    }
+    for b in r.buildings.defs() {
+        let at = |what: &str| format!("building {} {what}", b.id);
+        for x in &b.requires {
+            add("buildings", x.num(), at("requires"));
+        }
+        for x in &b.races {
+            add("races", x.num(), at("races"));
+        }
+        if let Some(x) = b.replaces {
+            add("buildings", x.num(), at("replaces"));
+        }
+        for d in &b.discounts {
+            match d {
+                f4x_def::rules::Discount::Race(x, _) => add("races", x.num(), at("discounts")),
+                f4x_def::rules::Discount::Retort(x, _) => add("retorts", x.num(), at("discounts")),
+            }
+        }
+        if let Some(h) = &b.garrison_hall {
+            for x in &h.races {
+                add("races", x.num(), at("garrison hall races"));
+            }
+            for x in &h.retorts {
+                add("retorts", x.num(), at("garrison hall retorts"));
+            }
+        }
+        for s in &b.scaled {
+            for x in s
+                .needs
+                .iter()
+                .chain(s.better_with.iter().map(|(x, _, _)| x))
+            {
+                add("buildings", x.num(), at("scaled"));
+            }
+        }
+    }
+    for s in r.spells.defs() {
+        for x in &s.not_with {
+            add("spells", x.num(), format!("spell {} not_with", s.id));
+        }
+        for x in &s.already_able {
+            add("abilities", x.num(), format!("spell {} already_able", s.id));
+        }
+    }
+    for i in r.items.defs() {
+        for x in &i.powers {
+            add("item_powers", x.num(), format!("item {} powers", i.id));
+        }
+        if let Some((s, _)) = i.charges {
+            add("spells", s.num(), format!("item {} charges", i.id));
+        }
+    }
+    for p in r.item_powers.defs() {
+        for x in p.spell.iter() {
+            add("spells", x.num(), format!("power {} spell", p.id));
+        }
+        for x in p.attack.iter().chain(&p.abilities) {
+            add("abilities", x.num(), format!("power {} abilities", p.id));
+        }
+    }
+    for x in r.retorts.defs() {
+        for e in &x.excludes {
+            add("retorts", *e, format!("retort {} excludes", x.id));
+        }
+    }
+    for w in r.wizards.defs() {
+        for x in &w.retorts {
+            add("retorts", x.num(), format!("wizard {} retorts", w.id));
+        }
+    }
+    for t in &r.hero_templates {
+        add("units", t.unit.num(), "hero template unit".into());
+        for x in &t.abilities {
+            add("abilities", x.num(), "hero template abilities".into());
+        }
+        for x in &t.spells {
+            add("spells", x.num(), "hero template spells".into());
+        }
+    }
+    for realm in r.realms.defs() {
+        for x in &realm.default_spells {
+            add("spells", x.num(), "realm default spells".into());
+        }
+    }
+    for (u, _) in &r.lairs.patch_150.costs {
+        add("units", u.num(), "lair costs".into());
+    }
+    let (v, o) = (&r.ai_strategy.spell_value, &r.ai_strategy.opinion);
+    for s in &v.army_spells {
+        add("spells", s.spell.num(), "ai army spells".into());
+    }
+    for s in &v.defence_spells {
+        add("spells", s.spell.num(), "ai defence spells".into());
+    }
+    for s in &o.enchantments {
+        add("spells", s.spell.num(), "ai enchantment feelings".into());
+    }
+    for (s, _) in &o.city_spells {
+        add("spells", s.num(), "ai city spells".into());
+    }
+    let c = &r.config;
+    for x in &c.limited_ai_races {
+        add("races", x.num(), "limited ai races".into());
+    }
+    for (x, _) in &c.abilities.mobility {
+        add("abilities", x.num(), "mobility".into());
+    }
+    for x in c
+        .abilities
+        .stack_carriers
+        .iter()
+        .chain(&c.abilities.undead_immunities)
+        .chain(&c.abilities.magic_ranged)
+    {
+        add("abilities", x.num(), "ability groups".into());
+    }
+    for (s, _) in c.outpost.spell_growth.iter().chain(&c.outpost.curse_shrink) {
+        add("spells", s.num(), "outpost spells".into());
+    }
+    for b in &c.outpost.buildings {
+        add("buildings", b.num(), "outpost buildings".into());
+    }
+    for (_, u) in &c.threat.sea_raid.ships {
+        add("units", u.num(), "sea raid ships".into());
+    }
+    out
+}
+
+/// Whether row `num` of the table called `table` is on.
+fn is_on(c: &Content, table: &str, num: u16) -> bool {
+    let r = &c.rules;
+    match table {
+        "races" => r.races.is_on(num),
+        "units" => r.units.is_on(num),
+        "buildings" => r.buildings.is_on(num),
+        "spells" => r.spells.is_on(num),
+        "abilities" => r.abilities.is_on(num),
+        "retorts" => r.retorts.is_on(num),
+        "items" => r.items.is_on(num),
+        "item_powers" => r.item_powers.is_on(num),
+        other => panic!("no table {other}"),
+    }
+}
+
+#[test]
+fn nothing_on_offer_names_a_row_a_mod_switched_off() {
+    use f4x_def::testdir::sample;
+    let root = TestDir::new("c10-off-every-row");
+    let base = shipped();
+    let r = &base.rules;
+    let tables: [(&str, &str, Vec<u16>); 8] = [
+        (
+            "races.ron",
+            "races",
+            r.races.defs().iter().map(|x| x.num).collect(),
+        ),
+        (
+            "units.ron",
+            "units",
+            r.units.defs().iter().map(|x| x.num).collect(),
+        ),
+        (
+            "buildings.ron",
+            "buildings",
+            r.buildings.defs().iter().map(|x| x.num).collect(),
+        ),
+        (
+            "spells.ron",
+            "spells",
+            r.spells.defs().iter().map(|x| x.num).collect(),
+        ),
+        (
+            "abilities.ron",
+            "abilities",
+            r.abilities.defs().iter().map(|x| x.num).collect(),
+        ),
+        (
+            "retorts.ron",
+            "retorts",
+            r.retorts.defs().iter().map(|x| x.num).collect(),
+        ),
+        (
+            "items.ron",
+            "items",
+            r.items.defs().iter().map(|x| x.num).collect(),
+        ),
+        (
+            "item_powers.ron",
+            "item_powers",
+            r.item_powers.defs().iter().map(|x| x.num).collect(),
+        ),
+    ];
+    let mut tried = 0;
+    for (file, table, nums) in &tables {
+        let take = sample(nums.len(), 6).min(nums.len());
+        for k in 0..take {
+            let num = nums[k * nums.len() / take];
+            let m = layer(
+                &root,
+                &format!("{table}-{num}"),
+                &[(file, &format!("(disable: [{num}])"))],
+            );
+            // A row a rule cannot do without is refused, and that is the right answer: as a conflict.
+            let c = match load(&[&m]) {
+                Ok(c) => c,
+                Err(e) => {
+                    assert!(
+                        e.issues.iter().all(|i| i.kind == IssueKind::Conflict),
+                        "with {table} {num} switched off: {:?}",
+                        e.issues
+                    );
+                    continue;
+                }
+            };
+            tried += 1;
+            assert!(!is_on(&c, table, num), "{table} {num} is still on");
+            for (t, n, at) in named(&c) {
+                assert!(
+                    is_on(&c, t, n),
+                    "with {table} {num} switched off, {at} still names {t} {n}"
+                );
+            }
+        }
+    }
+    assert!(tried > 0);
+}
+
+#[test]
+fn a_spell_that_is_switched_off_leaves_the_spell_library() {
+    let root = TestDir::new("c10-off-library");
+    let base = shipped();
+    let library = &base.settings.spell_library;
+    // A spell the library gives a new wizard.
+    let spell = library
+        .always_known
+        .first()
+        .copied()
+        .expect("a spell every wizard knows");
+    let m = layer(
+        &root,
+        "m",
+        &[("spells.ron", &format!("(disable: [{}])", spell.num()))],
+    );
+    let c = load(&[&m]).expect("loads");
+    let after = &c.settings.spell_library;
+    assert!(!after.always_known.contains(&spell));
+    assert_eq!(after.always_known.len() + 1, library.always_known.len());
+    let all = after
+        .always_known
+        .iter()
+        .chain(after.retort_known.values().flatten())
+        .chain(&after.arcane_closed)
+        .chain(after.ai_main_realm_known.values())
+        .chain(after.ai_main_realm_researchable.values());
+    for s in all {
+        assert!(c.rules.spells.is_on(s.num()), "{} is off", s.num());
+    }
+}

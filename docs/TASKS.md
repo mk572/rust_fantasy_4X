@@ -67,7 +67,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
 | 1060 | Medium | Mod / Rules | Caster of Magic: close the remaining gaps of `caster_of_magic_gaps.md` |
 | 1061 | Medium | Mod | Caster of Magic: check the starting buildings settings against the program |
-| 1070 | Medium | Mod / Def | `disable` cascade for the other lists that name rows: lair costs, wizard races and retorts, garrison halls, spell and item references, events *Needs:* 1063 |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
@@ -396,8 +395,6 @@ units. *Needs:* nothing.
 **1061. Caster of Magic: starting buildings.** Check what a wizard's capital starts with (`capital_buildings`) and what an outpost starts with against the program and the manual. The mod keeps the original's capital list for every race, so a Halfling capital starts with a Barracks that Halflings cannot build; the manual says each wizard starts with a Sawmill.
 
 **1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
-
-**1070. `disable` cascade for the other lists.** Task 1063 cleans the tables' own relations (race unit, army and building lists, building races and requires, hero templates) and the building and race lists of `rules.ron` (`autobuild_order`, `starting_buildings`, `limited_ai_races`, the religious, nightshade and Uranus buildings). Still naming switched-off rows after a mod: lair costs and guards (`lairs.ron`), wizard and garrison-hall race and retort lists, spell `not_with` and `already_able`, item and item-power references, the events' lists, `spell_library`. A list that names a switched-off row skips it; where a single id names one (`city_walls`, `trireme_unit`) switching it off is an issue. Find each by a test that switches off every row of each table in turn and checks nothing on offer names it.
 
 **1071. Rebuild MK's mod.** The set `mk_mod` (the author's own options: two-pick Myrran, extended tiny islands, sea raids, river roads, no Spell of Return, half melee against fliers, combat forecast, colour-wheel relations, and what 1.6 has) was deprecated and removed with the presets on 17 December 2026. Build it again on the rules of the Warlord mod, once Warlord is the base (task 1066), as a mod of its own. *Needs:* 1066.
 
