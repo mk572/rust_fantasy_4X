@@ -67,7 +67,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
 | 1060 | Medium | Mod / Rules | Caster of Magic: close the remaining gaps of `caster_of_magic_gaps.md` |
 | 1061 | Medium | Mod | Caster of Magic: check the starting buildings settings against the program |
-| 1063 | Medium | Mod / Def | `disable` cascade: buildings, units, races, heroes that depend on a disabled row; references skipped, a race with no buildable unit is an issue *Needs:* 1062 |
+| 1070 | Medium | Mod / Def | `disable` cascade for the other lists that name rows: lair costs, wizard races and retorts, garrison halls, spell and item references, events *Needs:* 1063 |
 | 1064 | Medium | Mod / Client | `version_of` in `mod.ron`: the four version mods exclude each other; the mods screen switches the other off *Needs:* 1062 |
 | 1065 | Medium | Mod / Content | The base content built on Warlord's data, renumbered without gaps by one throw-away script *Needs:* 1062, 1063 |
 | 1066 | Medium | Mod / Content | `caster_of_magic` and `warlord` become patches over the new base: `change` for values, `disable` for what a version lacks *Needs:* 1065 |
@@ -397,8 +397,6 @@ units. *Needs:* nothing.
 
 **1061. Caster of Magic: starting buildings.** Check what a wizard's capital starts with (`capital_buildings`) and what an outpost starts with against the program and the manual. The mod keeps the original's capital list for every race, so a Halfling capital starts with a Barracks that Halflings cannot build; the manual says each wizard starts with a Sawmill.
 
-**1063. `disable` cascade.** A building whose `requires` is disabled, a unit that needs a disabled building or belongs to a disabled race, a hero whose unit is disabled: disabled by the loader. A list that names a disabled row skips it; a race left with no buildable unit is an issue. *Needs:* 1062.
-
 **1064. `version_of` in `mod.ron`.** At most one active mod carries it; the mods screen turns the old one off when another is turned on, the command line refuses two. *Needs:* 1062.
 
 **1065. The base built on Warlord's data.** Owner's decision 17 December 2026 ([`mod-versions.md`](mod-versions.md)): the base content takes Warlord's rows and values, plus what the original and Caster of Magic have that Warlord lacks; every table is renumbered once, gaps closed, by a throw-away script that rewrites each reference by number (content, client files, names, help, art tables, mods, `mods-example`). Tests that break on the new content are rewritten to read the content, never moved to new literals. Old saves are not carried over. *Needs:* 1062, 1063.
@@ -410,3 +408,5 @@ units. *Needs:* nothing.
 **1068. Tests and records of the version mods.** Each version mod loads over the base, plays (the AI test `mods.rs`) and holds every value the old mod set (`c12_shipped_mods.rs`); `scripts/ron_hashes.py --update`, `scripts/refresh_records.sh`, then `modding.md` and `warlord.md`. *Needs:* 1065, 1066, 1067.
 
 **1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
+
+**1070. `disable` cascade for the other lists.** Task 1063 cleans the tables' own relations (race unit, army and building lists, building races and requires, hero templates) and the building and race lists of `rules.ron` (`autobuild_order`, `starting_buildings`, `limited_ai_races`, the religious, nightshade and Uranus buildings). Still naming switched-off rows after a mod: lair costs and guards (`lairs.ron`), wizard and garrison-hall race and retort lists, spell `not_with` and `already_able`, item and item-power references, the events' lists, `spell_library`. A list that names a switched-off row skips it; where a single id names one (`city_walls`, `trireme_unit`) switching it off is an issue. Find each by a test that switches off every row of each table in turn and checks nothing on offer names it.

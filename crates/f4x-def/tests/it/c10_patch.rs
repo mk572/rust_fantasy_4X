@@ -787,3 +787,261 @@ fn a_table_that_cannot_hold_a_switched_off_row_refuses_the_part() {
     let found = issues(load(&[&m]));
     assert!(found.iter().any(|i| i.file == "terrain.ron"));
 }
+
+// ---- what a switched-off row takes with it (task 1063) ----
+
+/// The numbers of the buildings that go when building `base` does: itself and what requires it, to the end.
+fn goes_with(base: u16, sc: &Content) -> Vec<u16> {
+    let mut gone = vec![base];
+    loop {
+        let more: Vec<u16> = sc
+            .rules
+            .buildings
+            .defs()
+            .iter()
+            .filter(|b| {
+                !gone.contains(&b.num) && b.requires.iter().any(|r| gone.contains(&r.num()))
+            })
+            .map(|b| b.num)
+            .collect();
+        if more.is_empty() {
+            return gone;
+        }
+        gone.extend(more);
+    }
+}
+
+#[test]
+fn a_unit_that_is_switched_off_leaves_the_lists_of_its_race() {
+    let root = TestDir::new("c10-cascade-unit");
+    let sc = shipped();
+    // A unit a race builds that is not one of the two it starts with (a race must keep those).
+    let (race, unit) = sc
+        .rules
+        .races
+        .defs()
+        .iter()
+        .find_map(|r| {
+            r.units
+                .iter()
+                .find(|u| !r.start_army.contains(u))
+                .map(|u| (r, *u))
+        })
+        .expect("a race with a unit outside its starting army");
+    let m = layer(
+        &root,
+        "m",
+        &[("units.ron", &format!("(disable: [{}])", unit.num()))],
+    );
+    let c = load(&[&m]).expect("loads");
+    let after = c.rules.races.by_num(race.num).expect("race");
+    assert!(!after.units.contains(&unit));
+    assert_eq!(after.units.len() + 1, race.units.len());
+    assert_eq!(after.start_army, race.start_army);
+}
+
+#[test]
+fn a_starting_unit_that_is_switched_off_must_be_replaced_by_the_mod() {
+    let root = TestDir::new("c10-cascade-start");
+    let sc = shipped();
+    let race = sc
+        .rules
+        .races
+        .defs()
+        .iter()
+        .find(|r| !r.start_army.is_empty())
+        .expect("a race");
+    let unit = race.start_army[0];
+    let m = layer(
+        &root,
+        "m",
+        &[("units.ron", &format!("(disable: [{}])", unit.num()))],
+    );
+    let found = issues(load(&[&m]));
+    assert!(found
+        .iter()
+        .any(|i| i.file == "races.ron" && i.kind == IssueKind::Conflict));
+}
+
+#[test]
+fn a_building_that_is_switched_off_takes_what_requires_it() {
+    let root = TestDir::new("c10-cascade-building");
+    let sc = shipped();
+    // A building something requires, whose going leaves every race's starting army (and its buildable units) alone.
+    let start: Vec<u16> = sc
+        .rules
+        .races
+        .defs()
+        .iter()
+        .flat_map(|r| r.start_army.iter().map(|u| u.num()))
+        .collect();
+    let base = sc
+        .rules
+        .buildings
+        .defs()
+        .iter()
+        .filter(|b| {
+            sc.rules
+                .buildings
+                .defs()
+                .iter()
+                .any(|d| d.requires.iter().any(|r| r.num() == b.num))
+        })
+        .find(|b| {
+            let gone = goes_with(b.num, sc);
+            sc.rules.units.defs().iter().all(|u| {
+                !start.contains(&u.num) || !u.requires.iter().any(|r| gone.contains(&r.num()))
+            })
+        })
+        .expect("a building another one requires, that no starting unit needs");
+    let gone = goes_with(base.num, sc);
+    let m = layer(
+        &root,
+        "m",
+        &[("buildings.ron", &format!("(disable: [{}])", base.num))],
+    );
+    let c = load(&[&m]).expect("loads");
+    for b in sc.rules.buildings.defs() {
+        assert_eq!(
+            c.rules.buildings.is_on(b.num),
+            !gone.contains(&b.num),
+            "{}",
+            b.id
+        );
+    }
+    // A unit that needs one of them is off too, and no race lists it any more.
+    for u in sc
+        .rules
+        .units
+        .defs()
+        .iter()
+        .filter(|u| u.requires.iter().any(|r| gone.contains(&r.num())))
+    {
+        assert!(!c.rules.units.is_on(u.num), "{} still on", u.id);
+        assert!(c
+            .rules
+            .races
+            .defs()
+            .iter()
+            .all(|r| !r.units.iter().any(|x| x.num() == u.num)));
+    }
+}
+
+#[test]
+fn a_race_that_is_switched_off_takes_its_units_and_leaves_the_building_lists() {
+    let root = TestDir::new("c10-cascade-race");
+    let sc = shipped();
+    let race = sc.rules.races.defs().last().expect("a race");
+    let m = layer(
+        &root,
+        "m",
+        &[("races.ron", &format!("(disable: [{}])", race.num))],
+    );
+    let c = load(&[&m]).expect("loads");
+    assert!(!c.rules.races.is_on(race.num));
+    for u in sc
+        .rules
+        .units
+        .defs()
+        .iter()
+        .filter(|u| u.race.is_some_and(|r| r.num() == race.num))
+    {
+        assert!(!c.rules.units.is_on(u.num), "{} still on", u.id);
+    }
+    assert!(c
+        .rules
+        .buildings
+        .defs()
+        .iter()
+        .all(|b| !b.races.iter().any(|r| r.num() == race.num)));
+}
+
+#[test]
+fn a_hero_whose_unit_is_switched_off_has_no_template() {
+    let root = TestDir::new("c10-cascade-hero");
+    let sc = shipped();
+    let hero = sc
+        .rules
+        .hero_templates
+        .first()
+        .expect("a hero template")
+        .unit;
+    let m = layer(
+        &root,
+        "m",
+        &[("units.ron", &format!("(disable: [{}])", hero.num()))],
+    );
+    let c = load(&[&m]).expect("loads");
+    assert_eq!(
+        c.rules.hero_templates.len() + 1,
+        sc.rules.hero_templates.len()
+    );
+    assert!(c.rules.hero_templates.iter().all(|t| t.unit != hero));
+}
+
+#[test]
+fn a_race_left_with_nothing_to_build_is_an_issue() {
+    let root = TestDir::new("c10-cascade-empty");
+    let sc = shipped();
+    let race = sc
+        .rules
+        .races
+        .defs()
+        .iter()
+        .find(|r| !r.units.is_empty())
+        .expect("a race");
+    let all: Vec<String> = race.units.iter().map(|u| u.num().to_string()).collect();
+    let m = layer(
+        &root,
+        "m",
+        &[("units.ron", &format!("(disable: [{}])", all.join(", ")))],
+    );
+    let found = issues(load(&[&m]));
+    assert!(found
+        .iter()
+        .any(|i| i.file == "races.ron" && i.kind == IssueKind::Conflict));
+}
+
+#[test]
+fn a_building_that_is_switched_off_leaves_the_lists_of_the_rules() {
+    let root = TestDir::new("c10-cascade-config");
+    let sc = shipped();
+    let start: Vec<u16> = sc
+        .rules
+        .races
+        .defs()
+        .iter()
+        .flat_map(|r| r.start_army.iter().map(|u| u.num()))
+        .collect();
+    let listed = sc
+        .rules
+        .config
+        .autobuild_order
+        .iter()
+        .find(|b| {
+            let gone = goes_with(b.num(), sc);
+            sc.rules.units.defs().iter().all(|u| {
+                !start.contains(&u.num) || !u.requires.iter().any(|r| gone.contains(&r.num()))
+            })
+        })
+        .expect("a building of the autobuild order that no starting unit needs");
+    let m = layer(
+        &root,
+        "m",
+        &[("buildings.ron", &format!("(disable: [{}])", listed.num()))],
+    );
+    let c = load(&[&m]).expect("loads");
+    let gone = goes_with(listed.num(), sc);
+    let expected: Vec<_> = sc
+        .rules
+        .config
+        .autobuild_order
+        .iter()
+        .filter(|b| !gone.contains(&b.num()))
+        .collect();
+    assert!(!expected.iter().any(|b| *b == listed));
+    assert_eq!(
+        c.rules.config.autobuild_order.iter().collect::<Vec<_>>(),
+        expected
+    );
+}

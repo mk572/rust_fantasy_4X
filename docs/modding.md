@@ -92,7 +92,7 @@ A fourth part, `disable: [ 35 /* name */ ]`, switches a row off without taking i
 and every field, a lookup by number finds it (a save, a name, a reference), but no list of the table has it (`Registry::iter`, `defs`,
 `len`), so nothing offers, rolls or chooses it, the AI included. `enable: [ 35 ]` in a higher layer switches it on again. Both name a row
 that is there (else a `Dangling` issue at `disable[35]`) and are for the tables of numbers; `terrain.ron` and `features.ron` refuse them.
-`Registry::is_on(num)` is the one test. What a disabled row leaves behind in other rows' lists is task 1063.
+`Registry::is_on(num)` is the one test. What a disabled row takes with it is worked out once at load (`cascade` in `load/rules.rs`): a building that requires a disabled one, a unit of a disabled race or that needs a disabled building, are disabled too; a hero template of a disabled unit goes; the lists of races (units, start army, buildings, neutral buildings), of buildings (races) and the building and race lists of `rules.ron` drop what is off. A race left with no unit it can build, or that must start with a disabled unit, is an issue: the mod changes its `start_army`. The other lists that name rows are task 1070.
 
 The parts are optional and apply in the order change, remove, disable and enable, add; the layers apply from the game's file up, each over the
 result of the one below. A field in `change` is written **whole, as it is written in the file** and replaces the row's field

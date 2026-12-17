@@ -354,6 +354,89 @@ fn out_of_order<T>(
     });
 }
 
+/// What a switched-off row takes with it (`docs/mod-versions.md`, decision 3), worked out once at
+/// load so that no reader needs a test of its own: a building that requires an off building is off;
+/// a unit of an off race, or that needs an off building, is off; the lists of the rows that are
+/// on drop what is off (a race's units, starting army, buildings and neutral buildings, a building's
+/// races); a hero template of an off unit goes. A race left with nothing it can build is an issue.
+fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
+    use std::collections::BTreeSet;
+    let set = |p: &Parts, file: &str| -> BTreeSet<u16> {
+        p.off.get(file).into_iter().flatten().copied().collect()
+    };
+    let races = set(p, "races.ron");
+    let mut units = set(p, "units.ron");
+    let mut buildings = set(p, "buildings.ron");
+    // A building needs every building it requires; a unit its race and its buildings. Until nothing moves.
+    loop {
+        let before = (races.len(), units.len(), buildings.len());
+        for b in &p.buildings {
+            if b.requires.iter().any(|r| buildings.contains(&r.num())) {
+                buildings.insert(b.num);
+            }
+        }
+        for u in &p.units {
+            let race_off = u.race.is_some_and(|r| races.contains(&r.num()));
+            if race_off || u.requires.iter().any(|r| buildings.contains(&r.num())) {
+                units.insert(u.num);
+            }
+        }
+        if before == (races.len(), units.len(), buildings.len()) {
+            break;
+        }
+    }
+    let mut problems = Issues::new();
+    for r in p.races.iter_mut().filter(|r| !races.contains(&r.num)) {
+        let had = r.units.len();
+        r.units.retain(|u| !units.contains(&u.num()));
+        r.start_army.retain(|u| !units.contains(&u.num()));
+        r.buildings.retain(|b| !buildings.contains(&b.num()));
+        r.neutral_buildings
+            .retain(|(_, b)| !buildings.contains(&b.num()));
+        if had > 0 && r.units.is_empty() {
+            problems.conflict(
+                "races.ron",
+                format!("race {:?}", r.id),
+                "every unit the race can build is switched off",
+            );
+        }
+    }
+    for b in &mut p.buildings {
+        b.races.retain(|r| !races.contains(&r.num()));
+    }
+    p.hero_templates.retain(|t| !units.contains(&t.unit.num()));
+    // The lists of `rules.ron` that name rows: what is off is not built, started with, counted or limited.
+    let c = &mut p.config;
+    c.autobuild_order.retain(|b| !buildings.contains(&b.num()));
+    c.starting_buildings
+        .retain(|(_, b)| !buildings.contains(&b.num()));
+    c.limited_ai_races.retain(|r| !races.contains(&r.num()));
+    c.spell_effects
+        .religious_buildings
+        .retain(|b| !buildings.contains(&b.num()));
+    c.spell_effects
+        .nightshade_buildings
+        .retain(|b| !buildings.contains(&b.num()));
+    c.spell_effects
+        .uranus
+        .power_buildings
+        .retain(|b| !buildings.contains(&b.num()));
+    c.spell_effects
+        .uranus
+        .skill_buildings
+        .retain(|b| !buildings.contains(&b.num()));
+    for (file, nums) in [
+        ("races.ron", races),
+        ("units.ron", units),
+        ("buildings.ron", buildings),
+    ] {
+        if !nums.is_empty() {
+            p.off.insert(file, nums.into_iter().collect());
+        }
+    }
+    problems.into_vec()
+}
+
 /// Build the rules from the files' rows, drop what may be dropped, and check.
 ///
 /// A bad row of a degradable file (`element_of`) is dropped and reported with a `Degrade` outcome; the
@@ -377,6 +460,10 @@ fn assemble(mut parts: Parts) -> Result<Rules, ContentError> {
         |i| i.num,
         &mut degraded,
     );
+    let cascaded = cascade(&mut parts);
+    if !cascaded.is_empty() {
+        return Err(ContentError::new(cascaded));
+    }
     let parts = &parts;
     let rules = build(parts, &dropped)?;
     let found = validate_rules(&rules);
