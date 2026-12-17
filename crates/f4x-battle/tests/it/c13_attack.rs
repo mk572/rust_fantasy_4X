@@ -86,7 +86,7 @@ fn shooting_draws_no_reply() {
 fn a_defender_rolls_the_defense_its_immunities_give_it() {
     use f4x_def::rules::attack_nature::AttackNature;
     use f4x_def::rules::immunity::Immunities;
-    let golem = Immunities::of_numbers(&[71]);
+    let golem = Immunities::weapon_floor();
     let armoured = |immunities| DefenderState {
         immunities,
         ..def(100, 100, 0)
@@ -95,11 +95,11 @@ fn a_defender_rolls_the_defense_its_immunities_give_it() {
     let sword = Combatant {
         strength: 6,
         mode: Mode::Melee,
-        nature: AttackNature::of_numbers(Mode::Melee, &[], false),
+        nature: AttackNature::plain(Mode::Melee, false),
         ..Combatant::default()
     };
     let magic_sword = Combatant {
-        nature: AttackNature::of_numbers(Mode::Melee, &[], true),
+        nature: AttackNature::plain(Mode::Melee, true),
         ..sword.clone()
     };
     let (mut plain, mut stone, mut stone_vs_magic) = (0, 0, 0);
@@ -129,10 +129,10 @@ fn a_defender_rolls_the_defense_its_immunities_give_it() {
     let arrows = Combatant {
         strength: 6,
         mode: Mode::Ranged,
-        nature: AttackNature::of_numbers(Mode::Ranged, &[2], false),
+        nature: AttackNature::ranged_of(DamageType::Missile),
         ..Combatant::default()
     };
-    let archer_proof = Immunities::of_numbers(&[43]);
+    let archer_proof = Immunities::immune_to(DamageType::Missile);
     let mut through = 0;
     for _ in 0..1_000 {
         through += process_attack(
@@ -207,11 +207,11 @@ fn a_touch_that_is_not_resisted_kills_a_figure_for_each_attacker() {
     assert!((k - 5.4).abs() < 0.3, "{k}");
     // Stoning immunity and magic immunity both stop it.
     let stone_proof = || DefenderState {
-        immunities: Immunities::of_numbers(&[64]),
+        immunities: Immunities::immune_to(DamageType::Stoning),
         ..soft(40, 100, 4)
     };
     let warded = || DefenderState {
-        immunities: Immunities::of_numbers(&[39]),
+        immunities: Immunities::immune_to(DamageType::Magic),
         ..soft(40, 100, 4)
     };
     assert!(mean_kills(&touch(stoner), 6, stone_proof) < 1.0);
@@ -304,13 +304,13 @@ fn poison_makes_each_point_of_strength_resisted_or_hurt() {
     // Six checks at resistance 4: six in ten fail, so 3.6 points a time.
     let mean = f64::from(hurt) / f64::from(n);
     assert!((mean - 3.6).abs() < 0.2, "{mean}");
-    let proof = Immunities::of_numbers(&[51]);
+    let proof = Immunities::immune_to(DamageType::Poison);
     let none: i32 = (0..200)
         .map(|_| process_attack(&rules(), &spider, 1, &mut armoured(proof.clone()), &mut r).points)
         .sum();
     assert_eq!(none, 0);
     // Magic immunity does not stop poison.
-    let warded = Immunities::of_numbers(&[39]);
+    let warded = Immunities::immune_to(DamageType::Magic);
     let still: i32 = (0..200)
         .map(|_| process_attack(&rules(), &spider, 1, &mut armoured(warded.clone()), &mut r).points)
         .sum();
@@ -345,7 +345,7 @@ fn life_steal_hurts_past_armour_and_heals_the_thief() {
     assert_eq!(dealt, healed, "what it steals it takes from the target");
     // Death immunity protects against it.
     let proof = DefenderState {
-        immunities: Immunities::of_numbers(&[15]),
+        immunities: Immunities::immune_to(DamageType::Death),
         ..target()
     };
     let d = process_attack(&rules(), &wraith, 1, &mut proof.clone(), &mut r);
@@ -386,7 +386,7 @@ fn damage_is_sorted_by_what_dealt_it_so_the_dead_know_how_they_fell() {
     assert_eq!((d.drained, d.gone), (d.points, 0));
     // Magic immunity keeps the victim from being raised.
     let warded = DefenderState {
-        immunities: Immunities::of_numbers(&[39]),
+        immunities: Immunities::immune_to(DamageType::Magic),
         ..target()
     };
     let d = process_attack(&rules(), &ghoul, 4, &mut warded.clone(), &mut r);
@@ -478,7 +478,7 @@ fn a_gaze_makes_each_figure_resist_in_the_thrown_step_only() {
     assert!((multi - 9.6).abs() < 0.4, "{multi}");
     let death = mean_kills(&gazer(false, true, Mode::ThrownOrBreath), 1, || {
         DefenderState {
-            immunities: Immunities::of_numbers(&[15]),
+            immunities: Immunities::immune_to(DamageType::Death),
             ..soft(10, 100, 4)
         }
     });
@@ -607,13 +607,13 @@ fn immolation_burns_the_defender_on_top_of_the_blows() {
     // No melee dice, so every point comes from the strength-four fire.
     assert!(dealt.points > 0, "the fire hurt");
     let mut immune = def(4, 10, 0);
-    immune.immunities = Immunities::of_numbers(&[20]);
+    immune.immunities = Immunities::immune_to(DamageType::Fire);
     assert_eq!(
         process_attack(&rules(), &burning, 1, &mut immune, &mut r).points,
         0
     );
     let mut warded = def(4, 10, 0);
-    warded.immunities = Immunities::of_numbers(&[39]);
+    warded.immunities = Immunities::immune_to(DamageType::Magic);
     assert_eq!(
         process_attack(&rules(), &burning, 1, &mut warded, &mut r).points,
         0
@@ -650,7 +650,7 @@ fn fear_keeps_figures_from_striking_back() {
     // A defender immune to death is not frightened.
     let mut r = rng(14);
     let mut steady = fighter(false, 4);
-    steady.state.immunities = Immunities::of_numbers(&[15]);
+    steady.state.immunities = Immunities::immune_to(DamageType::Death);
     let scary = fighter(true, 0);
     let total: i32 = (0..500)
         .map(|_| {
@@ -754,21 +754,36 @@ fn fire_dice_do_nothing_to_a_defender_immune_to_fire() {
         ..combatant(5, 0)
     };
     assert_eq!(blade.strength_against(&Immunities::default()), 5);
-    assert_eq!(blade.strength_against(&Immunities::of_numbers(&[20])), 3);
+    assert_eq!(
+        blade.strength_against(&Immunities::immune_to(DamageType::Fire)),
+        3
+    );
     // Cold immunity does not stop them, and they never count for more than the blow has.
-    assert_eq!(blade.strength_against(&Immunities::of_numbers(&[9])), 5);
+    assert_eq!(
+        blade.strength_against(&Immunities::immune_to(DamageType::Cold)),
+        5
+    );
     let weak = Combatant {
         parts: vec![(2, fire)],
         ..combatant(1, 0)
     };
-    assert_eq!(weak.strength_against(&Immunities::of_numbers(&[20])), 0);
+    assert_eq!(
+        weak.strength_against(&Immunities::immune_to(DamageType::Fire)),
+        0
+    );
     // A part of two types is lost to an immunity to either.
     let both = Combatant {
         parts: vec![(2, DamageTypes::of(&[DamageType::Fire, DamageType::Cold]))],
         ..combatant(5, 0)
     };
-    assert_eq!(both.strength_against(&Immunities::of_numbers(&[9])), 3);
-    assert_eq!(both.strength_against(&Immunities::of_numbers(&[20])), 3);
+    assert_eq!(
+        both.strength_against(&Immunities::immune_to(DamageType::Cold)),
+        3
+    );
+    assert_eq!(
+        both.strength_against(&Immunities::immune_to(DamageType::Fire)),
+        3
+    );
 }
 
 #[test]

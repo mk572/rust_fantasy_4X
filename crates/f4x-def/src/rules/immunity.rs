@@ -168,15 +168,39 @@ impl Immunities {
 
 #[cfg(any(test, feature = "testutil"))]
 impl Immunities {
-    /// For tests: the defence rules the shipped content gives these abilities (by number).
-    pub fn of_numbers(numbers: &[u16]) -> Immunities {
-        Immunities::of_numbers_and_spells(numbers, &[])
+    /// For tests: the defence of the shipped ability that makes a unit immune to `t` and does
+    /// the least else (the most specific one: fire immunity rather than magic immunity). Panics
+    /// when the content has none.
+    pub fn immune_to(t: DamageType) -> Immunities {
+        Immunities::shipped_ability_where(
+            |i| i.stops(DamageTypes::of(&[t])),
+            &format!("an ability that makes a unit immune to {t:?}"),
+        )
     }
 
-    /// For tests: the same with lasting spells on the unit.
-    pub fn of_numbers_and_spells(numbers: &[u16], spells: &[SpellId]) -> Immunities {
-        let abilities: Vec<Ability> = numbers.iter().map(|&n| Ability::new(n)).collect();
-        Immunities::of(&abilities, spells, &crate::testdir::shipped().rules)
+    /// For tests: the defence of the shipped ability that sets a floor under the defence against
+    /// an ordinary weapon (weapon immunity).
+    pub fn weapon_floor() -> Immunities {
+        Immunities::shipped_ability_where(
+            |i| {
+                i.floor_against(DamageTypes::of(&[DamageType::MundaneWeapon]))
+                    .is_some()
+            },
+            "an ability that sets a floor under the defence against an ordinary weapon",
+        )
+    }
+
+    /// The defence rules of the shipped ability that satisfies `wanted`, the one with the fewest
+    /// rules if several do.
+    fn shipped_ability_where(wanted: impl Fn(&Immunities) -> bool, what: &str) -> Immunities {
+        let rules = &crate::testdir::shipped().rules;
+        rules
+            .abilities
+            .iter()
+            .map(|(id, _)| Immunities::of(&[id], &[], rules))
+            .filter(|i| wanted(i))
+            .min_by_key(|i| i.rules.len())
+            .unwrap_or_else(|| panic!("the shipped content has no {what}"))
     }
 }
 

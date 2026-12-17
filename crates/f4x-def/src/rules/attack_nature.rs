@@ -33,16 +33,28 @@ pub struct AttackNature {
 
 #[cfg(any(test, feature = "testutil"))]
 impl AttackNature {
-    /// For tests: the nature of a unit's attack with these abilities (by number) in the shipped content.
-    pub fn of_numbers(mode: Mode, numbers: &[u16], magical_weapon: bool) -> AttackNature {
-        let abilities: Vec<Ability> = numbers.iter().map(|&n| Ability::new(n)).collect();
+    /// For tests: the nature of a unit's attack with no ability that shapes it, in the shipped
+    /// content (an ordinary blow, or a magical weapon's).
+    pub fn plain(mode: Mode, magical_weapon: bool) -> AttackNature {
         AttackNature::of_unit_attack(
             mode,
-            &abilities,
+            &[],
             magical_weapon,
             false,
             &crate::testdir::shipped().rules,
         )
+    }
+
+    /// For tests: the nature of the ranged attack of the shipped ability that makes it of the
+    /// damage type `t` (the bow's arrows are of the missile type). Panics when the content has none.
+    pub fn ranged_of(t: DamageType) -> AttackNature {
+        let rules = &crate::testdir::shipped().rules;
+        rules
+            .abilities
+            .iter()
+            .map(|(id, _)| AttackNature::of_unit_attack(Mode::Ranged, &[id], false, false, rules))
+            .find(|n| n.types.contains(t))
+            .unwrap_or_else(|| panic!("the shipped content has no ranged attack of {t:?}"))
     }
 }
 
