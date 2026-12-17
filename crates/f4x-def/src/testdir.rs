@@ -39,6 +39,35 @@ pub fn shipped() -> &'static crate::content::Content {
     })
 }
 
+/// The shipped settings with the setting sets of every version mod (`version_of` in a manifest, a
+/// `setting_sets` of its `rules_settings.ron`) on offer side by side, as the Version tab lists them:
+/// the version with the fewest changes first, the one a new game starts with. The base content has no
+/// sets of its own and the version mods are exclusive in a game; a test of what a set does needs the
+/// shipped sets together, and reads them from the mods.
+pub fn version_settings() -> &'static crate::settings::SettingsDef {
+    static CELL: std::sync::OnceLock<crate::settings::SettingsDef> = std::sync::OnceLock::new();
+    CELL.get_or_init(|| {
+        let base = shipped_dir();
+        let mut def = crate::load::load_settings(&[base.as_path()]).expect("the shipped settings");
+        let mut sets = Vec::new();
+        for entry in std::fs::read_dir(mods_dir()).expect("the mods folder") {
+            let dir = entry.expect("an entry").path();
+            let text = std::fs::read_to_string(dir.join("mod.ron")).expect("a manifest");
+            let manifest: crate::modding::ModManifest = ron::from_str(&text).expect("it reads");
+            let content = dir.join("content");
+            if manifest.version_of.is_none() || !content.join("rules_settings.ron").is_file() {
+                continue;
+            }
+            let with = crate::load::load_settings(&[content.as_path(), base.as_path()])
+                .expect("the settings load with the mod");
+            sets.extend(with.setting_sets);
+        }
+        sets.sort_by(|a, b| (a.changes.len(), &a.id).cmp(&(b.changes.len(), &b.id)));
+        def.setting_sets = sets;
+        def
+    })
+}
+
 /// Whether the deep run is on (`F4X_DEEP=1`, `scripts/test_deep.sh`). A normal run, the one after each
 /// change, tries the ends of a range and the default; the deep run tries every value, every world, every
 /// damage, to find where something breaks. A test that sweeps takes its values from [`spread`] and its

@@ -343,63 +343,13 @@
         ),
     ],
 
-    // The setting sets of the Custom screen's Version tab (and of the soak's `--rules`), the
-    // first the one a new game starts with. A set names only what it changes of the difficulty
-    // level, by the ids of the settings (`crates/f4x-def/src/settings/row.rs`). A player's own
-    // sets (`settings/sets/*.ron`) have the same form, with a `name`.
-    setting_sets: [
-        // The original's last official patch: the levels above as they are.
-        (id: "v131", changes: {}),
-        // The community patch's rule changes, as far as they are defined (task 530).
-        (id: "v160", changes: {
-            "trireme_capacity": 8, // IW003: ships carry eight
-            "galley_capacity": 8,
-            "max_tile": 20,
-            "walls_cover_city": true,
-            "miners_guild_half_ore": true,
-            "spell_binding_always_succeeds": true,
-            "suppress_affects_return": false,
-            "expanded_diplomacy": true, // not the patch's: our own offers come with the newer sets
-            "keep_surplus_production": true,
-            // 1.3 has these on, as the original does; this set does not.
-            "original_generator": false,
-            "limit_ai_races": false,
-            "original_battlefield": false,
-            "death_immunity_exceptions": false,
-            "magic_immunity_exceptions": false,
-            "allied_trespass_penalty": false,
-        }),
-        // MK's mod: the options its author wants.
-        (id: "mk_mod", changes: {
-            "trireme_capacity": 8,
-            "galley_capacity": 8,
-            "max_tile": 20,
-            "walls_cover_city": true,
-            "miners_guild_half_ore": true,
-            "spell_binding_always_succeeds": true,
-            "suppress_affects_return": false,
-            "expanded_diplomacy": true,
-            "keep_surplus_production": true,
-            "two_pick_myrran": true,
-            "extend_tiny_islands": true,
-            "diagonal_extra_cost": true,
-            "sea_raids": true,
-            "river_roads": true,
-            "spell_of_return": "off",
-            "multiple_summoning_circles": true,
-            "melee_vs_fliers": "half",
-            "illusion_immunity_protects": false,
-            "combat_forecast": true,
-            "color_wheel_relations": true,
-            // 1.3 has these on, as the original does; this set does not.
-            "original_generator": false,
-            "limit_ai_races": false,
-            "original_battlefield": false,
-            "death_immunity_exceptions": false,
-            "magic_immunity_exceptions": false,
-            "allied_trespass_penalty": false,
-        }),
-    ],
+    // The setting sets of the Custom screen's Version tab, the first the one a new game starts
+    // with: none here. The base game is every version of the original at once and its levels
+    // above are the values of no set; the version mods (`mods/original_1_3`, `mods/community_patch`)
+    // each bring their own set (`docs/mod-versions.md`). A set names only what it changes of the
+    // difficulty level, by the ids of the settings (`crates/f4x-def/src/settings/row.rs`). A
+    // player's own sets (`settings/sets/*.ron`) have the same form, with a `name`.
+    setting_sets: [],
 
     // What a new wizard knows and may research (the original's spell library set-up, `INITGAME.c`
     // `Init_Computer_Players_Spell_Library` and `NewGame.c`). The three tables have twelve rows,

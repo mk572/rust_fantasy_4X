@@ -83,14 +83,14 @@ pub(crate) fn value_text(texts: &Texts, kind: Kind, v: i32) -> String {
     }
 }
 
-/// The text key of a shipped set's name, by its id; a set a language has no words for shows as
-/// the id itself.
-fn shipped_set_key(id: &str) -> &str {
-    match id {
-        "v131" => "custom.set_v131",
-        "v160" => "custom.set_v160",
-        "mk_mod" => "custom.set_mk_mod",
-        other => other,
+/// The text key of a shipped set's name, by its id (`custom.set_<id>`): the words come with the mod
+/// that brings the set. A set a language has no words for shows as its key.
+fn shipped_set_key(id: &str) -> String {
+    if id.is_empty() {
+        // No version mod: the base game, every version of the original at once.
+        "custom.set_none".to_string()
+    } else {
+        format!("custom.set_{id}")
     }
 }
 
@@ -100,10 +100,10 @@ pub(crate) fn set_name(texts: &Texts, set: &SettingSet) -> String {
         return set.name.clone();
     }
     let key = shipped_set_key(&set.id);
-    if texts.has(key) {
-        texts.get(key, &Args::new())
+    if texts.has(&key) {
+        texts.get(&key, &Args::new())
     } else {
-        key.to_string()
+        key
     }
 }
 
@@ -976,8 +976,9 @@ mod tests {
     use super::*;
     use f4x_def::testdir::TestDir;
 
+    /// The shipped settings with the sets of the version mods side by side.
     fn def() -> &'static SettingsDef {
-        crate::test_app::shipped::settings()
+        crate::test_app::shipped::version_settings()
     }
 
     fn page() -> CustomPage {
@@ -992,8 +993,24 @@ mod tests {
             .unwrap_or_else(|| panic!("no row {id}"))
     }
 
-    fn shipped_set(id: &str) -> SettingSet {
-        def().setting_set(id).expect("a shipped set").clone()
+    /// A shipped set that changes something, other than the one a new game starts with.
+    fn other_set() -> SettingSet {
+        def()
+            .setting_sets
+            .iter()
+            .skip(1)
+            .find(|s| !s.changes.is_empty())
+            .expect("a second set that changes something")
+            .clone()
+    }
+
+    /// A number row the set changes (a step of the player on it does not land on the set's value, as a
+    /// switch does).
+    fn row_changed_by(set: &SettingSet) -> Row {
+        let found = rows()
+            .into_iter()
+            .find(|r| set.changes.contains_key(r.id) && matches!(r.kind, Kind::Num { .. }));
+        found.expect("a number row the set changes")
     }
 
     fn mark_of(page: &CustomPage, id: &str) -> Mark {
@@ -1105,18 +1122,19 @@ mod tests {
 
     #[test]
     fn every_tab_row_choice_and_shipped_set_has_words() {
-        let texts = crate::test_app::shipped::texts();
-        let mut keys: Vec<&str> = Tab::ALL.iter().map(|t| tab_key(*t)).collect();
+        let texts = crate::test_app::shipped::version_texts();
+        let mut keys: Vec<String> = Tab::ALL.iter().map(|t| tab_key(*t).to_string()).collect();
+        keys.push(shipped_set_key(""));
         for row in rows() {
-            keys.push(row.label);
-            keys.extend(heading_before(row.id));
+            keys.push(row.label.to_string());
+            keys.extend(heading_before(row.id).map(str::to_string));
             if let Kind::Choice(words) = row.kind {
-                keys.extend(words.keys);
+                keys.extend(words.keys.iter().map(|k| k.to_string()));
             }
         }
         keys.extend(def().setting_sets.iter().map(|s| shipped_set_key(&s.id)));
         for key in keys {
-            assert!(texts.has(key), "no text for {key}");
+            assert!(texts.has(&key), "no text for {key}");
         }
     }
 
@@ -1139,7 +1157,7 @@ mod tests {
         let mut p = page();
         assert!(p.own_changes(def()).is_empty());
         p.change(&row("max_tile"), row("max_tile").kind, false);
-        assert_eq!(p.active, shipped_set("v131"));
+        assert_eq!(&p.active, def().base_set());
         assert_eq!(p.own_changes(def()), ["max_tile"]);
         assert_eq!(mark_of(&p, "max_tile"), Mark::Red);
         assert_eq!(mark_of(&p, "score"), Mark::None);
@@ -1147,48 +1165,62 @@ mod tests {
 
     #[test]
     fn apply_keeps_the_players_changes_and_override_drops_them() {
+        let set = other_set();
+        let mine = row_changed_by(&set);
+        assert!(
+            !set.changes.contains_key("gold_you"),
+            "a row no set changes"
+        );
         for override_own in [false, true] {
             let mut p = page();
-            p.work.wizards.starting_gold.human = 300;
-            p.work.rules.galley_capacity = 6;
-            p.apply(shipped_set("v160"), override_own, def());
-            assert_eq!(p.active, shipped_set("v160"));
+            let gold = p.work.wizards.starting_gold.human;
+            p.work.wizards.starting_gold.human = gold + 100;
+            p.change(&mine, mine.kind, false);
+            let own = p.work.clone();
+            p.apply(set.clone(), override_own, def());
+            assert_eq!(p.active, set);
             assert_eq!(p.sets(def())[p.selected], p.active);
-            // What the set changes and the player did not is the set's.
-            assert_eq!(p.work.rules.trireme_capacity, 8);
-            assert_eq!(mark_of(&p, "trireme_capacity"), Mark::Green);
-            let (gold, galley) = (
-                p.work.wizards.starting_gold.human,
-                p.work.rules.galley_capacity,
-            );
             if override_own {
-                assert_eq!((gold, galley), (75, 8));
+                assert_eq!(p.work, set.settings(def(), p.work.basic.difficulty));
                 assert!(p.own_changes(def()).is_empty());
             } else {
-                assert_eq!((gold, galley), (300, 6));
-                assert_eq!(p.own_changes(def()), ["gold_you", "galley_capacity"]);
+                assert_eq!(p.work.wizards.starting_gold.human, gold + 100);
+                assert_eq!(
+                    mine.shown(&p.work),
+                    mine.shown(&own),
+                    "the row the player moved stays theirs"
+                );
+                let own_changes = p.own_changes(def());
+                assert!(own_changes.contains(&"gold_you") && own_changes.contains(&mine.id));
             }
         }
+        // What the set changes and the player did not is the set's, and marked as the set's.
+        let mut p = page();
+        p.apply(set.clone(), false, def());
+        assert_eq!(p.work, set.settings(def(), p.work.basic.difficulty));
+        assert_eq!(mark_of(&p, mine.id), Mark::Green);
     }
 
     #[test]
     fn going_back_to_the_first_set_takes_the_other_sets_rules_back() {
         let mut p = page();
-        p.apply(shipped_set("v160"), false, def());
-        p.apply(shipped_set("v131"), false, def());
+        p.apply(other_set(), false, def());
+        p.apply(def().base_set().clone(), false, def());
         assert_eq!(p.work, page().work);
     }
 
     #[test]
     fn a_new_difficulty_keeps_the_set_and_the_players_changes() {
+        let set = other_set();
         let mut p = page();
-        p.apply(shipped_set("v160"), false, def());
-        p.work.wizards.starting_mana.human = 200;
+        p.apply(set.clone(), false, def());
+        p.work.wizards.starting_mana.human += 100;
+        let mana = p.work.wizards.starting_mana.human;
         p.set_difficulty(f4x_def::settings::EXTREME, def());
         assert_eq!(p.work.basic.difficulty, f4x_def::settings::EXTREME);
-        assert_eq!(p.work.ai.production_percent, 300);
-        assert_eq!(p.work.rules.galley_capacity, 8);
-        assert_eq!(p.work.wizards.starting_mana.human, 200);
+        let mut expected = set.settings(def(), f4x_def::settings::EXTREME);
+        expected.wizards.starting_mana.human = mana;
+        assert_eq!(p.work, expected);
         assert_eq!(p.own_changes(def()), ["mana_you"]);
         assert_eq!(mark_of(&p, "ai_production"), Mark::Green);
     }

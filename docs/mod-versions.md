@@ -37,8 +37,8 @@ and are not played together because their numbers collide. The change turns this
 4. **Disabled is data, not a flag in the row**: the loaded `Content` carries the set of disabled numbers per table (`Content::disabled`), so a row a
    mod enables again (a later mod's `enable` list) is the same row. One reader, `Content::is_on(table, num)`, is the single test (no code lists disabled things).
 5. **The four version mods exclude each other** by a manifest field `version_of: "<game>"` (only one active mod may carry it; the mods screen
-   switches the old one off when another is turned on). The rule-set presets `1.31`, `1.6` and `MK's mod` of `rules_settings.ron` (game-settings.md) move into
-   the mods that are those versions: `original_1_3` and `community_patch` carry their rule values as a `Patch` of `rules.ron` and `rules_settings.ron`.
+   switches the old one off when another is turned on). The rule-set presets `1.31` and `1.6` of `rules_settings.ron` (game-settings.md) moved into
+   the mods that are those versions (MK's mod is deprecated): `original_1_3` and `community_patch` carry their rule values as a `Patch` of `rules.ron` and `rules_settings.ron`.
    What the base holds of rules is the default for a new game with no version mod.
 6. **The rules and values a version differs in** (the ruleset booleans such as `death_immunity_exceptions`, numbers such as `max_tile`,
    the map generator) are patched by the mod, never switched in code (content rule 3).
@@ -53,15 +53,15 @@ and are not played together because their numbers collide. The change turns this
    in the mechanism limits what another mod adds. After the renumbering the numbers a mod may pick are the ones no row of the table has had;
    the example mod's range (1000 and up) stays clear of the base.
 
-## Built so far: the two original versions (task 1067, first part)
+## Built so far: the two original versions (task 1067)
 
 `mods/original_1_3` (`version_of: Master of Magic 1.31`) and `mods/community_patch` carry the rule set of their version as a `Patch` of
-`rules_settings.ron` that replaces `setting_sets` with the one set of the version, which is then the set a new game starts with.
-`caster_of_magic` and `warlord` are marked `version_of` too, so the four exclude each other. The base content still holds the
-presets `v131`, `v160` and `mk_mod` (the soak's `--rules`, the AI and client tests and the custom screen read them by id), so the
-sets are written twice for now; a test checks the mod's set equals the base's of the same id. **Not yet:** moving the presets out of the
-base (the base then keeps MK's set as its only preset, the sandbox's), and what else differs between 1.31 and the patch in the content
-rows (volcano and mountain costs, `docs/divergences.md`): both are task 1067's remaining work.
+`rules_settings.ron` that replaces `setting_sets` with the one set of the version, which is then the set a new game starts with; the
+label of the set (`custom.set_<id>`) is in the mod's `text/`. `caster_of_magic` and `warlord` are marked `version_of` too, so the
+four exclude each other. **The base content has no sets** (`setting_sets: []`; the levels hold 1.31's values) and **MK's mod set is
+deprecated** (17 December 2026; to be rebuilt on the Warlord rules, task 1071). The soak takes `--rules ID`, the id of a version mod,
+and loads it; the tests of the setting sets read the sets from the version mods (`f4x_def::testdir::version_settings`). Still to do: the rows
+where 1.31 and the patch differ (volcano and mountain costs, the Mountaineer, `docs/divergences.md`) as `change` patches of one of the two mods.
 
 ## Order of work
 

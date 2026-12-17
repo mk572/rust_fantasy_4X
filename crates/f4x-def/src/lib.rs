@@ -8,6 +8,9 @@
 /// run from). A mod's folder is layered over it (`load::load_content_layers`).
 pub const SHIPPED_CONTENT: &str = "crates/f4x-def/content";
 
+/// The mods the game ships, from the root of the repository: one folder for each (`docs/modding.md`).
+pub const SHIPPED_MODS: &str = "mods";
+
 pub mod content;
 pub mod content_hash;
 pub mod effect_enum;

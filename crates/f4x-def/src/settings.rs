@@ -1258,9 +1258,6 @@ impl SettingsDef {
         for p in self.spell_library.validate() {
             problems.push(p);
         }
-        if self.setting_sets.is_empty() {
-            problems.missing(F, "", "setting_sets");
-        }
         let mut set_ids = std::collections::HashSet::new();
         for set in &self.setting_sets {
             problems.extend_opt(crate::load::id_problem(F, "setting set", &set.id));

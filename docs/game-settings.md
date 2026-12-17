@@ -633,12 +633,19 @@ change by hand in red, and in green what the last Apply or difficulty choice cha
 
 - A set (`f4x_def::settings::set::SettingSet`) names only what it changes of the level, by the ids
   of the rows (the text key without `custom.`). It holds settings alone, no units or spells.
-- Shipped sets are `setting_sets` in `rules_settings.ron`: **1.3 with bugfixes** (`v131`, no changes,
-  the first, which a new game starts with), **1.6 community patch** (`v160`) and **MK's mod**
-  (`mk_mod`, the author's own options). Their names are the keys
-  `custom.set_<id>`. The soak takes them as `--rules 1.31|1.6|mk`. What the original has and 1.31
-  therefore has on (the original map generator and battlefield, the limit on the computer wizards'
-  races, the immunity exceptions, the penalty for trespassing allies) is off in the other two.
+- The base content has **no set** (`setting_sets: []` in `rules_settings.ron`; the values of the
+  levels are the original's 1.31). A set comes with a **version mod** (`docs/mod-versions.md`) as
+  a `Patch` of `rules_settings.ron` that lists the one set of the version: **1.3 with bugfixes**
+  (`v131`, no changes) in `mods/original_1_3` and **1.6 community patch** (`v160`) in
+  `mods/community_patch`. The mod is the first and only shipped set, the one a new game starts
+  with; its name is the text key `custom.set_<id>` in the mod's `text/`, and `custom.set_none`
+  names the base game without a version mod. The soak takes the version as `--rules ID` (the id of
+  a version mod, `original_1_3` unless asked). What the original has and 1.31 therefore has on (the
+  original map generator and battlefield, the limit on the computer wizards' races, the immunity
+  exceptions, the penalty for trespassing allies) is off in the community patch.
+- **MK's mod set is deprecated** (17 December 2026) and gone; the options its author wanted are to be
+  rebuilt on the rules of the Warlord mod (task 1071). The columns below that say "MK's mod" or "the MK
+  mod" describe the set as it was.
 - The player's sets are files in `settings/sets/`:
 
   ```ron

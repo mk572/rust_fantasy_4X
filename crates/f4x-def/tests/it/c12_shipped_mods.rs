@@ -271,8 +271,11 @@ fn rule_set_mods() -> Vec<String> {
 }
 
 #[test]
-fn a_version_mod_that_sets_the_rules_gives_the_set_the_base_holds_under_its_id_and_no_other() {
-    let base = &shipped().settings;
+fn a_version_mod_that_sets_the_rules_is_the_only_set_on_offer_and_the_base_has_none() {
+    assert!(
+        shipped().settings.setting_sets.is_empty(),
+        "the base game is every version at once; the sets come with the version mods"
+    );
     let sets = rule_set_mods();
     assert!(
         sets.len() >= 2,
@@ -280,12 +283,10 @@ fn a_version_mod_that_sets_the_rules_gives_the_set_the_base_holds_under_its_id_a
     );
     for id in sets {
         let after = with(&[&id]);
-        let set = after.settings.base_set();
-        // Only the version's own set is on offer, and it is the one the base content holds under that id
-        // until the presets leave the base (task 1067).
-        let own = base.setting_set(&set.id).expect("a set of the base");
-        assert_eq!(set, own, "{id}");
         assert_eq!(after.settings.setting_sets.len(), 1, "{id}");
+        // A game with it starts with it, and it is valid at every level.
+        let set = after.settings.base_set();
+        assert_eq!(set.validate(), Vec::new(), "{id}");
         // It goes with the small mods.
         let dirs = [mods_dir().join(&id), mods_dir().join(HALF_UPKEEP)];
         let list = ModList::load(&dirs, GAME_VERSION);

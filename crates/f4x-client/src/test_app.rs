@@ -44,6 +44,26 @@ pub(crate) mod shipped {
         })
     }
 
+    /// The shipped settings with the sets of the version mods side by side (`f4x_def::testdir`).
+    pub(crate) fn version_settings() -> &'static SettingsDef {
+        f4x_def::testdir::version_settings()
+    }
+
+    /// The shipped texts and those of every version mod.
+    pub(crate) fn version_texts() -> &'static Texts {
+        static CELL: OnceLock<Texts> = OnceLock::new();
+        CELL.get_or_init(|| {
+            let mods: Vec<PathBuf> = std::fs::read_dir(MODS)
+                .expect("the mods")
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|d| d.join("mod.ron").is_file())
+                .collect();
+            let mut dirs: Vec<&Path> = mods.iter().map(PathBuf::as_path).collect();
+            dirs.push(Path::new(LANG_CONTENT));
+            crate::text::load_texts(&dirs, "en").expect("the texts load")
+        })
+    }
+
     pub(crate) fn spell_art() -> &'static SpellArt {
         static CELL: OnceLock<SpellArt> = OnceLock::new();
         CELL.get_or_init(|| {

@@ -51,6 +51,8 @@ fn key(opts: &Options, seed: u64) -> Option<String> {
     let mut hasher = DefaultHasher::new();
     let mut hashed = SOURCES.iter().copied().map(Path::new).collect::<Vec<_>>();
     hashed.push(&opts.dir);
+    let version = Path::new(f4x_def::SHIPPED_MODS).join(&opts.rules);
+    hashed.push(&version);
     if let Some(from) = &opts.from {
         hashed.push(from);
     }
@@ -176,7 +178,7 @@ mod tests {
             &["--land", "40"],
             &["--magic", "2"],
             &["--difficulty", "3"],
-            &["--rules", "mk"],
+            &["--rules", "community_patch"],
             &["--mastery", "off"],
             &["--return", "off"],
             &["--start-units", "trireme"],

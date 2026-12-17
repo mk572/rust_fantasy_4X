@@ -27,7 +27,7 @@ use crate::metrics::{
 use crate::report::{self, Played};
 use f4x_master::{Game, GameOver};
 
-pub const USAGE: &str = "usage: f4x-tools soak [--seeds FIRST..LAST] [--turns N] [--players 2..5] [--content DIR] [--every N] [--trace TURNS] [--detail] [--events] [--grant-mastery TURN] [--refused-log FILE | --no-refused-log] [--snapshots-every N] [--out DIR] [--jobs N] [--from SAVE] [--map WxH] [--land PERCENT] [--magic 0..2] [--difficulty 0..5] [--rules 1.31|1.6|mk] [--mastery all|human|off] [--return all|human|off] [--start-units settler,spirit,trireme]";
+pub const USAGE: &str = "usage: f4x-tools soak [--seeds FIRST..LAST] [--turns N] [--players 2..5] [--content DIR] [--every N] [--trace TURNS] [--detail] [--events] [--grant-mastery TURN] [--refused-log FILE | --no-refused-log] [--snapshots-every N] [--out DIR] [--jobs N] [--from SAVE] [--map WxH] [--land PERCENT] [--magic 0..2] [--difficulty 0..5] [--rules VERSION_MOD] [--mastery all|human|off] [--return all|human|off] [--start-units settler,spirit,trireme]";
 
 /// The options `soak` and `soak-versus` share.
 pub struct Options {
@@ -65,8 +65,9 @@ pub struct Options {
     /// (none: the rule set's). The games have no human wizard, so "human" is nobody.
     pub mastery: Option<f4x_def::settings::SpellAccess>,
     pub spell_return: Option<f4x_def::settings::SpellAccess>,
-    /// The rules the games are played with; 1.31 unless asked otherwise.
-    pub rules: &'static str,
+    /// The version of the original game the games are played with: the id of a version mod of `mods/`
+    /// (`original_1_3` unless asked otherwise); its rule set is the one the games start with.
+    pub rules: String,
     /// The units every wizard starts with on top of the race's army; none unless asked.
     pub starting_units: f4x_def::settings::StartingUnits,
     /// Games without heroes and items, or without lairs and roaming monsters.
@@ -126,7 +127,7 @@ impl Options {
             difficulty: None,
             mastery: None,
             spell_return: None,
-            rules: "v131",
+            rules: "original_1_3".into(),
             starting_units: Default::default(),
             no_heroes: false,
             no_lairs: false,
@@ -177,16 +178,7 @@ impl Options {
                 }
                 "--land" => o.land = Some(value("--land")?.parse().map_err(|_| "bad land")?),
                 "--magic" => o.magic = Some(value("--magic")?.parse().map_err(|_| "bad magic")?),
-                "--rules" => {
-                    o.rules = match value("--rules")?.as_str() {
-                        "1.31" => "v131",
-                        "1.6" => "v160",
-                        "mk" => "mk_mod",
-                        other => {
-                            return Err(format!("{other:?} is not a rule set: use 1.31, 1.6 or mk"))
-                        }
-                    }
-                }
+                "--rules" => o.rules = value("--rules")?,
                 "--difficulty" => {
                     o.difficulty = Some(
                         value("--difficulty")?
@@ -227,9 +219,18 @@ impl Options {
             .max(1)
     }
 
+    /// The content of the games: the version mod of `--rules` over the content of `--content`.
     pub fn load_content(&self) -> Result<Content, String> {
-        f4x_def::load::load_content_layers(&[&self.dir, Path::new(f4x_def::SHIPPED_CONTENT)])
-            .map_err(|e| e.to_string())
+        use f4x_def::modding::{ModList, Part, GAME_VERSION};
+        let version = Path::new(f4x_def::SHIPPED_MODS).join(&self.rules);
+        let list = ModList::load(&[version], GAME_VERSION).map_err(|e| e.to_string())?;
+        let layers = list.layers(Part::Content);
+        let mut dirs: Vec<&Path> = layers.iter().map(PathBuf::as_path).collect();
+        dirs.push(&self.dir);
+        dirs.push(Path::new(f4x_def::SHIPPED_CONTENT));
+        let mut content = f4x_def::load::load_content_layers(&dirs).map_err(|e| e.to_string())?;
+        content.mods = list.records();
+        Ok(content)
     }
 }
 
@@ -488,11 +489,11 @@ pub fn game(
                     f4x_def::settings::GameSettings::for_difficulty(&content.settings, level);
                 spec.settings.basic.opponents = opponents;
             }
-            let set = content
+            // The version mod's own set, the only one the content has.
+            spec.settings = content
                 .settings
-                .setting_set(opts.rules)
-                .ok_or_else(|| format!("the content has no setting set {:?}", opts.rules))?;
-            spec.settings = set.applied_to(&spec.settings, &content.settings);
+                .base_set()
+                .applied_to(&spec.settings, &content.settings);
             spec.settings.starting_units = opts.starting_units;
             spec.settings.world.heroes_enabled &= !opts.no_heroes;
             spec.settings.world.lairs_enabled &= !opts.no_lairs;
@@ -1790,10 +1791,10 @@ mod tests {
 
     #[test]
     fn the_rule_set_is_read_by_its_short_name() -> TestResult {
-        assert_eq!(parse(&["--rules", "1.31"])?.rules, "v131");
-        assert_eq!(parse(&["--rules", "1.6"])?.rules, "v160");
-        assert_eq!(parse(&["--rules", "mk"])?.rules, "mk_mod");
-        assert!(parse(&["--rules", "2.0"]).is_err());
+        assert_eq!(
+            parse(&["--rules", "community_patch"])?.rules,
+            "community_patch"
+        );
         Ok(())
     }
 

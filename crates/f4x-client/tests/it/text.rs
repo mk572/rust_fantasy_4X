@@ -208,6 +208,8 @@ const EXEMPT_FRAGMENTS: &[&str] = &[
     "Fantasy 4X Setup.app",
     "display dialog",
     "--question",
+    // custom_screen.rs: the text key of a setting set's name, made from its id.
+    "custom.set_{id}",
     "\"/Applications\"",
 ];
 

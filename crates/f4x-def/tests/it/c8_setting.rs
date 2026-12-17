@@ -5,10 +5,11 @@ use f4x_def::issue::ContentIssue;
 use f4x_def::settings::row::{changed, rebased, rows, Kind, Row};
 use f4x_def::settings::set::{SetValue, SettingSet};
 use f4x_def::settings::{DefaultGame, GameSettings, SettingsDef, LEVELS};
-use f4x_def::testdir::{shipped, TestDir};
+use f4x_def::testdir::{shipped, version_settings, TestDir};
 
+/// The shipped settings with the sets of the version mods side by side.
 fn def() -> &'static SettingsDef {
-    &shipped().settings
+    version_settings()
 }
 
 fn row(id: &str) -> Row {
