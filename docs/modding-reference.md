@@ -21,7 +21,7 @@ The mods screen of the start menu turns mods on and orders them (`settings/mods.
 
 | In the mod | Is laid over | Read as |
 |---|---|---|
-| `mod.ron` | | the manifest: `id`, `name`, `version`, `game`, `author`, `description`, `requires`, `conflicts` |
+| `mod.ron` | | the manifest: `id`, `name`, `version`, `game`, `author`, `description`, `requires`, `compatible`, `version_of` |
 | `content/<file>.ron` | `crates/f4x-def/content/<file>.ron` | a patch (below) or a complete file |
 | `client/<file>.ron` | `crates/f4x-client/content/<file>.ron` | the rows the mod adds or replaces |
 | `text/<lang>/...` | `crates/f4x-lang/content/text/<lang>/...` | the keys, names and sentences it sets; a new `<lang>` folder is a new language |

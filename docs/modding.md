@@ -48,8 +48,13 @@ mods/<mod id>/
     author: "...", description: "...",
     requires: [("core_fixes", ">=1.0.0")],   // must be active and load before this mod
     compatible: ["light_ages"],           // mods this one is written to work with
+    version_of: Some("Master of Magic 1.31"),   // optional: this mod makes the game a reference version of the original
 )
 ```
+
+`version_of` marks a **version mod** (`docs/mod-versions.md`). At most one active mod has it: a second is a `version_of` conflict of its
+manifest, which `compatible` and the player's "load anyway" do not lift, on the command line too. The mods screen turns the active version
+mod off when another is turned on.
 
 Where mods are searched: `mods/` beside the game's data folder and `--mod DIR` (repeatable, in the order given). The
 choice of active mods and their order is kept in `settings/mods.ron` (not in `saves/`), edited on a start-menu screen.

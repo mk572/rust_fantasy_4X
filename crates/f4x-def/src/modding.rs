@@ -112,6 +112,12 @@ pub struct ModManifest {
     /// other here or requires it; any other two are refused unless the player accepts them.
     #[serde(default)]
     pub compatible: Vec<String>,
+    /// The reference version of the original game this mod makes the game (`"Master of Magic 1.31"`):
+    /// the base holds everything the versions have and such a mod switches off what its version lacks
+    /// (`docs/mod-versions.md`). At most one active mod has it; another one is refused with it, and
+    /// the player is not asked to accept the pair.
+    #[serde(default)]
+    pub version_of: Option<String>,
 }
 
 /// The kinds of file a mod brings, each in a folder of its own.
@@ -388,6 +394,23 @@ fn check_together(mods: &[Mod], accepted: &[Pair], issues: &mut Issues) {
                     req,
                 );
             }
+        }
+    }
+    // A game is one version of the original: a second mod that is one is refused, never accepted anyway.
+    for (i, m) in mods.iter().enumerate() {
+        if let (Some(_), Some(first)) = (
+            &m.manifest.version_of,
+            mods[..i].iter().find(|e| e.manifest.version_of.is_some()),
+        ) {
+            issues.conflict(
+                &file_of(m),
+                "version_of",
+                format!(
+                    "{} and {} are both a version of the game",
+                    first.id(),
+                    m.id()
+                ),
+            );
         }
     }
     for (i, a) in mods.iter().enumerate() {

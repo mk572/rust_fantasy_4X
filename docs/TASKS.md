@@ -68,7 +68,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1060 | Medium | Mod / Rules | Caster of Magic: close the remaining gaps of `caster_of_magic_gaps.md` |
 | 1061 | Medium | Mod | Caster of Magic: check the starting buildings settings against the program |
 | 1070 | Medium | Mod / Def | `disable` cascade for the other lists that name rows: lair costs, wizard races and retorts, garrison halls, spell and item references, events *Needs:* 1063 |
-| 1064 | Medium | Mod / Client | `version_of` in `mod.ron`: the four version mods exclude each other; the mods screen switches the other off *Needs:* 1062 |
 | 1065 | Medium | Mod / Content | The base content built on Warlord's data, renumbered without gaps by one throw-away script *Needs:* 1062, 1063 |
 | 1066 | Medium | Mod / Content | `caster_of_magic` and `warlord` become patches over the new base: `change` for values, `disable` for what a version lacks *Needs:* 1065 |
 | 1067 | Medium | Mod / Rules | Mods `original_1_3` and `community_patch`: the rule-set presets move out of `rules_settings.ron`, the rule values become their patches *Needs:* 1062, 1064 |
@@ -396,8 +395,6 @@ units. *Needs:* nothing.
 **1060. Caster of Magic: close the remaining gaps.** What `docs/caster_of_magic_gaps.md` still lists: heroes (fortress casting skill, spell points, skill values, the Necromancer's spells, Thief and Ranger abilities), fortress lightning and power, item bonus limits, Summoning Circle's cost, the city rules seen but not done (gold limit, Famine, Nature's Eye, retorts), the Poor and Rich mineral and Climate settings, Orihalcon in new-ore events, and the rows under "Not verified" and "Not checked". Check each against the program before changing it, and take its row out of the report.
 
 **1061. Caster of Magic: starting buildings.** Check what a wizard's capital starts with (`capital_buildings`) and what an outpost starts with against the program and the manual. The mod keeps the original's capital list for every race, so a Halfling capital starts with a Barracks that Halflings cannot build; the manual says each wizard starts with a Sawmill.
-
-**1064. `version_of` in `mod.ron`.** At most one active mod carries it; the mods screen turns the old one off when another is turned on, the command line refuses two. *Needs:* 1062.
 
 **1065. The base built on Warlord's data.** Owner's decision 17 December 2026 ([`mod-versions.md`](mod-versions.md)): the base content takes Warlord's rows and values, plus what the original and Caster of Magic have that Warlord lacks; every table is renumbered once, gaps closed, by a throw-away script that rewrites each reference by number (content, client files, names, help, art tables, mods, `mods-example`). Tests that break on the new content are rewritten to read the content, never moved to new literals. Old saves are not carried over. *Needs:* 1062, 1063.
 

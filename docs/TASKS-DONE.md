@@ -854,6 +854,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1058 | Client / Mod | Art and sound tables and lookups use numbers, not names (done) |
 | 1062 | Mod / Def | `disable` in table patches (done) |
 | 1063 | Mod / Def | `disable` cascade: buildings, units, races, hero templates, the building and race lists of `rules.ron` (done) |
+| 1064 | Mod / Client | `version_of` in `mod.ron`: the four version mods exclude each other (done) |
 
 ## Descriptions
 
@@ -2286,3 +2287,5 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1062. `disable` in table patches (done).** Design: [`mod-versions.md`](mod-versions.md). The part beside `change`, `remove` and `add` (and `enable`), `Content::disabled`, the one test `Content::is_on(table, num)`. Build lists, spell books, hire lists, race and retort choice, crafting, events, lairs, neutral cities, found items and the AI all read it. Test on `mods-example/example`.
 
 **1063. `disable` cascade (done).** A building whose `requires` is disabled, a unit that needs a disabled building or belongs to a disabled race, a hero whose unit is disabled: disabled by the loader. A list that names a disabled row skips it; a race left with no buildable unit is an issue. *Needs:* 1062.
+
+**1064. `version_of` in `mod.ron` (done).** At most one active mod carries it; the mods screen turns the old one off when another is turned on, the command line refuses two. *Needs:* 1062.

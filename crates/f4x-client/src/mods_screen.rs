@@ -252,6 +252,18 @@ impl ModsList {
     fn toggle(&mut self) {
         if let Some(id) = self.order.get(self.selected).cloned() {
             if !self.on.remove(&id) {
+                // A game is one version of the original: turning one on turns the other off.
+                if self.is_version(&id) {
+                    let others: Vec<String> = self
+                        .on
+                        .iter()
+                        .filter(|o| self.is_version(o))
+                        .cloned()
+                        .collect();
+                    for other in others {
+                        self.on.remove(&other);
+                    }
+                }
                 self.on.insert(id);
             }
             self.checked = false;
@@ -265,6 +277,13 @@ impl ModsList {
             self.selected = to as usize;
             self.checked = false;
         }
+    }
+
+    /// Whether the mod is a version of the original game (`version_of` of its manifest).
+    fn is_version(&self, id: &str) -> bool {
+        self.found(id)
+            .and_then(|f| f.manifest.as_ref().ok())
+            .is_some_and(|m| m.version_of.is_some())
     }
 
     fn found(&self, id: &str) -> Option<&Found> {
@@ -496,6 +515,30 @@ mod tests {
                 "(id: \"{id}\", name: \"Mod {id}\", version: \"1.0.0\", game: \">=0.0.1\"{extra})"
             ),
         )?;
+        Ok(())
+    }
+
+    #[test]
+    fn turning_on_a_version_of_the_game_turns_the_other_one_off() -> TestResult {
+        let root = TestDir::new("mods_versions");
+        make(&root, "v_a", ", version_of: Some(\"A\")")?;
+        make(&root, "v_b", ", version_of: Some(\"B\")")?;
+        make(&root, "plain", "")?;
+        let mut list = ModsList::new(discover(root.as_ref()), &["v_a".into(), "plain".into()]);
+        let at =
+            |list: &ModsList, id: &str| list.order.iter().position(|o| o == id).expect("listed");
+        list.selected = at(&list, "v_b");
+        list.toggle();
+        assert!(list.active().contains(&"v_b".to_string()));
+        assert!(!list.active().contains(&"v_a".to_string()));
+        assert!(
+            list.active().contains(&"plain".to_string()),
+            "other mods stay"
+        );
+        // Turning the version off again leaves none.
+        list.selected = at(&list, "v_b");
+        list.toggle();
+        assert_eq!(list.active(), ["plain"]);
         Ok(())
     }
 

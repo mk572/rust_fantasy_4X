@@ -292,6 +292,29 @@ fn two_mods_go_together_only_when_one_says_so_or_the_player_accepts() {
 }
 
 #[test]
+fn two_versions_of_the_game_are_never_played_together_even_when_accepted() {
+    let root = TestDir::new("c9-versions");
+    let a = make(
+        &root,
+        "one",
+        "version_of: Some(\"A\"), compatible: [\"two\"]",
+    );
+    let b = make(&root, "two", "version_of: Some(\"B\")");
+    let plain = make(&root, "plain", "compatible: [\"one\", \"two\"]");
+    assert!(ModList::load(&[a.clone(), plain.clone()], GAME_VERSION).is_ok());
+    assert!(ModList::load(&[b.clone(), plain], GAME_VERSION).is_ok());
+    // Written to go together, accepted anyway: still refused, at the manifest of the second.
+    let both = [a, b];
+    let ids = ["one".to_string(), "two".to_string()];
+    for result in [
+        ModList::load(&both, GAME_VERSION),
+        ModList::load_accepting(&both, GAME_VERSION, &f4x_def::modding::pairs(&ids)),
+    ] {
+        assert!(found(result).contains(&"version_of:Conflict".to_string()));
+    }
+}
+
+#[test]
 fn the_same_mod_twice_is_refused() {
     let root = TestDir::new("c9-twice");
     let a = make(&root, "alpha", "");
