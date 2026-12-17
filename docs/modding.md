@@ -203,6 +203,8 @@ Both are plain `change` patches by row number:
 | `half_upkeep` | the 27 spearmen and swordsmen rows (`kind: Normal`, id ending `_spearmen` or `_swordsmen`) get half their food and gold upkeep, in halves (3 gold becomes 1.5) | the setting `half_upkeep` and `UnitView::upkeep_share` |
 | `cavalry_halberdier_abilities` | the orc cavalry gets First Strike, the beastmen, dark elf, draconian, dwarven, high elf, Klackon and orc halberdiers get Negate First Strike (the other cavalry and halberdiers have them in their rows) | the setting `cavalry_halberdier_abilities`, its `targets` lists in `rules.ron` and its code in `apply_content_settings` |
 | `large_city_walls` | city walls stand round the houses, six by six squares in battle instead of four by four (`city_wall.ring` and `gate` of `battle.ron`) | the shipped ring of task 733, taken out of the base game by task 1037 |
+| `original_1_3` | Master of Magic 1.31, a version of the original (`version_of`): the setting set a new game starts with is the 1.31 set, the only set on offer | task 1067; `docs/mod-versions.md` |
+| `community_patch` | the community patch (1.6): the rule set `v160` of the base content as the only set on offer | task 1067 |
 | `warlord` | Caster of Magic: Warlord over the base game, so far its item powers, buildings, units and four new races; not with `caster_of_magic` | task 1038; `docs/warlord.md` |
 
 What the move changed: the effect is in the rows, so every reader sees it (the unit screens, the estimate, the AI, the battle) with no

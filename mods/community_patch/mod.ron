@@ -1,0 +1,9 @@
+(
+    id: "community_patch",
+    name: "Master of Magic Community Patch",
+    version: "0.1.0",
+    game: ">=0.2.0",
+    description: "The community patch (1.6) over the original: its rule changes, as far as they are defined.",
+    version_of: Some("Master of Magic Community Patch"),
+    compatible: ["half_upkeep", "cavalry_halberdier_abilities", "large_city_walls"],
+)

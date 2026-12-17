@@ -1,0 +1,8 @@
+// The original's last official patch (1.31): the setting set a new game starts with while this mod is
+// on (`docs/mod-versions.md`). The levels of the base content are this version's values, so the set
+// changes none of them. The base's own sets are not offered while a version of the original game is the game.
+Patch(
+    setting_sets: [
+        (id: "v131", changes: {}),
+    ],
+)

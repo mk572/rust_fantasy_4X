@@ -1,0 +1,9 @@
+(
+    id: "original_1_3",
+    name: "Master of Magic 1.31",
+    version: "0.1.0",
+    game: ">=0.2.0",
+    description: "The original game at its last official patch, 1.31: its rule set (the original's map generator, limits, immunity exceptions and the like).",
+    version_of: Some("Master of Magic 1.31"),
+    compatible: ["half_upkeep", "cavalry_halberdier_abilities", "large_city_walls"],
+)

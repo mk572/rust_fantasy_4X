@@ -70,7 +70,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1070 | Medium | Mod / Def | `disable` cascade for the other lists that name rows: lair costs, wizard races and retorts, garrison halls, spell and item references, events *Needs:* 1063 |
 | 1065 | Medium | Mod / Content | The base content built on Warlord's data, renumbered without gaps by one throw-away script *Needs:* 1062, 1063 |
 | 1066 | Medium | Mod / Content | `caster_of_magic` and `warlord` become patches over the new base: `change` for values, `disable` for what a version lacks *Needs:* 1065 |
-| 1067 | Medium | Mod / Rules | Mods `original_1_3` and `community_patch`: the rule-set presets move out of `rules_settings.ron`, the rule values become their patches *Needs:* 1062, 1064 |
+| 1067 | Medium | Mod / Rules | `original_1_3` and `community_patch`, remaining work: take the presets out of the base content (the tools and tests that read them by id load the mod), and the content rows where 1.31 and the patch differ *Needs:* 1062, 1064 |
 | 1068 | Medium | Mod / Tests | Version mods: each loads, plays, and sets every value the old mod set; pins, hashes, `modding.md` and `warlord.md` brought up to date *Needs:* 1065, 1066, 1067 |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1035 | Medium | Mod | Warlord: the heroes |
@@ -400,7 +400,7 @@ units. *Needs:* nothing.
 
 **1066. The version mods as patches.** `mods/warlord` becomes (nearly) empty, `mods/caster_of_magic` the `change` and `disable` that make the base Caster of Magic; names, art tables and settings move with their rows. *Needs:* 1065.
 
-**1067. `original_1_3` and `community_patch`.** The rule sets `1.31`, `1.6` and MK's mod of `rules_settings.ron` and the version values listed in `game-settings.md` ("on in v1.31") become the `Patch` of these mods; the base keeps one default. *Needs:* 1062, 1064.
+**1067. `original_1_3` and `community_patch`, remaining work.** The two mods exist (see [`mod-versions.md`](mod-versions.md), "Built so far"). Left: (1) the presets `v131`, `v160` of `rules_settings.ron` leave the base, the base keeps `mk_mod` as its only set; what reads them by id (`f4x-tools` soak `--rules`, `custom_screen.rs`, the AI and client tests, `testworld.rs`) loads the version mod instead, and the label texts of the two sets move into the mods' `text/`; (2) the rows where 1.31 and the community patch differ (`docs/divergences.md`: volcano and mountain costs, the Mountaineer, the patch's bugfixes the base takes) become `change` patches of one of the two mods, so that the base holds one and the other mod overrides it. *Needs:* 1062, 1064.
 
 **1068. Tests and records of the version mods.** Each version mod loads over the base, plays (the AI test `mods.rs`) and holds every value the old mod set (`c12_shipped_mods.rs`); `scripts/ron_hashes.py --update`, `scripts/refresh_records.sh`, then `modding.md` and `warlord.md`. *Needs:* 1065, 1066, 1067.
 

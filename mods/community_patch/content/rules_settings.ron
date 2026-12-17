@@ -1,0 +1,27 @@
+// The community patch's rule set: the setting set a new game starts with while this mod is on
+// (`docs/mod-versions.md`). The set is the one the base content still holds as "v160"; the base's
+// own sets are not offered while a version of the original game is the game.
+Patch(
+    setting_sets: [
+        // The community patch's rule changes, as far as they are defined (task 530).
+        (id: "v160", changes: {
+            "trireme_capacity": 8, // IW003: ships carry eight
+            "galley_capacity": 8,
+            "max_tile": 20,
+            "walls_cover_city": true,
+            "miners_guild_half_ore": true,
+            "spell_binding_always_succeeds": true,
+            "suppress_affects_return": false,
+            "expanded_diplomacy": true, // not the patch's: our own offers come with the newer sets
+            "keep_surplus_production": true,
+            // 1.3 has these on, as the original does; this set does not.
+            "original_generator": false,
+            "limit_ai_races": false,
+            "original_battlefield": false,
+            "death_immunity_exceptions": false,
+            "magic_immunity_exceptions": false,
+            "allied_trespass_penalty": false,
+        }),
+        // MK's mod: the options its author wants.,
+    ],
+)

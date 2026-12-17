@@ -5,4 +5,5 @@
     game: ">=0.1.0",
     author: "After the mod by Seravy (version 6.08)",
     description: "The units, buildings, races, spells, retorts, heroes, items and rules of Caster of Magic, as far as the game's rules can say them.",
+    version_of: Some("Caster of Magic"),
 )

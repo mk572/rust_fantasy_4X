@@ -222,3 +222,73 @@ fn warlord_says_power_by_power_what_needs_create_artifact() {
     let limit = after.rules.config.item.enchant_max_power_cost;
     assert!(either.iter().all(|p| p.cost <= limit));
 }
+
+// ---- the versions of the original game (docs/mod-versions.md) ----
+
+/// The ids of the mods that are a version of the original game.
+fn version_mods() -> Vec<String> {
+    let mut ids: Vec<String> = std::fs::read_dir(mods_dir())
+        .expect("the mods folder")
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|d| d.is_dir())
+        .filter(|d| {
+            let text = std::fs::read_to_string(d.join("mod.ron")).expect("a manifest");
+            ron::from_str::<f4x_def::modding::ModManifest>(&text)
+                .expect("reads")
+                .version_of
+                .is_some()
+        })
+        .filter_map(|d| d.file_name().and_then(|n| n.to_str()).map(str::to_string))
+        .collect();
+    ids.sort();
+    ids
+}
+
+#[test]
+fn the_versions_of_the_original_game_are_mods_that_load_and_exclude_each_other() {
+    let versions = version_mods();
+    assert!(versions.len() >= 2, "the game ships its versions");
+    for id in &versions {
+        let _ = with(&[id]);
+    }
+    for (i, a) in versions.iter().enumerate() {
+        for b in &versions[i + 1..] {
+            let dirs = [mods_dir().join(a), mods_dir().join(b)];
+            assert!(ModList::load(&dirs, GAME_VERSION).is_err(), "{a} and {b}");
+        }
+    }
+}
+
+/// The version mods that give the game's rule set (their `rules_settings.ron` sets `setting_sets`).
+fn rule_set_mods() -> Vec<String> {
+    version_mods()
+        .into_iter()
+        .filter(|id| {
+            std::fs::read_to_string(mods_dir().join(id).join("content/rules_settings.ron"))
+                .is_ok_and(|t| t.contains("setting_sets"))
+        })
+        .collect()
+}
+
+#[test]
+fn a_version_mod_that_sets_the_rules_gives_the_set_the_base_holds_under_its_id_and_no_other() {
+    let base = &shipped().settings;
+    let sets = rule_set_mods();
+    assert!(
+        sets.len() >= 2,
+        "the 1.3 and the community patch are rule sets"
+    );
+    for id in sets {
+        let after = with(&[&id]);
+        let set = after.settings.base_set();
+        // Only the version's own set is on offer, and it is the one the base content holds under that id
+        // until the presets leave the base (task 1067).
+        let own = base.setting_set(&set.id).expect("a set of the base");
+        assert_eq!(set, own, "{id}");
+        assert_eq!(after.settings.setting_sets.len(), 1, "{id}");
+        // It goes with the small mods.
+        let dirs = [mods_dir().join(&id), mods_dir().join(HALF_UPKEEP)];
+        let list = ModList::load(&dirs, GAME_VERSION);
+        assert!(list.is_ok(), "{id}: {:?}", list.err());
+    }
+}

@@ -601,11 +601,11 @@ mod tests {
         let texts = crate::test_app::shipped::texts();
         let content = std::path::PathBuf::from(crate::test_app::CONTENT);
         let found = discover(Path::new(crate::test_app::MODS));
-        // The overhauls set what the small mods set too, and the report says so.
+        // The versions of the original game set what the small mods set too, and the report says so.
         let ids: Vec<String> = found
             .iter()
+            .filter(|f| f.manifest.as_ref().is_ok_and(|m| m.version_of.is_none()))
             .map(|f| f.id.clone())
-            .filter(|id| id != "caster_of_magic" && id != "warlord")
             .collect();
         let dirs = dirs_of(&found, &ids);
         assert!(untested(&dirs).is_empty(), "they say they go together");

@@ -53,6 +53,16 @@ and are not played together because their numbers collide. The change turns this
    in the mechanism limits what another mod adds. After the renumbering the numbers a mod may pick are the ones no row of the table has had;
    the example mod's range (1000 and up) stays clear of the base.
 
+## Built so far: the two original versions (task 1067, first part)
+
+`mods/original_1_3` (`version_of: Master of Magic 1.31`) and `mods/community_patch` carry the rule set of their version as a `Patch` of
+`rules_settings.ron` that replaces `setting_sets` with the one set of the version, which is then the set a new game starts with.
+`caster_of_magic` and `warlord` are marked `version_of` too, so the four exclude each other. The base content still holds the
+presets `v131`, `v160` and `mk_mod` (the soak's `--rules`, the AI and client tests and the custom screen read them by id), so the
+sets are written twice for now; a test checks the mod's set equals the base's of the same id. **Not yet:** moving the presets out of the
+base (the base then keeps MK's set as its only preset, the sandbox's), and what else differs between 1.31 and the patch in the content
+rows (volcano and mountain costs, `docs/divergences.md`): both are task 1067's remaining work.
+
 ## Order of work
 
 1. The mechanism (`disable`, cascade, `Registry::is_on`, `version_of`), tested on `mods-example/example`.
