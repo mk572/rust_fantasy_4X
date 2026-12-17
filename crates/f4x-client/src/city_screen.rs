@@ -1184,14 +1184,8 @@ impl App {
                             }
                         }
                         // Evil Presence darkens the religious buildings.
-                        let religious = &self
-                            .game
-                            .content()
-                            .rules
-                            .config
-                            .spell_effects
-                            .religious_buildings;
-                        let darkened = matches!(idx, cs::Cell::Building(n) if religious.iter().any(|b| b.num() == n));
+                        let rules = &self.game.content().rules;
+                        let darkened = matches!(idx, cs::Cell::Building(n) if rules.buildings.iter().any(|(b, d)| b.num() == n && d.tags.contains(&f4x_def::rules::BuildingTag::Religious)));
                         if let Some(pic) = silenced.filter(|_| darkened) {
                             let frames = self.art.frames("cityscap", pic);
                             let frame = cs::looped_frame(building_counter, frames);

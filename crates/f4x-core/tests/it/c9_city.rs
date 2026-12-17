@@ -1294,10 +1294,10 @@ fn a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for
         let starting: Vec<BuildingId> = w
             .content()
             .rules
-            .config
-            .starting_buildings
+            .buildings
             .iter()
-            .map(|&(_, b)| b)
+            .filter(|(_, d)| d.neutral_from.is_some())
+            .map(|(b, _)| b)
             .collect();
         let rounds = 3;
         let mut founded = 0;

@@ -80,11 +80,13 @@ pub(crate) fn healing(
         // `rules.ron`).
         let rules = &economy.content.rules.config.city;
         let divisor = match city {
-            Some(c) => rules
-                .heal_buildings
+            Some(c) => economy
+                .content
+                .rules
+                .buildings
                 .iter()
-                .filter(|&&(b, _)| economy.city_has_building(c, b))
-                .map(|&(_, d)| d)
+                .filter(|&(b, d)| d.heal_divisor > 0 && economy.city_has_building(c, b))
+                .map(|(_, d)| d.heal_divisor)
                 .min()
                 .unwrap_or(rules.heal_city),
             None => rules.heal_field,

@@ -28,9 +28,9 @@ impl World {
         if self.ecs.get::<&Population>(city).map_or(0, |p| p.figures) == 0 {
             return 0;
         }
-        let allowed = (self.content.rules.config.spell_effects.nightshade_buildings)
-            .iter()
-            .any(|&b| self.economy().has_building(city, b));
+        let allowed = (self.content.rules.buildings.iter())
+            .filter(|(_, d)| d.tags.contains(&crate::rules::BuildingTag::Nightshade))
+            .any(|(b, _)| self.economy().has_building(city, b));
         let Some(plant) = self.content.features.id_numbered(16)
         /* nightshade */
         else {

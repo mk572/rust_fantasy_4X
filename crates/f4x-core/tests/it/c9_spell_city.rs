@@ -5,7 +5,7 @@ use crate::support::worlds;
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
-use f4x_core::rules::{BuildingId, Realm, SpellId, UnitKind};
+use f4x_core::rules::{BuildingId, BuildingTag, Realm, SpellId, UnitKind};
 use f4x_core::spell::target_error::TargetError;
 use f4x_core::wizard::magic::MagicError;
 use f4x_core::world::testutil::Table;
@@ -259,15 +259,8 @@ fn a_chaos_rift_strikes_the_city_each_turn_and_fells_only_buildings_no_other_nee
 fn evil_presence_takes_the_power_of_the_temples_unless_their_owner_knows_death_magic() {
     for (name, mut w, p, other) in rivals() {
         let (city, _) = w.economy().cities_of(other)[0];
-        // `spell_effects.religious_buildings`: the buildings whose power it takes.
-        for &b in &w
-            .content()
-            .rules
-            .config
-            .spell_effects
-            .religious_buildings
-            .clone()
-        {
+        // The buildings tagged `Religious`: the ones whose power it takes.
+        for b in w.content().rules.buildings_tagged(BuildingTag::Religious) {
             w.scenario_set_building(city, b, true);
         }
         w.cheat_set_books(other, Realm::Death, 0);
@@ -318,7 +311,7 @@ fn nightshade_by_a_building_that_uses_it_turns_a_curse_away_as_often_as_its_stre
         .id_numbered(16 /* nightshade */)
         .expect("nightshade in the content");
     let effects = &w.content().rules.config.spell_effects;
-    let users: Vec<BuildingId> = effects.nightshade_buildings.to_vec();
+    let users: Vec<BuildingId> = w.content().rules.buildings_tagged(BuildingTag::Nightshade);
     let per_plant = effects.nightshade_strength;
     for &b in &users {
         w.scenario_set_building(city, b, false);

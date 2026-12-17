@@ -666,10 +666,7 @@ fn start_player(
     let buildings: Vec<_> = world
         .content()
         .rules
-        .config
-        .wizard
-        .capital_buildings
-        .clone();
+        .buildings_tagged(f4x_def::rules::BuildingTag::CapitalStart);
     let plane = if is_myrran(world, player) {
         Plane::Myrror
     } else {
@@ -1155,7 +1152,11 @@ mod tests {
             assert_eq!(w.city_population(city).figures, start.capital_figures);
             assert_eq!(w.city_farmers(city), start.capital_farmers);
             let built = w.city_buildings(city);
-            for &b in &start.capital_buildings {
+            for b in w
+                .content()
+                .rules
+                .buildings_tagged(f4x_def::rules::BuildingTag::CapitalStart)
+            {
                 assert!(built.contains(&b), "wizard {k} lacks building {}", b.num());
             }
             let army = w.units().units_at(fortress);

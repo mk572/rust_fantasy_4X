@@ -1046,12 +1046,6 @@ fn a_help_with_a_repeated_topic_or_a_dangling_include_is_reported() {
 
 #[test]
 fn the_numbers_rules_ron_keeps_for_rows_of_other_files_must_name_rows() {
-    refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("building"), |c| {
-        c.autobuild_order.push(Id::new(NOWHERE))
-    });
-    refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("building"), |c| {
-        c.starting_buildings.push((1, Id::new(NOWHERE)))
-    });
     refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("race"), |c| {
         c.limited_ai_races.push(Id::new(NOWHERE))
     });

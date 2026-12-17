@@ -418,11 +418,20 @@ fn building_score(content: &Content, plan: &BuildPlan, f: &CityFacts, b: Buildin
         / (1.0 + 0.1 * def.upkeep_gold as f32)
 }
 
+/// Where the builder places a building among equals: its `autobuild_rank`, those without one last.
+fn autobuild_rank(content: &Content, b: BuildingId) -> u32 {
+    content
+        .rules
+        .buildings
+        .get(b)
+        .autobuild_rank
+        .unwrap_or(u32::MAX)
+}
+
 /// The buildings the city can start whose upkeep the treasury bears, best first (ties by the
-/// rules' `autobuild_order`, then by the content's order).
+/// buildings' `autobuild_rank`, then by the content's order).
 fn ranked_buildings(content: &Content, plan: &BuildPlan, f: &CityFacts) -> Vec<(BuildingId, f32)> {
-    let order = &content.rules.config.autobuild_order;
-    let place = |b: BuildingId| order.iter().position(|&o| o == b).unwrap_or(usize::MAX);
+    let place = |b: BuildingId| autobuild_rank(content, b);
     let mut v: Vec<(BuildingId, f32)> = f
         .buildable
         .iter()

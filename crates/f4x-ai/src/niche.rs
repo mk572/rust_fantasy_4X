@@ -70,13 +70,7 @@ fn religious_mana(view: &PlayerView, city: hecs::Entity) -> i32 {
     view.city_buildings(city)
         .into_iter()
         .map(|b| rules.buildings.get(b))
-        .filter(|b| {
-            rules
-                .config
-                .spell_effects
-                .religious_buildings
-                .contains(&f4x_def::rules::BuildingId::new(b.num))
-        })
+        .filter(|b| b.tags.contains(&f4x_def::rules::BuildingTag::Religious))
         .flat_map(|b| &b.effects)
         .map(|r| match &r.effect {
             Effect::Modify {

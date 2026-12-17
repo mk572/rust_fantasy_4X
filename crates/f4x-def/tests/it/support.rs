@@ -284,18 +284,6 @@ pub fn dangling(c: &Content) -> Vec<String> {
             );
         }
     }
-    for b in &r.config.autobuild_order {
-        need(
-            r.buildings.try_get(*b).is_some(),
-            format!("config.autobuild_order: building {}", b.num()),
-        );
-    }
-    for (_, b) in &r.config.starting_buildings {
-        need(
-            r.buildings.try_get(*b).is_some(),
-            format!("config.starting_buildings: building {}", b.num()),
-        );
-    }
     for n in &r.config.limited_ai_races {
         need(
             r.races.try_get(*n).is_some(),

@@ -1003,7 +1003,7 @@ fn a_race_left_with_nothing_to_build_is_an_issue() {
 }
 
 #[test]
-fn a_building_that_is_switched_off_leaves_the_lists_of_the_rules() {
+fn a_building_that_is_switched_off_leaves_the_sets_the_rules_look_for() {
     let root = TestDir::new("c10-cascade-config");
     let sc = shipped();
     let start: Vec<u16> = sc
@@ -1013,18 +1013,20 @@ fn a_building_that_is_switched_off_leaves_the_lists_of_the_rules() {
         .iter()
         .flat_map(|r| r.start_army.iter().map(|u| u.num()))
         .collect();
+    // A building the rules single out (it has a tag or a rank) that no starting unit needs.
     let listed = sc
         .rules
-        .config
-        .autobuild_order
+        .buildings
         .iter()
+        .filter(|(_, d)| !d.tags.is_empty() || d.autobuild_rank.is_some())
+        .map(|(b, _)| b)
         .find(|b| {
             let gone = goes_with(b.num(), sc);
             sc.rules.units.defs().iter().all(|u| {
                 !start.contains(&u.num) || !u.requires.iter().any(|r| gone.contains(&r.num()))
             })
         })
-        .expect("a building of the autobuild order that no starting unit needs");
+        .expect("a marked building that no starting unit needs");
     let m = layer(
         &root,
         "m",
@@ -1032,16 +1034,18 @@ fn a_building_that_is_switched_off_leaves_the_lists_of_the_rules() {
     );
     let c = load(&[&m]).expect("loads");
     let gone = goes_with(listed.num(), sc);
-    let expected: Vec<_> = sc
-        .rules
-        .config
-        .autobuild_order
-        .iter()
-        .filter(|b| !gone.contains(&b.num()))
+    let marked = |rules: &f4x_def::rules::Rules| -> Vec<u16> {
+        rules
+            .buildings
+            .iter()
+            .filter(|(_, d)| !d.tags.is_empty() || d.autobuild_rank.is_some())
+            .map(|(_, d)| d.num)
+            .collect()
+    };
+    let expected: Vec<u16> = marked(&sc.rules)
+        .into_iter()
+        .filter(|n| !gone.contains(n))
         .collect();
-    assert!(!expected.iter().any(|b| *b == listed));
-    assert_eq!(
-        c.rules.config.autobuild_order.iter().collect::<Vec<_>>(),
-        expected
-    );
+    assert!(!expected.contains(&listed.num()));
+    assert_eq!(marked(&c.rules), expected);
 }

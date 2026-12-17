@@ -54,7 +54,7 @@ pub struct RaceDef {
     /// Buildings cities of this race can build (besides race-neutral ones).
     pub buildings: Vec<Id<BuildingDef>>,
     /// What a neutral city of the race starts with: each building from the population given on.
-    /// Empty: `starting_buildings` of `rules.ron`, as for every race.
+    /// Empty: the buildings with `neutral_from`, as for every race.
     #[serde(default)]
     pub neutral_buildings: Vec<(u32, Id<BuildingDef>)>,
     /// Terrain the race's cities prefer; used by AI and map placement.
@@ -673,6 +673,23 @@ pub struct BuildingDef {
     /// a building's number.
     #[serde(default)]
     pub tags: Vec<BuildingTag>,
+    /// Percent added to the growth bonus of a city that builds housing, while it has the building
+    /// (`CityNumbers::housing_one_citizen` is the base).
+    #[serde(default)]
+    pub housing_percent: i32,
+    /// A unit in the city heals 1 in this many of its hits a turn; 0: the building does not heal.
+    /// Of the city's buildings the smallest counts (`CityNumbers::heal_city` is the city's own).
+    #[serde(default)]
+    pub heal_divisor: u32,
+    /// A neutral city comes with it from this many citizens (past the second for a race without a
+    /// `neutral_buildings` list of its own), when its race can build it.
+    #[serde(default)]
+    pub neutral_from: Option<u32>,
+    /// Where the city's builder and the Grand Vizier place it among equals: the lower rank first.
+    /// `None`: after every building that has one, in the order of the content. Ranks leave gaps so
+    /// that a mod's building fits between two.
+    #[serde(default)]
+    pub autobuild_rank: Option<u32>,
 }
 
 /// A mark on a building that a rule of the game looks for.
@@ -682,6 +699,13 @@ pub enum BuildingTag {
     UranusPower,
     /// Uranus' Blessing: the city's casting skill rises by `UranusNumbers::skill` for it.
     UranusSkill,
+    /// A religious building: Evil Presence silences its magic power, Death Wish and the other
+    /// spells that take the power of the temples look for it.
+    Religious,
+    /// Its city may use nightshade.
+    Nightshade,
+    /// A wizard's capital starts with it.
+    CapitalStart,
 }
 
 /// What a city has a number of.
@@ -1338,8 +1362,6 @@ pub struct RulesConfig {
     /// Unrest (in tens of percent) in a city of one race under a capital of another:
     /// `{capital race: {city race: unrest}}`, both by number. Empty means none.
     pub racial_unrest: BTreeMap<u16, BTreeMap<u16, i8>>,
-    /// Building ids in the order the Grand Vizier picks them (our own list).
-    pub autobuild_order: Vec<Id<BuildingDef>>,
     /// What a spell cast in battle costs the further it is from the wizard's fortress.
     pub casting_range: CastingRange,
     /// What wizards ask for goods in a trade.
@@ -1378,9 +1400,6 @@ pub struct RulesConfig {
     /// rising order; a city below the first (an outpost) is class 0, so a city's class is the number
     /// of entries it has reached. The words for the classes are in the text files (`city_size.*`).
     pub city_size_from: Vec<u32>,
-    /// What a neutral city's population gives it: the building comes with `population - 2` at
-    /// or above the number (a building its race cannot build is left out).
-    pub starting_buildings: Vec<(u32, Id<BuildingDef>)>,
     /// The Arcanus races (race numbers) a computer wizard may have above Normal difficulty when
     /// `RuleSettings::limit_ai_races` is on.
     pub limited_ai_races: Vec<Id<RaceDef>>,
@@ -1982,12 +2001,10 @@ pub struct SpellEffectRules {
     pub suppress_magic_strength: u32,
     /// The realms whose spells Consecration keeps off the city and the units in it.
     pub consecration_realms: Vec<Realm>,
-    /// The buildings whose magic power Evil Presence destroys.
-    pub religious_buildings: Vec<Id<BuildingDef>>,
     /// The City Walls building.
     pub city_walls: Id<BuildingDef>,
-    /// The buildings that allow the use of nightshade, and the dispel strength each plant adds.
-    pub nightshade_buildings: Vec<Id<BuildingDef>>,
+    /// The dispel strength each nightshade plant adds (the buildings that allow it carry the tag
+    /// `Nightshade`).
     pub nightshade_strength: u32,
     /// The block Earth Lore explores, in squares, centred on the square aimed at.
     pub earth_lore_width: u32,
@@ -2148,10 +2165,10 @@ pub struct WizardRules {
     /// gold.
     pub noble_hero_gold: i32,
     pub food_per_gold: i32,
-    /// Citizens in the capital at the start, how many of them farm, and its buildings.
+    /// Citizens in the capital at the start and how many of them farm (its buildings carry the
+    /// tag `CapitalStart`).
     pub capital_figures: u32,
     pub capital_farmers: u32,
-    pub capital_buildings: Vec<Id<BuildingDef>>,
     /// The Magic Spirit and the ship a wizard starts with when the game's `starting_units`
     /// settings ask for them.
     pub start_spirit: Id<UnitDef>,
@@ -2426,9 +2443,8 @@ pub struct CityRules {
     /// percent.
     pub unit_cost_floor_percent: i32,
     /// The growth bonus (percent) while a city builds housing: for a city of one; and what these
-    /// buildings add (building number, percent).
+    /// buildings add (`BuildingDef::housing_percent`).
     pub housing_one_citizen: i32,
-    pub housing_buildings: Vec<(Id<BuildingDef>, i32)>,
     /// Housing by the size of the land instead of the percent above (Caster of Magic).
     pub housing_formula: Option<HousingFormula>,
     /// The food of a city's buildings raises its most citizens, as it does its food.
@@ -2457,11 +2473,10 @@ pub struct CityRules {
     pub keep_surplus: bool,
     pub kept_fame_less: i32,
     /// A unit heals 1 in `heal_field` of its hits a turn (the rest by chance), 1 in `heal_city` in
-    /// its owner's city, and 1 in the number of a building of the city listed here (building
-    /// number, divisor); a healer next to it adds 1 in `heal_healer`.
+    /// its owner's city, and 1 in the `heal_divisor` of a building of the city; a healer next to
+    /// it adds 1 in `heal_healer`.
     pub heal_field: u32,
     pub heal_city: u32,
-    pub heal_buildings: Vec<(Id<BuildingDef>, u32)>,
     pub heal_healer: u32,
     /// The units on a ship that sinks at a shore get to land with this chance (percent): heroes,
     /// the others.
@@ -2785,6 +2800,15 @@ impl BuildingDef {
 }
 
 impl Rules {
+    /// The buildings that carry the tag, in the order of the content.
+    pub fn buildings_tagged(&self, tag: BuildingTag) -> Vec<BuildingId> {
+        self.buildings
+            .iter()
+            .filter(|(_, d)| d.tags.contains(&tag))
+            .map(|(b, _)| b)
+            .collect()
+    }
+
     /// The 0-based level that `xp` experience points give a unit on its level path: the last
     /// level whose threshold they reach (0 for a unit without a path). Nothing a unit is given
     /// besides (Heroism, a wizard's retorts) is in it.

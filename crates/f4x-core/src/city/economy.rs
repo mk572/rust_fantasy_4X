@@ -738,32 +738,16 @@ impl<'a> Economy<'a> {
                 // `evil_presence_calm` what they pacify and what training buildings give.
                 let calm_only = rules.config.spell_effects.changes.evil_presence_calm;
                 if evil && calm_only {
-                    let religious = rules
-                        .config
-                        .spell_effects
-                        .religious_buildings
-                        .contains(&crate::rules::BuildingId::new(def.num));
+                    let religious = def.tags.contains(&crate::rules::BuildingTag::Religious);
                     found.retain(|m| {
                         m.stat != Stat::StartingXp
                             && !(m.stat == Stat::CityUnrest && religious && m.value.floor() < 0)
                     });
                 }
-                if evil
-                    && !calm_only
-                    && rules
-                        .config
-                        .spell_effects
-                        .religious_buildings
-                        .contains(&crate::rules::BuildingId::new(def.num))
-                {
+                if evil && !calm_only && def.tags.contains(&crate::rules::BuildingTag::Religious) {
                     found.retain(|m| m.stat != Stat::CityMana);
                 }
-                if rules
-                    .config
-                    .spell_effects
-                    .religious_buildings
-                    .contains(&crate::rules::BuildingId::new(def.num))
-                {
+                if def.tags.contains(&crate::rules::BuildingTag::Religious) {
                     for m in &found {
                         match m.stat {
                             Stat::CityMana => power += m.value.floor(),
@@ -1835,9 +1819,9 @@ impl<'a> Economy<'a> {
                 } else {
                     0
                 };
-                for &(building, extra) in &city_rules.housing_buildings {
-                    if has(building) {
-                        housing_percent += extra;
+                for (building, def) in self.content.rules.buildings.iter() {
+                    if def.housing_percent != 0 && has(building) {
+                        housing_percent += def.housing_percent;
                     }
                 }
             }

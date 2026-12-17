@@ -135,11 +135,16 @@ impl World {
         let rules = &self.content.rules;
         // The race's own list counts citizens, the shared one citizens past the second.
         let own = &rules.races.get(race).neutral_buildings;
+        let shared: Vec<(u32, crate::rules::BuildingId)>;
         let (list, level) = if own.is_empty() {
-            (
-                &rules.config.starting_buildings,
-                population.saturating_sub(2),
-            )
+            let mut from_up: Vec<_> = rules
+                .buildings
+                .iter()
+                .filter_map(|(b, d)| d.neutral_from.map(|from| (from, b)))
+                .collect();
+            from_up.sort();
+            shared = from_up;
+            (&shared, population.saturating_sub(2))
         } else {
             (own, population)
         };

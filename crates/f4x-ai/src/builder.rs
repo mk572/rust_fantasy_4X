@@ -214,8 +214,7 @@ fn cheapest_settler(view: &PlayerView, city: hecs::Entity) -> Option<UnitId> {
 /// `autobuild_order` (those not listed after, in the order of the content).
 fn listed_buildings(view: &PlayerView, city: hecs::Entity, need: Need) -> Vec<BuildingId> {
     let rules = &view.content().rules;
-    let order = &rules.config.autobuild_order;
-    let place = |b: BuildingId| order.iter().position(|&o| o == b).unwrap_or(usize::MAX);
+    let place = |b: BuildingId| rules.buildings.get(b).autobuild_rank.unwrap_or(u32::MAX);
     let mut v: Vec<BuildingId> = rules
         .buildings
         .iter()
@@ -265,11 +264,10 @@ fn specialty(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<Buildi
     let nightshade = || {
         view.content()
             .rules
-            .config
-            .spell_effects
-            .nightshade_buildings
+            .buildings
             .iter()
-            .copied()
+            .filter(|(_, d)| d.tags.contains(&f4x_def::rules::BuildingTag::Nightshade))
+            .map(|(b, _)| b)
             .filter(|&b| startable(b))
             .min_by_key(|&b| (view.content().rules.buildings.get(b).cost, b))
     };
@@ -491,7 +489,6 @@ mod tests {
     #[test]
     fn every_building_has_a_place_in_the_builder_or_is_named() {
         let rules = &f4x_def::testdir::shipped().rules;
-        let order = &rules.config.autobuild_order;
         let asked = [
             Stat::CityGold,
             Stat::CityMana,
@@ -511,7 +508,7 @@ mod tests {
                     if value < HalfInt::ZERO)
             });
             let a_step = rules.units.iter().any(|(_, u)| u.requires.contains(&b));
-            if !order.contains(&b) && !adds && !unrest && !a_step {
+            if d.autobuild_rank.is_none() && !adds && !unrest && !a_step {
                 unplaced.push(d.num);
             }
         }

@@ -13,7 +13,7 @@ choose what a city builds themselves, in `f4x-ai` (`design.md`, "A finished item
 production"). A finished item leaves a city with no production unless a plan picks the next one.
 
 Before this, the Grand Vizier was one switch per player walking a fixed list
-(`rules.ron: autobuild_order`). The list stays as the **tie-break** between equal scores.
+(each building's `autobuild_rank`). The ranks stay as the **tie-break** between equal scores.
 
 ## 1. Shape
 
@@ -88,7 +88,7 @@ score  = W(b) * need / sqrt(cost) / (1 + 0.1 * upkeep_gold)
 ```
 
 `W` gives credit for what a building opens (a Library for the University). Of equal scores the
-building earlier in `autobuild_order` wins. A building scoring zero is not built (that is how
+building with the lower `autobuild_rank` wins. A building scoring zero is not built (that is how
 the focus ends a list).
 
 ### 5.1 Affinity table
@@ -241,5 +241,5 @@ building. Off by default; the garrison rule alone reacts then.
 6. The learning AI's action space. Not done.
 7. The event prompt (section 9). Not done.
 
-Differences from the plan above, as built: the Vizier's old `autobuild_order` list is only the
+Differences from the plan above, as built: the Vizier's old order (now the `autobuild_rank` of each building) is only the
 tie-break; Mix `Buildings` with the Vizier default skips the garrison rule.

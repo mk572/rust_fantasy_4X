@@ -405,18 +405,9 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         b.races.retain(|r| !races.contains(&r.num()));
     }
     p.hero_templates.retain(|t| !units.contains(&t.unit.num()));
-    // The lists of `rules.ron` that name rows: what is off is not built, started with, counted or limited.
+    // The list of `rules.ron` that names rows: what is off is not limited.
     let c = &mut p.config;
-    c.autobuild_order.retain(|b| !buildings.contains(&b.num()));
-    c.starting_buildings
-        .retain(|(_, b)| !buildings.contains(&b.num()));
     c.limited_ai_races.retain(|r| !races.contains(&r.num()));
-    c.spell_effects
-        .religious_buildings
-        .retain(|b| !buildings.contains(&b.num()));
-    c.spell_effects
-        .nightshade_buildings
-        .retain(|b| !buildings.contains(&b.num()));
     for (file, nums) in [
         ("races.ron", races),
         ("units.ron", units),
@@ -804,16 +795,6 @@ fn check_config(r: &Rules, p: &mut Issues) {
                     ),
                 );
             }
-        }
-    }
-    for b in c.autobuild_order.iter() {
-        if r.buildings.try_get(*b).is_none() {
-            p.dangling(F, "", "autobuild_order", "building", b.num());
-        }
-    }
-    for (_, b) in &c.starting_buildings {
-        if r.buildings.try_get(*b).is_none() {
-            p.dangling(F, "", "starting_buildings", "building", b.num());
         }
     }
     for (what, u) in [

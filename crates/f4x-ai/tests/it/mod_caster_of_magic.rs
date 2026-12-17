@@ -505,7 +505,7 @@ fn drought_lowers_the_size_limit_and_dark_ritual_raises_the_power_of_a_shrine() 
     let (mut w, player, city) = home_game()?;
     let drought = added_spell(w.content(), "drought")?;
     let ritual = added_spell(w.content(), "dark_ritual")?;
-    let shrine = w.content().rules.config.spell_effects.religious_buildings[0];
+    let shrine = w.content().rules.buildings_tagged(BuildingTag::Religious)[0];
     w.scenario_set_building(city, shrine, true);
     let economy = |w: &Table| w.economy().city_economy(city).ok_or("no economy");
 
