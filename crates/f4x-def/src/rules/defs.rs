@@ -669,6 +669,19 @@ pub struct BuildingDef {
     /// game's buildings.
     #[serde(default)]
     pub focus: Option<[u8; 7]>,
+    /// What rules single the building out (`BuildingTag`); the rules look for the tag, never for
+    /// a building's number.
+    #[serde(default)]
+    pub tags: Vec<BuildingTag>,
+}
+
+/// A mark on a building that a rule of the game looks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BuildingTag {
+    /// Uranus' Blessing: the city's power rises by `UranusNumbers::power` for it.
+    UranusPower,
+    /// Uranus' Blessing: the city's casting skill rises by `UranusNumbers::skill` for it.
+    UranusSkill,
 }
 
 /// What a city has a number of.
@@ -1755,15 +1768,14 @@ pub struct AltarNumbers {
     pub alliance: i32,
 }
 
-/// Uranus' Blessing: the power each of `power_buildings` of the city gives on top, the casting
-/// skill points each of `skill_buildings` gives, and the Counter Magic its defender starts with.
+/// Uranus' Blessing: the power each building of the city tagged `UranusPower` gives on top, the
+/// casting skill points each one tagged `UranusSkill` gives, and the Counter Magic its defender
+/// starts with.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UranusNumbers {
     pub power: i32,
-    pub power_buildings: Vec<BuildingId>,
     pub skill: i32,
-    pub skill_buildings: Vec<BuildingId>,
     pub counter_magic: u32,
 }
 

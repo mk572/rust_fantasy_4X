@@ -2,6 +2,7 @@
 
 use crate::diplomacy::Treaty;
 use crate::player::PlayerId;
+use crate::rules::BuildingTag;
 use crate::spell::city::CityEffect;
 use crate::world::World;
 
@@ -51,13 +52,14 @@ impl World {
                 out.research += self.altar_research(player);
             }
             if economy.city_has_effect(city, CityEffect::UranusBlessing) {
-                for &b in &uranus.power_buildings {
-                    if economy.city_has_building(city, b) {
+                for (b, def) in self.content.rules.buildings.iter() {
+                    if !economy.city_has_building(city, b) {
+                        continue;
+                    }
+                    if def.tags.contains(&BuildingTag::UranusPower) {
                         out.power += uranus.power;
                     }
-                }
-                for &b in &uranus.skill_buildings {
-                    if economy.city_has_building(city, b) {
+                    if def.tags.contains(&BuildingTag::UranusSkill) {
                         out.skill += uranus.skill;
                     }
                 }

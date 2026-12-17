@@ -20,7 +20,7 @@ use f4x_core::hero::{kind, Tier};
 use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
 use f4x_core::rules::{Ability, MovementType, SpellId, Stat, UnitId, UnitKind};
-use f4x_core::rules::{BuildingId, RaceId};
+use f4x_core::rules::{BuildingId, BuildingTag, RaceId};
 use f4x_core::wizard::{BuildError, WizardBuild};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::testutil::Table;
@@ -748,20 +748,17 @@ fn altar_of_peace_gives_research_more_of_it_among_friends() -> TestResult {
 fn uranus_blessing_arms_and_feeds_its_city() -> TestResult {
     let (mut w, player, home) = home_game()?;
     let blessing = added_spell(w.content(), "uranus_blessing")?;
-    let tower = w
-        .content()
-        .rules
-        .config
-        .spell_effects
-        .uranus
-        .skill_buildings[0];
-    let guild = w
-        .content()
-        .rules
-        .config
-        .spell_effects
-        .uranus
-        .power_buildings[0];
+    let tagged = |tag: BuildingTag| {
+        w.content()
+            .rules
+            .buildings
+            .iter()
+            .find(|(_, b)| b.tags.contains(&tag))
+            .map(|(id, _)| id)
+            .ok_or("a building carries the tag")
+    };
+    let tower = tagged(BuildingTag::UranusSkill)?;
+    let guild = tagged(BuildingTag::UranusPower)?;
     for b in [tower, guild] {
         w.cheat_add_building(home, b);
     }

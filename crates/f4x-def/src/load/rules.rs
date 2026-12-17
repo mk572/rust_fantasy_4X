@@ -417,14 +417,6 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
     c.spell_effects
         .nightshade_buildings
         .retain(|b| !buildings.contains(&b.num()));
-    c.spell_effects
-        .uranus
-        .power_buildings
-        .retain(|b| !buildings.contains(&b.num()));
-    c.spell_effects
-        .uranus
-        .skill_buildings
-        .retain(|b| !buildings.contains(&b.num()));
     for (file, nums) in [
         ("races.ron", races),
         ("units.ron", units),
