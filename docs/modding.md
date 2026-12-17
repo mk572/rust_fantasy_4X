@@ -136,8 +136,8 @@ Rows are referred to by number in the game (`abilities: [9, 45]`, saves, `docs/K
 
 - A shipped row keeps its number whatever the mods do.
 - A row a mod adds says its own `num`. It must be one no row of the table has had, shipped, added or removed, or the load is
-  refused; so two mods that are played together pick different numbers (the example mod uses 1000 and up). Warlord and Caster
-  of Magic are not written to go together, so both number on from the game's rows.
+  refused; so two mods that are played together pick different numbers (the example mod uses 1000 and up). The version mods are exclusive
+  and hold no rows of their own to number; they switch off or change the base's rows.
 - Everything refers to a row **by its number**, a mod's rows too, with the name as a comment (`abilities: [9 /* flying */]`).
   A name where a number belongs is refused. `change` and `remove` name a row by its number.
 - `remove` never renumbers (the rule of `content-policy.md` R6): the row is taken out and its number stays empty, and no row
@@ -205,7 +205,7 @@ Both are plain `change` patches by row number:
 | `large_city_walls` | city walls stand round the houses, six by six squares in battle instead of four by four (`city_wall.ring` and `gate` of `battle.ron`) | the shipped ring of task 733, taken out of the base game by task 1037 |
 | `original_1_3` | Master of Magic 1.31, a version of the original (`version_of`): the setting set a new game starts with is the 1.31 set, the only set on offer | task 1067; `docs/mod-versions.md` |
 | `community_patch` | the community patch (1.6): the rule set `v160` as the only set on offer | task 1067 |
-| `warlord` | Caster of Magic: Warlord over the base game, so far its item powers, buildings, units and four new races; not with `caster_of_magic` | task 1038; `docs/warlord.md` |
+| `warlord` | Caster of Magic: Warlord (`version_of`): switches off what only the other versions have; its own content is the base's | tasks 1038, 1065; `docs/warlord.md` |
 
 What the move changed: the effect is in the rows, so every reader sees it (the unit screens, the estimate, the AI, the battle) with no
 special case in `f4x-core`; a game's mods are chosen on the mods screen (or `--mod mods/half_upkeep`), recorded in its save, and no longer a switch inside the game; the rule set "MK's mod"

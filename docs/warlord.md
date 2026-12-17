@@ -2,12 +2,18 @@
 
 `mods/warlord` follows Caster of Magic for Windows: Warlord, version 1.5.12.9 (by Suppanut, on Seravy's Caster of Magic for Windows).
 
+**Since task 1065 the base holds Warlord's content.** The base is the union of the original, Caster of Magic and Warlord, and
+`mods/warlord` is the version mod that makes the game Warlord: its `content/*.ron` are `disable` lists for what only the
+other versions have (Caster of Magic's units 327 to 342, its item powers, its spell and Orihalcon), and its `text/` the version's own
+names. The sections below say where Warlord's rows come from and what was decided for them; the rows are in `crates/f4x-def/content/`,
+and their pictures in `assets-local/` (`scripts/warlord_mod_art.py`, see the last section). `docs/mod-versions.md` describes the layout.
+
 ## Decisions (14 December 2026)
 
-- **Standalone** over the base game; it does not require `caster_of_magic`. Rows that match are copied from it.
+- **Standalone** version of the game; it does not go with `caster_of_magic`. Rows that match Caster of Magic's are shared in the base.
 - **First cut:** economy, races, units. Magic, items and the world are decided after that has been played.
 - **One-time importer** for the tables. It is not kept; afterwards the files are edited by hand.
-- **Adds, never replaces:** what Warlord brings is new rows; where it has the same thing under the same name, the base row takes its values.
+- **Adds, never replaces** (since task 1065 the new rows are in the base itself): where Warlord has the same thing under the same name, the one row takes Warlord's values, and the other versions restore theirs with `change` rows.
 - **Our AI.** Warlord's AI scripts and `.ini` AI fields are not ported.
 - **Left out for now:** the New Game+ options and the Outlander wizard (with its reforms and technology spells).
 
@@ -77,7 +83,7 @@ Base stats, to-hit 40%, level gains and the 12 new heroes are data; their new ab
 
 ## Buildings
 
-`mods/warlord/content/buildings.ron`: 33 base buildings take Warlord's values and 29 are new, for the 14 base races, their lists widened to the four new ones (Mother Fungus is the goblins'; the nine myceliums are not buildings here; Mercenary Camp is a dummy). Warlord's Dock and Shipyard are the base game's first two shipyards, its Mill, Monastery and City Hall the Sawmill, Parthenon and Builder's Hall. A race that cannot build a prerequisite is not listed for what needs it.
+The buildings of the base (`crates/f4x-def/content/buildings.ron`): 33 base buildings take Warlord's values and 29 are new, for the 14 base races, their lists widened to the four new ones (Mother Fungus is the goblins'; the nine myceliums are not buildings here; Mercenary Camp is a dummy). Warlord's Dock and Shipyard are the base game's first two shipyards, its Mill, Monastery and City Hall the Sawmill, Parthenon and Builder's Hall. A race that cannot build a prerequisite is not listed for what needs it.
 
 In: cost, upkeep, prerequisites, what replaces what, terrain, river and coast, race lists, sight, and the flat production, gold, research, power, food, growth, unrest and unit cost of the economy scripts (the scripts win over the manual).
 
@@ -89,7 +95,7 @@ Not yet: the battle effects (1031); what units get from their city (1030).
 
 ## Units
 
-`mods/warlord/content/units.ron` was written once from `UNITS.INI` (edit by hand from now on): the race units, ships and machines of the 14 base races (the four new races' rows were added later, below). Units the game already has take Warlord's stats, cost, upkeep, requirements and abilities; 69 are added. Eight units Warlord does not have are never built (Beastmen Manticores, Draconian Engineers, Dwarf and Klackon and Orc Halberdiers, Gnoll and Nomad Bowmen, Nomad Rangers). Heroes (1035), creatures and mercenary-only units are not in it.
+The units of the base (`crates/f4x-def/content/units.ron`) were written once from `UNITS.INI` (edit by hand from now on): the race units, ships and machines of the 14 base races (the four new races' rows were added later, below). Units the game already has take Warlord's stats, cost, upkeep, requirements and abilities; 69 are added. Eight units Warlord does not have are never built (Beastmen Manticores, Draconian Engineers, Dwarf and Klackon and Orc Halberdiers, Gnoll and Nomad Bowmen, Nomad Rangers). Heroes (1035), creatures and mercenary-only units are not in it.
 
 What the import leaves out:
 

@@ -70,7 +70,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1070 | Medium | Mod / Def | `disable` cascade for the other lists that name rows: lair costs, wizard races and retorts, garrison halls, spell and item references, events *Needs:* 1063 |
 | 1067 | Medium | Mod / Rules | `original_1_3` and `community_patch`, remaining work: the content rows where 1.31 and the patch differ become `change` patches of one of the two mods *Needs:* 1062, 1064 |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
-| 1068 | Medium | Mod / Tests | Version mods: each loads, plays, and sets every value the old mod set; pins, hashes, `modding.md` and `warlord.md` brought up to date *Needs:* 1065, 1066, 1067 |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
 | 1035 | Medium | Mod | Warlord: the heroes |
@@ -397,8 +396,6 @@ units. *Needs:* nothing.
 **1061. Caster of Magic: starting buildings.** Check what a wizard's capital starts with (`capital_buildings`) and what an outpost starts with against the program and the manual. The mod keeps the original's capital list for every race, so a Halfling capital starts with a Barracks that Halflings cannot build; the manual says each wizard starts with a Sawmill.
 
 **1067. `original_1_3` and `community_patch`, remaining work.** The two mods exist and hold the rule sets (see [`mod-versions.md`](mod-versions.md), "Built so far"); the presets are out of the base. Left: the rows where 1.31 and the community patch differ (`docs/divergences.md`: volcano and mountain costs, the Mountaineer, the patch's bugfixes the base takes) become `change` patches of one of the two mods, so that the base holds one value and the other mod overrides it. *Needs:* 1062, 1064.
-
-**1068. Tests and records of the version mods.** Each version mod loads over the base, plays (the AI test `mods.rs`) and holds every value the old mod set (`c12_shipped_mods.rs`); `scripts/ron_hashes.py --update`, `scripts/refresh_records.sh`, then `modding.md` and `warlord.md`. Also: *Needs:* 1065, 1066, 1067.
 
 **1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
 
