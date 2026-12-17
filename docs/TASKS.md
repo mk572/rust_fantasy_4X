@@ -72,7 +72,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1066 | Medium | Mod / Content | `caster_of_magic` and `warlord` become patches over the new base: `change` for values, `disable` for what a version lacks *Needs:* 1065 |
 | 1067 | Medium | Mod / Rules | `original_1_3` and `community_patch`, remaining work: the content rows where 1.31 and the patch differ become `change` patches of one of the two mods *Needs:* 1062, 1064 |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
-| 1072 (done) | Medium | Rules / Content | Building lists in `rules.ron` become tags on the buildings (`BuildingTag`, done for Uranus' Blessing): religious, nightshade, housing, heal, starting, capital, autobuild order |
 | 1068 | Medium | Mod / Tests | Version mods: each loads, plays, and sets every value the old mod set; pins, hashes, `modding.md` and `warlord.md` brought up to date *Needs:* 1065, 1066, 1067 |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1035 | Medium | Mod | Warlord: the heroes |
