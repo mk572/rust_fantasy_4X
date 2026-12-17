@@ -171,7 +171,7 @@ Book picks, starting power and skill; retorts and their exclusive spells; the sp
 
 ## Pictures and help (buildings, the spell)
 
-`scripts/warlord_mod_art.py` (needs Pillow) copies the pictures into the gitignored `mods/warlord/assets-local`: Warlord's own unit and building pictures,
+`scripts/warlord_mod_art.py` (needs Pillow) copies the pictures into the gitignored `assets-local/` (the base's tree, since the base names them): Warlord's own unit and building pictures,
 the Tree of Knowledge's (`ux207.png`, centred in an oval of the mirror's size), and Magic Market's and Amplifying Tower's from the
 Caster of Magic DLC. Monument and Linking Towers have none in either: theirs come from Caster of Magic for Windows (its `Data/Building35_0.png` and `Building36_0.png`, `--windows`). Fortification has no picture anywhere:
 its Warlord picture is a wall strip, and walls are drawn by their own code (task 1031). The help topics (`text/en/help/help.ron`,

@@ -225,7 +225,7 @@ for mountains and 10% for a chaos node. It sets fields the two small mods set to
 together reports those fields (the later mod wins). What it cannot say: tasks 1016 to 1019.
 
 Its pictures are original-game art and not in the repository: `python3 -I scripts/com_mod_art.py` copies them from the DLC.
-Without them the new units, buildings and abilities have no picture. How added things get pictures: a row by the thing's number
+The base's art tables name them, so they go into the player's own `assets-local/`; the few that Warlord draws differently under the same name (four units and the Colosseum) stay in the mod's `assets-local/`, which the lookup tries first. Without them the new units, buildings and abilities have no picture. How added things get pictures: a row by the thing's number
 (`client/unit_art.ron`, `client/icon_art.ron`) names files under the mod's asset folders, which the mod brings under names of its own
 (`assets-local/art/units/carrack/`, `assets-local/buildings/colosseum_00.png`, `assets-local/ability/logistics_00.png`).
 

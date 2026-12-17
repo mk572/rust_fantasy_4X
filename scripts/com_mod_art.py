@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Copy the pictures of what `mods/caster_of_magic` adds (units, buildings, abilities, spells) from the author's copy of the DOS Caster of
-Magic DLC into the mod's `assets-local/` (gitignored; runs `f4x-extract`). The mod's settings are its own
+Magic DLC into `assets-local/`, the base's own tree (gitignored; runs `f4x-extract`; the few pictures that Warlord draws differently go to the mod's `assets-local/`). The mod's settings are its own
 files, written by hand; this script touches none of them.
 
     python3 -I scripts/com_mod_art.py [--game DIR]
@@ -15,6 +15,16 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 CONTENT = REPO / "crates/f4x-def/content"
 MOD = REPO / "mods/caster_of_magic"
+# The base's pictures live in the player's own tree (`assets-local/`), where the base's art tables find them
+# (Warlord's are put there by `warlord_mod_art.py`). A picture of the same name that Warlord draws differently
+# stays in this mod's folder, which the lookup tries first.
+BASE = REPO / "assets-local"
+SHADOWED = {"barbarian_gladiators", "gnoll_jackal_riders", "high_men_crusaders", "high_men_knights", "colosseum"}
+
+
+def home(ident):
+    """The `assets-local/` folder that holds the pictures of a unit or building."""
+    return MOD / "assets-local" if ident in SHADOWED else BASE
 # Caster of Magic's unit table slot of each added unit: the extractor files a unit's pictures under
 # our unit of that number, and they are copied to `assets/art/units/<added unit>/`, which
 # `client/unit_art.ron` names.
@@ -67,21 +77,22 @@ def copy_art(game_dir):
         subprocess.run(["cargo", "run", "--quiet", "--release", "-p", "f4x-extract", "--", "art",
                         str(game_dir / "Master of Magic Caster of Magic DLC"), str(root / "art"), "--loose"],
                        cwd=REPO, check=True)
-        assets = MOD / "assets-local" / "art"
-        if assets.parent.exists():
-            shutil.rmtree(assets.parent)
+        if (MOD / "assets-local").exists():
+            shutil.rmtree(MOD / "assets-local")
+        assets = BASE / "art"
         count = 0
 
-        def put(source, folder, name):
+        def put(source, ident, name):
             nonlocal count
-            (assets / folder).mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, assets / folder / name)
+            folder = home(ident) / "art/units" / ident
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, folder / name)
             count += 1
 
         for ident, slot in SLOTS.items():
             for path in (root / "art/units" / ours[slot]).glob("*.png"):
                 if path.stem.split("_")[0] in ("picture", "figure"):
-                    put(path, f"units/{ident}", path.name)
+                    put(path, ident, path.name)
         for name, index in ABILITY_PICTURES.items():
             source = root / f"screens/unit_statistics/ability_{index:03}_00.png"
             (assets.parent / "ability").mkdir(parents=True, exist_ok=True)
@@ -105,9 +116,9 @@ def copy_art(game_dir):
         for name, slot in BUILDING_SLOTS.items():
             # `cityscap.lbx` entry 42 + slot draws building `slot`.
             for path in (root / "screens/city_screen/cityscape").glob(f"cityscap_{42 + slot:03}_*.png"):
-                (assets.parent / "buildings").mkdir(parents=True, exist_ok=True)
+                (home(name) / "buildings").mkdir(parents=True, exist_ok=True)
                 frame = path.stem.split("_", 2)[2]
-                shutil.copyfile(path, assets.parent / "buildings" / f"{name}_{frame}.png")
+                shutil.copyfile(path, home(name) / "buildings" / f"{name}_{frame}.png")
                 count += 1
     return count
 
@@ -117,7 +128,7 @@ def main():
     ap.add_argument("--game", type=Path, default=REPO / "reference/mom-classic",
                     help="the folder that holds the DLC's folder")
     args = ap.parse_args()
-    print(f"copied {copy_art(args.game)} pictures to {MOD / 'assets-local'}")
+    print(f"copied {copy_art(args.game)} pictures to {BASE} and {MOD / 'assets-local'}")
 
 
 if __name__ == "__main__":

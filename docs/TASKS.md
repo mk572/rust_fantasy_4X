@@ -398,7 +398,7 @@ units. *Needs:* nothing.
 
 **1067. `original_1_3` and `community_patch`, remaining work.** The two mods exist and hold the rule sets (see [`mod-versions.md`](mod-versions.md), "Built so far"); the presets are out of the base. Left: the rows where 1.31 and the community patch differ (`docs/divergences.md`: volcano and mountain costs, the Mountaineer, the patch's bugfixes the base takes) become `change` patches of one of the two mods, so that the base holds one value and the other mod overrides it. *Needs:* 1062, 1064.
 
-**1068. Tests and records of the version mods.** Each version mod loads over the base, plays (the AI test `mods.rs`) and holds every value the old mod set (`c12_shipped_mods.rs`); `scripts/ron_hashes.py --update`, `scripts/refresh_records.sh`, then `modding.md` and `warlord.md`. Also: the base's art tables name Warlord's pictures (buildings, units, spells), whose files live in `mods/warlord/assets-local/`, so the base alone shows none of them; decide where the base's own pictures live (`scripts/warlord_mod_art.py` target, `docs/warlord.md`). *Needs:* 1065, 1066, 1067.
+**1068. Tests and records of the version mods.** Each version mod loads over the base, plays (the AI test `mods.rs`) and holds every value the old mod set (`c12_shipped_mods.rs`); `scripts/ron_hashes.py --update`, `scripts/refresh_records.sh`, then `modding.md` and `warlord.md`. Also: the tracked neutral race art of the four Warlord races (`mods/warlord/assets/neutral/`) is named by the base too; decide whether it moves into `crates/f4x-client/assets/`. *Needs:* 1065, 1066, 1067.
 
 **1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
 

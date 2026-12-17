@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the pictures of `mods/warlord` into its `assets-local/` (gitignored): the unit, building and spell
+"""Copy the pictures of `mods/warlord` into `assets-local/`, the base's own tree (gitignored): the unit, building and spell
 pictures of the Warlord mod's folder, and from the author's copy of the DOS Caster of Magic DLC the two buildings
 Warlord takes over from Caster of Magic (runs `f4x-extract`). The base's `icon_art.ron` and `unit_art.ron` name the files;
 this script touches no settings. Monument and Linking Towers come from Caster of Magic for Windows
@@ -18,6 +18,8 @@ from PIL import Image, ImageDraw
 
 REPO = Path(__file__).resolve().parent.parent
 MOD = REPO / "mods/warlord"
+# The base names these pictures, so they go into the player's own tree, not into the mod's folder.
+BASE = REPO / "assets-local"
 # Warlord's building number (`buildings.ini`) of each building it draws: `Building<N>_<frame>.png`.
 WARLORD = {
     "barracks": 3, "colosseum": 4, "fighters_guild": 5, "war_college": 7, "ship_wrights_guild": 12,
@@ -166,9 +168,12 @@ def framed(source, target):
 
 
 def copy_art(source, game_dir, windows):
-    assets = MOD / "assets-local"
-    if assets.exists():
-        shutil.rmtree(assets)
+    assets = BASE
+    # Only what this script writes is replaced: the tree also holds the original's art and Caster of Magic's.
+    for old in (assets / "buildings", assets / "spells/tree_of_knowledge",
+                *(assets / "art/units" / name for name in UNITS)):
+        if old.exists():
+            shutil.rmtree(old)
     buildings = assets / "buildings"
     spell = assets / "spells/tree_of_knowledge"
     buildings.mkdir(parents=True)
@@ -214,7 +219,7 @@ def main():
                     default=REPO / "reference/com-windows/Master of Magic Caster Windows/Data",
                     help="the Data folder of Caster of Magic for Windows")
     args = ap.parse_args()
-    print(f"copied {copy_art(args.mod_source, args.game, args.windows)} pictures to {MOD / 'assets-local'}")
+    print(f"copied {copy_art(args.mod_source, args.game, args.windows)} pictures to {BASE}")
 
 
 if __name__ == "__main__":
