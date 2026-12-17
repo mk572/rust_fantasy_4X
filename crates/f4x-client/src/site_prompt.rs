@@ -200,9 +200,20 @@ impl App {
     /// For the screenshot check: the box of kind `ask`, `found` or `treasure` for the first
     /// guarded site of the map (the treasure is a made-up one).
     pub fn open_test_site(&mut self, kind: &str) {
-        let Some(lair) = self.game.economy().lairs().into_iter().find(|l| {
-            l.intact && !l.guards.is_empty() && l.site.num() != 21
-        } /* tower */) else {
+        // A tower's box differs from an ordinary site's: the check shows the ordinary one.
+        let features = &self.game.content().features;
+        let is_tower = |site| {
+            features
+                .try_get(site)
+                .is_some_and(|f| f.kind == f4x_def::feature::FeatureKind::Tower)
+        };
+        let Some(lair) = self
+            .game
+            .economy()
+            .lairs()
+            .into_iter()
+            .find(|l| l.intact && !l.guards.is_empty() && !is_tower(l.site))
+        else {
             return;
         };
         let to = lair.pos;
