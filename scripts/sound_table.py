@@ -22,29 +22,30 @@ DEFAULT_GAME = REPO / "reference/mom-classic/Master of Magic Official Release"
 DEFAULT_REMOM = Path.home() / "projects/ReMoM"
 
 # Global enchantments whose music is entry 19 + the spell row's byte 32 (`WIZ_GlobalSpellAnim`).
+# By id (the name in `spells.ron`), never by number: the numbers are the content's own and have moved (task 1065).
 GLOBAL_SPELLS = [
-    197,  # eternal_night
-    198,  # evil_omens
-    188,  # zombie_mastery
-    59,  # aura_of_majesty
-    57,  # wind_mastery
-    79,  # suppress_magic
-    80,  # time_stop
-    34,  # nature_awareness
-    38,  # herb_mastery
-    116,  # chaos_surge
-    117,  # doom_mastery
-    114,  # great_wasting
-    113,  # meteor_storm
-    120,  # armageddon
-    157,  # tranquility
-    156,  # life_force
-    158,  # crusade
-    127,  # just_cause
-    154,  # holy_arms
+    "eternal_night",
+    "evil_omens",
+    "zombie_mastery",
+    "aura_of_majesty",
+    "wind_mastery",
+    "suppress_magic",
+    "time_stop",
+    "nature_awareness",
+    "herb_mastery",
+    "chaos_surge",
+    "doom_mastery",
+    "great_wasting",
+    "meteor_storm",
+    "armageddon",
+    "tranquility",
+    "life_force",
+    "crusade",
+    "just_cause",
+    "holy_arms",
 ]
-# Spells the original gives another spell's piece.
-BORROWED = {199: 23, 75: 24}  # death_wish, great_unsummoning
+# Spells the original gives another spell's piece (id: MUSIC entry).
+BORROWED = {"death_wish": 23, "great_unsummoning": 24}
 
 HEADER = """\
 // Which of the original's sounds each spell and unit plays (`docs/sound.md`, section 4). Written by
@@ -85,6 +86,11 @@ def main(argv):
     spell_nums = [n for n, _ in spell_rows]
     unit_nums = [n for n, _ in unit_rows]
     spell_names, unit_names = dict(spell_rows), dict(unit_rows)
+    spell_by_id = {name: n for n, name in spell_rows}
+    unknown = [i for i in GLOBAL_SPELLS + list(BORROWED) if i not in spell_by_id]
+    if unknown:
+        sys.exit(f"not in spells.ron: {unknown}")
+    global_nums = {spell_by_id[i] for i in GLOBAL_SPELLS}
 
     entry = read_lbx(args.game / "SPELLDAT.LBX")[0]
     count, size = struct.unpack_from("<HH", entry, 0)
@@ -96,15 +102,13 @@ def main(argv):
         sound = struct.unpack_from("<b", row, 30)[0]
         if sound:
             spells[spell_nums[i]] = sound
-        if spell_nums[i] in GLOBAL_SPELLS:
+        if spell_nums[i] in global_nums:
             music[spell_nums[i]] = 19 + row[32]
     for spell, entry_no in BORROWED.items():
-        if spell not in spell_names:
-            sys.exit(f"{spell}: not in spells.ron")
-        music[spell] = entry_no
-    missing = [s for s in GLOBAL_SPELLS if s not in music]
+        music[spell_by_id[spell]] = entry_no
+    missing = [s for s in global_nums if s not in music]
     if missing:
-        sys.exit(f"not in spells.ron: {missing}")
+        sys.exit(f"no music read for: {[spell_names[m] for m in missing]}")
 
     text = (args.remom / "MoM/src/NEXTTURN.c").read_text(encoding="latin1")
     units = {}

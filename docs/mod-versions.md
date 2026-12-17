@@ -68,7 +68,7 @@ where 1.31 and the patch differ (volcano and mountain costs, the Mountaineer, `d
 `abilities`, `buildings`, `spells` and `level_paths` are numbered from 0 without gaps (they had the original game's internal numbers, 1-based
 with a hole at ability 102); the other numbered tables already were. The map is monotone, so the order of every list is unchanged. The
 version mods' rows moved with it. `terrain` and `features` stay 1-based: their ids are not `Id<T>` and 0 means "none" on a tile.
-`scripts/sound_table.py` keys by the original's numbers: rerun, it would write the old keys again.
+`scripts/sound_table.py` names the global enchantments by id and reads the rows in file order, so it writes the current numbers.
 
 ## Order of work
 
