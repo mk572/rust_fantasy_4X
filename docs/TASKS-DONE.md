@@ -852,6 +852,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1053 | Mod / Rules | Caster of Magic: its random events (done) |
 | 1054 | Mod / Rules | Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done) |
 | 1058 | Client / Mod | Art and sound tables and lookups use numbers, not names (done) |
+| 1062 | Mod / Def | `disable` in table patches (done) |
 
 ## Descriptions
 
@@ -2280,3 +2281,5 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1054. Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done).** Caster of Magic as its DOS `MAGIC.EXE` has it, Warlord as `Caster.exe` does (`docs/modding.md`, "Neutral cities").
 
 **1058. Art and sound tables and lookups use numbers (done).** `unit_art.ron`, `icon_art.ron` and `sound.ron` (shipped and mods) are keyed by name: key them by number. Race pictures are chosen by the race's number through a client table, and `RaceDef::picture` goes. The other places that derive a picture, piece of music or city-picture slot from the original's rows (wizard music, the summoning and raising scenes, the building ranges in `cityscape.rs`, the race icon of the game-over and neutral screens) read a table too. Follows the three content rules in `CLAUDE.md`.
+
+**1062. `disable` in table patches (done).** Design: [`mod-versions.md`](mod-versions.md). The part beside `change`, `remove` and `add` (and `enable`), `Content::disabled`, the one test `Content::is_on(table, num)`. Build lists, spell books, hire lists, race and retort choice, crafting, events, lairs, neutral cities, found items and the AI all read it. Test on `mods-example/example`.

@@ -18,6 +18,10 @@ pub struct Registry<T> {
     defs: Vec<T>,
     /// The row of each number (`NO_ROW` where there is none).
     rows: Vec<u16>,
+    /// The rows a mod switched off (`disable` of a patch, `docs/mod-versions.md`), by number. They are
+    /// not in `defs`, so no iteration offers them; a lookup by number still finds them, so a save,
+    /// a name or a reference to one goes on working.
+    off: Vec<T>,
 }
 
 const NO_ROW: u16 = u16::MAX;
@@ -27,6 +31,7 @@ impl<T> Default for Registry<T> {
         Self {
             defs: Vec::new(),
             rows: Vec::new(),
+            off: Vec::new(),
         }
     }
 }
@@ -43,6 +48,19 @@ impl<T: Def> Registry<T> {
     /// in the order of their numbers (a number twice, or one smaller than the one before) or when
     /// there are more than a registry can hold.
     pub fn try_new(defs: Vec<T>) -> Result<Self, String> {
+        Self::try_new_with_off(defs, |_| false)
+    }
+
+    /// [`Registry::try_new`] where the rows `off` says yes to are switched off: kept for a lookup by
+    /// number, left out of every iteration and of `len`.
+    pub fn try_new_with_off(defs: Vec<T>, off: impl Fn(u16) -> bool) -> Result<Self, String> {
+        let (parked, defs): (Vec<T>, Vec<T>) = defs.into_iter().partition(|d| off(d.num()));
+        let mut all = Self::try_new_on(defs)?;
+        all.off = parked;
+        Ok(all)
+    }
+
+    fn try_new_on(defs: Vec<T>) -> Result<Self, String> {
         if defs.len() >= NO_ROW as usize {
             return Err(format!("too many definitions ({})", defs.len()));
         }
@@ -71,7 +89,11 @@ impl<T: Def> Registry<T> {
             }
             rows[num as usize] = i as u16;
         }
-        Ok(Self { defs, rows })
+        Ok(Self {
+            defs,
+            rows,
+            off: Vec::new(),
+        })
     }
 
     pub fn len(&self) -> usize {
@@ -93,13 +115,34 @@ impl<T: Def> Registry<T> {
     /// command or a save rather than from this table.
     pub fn try_get(&self, id: impl Into<Id<T>>) -> Option<&T> {
         let id = id.into();
-        self.row(id).map(|row| &self.defs[row])
+        match self.row(id) {
+            Some(row) => Some(&self.defs[row]),
+            None => self.parked(id.num()),
+        }
+    }
+
+    /// The switched-off row numbered `num`.
+    fn parked(&self, num: u16) -> Option<&T> {
+        self.off
+            .binary_search_by_key(&num, |d| d.num())
+            .ok()
+            .map(|i| &self.off[i])
+    }
+
+    /// Whether the row numbered `num` is in the game: there and not switched off by a mod.
+    pub fn is_on(&self, num: u16) -> bool {
+        self.row(Id::new(num)).is_some()
+    }
+
+    /// The numbers of the rows a mod switched off, rising.
+    pub fn off_nums(&self) -> impl Iterator<Item = u16> + '_ {
+        self.off.iter().map(|d| d.num())
     }
 
     /// The id of the definition numbered `num`, if there is one.
     pub fn id_numbered(&self, num: u16) -> Option<Id<T>> {
         let id = Id::new(num);
-        self.row(id).map(|_| id)
+        (self.row(id).is_some() || self.parked(num).is_some()).then_some(id)
     }
 
     /// The definition numbered `num`, if the table holds one.
@@ -110,8 +153,14 @@ impl<T: Def> Registry<T> {
     /// The definition numbered `num`, to change. For a game that applies its settings to its own
     /// copy of the content (a ship's capacity); the numbers and ids must stay as they are.
     pub fn by_num_mut(&mut self, num: u16) -> Option<&mut T> {
-        let row = self.row(Id::new(num))?;
-        self.defs.get_mut(row)
+        match self.row(Id::new(num)) {
+            Some(row) => self.defs.get_mut(row),
+            None => self
+                .off
+                .binary_search_by_key(&num, |d| d.num())
+                .ok()
+                .map(|i| &mut self.off[i]),
+        }
     }
 
     fn row(&self, id: Id<T>) -> Option<usize> {

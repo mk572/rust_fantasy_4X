@@ -720,3 +720,70 @@ fn a_realm_row_is_changed_by_its_realm_and_cannot_be_removed() {
         "a realm without its row is refused: {found:?}"
     );
 }
+
+// ---- disable and enable (docs/mod-versions.md, task 1062) ----
+
+#[test]
+fn a_disabled_row_is_not_offered_but_is_still_found_by_its_number() {
+    let root = TestDir::new("c10-disable");
+    let u = &shipped().rules.units.defs()[5];
+    let patch = format!("(disable: [{}])", u.num);
+    let m = layer(&root, "m", &[("units.ron", &patch)]);
+    let c = load(&[&m]).expect("loads");
+    // No list of the table has it, whatever walks the table.
+    assert!(c.rules.units.defs().iter().all(|d| d.num != u.num));
+    assert!(c.rules.units.iter().all(|(_, d)| d.num != u.num));
+    assert_eq!(c.rules.units.len() + 1, shipped().rules.units.len());
+    assert!(!c.rules.units.is_on(u.num));
+    // A reference, a save or a name still finds the row, and its fields are unchanged.
+    let found = c.rules.units.by_num(u.num).expect("found by number");
+    assert_eq!(found, u);
+    assert_eq!(c.rules.units.off_nums().collect::<Vec<_>>(), vec![u.num]);
+}
+
+#[test]
+fn a_later_layer_can_switch_a_disabled_row_on_again() {
+    let root = TestDir::new("c10-enable");
+    let u = &shipped().rules.units.defs()[5];
+    let off = layer(
+        &root,
+        "a",
+        &[("units.ron", &format!("(disable: [{}])", u.num))],
+    );
+    let on = layer(
+        &root,
+        "b",
+        &[("units.ron", &format!("(enable: [{}])", u.num))],
+    );
+    let c = load(&[&off, &on]).expect("loads");
+    assert!(c.rules.units.is_on(u.num));
+    assert_eq!(c.rules.units.len(), shipped().rules.units.len());
+}
+
+#[test]
+fn disabling_a_row_nothing_has_is_an_issue_naming_the_part() {
+    let root = TestDir::new("c10-disable-missing");
+    let free = free(0);
+    let m = layer(
+        &root,
+        "m",
+        &[("units.ron", &format!("(disable: [{free}])"))],
+    );
+    let found = issues(load(&[&m]));
+    assert!(found
+        .iter()
+        .any(|i| i.kind == IssueKind::Dangling && i.at.starts_with("disable[")));
+}
+
+#[test]
+fn a_table_that_cannot_hold_a_switched_off_row_refuses_the_part() {
+    let root = TestDir::new("c10-disable-terrain");
+    let t = &shipped().terrains.defs()[0];
+    let m = layer(
+        &root,
+        "m",
+        &[("terrain.ron", &format!("(disable: [{}])", t.num))],
+    );
+    let found = issues(load(&[&m]));
+    assert!(found.iter().any(|i| i.file == "terrain.ron"));
+}

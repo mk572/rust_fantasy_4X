@@ -88,7 +88,13 @@ A file under `content/` has the same name as the shipped file. A layer's file is
 )
 ```
 
-The three parts are optional and apply in the order change, remove, add; the layers apply from the game's file up, each over the
+A fourth part, `disable: [ 35 /* name */ ]`, switches a row off without taking it out (`docs/mod-versions.md`): the row keeps its number
+and every field, a lookup by number finds it (a save, a name, a reference), but no list of the table has it (`Registry::iter`, `defs`,
+`len`), so nothing offers, rolls or chooses it, the AI included. `enable: [ 35 ]` in a higher layer switches it on again. Both name a row
+that is there (else a `Dangling` issue at `disable[35]`) and are for the tables of numbers; `terrain.ron` and `features.ron` refuse them.
+`Registry::is_on(num)` is the one test. What a disabled row leaves behind in other rows' lists is task 1063.
+
+The parts are optional and apply in the order change, remove, disable and enable, add; the layers apply from the game's file up, each over the
 result of the one below. A field in `change` is written **whole, as it is written in the file** and replaces the row's field
 (a list or a map is replaced as a whole, an `Option` is written `Some(..)` or `None`); a field the row left out is added. `id` and
 `num` cannot be changed. A row is read as its own type after the merge, so a field that does not exist or a value of the wrong type is

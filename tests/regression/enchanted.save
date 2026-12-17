@@ -1,7 +1,7 @@
-// f4x save, version 7, game 0.1.0, checksum a37bedc48adb27ab
+// f4x save, version 7, game 0.2.0, checksum 3b5a3488e28d7e35
 (
     version: 7,
-    game_version: "0.1.0",
+    game_version: "0.2.0",
     game: (
         rng: (
             seed: 32,
@@ -16,7 +16,7 @@
     ),
     world: (
         version: 7,
-        game_version: "0.1.0",
+        game_version: "0.2.0",
         next_serial: 585,
         settings: (
             basic: (difficulty: 2, opponents: 1, land_percent: 30, magic_strength: 1, map_width: 60, map_height: 40, towers: None, neutral_cities: None, diagonal_extra_cost: false, original_map_generator: true),

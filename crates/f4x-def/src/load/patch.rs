@@ -12,11 +12,13 @@
 //! (
 //!     change: [ (num: 0, cost: 120) ],          // the fields given replace the row's, whole
 //!     remove: [ 34 ],                            // the row goes; its number is never used again
+//!     disable: [ 35 ],                           // the row stays, switched off: no list offers it
+//!     enable: [ 36 ],                            // a row a layer below switched off, on again
 //!     add:    [ (num: 300, id: "ogre", ...) ],   // a complete row, with a number no row has had
 //! )
 //! ```
 //!
-//! The parts apply in the order change, remove, add. Layers apply from the lowest (the game's file)
+//! The parts apply in the order change, remove, disable and enable, add. Layers apply from the lowest (the game's file)
 //! to the highest.
 //!
 //! A file that is one record (`rules.ron`, `battle.ron`, `lairs.ron`, the AI files, `rules_settings.ron`,
@@ -58,6 +60,8 @@ pub(super) struct Merged {
     /// The complete file: `[` the rows `]`.
     pub text: String,
     touched: Vec<Touched>,
+    /// The numbers of the rows a mod switched off (`disable`), rising: still rows of the file, not offered.
+    pub disabled: Vec<u16>,
 }
 
 impl Merged {
@@ -66,6 +70,7 @@ impl Merged {
         Merged {
             text: "[]".into(),
             touched: Vec::new(),
+            disabled: Vec::new(),
         }
     }
 
@@ -138,6 +143,7 @@ pub(super) fn merge_keyed(
             return Ok(Merged {
                 text,
                 touched: Vec::new(),
+                disabled: Vec::new(),
             });
         }
     }
@@ -148,6 +154,8 @@ pub(super) fn merge_keyed(
     let mut last: HashMap<(String, String), String> = HashMap::new();
     // Every number a row ever had, so that a removed one is not used again.
     let mut used: HashSet<u16> = HashSet::new();
+    // The keys of the rows switched off by `disable`.
+    let mut off: HashSet<String> = HashSet::new();
     for (i, path) in layers.iter().enumerate() {
         let file = path.display().to_string();
         let text = match read(path) {
@@ -163,6 +171,7 @@ pub(super) fn merge_keyed(
                     used.extend(new.iter().map(|r| r.num));
                     rows = new;
                     last.clear();
+                    off.clear();
                 }
                 Err(e) => issues.corrupt(&file, "", e),
             }
@@ -175,6 +184,7 @@ pub(super) fn merge_keyed(
                 issues: &mut issues,
                 touched: &mut touched,
                 last: &mut last,
+                off: &mut off,
                 name,
                 keying,
             };
@@ -188,9 +198,16 @@ pub(super) fn merge_keyed(
     // without a number all have 0 and keep their order.)
     rows.sort_by_key(|r| r.num);
     let body: Vec<&str> = rows.iter().map(|r| r.text.as_str()).collect();
+    let mut disabled: Vec<u16> = rows
+        .iter()
+        .filter(|r| off.contains(&r.id))
+        .map(|r| r.num)
+        .collect();
+    disabled.sort_unstable();
     Ok(Merged {
         text: format!("[\n{}\n]\n", body.join(",\n")),
         touched,
+        disabled,
     })
 }
 
@@ -202,6 +219,14 @@ pub(super) fn read_table<T: DeserializeOwned>(
 ) -> Result<String, ContentError> {
     let merged = merge_table(dirs, name)?;
     merged.check::<T>()?;
+    if !merged.disabled.is_empty() {
+        return Err(ContentError::new(vec![crate::issue::ContentIssue::new(
+            name,
+            "disable",
+            IssueKind::Conflict,
+        )
+        .with(["this table has no rows that can be switched off"])]));
+    }
     Ok(merged.text)
 }
 
@@ -265,6 +290,7 @@ struct Done<'a> {
     issues: &'a mut Issues,
     touched: &'a mut Vec<Touched>,
     last: &'a mut HashMap<(String, String), String>,
+    off: &'a mut HashSet<String>,
     name: &'a str,
     keying: &'a Keying<'a>,
 }
@@ -276,6 +302,7 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
         issues,
         touched,
         last,
+        off,
         name: file_name,
         keying,
     } = done;
@@ -285,11 +312,15 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
     };
     let mut change = Vec::new();
     let mut remove = Vec::new();
+    let mut disable = Vec::new();
+    let mut enable = Vec::new();
     let mut add = Vec::new();
     for (key, value) in &parts {
         let target = match *key {
             "change" => &mut change,
             "remove" => &mut remove,
+            "disable" => &mut disable,
+            "enable" => &mut enable,
             "add" => &mut add,
             other => {
                 issues.push(
@@ -369,12 +400,47 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
             issues.duplicate(file, &at, "row in remove", &id);
         } else if let Some(i) = rows.iter().position(|r| r.id == id) {
             let row = rows.remove(i);
+            off.remove(&id);
             if keying.numbered {
                 REMOVED.with(|r| r.borrow_mut().push((file_name.to_string(), row.num)));
             }
             gone.push(id);
         } else {
             issues.dangling(file, &at, "remove", "row", &id);
+        }
+    }
+
+    // `disable` switches a row off, `enable` back on (a later layer's); the row stays in the file.
+    if !keying.numbered && (!disable.is_empty() || !enable.is_empty()) {
+        issues.conflict(
+            file,
+            "disable",
+            "this table has no numbers to switch off by",
+        );
+    } else {
+        for (part, on) in [("disable", false), ("enable", true)] {
+            let list = if on { &enable } else { &disable };
+            let mut named: Vec<String> = Vec::new();
+            for text in list {
+                let id = (keying.canon)(text);
+                let at = format!("{part}[{}]", id.as_deref().unwrap_or(text));
+                let Some(id) = id else {
+                    issues.out_of_range(file, &at, part, text, "the number of a row");
+                    continue;
+                };
+                if named.contains(&id) {
+                    issues.duplicate(file, &at, &format!("row in {part}"), &id);
+                } else if rows.iter().any(|r| r.id == id) {
+                    if on {
+                        off.remove(&id);
+                    } else {
+                        off.insert(id.clone());
+                    }
+                    named.push(id);
+                } else {
+                    issues.dangling(file, &at, part, "row", &id);
+                }
+            }
         }
     }
 

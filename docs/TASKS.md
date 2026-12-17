@@ -67,6 +67,13 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
 | 1060 | Medium | Mod / Rules | Caster of Magic: close the remaining gaps of `caster_of_magic_gaps.md` |
 | 1061 | Medium | Mod | Caster of Magic: check the starting buildings settings against the program |
+| 1063 | Medium | Mod / Def | `disable` cascade: buildings, units, races, heroes that depend on a disabled row; references skipped, a race with no buildable unit is an issue *Needs:* 1062 |
+| 1064 | Medium | Mod / Client | `version_of` in `mod.ron`: the four version mods exclude each other; the mods screen switches the other off *Needs:* 1062 |
+| 1065 | Medium | Mod / Content | The base content built on Warlord's data, renumbered without gaps by one throw-away script *Needs:* 1062, 1063 |
+| 1066 | Medium | Mod / Content | `caster_of_magic` and `warlord` become patches over the new base: `change` for values, `disable` for what a version lacks *Needs:* 1065 |
+| 1067 | Medium | Mod / Rules | Mods `original_1_3` and `community_patch`: the rule-set presets move out of `rules_settings.ron`, the rule values become their patches *Needs:* 1062, 1064 |
+| 1068 | Medium | Mod / Tests | Version mods: each loads, plays, and sets every value the old mod set; pins, hashes, `modding.md` and `warlord.md` brought up to date *Needs:* 1065, 1066, 1067 |
+| 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1035 | Medium | Mod | Warlord: the heroes |
 | 1036 | Low | Mod / Legal | Warlord: check the rights to the Civizard map tiles, then decide whether to copy them |
 | 1039 | Medium | Rules / Mod | Warlord item powers: Colossal Power, Sacred, Vampiric |
@@ -389,3 +396,17 @@ units. *Needs:* nothing.
 **1060. Caster of Magic: close the remaining gaps.** What `docs/caster_of_magic_gaps.md` still lists: heroes (fortress casting skill, spell points, skill values, the Necromancer's spells, Thief and Ranger abilities), fortress lightning and power, item bonus limits, Summoning Circle's cost, the city rules seen but not done (gold limit, Famine, Nature's Eye, retorts), the Poor and Rich mineral and Climate settings, Orihalcon in new-ore events, and the rows under "Not verified" and "Not checked". Check each against the program before changing it, and take its row out of the report.
 
 **1061. Caster of Magic: starting buildings.** Check what a wizard's capital starts with (`capital_buildings`) and what an outpost starts with against the program and the manual. The mod keeps the original's capital list for every race, so a Halfling capital starts with a Barracks that Halflings cannot build; the manual says each wizard starts with a Sawmill.
+
+**1063. `disable` cascade.** A building whose `requires` is disabled, a unit that needs a disabled building or belongs to a disabled race, a hero whose unit is disabled: disabled by the loader. A list that names a disabled row skips it; a race left with no buildable unit is an issue. *Needs:* 1062.
+
+**1064. `version_of` in `mod.ron`.** At most one active mod carries it; the mods screen turns the old one off when another is turned on, the command line refuses two. *Needs:* 1062.
+
+**1065. The base built on Warlord's data.** Owner's decision 17 December 2026 ([`mod-versions.md`](mod-versions.md)): the base content takes Warlord's rows and values, plus what the original and Caster of Magic have that Warlord lacks; every table is renumbered once, gaps closed, by a throw-away script that rewrites each reference by number (content, client files, names, help, art tables, mods, `mods-example`). Tests that break on the new content are rewritten to read the content, never moved to new literals. Old saves are not carried over. *Needs:* 1062, 1063.
+
+**1066. The version mods as patches.** `mods/warlord` becomes (nearly) empty, `mods/caster_of_magic` the `change` and `disable` that make the base Caster of Magic; names, art tables and settings move with their rows. *Needs:* 1065.
+
+**1067. `original_1_3` and `community_patch`.** The rule sets `1.31`, `1.6` and MK's mod of `rules_settings.ron` and the version values listed in `game-settings.md` ("on in v1.31") become the `Patch` of these mods; the base keeps one default. *Needs:* 1062, 1064.
+
+**1068. Tests and records of the version mods.** Each version mod loads over the base, plays (the AI test `mods.rs`) and holds every value the old mod set (`c12_shipped_mods.rs`); `scripts/ron_hashes.py --update`, `scripts/refresh_records.sh`, then `modding.md` and `warlord.md`. *Needs:* 1065, 1066, 1067.
+
+**1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.

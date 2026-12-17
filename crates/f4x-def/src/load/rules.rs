@@ -39,8 +39,8 @@ fn parse<T: serde::de::DeserializeOwned>(dirs: &[&Path], name: &str) -> Result<T
 }
 
 /// The registry of the rows of a file; the problem is noted when the rows cannot make one.
-fn table<T: Def>(file: &str, defs: Vec<T>, problems: &mut Issues) -> Registry<T> {
-    Registry::try_new(defs).unwrap_or_else(|e| {
+fn table<T: Def>(file: &str, defs: Vec<T>, off: &[u16], problems: &mut Issues) -> Registry<T> {
+    Registry::try_new_with_off(defs, |n| off.binary_search(&n).is_ok()).unwrap_or_else(|e| {
         problems.duplicate(file, "", "the number of a row (rows must rise)", e);
         Registry::default()
     })
@@ -241,7 +241,13 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
     if !issues.is_empty() {
         return Err(ContentError::new(issues.into_vec()));
     }
+    let off = merges
+        .iter()
+        .filter(|(_, m)| !m.disabled.is_empty())
+        .map(|(name, m)| (*name, m.disabled.clone()))
+        .collect();
     let parts = Parts {
+        off,
         config,
         races,
         units,
@@ -266,6 +272,8 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
 
 /// What the files hold, before the tables are built.
 struct Parts {
+    /// The numbers a mod switched off, by table file (`Merged::disabled`).
+    off: std::collections::HashMap<&'static str, Vec<u16>>,
     config: RulesConfig,
     races: Vec<RaceDef>,
     units: Vec<UnitDef>,
@@ -405,12 +413,43 @@ fn assemble(mut parts: Parts) -> Result<Rules, ContentError> {
 fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, ContentError> {
     let mut problems = Issues::new();
     let keep = |element: Element, num: u16| !dropped.contains(&(element, num));
-    let races = table("races.ron", p.races.clone(), &mut problems);
-    let units = table("units.ron", p.units.clone(), &mut problems);
-    let abilities = table("abilities.ron", p.abilities.clone(), &mut problems);
-    let buildings = table("buildings.ron", p.buildings.clone(), &mut problems);
-    let realms = table("realms.ron", p.realms.clone(), &mut problems);
-    let spells = table("spells.ron", p.spells.clone(), &mut problems);
+    let off = |file: &str| -> &[u16] { p.off.get(file).map_or(&[], Vec::as_slice) };
+    let races = table(
+        "races.ron",
+        p.races.clone(),
+        off("races.ron"),
+        &mut problems,
+    );
+    let units = table(
+        "units.ron",
+        p.units.clone(),
+        off("units.ron"),
+        &mut problems,
+    );
+    let abilities = table(
+        "abilities.ron",
+        p.abilities.clone(),
+        off("abilities.ron"),
+        &mut problems,
+    );
+    let buildings = table(
+        "buildings.ron",
+        p.buildings.clone(),
+        off("buildings.ron"),
+        &mut problems,
+    );
+    let realms = table(
+        "realms.ron",
+        p.realms.clone(),
+        off("realms.ron"),
+        &mut problems,
+    );
+    let spells = table(
+        "spells.ron",
+        p.spells.clone(),
+        off("spells.ron"),
+        &mut problems,
+    );
     let items = table(
         "items.ron",
         p.items
@@ -418,10 +457,21 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
             .filter(|i| keep(Element::Item, i.num))
             .cloned()
             .collect(),
+        off("items.ron"),
         &mut problems,
     );
-    let item_powers = table("item_powers.ron", p.item_powers.clone(), &mut problems);
-    let level_paths = table("level_paths.ron", p.level_paths.clone(), &mut problems);
+    let item_powers = table(
+        "item_powers.ron",
+        p.item_powers.clone(),
+        off("item_powers.ron"),
+        &mut problems,
+    );
+    let level_paths = table(
+        "level_paths.ron",
+        p.level_paths.clone(),
+        off("level_paths.ron"),
+        &mut problems,
+    );
     let wizards = table(
         "wizards.ron",
         p.wizards
@@ -429,9 +479,15 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
             .filter(|w| keep(Element::Wizard, w.num))
             .cloned()
             .collect(),
+        off("wizards.ron"),
         &mut problems,
     );
-    let retorts = table("retorts.ron", p.retorts.clone(), &mut problems);
+    let retorts = table(
+        "retorts.ron",
+        p.retorts.clone(),
+        off("retorts.ron"),
+        &mut problems,
+    );
     if !problems.is_empty() {
         return Err(ContentError::new(problems.into_vec()));
     }
