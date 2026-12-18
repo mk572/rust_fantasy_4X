@@ -33,6 +33,9 @@ impl World {
     /// The turn from which monsters leave their lairs: the setting on Average and harder, the
     /// original's 50 on Intro and Easy (patch 1.40 sets 40 only above Easy).
     pub(crate) fn monster_first_turn(&self) -> u32 {
+        if let Some(turn) = self.content.rules.config.threat.clocks.monster_first_turn {
+            return turn;
+        }
         if self.difficulty()
             >= self
                 .content
@@ -61,16 +64,28 @@ impl World {
                     .is_some_and(|r| !spared.contains(&r))
             })
             .collect();
-        if zones.is_empty() {
+        let clocks = self.content.rules.config.threat.clocks.clone();
+        if zones.is_empty() || zones.len() as u32 <= clocks.monster_lairs_over {
             return Vec::new();
         }
-        self.threat.monster_clock += rng.roll(d + 1);
+        let grown = match clocks.monster_roll {
+            Some((sides, offset)) => {
+                (i64::from(rng.roll(sides.max(1))) + i64::from(offset) + i64::from(d)).max(0) as u32
+            }
+            None => rng.roll(d + 1),
+        };
+        self.threat.monster_clock += grown;
         let threat = &self.content.rules.config.threat;
-        if self.threat.monster_clock
-            < threat
+        let limit = match clocks.monster_limit_over_players {
+            Some(n) => n / (self.wizards().len() as u32).max(1),
+            None => threat
                 .monster_clock_base
-                .saturating_sub(threat.monster_clock_step * d)
-        {
+                .saturating_sub(threat.monster_clock_step * d),
+        };
+        if self.threat.monster_clock < limit {
+            return Vec::new();
+        }
+        if clocks.clocks_keep_count && round < self.monster_first_turn() {
             return Vec::new();
         }
         self.threat.monster_clock = 0;
@@ -105,8 +120,15 @@ impl World {
             return Vec::new();
         };
         let threat = &self.content.rules.config.threat;
-        let mut budget = ((rng.roll(d + 1) + rng.roll(d + 1)) * round
-            / threat.monster_budget_turns.max(1)) as i32;
+        let mut budget = match clocks.monster_budget {
+            Some((level_plus, turn_plus, flat)) => {
+                ((d as i32 + level_plus) * (round as i32 + d as i32 + turn_plus) + flat).max(0)
+            }
+            None => {
+                ((rng.roll(d + 1) + rng.roll(d + 1)) * round / threat.monster_budget_turns.max(1))
+                    as i32
+            }
+        };
         // On a landmass that holds a computer wizard's cities and none of the human's the budget is
         // halved.
         let human = self.human();

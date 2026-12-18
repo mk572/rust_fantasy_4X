@@ -40,6 +40,14 @@ Patch(
     outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 24)), buildings: [5 /* smithy */],
         spell_growth: [(28 /* gaias_blessing */, 40), (147 /* stream_of_life */, 100)],
         curse_shrink: [(182 /* evil_presence */, 7), (195 /* pestilence */, 25), (188 /* famine */, 15), (109 /* chaos_rift */, 12)]),
+    // The DLC's clocks and budgets, read from `WIZARDS.EXE` overlay 164 (`docs/caster_of_magic_gaps.md`): the
+    // monsters leave from turn 32 and the raiders from 26, a clock keeps its count until then, a lair of Life
+    // guards sends monsters too, more than three lairs must be intact, the raiders' clock goes off at 20, a
+    // fortress and Myrror send as many raiders as any city, and the computer wizards' land has no cut budget.
+    threat: (raider_limit: 20, spared_realms: [], ai_land_budget_percent: 100, fortress_raiders: (1, 1), myrror_raider_until: 0,
+        clocks: (monster_roll: Some((3, -1)), monster_limit_over_players: Some(75), monster_first_turn: Some(32),
+            raider_first_turn: 26, clocks_keep_count: true, monster_lairs_over: 3,
+            monster_budget: Some((2, -24, 16)), raider_ramp_turns: 65)),
     // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
     wizard: (noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on the two hardest levels.

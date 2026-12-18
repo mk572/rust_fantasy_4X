@@ -2859,6 +2859,46 @@ pub struct ThreatRules {
     /// The alternative raid from the sea (`threat/sea_raid.rs`, setting `sea_raids`).
     #[serde(default)]
     pub sea_raid: SeaRaidRules,
+    /// The other way of keeping the clocks and the budget that the Caster of Magic DLC has
+    /// (`docs/caster_of_magic_gaps.md`, "Difficulty levels"); the default is the original's.
+    #[serde(default)]
+    pub clocks: ClockRules,
+}
+
+/// What differs in the DLC's raider and monster clocks, the monsters' budget and the raiders'
+/// count. Every field's default is the original's way.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ClockRules {
+    /// The monsters' clock grows each turn by a roll of this many sides, plus the offset, plus the
+    /// difficulty rank (`(3, -1)`: `Random(3) - 1 + rank`); none: by a roll from 1 to the rank plus 1.
+    #[serde(default)]
+    pub monster_roll: Option<(u32, i32)>,
+    /// The monsters' clock goes off at this number over the number of wizards in the game, in
+    /// place of `monster_clock_base` less a step for each rank.
+    #[serde(default)]
+    pub monster_limit_over_players: Option<u32>,
+    /// The monsters leave their lairs from this turn, in place of the setting `monster_start_turn`.
+    #[serde(default)]
+    pub monster_first_turn: Option<u32>,
+    /// The raiders come from this turn.
+    #[serde(default)]
+    pub raider_first_turn: u32,
+    /// Before its first turn a clock keeps what it has counted; in the original it starts again
+    /// from nothing each time it goes off.
+    #[serde(default)]
+    pub clocks_keep_count: bool,
+    /// There must be more intact lairs than this for the monsters to leave (the original: none,
+    /// so one is enough).
+    #[serde(default)]
+    pub monster_lairs_over: u32,
+    /// The monsters' budget is `(rank + level_plus) * (turn + rank + turn_plus) + flat` in place
+    /// of two rolls of the rank times the turn over `monster_budget_turns`.
+    #[serde(default)]
+    pub monster_budget: Option<(i32, i32, i32)>,
+    /// Before this turn a raiding party is the count times the turn over it (0: no such ramp).
+    #[serde(default)]
+    pub raider_ramp_turns: u32,
 }
 
 /// The raid from the sea: a free party of a random race lands on a far coast.

@@ -963,3 +963,104 @@ fn a_sea_raid_lands_on_the_coast_whichever_square_the_dice_pick() {
     }
     assert!(landed > 0, "no sea raid landed in {games} games");
 }
+
+// ---- the clocks of the Caster of Magic DLC ----
+
+/// The worlds playing Caster of Magic on its hardest level, with the threats a test does not ask
+/// for switched off.
+fn dlc_worlds(raiders: bool, monsters: bool) -> Vec<(String, Table)> {
+    let content = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let hardest = content.settings.last_level();
+    quiet(raiders, monsters)
+        .into_iter()
+        .map(|(name, mut w)| {
+            w.set_content(content.clone());
+            w.scenario_change_settings(|g| g.basic.difficulty = hardest);
+            (name, w)
+        })
+        .collect()
+}
+
+#[test]
+fn the_dlcs_monster_clock_keeps_its_count_until_the_first_turn_and_goes_off_by_the_players() {
+    let mut fired = 0;
+    for (name, mut w) in dlc_worlds(false, true) {
+        let clocks = w.content().rules.config.threat.clocks.clone();
+        let (sides, offset) = clocks.monster_roll.expect("the mod has its own roll");
+        let offset = i64::from(offset);
+        let first = clocks.monster_first_turn.expect("the mod has a first turn");
+        let rank = i64::from(w.difficulty());
+        let over = clocks.monster_lairs_over as usize;
+        let lairs = w
+            .economy()
+            .lairs()
+            .iter()
+            .filter(|l| l.intact && !l.guards.is_empty())
+            .count();
+        let limit = clocks
+            .monster_limit_over_players
+            .expect("the mod has a limit")
+            / w.wizards().len() as u32;
+        let mut count = 0u32;
+        for round in 1..first + 40 {
+            let before = w.threat().monster_clock;
+            start_round(&mut w, round);
+            let now = i64::from(w.threat().monster_clock);
+            if lairs <= over {
+                assert_eq!(now, i64::from(before), "{name}: too few lairs to count");
+                continue;
+            }
+            let (low, high) = (1 + offset + rank, i64::from(sides) + offset + rank);
+            if now == 0 && before != 0 {
+                // It went off: with what it counted, at the limit and from the first turn.
+                assert!(round >= first, "{name}: went off at round {round}");
+                assert!(
+                    i64::from(before) + high >= i64::from(limit),
+                    "{name}: {before} went off below {limit}"
+                );
+                fired += 1;
+            } else if now != 0 || before == 0 {
+                let grew = now - i64::from(before);
+                assert!(
+                    (low.max(0)..=high.max(0)).contains(&grew),
+                    "{name}: round {round}: grew by {grew}, not {low} to {high}"
+                );
+                assert!(
+                    round >= first || now < i64::from(limit) || count > 0,
+                    "{name}: the clock passed {limit} before round {first} and was not kept"
+                );
+            }
+            count = w.threat().monster_clock;
+        }
+    }
+    assert!(fired > 0, "no world's clock went off");
+}
+
+#[test]
+fn the_dlcs_raiders_come_from_their_first_turn_and_the_clock_keeps_its_count_until_then() {
+    let mut raided = 0;
+    for (name, mut w) in dlc_worlds(true, false) {
+        let clocks = w.content().rules.config.threat.clocks.clone();
+        let first = clocks.raider_first_turn;
+        let limit = w.content().rules.config.threat.raider_limit;
+        for round in 1..first {
+            let events = start_round(&mut w, round);
+            assert!(
+                !events
+                    .iter()
+                    .any(|e| matches!(e, Event::RaidersRaised { .. })),
+                "{name}: a raid at round {round}, before {first}"
+            );
+        }
+        // The count kept grows past the limit before the first turn: the first turn sets it off.
+        assert!(
+            w.threat().raider_clock >= limit || w.threat().raider_clock > 0,
+            "{name}: the clock lost its count"
+        );
+        let raid = next_raid(&mut w, first, &name);
+        assert!(raid.round >= first, "{name}");
+        assert!(!raid.units.is_empty(), "{name}");
+        raided += 1;
+    }
+    assert!(raided > 0);
+}

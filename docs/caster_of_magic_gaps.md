@@ -100,12 +100,23 @@ new game starts at Normal, as the DLC does).
   wizard's conquest adds to the chance of a building's loss is 10, 20, 20, 28, 35, 40, 45 (overlay 123 near
   0x434; `world.conquest_toll_percent`; the monsters' keep the rules' own). Not copied: a floor of 30 for a
   computer wizard's figure in the outpost routine (overlay 142 near 0x210e), whose use is not clear.
-- Task 1082, a different rule, not a figure: the computer wizards are made by a routine of their own (no
-  erasure dice, no consolidation of realms, no Myrran rule; levels above Normal take another branch with
-  chances that fall with the level), so the levels say none of those; the monsters' clock, which adds
-  `Random(3) - 1 + level` to a counter that has to pass a number of the land size and the turn (ours is
-  `monster_clock_base - step * rank`); the raiders' count scaled down by the turn before 80; the extra
-  swordsmen of the computer wizards.
+- Done (task 1082, part 2), `WIZARDS.EXE` overlay 164 (`threat.clocks` of `rules.ron`, the mod's `rules.ron`):
+  - Monsters' clock (`Make_Monsters`): it grows each turn by `Random(3) - 1 + rank` (the original: a roll of 1 to rank + 1)
+    and goes off at 75 over the number of players in the game (`_num_players`: the human and the computer wizards; the
+    first report called it the land size, which it is not; ours counts the wizards still living), not at 50 less 5 a
+    rank. Before turn 32 the clock keeps its count (the original starts it again from nothing), so on the hardest levels
+    the monsters come at turn 32 itself. More than three lairs must be intact, and the lairs of Life guards send monsters
+    too. The budget is `(rank + 2) * (turn + rank - 24) + 16`, where the original's is two rolls of the rank times
+    the turn over 5, with no cut on a land of the computer wizards only.
+  - Raiders (`Make_Raiders`): the clock goes off at 20 (the original 30) and only from turn 26, keeping its count
+    until then. The party is `(rank + 2) * troops / 8` (`raider_percent`), with no cut for a fortress city or for Myrror,
+    and before turn 65 it is that times the turn over 65, at least one.
+  - Not copied: a flag at data word `0xbdb2` that adds two to the party and sets the raider clock to 12 (what it
+    stands for is not known). The routine at 0x467 of the overlay computes `((turn * 5 / 4 - 33) * rank / 2) + 60`, but
+    its result is never read; the budget passed is the one above.
+- Task 1082, part 1 (still open): the computer wizards are made by a routine of their own (no erasure dice, no
+  consolidation of realms, no Myrran rule; levels above Normal take another branch with chances that fall with the
+  level), so the levels say none of those; the extra swordsmen of the computer wizards.
 
 ## Wrong in the first report
 

@@ -50,7 +50,14 @@ impl World {
         if self.threat.raider_clock < self.content.rules.config.threat.raider_limit {
             return Vec::new();
         }
+        let clocks = &self.content.rules.config.threat.clocks;
+        if clocks.clocks_keep_count && round < clocks.raider_first_turn {
+            return Vec::new();
+        }
         self.threat.raider_clock = 0;
+        if round < clocks.raider_first_turn {
+            return Vec::new();
+        }
         if self.sea_raid_comes(rng) {
             if let Some(events) = self.make_sea_raid(round, rng) {
                 return events;
@@ -72,6 +79,10 @@ impl World {
         }
         if pos.plane == crate::map::Plane::Myrror && round < threat.myrror_raider_until {
             count /= threat.myrror_raider_divisor.max(1);
+        }
+        let ramp = threat.clocks.raider_ramp_turns;
+        if ramp > 0 && round < ramp {
+            count = count * round / ramp;
         }
         let count = count.max(1) as usize;
         let troops = source.troops.clone();
