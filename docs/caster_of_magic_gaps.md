@@ -58,7 +58,23 @@ It is **not a complete list of differences**, see [Not checked](#not-checked).
   magic power (Min, Low, Fair, High, Max) and five of land size (Tiny, Small, Fair, Large, Huge; the
   landmass loop asks for 150, 250, 400, 550 and 700 squares of a plane's 2400). Ours: `magic_levels`,
   `node.power_add` and `land_sizes` (`docs/modding.md`, "Levels of the magic power and land size").
-  Not done: the difficulty levels (task 1079) and the lair budgets (task 1080).
+  Not done: the lair budgets (task 1080).
+- **Difficulty levels (task 1079):** seven (Easy, Normal, Fair, Advanced, Expert, Master, Lunatic; the
+  new game starts at Normal, as the DLC does), read from the program. `WIZARDS.EXE` data segment
+  0x1FEA: the table of eight words a level (growth, the computer wizards' overland spell cost, production,
+  gold, power, research, food, upkeep; the original's outpost growth is gone); the score percent is
+  50, 100, 120, 150, 175, 200, 250 (overlay 107 near 0xa8c); the raiders are `(level + 2) / 8` of the
+  troops, not `/ 6` (`Make_Raiders`); the events' pressure is 50, 66, 75, 80 and then 100 (`Determine_Event`);
+  a fled battle is safe for the human on Easy only. `MAGIC.EXE`: the human starts with `(8 - level) * 20` gold; a
+  computer wizard with 0, 120, 140, 250, 500, 700 and 900 gold and a quarter of it in mana (overlay 56); its
+  picks are `max(12, 8 + level)`; the lair monster budget is halved on Easy and the same on every other level, the
+  lair treasure follows no level (overlay 51). Not in the engine yet (task 1081): the computer wizards'
+  overland spell cost (100, 80, 80, 66, 50, 50, 40 percent), the fortress lightning, hero experience and the
+  conquest destruction by level; the DLC's own way of making the computer wizards (no erasure dice, no
+  consolidation, no Myrran rule; the levels say none); its monster and raider clocks, which are not
+  `monster_clock_base - step * level` (`Make_Monsters` adds `Random(3) - 1 + level` to a counter that has to
+  pass a number of the land size and the turn); the computer wizards' extra swordsmen; the outpost growth
+  (a quarter chance a level above Easy of one to three more).
 - **Checked, no gap:**
   - Legendary: (level + 1) * 5 fame, Super Legendary (level + 1) * 7.5; the help text's 3 is stale.
   - Huntress without Web: the manual's change log removes it ("Removed Web Spell from Huntress hero").

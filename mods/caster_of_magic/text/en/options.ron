@@ -1,4 +1,4 @@
-// The words of the options step where Caster of Magic's levels differ from the base's.
+// The words of the options step (the seven difficulty levels, the land sizes and magic levels) where Caster of Magic's levels differ from the base's.
 {
     "options.land_tiny": "Tiny",
     "options.land_fair": "Fair",
@@ -7,4 +7,16 @@
     "options.magic_fair": "Fair",
     "options.magic_high": "High",
     "options.magic_max": "Max",
+    "options.level_normal": "Normal",
+    "options.difficulty_normal": "Normal",
+    "options.level_fair": "Fair",
+    "options.difficulty_fair": "Fair",
+    "options.level_advanced": "Advanced",
+    "options.difficulty_advanced": "Advanced",
+    "options.level_expert": "Expert",
+    "options.difficulty_expert": "Expert",
+    "options.level_master": "Master",
+    "options.difficulty_master": "Master",
+    "options.level_lunatic": "Lunatic",
+    "options.difficulty_lunatic": "Lunatic",
 }
