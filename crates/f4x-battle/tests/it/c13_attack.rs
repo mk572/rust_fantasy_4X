@@ -1330,3 +1330,91 @@ fn a_units_own_to_block_stat_is_the_block_it_fights_with() {
         );
     }
 }
+
+/// Caster of Magic's Animate Dead (task 1104): it raises the other side's dead as well, a creature
+/// of Death too, but not a unit already undead and not a Magic Immune one of the other side; what
+/// the shipped rules refuse stays refused without the mod.
+#[test]
+fn animate_dead_in_the_mod_takes_the_other_sides_dead() {
+    use f4x_battle::battle::content_ref::ContentRef;
+    use f4x_battle::unit::{BattleUnit, Status};
+    use f4x_battle::Side;
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let modded = std::sync::Arc::new(
+        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
+    );
+    let with_ability = |num: u16| {
+        modded
+            .rules
+            .units
+            .iter()
+            .find(|(_, d)| {
+                d.kind != f4x_def::rules::UnitKind::Hero
+                    && d.abilities.iter().any(|a| a.num() == num)
+            })
+            .map(|(id, _)| id.num())
+            .unwrap_or_else(|| panic!("a unit with ability {num}"))
+    };
+    let death_immune = with_ability(15 /* death_immunity */);
+    let magic_immune = with_ability(39 /* magic_immunity */);
+    let fallen_foe = |foe: u16, modded_content: bool| {
+        let mut b = f4x_battle::testutil::face_to_face(104, foe, 1);
+        if modded_content {
+            b.content = ContentRef::new(modded.clone());
+        }
+        let arc = b.content.arc();
+        let id = b.content.rules.units.id_numbered(foe).expect("the unit");
+        let side = b.units[1].side;
+        let mut unit = BattleUnit::from_def(&b.content.rules, id, side);
+        unit.bind(&arc);
+        unit.id = 1;
+        b.units[1] = unit;
+        b.units[1].kill();
+        b.units[1].status = Status::Dead;
+        f4x_battle::testutil::StubWorld::sourced(&b).install(&mut b);
+        b
+    };
+    let caster = Side::Attacker;
+    let plain = f4x_battle::testutil::face_to_face(104, 104, 1);
+    let ordinary = plain.units[1].unit_id.expect("a unit").num();
+    assert!(
+        !fallen_foe(ordinary, false).can_animate(caster, 1),
+        "the shipped rules take only the caster's own dead"
+    );
+    assert!(
+        fallen_foe(ordinary, true).can_animate(caster, 1),
+        "the mod takes the other side's dead"
+    );
+    assert!(
+        fallen_foe(death_immune, true).can_animate(caster, 1),
+        "the mod does not refuse a creature of Death"
+    );
+    assert!(
+        !fallen_foe(magic_immune, true).can_animate(caster, 1),
+        "a foe immune to magic is refused"
+    );
+    let mut undead = fallen_foe(ordinary, true);
+    undead.units[1].undead = true;
+    assert!(
+        !undead.can_animate(caster, 1),
+        "a unit already undead is refused"
+    );
+    // Cast: it comes back on the caster's side and returns to the dead when the battle ends.
+    let mut b = fallen_foe(ordinary, true);
+    let world = f4x_battle::testutil::StubWorld::sourced(&b);
+    let cast = f4x_battle::battle::BattleCommand::Cast {
+        spell: f4x_battle::testutil::spell_id(194 /* animate_dead */),
+        aim: f4x_battle::battle::SpellAim::Unit(1),
+        mana: 0,
+    };
+    let got = f4x_battle::testutil::act(&mut b, &world, cast);
+    assert!(got.is_ok(), "the cast: {got:?}");
+    assert_eq!(b.units[1].side, caster, "it fights for the caster");
+    assert!(b.units[1].animated_enemy, "it was the other side's");
+}

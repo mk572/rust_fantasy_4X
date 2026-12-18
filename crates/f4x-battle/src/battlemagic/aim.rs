@@ -328,11 +328,19 @@ impl Battle {
         let Some(u) = self.unit(id) else {
             return false;
         };
-        u.side == side
-            && u.status == Status::Dead
+        let changes = &self.content.rules.battle.changes;
+        let rules = &self.content.rules;
+        let own = u.side == side;
+        u.status == Status::Dead
             && u.fate() != Fate::Gone
+            && (own || changes.animate_foes)
+            // With Death creatures allowed, a unit already undead is still not raised again.
+            && !(changes.animate_death_creatures && u.undead)
+            // A foe immune to magic is refused; the caster's own is not.
+            && (own || !u.is_immune_to(&[DamageType::Magic], rules))
             // Death Immunity keeps a unit from rising as undead (1.50 notes 496, 498).
-            && !u.is_immune_to(&[DamageType::Death], &self.content.rules)
+            && (changes.animate_death_creatures
+                || !u.is_immune_to(&[DamageType::Death], rules))
             && self
                 .source_kind(u)
                 .is_some_and(|(kind, _)| kind != UnitKind::Hero)

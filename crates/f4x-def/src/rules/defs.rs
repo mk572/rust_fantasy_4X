@@ -1728,6 +1728,11 @@ pub struct BattleChanges {
     /// What an animated unit gains in melee, defence and to hit; it has Weapon Immunity, and one
     /// that fought for the enemy dies again when the battle ends.
     pub animate_bonus: Option<i32>,
+    /// Animate Dead takes the dead of either side, not only the caster's own; a unit that is
+    /// Magic Immune is refused unless it was the caster's (task 1104).
+    pub animate_foes: bool,
+    /// Animate Dead no longer refuses a unit immune to Death magic (task 1104).
+    pub animate_death_creatures: bool,
     /// Who dies in Black Sleep cannot be raised.
     /// Wall of Darkness stops shots out as well as in.
     pub wall_of_darkness_both_ways: bool,
