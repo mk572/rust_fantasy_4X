@@ -75,8 +75,8 @@ pub struct World {
     /// auto-builder, which asks for it in every city. Cleared when something is completed, since
     /// that changes the upkeep. `None` outside that pass: nothing is kept.
     pub(crate) net_gold_memo: std::cell::Cell<NetGoldMemo>,
-    /// The round the last command or round start named (the host owns the round; this is a copy for
-    /// rules that read the turn, like a lair's tiers). Not saved: the next command sets it.
+    /// The round the master last told the world (`World::round`). The master owns the round and saves it
+    /// with the game, and sets it again after a load, so the world does not save it.
     pub(crate) round: std::cell::Cell<u32>,
     /// The squares where a unit was put since the last command ended (`unit/sanity.rs`): the only
     /// squares that command can have pushed over the sanity limit.

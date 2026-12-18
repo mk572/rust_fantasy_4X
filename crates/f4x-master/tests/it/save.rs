@@ -200,3 +200,14 @@ fn a_save_of_version_5_with_realms_by_number_reads_as_the_same_game() {
     let realms = |g: &Game| -> Vec<Realm> { g.economy().nodes().iter().map(|n| n.realm).collect() };
     assert_eq!(realms(&back), realms(&game));
 }
+
+/// The world knows the round the master is in, also right after a load (rules that depend on the turn
+/// read it from the world).
+#[test]
+fn a_loaded_game_tells_its_world_the_round_it_is_in() {
+    for (name, mut game) in games() {
+        game.set_round(game.round() + 7);
+        let (loaded, _) = read(&written(&game, Vec::new())).expect("loads");
+        assert_eq!(loaded.world().round(), game.round(), "{name}");
+    }
+}

@@ -418,6 +418,18 @@ impl World {
         self.events.start(event, None, None);
     }
 
+    /// The round the game is in, as the master last told the world (with a command, a round start or
+    /// [`World::set_round`]). Rules that depend on the turn read it here.
+    pub fn round(&self) -> u32 {
+        self.round.get()
+    }
+
+    /// The master tells the world the round it is in: at the start of a game, after a load and when a
+    /// test skips ahead. Commands and round starts keep it current after that.
+    pub fn set_round(&self, round: u32) {
+        self.round.set(round);
+    }
+
     /// Work out the round's tally, as the start of the round `round` does (`world/tally.rs`),
     /// for a scenario that set up its cities and armies by hand.
     pub fn scenario_reckon_tally(&mut self, round: u32) {

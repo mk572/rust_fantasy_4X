@@ -460,7 +460,7 @@ impl World {
         // A young game lowers the tiers (task 1084): see `YoungGame`.
         if let Some(young) = lair_rules.young_game {
             let limit = young.limit(i32::from(self.difficulty_level()));
-            let round = i64::from(self.round.get());
+            let round = i64::from(self.round());
             if lair.special == 4 && round < i64::from(limit) {
                 lair.special = 5;
             } else if lair.special == 3 && round < i64::from(limit - young.rare_earlier) {

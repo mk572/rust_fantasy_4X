@@ -155,6 +155,7 @@ impl SaveFile {
             state.players = turn_players(&world);
         }
         let mut game = Game::new(world, state.rng.clone());
+        game.world.set_round(state.round);
         game.state = state;
         game.battle = battle;
         Ok(Restored {

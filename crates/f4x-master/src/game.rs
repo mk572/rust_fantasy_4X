@@ -85,6 +85,7 @@ impl Game {
     /// generator all its random numbers come from; one that made the world goes on from there.
     pub fn new(world: World, rng: GameRng) -> Self {
         let state = save::GameState::first_round(rng, step::turn_players(&world));
+        world.set_round(state.round);
         Self {
             world,
             battle: None,
@@ -384,6 +385,7 @@ impl Game {
         let skipped = i64::from(round) - i64::from(self.state.round);
         self.world.scenario_age_wars(skipped);
         self.world.scenario_reckon_tally(round);
+        self.world.set_round(round);
         self.state.round = round;
     }
 }
