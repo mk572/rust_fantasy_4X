@@ -1736,6 +1736,9 @@ pub struct BattleChanges {
     /// Defence the city's defenders gain in every fight at a city that has walls or a Wall of
     /// Fire, on top of the wall's own bonus (task 1106). 0 gives nothing.
     pub garrison_defense: i32,
+    /// Only this many defence dice are rolled with the unit's to-block bonus (or penalty); the
+    /// rest roll at the base chance (task 1107). `None`: all of them.
+    pub block_bonus_dice: Option<i32>,
     /// Who dies in Black Sleep cannot be raised.
     /// Wall of Darkness stops shots out as well as in.
     pub wall_of_darkness_both_ways: bool,

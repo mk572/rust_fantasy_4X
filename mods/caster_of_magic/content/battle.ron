@@ -18,7 +18,7 @@ Patch(
     // What Caster of Magic changed in the way spells act in a battle.
     changes: (web_melee_only: true, fissure_damage: Some((21, 5)), herb_mastery_heals: 2, confused_desert: true,
         haste_counters_once: true, stasis_in_battle: Some(-5), taken_undispellable: true,
-        holy_armor: Some((5, 2)), raise_dead_health_percent: Some(50), animate_bonus: Some(1), animate_foes: true, animate_death_creatures: true, garrison_defense: 2,
+        holy_armor: Some((5, 2)), raise_dead_health_percent: Some(50), animate_bonus: Some(1), animate_foes: true, animate_death_creatures: true, garrison_defense: 2, block_bonus_dice: Some(15),
         wall_of_darkness_both_ways: true,
         blessed_defenders: 1, ward_weakens: Some((2, 3, 3)), fortress_lifts_defenders: true,
             cloud_of_shadow_fields: ["terror", "black_prayer", "mana_leak"], mastery_is_uncounterable: true,

@@ -1472,3 +1472,37 @@ fn a_raised_unit_keeps_its_share_of_hit_points_rounded_up() {
     }
     assert!(odd > 0, "some unit has a share that does not divide");
 }
+
+/// Caster of Magic: only the first dice of a defence roll get the unit's to-block bonus, the rest
+/// roll at the base chance (`block_bonus_dice`, task 1107). Within the limit the two rule sets
+/// roll the same dice; past it the mod's defender blocks less, and the shipped rules cap nothing.
+#[test]
+fn the_to_block_bonus_only_counts_for_the_first_dice_of_a_defence_roll() {
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let content = f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"));
+    let modded = &content.rules.battle;
+    let cap = modded.changes.block_bonus_dice.expect("the mod sets it");
+    assert!(
+        rules().changes.block_bonus_dice.is_none(),
+        "the shipped rules do not"
+    );
+    let total = |rules: &f4x_def::rules::BattleRules, defense: i32| {
+        let mut r = rng(31);
+        (0..2_000)
+            .map(|_| {
+                let mut d = def(100, 100, defense);
+                d.to_block = 2;
+                process_attack(rules, &combatant(60, 0), 4, &mut d, &mut r).points
+            })
+            .sum::<i32>()
+    };
+    assert_eq!(total(modded, cap), total(&rules(), cap), "within the limit");
+    let (capped, free) = (total(modded, cap * 3), total(&rules(), cap * 3));
+    assert!(capped > free, "{capped} vs {free}");
+}

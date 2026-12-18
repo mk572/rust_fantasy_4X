@@ -146,16 +146,19 @@ impl DefenderState {
         } else {
             0
         };
-        roll_successes(
-            rules.combat_die,
-            defense,
-            self.to_block - eldritch - attacker.block_penalty,
-            rng,
-        ) + if invulnerable {
-            rules.invulnerability_block
-        } else {
-            0
-        }
+        let pluses = self.to_block - eldritch - attacker.block_penalty;
+        // The dice past `block_bonus_dice` roll at the base chance.
+        let (bonus_dice, base_dice) = match rules.changes.block_bonus_dice {
+            Some(cap) => (defense.min(cap.max(0)), (defense - cap.max(0)).max(0)),
+            None => (defense, 0),
+        };
+        roll_successes(rules.combat_die, bonus_dice, pluses, rng)
+            + roll_successes(rules.combat_die, base_dice, 0, rng)
+            + if invulnerable {
+                rules.invulnerability_block
+            } else {
+                0
+            }
     }
 
     /// Hit points left over all figures.
