@@ -18,7 +18,7 @@ coal.
 
 ## City rules seen in the program, not done
 
-- Famine adds no unrest there. Not verified: the manual says nothing of it, and a search of the program's `MAGIC.EXE`
+- Famine adds no unrest there (task 1075). Not verified: the manual says nothing of it, and a search of the program's `MAGIC.EXE`
   (capstone, 16-bit) did not find the unrest function in either the DLC's or the Official Release's file.
 - Some retorts add to a city's taxes, power or research.
 
