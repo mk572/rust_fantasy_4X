@@ -27,7 +27,7 @@ impl World {
     /// The realm of the creatures that guard a site, `None` for a site without guards.
     fn guard_realm_of(&self, guards: &[(UnitId, u32)]) -> Option<Realm> {
         let rules = &self.content.rules;
-        rules.units.get(guards.first()?.0).realm
+        rules.units.try_get(guards.first()?.0)?.realm
     }
 
     /// The turn from which monsters leave their lairs: the setting on Average and harder, the
