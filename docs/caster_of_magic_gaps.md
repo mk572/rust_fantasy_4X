@@ -7,7 +7,7 @@ nothing here has been fixed. "Ours" means the game with the mod loaded.
 **Fixed since:** the ores' gold, power, unit discounts and outpost growth, Orihalcon ore and its
 armor, where the ores lie (the program's Fair mineral setting), mountain and chaos node production,
 and the Lizardmen Settlers' movement (2). The Thief's Charmed and Lucky, the Ranger's Poison Immunity and the Death Lord's spells (the program's
-Necromancer: Animate Dead, Black Sleep, Gate of Hades, Zombies). Then the buildings and city income: the tax table and
+Necromancer: Animate Dead, Black Sleep, Gate of Hades, Zombies). Nature's Eye adds 4 research (the manual says so). Then the buildings and city income: the tax table and
 the tax income (a gold each citizen and half the original's rate), the Dwarves' taxes (+50%, not
 double), Halfling research, Beastmen power, the unrest between the races (`TERRSTAT.LBX`), the
 Cathedral's Nightshade bonus (and Nightshade needing an Alchemists' Guild), the Colosseum's fame,
@@ -18,7 +18,8 @@ coal.
 
 ## City rules seen in the program, not done
 
-- Famine adds no unrest there, and Nature's Eye seems to add 4 research.
+- Famine adds no unrest there. Not verified: the manual says nothing of it, and a search of the program's `MAGIC.EXE`
+  (capstone, 16-bit) did not find the unrest function in either the DLC's or the Official Release's file.
 - Some retorts add to a city's taxes, power or research.
 
 Still open from that work:
