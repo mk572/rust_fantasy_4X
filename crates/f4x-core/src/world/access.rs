@@ -323,6 +323,23 @@ impl World {
         self.change_population(city, |p| p.figures = figures);
     }
 
+    /// An outpost grows (or shrinks) for one turn, as at the start of a turn.
+    pub fn scenario_grow_outpost(
+        &mut self,
+        city: hecs::Entity,
+        rng: &mut crate::world::rng::GameRng,
+    ) {
+        self.grow_outpost(city, rng);
+    }
+
+    /// Make a city an outpost of `tens` tens of people, as a scenario sets it up.
+    pub fn scenario_make_outpost(&mut self, city: hecs::Entity, tens: u32) {
+        self.change_population(city, |p| {
+            p.figures = 0;
+            p.tens = tens;
+        });
+    }
+
     /// Put a lasting spell on a unit, as a scenario sets it up (no cost, no upkeep paid).
     pub fn scenario_enchant_unit(&mut self, unit: hecs::Entity, spell: SpellId, caster: PlayerId) {
         self.add_unit_enchantment(unit, spell, caster);

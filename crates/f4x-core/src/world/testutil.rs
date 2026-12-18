@@ -306,6 +306,7 @@ macro_rules! drawing_ops {
             autobuild_choice(city: $crate::world::testutil::Entity, owner: $crate::player::PlayerId) -> Option<$crate::city::production::ProductionItem>;
             set_autobuild(city: $crate::world::testutil::Entity, plan: Option<$crate::city::autobuild::BuildPlan>) -> Result<(), $crate::city::production::ProductionError>;
             conquer_city(city: $crate::world::testutil::Entity, winner: $crate::player::PlayerId, city_damage: u32) -> Vec<$crate::world::Event>;
+            scenario_grow_outpost(city: $crate::world::testutil::Entity) -> ();
             raze_city(player: $crate::player::PlayerId, city: $crate::world::testutil::Entity) -> Vec<$crate::world::Event>;
             found_neutral_city(pos: $crate::map::Position, race: $crate::rules::RaceId) -> $crate::world::testutil::Entity;
             apply_production(city: $crate::world::testutil::Entity, production: f4x_def::half_int::HalfInt) -> Option<$crate::city::production::Finished>;

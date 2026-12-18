@@ -152,3 +152,59 @@ fn a_computer_wizards_overland_spells_cost_its_levels_share_and_nothing_else_cha
         assert_eq!(costs(&w, p), as_human, "{name}");
     }
 }
+
+/// One turn of growth of the first outpost-to-be of each world's first wizard, played by the
+/// computer with a bonus of `bonus` percent, from an empty outpost and the same draws every time:
+/// for each world its name, the largest size of the city, and the tens it grew.
+fn outpost_tens(bonus: u16) -> Vec<(String, i32, u32)> {
+    let mut out = Vec::new();
+    for (name, mut w, p) in games() {
+        let Some((city, _)) = w.economy().cities_of(p).into_iter().next() else {
+            continue;
+        };
+        w.set_human(None);
+        w.scenario_change_settings(|g| g.ai.outpost_growth_percent = bonus);
+        w.apply_wizard_settings();
+        w.scenario_make_outpost(city, 0);
+        let size = w
+            .economy()
+            .city_economy_with(city, 0)
+            .map_or(0, |e| e.max_size as i32);
+        w.scenario_grow_outpost(city);
+        let pop = w.city_population(city);
+        assert_eq!(
+            pop.figures, 0,
+            "{name}: the outpost became a city in a turn"
+        );
+        out.push((name, size, pop.tens));
+    }
+    out
+}
+
+#[test]
+fn a_computer_wizards_outpost_adds_its_levels_excess_over_a_hundred_to_the_growth_percent() {
+    let steady = caster_of_magic()
+        .rules
+        .config
+        .outpost
+        .steady
+        .expect("the mod has steady outposts");
+    let base = outpost_tens(100);
+    assert!(
+        !base.is_empty(),
+        "no world had a city to make an outpost of"
+    );
+    for more in [10u16, 30, 50] {
+        for ((name, size, was), (_, _, got)) in base.iter().zip(outpost_tens(100 + more)) {
+            // The level's excess over 100 adds that many points to the percent of the people
+            // the outpost grows by: that share of them, in tens, to within a ten's rounding.
+            let people = i64::from((size + steady.extra_size) * steady.factor);
+            let want = people * i64::from(more) / 1000;
+            let moved = i64::from(got) - i64::from(*was);
+            assert!(
+                (moved - want).abs() <= 1,
+                "{name}: bonus +{more}: the tens moved by {moved}, wanted about {want}"
+            );
+        }
+    }
+}
