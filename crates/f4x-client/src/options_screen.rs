@@ -485,11 +485,19 @@ mod tests {
         app.apply_default_game(rec);
         let o = &mut app.options;
         assert_eq!(o.settings(&settings).rules.limit_ai_races, !shipped);
-        o.difficulty = 4;
+        let hardest = settings.last_level();
+        o.difficulty = hardest;
         o.changed_here(true, &settings);
         let made = o.settings(&settings);
         assert_eq!(made.rules.limit_ai_races, !shipped);
-        assert_eq!(made.basic.difficulty, 4, "the level's own figures");
-        assert_eq!(made.ai.production_percent, 300);
+        assert_eq!(made.basic.difficulty, hardest, "the level's own figures");
+        assert_eq!(
+            made.ai.production_percent,
+            settings
+                .level(hardest)
+                .expect("the level is listed")
+                .ai
+                .production_percent
+        );
     }
 }

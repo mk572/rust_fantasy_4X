@@ -485,7 +485,9 @@ fn level_game(level: u8, wizards: u8, seed: u64) -> Game {
 
 #[test]
 fn each_level_gives_its_starting_gold_and_the_computer_wizards_their_bonuses() -> TestResult {
-    for level in 0..=5u8 {
+    let settings = &content().settings;
+    for level in 0..=settings.last_level() {
+        let def = settings.level(level).expect("the level is listed");
         let w = level_game(level, 2, 5);
         let human = w.human().expect("the game has a human");
         let ai = w
@@ -495,7 +497,7 @@ fn each_level_gives_its_starting_gold_and_the_computer_wizards_their_bonuses() -
             .expect("it is there");
         assert_eq!(
             w.player(human).expect("the player exists").treasury().gold,
-            [125, 100, 75, 50, 40, 25][usize::from(level)]
+            def.wizards.starting_gold.human
         );
         assert_eq!(
             w.player(ai).expect("the player exists").treasury().gold,
@@ -509,7 +511,7 @@ fn each_level_gives_its_starting_gold_and_the_computer_wizards_their_bonuses() -
         assert_eq!(percent(human), 100);
         assert_eq!(
             percent(ai),
-            [100, 125, 150, 200, 300, 400][usize::from(level)],
+            i32::from(def.ai.production_percent),
             "level {level}"
         );
     }
@@ -519,7 +521,16 @@ fn each_level_gives_its_starting_gold_and_the_computer_wizards_their_bonuses() -
 #[test]
 fn computer_wizards_are_made_to_the_levels_pick_budget() -> TestResult {
     use f4x_core::wizard::{all_retorts, retort_cost};
-    for (level, picks) in [(2u8, 11), (3, 13), (4, 14), (5, 15)] {
+    let settings = &content().settings;
+    for level in 0..=settings.last_level() {
+        let picks = i32::from(
+            settings
+                .level(level)
+                .expect("the level is listed")
+                .wizards
+                .picks
+                .ai,
+        );
         for seed in [1u64, 2, 3, 4] {
             let w = level_game(level, 3, seed);
             let human = w.human().expect("the game has a human");

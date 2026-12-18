@@ -615,7 +615,7 @@ mod tests {
                 all_ai: true,
                 ..Default::default()
             };
-            spec.settings.basic.difficulty = 5;
+            spec.settings.basic.difficulty = shipped().settings.last_level();
             let w = new_game(shipped(), &spec)?.0;
             for (e, info, pos) in w.economy().cities() {
                 if w.is_neutral_player(info.owner) {
