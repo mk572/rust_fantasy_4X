@@ -1418,3 +1418,57 @@ fn animate_dead_in_the_mod_takes_the_other_sides_dead() {
     assert_eq!(b.units[1].side, caster, "it fights for the caster");
     assert!(b.units[1].animated_enemy, "it was the other side's");
 }
+
+/// Caster of Magic's Raise Dead (task 1103): a raised unit keeps its share of the hit points
+/// rounded up, whatever the figures and the hit points of each.
+#[test]
+fn a_raised_unit_keeps_its_share_of_hit_points_rounded_up() {
+    use f4x_battle::battle::content_ref::ContentRef;
+    use f4x_battle::unit::{BattleUnit, Status};
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let modded = std::sync::Arc::new(
+        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
+    );
+    let percent = modded
+        .rules
+        .battle
+        .changes
+        .raise_dead_health_percent
+        .expect("the mod keeps a share of the health") as i32;
+    let mut odd = 0;
+    for (id, def) in modded.rules.units.iter() {
+        if def.kind != f4x_def::rules::UnitKind::Normal {
+            continue;
+        }
+        let mut b = f4x_battle::testutil::face_to_face(104, 104, 1);
+        b.content = ContentRef::new(modded.clone());
+        let arc = b.content.arc();
+        let mut unit = BattleUnit::from_def(&b.content.rules, id, b.units[0].side);
+        unit.bind(&arc);
+        unit.id = 1;
+        b.units[1] = unit;
+        b.units[1].side = b.units[0].side;
+        let whole = b.units[1].hit_points();
+        b.units[1].kill();
+        b.units[1].status = Status::Dead;
+        let world = f4x_battle::testutil::StubWorld::sourced(&b);
+        let cast = f4x_battle::battle::BattleCommand::Cast {
+            spell: f4x_battle::testutil::spell_id(136 /* raise_dead */),
+            aim: f4x_battle::battle::SpellAim::Unit(1),
+            mana: 0,
+        };
+        if f4x_battle::testutil::act(&mut b, &world, cast).is_err() {
+            continue;
+        }
+        let kept = (whole * percent + 99) / 100;
+        assert_eq!(b.units[1].hit_points(), kept.max(1), "unit {}", id.num());
+        odd += i32::from(whole * percent % 100 != 0);
+    }
+    assert!(odd > 0, "some unit has a share that does not divide");
+}

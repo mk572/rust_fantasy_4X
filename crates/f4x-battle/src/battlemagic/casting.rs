@@ -182,7 +182,9 @@ impl Battle {
             let u = &mut self.units[id];
             let whole = u.hit_points();
             let mut state = u.defender_state(&self.content.rules, Default::default());
-            let lost = whole - (whole * health as i32).div_euclid(100).max(1);
+            // The health kept is rounded up (task 1103).
+            let kept = (whole * health as i32 + 99).div_euclid(100).max(1);
+            let lost = whole - kept;
             crate::attack::unblockable(&mut state, lost);
             u.set_from(&state);
             u.unhealable = true;
