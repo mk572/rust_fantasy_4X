@@ -506,6 +506,8 @@ fn a_heros_mana_comes_from_skill_level_and_items_and_helps_only_at_the_fortress(
         assert!(old > young, "{name}: {young} to {old}");
         let helps = w.hero_casting_skill(p);
         assert!(helps > 0 && helps < old, "{name}: {helps} of {old}");
+        let share = w.content().rules.config.wizard.hero_fortress_share;
+        assert_eq!(helps, old / share, "{name}: one part in {share} of {old}");
         // An item of spell skill adds to the mana of a hero that has any.
         let (slot, item) = fitting(&w, caster, |i| i.bonus.spell_skill > 0)
             .expect("a staff or wand of spell skill");

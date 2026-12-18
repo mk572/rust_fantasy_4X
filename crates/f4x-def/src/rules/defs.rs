@@ -2209,6 +2209,9 @@ pub struct WizardRules {
     pub fortress_half_per_book: i32,
     pub fortress_books_full: i32,
     pub fortress_half_per_extra_book: i32,
+    /// The share of its mana a hero standing on the fortress adds to the wizard's casting skill: one
+    /// part in `hero_fortress_share` (2 is half).
+    pub hero_fortress_share: i32,
 }
 
 /// What a good is worth to a wizard in a trade, in percent (`worth` = cost * percent / 100).

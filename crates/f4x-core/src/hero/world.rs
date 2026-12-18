@@ -220,18 +220,19 @@ impl World {
         }
     }
 
-    /// Casting skill the wizard's heroes add (`Player_Hero_Casting_Skill`): half the mana of each
-    /// hero standing on the fortress square. It pays for a spell over turns, on top of the
+    /// Casting skill the wizard's heroes add (`Player_Hero_Casting_Skill`): the share
+    /// (`hero_fortress_share`) of the mana of each hero standing on the fortress square. It pays for a spell over turns, on top of the
     /// wizard's own skill.
     pub fn hero_casting_skill(&self, player: PlayerId) -> i32 {
         let Some(fortress) = self.wizard(player).and_then(|w| w.fortress()) else {
             return 0;
         };
+        let share = self.content.rules.config.wizard.hero_fortress_share.max(1);
         self.units()
             .hero_units(player)
             .into_iter()
             .filter(|&h| self.units().unit_position(h) == Some(fortress))
-            .map(|h| self.units().hero_mana(h) / 2)
+            .map(|h| self.units().hero_mana(h) / share)
             .sum()
     }
 
