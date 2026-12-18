@@ -123,10 +123,18 @@ impl World {
         } else if GlobalEffect::MeteorStorm.is_in(def) {
             self.preview_meteor_storm(caster, &mut out);
         } else if GlobalEffect::GreatWasting.is_in(def) {
-            self.preview_scatter(100, &mut out, |w, at| w.check_corrupt(at).is_ok());
+            self.preview_scatter(100, 0, &mut out, |w, at| w.check_corrupt(at).is_ok());
         } else if GlobalEffect::Armageddon.is_in(def) {
             let sea = self.content.rules.config.spell_effects.sea_percent;
-            self.preview_scatter(sea, &mut out, |w, at| w.can_armageddon_volcano(at));
+            let per_land = self
+                .content
+                .rules
+                .config
+                .spell_effects
+                .armageddon_per_land_size;
+            self.preview_scatter(sea, per_land, &mut out, |w, at| {
+                w.can_armageddon_volcano(at)
+            });
         } else if let Some(at) = square {
             if UnitEffect::BlackWind.is_in(def) {
                 self.preview_black_wind(spell, at, &mut out);
@@ -363,7 +371,8 @@ impl World {
         }
     }
 
-    /// One turn of Great Wasting or Armageddon (`pick_squares`): `min_squares` to
+    /// One turn of Great Wasting or Armageddon (`pick_squares`; `per_land` times the land size's
+    /// step when it is set, else) `min_squares` to
     /// `min_squares + square_spread - 1` picks, each of up to `scatter_tries` random squares on
     /// either plane until one passes `fit` (a sea square kept with `sea_percent`). The share of
     /// them each city's land is expected to take, by the fit squares it works (a square two
@@ -371,6 +380,7 @@ impl World {
     fn preview_scatter(
         &self,
         sea_percent: u32,
+        per_land: u32,
         out: &mut StrikePreview,
         fit: impl Fn(&World, Position) -> bool,
     ) {
@@ -378,7 +388,11 @@ impl World {
             return;
         };
         let effects = &self.content.rules.config.spell_effects;
-        let wanted = effects.min_squares as f32 + (effects.square_spread as f32 + 1.0) / 2.0 - 1.0;
+        let wanted = if per_land > 0 {
+            (per_land * (self.land_size() as u32 + 1)) as f32
+        } else {
+            effects.min_squares as f32 + (effects.square_spread as f32 + 1.0) / 2.0 - 1.0
+        };
         let weight = |at: Position| {
             if !fit(self, at) {
                 0.0

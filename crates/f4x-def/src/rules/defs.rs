@@ -2206,6 +2206,11 @@ pub struct SpellEffectRules {
     pub min_squares: u32,
     pub square_spread: u32,
     pub scatter_tries: u32,
+    /// Armageddon's squares a turn: this many for each step of the land size, one more than its
+    /// number (small 0, medium 1, large 2), in place of `min_squares` and `square_spread`; 0 keeps those.
+    pub armageddon_per_land_size: u32,
+    /// The same for Doomsday (`doomsday_min_squares` and `doomsday_square_spread` when 0).
+    pub doomsday_per_land_size: u32,
     pub sea_percent: u32,
     /// The power a sanctified unit makes each turn.
     pub sanctify_power: i32,

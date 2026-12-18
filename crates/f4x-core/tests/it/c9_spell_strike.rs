@@ -767,3 +767,28 @@ fn the_blight_a_great_wasting_keeper_works_adds_its_squares_to_the_power_base() 
     // And nobody else's does.
     assert_eq!(w.economy().blight_power(other), 0, "{name}");
 }
+
+#[test]
+fn armageddon_raises_as_many_volcanoes_a_turn_as_the_rules_give_each_step_of_the_land_size() {
+    // The shipped game raises a few at random; Caster of Magic raises so many for each step.
+    let content = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let per_land = content.rules.config.spell_effects.armageddon_per_land_size;
+    assert!(per_land > 0, "Caster of Magic sets the number of a step");
+    for (name, mut w, p, _) in rivals() {
+        w.set_content(content.clone());
+        // Spell 119, armageddon, kept by `p`.
+        w.scenario_add_global(p, SpellId::new(119));
+        let wanted = per_land as usize * (w.land_size() as usize + 1);
+        let mut most = 0;
+        for _ in 0..TRIES {
+            let raised = w
+                .end_round()
+                .iter()
+                .filter(|e| matches!(e, Event::VolcanoRaised { .. }))
+                .count();
+            assert!(raised <= wanted, "{name}: {raised} of {wanted} in a turn");
+            most = most.max(raised);
+        }
+        assert_eq!(most, wanted, "{name}: no turn raised them all");
+    }
+}

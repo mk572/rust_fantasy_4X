@@ -76,7 +76,7 @@ impl World {
         &mut self,
         player: PlayerId,
         spare_cities: bool,
-        (min, spread): (u32, u32),
+        (per_land, min, spread): (u32, u32, u32),
         sea_percent: u32,
         fit: impl Fn(&World, Position) -> bool,
         rng: &mut GameRng,
@@ -84,7 +84,11 @@ impl World {
         let Some((w, h)) = self.map.as_ref().map(|m| (m.width(), m.height())) else {
             return Vec::new();
         };
-        let wanted = min + rng.roll(spread) - 1;
+        let wanted = if per_land > 0 {
+            per_land * (self.land_size() as u32 + 1)
+        } else {
+            min + rng.roll(spread) - 1
+        };
         let mut found: Vec<Position> = Vec::new();
         for _ in 0..wanted {
             for _ in 0..self.content.rules.config.spell_effects.scatter_tries {
@@ -118,7 +122,7 @@ impl World {
     /// is proof against it, see `city/economy.rs`).
     fn great_wasting(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let spells = &self.content.rules.config.spell_effects;
-        let count = (spells.min_squares, spells.square_spread);
+        let count = (0, spells.min_squares, spells.square_spread);
         let squares = self.pick_squares(
             player,
             false,
@@ -136,7 +140,11 @@ impl World {
     /// Doomsday: land squares away from the caster's cities are corrupted.
     fn doomsday(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let spells = &self.content.rules.config.spell_effects;
-        let count = (spells.doomsday_min_squares, spells.doomsday_square_spread);
+        let count = (
+            spells.doomsday_per_land_size,
+            spells.doomsday_min_squares,
+            spells.doomsday_square_spread,
+        );
         let squares = self.pick_squares(
             player,
             true,
@@ -155,7 +163,11 @@ impl World {
     /// (seldom), owned by the caster, who gains a point of power from each.
     fn armageddon(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let spells = &self.content.rules.config.spell_effects;
-        let count = (spells.min_squares, spells.square_spread);
+        let count = (
+            spells.armageddon_per_land_size,
+            spells.min_squares,
+            spells.square_spread,
+        );
         let squares = self.pick_squares(
             player,
             false,
