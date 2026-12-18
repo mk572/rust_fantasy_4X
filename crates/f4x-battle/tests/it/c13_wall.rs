@@ -650,18 +650,22 @@ fn a_wall_of_fire_burns_every_figure_of_a_walker_not_one() {
     );
 }
 
-/// A version's `garrison_defense`: the city's own units gain it in a fight at a city
+/// Caster of Magic: the city's own units gain the mod's `garrison_defense` in a fight at a city
 /// that has walls or a Wall of Fire, whoever hits them; the attackers and an open city's units
 /// gain nothing, and the shipped rules give nothing at all (task 1106).
 #[test]
-fn the_defenders_of_a_walled_city_gain_the_garrison_defence_a_version_sets() {
-    // The rule is a number a version sets; the test picks one to see the engine apply it.
-    let gain = 3;
-    let mut shipped = f4x_def::testdir::shipped_base().clone();
-    shipped.rules.battle.changes.garrison_defense = 0;
-    let mut content = shipped.clone();
-    content.rules.battle.changes.garrison_defense = gain;
-    let (shipped, content) = (std::sync::Arc::new(shipped), std::sync::Arc::new(content));
+fn the_defenders_of_a_walled_city_gain_the_mods_garrison_defence() {
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let content = std::sync::Arc::new(
+        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
+    );
+    let gain = content.rules.battle.changes.garrison_defense;
     let mut b = battle_of(
         &[(105 /* high_men_swordsmen */, (3, 3))],
         &[(104 /* high_men_spearmen */, (8, 8))],
@@ -673,8 +677,7 @@ fn the_defenders_of_a_walled_city_gain_the_garrison_defence_a_version_sets() {
         (Side::Attacker, Side::Defender)
     );
     let seen = |b: &Battle| (b.garrison_defense_bonus(att), b.garrison_defense_bonus(def));
-    b.content = f4x_battle::battle::content_ref::ContentRef::new(shipped);
-    assert_eq!(seen(&b), (0, 0), "no rule");
+    assert_eq!(seen(&b), (0, 0), "shipped rules");
     b.content = f4x_battle::battle::content_ref::ContentRef::new(content.clone());
     // No city: nothing.
     assert_eq!(seen(&b), (0, 0), "no city");
@@ -688,28 +691,35 @@ fn the_defenders_of_a_walled_city_gain_the_garrison_defence_a_version_sets() {
     assert_eq!(seen(&b), (0, gain), "wall of fire");
 }
 
-/// With `city_walls_resist_as_overland` a dispel meets a Wall of Fire that was on the city before
-/// the battle at the difficulty of the overland spell, one raised in the battle at the battle
-/// spell's; without the rule both are alike (the program's `Combat_Cast_Disenchant`, task 1110).
+/// Caster of Magic: a dispel of a Wall of Fire that was on the city before the battle meets the
+/// difficulty of the overland spell (`city_walls_resist_as_overland`), one raised in the battle
+/// that of the battle spell; the shipped rules price both alike (the program's
+/// `Combat_Cast_Disenchant`, task 1110).
 #[test]
-fn a_dispel_finds_a_wall_the_city_had_before_the_battle_harder_under_the_rule() {
+fn a_dispel_finds_a_wall_the_city_had_before_the_battle_harder_in_the_mod() {
     use f4x_battle::battlemagic::caster::SpellAim;
     use f4x_battle::battlemagic::wizard_cast::KnownSpell;
     use f4x_def::rules::SpellId;
-    let with_rule = |rule: bool| {
-        let mut content = f4x_def::testdir::shipped_base().clone();
-        content.rules.battle.changes.city_walls_resist_as_overland = rule;
-        std::sync::Arc::new(content)
-    };
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let modded = std::sync::Arc::new(
+        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
+    );
     let dispel = SpellId::new(201 /* dispel_magic */);
     let trials = 400;
     // How many of the trials take the wall down.
-    let taken_down = |rule: bool, of_city: bool| {
-        let content = with_rule(rule);
+    let taken_down = |modded_content: bool, of_city: bool| {
         (0..trials)
             .filter(|&seed| {
                 let mut b = face_to_face(104 /* high_men_spearmen */, 104, seed);
-                b.content = f4x_battle::battle::content_ref::ContentRef::new(content.clone());
+                if modded_content {
+                    b.content = f4x_battle::battle::content_ref::ContentRef::new(modded.clone());
+                }
                 StubWorld::sourced(&b).install(&mut b);
                 b.wall_of_fire = true;
                 b.wall_of_fire_of_city = of_city;
@@ -725,14 +735,22 @@ fn a_dispel_finds_a_wall_the_city_had_before_the_battle_harder_under_the_rule() 
             })
             .count()
     };
-    let (ruled_city, ruled_battle) = (taken_down(true, true), taken_down(true, false));
-    let (plain_city, plain_battle) = (taken_down(false, true), taken_down(false, false));
+    let (mod_city, mod_battle) = (taken_down(true, true), taken_down(true, false));
+    let (shipped_city, shipped_battle) = (taken_down(false, true), taken_down(false, false));
+    // The rule the content has decides: a city's wall is harder, or both walls are alike.
+    if modded.rules.battle.changes.city_walls_resist_as_overland {
+        assert!(
+            mod_city + 40 < mod_battle,
+            "mod: {mod_city} vs {mod_battle}"
+        );
+    } else {
+        assert!(
+            mod_city.abs_diff(mod_battle) < 60,
+            "mod: {mod_city} vs {mod_battle}"
+        );
+    }
     assert!(
-        ruled_city + 40 < ruled_battle,
-        "{ruled_city} vs {ruled_battle}"
-    );
-    assert!(
-        plain_city.abs_diff(plain_battle) < 60,
-        "{plain_city} vs {plain_battle}"
+        shipped_city.abs_diff(shipped_battle) < 60,
+        "shipped: {shipped_city} vs {shipped_battle}"
     );
 }

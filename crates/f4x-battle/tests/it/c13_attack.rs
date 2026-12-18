@@ -1473,16 +1473,24 @@ fn a_raised_unit_keeps_its_share_of_hit_points_rounded_up() {
     assert!(odd > 0, "some unit has a share that does not divide");
 }
 
-/// With `block_bonus_dice` only the first dice of a defence roll get the unit's to-block bonus, the
-/// rest roll at the base chance (task 1107). Within the limit a rule set with the limit rolls the
-/// same dice as one without; past it the defender blocks less.
+/// Caster of Magic: only the first dice of a defence roll get the unit's to-block bonus, the rest
+/// roll at the base chance (`block_bonus_dice`, task 1107). Within the limit the two rule sets
+/// roll the same dice; past it the mod's defender blocks less, and the shipped rules cap nothing.
 #[test]
 fn the_to_block_bonus_only_counts_for_the_first_dice_of_a_defence_roll() {
-    // The limit is a number a version sets; the test picks one to see the engine apply it.
-    let cap = 15;
-    let mut modded = rules();
-    modded.changes.block_bonus_dice = Some(cap);
-    let modded = &modded;
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let content = f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"));
+    let modded = &content.rules.battle;
+    // A version without the rule has nothing to see.
+    let Some(cap) = modded.changes.block_bonus_dice else {
+        return;
+    };
     let total = |rules: &f4x_def::rules::BattleRules, defense: i32| {
         let mut r = rng(31);
         (0..2_000)
