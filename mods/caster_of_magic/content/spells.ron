@@ -10,6 +10,8 @@
         (num: 9 /* earth_lore */, cost: 40, research_cost: 160),
         (num: 10 /* cracks_call */, cost: 25, research_cost: 1280),
         (num: 11 /* natures_eye */, upkeep: 0, cost: 40, research_cost: 200, rarity: Common, effects: [(effect: Modify(stat: CitySight, op: Min, value: 4.5)), (effect: Modify(stat: CityResearch, op: Add, value: 4)), (effect: Custom(name: "city_effect", args: ["natures_eye"]))]),
+        // The program (`City_Rebel_Count`) no longer adds 25 percent unrest for Famine (task 1075).
+        (num: 188 /* famine */, effects: [(effect: Modify(stat: CityFood, op: Percent, value: -50)), (effect: Custom(name: "city_effect", args: ["famine"]))]),
         (num: 12 /* ice_bolt */, effects: [(when: OnCast, target: Chosen, effect: Damage(amount: 35, types: [Cold, Magic, NatureRealm], resistible: true))], cost: 25, research_cost: 1280),
         (num: 13 /* giant_spiders */, cost: 90, research_cost: 420),
         (num: 14 /* change_terrain */, cost: 32, research_cost: 960),
