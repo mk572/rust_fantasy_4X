@@ -49,7 +49,11 @@ impl World {
             0
         } else {
             let current = w.researching();
-            let before: Vec<SpellId> = w.researchable().into_iter().filter(|&s| s != som).collect();
+            let before: Vec<SpellId> = w
+                .researchable()
+                .into_iter()
+                .filter(|&s| s != som && rules.spells.is_on(s.num()))
+                .collect();
             let full: i32 = before.iter().map(|&s| w.research_cost(content, s)).sum();
             let left_before: i32 = before
                 .iter()

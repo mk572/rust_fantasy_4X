@@ -864,7 +864,7 @@ impl<'a> WizardMut<'a> {
             .view()
             .candidates()
             .into_iter()
-            .filter(|s| researchable.contains(s))
+            .filter(|s| researchable.contains(s) && content.rules.spells.is_on(s.num()))
             .collect();
         *self.get_mut::<Candidates>() = Candidates(candidates.clone());
         while candidates.len() < slots {

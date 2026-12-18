@@ -211,6 +211,8 @@ slot of the spell table; Dispelling Wave took Disenchant True's), Life Drain and
 Lightning, a dispel of a square, Earth Lore and Spell Binding gave the settings `fields.call_lightning`,
 `dispel_squares` and `earth_lore_shows_guards` of the mod; `Battle_Unit_Special_Stats` (task 1109) matched the content but for Vertigo's to-block; task 1110 priced a city's own Wall of Fire or Darkness at the overland difficulty in a dispel (`city_walls_resist_as_overland`) and found the end of `Cast_Spell_Overland` to be Fairy Ring (no gap); the confirmation box `Questionable_Spell_Cast` and the last lines of `Cast_Corruption` stay unread.
 
+The mod's spell list follows the DLC's `SPELLDAT.LBX` (owner, 18 December 2026): the 41 spells of the Official Release whose names the DLC's table no longer holds (their slots went to the DLC's own spells, which are rows 215 and up here) are in the `disable` list of `mods/caster_of_magic/content/spells.ron`. The program's `Invisiblity` is only a respelling of Invisibility. Compared by name, so a spell the DLC kept under a new name would be listed wrongly: none is known. The units of the mod keep the `disable` list they had; they were not compared with the program again.
+
 Gaps filed: 1103 (a raised unit's hit points round up), 1104 (Animate Dead's targets), 1105 (Lycanthropy takes
 enchantments off the unit), 1106 (+2 defence for the defenders of a walled city; `Calc_Battlefield_Bonuses`),
 1107 (the to-defend bonus up to 15 defence; from the manual only). Not read, task 1108: `Battle_Unit_Special_Stats`,
