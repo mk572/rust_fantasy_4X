@@ -11,7 +11,7 @@ use f4x_core::wizard::{
     WizardBuild,
 };
 use f4x_core::world::rng::GameRng;
-use f4x_core::world::setting::GameSettings;
+use f4x_core::world::setting::{GameSettings, WizardWay};
 use f4x_core::world::World;
 
 const NATURE: Realm = Realm::Nature;
@@ -123,6 +123,27 @@ pub(crate) fn make(
     rng: &mut GameRng,
 ) -> Vec<WizardBuild> {
     let rules = settings.ai.wizards;
+    if rules.way == WizardWay::Scratch
+        && !world
+            .content()
+            .rules
+            .config
+            .scratch_wizards
+            .focused
+            .options
+            .is_empty()
+    {
+        return scratch::make_all(
+            world,
+            presets,
+            settings,
+            taken,
+            count,
+            human_myrran,
+            fallback,
+            rng,
+        );
+    }
     let picks = settings.wizards.picks.ai;
     let ban = settings.rules.ban_life_and_death;
     let ids: Vec<u16> = presets.iter().map(|w| w.num).collect();
@@ -158,6 +179,11 @@ pub(crate) fn make(
             myrrans += 1;
         }
         builds.push(build);
+    }
+
+    // Ready-made wizards as they are: nothing is changed, refilled or shared between the planes.
+    if rules.way == WizardWay::Ready {
+        return builds;
     }
 
     // Opposed realms merged, one time in a hundred by the setting.
@@ -384,6 +410,8 @@ fn add_retort(world: &mut World, b: &mut WizardBuild, picks: u8, rng: &mut GameR
         b.retorts.insert(retort);
     }
 }
+
+mod scratch;
 
 #[cfg(test)]
 mod tests;

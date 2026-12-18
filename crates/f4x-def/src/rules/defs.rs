@@ -1029,6 +1029,125 @@ impl WizardDef {
     }
 }
 
+/// How a computer wizard is made from nothing, the way of `WizardWay::Scratch` (Caster of Magic's
+/// program, `MAGIC.EXE` overlay 56; `docs/game-settings.md` 4.8). Every chance is a d100 roll at
+/// most the percent given. The computer wizards of that way have the picks of the level
+/// (`wizards.picks.ai`) to spend.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ScratchWizardRules {
+    /// The chance a wizard has books in one realm (`focused`); otherwise in two (`paired`).
+    pub focused_percent: u8,
+    /// The one-realm wizards: a realm and its books, then the retorts that go with it.
+    pub focused: ScratchShape,
+    /// The two-realm wizards.
+    pub paired: ScratchShape,
+    /// The realms a left-over pick may buy books in, each a tenth of the rolls of
+    /// `top_up_books_percent`.
+    pub top_up_realms: Vec<Realm>,
+    /// While picks are left: a roll at most this buys books, above it a retort drawn from the
+    /// lottery.
+    pub top_up_books_percent: u8,
+    /// A wizard with this many retorts buys books only.
+    pub books_only_from: u8,
+    /// The most books one left-over buy takes (fewer when fewer picks are left).
+    pub top_up_most_books: u8,
+    /// The retorts a left-over pick may draw, each once.
+    pub lottery: Vec<Id<RetortDef>>,
+    /// What the level adds to the chances: a step applies when the level's rank is over its
+    /// `over`.
+    #[serde(default)]
+    pub rank_steps: Vec<ScratchRankStep>,
+    /// Retorts the lottery gives only to a wizard with two picks left.
+    #[serde(default)]
+    pub two_pick_only: Vec<Id<RetortDef>>,
+    /// What the lottery will not give.
+    #[serde(default)]
+    pub vetoes: Vec<ScratchVeto>,
+    /// How many computer wizards may be Myrran, by the number of wizards in the game; the whole
+    /// set is made again until it fits. No row for a number of wizards: no limit.
+    #[serde(default)]
+    pub myrran: Vec<ScratchMyrran>,
+    /// The points a ready-made wizard's retort scores for a computer wizard that has it, when the
+    /// portrait and name of the closest ready-made wizard are chosen (a book scores one point
+    /// for each of the lesser count).
+    pub retort_points: u8,
+}
+
+/// The wizards of one shape: how many books, and the retorts that go with the realms.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ScratchShape {
+    /// The fewest and most books a realm of the wizard gets.
+    pub books: (u8, u8),
+    /// A retort tried first.
+    #[serde(default)]
+    pub lead: Option<ScratchLead>,
+    /// The chance of the first retort of the option.
+    pub first_percent: u8,
+    /// The chance of the second.
+    pub second_percent: u8,
+    /// The realms a wizard of this shape may have, one drawn with equal chances.
+    pub options: Vec<ScratchOption>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScratchLead {
+    pub retort: Id<RetortDef>,
+    pub percent: u8,
+}
+
+/// The realms of a wizard and the two retorts that may go with them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScratchOption {
+    pub realms: Vec<Realm>,
+    #[serde(default)]
+    pub first: Option<Id<RetortDef>>,
+    #[serde(default)]
+    pub second: Option<Id<RetortDef>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScratchRankStep {
+    /// The step applies to the levels of a rank over this.
+    pub over: u8,
+    /// Added to the chance of the shape's `lead`.
+    #[serde(default)]
+    pub lead_percent_more: u8,
+    /// Added to the lottery.
+    #[serde(default)]
+    pub lottery_more: Vec<Id<RetortDef>>,
+}
+
+/// The lottery does not give `retort` when all the conditions given hold.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScratchVeto {
+    pub retort: Id<RetortDef>,
+    /// The wizard has one of these retorts.
+    #[serde(default)]
+    pub holding: Vec<Id<RetortDef>>,
+    /// The wizard has at least this many books in each of these realms.
+    #[serde(default)]
+    pub books: Vec<(Realm, u8)>,
+    /// The wizard has books in fewer realms than this (0: the condition is not made).
+    #[serde(default)]
+    pub fewer_realms_than: u8,
+}
+
+/// The computer wizards that may be Myrran in a game of `wizards` wizards: `(fewest, most)`,
+/// when the human wizard is not Myrran and when it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScratchMyrran {
+    pub wizards: u8,
+    pub human_not: (u8, u8),
+    pub human: (u8, u8),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Rarity {
     Common,
@@ -1462,6 +1581,10 @@ pub struct RulesConfig {
     /// `Consolidate_Spell_Book_Realms`, `INITGAME.c`). A coin flip says which of a pair takes the
     /// books of the other: heads, the first. A pair is listed once.
     pub mergeable_realms: Vec<(Realm, Realm)>,
+    /// How a computer wizard is made from nothing, for the levels whose `ai.wizards.way` is
+    /// `Scratch`.
+    #[serde(default)]
+    pub scratch_wizards: ScratchWizardRules,
     /// The minerals (feature numbers) a world event can put on the map.
     pub event_ores: Vec<u16>,
     /// The levels of the mineral setting (poor, fair, rich), each the number of mineral sites a

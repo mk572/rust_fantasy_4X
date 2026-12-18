@@ -114,9 +114,17 @@ new game starts at Normal, as the DLC does).
   - Not copied: a flag at data word `0xbdb2` that adds two to the party and sets the raider clock to 12 (what it
     stands for is not known). The routine at 0x467 of the overlay computes `((turn * 5 / 4 - 33) * rank / 2) + 60`, but
     its result is never read; the budget passed is the one above.
-- Task 1082, part 1 (still open): the computer wizards are made by a routine of their own (no erasure dice, no
-  consolidation of realms, no Myrran rule; levels above Normal take another branch with chances that fall with the
-  level), so the levels say none of those; the extra swordsmen of the computer wizards.
+- Done (task 1082, part 1), `MAGIC.EXE` overlay 56 near 0x1164 and overlay 51 near 0x12ca (`ai.wizards.way`,
+  `ai.extra_defenders`, `scratch_wizards` of `rules.ron`; the way is in `docs/game-settings.md` 4.8):
+  - Easy and Normal take a random ready-made wizard as it is (`Ready`); from Fair on a wizard is made from nothing
+    (`Scratch`): one realm of 7 to 10 books (24 percent) or two of 4 to 6, retorts by chances of the realms (the
+    lead retort rises with the level: 34, 49, 64 percent), the rest of the picks on books or on a lottery, the
+    portrait of the closest ready-made wizard. The Myrran count of the set is held to a table by the number of wizards.
+  - The retorts' numbers in the program's lists are its own (Specialist 2, Tactician 3, Omniscient 4, Cult Leader 5,
+    Guardian 6, Astrologer 11, Spellweaver 12); the content's are by `retorts.ron`.
+  - A computer capital starts with `max(2, rank)` of the race's first defender (the human's 2): 0, 0, 0, 1, 2, 3, 4 more.
+  - Not copied: the program restarts the whole set when one wizard comes out over its picks (ours makes that wizard
+    again); the program's realm roll past the five realms at four retorts (see 4.8).
 
 ## Wrong in the first report
 

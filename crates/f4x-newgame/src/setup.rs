@@ -654,6 +654,15 @@ fn start_player(
     let race_id = rules.races.id_numbered(race_def.num);
     let name = world.names().city(race_def.num, &race_def.id, 0);
     let mut army = race_def.start_army.clone();
+    // A computer wizard's capital has defenders more than a human's by the level (`ai.extra_defenders`).
+    if world.human() != Some(player) {
+        if let Some(&first) = race_def.start_army.first() {
+            army.extend(std::iter::repeat_n(
+                first,
+                usize::from(world.settings().ai.extra_defenders),
+            ));
+        }
+    }
     let extra = world.settings().starting_units;
     if extra.settler {
         army.extend(

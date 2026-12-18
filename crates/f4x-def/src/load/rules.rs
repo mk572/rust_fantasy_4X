@@ -519,6 +519,30 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         .ships
         .retain(|(_, u)| !units.contains(&u.num()));
     c.limited_ai_races.retain(|r| !races.contains(&r.num()));
+    // The way of making a wizard from nothing names retorts: what is off is not in its tables.
+    let sw = &mut c.scratch_wizards;
+    let on = |r: &crate::rules::Id<RetortDef>| !retorts.contains(&r.num());
+    for shape in [&mut sw.focused, &mut sw.paired] {
+        if shape.lead.as_ref().is_some_and(|l| !on(&l.retort)) {
+            shape.lead = None;
+        }
+        for o in &mut shape.options {
+            o.first = o.first.filter(on);
+            o.second = o.second.filter(on);
+        }
+    }
+    sw.lottery.retain(on);
+    sw.two_pick_only.retain(on);
+    for step in &mut sw.rank_steps {
+        step.lottery_more.retain(on);
+    }
+    sw.vetoes.retain(|v| on(&v.retort));
+    // A veto that asked for a retort held and now has none to ask for can never hold.
+    sw.vetoes.retain_mut(|v| {
+        let asked = !v.holding.is_empty();
+        v.holding.retain(on);
+        !(asked && v.holding.is_empty())
+    });
     // The rules that name one row they cannot do without: switching it off is an issue.
     let mutation = &c.abilities.mutation;
     let one = |set: &BTreeSet<u16>, label: &str, num: u16, problems: &mut Issues| {
@@ -1011,6 +1035,59 @@ fn check_config(r: &Rules, p: &mut Issues) {
     for &n in &c.limited_ai_races {
         if r.races.try_get(n).is_none() {
             p.dangling(F, "", "limited_ai_races", "race", n);
+        }
+    }
+    let sw = &c.scratch_wizards;
+    let named = sw
+        .focused
+        .lead
+        .iter()
+        .map(|l| l.retort)
+        .chain(
+            [&sw.focused, &sw.paired]
+                .into_iter()
+                .flat_map(|s| s.options.iter())
+                .flat_map(|o| o.first.into_iter().chain(o.second)),
+        )
+        .chain(sw.lottery.iter().copied())
+        .chain(sw.two_pick_only.iter().copied())
+        .chain(
+            sw.rank_steps
+                .iter()
+                .flat_map(|s| s.lottery_more.iter().copied()),
+        )
+        .chain(
+            sw.vetoes
+                .iter()
+                .flat_map(|v| std::iter::once(v.retort).chain(v.holding.iter().copied())),
+        );
+    for n in named {
+        if r.retorts.try_get(n).is_none() {
+            p.dangling(F, "", "scratch_wizards", "retort", n.num());
+        }
+    }
+    for v in &sw.vetoes {
+        if v.holding.is_empty() && v.books.is_empty() && v.fewer_realms_than == 0 {
+            p.conflict(
+                F,
+                "scratch_wizards",
+                format!("the veto of retort {} has no condition", v.retort.num()),
+            );
+        }
+    }
+    for shape in [&sw.focused, &sw.paired]
+        .into_iter()
+        .filter(|s| !s.options.is_empty())
+    {
+        if shape.books.0 == 0 || shape.books.0 > shape.books.1 {
+            p.conflict(
+                F,
+                "scratch_wizards",
+                "books must be two numbers from 1 up, the fewest first",
+            );
+        }
+        if shape.options.iter().any(|o| o.realms.is_empty()) {
+            p.conflict(F, "scratch_wizards", "an option has no realm");
         }
     }
     for (i, &(a, b)) in c.mergeable_realms.iter().enumerate() {

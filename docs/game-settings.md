@@ -120,6 +120,8 @@ Draft of the fields (names are proposals; ranges are enforced by `GameSettings::
 | starting_units | `settler`, `magic_spirit`, `trireme` | bool each | off | built (tasks 581 to 583): `f4x-newgame/src/setup.rs::start_player`, `launch_start_ship` (4.2) |
 | – | `console_cheats` | bool | on (every level and rule set) | built (task 825), a field of `GameSettings` itself: **no difficulty level and no shipped set changes it** and it never makes a level "custom". Custom screen row `custom.console_cheats` (Version tab); the console's `settings` shows it. Off: `mode override` is refused with the reason, and a console already in that mode leaves it when it gets such a game (`f4x-console` `Session::sync`: `docs/console.md`, "Override commands"). It closes the console's cheat mode only: the client's screenshot flags (`--offer`, `--event`, `--battle-field`) still change a game |
 | ai | `randomise_wizards` and the AI wizard rules | see 4.8 | original | `f4x-newgame/src/setup.rs` |
+| ai | `wizards.way` | `Original`, `Ready`, `Scratch` | `Original` | how a computer wizard is made (4.8, "Caster of Magic's ways"); Caster of Magic: `Ready` below Fair, `Scratch` from Fair on |
+| ai | `extra_defenders` | 0..=8 | 0 | defenders a computer capital has more than a human's, of the race's first start unit (`start_player`); Caster of Magic 0, 0, 0, 1, 2, 3, 4 |
 | ai | `growth_percent` | 100..=800 | 150 | not built (original table) |
 | ai | `outpost_growth_percent` | 100..=800 | 150 | not built |
 | ai | `production_percent` | 100..=800 | 150 | not built |
@@ -542,6 +544,39 @@ today's behaviour. Everything uses the game's seeded generator, so the soak stay
 Races are chosen later, in the start: the original limits AI races above Normal
 to five of the nine; ours has no limit, and task 379 adds lists of banned races per level (empty by default). Whether a preset wizard keeps its fixed race
 or portrait is already handled in `f4x-newgame/src/setup.rs`; this list does not change it.
+
+**Caster of Magic's ways** (task 1082; `MAGIC.EXE` overlay 56 near 0x1164, read from the program). The level says
+which way makes its computer wizards (`ai.wizards.way`); the first is the whole of the text above.
+
+- **`Ready`** (Caster of Magic's Easy and Normal): a random ready-made wizard not yet taken, as it is. No
+  consolidation, no erasure, no refill, no sharing of the planes.
+- **`Scratch`** (Fair to Lunatic): a wizard is made from nothing by the chances of `rules.ron`
+  (`scratch_wizards`; each is a d100 roll at most the percent), then takes the name and portrait of the closest
+  ready-made wizard.
+  1. **Realms.** 24 percent of the wizards are *focused*: one realm of 7 to 10 books. The rest are *paired*: two realms
+     (one of ten pairs, equal chances) of 4 to 6 books each. A pair of Life and Death is drawn again where the game
+     keeps the two apart (`ban_life_and_death`; the program allows it).
+  2. **Retorts that go with them.** A focused wizard may get the *lead* retort (Specialist) at 34 percent, then the
+     first retort of its realm at 50 and the second at 30 (Nature: Tactician, Conjurer; Sorcery: Archmage,
+     Warlord; Chaos: Sage Master, Astrologer; Life: Guardian, Famous; Death: Cult Leader, Guardian). A paired
+     wizard gets the first of its pair at 75 and the second at 30 (the table is in the content).
+     Above rank 3 the lead is 15 points likelier, on rank 6 another 15.
+  3. **The picks left** (the level's `picks.ai`, 12 to 14 in the program: `max(12, 8 + rank)`) are spent one buy at a time:
+     49 percent on 1 to 4 books of a realm drawn by the tenths of a roll (Nature, Sorcery, Chaos, Life, Death, the
+     first a little rarer), else a retort of the lottery (the 18 retorts of the program's list; on rank 6 alchemy,
+     warlord, tactician and guardian twice). A wizard with four retorts buys books only. Warlord, Guardian, Channeler,
+     Myrran, Spellweaver and Runemaster need two picks left; Channeler is not given with Spellweaver, with 4 Sorcery and
+     4 Life, or with 7 Sorcery; Spellweaver not with Channeler; Omniscient needs books in three realms. A wizard whose
+     picks come out over the budget is made again.
+  4. **Myrran.** A Myrran retort is an ordinary draw, but the set is made again until the number of computer wizards
+     that are Myrran is within the row of `myrran` for the number of wizards (for example four wizards: none to two
+     when the human is not Myrran, exactly two when it is).
+  Not copied: when four retorts are held the program lets its realm roll run past the five realms and writes into
+  the retort flags; ours takes a realm from the tenths below 50 again. Archmage and Spellweaver, Warlord and Tactician
+  exclude each other as in the retort rows. The retort costs are the content's (Myrran 1, as the program).
+- **`extra_defenders`**: the program's capital routine (`MAGIC.EXE` overlay 51 near 0x12ca) makes
+  `max(2, rank)` of the race's first defender for a computer wizard, 2 for the human: Caster of Magic's 0, 0, 0, 1,
+  2, 3, 4 more.
 
 ### 4.9 No Myrror (stage 4)
 

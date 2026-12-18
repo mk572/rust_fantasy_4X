@@ -535,10 +535,8 @@ fn content_without_ready_made_wizards_heroes_or_a_retort_is_refused_or_played_ne
             rows.retain(|r| r.num != myrran.num())
         });
     });
-    assert!(
-        answer.contains("retort 9 as myrran"),
-        "without the Myrran retort: {answer}"
-    );
+    // The loader refuses it already: the way of making a wizard from nothing names the retort.
+    assert!(is_refusal(&answer), "without the Myrran retort: {answer}");
 }
 
 #[test]

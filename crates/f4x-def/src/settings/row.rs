@@ -155,6 +155,14 @@ const MINERAL_LEVEL: Words = Words {
         "custom.mineral_rich",
     ],
 };
+const WIZARD_WAY: Words = Words {
+    prefix: "way_",
+    keys: &[
+        "custom.way_original",
+        "custom.way_ready",
+        "custom.way_scratch",
+    ],
+};
 const CLIMATE: Words = Words {
     prefix: "climate_",
     keys: &[
@@ -534,6 +542,27 @@ pub fn rows() -> Vec<Row> {
             "custom.start_trireme",
             |s| s.starting_units.trireme.into(),
             |s, v| s.starting_units.trireme = v != 0,
+        ),
+        choice(
+            Tab::Wizard,
+            "custom.ai_way",
+            WIZARD_WAY,
+            |s| s.ai.wizards.way as i32,
+            |s, v| {
+                s.ai.wizards.way = match v {
+                    1 => WizardWay::Ready,
+                    2 => WizardWay::Scratch,
+                    _ => WizardWay::Original,
+                }
+            },
+        ),
+        num(
+            Tab::Unit,
+            "custom.ai_defenders",
+            (0, 8, 1),
+            "",
+            |s| s.ai.extra_defenders.into(),
+            |s, v| s.ai.extra_defenders = v as u8,
         ),
         flag(
             Tab::Wizard,

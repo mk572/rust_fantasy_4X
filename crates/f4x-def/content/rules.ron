@@ -131,6 +131,74 @@
     // Consolidate_Spell_Book_Realms (ReMoM INITGAME.c) has them: death with chaos, nature, sorcery; life with chaos,
     // nature, sorcery; sorcery with chaos, nature. Life and death, and chaos and nature, are not merged.
     mergeable_realms: [(Death, Chaos), (Death, Nature), (Death, Sorcery), (Life, Chaos), (Life, Nature), (Life, Sorcery), (Sorcery, Chaos), (Sorcery, Nature)],
+    // How a computer wizard is made from nothing, for the levels whose `ai.wizards.way` is Scratch (Caster of Magic's
+    // program, MAGIC.EXE overlay 56 near 0x1164; docs/game-settings.md 4.8). Each chance is a d100 roll at most the
+    // percent. A wizard has books in one realm (24 percent: 7 to 10 books) or in two (4 to 6 in each); the retorts
+    // that go with the realms come by chance, then the picks left are spent on books or on a retort of the lottery.
+    // Retort numbers: 0 alchemy, 1 warlord, 7 sage master, 8 channeler, 9 myrran, 10 archmage, 13 famous, 14 runemaster,
+    // 15 conjurer, 16 charismatic, 17 artificer, 18 cult leader, 19 spellweaver, 20 astrologer, 21 guardian,
+    // 22 tactician, 23 specialist, 24 omniscient.
+    scratch_wizards: (
+        focused_percent: 24,
+        focused: (
+            books: (7, 10),
+            lead: Some((retort: 23, percent: 34)), // specialist; the levels' steps add to it
+            first_percent: 50,
+            second_percent: 30,
+            options: [
+                (realms: [Nature], first: Some(22), second: Some(15)),
+                (realms: [Sorcery], first: Some(10), second: Some(1)),
+                (realms: [Chaos], first: Some(7), second: Some(20)),
+                (realms: [Life], first: Some(21), second: Some(13)),
+                (realms: [Death], first: Some(18), second: Some(21)),
+            ],
+        ),
+        paired: (
+            books: (4, 6),
+            first_percent: 75,
+            second_percent: 30,
+            options: [
+                (realms: [Nature, Sorcery], first: Some(15), second: Some(10)),
+                (realms: [Nature, Chaos], first: Some(7), second: Some(19)),
+                (realms: [Nature, Life], first: Some(22), second: Some(7)),
+                (realms: [Nature, Death], first: Some(0), second: Some(18)),
+                (realms: [Sorcery, Chaos], first: Some(14), second: Some(0)),
+                (realms: [Sorcery, Life], first: Some(0), second: Some(17)),
+                (realms: [Sorcery, Death], first: Some(8), second: Some(21)),
+                (realms: [Chaos, Life], first: Some(1), second: Some(14)),
+                (realms: [Chaos, Death], first: Some(10), second: Some(24)),
+                (realms: [Life, Death], first: Some(16), second: Some(18)),
+            ],
+        ),
+        top_up_realms: [Nature, Sorcery, Chaos, Life, Death],
+        top_up_books_percent: 49,
+        books_only_from: 4,
+        top_up_most_books: 4,
+        lottery: [0, 1, 23, 22, 24, 18, 21, 7, 8, 9, 10, 20, 19, 13, 14, 15, 16, 17],
+        // Above rank 3 the specialist is 15 percent likelier; on rank 6 another 15, and alchemy, warlord, tactician and
+        // guardian are drawn twice as often.
+        rank_steps: [
+            (over: 3, lead_percent_more: 15),
+            (over: 5, lead_percent_more: 15, lottery_more: [0, 1, 22, 21]),
+        ],
+        // Warlord, guardian, channeler, myrran, spellweaver and runemaster only with two picks left.
+        two_pick_only: [1, 21, 8, 9, 19, 14],
+        vetoes: [
+            (retort: 8, holding: [19]),
+            (retort: 8, books: [(Sorcery, 4), (Life, 4)]),
+            (retort: 8, books: [(Sorcery, 7)]),
+            (retort: 19, holding: [8]),
+            (retort: 24, fewer_realms_than: 3),
+        ],
+        // The computer wizards that may be Myrran, by the number of wizards: when the human is not Myrran, and when it is.
+        myrran: [
+            (wizards: 2, human_not: (0, 0), human: (0, 0)),
+            (wizards: 3, human_not: (0, 0), human: (1, 2)),
+            (wizards: 4, human_not: (0, 2), human: (2, 2)),
+            (wizards: 5, human_not: (1, 3), human: (3, 3)),
+        ],
+        retort_points: 3,
+    ),
     // iron ore, coal, silver ore, gold ore, gem, mithril ore, adamantium ore, quork crystal, crysx crystal
     event_ores: [11, 5, 19, 10, 9, 12, 2, 17, 6],
     // Every player starts with 100 gold (a wizard's then follows the settings); a Noble hero brings 10 gold a

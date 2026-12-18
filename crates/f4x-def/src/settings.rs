@@ -326,10 +326,29 @@ fn fb_max_books_per_realm() -> u8 {
     fallback("max_books_per_realm", |g| g.wizards.max_books_per_realm)
 }
 
+/// How a computer wizard is made when `AiWizardSettings::randomise` is on (`docs/game-settings.md`
+/// 4.8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum WizardWay {
+    /// The original's: a ready-made wizard, then the consolidation, the erasure dice, the Myrran
+    /// rule and the refill of the settings below.
+    #[default]
+    Original,
+    /// A ready-made wizard as it is: no change, no refill, no sharing of the planes (Caster of
+    /// Magic below Fair).
+    Ready,
+    /// Made from nothing by the chances of `rules.ron` (`scratch_wizards`), the name and portrait
+    /// of the closest ready-made wizard (Caster of Magic from Fair on).
+    Scratch,
+}
+
 /// How the computer wizards are made (`docs/game-settings.md` 4.8, from the original's
 /// `Init_Computer_Players_Wizard_Profile`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AiWizardSettings {
+    /// Which of the ways above makes them (the settings that follow are the original's way).
+    #[serde(default)]
+    pub way: WizardWay,
     /// Draw ready-made wizards at random and fill their picks up to `picks.ai`; off takes the
     /// next free ready-made wizard as it is.
     pub randomise: bool,
@@ -373,6 +392,10 @@ pub struct AiSettings {
     /// How many turns of a fight a computer wizard's fortress throws its bolts, as a percent of a
     /// human's (`fields.fortress_lightning`; 0 for none).
     pub lightning_turns_percent: u16,
+    /// Defenders a computer wizard's capital has more than a human's, of the race's first start
+    /// unit (Caster of Magic: none to the Fair level, then one more a level).
+    #[serde(default)]
+    pub extra_defenders: u8,
     pub wizards: AiWizardSettings,
 }
 
@@ -1761,6 +1784,12 @@ impl GameSettings {
             &self.world.conquest_toll_percent,
             "0 to 75".into(),
         );
+        check(
+            self.ai.extra_defenders <= 8,
+            "ai.extra_defenders",
+            &self.ai.extra_defenders,
+            "0 to 8".into(),
+        );
         for (name, v) in [
             ("ai.hero_xp_percent", self.ai.hero_xp_percent),
             (
@@ -1872,6 +1901,7 @@ impl GameSettings {
         self.world.conquest_toll_percent = self.world.conquest_toll_percent.min(75);
         self.ai.hero_xp_percent = self.ai.hero_xp_percent.min(800);
         self.ai.lightning_turns_percent = self.ai.lightning_turns_percent.min(800);
+        self.ai.extra_defenders = self.ai.extra_defenders.min(8);
         self.world.raider_percent = self.world.raider_percent.min(300);
         self.world.start_reveal_radius = self
             .world

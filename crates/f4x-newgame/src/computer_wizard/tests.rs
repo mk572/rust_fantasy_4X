@@ -84,6 +84,7 @@ fn settings(opponents: u8, picks: u8) -> GameSettings {
     s.wizards.picks.ai = picks;
     // Each test switches on the one wizard rule it is about.
     s.ai.wizards = AiWizardSettings {
+        way: Default::default(),
         randomise: false,
         consolidate_percent: 0,
         erasure_dice: (0, 0),
@@ -550,5 +551,45 @@ fn the_myrran_rule_keeps_the_share_within_the_planes() {
         for b in &builds {
             assert_sound(b, PICKS);
         }
+    }
+}
+
+#[test]
+fn the_lottery_will_not_give_a_retort_its_veto_holds_against_and_gives_it_otherwise() {
+    let w = new_game(1);
+    let sw = &w.world.content().rules.config.scratch_wizards;
+    let maker = scratch::Maker {
+        world: &w.world,
+        rules: sw,
+        picks: PICKS,
+        cap: 11,
+        total: 12,
+        ban: true,
+        heroes: true,
+    };
+    let books_vetoes: Vec<_> = sw
+        .vetoes
+        .iter()
+        .filter(|v| v.holding.is_empty() && v.fewer_realms_than == 0 && !v.books.is_empty())
+        .collect();
+    assert!(!books_vetoes.is_empty(), "the content has a veto on books");
+    for v in books_vetoes {
+        let enough: Vec<(Realm, u8)> = v.books.clone();
+        assert!(maker.vetoed(&build(&enough, &[]), v.retort), "{v:?}");
+        // One book short in a realm the veto asks for lifts it.
+        let (realm, n) = v.books[0];
+        let short: Vec<(Realm, u8)> = v
+            .books
+            .iter()
+            .map(|&(r, k)| (r, if r == realm { n - 1 } else { k }))
+            .filter(|&(_, k)| k > 0)
+            .collect();
+        assert!(!maker.vetoed(&build(&short, &[]), v.retort), "{v:?}");
+        // Another retort is no concern of it.
+        let other = sw.lottery.iter().copied().find(|&r| r != v.retort).unwrap();
+        assert!(
+            sw.vetoes.iter().filter(|x| x.retort == other).count() == 0
+                || !maker.vetoed(&build(&[], &[]), other)
+        );
     }
 }

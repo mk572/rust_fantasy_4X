@@ -120,7 +120,7 @@ pub(crate) enum Line {
 fn heading_before(id: &str) -> Option<&'static str> {
     match id {
         "gold_you" => Some("custom.h_wizards"),
-        "ai_randomise" => Some("custom.h_ai_wizards"),
+        "ai_way" => Some("custom.h_ai_wizards"),
         "ai_growth" => Some("custom.h_ai_cities"),
         "city_bonus" => Some("custom.h_world"),
         _ => None,
@@ -128,7 +128,7 @@ fn heading_before(id: &str) -> Option<&'static str> {
 }
 
 /// The settings a second column starts with, on the tabs too long for one.
-const SECOND_COLUMN: &[&str] = &["ai_growth", "nodes_arcanus"];
+const SECOND_COLUMN: &[&str] = &["ai_growth", "nodes_arcanus", "ai_way"];
 
 /// The lines of a tab, column by column: one column across the box, or two side by side.
 pub(crate) fn columns(tab: Tab) -> Vec<Vec<Line>> {
