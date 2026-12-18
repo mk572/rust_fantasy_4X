@@ -1015,6 +1015,7 @@ fn a_heros_weapons_beat_weapon_immunity() -> TestResult {
     sheet.hero = Some(f4x_battle::HeroSheet {
         abilities: Default::default(),
         casting_skill: 0,
+        mana_base: 0,
         item_spell_skill: 0,
     });
     unit.set_sheet(sheet);

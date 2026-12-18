@@ -431,11 +431,11 @@ impl BattleUnit {
         // What the pools can hold, before the battle's own spells change the unit.
         let mana_max = match (rules, &sheet.hero) {
             (Some(rules), Some(hero)) if hero.casting_skill > 0 => {
-                (i32::from(hero.casting_skill) + 1)
-                    * (level as i32 + 1)
-                    * rules.config.wizard.hero_mana_percent
-                    / 100
-                    + hero.item_spell_skill
+                rules.config.wizard.hero_mana(
+                    i32::from(hero.casting_skill),
+                    level as i32,
+                    hero.mana_base,
+                ) + hero.item_spell_skill
             }
             (Some(rules), _) => caster_mana_of(&sheet.abilities, rules),
             _ => 0,

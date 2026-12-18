@@ -1036,6 +1036,7 @@ fn magic_arrows_are_shot_without_mana() {
         sheet.hero = Some(HeroSheet {
             abilities: f4x_def::hero::HeroAbilities::default(),
             casting_skill: 5,
+            mana_base: 0,
             item_spell_skill: 0,
         });
         unit.set_sheet(sheet);
@@ -1080,6 +1081,7 @@ fn a_heros_army_abilities_help_its_side() {
             ..HeroAbilities::default()
         },
         casting_skill: 5,
+        mana_base: 0,
         item_spell_skill: 0,
     });
     sheet.abilities.push(f4x_def::rules::Ability::new(

@@ -298,6 +298,10 @@ pub struct HeroTemplate {
     /// [`HeroAbilities::ids`](crate::hero::HeroAbilities::ids) can give).
     pub abilities: Vec<Id<AbilityDef>>,
     pub casting_skill: u32,
+    /// Mana the hero has in battle on top of what its skill and level give
+    /// (`WizardRules::hero_mana`), if it has any skill.
+    #[serde(default)]
+    pub mana_base: u32,
     /// The innate spells (ids in `spells.ron`), at most four.
     pub spells: Vec<Id<SpellDef>>,
     /// For the messages that name the hero (`docs/text.md`).
@@ -2126,6 +2130,20 @@ pub struct ItemRules {
     pub search_tries: u32,
 }
 
+impl WizardRules {
+    /// A hero's mana in battle, before its items: 0 for a hero without casting skill, else
+    /// `(skill + hero_mana_skill_add) * (level + hero_mana_level_add) * hero_mana_percent / 100 + mana_base`
+    /// (`level` is the 0-based level, `mana_base` the hero type's own).
+    pub fn hero_mana(&self, skill: i32, level: i32, mana_base: i32) -> i32 {
+        if skill <= 0 {
+            return 0;
+        }
+        (skill + self.hero_mana_skill_add) * (level + self.hero_mana_level_add) * self.hero_mana_percent
+            / 100
+            + mana_base
+    }
+}
+
 impl ItemRules {
     /// What the plain item of a kind costs before its powers.
     pub fn base_cost(&self, kind: ItemKind) -> u32 {
@@ -2202,8 +2220,11 @@ pub struct WizardRules {
     /// Books of one realm that take `mastery_discount` research points off the Spell of Mastery.
     pub mastery_discount_books: i32,
     pub mastery_discount: i32,
-    /// A hero's mana in battle: `(casting skill + 1) * (level + 1) * hero_mana_percent / 100`.
+    /// A hero's mana in battle (see [`WizardRules::hero_mana`]): `(casting skill + hero_mana_skill_add) *
+    /// (level + hero_mana_level_add) * hero_mana_percent / 100`, plus the `mana_base` of its type.
     pub hero_mana_percent: i32,
+    pub hero_mana_skill_add: i32,
+    pub hero_mana_level_add: i32,
     /// The fortress' power in half points: `fortress_half_per_book` for each spellbook up to
     /// `fortress_books_full`, `fortress_half_per_extra_book` for each one beyond.
     pub fortress_half_per_book: i32,

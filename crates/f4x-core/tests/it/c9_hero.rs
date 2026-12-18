@@ -1024,3 +1024,45 @@ fn resurrection_raises_the_dead_hero_chosen_and_never_torin_or_a_living_one() {
         );
     }
 }
+
+/// A hero's mana is what the rules' formula gives for its skill and level, and the base of its own
+/// type on top, in the game with no mod and with each version.
+#[test]
+fn a_heros_mana_follows_the_formula_and_the_base_of_its_type_in_every_version() {
+    use crate::support::with_mod;
+    let mut contents = vec![(
+        "the base".to_string(),
+        f4x_def::testdir::shipped_base().clone(),
+    )];
+    for name in ["original_1_3", "community_patch", "caster_of_magic", "warlord"] {
+        contents.push((name.to_string(), with_mod(name)));
+    }
+    let (_, mut w) = worlds().remove(0);
+    let p = w.wizards()[0];
+    let at = fortress(&w, p);
+    for (name, content) in contents {
+        let content = std::sync::Arc::new(content);
+        w.set_content(content.clone());
+        let rule = &content.rules.config.wizard;
+        let mut with_base = 0;
+        for (kind, template) in content.rules.hero_templates.iter().enumerate() {
+            let mut skill = 0;
+            let hero = changed_hero(&mut w, p, at, kind, |h| skill = i32::from(h.casting_skill));
+            let level = w.units().unit_level(hero) as i32;
+            let mana = w.units().hero_mana(hero);
+            if skill == 0 {
+                assert_eq!(mana, 0, "{name}: hero {kind}");
+                continue;
+            }
+            with_base += usize::from(template.mana_base > 0);
+            assert_eq!(
+                mana,
+                rule.hero_mana(skill, level, 0) + template.mana_base as i32,
+                "{name}: hero {kind}, skill {skill}, level {level}"
+            );
+        }
+        // Only a version that gives its heroes a base has any.
+        let any = content.rules.hero_templates.iter().any(|t| t.mana_base > 0);
+        assert_eq!(with_base > 0, any, "{name}");
+    }
+}

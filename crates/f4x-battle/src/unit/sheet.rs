@@ -77,6 +77,8 @@ impl WeaponAbility {
 pub struct HeroSheet {
     pub abilities: HeroAbilities,
     pub casting_skill: u8,
+    /// The mana its type has on top of what its skill and level give.
+    pub mana_base: i32,
     /// The spell skill its items add to its mana.
     pub item_spell_skill: i32,
 }

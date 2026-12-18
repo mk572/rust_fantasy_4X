@@ -45,7 +45,9 @@ Patch(
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on the two hardest levels.
         cost_cuts_multiply: true, ai_picks_by_level: [12, 12, 12, 12, 13, 14],
         // The fortress gives 1.5 power a book (half points: 3), and 3 (6) for each book beyond eight.
-        fortress_half_per_book: 3, fortress_books_full: 8, fortress_half_per_extra_book: 6, hero_fortress_share: 6),
+        fortress_half_per_book: 3, fortress_books_full: 8, fortress_half_per_extra_book: 6, hero_fortress_share: 6,
+        // A hero's mana in battle is its skill times (level + 2), plus a number of its own.
+        hero_mana_percent: 100, hero_mana_skill_add: 0, hero_mana_level_add: 2),
     // A hero calls whatever the fame (the fame says who), mercenaries more often than in the original.
     offer: (mercenary_chance: (base: 1, fame_per: 12, max: Some(20)), hero_one_in: [6, 12, 36, 48, 48, 48, 144], hero_fame_weight: 33),
     // Heroes are warriors, mages, leaders or several of these, with more abilities to draw.

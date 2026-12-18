@@ -476,6 +476,12 @@ impl World {
         sheet.hero = hero.as_ref().map(|h| HeroSheet {
             abilities: h.abilities,
             casting_skill: h.casting_skill,
+            mana_base: self
+                .content
+                .rules
+                .hero_templates
+                .get(h.kind)
+                .map_or(0, |t| t.mana_base as i32),
             item_spell_skill: view
                 .items()
                 .carried(unit)

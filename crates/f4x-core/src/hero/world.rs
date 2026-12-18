@@ -93,7 +93,7 @@ impl UnitView<'_> {
             .collect()
     }
 
-    /// A hero's mana in battle (`COMBINIT.c`): `(casting skill + 1) * (level + 1) * hero_mana_percent / 100`, and
+    /// A hero's mana in battle (`COMBINIT.c`, `WizardRules::hero_mana`), and
     /// the spell skill of its items when it has any mana. 0 for a hero with no casting skill
     /// and for a unit that is no hero.
     pub fn hero_mana(&self, unit: hecs::Entity) -> i32 {
@@ -103,11 +103,17 @@ impl UnitView<'_> {
         if hero.casting_skill == 0 {
             return 0;
         }
-        let x = self.unit_level(unit) as i32 + 1;
-        let base = (i32::from(hero.casting_skill) + 1)
-            * x
-            * self.content.rules.config.wizard.hero_mana_percent
-            / 100;
+        let mana_base = self
+            .content
+            .rules
+            .hero_templates
+            .get(hero.kind)
+            .map_or(0, |t| t.mana_base as i32);
+        let base = self.content.rules.config.wizard.hero_mana(
+            i32::from(hero.casting_skill),
+            self.unit_level(unit) as i32,
+            mana_base,
+        );
         let items: i32 = self
             .items()
             .carried(unit)
