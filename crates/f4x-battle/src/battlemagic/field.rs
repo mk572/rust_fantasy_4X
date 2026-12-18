@@ -480,7 +480,12 @@ impl Battle {
             ..Default::default()
         };
         let nature = AttackNature::magical(Realm::Nature, &[DamageType::Lightning]);
-        let dmg = self.spell_damage(id, rules.strength(skill, self.computer_difficulty), &traits, nature);
+        let dmg = self.spell_damage(
+            id,
+            rules.strength(skill, self.computer_difficulty),
+            &traits,
+            nature,
+        );
         let mut events = vec![BattleEvent::LightningStruck { unit: id }];
         events.extend(self.spell_events_for_damage(id, dmg, nature.types));
         events

@@ -847,13 +847,19 @@ fn flame_blade_strengthens_only_the_arms_a_unit_has() -> Result<(), String> {
 fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
     use f4x_battle::battlemagic::caster::BattleCaster;
     let mut contents = vec![f4x_def::testdir::shipped_base().clone()];
-    for name in ["original_1_3", "community_patch", "caster_of_magic", "warlord"] {
+    for name in [
+        "original_1_3",
+        "community_patch",
+        "caster_of_magic",
+        "warlord",
+    ] {
         let dirs = [f4x_def::testdir::mods_dir().join(name)];
         let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
             .unwrap_or_else(|e| panic!("{e}"));
         let layers = list.layers(f4x_def::modding::Part::Content);
         let shipped = f4x_def::testdir::shipped_dir();
-        let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+        let mut all: Vec<&std::path::Path> =
+            layers.iter().map(std::path::PathBuf::as_path).collect();
         all.push(&shipped);
         contents.push(f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")));
     }
@@ -868,7 +874,10 @@ fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
                 let mut before = 0;
                 for difficulty in 0..=5 {
                     let now = r.strength(skill, Some(difficulty));
-                    assert!(now <= r.most && now >= before, "skill {skill}, difficulty {difficulty}");
+                    assert!(
+                        now <= r.most && now >= before,
+                        "skill {skill}, difficulty {difficulty}"
+                    );
                     before = now;
                 }
                 assert!(r.strength(skill, None) <= r.most);
@@ -896,7 +905,10 @@ fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
                     Some(r) if fortress => r.turns(skill) as usize,
                     _ => 0,
                 };
-                assert_eq!(struck, wanted, "skill {skill}, fortress {fortress}, {rule:?}");
+                assert_eq!(
+                    struck, wanted,
+                    "skill {skill}, fortress {fortress}, {rule:?}"
+                );
                 seen += struck;
             }
         }

@@ -112,14 +112,14 @@ fn base_from(view: &impl IncomeView, player: PlayerId, city_mana: HalfInt) -> Ha
         + fortress
         + HalfInt::from_int(
             view.volcanoes(player)
-                    * view
-                        .content()
-                        .rules
-                        .config
-                        .spell_effects
-                        .changes
-                        .volcano_power
-                        .max(1)
+                * view
+                    .content()
+                    .rules
+                    .config
+                    .spell_effects
+                    .changes
+                    .volcano_power
+                    .max(1)
                 + view.blight_power(player)
                 + view.unit_power(player)
                 + nodes,

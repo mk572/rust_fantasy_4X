@@ -1034,7 +1034,12 @@ fn a_heros_mana_follows_the_formula_and_the_base_of_its_type_in_every_version() 
         "the base".to_string(),
         f4x_def::testdir::shipped_base().clone(),
     )];
-    for name in ["original_1_3", "community_patch", "caster_of_magic", "warlord"] {
+    for name in [
+        "original_1_3",
+        "community_patch",
+        "caster_of_magic",
+        "warlord",
+    ] {
         contents.push((name.to_string(), with_mod(name)));
     }
     let (_, mut w) = worlds().remove(0);

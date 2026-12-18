@@ -120,8 +120,16 @@ fn a_wizard_casting_the_spell_of_return_has_no_income() {
 fn a_fortress_gives_power_by_the_books_as_the_content_says_in_every_version() {
     use crate::support::with_mod;
     use f4x_core::wizard::magic_income::fortress_power;
-    let mut contents = vec![("the base".to_string(), f4x_def::testdir::shipped_base().clone())];
-    for name in ["original_1_3", "community_patch", "caster_of_magic", "warlord"] {
+    let mut contents = vec![(
+        "the base".to_string(),
+        f4x_def::testdir::shipped_base().clone(),
+    )];
+    for name in [
+        "original_1_3",
+        "community_patch",
+        "caster_of_magic",
+        "warlord",
+    ] {
         contents.push((name.to_string(), with_mod(name)));
     }
     for (name, content) in &contents {

@@ -1657,7 +1657,12 @@ fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_
 fn a_spell_that_costs_nothing_takes_effect_at_once_without_mana() {
     use crate::support::with_mod;
     let mut contents = vec![f4x_def::testdir::shipped_base().clone()];
-    for name in ["original_1_3", "community_patch", "caster_of_magic", "warlord"] {
+    for name in [
+        "original_1_3",
+        "community_patch",
+        "caster_of_magic",
+        "warlord",
+    ] {
         contents.push(with_mod(name));
     }
     let mut seen = 0;

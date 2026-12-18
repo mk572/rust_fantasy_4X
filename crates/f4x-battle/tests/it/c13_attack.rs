@@ -1237,7 +1237,9 @@ fn lucky_counts_once_however_it_is_granted() {
         let mut b = f4x_battle::testutil::face_to_face(104 /* high_men_spearmen */, 104, 1);
         let mut sheet = b.units[0].sheet().clone();
         for _ in 0..grants {
-            sheet.abilities.push(f4x_def::rules::Ability::new(38 /* lucky */));
+            sheet
+                .abilities
+                .push(f4x_def::rules::Ability::new(38 /* lucky */));
         }
         b.units[0].set_sheet(sheet);
         let content = b.content.arc();
