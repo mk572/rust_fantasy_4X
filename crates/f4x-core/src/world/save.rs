@@ -1093,6 +1093,7 @@ impl World {
             // Caches, rebuilt on use.
             vision: _,
             net_gold_memo: _,
+            round: _,
             tile_watch: _,
             occupancy: _,
             city_index: _,

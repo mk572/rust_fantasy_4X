@@ -10,8 +10,10 @@
         (num: 9 /* earth_lore */, cost: 40, research_cost: 160),
         (num: 10 /* cracks_call */, cost: 25, research_cost: 1280),
         (num: 11 /* natures_eye */, upkeep: 0, cost: 40, research_cost: 200, rarity: Common, effects: [(effect: Modify(stat: CitySight, op: Min, value: 4.5)), (effect: Modify(stat: CityResearch, op: Add, value: 4)), (effect: Custom(name: "city_effect", args: ["natures_eye"]))]),
-        // The program (`City_Rebel_Count`) no longer adds 25 percent unrest for Famine (task 1075).
-        (num: 188 /* famine */, effects: [(effect: Modify(stat: CityFood, op: Percent, value: -50)), (effect: Custom(name: "city_effect", args: ["famine"]))]),
+        // The program (`City_Rebel_Count`) no longer adds 25 percent unrest for Famine (task 1075). It halves nothing (`City_Food_Production`,
+        // `City_Maximum_Size`, `City_Minimum_Farmers`) and works as Drought: 6 off the most citizens, no production bonus, 120 people a turn
+        // lost above the limit, a neutral garrison deserts (`City_Growth_Rate`, `City_Production_Production`; task 1094).
+        (num: 188 /* famine */, effects: [(effect: Custom(name: "city_effect", args: ["drought"]))]),
         (num: 12 /* ice_bolt */, effects: [(when: OnCast, target: Chosen, effect: Damage(amount: 35, types: [Cold, Magic, NatureRealm], resistible: true))], cost: 25, research_cost: 1280),
         (num: 13 /* giant_spiders */, cost: 90, research_cost: 420),
         (num: 14 /* change_terrain */, cost: 32, research_cost: 960),
@@ -138,7 +140,7 @@
         (num: 159 /* charm_of_life */, upkeep: 30, cost: 1500, research_cost: 24000),
         (num: 160 /* skeletons */, research_cost: 160),
         (num: 161 /* weakness */, save: Some((modifier: -7, types: [Death])), effects: [(effect: Modify(stat: Melee, op: Add, value: -3)), (effect: Modify(stat: Ranged, op: Add, value: -3))], cost: 7, research_cost: 200),
-        (num: 162 /* dark_rituals */, cost: 150, research_cost: 4000, rarity: Rare),
+        (num: 162 /* dark_rituals */, cost: 150, research_cost: 4000, rarity: Rare, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: 1)), (effect: Custom(name: "city_effect", args: ["dark_rituals"]))]), // the program no longer slows growth by 25 percent (`City_Growth_Rate`, task 1095)
         (num: 163 /* cloak_of_fear */, research_cost: 260),
         (num: 164 /* black_sleep */, research_cost: 320),
         (num: 165 /* ghouls */, cost: 88, research_cost: 380),

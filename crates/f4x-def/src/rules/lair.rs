@@ -37,6 +37,40 @@ pub struct NodeTiles {
     pub plane_less: [i32; 2],
 }
 
+/// A version's tiers of the reward by the turn and the level, and what a reward that finds nothing pays
+/// (Caster of Magic's program, `Lair_Generate_Treasure`; task 1084).
+///
+/// `limit = limit_months * (limit_steps - max(0, level - level_from))` turns, the level counted from 0.
+/// A spell of the very rare tier before turn `limit` is a book or retort pick (kind 5); one of the rare
+/// tier before turn `limit - rare_earlier` is an uncommon one (kind 2) and adds an item of `rare_item`
+/// (mana of that much when the hoard holds `max_items`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct YoungGame {
+    pub limit_months: i32,
+    pub limit_steps: i32,
+    pub level_from: i32,
+    pub rare_earlier: i32,
+    pub rare_item: u32,
+}
+
+impl YoungGame {
+    /// The turn before which the tiers are lowered, for a difficulty `level` counted from 0.
+    pub fn limit(&self, level: i32) -> i32 {
+        self.limit_months * (self.limit_steps - (level - self.level_from).max(0))
+    }
+}
+
+/// What a reward pays when it finds nothing (Caster of Magic's program, task 1084): a spell of tier `k`
+/// pays an item (mana at `max_items` items) worth `spell_per_tier * k`; a failed pick of a book or retort
+/// pays `special_item` for the one pick's kind (5) or the two picks' (6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct FailedReward {
+    pub spell_per_tier: u32,
+    pub special_item: [u32; 2],
+}
+
 /// What one slot of the hoard's table gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HoardKind {
@@ -192,6 +226,17 @@ pub struct LairRules {
     /// mana when the hoard has no room for an item.
     pub wasted_pick_item: u32,
     pub wasted_pick_mana: u32,
+    /// Tiers by turn and level (`None`: the tier a site was made with stays).
+    #[serde(default)]
+    pub young_game: Option<YoungGame>,
+    /// What a reward that finds nothing pays (`None`: the value is paid again from the table, and a
+    /// failed pick pays `wasted_pick_item`).
+    #[serde(default)]
+    pub failed_reward: Option<FailedReward>,
+    /// The books a wizard may hold before a found book is refused (`None`: the setting
+    /// `max_books_total`).
+    #[serde(default)]
+    pub found_book_limit: Option<i32>,
     /// What patch 1.50 changes, used by the settings `stronger_lairs` and `treasure_patch_150`.
     pub patch_150: Patch150Rules,
     /// How strong guards that nobody has seen look, in percent of their true strength: one of

@@ -457,6 +457,22 @@ impl World {
         // What a winner cannot use is valued at the hoard's own prices (`lairs.ron`).
         let content = std::sync::Arc::clone(&self.content);
         let lair_rules = &content.rules.lairs;
+        // A young game lowers the tiers (task 1084): see `YoungGame`.
+        if let Some(young) = lair_rules.young_game {
+            let limit = young.limit(i32::from(self.difficulty_level()));
+            let round = i64::from(self.round.get());
+            if lair.special == 4 && round < i64::from(limit) {
+                lair.special = 5;
+            } else if lair.special == 3 && round < i64::from(limit - young.rare_earlier) {
+                lair.special = 2;
+                if self.settings.world.heroes_enabled && lair.items.len() < lair_rules.max_items {
+                    lair.items.push(young.rare_item);
+                } else {
+                    lair.mana += young.rare_item;
+                }
+            }
+        }
+        let special_kind = lair.special;
         let mut unused = 0i32;
         let mut prisoner = false;
         if lair.prisoner {
@@ -478,7 +494,19 @@ impl World {
         if wizard && matches!(lair.special, 1..=4) {
             spell = self.award_lair_spell(player, lair.special, rng);
             if spell.is_none() {
-                unused += i32::from(lair.special) * i32::from(lair.special) * lair_rules.spell_cost;
+                if let Some(failed) = lair_rules.failed_reward {
+                    // The program pays an item of 300 a tier (mana when the hoard holds the most items).
+                    let value = failed.spell_per_tier * u32::from(lair.special);
+                    if self.settings.world.heroes_enabled && lair.items.len() < lair_rules.max_items
+                    {
+                        lair.items.push(value);
+                    } else {
+                        lair.mana += value;
+                    }
+                } else {
+                    unused +=
+                        i32::from(lair.special) * i32::from(lair.special) * lair_rules.spell_cost;
+                }
             }
             lair.special = 0;
         }
@@ -537,7 +565,9 @@ impl World {
                         rng,
                         &lair,
                         picks,
-                        i32::from(self.settings.wizards.max_books_total),
+                        lair_rules
+                            .found_book_limit
+                            .unwrap_or_else(|| i32::from(self.settings.wizards.max_books_total)),
                         self.settings.world.heroes_enabled,
                         &mut loot,
                     );
@@ -573,7 +603,10 @@ impl World {
         if wasted > 0 {
             let lair_rules = &self.content.rules.lairs;
             if heroes && items.len() < lair_rules.max_items {
-                let value = lair_rules.wasted_pick_item;
+                let value = match lair_rules.failed_reward {
+                    Some(f) => f.special_item[usize::from(special_kind == 6)],
+                    None => lair_rules.wasted_pick_item,
+                };
                 items.push(make_item(
                     rng,
                     &self.content.rules,

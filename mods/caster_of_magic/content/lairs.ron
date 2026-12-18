@@ -8,4 +8,11 @@ Patch(
     strong_budget: ((base: 850, rolls: 48, step: 50), (base: 850, rolls: 70, step: 50)),
     weak_budget: ((base: 100, rolls: 40, step: 30), (base: 100, rolls: 50, step: 30)),
     node_tiles: Some((base: 3, rolls: 3, step: 50, plane_less: (0, 2))),
+    // Tasks 1084 and 1085 (`Lair_Generate_Treasure`, `EZ_SpecialTreasure`): while the game is young a very rare
+    // spell is a book or retort pick, and a rare one an uncommon one with an item of 1600; a reward that finds
+    // nothing pays an item of 300 a tier (a failed pick 1800 or, for two picks, 3600); a book is found up to
+    // 18 books in all.
+    young_game: Some((limit_months: 12, limit_steps: 16, level_from: 3, rare_earlier: 72, rare_item: 1600)),
+    failed_reward: Some((spell_per_tier: 300, special_item: (1800, 3600))),
+    found_book_limit: Some(18),
 )

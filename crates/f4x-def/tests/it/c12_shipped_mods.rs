@@ -445,3 +445,28 @@ fn a_version_offers_land_sizes_and_magic_levels_in_order_and_starts_at_one_of_th
         );
     }
 }
+
+/// Caster of Magic's lair tiers (task 1084): the turn limit of a young game falls by one step of
+/// months with each level past the first few, and the failed rewards pay more for more picks.
+#[test]
+fn the_lair_tiers_of_a_young_game_fall_with_the_level() {
+    let c = with(&["caster_of_magic"]);
+    let l = &c.rules.lairs;
+    let young = l.young_game.expect("the mod sets the tiers");
+    let flat = young.limit(0);
+    assert_eq!(
+        young.limit(young.level_from),
+        flat,
+        "no change up to the level"
+    );
+    assert_eq!(
+        young.limit(young.level_from + 2),
+        flat - 2 * young.limit_months,
+        "one step of months a level"
+    );
+    let failed = l
+        .failed_reward
+        .expect("the mod sets what a failed reward pays");
+    assert!(failed.special_item[1] > failed.special_item[0]);
+    assert!(l.found_book_limit.is_some());
+}
