@@ -1069,7 +1069,7 @@
             (spell: 187 /* zombie_mastery */, value: -14),
             (spell: 58 /* aura_of_majesty */, value: 10),
             (spell: 56 /* wind_mastery */, value: -4),
-            (spell: 78 /* suppress_magic */, value: -4),
+            (spell: 78 /* suppress_magic */, value: -25), // -25 in the program (task 1092); ReMoM's listing has -4
             (spell: 39 /* natures_wrath */, value: -20, with_books: [Chaos, Death]),
             (spell: 115 /* chaos_surge */, value: -10, without_books: [Chaos]),
             (spell: 116 /* doom_mastery */, value: -8),
