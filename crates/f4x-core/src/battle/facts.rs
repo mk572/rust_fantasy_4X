@@ -81,6 +81,8 @@ impl World {
             evil_omens: self.evil_omens_active(),
             sky: self.events.sky(&self.content.rules.config.events),
             attackers_flee_safely: false,
+            computer_difficulty: (!self.human().is_some_and(|h| h == d_owner))
+                .then(|| u32::from(self.difficulty())),
             eternal_night: self
                 .held_global_effect(crate::spell::global_enchantment::GlobalEffect::EternalNight),
             attackers: side(a_owner, Side::Attacker, &attackers)?,

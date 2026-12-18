@@ -86,12 +86,24 @@ pub struct FortressLightningRules {
     pub most: i32,
     pub turns_base: u32,
     pub turns_skill_divisor: u32,
+    /// A computer wizard's bolt is scaled by `difficulty / computer_divide` before the cap
+    /// (0 for no scaling).
+    #[serde(default)]
+    pub computer_divide: i32,
 }
 
 impl FortressLightningRules {
     /// The strength of the bolt of a wizard of casting skill `skill`.
-    pub fn strength(&self, skill: i32) -> i32 {
-        ((self.base + skill / self.skill_divisor.max(1)) / self.divide.max(1)).min(self.most)
+    /// `computer` is the game's difficulty when the wizard is a computer's.
+    pub fn strength(&self, skill: i32, computer: Option<u32>) -> i32 {
+        let plain = (self.base + skill / self.skill_divisor.max(1)) / self.divide.max(1);
+        let scaled = match computer {
+            Some(difficulty) if self.computer_divide > 0 => {
+                plain * difficulty as i32 / self.computer_divide
+            }
+            _ => plain,
+        };
+        scaled.min(self.most)
     }
 
     /// How many turns of the fight the bolts come in.

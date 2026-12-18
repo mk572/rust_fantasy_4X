@@ -91,6 +91,7 @@ fn city() -> CityFacts {
 /// Two of the first and one of the second on open grass.
 fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
     BattleFacts {
+        computer_difficulty: None,
         content: content(),
         settings: f4x_def::settings::GameSettings::default().rules,
         site: SITE,

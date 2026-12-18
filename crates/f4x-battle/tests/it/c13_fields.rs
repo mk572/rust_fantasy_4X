@@ -861,6 +861,19 @@ fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
     for content in contents {
         let rule = content.rules.battle.fields.fortress_lightning;
         let content = std::sync::Arc::new(content);
+        // A computer wizard's bolt grows with the difficulty, never past the cap, and a human's
+        // does not depend on it.
+        if let Some(r) = rule {
+            for skill in [0, 40, 400] {
+                let mut before = 0;
+                for difficulty in 0..=5 {
+                    let now = r.strength(skill, Some(difficulty));
+                    assert!(now <= r.most && now >= before, "skill {skill}, difficulty {difficulty}");
+                    before = now;
+                }
+                assert!(r.strength(skill, None) <= r.most);
+            }
+        }
         for skill in [0, 40, 400] {
             for fortress in [false, true] {
                 let mut b = pair(
