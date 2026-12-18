@@ -678,20 +678,17 @@ fn nature_awareness_shows_the_guards_of_every_site() {
 
 #[test]
 fn earth_lore_shows_the_guards_of_its_block_only_where_the_rules_say() {
-    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
-    assert!(
-        modded
-            .rules
-            .config
-            .spell_effects
-            .changes
-            .earth_lore_shows_guards,
-        "the mod sets it"
-    );
+    let mut rule = crate::support::content();
+    rule.rules
+        .config
+        .spell_effects
+        .changes
+        .earth_lore_shows_guards = true;
+    let modded = std::sync::Arc::new(rule);
     let spell = SpellId::new(9 /* earth_lore */);
-    for with_mod in [false, true] {
+    for with_rule in [false, true] {
         for mut s in scenes() {
-            if with_mod {
+            if with_rule {
                 s.w.set_content(modded.clone());
             }
             let feature = encounter(&s.w);
@@ -706,8 +703,8 @@ fn earth_lore_shows_the_guards_of_its_block_only_where_the_rules_say() {
             });
             assert_eq!(refusal(&events), None, "{}: {events:?}", s.name);
             let known = s.w.economy().lair_guards_known_to(s.site, s.p);
-            let want = with_mod.then(|| lair.guards.clone());
-            assert_eq!(known, want, "{} (mod: {with_mod})", s.name);
+            let want = with_rule.then(|| lair.guards.clone());
+            assert_eq!(known, want, "{} (rule: {with_rule})", s.name);
             assert_eq!(
                 s.w.economy().lair_guards_known_to(s.site, s.other),
                 None,

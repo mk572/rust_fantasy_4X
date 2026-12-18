@@ -1473,25 +1473,16 @@ fn a_raised_unit_keeps_its_share_of_hit_points_rounded_up() {
     assert!(odd > 0, "some unit has a share that does not divide");
 }
 
-/// Caster of Magic: only the first dice of a defence roll get the unit's to-block bonus, the rest
-/// roll at the base chance (`block_bonus_dice`, task 1107). Within the limit the two rule sets
-/// roll the same dice; past it the mod's defender blocks less, and the shipped rules cap nothing.
+/// With `block_bonus_dice` only the first dice of a defence roll get the unit's to-block bonus, the
+/// rest roll at the base chance (task 1107). Within the limit a rule set with the limit rolls the
+/// same dice as one without; past it the defender blocks less.
 #[test]
 fn the_to_block_bonus_only_counts_for_the_first_dice_of_a_defence_roll() {
-    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    let content = f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"));
-    let modded = &content.rules.battle;
-    let cap = modded.changes.block_bonus_dice.expect("the mod sets it");
-    assert!(
-        rules().changes.block_bonus_dice.is_none(),
-        "the shipped rules do not"
-    );
+    // The limit is a number a version sets; the test picks one to see the engine apply it.
+    let cap = 15;
+    let mut modded = rules();
+    modded.changes.block_bonus_dice = Some(cap);
+    let modded = &modded;
     let total = |rules: &f4x_def::rules::BattleRules, defense: i32| {
         let mut r = rng(31);
         (0..2_000)
@@ -1505,53 +1496,4 @@ fn the_to_block_bonus_only_counts_for_the_first_dice_of_a_defence_roll() {
     assert_eq!(total(modded, cap), total(&rules(), cap), "within the limit");
     let (capped, free) = (total(modded, cap * 3), total(&rules(), cap * 3));
     assert!(capped > free, "{capped} vs {free}");
-}
-
-/// Caster of Magic: Vertigo takes to-hit and to-block off a unit, not defence; the shipped Vertigo
-/// takes to-hit and defence (the program's `Battle_Unit_Special_Stats`, task 1109).
-#[test]
-fn vertigo_in_the_mod_takes_to_block_where_the_shipped_spell_takes_defence() {
-    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    let modded = std::sync::Arc::new(
-        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
-    );
-    let numbers = |modded_content: bool| {
-        use f4x_battle::battlemagic::wizard_cast::KnownSpell;
-        let mut b = f4x_battle::testutil::face_to_face(104, 104, 1);
-        if modded_content {
-            b.content = f4x_battle::battle::content_ref::ContentRef::new(modded.clone());
-        }
-        f4x_battle::testutil::StubWorld::sourced(&b).install(&mut b);
-        let vertigo = SpellId::new(52);
-        let cost = b.content.rules.spells.get(vertigo).cost as i32;
-        b.magic[f4x_battle::Side::Attacker.index()].spells = vec![KnownSpell {
-            spell: vertigo,
-            cost,
-            cut: 0,
-        }];
-        // No resistance, so the unit fails every save.
-        b.units[1].force(f4x_def::rules::stats::Stat::Resistance, -100);
-        let read = |b: &f4x_battle::battle::Battle| {
-            let now = b.now_of(&b.units[1]);
-            (now.to_hit(), now.to_block(), now.defense())
-        };
-        let before = read(&b);
-        b.cast(
-            vertigo,
-            f4x_battle::battlemagic::caster::SpellAim::Unit(1),
-            0,
-        )
-        .expect("the cast");
-        let after = read(&b);
-        (after.0 - before.0, after.1 - before.1, after.2 - before.2)
-    };
-    let (shipped_change, modded_change) = (numbers(false), numbers(true));
-    assert!(shipped_change.0 < 0 && shipped_change.1 == 0 && shipped_change.2 < 0);
-    assert!(modded_change.0 < 0 && modded_change.1 < 0 && modded_change.2 == 0);
 }

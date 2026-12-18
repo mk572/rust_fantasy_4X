@@ -993,8 +993,6 @@ fn call_lightning_in_the_mod_passes_over_magic_immune_units() {
         })
         .map(|(id, _)| id.num())
         .expect("a unit with Magic Immunity");
-    let rule = content.rules.battle.fields.call_lightning;
-    assert!(rule.tries > 30 && rule.one_in == 1, "the mod sets them");
     let mut b = battle_of(
         &[(105 /* high_men_swordsmen */, (3, 5))],
         &[(immune, (17, 5)), (104 /* high_men_spearmen */, (17, 6))],

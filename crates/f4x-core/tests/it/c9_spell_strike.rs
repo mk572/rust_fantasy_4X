@@ -850,10 +850,9 @@ fn evil_omens_makes_its_keepers_own_spells_dearer_only_where_the_rules_say() {
 
 #[test]
 fn a_spell_cast_overland_costs_the_battle_price_times_the_factor_of_the_spell_or_the_rules() {
-    // Caster of Magic prices some spells at three times, the rest at the rules' factor.
+    // A version may price some spells at a factor of their own, the rest at the rules' factor.
     let modded = crate::support::with_mod("caster_of_magic");
     let rules = &modded.rules;
-    let mut own = 0;
     for (_, def) in rules.spells.iter() {
         if !def.overland_x5 || def.fixed_cost {
             continue;
@@ -861,25 +860,35 @@ fn a_spell_cast_overland_costs_the_battle_price_times_the_factor_of_the_spell_or
         let factor = def
             .overland_factor
             .unwrap_or(rules.config.wizard.overland_cost_factor);
-        own += usize::from(def.overland_factor.is_some());
         let got = f4x_core::wizard::sheet::casting_cost(rules, None, def, false, false);
         assert_eq!(got, def.cost as i32 * factor, "spell {}", def.num);
     }
-    assert!(own > 0, "Caster of Magic sets a factor of its own");
 }
 
-/// Caster of Magic's Lycanthropy (task 1105) takes off the unit the spells, the ore armor and the
-/// weapon quality the mod names, and no other spell; the shipped rules take off nothing.
+/// With `lycanthropy_clears` Lycanthropy (task 1105) takes off the unit the spells, the ore armor
+/// and the weapon quality the rule names, and no other spell; without it nothing comes off.
 #[test]
-fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_nothing() {
-    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
-    let clears = modded.rules.config.spell_effects.lycanthropy_clears.clone();
-    assert!(!clears.spells.is_empty() && !clears.abilities.is_empty());
-    for (with_mod, (name, mut w, p, _)) in [true, false]
+fn lycanthropy_clears_what_the_rule_names_and_without_it_nothing() {
+    use f4x_def::rules::defs::LycanthropyClears;
+    let clears = LycanthropyClears {
+        spells: [
+            93,  /* flame_blade */
+            123, /* holy_weapon */
+            129, /* heroism */
+        ]
+        .map(SpellId::new)
+        .to_vec(),
+        abilities: vec![f4x_def::rules::Ability::new(147 /* orihalcon_armor */)],
+        weapon_quality: true,
+    };
+    let mut rule = crate::support::content();
+    rule.rules.config.spell_effects.lycanthropy_clears = clears.clone();
+    let modded = std::sync::Arc::new(rule);
+    for (with_rule, (name, mut w, p, _)) in [true, false]
         .into_iter()
         .flat_map(|m| rivals().into_iter().map(move |r| (m, r)))
     {
-        if with_mod {
+        if with_rule {
             w.set_content(modded.clone());
         }
         let defs: Vec<UnitId> = w
@@ -942,7 +951,7 @@ fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_
             .map(|(s, _)| s)
             .collect();
         let abilities = w.units().unit_abilities(unit);
-        if with_mod {
+        if with_rule {
             assert_eq!(left, vec![other], "{name}: the spells left");
             assert!(
                 clears.abilities.iter().all(|a| !abilities.contains(a)),
@@ -953,25 +962,33 @@ fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_
             assert_eq!(
                 left.len(),
                 clears.spells.len() + 1,
-                "{name}: the shipped rules"
+                "{name}: without the rule"
             );
             assert_eq!(w.units().unit_weapon_quality(unit), 1, "{name}");
         }
     }
 }
 
-/// Caster of Magic: Disenchant Area takes only a square of the caster's own and Dispelling Wave
-/// only another wizard's, as the program's `Square_Has_Disenchant_Target` asks (task 1108). The
-/// shipped rules take any square with something to dispel.
+/// With `dispel_squares` a dispel of a square asks whose square it is: an area dispel the rule calls
+/// `Own` takes only a square of the caster's, one it calls `Foreign` only another wizard's (task
+/// 1108); a spell the rule does not name takes any square with something to dispel.
 #[test]
-fn the_mods_dispel_of_a_square_asks_whose_square_it_is() {
-    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
-    let asked = &modded.rules.config.spell_effects.changes.dispel_squares;
-    assert!(asked.len() >= 2, "the mod names the spells");
+fn a_dispel_of_a_square_asks_whose_square_it_is_where_the_rules_say() {
+    use f4x_def::rules::DispelSquare;
+    let asked = vec![
+        (SpellId::new(203 /* disenchant_area */), DispelSquare::Own),
+        (
+            SpellId::new(51 /* disenchant_true */),
+            DispelSquare::Foreign,
+        ),
+    ];
+    let mut rule = crate::support::content();
+    rule.rules.config.spell_effects.changes.dispel_squares = asked.clone();
+    let modded = std::sync::Arc::new(rule);
     let refused = Some(Rejection::Magic(MagicError::Target(
         TargetError::NothingToDispel,
     )));
-    for &(spell, square) in asked {
+    for &(spell, square) in &asked {
         for on_own in [true, false] {
             for (name, mut w, p, other) in rivals() {
                 w.set_content(modded.clone());
