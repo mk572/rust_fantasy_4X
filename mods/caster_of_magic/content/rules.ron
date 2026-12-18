@@ -92,6 +92,10 @@ Patch(
         cool_per_mille: 5,
         // Stream of Life heals Death creatures but not undead (task 1099).
         stream_heals_death: true,
+        // Lycanthropy ends Flame Blade, Holy Weapon, Heroism and Holy Armor on the unit, takes
+        // off the armor the ores gave it and the quality of its weapons (task 1105).
+        lycanthropy_clears: (spells: [93 /* flame_blade */, 123 /* holy_weapon */, 129 /* heroism */, 125 /* holy_armor */],
+            abilities: [147 /* orihalcon_armor */], weapon_quality: true),
         // The program's Great Wasting (Doomsday here) and Armageddon: 120 tries a square, and
         // (land size + 1) times 4 and times 8 squares a turn (task 1098).
         scatter_tries: 120, doomsday_per_land_size: 4, armageddon_per_land_size: 8,

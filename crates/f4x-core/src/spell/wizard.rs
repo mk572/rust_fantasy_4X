@@ -260,7 +260,8 @@ impl World {
     }
 
     /// Lycanthropy: the unit becomes Werewolves for good, starting again from no experience. It
-    /// keeps the damage it has taken and its spells. Returns what it was and what it is.
+    /// keeps the damage it has taken and, unless the rules clear them
+    /// (`lycanthropy_clears`), its spells. Returns what it was and what it is.
     pub(crate) fn lycanthropy(
         &mut self,
         unit: hecs::Entity,
@@ -277,6 +278,34 @@ impl World {
         let from = self.ecs.get::<&crate::unit::Unit>(unit).ok()?.0;
         self.put(unit, crate::unit::Unit(to));
         self.strip::<crate::unit::Experience>(unit);
+        let clears = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .lycanthropy_clears
+            .clone();
+        if !clears.spells.is_empty() {
+            crate::spell::instance::remove_on(
+                &mut self.ecs,
+                crate::spell::instance::SpellTarget::Unit(unit),
+                |s, _| clears.spells.contains(&s),
+            );
+        }
+        if clears.weapon_quality {
+            self.strip::<crate::unit::WeaponQuality>(unit);
+        }
+        if !clears.abilities.is_empty() {
+            if let Ok(mut list) = self
+                .ecs
+                .get::<&mut crate::spell::temp_effect::TempEffects>(unit)
+            {
+                list.0.retain(|t| {
+                    !matches!(&t.kind, crate::spell::temp_effect::TempKind::Grant(a)
+                        if clears.abilities.contains(a))
+                });
+            }
+        }
         let (left, _) = self.units().unit_hits(unit);
         if left == 0 {
             // More damage than the new body can take: it is left on its last hit point. The

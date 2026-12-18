@@ -2028,6 +2028,18 @@ pub struct RenownRules {
     pub charmed_resistance: i32,
 }
 
+/// What Lycanthropy takes off the unit it turns into werewolves.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct LycanthropyClears {
+    /// Spells that end on the unit.
+    pub spells: Vec<SpellId>,
+    /// Abilities it was given for good (what the ores of the city that made it gave).
+    pub abilities: Vec<Ability>,
+    /// The quality of its weapons goes back to normal.
+    pub weapon_quality: bool,
+}
+
 /// Focus Magic: what a magical ranged or breath attack gains, the least strength and the shots
 /// of one made new, the attack a unit without either gets, and the ability that gives a caster
 /// more mana.
@@ -2262,6 +2274,10 @@ pub struct SpellEffectRules {
     pub doomsday_shrink: i32,
     /// The unit Lycanthropy makes of a normal unit.
     pub werewolves: Id<UnitDef>,
+    /// What Lycanthropy takes off the unit it changes: these spells and abilities, and the
+    /// quality of its weapons (task 1105). Empty: the unit keeps all of it.
+    #[serde(default)]
+    pub lycanthropy_clears: LycanthropyClears,
     /// Black Wind's and Great Unsummoning's penalty to the resistance roll.
     pub black_wind_modifier: i32,
     pub unsummoning_modifier: i32,

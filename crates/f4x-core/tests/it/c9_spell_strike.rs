@@ -867,3 +867,95 @@ fn a_spell_cast_overland_costs_the_battle_price_times_the_factor_of_the_spell_or
     }
     assert!(own > 0, "Caster of Magic sets a factor of its own");
 }
+
+/// Caster of Magic's Lycanthropy (task 1105) takes off the unit the spells, the ore armor and the
+/// weapon quality the mod names, and no other spell; the shipped rules take off nothing.
+#[test]
+fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_nothing() {
+    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let clears = modded.rules.config.spell_effects.lycanthropy_clears.clone();
+    assert!(!clears.spells.is_empty() && !clears.abilities.is_empty());
+    for (with_mod, (name, mut w, p, _)) in [true, false]
+        .into_iter()
+        .flat_map(|m| rivals().into_iter().map(move |r| (m, r)))
+    {
+        if with_mod {
+            w.set_content(modded.clone());
+        }
+        let defs: Vec<UnitId> = w
+            .content()
+            .rules
+            .units
+            .defs()
+            .iter()
+            .map(|d| UnitId::new(d.num))
+            .collect();
+        let unit = defs
+            .into_iter()
+            .find_map(|def| {
+                let unit = place(&mut w, p, def)?;
+                let ok = w.check_become_werewolf(unit).is_ok();
+                if !ok {
+                    w.cheat_remove_unit(unit);
+                }
+                ok.then_some(unit)
+            })
+            .expect("a unit that may become a werewolf");
+        // A spell the mod does not name stays with the unit.
+        let other = w
+            .content()
+            .rules
+            .spells
+            .iter()
+            .map(|(id, _)| id)
+            .find(|id| {
+                !clears.spells.contains(id)
+                    && w.content().rules.spells.get(*id).target
+                        == f4x_core::rules::SpellTarget::OwnUnit
+                    && w.content().rules.spells.get(*id).duration
+                        == f4x_core::rules::Duration::Permanent
+            })
+            .expect("another unit enchantment");
+        for &s in clears.spells.iter().chain(std::iter::once(&other)) {
+            w.scenario_enchant_unit(unit, s, p);
+        }
+        for &a in &clears.abilities {
+            if !w
+                .content()
+                .rules
+                .abilities
+                .defs()
+                .iter()
+                .any(|d| d.num == a.num())
+            {
+                continue;
+            }
+            w.grant_temp_ability(Target::Unit(unit), a);
+        }
+        w.scenario_set_weapon_quality(unit, 1);
+        let events = cast_at(&mut w, p, 172, Some(Target::Unit(unit)));
+        assert_eq!(refusal(&events), None, "{name}: {events:?}");
+        let left: Vec<SpellId> = w
+            .spells()
+            .unit_enchantments(unit)
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect();
+        let abilities = w.units().unit_abilities(unit);
+        if with_mod {
+            assert_eq!(left, vec![other], "{name}: the spells left");
+            assert!(
+                clears.abilities.iter().all(|a| !abilities.contains(a)),
+                "{name}: the ore armor stayed"
+            );
+            assert_eq!(w.units().unit_weapon_quality(unit), 0, "{name}");
+        } else {
+            assert_eq!(
+                left.len(),
+                clears.spells.len() + 1,
+                "{name}: the shipped rules"
+            );
+            assert_eq!(w.units().unit_weapon_quality(unit), 1, "{name}");
+        }
+    }
+}
