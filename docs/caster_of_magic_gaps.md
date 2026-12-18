@@ -173,8 +173,44 @@ new game starts at Normal, as the DLC does).
 - Checked, gaps filed (task 1078): diplomacy, tasks 1086 to 1093 (`Change_Relations*`, `Diplomacy_Propose_Treaty`, `Diplomacy_Test`, `Declare_War`, `Break_Treaties*`, `Diplomacy_Exchange_Spell`, `Diplomacy_Offer_Tribute`). Not decoded: `Diplomacy_Growth` (it moves a feeling toward a target every sixth turn by `(target - feeling +- 8) / 9`; the target is not read), `Modifier_Diplomacy_Adjustments`, the `G_DIPL_*` war rolls and `NPC_*` routines (the manual states their formulas; our AI does not use the original's rolls).
 - Checked, gaps filed (task 1078): treasure sites, tasks 1084 and 1085 (`Lair_Generate_Treasure`, `EZ_SpecialTreasure`). The table row "Lair treasure" above is the level part only.
 - Checked, gaps filed (task 1078): city growth, tasks 1094 and 1095. `City_Growth_Rate` and its siblings hold what the mod already has: the Granary (+5 size, no growth) and the Farmers' Market (+50 growth, no size) and the Housing formula (170, 8, 13, 13, 10, 40; `housing_formula`), the outposts (task 1081). Not copied on purpose: the neutral cities' own rules (size cap of level + 4 and growth of 3 at most in the program; `docs/design.md` section 8). The growth counter now fills at 1000 where the original's filled at 10, which our growth in people a turn already matches.
-- Checked for spells (task 1078, partly): the overland and city spells whose changed routines are small. No gap: Meteor Storm spares its caster (`meteor_spares_own`), Warp Node shares power (`warp_node_share`), Crack's Call (the mod's `fissure_damage: Some((21, 5))` from task 1016 is the program's `max(21, 5 * figures)`, and `can_fall_in_fissure` spares the same units: flying, noncorporeal, Merging, which is bit 0x80 of the flag word; task 1096), Raise Volcano, Transmute, Stasis and Plane Shift. Gaps filed: tasks 1097 to 1099. The rest of the spell routines of `WIZARDS.EXE` that changed were **not** read: Corruption (805 bytes changed), Animate Dead, Raise Dead, Summon Hero, Resurrection (it picks the best hero), Lycanthropy, Change Terrain, Earth Lore, Black Wind (the manual removes it), Call Chaos, Wrack, Consecration (it also moves relations), Drain Power, Warp Creature, Life Drain, Call Lightning, Wall of Stone and the dispel routines, nor the battle ones in `Combat.c`. The manual's spell chapter lists them by name. Note that many of the program's routine names in the research notes are off by one overlay slot (task 1078, diplomacy).
+- Checked for spells (task 1078, partly): the overland and city spells whose changed routines are small. No gap: Meteor Storm spares its caster (`meteor_spares_own`), Warp Node shares power (`warp_node_share`), Crack's Call (the mod's `fissure_damage: Some((21, 5))` from task 1016 is the program's `max(21, 5 * figures)`, and `can_fall_in_fissure` spares the same units: flying, noncorporeal, Merging, which is bit 0x80 of the flag word; task 1096), Raise Volcano, Transmute, Stasis and Plane Shift. Gaps filed: tasks 1097 to 1099. The rest were read in task 1101: see "Spell routines (task 1101)" below.
 - Checked, no gap (task 1078, 18 December 2026): events. The changed routines of `WIZARDS.EXE` (`Determine_Event`, `Event_Twiddle`, `Pick_Random_City`) hold exactly what `docs/events.md` lists for Caster of Magic: the pressure and the difficulty weights dropped (`event_pressure_percent`), the five-turn start, Marriage from turn 100 (Meteor stays at 150), the Rebellion tie, Piracy and Donation (5 x turn x Random(5)), the Gift, and Disjunction and Mana Short replaced by Stroke of Genius and AEther Flux. The rest of the byte changes are code moved by the compiler.
+
+## Spell routines (task 1101)
+
+Read on 18 December 2026 by diffing the changed routines of `WIZARDS.EXE` against `MAGIC.EXE` (capstone, 16-bit,
+recursive descent from the routine's start, since the DLC patched by padding with NOPs and jumping to helpers in the
+overlay's spare space). **The names of the research notes are one slot off in several overlays, so a routine is told
+apart by its content** (the spell number it pushes, the strings, the structures it touches, ReMoM's source of the
+same routine). Found so: the row `Cast_Corruption` of overlay 130 is Transmute (805 bytes: the DLC's two ore cycles,
+silver, mithril, quork, iron and gold, adamantium, crysx, coal; gems stay; already in the mod's `features.ron`),
+`Apply_Drain_Power` there is the Black Wind slot (spell 187: the DLC overwrote it with a helper that picks a random
+known spell), `Cast_Earth_Lore` is Drain Power, `Cast_Change_Terrain` is a routine that teaches a spell to a wizard,
+and the first row of overlay 133 (`Apply_Warp_Creature`) is Call Chaos's list of five effects.
+
+No gap:
+
+- **Drain Power:** the target loses 180 mana and a thirty-third of what it has left, and the caster gains that as
+  skill; the mod has `drain: Some((180, 3))` (3 percent against 1/33, a difference of a point at most for a reserve
+  of a few hundred).
+- **Summon Hero:** the program's changes are the unit limit (1950 and 1980 for 950 and 980) and how the messages are
+  shown. The call that picks the hero is the same in both programs.
+- **Resurrection:** the program picks the dead hero by level plus a bonus of its type for a wizard run by the
+  computer (the manual says so); a human chooses. Ours decides for itself, as it does for every AI choice.
+- **Dispel difficulty** (`Calculate_Dispel_Difficulty`): strength times (2, plus 1 when the caster is a Specialist of
+  the realm, plus 3 when a Runemaster) over 2; the Official Release doubled for each Mastery. The mod's
+  `dispel_resist_percent` (Runemaster 150, Specialist 50) adds in the same way.
+- **Raise Dead:** half the hit points back, a unit raised once only, and a creature until the battle ends
+  (`raise_dead_health_percent`, `unhealable`, `surged`); not "not involved" units. Only the rounding differs (task 1103).
+- **Word of Recall** (`Cast_Word_Of_Recall`, 18 bytes): a moved store. Corruption itself was not told apart from its
+  neighbours in overlay 130 (task 1108); the three routines near it changed by 18, 22 and 25 bytes. The start of
+  `Apply_Wrack` is replaced by a jump to new code, not read (task 1108).
+
+Gaps filed: 1103 (a raised unit's hit points round up), 1104 (Animate Dead's targets), 1105 (Lycanthropy takes
+enchantments off the unit), 1106 (+2 defence for the defenders of a walled city; `Calc_Battlefield_Bonuses`),
+1107 (the to-defend bonus up to 15 defence; from the manual only). Not read, task 1108: `Battle_Unit_Special_Stats`,
+the dispel and disenchant routines, Spell Binding, the overland casting routines, Life Drain, Warp Creature, Call
+Lightning, Earth Lore's guards, Consecration.
 
 ## Differences kept on purpose
 
