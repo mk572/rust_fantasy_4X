@@ -20,7 +20,7 @@ coal.
 
 - Famine adds no unrest there (task 1075). Not verified: the manual says nothing of it, and a search of the program's `MAGIC.EXE`
   (capstone, 16-bit) did not find the unrest function in either the DLC's or the Official Release's file.
-- Some retorts add to a city's taxes, power or research.
+- Checked, no gap found: the program's city routines (`CITYCALC.c`) read Omniscient's Life books for gold and its Death books for production with the manual's numbers (16 first, 3.5 beyond), Cult Leader for the religious power, and Life Force and Enlightenment for +1 power and +2 research a citizen; ours has all of them in the base. Not found there: Omniscient's power (Chaos books) and research (Sorcery books); ours gives them as the manual says, the program may apply them elsewhere. The player record's bytes 0x482 to 0x499 are the global enchantments (`MOM_DAT.h`), not retorts.
 
 Still open from that work:
 
