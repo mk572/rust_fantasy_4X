@@ -207,3 +207,29 @@ fn a_computer_capital_has_the_levels_extra_defenders_and_the_humans_has_none() {
     }
     assert!(some_extra, "the mod gives some level extra defenders");
 }
+
+#[test]
+fn a_capital_starts_with_the_buildings_its_versions_content_tags() {
+    let com = with_mod("caster_of_magic");
+    let old = with_mod("original_1_3");
+    let tagged = |c: &Content| {
+        c.rules
+            .buildings_tagged(f4x_def::rules::BuildingTag::CapitalStart)
+    };
+    assert_ne!(
+        tagged(&com),
+        tagged(&old),
+        "the program's capital starts with other buildings than the Official Release's"
+    );
+    let want = tagged(&com);
+    assert!(!want.is_empty());
+    let w = game(&com, 1, 1, false);
+    for p in (0..WIZARDS).map(PlayerId) {
+        let city = w.economy().fortress_city(p).expect("a capital");
+        let mut held = w.city_buildings(city);
+        held.sort();
+        let mut want = want.clone();
+        want.sort();
+        assert_eq!(held, want, "{p:?}");
+    }
+}

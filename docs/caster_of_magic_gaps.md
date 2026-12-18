@@ -114,6 +114,14 @@ new game starts at Normal, as the DLC does).
   - Not copied: a flag at data word `0xbdb2` that adds two to the party and sets the raider clock to 12 (what it
     stands for is not known). The routine at 0x467 of the overlay computes `((turn * 5 / 4 - 33) * rank / 2) + 60`, but
     its result is never read; the budget passed is the one above.
+- Done (task 1061), `MAGIC.EXE` overlay 51 near 0x1164 (the capital's start) and `WIZARDS.EXE` overlay 77 near 0x1c5
+  (a new outpost): the Official Release gives a capital a Smithy, a Barracks and a Builder's Hall; the program gives
+  it a Smithy and a Sawmill (the Builder's Hall is set to "not built", the Barracks is left out), as the manual says.
+  The mod's `buildings.ron` takes the `CapitalStart` tag off the Barracks and the Builder's Hall and puts it on the
+  Sawmill, which every race can build, so the Halfling capital no longer holds a Barracks it cannot build. A new
+  outpost starts with a Smithy in the program only (`outpost.buildings`, already in the mod).
+- Done (task 1077): `Stat::ToBlock`, a unit's own to-block plus (Lucky and the spells add on top), set to -1 on the
+  mod's Zombies.
 - Done (task 1080), `MAGIC.EXE` overlay 51 near 0x2f43 to 0x3063 (`lairs.ron` of the mod, `node_tiles`):
   - The task's text was off: the land size (`3 * size + 3` hard sites, `20 + 4 * size` easy ones) only counts the
     sites, it is not a budget (the counts are task 1079's). What the program does to the budgets:

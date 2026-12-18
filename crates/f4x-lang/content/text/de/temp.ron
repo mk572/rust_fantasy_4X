@@ -17,6 +17,7 @@
     "temp.stat_moves": "Bewegung",
     "temp.stat_sight": "Sicht",
     "temp.stat_to_hit": "Trefferchance",
+    "temp.stat_to_block": "Blockchance",
     "temp.stat_melee_to_hit": "Trefferchance im Nahkampf",
     "temp.stat_ranged_to_hit": "Trefferchance im Fernkampf",
     "temp.stat_ammo": "Munition",

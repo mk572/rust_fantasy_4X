@@ -1284,3 +1284,49 @@ fn a_casters_own_mana_is_its_battle_mana() {
     }
     assert!(own > 0 && by_ability > 0);
 }
+
+/// A unit's own to-block stat (Caster of Magic's Zombies have one less) is the block it fights
+/// with, and a unit that has none fights with the rule's base.
+#[test]
+fn a_units_own_to_block_stat_is_the_block_it_fights_with() {
+    use f4x_def::rules::stats::Stat;
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let content = std::sync::Arc::new(
+        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
+    );
+    let with_stat: Vec<_> = content
+        .rules
+        .units
+        .defs()
+        .iter()
+        .filter(|d| d.stats.get(&Stat::ToBlock).copied().unwrap_or_default() != 0)
+        .map(|d| d.num)
+        .collect();
+    assert!(
+        !with_stat.is_empty(),
+        "the mod gives a unit a to-block stat"
+    );
+    for num in with_stat {
+        let mut b = f4x_battle::testutil::face_to_face(104, 104, 1);
+        b.content = f4x_battle::battle::content_ref::ContentRef::new(content.clone());
+        let arc = b.content.arc();
+        let id = content.rules.units.id_numbered(num).expect("the unit");
+        let side = b.units[0].side;
+        let mut unit = f4x_battle::unit::BattleUnit::from_def(&content.rules, id, side);
+        unit.bind(&arc);
+        b.units[0] = unit;
+        b.units[1].bind(&arc);
+        let own = content.rules.units.get(id).stats[&Stat::ToBlock];
+        assert_eq!(
+            b.now_of(&b.units[0]).to_block() - b.now_of(&b.units[1]).to_block(),
+            own.floor(),
+            "unit {num}"
+        );
+    }
+}

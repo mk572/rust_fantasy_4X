@@ -17,6 +17,7 @@
     "temp.stat_moves": "Moves",
     "temp.stat_sight": "Sight",
     "temp.stat_to_hit": "To hit",
+    "temp.stat_to_block": "To block",
     "temp.stat_melee_to_hit": "Melee to hit",
     "temp.stat_ranged_to_hit": "Ranged to hit",
     "temp.stat_ammo": "Ammo",

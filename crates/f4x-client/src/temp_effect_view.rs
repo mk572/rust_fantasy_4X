@@ -20,6 +20,7 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::Moves => "temp.stat_moves",
         Stat::Sight => "temp.stat_sight",
         Stat::ToHit => "temp.stat_to_hit",
+        Stat::ToBlock => "temp.stat_to_block",
         Stat::MeleeToHit => "temp.stat_melee_to_hit",
         Stat::RangedToHit => "temp.stat_ranged_to_hit",
         Stat::Ammo => "temp.stat_ammo",

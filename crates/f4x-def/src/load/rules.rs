@@ -1537,8 +1537,14 @@ fn check_units(r: &Rules, p: &mut Issues) {
             }
         }
         for (stat, &v) in &u.stats {
-            if !(HalfInt::ZERO..=HalfInt::from_int(99)).contains(&v) {
-                p.out_of_range(F, &who, &format!("{stat:?}"), v, "0 to 99");
+            // A stat that may go negative (a to-hit or to-block plus) takes minus 99 to 99.
+            let (least, range) = if stat.floor().is_none() {
+                (HalfInt::from_int(-99), "-99 to 99")
+            } else {
+                (HalfInt::ZERO, "0 to 99")
+            };
+            if !(least..=HalfInt::from_int(99)).contains(&v) {
+                p.out_of_range(F, &who, &format!("{stat:?}"), v, range);
             }
         }
         let stat = |s: Stat| u.stats.get(&s).map_or(0, |v| v.floor());

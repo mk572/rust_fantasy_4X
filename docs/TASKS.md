@@ -65,8 +65,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1056 | Medium | Battle / Mod | Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision |
 | 1057 | Low | Mod / Art | Warlord: pictures of the four new races |
 | 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
-| 1061 | Medium | Mod | Caster of Magic: check the starting buildings settings against the program |
-| 1077 | Low | Battle / Mod | Caster of Magic: Zombies have -1 to block |
 | 1078 | Medium | Mod / Research | Caster of Magic: check events, city growth, spell effects, treasure, diplomacy and the computer players against the program |
 | 1083 | Medium | Mod / Research | Community patch: its difficulty levels and lair budgets from its `MAGIC.EXE` and `WIZARDS.EXE` |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
@@ -390,10 +388,6 @@ units. *Needs:* nothing.
 **1057. Warlord: pictures of the four new races.** They borrow other races' townsfolk (`townsfolk` in `race_art.ron`), Goblin houses are the mounds (Warlord's house type 3 is not drawn). Settlers and Rakhshasa Manticores borrow unit pictures. Plan: [`warlord.md`](warlord.md).
 
 **1059. The unit sheet's ability order.** `LISTED` in `unit_sheet.rs` names the abilities the unit sheet shows and their order. It belongs in a setting file (the content rules in `CLAUDE.md`). Found in task 1058, which did not search the code for every such list.
-
-**1061. Caster of Magic: starting buildings.** Check what a wizard's capital starts with (`capital_buildings`) and what an outpost starts with against the program and the manual. The mod keeps the original's capital list for every race, so a Halfling capital starts with a Barracks that Halflings cannot build; the manual says each wizard starts with a Sawmill.
-
-**1077. Caster of Magic: Zombies have -1 to block.** The program's `Battle_Unit_Regular_Stats` takes one from the to-block of unit type 174 (Zombies) at the start of a battle. Ours has no to-block stat: give it one (a stat the lucky ability and this row both use), then set it on the Zombies in the mod.
 
 **1078. Caster of Magic: the areas the gaps report did not check.** `docs/caster_of_magic_gaps.md`, "Not checked": events, city growth, most spell effects, treasure sites, diplomacy, the computer players and difficulty. Compare each area with the program the way the city routines, the retorts and the heroes were compared (`rd.py`-style diffs of the changed routines of `WIZARDS.EXE` against the Official Release's), one area at a time, and file each gap found as a task of its own.
 

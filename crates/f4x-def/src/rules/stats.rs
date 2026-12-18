@@ -28,6 +28,10 @@ pub enum Stat {
     Sight,
     /// Pluses added to the to-hit chance, ten percentage points each (may be negative).
     ToHit,
+    /// Pluses added to the to-block chance, ten percentage points each (may be negative); a base
+    /// value of a unit's own (the Zombies' minus one in Caster of Magic), where Lucky and a spell
+    /// add on top.
+    ToBlock,
     /// Pluses to hit that count for the melee attack only (a sword's; see `item::modifiers`).
     MeleeToHit,
     /// Pluses to hit that count for the ranged attack only (a bow's).
@@ -135,6 +139,7 @@ impl Stat {
     pub fn floor(self) -> Option<i32> {
         match self {
             Stat::ToHit
+            | Stat::ToBlock
             | Stat::MeleeToHit
             | Stat::RangedToHit
             | Stat::CityUnrest

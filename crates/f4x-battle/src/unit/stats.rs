@@ -93,6 +93,7 @@ impl Stats {
         self.own_defense = comp(Stat::Defense, self.own_defense);
         self.own_resistance = comp(Stat::Resistance, self.own_resistance);
         self.own_to_hit = comp(Stat::ToHit, self.own_to_hit);
+        self.own_to_block = comp(Stat::ToBlock, self.own_to_block);
         self.hits = comp(Stat::MaxHp, self.hits).max(1);
         self.moves = compute_half(Stat::Moves, self.moves, mods).max(HalfInt::ZERO);
         for g in grants {
@@ -345,7 +346,7 @@ impl BattleUnit {
         s.own_defense = stat(Stat::Defense) + extra;
         s.own_resistance = stat(Stat::Resistance) + lucky.resistance;
         s.own_to_hit = stat(Stat::ToHit) + lucky.to_hit;
-        s.own_to_block = lucky.to_block;
+        s.own_to_block = stat(Stat::ToBlock) + lucky.to_block;
         s.melee_plus = stat(Stat::MeleeToHit);
         s.ranged_plus = stat(Stat::RangedToHit);
         s.melee_parts = typed(Stat::Melee);
