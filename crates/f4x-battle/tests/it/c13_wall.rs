@@ -649,3 +649,50 @@ fn a_wall_of_fire_burns_every_figure_of_a_walker_not_one() {
         "one burn took {most}, a single blow takes at most {strength}"
     );
 }
+
+/// Caster of Magic: the city's own units gain the mod's `garrison_defense` in a fight at a city
+/// that has walls or a Wall of Fire, whoever hits them; the attackers and an open city's units
+/// gain nothing, and the shipped rules give nothing at all (task 1106).
+#[test]
+fn the_defenders_of_a_walled_city_gain_the_mods_garrison_defence() {
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let content = std::sync::Arc::new(
+        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
+    );
+    let gain = content.rules.battle.changes.garrison_defense;
+    assert!(gain > 0, "the mod sets it");
+    assert_eq!(
+        rules().changes.garrison_defense,
+        0,
+        "the shipped rules do not"
+    );
+    let mut b = battle_of(
+        &[(105 /* high_men_swordsmen */, (3, 3))],
+        &[(104 /* high_men_spearmen */, (8, 8))],
+        1,
+    );
+    let (att, def) = (0, 1);
+    assert_eq!(
+        (b.units[att].side, b.units[def].side),
+        (Side::Attacker, Side::Defender)
+    );
+    let seen = |b: &Battle| (b.garrison_defense_bonus(att), b.garrison_defense_bonus(def));
+    assert_eq!(seen(&b), (0, 0), "shipped rules");
+    b.content = f4x_battle::battle::content_ref::ContentRef::new(content.clone());
+    // No city: nothing.
+    assert_eq!(seen(&b), (0, 0), "no city");
+    // Walls.
+    b.map = open_map().with_city(true, content.rules.battle.city_wall);
+    assert_eq!(seen(&b), (0, gain), "walls");
+    // An open city with a Wall of Fire.
+    b.map = open_map().with_city(false, content.rules.battle.city_wall);
+    assert_eq!(seen(&b), (0, 0), "an open city");
+    b.wall_of_fire = true;
+    assert_eq!(seen(&b), (0, gain), "wall of fire");
+}

@@ -991,6 +991,15 @@ impl Battle {
         }
     }
 
+    /// The defence the city's own units gain in a fight at a city with walls or a Wall of Fire
+    /// (`changes.garrison_defense`), whoever hits them.
+    pub fn garrison_defense_bonus(&self, unit: usize) -> i32 {
+        if self.units[unit].side != Side::Defender || !(self.map.is_walled() || self.wall_of_fire) {
+            return 0;
+        }
+        self.content.rules.battle.changes.garrison_defense
+    }
+
     /// After an attack by a wall crusher on a unit standing on a wall section, the wall may
     /// fall too.
     pub fn crush_wall_under(&mut self, attacker: usize, target: usize) -> Vec<BattleEvent> {
@@ -1455,8 +1464,8 @@ impl Battle {
             self.units[def].flag(UnitFlag::Flies) && !self.units[att].flag(UnitFlag::Flies);
         let mut a = self.fighter(att, reach_blocked);
         let mut d = self.fighter(def, false);
-        a.state.defense += self.city_defense_bonus(att, def);
-        d.state.defense += self.city_defense_bonus(def, att);
+        a.state.defense += self.city_defense_bonus(att, def) + self.garrison_defense_bonus(att);
+        d.state.defense += self.city_defense_bonus(def, att) + self.garrison_defense_bonus(def);
         // Invisible creatures are harder to hit (by anyone not immune to illusions).
         for (fighter, hits, hit) in [(&mut a, att, def), (&mut d, def, att)] {
             let penalty = self.invisibility_penalty(hits, hit) + self.blur_penalty(hits, hit);
@@ -1561,7 +1570,7 @@ impl Battle {
         let mut state = self
             .now_of(&self.units[def])
             .defender_state(&self.content.rules);
-        state.defense += self.city_defense_bonus(def, att);
+        state.defense += self.city_defense_bonus(def, att) + self.garrison_defense_bonus(def);
         let stopped = state.immunities.stopped_by(shooter.types());
         let mut dmg = Damage::default();
         // Haste: a second volley while there is ammunition (or mana) for it and the target stands.

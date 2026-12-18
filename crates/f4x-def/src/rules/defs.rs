@@ -1733,6 +1733,9 @@ pub struct BattleChanges {
     pub animate_foes: bool,
     /// Animate Dead no longer refuses a unit immune to Death magic (task 1104).
     pub animate_death_creatures: bool,
+    /// Defence the city's defenders gain in every fight at a city that has walls or a Wall of
+    /// Fire, on top of the wall's own bonus (task 1106). 0 gives nothing.
+    pub garrison_defense: i32,
     /// Who dies in Black Sleep cannot be raised.
     /// Wall of Darkness stops shots out as well as in.
     pub wall_of_darkness_both_ways: bool,
