@@ -26,6 +26,17 @@ impl Roll {
     }
 }
 
+/// A node's budget by the squares of its aura: `(base + Random(rolls)) * (power - plane_less) * step`,
+/// whatever the magic level is. `plane_less` is what Arcanus and Myrror take off the power.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct NodeTiles {
+    pub base: i32,
+    pub rolls: i32,
+    pub step: i32,
+    pub plane_less: [i32; 2],
+}
+
 /// What one slot of the hoard's table gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HoardKind {
@@ -123,6 +134,10 @@ pub struct LairRules {
     pub node_base: i32,
     pub node_rolls: i32,
     pub node_cap: i32,
+    /// A version whose node budget reads the node's size and not the magic level (Caster of Magic's
+    /// program); `None` is the rule above.
+    #[serde(default)]
+    pub node_tiles: Option<NodeTiles>,
     /// The budget of a strong and of a weak encounter site, for Arcanus and Myrror.
     pub strong_budget: [Roll; 2],
     pub weak_budget: [Roll; 2],

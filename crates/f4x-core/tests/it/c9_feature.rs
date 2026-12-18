@@ -333,7 +333,7 @@ fn a_node_is_guarded_by_its_own_realm_or_the_one_that_stands_in() {
                 .rules
                 .config
                 .magic_percent(content.rules.config.magic_level_count() as u8 - 1);
-            let budget = node_budget(&mut rng, content, 10, percent as i32);
+            let budget = node_budget(&mut rng, content, Plane::Arcanus, 10, percent as i32);
             let (_, guards) = create(
                 &mut rng,
                 content,
@@ -372,6 +372,7 @@ fn a_node_budget_grows_with_power_and_magic_up_to_the_cap() {
             node_budget(
                 &mut Pcg64Mcg::seed_from_u64(seed as u64),
                 content,
+                Plane::Arcanus,
                 power,
                 percent,
             )
@@ -393,6 +394,60 @@ fn a_node_budget_grows_with_power_and_magic_up_to_the_cap() {
         }
     }
     assert!(capped, "no power reached the cap");
+}
+
+#[test]
+fn a_version_that_reads_the_node_size_gives_a_budget_the_magic_level_does_not_move() {
+    let content = crate::support::with_mod("caster_of_magic");
+    let rules = &content.rules.lairs;
+    let t = rules.node_tiles.expect("the mod reads the node size");
+    let config = &content.rules.config;
+    let levels: Vec<i32> = (0..config.magic_level_count())
+        .map(|i| config.magic_percent(i as u8) as i32)
+        .collect();
+    assert!(levels.len() > 1, "{levels:?}");
+    for plane in Plane::all() {
+        for power in 1..=30 {
+            let size = (power - t.plane_less[plane.index()]).max(0);
+            let range = (t.base + 1) * size * t.step..=(t.base + t.rolls) * size * t.step;
+            for seed in 0..sample(40, 10) {
+                let budget = |percent: i32| {
+                    node_budget(
+                        &mut Pcg64Mcg::seed_from_u64(seed as u64),
+                        &content,
+                        plane,
+                        power,
+                        percent,
+                    )
+                };
+                let first = budget(levels[0]);
+                assert!(
+                    range.contains(&first),
+                    "{plane:?} {power}: {first} not in {range:?}"
+                );
+                for &percent in &levels {
+                    assert_eq!(budget(percent), first, "{plane:?} {power} at {percent}%");
+                }
+            }
+        }
+    }
+    // The tower and the sites keep the ranges of the content's own table.
+    let roll = rules.tower_budget;
+    for seed in 0..sample(200, 40) {
+        let b = f4x_core::feature::lair::create::tower_budget(
+            &mut Pcg64Mcg::seed_from_u64(seed as u64),
+            &content,
+            LairStyle {
+                stronger: false,
+                treasure: false,
+                no_heroes: false,
+            },
+        );
+        assert!(
+            (roll.base + roll.step..=roll.base + roll.rolls * roll.step).contains(&b),
+            "tower {b}"
+        );
+    }
 }
 
 #[test]

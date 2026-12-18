@@ -85,7 +85,7 @@ pub fn generate_lairs(
         }
     }
     for (pos, node) in nodes {
-        let budget = create::node_budget(rng, content, i32::from(node.power), magic);
+        let budget = create::node_budget(rng, content, pos.plane, i32::from(node.power), magic);
         let (lair, guards) = create::create(
             rng,
             content,

@@ -58,7 +58,7 @@ It is **not a complete list of differences**, see [Not checked](#not-checked).
   magic power (Min, Low, Fair, High, Max) and five of land size (Tiny, Small, Fair, Large, Huge; the
   landmass loop asks for 150, 250, 400, 550 and 700 squares of a plane's 2400). Ours: `magic_levels`,
   `node.power_add` and `land_sizes` (`docs/modding.md`, "Levels of the magic power and land size").
-  Not done: the lair budgets (task 1080).
+  The lair budgets are done (task 1080, below).
 - **Checked, no gap:**
   - Legendary: (level + 1) * 5 fame, Super Legendary (level + 1) * 7.5; the help text's 3 is stale.
   - Huntress without Web: the manual's change log removes it ("Removed Web Spell from Huntress hero").
@@ -114,6 +114,20 @@ new game starts at Normal, as the DLC does).
   - Not copied: a flag at data word `0xbdb2` that adds two to the party and sets the raider clock to 12 (what it
     stands for is not known). The routine at 0x467 of the overlay computes `((turn * 5 / 4 - 33) * rank / 2) + 60`, but
     its result is never read; the budget passed is the one above.
+- Done (task 1080), `MAGIC.EXE` overlay 51 near 0x2f43 to 0x3063 (`lairs.ron` of the mod, `node_tiles`):
+  - The task's text was off: the land size (`3 * size + 3` hard sites, `20 + 4 * size` easy ones) only counts the
+    sites, it is not a budget (the counts are task 1079's). What the program does to the budgets:
+  - **Tower and sites** come from a table of five rows `(rolls, step, base)` read by the same routine (the original's
+    switch of the budgets is nopped out): tower (58, 50, 1750), hard site on Arcanus (48, 50, 850) and on Myrror
+    (70, 50, 850), easy site on Arcanus (40, 30, 100) and on Myrror (50, 30, 100). With `Random(n)` being 1 to n these
+    are the manual's ranges (hard 900 to 3,250 and 900 to 4,350, easy 130 to 1,300 and 130 to 1,600); the tower comes to
+    1,800 to 4,650 where the manual says 4,700. The mod's `lairs.ron` sets `tower_budget`, `strong_budget` and `weak_budget`.
+  - **A node's budget** no longer reads the magic level or the power squared: `(3 + Random(3)) * (power - 0 on Arcanus,
+    2 on Myrror) * 50` (the manual writes tiles - 3 and - 5; the program's code takes 0 and 2 off the node record's
+    power, and the program wins). Ours: `LairRules::node_tiles` (`None` is the original's formula), set by the mod.
+  - **The level** no longer scales a lair by `(difficulty + 1) / 4`; the budget is halved on Easy only (the mod's
+    `lair_guard_percent` of 50 on Easy and 100 above, from task 1082).
+  - Not read: the guard choice and the hoard of `Create_Lair` in the program (`lairs.ron` keeps the original's).
 - Done (task 1082, part 1), `MAGIC.EXE` overlay 56 near 0x1164 and overlay 51 near 0x12ca (`ai.wizards.way`,
   `ai.extra_defenders`, `scratch_wizards` of `rules.ron`; the way is in `docs/game-settings.md` 4.8):
   - Easy and Normal take a random ready-made wizard as it is (`Ready`); from Fair on a wizard is made from nothing

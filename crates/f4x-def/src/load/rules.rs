@@ -949,6 +949,17 @@ fn check_lairs(r: &Rules, p: &mut Issues) {
             p.out_of_range(F, "", what, n, "at least 1 roll");
         }
     }
+    if let Some(t) = &l.node_tiles {
+        if t.rolls < 1 || t.step < 1 || t.base < 0 {
+            p.out_of_range(
+                F,
+                "",
+                "node_tiles",
+                format!("{t:?}"),
+                "rolls and step 1 or more, base 0 or more",
+            );
+        }
+    }
     if l.second_spread - l.max_first_guards < 1 {
         p.out_of_range(
             F,

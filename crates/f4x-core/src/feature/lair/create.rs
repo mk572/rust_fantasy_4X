@@ -449,10 +449,21 @@ pub fn tower_budget(rng: &mut Pcg64Mcg, content: &Content, style: LairStyle) -> 
     b.base + b.step * random(rng, b.rolls)
 }
 
-/// The budget of a magic node of this power; `magic_percent` is what the world's magic power level
-/// makes of a node (`RulesConfig::magic_percent`).
-pub fn node_budget(rng: &mut Pcg64Mcg, content: &Content, power: i32, magic_percent: i32) -> i32 {
+/// The budget of a magic node of this power on `plane`; `magic_percent` is what the world's magic
+/// power level makes of a node (`RulesConfig::magic_percent`), which a version that reads the node's
+/// size instead (`LairRules::node_tiles`) ignores.
+pub fn node_budget(
+    rng: &mut Pcg64Mcg,
+    content: &Content,
+    plane: Plane,
+    power: i32,
+    magic_percent: i32,
+) -> i32 {
     let rules = &content.rules.lairs;
+    if let Some(t) = &rules.node_tiles {
+        let size = (power - t.plane_less[plane.index()]).max(0);
+        return ((t.base + random(rng, t.rolls)) * size * t.step).min(rules.node_cap);
+    }
     (power * power * (rules.node_base + random(rng, rules.node_rolls)) * magic_percent / 100)
         .min(rules.node_cap)
 }
