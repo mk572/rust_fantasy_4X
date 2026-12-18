@@ -26,7 +26,7 @@ Still open from that work:
 
 - The Poor and Rich mineral settings and the Climate setting do not exist. Neither does the
   program's extra chance of adamantium in Myrror's hills and mountains.
-- The events that reveal a new ore never reveal Orihalcon.
+- Checked, no gap: the program's new-ore event (`New_Mineral_Event`) never picks Orihalcon either (coal one time in four, else silver, gold, gems or mithril, on a hill or mountain square). What it changed is the square it needs (no mineral, wild game or nightshade on it, as ours needs no feature) and 120 tries, not 100.
 
 It is **not a complete list of differences**, see [Not checked](#not-checked).
 
