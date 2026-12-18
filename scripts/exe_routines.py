@@ -149,30 +149,44 @@ def find_routine(
 
 
 def disassemble(overlay: Overlay, routine: Routine, reach_bytes: int) -> list[tuple[int, str]]:
-    """The instructions reachable from the routine's start, as (address, text) by address."""
+    """The instructions reachable from the routine's start, as (address, text) by address.
+
+    Addresses (and jump targets) are relative to the routine's start; a jump may go before it (the DLC puts helper
+    code anywhere in the overlay), so those addresses are negative. A jump further than
+    `reach_bytes` beyond the routine's end is not followed.
+    """
     from capstone import CS_ARCH_X86, CS_MODE_16, Cs
 
     disassembler = Cs(CS_ARCH_X86, CS_MODE_16)
-    code = overlay.code[routine.start : routine.start + routine.size + reach_bytes]
+    code = overlay.code
+    base = routine.start
+    limit = base + routine.size + reach_bytes
     seen = {}
-    todo = [0]
+    todo = [base]
     while todo:
         at = todo.pop()
-        while at not in seen and 0 <= at < len(code):
+        while at not in seen and 0 <= at < min(len(code), limit):
             instruction = next(disassembler.disasm(code[at : at + 8], at, 1), None)
             if instruction is None:
                 break
             seen[at] = instruction
             mnemonic, operand = instruction.mnemonic, instruction.op_str
             if mnemonic == "jmp" and operand.startswith("0x"):
-                at = int(operand, 16)
+                at = int(operand, 16) & 0xFFFF
                 continue
             if mnemonic.startswith("j") and operand.startswith("0x"):
-                todo.append(int(operand, 16))
+                todo.append(int(operand, 16) & 0xFFFF)
             if mnemonic in ("ret", "retf"):
                 break
             at += instruction.size
-    return [(at, f"{i.mnemonic} {i.op_str}".strip()) for at, i in sorted(seen.items())]
+
+    def text(i) -> str:
+        operand = i.op_str
+        if i.mnemonic.startswith("j") and operand.startswith("0x"):
+            operand = hex((int(operand, 16) & 0xFFFF) - base).replace("0x-", "-0x")
+        return f"{i.mnemonic} {operand}".strip()
+
+    return [(at - base, text(i)) for at, i in sorted(seen.items())]
 
 
 def plain(lines: list[tuple[int, str]]) -> list[str]:
