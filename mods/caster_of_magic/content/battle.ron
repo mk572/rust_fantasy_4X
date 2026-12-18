@@ -11,7 +11,9 @@ Patch(
     call_lightning_strength: 10,
     // Warp Creature takes two thirds of the defence.
     vortex_crush_damage: 7, vortex_bolt_strength: 8, vortex_bolt_one_in: 1,
-    fields: (terror_modifier: -3, terror_to_hit: -1, entangle_moves: 2, entangle_fliers: true),
+    // The fortress throws a bolt each turn at first: (18 + skill / 8) / 2 strong, 60 at most, for 3 + skill / 20 turns.
+    fields: (fortress_lightning: Some((base: 18, skill_divisor: 8, divide: 2, most: 60, turns_base: 3, turns_skill_divisor: 20)),
+        terror_modifier: -3, terror_to_hit: -1, entangle_moves: 2, entangle_fliers: true),
     fear_modifier: -3,
     // What Caster of Magic changed in the way spells act in a battle.
     changes: (web_melee_only: true, fissure_damage: Some((21, 5)), herb_mastery_heals: 2, confused_desert: true,

@@ -387,6 +387,7 @@ impl Battle {
                 events.extend(self.call_lightning(caster));
             }
         }
+        events.extend(self.fortress_lightning());
         for caster in [Side::Attacker, Side::Defender] {
             if self.has_field(caster, Field::Wrack) {
                 events.extend(self.wrack(caster));
@@ -445,6 +446,43 @@ impl Battle {
             bolts -= 1;
             tries = 0;
         }
+        events
+    }
+
+    /// The defender's fortress throws a bolt at a random enemy in the first turns of a fight at it
+    /// (`fields.fortress_lightning`): armor piercing, like Call Lightning's.
+    pub fn fortress_lightning(&mut self) -> Vec<BattleEvent> {
+        let Some(rules) = self.rules().fields.fortress_lightning else {
+            return Vec::new();
+        };
+        let Some(skill) = self.casters[Side::Defender.index()]
+            .as_ref()
+            .map(|c| c.skill)
+            .filter(|_| self.fortress)
+        else {
+            return Vec::new();
+        };
+        if self.turn > rules.turns(skill) {
+            return Vec::new();
+        }
+        let targets: Vec<usize> = self
+            .units
+            .iter()
+            .filter(|u| u.side != Side::Defender && u.is_active())
+            .map(|u| u.id)
+            .collect();
+        if targets.is_empty() {
+            return Vec::new();
+        }
+        let id = targets[self.rng.random_range(0..targets.len())];
+        let traits = DamageTraits {
+            armor_piercing: true,
+            ..Default::default()
+        };
+        let nature = AttackNature::magical(Realm::Nature, &[DamageType::Lightning]);
+        let dmg = self.spell_damage(id, rules.strength(skill), &traits, nature);
+        let mut events = vec![BattleEvent::LightningStruck { unit: id }];
+        events.extend(self.spell_events_for_damage(id, dmg, nature.types));
         events
     }
 

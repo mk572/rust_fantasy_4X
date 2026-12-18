@@ -403,6 +403,10 @@ pub struct Battle {
     /// The city has a Wall of Fire: a walker coming into the city area from outside, or striking
     /// into it, is burned (strength 5, `burn`).
     pub wall_of_fire: bool,
+    /// The defender's wizard has the fortress here: it throws bolts at the start of the first turns
+    /// (`fields.fortress_lightning`).
+    #[serde(default)]
+    pub fortress: bool,
     /// The city has a Wall of Darkness: see [`BattleError::WallOfDarkness`].
     pub wall_of_darkness: bool,
     /// The realms (ids) a Spell Ward guards the city against: the attackers cannot cast spells of
@@ -557,6 +561,7 @@ impl Battle {
             fields: [Vec::new(), Vec::new()],
             city_damage: 0,
             wall_of_fire: false,
+            fortress: false,
             wall_of_darkness: false,
             warded_realms: Vec::new(),
             summon_circles: Default::default(),

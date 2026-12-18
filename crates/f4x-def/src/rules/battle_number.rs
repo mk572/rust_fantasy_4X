@@ -73,6 +73,33 @@ pub struct LightningRules {
     pub tries: u32,
 }
 
+/// The bolt a wizard's fortress throws at a random enemy at the start of each turn of a fight at the
+/// fortress, for the first turns only. A bolt's strength is `(base + skill / skill_divisor) / divide`
+/// at most `most`; the bolts come for `turns_base + skill / turns_skill_divisor` turns, where `skill`
+/// is the wizard's casting skill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FortressLightningRules {
+    pub base: i32,
+    pub skill_divisor: i32,
+    pub divide: i32,
+    pub most: i32,
+    pub turns_base: u32,
+    pub turns_skill_divisor: u32,
+}
+
+impl FortressLightningRules {
+    /// The strength of the bolt of a wizard of casting skill `skill`.
+    pub fn strength(&self, skill: i32) -> i32 {
+        ((self.base + skill / self.skill_divisor.max(1)) / self.divide.max(1)).min(self.most)
+    }
+
+    /// How many turns of the fight the bolts come in.
+    pub fn turns(&self, skill: i32) -> u32 {
+        self.turns_base + skill.max(0) as u32 / self.turns_skill_divisor.max(1)
+    }
+}
+
 /// The spells on the whole field, and the bonuses of the side that are worked out with them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -86,6 +113,9 @@ pub struct FieldRules {
     pub blazing_march: StatBonus,
     pub leadership_ranged_percent: i32,
     pub call_lightning: LightningRules,
+    /// The fortress' own bolt, in the versions that have it.
+    #[serde(default)]
+    pub fortress_lightning: Option<FortressLightningRules>,
     pub wrack_modifier: i32,
     /// Gate of Hades: added to the resistance of each figure's check, and the hit points a
     /// failed check costs.

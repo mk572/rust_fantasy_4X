@@ -1653,6 +1653,15 @@ impl BattleRules {
         ] {
             at_least_one(&mut p, record, field, value);
         }
+        if let Some(f) = self.fields.fortress_lightning {
+            for (field, value) in [
+                ("skill_divisor", f.skill_divisor),
+                ("divide", f.divide),
+                ("turns_skill_divisor", f.turns_skill_divisor as i32),
+            ] {
+                at_least_one(&mut p, "fortress_lightning", field, i64::from(value));
+            }
+        }
         if lightning.least_bolts > lightning.most_bolts {
             p.out_of_range(
                 F,

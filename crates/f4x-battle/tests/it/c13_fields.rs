@@ -839,3 +839,54 @@ fn flame_blade_strengthens_only_the_arms_a_unit_has() -> Result<(), String> {
     }
     Ok(())
 }
+
+/// A version that gives the fortress a bolt (`fields.fortress_lightning`) has it strike an enemy of
+/// the defender's wizard once a turn for the turns its casting skill gives, and only at a fortress;
+/// a version without the rule has none.
+#[test]
+fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
+    use f4x_battle::battlemagic::caster::BattleCaster;
+    let mut contents = vec![f4x_def::testdir::shipped_base().clone()];
+    for name in ["original_1_3", "community_patch", "caster_of_magic", "warlord"] {
+        let dirs = [f4x_def::testdir::mods_dir().join(name)];
+        let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+            .unwrap_or_else(|e| panic!("{e}"));
+        let layers = list.layers(f4x_def::modding::Part::Content);
+        let shipped = f4x_def::testdir::shipped_dir();
+        let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+        all.push(&shipped);
+        contents.push(f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")));
+    }
+    let mut seen = 0;
+    for content in contents {
+        let rule = content.rules.battle.fields.fortress_lightning;
+        let content = std::sync::Arc::new(content);
+        for skill in [0, 40, 400] {
+            for fortress in [false, true] {
+                let mut b = pair(
+                    105, /* high_men_swordsmen */
+                    104, /* high_men_spearmen */
+                );
+                b.content = f4x_battle::battle::content_ref::ContentRef::new(content.clone());
+                b.units[0].force(f4x_def::rules::stats::Stat::MaxHp, 1000);
+                b.units[0].force(f4x_def::rules::stats::Stat::Defense, 0);
+                b.fortress = fortress;
+                b.set_caster(Side::Defender, BattleCaster::new(skill, 0, 10));
+                let rounds = rule.map_or(3, |r| r.turns(400)) + 2;
+                let mut events = b.start();
+                events.extend(end_turns(&mut b, 2 * rounds as usize));
+                let struck = events
+                    .iter()
+                    .filter(|e| matches!(e, BattleEvent::LightningStruck { unit: 0 }))
+                    .count();
+                let wanted = match rule {
+                    Some(r) if fortress => r.turns(skill) as usize,
+                    _ => 0,
+                };
+                assert_eq!(struck, wanted, "skill {skill}, fortress {fortress}, {rule:?}");
+                seen += struck;
+            }
+        }
+    }
+    assert!(seen > 0, "no version has the bolt");
+}

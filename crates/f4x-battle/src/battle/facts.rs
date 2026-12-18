@@ -496,6 +496,7 @@ impl Battle {
                 battle.cast_counter_magic(Side::Defender, c.counter_magic);
             }
             battle.wall_of_fire = c.wall_of_fire;
+            battle.fortress = c.fortress;
             battle.wall_of_darkness = c.wall_of_darkness;
             battle.warded_realms = c.warded_realms.clone();
             // A Cloud of Shadow treats every fight at the city as if its owner had cast Darkness.

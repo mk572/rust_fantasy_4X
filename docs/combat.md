@@ -314,6 +314,7 @@ Code: `crates/f4x-client/src/battle_screen.rs`.
 - **A wizard's fortress** (task 290): the capital's field has the fortress (`cmbtcity` 17) on the
   structure square, which is shut; houses keep off that cell (eleven fill the area from eleven
   citizens, below that as many as the citizens) and the defenders' deployment skips it.
+- **The fortress' bolt** (`fields.fortress_lightning` of `battle.ron`, only in the versions that have it, Caster of Magic): at the start of each of the first turns of a fight at the defender's fortress a bolt strikes a random enemy (`Battle::fortress_lightning`); its strength and the number of turns come from the wizard's casting skill.
 - **Rivers** (task 255): the original has `Carve_River_Terrain` and never calls it. Ours does: a
   battle on plains with a river on the overland square (and its neighbours deciding which way it
   runs) has a river walked across the field. A river square costs a walker 2 moves and a
