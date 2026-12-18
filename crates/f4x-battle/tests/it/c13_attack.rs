@@ -1227,3 +1227,28 @@ fn a_box_calls_creatures_up_to_what_its_carriers_level_pays() {
     let spent = battle.units[0].summon_spent;
     assert!(spent > 0 && spent <= most);
 }
+
+/// Lucky adds what the rules say once, however many things grant it (the hero's ability, an item's
+/// power, the unit's own).
+#[test]
+fn lucky_counts_once_however_it_is_granted() {
+    let rule = f4x_def::testdir::shipped().rules.battle.lucky;
+    let numbers = |grants: usize| {
+        let mut b = f4x_battle::testutil::face_to_face(104 /* high_men_spearmen */, 104, 1);
+        let mut sheet = b.units[0].sheet().clone();
+        for _ in 0..grants {
+            sheet.abilities.push(f4x_def::rules::Ability::new(38 /* lucky */));
+        }
+        b.units[0].set_sheet(sheet);
+        let content = b.content.arc();
+        b.units[0].bind(&content);
+        let now = b.now_of(&b.units[0]);
+        (now.to_hit(), now.to_block(), now.resistance())
+    };
+    let (none, once, twice) = (numbers(0), numbers(1), numbers(2));
+    assert_eq!(
+        (once.0 - none.0, once.1 - none.1, once.2 - none.2),
+        (rule.to_hit, rule.to_block, rule.resistance)
+    );
+    assert_eq!(once, twice);
+}

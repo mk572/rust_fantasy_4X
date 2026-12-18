@@ -38,7 +38,7 @@ It is **not a complete list of differences**, see [Not checked](#not-checked).
 
 ## Found while checking the program
 
-- **Blademaster:** the program's to-hit bonus is (level + 1) / 3, Super Blademaster (level + 1) × 3 / 6; the original's is / 2 and × 3 / 4. Lucky is also coded differently there (a flag, not +1 to hit, block and resist). Not yet checked against ours.
+- **Checked, no gap:** Blademaster gives +1 to hit for each 3 levels and Super Blademaster for each 2 (the mod's `per_level` has them). Lucky adds +1 to hit, block and resistance once, however it is granted (the program keeps a flag to count it once; ours counts the ability once).
 
 
 ## Not verified
