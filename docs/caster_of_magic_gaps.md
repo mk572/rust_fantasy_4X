@@ -58,7 +58,7 @@ It is **not a complete list of differences**, see [Not checked](#not-checked).
   magic power (Min, Low, Fair, High, Max) and five of land size (Tiny, Small, Fair, Large, Huge; the
   landmass loop asks for 150, 250, 400, 550 and 700 squares of a plane's 2400). Ours: `magic_levels`,
   `node.power_add` and `land_sizes` (`docs/modding.md`, "Levels of the magic power and land size").
-  Not done: seven levels of difficulty and the program's lair budgets (task 1079).
+  Not done: the difficulty levels (task 1079) and the lair budgets (task 1080).
 - **Checked, no gap:**
   - Legendary: (level + 1) * 5 fame, Super Legendary (level + 1) * 7.5; the help text's 3 is stale.
   - Huntress without Web: the manual's change log removes it ("Removed Web Spell from Huntress hero").
