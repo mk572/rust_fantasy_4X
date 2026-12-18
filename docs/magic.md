@@ -336,7 +336,7 @@ same hook beside them; the walls use the `wall` hook (`city_has_wall`):
 | Spell | Effect |
 |---|---|
 | Gaia's Blessing | 50% more terrain food, the land greens and cleans each turn (`map/corruption.rs`), faster outpost growth, two rebels pacified (the help omits that, B8) |
-| Stream of Life | doubled growth (stat), no rebels in the city and the units there heal completely each turn |
+| Stream of Life | doubled growth (stat), no rebels in the city and the units there heal completely each turn (not creatures of Death or the undead; Caster of Magic: Death creatures too, `stream_heals_death`) |
 | Evil Presence | an enemy city: the mana of its shrines, temples, parthenons and cathedrals is destroyed, unless the owner has death books; casting it on such a city is refused; an outpost shrinks faster (B22: the help, not the original's code, which stops them pacifying) |
 | Chaos Rift | an enemy city: each turn every unit inside takes five strength 8 lightning bolts (armour piercing, stopped by magic immunity) and a building that nothing needs falls with 5 percent chance (`Event::ChaosRiftStrikes`; help only, B26) |
 | Consecration | not a spell ward, but it shields the city and its units from death and chaos spells the same way (`city_shielded_realms`: overland spells fizzle, an attacker cannot cast them in a battle there), and cleans every corrupted square of the city's area each turn (`process_gaias_blessing`); unrest -2 as a stat |

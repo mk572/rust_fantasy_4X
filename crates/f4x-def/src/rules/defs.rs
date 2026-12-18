@@ -2206,6 +2206,8 @@ pub struct SpellEffectRules {
     pub min_squares: u32,
     pub square_spread: u32,
     pub scatter_tries: u32,
+    /// A Stream of Life also heals the units of the Death realm that were not made undead.
+    pub stream_heals_death: bool,
     /// Armageddon's squares a turn: this many for each step of the land size, one more than its
     /// number (small 0, medium 1, large 2), in place of `min_squares` and `square_spread`; 0 keeps those.
     pub armageddon_per_land_size: u32,

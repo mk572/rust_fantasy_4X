@@ -263,7 +263,7 @@
         meteor_strength: 4, meteor_building_percent: 1,
         void_building_percent: 50, void_unit_damage: 10, void_corrupt_percent: 50, void_citizen_percent: 50,
         wrath_unit_percent: 10, wrath_building_percent: 5,
-        safe_distance: 2, min_squares: 3, square_spread: 4, scatter_tries: 50, armageddon_per_land_size: 0, doomsday_per_land_size: 0, sea_percent: 20,
+        safe_distance: 2, min_squares: 3, square_spread: 4, scatter_tries: 50, stream_heals_death: false, armageddon_per_land_size: 0, doomsday_per_land_size: 0, sea_percent: 20,
         sanctify_power: 3, drought_size_penalty: 6, drought_shrink: 12, dark_ritual_percent: 300,
         aether_dispel_power: 2, seismic_cast_cost: 370, seismic_node_power: 15, fairy_ring_cast_cost: 301, fairy_ring_skill_per_roll: 30, fairy_ring_roll_percent: 10, power_link: (cheap_below: 100, cheap_times: 4, up_to: 500), altar_of_peace: (base: 12, percent: 30, most: 24, war: -100, no_treaty: 0, pact: 50, alliance: 100), uranus: (power: 11, skill: 4, counter_magic: 50), focus_magic: (ranged: 3, least: 3, ammo: 3, bolt: Some(59 /* sorcery_bolt */), casting: Some(129 /* focused_casting */)), blood_lust_percent: 200, divine_order: (city_and_unit_percent: -25, global_percent: -10, summon_percent: 10, combat_percent: 20), enlightenment_research: 2, enlightenment_hero_xp: 10,
         doomsday_min_squares: 4, doomsday_square_spread: 17, doomsday_unrest: 5, doomsday_shrink: 20,

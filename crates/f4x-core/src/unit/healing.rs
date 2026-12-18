@@ -49,7 +49,25 @@ pub(crate) fn healing(
             continue;
         }
         let (_, max) = units.unit_hits(unit);
-        if units.unit_is_death(unit) {
+        let owner = units.unit_owner(unit);
+        let city = units
+            .unit_position(unit)
+            .and_then(|p| economy.city_at(p))
+            .filter(|&c| economy.city_owner(c) == owner);
+        let in_stream = city.is_some_and(|c| {
+            economy.city_has_effect(c, crate::spell::city::CityEffect::StreamOfLife)
+        });
+        // A creature of Death does not mend, unless the rules let a Stream of Life heal those of
+        // them that were not made undead (`stream_heals_death`).
+        let stream_heals_death = economy
+            .content
+            .rules
+            .config
+            .spell_effects
+            .stream_heals_death;
+        if units.unit_is_death(unit)
+            && !(in_stream && stream_heals_death && !units.unit_is_undead(unit))
+        {
             continue;
         }
         let regeneration = Ability::new(54 /* regeneration */);
@@ -64,15 +82,8 @@ pub(crate) fn healing(
             out.push((unit, 0));
             continue;
         }
-        let owner = units.unit_owner(unit);
-        let city = units
-            .unit_position(unit)
-            .and_then(|p| economy.city_at(p))
-            .filter(|&c| economy.city_owner(c) == owner);
         // Stream of Life: every unit in the city heals completely each turn.
-        if city.is_some_and(|c| {
-            economy.city_has_effect(c, crate::spell::city::CityEffect::StreamOfLife)
-        }) {
+        if in_stream {
             out.push((unit, 0));
             continue;
         }
