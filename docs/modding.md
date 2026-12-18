@@ -82,6 +82,10 @@ changes and the screen says why. The game that was left for the menu is in the a
 
 `rules.ron` can list the levels of the settings Minerals (poor, fair, rich) and Climate (dry, normal, wet); with no list or one level the setting is grey on the Custom screen and does nothing. `mineral_amount_percent: [40, 100, 160]` is the number of mineral sites at each level as a percent of the setting `mineral_percent_*`; a spawn rule of `features.ron` holds for the levels in its `levels` (all when it names none); `mineral_bonus` turns a mineral site into another mineral by one chance in `one_in[level]`; `climates` scales the desert patches, the swamp patches and the rivers of a plane (`desert_percent`, `swamp_percent`, `river_percent`; the normal climate is 100 each). A list has none, one or three entries (the screen names three).
 
+## Levels of the magic power and land size
+
+`rules.ron` lists the levels of the magic power setting, weakest first: `magic_levels: [(id: "weak", percent: 50), ...]`. A node yields `(power + node.power_add) * percent / 100` (`power_add` is 0 unless a mod sets it); `new_game.magic_strength` in `rules_settings.ron` is the index a new game starts at. The words of a level are the text key `options.magic_<id>`; a mod that brings levels brings their words in its `text/<lang>/options.ron`. The land sizes are `land_sizes` of `rules_settings.ron` (`id` and `land_percent`, smallest first, the words `options.land_<id>`), `new_game.land_percent` the start. The options step, the Custom screen and the console offer what the content lists. The Caster of Magic mod has five of each (`mods/caster_of_magic`).
+
 ## The patch
 
 A file under `content/` has the same name as the shipped file. A layer's file is read by its first character:

@@ -329,7 +329,11 @@ fn a_node_is_guarded_by_its_own_realm_or_the_one_that_stands_in() {
         let mut guarded = 0;
         for seed in 0..sample(200, 40) {
             let mut rng = Pcg64Mcg::seed_from_u64(seed as u64);
-            let budget = node_budget(&mut rng, content, 10, 1);
+            let percent = content
+                .rules
+                .config
+                .magic_percent(content.rules.config.magic_level_count() as u8 - 1);
+            let budget = node_budget(&mut rng, content, 10, percent as i32);
             let (_, guards) = create(
                 &mut rng,
                 content,
@@ -354,36 +358,39 @@ fn a_node_is_guarded_by_its_own_realm_or_the_one_that_stands_in() {
 fn a_node_budget_grows_with_power_and_magic_up_to_the_cap() {
     let (_, w) = worlds().remove(0);
     let content = w.content();
+    let config = &content.rules.config;
     let cap = content.rules.lairs.node_cap;
+    // The levels of the content, weakest first.
+    let levels: Vec<i32> = (0..config.magic_level_count())
+        .map(|i| config.magic_percent(i as u8) as i32)
+        .collect();
+    assert!(levels.windows(2).all(|w| w[0] <= w[1]), "{levels:?}");
     let mut capped = false;
     for seed in 0..sample(100, 20) {
         // The same draw for each power and magic setting.
-        let budget = |power: i32, magic: i32| {
+        let budget = |power: i32, percent: i32| {
             node_budget(
                 &mut Pcg64Mcg::seed_from_u64(seed as u64),
                 content,
                 power,
-                magic,
+                percent,
             )
         };
-        for magic in 0..=2 {
+        for (i, &percent) in levels.iter().enumerate() {
             for power in 1..=60 {
-                let b = budget(power, magic);
-                assert!(b <= cap, "power {power}, magic {magic}: {b}");
-                assert!(
-                    b <= budget(power + 1, magic),
-                    "power {power}, magic {magic}"
-                );
-                if magic < 2 {
-                    assert!(
-                        b <= budget(power, magic + 1),
-                        "power {power}, magic {magic}"
-                    );
+                let b = budget(power, percent);
+                assert!(b <= cap, "power {power}, level {i}: {b}");
+                assert!(b <= budget(power + 1, percent), "power {power}, level {i}");
+                if let Some(&more) = levels.get(i + 1) {
+                    assert!(b <= budget(power, more), "power {power}, level {i}");
                 }
                 capped |= b == cap;
             }
         }
-        assert!(budget(5, 2) > budget(5, 0), "magic adds nothing");
+        if levels.first() < levels.last() {
+            let (least, most) = (levels[0], levels[levels.len() - 1]);
+            assert!(budget(5, most) > budget(5, least), "magic adds nothing");
+        }
     }
     assert!(capped, "no power reached the cap");
 }
@@ -1253,29 +1260,63 @@ fn a_rivals_node_falls_to_a_spirit_unless_a_guardian_holds_it_off() {
     }
 }
 
+/// What the nodes of a world yield at each level of its magic power, weakest first, when a wizard owns
+/// one and nothing else adds to it.
+fn node_power_by_level(s: &mut Scene) -> Vec<i32> {
+    let node = free_node(&s.w);
+    let spirit = create_at(&mut s.w, s.p, node.pos, UnitId::new(154 /* magic_spirit */));
+    meld(&mut s.w, vec![spirit]);
+    let mine = |w: &World| w.economy().node_at(node.pos).expect("the node");
+    let levels = s.w.content().rules.config.magic_level_count();
+    (0..levels as u8)
+        .map(|level| {
+            s.w.scenario_change_settings(|g| g.basic.magic_strength = level);
+            s.w.node_power(&mine(&s.w))
+        })
+        .collect()
+}
+
 #[test]
 fn a_node_pays_its_owner_more_with_stronger_magic_and_with_node_mastery() {
     for mut s in scenes() {
         let node = free_node(&s.w);
         assert_eq!(s.w.node_power(&node), 0, "{}: nobody's node", s.name);
-        let spirit = create_at(&mut s.w, s.p, node.pos, UnitId::new(154 /* magic_spirit */));
-        meld(&mut s.w, vec![spirit]);
+        let by_level = node_power_by_level(&mut s);
+        assert!(by_level.len() > 1, "{}: no choice of magic power", s.name);
+        assert!(
+            by_level.windows(2).all(|w| w[0] < w[1]),
+            "{}: {by_level:?}",
+            s.name
+        );
         let mine = |w: &World| w.economy().node_at(node.pos).expect("the node");
-        let mut last = 0;
-        for magic in 0..=2 {
-            s.w.scenario_change_settings(|g| g.basic.magic_strength = magic);
-            let power = s.w.node_power(&mine(&s.w));
-            assert!(power > last, "{}: magic {magic} gives {power}", s.name);
-            assert_eq!(s.w.node_income(s.p), power, "{}", s.name);
-            assert_eq!(s.w.node_income(s.other), 0, "{}", s.name);
-            last = power;
-        }
+        let last = *by_level.last().expect("a level");
+        assert_eq!(s.w.node_income(s.p), last, "{}", s.name);
+        assert_eq!(s.w.node_income(s.other), 0, "{}", s.name);
         assert!(
             s.w.cheat_set_retort(s.p, Retort::new(12 /* node_mastery */), true),
             "{}",
             s.name
         );
         assert_eq!(s.w.node_power(&mine(&s.w)), last * 2, "{}", s.name);
+    }
+}
+
+#[test]
+fn a_node_yields_its_power_plus_the_rules_addition_scaled_by_the_level() {
+    // The shipped game adds nothing to a node's power; Caster of Magic adds some.
+    let content = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let add = content.rules.config.node.power_add;
+    assert!(add > 0, "Caster of Magic adds to a node's power");
+    for mut s in scenes() {
+        s.w.set_content(content.clone());
+        let node = free_node(&s.w);
+        let power = i32::from(node.power);
+        let config = content.rules.config.clone();
+        let by_level = node_power_by_level(&mut s);
+        for (level, got) in by_level.into_iter().enumerate() {
+            let percent = i32::try_from(config.magic_percent(level as u8)).expect("a percent");
+            assert_eq!(got, (power + add) * percent / 100, "{}: {level}", s.name);
+        }
     }
 }
 

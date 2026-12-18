@@ -130,6 +130,11 @@ fn every_key_that_is_written_is_used() -> TestResult {
         by_row.insert(format!("site.name.{}", f.num));
     }
     by_row.extend((rules.item_powers.defs().iter()).map(|p| format!("item_power.{}", p.num)));
+    // A land size and a level of magic power are named by their id.
+    let base = f4x_def::testdir::shipped_base();
+    by_row
+        .extend((base.settings.land_sizes.iter()).map(|size| format!("options.land_{}", size.id)));
+    by_row.extend(rules.config.magic_keys());
     let unused: Vec<_> = written
         .into_iter()
         .flat_map(|(_, k)| k)
@@ -188,6 +193,8 @@ const EXEMPT_LINES: &[&str] = &[
     "build.name = \"You\"",
     "{name}_",
     "is not a preference",
+    // options_screen.rs: the text key of a land size, built from its id.
+    "options.land_{id}",
     // newgame_flow.rs: the text key of a race's summary, built from the race's number.
     "create.race.{num}",
 ];

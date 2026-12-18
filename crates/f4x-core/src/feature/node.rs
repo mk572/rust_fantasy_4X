@@ -1,9 +1,10 @@
 //! Magic nodes: generation, ownership by melding, and the power they yield.
 //!
 //! A node's power is the number of squares its aura covers (5-10 on Arcanus, 10-20 on
-//! Myrror). Each owned node gives `power * (strength + 1) / 2` mana power, doubled by the
+//! Myrror). Each owned node gives `(power + power_add) * percent / 100` mana power, doubled by the
 //! owner's mastery of its realm and again by Node Mastery; a warped node costs five instead.
-//! `strength` is the game's node setting: 0 weak, 1 normal, 2 powerful.
+//! `percent` is the game's magic power level (`RulesConfig::magic_levels`), `power_add` a rule of
+//! the nodes (`NodeRules`).
 //! Tests: `tests/it/c9_feature.rs` (melding and node power).
 
 use crate::rules::{Ability, Realm};
@@ -87,8 +88,11 @@ impl World {
         if node.warped && share.is_none() {
             return self.content.rules.config.node.warped_power;
         }
-        let mut power =
-            i32::from(node.power) * (i32::from(self.settings.basic.magic_strength) + 1) / 2;
+        let config = &self.content.rules.config;
+        let mut power = (i32::from(node.power) + config.node.power_add)
+            * i32::try_from(config.magic_percent(self.settings.basic.magic_strength))
+                .unwrap_or(i32::MAX)
+            / 100;
         power = self.events.node_power(node.realm, power);
         let Some(owner) = node.owner else {
             return 0;

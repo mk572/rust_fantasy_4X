@@ -43,7 +43,6 @@ const OPPONENT_NAMES: &[&str] = &[
     "options.eight",
     "options.nine",
 ];
-pub(crate) const MAGIC_LEVELS: &[&str] = &["options.weak", "options.normal", "options.powerful"];
 
 /// The choices made on the options step; they start as `rules_settings.ron` says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,7 +53,7 @@ pub(crate) struct OptionsState {
     pub opponents: u8,
     /// Index into `settings.land_sizes`.
     pub land: u8,
-    /// Index into [`MAGIC_LEVELS`].
+    /// Index into `rules.magic_levels`.
     pub magic: u8,
     /// Index into `settings.map_sizes`.
     pub map: u8,
@@ -79,7 +78,7 @@ impl OptionsState {
             difficulty: b.difficulty.min(f4x_def::settings::MAX_DIFFICULTY),
             opponents: b.opponents.clamp(1, settings.max_opponents),
             land: land as u8,
-            magic: b.magic_strength.min(2),
+            magic: b.magic_strength,
             map: (0..settings.map_sizes.len())
                 .min_by_key(|&i| {
                     let m = &settings.map_sizes[i];
@@ -125,7 +124,7 @@ impl OptionsState {
             ..settings.clone()
         });
         self.opponents = b.opponents.clamp(1, settings.max_opponents);
-        self.magic = b.magic_strength.min(2);
+        self.magic = b.magic_strength;
         self.original_generator = b.original_map_generator;
         self.land = nearest.land;
         self.map = nearest.map;
@@ -134,13 +133,13 @@ impl OptionsState {
 
     /// A click on one of the four buttons of the options step (from the top: difficulty,
     /// opponents, land size, magic power): on to the next choice, the last followed by the first.
-    pub fn click(&mut self, button: usize, settings: &SettingsDef) {
+    pub fn click(&mut self, button: usize, settings: &SettingsDef, magic_levels: usize) {
         let most = settings.max_opponents;
         match button {
             0 => self.difficulty = (self.difficulty + 1) % (f4x_def::settings::MAX_DIFFICULTY + 1),
             1 => self.opponents = self.opponents.clamp(1, most) % most + 1,
             2 => self.land = (self.land + 1) % settings.land_sizes.len() as u8,
-            3 => self.magic = (self.magic + 1) % MAGIC_LEVELS.len() as u8,
+            3 => self.magic = (self.magic + 1) % magic_levels.max(1) as u8,
             _ => return,
         }
         self.changed_here(button == 0, settings);
@@ -230,16 +229,23 @@ impl Page for OptionsPage {
         let o = app.options.clone();
         let settings = &app.game.content().as_loaded().settings;
         let (most, sizes) = (settings.max_opponents, settings.land_sizes.len() as u8);
-        let land = app.text(land_key(
+        let land = app.text(&land_key(
             &settings.land_sizes[usize::from(o.land).min(sizes as usize - 1)].id,
         ));
+        let magic = {
+            let config = &app.game.content().as_loaded().rules.config;
+            let keys = config.magic_keys();
+            let level = usize::from(config.magic_level(o.magic));
+            keys.get(level)
+                .map_or_else(String::new, |key| app.text(key).to_string())
+        };
         let labels = [
             app.text(
                 OPTION_DIFFICULTIES[usize::from(o.difficulty).min(OPTION_DIFFICULTIES.len() - 1)],
             ),
             app.text(OPPONENT_NAMES[usize::from(o.opponents.clamp(1, most)) - 1]),
             land,
-            app.text(MAGIC_LEVELS[usize::from(o.magic).min(2)]),
+            magic,
         ];
         let names = [
             app.text("options.difficulty"),
@@ -287,7 +293,14 @@ impl Page for OptionsPage {
         }
         if let Some(button) = changed {
             let settings = app.game.content().as_loaded().settings.clone();
-            app.options.click(button, &settings);
+            let levels = app
+                .game
+                .content()
+                .as_loaded()
+                .rules
+                .config
+                .magic_level_count();
+            app.options.click(button, &settings, levels);
         }
         if app.options.custom.is_some() {
             let text = app.text("custom.active");
@@ -306,16 +319,10 @@ impl Page for OptionsPage {
     }
 }
 
-/// The text key of a land size of `rules_settings.ron`, by its id; an id a language has no words for
-/// shows as the id itself.
-fn land_key(id: &str) -> &str {
-    match id {
-        "small" => "options.land_small",
-        "medium" => "options.land_medium",
-        "large" => "options.land_large",
-        "huge" => "options.land_huge",
-        other => other,
-    }
+/// The text key of a land size of `rules_settings.ron`, by its id (`options.land_<id>`); a language
+/// with no words for it shows the key.
+fn land_key(id: &str) -> String {
+    format!("options.land_{id}")
 }
 
 #[cfg(test)]
@@ -340,15 +347,73 @@ mod tests {
         let settings = shipped_settings();
         let mut o = OptionsState::from_settings(settings);
         o.difficulty = 0;
+        let levels = crate::test_app::shipped::content()
+            .rules
+            .config
+            .magic_level_count();
         let seen: Vec<u8> = (0..f4x_def::settings::LEVELS)
             .map(|_| {
-                o.click(0, settings);
+                o.click(0, settings, levels);
                 o.difficulty
             })
             .collect();
         let mut expected: Vec<u8> = (1..=f4x_def::settings::MAX_DIFFICULTY).collect();
         expected.push(0);
         assert_eq!(seen, expected);
+    }
+
+    #[test]
+    fn clicking_the_magic_power_goes_through_every_level_of_the_content_and_round() {
+        let settings = shipped_settings();
+        let config = &crate::test_app::shipped::content().rules.config;
+        let levels = config.magic_level_count();
+        let mut o = OptionsState::from_settings(settings);
+        o.magic = 0;
+        let seen: Vec<u8> = (0..levels)
+            .map(|_| {
+                o.click(3, settings, levels);
+                o.magic
+            })
+            .collect();
+        let mut expected: Vec<u8> = (1..levels as u8).collect();
+        expected.push(0);
+        assert_eq!(seen, expected);
+        // Every level has a word in the texts.
+        let texts = crate::test_app::shipped::version_texts();
+        for key in config.magic_keys() {
+            assert!(texts.has(&key), "no text for {key}");
+        }
+    }
+
+    #[test]
+    fn every_version_has_words_for_its_land_sizes_and_magic_levels() {
+        use crate::test_app::{CONTENT, LANG_CONTENT, MODS};
+        let mut seen = 0;
+        for entry in std::fs::read_dir(MODS).expect("the mods") {
+            let dir = entry.expect("an entry").path();
+            let manifest = std::fs::read_to_string(dir.join("mod.ron")).expect("a manifest");
+            let manifest: f4x_def::modding::ModManifest =
+                ron::from_str(&manifest).expect("a manifest reads");
+            if manifest.version_of.is_none() {
+                continue;
+            }
+            seen += 1;
+            let content = dir.join("content");
+            let loaded = f4x_def::load::load_content_layers(&[
+                content.as_path(),
+                std::path::Path::new(CONTENT),
+            ])
+            .expect("the version loads");
+            let texts =
+                crate::text::load_texts(&[dir.as_path(), std::path::Path::new(LANG_CONTENT)], "en")
+                    .expect("the texts load");
+            let mut keys = loaded.rules.config.magic_keys();
+            keys.extend(loaded.settings.land_sizes.iter().map(|s| land_key(&s.id)));
+            for key in keys {
+                assert!(texts.has(&key), "{}: no text for {key}", dir.display());
+            }
+        }
+        assert!(seen > 0, "no version mod");
     }
 
     #[test]

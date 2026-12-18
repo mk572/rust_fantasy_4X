@@ -1386,6 +1386,17 @@ impl Climate {
     };
 }
 
+/// One level of the magic power setting: how much of its power a node yields, and the word the
+/// options step shows for it (the text key `options.magic_<id>`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MagicLevel {
+    pub id: String,
+    /// A node's power at this level, as a percent of its power with the level's own addition
+    /// (`NodeRules::power_add`).
+    pub percent: u32,
+}
+
 /// Tunable numbers that are not content.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -1459,6 +1470,10 @@ pub struct RulesConfig {
     /// The levels of the climate setting (dry, normal, wet), as the mineral levels are.
     #[serde(default)]
     pub climates: Vec<Climate>,
+    /// The levels of the magic power setting, weakest first, as many as the game offers; with none
+    /// the setting is one level that leaves a node's power as it is.
+    #[serde(default)]
+    pub magic_levels: Vec<MagicLevel>,
     /// The wizard: the start, the costs of spells, the limits.
     pub wizard: WizardRules,
     /// Making, holding and moving magic items.
@@ -1492,6 +1507,31 @@ impl RulesConfig {
             .get(usize::from(self.mineral_level(set)))
             .copied()
             .unwrap_or(100)
+    }
+
+    /// How many levels the magic power setting has: 1 when the content has no choice.
+    pub fn magic_level_count(&self) -> usize {
+        self.magic_levels.len().max(1)
+    }
+
+    /// The level of the magic power setting `set` asks for, kept to the levels there are.
+    pub fn magic_level(&self, set: u8) -> u8 {
+        set.min(u8::try_from(self.magic_level_count() - 1).unwrap_or(u8::MAX))
+    }
+
+    /// What a node yields at the magic power `set`, as a percent.
+    pub fn magic_percent(&self, set: u8) -> u32 {
+        self.magic_levels
+            .get(usize::from(self.magic_level(set)))
+            .map_or(100, |l| l.percent)
+    }
+
+    /// The text keys of the levels of the magic power setting, weakest first.
+    pub fn magic_keys(&self) -> Vec<String> {
+        self.magic_levels
+            .iter()
+            .map(|l| format!("options.magic_{}", l.id))
+            .collect()
     }
 
     /// How many levels the climate setting has: 1 when the content has no choice.
@@ -2756,6 +2796,10 @@ pub struct NodeRules {
     pub node_power_step: u32,
     /// A node's power when the map is made: `base` plus 0 to `spread - 1`, on Arcanus and on Myrror.
     pub start_power: [(u8, u8); 2],
+    /// What a node's power has added before the game's magic power level (`RulesConfig::magic_levels`)
+    /// scales it: the node yields `(power + power_add) * percent / 100`.
+    #[serde(default)]
+    pub power_add: i32,
 }
 
 /// Roads and purifying the land.

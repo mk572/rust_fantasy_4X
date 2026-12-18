@@ -66,9 +66,9 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1057 | Low | Mod / Art | Warlord: pictures of the four new races |
 | 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
 | 1061 | Medium | Mod | Caster of Magic: check the starting buildings settings against the program |
-| 1076 | Medium | Rules / Mod | Caster of Magic: node power as the program computes it, and its levels of magic power, land size and difficulty |
 | 1077 | Low | Battle / Mod | Caster of Magic: Zombies have -1 to block |
 | 1078 | Medium | Mod / Research | Caster of Magic: check events, city growth, spell effects, treasure, diplomacy and the computer players against the program |
+| 1079 | Medium | Rules / Mod | Caster of Magic: seven levels of difficulty, and the lair budgets of its nodes and towers |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
@@ -393,11 +393,11 @@ units. *Needs:* nothing.
 
 **1061. Caster of Magic: starting buildings.** Check what a wizard's capital starts with (`capital_buildings`) and what an outpost starts with against the program and the manual. The mod keeps the original's capital list for every race, so a Halfling capital starts with a Barracks that Halflings cannot build; the manual says each wizard starts with a Sawmill.
 
-**1076. Caster of Magic: node power and the settings' levels.** The program's `Players_Update_Magic_Power` gives a node `(power + 8) * (magic + 2) / 4`, and 3 more for a guarded node; ours is `power * (magic + 1) / 2` (`World::node_power`). The manual says the game has five levels of magic power, five of land size and seven of difficulty (ours three each): look the levels up in `MAGIC.EXE` (`docs/KNOWLEDGE.md`, "Reading MAGIC.EXE") and in the program's difficulty table, then make the levels content as the mineral and climate levels are (`docs/modding.md`).
-
 **1077. Caster of Magic: Zombies have -1 to block.** The program's `Battle_Unit_Regular_Stats` takes one from the to-block of unit type 174 (Zombies) at the start of a battle. Ours has no to-block stat: give it one (a stat the lucky ability and this row both use), then set it on the Zombies in the mod.
 
 **1078. Caster of Magic: the areas the gaps report did not check.** `docs/caster_of_magic_gaps.md`, "Not checked": events, city growth, most spell effects, treasure sites, diplomacy, the computer players and difficulty. Compare each area with the program the way the city routines, the retorts and the heroes were compared (`rd.py`-style diffs of the changed routines of `WIZARDS.EXE` against the Official Release's), one area at a time, and file each gap found as a task of its own.
+
+**1079. Caster of Magic: seven levels of difficulty, and the lair budgets.** The program has seven levels (Easy, Normal, Fair, Advanced, Expert, Master, Lunatic; the manual's change log says the computer wizards get far less than in 1.31), ours six, and `LEVELS` and `MAX_DIFFICULTY` in `settings.rs` are constants that many files read: make the levels a list of the content (`levels` of `rules_settings.ron` is one already), then read the figures of the seven levels from `WIZARDS.EXE` and `MAGIC.EXE` (the difficulty tables `difficulty_modifiers_table` and its neighbours; `rd.py`-style diffs against the Official Release). Also: the program's `MAGIC.EXE` no longer makes a node's lair budget depend on the magic power (it uses the land size, `size * 3 + 3`, in the lair routine near 0x2f57 of overlay 51); ours still scales it by the level's percent in every version.
 
 **1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
 

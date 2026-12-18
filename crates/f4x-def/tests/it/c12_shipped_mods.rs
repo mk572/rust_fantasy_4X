@@ -404,3 +404,44 @@ fn the_golem_resists_elements_as_the_spell_does() {
             .iter()
             .all(|&a| base.rules.abilities.get(a).id != "resist_elements")));
 }
+
+/// Every version offers its land sizes and levels of magic power smallest and weakest first, ids once, and
+/// a new game starts at a size and a level it offers.
+#[test]
+fn a_version_offers_land_sizes_and_magic_levels_in_order_and_starts_at_one_of_them() {
+    let mut ids = version_mods();
+    ids.push(String::new());
+    for id in ids {
+        let c = if id.is_empty() {
+            f4x_def::testdir::shipped_base().clone()
+        } else {
+            with(&[&id])
+        };
+        let sizes = &c.settings.land_sizes;
+        assert!(
+            sizes
+                .windows(2)
+                .all(|w| w[0].land_percent < w[1].land_percent),
+            "{id}: {sizes:?}"
+        );
+        assert!(
+            sizes
+                .iter()
+                .any(|s| s.land_percent == c.settings.new_game.land_percent),
+            "{id}: a new game starts at a size that is on offer"
+        );
+        let levels = &c.rules.config.magic_levels;
+        assert!(!levels.is_empty(), "{id}");
+        assert!(
+            levels.windows(2).all(|w| w[0].percent < w[1].percent),
+            "{id}: {levels:?}"
+        );
+        let mut names: Vec<_> = levels.iter().map(|l| &l.id).collect();
+        names.dedup();
+        assert_eq!(names.len(), levels.len(), "{id}");
+        assert!(
+            usize::from(c.settings.new_game.magic_strength) < levels.len(),
+            "{id}: a new game starts at a level that is on offer"
+        );
+    }
+}

@@ -120,6 +120,10 @@ Patch(
         sorcery_skill_times: 3),
     item: (enchant_max_power_cost: 400),
     abilities: (mutation: (breath_strength: 4)),
+    // The five levels of the magic power setting (the program's Min, Low, Fair, High and Max) and the node power
+    // `(power + 8) * (level + 2) / 4` of `Players_Update_Magic_Power` (WIZARDS.EXE): the percents are (level + 2) / 4.
+    node: (power_add: 8),
+    magic_levels: [(id: "min", percent: 50), (id: "low", percent: 75), (id: "fair", percent: 100), (id: "high", percent: 125), (id: "max", percent: 150)],
     // The settings Poor and Rich minerals and Dry and Wet climate (`NEWG` of MAGIC.EXE). The program tries a
     // mineral 0.5, 1.25 and 2 times for each 5 by 5 squares on Arcanus (0.75, 1.9 and 3 on Myrror): 40, 100 and
     // 160 percent of the fair number; which mineral follows the spawn rules of `features.ron` for the level.

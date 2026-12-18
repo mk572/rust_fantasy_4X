@@ -53,14 +53,17 @@ It is **not a complete list of differences**, see [Not checked](#not-checked).
   in `MAGIC.EXE`) gives the Ranger and the Golden One no ability of their own. Lucky, Charmed and
   Noble are among the 23 random picks that every hero draws (the Thief's row has Charmed and Lucky, another hero's row Noble). Ours gave them as fixed, from the manual; the mod's rows
   no longer do.
+- **Done, node power and the levels (task 1076):** the program's node power is
+  `(power + 8) * (level + 2) / 4` (the guarded node's 3 is `guardian_node_power`), over five levels of
+  magic power (Min, Low, Fair, High, Max) and five of land size (Tiny, Small, Fair, Large, Huge; the
+  landmass loop asks for 150, 250, 400, 550 and 700 squares of a plane's 2400). Ours: `magic_levels`,
+  `node.power_add` and `land_sizes` (`docs/modding.md`, "Levels of the magic power and land size").
+  Not done: seven levels of difficulty and the program's lair budgets (task 1079).
 - **Checked, no gap:**
   - Legendary: (level + 1) * 5 fame, Super Legendary (level + 1) * 7.5; the help text's 3 is stale.
   - Huntress without Web: the manual's change log removes it ("Removed Web Spell from Huntress hero").
   - The Nomads' road bonus is +50 percent trade before the cap (`City_Gold_Production`): `trade_percent` of the race.
 - **Found, not done:**
-  - Node power: the program computes `(power + 8) * (magic + 2) / 4` and adds 3 for a guarded node (ours:
-    `power * (magic + 1) / 2`); the manual says the game has five levels of magic power, five of land size and
-    seven of difficulty (not looked up in the program), ours three each.
   - Zombies have -1 to block in a battle (`Battle_Unit_Regular_Stats`); ours has no such stat.
 
 ## Wrong in the first report

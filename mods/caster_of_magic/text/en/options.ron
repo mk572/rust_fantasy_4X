@@ -1,0 +1,10 @@
+// The words of the options step where Caster of Magic's levels differ from the base's.
+{
+    "options.land_tiny": "Tiny",
+    "options.land_fair": "Fair",
+    "options.magic_min": "Min",
+    "options.magic_low": "Low",
+    "options.magic_fair": "Fair",
+    "options.magic_high": "High",
+    "options.magic_max": "Max",
+}

@@ -47,7 +47,8 @@ pub fn generate_lairs(
         i32::from(params.lair_guard_percent.min(300))
     };
     let treasure = i32::from(params.lair_treasure_percent.min(500));
-    let magic = i32::from(params.magic_strength.min(2));
+    let magic = i32::try_from(content.rules.config.magic_percent(params.magic_strength))
+        .unwrap_or(i32::MAX);
     let mut lairs: Vec<(Position, Lair, Guards)> = Vec::new();
     // Towers stand on both planes and share one set of guards and treasure.
     let mut seen_towers: Vec<(u32, u32)> = Vec::new();

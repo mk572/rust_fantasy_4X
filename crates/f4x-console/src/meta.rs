@@ -232,11 +232,15 @@ fn settings(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
         }
     ));
     ctx.say(format!("map {} by {} squares", b.map_width, b.map_height));
-    ctx.say(format!(
-        "magic power {} ({})",
-        b.magic_strength,
-        level(MAGIC, b.magic_strength)
-    ));
+    let magic = {
+        let config = &ctx.game.content().rules.config;
+        config
+            .magic_levels
+            .get(usize::from(config.magic_level(b.magic_strength)))
+            .map_or("?", |l| l.id.as_str())
+            .to_string()
+    };
+    ctx.say(format!("magic power {} ({magic})", b.magic_strength));
     let e = ctx.game.settings().events;
     if e.random_events {
         let die = ctx.game.content().rules.config.events.pressure_die as f32;
@@ -503,7 +507,17 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
                     ..basic
                 };
             }
-            "magic" => spec.settings.basic.magic_strength = parse_choice(v, "magic", MAGIC, 0, 2)?,
+            "magic" => {
+                let config = &ctx.game.content().rules.config;
+                let names: Vec<(&str, u8)> = config
+                    .magic_levels
+                    .iter()
+                    .zip(0u8..)
+                    .map(|(l, i)| (l.id.as_str(), i))
+                    .collect();
+                let last = u8::try_from(config.magic_level_count() - 1).unwrap_or(u8::MAX);
+                spec.settings.basic.magic_strength = parse_choice(v, "magic", &names, 0, last)?;
+            }
             "books" => {
                 for part in v.split(',') {
                     let (realm, n) = part.split_once(':').ok_or_else(|| {
@@ -560,7 +574,6 @@ const DIFFICULTY: &[(&str, u8)] = &[
     ("extreme", 4),
     ("impossible", 5),
 ];
-const MAGIC: &[(&str, u8)] = &[("weak", 0), ("normal", 1), ("powerful", 2)];
 
 /// A setting given by name or as a number in `min..=max`.
 fn parse_choice(

@@ -166,7 +166,8 @@ pub struct BasicSettings {
     /// Land as a share of each plane's tiles, 1 to 99 (see [`LAND_SMALL`]).
     #[serde(default = "default_land")]
     pub land_percent: u8,
-    /// Node strength: 0 weak, 1 normal, 2 powerful.
+    /// The level of the magic power setting, weakest first: an index into `rules.magic_levels`
+    /// (a value past the last is the last, `RulesConfig::magic_level`).
     #[serde(default = "default_magic")]
     pub magic_strength: u8,
     /// The size of each plane in squares (see [`MAP_WIDTHS`]); the counts of towers, nodes,
@@ -1507,12 +1508,6 @@ impl GameSettings {
             format!("1 to {most_land}"),
         );
         check(
-            b.magic_strength <= 2,
-            "magic_strength",
-            &b.magic_strength,
-            "0 to 2".into(),
-        );
-        check(
             MAP_WIDTHS.contains(&b.map_width),
             "map_width",
             &b.map_width,
@@ -1760,7 +1755,6 @@ impl GameSettings {
             99
         };
         b.land_percent = b.land_percent.clamp(1, most_land);
-        b.magic_strength = b.magic_strength.min(2);
         b.map_width = b.map_width.clamp(*MAP_WIDTHS.start(), *MAP_WIDTHS.end());
         b.map_height = b.map_height.clamp(*MAP_HEIGHTS.start(), *MAP_HEIGHTS.end());
         let w = &mut self.wizards;

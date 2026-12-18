@@ -98,6 +98,9 @@ pub struct Row {
     pub levels_by: Option<fn(&crate::rules::Rules) -> usize>,
     /// What a row [`closed by the content`](Row::closed_in) reads as: the word of the one level.
     pub closed_value: i32,
+    /// The text keys of the words of the row's values, when the content names them (the levels of
+    /// the magic power setting): the value is an index into them.
+    pub names_by: Option<fn(&crate::rules::Rules) -> Vec<String>>,
 }
 
 impl Row {
@@ -144,10 +147,6 @@ impl Row {
     }
 }
 
-const MAGIC: Words = Words {
-    prefix: "",
-    keys: &["options.weak", "options.normal", "options.powerful"],
-};
 const MINERAL_LEVEL: Words = Words {
     prefix: "mineral_",
     keys: &[
@@ -230,6 +229,7 @@ fn row(
         most_by: None,
         levels_by: None,
         closed_value: 0,
+        names_by: None,
     }
 }
 
@@ -607,13 +607,20 @@ pub fn rows() -> Vec<Row> {
             |s| s.basic.map_height.into(),
             |s, v| s.basic.map_height = v as u16,
         ),
-        choice(
-            Tab::Map,
-            "custom.magic",
-            MAGIC,
-            |s| s.basic.magic_strength.into(),
-            |s, v| s.basic.magic_strength = v as u8,
-        ),
+        Row {
+            // The levels and their words are the content's (`rules.magic_levels`).
+            most_by: Some(|rules| rules.config.magic_level_count() as i32 - 1),
+            levels_by: Some(|rules| rules.config.magic_level_count()),
+            names_by: Some(|rules| rules.config.magic_keys()),
+            ..num(
+                Tab::Map,
+                "custom.magic",
+                (0, 0, 1),
+                "",
+                |s| s.basic.magic_strength.into(),
+                |s, v| s.basic.magic_strength = v as u8,
+            )
+        },
         flag(
             Tab::Map,
             "custom.original_generator",

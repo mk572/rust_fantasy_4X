@@ -553,7 +553,13 @@ impl App {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.5, 0.38, 0.26, 1.0));
         }
         let label = self.text(row.label);
-        let value = value_text(self.texts(), row.kind, row.shown_in(work, rules));
+        let shown = row.shown_in(work, rules);
+        let value = match row.names_by.map(|names| names(rules)) {
+            Some(keys) => keys
+                .get(usize::try_from(shown).unwrap_or(0))
+                .map_or_else(String::new, |key| self.text(key).to_string()),
+            None => value_text(self.texts(), row.kind, shown),
+        };
         let (label_ink, value_ink) = match mark {
             _ if !open => (Ink::Flat(GREY), Ink::Flat(GREY)),
             Mark::Green => (Ink::Flat(GREEN), Ink::Flat(GREEN)),
