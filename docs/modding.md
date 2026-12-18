@@ -78,6 +78,10 @@ changes and the screen says why. The game that was left for the menu is in the a
 *Load with its mods* may differ from the file; the file is what the next start uses. The folders found are also what *Load with its mods*
 (task 1003) looks a save's mods up in.
 
+## Levels of the mineral and climate settings
+
+`rules.ron` can list the levels of the settings Minerals (poor, fair, rich) and Climate (dry, normal, wet); with no list or one level the setting is grey on the Custom screen and does nothing. `mineral_amount_percent: [40, 100, 160]` is the number of mineral sites at each level as a percent of the setting `mineral_percent_*`; a spawn rule of `features.ron` holds for the levels in its `levels` (all when it names none); `mineral_bonus` turns a mineral site into another mineral by one chance in `one_in[level]`; `climates` scales the desert patches, the swamp patches and the rivers of a plane (`desert_percent`, `swamp_percent`, `river_percent`; the normal climate is 100 each). A list has none, one or three entries (the screen names three).
+
 ## The patch
 
 A file under `content/` has the same name as the shipped file. A layer's file is read by its first character:

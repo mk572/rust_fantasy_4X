@@ -319,7 +319,12 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
                     Some(class) => {
                         if !c
                             .features
-                            .weighted(FeatureKind::Mineral, class, plane)
+                            .weighted(
+                                FeatureKind::Mineral,
+                                class,
+                                plane,
+                                c.rules.config.mineral_level(1),
+                            )
                             .iter()
                             .any(|(f, _)| *f == m)
                         {
@@ -432,7 +437,7 @@ fn free_site_square(g: &Generated, c: &Content, sites: &[Site]) -> Option<(Plane
                     continue;
                 };
                 if c.features
-                    .weighted(FeatureKind::Encounter, class, plane)
+                    .weighted(FeatureKind::Encounter, class, plane, 0)
                     .is_empty()
                 {
                     continue;
@@ -800,7 +805,12 @@ fn the_minerals_are_the_share_of_the_land_the_settings_ask_for() {
                             k != TerrainClass::Ocean
                                 && !c
                                     .features
-                                    .weighted(FeatureKind::Mineral, k, plane)
+                                    .weighted(
+                                        FeatureKind::Mineral,
+                                        k,
+                                        plane,
+                                        c.rules.config.mineral_level(1),
+                                    )
                                     .is_empty()
                         })
                 })
@@ -935,7 +945,14 @@ fn every_mineral_kind_a_plane_allows_is_made_on_it_somewhere_in_the_matrix() {
             .defs()
             .iter()
             .map(|d| d.class)
-            .flat_map(|k| c.features.weighted(FeatureKind::Mineral, k, plane))
+            .flat_map(|k| {
+                c.features.weighted(
+                    FeatureKind::Mineral,
+                    k,
+                    plane,
+                    c.rules.config.mineral_level(1),
+                )
+            })
             .map(|(f, _)| f.num())
             .collect();
         assert!(!allowed.is_empty());

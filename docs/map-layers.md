@@ -214,8 +214,9 @@ generator).
    from a pole. The type is chosen by the terrain under it (nature favours forest and swamp,
    sorcery grassland, tundra and desert, chaos mountains and hills).
 3. **Encounter sites.** `strong_sites + weak_sites` in all (57), each on a random plane at a random land square from 2 squares inside the map's top and bottom edges, at least 2 squares from every tower, node and other site on either plane; the kind is picked by terrain weight. Exactly `strong_sites` of them, chosen at random, get the strong budget (`feature/lair.rs`). A world has 12 tower lairs, 30 node lairs and these 57: 99 in all, as the original.
-4. **Minerals.** `mineral_percent` of the free land tiles whose class has any mineral that
-   can spawn there, drawn by weight.
+4. **Minerals.** `mineral_percent` (times `rules.mineral_amount_percent` of the mineral level) of the
+   free land tiles whose class has any mineral that can spawn there at that level, drawn by weight
+   (`SpawnRule::levels`); a site then turns into a `rules.mineral_bonus` mineral by its chance.
 
 Placement scans candidates in a fixed order and shuffles them with the seeded generator, so
 results are reproducible. Anything impossible (no free tile for another node, say) is

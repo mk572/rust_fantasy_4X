@@ -134,6 +134,7 @@ Draft of the fields (names are proposals; ranges are enforced by `GameSettings::
 | world | `strong_sites`, `weak_sites` | `Option<u8>`, 0..=100 | by area: 25 and 32 for a 60 by 40 map | built (18 November 2026): `GameSettings::strong_site_count`, `weak_site_count`, `f4x-newgame/src/setup.rs::gen_params` |
 | world | `nodes_arcanus`, `nodes_myrror` | `Option<u8>`, 0..=40 | by area: 16 and 14 for a 60 by 40 map | built (18 November 2026): `GameSettings::node_count`, `gen_params` |
 | world | `mineral_percent_arcanus`, `_myrror` | 0..=30 | 6, 10 | built (18 November 2026): `gen_params` |
+| world | `mineral_level`, `climate` | 0..=2 (poor, fair, rich; dry, normal, wet) | 1, 1 | built (task 1060): the content lists the levels (`rules.mineral_amount_percent`, `rules.climates`, one level or none: the row is grey and the setting does nothing); the shipped game has none, Caster of Magic three of each. `GenParams`, `place.rs`, `mapgen.rs` |
 | world | `lairs_enabled` | bool | on | built (task 587): off, `GameSettings::strong_site_count` and `weak_site_count` are 0 (no encounter sites; towers and nodes stay, with guards and treasure), `monsters_roam` is false whatever `monsters_enabled` says, and a sacked city leaves no ruins (`threat/monster.rs` `rampage_city`). The Custom screen greys the site counts and the monster rows. Soak `--no-lairs` |
 | world | `neutral_cities_enabled` | bool | on | always on |
 | world | `raiders_enabled`, `monsters_enabled` | bool | on (off in `flat`) | `threat.rs` (task 376) |

@@ -96,21 +96,23 @@ pub fn place_features(
         );
     }
     place_random_sites(rng, params, content, map, &mut placed, &towers);
+    let level = content.rules.config.mineral_level(params.mineral_level);
+    let amount = content.rules.config.mineral_amount(params.mineral_level) as usize;
     for plane in Plane::all() {
         let pp = params.planes[plane.index()];
         let grid = map.plane_mut(plane);
         let mineral_tiles = candidates(grid, &placed, plane, content, |c| {
             !content
                 .features
-                .weighted(FeatureKind::Mineral, c, plane)
+                .weighted(FeatureKind::Mineral, c, plane, level)
                 .is_empty()
         })
         .len();
-        let n = mineral_tiles * pp.mineral_percent as usize / 100;
+        let n = mineral_tiles * pp.mineral_percent as usize * amount / 10_000;
         place_weighted(
             rng,
             plane,
-            FeatureKind::Mineral,
+            (FeatureKind::Mineral, level),
             n,
             content,
             grid,
@@ -214,7 +216,7 @@ fn place_random_sites(
             rng,
             &content
                 .features
-                .weighted(FeatureKind::Encounter, class, plane),
+                .weighted(FeatureKind::Encounter, class, plane, 0),
         )
     };
     let (mut placed, mut tries) = (0, 0);
@@ -389,7 +391,9 @@ fn place_nodes(
         {
             continue;
         }
-        let weighted = content.features.weighted(FeatureKind::Node, class, plane);
+        let weighted = content
+            .features
+            .weighted(FeatureKind::Node, class, plane, 0);
         let weighted = if round == 1 {
             kinds.iter().map(|&k| (k, 1)).collect()
         } else {
@@ -443,7 +447,7 @@ fn put_node_terrain(
 fn place_weighted(
     rng: &mut Pcg64Mcg,
     plane: Plane,
-    kind: FeatureKind,
+    (kind, level): (FeatureKind, u8),
     count: usize,
     content: &Content,
     grid: &mut Grid,
@@ -456,11 +460,33 @@ fn place_weighted(
         if placed >= count {
             break;
         }
-        if let Some(id) = pick(rng, &content.features.weighted(kind, class, plane)) {
+        if let Some(mut id) = pick(rng, &content.features.weighted(kind, class, plane, level)) {
+            if kind == FeatureKind::Mineral {
+                id = bonus_mineral(rng, content, (class, plane, level)).unwrap_or(id);
+            }
             layer.set(plane, x, y, id);
             placed += 1;
         }
     }
+}
+
+/// The mineral a site turns into instead of the one it rolled, if the content has a chance of one
+/// for this terrain and plane at this level (`rules.mineral_bonus`).
+fn bonus_mineral(
+    rng: &mut Pcg64Mcg,
+    content: &Content,
+    (class, plane, level): (TerrainClass, Plane, u8),
+) -> Option<FeatureId> {
+    content
+        .rules
+        .config
+        .mineral_bonus
+        .iter()
+        .filter(|b| b.terrain.contains(&class) && b.planes.contains(&plane))
+        .find_map(|b| {
+            let one_in = *b.one_in.get(usize::from(level)).or(b.one_in.last())?;
+            (one_in > 0 && rng.random_range(1..=one_in) == 1).then(|| FeatureId::new(b.feature))
+        })
 }
 
 /// Free (feature-less) land tiles whose terrain class passes `filter`, in scan order.

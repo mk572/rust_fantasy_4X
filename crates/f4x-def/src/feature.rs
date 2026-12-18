@@ -30,6 +30,10 @@ pub struct SpawnRule {
     pub terrain: Vec<TerrainClass>,
     pub planes: Vec<Plane>,
     pub weight: u32,
+    /// The levels of the mineral setting the rule holds for (`rules.mineral_amount_percent`);
+    /// none listed: every level.
+    #[serde(default)]
+    pub levels: Vec<u8>,
 }
 
 /// What a feature adds to a city that works its tile. Gold, mana and cost reduction are
@@ -124,12 +128,14 @@ impl Features {
             .map(|d| FeatureId::new(d.num))
     }
 
-    /// Features of `kind` that can spawn on `terrain` on `plane`, with summed weights.
+    /// Features of `kind` that can spawn on `terrain` on `plane` at mineral level `level`, with
+    /// summed weights.
     pub fn weighted(
         &self,
         kind: FeatureKind,
         terrain: TerrainClass,
         plane: Plane,
+        level: u8,
     ) -> Vec<(FeatureId, u32)> {
         self.defs()
             .iter()
@@ -138,7 +144,11 @@ impl Features {
                 let w: u32 = d
                     .spawn
                     .iter()
-                    .filter(|r| r.terrain.contains(&terrain) && r.planes.contains(&plane))
+                    .filter(|r| {
+                        r.terrain.contains(&terrain)
+                            && r.planes.contains(&plane)
+                            && (r.levels.is_empty() || r.levels.contains(&level))
+                    })
                     .map(|r| r.weight)
                     .sum();
                 (w > 0).then_some((FeatureId::new(d.num), w))

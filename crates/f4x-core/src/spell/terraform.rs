@@ -181,6 +181,7 @@ impl World {
                     FeatureKind::Mineral,
                     TerrainClass::Mountains,
                     at.plane,
+                    self.mineral_level(),
                 );
                 let total: u32 = weights.iter().map(|&(_, w)| w).sum();
                 if total == 0 {

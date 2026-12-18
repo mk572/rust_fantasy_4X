@@ -1354,6 +1354,38 @@ impl LevelPathDef {
     }
 }
 
+/// A mineral a mineral site turns into, by one chance in `one_in` (for each level of the mineral
+/// setting, the last one for any beyond them; 0 never), when its square is one of `terrain` on one
+/// of `planes`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MineralBonus {
+    /// The feature number of the mineral.
+    pub feature: u16,
+    pub terrain: Vec<TerrainClass>,
+    pub planes: Vec<crate::map::Plane>,
+    pub one_in: Vec<u32>,
+}
+
+/// One level of the climate setting: how much of the land it makes, as percents of the normal
+/// climate's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Climate {
+    pub desert_percent: u32,
+    pub swamp_percent: u32,
+    pub river_percent: u32,
+}
+
+impl Climate {
+    /// The climate of a game that has only one.
+    pub const NORMAL: Climate = Climate {
+        desert_percent: 100,
+        swamp_percent: 100,
+        river_percent: 100,
+    };
+}
+
 /// Tunable numbers that are not content.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -1414,6 +1446,19 @@ pub struct RulesConfig {
     pub mergeable_realms: Vec<(Realm, Realm)>,
     /// The minerals (feature numbers) a world event can put on the map.
     pub event_ores: Vec<u16>,
+    /// The levels of the mineral setting (poor, fair, rich), each the number of mineral sites a
+    /// plane gets as a percent of what `world.mineral_percent_*` says. One level (or none) leaves
+    /// the setting out of the game; otherwise exactly three, the way the setting names them.
+    /// A spawn rule can hold for some levels only (`SpawnRule::levels`).
+    #[serde(default)]
+    pub mineral_amount_percent: Vec<u32>,
+    /// Minerals a mineral site may turn into, whatever it rolled (Caster of Magic's extra
+    /// adamantium on Myrror).
+    #[serde(default)]
+    pub mineral_bonus: Vec<MineralBonus>,
+    /// The levels of the climate setting (dry, normal, wet), as the mineral levels are.
+    #[serde(default)]
+    pub climates: Vec<Climate>,
     /// The wizard: the start, the costs of spells, the limits.
     pub wizard: WizardRules,
     /// Making, holding and moving magic items.
@@ -1431,6 +1476,38 @@ pub struct RulesConfig {
 }
 
 impl RulesConfig {
+    /// How many levels the mineral setting has: 1 when the content has no choice.
+    pub fn mineral_level_count(&self) -> usize {
+        self.mineral_amount_percent.len().max(1)
+    }
+
+    /// The level of the mineral setting `set` asks for, kept to the levels there are.
+    pub fn mineral_level(&self, set: u8) -> u8 {
+        set.min(u8::try_from(self.mineral_level_count() - 1).unwrap_or(u8::MAX))
+    }
+
+    /// The number of mineral sites at `set`, as a percent of the setting's own.
+    pub fn mineral_amount(&self, set: u8) -> u32 {
+        self.mineral_amount_percent
+            .get(usize::from(self.mineral_level(set)))
+            .copied()
+            .unwrap_or(100)
+    }
+
+    /// How many levels the climate setting has: 1 when the content has no choice.
+    pub fn climate_level_count(&self) -> usize {
+        self.climates.len().max(1)
+    }
+
+    /// The climate `set` asks for, kept to the levels there are.
+    pub fn climate(&self, set: u8) -> Climate {
+        let last = self.climate_level_count() - 1;
+        self.climates
+            .get(usize::from(set).min(last))
+            .copied()
+            .unwrap_or(Climate::NORMAL)
+    }
+
     /// The unrest (in tens of percent) of a city of the race numbered `city` under a capital of
     /// `capital`; `None` when the table says nothing of the pair.
     pub fn unrest_between(&self, capital: u16, city: u16) -> Option<i8> {
@@ -2147,7 +2224,9 @@ impl WizardRules {
         if skill <= 0 {
             return 0;
         }
-        (skill + self.hero_mana_skill_add) * (level + self.hero_mana_level_add) * self.hero_mana_percent
+        (skill + self.hero_mana_skill_add)
+            * (level + self.hero_mana_level_add)
+            * self.hero_mana_percent
             / 100
             + mana_base
     }

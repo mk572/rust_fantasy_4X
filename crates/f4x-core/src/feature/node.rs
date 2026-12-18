@@ -67,6 +67,14 @@ impl MeldError {
 }
 
 impl World {
+    /// The level of the mineral setting this game is played at (`rules.mineral_amount_percent`).
+    pub fn mineral_level(&self) -> u8 {
+        self.content
+            .rules
+            .config
+            .mineral_level(self.settings.world.mineral_level)
+    }
+
     /// Power one node yields to its owner this turn.
     pub fn node_power(&self, node: &NodeInfo) -> i32 {
         let share = self

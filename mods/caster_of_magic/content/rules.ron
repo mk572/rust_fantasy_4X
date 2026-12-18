@@ -120,4 +120,13 @@ Patch(
         sorcery_skill_times: 3),
     item: (enchant_max_power_cost: 400),
     abilities: (mutation: (breath_strength: 4)),
+    // The settings Poor and Rich minerals and Dry and Wet climate (`NEWG` of MAGIC.EXE). The program tries a
+    // mineral 0.5, 1.25 and 2 times for each 5 by 5 squares on Arcanus (0.75, 1.9 and 3 on Myrror): 40, 100 and
+    // 160 percent of the fair number; which mineral follows the spawn rules of `features.ron` for the level.
+    mineral_amount_percent: [40, 100, 160],
+    // Hills and mountains of Myrror turn adamantium one time in 40, 20 and 10 (the program leaves out the
+    // mountains at Rich, which looks like a slip of its own).
+    mineral_bonus: [(feature: 2 /* adamantium_ore */, terrain: [Hills, Mountains], planes: [Myrror], one_in: [40, 20, 10])],
+    // Deserts 24, 8 and 1 patches, swamps 1, 8 and 22, and 3, 10 and 20 rivers on a plane, dry, normal and wet.
+    climates: [(desert_percent: 300, swamp_percent: 13, river_percent: 30), (desert_percent: 100, swamp_percent: 100, river_percent: 100), (desert_percent: 13, swamp_percent: 275, river_percent: 200)],
 )

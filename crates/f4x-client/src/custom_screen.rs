@@ -545,14 +545,15 @@ impl App {
         live: bool,
         input: &Input,
     ) -> Option<bool> {
-        let open = (row.open)(work);
+        let rules = &self.game.content().as_loaded().rules;
+        let open = (row.open)(work) && !row.closed_in(rules);
         let r = at.lay.rect((x + 6.0, y - 1.0, w - 12.0, ROW));
         let hover = live && open && ui::hit(r, true, input).hovered();
         if hover {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.5, 0.38, 0.26, 1.0));
         }
         let label = self.text(row.label);
-        let value = value_text(self.texts(), row.kind, row.shown(work));
+        let value = value_text(self.texts(), row.kind, row.shown_in(work, rules));
         let (label_ink, value_ink) = match mark {
             _ if !open => (Ink::Flat(GREY), Ink::Flat(GREY)),
             Mark::Green => (Ink::Flat(GREEN), Ink::Flat(GREEN)),

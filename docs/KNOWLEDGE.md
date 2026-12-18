@@ -574,6 +574,11 @@ Market and Amplifying Tower; translate its tables by name. The mod appends those
 
 - To change how content files are written, dump the loaded `Rules` of every mod with `{:#?}` before and after: an identical dump proves nothing moved (the output is stable from run to run).
 
+## Reading MAGIC.EXE (the new-game program, 18 December 2026)
+
+- The map generator is overlay 51 of `MAGIC.EXE` (`MGC o51` in ReMoM), and the routines the DLC rewrote are cut into new code in the freed space of their neighbours, so a jump can land in the next routine; read the whole overlay, not one routine. ReMoM's `BUGS_AND_QUIRKS.txt` names the routines by their address in the overlay (`Place_Minerals` 0x8a13, `Generate_Climate_Terrain_Types` 0x173b).
+- The two new settings are the data-segment words `[0x87f8]` (minerals: 0 poor, 1 fair, 2 rich) and `[0x87fa]` (climate: 0 dry, 1 normal, 2 wet). The mineral table is 19 bytes a row (the mineral's special code, then 18 percents: hills, mountains, desert, each plane by level) at overlay offset 0x8df1.
+
 ## Adding races (Warlord, 14 December 2026)
 
 - A game made before the content had a race has no neutral player for it; a test that swaps a mod's content into a running game calls `World::add_race_players`, or `found_neutral_city` panics.

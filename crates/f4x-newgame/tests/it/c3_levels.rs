@@ -1,0 +1,192 @@
+//! Class 3, the mineral and climate settings of a map: what a level of each changes, read from the
+//! levels the content lists (Caster of Magic has three of each, the shipped game one).
+
+use f4x_core::map::terrain::TerrainClass;
+use f4x_core::map::Plane;
+use f4x_def::content::Content;
+use f4x_newgame::mapgen::{generate, GenParams, Generated};
+
+use crate::support::with_mod;
+
+const SEEDS: std::ops::RangeInclusive<u64> = 1..=6;
+
+fn levels(content: &Content) -> (u8, u8) {
+    let config = &content.rules.config;
+    (
+        u8::try_from(config.mineral_level_count()).expect("a few levels"),
+        u8::try_from(config.climate_level_count()).expect("a few levels"),
+    )
+}
+
+fn make(content: &Content, seed: u64, mineral: u8, climate: u8, original: bool) -> Generated {
+    let params = GenParams {
+        mineral_level: mineral,
+        climate,
+        original_generator: original,
+        ..GenParams::default()
+    };
+    generate(seed, &params, content).unwrap_or_else(|e| panic!("seed {seed}: {e}"))
+}
+
+fn tiles(g: &Generated, content: &Content, class: TerrainClass) -> usize {
+    Plane::all()
+        .map(|plane| {
+            let grid = g.map.plane(plane);
+            (0..grid.height())
+                .flat_map(|y| (0..grid.width()).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    grid.get(x as i32, y as i32)
+                        .and_then(|t| content.terrains.get(t))
+                        .is_some_and(|d| d.class == class)
+                })
+                .count()
+        })
+        .sum()
+}
+
+fn rivers(g: &Generated) -> usize {
+    Plane::all()
+        .map(|plane| {
+            let grid = g.map.plane(plane);
+            (0..grid.height())
+                .flat_map(|y| (0..grid.width()).map(move |x| (x, y)))
+                .filter(|&(x, y)| grid.has_river(x as i32, y as i32))
+                .count()
+        })
+        .sum()
+}
+
+fn minerals(g: &Generated) -> usize {
+    Plane::all()
+        .map(|plane| {
+            let grid = g.map.plane(plane);
+            (0..grid.height())
+                .flat_map(|y| (0..grid.width()).map(move |x| (x, y)))
+                .filter(|&(x, y)| grid.mineral(x as i32, y as i32).is_some())
+                .count()
+        })
+        .sum()
+}
+
+#[test]
+fn a_richer_level_of_the_mineral_setting_makes_more_minerals() {
+    let content = with_mod("caster_of_magic");
+    let config = &content.rules.config;
+    let (count, _) = levels(&content);
+    assert!(count > 1, "the mod has levels of the setting");
+    let total = |level: u8| -> usize {
+        SEEDS
+            .map(|seed| minerals(&make(&content, seed, level, 1, false)))
+            .sum()
+    };
+    for a in 0..count {
+        for b in 0..count {
+            if config.mineral_amount(a) < config.mineral_amount(b) {
+                assert!(
+                    total(a) < total(b),
+                    "level {a} ({}%) has fewer minerals than level {b} ({}%)",
+                    config.mineral_amount(a),
+                    config.mineral_amount(b)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn every_mineral_lies_where_a_rule_for_the_level_or_a_bonus_of_it_says() {
+    let content = with_mod("caster_of_magic");
+    let config = &content.rules.config;
+    let (count, _) = levels(&content);
+    for level in 0..count {
+        for seed in SEEDS {
+            let g = make(&content, seed, level, 1, false);
+            for plane in Plane::all() {
+                let grid = g.map.plane(plane);
+                for y in 0..grid.height() {
+                    for x in 0..grid.width() {
+                        let Some(found) = grid.mineral(x as i32, y as i32) else {
+                            continue;
+                        };
+                        let class = grid
+                            .get(x as i32, y as i32)
+                            .and_then(|t| content.terrains.get(t))
+                            .map(|d| d.class)
+                            .expect("land");
+                        let by_rule = content
+                            .features
+                            .weighted(
+                                f4x_core::feature::def::FeatureKind::Mineral,
+                                class,
+                                plane,
+                                config.mineral_level(level),
+                            )
+                            .iter()
+                            .any(|(f, _)| *f == found);
+                        let by_bonus = config.mineral_bonus.iter().any(|b| {
+                            b.feature == found.num()
+                                && b.terrain.contains(&class)
+                                && b.planes.contains(&plane)
+                        });
+                        assert!(
+                            by_rule || by_bonus,
+                            "level {level}, seed {seed}: a mineral {} on {class:?} of {plane:?}",
+                            found.num()
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_climate_setting_changes_the_deserts_the_swamps_and_the_rivers() {
+    let content = with_mod("caster_of_magic");
+    let config = &content.rules.config;
+    let (_, count) = levels(&content);
+    assert!(count > 1, "the mod has levels of the setting");
+    for original in [false, true] {
+        let total = |level: u8, of: &dyn Fn(&Generated) -> usize| -> usize {
+            SEEDS
+                .map(|seed| of(&make(&content, seed, 1, level, original)))
+                .sum()
+        };
+        let deserts = |g: &Generated| tiles(g, &content, TerrainClass::Desert);
+        let swamps = |g: &Generated| tiles(g, &content, TerrainClass::Swamp);
+        for a in 0..count {
+            for b in 0..count {
+                let (x, y) = (config.climate(a), config.climate(b));
+                let at = format!("original generator {original}, levels {a} and {b}");
+                if x.desert_percent < y.desert_percent {
+                    assert!(total(a, &deserts) < total(b, &deserts), "deserts, {at}");
+                }
+                if x.swamp_percent < y.swamp_percent {
+                    assert!(total(a, &swamps) < total(b, &swamps), "swamps, {at}");
+                }
+                if x.river_percent < y.river_percent {
+                    assert!(total(a, &rivers) < total(b, &rivers), "rivers, {at}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_content_with_one_level_leaves_the_settings_without_effect() {
+    let content = f4x_def::testdir::shipped();
+    let (minerals_n, climates_n) = levels(content);
+    assert_eq!(
+        (minerals_n, climates_n),
+        (1, 1),
+        "the shipped game has no choice"
+    );
+    for seed in SEEDS {
+        let fair = make(content, seed, 1, 1, false);
+        let other = make(content, seed, 2, 0, false);
+        assert!(
+            fair.map == other.map,
+            "seed {seed}: the settings changed a map of a content that has no levels"
+        );
+    }
+}

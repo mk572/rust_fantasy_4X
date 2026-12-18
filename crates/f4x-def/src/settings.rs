@@ -393,6 +393,13 @@ pub struct WorldSettings {
     pub mineral_percent_arcanus: u8,
     #[serde(default = "fb_mineral_myrror")]
     pub mineral_percent_myrror: u8,
+    /// How rich the minerals are: 0 poor, 1 fair, 2 rich. Only a content with levels for it
+    /// (`rules.mineral_amount_percent`) does anything with it; a game keeps it to the levels there are.
+    #[serde(default = "fb_mineral_level")]
+    pub mineral_level: u8,
+    /// How dry or wet the land is: 0 dry, 1 normal, 2 wet; as `mineral_level` (`rules.climates`).
+    #[serde(default = "fb_climate")]
+    pub climate: u8,
     /// Strong and weak encounter sites of the map. `None` follows the area (25 and 32 for each
     /// 60 by 40 squares, the original's); read the numbers with [`GameSettings::strong_site_count`]
     /// and [`GameSettings::weak_site_count`].
@@ -849,6 +856,14 @@ fn fb_mineral_arcanus() -> u8 {
 
 fn fb_mineral_myrror() -> u8 {
     fallback("mineral_percent_myrror", |g| g.world.mineral_percent_myrror)
+}
+
+fn fb_mineral_level() -> u8 {
+    fallback("mineral_level", |g| g.world.mineral_level)
+}
+
+fn fb_climate() -> u8 {
+    fallback("climate", |g| g.world.climate)
 }
 
 fn fb_frequency() -> EventFrequency {
@@ -1565,6 +1580,12 @@ impl GameSettings {
                 format!("at most {}", NODES_RANGE.end()),
             );
         }
+        for (name, level) in [
+            ("world.mineral_level", self.world.mineral_level),
+            ("world.climate", self.world.climate),
+        ] {
+            check(level <= 2, name, &level, "0 to 2".to_string());
+        }
         for (name, percent) in [
             (
                 "world.mineral_percent_arcanus",
@@ -1818,6 +1839,8 @@ impl GameSettings {
             *percent =
                 (*percent).clamp(*MINERAL_PERCENT_RANGE.start(), *MINERAL_PERCENT_RANGE.end());
         }
+        self.world.mineral_level = self.world.mineral_level.min(2);
+        self.world.climate = self.world.climate.min(2);
         for nodes in [&mut self.world.nodes_arcanus, &mut self.world.nodes_myrror] {
             *nodes = nodes.map(|n| n.min(*NODES_RANGE.end()));
         }

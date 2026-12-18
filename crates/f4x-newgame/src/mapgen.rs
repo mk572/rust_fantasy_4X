@@ -14,6 +14,7 @@ use f4x_core::feature::entity::Placement;
 use f4x_core::map::terrain::{TerrainClass, Terrains, REQUIRED_CLASSES};
 use f4x_core::map::{Grid, Map, Plane, Position, TerrainId};
 use f4x_def::content::Content;
+use f4x_def::rules::Climate;
 
 /// Per-plane feature settings; Myrror is denser in minerals than Arcanus by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +47,10 @@ pub struct GenParams {
     pub lair_style: f4x_core::rules::lair::LairStyle,
     /// The game's node setting, 0 weak to 2 powerful.
     pub magic_strength: u8,
+    /// The mineral and climate settings (0 poor or dry, 1 fair or normal, 2 rich or wet); the
+    /// content keeps them to the levels it has (`rules.mineral_amount_percent`, `rules.climates`).
+    pub mineral_level: u8,
+    pub climate: u8,
     /// Make the land with the random-walk generator (`mapgen/original.rs`) instead of the
     /// noise-based one.
     pub original_generator: bool,
@@ -70,6 +75,8 @@ impl Default for GenParams {
             lair_treasure_percent: 133,
             lair_style: f4x_core::rules::lair::LairStyle::default(),
             magic_strength: 1,
+            mineral_level: 1,
+            climate: 1,
             original_generator: false,
             extend_tiny_islands: false,
             planes: [
@@ -190,8 +197,9 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
     // original generator's islands, the islands of towers and nodes, lairs.
     let mut rng = Pcg64Mcg::seed_from_u64(seed);
     let rng = &mut rng;
-    let arcanus = generate_plane(rng, Plane::Arcanus, params, terrains)?;
-    let myrror = generate_plane(rng, Plane::Myrror, params, terrains)?;
+    let climate = content.rules.config.climate(params.climate);
+    let arcanus = generate_plane(rng, Plane::Arcanus, params, terrains, climate)?;
+    let myrror = generate_plane(rng, Plane::Myrror, params, terrains, climate)?;
     let mut map = Map::new(arcanus, myrror);
     let placed = place::place_features(rng, params, content, &mut map)?;
     let nodes = crate::node::generate_nodes(rng, &map, &placed, content);
@@ -261,6 +269,7 @@ fn generate_plane(
     plane: Plane,
     params: &GenParams,
     terrains: &Terrains,
+    climate: Climate,
 ) -> Result<Grid, GenError> {
     let pick = |class| {
         terrains
@@ -287,6 +296,7 @@ fn generate_plane(
         return Ok(original::generate_plane(
             rng,
             params,
+            climate,
             original::Terrain {
                 ocean,
                 grass,
@@ -354,11 +364,15 @@ fn generate_plane(
     };
     core.sort_by_key(|&i| (belt(i), i));
     let rest = 1000 - MOUNTAIN_SHARE - HILL_SHARE;
-    let dry = take(&mut core, DESERT_SHARE * 1000 / rest);
+    // The climate scales the deserts and the swamps, leaving at least the forest's share.
+    let desert_share = (DESERT_SHARE * climate.desert_percent / 100).min(rest - FOREST_SHARE);
+    let swamp_share =
+        (SWAMP_SHARE * climate.swamp_percent / 100).min(rest - desert_share - FOREST_SHARE);
+    let dry = take(&mut core, desert_share * 1000 / rest);
     core.sort_by_key(|&i| std::cmp::Reverse((moisture[i], i)));
-    let rest = rest - DESERT_SHARE;
-    let wet = take(&mut core, SWAMP_SHARE * 1000 / rest);
-    let green = take(&mut core, FOREST_SHARE * 1000 / (rest - SWAMP_SHARE));
+    let rest = rest - desert_share;
+    let wet = take(&mut core, swamp_share * 1000 / rest);
+    let green = take(&mut core, FOREST_SHARE * 1000 / (rest - swamp_share));
 
     let mut grid = Grid::new(w, h, ocean);
     let mut paint = |tiles: &[usize], t: TerrainId| {
@@ -393,7 +407,7 @@ fn generate_plane(
         &is_land,
         [hills, mountains],
         ocean,
-        rng,
+        (rng, climate.river_percent),
     );
     place_lakes(&mut grid, ocean, [hills, mountains], rng);
     Ok(grid)
@@ -408,7 +422,7 @@ fn place_rivers(
     is_land: &[bool],
     steep: [TerrainId; 2],
     ocean: TerrainId,
-    rng: &mut Pcg64Mcg,
+    (rng, river_percent): (&mut Pcg64Mcg, u32),
 ) {
     let (w, h) = (grid.width(), grid.height());
     let land = is_land.iter().filter(|&&l| l).count();
@@ -424,7 +438,9 @@ fn place_rivers(
     for i in (1..sources.len()).rev() {
         sources.swap(i, rng.random_range(0..=i));
     }
-    sources.truncate((land / 80).max(1));
+    // The climate's share of the rivers (none at 0, else at least one).
+    let rivers = (land / 80).max(1) * river_percent as usize / 100;
+    sources.truncate(if river_percent == 0 { 0 } else { rivers.max(1) });
     for (sx, sy) in sources {
         let mut seen = std::collections::HashSet::new();
         let (mut x, mut y) = (sx, sy);

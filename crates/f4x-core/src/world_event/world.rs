@@ -288,7 +288,12 @@ impl World {
                     }
                     let options: Vec<_> = rules
                         .features
-                        .weighted(crate::feature::def::FeatureKind::Mineral, class, sq.plane)
+                        .weighted(
+                            crate::feature::def::FeatureKind::Mineral,
+                            class,
+                            sq.plane,
+                            self.mineral_level(),
+                        )
                         .into_iter()
                         .filter(|(f, _)| ores.contains(f))
                         .collect();

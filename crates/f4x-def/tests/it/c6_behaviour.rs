@@ -45,13 +45,17 @@ fn a_feature_spawns_where_a_rule_of_it_says_and_weights_add_up() {
             TerrainClass::Ocean,
             TerrainClass::Swamp,
         ] {
-            for plane in Plane::all() {
-                let got = f.weighted(kind, terrain, plane);
+            for (plane, level) in Plane::all().flat_map(|p| (0..3).map(move |l| (p, l))) {
+                let got = f.weighted(kind, terrain, plane, level);
                 for d in f.defs().iter().filter(|d| d.kind == kind) {
                     let want: u32 = d
                         .spawn
                         .iter()
-                        .filter(|r| r.terrain.contains(&terrain) && r.planes.contains(&plane))
+                        .filter(|r| {
+                            r.terrain.contains(&terrain)
+                                && r.planes.contains(&plane)
+                                && (r.levels.is_empty() || r.levels.contains(&level))
+                        })
                         .map(|r| r.weight)
                         .sum();
                     let found = got

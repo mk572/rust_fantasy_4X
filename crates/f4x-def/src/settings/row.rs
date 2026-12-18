@@ -93,9 +93,29 @@ pub struct Row {
     /// The highest value, when the content decides it (the arcane cap: below the research
     /// slots); [`Row::kind_in`] puts it in the kind.
     pub most_by: Option<fn(&crate::rules::Rules) -> i32>,
+    /// How many levels the content has for the setting, when it decides that; one or none is no
+    /// choice, and the row is shown grey ([`Row::closed_in`]).
+    pub levels_by: Option<fn(&crate::rules::Rules) -> usize>,
+    /// What a row [`closed by the content`](Row::closed_in) reads as: the word of the one level.
+    pub closed_value: i32,
 }
 
 impl Row {
+    /// Whether the content under `rules` leaves the row no choice.
+    pub fn closed_in(&self, rules: &crate::rules::Rules) -> bool {
+        self.levels_by.is_some_and(|levels| levels(rules) <= 1)
+    }
+
+    /// The value the row shows under `rules`: the word of the one level when the content has no
+    /// choice, else [`Row::shown`].
+    pub fn shown_in(&self, s: &GameSettings, rules: &crate::rules::Rules) -> i32 {
+        if self.closed_in(rules) {
+            self.closed_value
+        } else {
+            self.shown(s)
+        }
+    }
+
     /// The kind of the row under `rules`: its highest value is the content's when it has one.
     pub fn kind_in(&self, rules: &crate::rules::Rules) -> Kind {
         match (self.kind, self.most_by) {
@@ -127,6 +147,22 @@ impl Row {
 const MAGIC: Words = Words {
     prefix: "",
     keys: &["options.weak", "options.normal", "options.powerful"],
+};
+const MINERAL_LEVEL: Words = Words {
+    prefix: "mineral_",
+    keys: &[
+        "custom.mineral_poor",
+        "custom.mineral_fair",
+        "custom.mineral_rich",
+    ],
+};
+const CLIMATE: Words = Words {
+    prefix: "climate_",
+    keys: &[
+        "custom.climate_dry",
+        "custom.climate_normal",
+        "custom.climate_wet",
+    ],
 };
 const MELEE: Words = Words {
     prefix: "melee_",
@@ -192,6 +228,8 @@ fn row(
         open: |_| true,
         zero_when_closed: false,
         most_by: None,
+        levels_by: None,
+        closed_value: 0,
     }
 }
 
@@ -660,6 +698,28 @@ pub fn rows() -> Vec<Row> {
             |s| s.world.mineral_percent_myrror.into(),
             |s, v| s.world.mineral_percent_myrror = v as u8,
         ),
+        Row {
+            levels_by: Some(|rules| rules.config.mineral_level_count()),
+            closed_value: 1,
+            ..choice(
+                Tab::Map,
+                "custom.mineral_level",
+                MINERAL_LEVEL,
+                |s| s.world.mineral_level.into(),
+                |s, v| s.world.mineral_level = v as u8,
+            )
+        },
+        Row {
+            levels_by: Some(|rules| rules.config.climate_level_count()),
+            closed_value: 1,
+            ..choice(
+                Tab::Map,
+                "custom.climate",
+                CLIMATE,
+                |s| s.world.climate.into(),
+                |s, v| s.world.climate = v as u8,
+            )
+        },
         flag(
             Tab::Map,
             "custom.lairs",

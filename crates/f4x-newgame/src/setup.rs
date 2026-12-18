@@ -89,6 +89,8 @@ pub fn gen_params(settings: &GameSettings) -> GenParams {
         land_percent: settings.basic.land_percent,
         difficulty: settings.basic.difficulty,
         magic_strength: settings.basic.magic_strength,
+        mineral_level: settings.world.mineral_level,
+        climate: settings.world.climate,
         original_generator: settings.basic.original_map_generator,
         extend_tiny_islands: settings.rules.extend_tiny_islands,
         lair_guard_percent: settings.world.lair_guard_percent,

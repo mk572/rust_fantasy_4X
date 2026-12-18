@@ -23,8 +23,10 @@ coal.
 
 Still open from that work:
 
-- The Poor and Rich mineral settings and the Climate setting do not exist. Neither does the
-  program's extra chance of adamantium in Myrror's hills and mountains.
+- Done (task 1060): the Poor and Rich mineral settings, the Dry and Wet climate setting and the
+  extra adamantium on Myrror, from `MAGIC.EXE` (`Place_Minerals` and the climate routines of its
+  map overlay). Not done: the program also turns a grassland or forest square it puts a mineral on
+  into hills, mountains, forest or swamp, and Dry lowers a limit in its capital placement.
 - Checked, no gap: the program's new-ore event (`New_Mineral_Event`) never picks Orihalcon either (coal one time in four, else silver, gold, gems or mithril, on a hill or mountain square). What it changed is the square it needs (no mineral, wild game or nightshade on it, as ours needs no feature) and 120 tries, not 100.
 
 It is **not a complete list of differences**, see [Not checked](#not-checked).

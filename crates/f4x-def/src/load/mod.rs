@@ -317,6 +317,10 @@ fn cascade_features(features: &mut Features, rules: &mut crate::rules::Rules) {
         }
     }
     rules.config.event_ores.retain(|n| !off.contains(n));
+    rules
+        .config
+        .mineral_bonus
+        .retain(|b| !off.contains(&b.feature));
 }
 
 /// What the features and the rules say about each other must exist: the realm of a node and of
@@ -336,6 +340,53 @@ fn check_feature_references(
     }
     for &n in rules.config.event_ores.iter().filter(|n| !has_feature(**n)) {
         problems.dangling("rules.ron", "", "event_ores", "feature", n);
+    }
+    let config = &rules.config;
+    let levels = config.mineral_level_count();
+    // The settings name three levels each, so a content has one (no choice) or three.
+    for (field, n) in [
+        (
+            "mineral_amount_percent",
+            config.mineral_amount_percent.len(),
+        ),
+        ("climates", config.climates.len()),
+    ] {
+        if n > 1 && n != 3 {
+            problems.out_of_range("rules.ron", "", field, n, "none, one or three levels");
+        }
+    }
+    for f in features.defs() {
+        for (i, r) in f.spawn.iter().enumerate() {
+            if let Some(&l) = r.levels.iter().find(|&&l| usize::from(l) >= levels) {
+                let at = format!("feature {:?} spawn rule {i}", f.id);
+                problems.out_of_range(
+                    "features.ron",
+                    &at,
+                    "levels",
+                    l,
+                    "a level of the mineral setting",
+                );
+            }
+        }
+    }
+    for (i, b) in config.mineral_bonus.iter().enumerate() {
+        let at = format!("mineral_bonus {i}");
+        match features.defs().iter().find(|f| f.num == b.feature) {
+            None => problems.dangling("rules.ron", &at, "feature", "feature", b.feature),
+            Some(f) if f.kind != FeatureKind::Mineral => {
+                problems.conflict("rules.ron", &at, "the feature is not a mineral");
+            }
+            Some(_) => {}
+        }
+        if b.one_in.len() != levels {
+            problems.out_of_range(
+                "rules.ron",
+                &at,
+                "one_in",
+                b.one_in.len(),
+                "one number for each level of the mineral setting",
+            );
+        }
     }
     problems.into_result(())
 }

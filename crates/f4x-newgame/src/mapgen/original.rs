@@ -24,6 +24,7 @@ use f4x_def::content::Content;
 
 use super::{place_lakes, place_rivers, scaled_count, GenParams};
 use f4x_core::map::{Grid, TerrainId};
+use f4x_def::rules::Climate;
 
 /// The eight terrains of the plane the generator paints with.
 pub struct Terrain {
@@ -143,7 +144,7 @@ fn walk(
 }
 
 /// The poles, then the tundra gradient, the deserts and the swamps.
-fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain) {
+fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain, weather: Climate) {
     let (w, h) = (grid.width() as i32, grid.height() as i32);
     let is = |grid: &Grid, x: i32, y: i32, id| grid.get(x, y) == Some(id);
     for y in 2..8 {
@@ -156,7 +157,11 @@ fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain) {
             }
         }
     }
-    for _ in 0..scaled_count(8, w as u32, h as u32).max(1) {
+    let patches = |percent: u32| match percent {
+        0 => 0,
+        p => (scaled_count(8, w as u32, h as u32).max(1) * p / 100).max(1),
+    };
+    for _ in 0..patches(weather.desert_percent) {
         let (bx, by) = (2 + random(rng, w - 6), 8 + random(rng, h - 16));
         if is(grid, bx, by, t.forest) {
             grid.set(bx as u32, by as u32, t.desert);
@@ -173,7 +178,7 @@ fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain) {
             }
         }
     }
-    for _ in 0..scaled_count(8, w as u32, h as u32).max(1) {
+    for _ in 0..patches(weather.swamp_percent) {
         let (bx, by) = (1 + random(rng, w - 4), 10 + random(rng, h - 20));
         if is(grid, bx, by, t.forest) {
             grid.set(bx as u32, by as u32, t.swamp);
@@ -192,7 +197,12 @@ fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain) {
     }
 }
 
-pub fn generate_plane(rng: &mut Pcg64Mcg, params: &GenParams, t: Terrain) -> Grid {
+pub fn generate_plane(
+    rng: &mut Pcg64Mcg,
+    params: &GenParams,
+    weather: Climate,
+    t: Terrain,
+) -> Grid {
     let (w, h) = (params.width, params.height);
     let hits = create_lands(rng, w as i32, h as i32, params.land_percent);
     let mut grid = Grid::new(w, h, t.ocean);
@@ -223,7 +233,7 @@ pub fn generate_plane(rng: &mut Pcg64Mcg, params: &GenParams, t: Terrain) -> Gri
             }
         }
     }
-    climate(rng, &mut grid, &t);
+    climate(rng, &mut grid, &t, weather);
     let is_land: Vec<bool> = hits.iter().map(|&n| n > 0).collect();
     let height: Vec<i32> = hits.iter().map(|&n| i32::from(n) * 40).collect();
     place_rivers(
@@ -232,7 +242,7 @@ pub fn generate_plane(rng: &mut Pcg64Mcg, params: &GenParams, t: Terrain) -> Gri
         &is_land,
         [t.hills, t.mountains],
         t.ocean,
-        rng,
+        (rng, weather.river_percent),
     );
     place_lakes(&mut grid, t.ocean, [t.hills, t.mountains], rng);
     grid
