@@ -351,4 +351,16 @@
     347: (text: "Arcane Archer", plural: false, short: "Archer"),  // warlord_arcane_archer
     348: (text: "Everchosen", plural: false, short: "Everchosen"),  // everchosen
     349: (text: "Avatar", plural: false, short: "Avatar"),  // avatar
+    350: (text: "Warmaster", plural: false, short: "Warmaster"),  // warmaster
+    351: (text: "Gambler", plural: false, short: "Gambler"),  // gambler
+    352: (text: "Dreamwalker", plural: false, short: "Dreamwalker"),  // dreamwalker
+    353: (text: "Steelbreaker", plural: false, short: "Steelbreaker"),  // steelbreaker
+    354: (text: "Grand Inquisitor", plural: false, short: "Grand Inquisitor"),  // grand_inquisitor
+    355: (text: "Crone", plural: false, short: "Crone"),  // crone
+    356: (text: "Sagittarius", plural: false, short: "Sagittarius"),  // sagittarius
+    357: (text: "Swarm Queen", plural: false, short: "Swarm Queen"),  // swarm_queen
+    358: (text: "Sea Lord", plural: false, short: "Sea Lord"),  // sea_lord
+    359: (text: "War Chief", plural: false, short: "War Chief"),  // war_chief
+    360: (text: "Planewalker", plural: false, short: "Planewalker"),  // planewalker
+    361: (text: "Elementalist", plural: false, short: "Elementalist"),  // elementalist
 }

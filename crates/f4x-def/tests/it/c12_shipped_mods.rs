@@ -554,6 +554,8 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     config.city.neutral = war.rules.config.city.neutral;
     config.racial_unrest = war.rules.config.racial_unrest.clone();
     config.item.enchant_max_power_cost = war.rules.config.item.enchant_max_power_cost;
+    // Warlord's hero abilities are its own to draw (`heroabil.ini`).
+    config.hero_picks = war.rules.config.hero_picks.clone();
     assert_eq!(format!("{config:?}"), format!("{:?}", war.rules.config));
     // Each of these tables is the same row by row: the rows both versions switch on, but for the ones named.
     fn same<T: std::fmt::Debug>(

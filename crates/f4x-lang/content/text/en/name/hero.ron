@@ -48,4 +48,16 @@
     347: ["Alorra", "Gwendolyn", "Darlona", "Demeta", "Lita"],  // warlord_arcane_archer
     348: ["Warrax", "Kolimak", "Harlak", "Abeloth", "Brabax"],  // everchosen
     349: ["Torin", "Azrael", "Lawrence", "Purseus", "Heuron"],  // avatar
+    350: ["Golz", "Samo", "Efim", "Darijo", "Arman"],  // warmaster
+    351: ["Tobias", "Tychus", "Felix", "Benedict", "Chance"],  // gambler
+    352: ["Gwyndolyn", "Alys", "Carys", "Rhiannon", "Eilonwy"],  // dreamwalker
+    353: ["Leppaludi", "Giljagaur", "Stufur", "Oinn", "Berling"],  // steelbreaker
+    354: ["Ambrose", "Pedro", "Arnaut", "Nicolau", "Heinrich"],  // grand_inquisitor
+    355: ["Arachne", "Elli", "Yaga", "Annis", "Befana"],  // crone
+    356: ["Chiron", "Agrius", "Ophion", "Pholus", "Teleboas"],  // sagittarius
+    357: ["Himenoptera", "Debora", "Jelissa", "Apida", "Bethylida"],  // swarm_queen
+    358: ["Jaladhi", "Magara", "Ananda", "Vasuki", "Kaliya"],  // sea_lord
+    359: ["Kulu", "Nkem", "Shomari", "Zabu", "Issiaka"],  // war_chief
+    360: ["Arvad", "Igashu", "Bahis", "Kevalin", "Zulan"],  // planewalker
+    361: ["Etna", "Pele", "Caldera", "Maar", "Somma"],  // elementalist
 }

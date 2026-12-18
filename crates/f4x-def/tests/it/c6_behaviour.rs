@@ -1041,7 +1041,7 @@ fn a_hero_with_an_ability_has_its_modifier_and_a_modifier_of_nothing_is_left_out
     let none = HeroAbilities::default();
     for level in 0..6 {
         assert!(
-            none.modifiers(rules, level, true)
+            none.modifiers(rules, level, f4x_def::rules::damage_type::RangedKind::Magic)
                 .iter()
                 .all(|m| m.value != HalfInt::ZERO),
             "level {level}"
@@ -1049,7 +1049,7 @@ fn a_hero_with_an_ability_has_its_modifier_and_a_modifier_of_nothing_is_left_out
     }
     let might = f4x_def::hero::tiered_number("might");
     let with = HeroAbilities::from_ids(&[Id::new(might)]);
-    let mods = with.modifiers(rules, 3, false);
+    let mods = with.modifiers(rules, 3, f4x_def::rules::damage_type::RangedKind::None);
     let melee = mods
         .iter()
         .find(|m| m.stat == Stat::Melee)
@@ -1079,4 +1079,60 @@ fn a_setting_the_player_default_does_not_name_either_is_still_read_as_the_shippe
     let (read, gaps) = collecting_gaps(|| ron::from_str::<GameSettings>(&without));
     assert!(read.is_ok());
     assert_eq!(gaps, ["max_city_size"], "the gap is named");
+}
+
+#[test]
+fn powershot_adds_to_a_missile_attack_only_and_arcane_power_to_a_magic_one() {
+    use f4x_def::hero::HeroAbilities;
+    use f4x_def::rules::damage_type::RangedKind;
+    let rules = &shipped().rules;
+    let shot = HeroAbilities::from_ids(&[Id::new(f4x_def::hero::tiered_number("powershot"))]);
+    let level = 3;
+    let want = rules.hero_value("powershot", shot.tier("powershot").expect("tier"), level);
+    assert!(want > 0, "Powershot gives something at level {level}");
+    let ranged = |kind| {
+        shot.modifiers(rules, level, kind)
+            .iter()
+            .filter(|m| m.stat == Stat::Ranged)
+            .map(|m| m.value.floor())
+            .sum::<i32>()
+    };
+    assert_eq!(ranged(RangedKind::Missile), want);
+    assert_eq!(ranged(RangedKind::Magic), 0);
+    assert_eq!(ranged(RangedKind::None), 0);
+}
+
+#[test]
+fn a_ward_grants_more_as_its_hero_rises_and_the_doubled_one_rises_faster() {
+    let rules = &shipped().rules;
+    for name in ["righteous_ward", "arcane_ward"] {
+        let plain = rules
+            .abilities
+            .by_num(f4x_def::hero::tiered_number(name))
+            .expect("the ward");
+        let doubled = rules
+            .abilities
+            .by_num(f4x_def::hero::tiered_number(name) + 1)
+            .expect("the doubled ward");
+        assert!(!plain.grants_by_level.is_empty());
+        let (p, d) = (
+            plain.per_level.expect("value"),
+            doubled.per_level.expect("value"),
+        );
+        assert!((0..9).all(|l| d.at(l) >= p.at(l)), "{name}");
+        assert!((0..9).any(|l| d.at(l) > p.at(l)), "{name}");
+        // What a ward grants is a spell or an ability that the game has, one of them each.
+        for g in &plain.grants_by_level {
+            assert!(g.spell.is_some() != g.ability.is_some(), "{name}: {g:?}");
+            if let Some(s) = g.spell {
+                assert!(rules.spells.try_get(s).is_some(), "{name}: spell {s:?}");
+            }
+            if let Some(a) = g.ability {
+                assert!(
+                    rules.abilities.try_get(a).is_some(),
+                    "{name}: ability {a:?}"
+                );
+            }
+        }
+    }
 }

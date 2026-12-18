@@ -393,6 +393,43 @@ impl<'a> ItemView<'a> {
                 }
             }
         }
+        for (_, grant) in self.hero_grants(unit) {
+            if let (Some(id), true) = (grant.spell, true) {
+                if !out.contains(&id) {
+                    out.push(id);
+                }
+            }
+        }
+        out
+    }
+
+    /// What the hero's own abilities grant it at its level (the Wards, Chaos Boon, Death
+    /// Ascension): the abilities of the unit's hero that have `grants_by_level`, with the grants
+    /// its level has reached.
+    fn hero_grants(&self, unit: hecs::Entity) -> Vec<(Ability, f4x_def::rules::LevelGrant)> {
+        let units = self.units();
+        let level = units.unit_level(unit);
+        let rules = &self.content.rules;
+        let mut out = Vec::new();
+        // Not through `unit_abilities`, which asks the items, which ask this.
+        let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) else {
+            return Vec::new();
+        };
+        for a in hero.abilities.ids() {
+            let Some(def) = rules.abilities.try_get(a) else {
+                continue;
+            };
+            if def.grants_by_level.is_empty() {
+                continue;
+            }
+            let value = def.per_level.map_or(0, |f| f.at(level));
+            out.extend(
+                def.grants_by_level
+                    .iter()
+                    .filter(|g| g.at <= value)
+                    .map(|&g| (a, g)),
+            );
+        }
         out
     }
 
@@ -402,6 +439,13 @@ impl<'a> ItemView<'a> {
         let mut out: Vec<Ability> = Vec::new();
         for (_, item) in self.carried(unit) {
             for a in item.granted_abilities(&self.content.rules) {
+                if !out.contains(&a) {
+                    out.push(a);
+                }
+            }
+        }
+        for (_, grant) in self.hero_grants(unit) {
+            if let Some(a) = grant.ability {
                 if !out.contains(&a) {
                     out.push(a);
                 }

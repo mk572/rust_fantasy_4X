@@ -280,6 +280,9 @@ pub struct PickRow {
     /// Only a unit with a magic ranged attack can take it.
     #[serde(default)]
     pub magic_ranged_only: bool,
+    /// Only a unit with a missile ranged attack can take it (Powershot).
+    #[serde(default)]
+    pub missile_ranged_only: bool,
     /// A unit with this ability cannot take it.
     #[serde(default)]
     pub not_with: Option<Id<AbilityDef>>,
@@ -483,6 +486,20 @@ pub struct AbilityDef {
     /// once however many bear it.
     #[serde(default)]
     pub side_skill: Option<SideSkill>,
+    /// A hero's aura (Warlord): what the best bearer on a side gives the units of its side.
+    #[serde(default)]
+    pub hero_aura: Option<HeroAura>,
+    /// Rampage (Warlord): the hero fights harder for the damage it has taken.
+    #[serde(default)]
+    pub rampage: Option<Rampage>,
+    /// Irresistible Charge (Warlord): melee in tenths of a point that every normal unit of the
+    /// bearer's side gets for each whole move it has spent this turn.
+    #[serde(default)]
+    pub charge: i32,
+    /// The Wards, Chaos Boon and Death Ascension (Warlord): what a hero gets for its ability's
+    /// value (`per_level`).
+    #[serde(default)]
+    pub grants_by_level: Vec<LevelGrant>,
     /// Stealth: other players do not see the unit on the map.
     #[serde(default)]
     pub unseen_overland: bool,
@@ -555,6 +572,45 @@ pub struct AbilityDef {
 pub struct Wound {
     pub damage: i32,
     pub heals: i32,
+}
+
+/// What a hero ability gives the units of its side that carry the ability `mark` or are creatures of
+/// `realm`: to hit and to block in percent for each point of the ability's value (`per_level`),
+/// and one resistance for each `resistance_div` points of it (0: none). The best bearer counts,
+/// bonuses are not added up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeroAura {
+    #[serde(default)]
+    pub mark: Option<Id<AbilityDef>>,
+    #[serde(default)]
+    pub realm: Option<super::Realm>,
+    #[serde(default)]
+    pub to_hit: i32,
+    #[serde(default)]
+    pub to_block: i32,
+    #[serde(default)]
+    pub resistance_div: i32,
+}
+
+/// Rampage: for each `base - x` damage taken (x the ability's value divided by the hero's level,
+/// at least `least`) the hero has one more attack (melee and ranged) and resistance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rampage {
+    pub base: i32,
+    pub least: i32,
+}
+
+/// A thing a hero gets once its ability's value has reached `at`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LevelGrant {
+    pub at: i32,
+    #[serde(default)]
+    pub spell: Option<SpellId>,
+    #[serde(default)]
+    pub ability: Option<Id<AbilityDef>>,
 }
 
 /// To hit and to block, in steps of 10%, for the units that carry the ability `mark`.

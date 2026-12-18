@@ -63,6 +63,12 @@ Patch(
         (gain: Ability(113 /* logistics */), needs: [Warrior, Leader]),
         (gain: Ability(74 /* leadership */), needs: [Warrior, Leader]),
         (gain: Ability(117 /* battlemage */), needs: [Warrior, Mage]),
+        // Warlord's own: Powershot for any hero with a missile attack, Rampage and Irresistible Charge for warriors, the masters for mages.
+        (gain: Ability(149 /* powershot */), missile_ranged_only: true),
+        (gain: Ability(151 /* rampage */), needs: [Warrior]),
+        (gain: Ability(167 /* irresistible_charge */), needs: [Warrior, Leader]),
+        (gain: Ability(163 /* mechanical_master */), needs: [Mage, Leader]),
+        (gain: Ability(165 /* elemental_master */), needs: [Mage, Leader]),
         (gain: Ability(94 /* charmed */), not_with: Some(39 /* magic_immunity */)),
         (gain: Ability(76 /* legendary */)),
         (gain: Ability(38 /* lucky */)),

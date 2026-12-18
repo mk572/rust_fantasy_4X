@@ -336,6 +336,67 @@ impl Battle {
             });
         b.to_hit += to_hit;
         b.to_block += to_block;
+        // Warlord's hero abilities: the best bearer of each aura on the side counts, never added up.
+        let sides = self.rules().combat_die.sides;
+        let pluses = |percent: i32| (percent * sides + 50) / 100;
+        let mut best_of: Vec<(Ability, i32)> = Vec::new();
+        for (a, v) in self
+            .units
+            .iter()
+            .filter(|x| x.side == mine && x.is_active())
+            .flat_map(|x| x.hero_values.iter().copied())
+        {
+            match best_of.iter_mut().find(|(b, _)| *b == a) {
+                Some(slot) => slot.1 = slot.1.max(v),
+                None => best_of.push((a, v)),
+            }
+        }
+        for (a, v) in best_of {
+            let Some(def) = self.content.rules.abilities.try_get(a) else {
+                continue;
+            };
+            if let Some(aura) = def.hero_aura {
+                let helped = aura.mark.is_some_and(|m| u.has(m))
+                    || aura.realm.is_some_and(|r| u.realm == Some(r));
+                if helped {
+                    b.to_hit += pluses(v * aura.to_hit);
+                    b.to_block += pluses(v * aura.to_block);
+                    if aura.resistance_div > 0 {
+                        b.resistance += v / aura.resistance_div;
+                    }
+                }
+            }
+            // Irresistible Charge: a normal unit hits harder for each move it has spent.
+            if def.charge > 0 && !u.is_fantastic() {
+                let spent = (u.moves.raw() - u.moves_left.raw()).max(0);
+                b.melee += def.charge * spent / 20;
+            }
+        }
+        // Rampage: a hero fights harder for the damage it has taken.
+        for &(a, v) in &u.hero_values {
+            let Some(rampage) = self
+                .content
+                .rules
+                .abilities
+                .try_get(a)
+                .and_then(|d| d.rampage)
+            else {
+                continue;
+            };
+            let level = u.level() as i32 + 1;
+            let factor = (rampage.base - v / level).max(rampage.least).max(1);
+            let rage = u.front_damage / factor;
+            if rage > 0 {
+                b.melee += rage;
+                if u.own_ranged > 0 {
+                    b.ranged += rage;
+                }
+                b.resistance += rage;
+                if factor == rampage.least {
+                    b.defense += rage / 2;
+                }
+            }
+        }
         // A node's aura: its own realm's creatures fight harder, on either side.
         if u.realm.is_some() && u.realm == self.node_aura {
             b.melee += self.rules().node_aura_bonus;

@@ -3,10 +3,10 @@
 pictures of the Warlord mod's folder, and from the author's copy of the DOS Caster of Magic DLC the two buildings
 Warlord takes over from Caster of Magic (runs `f4x-extract`). The base's `icon_art.ron` and `unit_art.ron` name the files;
 this script touches no settings. Monument and Linking Towers come from Caster of Magic for Windows
-(`--windows`), and so does the Carrack's picture; Fortification has no picture in any source. A unit's figures and map picture get a mask of
+(`--windows`), and so does the Carrack's picture and the renamed heroes'; `--heroes` copies the heroes' pictures alone; Fortification has no picture in any source. A unit's figures and map picture get a mask of
 their player-colour pixels (`_banner` files). Needs Pillow (`.venv`).
 
-    .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR] [--windows DIR]
+    .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR] [--windows DIR] [--heroes]
 """
 import argparse
 import shutil
@@ -125,6 +125,17 @@ UNITS = {
 # Units whose pictures are Caster of Magic for Windows' own (`Data/Units/u<N>x<facing>_<frame>.png`, `Data/ui<N>.png`, its unit number):
 # Warlord does not redraw them, but the Windows game does not use the DOS pictures either.
 WINDOWS_UNITS = {"lizardman_carrack": 39}
+# Warlord's twelve new heroes: its unit number (`UNITS.INI`) and the number of its portrait (`Hero<N>.png`, the hero's index in `herodata.ini` minus one).
+NEW_HEROES = {
+    "warmaster": (272, 35), "gambler": (273, 36), "dreamwalker": (274, 37), "steelbreaker": (275, 38),
+    "grand_inquisitor": (276, 39), "crone": (277, 40), "sagittarius": (278, 41), "swarm_queen": (280, 42),
+    "sea_lord": (281, 43), "war_chief": (283, 44), "planewalker": (284, 45), "elementalist": (285, 46),
+}
+# Warlord's seven renamed heroes keep the original's pictures: Caster of Magic for Windows' own, by its unit number (the same as its portrait's).
+RENAMED_HEROES = {
+    "master_engineer": 0, "berserker": 1, "centurion": 6, "bronze_sentinel": 19, "warlord_arcane_archer": 30,
+    "everchosen": 33, "avatar": 34,
+}
 # The player colour's greens in Warlord's pictures, in the order of a banner's five shades.
 SHADES = [(172, 252, 168), (116, 228, 112), (0, 188, 0), (0, 164, 0), (0, 124, 0)]
 
@@ -160,6 +171,23 @@ def copy_units(source, assets, units=None):
     return count
 
 
+def copy_portraits(source, assets, portraits):
+    """`Hero<N>.png` of `source` as the portrait of each unit folder in `portraits` (name: N)."""
+    for name, number in portraits.items():
+        target = assets / "art/units" / name
+        target.mkdir(parents=True, exist_ok=True)
+        Image.open(source / f"Hero{number}.png").convert("RGBA").save(target / "portrait_00.png")
+    return len(portraits)
+
+
+def copy_heroes(source, windows):
+    """The pictures of the heroes only: the new twelve from the mod's folder, the seven renamed from Windows' Data folder."""
+    new = {name: number for name, (number, _) in NEW_HEROES.items()}
+    count = copy_units(source, BASE, new) + copy_units(windows, BASE, RENAMED_HEROES)
+    count += copy_portraits(source, BASE, {name: portrait for name, (_, portrait) in NEW_HEROES.items()})
+    return count + copy_portraits(windows, BASE, RENAMED_HEROES)
+
+
 def framed(source, target):
     """`source` in the middle of a dark oval of the mirror's size."""
     picture = Image.open(source).convert("RGBA")
@@ -191,7 +219,7 @@ def copy_art(source, game_dir, windows):
             shutil.copyfile(path, buildings / f"{name}_{frame:02}.png")
             count += 1
     framed(source / "ux207.png", spell / "global_00.png")
-    count += 1 + copy_units(source, assets) + copy_units(windows, assets, WINDOWS_UNITS)
+    count += 1 + copy_units(source, assets) + copy_units(windows, assets, WINDOWS_UNITS) + copy_heroes(source, windows)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         subprocess.run(["cargo", "run", "--quiet", "--release", "-p", "f4x-extract", "--", "art",
@@ -221,7 +249,12 @@ def main():
     ap.add_argument("--windows", type=Path,
                     default=REPO / "reference/com-windows/Master of Magic Caster Windows/Data",
                     help="the Data folder of Caster of Magic for Windows")
+    ap.add_argument("--heroes", action="store_true",
+                    help="copy only the heroes' pictures (the twelve new and the seven renamed), not the rest")
     args = ap.parse_args()
+    if args.heroes:
+        print(f"copied {copy_heroes(args.mod_source, args.windows)} hero pictures to {BASE}")
+        return
     print(f"copied {copy_art(args.mod_source, args.game, args.windows)} pictures to {BASE}")
 
 

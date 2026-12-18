@@ -91,6 +91,8 @@ pub fn roll_one(
     let def = rules.units.get(t.unit);
     let has = |ability: Ability| def.abilities.contains(&ability);
     let magic_ranged = rules.config.abilities.magic_ranged.iter().any(|&n| has(n));
+    let missile_ranged = f4x_def::rules::weapon::ranged_kind_of(&def.abilities, rules)
+        == f4x_def::rules::damage_type::RangedKind::Missile;
     let rows = &rules.config.hero_picks;
     let mut abilities = HeroAbilities::from_ids(&t.abilities);
     let mut skill = t.casting_skill as i32;
@@ -100,6 +102,7 @@ pub fn roll_one(
         let row = &rows[rng.roll(rows.len() as u32) as usize - 1];
         if !row.needs.iter().all(|p| t.paths.contains(p))
             || (row.magic_ranged_only && !magic_ranged)
+            || (row.missile_ranged_only && !missile_ranged)
             || row.not_with.is_some_and(has)
         {
             continue;

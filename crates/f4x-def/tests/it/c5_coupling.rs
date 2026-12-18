@@ -244,8 +244,26 @@ fn the_hero_abilities_the_code_numbers_are_the_rows_of_their_names() {
         "battlemage",
         "ritual_master",
         "aether_master",
+        "powershot",
+        "rampage",
+        "chosen_of_gaia",
+        "chosen_of_aether",
+        "chosen_of_chaos",
+        "chosen_of_life",
+        "chosen_of_death",
+        "mechanical_master",
+        "elemental_master",
+        "irresistible_charge",
+        "righteous_ward",
+        "arcane_ward",
     ];
-    const SINGLE: &[&str] = &["guiding_beacon", "logistics", "supply_commander"];
+    const SINGLE: &[&str] = &[
+        "guiding_beacon",
+        "logistics",
+        "supply_commander",
+        "chaos_boon",
+        "death_ascension",
+    ];
     for name in SINGLE {
         let n = f4x_def::hero::tiered_number(name);
         assert_eq!(ability_alias(n), *name);

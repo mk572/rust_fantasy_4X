@@ -75,6 +75,9 @@ pub struct Stats {
     pub supply: i32,
     /// A hero's Battlemage: the mana a melee attack gives back.
     pub battlemage: i32,
+    /// A hero's Warlord abilities that act on others or on its own damage (auras, Rampage,
+    /// Irresistible Charge), with their value at its level.
+    pub hero_values: Vec<(Ability, i32)>,
     /// Figures alive and the damage on the front one, from what the unit has lost.
     pub figures: u32,
     pub front_damage: i32,
@@ -313,7 +316,7 @@ impl BattleUnit {
         if let (Some(rules), Some(def)) = (rules, def) {
             level = self.level_in(rules);
             if let Some(hero) = &sheet.hero {
-                let magic = ranged_kind_of(&sheet.abilities, rules) == RangedKind::Magic;
+                let magic = ranged_kind_of(&sheet.abilities, rules);
                 mods.extend(hero.abilities.modifiers(rules, level, magic));
             }
             mods.extend(Self::level_modifiers(def, rules, 0..level + 1));
@@ -421,6 +424,13 @@ impl BattleUnit {
             s.linker = value("soul_linker");
             s.logistics = value("logistics");
             s.battlemage = value("battlemage");
+            s.hero_values = s
+                .abilities
+                .iter()
+                .filter_map(|&a| Some((a, rules.abilities.try_get(a)?)))
+                .filter(|(_, d)| d.hero_aura.is_some() || d.charge > 0 || d.rampage.is_some())
+                .map(|(a, d)| (a, d.per_level.map_or(0, |f| f.at(level))))
+                .collect();
             s.supply = s
                 .abilities
                 .iter()

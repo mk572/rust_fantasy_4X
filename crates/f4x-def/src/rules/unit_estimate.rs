@@ -357,7 +357,20 @@ impl Rules {
         });
         let hero = template.map(|t| crate::hero::HeroAbilities::from_ids(&t.abilities));
         if let Some(h) = &hero {
-            mods.extend(h.modifiers(self, level, magic_ranged));
+            // Not `ranged_kind_of`: a dangling ability number is a check's problem, not a panic.
+            let kind = [RangedKind::Magic, RangedKind::Missile]
+                .into_iter()
+                .find(|&k| {
+                    unit.abilities.iter().any(|&id| {
+                        self.abilities.try_get(id).is_some_and(|d| {
+                            d.attack
+                                .as_ref()
+                                .is_some_and(|a| a.delivery == Delivery::Ranged && a.kind == k)
+                        })
+                    })
+                })
+                .unwrap_or(RangedKind::None);
+            mods.extend(h.modifiers(self, level, kind));
         }
         const STATS: [Stat; 11] = [
             Stat::Melee,

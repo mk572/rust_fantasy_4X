@@ -149,4 +149,31 @@
     146: "Create Power 24",  // create_power_24
     147: (text: "Orihalcon Armor"),  // orihalcon_armor
     148: "Resist Elements",  // resist_elements
+    149: "Powershot",  // powershot
+    150: "Super Powershot",  // super_powershot
+    151: "Rampage",  // rampage
+    152: "Super Rampage",  // super_rampage
+    153: "Chosen of Gaia",  // chosen_of_gaia
+    154: "Super Chosen of Gaia",  // super_chosen_of_gaia
+    155: "Chosen of AEther",  // chosen_of_aether
+    156: "Super Chosen of AEther",  // super_chosen_of_aether
+    157: "Chosen of Chaos",  // chosen_of_chaos
+    158: "Super Chosen of Chaos",  // super_chosen_of_chaos
+    159: "Chosen of Life",  // chosen_of_life
+    160: "Super Chosen of Life",  // super_chosen_of_life
+    161: "Chosen of Death",  // chosen_of_death
+    162: "Super Chosen of Death",  // super_chosen_of_death
+    163: "Mechanical Master",  // mechanical_master
+    164: "Super Mechanical Master",  // super_mechanical_master
+    165: "Elemental Master",  // elemental_master
+    166: "Super Elemental Master",  // super_elemental_master
+    167: "Irresistible Charge",  // irresistible_charge
+    168: "Super Irresistible Charge",  // super_irresistible_charge
+    169: "Righteous Ward",  // righteous_ward
+    170: "Super Righteous Ward",  // super_righteous_ward
+    171: "Arcane Ward",  // arcane_ward
+    172: "Super Arcane Ward",  // super_arcane_ward
+    173: "Chaos Boon",  // chaos_boon
+    174: "Death Ascension",  // death_ascension
+    175: "Elemental",  // elemental
 }

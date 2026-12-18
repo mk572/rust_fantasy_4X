@@ -53,6 +53,36 @@ pub struct HeroAbilities {
     pub ritual_master: Tier,
     #[serde(default)]
     pub aether_master: Tier,
+    /// Warlord's: missile ranged attack, Rampage, the Chosen of a realm, the masters of machines and
+    /// elementals, cavalry charge, the Wards, Chaos Boon and Death Ascension (task 1045).
+    #[serde(default)]
+    pub powershot: Tier,
+    #[serde(default)]
+    pub rampage: Tier,
+    #[serde(default)]
+    pub chosen_of_gaia: Tier,
+    #[serde(default)]
+    pub chosen_of_aether: Tier,
+    #[serde(default)]
+    pub chosen_of_chaos: Tier,
+    #[serde(default)]
+    pub chosen_of_life: Tier,
+    #[serde(default)]
+    pub chosen_of_death: Tier,
+    #[serde(default)]
+    pub mechanical_master: Tier,
+    #[serde(default)]
+    pub elemental_master: Tier,
+    #[serde(default)]
+    pub irresistible_charge: Tier,
+    #[serde(default)]
+    pub righteous_ward: Tier,
+    #[serde(default)]
+    pub arcane_ward: Tier,
+    #[serde(default)]
+    pub chaos_boon: Tier,
+    #[serde(default)]
+    pub death_ascension: Tier,
     pub lucky: bool,
     pub charmed: bool,
     pub noble: bool,
@@ -77,10 +107,28 @@ const TIERED: &[&str] = &[
     "battlemage",
     "ritual_master",
     "aether_master",
+    "powershot",
+    "rampage",
+    "chosen_of_gaia",
+    "chosen_of_aether",
+    "chosen_of_chaos",
+    "chosen_of_life",
+    "chosen_of_death",
+    "mechanical_master",
+    "elemental_master",
+    "irresistible_charge",
+    "righteous_ward",
+    "arcane_ward",
 ];
 
 /// The ability names with a plain form only.
-const SINGLE: &[&str] = &["guiding_beacon", "logistics", "supply_commander"];
+const SINGLE: &[&str] = &[
+    "guiding_beacon",
+    "logistics",
+    "supply_commander",
+    "chaos_boon",
+    "death_ascension",
+];
 
 impl HeroAbilities {
     /// The abilities with these numbers (`abilities.ron`); a number that is not a hero
@@ -174,6 +222,20 @@ impl HeroAbilities {
             "battlemage" => &mut self.battlemage,
             "ritual_master" => &mut self.ritual_master,
             "aether_master" => &mut self.aether_master,
+            "powershot" => &mut self.powershot,
+            "rampage" => &mut self.rampage,
+            "chosen_of_gaia" => &mut self.chosen_of_gaia,
+            "chosen_of_aether" => &mut self.chosen_of_aether,
+            "chosen_of_chaos" => &mut self.chosen_of_chaos,
+            "chosen_of_life" => &mut self.chosen_of_life,
+            "chosen_of_death" => &mut self.chosen_of_death,
+            "mechanical_master" => &mut self.mechanical_master,
+            "elemental_master" => &mut self.elemental_master,
+            "irresistible_charge" => &mut self.irresistible_charge,
+            "righteous_ward" => &mut self.righteous_ward,
+            "arcane_ward" => &mut self.arcane_ward,
+            "chaos_boon" => &mut self.chaos_boon,
+            "death_ascension" => &mut self.death_ascension,
             _ => return None,
         })
     }
@@ -225,6 +287,20 @@ pub fn tiered_number(name: &str) -> u16 {
         "battlemage" => 117,
         "ritual_master" => 124,
         "aether_master" => 126,
+        "powershot" => 149,
+        "rampage" => 151,
+        "chosen_of_gaia" => 153,
+        "chosen_of_aether" => 155,
+        "chosen_of_chaos" => 157,
+        "chosen_of_life" => 159,
+        "chosen_of_death" => 161,
+        "mechanical_master" => 163,
+        "elemental_master" => 165,
+        "irresistible_charge" => 167,
+        "righteous_ward" => 169,
+        "arcane_ward" => 171,
+        "chaos_boon" => 173,
+        "death_ascension" => 174,
         _ => 92, // agility
     }
 }
@@ -266,11 +342,38 @@ pub fn problems(rules: &crate::rules::Rules) -> Vec<crate::issue::ContentIssue> 
         .iter()
         .flat_map(|&n| [tiered_number(n), tiered_number(n) + 1])
         // Supply Commander gives a fixed number (`army_ammo`), not one per level.
-        .chain(["guiding_beacon", "logistics"].map(tiered_number))
+        .chain(
+            [
+                "guiding_beacon",
+                "logistics",
+                "chaos_boon",
+                "death_ascension",
+            ]
+            .map(tiered_number),
+        )
         .collect();
     for a in rules.abilities.defs() {
         let at = format!("ability {:?}", a.id);
+        for g in &a.grants_by_level {
+            match (g.spell, g.ability) {
+                (Some(spell), None) if rules.spells.try_get(spell).is_none() => {
+                    p.dangling(F, &at, "grants_by_level", "spell", spell.num())
+                }
+                (None, Some(ability)) if rules.abilities.try_get(ability).is_none() => {
+                    p.dangling(F, &at, "grants_by_level", "ability", ability.num())
+                }
+                (Some(_), None) | (None, Some(_)) => {}
+                _ => p.conflict(F, &at, "a grant of a level gives one spell or one ability"),
+            }
+        }
+        if let Some(mark) = a.hero_aura.and_then(|h| h.mark) {
+            if rules.abilities.try_get(mark).is_none() {
+                p.dangling(F, &at, "hero_aura", "ability", mark.num());
+            }
+        }
         match (tiered.contains(&a.num), a.per_level) {
+            // Irresistible Charge does not grow with the level: its number is `charge`.
+            (true, None) if a.charge > 0 => {}
             (true, None) => p.missing(F, &at, "per_level (a hero ability has one)"),
             (false, Some(_)) => p.conflict(F, &at, "it is no hero ability but has a per_level"),
             (true, Some(f))
@@ -292,12 +395,12 @@ pub fn problems(rules: &crate::rules::Rules) -> Vec<crate::issue::ContentIssue> 
 
 impl HeroAbilities {
     /// The changes to the hero's own stats: Might, Agility, Blademaster, Constitution and (with
-    /// a magic ranged attack) Arcane Power. Charmed is +30 resistance; Lucky acts in battle.
+    /// a magic ranged attack) Arcane Power, (with a missile one) Powershot. Charmed is +30 resistance; Lucky acts in battle.
     pub fn modifiers(
         &self,
         f: &crate::rules::Rules,
         level: usize,
-        magic_ranged: bool,
+        ranged: crate::rules::damage_type::RangedKind,
     ) -> Vec<Modifier> {
         let add = |stat, value| Modifier::new(stat, ModOp::Add, value, Source::Hero);
         let mut out = vec![
@@ -320,11 +423,17 @@ impl HeroAbilities {
                 f.hero_value("constitution", self.constitution, level),
             ),
         ];
-        if magic_ranged {
-            out.push(add(
+        match ranged {
+            crate::rules::damage_type::RangedKind::Magic => out.push(add(
                 Stat::Ranged,
                 f.hero_value("arcane_power", self.arcane_power, level),
-            ));
+            )),
+            // Powershot (Warlord): the same for a missile attack.
+            crate::rules::damage_type::RangedKind::Missile => out.push(add(
+                Stat::Ranged,
+                f.hero_value("powershot", self.powershot, level),
+            )),
+            _ => {}
         }
         out.retain(|m| m.value != HalfInt::ZERO);
         out
