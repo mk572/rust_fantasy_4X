@@ -29,7 +29,7 @@
         (num: 30 /* regeneration */, upkeep: 5, cost: 32, research_cost: 12000, effects: [(effect: GrantAbility(54 /* regeneration */)), (effect: GrantAbility(134 /* regeneration_2 */))]),
         (num: 31 /* behemoth */, cost: 480, research_cost: 15000),
         (num: 32 /* entangle */, research_cost: 21000),
-        (num: 34 /* call_lightning */, research_cost: 15000),
+        (num: 34 /* call_lightning */, research_cost: 15000, harm_types: [Magic]),
         (num: 35 /* colossus */, cost: 450, research_cost: 18000),
         (num: 36 /* earth_gate */, upkeep: 1, cost: 125, research_cost: 6000),
         (num: 37 /* herb_mastery */, upkeep: 12, research_cost: 15000),

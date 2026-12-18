@@ -676,6 +676,48 @@ fn nature_awareness_shows_the_guards_of_every_site() {
     }
 }
 
+#[test]
+fn earth_lore_shows_the_guards_of_its_block_only_where_the_rules_say() {
+    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    assert!(
+        modded
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .earth_lore_shows_guards,
+        "the mod sets it"
+    );
+    let spell = SpellId::new(9 /* earth_lore */);
+    for with_mod in [false, true] {
+        for mut s in scenes() {
+            if with_mod {
+                s.w.set_content(modded.clone());
+            }
+            let feature = encounter(&s.w);
+            let lair = put_lair(&mut s.w, s.site, feature, true);
+            s.w.cheat_learn_spell(s.p, spell);
+            s.w.treasury_mut(s.p).expect("a treasury").mana =
+                f4x_def::half_int::HalfInt::from_int(10_000);
+            s.w.scenario_casting_with(s.p, spell, 0, 0);
+            let events = s.w.apply(Command::ResolveCast {
+                player: s.p,
+                target: Target::Tile(s.site),
+            });
+            assert_eq!(refusal(&events), None, "{}: {events:?}", s.name);
+            let known = s.w.economy().lair_guards_known_to(s.site, s.p);
+            let want = with_mod.then(|| lair.guards.clone());
+            assert_eq!(known, want, "{} (mod: {with_mod})", s.name);
+            assert_eq!(
+                s.w.economy().lair_guards_known_to(s.site, s.other),
+                None,
+                "{}",
+                s.name
+            );
+        }
+    }
+}
+
 // ---- the treasure ----
 
 /// What a wizard has that a hoard can add to.

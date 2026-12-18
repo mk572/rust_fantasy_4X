@@ -965,3 +965,59 @@ fn a_computer_wizards_fortress_throws_its_bolts_for_its_levels_share_of_the_turn
         }
     }
 }
+
+/// Caster of Magic: Call Lightning never picks a Magic Immune unit (and loses no bolt on it), picks
+/// any other unit it can reach, and tries for each bolt up to the mod's `tries`; the shipped rules
+/// pick any unit, one in `one_in` of the tries (task 1108).
+#[test]
+fn call_lightning_in_the_mod_passes_over_magic_immune_units() {
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let content = std::sync::Arc::new(
+        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
+    );
+    let immune = content
+        .rules
+        .units
+        .iter()
+        .find(|(_, d)| {
+            d.kind != f4x_def::rules::UnitKind::Hero
+                && d.abilities
+                    .iter()
+                    .any(|a| a.num() == 39 /* magic_immunity */)
+        })
+        .map(|(id, _)| id.num())
+        .expect("a unit with Magic Immunity");
+    let rule = content.rules.battle.fields.call_lightning;
+    assert!(rule.tries > 30 && rule.one_in == 1, "the mod sets them");
+    let mut b = battle_of(
+        &[(105 /* high_men_swordsmen */, (3, 5))],
+        &[(immune, (17, 5)), (104 /* high_men_spearmen */, (17, 6))],
+        3,
+    );
+    b.content = f4x_battle::battle::content_ref::ContentRef::new(content.clone());
+    b.units[2].force(f4x_def::rules::stats::Stat::MaxHp, 1000);
+    b.raise_field(
+        Side::Attacker,
+        Field::CallLightning,
+        spell_for(Field::CallLightning),
+    );
+    assert!(b.field_spares(&b.units[1], Field::CallLightning));
+    assert!(!b.field_spares(&b.units[2], Field::CallLightning));
+    let struck: Vec<usize> = end_turns(&mut b, 6)
+        .iter()
+        .filter_map(|e| match e {
+            BattleEvent::LightningStruck { unit } => Some(*unit),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        !struck.is_empty() && struck.iter().all(|&u| u == 2),
+        "{struck:?}"
+    );
+}

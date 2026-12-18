@@ -106,7 +106,7 @@ Patch(
             volcano_power: 3, strikes_end_outposts: true, earthquake_spares_floating: true, volcano_collapse_percent: 5,
             no_volcano_on_rivers: true, drain: Some((180, 3)), disjunction_percent: Some(150),
             eternal_night: Some((50, 1)), evil_presence_calm: true, consecration_purifies: true,
-            heavenly_light_power: 3, meteor_spares_own: true, evil_omens_spares_keeper: true, guardian_node_power: 3, earthquake_ignores_wards: true, area_dispel_curses_only: true, holy_arms_ends_holy_weapons: true, warp_node_share: Some(50),
+            heavenly_light_power: 3, meteor_spares_own: true, evil_omens_spares_keeper: true, guardian_node_power: 3, earthquake_ignores_wards: true, earth_lore_shows_guards: true, dispel_squares: [(203 /* disenchant_area */, Own), (227 /* dispelling_wave */, Foreign)], holy_arms_ends_holy_weapons: true, warp_node_share: Some(50),
             time_stop_growth: Some((30, 150)), seismic_is_aimed: true, binding_copies: Some((12, 36, 5)))),
     // Mana Short and Disjunction give way to AEther Flux and Stroke of Genius; the moons and
     // conjunctions do more.

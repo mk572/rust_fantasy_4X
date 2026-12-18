@@ -90,6 +90,46 @@ impl World {
         let effects = &self.content.rules.config.spell_effects;
         let (width, height) = (effects.earth_lore_width, effects.earth_lore_height);
         self.fog.explore_block(caster, at, width, height);
+        if effects.changes.earth_lore_shows_guards {
+            self.show_guards_in_block(caster, at, width, height);
+        }
+    }
+
+    /// The wizard learns what guards each intact site in the block round `at` (the players in
+    /// `Lair::fought_by` know the guards).
+    fn show_guards_in_block(
+        &mut self,
+        caster: crate::player::PlayerId,
+        at: Position,
+        width: u32,
+        height: u32,
+    ) {
+        let Some(map) = self.map.as_ref() else {
+            return;
+        };
+        let grid = map.plane(at.plane);
+        let (w, h) = (grid.width() as i32, grid.height() as i32);
+        let squares: std::collections::HashSet<(i32, i32)> =
+            crate::map::fog::block_offsets(width, height)
+                .map(|(dx, dy)| ((at.x as i32 + dx).rem_euclid(w), at.y as i32 + dy))
+                .filter(|&(_, y)| (0..h).contains(&y))
+                .collect();
+        let sites: Vec<hecs::Entity> = self
+            .ecs
+            .query::<(hecs::Entity, (&crate::feature::lair::Lair, &Position))>()
+            .iter()
+            .filter(|(_, (lair, p))| {
+                lair.intact && p.plane == at.plane && squares.contains(&(p.x as i32, p.y as i32))
+            })
+            .map(|(e, _)| e)
+            .collect();
+        for site in sites {
+            if let Ok(mut lair) = self.ecs.get::<&mut crate::feature::lair::Lair>(site) {
+                if !lair.fought_by.contains(&caster) {
+                    lair.fought_by.push(caster);
+                }
+            }
+        }
     }
 
     /// Nature's Cures: every unit on the target's tile is healed in full, except creatures

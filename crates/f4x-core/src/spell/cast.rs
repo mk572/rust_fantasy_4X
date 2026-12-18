@@ -872,7 +872,7 @@ impl World {
         );
         if disenchants && wanted == SpellTarget::Tile {
             if let Some(Target::Tile(at)) = target {
-                self.check_dispel_area(at, player)
+                self.check_dispel_area(at, player, spell)
                     .map_err(MagicError::Target)?;
             }
         }

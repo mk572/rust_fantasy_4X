@@ -2104,6 +2104,15 @@ pub struct DivineOrderNumbers {
     pub combat_percent: i32,
 }
 
+/// Whose squares a dispel of a whole square may be cast at (`OverlandChanges::dispel_squares`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DispelSquare {
+    /// A square with the caster's own city or unit, or a warped node.
+    Own,
+    /// A square with another wizard's city or unit; never a node.
+    Foreign,
+}
+
 /// Switches and numbers of overland behaviour that differs between rule sets. The default is the
 /// game's own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -2148,6 +2157,12 @@ pub struct OverlandChanges {
     /// A dispel of a whole square attacks only the curses there: the enchantments on a city or a
     /// unit of another than their caster.
     pub area_dispel_curses_only: bool,
+    /// Earth Lore also shows what guards the lairs, nodes and towers of its block: the wizard
+    /// knows their guards as after a fight for the site (task 1108).
+    pub earth_lore_shows_guards: bool,
+    /// The spells that dispel a whole square and whose square the program asks of them
+    /// (`Square_Has_Disenchant_Target`, task 1108): the others take any square.
+    pub dispel_squares: Vec<(SpellId, DispelSquare)>,
     /// Casting Holy Arms ends its wizard's Holy Weapons.
     pub holy_arms_ends_holy_weapons: bool,
     /// No ward or Consecration keeps an Earthquake off a city: it shakes the ground below.

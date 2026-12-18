@@ -22,7 +22,7 @@ use rand::Rng;
 use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::exec::Target;
-use crate::rules::SpellId;
+use crate::rules::{DispelSquare, SpellId};
 use crate::spell::global_enchantment::GlobalEffect;
 use crate::spell::instance::SpellTarget;
 use crate::spell::target_error::TargetError;
@@ -536,7 +536,42 @@ impl World {
 
     /// Disenchant Area needs something of another wizard's to attack on the square: an
     /// enchantment on the city or a unit there, a warped node or an enchanted road.
-    pub fn check_dispel_area(&self, at: Position, by: PlayerId) -> Result<(), TargetError> {
+    pub fn check_dispel_area(
+        &self,
+        at: Position,
+        by: PlayerId,
+        spell: SpellId,
+    ) -> Result<(), TargetError> {
+        let asked = self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .dispel_squares
+            .iter()
+            .find(|&&(s, _)| s == spell)
+            .map(|&(_, square)| square);
+        if let Some(square) = asked {
+            let fits = |owner: Option<PlayerId>| match square {
+                DispelSquare::Own => owner == Some(by),
+                DispelSquare::Foreign => owner.is_some_and(|o| o != by),
+            };
+            let city = self
+                .economy()
+                .city_at(at)
+                .is_some_and(|c| fits(self.economy().city_owner(c)));
+            let unit = self
+                .units()
+                .units_at(at)
+                .into_iter()
+                .any(|u| fits(self.units().unit_owner(u)));
+            let node =
+                square == DispelSquare::Own && self.economy().node_at(at).is_some_and(|n| n.warped);
+            if !(city || unit || node) {
+                return Err(TargetError::NothingToDispel);
+            }
+        }
         let theirs = |t: SpellTarget| {
             let owner = self
                 .area_dispel_spares_blessings()

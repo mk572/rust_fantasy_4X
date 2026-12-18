@@ -124,7 +124,8 @@ pub struct Lair {
     /// 0 nothing, 1 to 4 a spell of that rarity (1 common), 5 a spell book or a retort,
     /// 6 a spell book or retort worth two picks.
     pub special: u8,
-    /// The players who have fought for this site once: they know what guards it.
+    /// The players who have fought for this site once, or been shown its guards (Earth Lore in
+    /// Caster of Magic): they know what guards it.
     #[serde(default)]
     pub fought_by: Vec<PlayerId>,
     /// What the guards looked to be worth when they came ([`apparent_strength`]): what a player

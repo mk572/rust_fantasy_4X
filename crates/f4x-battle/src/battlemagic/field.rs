@@ -436,6 +436,7 @@ impl Battle {
             let u = &self.units[id];
             if u.side == caster
                 || !u.is_active()
+                || self.field_spares(u, Field::CallLightning)
                 || self.rng.random_range(1..=rules.one_in.max(1) as i32) != 1
             {
                 continue;

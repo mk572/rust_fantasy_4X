@@ -959,3 +959,56 @@ fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_
         }
     }
 }
+
+/// Caster of Magic: Disenchant Area takes only a square of the caster's own and Dispelling Wave
+/// only another wizard's, as the program's `Square_Has_Disenchant_Target` asks (task 1108). The
+/// shipped rules take any square with something to dispel.
+#[test]
+fn the_mods_dispel_of_a_square_asks_whose_square_it_is() {
+    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let asked = &modded.rules.config.spell_effects.changes.dispel_squares;
+    assert!(asked.len() >= 2, "the mod names the spells");
+    let refused = Some(Rejection::Magic(MagicError::Target(
+        TargetError::NothingToDispel,
+    )));
+    for &(spell, square) in asked {
+        for on_own in [true, false] {
+            for (name, mut w, p, other) in rivals() {
+                w.set_content(modded.clone());
+                let curses: Vec<SpellId> = w
+                    .content()
+                    .rules
+                    .spells
+                    .defs()
+                    .iter()
+                    .filter(|d| {
+                        d.contexts.contains(&f4x_def::rules::CastContext::Overland)
+                            && d.target == f4x_def::rules::SpellTarget::OwnCity
+                            && d.duration == f4x_def::rules::Duration::Permanent
+                    })
+                    .map(|d| SpellId::new(d.num))
+                    .take(2)
+                    .collect();
+                assert_eq!(curses.len(), 2, "{name}");
+                let (mine, theirs) = (
+                    w.economy().cities_of(p)[0],
+                    w.economy().cities_of(other)[0],
+                );
+                // Each city carries a spell of the other wizard, so there is always something to
+                // dispel; the rival's city carries one of the caster's too.
+                w.scenario_enchant_city(mine.0, curses[0], other);
+                w.scenario_enchant_city(theirs.0, curses[0], other);
+                w.scenario_enchant_city(theirs.0, curses[1], p);
+                let at = if on_own { mine.1 } else { theirs.1 };
+                let fits = on_own == (square == f4x_def::rules::DispelSquare::Own);
+                let events = cast_at(&mut w, p, spell.num(), Some(Target::Tile(at)));
+                assert_eq!(
+                    refusal(&events) == refused,
+                    !fits,
+                    "{name}: spell {} at {at:?}: {events:?}",
+                    spell.num()
+                );
+            }
+        }
+    }
+}
