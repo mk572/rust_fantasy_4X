@@ -1447,10 +1447,10 @@ fn a_raised_volcano_gives_its_wizard_power_until_it_goes_out() {
         );
         assert!(power(&s.w, s.p) > before.0, "{}", s.name);
         assert_eq!(power(&s.w, s.other), before.1, "{}", s.name);
-        let chance = s.w.content().rules.config.spell_effects.cool_percent;
+        let chance = s.w.content().rules.config.spell_effects.cool_per_mille;
         assert!(chance > 0, "the content lets volcanoes go out");
         // Far more rounds than the chance asks for.
-        let rounds = 2000 / chance;
+        let rounds = 20_000 / chance;
         let out = (0..rounds).any(|_| {
             s.w.end_round();
             s.w.economy().volcano_at(s.site).is_none()

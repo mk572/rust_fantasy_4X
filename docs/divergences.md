@@ -509,7 +509,7 @@ Decided 16 October 2026, from ReMoM's `AdvsrScr.c`, `Surveyor.c`, `REPORT.c`, `S
   original's `Volcano_Counts` does (an earlier rule here paid the caster for every volcano in the
   world; it is gone).
 - **Volcanoes in general** (also Raise Volcano's): each new volcano has a one in five chance of
-  bringing a mineral, and each turn each volcano has two chances in a hundred of cooling into plain
+  bringing a mineral, and each turn each volcano has two chances in a hundred of cooling (`cool_per_mille`; Caster of Magic: one in 200) into plain
   mountains (the original rolls `Random(100) < 3`, two in a hundred; its comment says three). Neither
   was in the game before.
 - **Meteor Storm:** strength 4 fire attack on every unit outside a city, the caster's too, then

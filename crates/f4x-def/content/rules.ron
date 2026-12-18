@@ -257,7 +257,7 @@
         hero_levels_per_fame: 2),
     // The overland spells: chances in a hundred, strengths, penalties, and the buildings and realms they single out.
     spell_effects: (
-        collapse_percent: 15, mineral_percent: 20, cool_percent: 2, armageddon_city_percent: 25,
+        collapse_percent: 15, mineral_percent: 20, cool_per_mille: 20, armageddon_city_percent: 25,
         corruption_fade_percent: 2, armageddon_unrest: 2, wasting_unrest: 1,
         chaos_rift_bolts: 5, chaos_rift_strength: 8, chaos_rift_building_percent: 5,
         meteor_strength: 4, meteor_building_percent: 1,

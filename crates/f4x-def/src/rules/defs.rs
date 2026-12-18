@@ -2173,7 +2173,8 @@ pub struct SpellEffectRules {
     /// unit and a citizen with this chance.
     pub collapse_percent: u32,
     pub mineral_percent: u32,
-    pub cool_percent: u32,
+    /// A volcano goes out each turn with this chance, in thousandths.
+    pub cool_per_mille: u32,
     pub armageddon_city_percent: u32,
     /// A corrupted square heals by itself each turn.
     pub corruption_fade_percent: u32,

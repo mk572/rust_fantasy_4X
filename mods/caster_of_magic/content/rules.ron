@@ -88,6 +88,8 @@ Patch(
         earthquake_building_percent: 40, earthquake_unit_percent: 4,
         void_building_percent: 66, void_unit_damage: 12, void_citizen_percent: 66,
         chaos_rift_strength: 11, meteor_strength: 6,
+        // One time in 200 each turn (the program's `Cool_Off_Volcanoes`, task 1097).
+        cool_per_mille: 5,
         unsummoning_modifier: -3, unsummoning_strikes_own: false,
         evil_omens_realms: [Nature, Sorcery, Chaos, Life, Death, Arcane], life_force_realms: [],
         // What Caster of Magic changed in the way spells act on the map.

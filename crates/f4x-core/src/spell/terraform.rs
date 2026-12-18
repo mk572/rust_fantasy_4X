@@ -333,7 +333,7 @@ impl World {
     /// Each turn every volcano has a small chance of cooling into plain mountains.
     pub(crate) fn cool_volcanoes(&mut self, rng: &mut dyn Rng) {
         for (at, _) in self.economy().volcanoes() {
-            if rng.next_u32() % 100 < self.content.rules.config.spell_effects.cool_percent {
+            if rng.next_u32() % 1000 < self.content.rules.config.spell_effects.cool_per_mille {
                 self.remove_volcano(at);
             }
         }
