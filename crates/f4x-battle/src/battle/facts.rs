@@ -508,6 +508,8 @@ impl Battle {
             battle.computer_difficulty = facts.computer_difficulty;
             battle.computer_turns_percent = facts.computer_turns_percent;
             battle.wall_of_darkness = c.wall_of_darkness;
+            battle.wall_of_fire_of_city = c.wall_of_fire;
+            battle.wall_of_darkness_of_city = c.wall_of_darkness;
             battle.warded_realms = c.warded_realms.clone();
             // A Cloud of Shadow treats every fight at the city as if its owner had cast Darkness.
             if let Some(cloud) = c.cloud_of_shadow {

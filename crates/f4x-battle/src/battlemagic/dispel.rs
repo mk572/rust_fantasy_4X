@@ -284,7 +284,28 @@ impl Battle {
                 if !up {
                     continue;
                 }
-                let difficulty = self.dispel_difficulty_of(spell, victim);
+                let of_city = if wall {
+                    self.wall_of_fire_of_city
+                } else {
+                    self.wall_of_darkness_of_city
+                };
+                let mut difficulty = self.dispel_difficulty_of(spell, victim);
+                if of_city
+                    && self
+                        .content
+                        .rules
+                        .battle
+                        .changes
+                        .city_walls_resist_as_overland
+                {
+                    let def = self.content.rules.spells.get(spell);
+                    if def.overland_x5 {
+                        difficulty *= def
+                            .overland_factor
+                            .unwrap_or(self.content.rules.config.wizard.overland_cost_factor)
+                            as u32;
+                    }
+                }
                 if !dispel_roll(
                     &self.content.rules.battle,
                     strength,
@@ -295,8 +316,10 @@ impl Battle {
                 }
                 if wall {
                     self.wall_of_fire = false;
+                    self.wall_of_fire_of_city = false;
                 } else {
                     self.wall_of_darkness = false;
+                    self.wall_of_darkness_of_city = false;
                 }
                 events.push(BattleEvent::FieldDispelled {
                     side: theirs,

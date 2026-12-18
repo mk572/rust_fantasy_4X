@@ -416,6 +416,12 @@ pub struct Battle {
     pub computer_turns_percent: Option<u32>,
     /// The city has a Wall of Darkness: see [`BattleError::WallOfDarkness`].
     pub wall_of_darkness: bool,
+    /// The Wall of Fire was on the city before the battle (cast overland), not raised in it.
+    #[serde(default)]
+    pub wall_of_fire_of_city: bool,
+    /// The Wall of Darkness was on the city before the battle, not raised in it.
+    #[serde(default)]
+    pub wall_of_darkness_of_city: bool,
     /// The realms (ids) a Spell Ward guards the city against: the attackers cannot cast spells of
     /// them.
     pub warded_realms: Vec<f4x_def::rules::Realm>,
@@ -572,6 +578,8 @@ impl Battle {
             computer_difficulty: None,
             computer_turns_percent: None,
             wall_of_darkness: false,
+            wall_of_fire_of_city: false,
+            wall_of_darkness_of_city: false,
             warded_realms: Vec::new(),
             summon_circles: Default::default(),
             magic: Default::default(),

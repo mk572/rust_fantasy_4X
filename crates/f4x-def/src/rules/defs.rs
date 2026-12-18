@@ -1739,6 +1739,11 @@ pub struct BattleChanges {
     /// Only this many defence dice are rolled with the unit's to-block bonus (or penalty); the
     /// rest roll at the base chance (task 1107). `None`: all of them.
     pub block_bonus_dice: Option<i32>,
+    /// A dispel of a Wall of Fire or Wall of Darkness that was on the city before the battle
+    /// meets the difficulty of the overland spell that put it there (the `overland_x5` factor),
+    /// not the battle spell's (task 1110).
+    #[serde(default)]
+    pub city_walls_resist_as_overland: bool,
     /// Who dies in Black Sleep cannot be raised.
     /// Wall of Darkness stops shots out as well as in.
     pub wall_of_darkness_both_ways: bool,

@@ -696,3 +696,59 @@ fn the_defenders_of_a_walled_city_gain_the_mods_garrison_defence() {
     b.wall_of_fire = true;
     assert_eq!(seen(&b), (0, gain), "wall of fire");
 }
+
+/// Caster of Magic: a dispel of a Wall of Fire that was on the city before the battle meets the
+/// difficulty of the overland spell (`city_walls_resist_as_overland`), one raised in the battle
+/// that of the battle spell; the shipped rules price both alike (the program's
+/// `Combat_Cast_Disenchant`, task 1110).
+#[test]
+fn a_dispel_finds_a_wall_the_city_had_before_the_battle_harder_in_the_mod() {
+    use f4x_battle::battlemagic::caster::SpellAim;
+    use f4x_battle::battlemagic::wizard_cast::KnownSpell;
+    use f4x_def::rules::SpellId;
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let modded = std::sync::Arc::new(
+        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
+    );
+    let dispel = SpellId::new(201 /* dispel_magic */);
+    let trials = 400;
+    // How many of the trials take the wall down.
+    let taken_down = |modded_content: bool, of_city: bool| {
+        (0..trials)
+            .filter(|&seed| {
+                let mut b = face_to_face(104 /* high_men_spearmen */, 104, seed);
+                if modded_content {
+                    b.content = f4x_battle::battle::content_ref::ContentRef::new(modded.clone());
+                }
+                StubWorld::sourced(&b).install(&mut b);
+                b.wall_of_fire = true;
+                b.wall_of_fire_of_city = of_city;
+                let cost = b.content.rules.spells.get(dispel).cost as i32;
+                b.magic[Side::Attacker.index()].spells = vec![KnownSpell {
+                    spell: dispel,
+                    cost,
+                    cut: 0,
+                }];
+                b.magic[Side::Attacker.index()].dispel_power = 15;
+                b.cast(dispel, SpellAim::Unit(1), 0).expect("the cast");
+                !b.wall_of_fire
+            })
+            .count()
+    };
+    let (mod_city, mod_battle) = (taken_down(true, true), taken_down(true, false));
+    let (shipped_city, shipped_battle) = (taken_down(false, true), taken_down(false, false));
+    assert!(
+        mod_city + 40 < mod_battle,
+        "mod: {mod_city} vs {mod_battle}"
+    );
+    assert!(
+        shipped_city.abs_diff(shipped_battle) < 60,
+        "shipped: {shipped_city} vs {shipped_battle}"
+    );
+}
