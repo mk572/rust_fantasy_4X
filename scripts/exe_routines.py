@@ -10,6 +10,8 @@ Subcommands:
   list   the routines whose bytes differ, with how many bytes changed
   dis    the 16-bit disassembly of one routine, by recursive descent from its start
   diff   the two disassemblies of one routine, addresses stripped, as a unified diff
+  units  the unit table of the program's data segment (`--exe`), or `--diff` for the units the two
+         programs do not share, by name and race
 
 The names of ReMoM (`~/projects/ReMoM`, `// WZD o133p02` above a function) are printed beside the
 entry numbers. They are one slot off in several overlays: tell a routine by its content.
@@ -33,6 +35,12 @@ GAME_DIRS = {
 REMOM_DIR = Path.home() / "projects/ReMoM"
 PROLOGUE = b"\x55\x8b\xec"
 DEFAULT_REACH_BYTES = 0x1800
+# The unit table (`struct s_UNIT_TYPE` of ReMoM, UNITTYPE.h) is static data of WIZARDS.EXE, at the
+# same file offset in both programs; a record's name pointer is an offset from the name base.
+UNIT_TABLE_OFFSET = 169532
+UNIT_NAME_BASE = 169120
+UNIT_RECORD_BYTES = 36
+UNIT_RECORD_COUNT = 198
 
 
 @dataclass
@@ -178,6 +186,62 @@ def label(routine: Routine, names: dict[tuple[int, int], str]) -> str:
     return f"o{routine.overlay}" + (f"p{entry:02}" if entry else "p--") + f" {name}"
 
 
+@dataclass
+class UnitRecord:
+    """One record of the unit table: what tells a unit apart and what it costs."""
+
+    index: int
+    name: str
+    race: int
+    building_1: int
+    building_2: int
+    cost: int
+    melee: int
+    figures: int
+
+
+def load_units(path: Path) -> list[UnitRecord]:
+    """The unit table of the program at `path`."""
+    data = path.read_bytes()
+    units = []
+    for index in range(UNIT_RECORD_COUNT):
+        at = UNIT_TABLE_OFFSET + index * UNIT_RECORD_BYTES
+        record = data[at : at + UNIT_RECORD_BYTES]
+        name_at = UNIT_NAME_BASE + struct.unpack_from("<H", record, 0)[0]
+        name = data[name_at : name_at + 30].split(b"\0")[0].decode("latin1")
+        units.append(
+            UnitRecord(
+                index,
+                name,
+                record[0x0D],
+                record[0x0E],
+                record[0x0F],
+                struct.unpack_from("<h", record, 0x0A)[0],
+                record[2],
+                record[0x15],
+            )
+        )
+    return units
+
+
+def command_units(args: argparse.Namespace) -> None:
+    if not args.diff:
+        for unit in load_units(GAME_DIRS[args.exe]):
+            print(
+                f"{unit.index:3} {unit.name:20} race {unit.race:2} cost {unit.cost:5} "
+                f"melee {unit.melee:3} figures {unit.figures:2} "
+                f"buildings {unit.building_1}/{unit.building_2}"
+            )
+        return
+    shared = {}
+    for tag in ("orig", "dlc"):
+        shared[tag] = {(u.name, u.race) for u in load_units(GAME_DIRS[tag])}
+    for tag, other in (("orig", "dlc"), ("dlc", "orig")):
+        print(f"only in {tag}:")
+        for name, race in sorted(shared[tag] - shared[other], key=lambda x: (x[1], x[0])):
+            print(f"  race {race:2} {name}")
+
+
 def command_list(args: argparse.Namespace) -> None:
     orig, dlc = load_overlays(GAME_DIRS["orig"]), load_overlays(GAME_DIRS["dlc"])
     names = remom_names()
@@ -238,6 +302,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     routine_arguments(difference)
     difference.add_argument("--context", type=int, default=3, help="lines of context")
     difference.set_defaults(run=command_diff)
+
+    table = sub.add_parser("units", help="the unit table of the program's data segment")
+    table.add_argument("--exe", choices=sorted(GAME_DIRS), default="dlc")
+    table.add_argument("--diff", action="store_true", help="the units only one program has")
+    table.set_defaults(run=command_units)
     return parser.parse_args(argv)
 
 
