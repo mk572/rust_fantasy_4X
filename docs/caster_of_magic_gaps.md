@@ -169,9 +169,11 @@ new game starts at Normal, as the DLC does).
 
 ## Not checked
 
-- Treasure sites, diplomacy, the computer players and difficulty: known to be missing as whole (task 1078)
-  areas.
-- Events, city growth and most individual spell effects.
+- The computer players and difficulty: known to be missing as whole (task 1078) areas.
+- Checked, gaps filed (task 1078): diplomacy, tasks 1086 to 1093 (`Change_Relations*`, `Diplomacy_Propose_Treaty`, `Diplomacy_Test`, `Declare_War`, `Break_Treaties*`, `Diplomacy_Exchange_Spell`, `Diplomacy_Offer_Tribute`). Not decoded: `Diplomacy_Growth` (it moves a feeling toward a target every sixth turn by `(target - feeling +- 8) / 9`; the target is not read), `Modifier_Diplomacy_Adjustments`, the `G_DIPL_*` war rolls and `NPC_*` routines (the manual states their formulas; our AI does not use the original's rolls).
+- Checked, gaps filed (task 1078): treasure sites, tasks 1084 and 1085 (`Lair_Generate_Treasure`, `EZ_SpecialTreasure`). The table row "Lair treasure" above is the level part only.
+- City growth and most individual spell effects.
+- Checked, no gap (task 1078, 18 December 2026): events. The changed routines of `WIZARDS.EXE` (`Determine_Event`, `Event_Twiddle`, `Pick_Random_City`) hold exactly what `docs/events.md` lists for Caster of Magic: the pressure and the difficulty weights dropped (`event_pressure_percent`), the five-turn start, Marriage from turn 100 (Meteor stays at 150), the Rebellion tie, Piracy and Donation (5 x turn x Random(5)), the Gift, and Disjunction and Mana Short replaced by Stroke of Genius and AEther Flux. The rest of the byte changes are code moved by the compiler.
 
 ## Differences kept on purpose
 
