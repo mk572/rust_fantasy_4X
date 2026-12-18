@@ -75,7 +75,7 @@ impl World {
     pub fn casting_cost_with_extra(&self, player: PlayerId, spell: SpellId, extra: i32) -> i32 {
         let mut def = self.content.rules.spells.get(spell).clone();
         def.cost += extra.max(0) as u32;
-        let evil_omens = self.evil_omens_active();
+        let evil_omens = self.evil_omens_against(player);
         let cost = crate::wizard::sheet::casting_cost(
             &self.content.rules,
             self.wizard(player).as_ref(),
@@ -112,7 +112,7 @@ impl World {
     /// Mana needed to cast `spell` (`sheet::casting_cost`).
     pub fn casting_cost(&self, player: PlayerId, spell: SpellId, in_battle: bool) -> i32 {
         let def = self.content.rules.spells.get(spell);
-        let evil_omens = self.evil_omens_active();
+        let evil_omens = self.evil_omens_against(player);
         let cost = crate::wizard::sheet::casting_cost(
             &self.content.rules,
             self.wizard(player).as_ref(),

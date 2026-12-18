@@ -78,8 +78,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1093 | Low | Mod / AI | Caster of Magic: the starting feeling from shared books and alignment (needs the program checked first) |
 | 1094 | Medium | Mod / Rules | Caster of Magic: Famine (the program's Drought) does not halve food; it cuts the city's size and its production bonus
 | 1095 | Low | Mod / Rules | Caster of Magic: Dark Rituals no longer slows a city's growth in the program
-| 1100 | Low | Mod / AI | Caster of Magic: a global enchantment costs a computer wizard 40 percent more (the manual); read the program's `Casting_Cost`
 | 1101 | Medium | Mod / Research | Caster of Magic: read the spell routines the gaps report has not (Corruption, the raising and summoning spells, Wrack, Drain Power and the others)
+| 1102 | Low | Mod / Battle | Caster of Magic: Evil Omens in battle spares its keeper, as it does overland (task 1100) |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
@@ -428,9 +428,9 @@ units. *Needs:* nothing.
 
 **1095. Caster of Magic: Dark Rituals and growth.** Found in task 1078, from `City_Growth_Rate`: the Official Release takes 25 percent off a city's growth under Dark Rituals; the program jumps over that line (a `jle` made a `jmp`). The base spell has `CityGrowthPercent -25` (`crates/f4x-def/content/spells.ron`, num 162) and the mod only changes its cost, so the mod still slows growth. Drop the effect in the mod's entry, after checking that nothing else in the program reads Dark Rituals for growth.
 
-**1100. Caster of Magic: what global enchantments cost the computer.** The manual, "Difficulty Notes": the level's casting percent is what a computer wizard pays for its spells, "however spells in certain categories: global enchantments mainly, cost 40% more for the AI in addition". Found in task 1078 and not settled: `Casting_Cost` of `WIZARDS.EXE` (147 bytes changed) was rewritten around a multiplier of a spell-kind test (`imul si`, where the Official Release multiplies by 5 for one kind); the numbers were not decoded. Read it, then add a lever beside `ai.spell_cost_percent` (and `ai_cost_exempt` of the spell) if the program does it.
-
 **1101. Caster of Magic: the spell routines not read.** Task 1078 read only the small spell routines. Still to read against the mod's `spells.ron` and the manual's spell chapter, each by the way of the city routines (diff the changed routines of `WIZARDS.EXE` against the Official Release's; the program's routine names in the research notes can be one overlay slot off, so check a routine by its content): Corruption (805 bytes changed), Animate Dead, Raise Dead, Summon Hero and Resurrection (the program picks the best hero), Lycanthropy, Change Terrain, Earth Lore, Black Wind (the manual says it is removed), Call Chaos, Wrack, Consecration (it also moves relations), Drain Power, Warp Creature, Life Drain, Call Lightning, Wall of Stone, the dispel routines, and the battle effects in `Combat.c` (`Battle_Unit_Special_Stats` and `Calc_Battlefield_Bonuses`, which carry most of what spells do to a unit). File each gap as a task of its own. Also Warlord and the community patch have their own spell changes (tasks 1083 and the Warlord plan).
+
+**1102. Caster of Magic: Evil Omens in battle.** Found in task 1100. Overland, `evil_omens_spares_keeper` makes Evil Omens dearer for the other wizards only. In battle the facts carry one `evil_omens` flag for both sides (`BattleFacts::evil_omens`, `Battle::evil_omens`, `unit_cast_cost`), so a keeper's own caster units and wizard still pay it. Make it a flag for each side (or the side of the keeper), read `evil_omens_spares_keeper`, and use it where the battle prices a cast. Tests: `tests/it/c10_magic.rs` of `f4x-battle`.
 
 **1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
 

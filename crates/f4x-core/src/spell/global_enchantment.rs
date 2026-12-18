@@ -161,6 +161,24 @@ impl World {
         self.units().any_global_effect(GlobalEffect::EvilOmens)
     }
 
+    /// Is an Evil Omens making the spells of `player` dearer: anyone's, or, where the rules
+    /// spare its keeper (`evil_omens_spares_keeper`), another wizard's.
+    pub(crate) fn evil_omens_against(&self, player: PlayerId) -> bool {
+        if self
+            .content
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .evil_omens_spares_keeper
+        {
+            self.units()
+                .another_keeps_global(player, GlobalEffect::EvilOmens)
+        } else {
+            self.evil_omens_active()
+        }
+    }
+
     /// The spell each other wizard is casting, as far as `viewer`'s Detect Magic shows it.
     /// Empty without the spell.
     pub fn detect_magic_view(&self, viewer: PlayerId) -> Vec<(PlayerId, SpellId)> {

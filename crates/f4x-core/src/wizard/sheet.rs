@@ -542,7 +542,9 @@ pub fn casting_cost(
 ) -> i32 {
     let mut cost = def.cost as i32;
     if !in_battle && def.overland_x5 {
-        cost *= rules.config.wizard.overland_cost_factor;
+        cost *= def
+            .overland_factor
+            .unwrap_or(rules.config.wizard.overland_cost_factor);
     }
     if def.fixed_cost {
         return cost;

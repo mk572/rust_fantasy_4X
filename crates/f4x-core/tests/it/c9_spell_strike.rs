@@ -792,3 +792,78 @@ fn armageddon_raises_as_many_volcanoes_a_turn_as_the_rules_give_each_step_of_the
         assert_eq!(most, wanted, "{name}: no turn raised them all");
     }
 }
+
+#[test]
+fn evil_omens_makes_its_keepers_own_spells_dearer_only_where_the_rules_say() {
+    // The shipped game charges everyone, the keeper too; Caster of Magic spares the keeper.
+    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    assert!(
+        modded
+            .rules
+            .config
+            .spell_effects
+            .changes
+            .evil_omens_spares_keeper
+    );
+    for content in [None, Some(modded)] {
+        for (name, mut w, p, other) in rivals() {
+            let spares = content.is_some();
+            if let Some(c) = &content {
+                w.set_content(c.clone());
+            }
+            // A dear spell of a realm Evil Omens touches, cast overland.
+            let rules = w.content().rules.clone();
+            let spell = rules
+                .spells
+                .iter()
+                .filter(|(_, d)| {
+                    !d.fixed_cost
+                        && d.cost >= 100
+                        && rules
+                            .config
+                            .spell_effects
+                            .evil_omens_realms
+                            .contains(&d.realm)
+                })
+                .map(|(id, _)| id)
+                .next()
+                .expect("a spell Evil Omens touches");
+            let before = (
+                w.casting_cost(p, spell, false),
+                w.casting_cost(other, spell, false),
+            );
+            // Spell 197, evil_omens, kept by `p`.
+            w.scenario_add_global(p, SpellId::new(197));
+            assert!(
+                w.casting_cost(other, spell, false) > before.1,
+                "{name}: the other wizard pays no more"
+            );
+            let keeper = w.casting_cost(p, spell, false);
+            if spares {
+                assert_eq!(keeper, before.0, "{name}: the keeper pays more");
+            } else {
+                assert!(keeper > before.0, "{name}: the keeper pays no more");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_spell_cast_overland_costs_the_battle_price_times_the_factor_of_the_spell_or_the_rules() {
+    // Caster of Magic prices some spells at three times, the rest at the rules' factor.
+    let modded = crate::support::with_mod("caster_of_magic");
+    let rules = &modded.rules;
+    let mut own = 0;
+    for (_, def) in rules.spells.iter() {
+        if !def.overland_x5 || def.fixed_cost {
+            continue;
+        }
+        let factor = def
+            .overland_factor
+            .unwrap_or(rules.config.wizard.overland_cost_factor);
+        own += usize::from(def.overland_factor.is_some());
+        let got = f4x_core::wizard::sheet::casting_cost(rules, None, def, false, false);
+        assert_eq!(got, def.cost as i32 * factor, "spell {}", def.num);
+    }
+    assert!(own > 0, "Caster of Magic sets a factor of its own");
+}

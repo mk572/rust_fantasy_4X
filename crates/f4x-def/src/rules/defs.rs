@@ -1208,6 +1208,9 @@ pub struct SpellDef {
     /// only for the map, or only for battle, is not dearer).
     #[serde(default)]
     pub overland_x5: bool,
+    /// The times the battle price it costs on the map, in place of `overland_cost_factor`.
+    #[serde(default)]
+    pub overland_factor: Option<i32>,
     pub target: SpellTarget,
     pub duration: Duration,
     /// Mana per turn to keep a lasting spell going.
@@ -2128,6 +2131,8 @@ pub struct OverlandChanges {
     pub earthquake_ignores_wards: bool,
     /// Meteor Storm spares its caster's units.
     pub meteor_spares_own: bool,
+    /// Evil Omens makes the spells of the other wizards dearer, not its keeper's own.
+    pub evil_omens_spares_keeper: bool,
     /// The power a node held by a Guardian Spirit gives more.
     pub guardian_node_power: i32,
     /// Time Stop's upkeep grows by the first each turn and the second for each town taken, and
