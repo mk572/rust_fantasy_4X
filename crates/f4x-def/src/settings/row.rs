@@ -428,6 +428,14 @@ pub fn rows() -> Vec<Row> {
         ),
         num(
             Tab::Difficulty,
+            "custom.ai_spell_cost",
+            (10, 800, 5),
+            "%",
+            |s| s.ai.spell_cost_percent.into(),
+            |s, v| s.ai.spell_cost_percent = v as u16,
+        ),
+        num(
+            Tab::Difficulty,
             "custom.city_bonus",
             (0, 6, 1),
             "",

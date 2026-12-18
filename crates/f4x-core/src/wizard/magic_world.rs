@@ -84,7 +84,19 @@ impl World {
             evil_omens,
         );
         let cost = self.event_cost(&def, cost);
-        self.divine_order_cost(&def, cost, false)
+        let cost = self.divine_order_cost(&def, cost, false);
+        self.difficulty_cost(player, &def, cost, false)
+    }
+
+    /// `cost` of `def` for a computer wizard after its difficulty's share of an overland spell's
+    /// cost (`AiSettings::spell_cost_percent`).
+    fn difficulty_cost(&self, player: PlayerId, def: &SpellDef, cost: i32, in_battle: bool) -> i32 {
+        if in_battle || def.ai_cost_exempt {
+            return cost;
+        }
+        let percent = crate::player::component::<crate::player::Bonus>(&self.ecs, player)
+            .map_or(100, |b| b.spell_cost);
+        crate::player::Bonus::of(percent, cost)
     }
 
     /// `cost` of `def` after the events going on (a fixed cost stays).
@@ -109,7 +121,8 @@ impl World {
             evil_omens,
         );
         let cost = self.event_cost(def, cost);
-        self.divine_order_cost(def, cost, in_battle)
+        let cost = self.divine_order_cost(def, cost, in_battle);
+        self.difficulty_cost(player, def, cost, in_battle)
     }
 
     // ---- commands ----------------------------------------------------------------

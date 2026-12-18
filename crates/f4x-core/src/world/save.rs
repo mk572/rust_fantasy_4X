@@ -1831,38 +1831,40 @@ impl Snapshot {
                     })
                 })
                 .transpose()?;
-            let lair =
-                f.lair
-                    .map(|l| {
-                        let guards =
-                            l.guards
-                                .iter()
-                                .map(|&(num, n)| {
-                                    let unit = rules.units.id_numbered(num).ok_or_else(|| {
-                                        LoadError::UnknownId("unit", num.to_string())
-                                    })?;
-                                    Ok((unit, n))
-                                })
-                                .collect::<Result<Vec<_>, LoadError>>()?;
-                        let mut lair = crate::feature::lair::Lair {
-                            intact: l.intact,
-                            gold: l.gold,
-                            mana: l.mana,
-                            items: l.items,
-                            prisoner: l.prisoner,
-                            special: l.special,
-                            fought_by: l.fought_by,
-                            apparent: l.apparent,
-                        };
-                        // A save from before the number was kept gets it from its guards.
-                        if lair.apparent.is_none() {
-                            lair.look(&world.content, f.at, &guards);
-                        }
-                        // A save of before task 829 keeps guards as counts: they become units.
-                        legacy.push((f.at, guards, l.hurt));
-                        Ok(lair)
-                    })
-                    .transpose()?;
+            let lair = f
+                .lair
+                .map(|l| {
+                    let guards = l
+                        .guards
+                        .iter()
+                        .map(|&(num, n)| {
+                            let unit = rules
+                                .units
+                                .id_numbered(num)
+                                .filter(|_| rules.units.is_on(num))
+                                .ok_or_else(|| LoadError::UnknownId("unit", num.to_string()))?;
+                            Ok((unit, n))
+                        })
+                        .collect::<Result<Vec<_>, LoadError>>()?;
+                    let mut lair = crate::feature::lair::Lair {
+                        intact: l.intact,
+                        gold: l.gold,
+                        mana: l.mana,
+                        items: l.items,
+                        prisoner: l.prisoner,
+                        special: l.special,
+                        fought_by: l.fought_by,
+                        apparent: l.apparent,
+                    };
+                    // A save from before the number was kept gets it from its guards.
+                    if lair.apparent.is_none() {
+                        lair.look(&world.content, f.at, &guards);
+                    }
+                    // A save of before task 829 keeps guards as counts: they become units.
+                    legacy.push((f.at, guards, l.hurt));
+                    Ok(lair)
+                })
+                .transpose()?;
             let entity = match &f.feature {
                 Some(num) => {
                     let feature = world
@@ -1943,11 +1945,13 @@ impl Snapshot {
                 Some(_) => Serial(u.serial),
                 None => take(u.serial, "a unit")?,
             };
+            // A unit of a kind this content has switched off is no unit of this game.
             let id = world
                 .content
                 .rules
                 .units
                 .id_numbered(u.unit)
+                .filter(|_| world.content.rules.units.is_on(u.unit))
                 .ok_or(LoadError::UnknownId("unit", u.unit.to_string()))?;
             if !in_map(&world, u.pos) {
                 return Err(LoadError::Inconsistent(format!(

@@ -174,7 +174,8 @@
         (num: 209 /* disjunction */, cost: 375, research_cost: 6000),
         (num: 210 /* create_artifact */, research_cost: 4000),
         (num: 211 /* summon_champion */, cost: 600, research_cost: 4000),
-        (num: 212 /* spell_of_mastery */, cost: 15000, research_cost: 440000),
+        (num: 212 /* spell_of_mastery */, cost: 15000, research_cost: 440000, ai_cost_exempt: true),
+        (num: 213 /* spell_of_return */, ai_cost_exempt: true),
     ],
     disable: [
         214 /* tree_of_knowledge */,

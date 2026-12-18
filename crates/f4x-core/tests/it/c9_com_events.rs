@@ -100,3 +100,55 @@ fn the_sky_says_what_the_running_events_change_in_a_battle() {
         );
     }
 }
+
+#[test]
+fn a_computer_wizards_overland_spells_cost_its_levels_share_and_nothing_else_changes() {
+    let content = std::sync::Arc::new(caster_of_magic());
+    let settings = content.settings.clone();
+    for (name, mut w) in worlds() {
+        w.set_content(content.clone());
+        let p = w.wizards()[0];
+        let other = w.wizards()[1];
+        w.scenario_change_settings(|g| g.events.random_events = false);
+        w.set_human(Some(p));
+        w.apply_wizard_settings();
+        let as_human = costs(&w, p);
+        let in_battle: Vec<(SpellId, i32)> = w
+            .content()
+            .rules
+            .spells
+            .iter()
+            .map(|(id, _)| (id, w.casting_cost(p, id, true)))
+            .collect();
+        for level in 0..=settings.last_level() {
+            let ai = settings.level(level).expect("the level is listed").ai;
+            w.scenario_change_settings(|g| g.ai = ai);
+            // The same wizard, now one the computer plays.
+            w.set_human(Some(other));
+            w.apply_wizard_settings();
+            let as_computer = costs(&w, p);
+            assert_eq!(as_human.len(), as_computer.len());
+            for ((id, _, human), (_, _, computer)) in as_human.iter().zip(&as_computer) {
+                let def = w.content().rules.spells.get(*id);
+                let want = if def.ai_cost_exempt {
+                    *human
+                } else {
+                    *human * i32::from(ai.spell_cost_percent) / 100
+                };
+                assert_eq!(*computer, want, "{name}, level {level}, {}", def.id);
+            }
+            // In a battle the price is the same for the computer wizard.
+            for (id, human) in &in_battle {
+                assert_eq!(
+                    w.casting_cost(p, *id, true),
+                    *human,
+                    "{name}, level {level}"
+                );
+            }
+            w.set_human(Some(p));
+            w.apply_wizard_settings();
+        }
+        // The human wizard never gets it, whatever the level.
+        assert_eq!(costs(&w, p), as_human, "{name}");
+    }
+}

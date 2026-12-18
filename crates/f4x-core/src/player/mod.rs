@@ -129,6 +129,8 @@ pub struct Bonus {
     pub maintenance: i32,
     /// Gold upkeep of units.
     pub unit_upkeep: i32,
+    /// The mana an overland spell costs, as a percent (a computer wizard's difficulty).
+    pub spell_cost: i32,
 }
 
 impl Default for Bonus {
@@ -143,6 +145,7 @@ impl Default for Bonus {
             research: 100,
             maintenance: 100,
             unit_upkeep: 100,
+            spell_cost: 100,
         }
     }
 }

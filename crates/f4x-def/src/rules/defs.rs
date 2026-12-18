@@ -1139,6 +1139,10 @@ pub struct SpellDef {
     /// Nothing changes what the spell costs: no books, retorts or enchantments (Wave of Despair).
     #[serde(default)]
     pub fixed_cost: bool,
+    /// The computer wizards' difficulty does not change what the spell costs overland (the Spell
+    /// of Mastery and the Spell of Return in Caster of Magic).
+    #[serde(default)]
+    pub ai_cost_exempt: bool,
     /// What the spell does against some attacks to the unit it lasts on (Elemental Armor, Bless,
     /// Righteousness): the same rules as an ability's `defence`.
     #[serde(default)]

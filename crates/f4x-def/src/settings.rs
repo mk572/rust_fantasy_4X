@@ -363,6 +363,10 @@ pub struct AiSettings {
     pub maintenance_percent: u16,
     /// Gold upkeep of units.
     pub unit_upkeep_percent: u16,
+    /// What an overland spell costs the computer wizards, as a percent of what a human would pay
+    /// (Caster of Magic: 100 on its easiest level, 40 on its hardest). Spells with `ai_cost_exempt`
+    /// and combat spells cost the same.
+    pub spell_cost_percent: u16,
     pub wizards: AiWizardSettings,
 }
 
@@ -1706,6 +1710,7 @@ impl GameSettings {
             ("ai.research_percent", a.research_percent),
             ("ai.maintenance_percent", a.maintenance_percent),
             ("ai.unit_upkeep_percent", a.unit_upkeep_percent),
+            ("ai.spell_cost_percent", a.spell_cost_percent),
         ] {
             check((10..=800).contains(&v), name, &v, "10 to 800".into());
         }
@@ -1827,6 +1832,7 @@ impl GameSettings {
             &mut a.research_percent,
             &mut a.maintenance_percent,
             &mut a.unit_upkeep_percent,
+            &mut a.spell_cost_percent,
         ] {
             *v = (*v).clamp(10, 800);
         }

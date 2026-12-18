@@ -88,9 +88,10 @@ new game starts at Normal, as the DLC does).
 | Lair treasure | overlay 51 | none: the original's `loot * 4 / (level + 1)` is gone |
 
 **Not done:**
-- Task 1081, no setting in the engine: the table's second word, where the original had the outpost growth, is
-  now the computer wizards' overland spell cost (100, 80, 80, 66, 50, 50, 40 percent; the casts of Spell of
-  Mastery and Return excepted), and the outposts grow by a quarter chance a level above Easy of one to three more;
+- Done (task 1081): the table's second word, where the original had the outpost growth, is the computer
+  wizards' overland spell cost (100, 80, 80, 66, 50, 50, 40 percent; Spell of Mastery and Return excepted),
+  `ai.spell_cost_percent` and the spell's `ai_cost_exempt`.
+- Task 1081, no setting in the engine yet: the outposts grow by a quarter chance a level above Easy of one to three more;
   the fortress lightning's strength and length by level; the hero experience from battles (50 percent a level);
   how much of a conquered city is destroyed (10, 20, 28, 35, 40, 45 percent in the manual).
 - Task 1082, a different rule, not a figure: the computer wizards are made by a routine of their own (no

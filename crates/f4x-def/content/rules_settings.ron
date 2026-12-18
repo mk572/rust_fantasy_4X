@@ -88,6 +88,7 @@
                 research_percent: 100,
                 maintenance_percent: 100,
                 unit_upkeep_percent: 100,
+                spell_cost_percent: 100,
                 wizards: (
                     randomise: true,
                     consolidate_percent: 0,
@@ -136,6 +137,7 @@
                 research_percent: 100,
                 maintenance_percent: 90,
                 unit_upkeep_percent: 100,
+                spell_cost_percent: 100,
                 wizards: (
                     randomise: true,
                     consolidate_percent: 0,
@@ -184,6 +186,7 @@
                 research_percent: 100,
                 maintenance_percent: 75,
                 unit_upkeep_percent: 100,
+                spell_cost_percent: 100,
                 wizards: (
                     randomise: true,
                     consolidate_percent: 0,
@@ -232,6 +235,7 @@
                 research_percent: 110,
                 maintenance_percent: 60,
                 unit_upkeep_percent: 75,
+                spell_cost_percent: 100,
                 wizards: (
                     randomise: true,
                     consolidate_percent: 20,
@@ -283,6 +287,7 @@
                 research_percent: 130,
                 maintenance_percent: 40,
                 unit_upkeep_percent: 60,
+                spell_cost_percent: 100,
                 wizards: (
                     randomise: true,
                     consolidate_percent: 20,
@@ -331,6 +336,7 @@
                 research_percent: 150,
                 maintenance_percent: 30,
                 unit_upkeep_percent: 50,
+                spell_cost_percent: 100,
                 wizards: (
                     randomise: true,
                     consolidate_percent: 20,

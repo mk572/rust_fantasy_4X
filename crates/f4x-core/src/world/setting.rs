@@ -85,6 +85,7 @@ impl crate::world::World {
                     research: i32::from(ai.research_percent),
                     maintenance: i32::from(ai.maintenance_percent),
                     unit_upkeep: i32::from(ai.unit_upkeep_percent),
+                    spell_cost: i32::from(ai.spell_cost_percent),
                 }
             } else {
                 crate::player::Bonus::default()

@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum 9a481831bf5044bc
+// f4x save, version 7, game 0.2.0, checksum 0c1707ee92b6c994
 (
     version: 7,
     game_version: "0.2.0",
@@ -6,7 +6,7 @@
     settings: (
         basic: (difficulty: 2, opponents: 2, land_percent: 30, magic_strength: 1, map_width: 60, map_height: 40, towers: None, neutral_cities: None, diagonal_extra_cost: false, original_map_generator: true),
         wizards: (starting_gold: (human: 75, ai: 150), starting_mana: (human: 0, ai: 0), picks: (human: 11, ai: 11), max_books_per_realm: 11, max_books_total: 12),
-        ai: (growth_percent: 150, outpost_growth_percent: 150, production_percent: 150, gold_percent: 150, mana_percent: 150, food_percent: 150, research_percent: 100, maintenance_percent: 75, unit_upkeep_percent: 100, wizards: (randomise: true, consolidate_percent: 0, erasure_dice: (1, 3), myrran_rule: false, guaranteed_summoning_spell: true)),
+        ai: (growth_percent: 150, outpost_growth_percent: 150, production_percent: 150, gold_percent: 150, mana_percent: 150, food_percent: 150, research_percent: 100, maintenance_percent: 75, unit_upkeep_percent: 100, spell_cost_percent: 100, wizards: (randomise: true, consolidate_percent: 0, erasure_dice: (1, 3), myrran_rule: false, guaranteed_summoning_spell: true)),
         world: (lair_guard_percent: 75, lair_treasure_percent: 133, neutral_city_size_bonus: 1, raiders_enabled: true, sea_raids: false, nodes_arcanus: None, nodes_myrror: None, mineral_percent_arcanus: 6, mineral_percent_myrror: 10, mineral_level: 1, climate: 1, strong_sites: None, weak_sites: None, monsters_enabled: true, raider_percent: 33, heroes_enabled: true, lairs_enabled: true, monster_start_turn: 50, start_reveal_radius: 2.5),
         rules: (safe_flee: (human: false, ai: false), settlers_cost_citizen: true, keep_surplus_production: false, melee_vs_fliers: zero, max_tile: 9, max_city_size: 25, min_city_distance: 4, max_battle_side: 9, combat_forecast: false, arcane_candidate_cap: 0, trireme_capacity: 2, galley_capacity: 5, walls_cover_city: false, original_battlefield: true, death_immunity_exceptions: true, magic_immunity_exceptions: true, illusion_immunity_protects: true, miners_guild_half_ore: false, spell_binding_always_succeeds: false, roads_at_start: true, river_roads: false, defeat_loot: true, color_wheel_relations: false, adamant_alchemy: false, mix_neutral_races: false, extend_tiny_islands: false, two_pick_myrran: false, stronger_lairs: false, treasure_patch_150: false, suppress_spares_return: false, allied_trespass_penalty: true, expanded_diplomacy: false, limit_ai_races: true, ban_life_and_death: true, spell_of_mastery: all, spell_of_return: all, multiple_summoning_circles: false),
         events: (random_events: true, pressure_percent: 75, frequency: Normal, start_turn: 6),
@@ -14,7 +14,7 @@
         starting_units: (settler: false, magic_spirit: false, trireme: false),
         console_cheats: true,
     ),
-    content: "dfce88faadd6c265a51a83a85210eef5e0fdae4a494eddb8795f5935203cb646",
+    content: "80c8154edd0a63a3393eae77c07d130d08f9434ea6ff418970212ef6fc9f3df7",
     human: None,
     diplomacy: (
         pairs: [],

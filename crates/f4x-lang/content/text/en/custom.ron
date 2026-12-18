@@ -87,6 +87,7 @@
     "custom.ai_food": "Food",
     "custom.ai_research": "Research",
     "custom.ai_maintenance": "Building maintenance",
+    "custom.ai_spell_cost": "AI spell cost",
     "custom.ai_unit_upkeep": "Unit upkeep",
     "custom.ai_randomise": "Random ready-made wizards",
     "custom.ai_merge": "Chance that opposed realms merge",

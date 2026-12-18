@@ -87,6 +87,7 @@
     "custom.ai_food": "Nahrung",
     "custom.ai_research": "Forschung",
     "custom.ai_maintenance": "Gebäudeunterhalt",
+    "custom.ai_spell_cost": "Zaubergebühr der KI",
     "custom.ai_unit_upkeep": "Einheitenunterhalt",
     "custom.ai_randomise": "Zufällige vorgefertigte Magier",
     "custom.ai_merge": "Gegensätzliche Bereiche mischen",
