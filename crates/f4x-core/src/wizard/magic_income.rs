@@ -80,22 +80,38 @@ pub struct Income {
     pub mana_upkeep: HalfInt,
 }
 
-/// Mana from the wizard's cities, plus the fortress (a point per book, five more on Myrror: `myrror_fortress_power`),
+/// The power a fortress gives a wizard with `books` spellbooks: `fortress_half_per_book` a book up to
+/// `fortress_books_full` books and `fortress_half_per_extra_book` for each one beyond, and
+/// `myrror_fortress_power` more when it stands on Myrror.
+pub fn fortress_power(content: &f4x_def::content::Content, books: i32, on_myrror: bool) -> HalfInt {
+    let w = &content.rules.config.wizard;
+    let full = books.min(w.fortress_books_full);
+    let extra = books - full;
+    let myrror = if on_myrror {
+        content.settings.myrror_fortress_power
+    } else {
+        0
+    };
+    HalfInt::from_raw(full * w.fortress_half_per_book + extra * w.fortress_half_per_extra_book)
+        + HalfInt::from_int(myrror)
+}
+
+/// Mana from the wizard's cities, plus the fortress (its power per book, `fortress_half_per_book` and beyond
+/// `fortress_books_full` books `fortress_half_per_extra_book`, and `myrror_fortress_power` more on Myrror),
 /// the volcanoes and the nodes.
 fn base_from(view: &impl IncomeView, player: PlayerId, city_mana: HalfInt) -> HalfInt {
     let fortress = match view.fortress_plane(player) {
         Some(plane) => {
             let books = view.wizard(player).map_or(0, |m| m.total_books());
-            let myrror = view.content().settings.myrror_fortress_power;
-            books + if plane == Plane::Myrror { myrror } else { 0 }
+            fortress_power(view.content(), books, plane == Plane::Myrror)
         }
-        None => 0,
+        None => HalfInt::ZERO,
     };
     let nodes = crate::player::Bonus::of(view.node_percent(player), view.node_income(player));
     (city_mana
+        + fortress
         + HalfInt::from_int(
-            fortress
-                + view.volcanoes(player)
+            view.volcanoes(player)
                     * view
                         .content()
                         .rules

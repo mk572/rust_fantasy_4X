@@ -113,3 +113,36 @@ fn a_wizard_casting_the_spell_of_return_has_no_income() {
     }
     assert!(tried > 0, "no wizard was banished");
 }
+
+/// Every spellbook adds the fortress' power its place in the content gives (a rate up to
+/// `fortress_books_full` books, another beyond), and standing on Myrror adds what the settings say.
+#[test]
+fn a_fortress_gives_power_by_the_books_as_the_content_says_in_every_version() {
+    use crate::support::with_mod;
+    use f4x_core::wizard::magic_income::fortress_power;
+    let mut contents = vec![("the base".to_string(), f4x_def::testdir::shipped_base().clone())];
+    for name in ["original_1_3", "community_patch", "caster_of_magic", "warlord"] {
+        contents.push((name.to_string(), with_mod(name)));
+    }
+    for (name, content) in &contents {
+        let w = &content.rules.config.wizard;
+        let most = w.fortress_books_full + 4;
+        let mut before = fortress_power(content, 0, false);
+        for books in 1..=most {
+            let now = fortress_power(content, books, false);
+            let rate = if books <= w.fortress_books_full {
+                w.fortress_half_per_book
+            } else {
+                w.fortress_half_per_extra_book
+            };
+            assert_eq!(now.raw() - before.raw(), rate, "{name}: the {books}th book");
+            before = now;
+            let on_myrror = fortress_power(content, books, true);
+            assert_eq!(
+                on_myrror,
+                now + HalfInt::from_int(content.settings.myrror_fortress_power),
+                "{name}: {books} books on Myrror"
+            );
+        }
+    }
+}

@@ -2204,6 +2204,11 @@ pub struct WizardRules {
     pub mastery_discount: i32,
     /// A hero's mana in battle: `(casting skill + 1) * (level + 1) * hero_mana_percent / 100`.
     pub hero_mana_percent: i32,
+    /// The fortress' power in half points: `fortress_half_per_book` for each spellbook up to
+    /// `fortress_books_full`, `fortress_half_per_extra_book` for each one beyond.
+    pub fortress_half_per_book: i32,
+    pub fortress_books_full: i32,
+    pub fortress_half_per_extra_book: i32,
 }
 
 /// What a good is worth to a wizard in a trade, in percent (`worth` = cost * percent / 100).
