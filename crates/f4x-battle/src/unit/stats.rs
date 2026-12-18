@@ -31,7 +31,7 @@ use f4x_def::rules::{Ability, MovementType, Rules, SpellId, UnitDef, UnitKind};
 
 use super::sheet::WizardSheet;
 use super::BattleUnit;
-use f4x_def::rules::weapon::{caster_mana_of, ranged_kind_of, weapon_shot_of};
+use f4x_def::rules::weapon::{caster_mana_of, caster_mana_with, ranged_kind_of, weapon_shot_of};
 
 /// What a unit fights with now.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -437,7 +437,7 @@ impl BattleUnit {
                     hero.mana_base,
                 ) + hero.item_spell_skill
             }
-            (Some(rules), _) => caster_mana_of(&sheet.abilities, rules),
+            (Some(rules), _) => caster_mana_with(&sheet.abilities, stat(Stat::CasterMana), rules),
             _ => 0,
         };
         let shot_mana = rules.map_or(1, |r| r.battle.shot_mana).max(1);

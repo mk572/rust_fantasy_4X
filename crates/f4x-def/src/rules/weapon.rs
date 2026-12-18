@@ -73,6 +73,12 @@ pub fn has_breath(abilities: &[Ability], rules: &Rules) -> bool {
 
 /// The mana the abilities make a spell caster of: the most any of them gives, 0 for none.
 pub fn caster_mana_of(abilities: &[Ability], rules: &Rules) -> i32 {
+    caster_mana_with(abilities, 0, rules)
+}
+
+/// The mana of a spell caster whose own record says how much it has (`Stat::CasterMana`, 0 for
+/// none): that number instead of the abilities', but only for a unit the abilities make a caster.
+pub fn caster_mana_with(abilities: &[Ability], own: i32, rules: &Rules) -> i32 {
     let most = abilities
         .iter()
         .map(|&a| rules.abilities.get(a).caster_mana)
@@ -81,7 +87,8 @@ pub fn caster_mana_of(abilities: &[Ability], rules: &Rules) -> i32 {
     if most <= 0 {
         return most;
     }
-    most + abilities
+    let base = if own > 0 { own } else { most };
+    base + abilities
         .iter()
         .map(|&a| rules.abilities.get(a).caster_mana_bonus)
         .sum::<i32>()

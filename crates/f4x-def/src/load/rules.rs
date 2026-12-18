@@ -1462,6 +1462,18 @@ fn check_units(r: &Rules, p: &mut Issues) {
         if stat(Stat::Ranged) > 0 && stat(Stat::Ammo) < 1 {
             p.conflict(F, &who, "it has a ranged attack but no ammo");
         }
+        if stat(Stat::CasterMana) > 0
+            && !u
+                .abilities
+                .iter()
+                .any(|&a| r.abilities.try_get(a).is_some_and(|d| d.caster_mana > 0))
+        {
+            p.conflict(
+                F,
+                &who,
+                "it has a caster mana but no ability that makes it a caster",
+            );
+        }
         if let Some(race) = u.race {
             if r.races.try_get(race).is_none() {
                 p.dangling(F, &who, "race", "race", race.num());

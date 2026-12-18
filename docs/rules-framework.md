@@ -41,6 +41,7 @@ Content may use these stats but cannot define new ones.
 | | `RangedToHit` | To-hit bonus applied only to ranged attacks. |
 | | `Ammo` | Ammunition allowance. |
 | | `SpecialLevel` | Strength/level attached to a special attack or ability (e.g. poison, gaze, life steal, Holy Bonus); zero means absent. |
+| | `CasterMana` | The mana of a spell caster where it is not what its caster ability gives (Caster of Magic: Apprentice 14, Angel 24, Djinn 35); zero means the ability's. |
 | | `Construction` | Road-building strength; stack strength determines turns needed to build a road square. |
 | | `Transport` | Number of land units a ship carries. |
 | Wizards | `ManaIncome` | Mana gained per turn. |

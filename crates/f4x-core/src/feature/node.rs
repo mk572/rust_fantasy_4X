@@ -106,16 +106,16 @@ impl World {
                 &facts,
             );
             power <<= doublings.clamp(0, 8);
-            // Astrologer: more for every year that has passed.
-            let per_year: i32 = m
+            // Astrologer: more for every step of turns that has passed.
+            let per_step: i32 = m
                 .retorts()
                 .iter()
                 .filter_map(|&r| self.content.rules.retorts.try_get(r))
-                .map(|d| d.node_power_per_year)
+                .map(|d| d.node_power_per_step)
                 .sum();
-            let turns = self.content.rules.config.node.turns_per_year.max(1);
-            let years = self.tally.round.saturating_sub(1) / turns;
-            power += per_year * i32::try_from(years).unwrap_or(0);
+            let turns = self.content.rules.config.node.node_power_step.max(1);
+            let steps = self.tally.round.saturating_sub(1) / turns;
+            power += per_step * i32::try_from(steps).unwrap_or(0);
         }
         power
     }

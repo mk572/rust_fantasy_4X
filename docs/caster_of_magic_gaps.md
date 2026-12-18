@@ -36,16 +36,32 @@ It is **not a complete list of differences**, see [Not checked](#not-checked).
 - **Checked, no gap:** Blademaster gives +1 to hit for each 3 levels and Super Blademaster for each 2 (the mod's `per_level` has them). Lucky adds +1 to hit, block and resistance once, however it is granted (the program keeps a flag to count it once; ours counts the ability once).
 
 
-## Not verified
+## Checked against the program (task 1060)
 
-- Huntress lacking Web and Golems lacking Resist Elements: from the manual. The program's unit and
-  hero tables show neither, so they may not be real gaps.
-- Apprentice mana (manual: 14, ours: 40): not found in the code.
-- Astrologer: the manual says node power grows every 6 turns, ours every 12.
-- Golden One's Noble and Ranger's Lucky: the manual lists them and ours has them, but the program's
-  hero table does not show them.
-- The nomad road bonus.
-- Legendary fame per level: the help text says 3, the manual 5, ours 5.
+- **Done, Apprentice, Angel and Djinn mana:** the program's `Apply_Enchantment_And_Mutation_Effects` has a
+  small table of unit types with their own caster mana: Apprentices 14, Angel 24, Djinn 35 (the manual
+  says so too). Every other caster has 20 or 40 by its flags; a unit with both flags has 20, ours
+  took the larger. A unit states it as the stat `CasterMana` (`docs/rules-framework.md`).
+- **Done, Golem's Resist Elements:** the program's `Battle_Unit_Regular_Stats` puts the Resist Elements
+  enchantment on every Dwarven Golem (type 81). Ours: a new ability, `resist_elements` (148), with the
+  spell's effect (+4 in this mod), on the Golem. Not the same as the spell: a Golem that is also under
+  the spell gets the bonus twice, the program's flag counts once.
+- **Done, Astrologer:** the program adds `turn / 6` to each node's power (`Players_Update_Magic_Power`),
+  after the conjunctions and doublings: one power for every 6 turns, not two (the manual's text says
+  two). Ours was two every 12 turns; it is one every 6 (`node_power_per_step`, `node_power_step`).
+- **Done, Golden One's Noble and Ranger's Lucky:** the program's hero table (`_hero_premade_table`
+  in `MAGIC.EXE`) gives the Ranger and the Golden One no ability of their own. Lucky, Charmed and
+  Noble are among the 23 random picks that every hero draws (the Thief's row has Charmed and Lucky, another hero's row Noble). Ours gave them as fixed, from the manual; the mod's rows
+  no longer do.
+- **Checked, no gap:**
+  - Legendary: (level + 1) * 5 fame, Super Legendary (level + 1) * 7.5; the help text's 3 is stale.
+  - Huntress without Web: the manual's change log removes it ("Removed Web Spell from Huntress hero").
+  - The Nomads' road bonus is +50 percent trade before the cap (`City_Gold_Production`): `trade_percent` of the race.
+- **Found, not done:**
+  - Node power: the program computes `(power + 8) * (magic + 2) / 4` and adds 3 for a guarded node (ours:
+    `power * (magic + 1) / 2`); the manual says the game has five levels of magic power, five of land size and
+    seven of difficulty (not looked up in the program), ours three each.
+  - Zombies have -1 to block in a battle (`Battle_Unit_Regular_Stats`); ours has no such stat.
 
 ## Wrong in the first report
 
@@ -68,7 +84,7 @@ It is **not a complete list of differences**, see [Not checked](#not-checked).
 
 ## Not checked
 
-- Treasure sites, diplomacy, the computer players and difficulty: known to be missing as whole
+- Treasure sites, diplomacy, the computer players and difficulty: known to be missing as whole (task 1078)
   areas.
 - Events, city growth and most individual spell effects.
 

@@ -1279,6 +1279,52 @@ fn a_node_pays_its_owner_more_with_stronger_magic_and_with_node_mastery() {
     }
 }
 
+#[test]
+fn an_astrologers_nodes_make_more_power_as_the_turns_pass() {
+    // The Astrologer is Caster of Magic's.
+    let content = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let mut seen = 0;
+    for mut s in scenes() {
+        s.w.set_content(content.clone());
+        // The retort that makes more power with the turns, found by its rule.
+        let astrologer =
+            s.w.content()
+                .rules
+                .retorts
+                .defs()
+                .iter()
+                .find(|r| r.node_power_per_step > 0)
+                .map(|r| (r.num, r.node_power_per_step));
+        let (num, per_step) = astrologer.expect("a retort that makes node power with the turns");
+        seen += 1;
+        let step = s.w.content().rules.config.node.node_power_step.max(1);
+        let node = free_node(&s.w);
+        let spirit = create_at(&mut s.w, s.p, node.pos, UnitId::new(154 /* magic_spirit */));
+        meld(&mut s.w, vec![spirit]);
+        let mine = |w: &World| w.economy().node_at(node.pos).expect("the node");
+        s.w.scenario_reckon_tally(1);
+        let plain = s.w.node_power(&mine(&s.w));
+        assert!(
+            s.w.cheat_set_retort(s.p, Retort::new(num), true),
+            "{}",
+            s.name
+        );
+        let first = s.w.node_power(&mine(&s.w));
+        assert!(first >= plain, "{}", s.name);
+        for round in [1, step, step + 1, 3 * step, 3 * step + 1] {
+            s.w.scenario_reckon_tally(round);
+            let steps = i32::try_from((round - 1) / step).expect("a few steps");
+            assert_eq!(
+                s.w.node_power(&mine(&s.w)),
+                first + per_step * steps,
+                "{}: round {round}",
+                s.name
+            );
+        }
+    }
+    assert!(seen > 0);
+}
+
 // ---- volcanoes ----
 
 #[test]

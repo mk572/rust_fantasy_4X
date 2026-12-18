@@ -135,4 +135,5 @@
     132: "Regeneration 7",  // regeneration_7
     133: "Regeneration 0",  // regeneration_0
     134: "Regeneration 2",  // regeneration_2
+    148: "Elementeresistenz",  // resist_elements
 }

@@ -264,6 +264,7 @@ const LISTED: &[Ability] = &[
     Ability::new(7 /* cause_fear */),
     Ability::new(6 /* casts_web */),
     Ability::new(55 /* resist_all */),
+    Ability::new(148 /* resist_elements */),
     Ability::new(27 /* holy_bonus */),
     // Attack flags (`USW_ATK_Flags`) and the special ranged attacks (`USW_SR_Attacks`).
     Ability::new(0 /* armor_piercing */),
@@ -735,13 +736,11 @@ impl App {
                 )
             })
             .collect();
-        let mana = if abilities.contains(&Ability::new(61 /* spellcaster_major */)) {
-            40
-        } else if abilities.contains(&Ability::new(60 /* spellcaster */)) {
-            20
-        } else {
-            0
-        };
+        let mana = f4x_def::rules::weapon::caster_mana_with(
+            &abilities,
+            stat(Stat::CasterMana),
+            &content.rules,
+        );
         let mut specials = specials(&SpecialsInput {
             abilities: &abilities,
             stasis_held,
@@ -892,13 +891,11 @@ impl App {
                 .to_string()
         };
         let ability_help = |id: Ability| content.rules.abilities.get(id).help;
-        let mana = if abilities.contains(&Ability::new(61 /* spellcaster_major */)) {
-            40
-        } else if abilities.contains(&Ability::new(60 /* spellcaster */)) {
-            20
-        } else {
-            0
-        };
+        let mana = f4x_def::rules::weapon::caster_mana_with(
+            &abilities,
+            stat(Stat::CasterMana),
+            &content.rules,
+        );
         let specials = specials(&SpecialsInput {
             abilities,
             stasis_held: false,

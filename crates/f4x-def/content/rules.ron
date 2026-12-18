@@ -103,7 +103,7 @@
         ]),
     // A rival's guarded node: the chance a spirit melds with it; the power a warped node gives.
     // A node's power on a new map: base plus 0 to spread - 1, on Arcanus and on Myrror.
-    node: (rival_guarded_meld_percent: 25, turns_per_year: 12, warped_power: -5, start_power: ((5, 6), (10, 11))),
+    node: (rival_guarded_meld_percent: 25, node_power_step: 6, warped_power: -5, start_power: ((5, 6), (10, 11))),
     // Work on the land: a road's turns by land and for a bridge; Endurance's extra road building; purifying.
     work: (road_turns: [(Grassland, 3), (Desert, 4), (Forest, 6), (Hills, 6), (Tundra, 6), (Mountains, 8), (Swamp, 8), (SorceryNode, 4), (NatureNode, 5), (ChaosNode, 5)],
         bridge_turns: 2, endurance: 122 /* endurance */, endurance_construction: 1, purify_turns: 3),

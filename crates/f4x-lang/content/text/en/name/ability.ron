@@ -148,4 +148,5 @@
     145: "Create Power 12",  // create_power_12
     146: "Create Power 24",  // create_power_24
     147: (text: "Orihalcon Armor"),  // orihalcon_armor
+    148: "Resist Elements",  // resist_elements
 }

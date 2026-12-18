@@ -24,6 +24,7 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::RangedToHit => "temp.stat_ranged_to_hit",
         Stat::Ammo => "temp.stat_ammo",
         Stat::SpecialLevel => "temp.stat_special_level",
+        Stat::CasterMana => "temp.stat_caster_mana",
         Stat::Construction => "temp.stat_construction",
         Stat::Transport => "temp.stat_transport",
         Stat::ManaIncome => "temp.stat_mana_income",

@@ -23,6 +23,8 @@
         (num: 54 /* regeneration */, lost_by_raised: true),
         (num: 71 /* weapon_immunity */, defence: [(against: [MundaneWeapon], effect: DefenceBonus(8))], ignored_by_heroes: true),
         (num: 33 /* large_shield */, defence: [(with: [Ranged], effect: DefenceBonus(3))]),
+        // The Golems are made with the spell Resist Elements on them (the program's `Battle_Unit_Regular_Stats`); the spell is +4 here.
+        (num: 148 /* resist_elements */, defence: [(against: [ChaosRealm, NatureRealm], effect: DefenceBonus(4)), (against: [ChaosRealm, NatureRealm], effect: ResistanceBonus(4))]),
     ],
     disable: [
         135 /* mystic_power */, 136 /* lightning_resistance */, 137 /* nature_link */, 138 /* stealth */, 139 /* bloodsucker */, 140 /* healing_aura */, 141 /* mechanical */, 142 /* mechanical_expert */, 143 /* primal_lord */, 144 /* create_power_7 */, 145 /* create_power_12 */, 146 /* create_power_24 */,

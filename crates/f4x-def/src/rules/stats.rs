@@ -37,6 +37,9 @@ pub enum Stat {
     /// resistance penalty of its gaze, touch or life steal (only the size counts, so it is kept
     /// positive), or the level of a bonus such as Holy Bonus. Zero when it has none.
     SpecialLevel,
+    /// The mana of a unit that casts spells, where it is not what its caster ability gives
+    /// (Caster of Magic's Apprentice has 14, the Angel 24, the Djinn 35). Zero: the ability's.
+    CasterMana,
     /// Road-building strength: engineers have 1 (some 2); the stack's total divides the
     /// turns a road square takes.
     Construction,

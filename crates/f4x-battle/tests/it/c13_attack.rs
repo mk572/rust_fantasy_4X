@@ -1254,3 +1254,33 @@ fn lucky_counts_once_however_it_is_granted() {
     );
     assert_eq!(once, twice);
 }
+
+/// A spell caster that states its own mana (`Stat::CasterMana`) fights with that mana, one that
+/// does not with what its caster ability gives.
+#[test]
+fn a_casters_own_mana_is_its_battle_mana() {
+    use f4x_def::rules::weapon::caster_mana_of;
+    use f4x_def::rules::Stat;
+    // The base holds every version's units, among them the ones that state a mana.
+    let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
+    let (mut own, mut by_ability) = (0, 0);
+    for def in content.rules.units.defs() {
+        let stated = def.stats.get(&Stat::CasterMana).map_or(0, |v| v.floor());
+        let ability = caster_mana_of(&def.abilities, &content.rules);
+        if ability <= 0 {
+            continue;
+        }
+        let id = content.rules.units.id_numbered(def.num).expect("a unit");
+        let mut unit =
+            f4x_battle::unit::BattleUnit::from_def(&content.rules, id, f4x_battle::Side::Attacker);
+        unit.bind(&content);
+        if stated > 0 {
+            own += 1;
+            assert_eq!(unit.mana, stated, "{}", def.id);
+        } else {
+            by_ability += 1;
+            assert_eq!(unit.mana, ability, "{}", def.id);
+        }
+    }
+    assert!(own > 0 && by_ability > 0);
+}

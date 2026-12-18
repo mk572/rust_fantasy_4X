@@ -852,6 +852,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1053 | Mod / Rules | Caster of Magic: its random events (done) |
 | 1054 | Mod / Rules | Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done) |
 | 1058 | Client / Mod | Art and sound tables and lookups use numbers, not names (done) |
+| 1060 | Mod / Rules | (done) Caster of Magic: close the remaining gaps of `caster_of_magic_gaps.md` |
 | 1062 | Mod / Def | `disable` in table patches (done) |
 | 1063 | Mod / Def | `disable` cascade: buildings, units, races, hero templates, the building and race lists of `rules.ron` (done) |
 | 1064 | Mod / Client | `version_of` in `mod.ron`: the four version mods exclude each other (done) |
@@ -2288,6 +2289,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1054. Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done).** Caster of Magic as its DOS `MAGIC.EXE` has it, Warlord as `Caster.exe` does (`docs/modding.md`, "Neutral cities").
 
 **1058. Art and sound tables and lookups use numbers (done).** `unit_art.ron`, `icon_art.ron` and `sound.ron` (shipped and mods) are keyed by name: key them by number. Race pictures are chosen by the race's number through a client table, and `RaceDef::picture` goes. The other places that derive a picture, piece of music or city-picture slot from the original's rows (wizard music, the summoning and raising scenes, the building ranges in `cityscape.rs`, the race icon of the game-over and neutral screens) read a table too. Follows the three content rules in `CLAUDE.md`.
+
+**1060. (done) Caster of Magic: close the remaining gaps.** What `docs/caster_of_magic_gaps.md` still lists: heroes (fortress casting skill, spell points, skill values, the Necromancer's spells, Thief and Ranger abilities), fortress lightning and power, item bonus limits, Summoning Circle's cost, the city rules seen but not done (gold limit, Famine, Nature's Eye, retorts), the Poor and Rich mineral and Climate settings, Orihalcon in new-ore events, and the rows under "Not verified" and "Not checked". Check each against the program before changing it, and take its row out of the report.
 
 **1062. `disable` in table patches (done).** Design: [`mod-versions.md`](mod-versions.md). The part beside `change`, `remove` and `add` (and `enable`), `Content::disabled`, the one test `Content::is_on(table, num)`. Build lists, spell books, hire lists, race and retort choice, crafting, events, lairs, neutral cities, found items and the AI all read it. Test on `mods-example/example`.
 

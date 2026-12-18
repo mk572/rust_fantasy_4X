@@ -329,3 +329,78 @@ fn a_version_has_the_minerals_it_has_and_switches_the_others_off() {
     // The versions do not all have the same features (Caster of Magic has one more).
     assert!(seen.iter().any(|(_, n)| *n != seen[0].1), "{seen:?}");
 }
+
+/// A unit that states its own caster mana (`Stat::CasterMana`) has that mana, whatever its caster
+/// abilities give, in every version; and a unit without the stat has what the abilities give.
+#[test]
+fn a_casters_own_mana_replaces_the_abilitys() {
+    use f4x_def::rules::weapon::{caster_mana_of, caster_mana_with};
+    use f4x_def::rules::Stat;
+    let mut own = 0;
+    for ids in [vec![], vec!["caster_of_magic"], vec!["warlord"]] {
+        let c = with(&ids);
+        for u in c.rules.units.defs() {
+            let stat = u.stats.get(&Stat::CasterMana).map_or(0, |v| v.floor());
+            let by_ability = caster_mana_of(&u.abilities, &c.rules);
+            let got = caster_mana_with(&u.abilities, stat, &c.rules);
+            if stat > 0 {
+                own += 1;
+                assert!(
+                    by_ability > 0,
+                    "{} has a caster mana and no caster ability",
+                    u.id
+                );
+                assert_eq!(got, stat, "{} (mods {ids:?})", u.id);
+            } else {
+                assert_eq!(got, by_ability, "{} (mods {ids:?})", u.id);
+            }
+        }
+    }
+    assert!(own > 0, "no unit states its own caster mana");
+}
+
+/// Caster of Magic's Golem is made with Resist Elements on it: its ability gives what the spell of
+/// that name gives, in the mod's numbers.
+#[test]
+fn the_golem_resists_elements_as_the_spell_does() {
+    let c = with(&["caster_of_magic"]);
+    let ability = c
+        .rules
+        .abilities
+        .defs()
+        .iter()
+        .find(|a| a.id == "resist_elements")
+        .expect("the ability");
+    let spell = c
+        .rules
+        .spells
+        .defs()
+        .iter()
+        .find(|s| s.id == "resist_elements")
+        .expect("the spell");
+    assert!(!ability.defence.is_empty());
+    assert_eq!(ability.defence, spell.defence);
+    let golems: Vec<&UnitDef> = c
+        .rules
+        .units
+        .defs()
+        .iter()
+        .filter(|u| {
+            u.abilities
+                .iter()
+                .any(|&a| c.rules.abilities.get(a).num == ability.num)
+        })
+        .collect();
+    assert!(!golems.is_empty(), "no unit has it");
+    // The shipped game has no unit with it.
+    let base = with(&[]);
+    assert!(base
+        .rules
+        .units
+        .defs()
+        .iter()
+        .all(|u| u
+            .abilities
+            .iter()
+            .all(|&a| base.rules.abilities.get(a).id != "resist_elements")));
+}

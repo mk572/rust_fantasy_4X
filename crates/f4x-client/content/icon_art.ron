@@ -507,6 +507,7 @@
         7 /* cause_fear */: ("screens/unit_statistics/ability_132", 0),
         6 /* casts_web */: ("screens/unit_statistics/ability_131", 0),
         55 /* resist_all */: ("screens/unit_statistics/ability_033", 0),
+        148 /* resist_elements */: ("screens/unit_statistics/ability_033", 0),
         27 /* holy_bonus */: ("screens/unit_statistics/ability_034", 0),
         0 /* armor_piercing */: ("screens/unit_statistics/ability_028", 0),
         52 /* poison_touch */: ("screens/unit_statistics/ability_029", 0),

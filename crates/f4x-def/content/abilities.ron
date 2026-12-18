@@ -182,4 +182,5 @@
     (num: 145, id: "create_power_12", help: Some(3537), description: "Adds 12 to its wizard's power each turn.", unmeasured: true, power: 12, effects: []),
     (num: 146, id: "create_power_24", help: Some(3538), description: "Adds 24 to its wizard's power each turn.", unmeasured: true, power: 24, effects: []),
     (num: 147, id: "orihalcon_armor", help: Some(3061), description: "Armor set with Orihalcon crystals: more resistance, and a stronger magical ranged attack.", magic_ranged_bonus: 2, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1))]),
+    (num: 148, id: "resist_elements", help: Some(3062), description: "Resists Chaos and Nature magic as the spell Resist Elements does.", defence: [(against: [ChaosRealm, NatureRealm], effect: DefenceBonus(3)), (against: [ChaosRealm, NatureRealm], effect: ResistanceBonus(3))], effects: []),
 ]

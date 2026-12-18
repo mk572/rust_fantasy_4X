@@ -841,9 +841,9 @@ pub struct RetortDef {
     /// What each city gains for the wizard's books.
     #[serde(default)]
     pub per_book: Option<PerBook>,
-    /// Power each node the wizard holds makes more, for every year since the start.
+    /// Power each node the wizard holds makes more, for every `NodeRules::node_power_step` turns since the start.
     #[serde(default)]
-    pub node_power_per_year: i32,
+    pub node_power_per_step: i32,
     /// Percent off the overland cost of every spell that neither summons nor makes items.
     #[serde(default)]
     pub overland_cost_cut: i32,
@@ -2752,8 +2752,8 @@ pub struct NodeRules {
     pub rival_guarded_meld_percent: u32,
     /// The power a warped node gives its owner (a loss).
     pub warped_power: i32,
-    /// Turns in a year of the calendar (`RetortDef::node_power_per_year`).
-    pub turns_per_year: u32,
+    /// Turns between two steps of the Astrologer's node power (`RetortDef::node_power_per_step`).
+    pub node_power_step: u32,
     /// A node's power when the map is made: `base` plus 0 to `spread - 1`, on Arcanus and on Myrror.
     pub start_power: [(u8, u8); 2],
 }
