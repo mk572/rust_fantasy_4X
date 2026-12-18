@@ -209,3 +209,10 @@ the Tree of Knowledge's (`ux207.png`, centred in an oval of the mirror's size), 
 Caster of Magic DLC. Monument and Linking Towers have none in either: theirs come from Caster of Magic for Windows (its `Data/Building35_0.png` and `Building36_0.png`, `--windows`). Fortification has no picture anywhere:
 its Warlord picture is a wall strip, and walls are drawn by their own code (task 1031). The help topics (`text/en/help/help.ron`,
 our own words) say what the port does now, not what Warlord's manual says: keep them in step when a building gains an effect.
+
+
+## Hero abilities, goblin abilities and the new heroes (as built)
+
+- Hero abilities 149 to 175 (`abilities.ron`): data-driven through `hero_aura`, `rampage`, `charge` and `grants_by_level`; the side effects are in `Battle::field_bonus_for`. A percent bonus of Warlord is rounded to whole pluses of the d10 (`(percent * sides + 50) / 100`), so a small one can be lost (task 1117).
+- Unit abilities 176 to 180: Goblin Horde (`horde`), Pox Host (`pox`), Night Vision (`night_vision`), Rage (`rage`) and Junk Repair (`repair`). The race that Horde and Pox tell "their own" by is the bearer's `UnitDef.race`, not a number written in code.
+- Twelve new heroes, units 350 to 361 (templates in `heroes.ron`); the other versions disable them. The seven renamed heroes keep 343 to 349 and now have their own art (`scripts/warlord_mod_art.py --heroes`).

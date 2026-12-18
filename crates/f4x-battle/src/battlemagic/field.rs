@@ -336,9 +336,89 @@ impl Battle {
             });
         b.to_hit += to_hit;
         b.to_block += to_block;
-        // Warlord's hero abilities: the best bearer of each aura on the side counts, never added up.
+        // A percent to hit or to block as the die's pluses: each is one side of it.
         let sides = self.rules().combat_die.sides;
         let pluses = |percent: i32| (percent * sides + 50) / 100;
+        // Warlord's unit abilities: the horde of a boss, the pox of a host, night vision and rage.
+        {
+            let rules = &self.content.rules;
+            let race = u.race();
+            let standing = |x: &&BattleUnit| x.is_active();
+            // Goblin Horde: the best percent among the side's bearers, for the units of their race.
+            let horde = self
+                .units
+                .iter()
+                .filter(|x| x.side == mine)
+                .filter(standing)
+                .flat_map(|x| x.abilities.iter().map(move |&a| (x, a)))
+                .filter_map(|(x, a)| Some((x.race()?, rules.abilities.try_get(a)?.horde?)))
+                .filter(|(r, _)| Some(*r) == race)
+                .map(|(r, h)| {
+                    let units = self
+                        .units
+                        .iter()
+                        .filter(|y| y.side == mine && y.is_active() && y.race() == Some(r))
+                        .count() as i32;
+                    (units * h.percent_per_unit).min(h.most_percent)
+                })
+                .max()
+                .unwrap_or(0);
+            b.to_hit += pluses(horde);
+            b.to_block += pluses(horde);
+            // Pox Host: every unit of the battle, the bearer's race less so.
+            for bearer in self.units.iter().filter(standing) {
+                for pox in bearer
+                    .abilities
+                    .iter()
+                    .filter_map(|&a| rules.abilities.try_get(a)?.pox)
+                {
+                    let loss = if bearer.race().is_some() && bearer.race() == race {
+                        pox.own
+                    } else {
+                        pox.others
+                    };
+                    b.melee -= loss.attack;
+                    if u.own_ranged > 0 {
+                        b.ranged -= loss.attack;
+                    }
+                    b.defense -= loss.defense;
+                    b.resistance -= loss.resistance;
+                }
+            }
+            // Night Vision: in Darkness or Eternal Night.
+            let night = self.has_field_either(Field::Darkness)
+                || self.wizards.iter().any(|w| {
+                    w.globals.iter().any(|&s| {
+                        f4x_def::rules::global_effect::GlobalEffect::EternalNight
+                            .is_in(rules.spells.get(s))
+                    })
+                });
+            let vision = u
+                .abilities
+                .iter()
+                .filter_map(|&a| rules.abilities.try_get(a))
+                .map(|d| d.night_vision)
+                .max()
+                .unwrap_or(0);
+            if night && vision > 0 {
+                b.to_hit += pluses(vision);
+                b.to_block += pluses(vision);
+            }
+            // Rage: a figure lost is a point of attack.
+            if u.abilities
+                .iter()
+                .any(|&a| rules.abilities.try_get(a).is_some_and(|d| d.rage))
+            {
+                let lost = u.figures_start as i32 - u.figures as i32;
+                if lost > 0 {
+                    b.melee += lost;
+                    if u.own_ranged > 0 {
+                        b.ranged += lost;
+                    }
+                }
+            }
+        }
+        // Warlord's hero abilities: the best bearer of each aura on the side counts, never added up.
         let mut best_of: Vec<(Ability, i32)> = Vec::new();
         for (a, v) in self
             .units

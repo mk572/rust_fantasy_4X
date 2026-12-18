@@ -500,6 +500,25 @@ pub struct AbilityDef {
     /// value (`per_level`).
     #[serde(default)]
     pub grants_by_level: Vec<LevelGrant>,
+    /// Goblin Horde (Warlord): the units of the bearer's race on its side hit and defend better for
+    /// each unit of that race on the side.
+    #[serde(default)]
+    pub horde: Option<Horde>,
+    /// Pox Host (Warlord): while a bearer stands, every unit of the battle is weaker, the units of
+    /// the bearer's race less so.
+    #[serde(default)]
+    pub pox: Option<Pox>,
+    /// Night Vision (Warlord): the percent to hit and to defend the unit gets in Darkness or
+    /// Eternal Night (0: none).
+    #[serde(default)]
+    pub night_vision: i32,
+    /// Rage (Warlord): the unit's melee and ranged attack rise by the figures it has lost.
+    #[serde(default)]
+    pub rage: bool,
+    /// Junk Repair (Warlord): at the end of its side's turn each unit with the mark that has lost
+    /// more than `below_percent` of its hit points heals `heals`, for each bearer standing.
+    #[serde(default)]
+    pub repair: Option<Repair>,
     /// Stealth: other players do not see the unit on the map.
     #[serde(default)]
     pub unseen_overland: bool,
@@ -571,6 +590,45 @@ pub struct AbilityDef {
 #[serde(deny_unknown_fields)]
 pub struct Wound {
     pub damage: i32,
+    pub heals: i32,
+}
+
+/// Goblin Horde: `percent_per_unit` to hit and to defend for each unit of the race on the side, at
+/// most `most_percent`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Horde {
+    pub percent_per_unit: i32,
+    pub most_percent: i32,
+}
+
+/// What Pox Host takes off a unit: attack (melee and ranged), defence and resistance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PoxLoss {
+    #[serde(default)]
+    pub attack: i32,
+    #[serde(default)]
+    pub defense: i32,
+    #[serde(default)]
+    pub resistance: i32,
+}
+
+/// Pox Host: what `own` (units of the bearer's race) and `others` lose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pox {
+    pub own: PoxLoss,
+    pub others: PoxLoss,
+}
+
+/// Junk Repair: the units that carry `mark` and are below `below_percent` of their hit points
+/// heal `heals` at the end of the bearer's side's turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Repair {
+    pub mark: Id<AbilityDef>,
+    pub below_percent: i32,
     pub heals: i32,
 }
 

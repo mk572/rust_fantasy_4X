@@ -131,3 +131,173 @@ fn a_mechanical_expert_helps_the_machines_of_its_side_once() -> TestResult {
     assert_eq!(gain(&with, 3), gain(&battle, 3));
     Ok(())
 }
+
+#[test]
+fn a_unit_that_lost_figures_attacks_harder_by_what_it_lost() -> TestResult {
+    let content = Arc::new(warlord()?);
+    let rage = ability(&content, "rage")?;
+    let mut battle = playing(
+        battle_of(
+            &[(104 /* high_men_spearmen */, (10, 10))],
+            &[(104, (14, 10))],
+            1,
+        ),
+        &content,
+    );
+    battle.units[0].grant(rage);
+    let start = battle.units[0].figures_start;
+    assert!(start > 1);
+    let melee = |b: &Battle| b.field_bonus_for(&b.units[0]).melee;
+    assert_eq!(melee(&battle), 0, "nothing lost, nothing gained");
+    battle.units[0].set_figures(start - 2);
+    assert_eq!(melee(&battle), 2);
+    Ok(())
+}
+
+/// A normal unit of the original that is not of the race of unit `like`.
+fn unit_of_another_race(content: &Content, like: u16) -> Result<u16, String> {
+    let race = content
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|u| u.num == like)
+        .and_then(|u| u.race);
+    content
+        .rules
+        .units
+        .defs()
+        .iter()
+        .find(|u| u.num < 200 && u.race.is_some() && u.race != race && u.kind.is_normal())
+        .map(|u| u.num)
+        .ok_or_else(|| "no unit of another race".to_string())
+}
+
+#[test]
+fn a_pox_host_weakens_every_unit_and_its_own_race_less() -> TestResult {
+    let content = Arc::new(warlord()?);
+    let host = ability(&content, "pox_host")?;
+    let pox = content.rules.abilities.get(host).pox.ok_or("no pox")?;
+    let kin = 104; // high_men_spearmen
+    let other = unit_of_another_race(&content, kin)?;
+    let mut battle = playing(
+        battle_of(&[(kin, (10, 10)), (kin, (10, 12))], &[(other, (14, 10))], 1),
+        &content,
+    );
+    battle.units[1].grant(host);
+    let bonus = |b: &Battle, unit: usize| b.field_bonus_for(&b.units[unit]);
+    let (own, foreign) = (bonus(&battle, 0), bonus(&battle, 2));
+    assert_eq!(
+        (own.melee, own.defense),
+        (-pox.own.attack, -pox.own.defense)
+    );
+    assert_eq!(
+        (foreign.melee, foreign.defense, foreign.resistance),
+        (
+            -pox.others.attack,
+            -pox.others.defense,
+            -pox.others.resistance
+        )
+    );
+    // With the host gone the pox is too.
+    battle.units[1].kill();
+    battle.units[1].status = f4x_battle::unit::Status::Dead;
+    assert_eq!((bonus(&battle, 0).melee, bonus(&battle, 2).melee), (0, 0));
+    Ok(())
+}
+
+#[test]
+fn a_warboss_gives_its_race_to_hit_and_to_defend_by_their_number() -> TestResult {
+    let content = Arc::new(warlord()?);
+    let boss = ability(&content, "goblin_horde")?;
+    let horde = content.rules.abilities.get(boss).horde.ok_or("no horde")?;
+    let kin = 104; // high_men_spearmen
+    let sides = content.rules.battle.combat_die.sides;
+    let pluses = |percent: i32| (percent * sides + 50) / 100;
+    let mut battle = playing(
+        battle_of(
+            &[(kin, (10, 10)), (kin, (10, 12)), (kin, (12, 12))],
+            &[(kin, (14, 10))],
+            1,
+        ),
+        &content,
+    );
+    let bonus = |b: &Battle, unit: usize| {
+        let x = b.field_bonus_for(&b.units[unit]);
+        (x.to_hit, x.to_block)
+    };
+    assert_eq!(bonus(&battle, 0), (0, 0), "no boss yet");
+    battle.units[2].grant(boss);
+    let want = pluses((3 * horde.percent_per_unit).min(horde.most_percent));
+    assert_eq!(bonus(&battle, 0), (want, want));
+    assert_eq!(bonus(&battle, 3), (0, 0), "the other side has no boss");
+    Ok(())
+}
+
+#[test]
+fn night_vision_helps_only_in_darkness() -> TestResult {
+    use f4x_battle::battlemagic::field::Field;
+    use f4x_battle::testutil::drive::spell_for;
+    let content = Arc::new(warlord()?);
+    let vision = ability(&content, "night_vision")?;
+    let percent = content.rules.abilities.get(vision).night_vision;
+    let sides = content.rules.battle.combat_die.sides;
+    let mut battle = playing(
+        battle_of(
+            &[(104 /* high_men_spearmen */, (10, 10))],
+            &[(104, (14, 10))],
+            1,
+        ),
+        &content,
+    );
+    battle.units[0].grant(vision);
+    let hit = |b: &Battle| b.field_bonus_for(&b.units[0]).to_hit;
+    assert_eq!(hit(&battle), 0, "daylight");
+    let field = spell_for(Field::Darkness);
+    battle.raise_field(Side::Defender, Field::Darkness, field);
+    assert_eq!(hit(&battle), (percent * sides + 50) / 100);
+    Ok(())
+}
+
+#[test]
+fn junk_repair_mends_a_machine_that_lost_over_half_and_each_bearer_adds_a_repair() -> TestResult {
+    let content = Arc::new(warlord()?);
+    let repair_id = ability(&content, "junk_repair")?;
+    let repair = content
+        .rules
+        .abilities
+        .get(repair_id)
+        .repair
+        .ok_or("no repair")?;
+    let mut battle = playing(
+        battle_of(
+            &[
+                (104 /* high_men_spearmen */, (10, 10)),
+                (104, (10, 12)),
+                (104, (12, 12)),
+            ],
+            &[(104, (14, 10))],
+            1,
+        ),
+        &content,
+    );
+    battle.units[0].grant(repair.mark);
+    battle.units[1].grant(repair_id);
+    let max = battle.units[0].max_hit_points();
+    // Barely hurt: nothing.
+    battle.units[0].set_front_damage(1);
+    let light = battle.units[0].hit_points();
+    battle.begin_side_turn();
+    assert_eq!(battle.units[0].hit_points(), light);
+    // Only the last figure left: far past the share, so it heals, once for each bearer.
+    battle.units[0].set_figures(1);
+    assert!(battle.units[0].lost() * 100 > max * repair.below_percent);
+    let before = battle.units[0].hit_points();
+    battle.begin_side_turn();
+    assert_eq!(battle.units[0].hit_points() - before, repair.heals);
+    battle.units[2].grant(repair_id);
+    let before = battle.units[0].hit_points();
+    battle.begin_side_turn();
+    assert_eq!(battle.units[0].hit_points() - before, 2 * repair.heals);
+    Ok(())
+}

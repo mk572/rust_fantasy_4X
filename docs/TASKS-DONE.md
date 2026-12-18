@@ -851,9 +851,11 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1038 | Mod / Rules | Warlord: item powers the content and the hit point bonus can say (done) |
 | 1042 | Battle / Rules | Warlord unit abilities: Stealth, Bloodsucker, Healing Aura, Create Power, the touch attacks, custom attributes (done) |
 | 1043 | Battle / Rules | Warlord unit abilities that change a whole side: Mechanical Expert, Primal Lord (done) |
+| 1045 | Mod / Rules | ~~Warlord: the new hero abilities~~ (done) |
 | 1047 | Mod | Warlord: the building table (done) |
 | 1053 | Mod / Rules | Caster of Magic: its random events (done) |
 | 1054 | Mod / Rules | Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done) |
+| 1056 | Battle / Mod | ~~Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision~~ (done) |
 | 1058 | Client / Mod | Art and sound tables and lookups use numbers, not names (done) |
 | 1060 | Mod / Rules | (done) Caster of Magic: close the remaining gaps of `caster_of_magic_gaps.md` |
 | 1061 | Mod | (done) Caster of Magic: check the starting buildings settings against the program |
@@ -2333,11 +2335,15 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 
 **1043. Warlord unit abilities that change a whole side: Mechanical Expert, Primal Lord (done).** `side_skill` on an ability row; engineers carry Mechanical Expert, machines the `mechanical` mark. The goblin abilities went to task 1034. Plan: [`warlord.md`](warlord.md).
 
+**1045. ~~Warlord: the new hero abilities~~ (done).** `heroabil.ini` 24 to 37 and `UnitCalcPre.CAS`; used by the heroes of task 1035. Plan: [`warlord.md`](warlord.md).
+
 **1047. Warlord: the building table (done).** `mods/warlord` has the buildings of `buildings.ini` for the 14 base races: costs, upkeep, prerequisites, terrain, race lists and the flat effects of the economy scripts. A new building says what the city builder wants of it (`focus`). What waits is listed in [`warlord.md`](warlord.md).
 
 **1053. Caster of Magic: its random events (done).** AEther Flux and Stroke of Genius in place of Mana Short and Disjunction, and the extra effects of the moons and conjunctions (`docs/events.md`, last section).
 
 **1054. Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done).** Caster of Magic as its DOS `MAGIC.EXE` has it, Warlord as `Caster.exe` does (`docs/modding.md`, "Neutral cities").
+
+**1056. ~~Warlord goblin abilities~~ (done).** Goblin Horde (a Warboss: each goblin unit of its side gives goblins +3% to hit and to defend, at most 20), Pox Host (Poxbearers: goblins -1 attack and armour, others -3, -3 and -1 resistance, while one lives) and Night Vision (+10% to hit and defend in Darkness or Eternal Night) (`HELP.TXT`, `DisAbil.CAS`, `UnitCalc.CAS`, `CombatEndTurn.CAS`). Split from task 1034. Plan: [`warlord.md`](warlord.md).
 
 **1058. Art and sound tables and lookups use numbers (done).** `unit_art.ron`, `icon_art.ron` and `sound.ron` (shipped and mods) are keyed by name: key them by number. Race pictures are chosen by the race's number through a client table, and `RaceDef::picture` goes. The other places that derive a picture, piece of music or city-picture slot from the original's rows (wizard music, the summoning and raising scenes, the building ranges in `cityscape.rs`, the race icon of the game-over and neutral screens) read a table too. Follows the three content rules in `CLAUDE.md`.
 

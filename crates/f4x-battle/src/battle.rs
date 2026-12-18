@@ -757,6 +757,7 @@ impl Battle {
         events.extend(self.open_boxes(side));
         events.extend(self.side_turn_effects(side));
         events.extend(self.healing_auras(side));
+        events.extend(self.junk_repairs(side));
         // A new turn begins with the attacker: each of its units inside the city hurts it.
         if side == Side::Attacker && self.map.is_city() {
             let inside = self
@@ -764,6 +765,32 @@ impl Battle {
                 .filter(|u| self.map.in_city_area(u.cell))
                 .count() as u32;
             self.city_damage += inside;
+        }
+        events
+    }
+
+    /// Junk Repair: each machine of the side that has lost more than the ability's share of its
+    /// hit points heals, once for each unit of the side that has the ability.
+    fn junk_repairs(&mut self, side: Side) -> Vec<BattleEvent> {
+        let rules = &self.content.rules;
+        let repairs: Vec<_> = self
+            .active_units(side)
+            .flat_map(|u| u.abilities.iter())
+            .filter_map(|&a| rules.abilities.try_get(a)?.repair)
+            .collect();
+        let mut events = Vec::new();
+        for repair in repairs {
+            for id in 0..self.units.len() {
+                let u = &self.units[id];
+                let hurt = u.lost() * 100 > u.max_hit_points() * repair.below_percent;
+                if u.side != side || !u.is_active() || !u.has(repair.mark) || !hurt {
+                    continue;
+                }
+                let healed = self.units[id].heal_points(repair.heals, false);
+                if healed > 0 {
+                    events.push(BattleEvent::SpellHealed { unit: id, healed });
+                }
+            }
         }
         events
     }

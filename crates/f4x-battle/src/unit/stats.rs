@@ -151,6 +151,11 @@ impl BattleUnit {
         self.memo.clear();
     }
 
+    /// The race of the unit's kind (Goblin Horde and Pox Host tell their own race by it).
+    pub fn race(&self) -> Option<f4x_def::rules::RaceId> {
+        self.rules().and_then(|r| self.def(r)).and_then(|d| d.race)
+    }
+
     fn rules(&self) -> Option<&Rules> {
         self.memo.rules.as_deref().map(|c| &c.rules)
     }

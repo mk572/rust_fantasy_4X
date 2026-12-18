@@ -176,4 +176,9 @@
     173: "Chaos Boon",  // chaos_boon
     174: "Death Ascension",  // death_ascension
     175: "Elemental",  // elemental
+    176: "Goblin Horde",  // goblin_horde
+    177: "Pox Host",  // pox_host
+    178: "Night Vision",  // night_vision
+    179: "Rage",  // rage
+    180: "Junk Repair",  // junk_repair
 }

@@ -64,15 +64,13 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1040 | Medium | Rules / Mod | Warlord item powers: Egoism, Dark Force, Amplifier, Recharge, Stealth, Healing Aura, Binder |
 | 1041 | Medium | Battle / Mod | Warlord item powers that act on the whole battle: Chaos Conduit, Plague Lord, Eye of Storm |
 | 1044 | Medium | Battle / Rules | Warlord unit actions in battle: clones, traps, sapping, catapult, submerging, repair, retreat, spell charges |
-| 1045 | Medium | Mod / Rules | Warlord: the new hero abilities |
 | 1046 | Low | Mod / Research | Warlord: find out whether the six item powers without an item type can be crafted |
 | 1048 | Low | Mod / Art | Warlord: find the missing building pictures |
 | 1049 | Low | Rules / Diplomacy | Warlord: units that break no pact, and stealthy units scouting sites |
 | 1050 | Medium | Mod / Rules | Warlord: unit and race rules the unit tables do not hold |
-| 1051 | Medium | Battle / Rules | Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Rage, Counter Immunity |
+| 1051 | Medium | Battle / Rules | Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Counter Immunity (Rage is done) |
 | 1052 | Low | Client | The text of a world event can spill out of its box |
 | 1055 | Medium | Mod | Warlord: its random events |
-| 1056 | Medium | Battle / Mod | Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision |
 | 1057 | Low | Mod / Art | Warlord: pictures of the four new races |
 | 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
@@ -90,6 +88,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1114 | Medium | Mod / Art | Warlord: finish the seven renamed heroes (pictures, ranged attack, race, weapon slot) |
 | 1115 | Medium | Audio / Mod | Add the Caster of Magic DLC's sounds: cast sounds for its 41 added spells and Warlord's Tree of Knowledge |
 | 1116 | Low | Audio / Client | A direct table from spell number to sound file in `sound.ron`, in place of archive entry numbers with a sign |
+| 1117 | Medium | Battle / Mod | Warlord hero abilities: what is not in yet (Super Rampage's lightning breath, Elemental Master's hit points, the grants that have no spell, the Wanderer hero) |
 
 ## Descriptions
 
@@ -377,8 +376,6 @@ units. *Needs:* nothing.
 
 **1044. Warlord unit actions in battle.** Budding Clones, Install Trap, Sapping Wall, Construct Catapult, Submerge, Junk Repair, Reinforcement Unit, Tactical Retreat, spell charges on units and their recharge (`CombatEndTurn.CAS`). Plan: [`warlord.md`](warlord.md).
 
-**1045. Warlord: the new hero abilities.** `heroabil.ini` 24 to 37 and `UnitCalcPre.CAS`; used by the heroes of task 1035. Plan: [`warlord.md`](warlord.md).
-
 **1046. Warlord: the six item powers without an item type.** +5 and +6 Defense, +5 and +6 Resistance, Life Steal and Lionheart have every item type set to 0 in `itempow.ini`, so the mod treats them as `found_only`. That is certain only for Life Steal (the file says "disable"); the manual once priced Lionheart for crafting. Check in Caster of Magic for Windows with Warlord loaded whether Create Artifact offers Lionheart, or +5 Defense on a shield; also whether found items carry them (row chances of `itempow.ini`). Then correct `mods/warlord/content/item_powers.ron`. Plan: [`warlord.md`](warlord.md).
 
 **1048. Warlord: find the missing building pictures.** Monument and Linking Towers (they borrow the Amplifying Tower's) and Fortification (none; Warlord's `Building41` is a wall strip) have no picture in the mod's folder or the DOS Caster of Magic DLC. They are possibly only in Caster of Magic for Windows (its own graphics data, buildings 35, 36 and 41): look there, and add them to `scripts/warlord_mod_art.py`. Magic Market and Amplifying Tower, taken from the DLC now, may have redrawn pictures there too. Plan: [`warlord.md`](warlord.md).
@@ -387,13 +384,11 @@ units. *Needs:* nothing.
 
 **1050. Warlord: unit and race rules the unit tables do not hold.** By hand, after the import of task 1033: cheaper and dearer ships by race and Academy (`ProdCost.CAS`); the ore discounts on units; what the scripts give a race by itself (Dwarf and Klackon workers, Dwarf taxes and minerals, Goblin tax avoidance, Dwarf farmers and growth where the tables say so); units with both a ranged and a thrown or breath attack; the 40% To Defend of four units and the goblins' 20%; Xuanyuan room (a quarter more, at least one, `EcoMaxPop.CAS`); the growth a race has by the terrain of its city square and area (`EcoGrowth.CAS`); units with two levels of special attack (Sirens poison and death gaze, Poxbearers poison and death touch: the game has one `SpecialLevel`). Plan: [`warlord.md`](warlord.md), "Units".
 
-**1051. Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Rage, Counter Immunity.** `Custom1`, `Custom2`, `Custom17` and `CounterImmunity` of `UNITS.INI` (`HELP.TXT`, `UnitCalc.CAS`). Plan: [`warlord.md`](warlord.md), "The custom attributes".
+**1051. Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Counter Immunity.** Rage is done (`rage` ability 179: melee and ranged rise by the figures lost, `field_bonus_for`). `Custom1`, `Custom2`, `Custom17` and `CounterImmunity` of `UNITS.INI` (`HELP.TXT`, `UnitCalc.CAS`). Plan: [`warlord.md`](warlord.md), "The custom attributes".
 
 **1052. The text of a world event can spill out of its box.** Seen with the Conjunction of Chaos: its five lines run below the box (`f4x-client --seed 3 --turns 43 --shot FILE` with the Warlord mod).
 
 **1055. Warlord: its random events.** The mod has Caster of Magic's events (task 1053) as part of being on top of it (`docs/warlord.md`). Check which of them Warlord keeps and what it changes (manual, "events"), and correct `events` of `rules.ron` in the mod.
-
-**1056. Warlord goblin abilities.** Goblin Horde (a Warboss: each goblin unit of its side gives goblins +3% to hit and to defend, at most 20), Pox Host (Poxbearers: goblins -1 attack and armour, others -3, -3 and -1 resistance, while one lives) and Night Vision (+10% to hit and defend in Darkness or Eternal Night) (`HELP.TXT`, `DisAbil.CAS`, `UnitCalc.CAS`, `CombatEndTurn.CAS`). Split from task 1034. Plan: [`warlord.md`](warlord.md).
 
 **1057. Warlord: pictures of the four new races.** They borrow other races' townsfolk (`townsfolk` in `race_art.ron`), Goblin houses are the mounds (Warlord's house type 3 is not drawn). Settlers and Rakhshasa Manticores borrow unit pictures. Plan: [`warlord.md`](warlord.md).
 
@@ -430,5 +425,7 @@ units. *Needs:* nothing.
 **1114. Warlord: finish the seven renamed heroes.** Units 343 to 349 (Master Engineer, Berserker, Centurion, Bronze Sentinel, Arcane Archer, Everchosen, Avatar) replace heroes 0, 1, 6, 19, 30, 33 and 34 in Warlord and were written from `UNITS.INI`, `herodata.ini` and `Heronames.INI` (`docs/warlord.md`, "On top of Caster of Magic"). Left to do: (1) **pictures**: they borrow the replaced hero's pictures (`unit_art.ron`); copy Caster of Magic for Windows' own (`Data/Hero<N>.png` portraits, `Data/Units/u<N>x<facing>_<frame>.png` figures, `Data/ui<N>.png` map pictures, its numbers 0, 1, 6, 19, 30, 33, 34, and Warlord's `Hero10/16/23.png` where it redraws) with `scripts/warlord_mod_art.py` (`WINDOWS_UNITS`), after checking whether they differ from the original's; (2) the Arcane Archer's **ranged attack** is Warlord's ranged type 38 (a magic arrow, as the Druid's), written as the plain `bow` ability; (3) the Bronze Sentinel **cannot carry a weapon** (`EquipSlot` 6, 5, 5 in `herodata.ini`): `HeroKind` has no kind without a weapon slot, he has `Mage` (staff); (4) the heroes' **race** (`Race` in `UNITS.INI`: Master Engineer dwarven, Centurion orc, Bronze Sentinel Xuanyuan, Arcane Archer high elf, Berserker barbarian) is not set; decide what a hero's race does first; (5) **equipment slots** of the other heroes (`EquipSlot1` to `3`) against `HeroKind`. The new hero abilities they carry are task 1045 and the spell charges task 1044; the other 28 heroes are task 1035.
 
 **1115. Add the Caster of Magic DLC's sounds.** The spells added after the original (numbers 214 to 255: Caster of Magic's 41 and Warlord's Tree of Knowledge) have no entry in `crates/f4x-client/content/sound.ron`, so they cast in silence (`docs/sound.md`). Find what the DLC holds (`reference/mom-classic`, the DLC's folder: its `SOUNDFX.LBX` and `NEWSOUND.LBX` and the cast sound byte of its `SPELLDAT.LBX` records), extract it with `f4x-extract audio`, and give each added spell its sound in `sound.ron` (and the units' move and melee sounds the DLC adds, if any); where the DLC names none, say so per spell and pick a sound of a spell that acts alike, or none. Check Caster of Magic for Windows' sounds too for the Warlord additions. The rival's cast and a spell on several squares work as before. Add the extraction to `scripts/sound_table.py` (or the script that copies the DLC's art) and update `docs/sound.md`.
+
+**1117. Warlord hero abilities: what is not in yet.** The 14 abilities of task 1045 are in (`hero.rs`, `abilities.ron` 149 to 175, `field_bonus_for`). Left: (1) Super Rampage turns the hero's thrown attack into lightning breath; (2) Elemental Master's hit-point bonus for the elementals; (3) the ward and boon grants that have no spell or ability in the game (Divine Protection, Insulation, Fiery Fury, Spirit Link, Chaos Channels, Frenzy, Revenant, Exorcise, the race changes of Righteous Ward level 10); (4) the Wanderer (`UNITS.INI` 362, `herodata.ini` 48, the puppet hero); (5) the percent bonuses (Chosen 3% a level, Mechanical Master 2%, Elemental 4%, Goblin Horde 3%) are rounded to whole pluses of the d10, so a small bonus is lost: decide whether the dice should change; (6) Warlord's redrawn portraits `Hero10/16/23.png` (Druid, Ranger, Warlock) are not copied, because they would change art all versions share; (7) spells Warlord's templates name that the game lacks (Shadow Strike, Hierophany, Venom, Discipline, Fiery Fury, Liability, Hurricane, Planewalking, Temporal Twist, Lightning Rage, Animate Ammo). Plan: [`warlord.md`](warlord.md).
 
 **1116. A direct table from spell number to sound file.** `sound.ron` (`spells`) maps a spell number to a number that is a `SOUNDFX` entry when positive and a `NEWSOUND` entry when negative, 0 silent (`audio.rs`, `spell_sound`), so a spell's sound cannot be read or changed without knowing the archives, and a mod that brings its own sound has no way to name a file. Make the table name the file itself: spell number to a path under `assets-local/audio` (such as `soundfx/093` or the mod's own `assets/audio/...`), with silence written as no entry; the units' move and melee sounds and the global enchantments' music follow the same way. Keep the lookup through mods (key by key, the mod's own folders first), have `scripts/sound_table.py` write the paths, make `asset_check.rs` check that each named file exists, and update `docs/sound.md`, `docs/modding.md` and the example mod. *Needs:* nothing; do it before or with 1115.

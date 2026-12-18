@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum c921cf1af2e49119
+// f4x save, version 7, game 0.2.0, checksum cc43c6975f365a6d
 (
     version: 7,
     game_version: "0.2.0",
@@ -4285,7 +4285,7 @@
         feature: Some(21),
         at: (plane: Arcanus, x: 47, y: 20),
         node: None,
-        lair: Some((intact: true, gold: 0, mana: 0, items: [], prisoner: true, special: 2, fought_by: [], apparent: Some(60))),
+        lair: Some((intact: true, gold: 0, mana: 0, items: [], prisoner: true, special: 2, fought_by: [], apparent: Some(64))),
         owner: None,
     ), (
         serial: 126,
