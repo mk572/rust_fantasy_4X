@@ -59,28 +59,46 @@ It is **not a complete list of differences**, see [Not checked](#not-checked).
   landmass loop asks for 150, 250, 400, 550 and 700 squares of a plane's 2400). Ours: `magic_levels`,
   `node.power_add` and `land_sizes` (`docs/modding.md`, "Levels of the magic power and land size").
   Not done: the lair budgets (task 1080).
-- **Difficulty levels (task 1079):** seven (Easy, Normal, Fair, Advanced, Expert, Master, Lunatic; the
-  new game starts at Normal, as the DLC does), read from the program. `WIZARDS.EXE` data segment
-  0x1FEA: the table of eight words a level (growth, the computer wizards' overland spell cost, production,
-  gold, power, research, food, upkeep; the original's outpost growth is gone); the score percent is
-  50, 100, 120, 150, 175, 200, 250 (overlay 107 near 0xa8c); the raiders are `(level + 2) / 8` of the
-  troops, not `/ 6` (`Make_Raiders`); the events' pressure is 50, 66, 75, 80 and then 100 (`Determine_Event`);
-  a fled battle is safe for the human on Easy only. `MAGIC.EXE`: the human starts with `(8 - level) * 20` gold; a
-  computer wizard with 0, 120, 140, 250, 500, 700 and 900 gold and a quarter of it in mana (overlay 56); its
-  picks are `max(12, 8 + level)`; the lair monster budget is halved on Easy and the same on every other level, the
-  lair treasure follows no level (overlay 51). Not in the engine yet (task 1081): the computer wizards'
-  overland spell cost (100, 80, 80, 66, 50, 50, 40 percent), the fortress lightning, hero experience and the
-  conquest destruction by level; the DLC's own way of making the computer wizards (no erasure dice, no
-  consolidation, no Myrran rule; the levels say none); its monster and raider clocks, which are not
-  `monster_clock_base - step * level` (`Make_Monsters` adds `Random(3) - 1 + level` to a counter that has to
-  pass a number of the land size and the turn); the computer wizards' extra swordsmen; the outpost growth
-  (a quarter chance a level above Easy of one to three more).
 - **Checked, no gap:**
   - Legendary: (level + 1) * 5 fame, Super Legendary (level + 1) * 7.5; the help text's 3 is stale.
   - Huntress without Web: the manual's change log removes it ("Removed Web Spell from Huntress hero").
   - The Nomads' road bonus is +50 percent trade before the cap (`City_Gold_Production`): `trade_percent` of the race.
 - **Found, not done:**
   - Zombies have -1 to block in a battle (`Battle_Unit_Regular_Stats`); ours has no such stat.
+
+## Difficulty levels (tasks 1079, 1081, 1082)
+
+Read from the DLC's programs (`WIZARDS.EXE`, `MAGIC.EXE`), which win over the manual's change log and
+`Difficulty.ods` (they describe other versions: score 60, 100, 130 and so on, Normal production 90).
+
+**Done (task 1079):** seven levels, Easy, Normal, Fair, Advanced, Expert, Master and Lunatic (ranks 0 to 6; a
+new game starts at Normal, as the DLC does).
+
+| What | Where in the program | Value by level |
+|---|---|---|
+| AI growth, production, gold, power, research, food, upkeep | `WIZARDS.EXE` data 0x1FEA, eight words a level | the table in `rules_settings.ron` of the mod |
+| Score | `WIZARDS.EXE` overlay 107 near 0xa8c | 50, 100, 120, 150, 175, 200, 250 percent |
+| Event pressure | `Determine_Event` (jump table) | 50, 66, 75, 80, then 100 percent |
+| Raiders | `Make_Raiders` | `(level + 2) / 8` of the troops (the original's `level / 6`) |
+| Safe flee | `Retreat_From_Combat` | the human on Easy only |
+| Human's gold | `MAGIC.EXE` overlay 56 | `(8 - level) * 20`; no mana |
+| Computer wizard's gold, mana | overlay 56, table at 0x2b0 | 0, 120, 140, 250, 500, 700, 900; mana a quarter of it |
+| Computer wizard's picks | overlay 56 | `max(12, 8 + level)` |
+| Lair monsters | overlay 51 near 0x3234 | halved on Easy, the same on every other level |
+| Lair treasure | overlay 51 | none: the original's `loot * 4 / (level + 1)` is gone |
+
+**Not done:**
+- Task 1081, no setting in the engine: the table's second word, where the original had the outpost growth, is
+  now the computer wizards' overland spell cost (100, 80, 80, 66, 50, 50, 40 percent; the casts of Spell of
+  Mastery and Return excepted), and the outposts grow by a quarter chance a level above Easy of one to three more;
+  the fortress lightning's strength and length by level; the hero experience from battles (50 percent a level);
+  how much of a conquered city is destroyed (10, 20, 28, 35, 40, 45 percent in the manual).
+- Task 1082, a different rule, not a figure: the computer wizards are made by a routine of their own (no
+  erasure dice, no consolidation of realms, no Myrran rule; levels above Normal take another branch with
+  chances that fall with the level), so the levels say none of those; the monsters' clock, which adds
+  `Random(3) - 1 + level` to a counter that has to pass a number of the land size and the turn (ours is
+  `monster_clock_base - step * rank`); the raiders' count scaled down by the turn before 80; the extra
+  swordsmen of the computer wizards.
 
 ## Wrong in the first report
 
