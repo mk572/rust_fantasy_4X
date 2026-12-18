@@ -1180,7 +1180,8 @@ fn check_items(r: &Rules, p: &mut Issues) {
                 p.dangling(P, &who, "abilities", "ability", ability.num());
             }
         }
-        if power.kinds.is_empty() {
+        // A power that fits no item type comes only on items that are found or bought.
+        if power.kinds.is_empty() && !power.found_only {
             p.missing(P, &who, "kinds (it fits no item type)");
         }
     }
