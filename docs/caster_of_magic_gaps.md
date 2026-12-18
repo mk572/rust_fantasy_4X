@@ -18,7 +18,6 @@ coal.
 
 ## City rules seen in the program, not done
 
-- The program has no limit of 255 gold for a city.
 - Famine adds no unrest there, and Nature's Eye seems to add 4 research.
 - Some retorts add to a city's taxes, power or research.
 

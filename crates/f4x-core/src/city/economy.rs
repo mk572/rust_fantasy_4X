@@ -1790,7 +1790,6 @@ impl<'a> Economy<'a> {
                 gold += production;
             }
         }
-        let gold = gold.min(HalfInt::from_int(255));
 
         let gold_upkeep = HalfInt::from_int(self.city_building_upkeep(city) as i32);
         let research = compute(
