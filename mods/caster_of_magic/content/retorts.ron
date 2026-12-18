@@ -13,4 +13,10 @@
         (num: 16 /* charismatic */, cost: 1, requires: []),
         (num: 17 /* artificer */, cost: 1, requires: [], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)), (condition: All([RealmIs(Arcane), Not(SpellIs(Crafting))]), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))]),
     ],
+    // The retorts the program's list no longer holds: its slots 2 to 6, 11 and 12 went to the DLC's own retorts
+    // (Specialist, Tactician, Omniscient, Cult Leader, Guardian, Astrologer, Spellweaver; names of `WIZARDS.EXE`).
+    disable: [
+        2 /* chaos_mastery */, 3 /* nature_mastery */, 4 /* sorcery_mastery */, 5 /* infernal_power */,
+        6 /* divine_power */, 11 /* mana_focusing */, 12 /* node_mastery */,
+    ],
 )

@@ -38,7 +38,10 @@
         (num: 34 /* magic_market */, help: None, cost: 72, upkeep_gold: 2, requires: [], races: [0,1,2,3,6,7,8,9,10,11,12,13], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityMana,op:Add,value:6,types:[]))], shape: 2, tags: [UranusPower], autobuild_rank: Some(290)),
         (num: 35 /* amplifying_tower */, help: None, upkeep_gold: 20, requires: [16], replaces: None, races: [1,2,3,5,6,7,8,9,10,11,12,13], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CastingSkill,op:Add,value:7,types:[]))], shape: 3, needs_building_tree: false, tags: [UranusSkill], autobuild_rank: Some(300)),
     ],
+    // The buildings the program's table (`BUILDDAT.LBX`) no longer holds: its slots 4, 13 and 23 went to the DLC's
+    // Colosseum, Magic Market and Amplifying Tower (rows 33 to 35 here); then Warlord's.
     disable: [
+        1 /* armory */, 10 /* ship_yard */, 20 /* temple */,
         36 /* monument */, 37 /* linking_towers */, 38 /* fortification */, 39 /* hangar */, 40 /* brewery */, 41 /* lava_smelter */, 42 /* tree_of_life */, 43 /* caravanserai */, 44 /* undercity_hive_network */, 45 /* baray */, 46 /* hillfort */, 47 /* warlords_hold */, 48 /* witches_convent */, 49 /* academy */, 50 /* military_workshop */, 51 /* idol_of_divine_bull */, 52 /* tree_of_magic */, 53 /* pool_of_repentance */, 54 /* dragon_mound */, 55 /* altar_of_storm */, 56 /* ludus_agoge */, 57 /* altar_of_the_sun */, 58 /* altar_of_the_moon */, 59 /* frost_club_hall */, 60 /* sancta_basilica */, 61 /* mother_fungus */,
     ],
 )

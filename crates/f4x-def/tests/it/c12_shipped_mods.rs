@@ -494,3 +494,46 @@ fn the_lair_tiers_of_a_young_game_fall_with_the_level() {
         );
     }
 }
+
+/// What Caster of Magic switches off (retorts and buildings of the program's lists that its own took the place of)
+/// is not wanted by anything that stays: no ready-made wizard holds such a retort, no building that stays needs
+/// or replaces one, no race's neutral city lists one, and the lair treasure does not name one.
+#[test]
+fn what_the_caster_of_magic_mod_switches_off_nothing_that_stays_asks_for() {
+    let c = with(&["caster_of_magic"]);
+    let r = &c.rules;
+    assert!(r.retorts.off_nums().next().is_some() && r.buildings.off_nums().next().is_some());
+    for (_, wizard) in r.wizards.iter() {
+        for retort in &wizard.retorts {
+            assert!(
+                r.retorts.is_on(retort.num()),
+                "wizard {} holds retort {} that is off",
+                wizard.num,
+                retort.num()
+            );
+        }
+    }
+    for (_, building) in r.buildings.iter() {
+        for need in building.requires.iter().chain(building.replaces.iter()) {
+            assert!(
+                r.buildings.is_on(need.num()),
+                "building {} needs {} that is off",
+                building.num,
+                need.num()
+            );
+        }
+    }
+    for (_, race) in r.races.iter() {
+        for (_, building) in &race.neutral_buildings {
+            assert!(
+                r.buildings.is_on(building.num()),
+                "race {} builds {} in a neutral city, which is off",
+                race.num,
+                building.num()
+            );
+        }
+    }
+    for &retort in &r.lairs.retort_never {
+        assert!(r.retorts.try_get(f4x_def::rules::Id::new(retort)).is_some());
+    }
+}

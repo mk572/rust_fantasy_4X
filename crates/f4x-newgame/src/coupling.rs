@@ -30,7 +30,8 @@ pub const RETORTS: &[(u16, &str)] = &[
 pub fn problems(rules: &Rules) -> Vec<String> {
     let mut bad = Vec::new();
     for &(num, alias) in RETORTS {
-        let found = rules.retorts.defs().iter().find(|d| d.num == num);
+        // A row a mod switched off still leads to its alias: the number was not given to another retort.
+        let found = rules.retorts.by_num(num);
         if found.map(|d| d.id.as_str()) != Some(alias) {
             bad.push(format!(
                 "the code uses retort {num} as {alias}; the content has {}",

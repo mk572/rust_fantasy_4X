@@ -153,6 +153,7 @@ new game starts at Normal, as the DLC does).
 - **Dwarf taxes:** ours did not lack them, it doubled them.
 - **Dark Rituals:** the program's version is in the mod as a spell of its own, "Dark Ritual" (237),
   beside the original's.
+- **Retorts and buildings:** the program has 18 retorts, with Specialist, Tactician, Omniscient, Cult Leader, Guardian, Astrologer and Spellweaver in the slots of Chaos, Nature and Sorcery Mastery, Infernal and Divine Power, Mana Focusing and Node Mastery; and no Armory, Ship Yard or Temple (the Colosseum, Magic Market and Amplifying Tower have their slots). The mod switches the originals off (task 1113).
 - **Charmed:** the program still adds 30 resistance, as ours does. "Never fails a resistance roll"
   describes the effect in practice; there is nothing to fix.
 
