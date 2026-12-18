@@ -1,11 +1,14 @@
+// The units of Caster of Magic (327 to 333) that Warlord has under other names are not on the race lists.
 (
     change: [
         (num: 0 /* barbarian */, units: [44,39,40,41,42,43,45,223,206,259,204]),
         (num: 2 /* dark_elf */, units: [62,57,58,60,59,226,262,201,61,255,64,63,65]),
         (num: 3 /* draconian */, units: [72,73,66,67,69,68,240,241,233,71,70,75,74]),
-        (num: 6 /* halfling */, units: [93,89,90,91,264,92,242,94,217,205,230]),
+        (num: 6 /* halfling */, units: [93,89,90,91,264,92,242,94,217,205,230], research_per_citizen: 1),
         (num: 10 /* lizardman */, units: [125,120,121,219,228,124,122,198,235,123,218,261,126]),
         (num: 12 /* orc */, units: [139,145,137,138,140,141,142,144,246,202,237,250,225,143,211,146]),
         (num: 13 /* troll */, units: [151,147,148,254,149,150,238,152,153,209]),
+        // What the scripts give a race by itself is task 1050; until then Caster of Magic's: Dwarf taxes, Halfling research.
+        (num: 4 /* dwarven */, tax_percent: Some(150)),
     ],
 )

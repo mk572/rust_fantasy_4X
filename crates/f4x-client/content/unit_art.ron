@@ -201,7 +201,7 @@
     (num: 195 /* djinn */, picture: Some("art/units/djinn/picture"), figure: Some("art/units/djinn/figure"), portrait: None, summon: Some(41)),
     (num: 196 /* sky_drake */, picture: Some("art/units/sky_drake/picture"), figure: Some("art/units/sky_drake/figure"), portrait: None, summon: Some(42)),
     (num: 197 /* nagas */, picture: Some("art/units/nagas/picture"), figure: Some("art/units/nagas/figure"), portrait: None, summon: Some(43)),
-    (num: 198 /* lizardman_carrack */, picture: Some("art/units/trireme/picture"), figure: Some("art/units/trireme/figure"), portrait: None),
+    (num: 198 /* lizardman_carrack */, picture: Some("art/units/lizardman_carrack/picture"), figure: Some("art/units/lizardman_carrack/figure"), portrait: None),
     (num: 199 /* beastmen_monks */, picture: Some("art/units/beastmen_priests/picture"), figure: Some("art/units/beastmen_priests/figure"), portrait: None),
     (num: 200 /* beastmen_disciples */, picture: Some("art/units/beastmen_priests/picture"), figure: Some("art/units/beastmen_priests/figure"), portrait: None),
     (num: 201 /* dark_elf_adepts */, picture: Some("art/units/dark_elf_adepts/picture"), figure: Some("art/units/dark_elf_adepts/figure"), portrait: None),
@@ -346,4 +346,12 @@
     (num: 334 /* wild_boars */, picture: Some("art/units/wild_boars/picture"), figure: Some("art/units/wild_boars/figure"), portrait: None),
     (num: 335 /* water_elemental */, picture: Some("art/units/water_elemental/picture"), figure: Some("art/units/water_elemental/figure"), portrait: None),
     (num: 336 /* great_lizard */, picture: Some("art/units/great_lizard/picture"), figure: Some("art/units/great_lizard/figure"), portrait: None),
+    // The replaced hero's pictures until Warlord's own (Caster of Magic for Windows) are copied.
+    (num: 343 /* master_engineer */, picture: Some("art/units/dwarf/picture"), figure: Some("art/units/dwarf/figure"), portrait: Some("art/units/dwarf/portrait")),
+    (num: 344 /* berserker */, picture: Some("art/units/barbarian/picture"), figure: Some("art/units/barbarian/figure"), portrait: Some("art/units/barbarian/portrait")),
+    (num: 345 /* centurion */, picture: Some("art/units/orc_warrior/picture"), figure: Some("art/units/orc_warrior/figure"), portrait: Some("art/units/orc_warrior/portrait")),
+    (num: 346 /* bronze_sentinel */, picture: Some("art/units/golden_one/picture"), figure: Some("art/units/golden_one/figure"), portrait: Some("art/units/golden_one/portrait")),
+    (num: 347 /* warlord_arcane_archer */, picture: Some("art/units/elven_archer/picture"), figure: Some("art/units/elven_archer/figure"), portrait: Some("art/units/elven_archer/portrait")),
+    (num: 348 /* everchosen */, picture: Some("art/units/chaos_warrior/picture"), figure: Some("art/units/chaos_warrior/figure"), portrait: Some("art/units/chaos_warrior/portrait")),
+    (num: 349 /* avatar */, picture: Some("art/units/chosen/picture"), figure: Some("art/units/chosen/figure"), portrait: Some("art/units/chosen/portrait")),
 ]

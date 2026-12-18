@@ -3,10 +3,37 @@
 `mods/warlord` follows Caster of Magic for Windows: Warlord, version 1.5.12.9 (by Suppanut, on Seravy's Caster of Magic for Windows).
 
 **Since task 1065 the base holds Warlord's content.** The base is the union of the original, Caster of Magic and Warlord, and
-`mods/warlord` is the version mod that makes the game Warlord: its `content/*.ron` are `disable` lists for what only the
-other versions have (Caster of Magic's units 327 to 342, its item powers, its spell and Orihalcon), and its `text/` the version's own
-names. The sections below say where Warlord's rows come from and what was decided for them; the rows are in `crates/f4x-def/content/`,
+`mods/warlord` is the version mod that makes the game Warlord: its `content/*.ron` are Caster of Magic's files with Warlord's own
+tables left alone (next section), and its `text/` the version's own names. The sections below say where Warlord's rows come from and what was decided for them; the rows are in `crates/f4x-def/content/`,
 and their pictures in `assets-local/` (`scripts/warlord_mod_art.py`, see the last section). `docs/mod-versions.md` describes the layout.
+
+## On top of Caster of Magic
+
+Warlord is Caster of Magic with more, so `mods/warlord` holds what `mods/caster_of_magic` holds (19 December 2026): its rules (`rules.ron`,
+`rules_settings.ron` with the seven levels, `lairs.ron`, `battle.ron`), spells, retorts, ready-made wizards, heroes, premade items, minerals,
+terrain, experience, the levers of its abilities, and the content only it has (the spells, retorts, item powers, premade items and Orihalcon
+the version mod used to switch off). A rule or a lever that Caster of Magic gets later goes into the Warlord files too:
+`c12_shipped_mods::warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide` fails until it does.
+
+What Warlord decides itself, because its tables (`UNITS.INI`, `buildings.ini`, `races.ini`, `itempow.ini`, the scripts) say so, stays the base's and is
+not patched back: the race units, ships and machines, the buildings, the races (unit lists, growth, neutral buildings, room by terrain),
+the item powers' costs and kinds, the neutral cities (`city.neutral`; "above Normal" is rank 2 of the seven levels), the racial unrest of the
+18 races, the item limit of Enchant Item, Invisibility giving Stealth, Exorcise by the unit's level, and the Tree of Knowledge. Where the
+tables say nothing yet, Caster of Magic's value stands (Dwarf taxes and Halfling research until task 1050; heroes and summoned creatures
+until task 1035).
+
+Switched off, as in Caster of Magic: the spells and retorts the program's tables no longer hold (`spells.ron`, `retorts.ron`).
+A unit that is not in Warlord's `UNITS.INI` is off, settlers aside (decided 19 December 2026): Caster of Magic's units 327 to 333
+(Carrack, Dark Elf Apprentices, Draconian Saints, Orc Horde, Halfling Magicians, Barbarian Spellzerkers, Troll Magicians) are different
+units from Warlord's of the same places, as their pictures differ, so they are off, and so are its heroes 337 to 342 and the Basilisk.
+Warlord has the Wild Boars ("Boars"), Water Elemental and Great Lizard: these are on.
+
+Warlord renames and changes seven of the original's heroes (`UNITS.INI` 0, 1, 6, 19, 30, 33, 34). They are added as units 343 to 349 (Master
+Engineer, Berserker, Centurion, Bronze Sentinel, Arcane Archer, Everchosen, Avatar: stats from `UNITS.INI`, hero records from `herodata.ini`,
+names from `Heronames.INI`) and the seven they replace (Dwarf, Barbarian, Orc Warrior, Golden One, Elven Archer, Chaos Warrior, Chosen) are
+off in Warlord; every other version has them the other way round. Their pictures are the replaced hero's until Warlord's own are copied. Not
+yet in the game: the new hero abilities they carry (task 1045), spell charges (1044), the Bronze Sentinel's missing weapon slot, and
+Warlord's own race for a hero; Caster of Magic's hero values (for the 28 other heroes) stand until task 1035.
 
 ## Decisions (14 December 2026)
 
@@ -106,7 +133,7 @@ What the import leaves out:
 - A `Caster` below 30 is the game's Spellcaster (20 mana), whatever the number.
 - Sea Hags require a building number (110) that `buildings.ini` does not have; only their other requirement is kept.
 
-Pictures: the units Warlord draws get its figures and map picture (`scripts/warlord_mod_art.py`); the others look as in the game. Carrack, Beastmen Monks and Disciples, Orc Hoplites and Halfling Magisters are not drawn by Warlord and borrow a unit of the game (`client/unit_art.ron`).
+Pictures: the units Warlord draws get its figures and map picture (`scripts/warlord_mod_art.py`); the others look as in the game; the Lizardman Carrack has Caster of Magic for Windows' own picture (unit 39 there). Beastmen Monks and Disciples, Orc Hoplites and Halfling Magisters are not drawn by Warlord and borrow a unit of the game (`client/unit_art.ron`).
 
 ## The four new races
 

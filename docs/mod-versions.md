@@ -74,7 +74,7 @@ version mods' rows moved with it. `terrain` and `features` stay 1-based: their i
 
 The base now holds the union: Warlord's rows and values (races 14..17 included), plus the rows only Caster of Magic has (units 327..342, item
 powers 72..78 and 83, spell 255; the four units both mods have are Warlord's). The numbers are closed. Every version mod is a set of `disable`
-lists (cascading) and `change` rows that restore the version's own values; `warlord` is `disable` lists only. Orihalcon (feature 23) is in the base, as `features` is a registry too (`disable` works on it); the versions that lack it switch it off. `terrain` stays a plain table that refuses `disable`: no version drops a terrain. Names and help for the shared rows are Warlord's in the base; the other
+lists (cascading) and `change` rows that restore the version's own values; `warlord` was `disable` lists only until 19 December 2026; it now holds Caster of Magic's files with Warlord's own tables left alone (`docs/warlord.md`, "On top of Caster of Magic"). Orihalcon (feature 23) is in the base, as `features` is a registry too (`disable` works on it); the versions that lack it switch it off. `terrain` stays a plain table that refuses `disable`: no version drops a terrain. Names and help for the shared rows are Warlord's in the base; the other
 version mods carry the old names and help (`text/en/name/*.ron`, `help/help.ron`) as overrides. The art tables of the units, spells, races and
 icons are in the base (`client/*_art.ron`); their pictures stay in the mods that bring the rows.
 The tests play the **base with `original_1_3`** (`f4x_def::testdir::shipped`, one version is always in play); `shipped_base` is the sandbox and

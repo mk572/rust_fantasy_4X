@@ -537,3 +537,86 @@ fn what_the_caster_of_magic_mod_switches_off_nothing_that_stays_asks_for() {
         assert!(r.retorts.try_get(f4x_def::rules::Id::new(retort)).is_some());
     }
 }
+
+/// Warlord is on top of Caster of Magic (`docs/warlord.md`): what Caster of Magic's files set and
+/// Warlord's own tables do not decide is the same in both, so a rule or a lever added to one is
+/// added to the other. What Warlord decides itself is listed here: the units, buildings and races of
+/// its tables, their item powers, the neutral cities, the racial unrest and the limit of an item.
+#[test]
+fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
+    let com = with(&["caster_of_magic"]);
+    let war = with(&["warlord"]);
+    assert_eq!(format!("{:?}", com.settings), format!("{:?}", war.settings));
+    assert_eq!(format!("{:?}", com.features), format!("{:?}", war.features));
+    assert_eq!(format!("{:?}", com.terrains), format!("{:?}", war.terrains));
+    // The rules but for the three parts Warlord's own tables set.
+    let mut config = com.rules.config.clone();
+    config.city.neutral = war.rules.config.city.neutral;
+    config.racial_unrest = war.rules.config.racial_unrest.clone();
+    config.item.enchant_max_power_cost = war.rules.config.item.enchant_max_power_cost;
+    assert_eq!(format!("{config:?}"), format!("{:?}", war.rules.config));
+    // Each of these tables is the same row by row: the rows both versions switch on, but for the ones named.
+    fn same<T: std::fmt::Debug>(
+        what: &str,
+        a: &[T],
+        b: &[T],
+        num: impl Fn(&T) -> u16,
+        except: &[u16],
+    ) {
+        let mut compared = 0;
+        for row in a {
+            let n = num(row);
+            if except.contains(&n) {
+                continue;
+            }
+            if let Some(other) = b.iter().find(|r| num(r) == n) {
+                compared += 1;
+                assert_eq!(format!("{row:?}"), format!("{other:?}"), "{what} {n}");
+            }
+        }
+        assert!(compared > 0, "{what}: nothing compared");
+    }
+    let (c, w) = (&com.rules, &war.rules);
+    let num_of = |s: &str, defs: &[f4x_def::rules::SpellDef]| {
+        defs.iter().find(|d| d.id == s).map(|d| d.num).expect(s)
+    };
+    // Warlord's Tree of Knowledge has no counterpart; Invisibility gives Stealth in Warlord.
+    let invisibility = ability(&com, "invisibility");
+    same(
+        "ability",
+        c.abilities.defs(),
+        w.abilities.defs(),
+        |d| d.num,
+        &[invisibility],
+    );
+    let tree = num_of("tree_of_knowledge", w.spells.defs());
+    same(
+        "spell",
+        c.spells.defs(),
+        w.spells.defs(),
+        |d| d.num,
+        &[tree],
+    );
+    same("retort", c.retorts.defs(), w.retorts.defs(), |d| d.num, &[]);
+    same(
+        "level path",
+        c.level_paths.defs(),
+        w.level_paths.defs(),
+        |d| d.num,
+        &[],
+    );
+    same("wizard", c.wizards.defs(), w.wizards.defs(), |d| d.num, &[]);
+    same("item", c.items.defs(), w.items.defs(), |d| d.num, &[]);
+    // Heroes and summoned creatures are not in Warlord's unit tables yet.
+    let creatures = |defs: &[UnitDef]| -> Vec<UnitDef> {
+        let wanted = |u: &&UnitDef| matches!(u.kind, UnitKind::Hero | UnitKind::Summoned);
+        defs.iter().filter(wanted).cloned().collect()
+    };
+    same(
+        "unit",
+        &creatures(c.units.defs()),
+        &creatures(w.units.defs()),
+        |d| d.num,
+        &[],
+    );
+}

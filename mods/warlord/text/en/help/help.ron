@@ -1,0 +1,23 @@
+// Caster of Magic's help for what Warlord takes over from it: the ready-made wizards and the events.
+[
+    (index: 659, title: "Merlin", text: "Wizard of life and nature: six books of life and five of nature. A Sage Master: research is faster."),
+    (index: 660, title: "Raven", text: "A native shaman with six books each of sorcery and nature."),
+    (index: 661, title: "Sharee", text: "A voodoo priestess: six books of death and five of chaos. A Conjurer: summoning costs her less."),
+    (index: 662, title: "Lo Pan", text: "An eastern mystic: five books of sorcery and six of chaos. He has Alchemy: he exchanges gold and mana one for one."),
+    (index: 663, title: "Jafar", text: "A nomad sorcerer with ten books of sorcery. A Warlord: his units have one level more."),
+    (index: 664, title: "Oberic", text: "An elementalist: six books of nature and five of chaos. An Astrologer: his units are safe from the auras of nodes, which give him more power as the years pass."),
+    (index: 665, title: "Tauron", text: "A demonic force with ten books of chaos. A Channeler: casts in battle as if at the fortress, and pays half the upkeep of spells."),
+    (index: 666, title: "Sss'ra", text: "A draconian warlock: five books of life and six of chaos. A Myrran: starts on Myrror with a Myrror race."),
+    (index: 667, title: "Rjak", text: "A warlock with ten books of death. A Spellweaver: most overland spells cost a third less."),
+    (index: 668, title: "Freya", text: "An elvish sylph with ten books of nature. A Guardian: troops defending her cities fight better, and cities of her home race grow larger."),
+    (index: 669, title: "Horus", text: "A sorcerer: six books of life and five of sorcery. An Archmage: more casting skill, gained faster."),
+    (index: 670, title: "Ariel", text: "A high priestess with ten books of life. A Runemaster: dispelling spells are stronger, and her own spells are harder to dispel."),
+    (index: 671, title: "Tlaloc", text: "An Aztec priest: five books of nature and six of death. A Cult Leader: religious buildings make more power and calm more unrest."),
+    (index: 672, title: "Kali", text: "A witch: six books of sorcery and five of death. An Artificer: magic items cost her half, and she begins knowing how to make them."),
+    (index: 3060, title: "AEther Flux", text: "While it lasts, every spell costs half as much to cast."),
+    (index: 770, title: "Sorcery Conjunction", text: "Sorcery nodes give twice their power and other nodes half. Power spent on casting skill counts three times."),
+    (index: 771, title: "Chaos Conjunction", text: "Chaos nodes give twice their power and other nodes half. Direct damage spells are a third stronger."),
+    (index: 772, title: "Nature Conjunction", text: "Nature nodes give twice their power and other nodes half. Fantastic creatures other than those of Death gain +2 defense and resistance."),
+    (index: 773, title: "Bad Moon", text: "The temples of the evil give twice their power and those of the good half. All units lose 2 resistance in battle."),
+    (index: 774, title: "Good Moon", text: "The temples of the good give twice their power and those of the evil half. Unit enchantments cost half as much."),
+]

@@ -74,6 +74,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1091 | Low | Mod / Rules | Caster of Magic: spell trading and tribute (the patience cost, ties, the +7, tribute scaled by turn) |
 | 1093 | Low | Mod / AI | Caster of Magic: the starting feeling from shared books and alignment (needs the program checked first) |
 | 1112 | Low | Client / Mod | Caster of Magic: the lair question names the guards as a few or many (the program's wording by count) |
+| 1114 | Medium | Mod / Art | Warlord: finish the seven renamed heroes (pictures, ranged attack, race, weapon slot) |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
@@ -368,9 +369,9 @@ units. *Needs:* nothing.
 
 **1052. The text of a world event can spill out of its box.** Seen with the Conjunction of Chaos: its five lines run below the box (`f4x-client --seed 3 --turns 43 --shot FILE` with the Warlord mod).
 
-**1055. Warlord: its random events.** Check which of Caster of Magic's events (task 1053) Warlord keeps and what it changes (manual, "events"), and set `events` of `rules.ron` in the mod.
+**1055. Warlord: its random events.** The mod has Caster of Magic's events (task 1053) as part of being on top of it (`docs/warlord.md`). Check which of them Warlord keeps and what it changes (manual, "events"), and correct `events` of `rules.ron` in the mod.
 
-**1035. Warlord: the heroes.** Stats, level gains and the 12 new heroes; abilities as far as task 1027's tasks have them. Plan: [`warlord.md`](warlord.md). *Needs:* 1033, 1045.
+**1035. Warlord: the heroes.** The mod has Caster of Magic's heroes for now, and the seven Warlord renames as units 343 to 349 (`docs/warlord.md`). Stats, level gains and the 12 new heroes; abilities as far as task 1027's tasks have them. Plan: [`warlord.md`](warlord.md). *Needs:* 1033, 1045.
 
 **1036. Warlord: the Civizard map tiles.** The mod's `tiles/` (1,761 pictures of 20x18) come from the Civizard tileset. The user checks who holds the rights first; the copy script of task 1026 leaves them out until then. Plan: [`warlord.md`](warlord.md). *Needs:* 1026.
 
@@ -413,6 +414,8 @@ units. *Needs:* nothing.
 **1093. Caster of Magic: the starting feeling from shared books and alignment.** The manual (not yet checked in the program) says a new game starts each pair at +2 for each shared book (every realm) less `3 * (|alignment difference| - 4)`, with alignment `(Nature + Life) - (Chaos + Death)`; the best is +35 and the worst -66. Our `start_feeling` (`opinion.rs`) has the original's way and a colour-wheel way (`color_wheel_relations`). First find the program's start routine (`INITGAME`-side, overlay 49/50 or `Init_Overland`) and check the manual's formula against it; then give `opinion` levers for it (a book weight, an alignment weight, a free zone of 4) and set them in Caster of Magic.
 
 **1112. Caster of Magic: the lair question's wording by count.** Found in task 1084, from `Do_Lair_Confirm` (overlay 83). The Official Release always says "Scouts have spotted ..." (`site.ask`); the program picks by the number of figures that stand guard: up to 2 "Scouts have spotted", 3 or 4 "Scouts have seen a few", 5 or more "The site is guarded by many" (strings at data offsets 0x4b82, 0x6c11 and 0x744d; the figure count is the low four bits of the site's field). Wording only, no rule. `site.ask` has `one` and `other` forms, so it needs two more forms (a few, many) or a count range in the text system (`docs/text.md`), set for the mod only.
+
+**1114. Warlord: finish the seven renamed heroes.** Units 343 to 349 (Master Engineer, Berserker, Centurion, Bronze Sentinel, Arcane Archer, Everchosen, Avatar) replace heroes 0, 1, 6, 19, 30, 33 and 34 in Warlord and were written from `UNITS.INI`, `herodata.ini` and `Heronames.INI` (`docs/warlord.md`, "On top of Caster of Magic"). Left to do: (1) **pictures**: they borrow the replaced hero's pictures (`unit_art.ron`); copy Caster of Magic for Windows' own (`Data/Hero<N>.png` portraits, `Data/Units/u<N>x<facing>_<frame>.png` figures, `Data/ui<N>.png` map pictures, its numbers 0, 1, 6, 19, 30, 33, 34, and Warlord's `Hero10/16/23.png` where it redraws) with `scripts/warlord_mod_art.py` (`WINDOWS_UNITS`), after checking whether they differ from the original's; (2) the Arcane Archer's **ranged attack** is Warlord's ranged type 38 (a magic arrow, as the Druid's), written as the plain `bow` ability; (3) the Bronze Sentinel **cannot carry a weapon** (`EquipSlot` 6, 5, 5 in `herodata.ini`): `HeroKind` has no kind without a weapon slot, he has `Mage` (staff); (4) the heroes' **race** (`Race` in `UNITS.INI`: Master Engineer dwarven, Centurion orc, Bronze Sentinel Xuanyuan, Arcane Archer high elf, Berserker barbarian) is not set; decide what a hero's race does first; (5) **equipment slots** of the other heroes (`EquipSlot1` to `3`) against `HeroKind`. The new hero abilities they carry are task 1045 and the spell charges task 1044; the other 28 heroes are task 1035.
 
 **1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
 

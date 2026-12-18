@@ -1,0 +1,25 @@
+// Caster of Magic's file, as Warlord is on top of it (docs/warlord.md, "On top of Caster of Magic").
+// The lair budgets of the program (`MAGIC.EXE` overlay 51, the routine that makes the towers, nodes and
+// encounter sites; docs/caster_of_magic_gaps.md, task 1080). The budgets are rolled as
+// `base + step * Random(rolls)`: a tower 1,800 to 4,650, a hard site 900 to 3,250 on Arcanus and 900 to 4,350
+// on Myrror, an easy site 130 to 1,300 and 130 to 1,600. A node's budget reads the squares of its aura and not
+// the magic level: `(3 + Random(3)) * (power - 0 or 2) * 50`.
+Patch(
+    tower_budget: (base: 1750, rolls: 58, step: 50),
+    strong_budget: ((base: 850, rolls: 48, step: 50), (base: 850, rolls: 70, step: 50)),
+    weak_budget: ((base: 100, rolls: 40, step: 30), (base: 100, rolls: 50, step: 30)),
+    node_tiles: Some((base: 3, rolls: 3, step: 50, plane_less: (0, 2))),
+    // Tasks 1084 and 1085 (`Lair_Generate_Treasure`, `EZ_SpecialTreasure`): while the game is young a very rare
+    // spell is a book or retort pick, and a rare one an uncommon one with an item of 1600; a reward that finds
+    // nothing pays an item of 300 a tier (a failed pick 1800 or, for two picks, 3600); a book is found up to
+    // 18 books in all.
+    young_game: Some((limit_months: 12, limit_steps: 16, level_from: 3, rare_earlier: 72, rare_item: 1600)),
+    failed_reward: Some((spell_per_tier: 300, special_item: (1800, 3600))),
+    found_book_limit: Some(18),
+    // `EZ_SpecialTreasure` has no check of Life against Death books any more (its retort checks are the retorts' `excludes`).
+    life_death_books_mix: true,
+    // `EZ_SpecialTreasure` never picks Myrran or Omniscient (the program's slot 4), and checks only Archmage against
+    // Spellweaver (slots 10 and 12), not Warlord against Tactician.
+    retort_never: [9 /* myrran */, 24 /* omniscient */],
+    retort_clashes: Some([(10 /* archmage */, 19 /* spellweaver */)]),
+)

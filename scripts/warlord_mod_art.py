@@ -3,7 +3,7 @@
 pictures of the Warlord mod's folder, and from the author's copy of the DOS Caster of Magic DLC the two buildings
 Warlord takes over from Caster of Magic (runs `f4x-extract`). The base's `icon_art.ron` and `unit_art.ron` name the files;
 this script touches no settings. Monument and Linking Towers come from Caster of Magic for Windows
-(`--windows`); Fortification has no picture in any source. A unit's figures and map picture get a mask of
+(`--windows`), and so does the Carrack's picture; Fortification has no picture in any source. A unit's figures and map picture get a mask of
 their player-colour pixels (`_banner` files). Needs Pillow (`.venv`).
 
     .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR] [--windows DIR]
@@ -122,6 +122,9 @@ UNITS = {
     "goblin_gliders": 360,
     "goblin_midget_submarine": 361,
 }
+# Units whose pictures are Caster of Magic for Windows' own (`Data/Units/u<N>x<facing>_<frame>.png`, `Data/ui<N>.png`, its unit number):
+# Warlord does not redraw them, but the Windows game does not use the DOS pictures either.
+WINDOWS_UNITS = {"lizardman_carrack": 39}
 # The player colour's greens in Warlord's pictures, in the order of a banner's five shades.
 SHADES = [(172, 252, 168), (116, 228, 112), (0, 188, 0), (0, 164, 0), (0, 124, 0)]
 
@@ -139,11 +142,11 @@ def with_banner(source, target):
     mask.save(target.with_name(f"{target.stem}_banner.png"))
 
 
-def copy_units(source, assets):
+def copy_units(source, assets, units=None):
     count = 0
-    for name, number in UNITS.items():
+    for name, number in (UNITS if units is None else units).items():
         target = assets / "art/units" / name
-        target.mkdir(parents=True)
+        target.mkdir(parents=True, exist_ok=True)
         for facing in range(8):
             for frame in range(4):
                 with_banner(source / f"Units/u{number}x{facing + 1}_{frame}.png",
@@ -171,7 +174,7 @@ def copy_art(source, game_dir, windows):
     assets = BASE
     # Only what this script writes is replaced: the tree also holds the original's art and Caster of Magic's.
     for old in (assets / "buildings", assets / "spells/tree_of_knowledge",
-                *(assets / "art/units" / name for name in UNITS)):
+                *(assets / "art/units" / name for name in (*UNITS, *WINDOWS_UNITS))):
         if old.exists():
             shutil.rmtree(old)
     buildings = assets / "buildings"
@@ -188,7 +191,7 @@ def copy_art(source, game_dir, windows):
             shutil.copyfile(path, buildings / f"{name}_{frame:02}.png")
             count += 1
     framed(source / "ux207.png", spell / "global_00.png")
-    count += 1 + copy_units(source, assets)
+    count += 1 + copy_units(source, assets) + copy_units(windows, assets, WINDOWS_UNITS)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         subprocess.run(["cargo", "run", "--quiet", "--release", "-p", "f4x-extract", "--", "art",

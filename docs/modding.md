@@ -217,7 +217,7 @@ Both are plain `change` patches by row number:
 | `large_city_walls` | city walls stand round the houses, six by six squares in battle instead of four by four (`city_wall.ring` and `gate` of `battle.ron`) | the shipped ring of task 733, taken out of the base game by task 1037 |
 | `original_1_3` | Master of Magic 1.31, a version of the original (`version_of`): the setting set a new game starts with is the 1.31 set, the only set on offer | task 1067; `docs/mod-versions.md` |
 | `community_patch` | the community patch (1.6): the rule set `v160` as the only set on offer | task 1067 |
-| `warlord` | Caster of Magic: Warlord (`version_of`): switches off what only the other versions have; its own content is the base's | tasks 1038, 1065; `docs/warlord.md` |
+| `warlord` | Caster of Magic: Warlord (`version_of`): Caster of Magic's rules, spells, retorts, heroes and items on top of Warlord's own units, buildings, races and item powers, which are the base's | tasks 1038, 1065; `docs/warlord.md` |
 
 What the move changed: the effect is in the rows, so every reader sees it (the unit screens, the estimate, the AI, the battle) with no
 special case in `f4x-core`; a game's mods are chosen on the mods screen (or `--mod mods/half_upkeep`), recorded in its save, and no longer a switch inside the game; the rule set "MK's mod"

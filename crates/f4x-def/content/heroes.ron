@@ -50,4 +50,13 @@
     (unit: 340 /* templar */, picks: 2, paths: [Warrior], abilities: [78, 92, 82, 80], casting_skill: 2, spells: [136, 124], gender: Masculine, class: Champion),
     (unit: 341 /* arcane_archer */, picks: 4, paths: [Warrior, Mage, Leader], abilities: [78, 116, 96], casting_skill: 3, spells: [20, 55, 67], gender: Feminine, class: Champion),
     (unit: 342 /* death_lord */, picks: 0, paths: [Mage, Leader], abilities: [87, 89, 111, 124 /* ritual_master */], casting_skill: 5, spells: [194, 164 /* black_sleep */, 240 /* gate_of_hades */, 224 /* zombies */], gender: Masculine, class: Champion, books: [Death]),
+    // Warlord's replacements of heroes 0, 1, 6, 19, 30, 33 and 34 (`herodata.ini`). Not yet in the game (task 1045): Mechanical Master, Rampage,
+    // Arcane Ward, Chosen of Chaos, Chaos Boon, Chosen of Life, Righteous Ward. Bronze Sentinel cannot carry a weapon in Warlord.
+    (unit: 343 /* master_engineer */, picks: 0, paths: [Warrior, Leader], abilities: [113, 112, 114], casting_skill: 0, spells: [], gender: Masculine, class: Hero),
+    (unit: 344 /* berserker */, picks: 0, paths: [Warrior], abilities: [84, 82], casting_skill: 0, spells: [], gender: Masculine, class: Hero),
+    (unit: 345 /* centurion */, picks: 0, paths: [Warrior, Leader], abilities: [74, 114, 112], casting_skill: 0, spells: [], gender: Masculine, class: Hero),
+    (unit: 346 /* bronze_sentinel */, picks: 0, paths: [Warrior, Mage], abilities: [95, 92, 82], casting_skill: 5, mana_base: 10, spells: [], gender: Masculine, class: Hero),
+    (unit: 347 /* warlord_arcane_archer */, picks: 4, paths: [Warrior, Mage], abilities: [78, 116, 96], casting_skill: 7, mana_base: 8, spells: [20, 55, 67], gender: Feminine, class: Champion),
+    (unit: 348 /* everchosen */, picks: 1, paths: [Warrior, Mage], abilities: [82, 86], casting_skill: 7, mana_base: 5, spells: [88, 100, 107], gender: Masculine, class: Champion, books: [Chaos]),
+    (unit: 349 /* avatar */, picks: 0, paths: [Warrior, Mage, Leader], abilities: [74, 82, 118, 90, 112, 108, 85], casting_skill: 5, mana_base: 10, spells: [148, 124, 123, 140], gender: Masculine, class: Unique, books: [Life]),
 ]

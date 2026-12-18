@@ -344,4 +344,11 @@
     340: (text: "Templar", plural: false, short: "Templar"),  // templar
     341: (text: "Arcane Archer", plural: false, short: "Archer"),  // arcane_archer
     342: (text: "Death Lord", plural: false, short: "Lord"),  // death_lord
+    343: (text: "Master Engineer", plural: false, short: "Engineer"),  // master_engineer
+    344: (text: "Berserker", plural: false, short: "Berserker"),  // berserker
+    345: (text: "Centurion", plural: false, short: "Centurion"),  // centurion
+    346: (text: "Bronze Sentinel", plural: false, short: "Sentinel"),  // bronze_sentinel
+    347: (text: "Arcane Archer", plural: false, short: "Archer"),  // warlord_arcane_archer
+    348: (text: "Everchosen", plural: false, short: "Everchosen"),  // everchosen
+    349: (text: "Avatar", plural: false, short: "Avatar"),  // avatar
 }

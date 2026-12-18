@@ -1,0 +1,8 @@
+// Caster of Magic's file, as Warlord is on top of it (docs/warlord.md, "On top of Caster of Magic").
+// Caster of Magic's terrain: mountains and the chaos node add more production.
+(
+    change: [
+        (num: 6 /* mountains */, production_percent: 7),
+        (num: 1 /* chaos_node */, production_percent: 10),
+    ],
+)

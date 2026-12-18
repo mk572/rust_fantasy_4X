@@ -41,4 +41,11 @@
     340: ["Aldous", "Berengar", "Odo", "Ysanne", "Roland"],  // templar
     341: ["Ilvara", "Saelind", "Nimriel", "Thessaly", "Aeris"],  // arcane_archer
     342: ["Vorgrim", "Malachar", "Ezra", "Nocturne", "Sable"],  // death_lord
+    343: ["Brax", "Dolgin", "Gloinn", "Yngvi", "Flynn"],  // master_engineer
+    344: ["Gunther", "Wolfar", "Angus", "Fritz", "Brennus"],  // berserker
+    345: ["Baghtru", "Erdem", "Oguz", "Maktu", "Orgaak"],  // centurion
+    346: ["Jinzhong", "Orlo", "Metallis", "Sheenar", "Balzius"],  // bronze_sentinel
+    347: ["Alorra", "Gwendolyn", "Darlona", "Demeta", "Lita"],  // warlord_arcane_archer
+    348: ["Warrax", "Kolimak", "Harlak", "Abeloth", "Brabax"],  // everchosen
+    349: ["Torin", "Azrael", "Lawrence", "Purseus", "Heuron"],  // avatar
 }
