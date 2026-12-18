@@ -100,6 +100,7 @@ fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
         ground: open_ground(),
         eternal_night: None,
         evil_omens: false,
+        evil_omens_sides: [false; 2],
         sky: Default::default(),
         attackers_flee_safely: false,
         attackers: side(A, Side::Attacker, attackers),
@@ -449,4 +450,22 @@ fn warlord_lifts_the_units_of_its_wizard_by_a_level_and_no_other() {
         assert_eq!(held[k], (plain[k] + 1).min(last_level(&f, k)), "unit {k}");
     }
     assert_eq!(held[2], plain[2], "the other side has no Warlord");
+}
+
+#[test]
+fn evil_omens_raises_what_a_unit_pays_only_for_the_sides_the_facts_name() {
+    let n = numbers();
+    let mut f = facts(&[n[0]], &[n[2]]);
+    f.evil_omens = true;
+    f.evil_omens_sides = [false, true];
+    let b = Battle::from_facts(&f).battle;
+    let rules = &b.content.rules;
+    let omened = &rules.config.spell_effects.evil_omens_realms;
+    let (_, def) = rules
+        .spells
+        .iter()
+        .find(|(_, d)| d.cost >= 20 && omened.contains(&d.realm))
+        .expect("a spell Evil Omens touches");
+    assert_eq!(b.unit_spell_cost(def, Side::Attacker), def.cost as i32);
+    assert!(b.unit_spell_cost(def, Side::Defender) > def.cost as i32);
 }

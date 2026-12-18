@@ -79,6 +79,10 @@ impl World {
             seed: 0,
             ground: self.ground_facts(site),
             evil_omens: self.evil_omens_active(),
+            evil_omens_sides: [
+                self.evil_omens_against(a_owner),
+                self.evil_omens_against(d_owner),
+            ],
             sky: self.events.sky(&self.content.rules.config.events),
             attackers_flee_safely: false,
             computer_difficulty: (!self.human().is_some_and(|h| h == d_owner))

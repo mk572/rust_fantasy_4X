@@ -435,10 +435,10 @@ pub struct Battle {
     /// kept only when a wizard in the fight can cast a dispel.
     #[serde(default)]
     pub overland: std::collections::BTreeMap<usize, facts::Overland>,
-    /// Evil Omens is in force in the game: it raises the cost of spells of some realms, a unit's
-    /// casts too.
+    /// Evil Omens raises what each side pays for spells of some realms (indexed by `Side::index`),
+    /// a unit's casts too.
     #[serde(default)]
-    pub evil_omens: bool,
+    pub evil_omens: [bool; 2],
     /// What the events going on in the world change here (moons, conjunctions, AEther Flux).
     #[serde(default)]
     pub sky: f4x_def::rules::EventSky,
@@ -575,7 +575,7 @@ impl Battle {
             warded_realms: Vec::new(),
             summon_circles: Default::default(),
             magic: Default::default(),
-            evil_omens: false,
+            evil_omens: [false; 2],
             sky: Default::default(),
             attackers_flee_safely: false,
             revival: Default::default(),
