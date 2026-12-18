@@ -37,6 +37,12 @@ value in a test, a test performs an action and checks what the player sees.
 - **No `new_game`.** The crate that makes worlds sits above core. Core tests load the four saved fresh games
   `testutil::fresh(wizards, seed)` (`tests/saves/fresh_w{2,3}_s*.save`), which `f4x-newgame`'s `fixtures` test keeps
   equal to what it makes. They carry a content fingerprint: any change of a `.ron` file means a refresh.
+- **A mod's game is its own saved game.** A test of a mod's rules (Caster of Magic, Warlord) loads
+  `support::mod_worlds(name)` (`testutil::fresh_mod`, `tests/saves/fresh_<mod>_w*_s*.save`), a game `new_game` made on
+  the mod's content at its starting level, with its races, wizards, cities and garrisons. It does not load a game
+  made on the shipped content and swap the mod in with `World::set_content`: the cities of such a world hold
+  buildings and retorts the mod switched off. (`set_content` stays for content a test changes by hand, and for
+  the tests that run one world through every version.)
 - **No game to hold the dice.** What draws takes `&mut GameRng`. `fresh` returns a `testutil::Table`: the
   world with the generator where the setup left it (`fresh_w*_s*.rng`), reading and changing like a `World`
   and with the drawing operations as methods; `Table::empty(seed)` is an empty one, and the macro

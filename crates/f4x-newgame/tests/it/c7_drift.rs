@@ -44,6 +44,16 @@ fn the_pinned_games_have_the_seeds_and_numbers_of_wizards_core_asks_for() {
         .iter()
         .flat_map(|&(w, s)| ["rng", "save"].map(|kind| format!("fresh_w{w}_s{s}.{kind}")))
         .collect();
+    wanted.extend(
+        fixtures::MOD_FIXTURES.iter().flat_map(|&(m, w, s)| {
+            ["rng", "save"].map(|kind| format!("fresh_{m}_w{w}_s{s}.{kind}"))
+        }),
+    );
     wanted.sort();
     assert_eq!(files, wanted);
+    // And they are the games core's tests load.
+    assert_eq!(
+        fixtures::MOD_FIXTURES,
+        f4x_core::world::testutil::MOD_FRESH_WORLDS
+    );
 }

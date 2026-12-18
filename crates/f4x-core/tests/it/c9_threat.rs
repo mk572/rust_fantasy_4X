@@ -26,7 +26,12 @@ fn start_round(w: &mut Table, round: u32) -> Vec<Event> {
 
 /// The worlds with the threats and events a test does not ask for switched off.
 fn quiet(raiders: bool, monsters: bool) -> Vec<(String, Table)> {
-    worlds()
+    quiet_in(worlds(), raiders, monsters)
+}
+
+/// [`quiet`] for the given worlds.
+fn quiet_in(worlds: Vec<(String, Table)>, raiders: bool, monsters: bool) -> Vec<(String, Table)> {
+    worlds
         .into_iter()
         .map(|(name, mut w)| {
             w.scenario_change_settings(|g| {
@@ -969,16 +974,19 @@ fn a_sea_raid_lands_on_the_coast_whichever_square_the_dice_pick() {
 /// The worlds playing Caster of Magic on its hardest level, with the threats a test does not ask
 /// for switched off.
 fn dlc_worlds(raiders: bool, monsters: bool) -> Vec<(String, Table)> {
-    let content = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let content = crate::support::with_mod("caster_of_magic");
     let hardest = content.settings.last_level();
-    quiet(raiders, monsters)
-        .into_iter()
-        .map(|(name, mut w)| {
-            w.set_content(content.clone());
-            w.scenario_change_settings(|g| g.basic.difficulty = hardest);
-            (name, w)
-        })
-        .collect()
+    quiet_in(
+        crate::support::mod_worlds("caster_of_magic"),
+        raiders,
+        monsters,
+    )
+    .into_iter()
+    .map(|(name, mut w)| {
+        w.scenario_change_settings(|g| g.basic.difficulty = hardest);
+        (name, w)
+    })
+    .collect()
 }
 
 #[test]

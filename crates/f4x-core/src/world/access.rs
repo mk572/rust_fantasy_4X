@@ -197,15 +197,9 @@ impl World {
     /// choices of that content (so a modded content plays its own figures, not the shipped ones);
     /// a caller that wants others sets them after. Empty content (no levels) leaves them.
     /// Another game's copy may be handed in: this game takes the content that copy was made from.
-    /// The cities lose the buildings the new content switched off.
     pub fn set_content(&mut self, content: impl Into<std::sync::Arc<Content>>) {
         let content = content.into();
         self.content = content.loaded.clone().unwrap_or(content);
-        // A city built under other content does not keep a building the new content switched off.
-        let rules = &self.content.rules;
-        for buildings in self.ecs.query_mut::<&mut crate::city::economy::Buildings>() {
-            buildings.0.retain(|b| rules.buildings.is_on(b.num()));
-        }
         if let Some(settings) = self.content.settings.default_game() {
             self.settings = settings;
         }

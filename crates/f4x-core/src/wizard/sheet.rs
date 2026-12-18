@@ -1178,15 +1178,10 @@ mod pool_tests {
                 // Researching something else: nothing changes.
                 let other = view.researching();
                 let left = view.research_remaining();
-                let mut learner = w.wizard_mut(p).expect("a wizard");
-                learner.learn(&content, gift);
-                assert_eq!(learner.view().researching(), other, "{wizards}/{seed}");
-                assert_eq!(
-                    learner.view().research_remaining(),
-                    left,
-                    "{wizards}/{seed}"
-                );
-                drop(learner);
+                w.wizard_mut(p).expect("a wizard").learn(&content, gift);
+                let after = w.wizard(p).expect("a wizard");
+                assert_eq!(after.researching(), other, "{wizards}/{seed}");
+                assert_eq!(after.research_remaining(), left, "{wizards}/{seed}");
                 // Researching the Spell of Mastery: the share comes off.
                 w.scenario_set_research(p, som);
                 let before = w.wizard(p).expect("a wizard").research_remaining();

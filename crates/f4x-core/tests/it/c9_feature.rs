@@ -74,7 +74,12 @@ fn scene(name: String, w: Table) -> Option<Scene> {
 }
 
 fn scenes() -> Vec<Scene> {
-    let all: Vec<Scene> = worlds()
+    scenes_in(worlds())
+}
+
+/// [`scenes`] in the given worlds (a mod's, say).
+fn scenes_in(worlds: Vec<(String, Table)>) -> Vec<Scene> {
+    let all: Vec<Scene> = worlds
         .into_iter()
         .filter_map(|(name, w)| scene(name, w))
         .collect();
@@ -678,7 +683,7 @@ fn nature_awareness_shows_the_guards_of_every_site() {
 
 #[test]
 fn earth_lore_shows_the_guards_of_its_block_only_where_the_rules_say() {
-    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let modded = crate::support::with_mod("caster_of_magic");
     let shows = modded
         .rules
         .config
@@ -686,11 +691,14 @@ fn earth_lore_shows_the_guards_of_its_block_only_where_the_rules_say() {
         .changes
         .earth_lore_shows_guards;
     let spell = SpellId::new(9 /* earth_lore */);
-    for with_mod in [false, true] {
-        for mut s in scenes() {
-            if with_mod {
-                s.w.set_content(modded.clone());
-            }
+    for (with_mod, all) in [
+        (false, scenes()),
+        (
+            true,
+            scenes_in(crate::support::mod_worlds("caster_of_magic")),
+        ),
+    ] {
+        for mut s in all {
             let feature = encounter(&s.w);
             let lair = put_lair(&mut s.w, s.site, feature, true);
             s.w.cheat_learn_spell(s.p, spell);
@@ -1398,11 +1406,10 @@ fn a_node_pays_its_owner_more_with_stronger_magic_and_with_node_mastery() {
 #[test]
 fn a_node_yields_its_power_plus_the_rules_addition_scaled_by_the_level() {
     // The shipped game adds nothing to a node's power; Caster of Magic adds some.
-    let content = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let content = crate::support::with_mod("caster_of_magic");
     let add = content.rules.config.node.power_add;
     assert!(add > 0, "Caster of Magic adds to a node's power");
-    for mut s in scenes() {
-        s.w.set_content(content.clone());
+    for mut s in scenes_in(crate::support::mod_worlds("caster_of_magic")) {
         let node = free_node(&s.w);
         let power = i32::from(node.power);
         let config = content.rules.config.clone();
@@ -1417,10 +1424,8 @@ fn a_node_yields_its_power_plus_the_rules_addition_scaled_by_the_level() {
 #[test]
 fn an_astrologers_nodes_make_more_power_as_the_turns_pass() {
     // The Astrologer is Caster of Magic's.
-    let content = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
     let mut seen = 0;
-    for mut s in scenes() {
-        s.w.set_content(content.clone());
+    for mut s in scenes_in(crate::support::mod_worlds("caster_of_magic")) {
         // The retort that makes more power with the turns, found by its rule.
         let astrologer =
             s.w.content()

@@ -24,6 +24,14 @@ pub use f4x_battle::testutil::drive::battle_policy;
 /// The saved fresh games of [`fresh`]: (computer wizards, seed).
 pub const FRESH_WORLDS: [(u8, u64); 4] = [(2, 7), (3, 3), (3, 7), (3, 11)];
 
+/// The saved fresh games made on a mod (see [`fresh_mod`]): (mod, computer wizards, seed).
+pub const MOD_FRESH_WORLDS: [(&str, u8, u64); 4] = [
+    ("caster_of_magic", 2, 7),
+    ("caster_of_magic", 3, 3),
+    ("warlord", 2, 7),
+    ("warlord", 3, 3),
+];
+
 /// Where the saved fresh games of [`fresh`] are (`crates/f4x-core/tests/saves`).
 pub fn saves_dir() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/saves")
@@ -41,7 +49,22 @@ pub fn fresh_file(wizards: u8, seed: u64) -> std::path::PathBuf {
 /// `f4x-newgame` keeps these files equal to what it makes, and rewrites them with
 /// `F4X_REFRESH_FIXTURES=1 cargo test -p f4x-newgame --test it fixtures`.
 pub fn fresh(wizards: u8, seed: u64) -> Result<Table, String> {
-    let path = fresh_file(wizards, seed);
+    load_fresh(&fresh_file(wizards, seed), shipped())
+}
+
+/// The file of the fresh game on the mod `name`.
+pub fn fresh_mod_file(name: &str, wizards: u8, seed: u64) -> std::path::PathBuf {
+    saves_dir().join(format!("fresh_{name}_w{wizards}_s{seed}.save"))
+}
+
+/// A new game made on the content of the mod `name` (`content`, the shipped content with the mod on it), at the level
+/// the mod's new-game screen starts on, loaded from its save like [`fresh`]: a world whose cities, garrisons and
+/// wizards are the mod's own. Rewritten with the others (`F4X_REFRESH_FIXTURES=1`, see [`fresh`]).
+pub fn fresh_mod(name: &str, content: Content, wizards: u8, seed: u64) -> Result<Table, String> {
+    load_fresh(&fresh_mod_file(name, wizards, seed), content)
+}
+
+fn load_fresh(path: &std::path::Path, content: Content) -> Result<Table, String> {
     let failed = |e: String| {
         format!(
             "{}: {e} (rewrite the fresh games with F4X_REFRESH_FIXTURES=1 cargo test -p f4x-newgame --test it fixtures)",
@@ -49,7 +72,7 @@ pub fn fresh(wizards: u8, seed: u64) -> Result<Table, String> {
         )
     };
     let (world, _) =
-        crate::world::save::file::load_game(&path, shipped()).map_err(|e| failed(e.to_string()))?;
+        crate::world::save::file::load_game(path, content).map_err(|e| failed(e.to_string()))?;
     let dice =
         std::fs::read_to_string(path.with_extension("rng")).map_err(|e| failed(e.to_string()))?;
     let rng = ron::from_str(&dice).map_err(|e| failed(e.to_string()))?;

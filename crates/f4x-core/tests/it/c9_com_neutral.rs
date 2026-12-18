@@ -8,7 +8,7 @@ use f4x_core::map::{Plane, Position};
 use f4x_core::rules::{MovementType, RaceId, Stat, UnitId};
 use f4x_def::rules::NeutralGarrison;
 
-use crate::support::{with_mod, worlds};
+use crate::support::{mod_worlds, with_mod};
 
 #[test]
 fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
@@ -16,10 +16,7 @@ fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
         let content = std::sync::Arc::new(with_mod(mod_name));
         let rules = &content.rules;
         let size = rules.config.city.neutral;
-        for (name, mut w) in worlds() {
-            w.set_content(content.clone());
-            // A mod's races have no neutral player in a game made without it.
-            w.add_race_players();
+        for (name, mut w) in mod_worlds(mod_name) {
             let map = w.map().expect("a map");
             let (width, height) = (map.width(), map.height());
             let sites: Vec<Position> = Plane::all()

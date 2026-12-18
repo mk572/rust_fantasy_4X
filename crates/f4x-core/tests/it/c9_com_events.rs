@@ -7,7 +7,7 @@ use f4x_core::world::testutil::Table;
 use f4x_core::world_event::EventKind;
 use f4x_def::content::Content;
 
-use crate::support::{with_mod, worlds};
+use crate::support::{mod_worlds, with_mod};
 
 fn caster_of_magic() -> Content {
     with_mod("caster_of_magic")
@@ -15,13 +15,13 @@ fn caster_of_magic() -> Content {
 
 /// The worlds of the tests, playing Caster of Magic with random events off, and a wizard each.
 fn games() -> Vec<(String, Table, PlayerId)> {
-    let content = std::sync::Arc::new(caster_of_magic());
-    worlds()
+    mod_worlds("caster_of_magic")
         .into_iter()
         .map(|(name, mut w)| {
-            w.set_content(content.clone());
             let p = w.wizards()[0];
             w.set_human(Some(p));
+            // A human wizard has no computer level's shares.
+            w.apply_wizard_settings();
             w.scenario_change_settings(|g| g.events.random_events = false);
             (name, w, p)
         })
@@ -105,8 +105,7 @@ fn the_sky_says_what_the_running_events_change_in_a_battle() {
 fn a_computer_wizards_overland_spells_cost_its_levels_share_and_nothing_else_changes() {
     let content = std::sync::Arc::new(caster_of_magic());
     let settings = content.settings.clone();
-    for (name, mut w) in worlds() {
-        w.set_content(content.clone());
+    for (name, mut w) in mod_worlds("caster_of_magic") {
         let p = w.wizards()[0];
         let other = w.wizards()[1];
         w.scenario_change_settings(|g| g.events.random_events = false);

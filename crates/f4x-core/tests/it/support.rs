@@ -20,6 +20,20 @@ pub fn worlds() -> Vec<(String, Table)> {
 
 pub use f4x_core::world::testutil::sweep::{around, commands};
 
+/// The games made on the mod `name` (the shipped content with the mod on it): the worlds of
+/// `f4x_core::world::testutil::MOD_FRESH_WORLDS` that are its, each with the mod's own cities and wizards.
+pub fn mod_worlds(name: &str) -> Vec<(String, Table)> {
+    f4x_core::world::testutil::MOD_FRESH_WORLDS
+        .iter()
+        .filter(|&&(m, _, _)| m == name)
+        .map(|&(m, w, s)| {
+            let world = f4x_core::world::testutil::fresh_mod(m, with_mod(m), w, s)
+                .unwrap_or_else(|e| panic!("{e}"));
+            (format!("{m}, {w} wizards, seed {s}"), world)
+        })
+        .collect()
+}
+
 /// The content the games are loaded and restored against.
 pub fn content() -> f4x_def::content::Content {
     f4x_core::world::testutil::shipped()

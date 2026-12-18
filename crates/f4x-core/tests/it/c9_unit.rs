@@ -898,42 +898,45 @@ fn a_hurt_unit_mends_faster_in_its_city_than_in_the_field_and_faster_with_a_heal
 #[test]
 fn a_stream_of_life_heals_a_creature_of_death_only_where_the_rules_say() {
     // The shipped game leaves such creatures alone; Caster of Magic heals them.
-    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let modded = crate::support::with_mod("caster_of_magic");
     assert!(modded.rules.config.spell_effects.stream_heals_death);
-    for (name, mut w) in worlds() {
-        let p = w.wizards()[0];
-        let (city, home) = w.economy().cities_of(p)[0];
-        let born_of_death = w
-            .content()
-            .rules
-            .units
-            .defs()
-            .iter()
-            .find(|d| {
-                d.realm == Some(f4x_core::rules::Realm::Death) && d.kind == UnitKind::Summoned
-            })
-            .map(|d| UnitId::new(d.num))
-            .expect("a creature of Death");
-        let unit = make(&mut w, p, home, born_of_death).expect("a unit");
-        w.scenario_enchant_city(
-            city,
-            f4x_core::rules::SpellId::new(147 /* stream_of_life */),
-            p,
-        );
-        let wound = w.units().unit_hits(unit).1 - 1;
-        let hurt = |w: &Table| {
+    for (with_mod, games) in [
+        (false, worlds()),
+        (true, crate::support::mod_worlds("caster_of_magic")),
+    ] {
+        for (name, mut w) in games {
+            let p = w.wizards()[0];
+            let (city, home) = w.economy().cities_of(p)[0];
+            let born_of_death = w
+                .content()
+                .rules
+                .units
+                .defs()
+                .iter()
+                .find(|d| {
+                    d.realm == Some(f4x_core::rules::Realm::Death) && d.kind == UnitKind::Summoned
+                })
+                .map(|d| UnitId::new(d.num))
+                .expect("a creature of Death");
+            let unit = make(&mut w, p, home, born_of_death).expect("a unit");
+            w.scenario_enchant_city(
+                city,
+                f4x_core::rules::SpellId::new(147 /* stream_of_life */),
+                p,
+            );
+            let wound = w.units().unit_hits(unit).1 - 1;
+            w.scenario_set_hurt(unit, wound);
+            w.start_player_turn(p, 2);
             let (left, max) = w.units().unit_hits(unit);
-            max - left
-        };
-        w.scenario_set_hurt(unit, wound);
-        w.start_player_turn(p, 2);
-        assert_eq!(
-            hurt(&w),
-            wound,
-            "{name}: the shipped game heals no creature of Death"
-        );
-        w.set_content(modded.clone());
-        w.start_player_turn(p, 3);
-        assert_eq!(hurt(&w), 0, "{name}: Caster of Magic heals it completely");
+            let hurt = max - left;
+            if with_mod {
+                assert_eq!(hurt, 0, "{name}: Caster of Magic heals it completely");
+            } else {
+                assert_eq!(
+                    hurt, wound,
+                    "{name}: the shipped game heals no creature of Death"
+                );
+            }
+        }
     }
 }

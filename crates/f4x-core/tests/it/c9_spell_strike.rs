@@ -22,7 +22,12 @@ const TRIES: usize = 200;
 
 /// Two wizards who have met, the first with plenty of mana.
 fn rivals() -> Vec<(String, Table, PlayerId, PlayerId)> {
-    worlds()
+    rivals_in(worlds())
+}
+
+/// [`rivals`] in the given worlds (a mod's, say).
+fn rivals_in(worlds: Vec<(String, Table)>) -> Vec<(String, Table, PlayerId, PlayerId)> {
+    worlds
         .into_iter()
         .map(|(name, mut w)| {
             let ids: Vec<PlayerId> = w
@@ -771,11 +776,10 @@ fn the_blight_a_great_wasting_keeper_works_adds_its_squares_to_the_power_base() 
 #[test]
 fn armageddon_raises_as_many_volcanoes_a_turn_as_the_rules_give_each_step_of_the_land_size() {
     // The shipped game raises a few at random; Caster of Magic raises so many for each step.
-    let content = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let content = crate::support::with_mod("caster_of_magic");
     let per_land = content.rules.config.spell_effects.armageddon_per_land_size;
     assert!(per_land > 0, "Caster of Magic sets the number of a step");
-    for (name, mut w, p, _) in rivals() {
-        w.set_content(content.clone());
+    for (name, mut w, p, _) in rivals_in(crate::support::mod_worlds("caster_of_magic")) {
         // Spell 119, armageddon, kept by `p`.
         w.scenario_add_global(p, SpellId::new(119));
         let wanted = per_land as usize * (w.land_size() as usize + 1);
@@ -805,12 +809,14 @@ fn evil_omens_makes_its_keepers_own_spells_dearer_only_where_the_rules_say() {
             .changes
             .evil_omens_spares_keeper
     );
-    for content in [None, Some(modded)] {
-        for (name, mut w, p, other) in rivals() {
-            let spares = content.is_some();
-            if let Some(c) = &content {
-                w.set_content(c.clone());
-            }
+    for (spares, games) in [
+        (false, rivals()),
+        (
+            true,
+            rivals_in(crate::support::mod_worlds("caster_of_magic")),
+        ),
+    ] {
+        for (name, mut w, p, other) in games {
             // A dear spell of a realm Evil Omens touches, cast overland.
             let rules = w.content().rules.clone();
             let spell = rules
@@ -874,13 +880,17 @@ fn a_spell_cast_overland_costs_the_battle_price_times_the_factor_of_the_spell_or
 fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_nothing() {
     let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
     let clears = modded.rules.config.spell_effects.lycanthropy_clears.clone();
-    for (with_mod, (name, mut w, p, _)) in [true, false]
+    let games = [
+        (
+            true,
+            rivals_in(crate::support::mod_worlds("caster_of_magic")),
+        ),
+        (false, rivals()),
+    ];
+    for (with_mod, (name, mut w, p, _)) in games
         .into_iter()
-        .flat_map(|m| rivals().into_iter().map(move |r| (m, r)))
+        .flat_map(|(m, games)| games.into_iter().map(move |r| (m, r)))
     {
-        if with_mod {
-            w.set_content(modded.clone());
-        }
         let defs: Vec<UnitId> = w
             .content()
             .rules
@@ -975,8 +985,8 @@ fn the_mods_dispel_of_a_square_asks_whose_square_it_is() {
     )));
     for &(spell, square) in asked {
         for on_own in [true, false] {
-            for (name, mut w, p, other) in rivals() {
-                w.set_content(modded.clone());
+            for (name, mut w, p, other) in rivals_in(crate::support::mod_worlds("caster_of_magic"))
+            {
                 let curses: Vec<SpellId> = w
                     .content()
                     .rules

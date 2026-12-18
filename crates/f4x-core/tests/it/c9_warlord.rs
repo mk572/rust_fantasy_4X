@@ -1,8 +1,6 @@
 //! Class 9, Warlord's building rules (`mods/warlord`): the building tree's gate, the discounts,
 //! the garrison hall and the casting skill buildings give. The numbers are read from the mod.
 
-use std::path::PathBuf;
-
 use f4x_core::city::economy::CityEconomy;
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::map::{Plane, Position};
@@ -12,36 +10,19 @@ use f4x_core::rules::{BuildingId, SpellId, Stat};
 use f4x_core::wizard::magic::base_casting_skill;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, World};
-use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
-use f4x_def::load::load_content_layers;
-use f4x_def::modding::{ModList, Part, GAME_VERSION};
 use f4x_def::rules::{Ability, BuildingDef, Discount};
-use f4x_def::testdir::{mods_dir, shipped_dir};
 
-use crate::support::worlds;
+use crate::support::mod_worlds;
 
 /// Of the sites a city could stand on, every how many-th is tried for the land a unit needs.
 const SITE_STEP: usize = 7;
 
-/// The shipped content with the Warlord mod on.
-fn warlord() -> Content {
-    let dirs = [mods_dir().join("warlord")];
-    let list = ModList::load(&dirs, GAME_VERSION).unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(Part::Content);
-    let shipped = shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(PathBuf::as_path).collect();
-    all.push(&shipped);
-    load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"))
-}
-
 /// The worlds of the tests, playing Warlord, each with its first wizard and that one's city.
 fn games() -> Vec<(String, Table, PlayerId, hecs::Entity)> {
-    let content = std::sync::Arc::new(warlord());
-    worlds()
+    mod_worlds("warlord")
         .into_iter()
-        .map(|(name, mut w)| {
-            w.set_content(content.clone());
+        .map(|(name, w)| {
             let p = w.wizards()[0];
             let city = w.economy().cities_of(p)[0].0;
             (name, w, p, city)
