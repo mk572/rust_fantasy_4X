@@ -142,10 +142,11 @@ impl World {
     /// The spell becomes known to `player`, as if researched (a gift or an exchange between
     /// wizards, `diplomacy.rs`).
     pub(crate) fn learn_spell(&mut self, player: PlayerId, spell: SpellId, rng: &mut GameRng) {
+        let content = std::sync::Arc::clone(&self.content);
         let Some(mut w) = self.wizard_mut(player) else {
             return;
         };
-        w.learn(spell);
+        w.learn(&content, spell);
         self.refill_research(player, rng);
     }
 

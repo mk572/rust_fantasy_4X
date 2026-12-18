@@ -94,6 +94,8 @@ Research against the wiki and ReMoM:
 - **Spell of Mastery cost:** 60,000, less half the research cost of every spell gained since the start
   (the starting spells, `KnownSpells::starting`, do not count), less 3,000 for 11 books of one realm
   (the wiki; the original's test needs all five realms, so it never applies there).
+  A spell gained while the Spell of Mastery is being researched takes the same share off the research left on it
+  (`discount_mastery_research`; the original lowers only the stored cost of a later start; task 1111).
 - **Books found in treasure** (`award_special`): refused only above 12 books, so a wizard can reach 13
   (the +10% bonuses go on). Each book opens the realm's spells by the same `spell_library.researchable`
   table (`open_book_spells`), the patch 1.50 behaviour without the original's table bugs.

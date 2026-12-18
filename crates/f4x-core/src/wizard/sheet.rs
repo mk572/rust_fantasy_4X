@@ -907,9 +907,34 @@ impl<'a> WizardMut<'a> {
         *self.get_mut::<Candidates>() = Candidates(candidates);
     }
 
+    /// A spell gained from elsewhere than the research (a gift, an exchange, treasure) lowers what is left
+    /// of the Spell of Mastery's research by the same share of its research cost as it lowers that spell's
+    /// cost (`research_cost`; `mastery_gained_percent`), when the wizard is researching it now. Call it
+    /// after the spell is known.
+    pub fn discount_mastery_research(&mut self, content: &Content, spell: SpellId) {
+        let spells = &content.rules.spells;
+        let Research {
+            spell: Some(current),
+            remaining,
+        } = *self.get_mut::<Research>()
+        else {
+            return;
+        };
+        if !spells
+            .get(current)
+            .has_hook(crate::spell::special::SPELL_OF_MASTERY)
+        {
+            return;
+        }
+        let off = spells.get(spell).research_cost as i32
+            * content.rules.config.wizard.mastery_gained_percent
+            / 100;
+        self.get_mut::<Research>().remaining = (remaining - off).max(0);
+    }
+
     /// The spell becomes known, as if researched (a gift or an exchange between wizards).
-    /// The offer is refilled by the caller.
-    pub fn learn(&mut self, spell: SpellId) {
+    /// The offer is refilled by the caller; a Spell of Mastery being researched costs less by it.
+    pub fn learn(&mut self, content: &Content, spell: SpellId) {
         self.get_mut::<KnownSpells>().researchable.remove(&spell);
         self.get_mut::<Candidates>().0.retain(|&s| s != spell);
         {
@@ -919,6 +944,7 @@ impl<'a> WizardMut<'a> {
             }
         }
         self.get_mut::<KnownSpells>().known.insert(spell);
+        self.discount_mastery_research(content, spell);
     }
 
     /// Skill points that come from elsewhere than the power split (drained mana).
@@ -1123,5 +1149,61 @@ mod pool_tests {
             "no wizard had an arcane spell open to research"
         );
         assert!(held_cases > 0, "no wizard had arcane spells on offer");
+    }
+
+    /// A spell gained while the Spell of Mastery is being researched takes its share off what is left of
+    /// that research (the same share it takes off the spell's cost); any other research is untouched.
+    #[test]
+    fn a_gained_spell_lowers_the_research_left_on_the_spell_of_mastery_only() {
+        for (wizards, seed) in FRESH_WORLDS {
+            let mut w = fresh(wizards, seed).expect("a fresh game");
+            let content = w.shared_content();
+            let spells = &content.rules.spells;
+            let som = spells
+                .iter()
+                .find(|(_, d)| d.has_hook(crate::spell::special::SPELL_OF_MASTERY))
+                .map(|(id, _)| id)
+                .expect("the Spell of Mastery");
+            let share = content.rules.config.wizard.mastery_gained_percent;
+            for p in w.wizards() {
+                let view = w.wizard(p).expect("a wizard");
+                let Some(gift) = view
+                    .researchable()
+                    .into_iter()
+                    .filter(|&s| s != som && Some(s) != view.researching())
+                    .max_by_key(|&s| spells.get(s).research_cost)
+                else {
+                    continue;
+                };
+                // Researching something else: nothing changes.
+                let other = view.researching();
+                let left = view.research_remaining();
+                let mut learner = w.wizard_mut(p).expect("a wizard");
+                learner.learn(&content, gift);
+                assert_eq!(learner.view().researching(), other, "{wizards}/{seed}");
+                assert_eq!(
+                    learner.view().research_remaining(),
+                    left,
+                    "{wizards}/{seed}"
+                );
+                drop(learner);
+                // Researching the Spell of Mastery: the share comes off.
+                w.scenario_set_research(p, som);
+                let before = w.wizard(p).expect("a wizard").research_remaining();
+                let Some(gift2) = w
+                    .wizard(p)
+                    .expect("a wizard")
+                    .researchable()
+                    .into_iter()
+                    .find(|&s| s != som)
+                else {
+                    continue;
+                };
+                let off = spells.get(gift2).research_cost as i32 * share / 100;
+                w.wizard_mut(p).expect("a wizard").learn(&content, gift2);
+                let after = w.wizard(p).expect("a wizard").research_remaining();
+                assert_eq!(after, (before - off).max(0), "{wizards}/{seed}: {p:?}");
+            }
+        }
     }
 }

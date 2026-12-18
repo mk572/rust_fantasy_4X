@@ -468,8 +468,9 @@ impl World {
     /// Spell Binding under `binding_copies`: `by` learns the spell, its owner keeps it, and the
     /// next use waits.
     fn bind_copy(&mut self, by: PlayerId, spell: SpellId) {
+        let content = std::sync::Arc::clone(&self.content);
         if let Some(mut w) = self.wizard_mut(by) {
-            w.learn(spell);
+            w.learn(&content, spell);
         }
         let round = self.tally().round;
         let uses = self.extras.bindings.entry(by).or_default();

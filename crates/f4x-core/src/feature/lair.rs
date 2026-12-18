@@ -252,6 +252,8 @@ pub(crate) fn award_spell(
                 let mut spells = wizard.get_mut::<crate::wizard::sheet::KnownSpells>();
                 spells.researchable.remove(&spell);
                 spells.known.insert(spell);
+                drop(spells);
+                wizard.discount_mastery_research(content, spell);
                 return Some(spell);
             }
         }
@@ -734,12 +736,13 @@ impl World {
             .get(&retort)
             .cloned()
             .unwrap_or_default();
+        let content = std::sync::Arc::clone(&self.content);
         let Some(mut w) = self.wizard_mut(player) else {
             return Vec::new();
         };
         let new: Vec<SpellId> = spells.into_iter().filter(|&s| !w.view().knows(s)).collect();
         for &spell in &new {
-            w.learn(spell);
+            w.learn(&content, spell);
         }
         new
     }

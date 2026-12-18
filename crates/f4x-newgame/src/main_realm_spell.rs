@@ -45,8 +45,9 @@ pub fn give_main_realm_spell(world: &mut World, player: PlayerId, rng: &mut Game
     }
     match known {
         Some(spell) => {
+            let content = world.content().clone();
             if let Some(mut w) = world.wizard_mut(player) {
-                w.learn(spell);
+                w.learn(&content, spell);
             }
             world.refill_research(player, rng);
         }
