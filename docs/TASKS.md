@@ -58,26 +58,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1029 | Medium | Rules / Mod | Warlord: the penalty by distance from the fortress |
 | 1030 | Medium | Rules / Mod | Warlord: what a new unit gets from its city |
 | 1031 | Medium | Battle / Mod | Warlord: city defences and buildings that act in a battle |
-| 1050 | Medium | Mod / Rules | Warlord: unit and race rules the unit tables do not hold |
-| 1051 | Medium | Battle / Rules | Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Rage, Counter Immunity |
-| 1052 | Low | Client | The text of a world event can spill out of its box |
-| 1055 | Medium | Mod | Warlord: its random events |
-| 1056 | Medium | Battle / Mod | Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision |
-| 1057 | Low | Mod / Art | Warlord: pictures of the four new races |
-| 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
-| 1083 | Medium | Mod / Research | Community patch: its difficulty levels and lair budgets from its `MAGIC.EXE` and `WIZARDS.EXE` |
-| 1086 | Medium | Mod / AI | Caster of Magic: what overland enchantments and city curses do to the feeling, from the program's tables |
-| 1087 | Medium | Mod / Rules | Caster of Magic: the treaty thresholds (pact from 0, alliance from 40) and what an offer's answer counts |
-| 1088 | Low | Mod / AI | Caster of Magic: a good or bad deed no longer counts double, and the late-game scaling of what AIs feel for each other |
-| 1089 | Low | Mod / AI | Caster of Magic: breaking a treaty and declaring war (the penalties, the war timer) |
-| 1090 | Low | Mod / AI | Caster of Magic: the Spell of Mastery's coalition against its caster |
-| 1091 | Low | Mod / Rules | Caster of Magic: spell trading and tribute (the patience cost, ties, the +7, tribute scaled by turn) |
-| 1093 | Low | Mod / AI | Caster of Magic: the starting feeling from shared books and alignment (needs the program checked first) |
-| 1112 | Low | Client / Mod | Caster of Magic: the lair question names the guards as a few or many (the program's wording by count) |
-| 1114 | Medium | Mod / Art | Warlord: finish the seven renamed heroes (pictures, ranged attack, race, weapon slot) |
-| 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
-| 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
-| 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
 | 1035 | Medium | Mod | Warlord: the heroes |
 | 1036 | Low | Mod / Legal | Warlord: check the rights to the Civizard map tiles, then decide whether to copy them |
 | 1039 | Medium | Rules / Mod | Warlord item powers: Colossal Power, Sacred, Vampiric |
@@ -88,6 +68,28 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1046 | Low | Mod / Research | Warlord: find out whether the six item powers without an item type can be crafted |
 | 1048 | Low | Mod / Art | Warlord: find the missing building pictures |
 | 1049 | Low | Rules / Diplomacy | Warlord: units that break no pact, and stealthy units scouting sites |
+| 1050 | Medium | Mod / Rules | Warlord: unit and race rules the unit tables do not hold |
+| 1051 | Medium | Battle / Rules | Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Rage, Counter Immunity |
+| 1052 | Low | Client | The text of a world event can spill out of its box |
+| 1055 | Medium | Mod | Warlord: its random events |
+| 1056 | Medium | Battle / Mod | Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision |
+| 1057 | Low | Mod / Art | Warlord: pictures of the four new races |
+| 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
+| 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
+| 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
+| 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
+| 1083 | Medium | Mod / Research | Community patch: its difficulty levels and lair budgets from its `MAGIC.EXE` and `WIZARDS.EXE` |
+| 1086 | Medium | Mod / AI | Caster of Magic: what overland enchantments and city curses do to the feeling, from the program's tables |
+| 1087 | Medium | Mod / Rules | Caster of Magic: the treaty thresholds (pact from 0, alliance from 40) and what an offer's answer counts |
+| 1088 | Low | Mod / AI | Caster of Magic: a good or bad deed no longer counts double, and the late-game scaling of what AIs feel for each other |
+| 1089 | Low | Mod / AI | Caster of Magic: breaking a treaty and declaring war (the penalties, the war timer) |
+| 1090 | Low | Mod / AI | Caster of Magic: the Spell of Mastery's coalition against its caster |
+| 1091 | Low | Mod / Rules | Caster of Magic: spell trading and tribute (the patience cost, ties, the +7, tribute scaled by turn) |
+| 1093 | Low | Mod / AI | Caster of Magic: the starting feeling from shared books and alignment (needs the program checked first) |
+| 1112 | Low | Client / Mod | Caster of Magic: the lair question names the guards as a few or many (the program's wording by count) |
+| 1114 | Medium | Mod / Art | Warlord: finish the seven renamed heroes (pictures, ranged attack, race, weapon slot) |
+| 1115 | Medium | Audio / Mod | Add the Caster of Magic DLC's sounds: cast sounds for its 41 added spells and Warlord's Tree of Knowledge |
+| 1116 | Low | Audio / Client | A direct table from spell number to sound file in `sound.ron`, in place of archive entry numbers with a sign |
 
 ## Descriptions
 
@@ -363,14 +365,6 @@ units. *Needs:* nothing.
 
 **1031. Warlord: city defences and buildings that act in a battle.** City Walls, Fortification, Hillfort and the buildings that enchant the defence (manual, "Defensive Structures"; `EnterCombat.CAS`). Plan: [`warlord.md`](warlord.md). Also: Fortification has no picture in the city and no drawn walls (its Warlord picture is a wall strip).
 
-**1050. Warlord: unit and race rules the unit tables do not hold.** By hand, after the import of task 1033: cheaper and dearer ships by race and Academy (`ProdCost.CAS`); the ore discounts on units; what the scripts give a race by itself (Dwarf and Klackon workers, Dwarf taxes and minerals, Goblin tax avoidance, Dwarf farmers and growth where the tables say so); units with both a ranged and a thrown or breath attack; the 40% To Defend of four units and the goblins' 20%; Xuanyuan room (a quarter more, at least one, `EcoMaxPop.CAS`); the growth a race has by the terrain of its city square and area (`EcoGrowth.CAS`); units with two levels of special attack (Sirens poison and death gaze, Poxbearers poison and death touch: the game has one `SpecialLevel`). Plan: [`warlord.md`](warlord.md), "Units".
-
-**1051. Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Rage, Counter Immunity.** `Custom1`, `Custom2`, `Custom17` and `CounterImmunity` of `UNITS.INI` (`HELP.TXT`, `UnitCalc.CAS`). Plan: [`warlord.md`](warlord.md), "The custom attributes".
-
-**1052. The text of a world event can spill out of its box.** Seen with the Conjunction of Chaos: its five lines run below the box (`f4x-client --seed 3 --turns 43 --shot FILE` with the Warlord mod).
-
-**1055. Warlord: its random events.** The mod has Caster of Magic's events (task 1053) as part of being on top of it (`docs/warlord.md`). Check which of them Warlord keeps and what it changes (manual, "events"), and correct `events` of `rules.ron` in the mod.
-
 **1035. Warlord: the heroes.** The mod has Caster of Magic's heroes for now, and the seven Warlord renames as units 343 to 349 (`docs/warlord.md`). Stats, level gains and the 12 new heroes; abilities as far as task 1027's tasks have them. Plan: [`warlord.md`](warlord.md). *Needs:* 1033, 1045.
 
 **1036. Warlord: the Civizard map tiles.** The mod's `tiles/` (1,761 pictures of 20x18) come from the Civizard tileset. The user checks who holds the rights first; the copy script of task 1026 leaves them out until then. Plan: [`warlord.md`](warlord.md). *Needs:* 1026.
@@ -391,11 +385,29 @@ units. *Needs:* nothing.
 
 **1049. Warlord: units that break no pact, and stealthy units scouting sites.** A unit with `Ignorepact` (settlers, engineers, clergy) or Stealth near another wizard's cities is no breach of a pact, and a stealthy unit sees exactly what guards a lair or node (`HELP.TXT`, Stealth). What a pact breach is stays a decision of the players and the AI. Plan: [`warlord.md`](warlord.md).
 
+**1050. Warlord: unit and race rules the unit tables do not hold.** By hand, after the import of task 1033: cheaper and dearer ships by race and Academy (`ProdCost.CAS`); the ore discounts on units; what the scripts give a race by itself (Dwarf and Klackon workers, Dwarf taxes and minerals, Goblin tax avoidance, Dwarf farmers and growth where the tables say so); units with both a ranged and a thrown or breath attack; the 40% To Defend of four units and the goblins' 20%; Xuanyuan room (a quarter more, at least one, `EcoMaxPop.CAS`); the growth a race has by the terrain of its city square and area (`EcoGrowth.CAS`); units with two levels of special attack (Sirens poison and death gaze, Poxbearers poison and death touch: the game has one `SpecialLevel`). Plan: [`warlord.md`](warlord.md), "Units".
+
+**1051. Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Rage, Counter Immunity.** `Custom1`, `Custom2`, `Custom17` and `CounterImmunity` of `UNITS.INI` (`HELP.TXT`, `UnitCalc.CAS`). Plan: [`warlord.md`](warlord.md), "The custom attributes".
+
+**1052. The text of a world event can spill out of its box.** Seen with the Conjunction of Chaos: its five lines run below the box (`f4x-client --seed 3 --turns 43 --shot FILE` with the Warlord mod).
+
+**1055. Warlord: its random events.** The mod has Caster of Magic's events (task 1053) as part of being on top of it (`docs/warlord.md`). Check which of them Warlord keeps and what it changes (manual, "events"), and correct `events` of `rules.ron` in the mod.
+
 **1056. Warlord goblin abilities.** Goblin Horde (a Warboss: each goblin unit of its side gives goblins +3% to hit and to defend, at most 20), Pox Host (Poxbearers: goblins -1 attack and armour, others -3, -3 and -1 resistance, while one lives) and Night Vision (+10% to hit and defend in Darkness or Eternal Night) (`HELP.TXT`, `DisAbil.CAS`, `UnitCalc.CAS`, `CombatEndTurn.CAS`). Split from task 1034. Plan: [`warlord.md`](warlord.md).
 
 **1057. Warlord: pictures of the four new races.** They borrow other races' townsfolk (`townsfolk` in `race_art.ron`), Goblin houses are the mounds (Warlord's house type 3 is not drawn). Settlers and Rakhshasa Manticores borrow unit pictures. Plan: [`warlord.md`](warlord.md).
 
 **1059. The unit sheet's ability order.** `LISTED` in `unit_sheet.rs` names the abilities the unit sheet shows and their order. It belongs in a setting file (the content rules in `CLAUDE.md`). Found in task 1058, which did not search the code for every such list.
+
+**1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
+
+**1071. Rebuild MK's mod.** The set `mk_mod` (the author's own options: two-pick Myrran, extended tiny islands, sea raids, river roads, no Spell of Return, half melee against fliers, combat forecast, colour-wheel relations, and what 1.6 has) was deprecated and removed with the presets on 17 December 2026. Build it again on the rules of the Warlord mod, once Warlord is the base (task 1066), as a mod of its own. *Needs:* 1066.
+
+**1073. Terrain rework: the table into the class, and nodes as features.** Two parts, to be decided together (owner, 18 December 2026: not now, the change goes deep).
+
+*Fold `table.rs` into `TerrainClass`.* `f4x-def/src/table.rs` now serves the terrains only (the features are a `Registry` since 1065). Every one of the 11 shipped terrains has a class of its own, so the class already names the row and the table is a lookup from class to the numbers a mod can patch (food, move cost, production, planes). The idea: a tile stores the class (or a stable class number), `terrain.ron` becomes a patchable record keyed by class, and `Terrains`, `TerrainId`, `Table`, the 1-based numbers and the "0 is none" rule go. Costs: modded variants of a class (several terrains of one class, which the `TerrainClass` doc allows) stop being possible; the content rule that every thing has a number written in the data needs the class as that identifier; the map, the save format and the fixtures change (about 100 uses of `TerrainId`, 180 matches on the class). `disable` has no use on terrains (no version drops one), so it does not need this.
+
+*Magic nodes as features, not terrains.* A node square is a terrain of its own today (`SorceryNode`, `NatureNode`, `ChaosNode` classes, with their own food and production, and a feature of the same realm on top). Life and Death nodes would be two more classes. Cleaner: the square keeps its ordinary terrain and the node is only the feature (`kind: Node`, `realm`), with the food, production and move-cost figures on the feature or in a rule. The three node classes then leave the enum. Check what reads them: map generation (`of_node_realm`, `stands_on`), the economy, the node-melding spells, the movement cost and the AI's niches, and the original's `tt_*Node` terrain types that these classes copy (`docs/divergences.md`).
 
 **1083. Community patch: its levels and lair budgets.** The patch's files are in `reference/com-windows/Master of Magic Community Patch` (`MAGIC.EXE`, `WIZARDS.EXE`, `Readme.txt`, `whatsnew.pdf`). Read them against the Official Release (`ovm2.py`-style overlay diffs, the program wins over the notes) and give the `community_patch` mod its own levels: how many there are, their ids, and every figure a level fills in (the groups of `levels` in `rules_settings.ron`: wizards, ai, world, rules, events, scoring), as tasks 1079, 1081 and 1082 did for Caster of Magic. Also check what the patch changes in the lair budgets and the computer wizards' making (`ai.wizards.way`, `ai.extra_defenders`, the clocks of `threat.clocks`, `lairs.ron`) and set them in the mod. File what the engine has no setting for as a task of its own.
 
@@ -417,12 +429,6 @@ units. *Needs:* nothing.
 
 **1114. Warlord: finish the seven renamed heroes.** Units 343 to 349 (Master Engineer, Berserker, Centurion, Bronze Sentinel, Arcane Archer, Everchosen, Avatar) replace heroes 0, 1, 6, 19, 30, 33 and 34 in Warlord and were written from `UNITS.INI`, `herodata.ini` and `Heronames.INI` (`docs/warlord.md`, "On top of Caster of Magic"). Left to do: (1) **pictures**: they borrow the replaced hero's pictures (`unit_art.ron`); copy Caster of Magic for Windows' own (`Data/Hero<N>.png` portraits, `Data/Units/u<N>x<facing>_<frame>.png` figures, `Data/ui<N>.png` map pictures, its numbers 0, 1, 6, 19, 30, 33, 34, and Warlord's `Hero10/16/23.png` where it redraws) with `scripts/warlord_mod_art.py` (`WINDOWS_UNITS`), after checking whether they differ from the original's; (2) the Arcane Archer's **ranged attack** is Warlord's ranged type 38 (a magic arrow, as the Druid's), written as the plain `bow` ability; (3) the Bronze Sentinel **cannot carry a weapon** (`EquipSlot` 6, 5, 5 in `herodata.ini`): `HeroKind` has no kind without a weapon slot, he has `Mage` (staff); (4) the heroes' **race** (`Race` in `UNITS.INI`: Master Engineer dwarven, Centurion orc, Bronze Sentinel Xuanyuan, Arcane Archer high elf, Berserker barbarian) is not set; decide what a hero's race does first; (5) **equipment slots** of the other heroes (`EquipSlot1` to `3`) against `HeroKind`. The new hero abilities they carry are task 1045 and the spell charges task 1044; the other 28 heroes are task 1035.
 
-**1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
+**1115. Add the Caster of Magic DLC's sounds.** The spells added after the original (numbers 214 to 255: Caster of Magic's 41 and Warlord's Tree of Knowledge) have no entry in `crates/f4x-client/content/sound.ron`, so they cast in silence (`docs/sound.md`). Find what the DLC holds (`reference/mom-classic`, the DLC's folder: its `SOUNDFX.LBX` and `NEWSOUND.LBX` and the cast sound byte of its `SPELLDAT.LBX` records), extract it with `f4x-extract audio`, and give each added spell its sound in `sound.ron` (and the units' move and melee sounds the DLC adds, if any); where the DLC names none, say so per spell and pick a sound of a spell that acts alike, or none. Check Caster of Magic for Windows' sounds too for the Warlord additions. The rival's cast and a spell on several squares work as before. Add the extraction to `scripts/sound_table.py` (or the script that copies the DLC's art) and update `docs/sound.md`.
 
-**1071. Rebuild MK's mod.** The set `mk_mod` (the author's own options: two-pick Myrran, extended tiny islands, sea raids, river roads, no Spell of Return, half melee against fliers, combat forecast, colour-wheel relations, and what 1.6 has) was deprecated and removed with the presets on 17 December 2026. Build it again on the rules of the Warlord mod, once Warlord is the base (task 1066), as a mod of its own. *Needs:* 1066.
-
-**1073. Terrain rework: the table into the class, and nodes as features.** Two parts, to be decided together (owner, 18 December 2026: not now, the change goes deep).
-
-*Fold `table.rs` into `TerrainClass`.* `f4x-def/src/table.rs` now serves the terrains only (the features are a `Registry` since 1065). Every one of the 11 shipped terrains has a class of its own, so the class already names the row and the table is a lookup from class to the numbers a mod can patch (food, move cost, production, planes). The idea: a tile stores the class (or a stable class number), `terrain.ron` becomes a patchable record keyed by class, and `Terrains`, `TerrainId`, `Table`, the 1-based numbers and the "0 is none" rule go. Costs: modded variants of a class (several terrains of one class, which the `TerrainClass` doc allows) stop being possible; the content rule that every thing has a number written in the data needs the class as that identifier; the map, the save format and the fixtures change (about 100 uses of `TerrainId`, 180 matches on the class). `disable` has no use on terrains (no version drops one), so it does not need this.
-
-*Magic nodes as features, not terrains.* A node square is a terrain of its own today (`SorceryNode`, `NatureNode`, `ChaosNode` classes, with their own food and production, and a feature of the same realm on top). Life and Death nodes would be two more classes. Cleaner: the square keeps its ordinary terrain and the node is only the feature (`kind: Node`, `realm`), with the food, production and move-cost figures on the feature or in a rule. The three node classes then leave the enum. Check what reads them: map generation (`of_node_realm`, `stands_on`), the economy, the node-melding spells, the movement cost and the AI's niches, and the original's `tt_*Node` terrain types that these classes copy (`docs/divergences.md`).
+**1116. A direct table from spell number to sound file.** `sound.ron` (`spells`) maps a spell number to a number that is a `SOUNDFX` entry when positive and a `NEWSOUND` entry when negative, 0 silent (`audio.rs`, `spell_sound`), so a spell's sound cannot be read or changed without knowing the archives, and a mod that brings its own sound has no way to name a file. Make the table name the file itself: spell number to a path under `assets-local/audio` (such as `soundfx/093` or the mod's own `assets/audio/...`), with silence written as no entry; the units' move and melee sounds and the global enchantments' music follow the same way. Keep the lookup through mods (key by key, the mod's own folders first), have `scripts/sound_table.py` write the paths, make `asset_check.rs` check that each named file exists, and update `docs/sound.md`, `docs/modding.md` and the example mod. *Needs:* nothing; do it before or with 1115.
