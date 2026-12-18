@@ -164,7 +164,7 @@
         (num: 197 /* evil_omens */, upkeep: 25, cost: 1250, research_cost: 15000),
         (num: 199 /* demon_lord */, cost: 666, research_cost: 24000),
         (num: 201 /* dispel_magic */, research_cost: 640),
-        (num: 202 /* summoning_circle */, research_cost: 160),
+        (num: 202 /* summoning_circle */, cost: 0, research_cost: 160),
         (num: 203 /* disenchant_area */, research_cost: 1280),
         (num: 205 /* detect_magic */, research_cost: 320),
         (num: 206 /* enchant_item */, research_cost: 320),

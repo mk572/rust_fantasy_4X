@@ -1680,9 +1680,7 @@ fn check_spells(r: &Rules, p: &mut Issues) {
     const F: &str = "spells.ron";
     for s in r.spells.defs() {
         let who = format!("spell {:?}", s.id);
-        if s.cost == 0 {
-            p.out_of_range(F, &who, "cost", 0, "above 0");
-        }
+        // A spell may cost nothing to cast (Caster of Magic's Summoning Circle).
         if s.research_cost == 0 {
             p.out_of_range(F, &who, "research_cost", 0, "above 0");
         }

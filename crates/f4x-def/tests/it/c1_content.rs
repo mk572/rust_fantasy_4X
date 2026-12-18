@@ -543,7 +543,6 @@ fn spell_at(id: &str) -> usize {
 fn a_spell_that_makes_no_sense_is_refused() {
     let s = instant_spell();
     let at = spell_at(&s.id);
-    refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].cost = 0);
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].research_cost = 0);
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].contexts.clear());
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].effects.clear());

@@ -7,7 +7,7 @@ nothing here has been fixed. "Ours" means the game with the mod loaded.
 **Fixed since:** the ores' gold, power, unit discounts and outpost growth, Orihalcon ore and its
 armor, where the ores lie (the program's Fair mineral setting), mountain and chaos node production,
 and the Lizardmen Settlers' movement (2). The Thief's Charmed and Lucky, the Ranger's Poison Immunity and the Death Lord's spells (the program's
-Necromancer: Animate Dead, Black Sleep, Gate of Hades, Zombies). Nature's Eye adds 4 research (the manual says so). The fortress gives 1.5 power a book, 3 for each book beyond eight, and nothing for Myrror (`fortress_half_per_book` and two more fields of `rules.ron`, `myrror_fortress_power` of `rules_settings.ron`). The fortress throws a bolt at a random enemy at the start of each of the first 3 + skill / 20 turns of a fight there, (18 + skill / 8) / 2 strong, 60 at most (`fields.fortress_lightning` of `battle.ron`; a computer wizard's bolt is also times difficulty / 2 before the cap, `computer_divide`; the bolt is armor piercing Nature lightning like Call Lightning's, which is a guess). The item powers' costs, item types and book counts are those of the program's `ITEMPOW.LBX` (three powers fit no type and come only on found items: Movement 4, Resistance 5 and 6). A hero in the fortress adds 1/6 of its mana, not half (`hero_fortress_share`). The heroes' casting skills and spell points are the program's: skill × (level + 2) plus a base of the hero's own (`mana_base` in `heroes.ron`, `hero_mana_*` in `rules.ron`). Then the buildings and city income: the tax table and
+Necromancer: Animate Dead, Black Sleep, Gate of Hades, Zombies). Nature's Eye adds 4 research (the manual says so). The fortress gives 1.5 power a book, 3 for each book beyond eight, and nothing for Myrror (`fortress_half_per_book` and two more fields of `rules.ron`, `myrror_fortress_power` of `rules_settings.ron`). The fortress throws a bolt at a random enemy at the start of each of the first 3 + skill / 20 turns of a fight there, (18 + skill / 8) / 2 strong, 60 at most (`fields.fortress_lightning` of `battle.ron`; a computer wizard's bolt is also times difficulty / 2 before the cap, `computer_divide`; the bolt is armor piercing Nature lightning like Call Lightning's, which is a guess). The item powers' costs, item types and book counts are those of the program's `ITEMPOW.LBX` (three powers fit no type and come only on found items: Movement 4, Resistance 5 and 6). Summoning Circle costs nothing to cast (the loader allows a spell cost of 0). A hero in the fortress adds 1/6 of its mana, not half (`hero_fortress_share`). The heroes' casting skills and spell points are the program's: skill × (level + 2) plus a base of the hero's own (`mana_base` in `heroes.ron`, `hero_mana_*` in `rules.ron`). Then the buildings and city income: the tax table and
 the tax income (a gold each citizen and half the original's rate), the Dwarves' taxes (+50%, not
 double), Halfling research, Beastmen power, the unrest between the races (`TERRSTAT.LBX`), the
 Cathedral's Nightshade bonus (and Nightshade needing an Alchemists' Guild), the Colosseum's fame,
@@ -29,12 +29,6 @@ Still open from that work:
 - The events that reveal a new ore never reveal Orihalcon.
 
 It is **not a complete list of differences**, see [Not checked](#not-checked).
-
-## Confirmed in the program's code or data tables
-
-| Area | Program (CoM) | Ours |
-|---|---|---|
-| Summoning Circle | cost 0 | cost 50 (the loader refuses a spell cost of 0, so it stays) |
 
 ## Found while checking the program
 

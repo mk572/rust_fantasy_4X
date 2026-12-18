@@ -1650,3 +1650,41 @@ fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_
         "{name}"
     );
 }
+
+/// A spell the content makes free (Caster of Magic's Summoning Circle) is cast at once with an empty
+/// reserve, and takes mana from nobody.
+#[test]
+fn a_spell_that_costs_nothing_takes_effect_at_once_without_mana() {
+    use crate::support::with_mod;
+    let mut contents = vec![f4x_def::testdir::shipped_base().clone()];
+    for name in ["original_1_3", "community_patch", "caster_of_magic", "warlord"] {
+        contents.push(with_mod(name));
+    }
+    let mut seen = 0;
+    for content in contents {
+        let free: Vec<SpellId> = content
+            .rules
+            .spells
+            .defs()
+            .iter()
+            .filter(|d| d.cost == 0 && d.contexts.contains(&CastContext::Overland))
+            .map(|d| SpellId::new(d.num))
+            .collect();
+        let content = std::sync::Arc::new(content);
+        for spell in free {
+            let (_, mut w) = crate::support::worlds().remove(0);
+            w.set_content(content.clone());
+            let (p, _, second, _) = two_cities(&mut w);
+            w.cheat_learn_spell(p, spell);
+            w.treasury_mut(p).expect("a treasury").mana = HalfInt::ZERO;
+            assert_eq!(w.casting_cost(p, spell, false), 0, "{spell:?}");
+            let target = (content.rules.spells.get(spell).target == SpellTarget::OwnCity)
+                .then_some(f4x_core::rules::exec::Target::City(second));
+            w.start_cast(p, spell, target)
+                .unwrap_or_else(|e| panic!("{spell:?}: {e:?}"));
+            assert_eq!(w.treasury_mut(p).expect("a treasury").mana, HalfInt::ZERO);
+            seen += 1;
+        }
+    }
+    assert!(seen > 0, "no version has a free spell");
+}
