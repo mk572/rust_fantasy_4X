@@ -226,6 +226,10 @@ pub struct LairRules {
     /// mana when the hoard has no room for an item.
     pub wasted_pick_item: u32,
     pub wasted_pick_mana: u32,
+    /// A found book of Life is refused to a wizard with Death books and the reverse, as the original's
+    /// treasure does (`false`); Caster of Magic's program has no such check there (task 1085).
+    #[serde(default)]
+    pub life_death_books_mix: bool,
     /// Tiers by turn and level (`None`: the tier a site was made with stays).
     #[serde(default)]
     pub young_game: Option<YoungGame>,

@@ -469,4 +469,8 @@ fn the_lair_tiers_of_a_young_game_fall_with_the_level() {
         .expect("the mod sets what a failed reward pays");
     assert!(failed.special_item[1] > failed.special_item[0]);
     assert!(l.found_book_limit.is_some());
+    assert!(
+        l.life_death_books_mix,
+        "the program's treasure has no Life against Death check"
+    );
 }

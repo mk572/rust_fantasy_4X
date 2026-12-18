@@ -315,8 +315,9 @@ pub(crate) fn award_special(
             }
         }
         left -= 1;
-        let clash = (realm == life && wizard.view().books_in(death) > 0)
-            || (realm == death && wizard.view().books_in(life) > 0);
+        let clash = !rules.lairs.life_death_books_mix
+            && ((realm == life && wizard.view().books_in(death) > 0)
+                || (realm == death && wizard.view().books_in(life) > 0));
         if clash || wizard.view().total_books() > books_limit {
             wasted += 1;
             continue;

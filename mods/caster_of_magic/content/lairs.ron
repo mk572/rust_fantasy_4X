@@ -15,4 +15,6 @@ Patch(
     young_game: Some((limit_months: 12, limit_steps: 16, level_from: 3, rare_earlier: 72, rare_item: 1600)),
     failed_reward: Some((spell_per_tier: 300, special_item: (1800, 3600))),
     found_book_limit: Some(18),
+    // `EZ_SpecialTreasure` has no check of Life against Death books any more (its retort checks are the retorts' `excludes`).
+    life_death_books_mix: true,
 )
