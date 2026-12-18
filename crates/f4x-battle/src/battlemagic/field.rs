@@ -336,9 +336,9 @@ impl Battle {
             });
         b.to_hit += to_hit;
         b.to_block += to_block;
-        // A percent to hit or to block as the die's pluses: each is one side of it.
-        let sides = self.rules().combat_die.sides;
-        let pluses = |percent: i32| (percent * sides + 50) / 100;
+        // A percent to hit or to block, in sides of the combat die: Warlord's bonuses are percents.
+        let die = self.rules().combat_die;
+        let sides_of = |percent: i32| die.sides_of_percent(percent);
         // Warlord's unit abilities: the horde of a boss, the pox of a host, night vision and rage.
         {
             let rules = &self.content.rules;
@@ -363,8 +363,8 @@ impl Battle {
                 })
                 .max()
                 .unwrap_or(0);
-            b.to_hit += pluses(horde);
-            b.to_block += pluses(horde);
+            b.hit_sides += sides_of(horde);
+            b.block_sides += sides_of(horde);
             // Pox Host: every unit of the battle, the bearer's race less so.
             for bearer in self.units.iter().filter(standing) {
                 for pox in bearer
@@ -401,8 +401,8 @@ impl Battle {
                 .max()
                 .unwrap_or(0);
             if night && vision > 0 {
-                b.to_hit += pluses(vision);
-                b.to_block += pluses(vision);
+                b.hit_sides += sides_of(vision);
+                b.block_sides += sides_of(vision);
             }
             // Rage: a figure lost is a point of attack.
             if u.abilities
@@ -439,8 +439,8 @@ impl Battle {
                 let helped = aura.mark.is_some_and(|m| u.has(m))
                     || aura.realm.is_some_and(|r| u.realm == Some(r));
                 if helped {
-                    b.to_hit += pluses(v * aura.to_hit);
-                    b.to_block += pluses(v * aura.to_block);
+                    b.hit_sides += sides_of(v * aura.to_hit);
+                    b.block_sides += sides_of(v * aura.to_block);
                     if aura.resistance_div > 0 {
                         b.resistance += v / aura.resistance_div;
                     }

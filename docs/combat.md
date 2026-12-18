@@ -44,8 +44,9 @@ ability or a spell does, such as magic immunity's resistance) and from `rules.ro
 Charm of Life, Crusade, Evil Omens, fame). What it costs to cross the squares of the field is
 `movement` of `battle.ron`.
 
-- **A die** is ten-sided. It hits on 8, 9 or 10 (30 percent); each plus to hit lowers the
-  number needed by one (+10 percent), a 10 always hits (so at least 10 percent). The sides and
+- **A die** has a hundred sides (percent). It hits on 71 to 100 (30 percent); each plus to hit lowers the
+  number needed by ten sides (`plus_sides`, +10 percent), a 100 always hits (so at least 1 percent). Finer bonuses (Warlord's
+  percents: Chosen, Goblin Horde, Night Vision) are counted in sides (`FieldBonus.hit_sides`, `block_sides`), so 3% is 3 sides. The sides and
   the number needed are `combat_die` of `battle.ron`, which the battle and the battle AI both
   read.
 - **An attacking figure** rolls its strength (melee, ranged or thrown) in dice. The defender

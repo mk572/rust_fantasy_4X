@@ -9,8 +9,9 @@
     shot_mana: 3, web_hits: 12, turn_limit: 100, power_drain_min: 2, power_drain_max: 20, freeing_modifier: -5,
     vortex_random_moves: 3, vortex_crush_damage: 5, vortex_bolt_strength: 5, vortex_city_damage: 5,
     // The die a blow and a block roll: it succeeds on success_from or better, one lower for each plus
-    // to hit or to block, and its highest side always succeeds.
-    combat_die: (sides: 10, success_from: 8),
+    // to hit or to block (a plus is ten percentage points: plus_sides), and its highest side always
+    // succeeds. A hundred sides count Warlord's finer percents.
+    combat_die: (sides: 100, success_from: 71, plus_sides: 10),
     // The percent of its defence a unit rolls against an armour piercing attack (rounded down).
     armor_piercing_defense_percent: 50,
     // Cracks Call: a unit over the fissure falls in one time in this many.

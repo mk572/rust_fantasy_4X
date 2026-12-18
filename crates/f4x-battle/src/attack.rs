@@ -30,6 +30,16 @@ use rand::{Rng, RngExt};
 use crate::special::SpecialAttacks;
 use f4x_def::rules::resistance::resistance_failure;
 
+impl Combatant {
+    /// The bonus to hit in sides of the die: the pluses, with `more` pluses of what the defender
+    /// takes off, and the finer sides.
+    pub fn hit_sides_total(&self, more: i32, rules: &BattleRules) -> i32 {
+        (self.to_hit + more)
+            .saturating_mul(rules.combat_die.plus_sides)
+            .saturating_add(self.hit_sides)
+    }
+}
+
 /// The numbers an attacker brings to one attack.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Combatant {
@@ -37,6 +47,8 @@ pub struct Combatant {
     pub strength: i32,
     /// Pluses to hit (each is ten percentage points); may be negative.
     pub to_hit: i32,
+    /// Finer bonuses to hit, in sides of the die (a percent of Warlord); may be negative.
+    pub hit_sides: i32,
     /// The chance in a hundred that a die that hit misses after all (an invisible defender).
     pub miss_percent: i32,
     /// Supernatural: the least damage of a blow with many hits.
@@ -81,6 +93,8 @@ pub struct DefenderState {
     pub figures_max: u32,
     /// Pluses to block (each is ten percentage points).
     pub to_block: i32,
+    /// Finer bonuses to block, in sides of the die.
+    pub block_sides: i32,
     /// Figures still alive.
     pub figures: u32,
     /// Damage already taken by the front figure.
@@ -146,14 +160,16 @@ impl DefenderState {
         } else {
             0
         };
-        let pluses = self.to_block - eldritch - attacker.block_penalty;
+        let sides = (self.to_block - eldritch - attacker.block_penalty)
+            .saturating_mul(rules.combat_die.plus_sides)
+            + self.block_sides;
         // The dice past `block_bonus_dice` roll at the base chance.
         let (bonus_dice, base_dice) = match rules.changes.block_bonus_dice {
             Some(cap) => (defense.min(cap.max(0)), (defense - cap.max(0)).max(0)),
             None => (defense, 0),
         };
-        roll_successes(rules.combat_die, bonus_dice, pluses, rng)
-            + roll_successes(rules.combat_die, base_dice, 0, rng)
+        roll_successes_by(rules.combat_die, bonus_dice, sides, rng)
+            + roll_successes_by(rules.combat_die, base_dice, 0, rng)
             + if invulnerable {
                 rules.invulnerability_block
             } else {
@@ -276,7 +292,12 @@ pub fn kill_figure(def: &mut DefenderState) -> Damage {
 
 /// Dice that succeed (`CombatDie`).
 pub fn roll_successes(die: CombatDie, dice: i32, pluses: i32, rng: &mut dyn Rng) -> i32 {
-    let lowest = die.lowest_success(pluses);
+    roll_successes_by(die, dice, pluses.saturating_mul(die.plus_sides), rng)
+}
+
+/// Dice that succeed, with a bonus counted in sides of the die.
+pub fn roll_successes_by(die: CombatDie, dice: i32, sides: i32, rng: &mut dyn Rng) -> i32 {
+    let lowest = die.lowest_success_by(sides);
     (0..dice.max(0))
         .filter(|_| rng.random_range(1..=die.sides.max(1)) >= lowest)
         .count() as i32
@@ -449,10 +470,10 @@ pub fn process_attack(
             if def.takes_doom(attacker) {
                 strength
             } else {
-                let hits = roll_successes(
+                let hits = roll_successes_by(
                     rules.combat_die,
                     strength,
-                    attacker.to_hit + def.luck_against(rules),
+                    attacker.hit_sides_total(def.luck_against(rules), rules),
                     rng,
                 );
                 let hits = landed(hits, attacker.miss_percent, rng);
@@ -559,10 +580,10 @@ pub fn spell_attack(
         if def.takes_doom(attacker) {
             strength
         } else {
-            let hits = roll_successes(
+            let hits = roll_successes_by(
                 rules.combat_die,
                 strength,
-                attacker.to_hit + def.luck_against(rules),
+                attacker.hit_sides_total(def.luck_against(rules), rules),
                 rng,
             );
             let hits = landed(hits, attacker.miss_percent, rng);
@@ -806,6 +827,7 @@ mod tests {
             hits,
             defense,
             to_block: 0,
+            block_sides: 0,
             figures,
             front_damage: 0,
             ..DefenderState::default()

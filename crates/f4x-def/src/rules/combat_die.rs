@@ -12,21 +12,39 @@ pub struct CombatDie {
     pub sides: i32,
     /// The lowest side that succeeds without a plus.
     pub success_from: i32,
+    /// The sides one plus moves: a plus is 10 percentage points, so on a die of a hundred sides
+    /// it is ten sides. Finer bonuses (Warlord's percents) are counted in sides.
+    pub plus_sides: i32,
 }
 
 impl CombatDie {
     /// The lowest side that succeeds with `pluses`: each lowers it by one, and the highest side
     /// always succeeds.
     pub fn lowest_success(&self, pluses: i32) -> i32 {
+        self.lowest_success_by(pluses.saturating_mul(self.plus_sides))
+    }
+
+    /// The same, for a bonus counted in sides of the die.
+    pub fn lowest_success_by(&self, sides: i32) -> i32 {
         self.success_from
-            .saturating_sub(pluses)
+            .saturating_sub(sides)
             .min(self.sides)
             .max(1)
     }
 
+    /// The sides a percent is worth (rounded to the nearest).
+    pub fn sides_of_percent(&self, percent: i32) -> i32 {
+        (percent * self.sides + 50).div_euclid(100)
+    }
+
     /// The odds that one die succeeds with `pluses`.
     pub fn odds(&self, pluses: i32) -> f32 {
-        let good = self.sides - self.lowest_success(pluses) + 1;
+        self.odds_by(pluses.saturating_mul(self.plus_sides))
+    }
+
+    /// The same, for a bonus counted in sides of the die.
+    pub fn odds_by(&self, sides: i32) -> f32 {
+        let good = self.sides - self.lowest_success_by(sides) + 1;
         good.max(0) as f32 / self.sides.max(1) as f32
     }
 }
@@ -49,9 +67,8 @@ mod tests {
             let good = (1..=die.sides).filter(|&side| side >= lowest).count();
             let share = good as f32 / die.sides as f32;
             assert_eq!(die.odds(pluses), share, "{pluses} pluses");
-            let moved = die.lowest_success(pluses) - die.lowest_success(pluses + 1);
-            let free = lowest > 1 && die.success_from - pluses <= die.sides;
-            assert_eq!(moved, i32::from(free), "{pluses} pluses");
+            let expected = (die.success_from - pluses * die.plus_sides).clamp(1, die.sides);
+            assert_eq!(lowest, expected, "{pluses} pluses");
         }
         assert_eq!(die.lowest_success(0), die.success_from);
     }

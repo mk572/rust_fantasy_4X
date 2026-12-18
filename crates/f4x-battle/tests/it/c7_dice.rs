@@ -49,8 +49,7 @@ fn blow(strength: i32, to_hit: i32) -> Combatant {
 /// is needed by one, the top face always succeeds and no face below the first is needed
 /// (`docs/combat.md` section 2).
 fn needed(rules: &BattleRules, pluses: i32) -> i32 {
-    let die = rules.combat_die;
-    (die.success_from - pluses).clamp(1, die.sides)
+    rules.combat_die.lowest_success(pluses)
 }
 
 #[test]

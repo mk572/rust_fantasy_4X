@@ -20,6 +20,9 @@ pub struct FieldBonus {
     pub resistance: i32,
     pub to_hit: i32,
     pub to_block: i32,
+    /// Finer bonuses than a plus, counted in sides of the combat die (Warlord's percents).
+    pub hit_sides: i32,
+    pub block_sides: i32,
     /// Metal Fires makes its weapons magical.
     pub magical: bool,
     /// Mass Invisibility makes it invisible.

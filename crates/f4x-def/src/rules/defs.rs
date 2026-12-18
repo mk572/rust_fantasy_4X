@@ -2008,6 +2008,9 @@ impl BattleRules {
                 "a side of the die",
             );
         }
+        if die.plus_sides < 1 {
+            p.out_of_range(F, "combat_die", "plus_sides", die.plus_sides, "at least 1");
+        }
         let percent = self.armor_piercing_defense_percent;
         if !(0..=100).contains(&percent) {
             p.out_of_range(F, "", "armor_piercing_defense_percent", percent, "0 to 100");

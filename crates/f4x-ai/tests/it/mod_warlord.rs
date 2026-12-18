@@ -212,8 +212,7 @@ fn a_warboss_gives_its_race_to_hit_and_to_defend_by_their_number() -> TestResult
     let boss = ability(&content, "goblin_horde")?;
     let horde = content.rules.abilities.get(boss).horde.ok_or("no horde")?;
     let kin = 104; // high_men_spearmen
-    let sides = content.rules.battle.combat_die.sides;
-    let pluses = |percent: i32| (percent * sides + 50) / 100;
+    let die = content.rules.battle.combat_die;
     let mut battle = playing(
         battle_of(
             &[(kin, (10, 10)), (kin, (10, 12)), (kin, (12, 12))],
@@ -224,11 +223,11 @@ fn a_warboss_gives_its_race_to_hit_and_to_defend_by_their_number() -> TestResult
     );
     let bonus = |b: &Battle, unit: usize| {
         let x = b.field_bonus_for(&b.units[unit]);
-        (x.to_hit, x.to_block)
+        (x.hit_sides, x.block_sides)
     };
     assert_eq!(bonus(&battle, 0), (0, 0), "no boss yet");
     battle.units[2].grant(boss);
-    let want = pluses((3 * horde.percent_per_unit).min(horde.most_percent));
+    let want = die.sides_of_percent((3 * horde.percent_per_unit).min(horde.most_percent));
     assert_eq!(bonus(&battle, 0), (want, want));
     assert_eq!(bonus(&battle, 3), (0, 0), "the other side has no boss");
     Ok(())
@@ -241,7 +240,7 @@ fn night_vision_helps_only_in_darkness() -> TestResult {
     let content = Arc::new(warlord()?);
     let vision = ability(&content, "night_vision")?;
     let percent = content.rules.abilities.get(vision).night_vision;
-    let sides = content.rules.battle.combat_die.sides;
+    let die = content.rules.battle.combat_die;
     let mut battle = playing(
         battle_of(
             &[(104 /* high_men_spearmen */, (10, 10))],
@@ -251,11 +250,11 @@ fn night_vision_helps_only_in_darkness() -> TestResult {
         &content,
     );
     battle.units[0].grant(vision);
-    let hit = |b: &Battle| b.field_bonus_for(&b.units[0]).to_hit;
+    let hit = |b: &Battle| b.field_bonus_for(&b.units[0]).hit_sides;
     assert_eq!(hit(&battle), 0, "daylight");
     let field = spell_for(Field::Darkness);
     battle.raise_field(Side::Defender, Field::Darkness, field);
-    assert_eq!(hit(&battle), (percent * sides + 50) / 100);
+    assert_eq!(hit(&battle), die.sides_of_percent(percent));
     Ok(())
 }
 

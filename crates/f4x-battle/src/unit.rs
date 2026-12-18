@@ -745,6 +745,7 @@ impl BattleUnit {
             undead: self.undead,
             figures_max: self.figures_start,
             to_block: self.own_to_block + bonus.to_block,
+            block_sides: bonus.block_sides,
             figures: self.figures,
             front_damage: self.front_damage,
             lucky: self.has(Ability::new(38 /* lucky */)),
@@ -990,6 +991,7 @@ impl BattleUnit {
         Combatant {
             strength,
             to_hit,
+            hit_sides: bonus.hit_sides,
             mode,
             // Set by the battle for an invisible defender.
             miss_percent: 0,
