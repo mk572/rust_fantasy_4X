@@ -21,7 +21,7 @@ use f4x_core::check::world_problems;
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::world::Event;
-use f4x_def::settings::{GameSettings, SpellAccess, MAP_HEIGHTS, MAP_WIDTHS, MAX_DIFFICULTY};
+use f4x_def::settings::{GameSettings, SpellAccess, MAP_HEIGHTS, MAP_WIDTHS};
 use f4x_def::testdir::{sample, shipped};
 use f4x_master::Entry;
 use f4x_master::{Controller, Game, Master, Pass, PlayerSeat, Replay, Seat, Status, Until};
@@ -84,7 +84,7 @@ pub fn cut() -> Vec<Spec> {
             name: "the hardest level",
             seed: 7,
             wizards: 3,
-            settings: |s| s.basic.difficulty = MAX_DIFFICULTY,
+            settings: |s| s.basic.difficulty = f4x_def::testdir::shipped().settings.last_level(),
         },
         Spec {
             name: "no heroes, no lairs, no Mastery",

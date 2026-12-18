@@ -935,11 +935,14 @@ fn a_casting_range_that_does_not_rise_is_refused() {
 
 #[test]
 fn settings_out_of_range_are_refused_and_named() {
-    use f4x_def::settings::{SettingsDef, LEVELS, MAX_OPPONENTS};
+    use f4x_def::settings::{SettingsDef, MAX_OPPONENTS};
     let s = |change: &dyn Fn(&mut SettingsDef)| {
         broken::<SettingsDef>("rules_settings.ron", |d| change(d))
     };
-    assert!(!s(&|d| d.levels.truncate(LEVELS - 1)).is_empty());
+    assert!(!s(&|d| d.levels.clear()).is_empty());
+    assert!(!s(&|d| d.levels[1].id = d.levels[0].id.clone()).is_empty());
+    assert!(!s(&|d| d.levels[1].rank = d.levels[0].rank).is_empty());
+    assert!(!s(&|d| d.new_game.difficulty = d.last_level() + 1).is_empty());
     assert!(!s(&|d| d.max_opponents = 0).is_empty());
     assert!(!s(&|d| d.max_opponents = MAX_OPPONENTS + 1).is_empty());
     assert!(!s(&|d| d.new_game.opponents = d.max_opponents.saturating_add(1)).is_empty());

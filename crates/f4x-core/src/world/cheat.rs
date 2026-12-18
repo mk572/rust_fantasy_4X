@@ -386,11 +386,10 @@ impl World {
         }
         let style = self.lair_style();
         let guards = if style.stronger {
-            let table = &self.content.rules.lairs.patch_150.guard_percent;
-            table
-                .get(usize::from(self.settings.basic.difficulty))
-                .copied()
-                .unwrap_or(100)
+            self.content
+                .settings
+                .level(self.settings.basic.difficulty)
+                .map_or(100, |l| l.stronger_guard_percent)
         } else {
             i32::from(self.settings.world.lair_guard_percent.min(300))
         };

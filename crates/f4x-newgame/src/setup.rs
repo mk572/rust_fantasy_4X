@@ -127,6 +127,12 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
     // The content may be that of the game being played, with its settings written into it.
     let content = content.as_loaded();
     let mut problems = spec.settings.validate();
+    problems.extend(f4x_def::settings::difficulty_problem(
+        spec.settings.basic.difficulty,
+        &content.settings,
+        "settings",
+        "basic",
+    ));
     problems.extend(f4x_def::settings::arcane_cap_problem(
         spec.settings.rules.arcane_candidate_cap,
         &content.rules,
@@ -373,8 +379,9 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
                 *want
             }
             None => {
-                let limited =
-                    settings.rules.limit_ai_races && !myrran && settings.basic.difficulty > 2;
+                let limited = settings.rules.limit_ai_races
+                    && !myrran
+                    && world.difficulty() >= world.content().rules.config.limited_ai_races_from;
                 let all: Vec<u16> = race_defs
                     .iter()
                     .filter(on_plane)

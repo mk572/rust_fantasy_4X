@@ -135,6 +135,10 @@ fn every_key_that_is_written_is_used() -> TestResult {
     by_row
         .extend((base.settings.land_sizes.iter()).map(|size| format!("options.land_{}", size.id)));
     by_row.extend(rules.config.magic_keys());
+    for level in &base.settings.levels {
+        by_row.insert(format!("options.difficulty_{}", level.id));
+        by_row.insert(format!("options.level_{}", level.id));
+    }
     let unused: Vec<_> = written
         .into_iter()
         .flat_map(|(_, k)| k)
@@ -195,6 +199,9 @@ const EXEMPT_LINES: &[&str] = &[
     "is not a preference",
     // options_screen.rs: the text key of a land size, built from its id.
     "options.land_{id}",
+    // options_screen.rs: the text keys of a difficulty level, built from its id.
+    "options.difficulty_{id}",
+    "options.level_{id}",
     // newgame_flow.rs: the text key of a race's summary, built from the race's number.
     "create.race.{num}",
 ];

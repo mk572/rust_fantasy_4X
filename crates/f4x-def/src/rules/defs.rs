@@ -1450,6 +1450,9 @@ pub struct RulesConfig {
     /// The Arcanus races (race numbers) a computer wizard may have above Normal difficulty when
     /// `RuleSettings::limit_ai_races` is on.
     pub limited_ai_races: Vec<Id<RaceDef>>,
+    /// From this difficulty rank on (`LevelDef::rank`) the computer wizards are held to
+    /// `limited_ai_races` when `RuleSettings::limit_ai_races` is on; below it they choose freely.
+    pub limited_ai_races_from: u8,
     /// The pairs of realms (realm numbers) a computer wizard's books may be merged in, when the
     /// setting `ai.wizards.consolidate_percent` asks for it, in the order they are tried (ReMoM
     /// `Consolidate_Spell_Book_Realms`, `INITGAME.c`). A coin flip says which of a pair takes the
@@ -1705,7 +1708,7 @@ impl BattleRules {
     /// and `modifier` (`resistance::resistance_failure` makes the roll).
     pub fn resistance_failure_chance(&self, resistance: i32, modifier: i32) -> f32 {
         let die = self.resistance_die.max(1);
-        (die - (resistance + modifier).clamp(0, die)) as f32 / die as f32
+        (die - resistance.saturating_add(modifier).clamp(0, die)) as f32 / die as f32
     }
 
     /// The defence left against an armour piercing attack.
@@ -2325,9 +2328,6 @@ pub struct WizardRules {
     pub max_chosen_retorts: usize,
     /// Picks the creation screen gives for books and retorts.
     pub creation_picks: u8,
-    /// The computer wizards' picks at each difficulty level, in place of the levels' own
-    /// (empty: the levels').
-    pub ai_picks_by_level: Vec<u8>,
     /// Cuts of a spell's cost take their percent of what the others leave; off, they add.
     pub cost_cuts_multiply: bool,
     pub research_slots: usize,

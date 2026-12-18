@@ -10,7 +10,7 @@ use f4x_def::rules::global_effect::{GlobalEffect, GLOBAL_EFFECT};
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_effect::{UnitEffect, UNIT_EFFECT};
 use f4x_def::rules::{Ability, AbilityId, Id, SpellDef, UnitKind};
-use f4x_def::settings::{GameSettings, DEFAULT_DIFFICULTY, LEVELS, MAX_DIFFICULTY};
+use f4x_def::settings::GameSettings;
 use f4x_def::testdir::shipped;
 use strum::IntoEnumIterator;
 
@@ -313,11 +313,10 @@ fn every_hero_unit_of_the_content_has_a_template_row_of_its_number() {
 // ---- the settings ----
 
 #[test]
-fn the_number_of_levels_the_code_counts_is_the_number_the_file_has() {
+fn the_default_level_is_one_of_the_levels_the_file_has() {
     let def = &shipped().settings;
-    assert_eq!(def.levels.len(), LEVELS);
-    assert_eq!(usize::from(MAX_DIFFICULTY) + 1, LEVELS);
-    assert!(usize::from(DEFAULT_DIFFICULTY) < LEVELS);
+    assert!(!def.levels.is_empty());
+    assert!(usize::from(def.new_game.difficulty) < def.levels.len());
 }
 
 #[test]
@@ -325,7 +324,7 @@ fn the_default_game_is_the_default_level_of_the_shipped_file() {
     let def = &shipped().settings;
     assert_eq!(
         GameSettings::default(),
-        GameSettings::for_difficulty(def, DEFAULT_DIFFICULTY)
+        GameSettings::for_difficulty(def, def.new_game.difficulty)
     );
     assert!(GameSettings::default().is_level(def));
 }

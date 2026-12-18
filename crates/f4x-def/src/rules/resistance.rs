@@ -13,7 +13,8 @@ pub fn resistance_failure(
     rng: &mut dyn Rng,
 ) -> i32 {
     let roll = rng.random_range(1..=rules.resistance_die.max(1));
-    (roll - (resistance + modifier)).max(0)
+    roll.saturating_sub(resistance.saturating_add(modifier))
+        .max(0)
 }
 
 /// The chance that [`resistance_failure`] fails (`BattleRules::resistance_failure_chance`, which

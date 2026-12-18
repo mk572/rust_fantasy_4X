@@ -279,14 +279,6 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
     let mut settings = settings;
     cascade_spell_library(&mut settings, &rules);
     check_spell_library(&settings, &rules)?;
-    // `ai_picks_by_level` of the rules stands in for the levels' own.
-    for (level, &picks) in settings
-        .levels
-        .iter_mut()
-        .zip(&rules.config.wizard.ai_picks_by_level)
-    {
-        level.wizards.picks.ai = picks;
-    }
     Ok(Content {
         terrains,
         features,
@@ -423,7 +415,7 @@ fn check_spell_library(
         caps.push((format!("level {d}"), level.rules.arcane_candidate_cap));
     }
     for set in &settings.setting_sets {
-        let made = set.settings(settings, crate::settings::DEFAULT_DIFFICULTY);
+        let made = set.settings(settings, settings.new_game.difficulty);
         caps.push((
             format!("setting set {:?}", set.id),
             made.rules.arcane_candidate_cap,

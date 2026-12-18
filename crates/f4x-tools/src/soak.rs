@@ -27,7 +27,7 @@ use crate::metrics::{
 use crate::report::{self, Played};
 use f4x_master::{Game, GameOver};
 
-pub const USAGE: &str = "usage: f4x-tools soak [--seeds FIRST..LAST] [--turns N] [--players 2..5] [--content DIR] [--every N] [--trace TURNS] [--detail] [--events] [--grant-mastery TURN] [--refused-log FILE | --no-refused-log] [--snapshots-every N] [--out DIR] [--jobs N] [--from SAVE] [--map WxH] [--land PERCENT] [--magic LEVEL] [--difficulty 0..5] [--rules VERSION_MOD] [--mastery all|human|off] [--return all|human|off] [--start-units settler,spirit,trireme]";
+pub const USAGE: &str = "usage: f4x-tools soak [--seeds FIRST..LAST] [--turns N] [--players 2..5] [--content DIR] [--every N] [--trace TURNS] [--detail] [--events] [--grant-mastery TURN] [--refused-log FILE | --no-refused-log] [--snapshots-every N] [--out DIR] [--jobs N] [--from SAVE] [--map WxH] [--land PERCENT] [--magic LEVEL] [--difficulty LEVEL] [--rules VERSION_MOD] [--mastery all|human|off] [--return all|human|off] [--start-units settler,spirit,trireme]";
 
 /// The options `soak` and `soak-versus` share.
 pub struct Options {

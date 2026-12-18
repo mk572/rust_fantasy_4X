@@ -69,8 +69,6 @@ pub struct Patch150Rules {
     pub max_first_guards: i32,
     pub first_spread: i32,
     pub second_spread: i32,
-    /// The share of the budget the guards get, by the game's difficulty level 0 to 5 (percent).
-    pub guard_percent: Vec<i32>,
     /// The creature costs the patch changed: unit number and cost.
     pub costs: Vec<(Id<UnitDef>, i32)>,
     /// Treasure: the guards' value is the budget (the second kind at its full cost, no reverse

@@ -16,22 +16,17 @@ use crate::ui::{self, PANEL};
 use crate::view::{App, Screen};
 
 /// The message keys of the difficulty names, easiest first.
-pub(crate) const DIFFICULTIES: &[&str] = &[
-    "options.intro",
-    "options.easy",
-    "options.average",
-    "options.hard",
-    "options.extreme",
-    "options.impossible",
-];
-const OPTION_DIFFICULTIES: &[&str] = &[
-    "options.intro",
-    "options.easy",
-    "options.normal",
-    "options.hard",
-    "options.extreme",
-    "options.impossible",
-];
+/// The text key of a difficulty level's word on the options step, by the level's id.
+pub(crate) fn difficulty_key(settings: &SettingsDef, level: u8) -> String {
+    let id = settings.level(level).map_or("", |l| l.id.as_str());
+    format!("options.difficulty_{id}")
+}
+
+/// The text key of a difficulty level's word on the Custom screen, by the level's id.
+pub(crate) fn level_key(settings: &SettingsDef, level: u8) -> String {
+    let id = settings.level(level).map_or("", |l| l.id.as_str());
+    format!("options.level_{id}")
+}
 const OPPONENT_NAMES: &[&str] = &[
     "options.one",
     "options.two",
@@ -47,7 +42,7 @@ const OPPONENT_NAMES: &[&str] = &[
 /// The choices made on the options step; they start as `rules_settings.ron` says.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OptionsState {
-    /// Index into [`DIFFICULTIES`].
+    /// Index into `settings.levels`.
     pub difficulty: u8,
     /// Computer wizards, 1 to 4.
     pub opponents: u8,
@@ -75,7 +70,7 @@ impl OptionsState {
             .min_by_key(|&i| settings.land_sizes[i].land_percent.abs_diff(b.land_percent))
             .unwrap_or(0);
         Self {
-            difficulty: b.difficulty.min(f4x_def::settings::MAX_DIFFICULTY),
+            difficulty: b.difficulty.min(settings.last_level()),
             opponents: b.opponents.clamp(1, settings.max_opponents),
             land: land as u8,
             magic: b.magic_strength,
@@ -114,10 +109,7 @@ impl OptionsState {
     /// nearest size.
     pub fn keep_custom(&mut self, custom: GameSettings, set: SettingSet, settings: &SettingsDef) {
         self.set = set;
-        self.difficulty = custom
-            .basic
-            .difficulty
-            .min(f4x_def::settings::MAX_DIFFICULTY);
+        self.difficulty = custom.basic.difficulty.min(settings.last_level());
         let b = custom.basic;
         let nearest = OptionsState::from_settings(&SettingsDef {
             new_game: b,
@@ -136,7 +128,7 @@ impl OptionsState {
     pub fn click(&mut self, button: usize, settings: &SettingsDef, magic_levels: usize) {
         let most = settings.max_opponents;
         match button {
-            0 => self.difficulty = (self.difficulty + 1) % (f4x_def::settings::MAX_DIFFICULTY + 1),
+            0 => self.difficulty = (self.difficulty + 1) % (settings.last_level() + 1),
             1 => self.opponents = self.opponents.clamp(1, most) % most + 1,
             2 => self.land = (self.land + 1) % settings.land_sizes.len() as u8,
             3 => self.magic = (self.magic + 1) % magic_levels.max(1) as u8,
@@ -240,9 +232,7 @@ impl Page for OptionsPage {
                 .map_or_else(String::new, |key| app.text(key).to_string())
         };
         let labels = [
-            app.text(
-                OPTION_DIFFICULTIES[usize::from(o.difficulty).min(OPTION_DIFFICULTIES.len() - 1)],
-            ),
+            app.text(&difficulty_key(settings, o.difficulty)),
             app.text(OPPONENT_NAMES[usize::from(o.opponents.clamp(1, most)) - 1]),
             land,
             magic,
@@ -339,7 +329,7 @@ mod tests {
         let o = OptionsState::from_settings(settings);
         assert_eq!(o.opponents, 1);
         assert_eq!(o.land_percent(settings), f4x_newgame::setup::LAND_LARGE);
-        assert_eq!(DIFFICULTIES[usize::from(o.difficulty)], "options.average");
+        assert_eq!(o.difficulty, settings.new_game.difficulty);
     }
 
     #[test]
@@ -351,13 +341,13 @@ mod tests {
             .rules
             .config
             .magic_level_count();
-        let seen: Vec<u8> = (0..f4x_def::settings::LEVELS)
+        let seen: Vec<u8> = (0..settings.levels.len())
             .map(|_| {
                 o.click(0, settings, levels);
                 o.difficulty
             })
             .collect();
-        let mut expected: Vec<u8> = (1..=f4x_def::settings::MAX_DIFFICULTY).collect();
+        let mut expected: Vec<u8> = (1..=settings.last_level()).collect();
         expected.push(0);
         assert_eq!(seen, expected);
     }
@@ -386,7 +376,7 @@ mod tests {
     }
 
     #[test]
-    fn every_version_has_words_for_its_land_sizes_and_magic_levels() {
+    fn every_version_has_words_for_its_land_sizes_magic_levels_and_difficulty_levels() {
         use crate::test_app::{CONTENT, LANG_CONTENT, MODS};
         let mut seen = 0;
         for entry in std::fs::read_dir(MODS).expect("the mods") {
@@ -408,6 +398,10 @@ mod tests {
                 crate::text::load_texts(&[dir.as_path(), std::path::Path::new(LANG_CONTENT)], "en")
                     .expect("the texts load");
             let mut keys = loaded.rules.config.magic_keys();
+            for level in 0..=loaded.settings.last_level() {
+                keys.push(difficulty_key(&loaded.settings, level));
+                keys.push(level_key(&loaded.settings, level));
+            }
             keys.extend(loaded.settings.land_sizes.iter().map(|s| land_key(&s.id)));
             for key in keys {
                 assert!(texts.has(&key), "{}: no text for {key}", dir.display());
@@ -417,22 +411,27 @@ mod tests {
     }
 
     #[test]
-    fn extreme_is_a_level_between_hard_and_impossible_and_keeps_the_set() {
+    fn every_level_fills_in_its_figures_and_keeps_the_set() {
         let settings = shipped_settings();
-        assert_eq!(DIFFICULTIES[3], "options.hard");
-        assert_eq!(
-            DIFFICULTIES[usize::from(f4x_def::settings::EXTREME)],
-            "options.extreme"
-        );
-        assert_eq!(DIFFICULTIES[5], "options.impossible");
-        let mut o = OptionsState::from_settings(settings);
-        o.difficulty = f4x_def::settings::EXTREME;
-        o.changed_here(true, settings);
-        assert!(o.custom.is_none());
-        assert_eq!(&o.set, settings.base_set());
-        let made = o.settings(settings);
-        assert_eq!(made.ai.production_percent, 300);
-        assert_eq!(made.rules.galley_capacity, 5, "the first set's rules stay");
+        for level in 0..=settings.last_level() {
+            let mut o = OptionsState::from_settings(settings);
+            o.difficulty = level;
+            o.changed_here(true, settings);
+            assert!(o.custom.is_none());
+            assert_eq!(&o.set, settings.base_set());
+            let made = o.settings(settings);
+            let own = &settings.levels[usize::from(level)];
+            assert_eq!(made.ai.production_percent, own.ai.production_percent);
+            assert_eq!(
+                made.rules.galley_capacity,
+                settings
+                    .base_set()
+                    .settings(settings, level)
+                    .rules
+                    .galley_capacity,
+                "the first set's rules stay"
+            );
+        }
     }
 
     #[test]

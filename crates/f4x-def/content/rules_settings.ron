@@ -70,6 +70,7 @@
     levels: [
         // 0: Intro
         (
+            id: "intro", rank: 0, stronger_guard_percent: 25,
             wizards: (
                 starting_gold: (human: 125, ai: 150),
                 starting_mana: (human: 0, ai: 0),
@@ -117,6 +118,7 @@
         ),
         // 1: Easy
         (
+            id: "easy", rank: 1, stronger_guard_percent: 50,
             wizards: (
                 starting_gold: (human: 100, ai: 150),
                 starting_mana: (human: 0, ai: 0),
@@ -164,6 +166,7 @@
         ),
         // 2: Average
         (
+            id: "average", rank: 2, stronger_guard_percent: 75,
             wizards: (
                 starting_gold: (human: 75, ai: 150),
                 starting_mana: (human: 0, ai: 0),
@@ -211,6 +214,7 @@
         ),
         // 3: Hard
         (
+            id: "hard", rank: 3, stronger_guard_percent: 100,
             wizards: (
                 starting_gold: (human: 50, ai: 150),
                 starting_mana: (human: 0, ai: 0),
@@ -261,6 +265,7 @@
         // The other figures sit between Hard and Impossible (chosen with the user, 10 November 2026):
         // the midpoints, rounded; raiders 60.
         (
+            id: "extreme", rank: 4, stronger_guard_percent: 125,
             wizards: (
                 starting_gold: (human: 40, ai: 150),
                 starting_mana: (human: 0, ai: 0),
@@ -308,6 +313,7 @@
         ),
         // 5: Impossible
         (
+            id: "impossible", rank: 5, stronger_guard_percent: 150,
             wizards: (
                 starting_gold: (human: 25, ai: 150),
                 starting_mana: (human: 0, ai: 0),

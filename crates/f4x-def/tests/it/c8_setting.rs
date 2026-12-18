@@ -4,7 +4,7 @@
 use f4x_def::issue::ContentIssue;
 use f4x_def::settings::row::{changed, rebased, rows, Kind, Row};
 use f4x_def::settings::set::{SetValue, SettingSet};
-use f4x_def::settings::{DefaultGame, GameSettings, SettingsDef, LEVELS};
+use f4x_def::settings::{DefaultGame, GameSettings, SettingsDef};
 use f4x_def::testdir::{shipped, version_settings, TestDir};
 
 /// The shipped settings with the sets of the version mods side by side.
@@ -82,7 +82,7 @@ fn the_rows_reach_every_field_of_the_record() {
 fn every_shipped_set_gives_valid_settings_at_every_level() {
     for set in &def().setting_sets {
         assert_eq!(set.validate(), Vec::<ContentIssue>::new(), "{}", set.id);
-        for level in 0..LEVELS as u8 {
+        for level in 0..=def().last_level() {
             let made = set.settings(def(), level);
             assert_eq!(
                 made.validate(),
@@ -169,7 +169,7 @@ fn a_saved_set_loads_again_and_gives_the_same_settings() {
 
 #[test]
 fn a_set_of_untouched_settings_changes_nothing_at_any_level() {
-    for level in 0..LEVELS as u8 {
+    for level in 0..=def().last_level() {
         let work = def().base_set().settings(def(), level);
         let set = SettingSet::from_settings("Plain", &work, def());
         assert_eq!(set.changes, def().base_set().changes, "level {level}");

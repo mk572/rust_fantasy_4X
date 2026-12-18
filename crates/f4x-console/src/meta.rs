@@ -202,16 +202,14 @@ fn history(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
 
 fn settings(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
     let b = ctx.game.settings().basic;
-    let level = |names: &[(&'static str, u8)], i: u8| {
-        names
-            .iter()
-            .find(|(_, v)| *v == i)
-            .map_or("?", |(name, _)| *name)
-    };
     ctx.say(format!(
         "difficulty {} ({})",
         b.difficulty,
-        level(DIFFICULTY, b.difficulty)
+        ctx.game
+            .content()
+            .settings
+            .level(b.difficulty)
+            .map_or("?", |l| l.id.as_str())
     ));
     ctx.say(format!("opponents {}", b.opponents));
     ctx.say(format!(
@@ -496,7 +494,14 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
             }
             "difficulty" => {
                 // A level brings its figures for it; the other basic choices stay.
-                let level = parse_choice(v, "difficulty", DIFFICULTY, 0, 5)?;
+                let settings = &ctx.game.content().as_loaded().settings;
+                let names: Vec<(&str, u8)> = settings
+                    .levels
+                    .iter()
+                    .zip(0u8..)
+                    .map(|(l, i)| (l.id.as_str(), i))
+                    .collect();
+                let level = parse_choice(v, "difficulty", &names, 0, settings.last_level())?;
                 let basic = spec.settings.basic;
                 spec.settings = f4x_core::world::setting::GameSettings::for_difficulty(
                     &ctx.game.content().as_loaded().settings,
@@ -566,14 +571,6 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
 }
 
 const ON_OFF: &[(&str, u8)] = &[("off", 0), ("on", 1)];
-const DIFFICULTY: &[(&str, u8)] = &[
-    ("intro", 0),
-    ("easy", 1),
-    ("average", 2),
-    ("hard", 3),
-    ("extreme", 4),
-    ("impossible", 5),
-];
 
 /// A setting given by name or as a number in `min..=max`.
 fn parse_choice(

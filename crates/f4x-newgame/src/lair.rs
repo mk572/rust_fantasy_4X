@@ -36,13 +36,9 @@ pub fn generate_lairs(
     // has no reverse of the difficulty.
     let guards = if style.stronger {
         content
-            .rules
-            .lairs
-            .patch_150
-            .guard_percent
-            .get(usize::from(params.difficulty))
-            .copied()
-            .unwrap_or(100)
+            .settings
+            .level(params.difficulty)
+            .map_or(100, |l| l.stronger_guard_percent)
     } else {
         i32::from(params.lair_guard_percent.min(300))
     };

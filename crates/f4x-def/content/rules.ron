@@ -125,6 +125,8 @@
     city_size_from: [1, 5, 9, 13, 17],
     // Halfling, High Elf, High Men, Klackon, Nomad
     limited_ai_races: [6, 7, 8, 9, 11],
+    // The rank from which a computer wizard's race is limited to those (above Average).
+    limited_ai_races_from: 3,
     // The pairs of realms a computer wizard's books may be merged in, in the order they are tried, as the original's
     // Consolidate_Spell_Book_Realms (ReMoM INITGAME.c) has them: death with chaos, nature, sorcery; life with chaos,
     // nature, sorcery; sorcery with chaos, nature. Life and death, and chaos and nature, are not merged.
@@ -135,7 +137,7 @@
     // turn, and the empire's spare food sells at 2 for a gold. The capital starts with 4 citizens (3 farm) and a smithy, barracks and builders hall; a spell cast
     // overland costs 5 times its battle price; each book beyond the 7th takes 10 percent off a cost; Evil
     // Omens adds half; a hero's battle mana is (skill + 1) * (level + 1) * 2.5.
-    wizard: (start_tax_rate: 2, start_gold: 100, min_start_size: 5, skill_per_book: 2, mastery_gained_percent: 50, undead_upkeep_percent: 150, noble_hero_gold: 10, ai_picks_by_level: [], cost_cuts_multiply: false, food_per_gold: 2, capital_figures: 4, capital_farmers: 3,start_spirit: 154 /* magic_spirit */, start_ship: 35 /* trireme */, max_retorts: 6, max_chosen_retorts: 6, creation_picks: 11, research_slots: 8, resign_below_skill: 40, overland_cost_factor: 5, alchemy_percent: 50, evil_omens_percent: 50, book_steps_from: 7, book_step_percent: 10, mastery_discount_books: 11, mastery_discount: 3000, hero_mana_percent: 250, hero_mana_skill_add: 1, hero_mana_level_add: 1, fortress_half_per_book: 2, fortress_books_full: 8, fortress_half_per_extra_book: 2, hero_fortress_share: 2),
+    wizard: (start_tax_rate: 2, start_gold: 100, min_start_size: 5, skill_per_book: 2, mastery_gained_percent: 50, undead_upkeep_percent: 150, noble_hero_gold: 10, cost_cuts_multiply: false, food_per_gold: 2, capital_figures: 4, capital_farmers: 3,start_spirit: 154 /* magic_spirit */, start_ship: 35 /* trireme */, max_retorts: 6, max_chosen_retorts: 6, creation_picks: 11, research_slots: 8, resign_below_skill: 40, overland_cost_factor: 5, alchemy_percent: 50, evil_omens_percent: 50, book_steps_from: 7, book_step_percent: 10, mastery_discount_books: 11, mastery_discount: 3000, hero_mana_percent: 250, hero_mana_skill_add: 1, hero_mana_level_add: 1, fortress_half_per_book: 2, fortress_books_full: 8, fortress_half_per_extra_book: 2, hero_fortress_share: 2),
     // Items: the plain item's cost by kind, the mail's own defence, the limits of a design, the mana to move an item to a hero far away, and the random item.
     item: (
         base_cost: [(Sword, 100), (Mace, 100), (Axe, 100), (Bow, 100), (Staff, 300), (Wand, 200), (Misc, 50), (Shield, 100), (Chainmail, 100), (Platemail, 300)],

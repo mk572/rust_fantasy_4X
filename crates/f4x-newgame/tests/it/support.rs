@@ -318,11 +318,14 @@ pub fn knobs() -> Vec<Knob> {
     ]
 }
 
-/// Whether the settings of the standard game, with `knob` at `v`, pass the validator.
+/// Whether the settings of the standard game, with `knob` at `v`, pass the validators: the
+/// record's own and the game's (a difficulty has to be a level of the content).
 pub fn accepted(knob: &Knob, v: u32) -> bool {
     let mut s = standard().settings();
     (knob.set)(&mut s, v);
     s.validate().is_empty()
+        && f4x_def::settings::difficulty_problem(s.basic.difficulty, &content().settings, "", "")
+            .is_none()
 }
 
 /// The lowest and the highest value the validator takes for `knob` (the range is one run of

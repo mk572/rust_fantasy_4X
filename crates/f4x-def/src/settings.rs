@@ -93,8 +93,6 @@ pub const LAND_LARGE: u8 = 30;
 /// (the noise generator takes up to 99).
 pub const ORIGINAL_GENERATOR_MAX_LAND: u8 = 50;
 
-/// The difficulty a game gets when nothing says otherwise ("Average").
-pub const DEFAULT_DIFFICULTY: u8 = 2;
 /// The map a game gets when nothing says otherwise: 60 by 40 squares.
 pub const MAP_WIDTH: u16 = 60;
 pub const MAP_HEIGHT: u16 = 40;
@@ -739,6 +737,23 @@ pub fn arcane_cap_problem(
     })
 }
 
+/// A `difficulty` that is no level of `settings`, as an `OutOfRange` issue of `file` at `at`.
+pub fn difficulty_problem(
+    difficulty: u8,
+    settings: &SettingsDef,
+    file: &str,
+    at: &str,
+) -> Option<crate::issue::ContentIssue> {
+    let last = settings.last_level();
+    (difficulty > last).then(|| {
+        crate::issue::ContentIssue::new(file, at, crate::issue::IssueKind::OutOfRange).with([
+            "difficulty".to_string(),
+            difficulty.to_string(),
+            format!("0 to {last} (a level of the game)"),
+        ])
+    })
+}
+
 fn fb_arcane_candidate_cap() -> u8 {
     fallback("arcane_candidate_cap", |g| g.rules.arcane_candidate_cap)
 }
@@ -1036,8 +1051,17 @@ impl DefaultGame {
 }
 
 /// One difficulty level of `crates/f4x-def/content/rules_settings.ron`: what choosing it fills in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LevelDef {
+    /// The level's id (`average`), once in the list; its words are the text keys
+    /// `options.difficulty_<id>` (the options step) and `options.level_<id>` (the Custom screen).
+    pub id: String,
+    /// The number the rules read for this level where the original reads its difficulty (a threat
+    /// clock, a neutral city's size, the temper of a computer wizard, a threshold such as
+    /// `big_from_difficulty`): the level's own number, whatever its place in the list.
+    pub rank: u8,
+    /// Patch 1.50's share of the lair guards at this level, in percent (`stronger_lairs`).
+    pub stronger_guard_percent: i32,
     pub wizards: WizardSettings,
     pub ai: AiSettings,
     pub world: WorldSettings,
@@ -1045,14 +1069,6 @@ pub struct LevelDef {
     pub events: EventSettings,
     pub scoring: ScoreSettings,
 }
-
-/// How many difficulty levels the file has: Intro, Easy, Average, Hard, Extreme, Impossible.
-pub const LEVELS: usize = 6;
-/// The last level, Impossible.
-pub const MAX_DIFFICULTY: u8 = 5;
-/// Extreme (patch 1.40), a level between Hard and Impossible. It is a level like any other:
-/// choosing it changes no setting set.
-pub const EXTREME: u8 = 4;
 
 /// One land size on the new-game options step.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1111,7 +1127,8 @@ pub struct SettingsDef {
     /// none of `map_sizes`.
     #[serde(default = "default_neutral_cities")]
     pub neutral_cities_per_plane: u32,
-    /// Intro, Easy, Average, Hard, Extreme, Impossible; empty or exactly [`LEVELS`].
+    /// The difficulty levels, easiest first, as many as the version has (empty only in the empty
+    /// content); `basic.difficulty` is an index into them.
     pub levels: Vec<LevelDef>,
     /// The setting sets that ship, in the order the Custom screen lists them; the first is the
     /// one a new game starts with.
@@ -1237,9 +1254,21 @@ impl SettingsDef {
         self.setting_sets.iter().find(|s| s.id == id)
     }
 
-    /// The level `difficulty` (above Impossible counts as Impossible), if the file has levels.
+    /// The level `difficulty` (past the last counts as the last), if the file has levels.
     pub fn level(&self, difficulty: u8) -> Option<&LevelDef> {
-        self.levels.get(usize::from(difficulty.min(MAX_DIFFICULTY)))
+        self.levels
+            .get(usize::from(difficulty).min(self.levels.len().saturating_sub(1)))
+    }
+
+    /// The index of the last level (0 when there are none).
+    pub fn last_level(&self) -> u8 {
+        u8::try_from(self.levels.len().saturating_sub(1)).unwrap_or(u8::MAX)
+    }
+
+    /// The rank of the level `difficulty` (see [`LevelDef::rank`]); the index itself where the file
+    /// has no levels.
+    pub fn rank(&self, difficulty: u8) -> u8 {
+        self.level(difficulty).map_or(difficulty, |l| l.rank)
     }
 
     /// The settings a new game starts from: the level the new-game choices name. `None` for the
@@ -1254,13 +1283,37 @@ impl SettingsDef {
     pub fn validate(&self) -> Vec<crate::issue::ContentIssue> {
         const F: &str = "rules_settings.ron";
         let mut problems = crate::issue::Issues::new();
-        if self.levels.len() != LEVELS {
+        if self.levels.is_empty() {
+            problems.missing(F, "", "levels");
+        }
+        if usize::from(self.new_game.difficulty) >= self.levels.len().max(1) {
+            problems.out_of_range(
+                F,
+                "new_game",
+                "difficulty",
+                self.new_game.difficulty,
+                format!("a level of the file (0 to {})", self.last_level()),
+            );
+        }
+        let mut seen = std::collections::HashSet::new();
+        for level in &self.levels {
+            problems.extend_opt(crate::load::id_problem(F, "level", &level.id));
+            if !seen.insert(&level.id) {
+                problems.duplicate(
+                    F,
+                    format!("level {:?}", level.id),
+                    "the id",
+                    level.id.clone(),
+                );
+            }
+        }
+        if self.levels.windows(2).any(|w| w[0].rank >= w[1].rank) {
             problems.out_of_range(
                 F,
                 "",
                 "levels",
-                self.levels.len(),
-                format!("{LEVELS} levels"),
+                "ranks",
+                "rising from the easiest level to the hardest",
             );
         }
         for d in 0..self.levels.len() as u8 {
@@ -1419,7 +1472,7 @@ impl GameSettings {
     /// The settings of a difficulty level: the file's figures for it, with the other basic
     /// choices at their defaults. Without levels in the file it is the default game.
     pub fn for_difficulty(def: &SettingsDef, difficulty: u8) -> Self {
-        let d = difficulty.min(MAX_DIFFICULTY);
+        let d = difficulty.min(def.last_level());
         let Some(level) = def.level(d) else {
             let mut game = Self {
                 basic: BasicSettings {
@@ -1484,12 +1537,6 @@ impl GameSettings {
                 ]));
             }
         };
-        check(
-            b.difficulty <= MAX_DIFFICULTY,
-            "difficulty",
-            &b.difficulty,
-            format!("0 to {MAX_DIFFICULTY}"),
-        );
         check(
             (1..=MAX_OPPONENTS).contains(&b.opponents),
             "opponents",
@@ -1747,7 +1794,6 @@ impl GameSettings {
     /// The record with every value brought into range (what a load does).
     pub fn normalised(mut self) -> Self {
         let b = &mut self.basic;
-        b.difficulty = b.difficulty.min(MAX_DIFFICULTY);
         b.opponents = b.opponents.clamp(1, MAX_OPPONENTS);
         let most_land = if b.original_map_generator {
             ORIGINAL_GENERATOR_MAX_LAND

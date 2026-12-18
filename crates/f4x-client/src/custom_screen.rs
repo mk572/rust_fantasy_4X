@@ -635,17 +635,13 @@ impl CustomPage {
         def: &SettingsDef,
         input: &Input,
     ) {
-        let names = crate::options_screen::DIFFICULTIES;
-        let level = usize::from(
-            self.work
-                .basic
-                .difficulty
-                .min(f4x_def::settings::MAX_DIFFICULTY),
-        );
         let mut head = format!(
             "{} {}",
             app.text("options.difficulty"),
-            app.text(names[level])
+            app.text(&crate::options_screen::level_key(
+                def,
+                self.work.basic.difficulty
+            ))
         );
         if self.mode == Mode::Running && !self.work.is_level(def) {
             head.push_str(&app.text("options.custom"));
@@ -665,8 +661,8 @@ impl CustomPage {
             return;
         }
         let mut picked = None;
-        for (i, key) in names.iter().enumerate() {
-            let text = app.text(key);
+        for i in 0..def.levels.len() {
+            let text = app.text(&crate::options_screen::level_key(def, i as u8));
             let iy = y + ENTRY * (i as f32 + 1.0);
             if app.list_entry(at, (x, iy, w), &text, false, input) {
                 picked = Some(i as u8);
@@ -879,13 +875,11 @@ impl Page for CustomPage {
             middle,
             HEADLINE_Y,
         );
-        let level = usize::from(
-            self.work
-                .basic
-                .difficulty
-                .min(f4x_def::settings::MAX_DIFFICULTY),
-        );
-        let level = app.text(crate::options_screen::DIFFICULTIES[level]);
+        let level = {
+            let def = &app.game.content().as_loaded().settings;
+            crate::options_screen::level_key(def, self.work.basic.difficulty)
+        };
+        let level = app.text(&level);
         // The set and the level stay in sight on every tab.
         let summary = if self.mode == Mode::Running {
             app.text_with("custom.running", &Args::new().text("level", level))
@@ -1223,9 +1217,10 @@ mod tests {
         p.apply(set.clone(), false, def());
         p.work.wizards.starting_mana.human += 100;
         let mana = p.work.wizards.starting_mana.human;
-        p.set_difficulty(f4x_def::settings::EXTREME, def());
-        assert_eq!(p.work.basic.difficulty, f4x_def::settings::EXTREME);
-        let mut expected = set.settings(def(), f4x_def::settings::EXTREME);
+        let level = def().last_level();
+        p.set_difficulty(level, def());
+        assert_eq!(p.work.basic.difficulty, level);
+        let mut expected = set.settings(def(), level);
         expected.wizards.starting_mana.human = mana;
         assert_eq!(p.work, expected);
         assert_eq!(p.own_changes(def()), ["mana_you"]);
@@ -1235,7 +1230,7 @@ mod tests {
     #[test]
     fn a_green_row_stays_green_until_the_player_changes_it() {
         let mut p = page();
-        p.set_difficulty(5, def());
+        p.set_difficulty(def().last_level(), def());
         assert_eq!(mark_of(&p, "gold_you"), Mark::Green);
         p.change(&row("gold_you"), row("gold_you").kind, false);
         assert_eq!(mark_of(&p, "gold_you"), Mark::Red);

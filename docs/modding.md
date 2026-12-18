@@ -86,6 +86,10 @@ changes and the screen says why. The game that was left for the menu is in the a
 
 `rules.ron` lists the levels of the magic power setting, weakest first: `magic_levels: [(id: "weak", percent: 50), ...]`. A node yields `(power + node.power_add) * percent / 100` (`power_add` is 0 unless a mod sets it); `new_game.magic_strength` in `rules_settings.ron` is the index a new game starts at. The words of a level are the text key `options.magic_<id>`; a mod that brings levels brings their words in its `text/<lang>/options.ron`. The land sizes are `land_sizes` of `rules_settings.ron` (`id` and `land_percent`, smallest first, the words `options.land_<id>`), `new_game.land_percent` the start. The options step, the Custom screen and the console offer what the content lists. The Caster of Magic mod has five of each (`mods/caster_of_magic`).
 
+## Difficulty levels
+
+`levels` of `rules_settings.ron` is the list of difficulty levels, easiest first, as many as a version has. A level has an `id` (its words are the text keys `options.difficulty_<id>` on the options step and `options.level_<id>` on the Custom screen; a mod that brings a level brings them in `text/<lang>/options.ron`), a `rank`, `stronger_guard_percent` (patch 1.50's share of the lair guards) and the figures the level fills in. The `rank` is the number the rules read where the original reads its difficulty: the threat clocks, the size of a neutral city, a computer wizard's temper and every threshold in the content (`big_from_difficulty`, `monster_setting_from_difficulty`, `ai_main_realm_researchable_from`, `limited_ai_races_from`); ranks rise from the first level to the last, and a version may skip numbers. `basic.difficulty` of a game is the index of its level in the list; `new_game.difficulty` is the one a new game starts at. A game made at a level the content lacks is refused.
+
 ## The patch
 
 A file under `content/` has the same name as the shipped file. A layer's file is read by its first character:

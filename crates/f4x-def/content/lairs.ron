@@ -95,8 +95,6 @@
         max_first_guards: 6,
         first_spread: 6,
         second_spread: 9,
-        // The share of the budget by difficulty level: Intro, Easy, Average, Hard, Extreme, Impossible.
-        guard_percent: [25, 50, 75, 100, 125, 150],
         // The creature costs the patch changed (unit number, cost). The patch's table lists the
         // costs of a realm in order; the Night Stalker and the Werewolves, both 250 before, are
         // taken as 200 and 300.

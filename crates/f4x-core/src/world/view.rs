@@ -26,8 +26,13 @@ pub struct UnitInfo {
 }
 
 impl World {
-    /// The game's difficulty: 0 intro, 1 easy, 2 normal, 3 hard, 4 extreme, 5 impossible.
+    /// The game's difficulty as the rules count it: the rank of its level (`LevelDef::rank`).
     pub fn difficulty(&self) -> u8 {
+        self.content.settings.rank(self.settings.basic.difficulty)
+    }
+
+    /// The level of the game's difficulty: its place in the list of levels.
+    pub fn difficulty_level(&self) -> u8 {
         self.settings.basic.difficulty
     }
 
