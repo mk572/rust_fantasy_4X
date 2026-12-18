@@ -587,3 +587,34 @@ fn a_banished_wizard_returns_to_a_city_of_its_own_with_the_fortress_the_circle_a
         );
     }
 }
+
+/// The buildings the fighting destroyed in the cities `f.a` takes from `f.b`, and how many stood.
+fn ruined(toll: u8) -> (usize, usize) {
+    let (mut lost, mut stood) = (0, 0);
+    for mut f in falls() {
+        f.w.scenario_change_settings(|g| g.world.conquest_toll_percent = toll);
+        for city in [f.capital, f.town] {
+            stood += f.w.city_buildings(city).len();
+            for e in f.w.conquer_city(city, f.a, 0) {
+                if let Event::CityLooted { buildings_lost, .. } = e {
+                    lost += buildings_lost.len();
+                }
+            }
+        }
+    }
+    (lost, stood)
+}
+
+#[test]
+fn the_ruin_a_wizards_conquest_adds_is_the_levels_and_none_at_no_damage_means_nothing_is_lost() {
+    let (lost, stood) = ruined(0);
+    assert!(stood >= 12, "the cities have too few buildings to tell");
+    assert_eq!(lost, 0, "no damage and no toll lost a building");
+    // The most the content allows: a chance a building in every four goes, so of a dozen or more
+    // buildings some do.
+    let (lost, stood) = ruined(75);
+    assert!(
+        lost > 0,
+        "{stood} buildings stood and none was lost at 75 percent"
+    );
+}

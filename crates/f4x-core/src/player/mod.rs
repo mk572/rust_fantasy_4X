@@ -131,6 +131,8 @@ pub struct Bonus {
     pub unit_upkeep: i32,
     /// The mana an overland spell costs, as a percent (a computer wizard's difficulty).
     pub spell_cost: i32,
+    /// The experience a hero gets from a won battle, as a percent (a computer wizard's difficulty).
+    pub hero_xp: i32,
 }
 
 impl Default for Bonus {
@@ -146,6 +148,7 @@ impl Default for Bonus {
             maintenance: 100,
             unit_upkeep: 100,
             spell_cost: 100,
+            hero_xp: 100,
         }
     }
 }

@@ -92,6 +92,7 @@ fn city() -> CityFacts {
 fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
     BattleFacts {
         computer_difficulty: None,
+        computer_turns_percent: None,
         content: content(),
         settings: f4x_def::settings::GameSettings::default().rules,
         site: SITE,

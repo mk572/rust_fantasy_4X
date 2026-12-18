@@ -462,7 +462,7 @@ impl Battle {
         else {
             return Vec::new();
         };
-        if self.turn > rules.turns(skill) {
+        if self.turn > rules.turns_for(skill, self.computer_turns_percent) {
             return Vec::new();
         }
         let targets: Vec<usize> = self

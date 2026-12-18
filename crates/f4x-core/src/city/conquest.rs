@@ -244,7 +244,12 @@ impl World {
             .unwrap_or_default();
         let mut lost = Vec::new();
         let city_rules = &self.content.rules.config.city;
-        let chances = (city_rules.citizen_toll, city_rules.building_toll);
+        // The ruin a wizard's conquest adds to the damage is the level's (`conquest_toll_percent`).
+        let building_toll = f4x_def::rules::DamageChance {
+            base: i32::from(self.settings.world.conquest_toll_percent),
+            ..city_rules.building_toll
+        };
+        let chances = (city_rules.citizen_toll, building_toll);
         let toll = fighting_toll(chances, citizens, city_damage, &built, rng, |b| {
             // The fight spares a building that holds up another, and skips one that is gone.
             let gone =

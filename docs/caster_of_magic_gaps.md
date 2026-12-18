@@ -91,9 +91,15 @@ new game starts at Normal, as the DLC does).
 - Done (task 1081): the table's second word, where the original had the outpost growth, is the computer
   wizards' overland spell cost (100, 80, 80, 66, 50, 50, 40 percent; Spell of Mastery and Return excepted),
   `ai.spell_cost_percent` and the spell's `ai_cost_exempt`.
-- Task 1081, no setting in the engine yet: the outposts grow by a quarter chance a level above Easy of one to three more;
-  the fortress lightning's strength and length by level; the hero experience from battles (50 percent a level);
-  how much of a conquered city is destroyed (10, 20, 28, 35, 40, 45 percent in the manual).
+- Done (task 1081): the outposts of a computer wizard grow by `100 + 10 * (level - 1)` percent where a
+  human's by 100 (`WIZARDS.EXE` overlay 142 near 0x20c2; `outpost_growth_percent` 90 to 150, which the
+  steady outpost formula adds to its percents as points instead of multiplying); the fortress lightning's
+  strength was done before and its length is the level's share of a human's (0, 100, 100, 200, 300, 300, 300
+  percent, overlay 133 near 0x4a0; `ai.lightning_turns_percent`); a computer wizard's heroes get `level / 2`
+  times the experience of a battle (0 to 300 percent, overlay 123 near 0x124; `ai.hero_xp_percent`); what a
+  wizard's conquest adds to the chance of a building's loss is 10, 20, 20, 28, 35, 40, 45 (overlay 123 near
+  0x434; `world.conquest_toll_percent`; the monsters' keep the rules' own). Not copied: a floor of 30 for a
+  computer wizard's figure in the outpost routine (overlay 142 near 0x210e), whose use is not clear.
 - Task 1082, a different rule, not a figure: the computer wizards are made by a routine of their own (no
   erasure dice, no consolidation of realms, no Myrran rule; levels above Normal take another branch with
   chances that fall with the level), so the levels say none of those; the monsters' clock, which adds

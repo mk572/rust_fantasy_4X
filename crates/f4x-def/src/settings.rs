@@ -367,6 +367,12 @@ pub struct AiSettings {
     /// (Caster of Magic: 100 on its easiest level, 40 on its hardest). Spells with `ai_cost_exempt`
     /// and combat spells cost the same.
     pub spell_cost_percent: u16,
+    /// The experience a computer wizard's heroes get from a won battle, as a percent of a human's
+    /// (Caster of Magic: 0 on its easiest level, 300 on its hardest).
+    pub hero_xp_percent: u16,
+    /// How many turns of a fight a computer wizard's fortress throws its bolts, as a percent of a
+    /// human's (`fields.fortress_lightning`; 0 for none).
+    pub lightning_turns_percent: u16,
     pub wizards: AiWizardSettings,
 }
 
@@ -379,6 +385,10 @@ pub struct WorldSettings {
     pub lair_treasure_percent: u16,
     /// Added to the starting size of a neutral city.
     pub neutral_city_size_bonus: u8,
+    /// The percent of chance added to a building's loss in a city a wizard conquers, on top of the
+    /// damage (the original's 10; Caster of Magic's rises with the level). A city taken by
+    /// monsters keeps `building_toll` of `rules.ron`.
+    pub conquest_toll_percent: u8,
     /// Whether the independent cities raise raiding parties now and then (`threat/raider.rs`).
     pub raiders_enabled: bool,
     /// Whether a raid is now and then a landing from the sea instead (`threat/sea_raid.rs`).
@@ -1746,6 +1756,21 @@ impl GameSettings {
             "0 to 500".into(),
         );
         check(
+            self.world.conquest_toll_percent <= 75,
+            "world.conquest_toll_percent",
+            &self.world.conquest_toll_percent,
+            "0 to 75".into(),
+        );
+        for (name, v) in [
+            ("ai.hero_xp_percent", self.ai.hero_xp_percent),
+            (
+                "ai.lightning_turns_percent",
+                self.ai.lightning_turns_percent,
+            ),
+        ] {
+            check((0..=800).contains(&v), name, &v, "0 to 800".into());
+        }
+        check(
             self.world.neutral_city_size_bonus <= 6,
             "world.neutral_city_size_bonus",
             &self.world.neutral_city_size_bonus,
@@ -1844,6 +1869,9 @@ impl GameSettings {
         self.world.lair_guard_percent = self.world.lair_guard_percent.min(300);
         self.world.lair_treasure_percent = self.world.lair_treasure_percent.min(500);
         self.world.neutral_city_size_bonus = self.world.neutral_city_size_bonus.min(6);
+        self.world.conquest_toll_percent = self.world.conquest_toll_percent.min(75);
+        self.ai.hero_xp_percent = self.ai.hero_xp_percent.min(800);
+        self.ai.lightning_turns_percent = self.ai.lightning_turns_percent.min(800);
         self.world.raider_percent = self.world.raider_percent.min(300);
         self.world.start_reveal_radius = self
             .world

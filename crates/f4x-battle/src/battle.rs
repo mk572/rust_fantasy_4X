@@ -410,6 +410,10 @@ pub struct Battle {
     /// The difficulty of the game when the defender is a computer wizard, which scales its fortress' bolt.
     #[serde(default)]
     pub computer_difficulty: Option<u32>,
+    /// How long a computer wizard's fortress throws its bolts, as a percent of a human's, when the
+    /// defender is a computer wizard (its level's `ai.lightning_turns_percent`).
+    #[serde(default)]
+    pub computer_turns_percent: Option<u32>,
     /// The city has a Wall of Darkness: see [`BattleError::WallOfDarkness`].
     pub wall_of_darkness: bool,
     /// The realms (ids) a Spell Ward guards the city against: the attackers cannot cast spells of
@@ -566,6 +570,7 @@ impl Battle {
             wall_of_fire: false,
             fortress: false,
             computer_difficulty: None,
+            computer_turns_percent: None,
             wall_of_darkness: false,
             warded_realms: Vec::new(),
             summon_circles: Default::default(),

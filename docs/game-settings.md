@@ -129,6 +129,9 @@ Draft of the fields (names are proposals; ranges are enforced by `GameSettings::
 | ai | `research_percent` | 100..=800 | 100 | not built |
 | ai | `maintenance_percent` | 10..=100 | 75 | not built |
 | ai | `unit_upkeep_percent` | 10..=100 | 100 | not built (original: 75 Hard, 50 Impossible) |
+| ai | `hero_xp_percent` | 0..=800 | 100 | a computer wizard's heroes' experience from a won battle (`Bonus::hero_xp`, `battle/spoils.rs`); Caster of Magic 0 to 300 |
+| ai | `lightning_turns_percent` | 0..=800 | 100 | how many turns its fortress throws bolts, of a human's (`FortressLightningRules::turns_for`); Caster of Magic 0 to 300 |
+| world | `conquest_toll_percent` | 0..=75 | 10 | the chance added to a building's loss when a wizard takes a city, on top of the damage (`city/conquest.rs`); Caster of Magic 10 to 45 |
 | ai | `spell_cost_percent` | 10..=800 | 100 | the computer wizards' share of an overland spell's cost (`Bonus::spell_cost`, `World::casting_cost`); a spell with `ai_cost_exempt` and a combat spell cost the same; Caster of Magic 100 to 40 |
 | world | `map_width`, `map_height` | 8..=1024 (the generator's own limits) | 60, 40 | `GenParams` |
 | world | `tower_count` | 0..=20 | 6 | `GenParams` |
@@ -236,6 +239,9 @@ All values are the original's where it has one (`INITGAME.c`, `EVENTS.c`, `CITYC
 | `ai.maintenance_percent` | 100 | 90 | 75 | 60 | 30 |
 | `ai.unit_upkeep_percent` | 100 | 100 | 100 | 75 | 50 |
 | `ai.spell_cost_percent` | 100 | 100 | 100 | 100 | 100 |
+| `ai.hero_xp_percent` | 100 | 100 | 100 | 100 | 100 |
+| `ai.lightning_turns_percent` | 100 | 100 | 100 | 100 | 100 |
+| `world.conquest_toll_percent` | 10 | 10 | 10 | 10 | 10 |
 | `lair_guard_percent` | 25 | 50 | 75 | 100 | 125 |
 | `lair_treasure_percent` | 400 | 200 | 133 | 100 | 100 |
 | `neutral_city_size_bonus` | 0 | 0 | 1 | 1 | 1 |

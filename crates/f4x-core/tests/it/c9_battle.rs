@@ -1995,3 +1995,64 @@ fn the_battle_prices_each_spell_as_the_world_does_and_holds_the_reserve_the_game
         }
     }
 }
+
+#[test]
+fn a_computer_wizards_heroes_gain_experience_by_its_levels_share_and_its_other_units_do_not() {
+    use f4x_core::rules::UnitKind;
+    for mut f in faceoffs() {
+        let Some(hero_kind) =
+            f.w.content()
+                .rules
+                .units
+                .iter()
+                .find(|(_, d)| d.kind == UnitKind::Hero && d.level_path.is_some())
+                .map(|(id, _)| id)
+        else {
+            continue;
+        };
+        // The first wizard is the computer's, the second the human.
+        f.w.set_human(Some(f.b));
+        f.w.scenario_change_settings(|g| g.ai.hero_xp_percent = 250);
+        f.w.apply_wizard_settings();
+        let at = f.w.units().unit_position(f.attacker).expect("a position");
+        let events = f.w.apply(Command::CreateUnit {
+            owner: f.a,
+            pos: at,
+            unit: hero_kind,
+        });
+        if events.iter().any(|e| matches!(e, Event::Rejected(_))) {
+            continue;
+        }
+        let hero =
+            f.w.units()
+                .units_at(at)
+                .into_iter()
+                .find(|&u| f.w.units().unit_kind_id(u) == Some(hero_kind) && u != f.attacker)
+                .expect("the hero stands there");
+        let per_kill = f.w.content().rules.config.renown.xp_per_kill;
+        let (soldier_xp, hero_xp) = (
+            f.w.units().unit_experience(f.attacker),
+            f.w.units().unit_experience(hero),
+        );
+        let events = f.w.apply(Command::BeginBattle {
+            attackers: vec![f.attacker, hero],
+            defenders: vec![f.defender],
+        });
+        assert_eq!(refusal(&events), None, "{}: {events:?}", f.name);
+        wipe_out(&mut f.w, Side::Defender);
+        assert_eq!(
+            f.w.units().unit_experience(f.attacker),
+            soldier_xp + per_kill,
+            "{}: a soldier's experience is the same",
+            f.name
+        );
+        assert_eq!(
+            f.w.units().unit_experience(hero),
+            hero_xp + per_kill * 250 / 100,
+            "{}: a hero's share is the level's",
+            f.name
+        );
+        return;
+    }
+    panic!("no world could make a hero fight");
+}

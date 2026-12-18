@@ -145,7 +145,10 @@ impl World {
             .economy()
             .city_economy_with(city, 0)
             .map_or(0, |e| e.max_size as i32);
-        let percent = self.economy().outpost_growth_chance(city);
+        // A steady outpost's formula adds its percents to 100, so the difficulty bonus adds its
+        // excess over 100 points to them instead of multiplying them (Caster of Magic: 90 to 150).
+        let economy = self.economy();
+        let percent = economy.outpost_growth_raw(city) + economy.outpost_bonus(city) - 100;
         let people = (size + steady.extra_size) * steady.factor * (100 + percent).max(0) / 100;
         let spells = self.spells().city_enchantments(city);
         let curses: i32 = self
@@ -317,6 +320,19 @@ impl Economy<'_> {
     /// minerals and wild game in reach, and Gaia's Blessing and Stream of Life. The computer
     /// wizards' bonus is applied at the end.
     pub(crate) fn outpost_growth_chance(&self, city: hecs::Entity) -> i32 {
+        let grow = self.outpost_growth_raw(city);
+        crate::player::Bonus::of(self.outpost_bonus(city), grow)
+    }
+
+    /// The computer wizard's difficulty bonus to its outposts' growth, as a percent (100: none).
+    fn outpost_bonus(&self, city: hecs::Entity) -> i32 {
+        self.city_owner(city)
+            .and_then(|o| crate::player::component::<crate::player::Bonus>(self.ecs, o))
+            .map_or(100, |b| b.outpost_growth)
+    }
+
+    /// [`Self::outpost_growth_chance`] before the difficulty bonus.
+    fn outpost_growth_raw(&self, city: hecs::Entity) -> i32 {
         let Some(at) = self.ecs.get::<&Position>(city).ok().map(|p| *p) else {
             return 0;
         };
@@ -348,11 +364,6 @@ impl Economy<'_> {
                 grow += extra;
             }
         }
-        // A computer wizard's difficulty bonus.
-        let owner = self.city_owner(city);
-        let bonus = owner
-            .and_then(|o| crate::player::component::<crate::player::Bonus>(self.ecs, o))
-            .map_or(100, |b| b.outpost_growth);
-        crate::player::Bonus::of(bonus, grow)
+        grow
     }
 }

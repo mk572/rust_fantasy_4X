@@ -915,3 +915,53 @@ fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
     }
     assert!(seen > 0, "no version has the bolt");
 }
+
+/// The bolts of a computer wizard's fortress last its level's share of the turns a human's do, and
+/// none at 0 percent.
+#[test]
+fn a_computer_wizards_fortress_throws_its_bolts_for_its_levels_share_of_the_turns() {
+    use f4x_battle::battlemagic::caster::BattleCaster;
+    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    let content = std::sync::Arc::new(
+        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
+    );
+    let rule = content
+        .rules
+        .battle
+        .fields
+        .fortress_lightning
+        .expect("the mod has the bolt");
+    // (A battle ends by itself after a number of turns, so the skills stay low.)
+    for skill in [0, 40] {
+        for percent in [None, Some(0), Some(100), Some(200), Some(300)] {
+            let mut b = pair(
+                105, /* high_men_swordsmen */
+                104, /* high_men_spearmen */
+            );
+            b.content = f4x_battle::battle::content_ref::ContentRef::new(content.clone());
+            b.units[0].force(f4x_def::rules::stats::Stat::MaxHp, 1000);
+            b.units[0].force(f4x_def::rules::stats::Stat::Defense, 0);
+            b.fortress = true;
+            b.computer_turns_percent = percent;
+            b.set_caster(Side::Defender, BattleCaster::new(skill, 0, 10));
+            let rounds = rule.turns_for(skill, percent) + 2;
+            let mut events = b.start();
+            events.extend(end_turns(&mut b, 2 * rounds as usize));
+            let struck = events
+                .iter()
+                .filter(|e| matches!(e, BattleEvent::LightningStruck { unit: 0 }))
+                .count();
+            assert_eq!(
+                struck,
+                rule.turns_for(skill, percent) as usize,
+                "skill {skill}, {percent:?}"
+            );
+        }
+    }
+}

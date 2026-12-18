@@ -184,6 +184,9 @@ pub struct BattleFacts {
     /// The game's difficulty when the defender is a computer wizard: its fortress' bolt is scaled by it
     /// (`FortressLightningRules::computer_scale`).
     pub computer_difficulty: Option<u32>,
+    /// How long its fortress throws bolts, as a percent of a human's, when the defender is a computer
+    /// wizard (`FortressLightningRules::turns_for`).
+    pub computer_turns_percent: Option<u32>,
     /// The attackers and the defenders.
     pub attackers: SideFacts,
     pub defenders: SideFacts,
@@ -501,6 +504,7 @@ impl Battle {
             battle.wall_of_fire = c.wall_of_fire;
             battle.fortress = c.fortress;
             battle.computer_difficulty = facts.computer_difficulty;
+            battle.computer_turns_percent = facts.computer_turns_percent;
             battle.wall_of_darkness = c.wall_of_darkness;
             battle.warded_realms = c.warded_realms.clone();
             // A Cloud of Shadow treats every fight at the city as if its owner had cast Darkness.

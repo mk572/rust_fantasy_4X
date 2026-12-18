@@ -83,6 +83,8 @@ impl World {
             attackers_flee_safely: false,
             computer_difficulty: (!self.human().is_some_and(|h| h == d_owner))
                 .then(|| u32::from(self.difficulty())),
+            computer_turns_percent: (!self.human().is_some_and(|h| h == d_owner))
+                .then(|| u32::from(self.settings.ai.lightning_turns_percent)),
             eternal_night: self
                 .held_global_effect(crate::spell::global_enchantment::GlobalEffect::EternalNight),
             attackers: side(a_owner, Side::Attacker, &attackers)?,

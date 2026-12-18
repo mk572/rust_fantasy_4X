@@ -106,6 +106,13 @@ impl FortressLightningRules {
         scaled.min(self.most)
     }
 
+    /// How many turns of the fight the bolts come in for a wizard of that skill when the defender is
+    /// a computer wizard whose bolts last `percent` of a human's (`None`: a human's).
+    pub fn turns_for(&self, skill: i32, percent: Option<u32>) -> u32 {
+        let turns = self.turns(skill);
+        percent.map_or(turns, |p| turns * p / 100)
+    }
+
     /// How many turns of the fight the bolts come in.
     pub fn turns(&self, skill: i32) -> u32 {
         self.turns_base + skill.max(0) as u32 / self.turns_skill_divisor.max(1)
