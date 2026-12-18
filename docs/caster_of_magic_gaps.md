@@ -209,7 +209,7 @@ No gap:
 Task 1108 read the rest (18 December 2026): Gate of Hades is the program's `Apply_Wrack` (the DLC put it in Wrack's
 slot of the spell table; Dispelling Wave took Disenchant True's), Life Drain and Syphon Life share one routine, and Call
 Lightning, a dispel of a square, Earth Lore and Spell Binding gave the settings `fields.call_lightning`,
-`dispel_squares` and `earth_lore_shows_guards` of the mod; what stays unread is task 1109.
+`dispel_squares` and `earth_lore_shows_guards` of the mod; `Battle_Unit_Special_Stats` (task 1109) matched the content but for Vertigo's to-block; what stays unread is task 1110.
 
 Gaps filed: 1103 (a raised unit's hit points round up), 1104 (Animate Dead's targets), 1105 (Lycanthropy takes
 enchantments off the unit), 1106 (+2 defence for the defenders of a walled city; `Calc_Battlefield_Bonuses`),

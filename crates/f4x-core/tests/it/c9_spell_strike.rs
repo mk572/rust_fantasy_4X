@@ -990,10 +990,7 @@ fn the_mods_dispel_of_a_square_asks_whose_square_it_is() {
                     .take(2)
                     .collect();
                 assert_eq!(curses.len(), 2, "{name}");
-                let (mine, theirs) = (
-                    w.economy().cities_of(p)[0],
-                    w.economy().cities_of(other)[0],
-                );
+                let (mine, theirs) = (w.economy().cities_of(p)[0], w.economy().cities_of(other)[0]);
                 // Each city carries a spell of the other wizard, so there is always something to
                 // dispel; the rival's city carries one of the caster's too.
                 w.scenario_enchant_city(mine.0, curses[0], other);
