@@ -140,7 +140,7 @@
         (num: 159 /* charm_of_life */, upkeep: 30, cost: 1500, research_cost: 24000),
         (num: 160 /* skeletons */, research_cost: 160),
         (num: 161 /* weakness */, save: Some((modifier: -7, types: [Death])), effects: [(effect: Modify(stat: Melee, op: Add, value: -3)), (effect: Modify(stat: Ranged, op: Add, value: -3))], cost: 7, research_cost: 200),
-        (num: 162 /* dark_rituals */, cost: 150, research_cost: 4000, rarity: Rare, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: 1)), (effect: Custom(name: "city_effect", args: ["dark_rituals"]))]), // the program no longer slows growth by 25 percent (`City_Growth_Rate`, task 1095)
+        (num: 162 /* dark_rituals */, cost: 150, research_cost: 4000, rarity: Rare),
         (num: 163 /* cloak_of_fear */, research_cost: 260),
         (num: 164 /* black_sleep */, research_cost: 320),
         (num: 165 /* ghouls */, cost: 88, research_cost: 380),

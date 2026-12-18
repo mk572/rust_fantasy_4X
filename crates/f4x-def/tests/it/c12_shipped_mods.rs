@@ -473,4 +473,24 @@ fn the_lair_tiers_of_a_young_game_fall_with_the_level() {
         l.life_death_books_mix,
         "the program's treasure has no Life against Death check"
     );
+    // The retorts the treasure names are retorts of the game, and a pair it checks is one the retort rows hold.
+    let known = |n: u16| {
+        c.rules
+            .retorts
+            .try_get(f4x_def::rules::Id::new(n))
+            .is_some()
+    };
+    assert!(!l.retort_never.is_empty() && l.retort_never.iter().all(|&n| known(n)));
+    let pairs = l.retort_clashes.as_ref().expect("the mod names the pairs");
+    for &(a, b) in pairs {
+        assert!(known(a) && known(b));
+        let (ra, rb) = (
+            c.rules.retorts.get(f4x_def::rules::Id::new(a)),
+            c.rules.retorts.get(f4x_def::rules::Id::new(b)),
+        );
+        assert!(
+            ra.excludes.contains(&b) || rb.excludes.contains(&a),
+            "a pair of the treasure is a pair the retorts exclude"
+        );
+    }
 }

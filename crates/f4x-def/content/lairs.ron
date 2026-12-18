@@ -75,6 +75,8 @@
     // A book or retort pick that gave nothing: an item of this value, or this much mana.
     wasted_pick_item: 1200,
     wasted_pick_mana: 1000,
+    // A found retort is never Myrran.
+    retort_never: [9 /* myrran */],
 
     // Patch 1.50 (`docs/lairs.md`), used by the settings `stronger_lairs` and `treasure_patch_150`.
     // How strong the guards of a site look to a player that has not seen them, in percent of

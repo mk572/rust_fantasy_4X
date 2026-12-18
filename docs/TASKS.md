@@ -73,6 +73,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1090 | Low | Mod / AI | Caster of Magic: the Spell of Mastery's coalition against its caster |
 | 1091 | Low | Mod / Rules | Caster of Magic: spell trading and tribute (the patience cost, ties, the +7, tribute scaled by turn) |
 | 1093 | Low | Mod / AI | Caster of Magic: the starting feeling from shared books and alignment (needs the program checked first) |
+| 1112 | Low | Client / Mod | Caster of Magic: the lair question names the guards as a few or many (the program's wording by count) |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
@@ -410,6 +411,8 @@ units. *Needs:* nothing.
 **1091. Caster of Magic: spell trading and tribute.** Found in task 1078, from `Diplomacy_Exchange_Spell` and `Diplomacy_Offer_Tribute`. A spell trade tires the AI by `Random(40) + 10` (was `Random(50) + 20`); a trade counts +7 (was +5) and is accepted at an equal research value (was: a higher one only); a trade is no longer refused for a spell the receiver already has (the program drops two calls); the gold asked as tribute scales with the turn: `max(100, (100 + 25 * (8 * turn / reserve - 1)) * 8 * turn / 100)`-like (not fully decoded: read `Diplomacy_Offer_Tribute` again before building), where the Official Release capped the reserve at 32000. Compare with `ProposalKind` handling of gifts and trades in the AI (`diplo_b_talk.rs`) before deciding what is a rule.
 
 **1093. Caster of Magic: the starting feeling from shared books and alignment.** The manual (not yet checked in the program) says a new game starts each pair at +2 for each shared book (every realm) less `3 * (|alignment difference| - 4)`, with alignment `(Nature + Life) - (Chaos + Death)`; the best is +35 and the worst -66. Our `start_feeling` (`opinion.rs`) has the original's way and a colour-wheel way (`color_wheel_relations`). First find the program's start routine (`INITGAME`-side, overlay 49/50 or `Init_Overland`) and check the manual's formula against it; then give `opinion` levers for it (a book weight, an alignment weight, a free zone of 4) and set them in Caster of Magic.
+
+**1112. Caster of Magic: the lair question's wording by count.** Found in task 1084, from `Do_Lair_Confirm` (overlay 83). The Official Release always says "Scouts have spotted ..." (`site.ask`); the program picks by the number of figures that stand guard: up to 2 "Scouts have spotted", 3 or 4 "Scouts have seen a few", 5 or more "The site is guarded by many" (strings at data offsets 0x4b82, 0x6c11 and 0x744d; the figure count is the low four bits of the site's field). Wording only, no rule. `site.ask` has `one` and `other` forms, so it needs two more forms (a few, many) or a count range in the text system (`docs/text.md`), set for the mod only.
 
 **1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
 

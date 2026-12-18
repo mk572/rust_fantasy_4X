@@ -261,6 +261,23 @@ pub(crate) fn award_spell(
     None
 }
 
+/// Whether a retort found in a site clashes with one the wizard holds: the pairs of `retort_clashes` when the
+/// rules name them, else the retorts' own `excludes`.
+fn retort_clash(
+    rules: &crate::rules::Rules,
+    retort: crate::wizard::magic::Retort,
+    held: &std::collections::BTreeSet<crate::wizard::magic::Retort>,
+) -> bool {
+    match &rules.lairs.retort_clashes {
+        Some(pairs) => pairs.iter().any(|&(a, b)| {
+            let (r, a, b) = (retort.num(), a, b);
+            held.iter()
+                .any(|h| (r == a && h.num() == b) || (r == b && h.num() == a))
+        }),
+        None => retort_excluded(rules, retort, held),
+    }
+}
+
 /// Spell book and retort treasure, pick by pick: three times in four a book of the site's realm
 /// (never life with death or the reverse, nor to a wizard with more than `books_limit` books
 /// already, `max_books_total`), otherwise a retort. A two-pick retort needs both picks. The
@@ -298,11 +315,9 @@ pub(crate) fn award_special(
             let (view, books) = (wizard.view(), wizard.view().books());
             let options: Vec<_> = all_retorts(rules)
                 .filter(|r| !view.has(*r) && retort_available(rules, *r, &books))
-                .filter(|&r| !retort_excluded(rules, r, &view.retorts()))
+                .filter(|&r| !retort_clash(rules, r, &view.retorts()))
                 .filter(|&r| retort_in_game(rules, r, heroes))
-                .filter(
-                    |r| *r != crate::wizard::magic::Retort::new(9), /* myrran */
-                )
+                .filter(|r| !rules.lairs.retort_never.contains(&r.num()))
                 .filter(|&r| retort_cost(rules, r) <= left)
                 .collect();
             if !options.is_empty() {

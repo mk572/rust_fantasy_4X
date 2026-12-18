@@ -230,6 +230,13 @@ pub struct LairRules {
     /// treasure does (`false`); Caster of Magic's program has no such check there (task 1085).
     #[serde(default)]
     pub life_death_books_mix: bool,
+    /// The retorts a found pick never gives (the original's treasure leaves out Myrran; Caster of Magic's also Omniscient).
+    #[serde(default)]
+    pub retort_never: Vec<u16>,
+    /// The pairs of retorts that rule each other out in a found pick, in place of the retorts' own `excludes`
+    /// (`None`: the retorts' `excludes`). Caster of Magic's program checks only Archmage against Spellweaver (task 1085).
+    #[serde(default)]
+    pub retort_clashes: Option<Vec<(u16, u16)>>,
     /// Tiers by turn and level (`None`: the tier a site was made with stays).
     #[serde(default)]
     pub young_game: Option<YoungGame>,
