@@ -6,7 +6,8 @@ nothing here has been fixed. "Ours" means the game with the mod loaded.
 
 **Fixed since:** the ores' gold, power, unit discounts and outpost growth, Orihalcon ore and its
 armor, where the ores lie (the program's Fair mineral setting), mountain and chaos node production,
-and the Lizardmen Settlers' movement (2). Then the buildings and city income: the tax table and
+and the Lizardmen Settlers' movement (2). The Thief's Charmed and Lucky, the Ranger's Poison Immunity and the Death Lord's spells (the program's
+Necromancer: Animate Dead, Black Sleep, Gate of Hades, Zombies). Then the buildings and city income: the tax table and
 the tax income (a gold each citizen and half the original's rate), the Dwarves' taxes (+50%, not
 double), Halfling research, Beastmen power, the unrest between the races (`TERRSTAT.LBX`), the
 Cathedral's Nightshade bonus (and Nightshade needing an Alchemists' Guild), the Colosseum's fame,
@@ -38,9 +39,7 @@ It is **not a complete list of differences**, see [Not checked](#not-checked).
 | Hero casting skill values | see below | original values |
 | Fortress lightning | see below | missing |
 | Item bonuses per item type | different limits (`ITEMPOW.LBX`) | original's |
-| Thief hero | also has Charmed and Lucky | missing |
-| Ranger hero | has Poison Immunity | missing |
-| Summoning Circle | cost 0 | cost 50 |
+| Summoning Circle | cost 0 | cost 50 (the loader refuses a spell cost of 0, so it stays) |
 
 ### Fortress lightning
 
@@ -79,8 +78,6 @@ Each fortress throws a lightning bolt at a random enemy every combat turn:
 
 - **Fortress power:** the program gives 1.5 per spellbook (3 for each book beyond eight) and no
   Myrror bonus. Ours gives 1 per book, plus 5 on Myrror.
-- **Necromancer hero:** the program's spells are Animate Dead, Black Sleep, Gate of Hades and
-  Zombies; ours are Animate Dead, Weakness and Zombies.
 
 ## Not verified
 

@@ -49,5 +49,5 @@
     (unit: 339 /* spellsword */, picks: 1, paths: [Warrior, Mage], abilities: [92], casting_skill: 2, spells: [4, 55, 89, 164], gender: Masculine, class: Hero),
     (unit: 340 /* templar */, picks: 2, paths: [Warrior], abilities: [78, 92, 82, 80], casting_skill: 2, spells: [136, 124], gender: Masculine, class: Champion),
     (unit: 341 /* arcane_archer */, picks: 4, paths: [Warrior, Mage, Leader], abilities: [78, 116, 96], casting_skill: 3, spells: [20, 55, 67], gender: Feminine, class: Champion),
-    (unit: 342 /* death_lord */, picks: 0, paths: [Mage, Leader], abilities: [87, 89, 111, 124 /* ritual_master */], casting_skill: 5, spells: [194, 224 /* zombies */, 161], gender: Masculine, class: Champion, books: [Death]),
+    (unit: 342 /* death_lord */, picks: 0, paths: [Mage, Leader], abilities: [87, 89, 111, 124 /* ritual_master */], casting_skill: 5, spells: [194, 164 /* black_sleep */, 240 /* gate_of_hades */, 224 /* zombies */], gender: Masculine, class: Champion, books: [Death]),
 ]

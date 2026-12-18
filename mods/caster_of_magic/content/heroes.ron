@@ -8,7 +8,7 @@
         (unit: 5, picks: 0, paths: [Warrior, Leader], spells: [45, 52], abilities: [74, 96], casting_skill: 1),
         (unit: 7, picks: 1, paths: [Mage, Leader], spells: [124], abilities: [96], casting_skill: 2),
         (unit: 8, picks: 1, paths: [Warrior, Leader], spells: [], abilities: [79, 96], casting_skill: 0),
-        (unit: 9, picks: 0, paths: [Warrior], spells: [], abilities: [92, 96], casting_skill: 0),
+        (unit: 9, picks: 0, paths: [Warrior], spells: [], abilities: [92, 96, 94 /* charmed */, 38 /* lucky */], casting_skill: 0),
         (unit: 10, picks: 0, paths: [Mage], spells: [21, 4, 12, 255 /* wild_boars */], abilities: [124 /* ritual_master */], casting_skill: 2),
         (unit: 11, picks: 2, paths: [Warrior], spells: [], abilities: [93], casting_skill: 0),
         (unit: 13, picks: 2, paths: [Mage], spells: [108, 95, 89, 82], abilities: [86], casting_skill: 4),
