@@ -389,6 +389,13 @@ pub struct UnitDef {
     #[serde(default)]
     pub min_citizens: u32,
     pub cost: u32,
+    /// Cuts of the cost by the city's race and buildings (ships: High Men, Dwarves, Academy).
+    #[serde(default)]
+    pub cuts: Vec<UnitCut>,
+    /// What is left of the cost, after every cut, by the ores in reach: the first row whose ores are
+    /// all in reach counts (put the row with most ores first).
+    #[serde(default)]
+    pub ore_left: Vec<OreLeft>,
     #[serde(default)]
     pub upkeep: Upkeep,
     pub stats: BTreeMap<Stat, HalfInt>,
@@ -952,6 +959,24 @@ pub enum Discount {
     Race(Id<RaceDef>, u32),
     /// For a wizard with this retort.
     Retort(Id<RetortDef>, u32),
+}
+
+/// A cut of a unit's cost in the city that builds it, in percent (a negative one makes it dearer);
+/// the cuts that apply are added up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UnitCut {
+    /// In a city of this race.
+    Race(Id<RaceDef>, i32),
+    /// In a city that has this building.
+    Building(BuildingId, i32),
+}
+
+/// What is left of a unit's cost, in percent, where every one of `ores` is in reach of the city
+/// (or, with Strategic Logistics, of any city of its wizard).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OreLeft {
+    pub ores: Vec<crate::map::FeatureId>,
+    pub percent: i32,
 }
 
 /// A lasting gift of a building (or of a global enchantment of the unit's wizard) to the units
@@ -3060,9 +3085,16 @@ pub struct CityRules {
     /// again (at least 1).
     pub sale_divisor: u32,
     pub walls_sale_divisor: u32,
-    /// The minerals in reach take at most this much off a unit's cost: it costs at least this
-    /// percent.
+    /// What the minerals, buildings, race and the like take off a unit's cost is at most this
+    /// much: it costs at least this percent.
     pub unit_cost_floor_percent: i32,
+    /// The same for a computer wizard whose difficulty gives a cut of its own (`ai.unit_cost_cut_percent`).
+    pub unit_cost_floor_ai_percent: i32,
+    /// No cut takes the cost below this percent (the units that cost less by their ores come under
+    /// it, `UnitDef::ore_left`).
+    pub unit_cost_least_percent: i32,
+    /// Percent off a settlers' cost for each city its wizard owns (Warlord: 5).
+    pub settler_cut_per_city_percent: i32,
     /// The growth bonus (percent) while a city builds housing: for a city of one; and what these
     /// buildings add (`BuildingDef::housing_percent`).
     pub housing_one_citizen: i32,

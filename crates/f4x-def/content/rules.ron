@@ -61,7 +61,7 @@
     // Pestilence's die; a conquest's toll on citizens and buildings (base + per_damage * damage, at most most),
     // razing's loot, the fame of keeping it; healing (1 in field, city, a building's heal_divisor; a healer 1 in
     // heal_healer more); landing from a sunk ship; a neutral city's size and garrison.
-    city: (buy_factor: (4, 3, 2), sale_divisor: 3, walls_sale_divisor: 2, unit_cost_floor_percent: 50,
+    city: (buy_factor: (4, 3, 2), sale_divisor: 3, walls_sale_divisor: 2, unit_cost_floor_percent: 50, unit_cost_floor_ai_percent: 50, unit_cost_least_percent: 5, settler_cut_per_city_percent: 0,
         housing_one_citizen: 50,
         housing_formula: None, food_buildings_raise_size: true,
         shore_trade: 10, river_trade: 20, river_mouth_trade: 30, police_per_rebel: 2, starve_tens: 5, pestilence_die: 10,

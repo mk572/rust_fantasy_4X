@@ -304,3 +304,14 @@ unit with both has one charge more than the script's. Archmage's Tutition is tas
 `battle.charges_spent_row`), in the unit's spell book (the charges in place of the cost, one symbol for each charge left, "Recharge: N turns" under it; a spent spell stays in the list, grey), and as lines of
 the unit sheet in a battle and on the map (`battle.charges_line`, `battle.charges_line_back`, `battle.charges_all`, `battle.recharge`). The AI reads `legal_unit_casts`, which lists a spell while a charge is left and
 keeps no memory of a spent one, so it casts again as soon as a charge is back (test `a_unit_casts_again_when_a_charge_has_come_back`).
+
+## Unit costs (as built, task 1128)
+
+`World::unit_cost_percent` (`city/production.rs`) is what `ProdCost.CAS` makes of a unit's cost, in percent. The cut is the sum of: the ores in the city's range with the Miner's Guild and Dwarves
+(`CityEconomy::unit_cut`, which also takes the city's `UnitCostPercent` modifiers: Warlord's Hold now cuts 25, it did nothing before); the unit's own cuts (`UnitDef::cuts`: `Race` and `Building`, a negative
+one makes it dearer: the ships and the two siege engines for High Men, Dwarves, Trolls, Rakhshasas and the Academy); the settlers' cut for each city the wizard owns (`settler_cut_per_city_percent`); and a
+computer wizard's difficulty (`ai.unit_cost_cut_percent`: 10 on Master, 20 on Lunatic; also a row of the Custom screen). The cost is then held to `unit_cost_floor_percent` (Warlord 40, the
+script's 60 off), or `unit_cost_floor_ai_percent` (20, the script's 80) for a wizard with a cut of its own. `UnitDef::ore_left` is the Crysx engine units (Doom Wheels, Midget Submarine): 60, 40 or 20
+percent of the cost off by Crysx and Quork, outside the floor. Nothing costs less than `unit_cost_least_percent` (5, the script's 95 off). The script's unit numbers are Warlord's own; the rows use ours (Ballista 227, Fire Galley 260,
+Doom Wheels 323, Midget Submarine 325). The ore's cut with `miners_guild_half_ore` (Warlord) adds up as the script does: the ore's cut, plus half of it for the Miner's Guild, plus all of it for Dwarves (2.5 times for both). Not done: the five
+spells (Standardization, Conscription, Advanced Mining, Explosive Mining, Strategic Logistics) are task 1165, the Pleasantville option task 1166.

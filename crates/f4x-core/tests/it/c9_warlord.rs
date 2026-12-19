@@ -666,3 +666,151 @@ fn a_spell_that_adds_charges_gives_a_unit_that_casts_a_spell_of_its_own_more() {
     }
     assert!(checked > 0);
 }
+
+/// What the rules say a unit costs in a city, in percent of its full cost, worked out from the
+/// content: the city's own cut, the unit's cuts, the settlers' cut for each city and the computer's
+/// cut, held to the floor, then the ores a unit's cost is left by.
+fn expected_unit_percent(
+    w: &World,
+    p: PlayerId,
+    city: hecs::Entity,
+    unit: &f4x_def::rules::UnitDef,
+) -> i32 {
+    use f4x_def::rules::UnitCut;
+    let config = &w.content().rules.config.city;
+    let race = w.economy().city_race(city);
+    let mut cut = w.economy().city_economy(city).expect("an economy").unit_cut;
+    for c in &unit.cuts {
+        cut += match *c {
+            UnitCut::Race(r, percent) if race == Some(r) => percent,
+            UnitCut::Building(b, percent) if w.economy().city_has_building(city, b) => percent,
+            _ => 0,
+        };
+    }
+    if unit.is_settler() {
+        cut -= config.settler_cut_per_city_percent * w.economy().cities_of(p).len() as i32;
+    }
+    let ai = if w.human() == Some(p) {
+        0
+    } else {
+        i32::from(w.settings().ai.unit_cost_cut_percent)
+    };
+    cut += ai;
+    let floor = if ai > 0 {
+        config.unit_cost_floor_ai_percent
+    } else {
+        config.unit_cost_floor_percent
+    };
+    let mut percent = (100 - cut).max(floor);
+    let ores = |row: &f4x_def::rules::OreLeft| {
+        row.ores
+            .iter()
+            .all(|&f| w.economy().city_ore_veins(city, f) > 0)
+    };
+    if let Some(row) = unit.ore_left.iter().find(|r| ores(r)) {
+        percent = percent * row.percent / 100;
+    }
+    percent.max(config.unit_cost_least_percent)
+}
+
+#[test]
+fn a_unit_costs_what_the_cuts_of_its_city_and_its_own_make_it() {
+    let mut compared = 0;
+    for (name, mut w, p, city) in games() {
+        let units: Vec<_> = w
+            .content()
+            .rules
+            .units
+            .iter()
+            .map(|(_, d)| d.clone())
+            .collect();
+        let buildings: Vec<BuildingId> = units
+            .iter()
+            .flat_map(|u| u.cuts.iter())
+            .filter_map(|c| match *c {
+                f4x_def::rules::UnitCut::Building(b, _) => Some(b),
+                f4x_def::rules::UnitCut::Race(..) => None,
+            })
+            .collect();
+        for built in [false, true] {
+            for &b in &buildings {
+                w.scenario_set_building(city, b, built);
+            }
+            for u in &units {
+                let id = f4x_def::rules::Id::new(u.num);
+                let got = w.economy().item_cost(city, ProductionItem::Unit(id));
+                let percent = expected_unit_percent(&w, p, city, u);
+                assert_eq!(
+                    got,
+                    u.cost * percent as u32 / 100,
+                    "{name}: {} (buildings {built})",
+                    u.id
+                );
+                compared += usize::from(!u.cuts.is_empty() || !u.ore_left.is_empty());
+            }
+        }
+    }
+    assert!(compared > 0, "no unit has a cut");
+}
+
+#[test]
+fn a_cut_that_is_positive_makes_a_unit_cheaper_and_a_negative_one_dearer() {
+    let mut checked = 0;
+    for (name, mut w, _, city) in games() {
+        let units: Vec<_> = w
+            .content()
+            .rules
+            .units
+            .iter()
+            .map(|(_, d)| d.clone())
+            .collect();
+        for u in &units {
+            for c in &u.cuts {
+                let f4x_def::rules::UnitCut::Building(b, percent) = *c else {
+                    continue;
+                };
+                w.scenario_set_building(city, b, false);
+                let without = w.economy().unit_cost_percent(city, u);
+                w.scenario_set_building(city, b, true);
+                let with = w.economy().unit_cost_percent(city, u);
+                w.scenario_set_building(city, b, false);
+                assert!(
+                    (percent > 0 && with <= without) || (percent < 0 && with >= without),
+                    "{name}: {} with building {}: {without} then {with}",
+                    u.id,
+                    b.num()
+                );
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 0, "no unit has a cut for a building");
+}
+
+#[test]
+fn a_building_that_cuts_the_cost_of_units_changes_the_cut_of_its_city() {
+    let mut checked = 0;
+    for (name, mut w, _, city) in games() {
+        let cutting: Vec<BuildingId> = buildings(&w, |d| {
+            d.effects.iter().any(|e| {
+                matches!(
+                    e.effect,
+                    Effect::Modify {
+                        stat: Stat::UnitCostPercent,
+                        ..
+                    }
+                )
+            })
+        });
+        for b in cutting {
+            w.scenario_set_building(city, b, false);
+            let before = w.economy().city_economy(city).expect("an economy").unit_cut;
+            w.scenario_set_building(city, b, true);
+            let after = w.economy().city_economy(city).expect("an economy").unit_cut;
+            w.scenario_set_building(city, b, false);
+            assert_ne!(after, before, "{name}: building {} cuts nothing", b.num());
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "no building cuts the cost of units");
+}

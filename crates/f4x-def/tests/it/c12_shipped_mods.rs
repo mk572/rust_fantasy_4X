@@ -592,13 +592,23 @@ fn what_the_caster_of_magic_mod_switches_off_nothing_that_stays_asks_for() {
 fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     let com = with(&["caster_of_magic"]);
     let war = with(&["warlord"]);
-    assert_eq!(format!("{:?}", com.settings), format!("{:?}", war.settings));
+    // Warlord's difficulty gives the computer wizards a cut of what their units cost.
+    let mut settings = com.settings.clone();
+    for (level, own) in settings.levels.iter_mut().zip(&war.settings.levels) {
+        level.ai.unit_cost_cut_percent = own.ai.unit_cost_cut_percent;
+    }
+    assert_eq!(format!("{settings:?}"), format!("{:?}", war.settings));
     assert_eq!(format!("{:?}", com.features), format!("{:?}", war.features));
     assert_eq!(format!("{:?}", com.terrains), format!("{:?}", war.terrains));
     // The rules but for the three parts Warlord's own tables set.
     let mut config = com.rules.config.clone();
     config.city.neutral = war.rules.config.city.neutral;
     config.racial_unrest = war.rules.config.racial_unrest.clone();
+    // What a unit costs: the floors of the cuts and the settlers' cut for each city.
+    config.city.unit_cost_floor_percent = war.rules.config.city.unit_cost_floor_percent;
+    config.city.unit_cost_floor_ai_percent = war.rules.config.city.unit_cost_floor_ai_percent;
+    config.city.unit_cost_least_percent = war.rules.config.city.unit_cost_least_percent;
+    config.city.settler_cut_per_city_percent = war.rules.config.city.settler_cut_per_city_percent;
     config.item.enchant_max_power_cost = war.rules.config.item.enchant_max_power_cost;
     // Warlord weakens AEther Flux and the moons (its manual's change list).
     config.events.flux_cost_cut = war.rules.config.events.flux_cost_cut;

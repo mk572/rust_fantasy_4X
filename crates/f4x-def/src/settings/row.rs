@@ -444,6 +444,14 @@ pub fn rows() -> Vec<Row> {
         ),
         num(
             Tab::Unit,
+            "custom.ai_unit_cost_cut",
+            (0, 80, 5),
+            "%",
+            |s| s.ai.unit_cost_cut_percent.into(),
+            |s, v| s.ai.unit_cost_cut_percent = v as u16,
+        ),
+        num(
+            Tab::Unit,
             "custom.ai_hero_xp",
             (0, 800, 5),
             "%",

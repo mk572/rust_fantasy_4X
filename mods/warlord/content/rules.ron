@@ -8,6 +8,8 @@ Patch(
         food_buildings_raise_size: false,
         // The guild adds half to what iron and coal save, not double.
         miners_guild_half_ore: true,
+        // Units cost at least 40% (a computer wizard above Expert: 20%), and never less than 5%; settlers cost 5% less for each city.
+        unit_cost_floor_percent: 40, unit_cost_floor_ai_percent: 20, unit_cost_least_percent: 5, settler_cut_per_city_percent: 5,
         // Neutral cities are Warlord's own (`docs/modding.md`, "Neutral cities of Caster of Magic and Warlord"): the base's,
         // but "above Normal" is rank 2 of the seven levels (Normal is rank 1), not the original's 3.
         neutral: (base: 0, die: 5, big_from_difficulty: 2, big_chance_die: 5, big_die: 5, citizens_per_defender: 4,

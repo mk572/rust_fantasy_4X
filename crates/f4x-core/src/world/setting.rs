@@ -87,6 +87,7 @@ impl crate::world::World {
                     unit_upkeep: i32::from(ai.unit_upkeep_percent),
                     spell_cost: i32::from(ai.spell_cost_percent),
                     hero_xp: i32::from(ai.hero_xp_percent),
+                    unit_cost_cut: i32::from(ai.unit_cost_cut_percent),
                 }
             } else {
                 crate::player::Bonus::default()

@@ -181,8 +181,10 @@ pub struct CityEconomy {
     pub mana: HalfInt,
     /// Change in tens of people this turn.
     pub growth_tens: i32,
-    /// Percent of full price units cost here (mines lower it, never below 50).
-    pub unit_cost_percent: i32,
+    /// Percent off what units cost here from the ores in reach and the city's buildings (a
+    /// negative number makes them dearer); `item_cost` adds the unit's own cuts and holds it to
+    /// the floors of the rules.
+    pub unit_cut: i32,
 }
 
 /// How far the worked area of a city reaches from it.
@@ -1144,11 +1146,23 @@ impl<'a> Economy<'a> {
             // A miners' guild doubles the saving of iron and coal (the original); with
             // `miners_guild_half_ore` (1.50 note 251) it adds half, as it does to gold and mana.
             let mut cut = b.unit_cost_percent;
-            if ctx.dwarf {
-                cut *= 2;
-            }
-            if ctx.miners {
-                cut = if ctx.half_ore { cut * 3 / 2 } else { cut * 2 };
+            if ctx.half_ore {
+                // Warlord adds them up: the ore's cut, plus half of it for the guild, plus all of it
+                // for Dwarves (`ProdCost.CAS`).
+                let own = cut;
+                if ctx.dwarf {
+                    cut += own;
+                }
+                if ctx.miners {
+                    cut += own / 2;
+                }
+            } else {
+                if ctx.dwarf {
+                    cut *= 2;
+                }
+                if ctx.miners {
+                    cut *= 2;
+                }
             }
             if shared {
                 cut /= 2;
@@ -1908,8 +1922,7 @@ impl<'a> Economy<'a> {
             research: of(bonus.research, research),
             mana: crate::player::Bonus::of_half(bonus.mana, mana),
             growth_tens,
-            unit_cost_percent: (100 - cost_reduction)
-                .max(self.content.rules.config.city.unit_cost_floor_percent),
+            unit_cut: cost_reduction - compute(Stat::UnitCostPercent, 0, &mods),
         })
     }
 

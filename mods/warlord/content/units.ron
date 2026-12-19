@@ -1,7 +1,14 @@
 // Caster of Magic's rows for the heroes and the summoned creatures, which Warlord's tables do not hold (the race units, ships and
 // machines are Warlord's own), and the swordsmen a settler leaves behind.
 (
+    // Ships and the two siege engines: High Men build them cheaper, Dwarves, Trolls and Rakhshasas dearer, an Academy cheaper (`ProdCost.CAS`).
     change: [
+        (num: 35 /* trireme */, cuts: [Race(8 /* high_men */, 15), Race(4 /* dwarven */, -25), Building(49 /* academy */, 25), Race(13 /* troll */, -50), Race(15 /* rakhshasa */, -50)]),
+        (num: 36 /* galley */, cuts: [Race(8 /* high_men */, 15), Race(4 /* dwarven */, -25), Building(49 /* academy */, 25), Race(13 /* troll */, -50), Race(15 /* rakhshasa */, -50)]),
+        (num: 37 /* catapult */, cuts: [Race(8 /* high_men */, 15), Race(4 /* dwarven */, -25), Building(49 /* academy */, 25), Race(13 /* troll */, -50), Race(15 /* rakhshasa */, -50)]),
+        (num: 38 /* warship */, cuts: [Race(8 /* high_men */, 15), Race(4 /* dwarven */, -25), Building(49 /* academy */, 25), Race(13 /* troll */, -50), Race(15 /* rakhshasa */, -50)]),
+        (num: 227 /* ballista */, cuts: [Race(8 /* high_men */, 15), Race(4 /* dwarven */, -25), Building(49 /* academy */, 25)]),
+        (num: 260 /* fire_galley */, cuts: [Race(8 /* high_men */, 15), Race(4 /* dwarven */, -25), Building(49 /* academy */, 25)]),
         (num: 0 /* dwarf */, stats: {Melee: 9, Defense: 5, Resistance: 10, MaxHp: 15, Figures: 1, Moves: 3, Sight: 1.5}),
         (num: 1 /* barbarian */, stats: {Melee: 8, Defense: 4, Resistance: 5, MaxHp: 14, Figures: 1, Moves: 3, Sight: 1.5, Ranged: 5, Ammo: 1}, abilities: [8 /* cavalry */, 68 /* thrown */, 9 /* cold_immunity */]),
         (num: 2 /* sage */, stats: {Melee: 1, Defense: 4, Resistance: 6, MaxHp: 10, Figures: 1, Moves: 3, Sight: 1.5, Ranged: 10, Ammo: 4}, cost: 200, hero: Some((kind: Mage, hire_cost: 200)), upkeep: (gold: 3)),
@@ -153,8 +160,8 @@
         // Task 1123: Zeal and Big Red Button.
         (num: 239 /* high_men_inquisitors */, cast: Some((spell: 262 /* zeal */, charges: 2))),
         (num: 354 /* grand_inquisitor */, cast: Some((spell: 262 /* zeal */, charges: 9))),
-        (num: 323 /* goblin_doom_wheels */, cast: Some((spell: 263 /* big_red_button */, charges: 1))),
-        (num: 325 /* goblin_midget_submarine */, cast: Some((spell: 263 /* big_red_button */, charges: 1))),
+        (num: 323 /* goblin_doom_wheels */, cast: Some((spell: 263 /* big_red_button */, charges: 1)), ore_left: [(ores: [6 /* crysx_crystal */, 17 /* quork_crystal */], percent: 40), (ores: [6 /* crysx_crystal */], percent: 60), (ores: [17 /* quork_crystal */], percent: 80)]),
+        (num: 325 /* goblin_midget_submarine */, cast: Some((spell: 263 /* big_red_button */, charges: 1)), ore_left: [(ores: [6 /* crysx_crystal */, 17 /* quork_crystal */], percent: 40), (ores: [6 /* crysx_crystal */], percent: 60), (ores: [17 /* quork_crystal */], percent: 80)]),
         (num: 321 /* goblin_mechaniacs */, cast: Some((spell: 216 /* construct_catapult */, charges: 1))),
         (num: 343 /* master_engineer */, cast: Some((spell: 216 /* construct_catapult */, charges: 1, recharge: 8))),
         (num: 351 /* gambler */, hero: Some((kind: Warrior, hire_cost: 777, slots: Some((Sword, Misc, Misc)))), cast: Some((spell: 252 /* mystic_surge */, charges: 3))),

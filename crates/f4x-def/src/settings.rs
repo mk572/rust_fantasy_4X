@@ -389,6 +389,11 @@ pub struct AiSettings {
     /// The experience a computer wizard's heroes get from a won battle, as a percent of a human's
     /// (Caster of Magic: 0 on its easiest level, 300 on its hardest).
     pub hero_xp_percent: u16,
+    /// Percent off what the computer wizards' units cost, on top of every other cut (Warlord: 10
+    /// a level above Expert); 0 for none. A wizard with a cut here is held to
+    /// `unit_cost_floor_ai_percent` instead of `unit_cost_floor_percent`.
+    #[serde(default)]
+    pub unit_cost_cut_percent: u16,
     /// How many turns of a fight a computer wizard's fortress throws its bolts, as a percent of a
     /// human's (`fields.fortress_lightning`; 0 for none).
     pub lightning_turns_percent: u16,
@@ -1792,6 +1797,7 @@ impl GameSettings {
         );
         for (name, v) in [
             ("ai.hero_xp_percent", self.ai.hero_xp_percent),
+            ("ai.unit_cost_cut_percent", self.ai.unit_cost_cut_percent),
             (
                 "ai.lightning_turns_percent",
                 self.ai.lightning_turns_percent,
@@ -1900,6 +1906,7 @@ impl GameSettings {
         self.world.neutral_city_size_bonus = self.world.neutral_city_size_bonus.min(6);
         self.world.conquest_toll_percent = self.world.conquest_toll_percent.min(75);
         self.ai.hero_xp_percent = self.ai.hero_xp_percent.min(800);
+        self.ai.unit_cost_cut_percent = self.ai.unit_cost_cut_percent.min(800);
         self.ai.lightning_turns_percent = self.ai.lightning_turns_percent.min(800);
         self.ai.extra_defenders = self.ai.extra_defenders.min(8);
         self.world.raider_percent = self.world.raider_percent.min(300);

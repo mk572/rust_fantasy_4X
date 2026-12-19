@@ -418,6 +418,48 @@ impl Economy<'_> {
         })
     }
 
+    /// The percent of its full cost a unit costs in this city (`ProdCost.CAS`): the cut of the ores in
+    /// reach and the city's buildings, the unit's own cuts (`UnitDef::cuts`), the settlers' cut for each
+    /// city its wizard owns, and the difficulty's cut of a computer wizard; held to the floor of the
+    /// rules (the lower one for a wizard that has a cut of its own); then `UnitDef::ore_left`; never
+    /// below `unit_cost_least_percent`. More than 100 where a cut is negative.
+    pub fn unit_cost_percent(&self, city: hecs::Entity, def: &f4x_def::rules::UnitDef) -> i32 {
+        use f4x_def::rules::UnitCut;
+        let config = &self.content.rules.config.city;
+        let race = self.city_race(city);
+        let owner = self.city_owner(city);
+        let mut cut = self.city_economy(city).map_or(0, |e| e.unit_cut);
+        for c in &def.cuts {
+            cut += match *c {
+                UnitCut::Race(r, percent) if race == Some(r) => percent,
+                UnitCut::Building(b, percent) if self.city_has_building(city, b) => percent,
+                _ => 0,
+            };
+        }
+        let bonus = owner
+            .and_then(|o| crate::player::component::<crate::player::Bonus>(self.ecs, o))
+            .map_or_else(crate::player::Bonus::default, |b| *b);
+        if def.is_settler() {
+            let cities = owner.map_or(0, |o| self.cities_of(o).len() as i32);
+            cut -= config.settler_cut_per_city_percent * cities;
+        }
+        cut += bonus.unit_cost_cut;
+        let floor = if bonus.unit_cost_cut > 0 {
+            config.unit_cost_floor_ai_percent
+        } else {
+            config.unit_cost_floor_percent
+        };
+        let mut percent = (100 - cut).max(floor);
+        if let Some(row) = def
+            .ore_left
+            .iter()
+            .find(|row| row.ores.iter().all(|&f| self.city_ore_veins(city, f) > 0))
+        {
+            percent = percent * row.percent / 100;
+        }
+        percent.max(config.unit_cost_least_percent)
+    }
+
     /// The percent off a building's cost in this city.
     fn building_discount(&self, city: hecs::Entity, discounts: &[Discount]) -> u32 {
         if discounts.is_empty() {
@@ -485,10 +527,8 @@ impl Economy<'_> {
                 def.cost * (100 - cut.min(100)) / 100
             }
             ProductionItem::Unit(u) => {
-                let base = rules.units.get(u).cost;
-                let percent = self.city_economy(city).map_or(100, |e| e.unit_cost_percent);
-                let floor = rules.config.city.unit_cost_floor_percent;
-                base * percent.clamp(floor, 100) as u32 / 100
+                let def = rules.units.get(u);
+                def.cost * self.unit_cost_percent(city, def) as u32 / 100
             }
             ProductionItem::TradeGoods | ProductionItem::Housing => 0,
         }
@@ -762,11 +802,7 @@ impl Economy<'_> {
 
     /// How many veins of a mineral `feature` lie in the range of the city, on land that is not
     /// corrupted.
-    pub(crate) fn city_ore_veins(
-        &self,
-        city: hecs::Entity,
-        feature: f4x_def::map::FeatureId,
-    ) -> i32 {
+    pub fn city_ore_veins(&self, city: hecs::Entity, feature: f4x_def::map::FeatureId) -> i32 {
         let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
             return 0;
         };
