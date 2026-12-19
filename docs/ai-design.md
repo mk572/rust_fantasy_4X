@@ -317,8 +317,9 @@ out is an error, and the code has no default. The environment variable `AIK_<NAM
 lever for a run (`AIK_FLEE_STRENGTH_RATIO=3`; the strategic AI's levers are `AIS_<NAME>`, section 5). The
 variables are read once, at the battle AI's first decision; a value the lever cannot take, and a
 name that is no lever's, are reported on stderr and ignored. What is a rule of the game is not a lever: the AI reads it from `battle.ron`
-as the battle does (`combat_die` and `armor_piercing_defense_percent` in `expected_damage`,
-`fissure_one_in` for Cracks Call).
+as the battle does (`fissure_one_in` for Cracks Call). The AI never works out the odds of an attack
+itself: `Battle::attack_preview` (`f4x-battle/src/preview.rs`) gives the hits and the blocks the dice are
+expected to make, and `expected_damage` only adds the AI's lever `least_hit_share`.
 
 ### 6.2 A brain with the game (step 9)
 

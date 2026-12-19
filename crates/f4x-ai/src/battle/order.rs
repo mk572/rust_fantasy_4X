@@ -10,17 +10,12 @@
 
 use super::lever::levers;
 use crate::rank::Rank;
-use f4x_battle::attack::Mode;
 use f4x_battle::battle::{Battle, BattleCommand, RangedKind};
 use f4x_battle::map::{distance, Pos};
 use f4x_battle::{BattleUnit, Side};
-use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_core::rules::Rules;
 use f4x_core::world::setting::MeleeVsFliers;
 use f4x_def::half_int::HalfInt;
-use f4x_def::rules::attack_nature::AttackNature;
-use f4x_def::rules::immunity::Immunities;
-use f4x_def::rules::Ability;
 
 /// The nearest active enemy the unit's side can see (lowest id on ties).
 fn closest_enemy<'a>(battle: &'a Battle, unit: &BattleUnit) -> Option<&'a BattleUnit> {
@@ -160,8 +155,9 @@ pub fn worth(battle: &Battle, u: &BattleUnit) -> f32 {
 }
 
 /// The damage (hit points) `attacker` is expected to do to `target` with one attack of kind
-/// `ranged`: its dice that hit, less what the target's defence blocks. Zero when the target is
-/// immune to what the attack is made of.
+/// `ranged`: its dice that hit, less what the target's defence blocks (the battle's own
+/// `attack_preview`), and at least the share of the hits the AI levers name. Zero when the target
+/// is immune to what the attack is made of.
 pub fn expected_damage(
     battle: &Battle,
     rules: &Rules,
@@ -171,61 +167,9 @@ pub fn expected_damage(
     vs_fliers: MeleeVsFliers,
     magic_exceptions: bool,
 ) -> f32 {
-    let (attacker, target) = (battle.now_of(attacker), battle.now_of(target));
-    let (mode, strength, parts) = if ranged {
-        (Mode::Ranged, attacker.ranged(), &attacker.ranged_parts)
-    } else if target.flag(UnitFlag::Flies) && !attacker.flag(UnitFlag::Flies) {
-        (
-            Mode::Melee,
-            vs_fliers.strength(attacker.melee()),
-            &attacker.melee_parts,
-        )
-    } else {
-        (Mode::Melee, attacker.melee(), &attacker.melee_parts)
-    };
-    let nature = AttackNature::of_unit_attack(
-        mode,
-        &attacker.abilities_for(mode),
-        attacker.flag(UnitFlag::MagicalWeapon) || attacker.weapons_beat_immunity(rules),
-        magic_exceptions,
-        rules,
-    );
-    let immunities = Immunities::of(&target.abilities, &target.enchantments, rules);
-    if immunities.meets(nature.types) {
-        return 0.0;
-    }
-    // The dice of a part the target is immune to do nothing to it.
-    let lost: i32 = parts
-        .iter()
-        .filter(|(_, types)| immunities.stops(*types))
-        .map(|(dice, _)| dice)
-        .sum();
-    let strength = strength - lost.clamp(0, strength);
-    if strength <= 0 {
-        return 0.0;
-    }
-    let p_hit = attacker.hit_chance(rules.battle.combat_die);
-    let p_block = target.block_chance(rules.battle.combat_die);
-    // An invisible target loses a part of the hits.
-    let p_lands = 1.0
-        - if target.is_invisible() && !attacker.has(Ability::new(30 /* illusion_immunity */)) {
-            rules
-                .abilities
-                .by_num(32 /* invisibility */)
-                .map_or(0, |a| a.miss_percent) as f32
-                / 100.0
-        } else {
-            0.0
-        };
-    let hits = attacker.figures as f32 * strength as f32 * p_hit * p_lands;
-    let defence = if nature.armor_piercing {
-        rules.battle.pierced(target.defense())
-    } else {
-        target.defense()
-    }
-    .max(0) as f32;
-    let blocked = attacker.figures.min(target.figures) as f32 * defence * p_block;
-    (hits - blocked).max(hits * levers(rules).orders.least_hit_share)
+    battle
+        .attack_preview(attacker, target, ranged, vs_fliers, magic_exceptions)
+        .damage(levers(rules).orders.least_hit_share)
 }
 
 /// What an attack is worth: how much of the target it takes (a kill is worth all of it) times
@@ -566,6 +510,7 @@ mod tests {
     use crate::testworld::real_battle;
     use f4x_battle::map::BattleMap;
     use f4x_battle::Side;
+    use f4x_core::rules::unit_flag::UnitFlag;
     use f4x_def::testdir::TestResult;
 
     fn duel(a: Pos, d: Pos) -> Battle {

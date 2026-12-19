@@ -7,6 +7,7 @@ pub mod attack;
 pub mod battle;
 pub mod battlemagic;
 pub mod map;
+pub mod preview;
 pub mod side;
 pub mod special;
 #[cfg(any(test, feature = "testutil"))]
