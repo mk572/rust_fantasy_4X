@@ -1,5 +1,5 @@
 // The community patch's rule set: the setting set a new game starts with while this mod is on
-// (`docs/mod-versions.md`). The set is the one the base content still holds as "v160"; the base's
+// (`docs/mod-versions.md`), and its five difficulty levels. The set is the one the base content still holds as "v160"; the base's
 // own sets are not offered while a version of the original game is the game.
 Patch(
     setting_sets: [
@@ -23,5 +23,286 @@ Patch(
             "allied_trespass_penalty": false,
         }),
         // MK's mod: the options its author wants.,
+    ],
+
+    // A new game starts at Normal, the second level (the original's Normal was the third: Intro is gone).
+    new_game: (difficulty: 1),
+    // The levels of the program (`MAGIC.EXE`, `WIZARDS.EXE` of the 1.6 folder; task 1083, `docs/divergences.md` section 59)
+    // Easy, Normal, Hard, Extreme and Impossible; the original's Intro
+    // is gone and Extreme is new. The ranks are the ones the original's formulas read (`rank` of the base's
+    // list): the patch's own formulas read the level's index plus one where the original read its index, so
+    // Easy is rank 1 and Impossible rank 5.
+    // Read from the programs: the AI table (growth, outpost growth, production, gold, mana, research, food and
+    // maintenance, `WIZARDS.EXE` data at 0x2b48a, eight words a level), unit upkeep (no cut), the computer wizards'
+    // picks (11, 11, 13, 15, 15), erasure dice (none, 1 to 3, 2 to 3, 2 to 5, 2 to 5), consolidation and the
+    // Myrran rule (from Hard), the human's gold (125 down to 25, 25 a level by index), the raiders'
+    // party (`(rank + 1) / 6` of the troops), the score (50, 75, 100, 200, 300 percent, a switch by index), the
+    // event pressure (50, 66, 75, 80, 100, by index) and the safe flee (Easy only).
+    // Taken from the base's list by name, not read yet (task 1136): the lair guards and treasure, the stronger
+    // guards, the size bonus of the neutral cities, the monsters' start turn.
+    levels: [
+        // 0: Easy
+        (
+            id: "easy", rank: 1, stronger_guard_percent: 50,
+            wizards: (
+                starting_gold: (human: 125, ai: 150),
+                starting_mana: (human: 0, ai: 0),
+                picks: (human: 11, ai: 11),
+                max_books_per_realm: 11,
+                max_books_total: 12,
+            ),
+            ai: (
+                growth_percent: 100,
+                outpost_growth_percent: 100,
+                production_percent: 100,
+                gold_percent: 100,
+                mana_percent: 125,
+                food_percent: 100,
+                research_percent: 100,
+                maintenance_percent: 75,
+                unit_upkeep_percent: 100,
+                spell_cost_percent: 100,
+                hero_xp_percent: 100,
+                lightning_turns_percent: 100,
+                wizards: (
+                    randomise: true,
+                    consolidate_percent: 0,
+                    erasure_dice: (0, 0),
+                    myrran_rule: false,
+                    guaranteed_summoning_spell: true,   // a common summoning spell of its main realm is known
+                ),
+            ),
+            world: (
+                lair_guard_percent: 50,
+                lair_treasure_percent: 200,
+                neutral_city_size_bonus: 0,
+                conquest_toll_percent: 10,
+                raiders_enabled: true,
+                monsters_enabled: true,
+                heroes_enabled: true,
+                lairs_enabled: true,
+                raider_percent: 17,
+                start_reveal_radius: 2.5,
+                monster_start_turn: 50,
+                mineral_percent_arcanus: 6,
+                mineral_percent_myrror: 10,
+                mineral_level: 1,
+                climate: 1,
+            ),
+            rules: (safe_flee: (human: true, ai: true), settlers_cost_citizen: true, keep_surplus_production: false, melee_vs_fliers: zero, max_tile: 9, max_battle_side: 9, spell_of_mastery: all, spell_of_return: all, limit_ai_races: true, trireme_capacity: 2, galley_capacity: 5, combat_forecast: false, arcane_candidate_cap: 0, ban_life_and_death: true, walls_cover_city: false, original_battlefield: true, magic_immunity_exceptions: true, death_immunity_exceptions: true, miners_guild_half_ore: false, spell_binding_always_succeeds: false, two_pick_myrran: false, extend_tiny_islands: false, mix_neutral_races: false, adamant_alchemy: false, color_wheel_relations: false, defeat_loot: true, multiple_summoning_circles: false, roads_at_start: true, river_roads: false, stronger_lairs: false, treasure_patch_150: false, suppress_spares_return: false, max_city_size: 25, min_city_distance: 4, illusion_immunity_protects: true, allied_trespass_penalty: true, expanded_diplomacy: false,), // settlers_cost_citizen: false = Settlers cost no citizen; keep_surplus_production: true = what is made above the cost of a finished item goes to the next one (false in v1.31, true in the newer rule sets); melee_vs_fliers: zero (original), half, full; max_tile: units that may walk onto one square, 9 in v1.31 (the original's; v1.6 takes 20), from max_battle_side to 50 (half the sanity limit: a tower takes twice); max_battle_side: units one side fights with in a battle, 1 to 9, nine in every rule set
+            events: (random_events: true, pressure_percent: 50, frequency: Normal, start_turn: 6,),
+            scoring: (score_percent: 50),
+        ),
+        // 1: Normal
+        (
+            id: "average", rank: 2, stronger_guard_percent: 75,
+            wizards: (
+                starting_gold: (human: 100, ai: 150),
+                starting_mana: (human: 0, ai: 0),
+                picks: (human: 11, ai: 11),
+                max_books_per_realm: 11,
+                max_books_total: 12,
+            ),
+            ai: (
+                growth_percent: 125,
+                outpost_growth_percent: 125,
+                production_percent: 125,
+                gold_percent: 140,
+                mana_percent: 150,
+                food_percent: 100,
+                research_percent: 100,
+                maintenance_percent: 60,
+                unit_upkeep_percent: 100,
+                spell_cost_percent: 100,
+                hero_xp_percent: 100,
+                lightning_turns_percent: 100,
+                wizards: (
+                    randomise: true,
+                    consolidate_percent: 0,
+                    erasure_dice: (1, 3),
+                    myrran_rule: false,
+                    guaranteed_summoning_spell: true,   // a common summoning spell of its main realm is known
+                ),
+            ),
+            world: (
+                lair_guard_percent: 75,
+                lair_treasure_percent: 133,
+                neutral_city_size_bonus: 1,
+                conquest_toll_percent: 10,
+                raiders_enabled: true,
+                monsters_enabled: true,
+                heroes_enabled: true,
+                lairs_enabled: true,
+                raider_percent: 33,
+                start_reveal_radius: 2.5,
+                monster_start_turn: 50,
+                mineral_percent_arcanus: 6,
+                mineral_percent_myrror: 10,
+                mineral_level: 1,
+                climate: 1,
+            ),
+            rules: (safe_flee: (human: false, ai: false), settlers_cost_citizen: true, keep_surplus_production: false, melee_vs_fliers: zero, max_tile: 9, max_battle_side: 9, spell_of_mastery: all, spell_of_return: all, limit_ai_races: true, trireme_capacity: 2, galley_capacity: 5, combat_forecast: false, arcane_candidate_cap: 0, ban_life_and_death: true, walls_cover_city: false, original_battlefield: true, magic_immunity_exceptions: true, death_immunity_exceptions: true, miners_guild_half_ore: false, spell_binding_always_succeeds: false, two_pick_myrran: false, extend_tiny_islands: false, mix_neutral_races: false, adamant_alchemy: false, color_wheel_relations: false, defeat_loot: true, multiple_summoning_circles: false, roads_at_start: true, river_roads: false, stronger_lairs: false, treasure_patch_150: false, suppress_spares_return: false, max_city_size: 25, min_city_distance: 4, illusion_immunity_protects: true, allied_trespass_penalty: true, expanded_diplomacy: false,), // settlers_cost_citizen: false = Settlers cost no citizen; keep_surplus_production: true = what is made above the cost of a finished item goes to the next one (false in v1.31, true in the newer rule sets); melee_vs_fliers: zero (original), half, full; max_tile: units that may walk onto one square, 9 in v1.31 (the original's; v1.6 takes 20), from max_battle_side to 50 (half the sanity limit: a tower takes twice); max_battle_side: units one side fights with in a battle, 1 to 9, nine in every rule set
+            events: (random_events: true, pressure_percent: 66, frequency: Normal, start_turn: 6,),
+            scoring: (score_percent: 75),
+        ),
+        // 2: Hard
+        (
+            id: "hard", rank: 3, stronger_guard_percent: 100,
+            wizards: (
+                starting_gold: (human: 75, ai: 150),
+                starting_mana: (human: 0, ai: 0),
+                picks: (human: 11, ai: 13),
+                max_books_per_realm: 11,
+                max_books_total: 12,
+            ),
+            ai: (
+                growth_percent: 150,
+                outpost_growth_percent: 150,
+                production_percent: 150,
+                gold_percent: 180,
+                mana_percent: 200,
+                food_percent: 100,
+                research_percent: 110,
+                maintenance_percent: 50,
+                unit_upkeep_percent: 100,
+                spell_cost_percent: 100,
+                hero_xp_percent: 100,
+                lightning_turns_percent: 100,
+                wizards: (
+                    randomise: true,
+                    consolidate_percent: 20,
+                    erasure_dice: (2, 3),
+                    myrran_rule: true,
+                    guaranteed_summoning_spell: true,   // a common summoning spell of its main realm is known
+                ),
+            ),
+            world: (
+                lair_guard_percent: 100,
+                lair_treasure_percent: 100,
+                neutral_city_size_bonus: 1,
+                conquest_toll_percent: 10,
+                raiders_enabled: true,
+                monsters_enabled: true,
+                heroes_enabled: true,
+                lairs_enabled: true,
+                raider_percent: 50,
+                start_reveal_radius: 2.5,
+                monster_start_turn: 50,
+                mineral_percent_arcanus: 6,
+                mineral_percent_myrror: 10,
+                mineral_level: 1,
+                climate: 1,
+            ),
+            rules: (safe_flee: (human: false, ai: false), settlers_cost_citizen: true, keep_surplus_production: false, melee_vs_fliers: zero, max_tile: 9, max_battle_side: 9, spell_of_mastery: all, spell_of_return: all, limit_ai_races: true, trireme_capacity: 2, galley_capacity: 5, combat_forecast: false, arcane_candidate_cap: 0, ban_life_and_death: true, walls_cover_city: false, original_battlefield: true, magic_immunity_exceptions: true, death_immunity_exceptions: true, miners_guild_half_ore: false, spell_binding_always_succeeds: false, two_pick_myrran: false, extend_tiny_islands: false, mix_neutral_races: false, adamant_alchemy: false, color_wheel_relations: false, defeat_loot: true, multiple_summoning_circles: false, roads_at_start: true, river_roads: false, stronger_lairs: false, treasure_patch_150: false, suppress_spares_return: false, max_city_size: 25, min_city_distance: 4, illusion_immunity_protects: true, allied_trespass_penalty: true, expanded_diplomacy: false,), // settlers_cost_citizen: false = Settlers cost no citizen; keep_surplus_production: true = what is made above the cost of a finished item goes to the next one (false in v1.31, true in the newer rule sets); melee_vs_fliers: zero (original), half, full; max_tile: units that may walk onto one square, 9 in v1.31 (the original's; v1.6 takes 20), from max_battle_side to 50 (half the sanity limit: a tower takes twice); max_battle_side: units one side fights with in a battle, 1 to 9, nine in every rule set
+            events: (random_events: true, pressure_percent: 75, frequency: Normal, start_turn: 6,),
+            scoring: (score_percent: 100),
+        ),
+        // 3: Extreme
+        // (growth, outposts, production, gold, mana and food 300, research 130, maintenance 40).
+        // The other figures sit between Hard and Impossible (chosen with the user, 10 November 2026):
+        // the midpoints, rounded; raiders 60.
+        (
+            id: "extreme", rank: 4, stronger_guard_percent: 125,
+            wizards: (
+                starting_gold: (human: 50, ai: 150),
+                starting_mana: (human: 0, ai: 0),
+                picks: (human: 11, ai: 15),
+                max_books_per_realm: 11,
+                max_books_total: 12,
+            ),
+            ai: (
+                growth_percent: 200,
+                outpost_growth_percent: 200,
+                production_percent: 200,
+                gold_percent: 225,
+                mana_percent: 250,
+                food_percent: 100,
+                research_percent: 130,
+                maintenance_percent: 40,
+                unit_upkeep_percent: 100,
+                spell_cost_percent: 100,
+                hero_xp_percent: 100,
+                lightning_turns_percent: 100,
+                wizards: (
+                    randomise: true,
+                    consolidate_percent: 20,
+                    erasure_dice: (2, 5),
+                    myrran_rule: true,
+                    guaranteed_summoning_spell: true,   // a common summoning spell of its main realm is known
+                ),
+            ),
+            world: (
+                lair_guard_percent: 110,
+                lair_treasure_percent: 100,
+                neutral_city_size_bonus: 1,
+                conquest_toll_percent: 10,
+                raiders_enabled: true,
+                monsters_enabled: true,
+                heroes_enabled: true,
+                lairs_enabled: true,
+                raider_percent: 67,
+                start_reveal_radius: 2.5,
+                monster_start_turn: 50,
+                mineral_percent_arcanus: 6,
+                mineral_percent_myrror: 10,
+                mineral_level: 1,
+                climate: 1,
+            ),
+            rules: (safe_flee: (human: false, ai: false), settlers_cost_citizen: true, keep_surplus_production: false, melee_vs_fliers: zero, max_tile: 9, max_battle_side: 9, spell_of_mastery: all, spell_of_return: all, limit_ai_races: true, trireme_capacity: 2, galley_capacity: 5, combat_forecast: false, arcane_candidate_cap: 0, ban_life_and_death: true, walls_cover_city: false, original_battlefield: true, magic_immunity_exceptions: true, death_immunity_exceptions: true, miners_guild_half_ore: false, spell_binding_always_succeeds: false, two_pick_myrran: false, extend_tiny_islands: false, mix_neutral_races: false, adamant_alchemy: false, color_wheel_relations: false, defeat_loot: true, multiple_summoning_circles: false, roads_at_start: true, river_roads: false, stronger_lairs: false, treasure_patch_150: false, suppress_spares_return: false, max_city_size: 25, min_city_distance: 4, illusion_immunity_protects: true, allied_trespass_penalty: true, expanded_diplomacy: false,), // settlers_cost_citizen: false = Settlers cost no citizen; keep_surplus_production: true = what is made above the cost of a finished item goes to the next one (false in v1.31, true in the newer rule sets); melee_vs_fliers: zero (original), half, full; max_tile: units that may walk onto one square, 9 in v1.31 (the original's; v1.6 takes 20), from max_battle_side to 50 (half the sanity limit: a tower takes twice); max_battle_side: units one side fights with in a battle, 1 to 9, nine in every rule set
+            events: (random_events: true, pressure_percent: 80, frequency: Normal, start_turn: 6,),
+            scoring: (score_percent: 200),
+        ),
+        // 4: Impossible
+        (
+            id: "impossible", rank: 5, stronger_guard_percent: 150,
+            wizards: (
+                starting_gold: (human: 25, ai: 150),
+                starting_mana: (human: 0, ai: 0),
+                picks: (human: 11, ai: 15),
+                max_books_per_realm: 11,
+                max_books_total: 12,
+            ),
+            ai: (
+                growth_percent: 250,
+                outpost_growth_percent: 250,
+                production_percent: 275,
+                gold_percent: 320,
+                mana_percent: 320,
+                food_percent: 100,
+                research_percent: 150,
+                maintenance_percent: 30,
+                unit_upkeep_percent: 100,
+                spell_cost_percent: 100,
+                hero_xp_percent: 100,
+                lightning_turns_percent: 100,
+                wizards: (
+                    randomise: true,
+                    consolidate_percent: 20,
+                    erasure_dice: (2, 5),
+                    myrran_rule: true,
+                    guaranteed_summoning_spell: true,   // a common summoning spell of its main realm is known
+                ),
+            ),
+            world: (
+                lair_guard_percent: 125,
+                lair_treasure_percent: 100,
+                neutral_city_size_bonus: 1,
+                conquest_toll_percent: 10,
+                raiders_enabled: true,
+                monsters_enabled: true,
+                heroes_enabled: true,
+                lairs_enabled: true,
+                raider_percent: 83,
+                start_reveal_radius: 2.5,
+                monster_start_turn: 50,
+                mineral_percent_arcanus: 6,
+                mineral_percent_myrror: 10,
+                mineral_level: 1,
+                climate: 1,
+            ),
+            rules: (safe_flee: (human: false, ai: false), settlers_cost_citizen: true, keep_surplus_production: false, melee_vs_fliers: zero, max_tile: 9, max_battle_side: 9, spell_of_mastery: all, spell_of_return: all, limit_ai_races: true, trireme_capacity: 2, galley_capacity: 5, combat_forecast: false, arcane_candidate_cap: 0, ban_life_and_death: true, walls_cover_city: false, original_battlefield: true, magic_immunity_exceptions: true, death_immunity_exceptions: true, miners_guild_half_ore: false, spell_binding_always_succeeds: false, two_pick_myrran: false, extend_tiny_islands: false, mix_neutral_races: false, adamant_alchemy: false, color_wheel_relations: false, defeat_loot: true, multiple_summoning_circles: false, roads_at_start: true, river_roads: false, stronger_lairs: false, treasure_patch_150: false, suppress_spares_return: false, max_city_size: 25, min_city_distance: 4, illusion_immunity_protects: true, allied_trespass_penalty: true, expanded_diplomacy: false,), // settlers_cost_citizen: false = Settlers cost no citizen; keep_surplus_production: true = what is made above the cost of a finished item goes to the next one (false in v1.31, true in the newer rule sets); melee_vs_fliers: zero (original), half, full; max_tile: units that may walk onto one square, 9 in v1.31 (the original's; v1.6 takes 20), from max_battle_side to 50 (half the sanity limit: a tower takes twice); max_battle_side: units one side fights with in a battle, 1 to 9, nine in every rule set
+            events: (random_events: true, pressure_percent: 100, frequency: Normal, start_turn: 6,),
+            scoring: (score_percent: 300),
+        ),
     ],
 )

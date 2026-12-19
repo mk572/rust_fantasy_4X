@@ -29,9 +29,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME_DIRS = {
-    "orig": ROOT / "reference/mom-classic/Master of Magic Official Release/WIZARDS.EXE",
-    "dlc": ROOT / "reference/mom-classic/Master of Magic Caster of Magic DLC/WIZARDS.EXE",
+    "orig": ROOT / "reference/mom-classic/Master of Magic Official Release",
+    "dlc": ROOT / "reference/mom-classic/Master of Magic Caster of Magic DLC",
+    "cp": ROOT / "reference/mom-classic/Master of Magic Community Patch",
 }
+PROGRAMS = ("WIZARDS.EXE", "MAGIC.EXE")
+
+
+def program(tag: str, name: str) -> Path:
+    """The file `name` (`WIZARDS.EXE`, `MAGIC.EXE`) of the game `tag`."""
+    return GAME_DIRS[tag] / name
+
 REMOM_DIR = Path.home() / "projects/ReMoM"
 PROLOGUE = b"\x55\x8b\xec"
 DEFAULT_REACH_BYTES = 0x1800
@@ -240,7 +248,7 @@ def load_units(path: Path) -> list[UnitRecord]:
 
 def command_units(args: argparse.Namespace) -> None:
     if not args.diff:
-        for unit in load_units(GAME_DIRS[args.exe]):
+        for unit in load_units(program(args.exe, "WIZARDS.EXE")):
             print(
                 f"{unit.index:3} {unit.name:20} race {unit.race:2} cost {unit.cost:5} "
                 f"melee {unit.melee:3} figures {unit.figures:2} "
@@ -249,7 +257,7 @@ def command_units(args: argparse.Namespace) -> None:
         return
     shared = {}
     for tag in ("orig", "dlc"):
-        shared[tag] = {(u.name, u.race) for u in load_units(GAME_DIRS[tag])}
+        shared[tag] = {(u.name, u.race) for u in load_units(program(tag, "WIZARDS.EXE"))}
     for tag, other in (("orig", "dlc"), ("dlc", "orig")):
         print(f"only in {tag}:")
         for name, race in sorted(shared[tag] - shared[other], key=lambda x: (x[1], x[0])):
@@ -257,7 +265,7 @@ def command_units(args: argparse.Namespace) -> None:
 
 
 def command_list(args: argparse.Namespace) -> None:
-    orig, dlc = load_overlays(GAME_DIRS["orig"]), load_overlays(GAME_DIRS["dlc"])
+    orig, dlc = (load_overlays(program(t, args.prog)) for t in ("orig", args.other))
     names = remom_names()
     for routine in changed_routines(orig, dlc):
         if args.overlay is not None and routine.overlay != args.overlay:
@@ -269,18 +277,18 @@ def command_list(args: argparse.Namespace) -> None:
 
 
 def command_dis(args: argparse.Namespace) -> None:
-    overlays = load_overlays(GAME_DIRS[args.exe])
+    overlays = load_overlays(program(args.exe, args.prog))
     routine = find_routine(overlays, args.overlay, args.entry, args.offset)
     for at, text in disassemble(overlays[args.overlay], routine, args.reach):
         print(text if args.plain else f"{at:x}: {text}")
 
 
 def command_diff(args: argparse.Namespace) -> None:
-    orig, dlc = load_overlays(GAME_DIRS["orig"]), load_overlays(GAME_DIRS["dlc"])
+    orig, dlc = (load_overlays(program(t, args.prog)) for t in ("orig", args.other))
     routine = find_routine(orig, args.overlay, args.entry, args.offset)
     old = plain(disassemble(orig[args.overlay], routine, args.reach))
     new = plain(disassemble(dlc[args.overlay], routine, args.reach))
-    for line in difflib.unified_diff(old, new, "original", "dlc", lineterm="", n=args.context):
+    for line in difflib.unified_diff(old, new, "original", args.other, lineterm="", n=args.context):
         print(line)
 
 
@@ -290,11 +298,22 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
+    def other_program_arguments(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--prog", choices=PROGRAMS, default="WIZARDS.EXE", help="the program")
+        p.add_argument(
+            "--other",
+            choices=[t for t in sorted(GAME_DIRS) if t != "orig"],
+            default="dlc",
+            help="the game compared with the Official Release (dlc: Caster of Magic, cp: Community Patch)",
+        )
+
     listing = sub.add_parser("list", help="the routines that differ between the programs")
     listing.add_argument("--overlay", type=int, help="only this overlay")
+    other_program_arguments(listing)
     listing.set_defaults(run=command_list)
 
     def routine_arguments(p: argparse.ArgumentParser) -> None:
+        other_program_arguments(p)
         p.add_argument("overlay", type=int, help="overlay number")
         which = p.add_mutually_exclusive_group(required=True)
         which.add_argument("--entry", type=int, help="entry number in the overlay's stub (from 1)")

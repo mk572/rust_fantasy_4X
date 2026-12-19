@@ -1102,3 +1102,28 @@ The mod (`mods/caster_of_magic`) follows Caster of Magic's spell help except her
 - **Runemaster's books**: the program also lets one spell that is not a global enchantment (number 76) through its
   draw as if it were one; ours does not.
 - **Phantom Beast** still needs a square it can stand on, so at sea it comes on a deck or not at all.
+
+## 59. The community patch's difficulty levels (task 1083)
+
+Read from `MAGIC.EXE` and `WIZARDS.EXE` of the 1.6 folder against the Official Release's (`scripts/exe_routines.py list|diff
+--other cp`, `--prog MAGIC.EXE` for the other program). The patch has five levels, Easy, Normal, Hard, Extreme and
+Impossible: Intro is gone and Extreme is new. The files of `Patches.zip` (1.40 to 1.52) describe how it got there but
+are not the program (1.6 changed more: the table below differs from `IW005`); the program wins.
+
+- **What the patch shifted so that a level keeps its own behaviour** (the code reads the index plus one, or its
+  thresholds moved down one): the monsters' clock (`50 - 5 * (index + 1)` and a roll of 1 to index + 2), the raiders'
+  clock and party (`(index + 1) / 6` of the troops), the computer wizards' picks (13 on Hard, 15 above), erasure
+  dice (the block of the original's Normal, Hard and Impossible, Extreme getting Impossible's), consolidation and the
+  Myrran rule (from Hard), the safe flee (Easy only). The mod gives each level the `rank` the original's formulas
+  read, so Easy is rank 1 and Impossible rank 5, as in the base's list.
+- **What it left by index** (the code is the original's, so Easy takes what Intro had): the score (50, 75, 100, 200, 300
+  percent, a switch in `End_Of_Game_Score_Draw`'s neighbour), the event pressure (50, 66, 75, 80, 100) and the human's
+  starting gold (125 down to 25).
+- **The AI table** (`WIZARDS.EXE` file offset 0x2b48a, eight words a level: growth, outpost growth, production, gold,
+  mana, research, food, maintenance) is the patch's own: Easy 100, 100, 100, 100, 125, 100, 100, 75; Normal 125, 125,
+  125, 140, 150, 100, 100, 60; Hard 150, 150, 150, 180, 200, 110, 100, 50; Extreme 200, 200, 200, 225, 250, 130, 100, 40;
+  Impossible 250, 250, 275, 320, 320, 150, 100, 30. The computer's units cost the full upkeep (`IW075`).
+- **Not copied**: the new turn ramp of the raiders (a party under turn 80 is cut by the turn over 80, halved under turn
+  200 on Myrror), the flag that adds two to the party and sets the clock to 12, the monsters starting at turn 40 under
+  a condition that is not clear, the lair routines of `MAGIC.EXE` overlay 51 (rewritten; task 1136), and the land sizes
+  and magic strengths (Tiny to Huge, 0.5x to 2.5x; task 1137).
