@@ -746,4 +746,5 @@ To change a key, copy its line from hotkeys.ron into settings/hotkeys.ron."),
     (index: 3586, title: "Sapping Wall", text: "Destroys one section of a city wall, clearing the way for troops. Each unit of the other side standing on that section takes a blow of 10 dice at twice the usual chance to hit, which is not magical. Engineers have it, and so does each defender of a walled city that has no spell charges of its own, for that battle only."),
     (index: 3587, title: "Zeal", text: "Imbues a unit of yours with zeal and conviction: it gains First Strike and Negate First Strike until the end of the battle."),
     (index: 3588, title: "Big Red Button", text: "The unit blows itself up. Every other unit on its square or next to it, yours too, loses 4 hit points for each figure it has left, whatever its defence. The unit can do it only with half its hit points or fewer."),
+    (index: 3589, title: "Tactical Retreat", text: "The unit leaves the field if it is not the last one of its side and has lost at least three quarters of its hit points. After a victory it is back in the same stack with its enchantments; after a defeat it is lost."),
 ]

@@ -455,6 +455,7 @@ pub(crate) fn describe(
         BattleEvent::Merged { unit: u } => say("battle.merged", unit(*u)),
         BattleEvent::Surfaced { unit: u, .. } => say("battle.surfaced", unit(*u)),
         BattleEvent::HeroRecalled { unit: u } => say("battle.recalled", unit(*u)),
+        BattleEvent::Retreated { unit: u } => say("battle.retreated", unit(*u)),
         BattleEvent::Ended { .. } | BattleEvent::Exhausted => None,
     }
 }

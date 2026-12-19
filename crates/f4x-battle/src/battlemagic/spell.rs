@@ -338,6 +338,13 @@ impl Battle {
                 self.map.break_wall(cell);
                 vec![BattleEvent::WallDestroyed { cell }]
             }
+            (SpellType::TacticalRetreat, _) => match self.spell_caster {
+                Some(unit) => {
+                    self.units[unit].status = Status::Retreated;
+                    vec![BattleEvent::Retreated { unit }]
+                }
+                None => Vec::new(),
+            },
             (SpellType::BigRedButton, _) => match self.spell_caster {
                 Some(unit) => self.self_destruct(unit),
                 None => Vec::new(),

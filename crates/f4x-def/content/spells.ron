@@ -266,4 +266,5 @@
     (num: 261, id: "sapping_wall", help: Some(3586), realm: Arcane, rarity: Uncommon, cost: 100, research_cost: 200, contexts: [Battle], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "battle_effect", args: ["sapping_wall"]))]),
     (num: 262, id: "zeal", help: Some(3587), realm: Arcane, rarity: Rare, cost: 60, research_cost: 1280, contexts: [Battle], target: OwnUnit, duration: Permanent, dispel_difficulty: 60, effects: [(effect: GrantAbility(22 /* first_strike */)), (effect: GrantAbility(47 /* negate_first_strike */))]),
     (num: 263, id: "big_red_button", help: Some(3588), realm: Arcane, rarity: VeryRare, cost: 60, research_cost: 1280, contexts: [Battle], target: None, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "battle_effect", args: ["big_red_button"]))]),
+    (num: 264, id: "tactical_retreat", help: Some(3589), realm: Arcane, rarity: Rare, cost: 60, research_cost: 1280, contexts: [Battle], target: None, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "battle_effect", args: ["tactical_retreat"]))]),
 ]

@@ -131,7 +131,12 @@ impl Battle {
                 Some(UnitOutcome {
                     source,
                     side: u.side,
-                    status: u.status,
+                    // A unit that retreated is back after its side's victory and lost with its defeat.
+                    status: match u.status {
+                        Status::Retreated if self.winner == Some(u.side) => Status::Active,
+                        Status::Retreated => Status::Dead,
+                        other => other,
+                    },
                     fate: u.fate(),
                     // Mystic Surge leaves what is left of its unit one hit point.
                     lost: if u.surged && u.status != Status::Dead {

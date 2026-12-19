@@ -12,6 +12,7 @@ mod c13_map;
 mod c13_wall;
 mod c14_cast;
 mod c15_bud;
+mod c15_retreat;
 mod c15_sapping;
 mod c15_self_destruct;
 mod c15_trap;

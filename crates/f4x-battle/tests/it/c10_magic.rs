@@ -337,7 +337,8 @@ fn effect_problems(
         SpellType::InstallTrap
         | SpellType::Bud(_)
         | SpellType::SappingWall
-        | SpellType::BigRedButton => fail("a wizard cast a unit spell".into()),
+        | SpellType::BigRedButton
+        | SpellType::TacticalRetreat => fail("a wizard cast a unit spell".into()),
     }
     out
 }

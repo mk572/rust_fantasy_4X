@@ -182,7 +182,7 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | Install Trap, Trap Immunity | 0 (immunity: 6 units) | 1120 (done) |
 | Budding Clones, Reinforcement Unit | 0 | 1121 (done) |
 | Sapping Wall | 0 | 1122 (done) |
-| Submerge, Tactical Retreat | 0 | 1124 |
+| Tactical Retreat | 0 | 1124 (done) |
 | Spell charges on units (`Spellability`, `Spellcharges`) and their recharge | 96 | 1044 (done: `UnitDef::cast`; the units whose spell is Warlord's own: 1120 to 1123) |
 | Custom attributes (`Custom1`, `2`, `13`, `16`, `17`, `19`), Counter Immunity (185) | 1 to 51 | decoded below; 1051 done |
 | Ignorepact (ability 181 `ignore_pact`) | 41 | 1049 (done) |
@@ -272,6 +272,14 @@ Big Red Button (263; Warlord's 294, `battle_effect` "big_red_button", target non
 (`TargetError::TooHealthy`), then every other active unit on its square or next to it, of either side, loses `damage_per_figure` hit points for each living figure, defence ignored, and the unit is destroyed
 (`battlemagic/self_destruct.rs`; `COSpell.CAS` "Self-destruction protocol"). The Goblin Doom Wheels and the Goblin Midget Submarine cast it (one charge; Warlord's Aerial Support Drones wait for task 1125). The AI
 does not set it off. Both are in `arcane_closed`. The other ten spells of the first plan are tasks 1144 to 1153.
+
+### Tactical Retreat (as built, task 1124)
+
+Spell 264 (`tactical_retreat`; Warlord's `STacticalRetreat` is 300, `battle_effect` "tactical_retreat", target none) is a unit's spell like Install Trap. A unit can use it when it is not the last active unit of its side
+(`TargetError::LastStanding`) and has lost at least `retreat.at_least_lost_percent` of its hit points (`TooHealthy`; `UnitCalc.CAS` triggers at three quarters). It then leaves the field (`Status::Retreated`, event `Retreated`): out
+of every attack and spell, not counted by the winner check. At the outcome (`Battle::outcome`) its side's victory makes it `Active` again, so it is back in the stack with the wounds and enchantments it had, and a defeat makes it
+`Dead`. The script does this with a one-turn undead mark and 1000 damage; the result is the same. The Orc settlers cast it (one charge). The Orc units a city makes of the generic race are task 1156; the AI does not use it.
+Submerge, Torpedo Missile and Gigantic Submerger are tasks 1154 and 1155.
 
 ### Spell charges (as built, task 1044)
 

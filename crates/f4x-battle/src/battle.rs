@@ -305,6 +305,10 @@ pub enum BattleEvent {
     ManaLeaked {
         side: Side,
     },
+    /// A unit left the field by Tactical Retreat.
+    Retreated {
+        unit: usize,
+    },
     /// A creature was summoned.
     Summoned {
         unit: usize,

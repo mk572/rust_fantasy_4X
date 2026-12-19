@@ -180,6 +180,15 @@ impl Battle {
         if kind == SpellType::InstallTrap && self.has_trap(u.side, u.cell) {
             return Err(err(SpellError::Target(TargetError::TrapThere)));
         }
+        if kind == SpellType::TacticalRetreat {
+            if self.active_units(u.side).count() <= 1 {
+                return Err(err(SpellError::Target(TargetError::LastStanding)));
+            }
+            let least = self.content.rules.battle.retreat.at_least_lost_percent;
+            if u.lost() * 100 < least * u.max_hit_points() {
+                return Err(err(SpellError::Target(TargetError::TooHealthy)));
+            }
+        }
         if kind == SpellType::BigRedButton {
             let most = self.content.rules.battle.self_destruct.at_most_percent;
             if u.health() * 100.0 > most as f32 {

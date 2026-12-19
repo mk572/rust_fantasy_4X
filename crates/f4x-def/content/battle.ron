@@ -16,6 +16,8 @@
     // Big Red Button: the unit blows up, taking 4 hit points from each living figure of every unit next to it (its own side's too);
     // it can be set off at half its hit points or fewer.
     self_destruct: (damage_per_figure: 4, at_most_percent: 50),
+    // Tactical Retreat: a unit that is not the last of its side can leave the field after losing 3/4 of its hit points.
+    retreat: (at_least_lost_percent: 75),
     // The die a blow and a block roll: it succeeds on success_from or better, one lower for each plus
     // to hit or to block (a plus is ten percentage points: plus_sides), and its highest side always
     // succeeds. A hundred sides count Warlord's finer percents.

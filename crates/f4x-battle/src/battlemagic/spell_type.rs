@@ -129,6 +129,8 @@ pub enum SpellType {
     Stasis,
     /// A section of the city wall is destroyed (Disrupt).
     Disrupt,
+    /// The casting unit leaves the field for the rest of the battle and returns after a victory (Warlord's Tactical Retreat).
+    TacticalRetreat,
     /// The casting unit blows itself up, hurting every unit next to it (Warlord's Big Red Button, `self_destruct.rs`).
     BigRedButton,
     /// Disrupt of a unit (Warlord's Sapping Wall): the units on the section take a blow too.
@@ -315,6 +317,7 @@ impl SpellType {
                 | SpellType::Bud(_)
                 | SpellType::SappingWall
                 | SpellType::BigRedButton
+                | SpellType::TacticalRetreat
         )
     }
 
@@ -384,6 +387,7 @@ f4x_def::effect_enum! {
     Bud = "bud",
     SappingWall = "sapping_wall",
     BigRedButton = "big_red_button",
+    TacticalRetreat = "tactical_retreat",
     Vortex = "vortex",
     Disrupt = "disrupt",
     LifeDrain = "life_drain",
@@ -421,6 +425,7 @@ impl BattleEffect {
             BattleEffect::Disrupt => SpellType::Disrupt,
             BattleEffect::SappingWall => SpellType::SappingWall,
             BattleEffect::BigRedButton => SpellType::BigRedButton,
+            BattleEffect::TacticalRetreat => SpellType::TacticalRetreat,
             BattleEffect::LifeDrain => SpellType::LifeDrain,
             BattleEffect::WaveOfDespair => SpellType::WaveOfDespair,
             BattleEffect::Apocalypse => SpellType::Apocalypse,

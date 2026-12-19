@@ -94,7 +94,7 @@
         (num: 118 /* klackon_settlers */, founding_leaves: Some(115)),
         (num: 125 /* lizardman_settlers */, founding_leaves: Some(121)),
         (num: 132 /* nomad_settlers */, founding_leaves: Some(128)),
-        (num: 145 /* orc_settlers */, founding_leaves: Some(138)),
+        (num: 145 /* orc_settlers */, founding_leaves: Some(138), cast: Some((spell: 264 /* tactical_retreat */, charges: 1))),
         (num: 151 /* troll_settlers */, founding_leaves: Some(148)),
         (num: 150 /* troll_shaman */, abilities: [26 /* healer */, 53 /* purify */, 54 /* regeneration */, 134 /* regeneration_2 */, 57 /* shaman_bolt */, 181 /* ignore_pact */]),
         (num: 262 /* dark_elf_pioneers */, abilities: [17 /* drow_bolt */, 181 /* ignore_pact */]),

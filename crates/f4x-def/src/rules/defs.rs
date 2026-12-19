@@ -1969,6 +1969,14 @@ pub struct SappingRules {
     pub hit_percent_more: i32,
 }
 
+/// What Tactical Retreat asks of a unit (Warlord's `UnitCalc.CAS`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct RetreatRules {
+    /// The unit can retreat only after losing at least this percent of its hit points.
+    pub at_least_lost_percent: i32,
+}
+
 /// What Big Red Button does (Warlord's self-destruction, `COSpell.CAS`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -2033,6 +2041,8 @@ pub struct BattleRules {
     pub sapping: SappingRules,
     /// The blast of Big Red Button.
     pub self_destruct: SelfDestructRules,
+    /// The condition of Tactical Retreat.
+    pub retreat: RetreatRules,
     /// How thick the scenery of the field is.
     pub scenery: SceneryRules,
     /// What the walls of a city do.

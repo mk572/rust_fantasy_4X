@@ -96,6 +96,7 @@
         one: "1 unit rises from the dead to serve {wizard}.",
         other: "{n} units rise from the dead to serve {wizard}."),
     "battle.merged": "{unit} sinks into the ground",
+    "battle.retreated": "{unit} retreats from the field",
     "battle.surfaced": "{unit} comes up from the ground",
     "battle.recalled": "{unit} is recalled to the summoning circle",
 

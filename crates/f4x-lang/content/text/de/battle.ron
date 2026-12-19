@@ -93,6 +93,7 @@
         one: "1 Einheit erhebt sich von den Toten, um {wizard} zu dienen.",
         other: "{n} Einheiten erheben sich von den Toten, um {wizard} zu dienen."),
     "battle.merged": (number: "unit", singular: "{unit:Def} versinkt im Boden", plural: "{unit:Def} versinken im Boden"),
+    "battle.retreated": (number: "unit", singular: "{unit:Def} zieht sich vom Feld zurück", plural: "{unit:Def} ziehen sich vom Feld zurück"),
     "battle.surfaced": (number: "unit", singular: "{unit:Def} taucht aus dem Boden auf", plural: "{unit:Def} tauchen aus dem Boden auf"),
     "battle.recalled": (number: "unit", singular: "{unit:Def} wird zum Beschwörungskreis zurückgerufen", plural: "{unit:Def} werden zum Beschwörungskreis zurückgerufen"),
 

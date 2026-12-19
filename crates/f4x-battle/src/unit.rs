@@ -42,6 +42,10 @@ pub enum Status {
     /// (`BattleCommand::Surface`). A side with nothing but merged units has lost, and they get
     /// away whole (divergence 44).
     Merged,
+    /// A unit that used Tactical Retreat (Warlord): off the field and out of every attack and spell
+    /// for the rest of the battle. Its side's victory brings it back to the stack, a defeat loses it
+    /// (`BattleOutcome` says which).
+    Retreated,
 }
 
 /// How a unit that died was brought down, by the kind of damage that did most of it (the
