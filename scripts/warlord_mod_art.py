@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw
 
 REPO = Path(__file__).resolve().parent.parent
 MOD = REPO / "mods/warlord"
-# The base names these pictures, so they go into the player's own tree, not into the mod's folder.
+# The base names these pictures, so they go into the player's own tree, not into the mod's folder (but for `REDRAWN_PORTRAITS`).
 BASE = REPO / "assets-local"
 # Warlord's building number (`buildings.ini`) of each building it draws: `Building<N>_<frame>.png`.
 WARLORD = {
@@ -136,6 +136,9 @@ RENAMED_HEROES = {
     "master_engineer": 0, "berserker": 1, "centurion": 6, "bronze_sentinel": 19, "warlord_arcane_archer": 30,
     "everchosen": 33, "avatar": 34,
 }
+# Heroes of the original that Warlord redraws the portrait of (`Hero<N>.png`, the hero's number): these go into the mod's own
+# `assets-local`, because the other versions keep the original's portraits.
+REDRAWN_PORTRAITS = {"druid": 10, "ranger": 16, "warlock": 23}
 # The player colour's greens in Warlord's pictures, in the order of a banner's five shades.
 SHADES = [(172, 252, 168), (116, 228, 112), (0, 188, 0), (0, 164, 0), (0, 124, 0)]
 
@@ -185,7 +188,8 @@ def copy_heroes(source, windows):
     new = {name: number for name, (number, _) in NEW_HEROES.items()}
     count = copy_units(source, BASE, new) + copy_units(windows, BASE, RENAMED_HEROES)
     count += copy_portraits(source, BASE, {name: portrait for name, (_, portrait) in NEW_HEROES.items()})
-    return count + copy_portraits(windows, BASE, RENAMED_HEROES)
+    count += copy_portraits(windows, BASE, RENAMED_HEROES)
+    return count + copy_portraits(source, MOD / "assets-local", REDRAWN_PORTRAITS)
 
 
 def framed(source, target):
