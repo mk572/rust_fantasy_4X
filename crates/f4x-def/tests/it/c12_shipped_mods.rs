@@ -629,6 +629,10 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         let mut found: Vec<UnitDef> = defs.iter().filter(wanted).cloned().collect();
         for u in &mut found {
             u.cast = None;
+            // Warlord's own equipment slots (`EquipSlot1` to `3` of `herodata.ini`).
+            if let Some(h) = &mut u.hero {
+                h.slots = None;
+            }
             u.abilities.retain(|a| !ignore.contains(a));
         }
         found
@@ -640,4 +644,39 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         |d| d.num,
         &[],
     );
+}
+
+/// Warlord's `EquipSlot1` to `3` (`herodata.ini`) are the heroes' own slots: a hero it gives none of the kind's slots has them, the
+/// others keep what their kind says.
+#[test]
+fn warlords_heroes_have_slots_of_their_own() {
+    let war = with(&["warlord"]);
+    let with_own: Vec<_> = war
+        .rules
+        .units
+        .defs()
+        .iter()
+        .filter_map(|u| u.hero.as_ref().map(|h| (u, h)))
+        .filter(|(_, h)| h.slots.is_some())
+        .collect();
+    assert!(
+        !with_own.is_empty(),
+        "Warlord gives some hero slots of his own"
+    );
+    for (u, h) in with_own {
+        assert_ne!(
+            h.slots(),
+            h.kind.slots(),
+            "{}: the slots are the kind's, say nothing",
+            u.id
+        );
+    }
+    let keeps = war
+        .rules
+        .units
+        .defs()
+        .iter()
+        .filter_map(|u| u.hero.as_ref())
+        .any(|h| h.slots.is_none());
+    assert!(keeps, "the heroes of the kind's slots stay");
 }

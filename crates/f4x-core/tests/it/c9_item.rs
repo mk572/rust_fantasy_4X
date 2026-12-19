@@ -213,7 +213,7 @@ fn far_hero(w: &mut Table, p: PlayerId) -> Option<(hecs::Entity, usize)> {
     let fortress = w.wizard(p)?.fortress()?;
     let pos = around(w, fortress).into_iter().find(|&q| q != fortress)?;
     let hero = hero_at(w, p, pos)?;
-    let slots = w.units().unit_def(hero)?.hero.as_ref()?.kind.slots();
+    let slots = w.units().unit_def(hero)?.hero.as_ref()?.slots();
     let slot = 0;
     let kind = items(w).into_iter().find(|i| slots[slot].fits(i.kind))?;
     w.give_item(p, kind);
@@ -979,7 +979,7 @@ fn a_swords_attack_ability_is_the_heros_for_its_melee_blows_only() {
             .units()
             .unit_def(hero)
             .and_then(|d| d.hero.as_ref())
-            .and_then(|h| h.kind.slots().iter().position(|s| s.fits(ItemKind::Sword)))
+            .and_then(|h| h.slots().iter().position(|s| s.fits(ItemKind::Sword)))
         else {
             continue;
         };

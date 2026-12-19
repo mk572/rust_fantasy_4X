@@ -386,7 +386,7 @@ fn items_won_in_another_players_turn_may_be_sold_until_it_ends() {
         .find_map(|k| world.spawn_hero(a, here, k).ok())
         .expect("a hero");
     let def = t.game.units().unit_def(hero).expect("a hero's unit");
-    let slot = def.hero.as_ref().expect("a hero").kind.slots()[0];
+    let slot = def.hero.as_ref().expect("a hero").slots()[0];
     let defs = t.game.content().rules.items.defs().to_vec();
     let carried = defs.iter().map(Item::from_def).find(|i| slot.fits(i.kind));
     let carried = carried.expect("an item for the hero's first slot");

@@ -408,7 +408,7 @@ impl Page for ItemUi {
                 .game
                 .units()
                 .unit_def(hero)
-                .and_then(|d| d.hero.as_ref().map(|h| h.kind.slots()))
+                .and_then(|d| d.hero.as_ref().map(|h| h.slots()))
                 .unwrap_or([SlotKind::Misc; 3]);
             for (slot, &kind) in kinds.iter().enumerate() {
                 let (sx, sy) = (x1 + 40.0 + slot as f32 * 29.0, y1 + 15.0);

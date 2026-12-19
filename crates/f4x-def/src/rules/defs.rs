@@ -265,12 +265,16 @@ pub struct HeroDef {
     pub kind: HeroKind,
     /// Gold to hire.
     pub hire_cost: u32,
+    /// The three slots of a hero that the kind does not describe (Warlord's `EquipSlot1` to `3`: a hero with no weapon
+    /// slot, two swords, no armour); the kind's slots when absent.
+    #[serde(default)]
+    pub slots: Option<[SlotKind; 3]>,
 }
 
 impl HeroDef {
     /// The kinds of the hero's three item slots.
     pub fn slots(&self) -> [SlotKind; 3] {
-        self.kind.slots()
+        self.slots.unwrap_or_else(|| self.kind.slots())
     }
 }
 

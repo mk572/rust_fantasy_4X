@@ -216,7 +216,7 @@ impl ItemWorld for ItemView<'_> {
         if units.unit_owner(unit) != Some(player) {
             return None;
         }
-        Some(units.unit_def(unit)?.hero.as_ref()?.kind.slots())
+        Some(units.unit_def(unit)?.hero.as_ref()?.slots())
     }
 
     fn hero_item(&self, unit: hecs::Entity, slot: usize) -> Option<Item> {

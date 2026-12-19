@@ -31,9 +31,14 @@ Warlord has the Wild Boars ("Boars"), Water Elemental and Great Lizard: these ar
 Warlord renames and changes seven of the original's heroes (`UNITS.INI` 0, 1, 6, 19, 30, 33, 34). They are added as units 343 to 349 (Master
 Engineer, Berserker, Centurion, Bronze Sentinel, Arcane Archer, Everchosen, Avatar: stats from `UNITS.INI`, hero records from `herodata.ini`,
 names from `Heronames.INI`) and the seven originals they are based on (Dwarf, Barbarian, Orc Warrior, Golden One, Elven Archer, Chaos Warrior, Chosen) stay on in Warlord
-(decided 19 December 2026: heroes with a picture of their own are new heroes, not replacements); the other versions do not have 343 to 349. Not
-yet in the game: the new hero abilities they carry (task 1045), spell charges (done, 1044), the Bronze Sentinel's missing weapon slot, and
-Warlord's own race for a hero; Caster of Magic's hero values (for the 28 other heroes) stand until task 1035.
+(decided 19 December 2026: heroes with a picture of their own are new heroes, not replacements); the other versions do not have 343 to 349. Their
+pictures are Caster of Magic for Windows' own (`warlord_mod_art.py`); the Arcane Archer's ranged type 38 is the Druid's, a nature bolt (ability 46).
+**Equipment slots** (task 1114): `herodata.ini` gives each hero three slots by code (1 sword, 2 bow, 3 sword or staff, 4 staff, 5 miscellaneous,
+6 armour); where they are not the slots of the hero's `kind` (the Bronze Sentinel and War Monk have no weapon slot, Beastmaster a bow, the Swordsman,
+Berserker and Steelbreaker two swords, the Elementalist three miscellaneous, ...) Warlord's `units.ron` writes `hero: (..., slots: Some((..)))`.
+**Race** of a hero (`Race` in `UNITS.INI`): not taken; in the game a hero has no race (a race decides what a city builds and its unrest, and a
+hero is not built), and Warlord's only use of it for a hero is the unit sheet's line. Caster of Magic's hero values (for the 28 other heroes) stand
+until task 1035.
 
 ## Decisions (14 December 2026)
 
