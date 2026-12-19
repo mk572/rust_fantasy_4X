@@ -4,7 +4,6 @@
 //! The tables themselves, and their checks that need no rules, live in `f4x-extract`, which the
 //! extractor shares; only this check needs the game's rules, so it is the client's.
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::spell_art::{self, Role, SpellArt};
@@ -259,16 +258,9 @@ pub fn check_icon_art(art: &IconArt, rules: &Rules) -> Vec<String> {
         .abilities
         .keys()
         .copied()
-        .chain(art.missiles.iter().map(|m| m.ability))
-        .chain(art.sheet_abilities.iter().copied());
+        .chain(art.missiles.iter().map(|m| m.ability));
     for num in abilities.filter(|&n| rules.abilities.id_numbered(n).is_none()) {
         problems.push(format!("icon_art: unknown ability {num}"));
-    }
-    let mut seen = BTreeSet::new();
-    for &num in art.sheet_abilities.iter().filter(|&&n| !seen.insert(n)) {
-        problems.push(format!(
-            "icon_art: ability {num} listed twice for the sheet"
-        ));
     }
     problems
 }

@@ -559,6 +559,10 @@ pub struct AbilityDef {
     /// more than `below_percent` of its hit points heals `heals`, for each bearer standing.
     #[serde(default)]
     pub repair: Option<Repair>,
+    /// Where the unit sheet lists the ability, among the abilities that have a line (lowest first); none:
+    /// the sheet does not list it.
+    #[serde(default)]
+    pub sheet_line: Option<u16>,
     /// Ignore Pact (Warlord): the unit's presence next to another wizard's city is no trespass
     /// (settlers, engineers, clergy).
     #[serde(default)]

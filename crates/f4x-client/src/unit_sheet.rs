@@ -245,8 +245,6 @@ pub(crate) struct SpecialsInput<'a> {
     pub undead: bool,
     /// How many land units a ship carries (0 for everything else).
     pub transport: i32,
-    /// The abilities the sheet lists, in order (`sheet_abilities` of `icon_art.ron`).
-    pub listed: &'a [u16],
     /// Display name of an ability.
     pub ability_name: &'a dyn Fn(Ability) -> String,
     /// The help topic of an ability (its `help`).
@@ -432,8 +430,15 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
         }
         .filter(|&n| n != 0)
     };
-    for &id in input.listed {
-        let id = Ability::new(id);
+    // The abilities that have a line, in the order of their `sheet_line` (`abilities.ron`).
+    let mut listed: Vec<_> = input
+        .rules
+        .abilities
+        .iter()
+        .filter_map(|(id, def)| Some((def.sheet_line?, def.num, id)))
+        .collect();
+    listed.sort();
+    for (_, _, id) in listed {
         if !has(id) {
             continue;
         }
@@ -675,7 +680,6 @@ impl App {
             &content.rules,
         );
         let mut specials = specials(&SpecialsInput {
-            listed: &self.art.icons().sheet_abilities,
             abilities: &abilities,
             stasis_held,
             ammo: stat(Stat::Ammo),
@@ -831,7 +835,6 @@ impl App {
             &content.rules,
         );
         let specials = specials(&SpecialsInput {
-            listed: &self.art.icons().sheet_abilities,
             abilities,
             stasis_held: false,
             ammo: stat(Stat::Ammo),
@@ -925,7 +928,6 @@ impl App {
             })
             .collect();
         let mut specials = specials(&SpecialsInput {
-            listed: &self.art.icons().sheet_abilities,
             abilities: &u.abilities,
             stasis_held: false,
             ammo: u.ammo,
@@ -1069,7 +1071,6 @@ mod tests {
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
         let list = specials(&SpecialsInput {
-            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities: &abilities,
             ammo: 8,
             to_hit: 1,
@@ -1111,7 +1112,6 @@ mod tests {
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
         let list = specials(&SpecialsInput {
-            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities: &abilities,
             ammo: 0,
             to_hit: 0,
@@ -1144,7 +1144,6 @@ mod tests {
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
         let list = specials(&SpecialsInput {
-            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities: &abilities,
             ammo: 4,
             to_hit: 0,
@@ -1193,7 +1192,6 @@ mod tests {
         // Special level 2; the unit's own life steal costs 2, a death touch an item gave 2 + 3.
         let granted = [Ability::new(98 /* death_touch */)];
         let list = specials(&SpecialsInput {
-            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities: &abilities,
             ammo: 0,
             to_hit: 0,
@@ -1234,7 +1232,6 @@ mod tests {
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
         specials(&SpecialsInput {
-            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities,
             ammo: 0,
             to_hit: 0,
@@ -1338,7 +1335,6 @@ mod tests {
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
         let input = |scouting| SpecialsInput {
-            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities: &[],
             ammo: 0,
             to_hit: 0,
