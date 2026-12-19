@@ -23,6 +23,8 @@
     "battle.wall_destroyed": "Ein Stück der Mauer wurde zerstört",
     "battle.mud": "Der Boden verwandelt sich in Schlamm",
     "battle.fissure": "Die Erde bricht auf",
+    "battle.trap_sprung": (number: "unit", singular: "{unit:Def} tritt in eine Falle: {dealt} Schaden{kills}{held}", plural: "{unit:Def} treten in eine Falle: {dealt} Schaden{kills}{held}"),
+    "battle.trap_holds": ", und sitzt fest",
     "battle.vortex": "Ein Magiewirbel erscheint",
     "battle.vortex_name": "Magiewirbel",
     "battle.vortex_hint": "Klicke auf ein Feld daneben",

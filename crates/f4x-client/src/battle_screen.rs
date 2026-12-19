@@ -2710,6 +2710,20 @@ impl App {
         let (sx, sy) = (ox + x * scale, oy + y * scale);
         let fade = vis.alpha;
         let cx = sx + CELL_W * scale / 2.0;
+        // A unit held by a trap: a red bar under it, one tick for each turn it has left.
+        if u.trapped > 0 {
+            let tick = CELL_W * scale / 8.0;
+            for i in 0..u.trapped {
+                let x = sx + tick * (i as f32 * 1.5 + 1.0);
+                draw_rectangle(
+                    x,
+                    sy + CELL_H * scale - 3.0 * scale,
+                    tick,
+                    2.0 * scale,
+                    Color::new(0.8, 0.15, 0.1, fade),
+                );
+            }
+        }
         let ids = self.unit_spell_ids(u);
         let curse =
             crate::unit_sheet::curse_spell(&self.art.spells().curses, &ids).and_then(|spell| {

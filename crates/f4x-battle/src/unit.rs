@@ -425,7 +425,8 @@ impl BattleUnit {
         use f4x_def::rules::unit_effect::UnitEffect;
         let effects = self.effects(rules);
         let webbed = effects.contains(UnitEffect::Web);
-        effects.contains(UnitEffect::Holds) && (!webbed || self.held_by_web(rules))
+        self.trapped > 0
+            || (effects.contains(UnitEffect::Holds) && (!webbed || self.held_by_web(rules)))
     }
 
     /// A unit with this sheet, whole and with all its moves, on no square yet. Its numbers are

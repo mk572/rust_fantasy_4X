@@ -241,7 +241,7 @@ A unit that lost hit points is trapped for `trapped_turns` turns of its side (`B
 of each of its side's turns, before the traps spring (the script's order); the state ends with the battle. The trap shows to its owner only (`Battle::traps_seen_by`: the client draws
 these, the AI reads these; a spell cast is public as in the original), so the enemy walks into it by chance; the cast line in the log reveals that a trap was set, not where.
 The Huntress, the Ranger, the High Elf Rangers, the Gnoll Hunters and the Goblin Tricksters cast it (one charge, recharge 3, 5, 5, 7 and 2 turns); the Nomad Rangers do not cast it but are immune.
-A hero's item spell takes the place of the spell its definition casts (`f4x-core` `battle/facts.rs`). Not done: a trapped unit still flees with its side, and a flier made to land by
+A hero's item spell takes the place of the spell its definition casts (`f4x-core` `battle/facts.rs`). A trapped unit is held (`is_held`), so it is lost if its side flees. Not done: a flier made to land by
 a trap (`UnitCalc.CAS` takes its flight away) is not modelled, as a flier does not spring the trap.
 
 ### Spell charges (as built, task 1044)
