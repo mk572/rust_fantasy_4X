@@ -53,6 +53,10 @@ pub enum Stat {
     /// sling, a spell), and a unit may have either or both. Whatever changes `Ranged` changes
     /// `Thrown` too, for a unit that has one (`compute`).
     Thrown,
+    /// The strength of the unit's second thrown or breath attack (the Elementalist's lightning breath
+    /// beside its fire breath), made after the first, with no ammunition. It is the strength of the
+    /// second ability in the unit's list that is a breath or a thrown weapon (`weapon::thrown_slot`).
+    ThrownSecond,
     /// The charges of the spell a unit casts on its own (`UnitDef::cast`): the unit's own number
     /// is the base, a percent or an add of a building's gift changes it.
     Charges,
@@ -239,20 +243,17 @@ impl Modifier {
     }
 }
 
-/// The modifiers for the unit's thrown or breath attack: its own, and those of its ranged attack, which
+/// The modifiers for the unit's thrown or breath attack (`stat` is `Thrown` or `ThrownSecond`): its own, and those of its ranged attack, which
 /// change both of its attacks. A unit with no thrown attack (a base of 0 and nothing that gives one) has
 /// only its own.
-pub fn thrown_modifiers(base: i32, mods: &[Modifier]) -> Vec<Modifier> {
+pub fn thrown_modifiers(stat: Stat, base: i32, mods: &[Modifier]) -> Vec<Modifier> {
     let given = |m: &Modifier| {
-        m.stat == Stat::Thrown && matches!(m.op, ModOp::Add | ModOp::Set) && m.value > HalfInt::ZERO
+        m.stat == stat && matches!(m.op, ModOp::Add | ModOp::Set) && m.value > HalfInt::ZERO
     };
     let has = base > 0 || mods.iter().any(given);
     mods.iter()
-        .filter(|m| m.stat == Stat::Thrown || (has && m.stat == Stat::Ranged))
-        .map(|m| Modifier {
-            stat: Stat::Thrown,
-            ..*m
-        })
+        .filter(|m| m.stat == stat || (has && m.stat == Stat::Ranged))
+        .map(|m| Modifier { stat, ..*m })
         .collect()
 }
 

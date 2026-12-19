@@ -132,7 +132,6 @@ The units of the base (`crates/f4x-def/content/units.ron`) were written once fro
 What the import leaves out:
 
 - A unit with a ranged attack and also a thrown or breath attack keeps only the ranged one (19 units, such as Bowmen with Thrown, Musketeers, Steam Tank): the game has one ranged attack per unit (tasks 1128 to 1134).
-- `ToDefend` 40% (Minotaurs, Golem, Stag Beetle, Dragon Turtle): no such stat (tasks 1128 to 1134).
 - `Spellability`, `Spellcharges` and `Custom16`: `UnitDef::cast` (task 1044); Warlord's own unit-ability spells: tasks 1120 to 1123.
 - `Custom1`, `Custom17`, `CounterImmunity`: task 1051 (done). `Custom19` 1 (mechanical) is the `mechanical` ability; 2 and 3 wait for 1041. `Ignorepact`: task 1049.
 - A `Caster` below 30 is the game's Spellcaster (20 mana), whatever the number.
@@ -330,7 +329,7 @@ One rule for every version (`docs/combat.md`, "The two ranged attacks"). A unit 
 a thrown weapon, a breath or a gaze made first in melee (it needs none). The abilities 14, 19, 36, 45, 63 and 68 give the second kind (`AbilityDef::thrown_attack`), and every unit that had one of them in any
 version now has its old `Ranged` as `Thrown` and no dummy ammunition. Warlord adds `Thrown` to 25 units that also shoot: Barbarian Bowmen and Shaman, Draconian Bowmen, Shaman and Magicians, Nomad Dervishes,
 Horsebowmen, Cataphracts and Sipahis, Lizardman Javelineers, Gnoll Hunters, Draconian Monks and Disciples, Dwarven Arquebusiers, Musketeers and Steam Tank, Troll Rock Throwers, Barbarian Longships, Fire Galley,
-Xuanyuan Autocrossbowmen and Dragon Ship, Hawkmen Sky Lantern and Harpies, Sagittarius and the Elementalist. Follow-ups: the Elementalist's lightning breath of 8 (task 1167); the Chaos Lords, the Aether Lords and the
+Xuanyuan Autocrossbowmen and Dragon Ship, Hawkmen Sky Lantern and Harpies, Sagittarius and the Elementalist. The Elementalist has both its breaths (`Thrown` 14, `ThrownSecond` 8, task 1167). Follow-ups: the Chaos Lords, the Aether Lords and the
 Aerial Support Drones get `Thrown` with their units (tasks 1161, 1160, 1158); the Dervish hero (task 1168).
 
 ## Poison apart from the special level (as built, task 1134)
@@ -339,3 +338,9 @@ Warlord's `UNITS.INI` has a number for the poison and one for each other special
 has it, the loader checks the two go together), and `Stat::SpecialLevel` is the penalty of the gazes, touches and life steal and the level of Holy Bonus and Resist All. The poison units of all versions were
 moved to `Poison` (the `SpecialLevel` stays where another special attack uses it). The Warlord mod gives the Sirens poison 3 and a special level of 2, the Poxbearers poison 5 and a level of 1. Follow-ups: the
 Sirens' stoning touch (task 1169) and the Swarm Queen's Holy Bonus (task 1170).
+
+## To Defend, the Dervish hero, the Sirens and the Swarm Queen (as built, tasks 1131, 1168 to 1170)
+
+`ToDefend` of `UNITS.INI` is `Stat::BlockPercent` (task 1126's stat): 40 for the War Monk, Minotaurs, Golem, Stag Beetle, Dragon Turtle, Colossus, Sea Lord, Xuanyuan's War Monks and Immortals, 30 for the Ogre Lords and the
+Goblin Warboss, 20 for the other goblin units (the summoned units that have it come with their tasks, 1158 to 1163). The Dervish hero has `Thrown` 1 and the thrown ability, as the Dervish unit. A zero in the script
+means the unit has none (`Ranged=0`), so the Sirens' `StoningTouch=0` takes the stoning touch off them. The Swarm Queen has Holy Bonus at level 1.

@@ -81,11 +81,46 @@ pub fn has_breath(abilities: &[Ability], rules: &Rules) -> bool {
     })
 }
 
+/// Whether an attack is a thrown weapon or a breath, which has a strength of its own, and not a gaze.
+fn has_strength(attack: &AbilityAttack) -> bool {
+    attack.types.contains(&DamageType::Breath) || attack.types.contains(&DamageType::MundaneWeapon)
+}
+
+/// The abilities that make one of a unit's two thrown attacks, in the order of its list (`slot` 0 or 1).
+/// The first attack is made of the first thrown weapon or breath (`Stat::Thrown`) and of every gaze;
+/// the second is the second thrown weapon or breath (`Stat::ThrownSecond`).
+pub fn thrown_slot<'a>(
+    abilities: &[Ability],
+    rules: &'a Rules,
+    slot: usize,
+) -> Vec<(Ability, &'a AbilityAttack)> {
+    let mut strong = 0;
+    let mut out = Vec::new();
+    for &a in abilities {
+        let Some(attack) = rules.abilities.get(a).thrown_attack.as_ref() else {
+            continue;
+        };
+        let nth = if has_strength(attack) {
+            strong += 1;
+            strong - 1
+        } else {
+            0
+        };
+        if nth.min(1) == slot && (nth < 2) {
+            out.push((a, attack));
+        }
+    }
+    out
+}
+
 /// The unit's thrown, breath or gaze attack: the first ability that gives one.
 pub fn thrown_attack_of<'a>(abilities: &[Ability], rules: &'a Rules) -> Option<&'a AbilityAttack> {
-    abilities
-        .iter()
-        .find_map(|&a| rules.abilities.get(a).thrown_attack.as_ref())
+    thrown_slot(abilities, rules, 0).first().map(|(_, a)| *a)
+}
+
+/// The unit's second thrown or breath attack, if it has two.
+pub fn thrown_second_of<'a>(abilities: &[Ability], rules: &'a Rules) -> Option<&'a AbilityAttack> {
+    thrown_slot(abilities, rules, 1).first().map(|(_, a)| *a)
 }
 
 /// Whether the unit's thrown attack is a weapon (a thrown spear, not a breath or a gaze).

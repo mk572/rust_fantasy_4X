@@ -1579,6 +1579,15 @@ fn check_units(r: &Rules, p: &mut Issues) {
                 "its poison strength and its poison touch go together",
             );
         }
+        if stat(Stat::ThrownSecond) > 0
+            && !crate::rules::weapon::thrown_second_of(&u.abilities, r).is_some()
+        {
+            p.conflict(
+                F,
+                &who,
+                "it has a second thrown or breath strength but fewer than two abilities that give one",
+            );
+        }
         if stat(Stat::CasterMana) > 0
             && !u
                 .abilities

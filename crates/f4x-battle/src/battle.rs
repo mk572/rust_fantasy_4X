@@ -1493,6 +1493,7 @@ impl Battle {
         Fighter {
             melee,
             thrown: u.thrown_combatant(rules, self.magic_immunity_exceptions),
+            thrown_second: u.thrown_second_combatant(rules, self.magic_immunity_exceptions),
             first_strike: u.flag(UnitFlag::FirstStrike),
             negate_first_strike: u.flag(UnitFlag::NegatesFirstStrike),
             first_strike_most: rules
@@ -1539,7 +1540,10 @@ impl Battle {
             let penalty = self.invisibility_penalty(hits, hit) + self.blur_penalty(hits, hit);
             fighter.melee.to_hit -= penalty;
             fighter.melee.miss_percent = self.unseen_miss(hits, hit);
-            if let Some(t) = &mut fighter.thrown {
+            for t in [&mut fighter.thrown, &mut fighter.thrown_second]
+                .into_iter()
+                .flatten()
+            {
                 t.to_hit -= penalty;
                 t.miss_percent = fighter.melee.miss_percent;
             }

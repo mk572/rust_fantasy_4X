@@ -99,12 +99,9 @@ impl Battle {
             }
         }
         if turned_thrown {
-            mods.push(Modifier::new(
-                Stat::Thrown,
-                ModOp::Set,
-                0,
-                Source::Spell(spell),
-            ));
+            for stat in [Stat::Thrown, Stat::ThrownSecond] {
+                mods.push(Modifier::new(stat, ModOp::Set, 0, Source::Spell(spell)));
+            }
         }
         mods
     }

@@ -146,3 +146,69 @@ fn the_poison_of_a_unit_is_its_poison_stat_and_the_penalty_of_its_other_special_
         "no unit has a poison apart from the level of its other special attacks"
     );
 }
+
+#[test]
+fn a_units_to_defend_percent_is_its_block_percent_stat_in_every_version() {
+    let mut seen = 0;
+    for content in contents() {
+        for (_, def) in content.rules.units.iter() {
+            let u = unit(&content, def);
+            assert_eq!(
+                u.own_block_percent,
+                def.stat(Stat::BlockPercent) as i32,
+                "{}",
+                def.id
+            );
+            seen += usize::from(u.own_block_percent > 0);
+        }
+    }
+    assert!(seen > 0, "no unit has a block percent");
+}
+
+#[test]
+fn a_unit_with_two_thrown_attacks_makes_both_each_with_its_own_strength_and_types() {
+    let mut seen = 0;
+    for content in contents() {
+        let rules = &content.rules;
+        for (_, def) in rules.units.iter() {
+            let u = unit(&content, def);
+            let second = u.thrown_second_combatant(rules, false, FieldBonus::default());
+            if def.stat(Stat::ThrownSecond) <= 0.0 {
+                assert!(
+                    second.is_none(),
+                    "{} has a second attack of nothing",
+                    def.id
+                );
+                continue;
+            }
+            seen += 1;
+            let (first, second) = (
+                u.thrown_combatant(rules, false, FieldBonus::default())
+                    .expect("a first"),
+                second.expect("a second"),
+            );
+            assert_eq!(first.strength, def.stat(Stat::Thrown) as i32, "{}", def.id);
+            assert_eq!(
+                second.strength,
+                def.stat(Stat::ThrownSecond) as i32,
+                "{}",
+                def.id
+            );
+            // Each is made of its own ability's types: what one has the other lacks.
+            let slot = |n| {
+                f4x_def::rules::weapon::thrown_slot(&u.abilities, rules, n)
+                    .into_iter()
+                    .flat_map(|(_, a)| a.types.clone())
+                    .collect::<Vec<_>>()
+            };
+            let (a, b) = (slot(0), slot(1));
+            let only_b = b
+                .iter()
+                .find(|t| !a.contains(t))
+                .expect("a type of its own");
+            assert!(second.nature.types.contains(*only_b), "{}", def.id);
+            assert!(!first.nature.types.contains(*only_b), "{}", def.id);
+        }
+    }
+    assert!(seen > 0, "no unit has two thrown attacks");
+}

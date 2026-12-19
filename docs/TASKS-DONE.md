@@ -923,8 +923,13 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1128 | Rules / Mod | Warlord: the production cost of units by ore, buildings, race and Academy (`ProdCost.CAS`: iron and coal, Miner's Guild, ships by race, the AI's bonus) | (done)
 | 1129 | Rules / Mod | Warlord: what the scripts give a race by itself (Dwarf and Klackon workers, Dwarf taxes and minerals, Goblin tax avoidance) | (done)
 | 1130 | Rules / Mod | Warlord: units with both a ranged and a thrown or breath attack | (done)
+| 1131 | Rules / Mod | Warlord: the To Defend percent of four units (40%) and of the goblins (20%) (done) |
 | 1132 | Rules / Mod | Warlord: Xuanyuan room (a quarter more, at least one: `EcoMaxPop.CAS`) (done) |
 | 1134 | Rules / Battle | Warlord: units with two levels of special attack (Sirens: poison and death gaze, Poxbearers: poison and death touch) (done) |
+| 1167 | Rules / Mod | Warlord: the Elementalist's second thrown attack (fire breath 14 and lightning breath 8; a unit has one `Thrown` today) (done) |
+| 1168 | Mod | Warlord: the Nomad Dervish hero (unit 3) with its thrown attack, as the Dervish unit has it (done) |
+| 1169 | Mod | Warlord: the Sirens' stoning touch (`UNITS.INI` says `StoningTouch=0`; our unit has it at the level of its gaze) (done) |
+| 1170 | Mod | Warlord: the Swarm Queen's Holy Bonus 1 (`UNITS.INI` 280: poison 3 and `HolyBonus=1`) (done) |
 
 ## Descriptions
 
@@ -2514,6 +2519,16 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 
 **1130. Warlord: a ranged attack and a thrown or breath attack on one unit (done).** 19 units (Bowmen with Thrown, Musketeers, Steam Tank, ...) have both in `UNITS.INI`; the game keeps only the ranged one (one ranged attack per unit). Decide how a unit holds both (a second attack kind on the sheet, used in melee for the thrown and breath ones as the original's Thrown and Fire Breath are) and give them to the 19 units. Plan: [`warlord.md`](warlord.md).
 
+**1131. Warlord: To Defend as a percent (done).** Minotaurs, Golem, Stag Beetle and Dragon Turtle have 40% To Defend, and the goblins 20% (`UNITS.INI` `ToDefend`), where the game has the Defense stat and a plus of ten percent on the die (`plus_sides`, task 1117's d100). Give units a block bonus in percent (the `block_sides` of `FieldBonus`) from a stat or an ability, and set it for them. Plan: [`warlord.md`](warlord.md).
+
 **1132. Warlord: Xuanyuan room (done).** `EcoMaxPop.CAS`: a Xuanyuan city has a quarter more room and at least one citizen more (`XYBONUS = max(MP / 4, 4)` in the script's quarters), after the land and the race's terrain room. It is `RaceDef::room_bonus` (`percent`, `least`), set for Xuanyuan in `races.ron` and applied in `size_limit` (`city/economy.rs`), before the spells and the buildings. Plan: [`warlord.md`](warlord.md).
 
 **1134. Warlord: two levels of special attack (done).** Sirens have poison and a death gaze, Poxbearers poison and a death touch (`UNITS.INI`, two numbers); the game had one `SpecialLevel` per unit. Poison is now its own stat, `Stat::Poison` (`PoisonBonus` is gone), in every version; `SpecialLevel` stays the penalty of the gazes, touches and life steal. Plan: [`warlord.md`](warlord.md).
+
+**1167. Warlord: the Elementalist's second thrown attack (done).** The Elementalist (361) has a fire breath of 14 and a lightning breath of 8 in `UNITS.INI`, besides its bolt; a unit has one `Thrown` and one `thrown_attack` ability today (`docs/combat.md`, "The two ranged attacks"), so the mod gives it the fire breath only. Decide how a unit holds two thrown attacks (a second strength stat, or the best of them, or both made one after the other), build it as the one default for all versions, check the abilities 14, 19, 36, 45, 63 and 68 and the spells and items that touch the thrown attack, give it to the Elementalist and add its tests. Plan: [`warlord.md`](warlord.md).
+
+**1168. Warlord: the Nomad Dervish hero (done).** The Dervish unit has a thrown attack (task 1130); the hero version (unit 3) was not changed. Compare `UNITS.INI` for the hero, give it `Thrown` and the ability if the script has them, or note in `warlord.md` that it has none. Plan: [`warlord.md`](warlord.md).
+
+**1169. Warlord: the Sirens' stoning touch (done).** The Sirens (308) have `Poison=3`, `DeathGaze=-2` and `StoningTouch=0` in `UNITS.INI`. Task 1134 split the poison off, so the unit now has a special level of 2 for its gaze and its stoning touch. Find out what `StoningTouch=0` means in the script (no touch, or a touch with no penalty) and set the unit and the ability to match. Plan: [`warlord.md`](warlord.md).
+
+**1170. Warlord: the Swarm Queen's Holy Bonus (done).** `UNITS.INI` 280 (Swarm Queen) has `Poison=3` and `HolyBonus=1`; our unit (357) has the poison but no Holy Bonus. Give it the ability with its level (`SpecialLevel` 1, as the poison is now a stat of its own, task 1134) and check what the army bonus does for the units around it. Plan: [`warlord.md`](warlord.md).

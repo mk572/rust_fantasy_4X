@@ -11,7 +11,7 @@ use f4x_def::rules::realm::Realm;
 use f4x_def::rules::stats::Stat;
 use f4x_def::rules::unit_effect::{UnitEffect, UnitEffects};
 use f4x_def::rules::unit_flag::UnitFlag;
-use f4x_def::rules::weapon::{thrown_attack_of, thrown_is_weapon};
+use f4x_def::rules::weapon::thrown_slot;
 use f4x_def::rules::{Ability, Rules, SpellId, UnitId};
 
 use crate::attack::{self, Combatant, DefenderState, Mode};
@@ -908,8 +908,10 @@ impl BattleUnit {
             strength = strength.max(ranged);
         }
         // A thrown weapon, a breath or a gaze: its strength on top of melee.
-        if self.own_thrown > 0 {
-            strength += (self.own_thrown + bonus.ranged).max(0);
+        for own in [self.own_thrown, self.own_thrown_second] {
+            if own > 0 {
+                strength += (own + bonus.ranged).max(0);
+            }
         }
         if self.has(Ability::new(31 /* immolation */)) {
             strength += rules.battle.immolation_strength;
@@ -1052,7 +1054,7 @@ impl BattleUnit {
     /// Whether the unit has a ranged attack of either kind, a shot or a thrown or breath attack
     /// (what a bonus to the ranged attack needs).
     pub fn has_ranged_attack(&self) -> bool {
-        self.own_ranged > 0 || self.own_thrown > 0
+        self.own_ranged > 0 || self.own_thrown > 0 || self.own_thrown_second > 0
     }
 
     pub fn special_attacks(&self) -> SpecialAttacks {
@@ -1086,6 +1088,22 @@ impl BattleUnit {
         magic_exceptions: bool,
         bonus: FieldBonus,
     ) -> Combatant {
+        self.combatant_slot(mode, 0, strength, to_hit, rules, magic_exceptions, bonus)
+    }
+
+    /// [`Self::combatant`] for the first or the second thrown attack (`slot`, `weapon::thrown_slot`);
+    /// any other attack has the slot 0.
+    #[allow(clippy::too_many_arguments)]
+    pub fn combatant_slot(
+        &self,
+        mode: Mode,
+        slot: usize,
+        strength: i32,
+        to_hit: i32,
+        rules: &Rules,
+        magic_exceptions: bool,
+        bonus: FieldBonus,
+    ) -> Combatant {
         let mut abilities = self.abilities_for(mode);
         // Super Rampage: a hero that has taken enough damage breathes lightning where it threw.
         if mode == Mode::ThrownOrBreath {
@@ -1096,6 +1114,13 @@ impl BattleUnit {
                     }
                 }
             }
+            // Only the abilities of this one of the two thrown attacks make it.
+            let mine: Vec<Ability> = thrown_slot(&abilities, rules, slot)
+                .into_iter()
+                .map(|(a, _)| a)
+                .collect();
+            abilities
+                .retain(|a| rules.abilities.get(*a).thrown_attack.is_none() || mine.contains(a));
         }
         let has = |n: u16| abilities.contains(&Ability::new(n));
         let mut special =
@@ -1191,32 +1216,61 @@ impl BattleUnit {
         }
     }
 
+    /// The first thrown, breath or gaze attack, made before melee.
     pub fn thrown_combatant(
         &self,
         rules: &Rules,
         magic_exceptions: bool,
         bonus: FieldBonus,
     ) -> Option<Combatant> {
+        self.thrown_combatant_slot(0, rules, magic_exceptions, bonus)
+    }
+
+    /// The second thrown or breath attack (`Stat::ThrownSecond`), made after the first.
+    pub fn thrown_second_combatant(
+        &self,
+        rules: &Rules,
+        magic_exceptions: bool,
+        bonus: FieldBonus,
+    ) -> Option<Combatant> {
+        self.thrown_combatant_slot(1, rules, magic_exceptions, bonus)
+    }
+
+    fn thrown_combatant_slot(
+        &self,
+        slot: usize,
+        rules: &Rules,
+        magic_exceptions: bool,
+        bonus: FieldBonus,
+    ) -> Option<Combatant> {
         // A gaze needs no attack strength (1.50 note 153): a unit weakened to none still gazes.
-        let gazes = self.special_attacks().has_gaze();
-        let thrown = if self.own_thrown > 0 {
-            (self.own_thrown + bonus.ranged).max(0)
+        let gazes = slot == 0 && self.special_attacks().has_gaze();
+        let own = if slot == 0 {
+            self.own_thrown
+        } else {
+            self.own_thrown_second
+        };
+        let thrown = if own > 0 {
+            (own + bonus.ranged).max(0)
         } else {
             0
         };
         // The attack is the one the unit's abilities give; a unit that has none throws nothing.
-        let has_attack = thrown_attack_of(&self.abilities, rules).is_some();
+        let attacks = thrown_slot(&self.abilities, rules, slot);
+        let has_attack = !attacks.is_empty();
         (has_attack && (thrown > 0 || gazes)).then(|| {
             // Only a thrown weapon gains the plus, not breath or a gaze.
-            let plus = if thrown_is_weapon(&self.abilities, rules)
-                && self.rampage_breath(rules).is_none()
-            {
+            let weapon = attacks
+                .iter()
+                .any(|(_, a)| a.types.contains(&DamageType::MundaneWeapon));
+            let plus = if weapon && self.rampage_breath(rules).is_none() {
                 self.weapon_plus(rules)
             } else {
                 0
             };
-            self.combatant(
+            self.combatant_slot(
                 Mode::ThrownOrBreath,
+                slot,
                 thrown,
                 self.own_to_hit + bonus.to_hit + plus + self.ranged_plus,
                 rules,

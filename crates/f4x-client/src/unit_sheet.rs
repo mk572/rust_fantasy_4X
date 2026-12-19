@@ -293,6 +293,8 @@ pub(crate) struct SpecialsInput<'a> {
     /// The strength of the thrown, breath or gaze attack (`Stat::Thrown`), which the abilities that
     /// give it show.
     pub thrown: i32,
+    /// The strength of the second thrown or breath attack (`Stat::ThrownSecond`).
+    pub thrown_second: i32,
     /// The abilities an item or a spell gave (their touches cost the target's save more).
     pub granted: &'a [Ability],
     /// The experience level of a hero (0-based): its abilities are listed, with their values.
@@ -460,7 +462,17 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     let number = |id: Ability| -> Option<i32> {
         match id.num() {
             52 => Some(special.poison),
-            68 | 19 | 36 => Some(input.thrown),
+            68 | 19 | 36 => {
+                // The second thrown or breath ability of a unit shows the strength of the second attack.
+                let second = f4x_def::rules::weapon::thrown_slot(input.abilities, input.rules, 1)
+                    .iter()
+                    .any(|(a, _)| *a == id);
+                Some(if second {
+                    input.thrown_second
+                } else {
+                    input.thrown
+                })
+            }
             34 | 63 | 14 | 45 => Some(-special.penalty),
             98 => Some(-(special.penalty + special.death_extra(&input.rules.battle))),
             65 => Some(-(special.penalty + special.stoning_extra(&input.rules.battle))),
@@ -735,6 +747,7 @@ impl App {
             special_level: stat(Stat::SpecialLevel),
             poison: stat(Stat::Poison),
             thrown: stat(Stat::Thrown),
+            thrown_second: stat(Stat::ThrownSecond),
             granted: &granted,
             hero_level: def.hero.is_some().then(|| units.unit_level(unit)),
         });
@@ -913,6 +926,7 @@ impl App {
             special_level: stat(Stat::SpecialLevel),
             poison: stat(Stat::Poison),
             thrown: stat(Stat::Thrown),
+            thrown_second: stat(Stat::ThrownSecond),
             granted: &[],
             hero_level: None,
         });
@@ -1009,6 +1023,7 @@ impl App {
             special_level: u.special_level,
             poison: u.poison,
             thrown: now.thrown(),
+            thrown_second: now.thrown_second(),
             granted: &u.granted,
             hero_level: def.hero.is_some().then(|| {
                 self.game
@@ -1170,6 +1185,7 @@ mod tests {
             special_level: 0,
             poison: 0,
             thrown: 0,
+            thrown_second: 0,
             granted: &[],
             hero_level: None,
         });
@@ -1212,6 +1228,7 @@ mod tests {
             special_level: 0,
             poison: 0,
             thrown: 0,
+            thrown_second: 0,
             granted: &[],
             hero_level: None,
         });
@@ -1245,6 +1262,7 @@ mod tests {
             special_level: 0,
             poison: 0,
             thrown: 0,
+            thrown_second: 0,
             granted: &[],
             hero_level: None,
         });
@@ -1293,6 +1311,7 @@ mod tests {
             special_level: 2,
             poison: 0,
             thrown: 0,
+            thrown_second: 0,
             granted: &granted,
             hero_level: None,
             enchantments: Vec::new(),
@@ -1335,6 +1354,7 @@ mod tests {
             // (the helper gives a poison touch the same number, to show it)
             poison: special_level,
             thrown,
+            thrown_second: 0,
             granted: &[],
             hero_level: hero,
             enchantments: Vec::new(),
@@ -1439,6 +1459,7 @@ mod tests {
             special_level: 0,
             poison: 0,
             thrown: 0,
+            thrown_second: 0,
             granted: &[],
             hero_level: None,
             enchantments: Vec::new(),

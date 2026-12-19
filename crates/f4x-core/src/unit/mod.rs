@@ -684,12 +684,9 @@ impl<'a> UnitView<'a> {
             }
         }
         if turned_thrown {
-            mods.push(Modifier::new(
-                Stat::Thrown,
-                ModOp::Set,
-                0,
-                Source::Spell(spell),
-            ));
+            for stat in [Stat::Thrown, Stat::ThrownSecond] {
+                mods.push(Modifier::new(stat, ModOp::Set, 0, Source::Spell(spell)));
+            }
         }
     }
 
@@ -737,8 +734,8 @@ impl<'a> UnitView<'a> {
             .and_then(|d| d.stats.get(&stat).map(|v| v.floor()))
             .unwrap_or(0);
         let mods = self.modifiers_shared(unit);
-        let value = if stat == Stat::Thrown {
-            compute(stat, base, &thrown_modifiers(base, &mods))
+        let value = if matches!(stat, Stat::Thrown | Stat::ThrownSecond) {
+            compute(stat, base, &thrown_modifiers(stat, base, &mods))
         } else {
             compute(stat, base, &mods)
         };

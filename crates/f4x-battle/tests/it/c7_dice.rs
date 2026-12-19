@@ -328,6 +328,7 @@ fn a_first_strike_that_kills_takes_no_reply_and_one_without_it_is_answered() {
     let fighter = |first_strike: bool, negate: bool| Fighter {
         melee: blow(3, 0),
         thrown: None,
+        thrown_second: None,
         first_strike,
         negate_first_strike: negate,
         first_strike_most: 0,
@@ -470,6 +471,7 @@ fn life_stolen_over_a_hasted_exchange_heals_the_thief_by_what_the_exchange_repor
                 ..blow(1, 0)
             },
             thrown: None,
+            thrown_second: None,
             first_strike: false,
             negate_first_strike: false,
             first_strike_most: 0,
@@ -479,6 +481,7 @@ fn life_stolen_over_a_hasted_exchange_heals_the_thief_by_what_the_exchange_repor
         let mut victim = Fighter {
             melee: blow(0, 0),
             thrown: None,
+            thrown_second: None,
             first_strike: false,
             negate_first_strike: false,
             first_strike_most: 0,
@@ -554,6 +557,7 @@ fn a_defender_no_face_can_frighten_strikes_back_with_every_figure() {
                 ..blow(0, 0)
             },
             thrown: None,
+            thrown_second: None,
             first_strike: false,
             negate_first_strike: false,
             first_strike_most: 0,
@@ -565,6 +569,7 @@ fn a_defender_no_face_can_frighten_strikes_back_with_every_figure() {
         let mut def = Fighter {
             melee: blow(40, 0),
             thrown: None,
+            thrown_second: None,
             first_strike: false,
             negate_first_strike: false,
             first_strike_most: 0,
@@ -714,6 +719,7 @@ fn a_defender_killed_by_the_thrown_attack_gazes_back_no_more_and_nothing_more_is
                 mode: Mode::ThrownOrBreath,
                 ..blow(1, 0)
             }),
+            thrown_second: None,
             first_strike,
             negate_first_strike: false,
             first_strike_most: 0,
@@ -726,6 +732,7 @@ fn a_defender_killed_by_the_thrown_attack_gazes_back_no_more_and_nothing_more_is
                 ..blow(3, 0)
             },
             thrown: Some(gazer.clone()),
+            thrown_second: None,
             first_strike: false,
             negate_first_strike: false,
             first_strike_most: 0,
@@ -757,6 +764,7 @@ fn the_mana_a_power_drain_takes_over_an_exchange_is_what_its_blows_took() {
                 ..blow(30, 0)
             },
             thrown: None,
+            thrown_second: None,
             first_strike: false,
             negate_first_strike: false,
             first_strike_most: 0,
@@ -766,6 +774,7 @@ fn the_mana_a_power_drain_takes_over_an_exchange_is_what_its_blows_took() {
         let mut def = Fighter {
             melee: blow(0, 0),
             thrown: None,
+            thrown_second: None,
             first_strike: false,
             negate_first_strike: false,
             first_strike_most: 0,

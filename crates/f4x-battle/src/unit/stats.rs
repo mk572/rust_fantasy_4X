@@ -41,6 +41,8 @@ pub struct Stats {
     pub own_ranged: i32,
     /// The thrown, breath or gaze attack (`Stat::Thrown`), made first in melee.
     pub own_thrown: i32,
+    /// The second thrown or breath attack (`Stat::ThrownSecond`), made after the first.
+    pub own_thrown_second: i32,
     pub own_defense: i32,
     pub own_resistance: i32,
     /// Pluses to hit (each ten percentage points).
@@ -103,7 +105,12 @@ impl Stats {
         self.own_thrown = compute(
             Stat::Thrown,
             self.own_thrown,
-            &thrown_modifiers(self.own_thrown, mods),
+            &thrown_modifiers(Stat::Thrown, self.own_thrown, mods),
+        );
+        self.own_thrown_second = compute(
+            Stat::ThrownSecond,
+            self.own_thrown_second,
+            &thrown_modifiers(Stat::ThrownSecond, self.own_thrown_second, mods),
         );
         self.own_defense = comp(Stat::Defense, self.own_defense);
         self.own_resistance = comp(Stat::Resistance, self.own_resistance);
@@ -368,7 +375,12 @@ impl BattleUnit {
         let thrown = compute(
             Stat::Thrown,
             sheet.number(Stat::Thrown),
-            &thrown_modifiers(sheet.number(Stat::Thrown), &mods),
+            &thrown_modifiers(Stat::Thrown, sheet.number(Stat::Thrown), &mods),
+        );
+        s.own_thrown_second = compute(
+            Stat::ThrownSecond,
+            sheet.number(Stat::ThrownSecond),
+            &thrown_modifiers(Stat::ThrownSecond, sheet.number(Stat::ThrownSecond), &mods),
         );
         s.own_thrown = if thrown > 0 && thrown_weapon {
             thrown + extra

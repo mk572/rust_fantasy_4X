@@ -101,6 +101,14 @@ impl<'a> UnitNow<'a> {
         (self.unit.own_thrown + self.bonus.ranged).max(0)
     }
 
+    /// The strength of the second thrown or breath attack.
+    pub fn thrown_second(&self) -> i32 {
+        if self.unit.own_thrown_second <= 0 {
+            return 0;
+        }
+        (self.unit.own_thrown_second + self.bonus.ranged).max(0)
+    }
+
     pub fn defense(&self) -> i32 {
         (self.unit.own_defense + self.bonus.defense).max(0)
     }
@@ -158,6 +166,15 @@ impl<'a> UnitNow<'a> {
     pub fn melee_combatant(&self, rules: &Rules, magic_exceptions: bool) -> Combatant {
         self.unit
             .melee_combatant(rules, magic_exceptions, self.bonus)
+    }
+
+    pub fn thrown_second_combatant(
+        &self,
+        rules: &Rules,
+        magic_exceptions: bool,
+    ) -> Option<Combatant> {
+        self.unit
+            .thrown_second_combatant(rules, magic_exceptions, self.bonus)
     }
 
     pub fn thrown_combatant(&self, rules: &Rules, magic_exceptions: bool) -> Option<Combatant> {

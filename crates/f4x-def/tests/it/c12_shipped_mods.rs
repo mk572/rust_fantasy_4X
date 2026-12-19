@@ -704,10 +704,26 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         })
         .map(|(id, _)| id)
         .collect();
+    let thrown_abilities: Vec<_> = c
+        .abilities
+        .iter()
+        .filter(|(_, d)| d.thrown_attack.is_some())
+        .map(|(id, _)| id)
+        .collect();
     let creatures = |defs: &[UnitDef]| -> Vec<UnitDef> {
         let wanted = |u: &&UnitDef| matches!(u.kind, UnitKind::Hero | UnitKind::Summoned);
         let mut found: Vec<UnitDef> = defs.iter().filter(wanted).cloned().collect();
         for u in &mut found {
+            // A hero that shoots and also throws (Warlord's `Thrown`, task 1130) is as the other version's
+            // but for the thrown attack.
+            // Warlord's to-defend percents (task 1131) are its own.
+            u.stats.remove(&f4x_def::rules::Stat::BlockPercent);
+            if u.stat(f4x_def::rules::Stat::Thrown) > 0.0
+                && u.stat(f4x_def::rules::Stat::Ranged) > 0.0
+            {
+                u.stats.remove(&f4x_def::rules::Stat::Thrown);
+                u.abilities.retain(|a| !thrown_abilities.contains(a));
+            }
             u.cast = None;
             // Warlord's own equipment slots (`EquipSlot1` to `3` of `herodata.ini`).
             if let Some(h) = &mut u.hero {

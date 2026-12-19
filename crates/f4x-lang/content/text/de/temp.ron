@@ -25,6 +25,7 @@
     "temp.stat_poison": "Giftstärke",
     "temp.stat_caster_mana": "Zaubermana",
     "temp.stat_charges": "Zauberladungen",
+    "temp.stat_thrown_second": "Zweiter Wurf- oder Atemangriff",
     "temp.stat_thrown": "Wurf- oder Atemangriff",
     "temp.stat_block_percent": "Blockchance (%)",
     "temp.stat_construction": "Bau",

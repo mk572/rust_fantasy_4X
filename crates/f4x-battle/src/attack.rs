@@ -951,8 +951,10 @@ pub fn spell_attack(
 pub struct Fighter {
     /// Melee dice per figure.
     pub melee: Combatant,
-    /// Thrown or breath attack used before melee, if any.
+    /// Thrown or breath attack used before melee, if any (or a gaze).
     pub thrown: Option<Combatant>,
+    /// The second thrown or breath attack, made after the first (`Stat::ThrownSecond`).
+    pub thrown_second: Option<Combatant>,
     pub first_strike: bool,
     pub negate_first_strike: bool,
     /// The most damage of the first strike that is felt before the counter-attack (0: all).
@@ -983,7 +985,7 @@ pub fn melee_exchange(
     let mut out = Exchange::default();
     // Thrown weapons and breath go first, with every figure the attacker has. Haste does them
     // twice (and the touches that go with them); a gaze is only ever made once.
-    if let Some(thrown) = &att.thrown {
+    for thrown in [&att.thrown, &att.thrown_second].into_iter().flatten() {
         let times = if att.hasted && !thrown.special.has_gaze() {
             2
         } else {
@@ -1161,6 +1163,7 @@ mod tests {
             let side = |strength: i32, first_strike: bool| Fighter {
                 melee: combatant(strength, 7),
                 thrown: None,
+                thrown_second: None,
                 first_strike,
                 negate_first_strike: false,
                 first_strike_most,

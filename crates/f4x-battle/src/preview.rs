@@ -34,14 +34,19 @@ impl Battle {
         let (a, d) = self.melee_fighters(att, def);
         let (figures, points) = (d.state.figures, d.state.hit_points());
         // The thrown or breath attack comes first, with every figure the attacker has.
-        let first = a.thrown.as_ref().map(|thrown| {
-            let times = if a.hasted && !thrown.special.has_gaze() {
-                2
-            } else {
-                1
-            };
-            preview_attack(rules, thrown, a.state.figures, &d.state).times(times, figures, points)
-        });
+        let first = [&a.thrown, &a.thrown_second]
+            .into_iter()
+            .flatten()
+            .map(|thrown| {
+                let times = if a.hasted && !thrown.special.has_gaze() {
+                    2
+                } else {
+                    1
+                };
+                preview_attack(rules, thrown, a.state.figures, &d.state)
+                    .times(times, figures, points)
+            })
+            .reduce(|one, two| one.plus(two, figures, points));
         // The blows are the attacker's with every figure it has: the defender's counter-attack and the
         // first strike's order are not part of the preview.
         let swings = if a.hasted { 2 } else { 1 };

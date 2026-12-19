@@ -53,6 +53,7 @@ fn fighter(figures: u32, hits: i32, melee: Combatant) -> Fighter {
     Fighter {
         melee,
         thrown: None,
+        thrown_second: None,
         first_strike: false,
         negate_first_strike: false,
         first_strike_most: 0,
@@ -423,6 +424,7 @@ fn a_melee_exchange_heals_a_life_stealer() {
             Mode::Melee,
         ),
         thrown: None,
+        thrown_second: None,
         first_strike: false,
         negate_first_strike: false,
         first_strike_most: 0,
@@ -435,6 +437,7 @@ fn a_melee_exchange_heals_a_life_stealer() {
     let victim = Fighter {
         melee: Combatant::default(),
         thrown: None,
+        thrown_second: None,
         first_strike: false,
         negate_first_strike: false,
         first_strike_most: 0,
@@ -628,6 +631,7 @@ fn fear_keeps_figures_from_striking_back() {
             ..combatant(melee, 0)
         },
         thrown: None,
+        thrown_second: None,
         first_strike: false,
         negate_first_strike: false,
         first_strike_most: 0,
@@ -672,6 +676,7 @@ fn a_fearsome_defender_frightens_the_attackers_figures_too() {
             ..combatant(melee, 0)
         },
         thrown: None,
+        thrown_second: None,
         first_strike: false,
         negate_first_strike: false,
         first_strike_most: 0,

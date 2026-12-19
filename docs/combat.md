@@ -382,7 +382,7 @@ Code: `crates/f4x-client/src/battle_screen.rs`.
   the strength of a thrown weapon, a breath or a gaze, made first in melee with no ammunition; the
   abilities 14, 19, 36, 45, 63 and 68 give it (`AbilityDef::thrown_attack`, its types and its armour
   piercing; the shot's are `AbilityDef::attack`), and a `Thrown` without such an ability is refused by the
-  loader. A unit has either or both. What changes `Ranged` (levels, retorts, items, spells, field
+  loader. A unit has either or both, and up to two thrown or breath attacks: the abilities that are a breath or a thrown weapon take the strengths `Thrown` and `ThrownSecond` in the order of the unit's list (`weapon::thrown_slot`, gazes belong to the first), and the second is made after the first (`Fighter::thrown_second`, task 1167). What changes `Ranged` (levels, retorts, items, spells, field
   bonuses) changes `Thrown` too for a unit that has one (`thrown_modifiers`); the bonus to a ranged
   attack counts for a unit that has either. The sheet shows the shot, or else the thrown attack, in the
   ranged row, and the ability's line shows the strength of the thrown one. Focus Magic turns a thrown
