@@ -97,6 +97,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1140 | Low | Rules / Mod | Warlord: the Wanderer, the puppet hero of the Channeler wizard |
 | 1141 | Medium | Battle / Mod | Warlord: to-hit as a percent per point (units' Hit 30 to 70), the ranged distance penalty and the 16th defence die |
 | 1142 | Medium | Rules / Mod | Warlord: the spells its hero templates name that the game lacks (11 spells) |
+| 1143 | Low | Core / Speed | Revisit the old stash of the guarded-lair set for path search (7 December 2026) |
 
 ## Descriptions
 
@@ -453,3 +454,5 @@ units. *Needs:* nothing.
 **1141. Warlord: to-hit as a percent per point.** Warlord's own roll is a percent per point (`HELP.TXT` "CHANCE TO-HIT"; its units carry Hit 30 to 70): the combat die is a d100 with a plus of ten sides and its bonuses are exact, but the unit tables' `ToHit` is still whole pluses ((Hit - 30) / 10), so a Hit of 35, 45 or 66 is rounded. Also the ranged distance penalty (10% from 4 tiles, 3% a tile after) and the 16th-defence-die rule are not Warlord's yet. Give a unit a finer to-hit in content and keep the other versions' whole pluses. Plan: [`warlord.md`](warlord.md).
 
 **1142. Warlord: the spells its hero templates name that the game lacks.** Shadow Strike, Hierophany, Venom, Discipline, Fiery Fury, Liability, Hurricane, Planewalking, Temporal Twist, Lightning Rage, Animate Ammo. For each, read `spells.ini` and the help text, write the spell as content (a new effect only where none of the game's does the same), and put it into the hero templates that name it (`heroes.ron`, left out until now, task 1035). Plan: [`warlord.md`](warlord.md).
+
+**1143. Revisit the old stash of the guarded-lair set for path search.** `git stash list` holds an unfinished speed-up from 7 December 2026 (on top of `747118de`, `f4x-core`: `feature/entity.rs`, `unit/kept.rs`, `unit/pathing/grid.rs`): `Economy::guarded_lair_squares()` builds the set of squares with an intact lair that monsters stand on once per computer wizard's turn (kept with the hostile squares, checked against a fresh build under `F4X_CHECK_UNITS=1`), and `stops_at` asks that set instead of `lair_at(p)` for each square it searches, and skips the ship lookup when there are no ships. Its state is unknown: not checked whether it was finished, builds against today's pathing code or changes what the AI does. Save the stash as a patch file first (`git stash show -p stash@{0}`), apply it to the current code by hand, then measure it by the speed-step bar (`scripts/perf_guard.py`, a step stays only if it is 1% faster with identical soak saves). Keep it with a commit if it passes, otherwise drop the stash and close the task with the numbers.
