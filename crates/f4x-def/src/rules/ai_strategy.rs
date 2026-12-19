@@ -810,7 +810,7 @@ pub struct StrategyAiRules {
 }
 
 /// The levers that are a share, so at most 1.
-const AT_MOST_ONE: &[&str] = &[
+pub const AT_MOST_ONE: &[&str] = &[
     "move_share",
     "stasis_share",
     "spell_lock_share",
@@ -836,7 +836,7 @@ const AT_MOST_ONE: &[&str] = &[
 ];
 
 /// The levers that may be below zero.
-const SIGNED: &[&str] = &[
+pub const SIGNED: &[&str] = &[
     "audience_refused_below",
     "warn_below",
     "break_below",
@@ -846,7 +846,7 @@ const SIGNED: &[&str] = &[
 ];
 
 /// The levers that must be more than 0: the AI divides by them, steps by them, or needs a range.
-const ABOVE_ZERO: &[&str] = &[
+pub const ABOVE_ZERO: &[&str] = &[
     "time_stop_turns",
     "resources_per_rating",
     "immune_discount",
@@ -1005,92 +1005,5 @@ impl CitySiteLevers {
         class
             .and_then(|c| self.land_values.iter().find(|(k, _)| *k == c))
             .map_or(0.0, |&(_, v)| v)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn shipped() -> StrategyAiRules {
-        crate::testdir::shipped().rules.ai_strategy.clone()
-    }
-
-    /// The prefix and the name of every lever.
-    fn names() -> Vec<(&'static str, &'static str)> {
-        let mut found = Vec::new();
-        shipped().each(&mut |_, prefix, name, _| found.push((prefix, name)));
-        found
-    }
-
-    fn values(mut r: StrategyAiRules) -> Vec<(String, f64)> {
-        let mut found = Vec::new();
-        r.each(&mut |_, prefix, name, lever| {
-            found.push((format!("{prefix}{}", name.to_uppercase()), lever.value()))
-        });
-        found
-    }
-
-    #[test]
-    fn a_lever_has_an_override_name_of_its_own() {
-        let mut all: Vec<String> = values(shipped()).into_iter().map(|(n, _)| n).collect();
-        let count = all.len();
-        all.sort_unstable();
-        all.dedup();
-        assert_eq!(all.len(), count, "two levers share an override's name");
-    }
-
-    #[test]
-    fn the_checked_names_are_names_of_levers() {
-        for checked in AT_MOST_ONE.iter().chain(ABOVE_ZERO).chain(SIGNED) {
-            assert!(
-                names().iter().any(|(_, n)| n == checked),
-                "{checked} is no lever"
-            );
-        }
-    }
-
-    #[test]
-    fn an_override_sets_the_lever_it_names_and_no_other() {
-        let before = values(shipped());
-        for (override_name, _) in &before {
-            let mut after = shipped();
-            // 1 is a value every lever may take.
-            assert_eq!(after.set(override_name, "1"), Ok(()), "{override_name}");
-            for ((name, was), (_, is)) in before.iter().zip(values(after)) {
-                let expected = if name == override_name { 1.0 } else { *was };
-                assert_eq!(is, expected, "{override_name} moved {name}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_short_names_set_a_number_of_every_objective() {
-        for (short, lever) in [("CITIES", "CITIES_WANTED"), ("strike", "STRIKE_BASE")] {
-            let mut after = shipped();
-            assert_eq!(after.set(short, "1"), Ok(()), "{short}");
-            for ((name, was), (_, is)) in values(shipped()).iter().zip(values(after)) {
-                let expected = if name.ends_with(lever) { 1.0 } else { *was };
-                assert_eq!(is, expected, "{short}: {name}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_name_without_its_prefix_or_a_value_out_of_range_is_not_taken() {
-        let mut levers = shipped();
-        assert_eq!(levers.set("OFFER", "1"), Err(OverrideError::UnknownLever));
-        assert_eq!(
-            levers.set("NO_SUCH_LEVER", "1"),
-            Err(OverrideError::UnknownLever)
-        );
-        assert_eq!(
-            levers.set("ATTACK_FORCE", "-1"),
-            Err(OverrideError::BadValue)
-        );
-        assert_eq!(levers.set("CITIES", "-1"), Err(OverrideError::BadValue));
-        assert_eq!(levers, shipped());
-        assert_eq!(levers.set("diplo_b_war_below", "-90"), Ok(()));
-        assert_eq!(levers.diplomacy_b.war_below, -90);
     }
 }

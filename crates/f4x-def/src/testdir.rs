@@ -214,17 +214,3 @@ impl Drop for TestDir {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::evenly;
-
-    #[test]
-    fn evenly_keeps_both_ends_and_spaces_the_rest() {
-        let all: Vec<u32> = (5..=40).collect();
-        assert_eq!(evenly(&all, 10), [5, 8, 12, 16, 20, 24, 28, 32, 36, 40]);
-        assert_eq!(evenly(&all, 2), [5, 40]);
-        assert_eq!(evenly(&all[..3], 10), [5, 6, 7]);
-        assert_eq!(evenly(&all[..1], 2), [5]);
-    }
-}

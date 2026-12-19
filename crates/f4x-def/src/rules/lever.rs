@@ -57,11 +57,7 @@ impl Lever<'_> {
 
     /// Set the lever to what `text` says, if it is a value of its kind that `allowed` takes. A
     /// switch takes `1`, `0`, `true` and `false`. Nothing changes otherwise.
-    pub(super) fn take(
-        self,
-        text: &str,
-        allowed: impl Fn(f64) -> bool,
-    ) -> Result<(), OverrideError> {
+    pub fn take(self, text: &str, allowed: impl Fn(f64) -> bool) -> Result<(), OverrideError> {
         fn parsed<T: std::str::FromStr + Copy>(
             text: &str,
             allowed: impl Fn(T) -> bool,
@@ -98,13 +94,7 @@ pub enum OverrideError {
 /// Whether the lever `name` may be `v`: a finite number, at most 1 if it is named in
 /// `at_most_one` (a share), above 0 if it is named in `above_zero`. Only the levers that are
 /// whole numbers with a sign (`signed`) or are named nowhere else may be below zero.
-pub(super) fn allows(
-    name: &str,
-    v: f64,
-    signed: bool,
-    at_most_one: &[&str],
-    above_zero: &[&str],
-) -> bool {
+pub fn allows(name: &str, v: f64, signed: bool, at_most_one: &[&str], above_zero: &[&str]) -> bool {
     v.is_finite()
         && (signed || v >= 0.0)
         && (v <= 1.0 || !at_most_one.contains(&name))
@@ -166,44 +156,3 @@ macro_rules! levers {
 }
 
 pub(crate) use levers;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_lever_takes_a_value_of_its_kind_and_keeps_its_own_otherwise() {
-        let any = |_| true;
-        let mut count = 4u32;
-        assert_eq!(Lever::from(&mut count).take("7", any), Ok(()));
-        assert_eq!(count, 7);
-        for wrong in ["-1", "1.5", "many", ""] {
-            assert_eq!(
-                Lever::from(&mut count).take(wrong, any),
-                Err(OverrideError::BadValue),
-                "{wrong}"
-            );
-        }
-        assert_eq!(count, 7);
-        let mut switch = true;
-        assert_eq!(Lever::from(&mut switch).take("0", any), Ok(()));
-        assert!(!switch);
-        assert_eq!(
-            Lever::from(&mut switch).take("2", any),
-            Err(OverrideError::BadValue)
-        );
-    }
-
-    #[test]
-    fn a_value_that_is_not_allowed_is_not_taken() {
-        let mut share = 0.5f32;
-        let at_most_one = |v| allows("share", v, false, &["share"], &[]);
-        assert_eq!(
-            Lever::from(&mut share).take("1.5", at_most_one),
-            Err(OverrideError::BadValue)
-        );
-        assert_eq!(share, 0.5);
-        assert_eq!(Lever::from(&mut share).take("1", at_most_one), Ok(()));
-        assert_eq!(share, 1.0);
-    }
-}

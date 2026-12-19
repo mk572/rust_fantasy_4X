@@ -97,7 +97,7 @@ levers!(
 );
 
 /// The levers that are a share of one thing or odds, so at most 1.
-const AT_MOST_ONE: &[&str] = &[
+pub const AT_MOST_ONE: &[&str] = &[
     "least_hit_share",
     "merge_hurt_health",
     "merge_dying_health",
@@ -110,7 +110,7 @@ const AT_MOST_ONE: &[&str] = &[
 ];
 
 /// The levers that must be more than 0, as the AI divides by them.
-const ABOVE_ZERO: &[&str] = &["mana_softening"];
+pub const ABOVE_ZERO: &[&str] = &["mana_softening"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -167,90 +167,4 @@ impl BattleAiRules {
 /// Whether the lever `name` may be `v`.
 fn ok(name: &str, v: f64) -> bool {
     allows(name, v, false, AT_MOST_ONE, ABOVE_ZERO)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn shipped() -> BattleAiRules {
-        crate::testdir::shipped().rules.ai_battle
-    }
-
-    /// The group and the name of every lever.
-    fn names() -> Vec<(&'static str, &'static str)> {
-        let mut found = Vec::new();
-        shipped().each(&mut |group, name, _| found.push((group, name)));
-        found
-    }
-
-    #[test]
-    fn a_lever_has_a_name_of_its_own_across_the_groups() {
-        let mut all: Vec<&str> = names().iter().map(|&(_, n)| n).collect();
-        let count = all.len();
-        all.sort_unstable();
-        all.dedup();
-        assert_eq!(all.len(), count, "two groups share a lever's name");
-    }
-
-    #[test]
-    fn the_checked_names_are_names_of_levers() {
-        for checked in AT_MOST_ONE.iter().chain(ABOVE_ZERO) {
-            assert!(
-                names().iter().any(|(_, n)| n == checked),
-                "{checked} is no lever"
-            );
-        }
-    }
-
-    #[test]
-    fn an_override_sets_the_lever_it_names_and_no_other() {
-        for (_, wanted_name) in names() {
-            let before = shipped();
-            let mut after = before;
-            // 1 is a value every lever may take.
-            assert_eq!(
-                after.set(&wanted_name.to_uppercase(), "1"),
-                Ok(()),
-                "{wanted_name}"
-            );
-            let values = |mut r: BattleAiRules| {
-                let mut found = Vec::new();
-                r.each(&mut |_, name, lever| found.push((name, lever.value() as f32)));
-                found
-            };
-            for ((name, was), (_, is)) in values(before).into_iter().zip(values(after)) {
-                if name == wanted_name {
-                    assert_eq!(is, 1.0, "{name}");
-                } else {
-                    assert_eq!(is, was, "{name} moved with {wanted_name}");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn an_override_that_names_no_lever_or_gives_no_value_for_it_changes_nothing() {
-        let mut levers = shipped();
-        assert_eq!(
-            levers.set("BUILD_GARRISON", "1"),
-            Err(OverrideError::UnknownLever)
-        );
-        for (name, text) in [
-            ("FLEE_STRENGTH_RATIO", "soon"),
-            ("FLEE_STRENGTH_RATIO", "-1"),
-            ("FLEE_STRENGTH_RATIO", "inf"),
-            ("KILL_ODDS", "1.5"),
-            ("MANA_SOFTENING", "0"),
-            ("MUD_REACH", "2.5"),
-            ("MUD_REACH", "-2"),
-        ] {
-            assert_eq!(
-                levers.set(name, text),
-                Err(OverrideError::BadValue),
-                "{name}={text}"
-            );
-        }
-        assert_eq!(levers, shipped());
-    }
 }
