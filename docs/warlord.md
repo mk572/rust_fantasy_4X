@@ -19,7 +19,7 @@ What Warlord decides itself, because its tables (`UNITS.INI`, `buildings.ini`, `
 not patched back: the race units, ships and machines, the buildings, the races (unit lists, growth, neutral buildings, room by terrain),
 the item powers' costs and kinds, the neutral cities (`city.neutral`; "above Normal" is rank 2 of the seven levels), the racial unrest of the
 18 races, the item limit of Enchant Item, Invisibility giving Stealth, Exorcise by the unit's level, and the Tree of Knowledge. Where the
-tables say nothing yet, Caster of Magic's value stands (Dwarf taxes and Halfling research until task 1050; heroes and summoned creatures
+tables say nothing yet, Caster of Magic's value stands (Dwarf taxes and Halfling research until tasks 1128 to 1134; heroes and summoned creatures
 until task 1035).
 
 Switched off, as in Caster of Magic: the spells and retorts the program's tables no longer hold (`spells.ron`, `retorts.ron`).
@@ -126,8 +126,8 @@ The units of the base (`crates/f4x-def/content/units.ron`) were written once fro
 
 What the import leaves out:
 
-- A unit with a ranged attack and also a thrown or breath attack keeps only the ranged one (19 units, such as Bowmen with Thrown, Musketeers, Steam Tank): the game has one ranged attack per unit (task 1050).
-- `ToDefend` 40% (Minotaurs, Golem, Stag Beetle, Dragon Turtle): no such stat (1050).
+- A unit with a ranged attack and also a thrown or breath attack keeps only the ranged one (19 units, such as Bowmen with Thrown, Musketeers, Steam Tank): the game has one ranged attack per unit (tasks 1128 to 1134).
+- `ToDefend` 40% (Minotaurs, Golem, Stag Beetle, Dragon Turtle): no such stat (tasks 1128 to 1134).
 - `Spellability`, `Spellcharges` and `Custom16`: `UnitDef::cast` (task 1044); Warlord's own unit-ability spells: tasks 1120 to 1123.
 - `Custom1`, `Custom17`, `CounterImmunity`: task 1051. `Custom19` 1 (mechanical) is the `mechanical` ability; 2 and 3 wait for 1041. `Ignorepact`: task 1049.
 - A `Caster` below 30 is the game's Spellcaster (20 mana), whatever the number.
@@ -143,7 +143,7 @@ Xuanyuan, Rakhshasa and Goblin are Myrran, Hawkmen Arcanian; numbers 14 to 17 (X
 - **Growth** of city and outpost: `races.ini` for all 18 races (the base 14 took them here too).
 - **Goblin specialists** need a city of 2000 and the land the mycelium script asks (`EnterGame.CAS`), as fields of the unit; Warlord places a free building for it.
 - **Settlers** are Warlord's generic settlers with the racial change of `settler.CAS` and the race's cost.
-- **Left out:** the battle abilities (1056), pictures of their own (1057), heroes (War Monk, Warrior Mage and Bronze Sentinel are Xuanyuan's; 1035), and what task 1050 lists.
+- **Left out:** the battle abilities (1056), pictures of their own (1057), heroes (War Monk, Warrior Mage and Bronze Sentinel are Xuanyuan's; 1035), and what tasks 1128 to 1134 lists.
 
 ## Item powers
 
