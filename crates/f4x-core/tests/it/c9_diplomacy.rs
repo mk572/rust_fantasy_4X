@@ -904,6 +904,35 @@ fn a_warned_partner_that_leaves_starts_again_at_the_first_warning() {
 }
 
 #[test]
+fn a_unit_with_ignore_pact_does_not_trespass() {
+    for (name, mut w, a, b, unit) in neighbours() {
+        assert!(w.trespassers(a).contains(&b), "{name}");
+        // Its kind of unit gets the ability.
+        let num = w.units().unit_def(unit).expect("a unit").num;
+        let mut content = w.content().clone();
+        let ignore = content
+            .rules
+            .abilities
+            .defs()
+            .iter()
+            .find(|d| d.ignores_pact)
+            .expect("an ability that ignores the pact")
+            .num;
+        content
+            .rules
+            .units
+            .by_num_mut(num)
+            .expect("the unit")
+            .abilities
+            .push(f4x_def::rules::Ability::new(ignore));
+        content.loaded = None;
+        w.set_content(content);
+        assert!(!w.trespassers(a).contains(&b), "{name}");
+        assert_eq!(warnings(&mut w, a), [], "{name}");
+    }
+}
+
+#[test]
 fn settlers_and_engineers_do_not_trespass_and_without_a_treaty_nobody_is_warned() {
     for (name, mut w, a, b, unit) in neighbours() {
         assert!(w.trespassers(a).contains(&b), "{name}");

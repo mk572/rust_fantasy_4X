@@ -178,7 +178,8 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | Sapping Wall | 0 | 1122 |
 | Submerge, Tactical Retreat | 0 | 1124 |
 | Spell charges on units (`Spellability`, `Spellcharges`) and their recharge | 96 | 1044 (done: `UnitDef::cast`; the units whose spell is Warlord's own: 1120 to 1123) |
-| Custom attributes (`Custom1`, `2`, `13`, `16`, `17`, `19`), Ignorepact | 1 to 51 | decoded below |
+| Custom attributes (`Custom1`, `2`, `13`, `16`, `17`, `19`) | 1 to 51 | decoded below |
+| Ignorepact (ability 181 `ignore_pact`) | 41 | 1049 (done) |
 | The 12 new heroes' abilities (`heroabil.ini` 24 to 37: Powershot, Rampage, the Chosen ones, Mechanical and Elemental Master, Irresistible Charge, the Wards, Chaos Boon, Death Ascension) | heroes | 1045 |
 
 ### The custom attributes of `UNITS.INI` (`MASTER.CAS`)
@@ -191,7 +192,7 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | `Custom16` | spell recharge, in turns | 1044 (done) |
 | `Custom17` | Rage | 1051 |
 | `Custom19` | 1 mechanical, 2 clergy, 3 tangling root | 1 is the `mechanical` ability (done), 1041 |
-| `Ignorepact` | the unit's presence breaks no Wizard's Pact (settlers, engineers, clergy) | 1049 |
+| `Ignorepact` | the unit's presence breaks no Wizard's Pact (settlers, engineers, clergy) | 1049 (done: ability 181) |
 
 Stealth hides a unit from other players on the map, also from those who see the invisible; in Warlord Invisibility gives it too.
 

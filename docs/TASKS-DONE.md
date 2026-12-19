@@ -854,6 +854,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1044 | Battle / Rules | Warlord unit spell charges and their recharge (done) |
 | 1045 | Mod / Rules | ~~Warlord: the new hero abilities~~ (done) |
 | 1047 | Mod | Warlord: the building table (done) |
+| 1049 | Rules / Diplomacy | Warlord: units that break no pact, and stealthy units scouting sites (done) |
 | 1053 | Mod / Rules | Caster of Magic: its random events (done) |
 | 1054 | Mod / Rules | Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done) |
 | 1056 | Battle / Mod | ~~Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision~~ (done) |
@@ -2341,6 +2342,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1045. ~~Warlord: the new hero abilities~~ (done).** `heroabil.ini` 24 to 37 and `UnitCalcPre.CAS`; used by the heroes of task 1035. Plan: [`warlord.md`](warlord.md).
 
 **1047. Warlord: the building table (done).** `mods/warlord` has the buildings of `buildings.ini` for the 14 base races: costs, upkeep, prerequisites, terrain, race lists and the flat effects of the economy scripts. A new building says what the city builder wants of it (`focus`). What waits is listed in [`warlord.md`](warlord.md).
+
+**1049. Warlord: units that break no pact, and stealthy units scouting sites (done).** The ability Ignore Pact (181, `ignores_pact`; `UNITS.INI` `Ignorepact`) and Stealth make a unit no trespasser (`World::unit_can_trespass`, with settlers and engineers); the Warlord mod gives Ignore Pact to the clergy (shamans, priests, monks, saints, war monks, blood priests, Holy Mother, dervishes), the Pioneers and the Floating Island. A unit with Stealth that has a site in its sight tells its owner exactly what guards it (`lair_guards_known_to`, `stealth_scouts`). What a pact breach is stays the players' and the AI's decision. Not done, tracked in task 1125: the Refugees units (`UNITS.INI` 53, 73, 100, 125, 151, 333 to 345) that carry Ignore Pact too. Plan: [`warlord.md`](warlord.md).
 
 **1053. Caster of Magic: its random events (done).** AEther Flux and Stroke of Genius in place of Mana Short and Disjunction, and the extra effects of the moons and conjunctions (`docs/events.md`, last section).
 

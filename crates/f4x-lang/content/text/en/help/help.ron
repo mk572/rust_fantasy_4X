@@ -732,4 +732,5 @@ To change a key, copy its line from hotkeys.ron into settings/hotkeys.ron."),
     (index: 3571, title: "Night Vision", text: "+10% to hit and to defend in Darkness and under Eternal Night."),
     (index: 3572, title: "Rage", text: "In a battle the unit gains melee and ranged attack equal to the figures it has lost."),
     (index: 3573, title: "Junk Repair", text: "At the end of its side's turn each machine of the side that has lost over half its hit points heals 1; each unit with Junk Repair adds one more."),
+    (index: 3574, title: "Ignore Pact", text: "The unit's presence next to another wizard's city is no trespass against a pact."),
 ]

@@ -281,17 +281,46 @@ impl<'a> Economy<'a> {
         self.lair_of(e).filter(|l| l.intact)
     }
 
-    /// What guards the site on a square, if `player` knows: they have fought for it once, or a
+    /// What guards the site on a square, if `player` knows: they have fought for it once, a
     /// spell shows them the units there (Nature Awareness shows the whole map, Nature's Eye
-    /// the squares round the city it is on). `None` when they do not know.
+    /// the squares round the city it is on), or a unit of theirs with Stealth has it in sight (Warlord:
+    /// it scouts the site, the exact number of defenders too). `None` when they do not know.
     pub fn lair_guards_known_to(
         &self,
         at: Position,
         player: PlayerId,
     ) -> Option<Vec<(UnitId, u32)>> {
         let lair = self.lair_at(at)?;
-        (lair.fought_by.contains(&player) || self.spell_shows_units(at, player))
-            .then_some(lair.guards)
+        (lair.fought_by.contains(&player)
+            || self.spell_shows_units(at, player)
+            || self.stealth_scouts(at, player))
+        .then_some(lair.guards)
+    }
+
+    /// Does a unit of `player` with Stealth have the square in sight?
+    fn stealth_scouts(&self, at: Position, player: PlayerId) -> bool {
+        let Some(map) = self.map else {
+            return false;
+        };
+        let units = self.units();
+        let width = map.plane(at.plane).width() as i32;
+        units.player_units(player).into_iter().any(|unit| {
+            if !units.unit_is_stealthy(unit) {
+                return false;
+            }
+            let Some(pos) = units.unit_position(unit) else {
+                return false;
+            };
+            if pos.plane != at.plane {
+                return false;
+            }
+            let mut dx = (at.x as i32 - pos.x as i32).rem_euclid(width);
+            if dx > width / 2 {
+                dx -= width;
+            }
+            let dy = at.y as i32 - pos.y as i32;
+            crate::map::fog::in_sight(dx, dy, units.unit_sight(unit), self.diagonal_extra)
+        })
     }
 
     /// Does a spell of `player` show them the units on a square? Nature Awareness shows the

@@ -660,6 +660,52 @@ fn the_guards_stand_for_the_fight_and_a_lost_assault_leaves_the_site() {
 }
 
 #[test]
+fn a_unit_with_stealth_in_sight_of_a_site_scouts_its_guards() {
+    for mut s in scenes_in(crate::support::mod_worlds("warlord")) {
+        let units = army(&mut s);
+        let feature = encounter(&s.w);
+        let lair = put_lair(&mut s.w, s.site, feature, true);
+        assert_eq!(
+            s.w.economy().lair_guards_known_to(s.site, s.p),
+            None,
+            "{}: not known before",
+            s.name
+        );
+        let num = s.w.units().unit_def(units[0]).expect("a unit").num;
+        let mut content = s.w.content().clone();
+        let stealth = content
+            .rules
+            .abilities
+            .defs()
+            .iter()
+            .find(|a| a.id == "stealth")
+            .expect("the Stealth ability")
+            .num;
+        content
+            .rules
+            .units
+            .by_num_mut(num)
+            .expect("the unit")
+            .abilities
+            .push(f4x_def::rules::Ability::new(stealth));
+        content.loaded = None;
+        s.w.set_content(content);
+        assert_eq!(
+            s.w.economy().lair_guards_known_to(s.site, s.p),
+            Some(lair.guards.clone()),
+            "{}",
+            s.name
+        );
+        assert_eq!(
+            s.w.economy().lair_guards_known_to(s.site, s.other),
+            None,
+            "{}",
+            s.name
+        );
+    }
+}
+
+#[test]
 fn nature_awareness_shows_the_guards_of_every_site() {
     for mut s in scenes() {
         let feature = encounter(&s.w);

@@ -1,5 +1,5 @@
-//! Trespass (`docs/diplomacy.md` section 6): units standing next to another's city. A settler and an
-//! engineer do no harm there. Between the partners of a wizard pact each turn of it in a row is a
+//! Trespass (`docs/diplomacy.md` section 6): units standing next to another's city. A settler, an
+//! engineer and a unit with Ignore Pact do no harm there. Between the partners of a wizard pact each turn of it in a row is a
 //! warning, and at the last one (`trespass_warnings` in `rules.ron`) the city's owner chooses: break
 //! the treaty, declare war, or overlook it. Allies are warned too only under the setting
 //! `allied_trespass_penalty`. The core only counts; the choice is a command of the owner's.
@@ -32,10 +32,13 @@ impl Diplomacy {
 }
 
 impl World {
-    /// Whether `unit` trespasses where it stands next to another's city: a settler and an engineer
-    /// do not.
+    /// Whether `unit` trespasses where it stands next to another's city: a settler, an engineer
+    /// and a unit with Ignore Pact (Warlord's clergy) do not.
     pub fn unit_can_trespass(&self, unit: hecs::Entity) -> bool {
-        !self.units().unit_is_settler(unit) && self.units().unit_stat(unit, Stat::Construction) == 0
+        !self.units().unit_is_settler(unit)
+            && self.units().unit_stat(unit, Stat::Construction) == 0
+            && !self.units().unit_ignores_pact(unit)
+            && !self.units().unit_is_stealthy(unit)
     }
 
     /// The players not at war with `owner` whose units, as far as it sees them, stand within

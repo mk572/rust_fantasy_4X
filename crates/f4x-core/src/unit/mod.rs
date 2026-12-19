@@ -374,6 +374,16 @@ impl<'a> UnitView<'a> {
                 .any(|a| a.unseen_overland)
     }
 
+    /// Whether the unit has Ignore Pact: standing next to another wizard's city is no trespass.
+    pub fn unit_ignores_pact(&self, unit: hecs::Entity) -> bool {
+        self.unit_def(unit).is_some()
+            && self
+                .abilities_shared(unit)
+                .iter()
+                .filter_map(|&a| self.content.rules.abilities.try_get(a))
+                .any(|a| a.ignores_pact)
+    }
+
     /// Whether the unit is a spirit that can meld with a node.
     pub fn unit_can_meld(&self, unit: hecs::Entity) -> bool {
         self.unit_has_ability(unit, Ability::new(41 /* meld */))

@@ -181,4 +181,5 @@
     178: "Night Vision",  // night_vision
     179: "Rage",  // rage
     180: "Junk Repair",  // junk_repair
+    181: "Ignore Pact",  // ignore_pact
 }

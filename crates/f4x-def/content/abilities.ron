@@ -217,4 +217,5 @@
     (num: 178, id: "night_vision", help: Some(3571), description: "+10% to hit and to defend in Darkness and under Eternal Night.", unmeasured: true, night_vision: 10, effects: []),
     (num: 179, id: "rage", help: Some(3572), description: "In a battle the unit gains melee and ranged attack equal to the figures it has lost.", unmeasured: true, rage: true, effects: []),
     (num: 180, id: "junk_repair", help: Some(3573), description: "At the end of its side's turn each machine of the side that has lost over half its hit points heals 1; each unit with Junk Repair adds one more.", unmeasured: true, repair: Some((mark: 141, below_percent: 50, heals: 1)), effects: []),
+    (num: 181, id: "ignore_pact", help: Some(3574), description: "Its presence next to another wizard's city is no trespass.", unmeasured: true, ignores_pact: true, effects: []),
 ]

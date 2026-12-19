@@ -536,6 +536,10 @@ pub struct AbilityDef {
     /// more than `below_percent` of its hit points heals `heals`, for each bearer standing.
     #[serde(default)]
     pub repair: Option<Repair>,
+    /// Ignore Pact (Warlord): the unit's presence next to another wizard's city is no trespass
+    /// (settlers, engineers, clergy).
+    #[serde(default)]
+    pub ignores_pact: bool,
     /// Stealth: other players do not see the unit on the map.
     #[serde(default)]
     pub unseen_overland: bool,
