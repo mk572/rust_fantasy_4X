@@ -296,3 +296,11 @@ unit with both has one charge more than the script's. Archmage's Tutition is tas
 ### Spell charges (as built, task 1044)
 
 `UnitDef::cast` (`spell`, `charges`, `recharge`) is Warlord's `Spellability`, `Spellcharges` and `Custom16`; the mod's `units.ron` has it on 48 units (names from `UNITS.INI`, matched to our units by race and stats, because the numbers differ from 300 on). A battle unit holds each spell it casts for no mana as an `AbilityCast` (`UnitCasting::abilities`: `max`, `left`, `recharge`, `counter`); a `casts_*` ability is the same with one charge, and a `cast` of the same spell replaces it. A spent charge comes back after `recharge` turns (the counter of `CombatEndTurn.CAS`: it runs while a charge is missing, one more turn gives the charge back). Units whose spell the game lacks (Warlord's unit-ability spells) have no `cast` yet: tasks 1120 to 1123. The units the game lacks (creatures, mercenaries): tasks 1157 to 1163; more charges from buildings: 1126; the display: 1127. Warlord's Blood Lust and Berserk are not our overland Blood Lust (251) and Death's Berserk (178, dropped by Warlord), so the Warmaster, Ogre Lords, Troll Medicinemen and War Chief wait for task 1123.
+
+### Spell charges shown (as built, task 1127)
+
+`Battle::unit_charges` (`battlemagic/unit_cast.rs`) tells for each spell a unit casts by charges the charges left, all of them, and the turns of the unit's side until a missing one is back
+(`SpellCharge::back_in`: the counter and one more, as `UnitCasting::recharge` runs). The client shows it in the unit's spell box of the battle (`battle.charges_row`, and a spent spell as a grey row with
+`battle.charges_spent_row`), in the unit's spell book (the charges in place of the cost, one symbol for each charge left, "Recharge: N turns" under it; a spent spell stays in the list, grey), and as lines of
+the unit sheet in a battle and on the map (`battle.charges_line`, `battle.charges_line_back`, `battle.charges_all`, `battle.recharge`). The AI reads `legal_unit_casts`, which lists a spell while a charge is left and
+keeps no memory of a spent one, so it casts again as soon as a charge is back (test `a_unit_casts_again_when_a_charge_has_come_back`).

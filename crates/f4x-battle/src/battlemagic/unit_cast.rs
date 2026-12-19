@@ -52,7 +52,37 @@ pub struct UnitSpell {
     pub castable: bool,
 }
 
+/// A spell a unit casts by charges: what it has left, and when the next one comes back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpellCharge {
+    pub spell: SpellId,
+    pub left: u32,
+    pub max: u32,
+    /// The turns of the unit's side until a spent charge comes back (`None`: none is missing, or
+    /// none comes back).
+    pub back_in: Option<u32>,
+}
+
 impl Battle {
+    /// The spells a unit casts by charges, spent ones too, in the order of its abilities.
+    pub fn unit_charges(&self, unit: usize) -> Vec<SpellCharge> {
+        let Some(u) = self.unit(unit) else {
+            return Vec::new();
+        };
+        u.casting
+            .abilities
+            .iter()
+            .map(|a| SpellCharge {
+                spell: a.spell,
+                left: a.left,
+                max: a.max,
+                // The counter runs down at the end of each turn of the side, and the charge is
+                // won back at the end of the turn after it has reached 0 (`BattleUnit::recharge`).
+                back_in: (a.recharge > 0 && a.left < a.max).then_some(a.counter + 1),
+            })
+            .collect()
+    }
+
     /// What a unit pays for `def` in this battle: Evil Omens raises it, AEther Flux cuts it.
     pub fn unit_spell_cost(&self, def: &SpellDef, side: Side) -> i32 {
         let cost = unit_cast_cost(def, &self.content.rules, self.evil_omens[side.index()]);

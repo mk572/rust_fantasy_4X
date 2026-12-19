@@ -1382,6 +1382,61 @@ mod tests {
         Ok(())
     }
 
+    /// Spell charges (task 1127): a unit that has spent all the charges of a spell casts nothing,
+    /// and casts it again once a charge has come back.
+    #[test]
+    fn a_unit_casts_again_when_a_charge_has_come_back() -> TestResult {
+        use f4x_battle::battle::BattleCommand;
+        use f4x_battle::testutil::{open_map, rich_caster, A, D};
+        use f4x_battle::unit::AbilityCast;
+        let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
+        let budding = content
+            .rules
+            .spells
+            .id_numbered(257 /* budding_spearmen */)
+            .ok_or("no budding_spearmen")?;
+        let goblin = content
+            .rules
+            .units
+            .id_numbered(310 /* goblin_spearmen */)
+            .ok_or("no goblin spearmen")?;
+        let make = |side, cell| {
+            let mut u = BattleUnit::from_def(&content.rules, goblin, side);
+            u.bind(&content);
+            u.at(cell)
+        };
+        let mut ours = make(Side::Attacker, (4, 10));
+        ours.casting.abilities.push(AbilityCast {
+            spell: budding,
+            max: 1,
+            left: 0,
+            recharge: 2,
+            counter: 2,
+        });
+        let units = vec![ours, make(Side::Defender, (9, 10))];
+        let mut battle = Battle::new(content.clone(), A, D, open_map(), units, 3);
+        for side in [Side::Attacker, Side::Defender] {
+            battle.set_caster(side, rich_caster());
+        }
+        let _ = battle.start();
+        let casts = |b: &Battle| {
+            matches!(
+                unit_cast_choice(b),
+                Some(BattleCommand::UnitCast { spell, .. }) if spell == budding
+            )
+        };
+        assert!(!casts(&battle), "every charge is spent");
+        let told = battle.unit_charges(0)[0].back_in.ok_or("no turns told")?;
+        let mut turns = 0;
+        while !casts(&battle) {
+            assert!(turns < 10, "no charge came back");
+            battle.units[0].casting.recharge();
+            turns += 1;
+        }
+        assert_eq!(turns, told, "the turns told are the turns it took");
+        Ok(())
+    }
+
     /// Sapping Wall (task 1122): an attacker's unit with a charge uses it on a section of a standing wall.
     #[test]
     fn an_attacker_saps_a_wall_section() -> TestResult {

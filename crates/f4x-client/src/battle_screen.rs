@@ -1940,7 +1940,8 @@ impl App {
         input: &Input,
     ) {
         let unit = ui.spell_unit;
-        let spells: Vec<f4x_core::battle::spell::BattleSpell> = match unit {
+        let charges = unit.map_or_else(Vec::new, |u| self.game.battle_unit_charges(u));
+        let mut spells: Vec<f4x_core::battle::spell::BattleSpell> = match unit {
             Some(u) => self
                 .game
                 .battle_unit_spells(u)
@@ -1955,6 +1956,18 @@ impl App {
                 .collect(),
             None => self.game.battle_spells(HUMAN),
         };
+        // The spells cast by charges that are all spent stay in the list, greyed, with the turns
+        // until the next one is back.
+        for c in charges.iter().filter(|c| c.left == 0) {
+            let def = self.game.content().rules.spells.get(c.spell);
+            spells.push(f4x_core::battle::spell::BattleSpell {
+                spell: c.spell,
+                cost: 0,
+                takes_extra_mana: false,
+                target: def.battle_target(),
+                castable: false,
+            });
+        }
         // How many times the caster could pay: the skill left and the mana, or the unit's mana.
         let caster = Self::my_caster(battle);
         let limit = match unit.and_then(|u| battle.unit(u)) {
@@ -1964,8 +1977,11 @@ impl App {
         let entries: HashMap<SpellId, crate::spellbook::CombatEntry> = spells
             .iter()
             .map(|s| {
+                let charge = charges.iter().find(|c| c.spell == s.spell);
                 let icons = if !s.castable {
                     0
+                } else if let Some(c) = charge {
+                    c.left as usize
                 } else if s.cost <= 0 {
                     40
                 } else {
@@ -1977,6 +1993,7 @@ impl App {
                         cost: s.cost,
                         extra: s.takes_extra_mana,
                         icons,
+                        charges: charge.map(|c| (c.left, c.max, c.back_in)),
                     },
                 )
             })
@@ -3000,6 +3017,7 @@ mod tests {
             cost: 7,
             extra: false,
             icons: 1,
+            charges: None,
         };
         ui.book.combat = Some(HashMap::from([(spell, entry)]));
         // The first entry of the left page.

@@ -718,6 +718,28 @@ impl App {
                     card: None,
                 }),
         );
+        // The spell it casts by charges in a battle, and the turns a spent charge takes to come back.
+        if let Some(cast) = units.unit_cast(unit) {
+            let spell = content.rules.spells.get(cast.spell);
+            let line = |name: String| Special {
+                name,
+                icon: None,
+                ability: None,
+                spell: None,
+                removable: false,
+                help: spell.help,
+                item: None,
+                card: None,
+            };
+            let args = Args::new()
+                .term("spell", self.names.spell_term(spell.num))
+                .count("n", cast.charges);
+            specials.push(line(self.text_with("battle.charges_all", &args)));
+            if cast.recharge > 0 {
+                let back = Args::new().count("n", cast.recharge);
+                specials.push(line(self.text_with("battle.recharge", &back)));
+            }
+        }
         let hero = self.hero_view(unit, &mut specials);
         let art = self.art.unit_row(def.num);
         Some(Sheet {
@@ -961,6 +983,28 @@ impl App {
                     .map_or(0, |e| self.game.units().unit_level(e))
             }),
         });
+        // The spells it casts by charges: how many are left, and when the next is back.
+        for c in self.game.battle_unit_charges(id) {
+            let spell = content.rules.spells.get(c.spell);
+            let args = Args::new()
+                .term("spell", self.names.spell_term(spell.num))
+                .count("left", c.left)
+                .count("max", c.max);
+            let name = match c.back_in {
+                Some(n) => self.text_with("battle.charges_line_back", &args.count("n", n)),
+                None => self.text_with("battle.charges_line", &args),
+            };
+            specials.push(Special {
+                name,
+                icon: None,
+                ability: None,
+                spell: None,
+                removable: false,
+                help: spell.help,
+                item: None,
+                card: None,
+            });
+        }
         // A hero's three item slots head the list, as on the overland sheet; the portrait and
         // the name come from the battle unit, which kept the name when the battle began.
         if let Some(unit) = self.game.battle_unit_source(id) {

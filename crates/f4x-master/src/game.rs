@@ -167,6 +167,13 @@ impl Game {
         self.battle().map_or_else(Vec::new, |b| b.unit_spells(unit))
     }
 
+    /// The spells a battle unit casts by charges, with the charges left and the turns until the
+    /// next one comes back.
+    pub fn battle_unit_charges(&self, unit: usize) -> Vec<f4x_core::battle::spell::SpellCharge> {
+        self.battle()
+            .map_or_else(Vec::new, |b| b.unit_charges(unit))
+    }
+
     /// The casts the units of the side to play may make now.
     pub fn legal_unit_casts(&self) -> Vec<(usize, f4x_core::battle::spell::LegalCast)> {
         self.battle()

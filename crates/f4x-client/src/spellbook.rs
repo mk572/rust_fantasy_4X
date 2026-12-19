@@ -146,6 +146,9 @@ pub(crate) struct CombatEntry {
     pub cost: i32,
     pub extra: bool,
     pub icons: usize,
+    /// A spell cast by charges: the charges left and all of them, and the turns until the next
+    /// is back when one is missing. Shown in place of the cost.
+    pub charges: Option<(u32, u32, Option<u32>)>,
 }
 
 /// The symbol of a realm as text for the symbol font (no realm: arcane's).
@@ -396,7 +399,12 @@ impl App {
         let grey = Color::new(0.55, 0.5, 0.45, 1.0);
         let color = if entry.icons == 0 { grey } else { ink };
         self.draw_styled(view, &Style::nearest(1, color), name, x, y);
-        let cost = if entry.cost == 0 {
+        let cost = if let Some((left, max, _)) = entry.charges {
+            self.text_with(
+                "battle.charges",
+                &Args::new().count("left", left).count("max", max),
+            )
+        } else if entry.cost == 0 {
             "?".to_string()
         } else {
             let more = if entry.extra { "+" } else { "" };
@@ -406,6 +414,16 @@ impl App {
             )
         };
         self.draw_styled(view, &Style::nearest(1, color).right(), &cost, x + 121.0, y);
+        if let Some((_, _, Some(turns))) = entry.charges {
+            let back = self.text_with("battle.recharge", &Args::new().count("n", turns));
+            self.draw_styled(
+                view,
+                &Style::nearest(1, grey).right(),
+                &back,
+                x + 121.0,
+                y + 6.0,
+            );
+        }
         let symbol = realm_symbol(realm);
         for t in 0..entry.icons.min(40) {
             let (col, row) = (t % 20, t / 20);

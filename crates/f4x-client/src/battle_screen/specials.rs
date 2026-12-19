@@ -135,6 +135,7 @@ impl App {
         }
         let selected = ui.selected.and_then(|id| battle.unit(id));
         let id = selected.map_or(0, |u| u.id);
+        let charges = selected.map_or_else(Vec::new, |_| self.game.battle_unit_charges(id));
         for s in selected.map_or_else(Vec::new, |_| self.game.battle_unit_spells(id)) {
             let name = self
                 .names
@@ -143,7 +144,16 @@ impl App {
             let name_term = self
                 .names
                 .spell_term(self.game.content().rules.spells.get(s.spell).num);
-            let label = if s.cost > 0 {
+            let charge = charges.iter().find(|c| c.spell == s.spell);
+            let label = if let Some(c) = charge {
+                self.text_with(
+                    "battle.charges_row",
+                    &Args::new()
+                        .term("spell", name_term.clone())
+                        .count("left", c.left)
+                        .count("max", c.max),
+                )
+            } else if s.cost > 0 {
                 self.text_with(
                     "battle.spell_row",
                     &Args::new()
@@ -160,6 +170,38 @@ impl App {
                     takes_extra_mana: s.takes_extra_mana,
                     target: s.target,
                     castable: s.castable,
+                },
+                label,
+            ));
+        }
+        // The spells whose charges are all spent, with the turns until the next one is back.
+        for c in charges.iter().filter(|c| c.left == 0) {
+            let def = self.game.content().rules.spells.get(c.spell);
+            let term = self.names.spell_term(def.num);
+            let label = match c.back_in {
+                Some(n) => self.text_with(
+                    "battle.charges_spent_row",
+                    &Args::new()
+                        .term("spell", term)
+                        .count("left", c.left)
+                        .count("max", c.max)
+                        .count("n", n),
+                ),
+                None => self.text_with(
+                    "battle.charges_row",
+                    &Args::new()
+                        .term("spell", term)
+                        .count("left", c.left)
+                        .count("max", c.max),
+                ),
+            };
+            rows.push(Row::Spell(
+                BattleSpell {
+                    spell: c.spell,
+                    cost: 0,
+                    takes_extra_mana: false,
+                    target: def.battle_target(),
+                    castable: false,
                 },
                 label,
             ));

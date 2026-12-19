@@ -30,7 +30,7 @@ pub use f4x_battle::battlemagic::spell_type::{
     BATTLE_EFFECT,
 };
 
-pub use f4x_battle::battlemagic::unit_cast::{SpellSource, UnitSpell};
+pub use f4x_battle::battlemagic::unit_cast::{SpellCharge, SpellSource, UnitSpell};
 
 impl World {
     /// The spells `player` knows that can be cast in a battle, in the order of the spell list, with
