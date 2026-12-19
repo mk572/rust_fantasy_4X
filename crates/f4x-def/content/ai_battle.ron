@@ -128,5 +128,9 @@
         vortex_share: 0.1,
         // Steering a vortex onto a unit strikes it for certain: this share of its worth on top.
         vortex_landing_share: 0.3,
+        // Install Trap: a share of the worth of the enemy walkers within trap_reach squares of the unit, who
+        // may well end a turn on its square.
+        trap_share: 0.2,
+        trap_reach: 3,
     ),
 )

@@ -71,7 +71,9 @@ pub fn check_wizard_spell(
     if !def.contexts.contains(&CastContext::Battle) {
         return Err(err(SpellError::NotForBattle));
     }
-    let kind = SpellType::of(spell, def).ok_or(err(SpellError::Unsupported))?;
+    let kind = SpellType::of(spell, def)
+        .filter(|kind| !kind.unit_only())
+        .ok_or(err(SpellError::Unsupported))?;
     // As core's check: no mana named is the cost; less than the cost is refused (a mana past
     // `i32::MAX` wraps below it there too: the design's open questions).
     let pool = if !kind.takes_extra_mana(&b.content.rules.battle) || mana == 0 {

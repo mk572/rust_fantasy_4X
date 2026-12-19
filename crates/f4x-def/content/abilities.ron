@@ -222,4 +222,5 @@
     (num: 183, id: "echo_of_the_deep", sheet_line: Some(96), help: Some(3576), description: "In a battle on the sea or at a Sorcery node it is invisible, moves 2 faster, defends 10% better and fire does nothing to it.", unmeasured: true, on_ground: Some((sea: true, node: Some(Sorcery), effects: [(effect: Modify(stat: Moves, op: Add, value: 2)), (effect: Modify(stat: ToBlock, op: Add, value: 1)), (effect: GrantAbility(20 /* fire_immunity */)), (effect: GrantAbility(32 /* invisibility */))])), effects: []),
     (num: 184, id: "lord_of_storm", sheet_line: Some(97), help: Some(3577), description: "A natural inhabitant of stormy places: no Hurricane touches it.", unmeasured: true, effects: []),
     (num: 185, id: "counter_immunity", sheet_line: Some(98), help: Some(3578), description: "The spells it casts from its charges cannot be countered.", unmeasured: true, uncounterable: true, effects: []),
+    (num: 186, id: "trap_immunity", sheet_line: Some(99), help: Some(3579), description: "A trap on the square it ends its turn on does not spring.", unmeasured: true, trap_immune: true, effects: []),
 ]

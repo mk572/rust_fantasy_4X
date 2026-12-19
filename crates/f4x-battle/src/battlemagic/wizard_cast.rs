@@ -86,7 +86,7 @@ impl Battle {
             .iter()
             .filter_map(|k| {
                 let def = self.content.rules.spells.get(k.spell);
-                let kind = SpellType::of(k.spell, def)?;
+                let kind = SpellType::of(k.spell, def).filter(|kind| !kind.unit_only())?;
                 Some(BattleSpell {
                     spell: k.spell,
                     cost: k.cost,
@@ -165,7 +165,9 @@ impl Battle {
         {
             return Err(err(SpellError::NotForBattle));
         }
-        let kind = SpellType::of(spell, &def).ok_or(err(SpellError::Unsupported))?;
+        let kind = SpellType::of(spell, &def)
+            .filter(|kind| !kind.unit_only())
+            .ok_or(err(SpellError::Unsupported))?;
         let (skill, pool) = self.spell_price(side, spell, mana).map_err(err)?;
         if skill > caster.affordable() {
             return Err(err(SpellError::TooExpensive));

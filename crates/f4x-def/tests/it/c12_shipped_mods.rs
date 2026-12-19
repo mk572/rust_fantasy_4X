@@ -204,6 +204,52 @@ fn the_warlord_item_powers_give_hit_points_and_their_abilities() {
     }
 }
 
+/// Install Trap (task 1120): the units that cast it and the ones the trap does not spring on are the
+/// Warlord mod's; the spell is the one the mod gives them, and every one of them is trap immune.
+#[test]
+fn the_warlord_units_that_set_traps_are_immune_to_them() {
+    let after = with(&["warlord"]);
+    let rules = &after.rules;
+    let immune = |u: &f4x_def::rules::UnitDef| {
+        u.abilities
+            .iter()
+            .any(|&a| rules.abilities.get(a).trap_immune)
+    };
+    let trappers: Vec<_> = rules
+        .units
+        .iter()
+        .filter(|(id, _)| rules.units.is_on(id.num()))
+        .filter(|(_, u)| {
+            u.cast.is_some_and(|c| {
+                rules.spells.get(c.spell).effects.iter().any(|r| {
+                    matches!(&r.effect, f4x_def::rules::effects::Effect::Custom { args, .. }
+                        if args.first().is_some_and(|a| a == "install_trap"))
+                })
+            })
+        })
+        .map(|(_, u)| u)
+        .collect();
+    // The Huntress, the Ranger, the High Elf Rangers, the Gnoll Hunters and the Goblin Tricksters.
+    let numbers: Vec<u16> = trappers.iter().map(|u| u.num).collect();
+    for num in [8, 16, 210, 220, 316] {
+        assert!(numbers.contains(&num), "unit {num} sets no traps");
+    }
+    for u in &trappers {
+        assert!(immune(u), "unit {} springs its own trap", u.num);
+        assert_eq!(u.cast.map(|c| c.charges), Some(1));
+    }
+    let nomad_rangers = rules.units.by_num(135).expect("Nomad Rangers");
+    assert!(immune(nomad_rangers));
+    // No other version has the spell on any unit.
+    let original = with(&["original_1_3"]);
+    assert!(original.rules.units.iter().all(|(_, u)| u.cast.is_none_or(
+        |c| !original.rules.spells.get(c.spell).effects.iter().any(|r| matches!(
+            &r.effect,
+            f4x_def::rules::effects::Effect::Custom { args, .. } if args.first().is_some_and(|a| a == "install_trap")
+        ))
+    )));
+}
+
 #[test]
 fn warlords_lightning_resistance_keeps_the_defence_against_piercing_lightning() {
     use f4x_def::rules::damage_type::{DamageType, DamageTypes};
@@ -620,7 +666,11 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         .abilities
         .iter()
         .filter(|(_, d)| {
-            d.ignores_pact || d.uncounterable || d.on_ground.is_some() || d.id == "lord_of_storm"
+            d.ignores_pact
+                || d.uncounterable
+                || d.trap_immune
+                || d.on_ground.is_some()
+                || d.id == "lord_of_storm"
         })
         .map(|(id, _)| id)
         .collect();

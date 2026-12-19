@@ -179,7 +179,7 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | Mechanical Expert, Primal Lord | 0 | 1043 (done: `side_skill` and `power`; the engineers carry the first) |
 | Goblin Horde, Pox Host, Night Vision | goblins only | 1056 |
 | Construct Catapult, Junk Repair | 0 | done (1044, 1056) |
-| Install Trap | 0 | 1120 |
+| Install Trap, Trap Immunity | 0 (immunity: 6 units) | 1120 (done) |
 | Budding Clones, Reinforcement Unit | 0 | 1121 |
 | Sapping Wall | 0 | 1122 |
 | Submerge, Tactical Retreat | 0 | 1124 |
@@ -228,6 +228,21 @@ our own words) say what the port does now, not what Warlord's manual says: keep 
 - Hero abilities 149 to 175 (`abilities.ron`): data-driven through `hero_aura`, `rampage`, `charge` and `grants_by_level`; the side effects are in `Battle::field_bonus_for`. The combat die is a d100 (`combat_die`: a plus is `plus_sides` = 10 sides), so a percent bonus of Warlord is exact (`FieldBonus.hit_sides`, `block_sides`).
 - Unit abilities 176 to 180: Goblin Horde (`horde`), Pox Host (`pox`), Night Vision (`night_vision`), Rage (`rage`) and Junk Repair (`repair`). The race that Horde and Pox tell "their own" by is the bearer's `UnitDef.race`, not a number written in code.
 - Twelve new heroes, units 350 to 361 (templates in `heroes.ron`); the other versions disable them. The seven renamed heroes keep 343 to 349 and now have their own art (`scripts/warlord_mod_art.py --heroes`).
+
+### Install Trap (as built, task 1120)
+
+Spell 256 (`install_trap`, Arcane, `battle_effect` "install_trap", target none; Warlord's number is 283, `spells.ini`) is a unit's spell only: it is in `arcane_closed`
+(no wizard researches it, no lair gives it) and a wizard's cast of it is refused (`SpellType::unit_only`). The unit sets a trap (`Battle::traps`, `battlemagic/trap.rs`)
+on its own square; one side's trap per square. At the end of a side's turn (`BattleCommand::EndTurn`) each of its units on the ground (not flying, not bodiless)
+that stands on an enemy trap and has no Trap Immunity (ability 186, `trap_immune`) springs it: the trap is used up and attacks the unit with
+`trap.strength_per_move` dice for each of **its own** most moves (at least `least_strength`; `CombatEndTurn.CAS` reads the stepping unit's `SCombatMaxMoves`, the help text is
+ambiguous), `hit_percent_more` more to hit (twice the normal chance), a blow that is not magical rolled against its defence (`process_attack`, one figure's worth).
+A unit that lost hit points is trapped for `trapped_turns` turns of its side (`BattleUnit::trapped`): it has no moves and cannot act at the start of those turns; the count falls at the end
+of each of its side's turns, before the traps spring (the script's order); the state ends with the battle. The trap shows to its owner only (`Battle::traps_seen_by`: the client draws
+these, the AI reads these; a spell cast is public as in the original), so the enemy walks into it by chance; the cast line in the log reveals that a trap was set, not where.
+The Huntress, the Ranger, the High Elf Rangers, the Gnoll Hunters and the Goblin Tricksters cast it (one charge, recharge 3, 5, 5, 7 and 2 turns); the Nomad Rangers do not cast it but are immune.
+A hero's item spell takes the place of the spell its definition casts (`f4x-core` `battle/facts.rs`). Not done: a trapped unit still flees with its side, and a flier made to land by
+a trap (`UnitCalc.CAS` takes its flight away) is not modelled, as a flier does not spring the trap.
 
 ### Spell charges (as built, task 1044)
 

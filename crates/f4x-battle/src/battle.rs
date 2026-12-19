@@ -38,7 +38,7 @@ use rand::RngExt;
 
 use crate::attack::{self, Damage, Fighter};
 use crate::battlemagic::field::Field;
-use crate::battlemagic::vortex;
+use crate::battlemagic::{trap, vortex};
 use crate::map::{distance, BattleMap, Pos};
 use f4x_def::rng::GameRng;
 
@@ -337,6 +337,19 @@ pub enum BattleEvent {
     VortexMade {
         cell: Pos,
     },
+    /// A trap was set on the square (told to the side that set it only: `Battle::traps_seen_by`).
+    TrapSet {
+        side: Side,
+        cell: Pos,
+    },
+    /// A trap sprang on a unit that ended its turn on the square; `held`: it is trapped.
+    TrapSprung {
+        unit: usize,
+        cell: Pos,
+        dealt: i32,
+        kills: u32,
+        held: bool,
+    },
     /// A Magic Vortex (by its number) moved to the square.
     VortexMoved {
         index: usize,
@@ -466,6 +479,9 @@ pub struct Battle {
     pub node_site: Option<Realm>,
     /// The Magic Vortices on the field (`vortex.rs`).
     pub vortices: Vec<vortex::Vortex>,
+    /// The traps of Install Trap, each seen by the side that set it (`trap.rs`).
+    #[serde(default)]
+    pub traps: Vec<trap::Trap>,
     /// The spell save of the unit that is casting: it makes the resistance checks of its spell
     /// harder. 0 outside a cast.
     pub save_penalty: i32,
@@ -593,6 +609,7 @@ impl Battle {
             node_aura: None,
             node_site: None,
             vortices: Vec::new(),
+            traps: Vec::new(),
             save_penalty: 0,
             spell_caster: None,
             melee_vs_fliers: MeleeVsFliers::default(),
@@ -1360,6 +1377,7 @@ impl Battle {
                 events.extend(self.steer_vortex(index, to)?);
             }
             BattleCommand::EndTurn => {
+                events.extend(self.spring_traps(self.active));
                 self.active = self.active.other();
                 if self.active == Side::Attacker {
                     self.turn += 1;

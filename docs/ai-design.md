@@ -389,7 +389,7 @@ and the value per mana (softened by `mana_softening`) order the casts. What each
   lasting spell on an enemy unit; a recall: a unit that is nearly dead; Raise and Animate Dead: a
   share of the unit that returns; Life Drain: `drain_share` of the unit.
 
-- the ground: Earth to Mud holds back the enemy walkers near the square (`mud_share` of their worth, less ours); Cracks Call is a one in four chance on the walker over the fissure plus the wall it breaks; Disrupt opens a wall section for the side that attacks the city.
+- the ground: Earth to Mud holds back the enemy walkers near the square (`mud_share` of their worth, less ours); Cracks Call is a one in four chance on the walker over the fissure plus the wall it breaks; Disrupt opens a wall section for the side that attacks the city; Install Trap (a unit's cast, not the wizard's) is `trap_share` of the worth of the enemy walkers within `trap_reach` squares of the unit, who may end a turn on its square (the AI reads only the traps of its own side, `Battle::traps_seen_by`).
 
 **Task 601 (17 November 2026): the strategic AI sets the budget** (`f4x-ai/src/budget.rs`, used by
 `military::engage` for every attack of a wizard: the army, the perimeter, the pickup, the raids on sites and

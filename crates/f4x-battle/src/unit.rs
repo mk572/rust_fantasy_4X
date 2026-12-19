@@ -205,6 +205,9 @@ pub struct BattleUnit {
     /// unit is free to act again, though the web's curse (no flight) stays until it is dispelled.
     #[serde(default)]
     pub web_hits: i32,
+    /// The turns a trap still holds the unit: it cannot move or act (`trap.rs`).
+    #[serde(default)]
+    pub trapped: u32,
     /// The content it reads definitions from, and its numbers as last worked out: neither is saved.
     #[serde(skip)]
     memo: Memo,
@@ -476,6 +479,7 @@ impl BattleUnit {
             unhealable: false,
             bound_from: None,
             web_hits: 0,
+            trapped: 0,
             memo: Memo::default(),
         }
     }

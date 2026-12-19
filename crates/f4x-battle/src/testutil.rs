@@ -134,7 +134,9 @@ pub fn battle_spells() -> Vec<SpellId> {
         .rules
         .spells
         .iter()
-        .filter(|(id, def)| crate::battlemagic::spell_type::SpellType::of(*id, def).is_some())
+        .filter(|(id, def)| {
+            crate::battlemagic::spell_type::SpellType::of(*id, def).is_some_and(|k| !k.unit_only())
+        })
         .map(|(id, _)| id)
         .collect();
     all.sort_unstable_by_key(|s| s.num());

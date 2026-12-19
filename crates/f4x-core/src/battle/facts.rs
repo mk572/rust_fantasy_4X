@@ -587,6 +587,13 @@ impl World {
                 }
             }
         }
+        // A hero's item spell takes the place of the spell its definition casts (Warlord: one
+        // spell ability a unit, `docs/warlord.md`, "Spell charges").
+        if !casting.item_charges.is_empty() {
+            if let Some(cast) = self.units().unit_def(unit).and_then(|d| d.cast) {
+                casting.abilities.retain(|a| a.spell != cast.spell);
+            }
+        }
         casting
     }
 }

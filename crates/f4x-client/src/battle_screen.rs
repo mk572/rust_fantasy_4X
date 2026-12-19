@@ -343,6 +343,26 @@ pub(crate) fn describe(
         BattleEvent::FissureOpened { .. } => say("battle.fissure", Args::new()),
         BattleEvent::VortexMade { .. } => say("battle.vortex", Args::new()),
         BattleEvent::VortexMoved { .. } => None,
+        // The cast says it; the trap itself shows to its owner only.
+        BattleEvent::TrapSet { .. } => None,
+        BattleEvent::TrapSprung {
+            unit: u,
+            dealt,
+            kills: k,
+            held,
+            ..
+        } => {
+            let held = if *held {
+                texts.get("battle.trap_holds", &Args::new())
+            } else {
+                String::new()
+            };
+            let args = unit(*u)
+                .count("dealt", *dealt)
+                .text("kills", kills(texts, *k))
+                .text("held", held);
+            say("battle.trap_sprung", args)
+        }
         BattleEvent::LifeDrained { unit: u, points } => {
             say("battle.life_drained", unit(*u).count("points", *points))
         }
@@ -2379,6 +2399,17 @@ impl App {
         let vortex_art =
             crate::spell_of::spell_of(&self.game.content().rules, "battle_effect", Some("vortex"))
                 .and_then(|num| self.art.spell_picture(num, &crate::spell_art::Role::Vortex));
+        // The traps the human's side set: the other side does not see them.
+        if let Some(side) = viewer {
+            for t in battle.traps_seen_by(side) {
+                let (sx, sy) = at(t.cell);
+                let (cx, cy) = (sx + CELL_W * scale / 2.0, sy + CELL_H * scale / 2.0);
+                let (w, h) = (CELL_W * scale / 4.0, CELL_H * scale / 4.0);
+                let ink = Color::new(0.75, 0.15, 0.1, 0.9);
+                draw_line(cx - w, cy - h, cx + w, cy + h, 2.0 * scale.max(1.0), ink);
+                draw_line(cx - w, cy + h, cx + w, cy - h, 2.0 * scale.max(1.0), ink);
+            }
+        }
         for (i, v) in battle.vortices.iter().enumerate() {
             let (sx, sy) = at(v.cell);
             let (cx, cy) = (sx + CELL_W * scale / 2.0, sy + CELL_H * scale / 2.0);
@@ -2548,10 +2579,12 @@ impl App {
         };
         let spent = my_turn && u.side == battle.active && !unfinished(u);
         let shade = if spent { 0.65 } else { 1.0 };
+        // A unit held by a trap is drawn dull yellow.
+        let held = if u.trapped > 0 { 0.6 } else { 1.0 };
         let tint = Color::new(
             shade,
             shade * (1.0 - 0.6 * vis.hurt),
-            shade * (1.0 - 0.6 * vis.hurt),
+            shade * (1.0 - 0.6 * vis.hurt) * held,
             vis.alpha,
         );
         let ids = self.unit_spell_ids(u);

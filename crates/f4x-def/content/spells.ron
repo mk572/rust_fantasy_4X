@@ -258,4 +258,5 @@
     (num: 253, id: "apocalypse", help: Some(3039), realm: Chaos, rarity: VeryRare, cost: 65, research_cost: 15000, contexts: [Battle], target: Battlefield, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "battle_effect", args: ["apocalypse"]))]),
     (num: 254, id: "supreme_light", help: Some(3040), realm: Life, rarity: VeryRare, cost: 70, research_cost: 15000, contexts: [Battle], target: Battlefield, duration: Permanent, dispel_difficulty: 70, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "battlefield", args: ["supreme_light"]))]),
     (num: 255, id: "wild_boars", help: Some(3000), realm: Nature, rarity: Common, cost: 15, research_cost: 320, contexts: [Battle], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 334 /* wild_boars */, count: 1))]),
+    (num: 256, id: "install_trap", help: Some(3580), realm: Arcane, rarity: Rare, cost: 60, research_cost: 1280, contexts: [Battle], target: None, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "battle_effect", args: ["install_trap"]))]),
 ]

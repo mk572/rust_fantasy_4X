@@ -119,6 +119,8 @@ pub enum SpellType {
     EarthToMud,
     /// A fissure on a square (Cracks Call).
     CracksCall,
+    /// A trap on the square under the unit (Install Trap, `trap.rs`).
+    InstallTrap,
     /// After a resistance check the target sleeps through the rest of the battle
     /// (`changes.stasis_in_battle`).
     Stasis,
@@ -298,6 +300,11 @@ impl SpellType {
         }
     }
 
+    /// A spell only a unit casts, by an ability or a charge: no wizard knows or casts it (Install Trap).
+    pub fn unit_only(&self) -> bool {
+        matches!(self, SpellType::InstallTrap)
+    }
+
     /// Whether extra mana makes the spell stronger.
     pub fn takes_extra_mana(&self, rules: &f4x_def::rules::BattleRules) -> bool {
         match self {
@@ -360,6 +367,7 @@ f4x_def::effect_enum! {
     WarpWood = "warp_wood",
     EarthToMud = "earth_to_mud",
     CracksCall = "cracks_call",
+    InstallTrap = "install_trap",
     Vortex = "vortex",
     Disrupt = "disrupt",
     LifeDrain = "life_drain",
@@ -381,6 +389,7 @@ impl BattleEffect {
             BattleEffect::WarpWood => SpellType::WarpWood,
             BattleEffect::EarthToMud => SpellType::EarthToMud,
             BattleEffect::CracksCall => SpellType::CracksCall,
+            BattleEffect::InstallTrap => SpellType::InstallTrap,
             BattleEffect::Vortex => SpellType::Vortex,
             BattleEffect::Disrupt => SpellType::Disrupt,
             BattleEffect::LifeDrain => SpellType::LifeDrain,

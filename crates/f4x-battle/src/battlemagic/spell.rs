@@ -339,6 +339,10 @@ impl Battle {
                 vec![BattleEvent::WallDestroyed { cell }]
             }
             (SpellType::CracksCall, SpellAim::Tile(cell)) => self.open_fissure(spell, cell),
+            (SpellType::InstallTrap, _) => match self.spell_caster {
+                Some(unit) => vec![self.set_trap(unit)],
+                None => Vec::new(),
+            },
             (SpellType::LifeDrain, SpellAim::Unit(target)) => {
                 let per_penalty = self.rules().spells.life_drain_mana_per_penalty;
                 let extra = extra_mana

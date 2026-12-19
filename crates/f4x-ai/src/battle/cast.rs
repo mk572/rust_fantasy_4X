@@ -89,7 +89,11 @@ pub fn unit_cast_choice(battle: &Battle) -> Option<BattleCommand> {
         let mana = if free { 0 } else { cast.least_mana };
         let def = battle.content.rules.spells.get(cast.spell);
         for &aim in &cast.aims {
-            let judged = scene.judge(cast.spell, def, aim, cast.least_mana, cast.least_mana);
+            let judged = if BattleEffect::of(def) == Some(BattleEffect::InstallTrap) {
+                scene.trap_judged(unit, cast.least_mana)
+            } else {
+                scene.judge(cast.spell, def, aim, cast.least_mana, cast.least_mana)
+            };
             if judged.value < scene.floor_for(&judged, floor) {
                 continue;
             }
@@ -389,6 +393,25 @@ impl Scene<'_> {
                 (odds * (over(self.enemies) - over(self.friends)) + breach).max(0.0)
             }
             _ => breach,
+        }
+    }
+
+    /// Install Trap: the enemy walkers near the unit may end a turn on its square, which the trap
+    /// hurts and holds; the enemy does not know of it. A trap already there is no legal cast.
+    fn trap_judged(&self, unit: usize, mana: u32) -> Judged {
+        let g = self.levers().ground_spells;
+        let value = self.unit(unit).map_or(0.0, |u| {
+            g.trap_share
+                * self.sum(self.enemies, |e| {
+                    e.on_the_ground() && map::distance(e.cell, u.cell) <= g.trap_reach
+                })
+        });
+        Judged {
+            value,
+            harm: value,
+            kills: false,
+            mana,
+            arms: false,
         }
     }
 
@@ -1222,6 +1245,55 @@ mod tests {
             matches!(chosen, Some(BattleCommand::UnitCast { spell, aim: SpellAim::Unit(1), .. }) if spell == fireball),
             "{chosen:?}"
         );
+        Ok(())
+    }
+
+    /// Install Trap (task 1120): the unit sets the trap with an enemy walker near and leaves it with none
+    /// in reach, as the lever `trap_reach` says. The sandbox's content has the spell.
+    #[test]
+    fn a_unit_sets_a_trap_only_with_an_enemy_walker_in_reach() -> TestResult {
+        use f4x_battle::battle::BattleCommand;
+        use f4x_battle::testutil::{open_map, rich_caster, A, D};
+        use f4x_battle::unit::AbilityCast;
+        let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
+        let trap = content
+            .rules
+            .spells
+            .id_numbered(256 /* install_trap */)
+            .ok_or("no install_trap")?;
+        let reach = content.rules.ai_battle.ground_spells.trap_reach;
+        let walker = content
+            .rules
+            .units
+            .id_numbered(104 /* high_men_spearmen */)
+            .ok_or("no spearmen")?;
+        for (gap, sets) in [(reach as i32, true), (reach as i32 + 4, false)] {
+            let make = |side, cell| {
+                let mut u = BattleUnit::from_def(&content.rules, walker, side);
+                u.bind(&content);
+                u.at(cell)
+            };
+            let mut ours = make(Side::Attacker, (4, 10));
+            ours.casting.abilities.push(AbilityCast {
+                spell: trap,
+                max: 1,
+                left: 1,
+                recharge: 0,
+                counter: 0,
+            });
+            let units = vec![ours, make(Side::Defender, (4 + gap, 10))];
+            let mut battle = Battle::new(content.clone(), A, D, open_map(), units, 3);
+            for side in [Side::Attacker, Side::Defender] {
+                battle.set_caster(side, rich_caster());
+            }
+            let _ = battle.start();
+            let chosen = unit_cast_choice(&battle);
+            let cast = matches!(
+                chosen,
+                Some(BattleCommand::UnitCast { spell, aim: SpellAim::None, .. }) if spell == trap
+            );
+            assert_eq!(cast, sets, "an enemy {gap} squares away: {chosen:?}");
+        }
         Ok(())
     }
 

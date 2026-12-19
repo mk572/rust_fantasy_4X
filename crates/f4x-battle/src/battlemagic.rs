@@ -14,6 +14,7 @@ mod gamble;
 pub mod mutate;
 pub mod spell;
 pub mod spell_type;
+pub mod trap;
 pub mod unit_cast;
 pub mod vortex;
 pub mod wizard_cast;

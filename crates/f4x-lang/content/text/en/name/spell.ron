@@ -216,6 +216,7 @@
     213: "Spell of Return",  // spell_of_return
     214: (text: "Tree of Knowledge", an: false),  // tree_of_knowledge
     255: "Wild Boars",  // wild_boars
+    256: "Install Trap",  // install_trap
     215: "Fairy Dust",  // fairy_dust
     216: "Construct Catapult",  // construct_catapult
     217: "Great Lizard",  // great_lizard

@@ -63,6 +63,7 @@
     "refuse_target.already_warped": "That unit has been warped already.",
     "refuse_target.no_wall": "There is no wall on that square.",
     "refuse_target.no_vortex_room": "A vortex cannot be made on that square.",
+    "refuse_target.trap_there": "One of your traps is already set on that square.",
     "refuse_target.bad_square": "The spell cannot be cast on that square.",
     "refuse_target.nothing_to_raise": "That unit cannot be raised from the dead.",
     "refuse_target.nothing_to_animate": "That unit cannot be animated.",

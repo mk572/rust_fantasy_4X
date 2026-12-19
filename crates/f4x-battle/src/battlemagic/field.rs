@@ -774,7 +774,7 @@ impl Battle {
                 u.end_moves();
                 u.attacked = true;
             }
-            if self.units[id].in_stasis {
+            if self.units[id].in_stasis || self.units[id].trapped > 0 {
                 let u = &mut self.units[id];
                 u.end_moves();
                 u.attacked = true;

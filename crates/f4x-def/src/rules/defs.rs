@@ -574,6 +574,9 @@ pub struct AbilityDef {
     /// Counter Immunity (Warlord): the spells the unit casts from its charges cannot be countered.
     #[serde(default)]
     pub uncounterable: bool,
+    /// Trap Immunity (Warlord): a trap on the square the unit ends its turn on does not spring.
+    #[serde(default)]
+    pub trap_immune: bool,
     /// Mariner, Echo of the Deep (Warlord): what the unit gets in a fight on this ground.
     #[serde(default)]
     pub on_ground: Option<GroundGift>,
@@ -1942,6 +1945,20 @@ pub struct BattleChanges {
     pub warp_never_repeats: bool,
 }
 
+/// What a trap does (Install Trap, `docs/warlord.md`): it attacks the first enemy that ends its turn on
+/// it, and holds the one it hurts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct TrapRules {
+    /// Dice of the attack for each of the most moves of the unit that set it, and at least `least_strength`.
+    pub strength_per_move: i32,
+    pub least_strength: i32,
+    /// The chance to hit of each die, in percent (the normal chance doubled).
+    pub hit_percent_more: i32,
+    /// Turns a unit that took damage from the trap cannot move or act.
+    pub trapped_turns: u32,
+}
+
 /// `rules.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -1990,6 +2007,8 @@ pub struct BattleRules {
     pub vortex_crush_damage: i32,
     pub vortex_bolt_strength: i32,
     pub vortex_city_damage: u32,
+    /// The trap of Install Trap and the state it leaves.
+    pub trap: TrapRules,
     /// How thick the scenery of the field is.
     pub scenery: SceneryRules,
     /// What the walls of a city do.

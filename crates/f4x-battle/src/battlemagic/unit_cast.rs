@@ -17,6 +17,7 @@
 //!
 //! Tests: `tests/it/c1_refusal.rs`, `c10_magic.rs` (a unit's cast pays and ends its turn).
 
+use f4x_def::rules::target_error::TargetError;
 use f4x_def::rules::{Rules, SpellDef, SpellId, SpellTarget, UnitId};
 
 use super::caster::SpellAim;
@@ -176,6 +177,9 @@ impl Battle {
         }
         self.check_aim(u.side, spell, &def, &kind, aim)
             .map_err(err)?;
+        if kind == SpellType::InstallTrap && self.has_trap(u.side, u.cell) {
+            return Err(err(SpellError::Target(TargetError::TrapThere)));
+        }
         Ok((def, kind, source, paid, pool))
     }
 

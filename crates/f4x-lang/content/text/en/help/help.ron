@@ -737,4 +737,6 @@ To change a key, copy its line from hotkeys.ron into settings/hotkeys.ron."),
     (index: 3576, title: "Echo of the Deep", text: "The hunting ground of this creature is the water. In a battle on the sea or at a Sorcery node it is invisible, moves 2 faster, defends 10% better and fire does nothing to it."),
     (index: 3577, title: "Lord of Storm", text: "A natural inhabitant of stormy places, completely immune to the effects of Hurricane."),
     (index: 3578, title: "Counter Immunity", text: "The spells this unit casts from its charges cannot be countered."),
+    (index: 3579, title: "Trap Immunity", text: "A trap on the square this unit ends its turn on does not spring."),
+    (index: 3580, title: "Install Trap", text: "Sets a trap on the square under the unit, seen by your side only. The first enemy that ends its turn on it, if it does not fly, has a body and has no Trap Immunity, is attacked with 5 dice for each of the most moves of the unit that set it (at least 10) at twice the usual chance to hit, by a blow that is not magical. A unit it hurts is trapped. The trap is used up when it springs."),
 ]

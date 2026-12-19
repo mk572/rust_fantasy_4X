@@ -240,12 +240,7 @@ pub(crate) fn award_spell(
             let pool: Vec<SpellId> = crate::wizard::magic::open_spells_of(content, realm, level)
                 .into_iter()
                 .filter(|s| !wizard.view().knows(*s))
-                .filter(|s| {
-                    !matches!(
-                        content.rules.spells.get(*s).id.as_str(),
-                        "spell_of_mastery" | "spell_of_return"
-                    )
-                })
+                .filter(|s| !content.settings.spell_library.arcane_closed.contains(s))
                 .collect();
             if !pool.is_empty() {
                 let spell = pool[rng.roll(pool.len() as u32) as usize - 1];

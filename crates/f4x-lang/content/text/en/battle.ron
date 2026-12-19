@@ -25,6 +25,8 @@
     "battle.wall_destroyed": "A section of the wall is destroyed",
     "battle.mud": "The ground turns to mud",
     "battle.fissure": "The earth cracks open",
+    "battle.trap_sprung": "{unit} steps on a trap: {dealt} damage{kills}{held}",
+    "battle.trap_holds": ", and is held fast",
     "battle.vortex": "A magic vortex appears",
     "battle.vortex_name": "Magic Vortex",
     "battle.vortex_hint": "Click a square next to it",
