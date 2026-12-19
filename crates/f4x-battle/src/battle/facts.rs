@@ -143,6 +143,10 @@ pub struct CityFacts {
     pub heavenly_light: Option<SpellId>,
     /// The strength of the Counter Magic the defender starts with (Uranus' Blessing).
     pub counter_magic: u32,
+    /// The battlefield enchantments its buildings put up for the defender (`BuildingDef::siege_spells`).
+    pub siege_fields: Vec<SpellId>,
+    /// What its buildings give the defenders (`BuildingDef::cover`).
+    pub cover: Vec<f4x_def::rules::SiegeCover>,
 }
 
 /// The ground of a fight.
@@ -307,6 +311,19 @@ impl BattleFacts {
         }
     }
 
+    /// What the buildings of the city give every one of its defenders, wherever it stands.
+    fn give_city_cover(&self, unit: &mut BattleUnit) {
+        let Some(city) = &self.ground.city else {
+            return;
+        };
+        for c in city.cover.iter().filter(|c| !c.inside) {
+            let granted = f4x_def::rules::Ability::new(c.grant.num());
+            if !unit.sheet().abilities.contains(&granted) {
+                unit.sheet_mut().abilities.push(granted);
+            }
+        }
+    }
+
     /// Whether a fight is on the sea: no city, and the square's terrain is the ocean.
     fn at_sea(&self) -> bool {
         self.ground.city.is_none() && self.ground.terrain == Some(TerrainClass::Ocean)
@@ -445,6 +462,9 @@ impl Battle {
                 .map(|&i| {
                     let mut bu = group[i].build(side, &facts.content);
                     facts.give_ground_gifts(&mut bu, ocean);
+                    if side == Side::Defender {
+                        facts.give_city_cover(&mut bu);
+                    }
                     // Wind Walking carries the whole stack through the air.
                     if carried {
                         bu.sheet_mut()
@@ -560,6 +580,19 @@ impl Battle {
                     battle.raise_field(Side::Defender, field, cloud);
                 }
             }
+            // The buildings of the city put up their enchantments for the defender.
+            for &spell in &c.siege_fields {
+                if let Some(field) = battle
+                    .content
+                    .rules
+                    .spells
+                    .try_get(spell)
+                    .and_then(Field::of)
+                {
+                    battle.raise_field(Side::Defender, field, spell);
+                }
+            }
+            battle.city_cover = c.cover.clone();
             // Heavenly Light gives the defender True Light in every fight at the city.
             if let Some(light) = c.heavenly_light {
                 battle.raise_field(Side::Defender, Field::TrueLight, light);

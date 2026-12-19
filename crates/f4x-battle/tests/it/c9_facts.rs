@@ -85,6 +85,8 @@ fn city() -> CityFacts {
         cloud_of_shadow: None,
         heavenly_light: None,
         counter_magic: 0,
+        siege_fields: Vec::new(),
+        cover: Vec::new(),
     }
 }
 
@@ -539,4 +541,102 @@ fn an_ability_with_a_ground_gift_gives_it_on_that_ground_only() {
             );
         }
     }
+}
+
+/// The content of a game of the Warlord version, which has the buildings that act in a battle.
+fn warlord() -> std::sync::Arc<f4x_def::content::Content> {
+    let dirs = [f4x_def::testdir::mods_dir().join("warlord")];
+    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let layers = list.layers(f4x_def::modding::Part::Content);
+    let shipped = f4x_def::testdir::shipped_dir();
+    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
+    all.push(&shipped);
+    std::sync::Arc::new(f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")))
+}
+
+#[test]
+fn the_buildings_of_a_city_put_up_their_spells_and_cover_for_its_defender() {
+    use f4x_def::rules::Ability;
+    let content = warlord();
+    let n: Vec<u16> = f4x_battle::testutil::every_unit()
+        .into_iter()
+        .filter(|&u| content.rules.units.id_numbered(u).is_some())
+        .take(3)
+        .collect();
+    let (mut fields, mut everyone, mut inside) = (0, 0, 0);
+    for (_, def) in content.rules.buildings.iter() {
+        let spells: Vec<SpellId> = def
+            .siege_spells
+            .iter()
+            .copied()
+            .filter(|&s| Field::of(content.rules.spells.try_get(s).expect("a spell")).is_some())
+            .collect();
+        if spells.is_empty() && def.cover.is_empty() {
+            continue;
+        }
+        let mut f = facts(&[n[0]], &[n[1], n[2]]);
+        f.content = content.clone();
+        f.ground.city = Some(CityFacts {
+            siege_fields: spells.clone(),
+            cover: def.cover.clone(),
+            ..city()
+        });
+        let mut b = Battle::from_facts(&f).battle;
+        for &spell in &spells {
+            let field =
+                Field::of(content.rules.spells.try_get(spell).expect("a spell")).expect("a field");
+            assert!(
+                b.dispel_difficulty_of(spell, D) > 0,
+                "{} is dispelled with some difficulty",
+                def.id
+            );
+            assert!(b.has_field(Side::Defender, field), "{}", def.id);
+            assert!(!b.has_field(Side::Attacker, field), "{}", def.id);
+            fields += 1;
+        }
+        for cover in &def.cover {
+            let granted = Ability::new(cover.grant.num());
+            if !cover.inside {
+                for u in b.units.iter().filter(|u| u.side == Side::Defender) {
+                    assert!(u.has(granted), "{}", def.id);
+                }
+                assert!(!b.units[0].has(granted), "{}", def.id);
+                everyone += 1;
+                continue;
+            }
+            // A defender inside the city area has it, and one outside, or an attacker, has not.
+            let (home, away) = (1, 0);
+            assert!(b.map.in_city_area(b.units[home].cell), "{}", def.id);
+            assert!(!b.map.in_city_area(b.units[away].cell), "{}", def.id);
+            assert!(b.city_cover_abilities(away).is_empty());
+            assert_eq!(b.city_cover_abilities(home), vec![granted], "{}", def.id);
+            // A shot at it meets the defence rules of the cover; one at a unit outside does not.
+            let mut with = b.units[home].sheet().abilities.clone();
+            with.push(granted);
+            let theirs = f4x_def::rules::immunity::Immunities::of(&with, &[], &content.rules);
+            assert_eq!(b.shot_of(away, home).1.immunities, theirs, "{}", def.id);
+            let outside = b.units[away].cell;
+            let inner = std::mem::replace(&mut b.units[home].cell, outside);
+            assert!(b.city_cover_abilities(home).is_empty(), "{}", def.id);
+            b.units[home].cell = inner;
+            if let Some((has, then)) = cover.instead {
+                b.units[home]
+                    .sheet_mut()
+                    .abilities
+                    .push(Ability::new(has.num()));
+                assert_eq!(
+                    b.city_cover_abilities(home),
+                    vec![Ability::new(then.num())],
+                    "{}",
+                    def.id
+                );
+            }
+            inside += 1;
+        }
+    }
+    assert!(
+        fields > 0 && everyone > 0 && inside > 0,
+        "{fields} {everyone} {inside}"
+    );
 }

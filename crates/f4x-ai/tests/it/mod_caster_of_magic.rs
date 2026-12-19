@@ -1208,6 +1208,8 @@ fn blessed_and_lifted_defenders() -> TestResult {
             cloud_of_shadow: None,
             heavenly_light: None,
             counter_magic: 0,
+            siege_fields: Vec::new(),
+            cover: Vec::new(),
         }),
         node_aura: None,
         node_site: None,

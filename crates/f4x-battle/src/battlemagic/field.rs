@@ -20,7 +20,7 @@ use crate::unit::UnitNow;
 use crate::unit::{BattleUnit, Confusion, FieldBonus};
 
 /// Hooks the spell data names.
-pub const BATTLEFIELD: &str = "battlefield";
+pub use f4x_def::rules::hook_name::BATTLEFIELD;
 
 /// The battlefield enchantments.
 #[derive(
@@ -131,21 +131,33 @@ impl Battle {
     /// (`harm_types`), less the types the spell is an exception for while the rule for it is on
     /// (`death_immunity_exceptions`, `magic_immunity_exceptions`).
     pub fn spares(&self, u: &BattleUnit, spell: SpellId) -> bool {
-        let types = self.content.rules.spells.get(spell).harmful_types(
-            self.death_immunity_exceptions,
-            self.magic_immunity_exceptions,
-        );
+        let types = self
+            .content
+            .rules
+            .spells
+            .try_get(spell)
+            .expect("a spell")
+            .harmful_types(
+                self.death_immunity_exceptions,
+                self.magic_immunity_exceptions,
+            );
         u.is_immune_to_set(types, &self.content.rules)
     }
 
     /// Whether the unit is spared by the battlefield enchantment `field` (the spell that raises it).
     pub fn field_spares(&self, u: &BattleUnit, field: Field) -> bool {
-        self.content
-            .rules
-            .spells
+        // The spells the version has switched off count: a building raises their fields too.
+        let spells = &self.content.rules.spells;
+        spells
             .iter()
-            .filter(|(_, def)| Field::of(def) == Some(field))
-            .any(|(id, _)| self.spares(u, id))
+            .map(|(id, _)| id)
+            .chain(spells.off_nums().map(f4x_def::rules::SpellId::new))
+            .filter(|&id| {
+                spells
+                    .try_get(id)
+                    .is_some_and(|d| Field::of(d) == Some(field))
+            })
+            .any(|id| self.spares(u, id))
     }
 
     /// Whether either side has put it up.

@@ -123,7 +123,7 @@ Also in (task 1032): the Tree of Knowledge (an arcane spell, 2000 research, 250 
 
 Also in (task 1028): what City Hall, the Mill, Mechanician's Guild, Pool of Repentance, Farmer's Market, Brewery, Baray, Dock, Forester's Guild, Tree of Life, Idol of Divine Bull, Sancta Basilica, Temple and Academy give by the city's farmers, workers, citizens, water, minerals or maximum population; Caravanserai's second trade bonus; the Hive's extra room; Lizardmen, Nomad and Troll room from swamp, desert and tundra. Water for the Dock is the ocean squares and the river squares beside them. The Brewery sells at 3 gold a food, as the script does (the manual says 4). The Temple's Orihalcon waits for that mineral.
 
-Not yet: the battle effects (1031); what units get from their city (1030).
+Not yet: nothing of the first cut; the battle effects are in "Buildings in a battle" below.
 
 ## Units
 
@@ -359,3 +359,13 @@ attack and ranged attack, -10 to defend, +2 figures, -50% hit points. Follow-ups
 ## Starting levels of new units (as built, task 1030)
 
 `CreateUnit.CAS` "Unit bonus as unit's veterancy" sets a new unit's level to 2 with a Barracks, 3 with a War College and 4 with an Altar of Battle, and none under Evil Presence. The game already did this by experience, not by level: `Stat::StartingXp` (a `Min` modifier of the building or city enchantment, `city_starting_xp`) is the experience the unit starts with, and the Warlord mod's `level_paths.ron` puts its levels 2, 3 and 4 at 30, 80 and 180, the same numbers the buildings give (Barracks 30, War College 80, Altar of Battle 180 in the mod's `spells.ron`). Evil Presence stops the training (`evil_presence_calm`). The test `a_unit_starts_at_the_level_its_city_trains_it_to` (`c9_warlord.rs`) builds a unit under each training building and checks its experience and that each building raises its level.
+
+## Buildings in a battle (as built, task 1031)
+
+A battle at a city starts from what its buildings say (`BuildingDef`, read by `World::battle_facts` and `Battle::from_facts`):
+
+- `siege_spells`: the spells the city casts for its defender at the start. A battlefield enchantment (hook `battlefield`) is raised for the defender, and a wall (hook `wall`) is the city's. Altar of Storm: Call Lightning; Altar of the Sun: High Prayer; Sancta Basilica: True Light; Lava Smelter: Wall of Fire. Warlord has switched True Light off as a spell, but the Basilica raises its field all the same: a switched-off row is still the spell's data (`try_get`; the dispel and the sparing of units read it).
+- `cover`: abilities the defenders have in a battle at the city (`SiegeCover`): `inside: true` only while a defender stands in the city area (Hillfort: Missile Immunity; Fortification: Large Shield, and Missile Immunity for a unit that has one already, `instead`); otherwise on every defender from the start (Undercity Hive Network: Merging). The inside ones are worked out when an attack meets the defender (`Battle::apply_city_cover`), since the unit moves.
+- City Walls' +3 defence (+1 where the section has fallen) is the base game's (`wall_defence`, `city_defence` in `battle.ron`).
+
+Not built, with a task each: the ground (cliffs, moat, bridges, Baray's water) 1173; the curses of the Witches' Convent and the Altar of the Moon 1174; Disrupt for the defenders 1175; Regeneration with a strength and the Tree of Life 1176.

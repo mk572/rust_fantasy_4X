@@ -895,6 +895,14 @@ pub struct BuildingDef {
     /// the Children of the Mother). Not what a unit gets from a spell; see [`UnitGift`].
     #[serde(default)]
     pub trained: Vec<UnitGift>,
+    /// The spells the city casts for its defender at the start of a battle at it, as if its owner
+    /// had cast them: a battlefield enchantment (Call Lightning, High Prayer, True Light) or a
+    /// wall (Wall of Fire). Not what a spell does to the city (`SpellDef::city`).
+    #[serde(default)]
+    pub siege_spells: Vec<Id<SpellDef>>,
+    /// What the defenders of its city have in a battle at it ([`SiegeCover`]).
+    #[serde(default)]
+    pub cover: Vec<SiegeCover>,
     /// How much the city's builder wants it for each focus, 0 to 3, in the order of the focuses
     /// (`city/autobuild.rs`). `None`: what the builder's own table says, which names the base
     /// game's buildings.
@@ -1003,6 +1011,20 @@ pub enum UnitCut {
 pub struct OreLeft {
     pub ores: Vec<crate::map::FeatureId>,
     pub percent: i32,
+}
+
+/// An ability the units that defend a city have in a battle at it, from one of its buildings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SiegeCover {
+    pub grant: Id<AbilityDef>,
+    /// A unit that has the first ability already gets the second one instead of `grant`
+    /// (Fortification: a Large Shield, then Missile Immunity).
+    #[serde(default)]
+    pub instead: Option<(Id<AbilityDef>, Id<AbilityDef>)>,
+    /// Only a unit standing in the city area has it; otherwise every defender has it.
+    #[serde(default)]
+    pub inside: bool,
 }
 
 /// A lasting gift of a building (or of a global enchantment of the unit's wizard) to the units

@@ -497,6 +497,9 @@ pub struct Battle {
     /// Everyone inside a walled city gets the wall's +3 defence (`RuleSettings::walls_cover_city`).
     #[serde(default)]
     pub walls_cover_city: bool,
+    /// What the buildings of the city give its defenders (`BuildingDef::cover`); the ones that
+    /// every defender has are on the units already.
+    pub city_cover: Vec<f4x_def::rules::SiegeCover>,
     /// The exceptions to death immunity (`RuleSettings::death_immunity_exceptions`).
     #[serde(default)]
     pub death_immunity_exceptions: bool,
@@ -618,6 +621,7 @@ impl Battle {
             spell_caster: None,
             melee_vs_fliers: MeleeVsFliers::default(),
             walls_cover_city: false,
+            city_cover: Vec::new(),
             death_immunity_exceptions: false,
             magic_immunity_exceptions: false,
             max_side: default_side_limit(),
@@ -1052,6 +1056,32 @@ impl Battle {
             rules.wall_defence
         } else {
             rules.city_defence
+        }
+    }
+
+    /// What the buildings of the city give a defender standing where it is (`BuildingDef::cover`
+    /// with `inside`: in the city area), the abilities for its defence rules.
+    pub fn city_cover_abilities(&self, unit: usize) -> Vec<f4x_def::rules::Ability> {
+        use f4x_def::rules::Ability;
+        let u = &self.units[unit];
+        if u.side != Side::Defender || !self.map.in_city_area(u.cell) {
+            return Vec::new();
+        }
+        self.city_cover
+            .iter()
+            .filter(|c| c.inside)
+            .map(|c| match c.instead {
+                Some((has, then)) if u.has(Ability::new(has.num())) => Ability::new(then.num()),
+                _ => Ability::new(c.grant.num()),
+            })
+            .collect()
+    }
+
+    /// The defence rules the cover of the city adds to the state of a unit being hit.
+    pub fn apply_city_cover(&self, unit: usize, state: &mut crate::attack::DefenderState) {
+        let cover = self.city_cover_abilities(unit);
+        if !cover.is_empty() {
+            state.immunities.add_abilities(&cover, &self.content.rules);
         }
     }
 
@@ -1535,6 +1565,8 @@ impl Battle {
         let mut d = self.fighter(def, false);
         a.state.defense += self.city_defense_bonus(att, def) + self.garrison_defense_bonus(att);
         d.state.defense += self.city_defense_bonus(def, att) + self.garrison_defense_bonus(def);
+        self.apply_city_cover(att, &mut a.state);
+        self.apply_city_cover(def, &mut d.state);
         // Invisible creatures are harder to hit (by anyone not immune to illusions).
         for (fighter, hits, hit) in [(&mut a, att, def), (&mut d, def, att)] {
             let penalty = self.invisibility_penalty(hits, hit) + self.blur_penalty(hits, hit);
@@ -1648,6 +1680,7 @@ impl Battle {
             .now_of(&self.units[def])
             .defender_state(&self.content.rules);
         state.defense += self.city_defense_bonus(def, att) + self.garrison_defense_bonus(def);
+        self.apply_city_cover(def, &mut state);
         (shooter, state)
     }
 

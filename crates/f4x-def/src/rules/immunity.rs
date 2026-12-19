@@ -42,6 +42,16 @@ impl Immunities {
         }
     }
 
+    /// Abilities the unit has for the moment (a building's cover at a city) add their rules.
+    pub fn add_abilities(&mut self, abilities: &[Ability], rules: &Rules) {
+        self.rules.extend(
+            abilities
+                .iter()
+                .filter_map(|&a| rules.abilities.try_get(a))
+                .flat_map(|def| def.defence.iter().copied()),
+        );
+    }
+
     /// A lasting spell put on the unit adds its rules (for a defender built by hand in a test).
     #[cfg(any(test, feature = "testutil"))]
     pub fn add_spell(&mut self, spell: SpellId, rules: &Rules) {

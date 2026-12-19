@@ -32,7 +32,9 @@ impl Battle {
     /// How hard the spell `spell` cast by `caster` is to dispel: its own number (its cost when it
     /// has none) times how many times its cost the caster's retorts make a spell of its realm resist.
     pub fn dispel_difficulty_of(&self, spell: SpellId, caster: PlayerId) -> u32 {
-        let def = self.content.rules.spells.get(spell);
+        // A battlefield enchantment a building raises may be of a spell the version has switched
+        // off (True Light under Warlord): its row is still the spell's data.
+        let def = self.content.rules.spells.try_get(spell).expect("a spell");
         let base = if def.dispel_difficulty > 0 {
             def.dispel_difficulty
         } else {

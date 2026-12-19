@@ -56,7 +56,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1023 | Low | Rules | Mark the undead creatures (skeletons, ghouls, zombies, wraiths, death knights) as undead in the unit data |
 | 1026 | Low | Mod / Client | Warlord: the music |
 | 1029 | Medium | Rules / Mod | Warlord: the penalty by distance from the fortress |
-| 1031 | Medium | Battle / Mod | Warlord: city defences and buildings that act in a battle |
 | 1035 | Medium | Mod | Warlord: the heroes |
 | 1036 | Low | Mod / Legal | Warlord: check the rights to the Civizard map tiles, then decide whether to copy them |
 | 1039 | Medium | Rules / Mod | Warlord item powers: Colossal Power, Sacred, Vampiric |
@@ -108,6 +107,10 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1166 | Low | Rules / Mod | Warlord: the Pleasantville scoring option (`ProdCost.CAS`): no cut of the settlers' cost for each city owned |
 | 1171 | Low | Rules / Mod | Warlord: a generic unit takes the race of the city that builds it (`SetStat SRace`), not only the racial changes |
 | 1172 | Low | Rules / Mod | Warlord: the Goblin cut of a generic unit's attack, ranged attack and hit points as the script rounds it (an integer fifth and half taken off) |
+| 1173 | Medium | Battle / Mod | Warlord: the city grounds of Hillfort (cliff ring with four gaps a side), Fortification (moat with two bridges, drawn walls) and Baray (water in the city, Amphibious for the defenders) |
+| 1174 | Medium | Battle / Mod | Warlord: the random curses Witches' Convent and Altar of the Moon put on the attackers of the city (`EnterCombat.CAS`, "NOTCURSEDBYWITCH", "NOTCURSEDBYMOON") *Needs:* 1149, 1150 |
+| 1175 | Low | Battle / Mod | Warlord: a defender of a walled city with no spell charge gets a charge of Disrupt to tear down its own wall (`EnterCombat.CAS` "NOTMANTHEWALL") |
+| 1176 | Medium | Rules / Mod | Warlord: Regeneration with a strength (hit points a turn, not a full heal), and the Tree of Life giving Regeneration 0 to the defenders of its city |
 
 ## Descriptions
 
@@ -379,8 +382,6 @@ units. *Needs:* nothing.
 
 **1029. Warlord: the penalty by distance from the fortress.** `EcoProd.CAS` and its sisters ("Corruption"): gold, food, production and power of a city fall with its distance, capped at 30, the other plane at the cap. Off in the base game. Plan: [`warlord.md`](warlord.md).
 
-**1031. Warlord: city defences and buildings that act in a battle.** City Walls, Fortification, Hillfort and the buildings that enchant the defence (manual, "Defensive Structures"; `EnterCombat.CAS`). Plan: [`warlord.md`](warlord.md). Also: Fortification has no picture in the city and no drawn walls (its Warlord picture is a wall strip).
-
 **1035. Warlord: the heroes.** The mod has Caster of Magic's heroes for now, and the seven Warlord renames as units 343 to 349 (`docs/warlord.md`). Stats, level gains and the 12 new heroes; abilities as far as task 1027's tasks have them. Plan: [`warlord.md`](warlord.md). *Needs:* 1033, 1045.
 
 **1036. Warlord: the Civizard map tiles.** The mod's `tiles/` (1,761 pictures of 20x18) come from the Civizard tileset. The user checks who holds the rights first; the copy script of task 1026 leaves them out until then. Plan: [`warlord.md`](warlord.md). *Needs:* 1026.
@@ -486,3 +487,11 @@ units. *Needs:* nothing.
 **1171. Warlord: the race of a generic unit.** `CreateUnit.CAS` sets the race of a generic unit (a machine or a ship) to the race of the city that builds it. Task 1156 gives it that race's changes but the unit keeps no race of its own (`UnitDef::race` is none), so what depends on a unit's race (the racial unrest of a garrison, the race's own abilities that check it, `DisAbil.CAS` line 817 and 876) does not see it. Decide where a unit instance keeps its race and make the rules that read the race use it. Plan: [`warlord.md`](warlord.md).
 
 **1172. Warlord: the Goblin cut of generic units, as the script rounds it.** The script takes `attack / 5` and `hit points / 2` (whole numbers) off a generic unit a Goblin city builds; our gift is a cut of 20 and 50 percent, rounded down, so an attack of 18 is 14 where the script has 15, and 15 hit points are 7 where it has 8. Give the gift the script's rounding (a new operation or a rounding rule for percents) and check the generic units. Plan: [`warlord.md`](warlord.md).
+
+**1173. Warlord: the city grounds of Hillfort, Fortification and Baray.** The battle map of a city (`map/layout.rs`) draws the houses and the walls. Warlord's buildings change it (manual, "Defensive Structures"; `EnterCombat.CAS` counters `HILLFORTCOMBAT`, `MOATCOMBAT`, `BARAYCOMBAT`): a Hillfort puts an impassable cliff ring round the city with four gaps on each side (only non-corporeal units cross it); a Fortification puts a moat round the walls that only fliers and amphibious units cross, with two bridges; a Baray turns the city area into water and gives every defender Amphibious. Task 1031 gave the defenders the missile immunity and the large shield of the first two (`BuildingDef::cover`); the ground is still the plain city's. Fortification's walls have no picture in the city (task 1048 has the picture). Plan: [`warlord.md`](warlord.md).
+
+**1174. Warlord: the curses of Witches' Convent and Altar of the Moon.** In a battle at the city every attacker unit not immune to magic gets a random curse on its first turn, a chance of one in four with a Witches' Convent (Misfortune, Vertigo, Weakness, Warp Resist, Warp Defense, Warp Attack, by a die) and one in eight with an Altar of the Moon (Possession or Creature Binding, Soul Flay or Hierophany, Black Sleep, Mind Storm, Shatter, Stasis). Some of the curses are tasks of their own (1149, 1150) and some spells need checking. Decide the data shape (a list of curses a building lays on the attackers, with a chance each) and put it on the two buildings. Plan: [`warlord.md`](warlord.md).
+
+**1175. Warlord: Disrupt for the defenders of a walled city.** `EnterCombat.CAS`: a defender of a city with walls that has no spell charge gets one charge of Disrupt (82) so it can tear down its own wall to run away. Give the defender units the charge in a battle at a city with walls (a rule of the battle's start, in data), and check that the AI uses it as a human would. Plan: [`warlord.md`](warlord.md).
+
+**1176. Warlord: Regeneration with a strength, and the Tree of Life.** Warlord's Regeneration has a strength (Regeneration 1 or 2: hit points a turn); ours (ability 54) heals the unit fully. The Tree of Life gives Regeneration 0 to all defenders that do not have it in a battle at its city (`BuildingDef::cover` can carry the ability once it exists); Frost Club Hall and the War Mammoths want Regeneration 1. Decide what strength 0 is, add the strength as a stat of the unit, and read it in the battle's healing. Plan: [`warlord.md`](warlord.md).

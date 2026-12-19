@@ -1121,3 +1121,86 @@ fn a_unit_starts_at_the_level_its_city_trains_it_to() {
     }
     assert!(checked > 0);
 }
+
+#[test]
+fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
+    let (mut seen, mut walls) = (0, 0);
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let at = w.city_position(city).expect("a position");
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let kind = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+            .map(|(u, _)| u)
+            .expect("a unit");
+        // The rival's unit on a free square beside the city, mine inside it.
+        let beside = (-1i32..=1)
+            .flat_map(|dy| (-1i32..=1).map(move |dx| (dx, dy)))
+            .filter(|&d| d != (0, 0))
+            .map(|(dx, dy)| Position {
+                x: (at.x as i32 + dx) as _,
+                y: (at.y as i32 + dy) as _,
+                ..at
+            })
+            .find(|&to| {
+                w.units().units_at(to).is_empty()
+                    && w.economy().city_at(to).is_none()
+                    && w.apply(Command::CreateUnit {
+                        owner: other,
+                        pos: to,
+                        unit: kind,
+                    })
+                    .iter()
+                    .all(|e| !matches!(e, f4x_core::world::Event::Rejected(_)))
+            })
+            .expect("a free square");
+        let attacker = w.units().units_at(beside)[0];
+        let defender = w.units().units_at(at)[0];
+        for (b, def) in rules.buildings.iter() {
+            let spells: Vec<_> = def
+                .siege_spells
+                .iter()
+                .copied()
+                .filter(|&s| {
+                    rules.spells.try_get(s).is_some_and(|d| {
+                        d.hook_args(f4x_def::rules::hook_name::BATTLEFIELD)
+                            .is_some()
+                    })
+                })
+                .collect();
+            let makes_wall = def.siege_spells.iter().any(|&s| {
+                rules
+                    .spells
+                    .try_get(s)
+                    .is_some_and(|d| d.hook_args(f4x_def::rules::hook_name::WALL).is_some())
+            });
+            if spells.is_empty() && def.cover.is_empty() && !makes_wall {
+                continue;
+            }
+            for need in def.requires.clone() {
+                w.cheat_add_building(city, need);
+            }
+            w.cheat_add_building(city, b);
+            let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
+            let city_facts = facts.ground.city.expect("a city");
+            for s in &spells {
+                assert!(
+                    city_facts.siege_fields.iter().any(|f| f.num() == s.num()),
+                    "{name} {}",
+                    def.id
+                );
+            }
+            for c in &def.cover {
+                assert!(city_facts.cover.contains(c), "{name} {}", def.id);
+            }
+            if makes_wall {
+                assert!(city_facts.wall_of_fire, "{name} {}", def.id);
+                walls += 1;
+            }
+            seen += 1;
+        }
+    }
+    assert!(seen > 0 && walls > 0);
+}

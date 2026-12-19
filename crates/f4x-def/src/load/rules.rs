@@ -1781,6 +1781,32 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
                 }
             }
         }
+        for spell in &b.siege_spells {
+            match r.spells.try_get(*spell) {
+                None => p.dangling(F, &at, "siege_spells", "spell", spell.num()),
+                Some(d)
+                    if d.hook_args(crate::rules::hook_name::BATTLEFIELD).is_none()
+                        && d.hook_args(crate::rules::hook_name::WALL).is_none() =>
+                {
+                    p.dangling(F, &at, "siege_spells", "battle spell", spell.num())
+                }
+                _ => {}
+            }
+        }
+        for c in &b.cover {
+            for a in [
+                Some(c.grant),
+                c.instead.map(|i| i.0),
+                c.instead.map(|i| i.1),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if r.abilities.try_get(a).is_none() {
+                    p.dangling(F, &at, "cover", "ability", a.num());
+                }
+            }
+        }
         if let Some(old) = b.replaces {
             if r.buildings.try_get(old).is_none() {
                 p.dangling(F, &at, "replaces", "building", old.num());

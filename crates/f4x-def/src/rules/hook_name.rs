@@ -4,6 +4,8 @@
 
 /// The name of the hook of the city walls, and its arguments.
 pub const WALL: &str = "wall";
+/// The hook of a battlefield enchantment (Call Lightning, True Light, ...) and its argument.
+pub const BATTLEFIELD: &str = "battlefield";
 /// The hook of the spell that does it (`spells.ron`).
 pub const HEROISM: &str = "heroism";
 /// The hook of Word of Recall and Recall Hero. Its argument says whom the spell takes: `anyone`

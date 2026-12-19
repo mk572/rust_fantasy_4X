@@ -116,7 +116,26 @@ impl World {
         let economy = self.economy();
         let city_entity = economy.city_at(site);
         let city = city_entity.map(|c| {
-            let has_wall = |kind: &str| economy.city_has_wall(c, kind);
+            // The spells its buildings cast for the defender: a wall is the city's own, a
+            // battlefield enchantment the battle's.
+            let rules = &self.content.rules;
+            let built: Vec<_> = self
+                .city_buildings(c)
+                .into_iter()
+                .map(|b| rules.buildings.get(b))
+                .collect();
+            let siege: Vec<_> = built
+                .iter()
+                .flat_map(|d| d.siege_spells.iter())
+                .filter_map(|&s| Some((s, rules.spells.try_get(s)?)))
+                .collect();
+            let builds_wall = |kind: &str| {
+                siege.iter().any(|(_, d)| {
+                    d.hook_args(crate::hook::WALL)
+                        .is_some_and(|a| a.iter().any(|x| x == kind))
+                })
+            };
+            let has_wall = |kind: &str| economy.city_has_wall(c, kind) || builds_wall(kind);
             CityFacts {
                 population: self.city_population(c).figures,
                 walled: economy
@@ -132,6 +151,15 @@ impl World {
                 wards: economy.city_wards(c),
                 cloud_of_shadow: economy.held_city_effect(city_entity, CityEffect::CloudOfShadow),
                 heavenly_light: economy.held_city_effect(city_entity, CityEffect::HeavenlyLight),
+                siege_fields: siege
+                    .iter()
+                    .filter(|(_, d)| {
+                        d.hook_args(f4x_def::rules::hook_name::BATTLEFIELD)
+                            .is_some()
+                    })
+                    .map(|&(s, _)| SpellId::new(s.num()))
+                    .collect(),
+                cover: built.iter().flat_map(|d| d.cover.clone()).collect(),
                 counter_magic: if economy.city_has_effect(c, CityEffect::UranusBlessing) {
                     self.content.rules.config.spell_effects.uranus.counter_magic
                 } else {

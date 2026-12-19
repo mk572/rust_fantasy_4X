@@ -845,6 +845,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1027 | Mod / Rules | Warlord: list the unit and hero abilities the game lacks (done) |
 | 1028 | Rules / Mod | Warlord: city output per farmer, worker, citizen, resource and maximum population (done) |
 | 1030 | Rules / Mod | Warlord: what a new unit gets from its city (done) |
+| 1031 | Battle / Mod | Warlord: city defences and buildings that act in a battle (done) |
 | 1032 | Rules / Mod | Warlord: the other building rules (done) |
 | 1033 | Mod | Warlord: import the units, races and names (done) |
 | 1034 | Mod / Rules | Warlord: the four new races (done) |
@@ -2358,6 +2359,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1028. Warlord: city output per farmer, worker, citizen, resource and maximum population (done).** Buildings give by what their city has (`scaled` in `buildings.ron`), Caravanserai counts the trade bonus twice, and maximum population grows with the race's terrain and the Undercity Hive Network (`EcoProd`, `EcoFood`, `EcoGold`, `EcoPower`, `EcoRes`, `EcoUnrest`, `EcoMaxPop`).
 
 **1030. Warlord: what a new unit gets from its city (done).** `CreateUnit.CAS`: bonuses from racial unique buildings, the Alchemist's Guild and ores, permanent on the unit. Plan: [`warlord.md`](warlord.md). `CreateUnit.CAS` also gives starting levels from Barracks and War College; the mod keeps the base thresholds for now.
+
+**1031. Warlord: city defences and buildings that act in a battle (done).** City Walls, Fortification, Hillfort and the buildings that enchant the defence (manual, "Defensive Structures"; `EnterCombat.CAS`). Plan: [`warlord.md`](warlord.md). Also: Fortification has no picture in the city and no drawn walls (its Warlord picture is a wall strip).
 
 **1032. Warlord: the other building rules (done).** The Tree of Knowledge spell and the buildings it gates, discounts by race and retort, Warlord's Hold, the river requirement, and the casting skill of Monument, Linking Towers and Amplifying Tower (`ProdCost.CAS`, `EcoUnrest.CAS`, `EcoSkill.CAS`).
 
