@@ -41,6 +41,13 @@ pub enum Stat {
     /// resistance penalty of its gaze, touch or life steal (only the size counts, so it is kept
     /// positive), or the level of a bonus such as Holy Bonus. Zero when it has none.
     SpecialLevel,
+    /// Added to the strength of the unit's poison touch alone, whatever its `SpecialLevel` is
+    /// (a gaze does not get stronger with it); a unit with no poison of its own has the bonus as
+    /// its strength.
+    PoisonBonus,
+    /// The charges of the spell a unit casts on its own (`UnitDef::cast`): the unit's own number
+    /// is the base, a percent or an add of a building's gift changes it.
+    Charges,
     /// The mana of a unit that casts spells, where it is not what its caster ability gives
     /// (Caster of Magic's Apprentice has 14, the Angel 24, the Djinn 35). Zero: the ability's.
     CasterMana,

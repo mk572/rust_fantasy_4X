@@ -858,6 +858,10 @@ pub struct BuildingDef {
     /// The garrison of its city keeps twice the order (Warlord's Hold).
     #[serde(default)]
     pub garrison_hall: Option<GarrisonHall>,
+    /// What every unit trained in a city with it starts with, for good (Warlord's Mother Fungus:
+    /// the Children of the Mother). Not what a unit gets from a spell; see [`UnitGift`].
+    #[serde(default)]
+    pub trained: Vec<UnitGift>,
     /// How much the city's builder wants it for each focus, 0 to 3, in the order of the focuses
     /// (`city/autobuild.rs`). `None`: what the builder's own table says, which names the base
     /// game's buildings.
@@ -948,6 +952,22 @@ pub enum Discount {
     Race(Id<RaceDef>, u32),
     /// For a wizard with this retort.
     Retort(Id<RetortDef>, u32),
+}
+
+/// A lasting gift of a building to the units trained in its city: a change of a stat or an
+/// ability. It is put on the unit when it is finished and stays with it, wherever it goes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UnitGift {
+    /// `needs`: only a unit whose own record has this stat above 0 gets it (a bonus to the ranged
+    /// attack is for a unit that has one).
+    Modify {
+        stat: Stat,
+        op: ModOp,
+        value: HalfInt,
+        #[serde(default)]
+        needs: Option<Stat>,
+    },
+    Grant(Id<AbilityDef>),
 }
 
 /// A city with such a building counts each garrison unit twice. A wizard whose capital is of one

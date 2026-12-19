@@ -66,11 +66,21 @@ impl SpecialAttacks {
         granted: &[Ability],
         special_level: i32,
     ) -> SpecialAttacks {
+        Self::of_unit_with(abilities, granted, special_level, 0)
+    }
+
+    /// [`Self::of_unit`], with `poison_bonus` more strength for the poison touch (`Stat::PoisonBonus`).
+    pub fn of_unit_with(
+        abilities: &[Ability],
+        granted: &[Ability],
+        special_level: i32,
+        poison_bonus: i32,
+    ) -> SpecialAttacks {
         let has = |name: Ability| abilities.contains(&name);
         let level = special_level.abs();
         SpecialAttacks {
             poison: if has(Ability::new(52 /* poison_touch */)) {
-                level
+                level + poison_bonus.max(0)
             } else {
                 0
             },

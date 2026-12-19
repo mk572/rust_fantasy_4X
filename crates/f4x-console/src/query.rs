@@ -286,7 +286,9 @@ fn say_temp_effects(ctx: &mut Ctx, e: hecs::Entity) {
         .into_iter()
         .map(|t| {
             let what = match t.kind {
-                TempKind::Modifier { stat, op, value } => format!("{stat:?} {op:?} {value}"),
+                TempKind::Modifier {
+                    stat, op, value, ..
+                } => format!("{stat:?} {op:?} {value}"),
                 TempKind::Grant(a) => format!("grants {}", name(a)),
                 TempKind::Remove(a) => format!("removes {}", name(a)),
             };

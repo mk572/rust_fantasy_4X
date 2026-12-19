@@ -1742,6 +1742,13 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
                 p.dangling(F, &at, "garrison_hall", "retort", n.num());
             }
         }
+        for gift in &b.trained {
+            if let crate::rules::UnitGift::Grant(a) = gift {
+                if r.abilities.try_get(*a).is_none() {
+                    p.dangling(F, &at, "trained", "ability", a.num());
+                }
+            }
+        }
         if let Some(old) = b.replaces {
             if r.buildings.try_get(old).is_none() {
                 p.dangling(F, &at, "replaces", "building", old.num());

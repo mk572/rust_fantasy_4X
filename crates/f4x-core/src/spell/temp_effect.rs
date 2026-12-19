@@ -25,6 +25,9 @@ pub enum TempKind {
         stat: Stat,
         op: ModOp,
         value: f4x_def::half_int::HalfInt,
+        /// The building that gave it (a unit trained in its city keeps its gifts: `UnitGift`).
+        #[serde(default)]
+        from: Option<crate::rules::BuildingId>,
     },
     Grant(Ability),
     Remove(Ability),
@@ -62,6 +65,10 @@ pub(crate) fn add_modifier(ecs: &mut hecs::World, who: Target, m: Modifier) {
         stat: m.stat,
         op: m.op,
         value: m.value,
+        from: match m.source {
+            Source::Building(b) => Some(b),
+            _ => None,
+        },
     };
     push_temp(ecs, who, kind);
 }
@@ -83,9 +90,17 @@ impl<'a> UnitView<'a> {
         list.0
             .iter()
             .filter_map(|t| match t.kind {
-                TempKind::Modifier { stat, op, value } => {
-                    Some(Modifier::amount(stat, op, value, Source::Other))
-                }
+                TempKind::Modifier {
+                    stat,
+                    op,
+                    value,
+                    from,
+                } => Some(Modifier::amount(
+                    stat,
+                    op,
+                    value,
+                    from.map_or(Source::Other, Source::Building),
+                )),
                 _ => None,
             })
             .collect()

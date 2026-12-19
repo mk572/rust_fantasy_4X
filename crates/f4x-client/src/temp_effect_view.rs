@@ -25,7 +25,9 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::RangedToHit => "temp.stat_ranged_to_hit",
         Stat::Ammo => "temp.stat_ammo",
         Stat::SpecialLevel => "temp.stat_special_level",
+        Stat::PoisonBonus => "temp.stat_poison_bonus",
         Stat::CasterMana => "temp.stat_caster_mana",
+        Stat::Charges => "temp.stat_charges",
         Stat::Construction => "temp.stat_construction",
         Stat::Transport => "temp.stat_transport",
         Stat::ManaIncome => "temp.stat_mana_income",
@@ -90,7 +92,9 @@ impl App {
         let abilities = &self.game.content().rules.abilities;
         let ability = |id: f4x_def::rules::Ability| self.names.ability_term(abilities.get(id).num);
         let effect = match &t.kind {
-            TempKind::Modifier { stat, op, value } => {
+            TempKind::Modifier {
+                stat, op, value, ..
+            } => {
                 let name = self.text(stat_key(*stat));
                 let key = match op {
                     ModOp::Add => "temp.modifier_add",

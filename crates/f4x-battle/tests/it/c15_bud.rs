@@ -122,6 +122,47 @@ fn a_bud_keeps_the_hosts_enchantments_and_none_of_its_experience() {
 }
 
 #[test]
+fn a_bud_keeps_what_the_hosts_city_buildings_gave_it_and_nothing_else_of_a_building() {
+    use f4x_def::rules::{ModOp, Modifier, Source, UnitGift};
+    let mut b = budder();
+    let rules = &content().rules;
+    let (gifted, plain) = (
+        rules.buildings.iter().find(|(_, d)| !d.trained.is_empty()),
+        rules.buildings.iter().find(|(_, d)| d.trained.is_empty()),
+    );
+    let (gifted, gifts) = gifted.map(|(b, d)| (b, d.trained.clone())).expect("a gift");
+    let plain = plain.map(|(b, _)| b).expect("a building without gifts");
+    for g in &gifts {
+        if let UnitGift::Modify {
+            stat, op, value, ..
+        } = *g
+        {
+            let m = Modifier::amount(stat, op, value, Source::Building(gifted));
+            b.units[0].sheet_mut().modifiers.push(m);
+        }
+    }
+    let other = Modifier::amount(
+        f4x_def::rules::Stat::Melee,
+        ModOp::Add,
+        f4x_def::half_int::HalfInt::from_int(1),
+        Source::Building(plain),
+    );
+    b.units[0].sheet_mut().modifiers.push(other);
+    let id = budded(&bud(&mut b, FREE).expect("it casts"));
+    let from = |u: usize, building| {
+        b.units[u]
+            .sheet()
+            .modifiers
+            .iter()
+            .filter(|m| m.source == Source::Building(building))
+            .count()
+    };
+    assert!(from(0, gifted) > 0);
+    assert_eq!(from(id, gifted), from(0, gifted));
+    assert_eq!(from(id, plain), 0);
+}
+
+#[test]
 fn a_bud_has_the_hosts_share_of_wounds_and_never_more_hit_points() {
     let mut b = budder();
     let whole = b.units[0].max_hit_points();
@@ -169,4 +210,20 @@ fn a_warboss_does_not_count_the_buds_of_its_side() {
     assert!(alone > 0, "the boss's own race gets the horde");
     budded(&bud(&mut b, FREE).expect("it casts"));
     assert_eq!(hit(&b), alone, "a bud adds nothing to the horde");
+}
+
+#[test]
+fn a_poison_bonus_strengthens_the_poison_touch_and_not_the_gaze() {
+    use f4x_battle::special::SpecialAttacks;
+    use f4x_def::rules::Ability;
+    let touch = Ability::new(52 /* poison_touch */);
+    let gaze = Ability::new(14 /* death_gaze */);
+    let plain = SpecialAttacks::of_unit_with(&[touch, gaze], &[], 2, 0);
+    let more = SpecialAttacks::of_unit_with(&[touch, gaze], &[], 2, 1);
+    assert_eq!(more.poison, plain.poison + 1);
+    assert_eq!(more.penalty, plain.penalty);
+    // A unit with no poison of its own has the bonus as its strength once it has the touch.
+    assert_eq!(SpecialAttacks::of_unit_with(&[touch], &[], 0, 1).poison, 1);
+    // Without the touch the bonus is nothing.
+    assert_eq!(SpecialAttacks::of_unit_with(&[gaze], &[], 2, 1).poison, 0);
 }

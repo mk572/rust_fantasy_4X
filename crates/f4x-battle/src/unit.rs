@@ -1047,7 +1047,12 @@ impl BattleUnit {
     }
 
     pub fn special_attacks(&self) -> SpecialAttacks {
-        SpecialAttacks::of_unit(&self.abilities, &self.granted, self.special_level)
+        SpecialAttacks::of_unit_with(
+            &self.abilities,
+            &self.granted,
+            self.special_level,
+            self.poison_bonus,
+        )
     }
 
     /// The attack Super Rampage has turned into another, `(from, to)`: the hero has taken more than its share of its
@@ -1084,7 +1089,12 @@ impl BattleUnit {
             }
         }
         let has = |n: u16| abilities.contains(&Ability::new(n));
-        let mut special = SpecialAttacks::of_unit(&abilities, &self.granted, self.special_level);
+        let mut special = SpecialAttacks::of_unit_with(
+            &abilities,
+            &self.granted,
+            self.special_level,
+            self.poison_bonus,
+        );
         special.wound = abilities
             .iter()
             .find_map(|&a| rules.abilities.try_get(a).and_then(|d| d.wound));

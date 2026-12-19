@@ -11,7 +11,7 @@ use f4x_core::wizard::magic::base_casting_skill;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, World};
 use f4x_def::half_int::HalfInt;
-use f4x_def::rules::{Ability, BuildingDef, Discount, RoomBonus};
+use f4x_def::rules::{Ability, BuildingDef, Discount, ModOp, RoomBonus, UnitGift};
 
 use crate::support::mod_worlds;
 
@@ -425,4 +425,115 @@ fn a_race_with_a_room_bonus_has_that_share_more_room_and_at_least_its_least() {
         checked += 1;
     }
     assert!(checked > 0);
+}
+
+#[test]
+fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
+    let (mut checked, mut cast, mut shooters, mut granted) = (0, 0, 0, 0);
+    for (name, mut w, _, _) in games() {
+        w.add_race_players();
+        let rules = w.content().rules.clone();
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        let sites: Vec<Position> = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .flat_map(|(x, y)| Plane::all().map(move |plane| Position { plane, x, y }))
+            .filter(|&at| w.can_found_city(at).is_ok())
+            .step_by(SITE_STEP)
+            .collect();
+        let mut sites = sites.into_iter();
+        for (race, _) in rules.races.iter() {
+            let Some(at) = sites.next() else { break };
+            let (world, rng) = w.world_and_rng();
+            let city = world.found_neutral_city(at, race, rng);
+            for (b, def) in rules
+                .buildings
+                .iter()
+                .filter(|(_, d)| !d.trained.is_empty())
+            {
+                w.cheat_add_building(city, b);
+                for (u, unit_def) in rules.units.iter().filter(|(_, d)| d.race == Some(race)) {
+                    for &needed in &unit_def.requires {
+                        w.cheat_add_building(city, needed);
+                    }
+                    w.cheat_set_citizens(city, unit_def.min_citizens.max(3));
+                    let item = ProductionItem::Unit(u);
+                    if w.economy().can_build(city, item).is_err() {
+                        continue;
+                    }
+                    w.apply(Command::SetBuildQueue {
+                        city,
+                        items: vec![item],
+                    });
+                    let before = w.units().units_at(at);
+                    let cost = w.economy().item_cost(city, item);
+                    w.apply_production(city, HalfInt::from_int(cost as i32 + 5))
+                        .expect("finished");
+                    let made = w
+                        .units()
+                        .units_at(at)
+                        .into_iter()
+                        .find(|e| !before.contains(e))
+                        .expect("a new unit");
+                    let own = |s: Stat| unit_def.stats.get(&s).map_or(0, |v| v.floor());
+                    for gift in &def.trained {
+                        match *gift {
+                            UnitGift::Grant(a) => {
+                                let a = Ability::new(a.num());
+                                assert!(
+                                    w.units().unit_abilities(made).contains(&a),
+                                    "{name}: {}",
+                                    unit_def.id
+                                );
+                                granted += 1;
+                            }
+                            UnitGift::Modify {
+                                stat,
+                                op: ModOp::Add,
+                                value,
+                                needs,
+                            } => {
+                                let wanted = if needs.is_some_and(|n| own(n) <= 0) {
+                                    own(stat)
+                                } else {
+                                    own(stat) + value.floor()
+                                };
+                                // Weapons from the city's ores may add to it too.
+                                assert!(
+                                    w.units().unit_stat(made, stat) >= wanted,
+                                    "{name}: {} {stat:?} {wanted}",
+                                    unit_def.id
+                                );
+                                shooters += usize::from(needs.is_some());
+                            }
+                            UnitGift::Modify {
+                                stat: Stat::Charges,
+                                op: ModOp::Percent,
+                                value,
+                                ..
+                            } => {
+                                if let Some(own_cast) = unit_def.cast {
+                                    let got = w.units().unit_cast(made).expect("a cast");
+                                    assert_eq!(got.spell, own_cast.spell, "{name}");
+                                    let more = own_cast.charges * value.floor() as u32 / 100;
+                                    assert_eq!(
+                                        got.charges,
+                                        own_cast.charges + more,
+                                        "{name}: {}",
+                                        unit_def.id
+                                    );
+                                    cast += 1;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                checked += 1;
+            }
+        }
+    }
+    assert!(
+        checked > 0 && cast > 0 && shooters > 0 && granted > 0,
+        "{checked} {cast} {shooters} {granted}"
+    );
 }

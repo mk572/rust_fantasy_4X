@@ -255,6 +255,8 @@ pub(crate) struct SpecialsInput<'a> {
     /// The unit's special level (poison strength, the penalty of its touches and gazes) and its
     /// ranged strength, which the abilities that have a number show.
     pub special_level: i32,
+    /// What the poison touch alone has more (`Stat::PoisonBonus`).
+    pub poison_bonus: i32,
     pub ranged: i32,
     /// The abilities an item or a spell gave (their touches cost the target's save more).
     pub granted: &'a [Ability],
@@ -414,10 +416,11 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     // Some abilities show a number: poison strength, the strength of a thrown weapon or a
     // breath, and what a touch or a gaze takes off the target's save (Life Steal and Death
     // Touch since 1.50).
-    let special = f4x_battle::special::SpecialAttacks::of_unit(
+    let special = f4x_battle::special::SpecialAttacks::of_unit_with(
         input.abilities,
         input.granted,
         input.special_level,
+        input.poison_bonus,
     );
     let number = |id: Ability| -> Option<i32> {
         match id.num() {
@@ -695,6 +698,7 @@ impl App {
             rules: &content.rules,
             enchantments,
             special_level: stat(Stat::SpecialLevel),
+            poison_bonus: stat(Stat::PoisonBonus),
             ranged: stat(Stat::Ranged),
             granted: &granted,
             hero_level: def.hero.is_some().then(|| units.unit_level(unit)),
@@ -851,6 +855,7 @@ impl App {
             rules: &content.rules,
             enchantments: Vec::new(),
             special_level: stat(Stat::SpecialLevel),
+            poison_bonus: stat(Stat::PoisonBonus),
             ranged: stat(Stat::Ranged),
             granted: &[],
             hero_level: None,
@@ -947,6 +952,7 @@ impl App {
             rules: &content.rules,
             enchantments,
             special_level: u.special_level,
+            poison_bonus: u.poison_bonus,
             ranged: now.ranged(),
             granted: &u.granted,
             hero_level: def.hero.is_some().then(|| {
@@ -1086,6 +1092,7 @@ mod tests {
             rules: formulas(),
             enchantments: Vec::new(),
             special_level: 0,
+            poison_bonus: 0,
             ranged: 0,
             granted: &[],
             hero_level: None,
@@ -1127,6 +1134,7 @@ mod tests {
             rules: formulas(),
             enchantments: Vec::new(),
             special_level: 0,
+            poison_bonus: 0,
             ranged: 0,
             granted: &[],
             hero_level: None,
@@ -1159,6 +1167,7 @@ mod tests {
             rules: formulas(),
             enchantments: Vec::new(),
             special_level: 0,
+            poison_bonus: 0,
             ranged: 0,
             granted: &[],
             hero_level: None,
@@ -1206,6 +1215,7 @@ mod tests {
             texts: en(),
             rules: formulas(),
             special_level: 2,
+            poison_bonus: 0,
             ranged: 0,
             granted: &granted,
             hero_level: None,
@@ -1246,6 +1256,7 @@ mod tests {
             texts: en(),
             rules: formulas(),
             special_level,
+            poison_bonus: 0,
             ranged,
             granted: &[],
             hero_level: hero,
@@ -1349,6 +1360,7 @@ mod tests {
             texts: en(),
             rules: formulas(),
             special_level: 0,
+            poison_bonus: 0,
             ranged: 0,
             granted: &[],
             hero_level: None,

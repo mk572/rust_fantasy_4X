@@ -697,6 +697,19 @@ impl<'a> UnitView<'a> {
         mods
     }
 
+    /// The spell a unit casts on its own, with the charges it has (its own, and what its city's
+    /// buildings gave it: `Stat::Charges`); `None` for a unit that casts none.
+    pub fn unit_cast(&self, unit: hecs::Entity) -> Option<f4x_def::rules::UnitCast> {
+        let mut cast = self.unit_def(unit)?.cast?;
+        let charges = compute(
+            Stat::Charges,
+            cast.charges as i32,
+            &self.modifiers_shared(unit),
+        );
+        cast.charges = charges.max(0) as u32;
+        Some(cast)
+    }
+
     pub fn unit_stat(&self, unit: hecs::Entity, stat: Stat) -> i32 {
         if stat == Stat::Moves {
             return self.unit_moves(unit).floor();

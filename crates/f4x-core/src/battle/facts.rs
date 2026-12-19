@@ -568,7 +568,7 @@ impl World {
     /// items' spells and its spell save, and the spells its abilities cast (once a battle).
     fn unit_casting(&self, unit: hecs::Entity, abilities: &[Ability]) -> super::UnitCasting {
         let mut casting = super::UnitCasting::of_abilities(abilities, &self.content().rules)
-            .with_cast(self.units().unit_def(unit).and_then(|d| d.cast));
+            .with_cast(self.units().unit_cast(unit));
         if let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) {
             if hero.casting_skill > 0 {
                 casting.innate = hero.spells.clone();

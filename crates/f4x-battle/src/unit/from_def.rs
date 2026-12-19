@@ -74,6 +74,8 @@ impl BattleUnit {
             .extend(host.modifiers.iter().copied().filter(|m| match m.source {
                 Source::Spell(_) => true,
                 Source::Ability(a) => host.granted.contains(&a),
+                // What the city's buildings gave it where it was trained (the Mother Fungus's).
+                Source::Building(b) => !rules.buildings.get(b).trained.is_empty(),
                 _ => false,
             }));
         for &a in &host.granted {
@@ -85,6 +87,13 @@ impl BattleUnit {
             }
         }
         sheet.enchantments = host.enchantments.clone();
+        // Its charges are the unit's own with what the gifts make of them.
+        let cast = rules.units.get(unit).cast.map(|mut c| {
+            c.charges =
+                compute(Stat::Charges, c.charges as i32, &bud.sheet().modifiers).max(0) as u32;
+            c
+        });
+        bud.casting = UnitCasting::of_abilities(&bud.sheet().abilities, rules).with_cast(cast);
         bud
     }
 

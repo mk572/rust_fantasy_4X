@@ -281,6 +281,16 @@ of every attack and spell, not counted by the winner check. At the outcome (`Bat
 `Dead`. The script does this with a one-turn undead mark and 1000 damage; the result is the same. The Orc settlers cast it (one charge). The Orc units a city makes of the generic race are task 1156; the AI does not use it.
 Submerge, Torpedo Missile and Gigantic Submerger are tasks 1154 and 1155.
 
+### Children of the Mother (as built, task 1126, first part)
+
+`BuildingDef::trained` lists `UnitGift`s: a change of a stat (`Modify`, with `needs`: only a unit whose own record has that stat above 0) or an ability (`Grant`) that every unit finished in a city with the
+building starts with, for good (`World::give_trained_gifts` in `city/production.rs`, after the ore abilities). They are temporary effects of the unit (`TempKind::Modifier` now keeps the building it came from, `from`,
+as the modifier's `Source::Building`). The Mother Fungus (61; `CreateUnit.CAS` "Mother Fungus", label 12) gives +1 to block (Warlord's +10 to defend), +2 melee, +2 ranged for a unit that has one, +100 percent `Stat::Charges`
+and Poison Touch with +1 `PoisonBonus` (a stat of its own, added to the strength of the poison touch alone, so a gaze is not stronger for it; the script's "poison +1, or 1 if it had none"). `Stat::Charges` is a new stat: `UnitView::unit_cast`
+is the unit's own `cast` with its modifiers applied, and the battle takes the charges from it. A bud (`bud_of`) keeps the modifiers of buildings that have gifts, and its charges follow them (`COSpell.CAS`: "check if
+original unit has Children of the Mother bonus"). Not done yet, the rest of task 1126: the Guiled bonus (it is Warlord's Survival Instinct, to-defend by the ores near the city, not a charge bonus as the task said) and Archmage's
+Tutition (a Reform spell, with the fortress and the mana and charges it adds).
+
 ### Spell charges (as built, task 1044)
 
 `UnitDef::cast` (`spell`, `charges`, `recharge`) is Warlord's `Spellability`, `Spellcharges` and `Custom16`; the mod's `units.ron` has it on 48 units (names from `UNITS.INI`, matched to our units by race and stats, because the numbers differ from 300 on). A battle unit holds each spell it casts for no mana as an `AbilityCast` (`UnitCasting::abilities`: `max`, `left`, `recharge`, `counter`); a `casts_*` ability is the same with one charge, and a `cast` of the same spell replaces it. A spent charge comes back after `recharge` turns (the counter of `CombatEndTurn.CAS`: it runs while a charge is missing, one more turn gives the charge back). Units whose spell the game lacks (Warlord's unit-ability spells) have no `cast` yet: tasks 1120 to 1123. The units the game lacks (creatures, mercenaries): tasks 1157 to 1163; more charges from buildings: 1126; the display: 1127. Warlord's Blood Lust and Berserk are not our overland Blood Lust (251) and Death's Berserk (178, dropped by Warlord), so the Warmaster, Ogre Lords, Troll Medicinemen and War Chief wait for task 1123.

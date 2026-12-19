@@ -983,6 +983,48 @@ impl World {
         Some(item)
     }
 
+    /// What the buildings of a city give a unit finished there, for good (`BuildingDef::trained`).
+    fn give_trained_gifts(&mut self, city: hecs::Entity, unit: hecs::Entity) {
+        use crate::rules::exec::Target;
+        use f4x_def::rules::{Modifier, Source, UnitGift};
+        let content = self.content().clone();
+        let own = self.units().unit_def(unit).map(|d| d.stats.clone());
+        for b in self.city_buildings(city) {
+            for gift in &content.rules.buildings.get(b).trained {
+                match *gift {
+                    UnitGift::Grant(a) => self.grant_temp_ability(
+                        Target::Unit(unit),
+                        crate::rules::Ability::new(a.num()),
+                    ),
+                    UnitGift::Modify {
+                        stat,
+                        op,
+                        value,
+                        needs,
+                    } => {
+                        let has = needs.is_none_or(|n| {
+                            own.as_ref()
+                                .is_some_and(|stats| stats.get(&n).is_some_and(|v| v.floor() > 0))
+                        });
+                        if has {
+                            crate::spell::temp_effect::add_modifier(
+                                &mut self.ecs,
+                                Target::Unit(unit),
+                                Modifier {
+                                    stat,
+                                    op,
+                                    value,
+                                    source: Source::Building(b),
+                                    types: Default::default(),
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// Add this turn's production and complete the item if it is covered: the city goes on to
     /// the next item of its queue, else the auto-builder's choice, else nothing. With the
     /// setting `keep_surplus_production` what was made above the cost stays for that item,
@@ -1041,6 +1083,7 @@ impl World {
                 ) {
                     self.grant_temp_ability(crate::rules::exec::Target::Unit(unit), ability);
                 }
+                self.give_trained_gifts(city, unit);
             }
             ProductionItem::TradeGoods | ProductionItem::Housing => return None,
         }
