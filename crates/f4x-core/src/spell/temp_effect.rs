@@ -31,6 +31,9 @@ pub enum TempKind {
     },
     Grant(Ability),
     Remove(Ability),
+    /// The unit casts this spell in a battle (its charges are `Stat::Charges`), as a gift of its
+    /// race (task 1156).
+    Cast(f4x_def::rules::SpellId),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -108,6 +111,15 @@ impl<'a> UnitView<'a> {
 
     /// The abilities that come to the unit from its items and from lasting spells, and are not
     /// its own: the original counts their special attacks as not innate (`Combat.c` 12573).
+    /// The spell a unit was given to cast (`TempKind::Cast`), if any.
+    pub(crate) fn temp_cast(&self, unit: hecs::Entity) -> Option<f4x_def::rules::SpellId> {
+        let list = self.ecs.get::<&TempEffects>(unit).ok()?;
+        list.0.iter().find_map(|t| match t.kind {
+            TempKind::Cast(s) => Some(s),
+            _ => None,
+        })
+    }
+
     pub fn unit_granted_abilities(&self, unit: hecs::Entity) -> Vec<Ability> {
         let own = self
             .unit_def(unit)
@@ -400,6 +412,16 @@ impl World {
     /// Put a stat modifier on a unit or city for good.
     pub fn add_temp_modifier(&mut self, who: Target, m: Modifier) {
         add_modifier(&mut self.ecs, who, m);
+    }
+
+    /// Give a unit a spell to cast in a battle, for good (with its charges as a modifier of `Stat::Charges`).
+    pub fn grant_temp_cast(&mut self, who: Target, spell: f4x_def::rules::SpellId) {
+        push_temp(&mut self.ecs, who, TempKind::Cast(spell));
+    }
+
+    /// Take an ability away from a unit, for good.
+    pub fn revoke_temp_ability(&mut self, who: Target, ability: Ability) {
+        push_temp(&mut self.ecs, who, TempKind::Remove(ability));
     }
 
     /// Give a unit an ability it does not have, for good.

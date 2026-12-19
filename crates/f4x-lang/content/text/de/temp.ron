@@ -7,6 +7,7 @@
     "temp.modifier_max": "{stat} höchstens {value}",
     "temp.modifier_set": "{stat} auf {value} gesetzt",
     "temp.grant": "Erhält {ability}",
+    "temp.cast": "Wirkt {spell}",
     "temp.remove": "Verliert {ability}",
     "temp.stat_melee": "Nahkampf",
     "temp.stat_ranged": "Fernkampf",

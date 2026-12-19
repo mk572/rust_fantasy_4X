@@ -1046,17 +1046,42 @@ impl World {
         use f4x_def::rules::{ModOp, Modifier, Source, Stat, UnitGift};
         let content = self.content().clone();
         let own = self.units().unit_def(unit).map(|d| d.stats.clone());
-        let mut givers: Vec<(Source, &[UnitGift])> = Vec::new();
+        let mut givers: Vec<(Source, Vec<UnitGift>)> = Vec::new();
         for b in self.city_buildings(city) {
-            givers.push((Source::Building(b), &content.rules.buildings.get(b).trained));
+            givers.push((
+                Source::Building(b),
+                content.rules.buildings.get(b).trained.clone(),
+            ));
         }
         for (s, def) in content.rules.spells.iter() {
             if !def.trained.is_empty() && self.has_global(owner, s) {
-                givers.push((Source::Spell(s), &def.trained));
+                givers.push((Source::Spell(s), def.trained.clone()));
+            }
+        }
+        // A generic unit (a machine or a ship every race builds) is of the race of the city and has
+        // what the race gives such units (`RaceDef::generic_gifts`, task 1156); a settler is not generic.
+        if let (Some(def), Some(race)) = (self.units().unit_def(unit), self.city_race(city)) {
+            if def.race.is_none() && !def.is_settler() {
+                let gifts: Vec<UnitGift> = content
+                    .rules
+                    .races
+                    .get(race)
+                    .generic_gifts
+                    .iter()
+                    .filter(|g| {
+                        let id = f4x_def::rules::Id::new(def.num);
+                        (g.only.is_empty() || g.only.contains(&id))
+                            && !g.except.contains(&id)
+                            && (g.kinds.is_empty() || g.kinds.contains(&def.kind))
+                            && g.needs.is_none_or(|n| def.stat(n) > 0.0)
+                    })
+                    .map(|g| g.gift.clone())
+                    .collect();
+                givers.push((Source::Race(race), gifts));
             }
         }
         for (from, gifts) in givers {
-            for gift in gifts {
+            for gift in &gifts {
                 let change: Option<(Stat, ModOp, i32)> = match gift {
                     UnitGift::Grant(a) => {
                         self.grant_temp_ability(
@@ -1064,6 +1089,20 @@ impl World {
                             crate::rules::Ability::new(a.num()),
                         );
                         None
+                    }
+                    UnitGift::Revoke(a) => {
+                        self.revoke_temp_ability(
+                            Target::Unit(unit),
+                            crate::rules::Ability::new(a.num()),
+                        );
+                        None
+                    }
+                    UnitGift::Cast { spell, charges } => {
+                        self.grant_temp_cast(
+                            Target::Unit(unit),
+                            crate::rules::SpellId::new(spell.num()),
+                        );
+                        Some((Stat::Charges, ModOp::Add, *charges))
                     }
                     UnitGift::Modify {
                         stat,

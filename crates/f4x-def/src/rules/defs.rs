@@ -107,6 +107,9 @@ pub struct RaceDef {
     /// too (Warlord's Goblins: their tax avoidance).
     #[serde(default)]
     pub tax_cut_percent: i32,
+    /// What the race's cities give the generic units they finish (task 1156).
+    #[serde(default)]
+    pub generic_gifts: Vec<GenericGift>,
     /// Research each citizen makes.
     #[serde(default)]
     pub research_per_citizen: i32,
@@ -1017,6 +1020,14 @@ pub enum UnitGift {
         needs: Option<Stat>,
     },
     Grant(Id<AbilityDef>),
+    /// Takes an ability away from the unit (a catapult that no longer throws rocks).
+    Revoke(Id<AbilityDef>),
+    /// The unit casts this spell in a battle, with this many charges, and had no spell of its own
+    /// (an Orc catapult's Tactical Retreat).
+    Cast {
+        spell: Id<SpellDef>,
+        charges: i32,
+    },
     /// A change of a stat by the mineral veins in the range of the city (each vein of a feature
     /// counts its amount, summed): Warlord's Survival Instinct.
     /// The sum is divided by `divide` (at least 1), rounded toward zero.
@@ -1026,6 +1037,27 @@ pub enum UnitGift {
         per: Vec<(crate::map::FeatureId, i32)>,
         divide: i32,
     },
+}
+
+/// What a race's cities give the generic units (the race-less machines and ships every race builds)
+/// they finish, for good: a unit is of the race of the city that builds it and has its changes
+/// (`CreateUnit.CAS` "Convert generic units to racial units", task 1156). A settler is not generic.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GenericGift {
+    pub gift: UnitGift,
+    /// Only these units get it (none listed: every generic unit does).
+    #[serde(default)]
+    pub only: Vec<Id<UnitDef>>,
+    /// These units do not.
+    #[serde(default)]
+    pub except: Vec<Id<UnitDef>>,
+    /// Only units of these kinds get it (none listed: every kind does): a ship or a machine.
+    #[serde(default)]
+    pub kinds: Vec<UnitKind>,
+    /// Only a unit whose own record has this stat above 0 gets it.
+    #[serde(default)]
+    pub needs: Option<Stat>,
 }
 
 /// A city with such a building counts each garrison unit twice. A wizard whose capital is of one

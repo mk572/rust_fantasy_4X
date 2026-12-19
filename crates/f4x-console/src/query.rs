@@ -291,6 +291,7 @@ fn say_temp_effects(ctx: &mut Ctx, e: hecs::Entity) {
                 } => format!("{stat:?} {op:?} {value}"),
                 TempKind::Grant(a) => format!("grants {}", name(a)),
                 TempKind::Remove(a) => format!("removes {}", name(a)),
+                TempKind::Cast(s) => format!("casts spell {}", s.num()),
             };
             format!("temporary: {what}")
         })

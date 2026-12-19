@@ -118,6 +118,10 @@ impl App {
             TempKind::Remove(id) => {
                 self.text_with("temp.remove", &Args::new().term("ability", ability(*id)))
             }
+            TempKind::Cast(spell) => self.text_with(
+                "temp.cast",
+                &Args::new().term("spell", self.names.spell_term(spell.num())),
+            ),
         };
         effect
     }

@@ -1,16 +1,25 @@
 // The units of Caster of Magic (327 to 333) that Warlord has under other names are not on the race lists.
 (
     change: [
-        (num: 0 /* barbarian */, units: [44,39,40,41,42,43,45,223,206,259,204]),
-        (num: 2 /* dark_elf */, units: [62,57,58,60,59,226,262,201,61,255,64,63,65]),
-        (num: 3 /* draconian */, units: [72,73,66,67,69,68,240,241,233,71,70,75,74]),
-        (num: 6 /* halfling */, units: [93,89,90,91,264,92,242,94,217,205,230], research_per_citizen: 1),
-        (num: 10 /* lizardman */, units: [125,120,121,219,228,124,122,198,235,123,218,261,126]),
-        (num: 12 /* orc */, units: [139,145,137,138,140,141,142,144,246,202,237,250,225,143,211,146]),
-        (num: 13 /* troll */, units: [151,147,148,254,149,150,238,152,153,209]),
+        (num: 0 /* barbarian */, units: [44,39,40,41,42,43,45,223,206,259,204], generic_gifts: [(gift: Grant(24 /* forester */)), (gift: Grant(44 /* mountaineer */)), (gift: Modify(stat: ToHit, op: Add, value: 1))]),
+        (num: 2 /* dark_elf */, units: [62,57,58,60,59,226,262,201,61,255,64,63,65], generic_gifts: [(gift: Modify(stat: Resistance, op: Add, value: 2)), (gift: Revoke(2 /* bow */), except: [37], needs: Some(Ranged)), (gift: Revoke(56 /* rock_throwing */), except: [37], needs: Some(Ranged)), (gift: Grant(17 /* drow_bolt */), except: [37], needs: Some(Ranged)), (gift: Modify(stat: Ranged, op: Set, value: 0), only: [37]), (gift: Modify(stat: Ammo, op: Set, value: 0), only: [37]), (gift: Revoke(56 /* rock_throwing */), only: [37]), (gift: Cast(spell: 95 /* fireball */, charges: 4), only: [37])]),
+        (num: 3 /* draconian */, units: [72,73,66,67,69,68,240,241,233,71,70,75,74], generic_gifts: [(gift: Modify(stat: Resistance, op: Add, value: 1))]),
+        (num: 6 /* halfling */, units: [93,89,90,91,264,92,242,94,217,205,230], research_per_citizen: 1, generic_gifts: [(gift: Modify(stat: Melee, op: Add, value: -1)), (gift: Grant(38 /* lucky */))]),
+        (num: 10 /* lizardman */, units: [125,120,121,219,228,124,122,198,235,123,218,261,126], generic_gifts: [(gift: Modify(stat: Resistance, op: Add, value: -1)), (gift: Modify(stat: MaxHp, op: Add, value: 1))]),
+        (num: 12 /* orc */, units: [139,145,137,138,140,141,142,144,246,202,237,250,225,143,211,146], generic_gifts: [(gift: Cast(spell: 264 /* tactical_retreat */, charges: 1))]),
+        (num: 13 /* troll */, units: [151,147,148,254,149,150,238,152,153,209], generic_gifts: [(gift: Modify(stat: Melee, op: Add, value: 3)), (gift: Modify(stat: MaxHp, op: Add, value: 3)), (gift: Modify(stat: Resistance, op: Add, value: 1))]),
         // What the scripts give a race by itself: Dwarf taxes (`EcoGold.CAS`); Dwarf and Klackon workers are the base's.
-        (num: 4 /* dwarven */, tax_percent: Some(150)),
+        (num: 4 /* dwarven */, tax_percent: Some(150), generic_gifts: [(gift: Grant(44 /* mountaineer */)), (gift: Modify(stat: Defense, op: Add, value: 3)), (gift: Modify(stat: Resistance, op: Add, value: 2))]),
         // Goblin cities pay half the taxes unless the wizard's capital is Goblin too (`EcoGold.CAS`).
-        (num: 17 /* goblin */, tax_cut_percent: 50),
+        (num: 17 /* goblin */, tax_cut_percent: 50, generic_gifts: [(gift: Modify(stat: Melee, op: Percent, value: -20)), (gift: Modify(stat: Ranged, op: Percent, value: -20), needs: Some(Ranged)), (gift: Modify(stat: BlockPercent, op: Add, value: -10)), (gift: Modify(stat: Figures, op: Add, value: 2)), (gift: Modify(stat: MaxHp, op: Percent, value: -50))]),
+        (num: 1 /* beastmen */, generic_gifts: [(gift: Modify(stat: Melee, op: Add, value: 1)), (gift: Modify(stat: MaxHp, op: Add, value: 1))]),
+        (num: 5 /* gnoll */, generic_gifts: [(gift: Modify(stat: Melee, op: Add, value: 2)), (gift: Modify(stat: Moves, op: Add, value: 1))]),
+        (num: 7 /* high_elf */, generic_gifts: [(gift: Grant(24 /* forester */)), (gift: Modify(stat: ToHit, op: Add, value: 1)), (gift: Modify(stat: Resistance, op: Add, value: 2))]),
+        (num: 8 /* high_men */, generic_gifts: [(gift: Modify(stat: Resistance, op: Add, value: -1))]),
+        (num: 9 /* klackon */, generic_gifts: [(gift: Modify(stat: Defense, op: Add, value: 2))]),
+        (num: 11 /* nomad */, generic_gifts: [(gift: Modify(stat: Ammo, op: Add, value: 2), needs: Some(Ammo)), (gift: Modify(stat: Resistance, op: Add, value: 3)), (gift: Modify(stat: Moves, op: Add, value: 1), kinds: [Construct])]),
+        (num: 14 /* xuanyuan */, generic_gifts: [(gift: Modify(stat: Defense, op: Add, value: -1)), (gift: Modify(stat: MaxHp, op: Add, value: 5))]),
+        (num: 15 /* rakhshasa */, generic_gifts: [(gift: Grant(24 /* forester */)), (gift: Modify(stat: Defense, op: Add, value: 1)), (gift: Modify(stat: Moves, op: Add, value: 1))]),
+        (num: 16 /* hawkmen */, generic_gifts: [(gift: Grant(44 /* mountaineer */))]),
     ],
 )

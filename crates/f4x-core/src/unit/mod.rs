@@ -715,7 +715,15 @@ impl<'a> UnitView<'a> {
     /// The spell a unit casts on its own, with the charges it has (its own, and what its city's
     /// buildings gave it: `Stat::Charges`); `None` for a unit that casts none.
     pub fn unit_cast(&self, unit: hecs::Entity) -> Option<f4x_def::rules::UnitCast> {
-        let mut cast = self.unit_def(unit)?.cast?;
+        let mut cast = match self.unit_def(unit)?.cast {
+            Some(own) => own,
+            // A spell its race gave it (task 1156): its charges are all in the modifiers.
+            None => f4x_def::rules::UnitCast {
+                spell: self.temp_cast(unit)?,
+                charges: 0,
+                recharge: 0,
+            },
+        };
         let charges = compute(
             Stat::Charges,
             cast.charges as i32,

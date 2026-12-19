@@ -923,3 +923,131 @@ fn a_new_game_has_a_neutral_player_for_each_race_that_is_on_and_for_no_other() {
         }
     }
 }
+
+#[test]
+fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
+    use f4x_def::rules::stats::{compute, Modifier, Source};
+    let (mut units, mut gifts_seen) = (0, 0);
+    for (name, mut w, _, _) in games() {
+        w.add_race_players();
+        let rules = w.content().rules.clone();
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        let mut sites = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .flat_map(|(x, y)| Plane::all().map(move |plane| Position { plane, x, y }))
+            .filter(|&at| w.can_found_city(at).is_ok())
+            .step_by(SITE_STEP)
+            .collect::<Vec<_>>()
+            .into_iter();
+        for (race, race_def) in rules.races.iter() {
+            if race_def.generic_gifts.is_empty() {
+                continue;
+            }
+            let Some(at) = sites.next() else { break };
+            let (world, rng) = w.world_and_rng();
+            let city = world.found_neutral_city(at, race, rng);
+            w.cheat_set_citizens(city, 3);
+            for (u, def) in rules.units.iter().filter(|(_, d)| d.race.is_none()) {
+                let item = ProductionItem::Unit(u);
+                if !def.is_fighter() || def.is_settler() {
+                    continue;
+                }
+                for &needed in &def.requires {
+                    w.cheat_add_building(city, needed);
+                }
+                if w.economy().can_build(city, item).is_err() {
+                    continue;
+                }
+                w.apply(Command::SetBuildQueue {
+                    city,
+                    items: vec![item],
+                });
+                let before = w.units().units_at(at);
+                let cost = w.economy().item_cost(city, item);
+                w.apply_production(city, HalfInt::from_int(cost as i32 + 5))
+                    .expect("finished");
+                let made = w
+                    .units()
+                    .units_at(at)
+                    .into_iter()
+                    .find(|e| !before.contains(e))
+                    .expect("a new unit");
+                units += 1;
+                let meant: Vec<_> = race_def
+                    .generic_gifts
+                    .iter()
+                    .filter(|g| {
+                        let id = f4x_def::rules::Id::new(def.num);
+                        (g.only.is_empty() || g.only.contains(&id))
+                            && !g.except.contains(&id)
+                            && (g.kinds.is_empty() || g.kinds.contains(&def.kind))
+                            && g.needs.is_none_or(|n| def.stat(n) > 0.0)
+                    })
+                    .map(|g| &g.gift)
+                    .collect();
+                gifts_seen += meant.len();
+                let abilities = w.units().unit_abilities(made);
+                let mods: Vec<Modifier> = meant
+                    .iter()
+                    .filter_map(|g| match g {
+                        UnitGift::Modify {
+                            stat, op, value, ..
+                        } => Some(Modifier::amount(*stat, *op, *value, Source::Race(race))),
+                        UnitGift::Cast { charges, .. } => Some(Modifier::new(
+                            Stat::Charges,
+                            ModOp::Add,
+                            *charges,
+                            Source::Race(race),
+                        )),
+                        _ => None,
+                    })
+                    .collect();
+                for g in &meant {
+                    match g {
+                        UnitGift::Grant(a) => assert!(
+                            abilities.contains(&Ability::new(a.num())),
+                            "{name} {} {}",
+                            race_def.id,
+                            def.id
+                        ),
+                        UnitGift::Revoke(a) => assert!(
+                            !abilities.contains(&Ability::new(a.num())),
+                            "{name} {} {}",
+                            race_def.id,
+                            def.id
+                        ),
+                        UnitGift::Cast { spell, charges } => {
+                            let cast = w.units().unit_cast(made).expect("it casts");
+                            assert_eq!(cast.spell.num(), spell.num());
+                            assert_eq!(cast.charges as i32, *charges, "{name} {}", def.id);
+                        }
+                        _ => {}
+                    }
+                }
+                for stat in [
+                    Stat::Melee,
+                    Stat::Ranged,
+                    Stat::Ammo,
+                    Stat::Defense,
+                    Stat::Resistance,
+                    Stat::MaxHp,
+                    Stat::Figures,
+                    Stat::ToHit,
+                    Stat::BlockPercent,
+                ] {
+                    let own = def.stats.get(&stat).map_or(0, |v| v.floor());
+                    let own_mods: Vec<Modifier> =
+                        mods.iter().filter(|m| m.stat == stat).copied().collect();
+                    assert_eq!(
+                        w.units().unit_stat(made, stat),
+                        compute(stat, own, &own_mods),
+                        "{name} {} {} {stat:?}",
+                        race_def.id,
+                        def.id
+                    );
+                }
+            }
+        }
+    }
+    assert!(units > 0 && gifts_seen > 0, "{units} {gifts_seen}");
+}

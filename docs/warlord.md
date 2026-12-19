@@ -344,3 +344,14 @@ Sirens' stoning touch (task 1169) and the Swarm Queen's Holy Bonus (task 1170).
 `ToDefend` of `UNITS.INI` is `Stat::BlockPercent` (task 1126's stat): 40 for the War Monk, Minotaurs, Golem, Stag Beetle, Dragon Turtle, Colossus, Sea Lord, Xuanyuan's War Monks and Immortals, 30 for the Ogre Lords and the
 Goblin Warboss, 20 for the other goblin units (the summoned units that have it come with their tasks, 1158 to 1163). The Dervish hero has `Thrown` 1 and the thrown ability, as the Dervish unit. A zero in the script
 means the unit has none (`Ranged=0`), so the Sirens' `StoningTouch=0` takes the stoning touch off them. The Swarm Queen has Holy Bonus at level 1.
+
+## The racial changes of generic units (as built, task 1156)
+
+A generic unit is one with no race (the catapult, ballista, trireme, galley, warship and fire galley); a settler is not one, the settlers are the race's own. `CreateUnit.CAS` "Convert generic units to racial units" gives the unit
+the changes of the race of the city that builds it. They are data now: `RaceDef::generic_gifts`, a list of `GenericGift` (a `UnitGift`, and the units (`only`, `except`), unit kinds and stat it needs), given when the unit is
+finished (`give_trained_gifts` in `city/production.rs`, with the source `Source::Race`). `UnitGift` has two more variants for it: `Revoke` (an ability taken away) and `Cast` (a spell the unit casts, with its charges; the
+spell is a temporary effect `TempKind::Cast` and `UnitView::unit_cast` reads it when the unit has none of its own). The Warlord mod lists the 18 races' changes in `races.ron`: Barbarian forester, mountaineer and +1 to hit;
+Beastmen +1 attack and hit point; Dark Elf +2 resistance and a drow bolt for the rock or arrow of ranged units, and the catapult trades its shot for a Fireball of 4 charges; Draconian +1 resistance; Dwarf mountaineer, +3
+defence, +2 resistance; Gnoll +2 attack, +1 move; Halfling -1 attack and Lucky; High Elf forester, +1 to hit, +2 resistance; High Men -1 resistance; Klackon +2 defence; Lizardman -1 resistance, +1 hit point; Nomad +2 ammunition,
++3 resistance and +1 move for the machines; Orc a Tactical Retreat; Troll +3 attack, +3 hit points, +1 resistance; Xuanyuan -1 defence, +5 hit points; Rakhshasa forester, +1 defence, +1 move; Hawkmen mountaineer; Goblin -20%
+attack and ranged attack, -10 to defend, +2 figures, -50% hit points. Follow-ups: the unit's own race (task 1171) and the Goblin rounding (task 1172).
