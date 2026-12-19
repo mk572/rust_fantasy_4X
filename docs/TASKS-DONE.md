@@ -899,6 +899,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1110 | Mod / Research | Caster of Magic: the last unread pieces of the spell routines (task 1109) (done)
 | 1111 | Mod / Rules | Caster of Magic: a book found at a lair stops the research of the Spell of Mastery and keeps its progress (done)
 | 1113 | Mod | Caster of Magic: the retorts and buildings of the program's lists that its own took the place of are switched off (done) |
+| 1132 | Rules / Mod | Warlord: Xuanyuan room (a quarter more, at least one: `EcoMaxPop.CAS`) (done) |
 
 ## Descriptions
 
@@ -2439,3 +2440,5 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 *Done (the owner's choice, 19 December 2026):* the program's stop-and-restore is not copied. In every game, a spell gained while the Spell of Mastery is being researched (gift, exchange, treasure, Spell Binding) takes its share (`mastery_gained_percent`) off the research left on it (`WizardMut::discount_mastery_research`), the same share it takes off the spell's cost. The original lowers only the stored cost of a later start.
 
 **1113. Caster of Magic: retorts and buildings that are not in it (done).** Found in tasks 1085 and 1084. The DLC's tables (`BUILDDAT.LBX`, the retort names in `WIZARDS.EXE`) give slots 4, 13 and 23 of the buildings to the Colosseum, Magic Market and Amplifying Tower, and slots 2 to 6, 11 and 12 of the retorts to Specialist, Tactician, Omniscient, Cult Leader, Guardian, Astrologer and Spellweaver. So the mod's `retorts.ron` switches off Chaos, Nature and Sorcery Mastery, Infernal and Divine Power, Mana Focusing and Node Mastery (no pick screen, wizard lottery or lair treasure offers them), and `buildings.ron` the Armory, Ship Yard and Temple (with Warlord's buildings, off already). `World::set_content` takes a switched-off building out of the cities of a game made with other content (the tests swap a mod into worlds made with the base); the code-coupling check of `f4x-newgame` accepts a retort the mod switched off.
+
+**1132. Warlord: Xuanyuan room (done).** `EcoMaxPop.CAS`: a Xuanyuan city has a quarter more room and at least one citizen more (`XYBONUS = max(MP / 4, 4)` in the script's quarters), after the land and the race's terrain room. It is `RaceDef::room_bonus` (`percent`, `least`), set for Xuanyuan in `races.ron` and applied in `size_limit` (`city/economy.rs`), before the spells and the buildings. Plan: [`warlord.md`](warlord.md).

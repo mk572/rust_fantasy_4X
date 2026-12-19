@@ -27,6 +27,13 @@ pub struct PlaneWeight {
     pub myrror: u32,
 }
 
+/// The room a race's cities have beyond the land's and the terrain's: `percent` of it, at least `least`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoomBonus {
+    pub percent: u32,
+    pub least: u32,
+}
+
 /// The food each farmer grows, for a race that names no value of its own (`RaceDef::farmer_food`;
 /// halflings: 3). Fixed on purpose, no setting: the growth, the prices and the AI's plans are all
 /// made for it, so another base would need a rework of the game, not a switch.
@@ -94,6 +101,10 @@ pub struct RaceDef {
     /// eighths of a citizen.
     #[serde(default)]
     pub room_per_terrain: Vec<(crate::map::TerrainClass, u32)>,
+    /// More room for the race's cities (Xuanyuan): a share of what the land and the race's terrain
+    /// give, and at least so many citizens (`EcoMaxPop.CAS`).
+    #[serde(default)]
+    pub room_bonus: Option<RoomBonus>,
     /// Base chance (percent) per turn that an outpost of the race grows.
     pub outpost_growth: i32,
     /// Houses in the city picture: 0 standard, 1 tree houses, 2 mounds.

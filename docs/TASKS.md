@@ -100,7 +100,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1129 | Medium | Rules / Mod | Warlord: what the scripts give a race by itself (Dwarf and Klackon workers, Dwarf taxes and minerals, Goblin tax avoidance) |
 | 1130 | Medium | Rules / Mod | Warlord: units with both a ranged and a thrown or breath attack |
 | 1131 | Low | Rules / Mod | Warlord: the To Defend percent of four units (40%) and of the goblins (20%) |
-| 1132 | Medium | Rules / Mod | Warlord: Xuanyuan room (a quarter more, at least one: `EcoMaxPop.CAS`) |
 | 1133 | Medium | Rules / Mod | Warlord: the growth a race has by the terrain of its city square and area (`EcoGrowth.CAS`), and Dwarf farmers |
 | 1134 | Low | Rules / Battle | Warlord: units with two levels of special attack (Sirens: poison and death gaze, Poxbearers: poison and death touch) |
 
@@ -463,8 +462,6 @@ units. *Needs:* nothing.
 **1130. Warlord: a ranged attack and a thrown or breath attack on one unit.** 19 units (Bowmen with Thrown, Musketeers, Steam Tank, ...) have both in `UNITS.INI`; the game keeps only the ranged one (one ranged attack per unit). Decide how a unit holds both (a second attack kind on the sheet, used in melee for the thrown and breath ones as the original's Thrown and Fire Breath are) and give them to the 19 units. Plan: [`warlord.md`](warlord.md).
 
 **1131. Warlord: To Defend as a percent.** Minotaurs, Golem, Stag Beetle and Dragon Turtle have 40% To Defend, and the goblins 20% (`UNITS.INI` `ToDefend`), where the game has the Defense stat and a plus of ten percent on the die (`plus_sides`, task 1117's d100). Give units a block bonus in percent (the `block_sides` of `FieldBonus`) from a stat or an ability, and set it for them. Plan: [`warlord.md`](warlord.md).
-
-**1132. Warlord: Xuanyuan room.** `EcoMaxPop.CAS`: a Xuanyuan city has a quarter more room (counted in quarter units) and at least one more, before the other bonuses: `XYBONUS = max(MP / 4, 4)` in the script's quarters. Add it as a race rule in the data and the city's maximum population. Plan: [`warlord.md`](warlord.md).
 
 **1133. Warlord: growth by terrain.** `EcoGrowth.CAS` (lines 296 to 620): the growth of a city depends on its race and on the terrain of its own square and of its area (Klackon, Dwarf, Xuanyuan, Goblin and the others have their own tables), and Dwarf farmers. Read the script, find what the game's growth rule (`city/growth.rs`) already holds, and put the rest in data per race and terrain. Plan: [`warlord.md`](warlord.md).
 

@@ -1503,6 +1503,13 @@ impl<'a> Economy<'a> {
                     .sum()
             });
         let max_size = max_size + eighths / 8;
+        let max_size = match race_id
+            .map(|r| self.content.rules.races.get(r))
+            .and_then(|race| race.room_bonus)
+        {
+            Some(more) => max_size + (max_size * more.percent / 100).max(more.least),
+            None => max_size,
+        };
         let spells = &self.content.rules.config.spell_effects;
         let max_size = if self.city_has_effect(city, CityEffect::Drought) {
             max_size.saturating_sub(spells.drought_size_penalty)

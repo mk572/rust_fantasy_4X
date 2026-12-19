@@ -11,7 +11,7 @@ use f4x_core::wizard::magic::base_casting_skill;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, World};
 use f4x_def::half_int::HalfInt;
-use f4x_def::rules::{Ability, BuildingDef, Discount};
+use f4x_def::rules::{Ability, BuildingDef, Discount, RoomBonus};
 
 use crate::support::mod_worlds;
 
@@ -364,4 +364,65 @@ fn a_unit_that_needs_land_or_citizens_waits_for_them() {
         small > 0 && landless > 0 && made > 0,
         "{small} {landless} {made}"
     );
+}
+
+#[test]
+fn a_race_with_a_room_bonus_has_that_share_more_room_and_at_least_its_least() {
+    let mut checked = 0;
+    for (name, mut w, _, city) in games() {
+        let Some(race) = w.economy().city_race(city) else {
+            continue;
+        };
+        let Some(num) = w
+            .content()
+            .rules
+            .races
+            .iter()
+            .find(|(id, _)| *id == race)
+            .map(|(_, d)| d.num)
+        else {
+            continue;
+        };
+        let size = |w: &World| w.economy().city_economy(city).expect("an economy").max_size;
+        let set = |w: &mut World, bonus: Option<RoomBonus>| {
+            let mut content = w.content().clone();
+            content
+                .rules
+                .races
+                .by_num_mut(num)
+                .expect("the race")
+                .room_bonus = bonus;
+            content.loaded = None;
+            w.set_content(content);
+        };
+        set(&mut w, None);
+        let plain = size(&w);
+        // A share that is more than the least, and a least that is more than the share.
+        set(
+            &mut w,
+            Some(RoomBonus {
+                percent: 50,
+                least: 0,
+            }),
+        );
+        assert_eq!(
+            size(&w),
+            (plain + plain * 50 / 100).min(w.economy().max_city_size()),
+            "{name}"
+        );
+        set(
+            &mut w,
+            Some(RoomBonus {
+                percent: 0,
+                least: 2,
+            }),
+        );
+        assert_eq!(
+            size(&w),
+            (plain + 2).min(w.economy().max_city_size()),
+            "{name}"
+        );
+        checked += 1;
+    }
+    assert!(checked > 0);
 }
