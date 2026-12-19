@@ -863,6 +863,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1056 | Battle / Mod | ~~Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision~~ (done) |
 | 1057 | Mod / Art | Warlord: pictures of the four new races (done) |
 | 1058 | Client / Mod | Art and sound tables and lookups use numbers, not names (done) |
+| 1059 | Rules / Client / AI | The unit sheet's ability order is a list written in code (done) |
 | 1060 | Mod / Rules | (done) Caster of Magic: close the remaining gaps of `caster_of_magic_gaps.md` |
 | 1061 | Mod | (done) Caster of Magic: check the starting buildings settings against the program |
 | 1062 | Mod / Def | `disable` in table patches (done) |
@@ -2365,6 +2366,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1057. Warlord: pictures of the four new races (done).** Their townsfolk are Warlord's own (`RaceArt::citizens`, `App::townsfolk_pic`, `scripts/warlord_mod_art.py --townsfolk`); the borrowed set shows where the files are missing. Goblin houses are the mounds (house type 2); Warlord has one generic Settlers and one Manticores row, so those keep borrowing unit pictures. Plan: [`warlord.md`](warlord.md).
 
 **1058. Art and sound tables and lookups use numbers (done).** `unit_art.ron`, `icon_art.ron` and `sound.ron` (shipped and mods) are keyed by name: key them by number. Race pictures are chosen by the race's number through a client table, and `RaceDef::picture` goes. The other places that derive a picture, piece of music or city-picture slot from the original's rows (wizard music, the summoning and raising scenes, the building ranges in `cityscape.rs`, the race icon of the game-over and neutral screens) read a table too. Follows the three content rules in `CLAUDE.md`.
+
+**1059. The unit sheet's ability order (done).** `LISTED` moved from `unit_sheet.rs` into `sheet_abilities` of `icon_art.ron` (a mod's entries come after; `SpecialsInput::listed`; `check_icon_art` reports unknown and repeated numbers). The list had none of Warlord's unit abilities (Stealth, Bloodsucker, Healing Aura, Mechanical, Goblin Horde, Mariner and the rest), so no sheet showed them; they are in now.
 
 **1060. (done) Caster of Magic: close the remaining gaps.** What `docs/caster_of_magic_gaps.md` still lists: heroes (fortress casting skill, spell points, skill values, the Necromancer's spells, Thief and Ranger abilities), fortress lightning and power, item bonus limits, Summoning Circle's cost, the city rules seen but not done (gold limit, Famine, Nature's Eye, retorts), the Poor and Rich mineral and Climate settings, Orihalcon in new-ore events, and the rows under "Not verified" and "Not checked". Check each against the program before changing it, and take its row out of the report.
 

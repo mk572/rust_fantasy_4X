@@ -66,7 +66,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1046 | Low | Mod / Research | Warlord: find out whether the six item powers without an item type can be crafted |
 | 1048 | Low | Mod / Art | Warlord: find the missing building pictures |
 | 1052 | Low | Client | The text of a world event can spill out of its box |
-| 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
 | 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
@@ -390,8 +389,6 @@ units. *Needs:* nothing.
 **1048. Warlord: find the missing building pictures.** Monument and Linking Towers (they borrow the Amplifying Tower's) and Fortification (none; Warlord's `Building41` is a wall strip) have no picture in the mod's folder or the DOS Caster of Magic DLC. They are possibly only in Caster of Magic for Windows (its own graphics data, buildings 35, 36 and 41): look there, and add them to `scripts/warlord_mod_art.py`. Magic Market and Amplifying Tower, taken from the DLC now, may have redrawn pictures there too. Plan: [`warlord.md`](warlord.md).
 
 **1052. The text of a world event can spill out of its box.** Seen with the Conjunction of Chaos: its five lines run below the box (`f4x-client --seed 3 --turns 43 --shot FILE` with the Warlord mod).
-
-**1059. The unit sheet's ability order.** `LISTED` in `unit_sheet.rs` names the abilities the unit sheet shows and their order. It belongs in a setting file (the content rules in `CLAUDE.md`). Found in task 1058, which did not search the code for every such list.
 
 **1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
 

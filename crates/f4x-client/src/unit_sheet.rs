@@ -220,76 +220,6 @@ pub(crate) fn quiver_name(texts: &Texts, abilities: &[Ability], ammo: i32) -> Op
     Some(texts.get(key, &Args::new().count("n", ammo)))
 }
 
-const LISTED: &[Ability] = &[
-    // Movement and special unit abilities (`USW_Abilities`).
-    Ability::new(67 /* teleport */),
-    Ability::new(24 /* forester */),
-    Ability::new(44 /* mountaineer */),
-    Ability::new(49 /* pathfinding */),
-    Ability::new(33 /* large_shield */),
-    Ability::new(69 /* wall_crusher */),
-    Ability::new(26 /* healer */),
-    Ability::new(11 /* create_outpost */),
-    Ability::new(32 /* invisibility */),
-    Ability::new(12 /* create_undead */),
-    Ability::new(37 /* long_range */),
-    Ability::new(106 /* quick_casting */),
-    Ability::new(41 /* meld */),
-    Ability::new(48 /* non_corporeal */),
-    Ability::new(73 /* wind_walking */),
-    Ability::new(54 /* regeneration */),
-    Ability::new(53 /* purify */),
-    Ability::new(47 /* negate_first_strike */),
-    Ability::new(50 /* planar_travel */),
-    Ability::new(70 /* water_walking */),
-    // Summoning and spell casting.
-    Ability::new(66 /* summon_demon */),
-    Ability::new(60 /* spellcaster */),
-    Ability::new(61 /* spellcaster_major */),
-    // Immunities and bonuses (`USW_Attributes_1` and `_2`).
-    Ability::new(38 /* lucky */),
-    Ability::new(51 /* poison_immunity */),
-    Ability::new(20 /* fire_immunity */),
-    Ability::new(64 /* stoning_immunity */),
-    Ability::new(71 /* weapon_immunity */),
-    Ability::new(43 /* missile_immunity */),
-    Ability::new(30 /* illusion_immunity */),
-    Ability::new(9 /* cold_immunity */),
-    Ability::new(39 /* magic_immunity */),
-    Ability::new(15 /* death_immunity */),
-    Ability::new(5 /* casts_healing */),
-    Ability::new(4 /* casts_fireball */),
-    Ability::new(3 /* casts_doom_bolt */),
-    Ability::new(31 /* immolation */),
-    Ability::new(7 /* cause_fear */),
-    Ability::new(6 /* casts_web */),
-    Ability::new(55 /* resist_all */),
-    Ability::new(148 /* resist_elements */),
-    Ability::new(27 /* holy_bonus */),
-    // Attack flags (`USW_ATK_Flags`) and the special ranged attacks (`USW_SR_Attacks`).
-    Ability::new(0 /* armor_piercing */),
-    Ability::new(52 /* poison_touch */),
-    Ability::new(34 /* life_steal */),
-    Ability::new(100 /* doom_damage */),
-    Ability::new(99 /* destruction */),
-    Ability::new(29 /* illusion_attack */),
-    Ability::new(65 /* stoning_touch */),
-    Ability::new(98 /* death_touch */),
-    Ability::new(101 /* power_drain */),
-    Ability::new(16 /* dispel_evil */),
-    Ability::new(22 /* first_strike */),
-    Ability::new(68 /* thrown */),
-    Ability::new(19 /* fire_breath */),
-    Ability::new(36 /* lightning_breath */),
-    Ability::new(63 /* stoning_gaze */),
-    Ability::new(14 /* death_gaze */),
-    Ability::new(45 /* doom_gaze */),
-    // Ours and Caster of Magic's.
-    Ability::new(128 /* primal_force */),
-    Ability::new(105 /* supernatural */),
-    Ability::new(107 /* sharpshooting */),
-];
-
 /// The spell whose curse shows over a unit with these lasting spells in a battle, the first of
 /// `curses` it has (`spell_art.ron`). Black Sleep has none, as in the original, which only greys the
 /// figure.
@@ -315,6 +245,8 @@ pub(crate) struct SpecialsInput<'a> {
     pub undead: bool,
     /// How many land units a ship carries (0 for everything else).
     pub transport: i32,
+    /// The abilities the sheet lists, in order (`sheet_abilities` of `icon_art.ron`).
+    pub listed: &'a [u16],
     /// Display name of an ability.
     pub ability_name: &'a dyn Fn(Ability) -> String,
     /// The help topic of an ability (its `help`).
@@ -500,7 +432,8 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
         }
         .filter(|&n| n != 0)
     };
-    for &id in LISTED {
+    for &id in input.listed {
+        let id = Ability::new(id);
         if !has(id) {
             continue;
         }
@@ -742,6 +675,7 @@ impl App {
             &content.rules,
         );
         let mut specials = specials(&SpecialsInput {
+            listed: &self.art.icons().sheet_abilities,
             abilities: &abilities,
             stasis_held,
             ammo: stat(Stat::Ammo),
@@ -897,6 +831,7 @@ impl App {
             &content.rules,
         );
         let specials = specials(&SpecialsInput {
+            listed: &self.art.icons().sheet_abilities,
             abilities,
             stasis_held: false,
             ammo: stat(Stat::Ammo),
@@ -990,6 +925,7 @@ impl App {
             })
             .collect();
         let mut specials = specials(&SpecialsInput {
+            listed: &self.art.icons().sheet_abilities,
             abilities: &u.abilities,
             stasis_held: false,
             ammo: u.ammo,
@@ -1133,6 +1069,7 @@ mod tests {
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
         let list = specials(&SpecialsInput {
+            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities: &abilities,
             ammo: 8,
             to_hit: 1,
@@ -1174,6 +1111,7 @@ mod tests {
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
         let list = specials(&SpecialsInput {
+            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities: &abilities,
             ammo: 0,
             to_hit: 0,
@@ -1206,6 +1144,7 @@ mod tests {
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
         let list = specials(&SpecialsInput {
+            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities: &abilities,
             ammo: 4,
             to_hit: 0,
@@ -1254,6 +1193,7 @@ mod tests {
         // Special level 2; the unit's own life steal costs 2, a death touch an item gave 2 + 3.
         let granted = [Ability::new(98 /* death_touch */)];
         let list = specials(&SpecialsInput {
+            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities: &abilities,
             ammo: 0,
             to_hit: 0,
@@ -1294,6 +1234,7 @@ mod tests {
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
         specials(&SpecialsInput {
+            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities,
             ammo: 0,
             to_hit: 0,
@@ -1397,6 +1338,7 @@ mod tests {
         let name = |id: Ability| format!("ability {}", id.num());
         let no_help = |_: Ability| None;
         let input = |scouting| SpecialsInput {
+            listed: &crate::test_app::shipped::icon_art().sheet_abilities,
             abilities: &[],
             ammo: 0,
             to_hit: 0,

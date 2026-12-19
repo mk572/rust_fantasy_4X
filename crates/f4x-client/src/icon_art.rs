@@ -35,6 +35,9 @@ pub struct IconArt {
     /// The picture of a building by its number: the file under the asset root; its frames animate.
     #[serde(default)]
     pub buildings: BTreeMap<u16, String>,
+    /// The abilities a unit's list shows, in the order it shows them (a mod's come after).
+    #[serde(default)]
+    pub sheet_abilities: Vec<u16>,
     /// The buildings that stand by the water in the city picture, the lowest first.
     #[serde(default)]
     pub waterfront: Vec<u16>,
@@ -137,6 +140,11 @@ pub fn load_icon_art(dirs: &[&Path]) -> Result<IconArt, String> {
         all.walls.extend(layer.walls);
         all.sites.extend(layer.sites);
         all.minerals.extend(layer.minerals);
+        for a in layer.sheet_abilities {
+            if !all.sheet_abilities.contains(&a) {
+                all.sheet_abilities.push(a);
+            }
+        }
         for b in layer.waterfront {
             if !all.waterfront.contains(&b) {
                 all.waterfront.push(b);
