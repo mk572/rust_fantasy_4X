@@ -451,3 +451,27 @@ fn a_new_game_saves_and_loads_into_the_same_game() {
         );
     }
 }
+
+/// A neutral player for each race that is on, whatever the variant: the limit of the computer
+/// wizards' races, the mix of the independent cities and the difficulty change who the wizards
+/// are and where cities stand, not who the race players are.
+#[test]
+fn every_world_of_the_matrix_has_a_race_player_for_each_race_that_is_on_and_for_no_other() {
+    let mut failures = Vec::new();
+    for case in worlds() {
+        let w = game(case);
+        let on: Vec<_> = w.content().rules.races.iter().map(|(id, _)| id).collect();
+        let mut have: Vec<_> = (0..=u8::MAX)
+            .filter_map(|n| w.race_of_player(PlayerId(n)))
+            .collect();
+        have.sort_by_key(|r| r.num());
+        if have != on {
+            failures.push(format!(
+                "{case:?}: {} race players, {} races",
+                have.len(),
+                on.len()
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

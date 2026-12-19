@@ -908,3 +908,18 @@ fn the_player_of_a_race_that_avoids_taxes_pays_them_in_full_and_a_foreign_wizard
     assert!(tried > 0, "no race avoids taxes");
     assert!(cut > 0, "a foreign wizard's city lost no taxes");
 }
+
+#[test]
+fn a_new_game_has_a_neutral_player_for_each_race_that_is_on_and_for_no_other() {
+    use f4x_core::player::PlayerId;
+    for mod_name in ["caster_of_magic", "warlord"] {
+        for (name, w) in mod_worlds(mod_name) {
+            let on: Vec<_> = w.content().rules.races.iter().map(|(id, _)| id).collect();
+            let mut have: Vec<_> = (0..=u8::MAX)
+                .filter_map(|n| w.race_of_player(PlayerId(n)))
+                .collect();
+            have.sort_by_key(|r| r.num());
+            assert_eq!(have, on, "{name}");
+        }
+    }
+}
