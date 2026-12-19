@@ -20,4 +20,6 @@
     (index: 772, title: "Nature Conjunction", text: "Nature nodes give twice their power and other nodes half. Fantastic creatures other than those of Death gain +2 defense and resistance."),
     (index: 773, title: "Bad Moon", text: "The temples of the evil give twice their power and those of the good half. All units lose 2 resistance in battle."),
     (index: 774, title: "Good Moon", text: "The temples of the good give twice their power and those of the evil half. Unit enchantments cost half as much."),
+    (index: 3014, title: "Survival Instinct", text: "Your summoned creatures gain +1 defense, +2 resistance and +1 to hit. Units trained afterwards are harder to hit: +1.5% to block for each silver vein, +2.5% for each gold vein and +3.5% for each gem vein in the range of their city (the total rounded down)."),
+    (index: 3036, title: "Focus Magic", text: "The unit gains a magical ranged attack, or a stronger one. A caster gains more mana, and a unit that casts a spell of its own gets one more charge of it."),
 ]

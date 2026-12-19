@@ -1,6 +1,11 @@
 // Spells: Caster of Magic's (Warlord is on top of it), but for Warlord's Tree of Knowledge, which stays.
 (
     change: [
+        // Survival Instinct also makes the units trained afterwards harder to hit by the ores around the city (`CreateUnit.CAS`:
+        // 7 * gems / 2 + 5 * gold / 2 + 3 * silver / 2, whole; the help says 7, 5 and 3 percent a vein, `HELP.TXT`; task 1126).
+        // Focus Magic also gives a unit that casts a spell of its own one more charge (`UnitCalc.CAS` "Modified Focus Magic").
+        (num: 250 /* focus_magic */, effects: [(effect: Custom(name: "unit_effect", args: ["focus_magic"])), (effect: Modify(stat: Charges, op: Add, value: 1))]),
+        (num: 228 /* survival_instinct */, trained: [ByOre(stat: BlockPercent, op: Add, per: [(19 /* silver_ore */, 3), (10 /* gold_ore */, 5), (9 /* gem */, 7)], divide: 2)]),
         (num: 0 /* earth_to_mud */, cost: 20, research_cost: 380),
         (num: 1 /* resist_elements */, upkeep: 0, defence: [(against: [ChaosRealm, NatureRealm], effect: DefenceBonus(4)), (against: [ChaosRealm, NatureRealm], effect: ResistanceBonus(4))], research_cost: 440),
         (num: 4 /* web */, research_cost: 480),

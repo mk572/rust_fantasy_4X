@@ -954,8 +954,9 @@ pub enum Discount {
     Retort(Id<RetortDef>, u32),
 }
 
-/// A lasting gift of a building to the units trained in its city: a change of a stat or an
-/// ability. It is put on the unit when it is finished and stays with it, wherever it goes.
+/// A lasting gift of a building (or of a global enchantment of the unit's wizard) to the units
+/// trained in its city: a change of a stat or an ability. It is put on the unit when it is
+/// finished and stays with it, wherever it goes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UnitGift {
     /// `needs`: only a unit whose own record has this stat above 0 gets it (a bonus to the ranged
@@ -968,6 +969,15 @@ pub enum UnitGift {
         needs: Option<Stat>,
     },
     Grant(Id<AbilityDef>),
+    /// A change of a stat by the mineral veins in the range of the city (each vein of a feature
+    /// counts its amount, summed): Warlord's Survival Instinct.
+    /// The sum is divided by `divide` (at least 1), rounded toward zero.
+    ByOre {
+        stat: Stat,
+        op: ModOp,
+        per: Vec<(crate::map::FeatureId, i32)>,
+        divide: i32,
+    },
 }
 
 /// A city with such a building counts each garrison unit twice. A wizard whose capital is of one
@@ -1403,6 +1413,10 @@ pub struct SpellDef {
     pub needs_heroes: bool,
     /// The original's spell number (`SPELLDAT.LBX` record), the id the game passes around.
     pub num: u16,
+    /// What every unit trained while the wizard has it as a global enchantment starts with, for
+    /// good (see [`UnitGift`]).
+    #[serde(default)]
+    pub trained: Vec<UnitGift>,
     /// The alias for human editing.
     pub id: String,
     /// The spell's topic in `help.ron` (an index).

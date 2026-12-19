@@ -25,6 +25,7 @@
     "temp.stat_poison_bonus": "Giftstärke",
     "temp.stat_caster_mana": "Zaubermana",
     "temp.stat_charges": "Zauberladungen",
+    "temp.stat_block_percent": "Blockchance (%)",
     "temp.stat_construction": "Bau",
     "temp.stat_transport": "Transport",
     "temp.stat_mana_income": "Manaeinkommen",

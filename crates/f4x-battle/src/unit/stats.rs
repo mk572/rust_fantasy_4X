@@ -50,6 +50,8 @@ pub struct Stats {
     pub melee_parts: Vec<(i32, DamageTypes)>,
     pub ranged_parts: Vec<(i32, DamageTypes)>,
     pub own_to_block: i32,
+    /// Percent more to block, on top of the pluses (`Stat::BlockPercent`).
+    pub own_block_percent: i32,
     /// Hit points of one figure, with the extra ones life steal gave.
     pub hits: i32,
     pub moves: HalfInt,
@@ -98,6 +100,7 @@ impl Stats {
         self.own_resistance = comp(Stat::Resistance, self.own_resistance);
         self.own_to_hit = comp(Stat::ToHit, self.own_to_hit);
         self.own_to_block = comp(Stat::ToBlock, self.own_to_block);
+        self.own_block_percent = comp(Stat::BlockPercent, self.own_block_percent);
         self.hits = comp(Stat::MaxHp, self.hits).max(1);
         self.moves = compute_half(Stat::Moves, self.moves, mods).max(HalfInt::ZERO);
         for g in grants {
@@ -356,6 +359,7 @@ impl BattleUnit {
         s.own_resistance = stat(Stat::Resistance) + lucky.resistance;
         s.own_to_hit = stat(Stat::ToHit) + lucky.to_hit;
         s.own_to_block = stat(Stat::ToBlock) + lucky.to_block;
+        s.own_block_percent = stat(Stat::BlockPercent);
         s.melee_plus = stat(Stat::MeleeToHit);
         s.ranged_plus = stat(Stat::RangedToHit);
         s.melee_parts = typed(Stat::Melee);

@@ -760,6 +760,26 @@ impl Economy<'_> {
         found
     }
 
+    /// How many veins of a mineral `feature` lie in the range of the city, on land that is not
+    /// corrupted.
+    pub(crate) fn city_ore_veins(
+        &self,
+        city: hecs::Entity,
+        feature: f4x_def::map::FeatureId,
+    ) -> i32 {
+        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+            return 0;
+        };
+        self.city_area(at)
+            .into_iter()
+            .filter(|(p, _)| {
+                let grid = map.plane(p.plane);
+                !grid.is_corrupted(p.x as i32, p.y as i32)
+                    && grid.mineral(p.x as i32, p.y as i32) == Some(feature)
+            })
+            .count() as i32
+    }
+
     /// What a unit finished in this city starts with: its experience and the quality of its
     /// weapons (a wizard with Alchemy gives every unit at least magic weapons: `StartingWeapons`).
     /// With `adamant_alchemy` (the setting) an Alchemy wizard's cities work the ores without the
@@ -983,19 +1003,32 @@ impl World {
         Some(item)
     }
 
-    /// What the buildings of a city give a unit finished there, for good (`BuildingDef::trained`).
-    fn give_trained_gifts(&mut self, city: hecs::Entity, unit: hecs::Entity) {
+    /// What the buildings of a city, and the global enchantments of its owner, give a unit
+    /// finished there, for good (`BuildingDef::trained`, `SpellDef::trained`).
+    fn give_trained_gifts(&mut self, city: hecs::Entity, unit: hecs::Entity, owner: PlayerId) {
         use crate::rules::exec::Target;
-        use f4x_def::rules::{Modifier, Source, UnitGift};
+        use f4x_def::rules::{ModOp, Modifier, Source, Stat, UnitGift};
         let content = self.content().clone();
         let own = self.units().unit_def(unit).map(|d| d.stats.clone());
+        let mut givers: Vec<(Source, &[UnitGift])> = Vec::new();
         for b in self.city_buildings(city) {
-            for gift in &content.rules.buildings.get(b).trained {
-                match *gift {
-                    UnitGift::Grant(a) => self.grant_temp_ability(
-                        Target::Unit(unit),
-                        crate::rules::Ability::new(a.num()),
-                    ),
+            givers.push((Source::Building(b), &content.rules.buildings.get(b).trained));
+        }
+        for (s, def) in content.rules.spells.iter() {
+            if !def.trained.is_empty() && self.has_global(owner, s) {
+                givers.push((Source::Spell(s), &def.trained));
+            }
+        }
+        for (from, gifts) in givers {
+            for gift in gifts {
+                let change: Option<(Stat, ModOp, i32)> = match gift {
+                    UnitGift::Grant(a) => {
+                        self.grant_temp_ability(
+                            Target::Unit(unit),
+                            crate::rules::Ability::new(a.num()),
+                        );
+                        None
+                    }
                     UnitGift::Modify {
                         stat,
                         op,
@@ -1006,20 +1039,40 @@ impl World {
                             own.as_ref()
                                 .is_some_and(|stats| stats.get(&n).is_some_and(|v| v.floor() > 0))
                         });
-                        if has {
-                            crate::spell::temp_effect::add_modifier(
-                                &mut self.ecs,
-                                Target::Unit(unit),
-                                Modifier {
-                                    stat,
-                                    op,
-                                    value,
-                                    source: Source::Building(b),
-                                    types: Default::default(),
-                                },
-                            );
-                        }
+                        has.then(|| (*stat, *op, value.floor()))
                     }
+                    UnitGift::ByOre {
+                        stat,
+                        op,
+                        per,
+                        divide,
+                    } => {
+                        let amount: i32 = per
+                            .iter()
+                            .map(|&(feature, each)| {
+                                each * self.economy().city_ore_veins(city, feature)
+                            })
+                            .sum::<i32>()
+                            / (*divide).max(1);
+                        (amount != 0).then_some((*stat, *op, amount))
+                    }
+                };
+                if let Some((stat, op, amount)) = change {
+                    let value = match gift {
+                        UnitGift::Modify { value, .. } => *value,
+                        _ => HalfInt::from_int(amount),
+                    };
+                    crate::spell::temp_effect::add_modifier(
+                        &mut self.ecs,
+                        Target::Unit(unit),
+                        Modifier {
+                            stat,
+                            op,
+                            value,
+                            source: from,
+                            types: Default::default(),
+                        },
+                    );
                 }
             }
         }
@@ -1083,7 +1136,7 @@ impl World {
                 ) {
                     self.grant_temp_ability(crate::rules::exec::Target::Unit(unit), ability);
                 }
-                self.give_trained_gifts(city, unit);
+                self.give_trained_gifts(city, unit, owner);
             }
             ProductionItem::TradeGoods | ProductionItem::Housing => return None,
         }

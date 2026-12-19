@@ -45,6 +45,9 @@ pub enum Stat {
     /// (a gaze does not get stronger with it); a unit with no poison of its own has the bonus as
     /// its strength.
     PoisonBonus,
+    /// Percent added to the chance that a unit blocks, on top of its `ToBlock` (Warlord's to-defend
+    /// bonuses are percents).
+    BlockPercent,
     /// The charges of the spell a unit casts on its own (`UnitDef::cast`): the unit's own number
     /// is the base, a percent or an add of a building's gift changes it.
     Charges,

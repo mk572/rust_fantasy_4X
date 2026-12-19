@@ -537,3 +537,132 @@ fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
         "{checked} {cast} {shooters} {granted}"
     );
 }
+
+#[test]
+fn a_spell_that_gives_by_the_ores_gives_the_units_trained_under_it_what_the_veins_make() {
+    let (mut with_ore, mut without) = (0, 0);
+    for (name, mut w, wizard, _) in games() {
+        let rules = w.content().rules.clone();
+        let gifts: Vec<_> = rules
+            .spells
+            .iter()
+            .flat_map(|(s, d)| {
+                d.trained.iter().filter_map(move |g| match g {
+                    UnitGift::ByOre {
+                        stat, per, divide, ..
+                    } => Some((s, *stat, per.clone(), *divide)),
+                    _ => None,
+                })
+            })
+            .collect();
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        let sites: Vec<Position> = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .flat_map(|(x, y)| Plane::all().map(move |plane| Position { plane, x, y }))
+            .filter(|&at| w.can_found_city(at).is_ok())
+            .step_by(SITE_STEP)
+            .collect();
+        let race = rules.races.iter().next().expect("a race").0;
+        for (spell, stat, per, divide) in gifts {
+            for &at in &sites {
+                if w.can_found_city(at).is_err() {
+                    continue;
+                }
+                let city = w.scenario_found_city(wizard, at, "Test", Some(race), 3);
+                let veins: i32 = {
+                    let map = w.map().expect("a map");
+                    w.economy()
+                        .city_area(at)
+                        .iter()
+                        .filter_map(|(p, _)| map.plane(p.plane).mineral(p.x as i32, p.y as i32))
+                        .map(|m| {
+                            per.iter()
+                                .filter(|(f, _)| *f == m)
+                                .map(|(_, n)| n)
+                                .sum::<i32>()
+                        })
+                        .sum::<i32>()
+                        / divide
+                };
+                w.scenario_add_global(wizard, spell);
+                let free = rules.units.iter().map(|(u, _)| u).find(|&u| {
+                    let d = rules.units.get(u);
+                    d.race == Some(race)
+                        && d.requires.is_empty()
+                        && !w.economy().costs_a_citizen(u)
+                        && w.economy().can_build(city, ProductionItem::Unit(u)).is_ok()
+                });
+                let Some(u) = free else { continue };
+                w.apply(Command::SetBuildQueue {
+                    city,
+                    items: vec![ProductionItem::Unit(u)],
+                });
+                let before = w.units().units_at(at);
+                let cost = w.economy().item_cost(city, ProductionItem::Unit(u));
+                w.apply_production(city, HalfInt::from_int(cost as i32 + 5))
+                    .expect("finished");
+                let made = w
+                    .units()
+                    .units_at(at)
+                    .into_iter()
+                    .find(|e| !before.contains(e))
+                    .expect("a new unit");
+                let own = rules.units.get(u).stats.get(&stat).map_or(0, |v| v.floor());
+                assert_eq!(
+                    w.units().unit_stat(made, stat),
+                    own + veins,
+                    "{name}: {at:?}"
+                );
+                if veins > 0 {
+                    with_ore += 1;
+                } else {
+                    without += 1;
+                }
+                if with_ore > 0 && without > 0 {
+                    break;
+                }
+            }
+        }
+    }
+    assert!(with_ore > 0 && without > 0, "{with_ore} {without}");
+}
+
+#[test]
+fn a_spell_that_adds_charges_gives_a_unit_that_casts_a_spell_of_its_own_more() {
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let at = w.city_position(city).expect("a position");
+        let adding: Vec<_> = rules
+            .spells
+            .iter()
+            .filter(|(_, d)| d.target == f4x_def::rules::SpellTarget::OwnUnit)
+            .flat_map(|(s, d)| {
+                d.effects.iter().filter_map(move |e| match e.effect {
+                    Effect::Modify {
+                        stat: Stat::Charges,
+                        op: ModOp::Add,
+                        value,
+                        ..
+                    } => Some((s, value.floor())),
+                    _ => None,
+                })
+            })
+            .collect();
+        for (spell, more) in adding {
+            for (u, def) in rules.units.iter().filter(|(_, d)| d.cast.is_some()) {
+                let unit = w.spawn_unit(p, at, u);
+                let own = def.cast.expect("a cast").charges as i32;
+                w.scenario_enchant_unit(unit, spell, p);
+                assert_eq!(
+                    w.units().unit_cast(unit).map(|c| c.charges as i32),
+                    Some(own + more),
+                    "{name}: {}",
+                    def.id
+                );
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 0);
+}

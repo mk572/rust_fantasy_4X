@@ -1805,6 +1805,13 @@ fn check_spells(r: &Rules, p: &mut Issues) {
         if s.effects.is_empty() && s.duration == Duration::Instant {
             p.missing(F, &who, "effects (it does nothing)");
         }
+        for gift in &s.trained {
+            if let crate::rules::UnitGift::Grant(a) = gift {
+                if r.abilities.try_get(*a).is_none() {
+                    p.dangling(F, &who, "trained", "ability", a.num());
+                }
+            }
+        }
         for other in &s.not_with {
             if r.spells.try_get(*other).is_none() {
                 p.dangling(F, &who, "not_with", "spell", other.num());

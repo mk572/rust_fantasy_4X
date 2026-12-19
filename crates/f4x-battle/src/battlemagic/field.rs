@@ -339,6 +339,8 @@ impl Battle {
         // A percent to hit or to block, in sides of the combat die: Warlord's bonuses are percents.
         let die = self.rules().combat_die;
         let sides_of = |percent: i32| die.sides_of_percent(percent);
+        // What the unit was trained with: a percent more to block.
+        b.block_sides += sides_of(u.own_block_percent);
         // Warlord's unit abilities: the horde of a boss, the pox of a host, night vision and rage.
         {
             let rules = &self.content.rules;

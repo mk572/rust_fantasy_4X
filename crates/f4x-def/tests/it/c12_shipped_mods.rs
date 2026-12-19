@@ -642,10 +642,30 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         &[invisibility],
     );
     let tree = num_of("tree_of_knowledge", w.spells.defs());
+    // What a spell gives the units trained afterwards, or a unit's spell charges (task 1126), is
+    // Warlord's own to add to a spell Caster of Magic has: the rows are compared without it.
+    let plain = |defs: &[f4x_def::rules::SpellDef]| -> Vec<f4x_def::rules::SpellDef> {
+        defs.iter()
+            .cloned()
+            .map(|mut d| {
+                d.trained.clear();
+                d.effects.retain(|e| {
+                    !matches!(
+                        e.effect,
+                        f4x_def::rules::effects::Effect::Modify {
+                            stat: f4x_def::rules::Stat::Charges,
+                            ..
+                        }
+                    )
+                });
+                d
+            })
+            .collect()
+    };
     same(
         "spell",
-        c.spells.defs(),
-        w.spells.defs(),
+        &plain(c.spells.defs()),
+        &plain(w.spells.defs()),
         |d| d.num,
         &[tree],
     );

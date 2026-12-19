@@ -288,8 +288,10 @@ building starts with, for good (`World::give_trained_gifts` in `city/production.
 as the modifier's `Source::Building`). The Mother Fungus (61; `CreateUnit.CAS` "Mother Fungus", label 12) gives +1 to block (Warlord's +10 to defend), +2 melee, +2 ranged for a unit that has one, +100 percent `Stat::Charges`
 and Poison Touch with +1 `PoisonBonus` (a stat of its own, added to the strength of the poison touch alone, so a gaze is not stronger for it; the script's "poison +1, or 1 if it had none"). `Stat::Charges` is a new stat: `UnitView::unit_cast`
 is the unit's own `cast` with its modifiers applied, and the battle takes the charges from it. A bud (`bud_of`) keeps the modifiers of buildings that have gifts, and its charges follow them (`COSpell.CAS`: "check if
-original unit has Children of the Mother bonus"). Not done yet, the rest of task 1126: the Guiled bonus (it is Warlord's Survival Instinct, to-defend by the ores near the city, not a charge bonus as the task said) and Archmage's
-Tutition (a Reform spell, with the fortress and the mana and charges it adds).
+original unit has Children of the Mother bonus"). A global enchantment of the unit's wizard gives gifts the same way (`SpellDef::trained`, the modifier's source is the spell), and `UnitGift::ByOre` counts the mineral veins in the city's range:
+the Warlord version of Survival Instinct (spell 228, a `change` in the mod's `spells.ron`) gives `BlockPercent` as the script has it: 3 for a silver, 5 for a gold and 7 for a gem vein, the sum halved and rounded down (`divide: 2`; `CreateUnit.CAS` `7*gems/2 + 5*gold/2 + 3*silver/2`; the help text's 3, 5 and 7 percent are twice that, and the mod's help says the halves). `Stat::BlockPercent` is a percent more to block, in sides of the combat die (`battlemagic/field.rs`). A bud keeps the gifts of a spell too
+(`COSpell.CAS`, "Guiled"). Focus Magic in Warlord also adds one `Charges` (`UnitCalc.CAS`); the script adds it to the unit's maximum after the Mother Fungus doubled it, here it is added before the doubling, so a
+unit with both has one charge more than the script's. Archmage's Tutition is task 1164 (it is a reform of the Outlander wizard, which the game does not have).
 
 ### Spell charges (as built, task 1044)
 
