@@ -341,7 +341,7 @@ struct Options {
     mute: bool,
     art_scale: Option<u8>,
     /// Play one sound at start-up and quit after three seconds: `--hear soundfx:2`.
-    hear: Option<(audio::Archive, u16)>,
+    hear: Option<audio::Key>,
     /// Start from a saved game.
     load: Option<PathBuf>,
     /// Save the game (after any `--turns`) before carrying on.
@@ -477,7 +477,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
                 let v = value("--hear")?;
                 o.hear = v
                     .split_once(':')
-                    .and_then(|(a, n)| Some((audio::Archive::named(a)?, n.parse().ok()?)));
+                    .and_then(|(a, n)| Some(audio::Archive::named(a)?.key(n.parse().ok()?)));
                 if o.hear.is_none() {
                     return Err("--hear takes ARCHIVE:ENTRY, e.g. soundfx:2".into());
                 }
@@ -1159,8 +1159,8 @@ async fn main() {
     app.help_ui.probe = options.help_at;
     app.help_ui.probe_building = options.help_building.clone();
     let mut frames = 0;
-    if let Some(key) = options.hear {
-        if app.audio.can_play(key) {
+    if let Some(key) = options.hear.clone() {
+        if app.audio.can_play(key.clone()) {
             println!("playing {key:?}");
         } else {
             eprintln!("{key:?}: no such sound file, or it does not decode");
@@ -1195,7 +1195,7 @@ async fn main() {
             break;
         }
         app.open_help_after_frame();
-        if let Some(key) = options.hear {
+        if let Some(key) = options.hear.clone() {
             if frames == 5 {
                 app.audio.effects_on = true;
                 app.audio.effect(Some(key));
@@ -1272,7 +1272,7 @@ mod tests {
     #[test]
     fn a_pair_of_numbers_and_an_archive_entry_are_checked() -> Result<(), String> {
         let o = parse(&["--hear", "soundfx:2", "--survey-at", "city"])?;
-        assert!(matches!(o.hear, Some((audio::Archive::SoundFx, 2))));
+        assert_eq!(o.hear, Some(audio::fx(2)));
         assert_eq!(o.survey_at, Some((u32::MAX, 0)));
         assert_eq!(parse(&["--survey-at", "5,6"])?.survey_at, Some((5, 6)));
         assert!(parse(&["--hear", "soundfx"]).is_err());

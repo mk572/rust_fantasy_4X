@@ -44,6 +44,8 @@ GLOBAL_SPELLS = [
     "just_cause",
     "holy_arms",
 ]
+# The original's unit table has this many rows; the rows after them are the later versions, and have no sound byte here.
+ORIGINAL_UNITS = 198
 # Spells the original gives another spell's piece (id: MUSIC entry).
 BORROWED = {"death_wish": 23, "great_unsummoning": 24}
 
@@ -52,11 +54,31 @@ HEADER = """\
 // `scripts/sound_table.py`; the numbers are entries of the original's sound files, which the
 // client finds under `assets-local/audio` (`f4x-extract audio`). Without the files the game
 // is silent.
-//   spells:       the cast sound of a spell: positive is a SOUNDFX entry, negative a NEWSOUND entry.
-//   units:        the move sound (a SOUNDFX entry; 0 silent, 13 is NEWSOUND 0) and the melee sound
-//                 (a CMBTSND entry; 8 silent) of a unit.
-//   global_music: the MUSIC entry of a global enchantment's scene.
+//   spells:       the cast sound of a spell: a file under the audio folder, without its extension
+//                 (`soundfx/093` is `soundfx/093_name.ogg`, a mod's own `mymod/zap` its `zap.ogg`); no entry is silent.
+//   units:        the file of a unit's move sound (each square it walks) and of its melee sound; a missing one is silent.
+//   global_music: the file of a global enchantment's scene.
 """
+
+
+def sound_path(sound):
+    """The file of a SPELLDAT cast sound: positive is a `SOUNDFX` entry, negative a `NEWSOUND` entry."""
+    return f"soundfx/{sound:03}" if sound > 0 else f"newsound/{-sound:03}"
+
+
+def move_path(n):
+    """The file of a unit's move byte: 0 is silent and 13 is `NEWSOUND` entry 0."""
+    return None if n == 0 else "newsound/000" if n == 13 else f"soundfx/{n:03}"
+
+
+def unit_row(move, melee):
+    parts = []
+    if move_path(move):
+        parts.append(f'move: "{move_path(move)}"')
+    if melee != 8:
+        parts.append(f'melee: "cmbtsnd/{melee:03}"')
+    return "(" + ", ".join(parts) + ")"
+
 
 
 def read_lbx(path):
@@ -95,7 +117,8 @@ def main(argv):
     entry = read_lbx(args.game / "SPELLDAT.LBX")[0]
     count, size = struct.unpack_from("<HH", entry, 0)
     rows = [entry[4 + i * size:4 + (i + 1) * size] for i in range(count)]
-    if count != len(spell_nums) + 1:  # row 0 is "None"
+    # The original's spells are the first rows of spells.ron (row 0 of SPELLDAT is "None"); later versions add after them.
+    if count - 1 > len(spell_nums):
         sys.exit(f"SPELLDAT has {count} rows, spells.ron {len(spell_nums)} spells")
     spells, music = {}, {}
     for i, row in enumerate(rows[1:]):
@@ -115,17 +138,17 @@ def main(argv):
     for off, name, value in re.findall(
         r"_unit_type_table\[(?:\(0x([0-9A-Fa-f]+) / sizeof\(struct s_UNIT_TYPE\)\)|(ut_\w+))\]\.Sound = (\d+);", text
     ):
-        index = int(off, 16) // 36 if off else {"ut_Dwarf": 0, "ut_Nagas": len(unit_nums) - 1}[name]
+        index = int(off, 16) // 36 if off else {"ut_Dwarf": 0, "ut_Nagas": ORIGINAL_UNITS - 1}[name]
         units[unit_nums[index]] = (int(value) >> 4, int(value) & 15)
-    if len(units) != len(unit_nums):
-        sys.exit(f"{len(units)} unit sounds for {len(unit_nums)} units")
+    if len(units) != ORIGINAL_UNITS:
+        sys.exit(f"{len(units)} unit sounds for the original's {ORIGINAL_UNITS} units")
 
     out = [HEADER, "(\n    spells: {\n"]
-    out += [f"        {k} /* {spell_names[k]} */: {v},\n" for k, v in spells.items()]
+    out += [f"        {k} /* {spell_names[k]} */: \"{sound_path(v)}\",\n" for k, v in spells.items()]
     out += ["    },\n    units: {\n"]
-    out += [f"        {k} /* {unit_names[k]} */: (move: {m}, melee: {ml}),\n" for k, (m, ml) in units.items()]
+    out += [f"        {k} /* {unit_names[k]} */: {unit_row(m, ml)},\n" for k, (m, ml) in units.items() if unit_row(m, ml) != "()"]
     out += ["    },\n    global_music: {\n"]
-    out += [f"        {k} /* {spell_names[k]} */: {v},\n" for k, v in music.items()]
+    out += [f"        {k} /* {spell_names[k]} */: \"music/{v:03}\",\n" for k, v in music.items()]
     out += ["    },\n)\n"]
     args.out.write_text("".join(out), encoding="utf-8")
     print(f"{args.out}: {len(spells)} spells, {len(units)} units, {len(music)} global spells")

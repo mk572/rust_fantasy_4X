@@ -133,12 +133,7 @@ impl App {
             cells: if plays { cells } else { Vec::new() },
             outcomes: chaos.iter().map(|&(_, o)| o).collect(),
             line,
-            sound: self
-                .audio
-                .table
-                .spells
-                .get(&num)
-                .and_then(|&cast| crate::audio::spell_sound(cast)),
+            sound: self.audio.table.spells.get(&num).cloned(),
         })
     }
 
@@ -155,8 +150,8 @@ impl App {
     pub(super) fn lightning_bolt(&self, cell: Pos) -> Vec<Anim> {
         let cast = self
             .call_lightning()
-            .and_then(|num| self.audio.table.spells.get(&num).copied());
-        let sound = cast.and_then(crate::audio::spell_sound);
+            .and_then(|num| self.audio.table.spells.get(&num).cloned());
+        let sound = cast.clone();
         let mut out: Vec<Anim> = cast.map(|cast| Anim::Sound { cast }).into_iter().collect();
         out.push(Anim::Spell {
             fx: SpellFx::Lightning,

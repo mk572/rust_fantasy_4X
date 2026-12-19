@@ -27,7 +27,7 @@ use macroquad::prelude::*;
 use crate::preferences::Pref;
 use crate::view::{App, Screen, HUMAN};
 
-/// The sound archives the client plays from.
+/// The sound archives the client plays from, by the folder `f4x-extract audio` fills.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::EnumIter)]
 pub(crate) enum Archive {
     SoundFx,
@@ -50,41 +50,18 @@ impl Archive {
             Archive::Music => "music",
         }
     }
+
+    /// The sound of entry `entry` of the archive.
+    pub fn key(self, entry: u16) -> Key {
+        format!("{}/{entry:03}", self.folder())
+    }
 }
 
-/// One sound: an entry of an archive.
-pub(crate) type Key = (Archive, u16);
+/// One sound: its file under the audio folder, without the extension (`soundfx/093`, a mod's `mymod/zap`).
+pub(crate) type Key = String;
 
 pub(crate) fn fx(entry: u16) -> Key {
-    (Archive::SoundFx, entry)
-}
-
-/// The cast sound of a spell row: positive is a `SOUNDFX` entry, negative a `NEWSOUND` entry.
-pub(crate) fn spell_sound(n: i16) -> Option<Key> {
-    match n {
-        0 => None,
-        n if n > 0 => Some(fx(n as u16)),
-        n => Some((Archive::NewSound, n.unsigned_abs())),
-    }
-}
-
-/// The file a sound is looked for as, `<archive folder>/<entry>`.
-pub(crate) fn sound_name(key: Key) -> String {
-    format!("{}/{:03}", key.0.folder(), key.1)
-}
-
-/// The sound of a unit's step: 0 is silent, 13 is `NEWSOUND` entry 0 (`Reload_Battle_Unit_Move_Sound`).
-pub(crate) fn step_sound(n: u8) -> Option<Key> {
-    match n {
-        0 => None,
-        13 => Some((Archive::NewSound, 0)),
-        n => Some(fx(u16::from(n))),
-    }
-}
-
-/// The sound of a melee blow: `CMBTSND` entry 0 to 7, 8 is silent (`Reload_Melee_Sound`).
-pub(crate) fn melee_sound(n: u8) -> Option<Key> {
-    (n != 8).then_some((Archive::Combat, u16::from(n)))
+    Archive::SoundFx.key(entry)
 }
 
 /// The sound of a shot by the missile picture set it throws (`Ranged_Animation`).
@@ -112,11 +89,15 @@ pub(crate) fn scream_sound(feminine: bool) -> Key {
 }
 
 /// The button click (`Play_Left_Click`; `Play_Standard_Click`, entry 0, is only for warnings).
-pub(crate) const CLICK: Key = (Archive::SoundFx, 2);
+pub(crate) fn click() -> Key {
+    fx(2)
+}
 
 /// The standard click, for a warning: the counter message of a spell that fizzles
 /// (`Play_Standard_Click`, `CMB_CounterMessage`).
-pub(crate) const WARNING: Key = (Archive::SoundFx, 0);
+pub(crate) fn warning() -> Key {
+    fx(0)
+}
 
 /// The sound of a shot by a unit of the battle: by the missile it throws, but the dwarven steam
 /// cannon (unit 80) fires a cannon, `SOUNDFX 16` (`Ranged_Animation`: `rat_Cannon`).
@@ -128,6 +109,8 @@ pub(crate) fn cannon_sound(unit_number: u16) -> Option<Key> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Track {
     pub entry: u16,
+    /// The piece's own file (a global enchantment's scene named by `sound.ron`), instead of `MUSIC` entry `entry`.
+    pub file: Option<&'static str>,
     pub looped: bool,
     /// Event pieces play with Event Music on; everything else with Background Music.
     pub event: bool,
@@ -138,6 +121,7 @@ impl Track {
     pub fn looping(entry: u16) -> Self {
         Self {
             entry,
+            file: None,
             looped: true,
             event: false,
         }
@@ -147,9 +131,36 @@ impl Track {
     pub fn piece(entry: u16) -> Self {
         Self {
             entry,
+            file: None,
             looped: false,
             event: false,
         }
+    }
+
+    /// A short piece in a file of its own (`sound.ron`'s `global_music`); the name is kept for the run.
+    pub fn piece_file(file: &str) -> Self {
+        static NAMES: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+        let mut names = NAMES.lock().unwrap_or_else(|e| e.into_inner());
+        let name = match names.iter().find(|n| **n == file) {
+            Some(n) => *n,
+            None => {
+                let n: &'static str = Box::leak(file.to_string().into_boxed_str());
+                names.push(n);
+                n
+            }
+        };
+        Self {
+            entry: 0,
+            file: Some(name),
+            looped: false,
+            event: false,
+        }
+    }
+
+    /// The sound of the piece.
+    fn key(&self) -> Key {
+        self.file
+            .map_or_else(|| Archive::Music.key(self.entry), str::to_string)
     }
 }
 
@@ -191,7 +202,7 @@ fn ready<F: Future>(future: F) -> Option<F::Output> {
 
 pub(crate) struct Audio {
     /// The files found, by archive and entry.
-    files: HashMap<Key, PathBuf>,
+    files: HashMap<String, PathBuf>,
     /// The effects heard so far; `None` for one that would not load.
     loaded: HashMap<Key, Option<Sound>>,
     /// The music playing: what, and its sound (none if there is no file for it).
@@ -257,29 +268,51 @@ impl Audio {
     }
 
     fn scan_one(&mut self, dir: &Path) {
-        let audio = self;
-        for archive in Archive::iter() {
-            let Ok(entries) = std::fs::read_dir(dir.join(archive.folder())) else {
+        self.scan_folder(dir, "");
+    }
+
+    /// The sound files of `folder` and below; `relative` is the path so far. A file is found by its path without the
+    /// extension, and one named `NNN_name` also by `NNN` (the extracted files: `soundfx/093_fireball.ogg` is
+    /// `soundfx/093`).
+    fn scan_folder(&mut self, folder: &Path, relative: &str) {
+        let Ok(entries) = std::fs::read_dir(folder) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let path = e.path();
+            let Some(name) = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(str::to_string)
+            else {
                 continue;
             };
-            for e in entries.flatten() {
-                let path = e.path();
-                let ext = path.extension().and_then(|x| x.to_str()).unwrap_or("");
-                if !ext.eq_ignore_ascii_case("ogg") && !ext.eq_ignore_ascii_case("wav") {
-                    continue;
-                }
-                let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-                let digits: String = name.chars().take_while(char::is_ascii_digit).collect();
-                if let Ok(entry) = digits.parse::<u16>() {
-                    audio.files.insert((archive, entry), path);
-                }
+            if path.is_dir() {
+                self.scan_folder(&path, &format!("{relative}{name}/"));
+                continue;
+            }
+            let ext = path.extension().and_then(|x| x.to_str()).unwrap_or("");
+            if !ext.eq_ignore_ascii_case("ogg") && !ext.eq_ignore_ascii_case("wav") {
+                continue;
+            }
+            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            if relative.is_empty() {
+                continue;
+            }
+            self.files.insert(format!("{relative}{stem}"), path.clone());
+            let digits: String = stem.chars().take_while(char::is_ascii_digit).collect();
+            if !digits.is_empty()
+                && digits.len() < stem.len()
+                && stem[digits.len()..].starts_with('_')
+            {
+                self.files.insert(format!("{relative}{digits}"), path);
             }
         }
     }
 
     /// Whether the sound file of `key` was found.
-    pub fn has_sound(&self, key: Key) -> bool {
-        self.files.contains_key(&key)
+    pub fn has_sound(&self, key: &str) -> bool {
+        self.files.contains_key(key)
     }
 
     /// Whether any sound file was found.
@@ -295,7 +328,7 @@ impl Audio {
                 .and_then(|p| std::fs::read(p).ok())
                 .and_then(|bytes| ready(load_sound_from_bytes(&bytes)))
                 .and_then(Result::ok);
-            self.loaded.insert(key, sound);
+            self.loaded.insert(key.clone(), sound);
         }
         self.loaded.get(&key)?.as_ref()
     }
@@ -362,7 +395,7 @@ impl Audio {
         // Music is large once decoded: it is loaded for its turn and dropped after.
         let sound = self
             .files
-            .get(&(Archive::Music, track.entry))
+            .get(&track.key())
             .and_then(|p| std::fs::read(p).ok())
             .and_then(|bytes| ready(load_sound_from_bytes(&bytes)))
             .and_then(Result::ok);
@@ -431,10 +464,10 @@ impl App {
         self.audio.music_on = self.prefs.get(Pref::BackgroundMusic);
         self.audio.event_music_on = self.prefs.get(Pref::EventMusic);
         if input.mouse_pressed(MouseButton::Left) && self.click_lands_on_button(input) {
-            self.audio.effect(Some(CLICK));
+            self.audio.effect(Some(click()));
         }
         if self.audio.warning_opened() {
-            self.audio.effect(Some(WARNING));
+            self.audio.effect(Some(warning()));
         }
         let want = self.want_music();
         self.audio.music(want);
@@ -565,19 +598,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_sound_numbers_pick_the_files_the_original_does() {
-        assert_eq!(spell_sound(0), None);
-        assert_eq!(spell_sound(93), Some((Archive::SoundFx, 93)));
-        assert_eq!(spell_sound(-20), Some((Archive::NewSound, 20)));
-        assert_eq!(step_sound(0), None);
-        assert_eq!(step_sound(6), Some((Archive::SoundFx, 6)));
-        assert_eq!(step_sound(13), Some((Archive::NewSound, 0)));
-        assert_eq!(melee_sound(8), None);
-        assert_eq!(melee_sound(3), Some((Archive::Combat, 3)));
-        assert_eq!(shot_sound(1), Some((Archive::SoundFx, 17)));
+    fn the_fixed_sounds_are_files_of_the_extracted_archives() {
+        assert_eq!(shot_sound(1), Some(fx(17)));
         assert_eq!(shot_sound(8), None);
-        assert_eq!(scream_sound(true), (Archive::SoundFx, 34));
-        assert_eq!(scream_sound(false), (Archive::SoundFx, 35));
+        assert_eq!(scream_sound(true), fx(34));
+        assert_eq!(scream_sound(false), fx(35));
+        assert_eq!(Archive::NewSound.key(20), "newsound/020");
+        assert_eq!(Archive::Combat.key(3), "cmbtsnd/003");
     }
 
     #[test]
@@ -588,13 +615,13 @@ mod tests {
             .map(|(_, u)| u)
             .find(|u| u.id == "dwarven_steam_cannon")
             .ok_or("the steam cannon is missing")?;
-        assert_eq!(cannon_sound(cannon.num), Some((Archive::SoundFx, 16)));
+        assert_eq!(cannon_sound(cannon.num), Some(fx(16)));
         assert!(units
             .iter()
             .map(|(_, u)| u)
             .filter(|u| u.id != "dwarven_steam_cannon")
             .all(|u| cannon_sound(u.num).is_none()));
-        assert_eq!(WARNING, (Archive::SoundFx, 0));
+        assert_eq!(warning(), fx(0));
         Ok(())
     }
 
@@ -652,6 +679,7 @@ mod tests {
         let bg = Track::looping(100);
         let event = Track {
             entry: 106,
+            file: None,
             looped: false,
             event: true,
         };
@@ -670,7 +698,8 @@ mod tests {
     }
 
     #[test]
-    fn files_are_found_by_archive_and_entry() -> f4x_def::testdir::TestResult {
+    fn files_are_found_by_their_path_and_the_entry_of_an_extracted_name(
+    ) -> f4x_def::testdir::TestResult {
         let dir = f4x_def::testdir::TestDir::new("audio-scan");
         std::fs::create_dir_all(dir.join("soundfx"))?;
         std::fs::create_dir_all(dir.join("music"))?;
@@ -679,9 +708,15 @@ mod tests {
         std::fs::write(dir.join("music/104_main_menu.ogg"), b"x")?;
         std::fs::write(dir.join("music/104_main_menu.xmi"), b"x")?;
         let a = Audio::scan(&[dir.to_path_buf()], SoundTable::default());
-        assert!(a.files.contains_key(&(Archive::SoundFx, 2)));
-        assert!(a.files.contains_key(&(Archive::Music, 104)));
-        assert_eq!(a.files.len(), 2);
+        assert!(a.has_sound(&fx(2)));
+        assert!(a.has_sound("soundfx/002_left_btn_clk"));
+        assert!(a.has_sound(&Archive::Music.key(104)));
+        assert_eq!(a.files.len(), 4);
+        // A mod's own file is found by its path.
+        std::fs::create_dir_all(dir.join("mymod/deep"))?;
+        std::fs::write(dir.join("mymod/deep/zap.wav"), b"x")?;
+        let a = Audio::scan(&[dir.to_path_buf()], SoundTable::default());
+        assert!(a.has_sound("mymod/deep/zap"));
         assert!(!Audio::scan(&[dir.join("none")], SoundTable::default()).has_files());
         Ok(())
     }
@@ -698,11 +733,11 @@ mod tests {
         std::fs::write(high.join("soundfx/002_mine.ogg"), b"x")?;
         let a = Audio::scan(&[high.clone(), own.clone()], SoundTable::default());
         assert_eq!(
-            a.files.get(&(Archive::SoundFx, 2)),
+            a.files.get(&fx(2)),
             Some(&high.join("soundfx/002_mine.ogg"))
         );
         assert_eq!(
-            a.files.get(&(Archive::SoundFx, 3)),
+            a.files.get(&fx(3)),
             Some(&own.join("soundfx/003_other.ogg"))
         );
         Ok(())

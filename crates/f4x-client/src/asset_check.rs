@@ -74,7 +74,7 @@ pub fn missing_assets(
     art: &crate::art::Art,
     audio_dir: &Path,
 ) -> Vec<f4x_def::load::ContentIssue> {
-    use crate::audio::{melee_sound, spell_sound, step_sound, Audio};
+    use crate::audio::Audio;
     use f4x_def::load::{ContentIssue, IssueKind};
     use f4x_def::modding::Part;
     use std::path::PathBuf;
@@ -134,17 +134,24 @@ pub fn missing_assets(
                 continue;
             };
             let mut keys = Vec::new();
-            for (id, n) in &table.spells {
-                keys.extend(spell_sound(*n).map(|k| (format!("spell {id}"), k)));
+            for (id, name) in &table.spells {
+                keys.push((format!("spell {id}"), name.as_str()));
+            }
+            for (id, name) in &table.global_music {
+                keys.push((format!("global spell {id}"), name.as_str()));
             }
             for (id, s) in &table.units {
                 let at = format!("unit {id}");
-                keys.extend(step_sound(s.r#move).map(|k| (at.clone(), k)));
-                keys.extend(melee_sound(s.melee).map(|k| (at.clone(), k)));
+                keys.extend(
+                    s.step()
+                        .into_iter()
+                        .chain(s.blow())
+                        .map(|k| (at.clone(), k)),
+                );
             }
             for (at, key) in keys {
                 if !sounds.has_sound(key) {
-                    missing(&file, at, crate::audio::sound_name(key));
+                    missing(&file, at, key.to_string());
                 }
             }
         }
@@ -305,7 +312,8 @@ mod tests {
         // Every line of the table names a line of the battle information (the check above).
         assert!(!tables.icons.battle_info.is_empty());
         let units = rules.units.len() + rules.units.off_nums().count();
-        assert_eq!(tables.sounds.units.len(), rules.units.len());
+        // A unit that makes no sound has no row.
+        assert!(!tables.sounds.units.is_empty() && tables.sounds.units.len() <= rules.units.len());
         assert_eq!(tables.units.len(), units);
         assert_eq!(tables.wizards.len(), rules.wizards.len());
         Ok(())
@@ -319,8 +327,9 @@ mod tests {
                 spells: {60000: [(file: "q", role: Cast)]})"#,
         )?;
         assert_eq!(check_spell_art(&spells, rules).len(), 2);
-        let sounds =
-            sound::parse_sound(r#"(spells: {60000: 1}, units: {60000: (move: 1, melee: 1)})"#)?;
+        let sounds = sound::parse_sound(
+            r#"(spells: {60000: "soundfx/001"}, units: {60000: (move: "soundfx/001", melee: "cmbtsnd/001")})"#,
+        )?;
         assert_eq!(check_sound(&sounds, rules).len(), 2);
         let units = unit_art::parse_unit_art(
             r#"[(num: 60000, picture: None, figure: None, portrait: None)]"#,
@@ -368,7 +377,11 @@ mod asset_tests {
             "client/unit_art.ron",
             br#"[(num: 1, picture: Some("art/units/a/picture"), figure: None, portrait: Some("art/units/a/portrait"))]"#,
         )?;
-        write(&m, "client/sound.ron", br#"(spells: {1: 5, 2: 6})"#)?;
+        write(
+            &m,
+            "client/sound.ron",
+            br#"(spells: {1: "soundfx/005", 2: "soundfx/006"})"#,
+        )?;
         // The picture of the unit is the mod's; the portrait and one sound are nobody's.
         let png = f4x_extract::pack_build::encode_png(1, 1, &[1, 0, 0, 255], None)?;
         write(&m, "assets/art/units/a/picture_00.png", &png)?;
@@ -395,6 +408,32 @@ mod asset_tests {
         // With no sound file anywhere the game is silent and no sound is missed.
         let silent = missing_assets(&mods, &art, &root.join("none"));
         assert_eq!(silent.len(), 1, "{silent:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_sound_of_the_mods_own_is_found_by_its_path() -> TestResult {
+        let root = TestDir::new("own_sound");
+        let m = root.join("m");
+        write(
+            &m,
+            MANIFEST,
+            br#"(id: "m", name: "M", version: "1.0.0", game: ">=0.0.1")"#,
+        )?;
+        write(
+            &m,
+            "client/sound.ron",
+            br#"(spells: {1: "m/zap", 2: "m/gone"})"#,
+        )?;
+        write(&m, "assets/audio/m/zap.ogg", b"x")?;
+        let mods = ModList::load(std::slice::from_ref(&m), GAME_VERSION)?;
+        let art = crate::App::for_test().art;
+        let issues = missing_assets(&mods, &art, &root.join("none"));
+        let found: Vec<_> = issues
+            .iter()
+            .map(|i| (i.at.as_str(), i.detail[0].as_str()))
+            .collect();
+        assert_eq!(found, [("spell 2", "m/gone")]);
         Ok(())
     }
 

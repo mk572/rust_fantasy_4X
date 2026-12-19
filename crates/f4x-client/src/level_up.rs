@@ -37,6 +37,7 @@ impl Modal for LevelUp {
     fn music(&self) -> Option<Track> {
         Some(Track {
             entry: music::FANFARE,
+            file: None,
             looped: false,
             event: true,
         })

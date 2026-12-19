@@ -671,12 +671,7 @@ impl App {
             if let Event::SpellCast { player, spell } = &event {
                 if *player == HUMAN || self.prefs.get(crate::preferences::Pref::EnemySpells) {
                     let num = self.game.content().rules.spells.get(*spell).num;
-                    let key = self
-                        .audio
-                        .table
-                        .spells
-                        .get(&num)
-                        .and_then(|&n| crate::audio::spell_sound(n));
+                    let key = self.audio.table.spells.get(&num).cloned();
                     self.audio.effect(key);
                 }
             }

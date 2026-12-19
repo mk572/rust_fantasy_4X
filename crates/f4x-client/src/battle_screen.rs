@@ -1113,7 +1113,9 @@ impl App {
                     .is_some_and(|u| u.flag(f4x_core::rules::unit_flag::UnitFlag::Teleports));
                 match (teleports, path.last()) {
                     (true, Some(&to)) => {
-                        out.push(Anim::Sound { cast: 11 });
+                        out.push(Anim::Sound {
+                            cast: crate::audio::fx(11),
+                        });
                         out.push(Anim::Teleport { unit: *unit, to });
                     }
                     _ => out.push(Anim::Move {
@@ -1156,18 +1158,24 @@ impl App {
             // The ground opens for a merging unit (`Battle_Unit_Tunnel`'s sound and its descent);
             // the unit that comes up simply stands there afterwards.
             BattleEvent::Merged { unit } => {
-                out.push(Anim::Sound { cast: 12 });
+                out.push(Anim::Sound {
+                    cast: crate::audio::fx(12),
+                });
                 out.push(Anim::Sink { unit: *unit });
             }
             BattleEvent::Surfaced { unit, cell } => {
-                out.push(Anim::Sound { cast: 12 });
+                out.push(Anim::Sound {
+                    cast: crate::audio::fx(12),
+                });
                 out.push(Anim::Rise {
                     unit: *unit,
                     to: *cell,
                 });
             }
             // The vortex's round sounds like a small flyer (`Vortex_Combat_Round`).
-            BattleEvent::VortexMoved { .. } => out.push(Anim::Sound { cast: 7 }),
+            BattleEvent::VortexMoved { .. } => out.push(Anim::Sound {
+                cast: crate::audio::fx(7),
+            }),
             // Each bolt of Call Lightning is a stroke of its own with its own sound
             // (`Apply_Call_Lightning` plays `Animate_Lightning_Bolt` for each).
             BattleEvent::LightningStruck { unit } => {
@@ -1206,7 +1214,7 @@ impl App {
             } = anim
             {
                 if battle_anim::a_square_starts(cells, before, *t) {
-                    again = *sound;
+                    again = sound.clone();
                 }
             }
             if let Anim::Move { unit, .. } = anim {
@@ -1250,7 +1258,7 @@ impl App {
     fn unit_sound(&self, ui: &mut BattleUi, id: usize) -> Option<f4x_extract::sound::UnitSound> {
         let unit = self.shown_unit(ui, id)?;
         let def = self.game.content().rules.units.get(unit.unit_id?);
-        self.audio.table.units.get(&def.num).copied()
+        self.audio.table.units.get(&def.num).cloned()
     }
 
     /// The sound that goes with an animation as it starts.
@@ -1258,10 +1266,10 @@ impl App {
         let key = match anim {
             Anim::Move { unit, .. } => self
                 .unit_sound(ui, *unit)
-                .and_then(|s| crate::audio::step_sound(s.r#move)),
+                .and_then(|s| s.step().map(str::to_string)),
             Anim::Attack { attacker, .. } => self
                 .unit_sound(ui, *attacker)
-                .and_then(|s| crate::audio::melee_sound(s.melee)),
+                .and_then(|s| s.blow().map(str::to_string)),
             Anim::Shot { attacker, .. } => self.shown_unit(ui, *attacker).and_then(|u| {
                 let number = u
                     .unit_id
@@ -1270,8 +1278,8 @@ impl App {
                     crate::audio::shot_sound(missile_type(&self.art.icons().missiles, u))
                 })
             }),
-            Anim::Warning => Some(crate::audio::WARNING),
-            Anim::Sound { cast } => crate::audio::spell_sound(*cast),
+            Anim::Warning => Some(crate::audio::warning()),
+            Anim::Sound { cast } => Some(cast.clone()),
             _ => None,
         };
         self.audio.effect(key);
@@ -1280,7 +1288,7 @@ impl App {
     fn hear_step(&mut self, ui: &mut BattleUi, unit: usize) {
         let key = self
             .unit_sound(ui, unit)
-            .and_then(|s| crate::audio::step_sound(s.r#move));
+            .and_then(|s| s.step().map(str::to_string));
         self.audio.effect(key);
     }
 
@@ -1291,7 +1299,7 @@ impl App {
             .table
             .spells
             .get(&num)
-            .map(|&cast| Anim::Sound { cast })
+            .map(|cast| Anim::Sound { cast: cast.clone() })
     }
 
     /// How a unit of the battle being drawn looks right now.

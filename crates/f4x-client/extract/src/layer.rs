@@ -63,8 +63,12 @@ mod tests {
         std::fs::write(
             own.join("sound.ron"),
             format!(
-                r#"(units: {{{unit}: (move: {}, melee: 1), 60000: (move: 1, melee: 1)}})"#,
-                u8::from(was.r#move == 0)
+                r#"(units: {{{unit}: (move: "{}", melee: "mymod/blow"), 60000: (move: "mymod/step")}})"#,
+                if was.r#move == "mymod/other" {
+                    "mymod/step"
+                } else {
+                    "mymod/other"
+                }
             ),
         )?;
         let mixed = crate::sound::load_sound(&dirs)?;

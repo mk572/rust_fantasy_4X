@@ -1,33 +1,45 @@
-//! Which of the original's sounds each spell and unit plays (`crates/f4x-client/content/sound.ron`).
+//! Which sounds each spell and unit plays (`crates/f4x-client/content/sound.ron`).
 //!
-//! The numbers are entries of the original's sound files, which the client plays from
-//! `assets-local/audio` when they are there (`docs/sound.md`). The file is optional.
+//! A sound is named by its file under the audio folder, without the extension: `soundfx/093` is the
+//! extracted `soundfx/093_fireball.ogg`, `mymod/zap` a mod's own `zap.ogg` (`docs/sound.md`). The files are
+//! looked for in the mods' `assets/audio` first, then in `assets-local/audio`; the table itself is optional.
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::Deserialize;
 
-/// A unit's two sounds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+/// A unit's two sounds; a missing one is silent.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct UnitSound {
-    /// A `SOUNDFX` entry played for each square it walks in a battle; 0 is silent and 13 is
-    /// `NEWSOUND` entry 0.
-    pub r#move: u8,
-    /// A `CMBTSND` entry played when it strikes in melee; 8 is silent.
-    pub melee: u8,
+    /// Played for each square the unit walks in a battle (empty: silent).
+    #[serde(default)]
+    pub r#move: String,
+    /// Played when it strikes in melee (empty: silent).
+    #[serde(default)]
+    pub melee: String,
+}
+
+impl UnitSound {
+    pub fn step(&self) -> Option<&str> {
+        Some(self.r#move.as_str()).filter(|s| !s.is_empty())
+    }
+
+    pub fn blow(&self) -> Option<&str> {
+        Some(self.melee.as_str()).filter(|s| !s.is_empty())
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct SoundTable {
-    /// The cast sound of a spell, by its number: positive is a `SOUNDFX` entry, negative a `NEWSOUND`
-    /// entry.
+    /// The cast sound of a spell, by its number; a spell without an entry casts in silence.
     #[serde(default)]
-    pub spells: BTreeMap<u16, i16>,
+    pub spells: BTreeMap<u16, String>,
     #[serde(default)]
     pub units: BTreeMap<u16, UnitSound>,
-    /// The `MUSIC` entry of a global enchantment's scene, by the spell's number.
+    /// The piece of music of a global enchantment's scene, by the spell's number.
     #[serde(default)]
-    pub global_music: BTreeMap<u16, u8>,
+    pub global_music: BTreeMap<u16, String>,
 }
 
 pub fn parse_sound(src: &str) -> Result<SoundTable, String> {
@@ -48,15 +60,34 @@ pub fn load_sound(dirs: &[&Path]) -> Result<SoundTable, String> {
     Ok(all)
 }
 
-/// Problems the table has by itself: a sound number out of range. Whether the ids name real spells and
-/// units is checked by the client (`asset_check`).
+/// Problems the table has by itself: a sound that is not a relative path without an extension. Whether the
+/// ids name real spells and units, and whether the files exist, is checked by the client (`asset_check`).
 pub fn validate_sound(table: &SoundTable) -> Vec<String> {
-    table
-        .units
-        .iter()
-        .filter(|(_, s)| s.r#move > 13 || s.melee > 8)
-        .map(|(id, s)| format!("sound: unit {id} has {s:?}"))
-        .collect()
+    let mut problems = Vec::new();
+    let mut check = |at: String, name: &str| {
+        let bad = name.is_empty()
+            || name.starts_with('/')
+            || name.contains('\\')
+            || name.split('/').any(|part| part.is_empty() || part == "..")
+            || name.rsplit('/').next().is_some_and(|f| f.contains('.'));
+        if bad {
+            problems.push(format!(
+                "sound: {at} names {name:?}, not a path like soundfx/093"
+            ));
+        }
+    };
+    for (id, name) in &table.spells {
+        check(format!("spell {id}"), name);
+    }
+    for (id, name) in &table.global_music {
+        check(format!("global spell {id}"), name);
+    }
+    for (id, s) in &table.units {
+        for name in s.step().into_iter().chain(s.blow()) {
+            check(format!("unit {id}"), name);
+        }
+    }
+    problems
 }
 
 #[cfg(test)]
@@ -65,21 +96,17 @@ mod tests {
     use crate::testutil::TestResult;
 
     #[test]
-    fn the_table_reads_and_a_sound_out_of_range_is_reported() -> TestResult {
+    fn the_table_reads_and_a_name_that_is_no_path_is_reported() -> TestResult {
         let table = parse_sound(
-            r#"(spells: {93: 93, 5: -20}, units: {0: (move: 6, melee: 6)}, global_music: {7: 25})"#,
+            r#"(spells: {93: "soundfx/093", 5: "mymod/zap"}, units: {0: (move: "soundfx/006")}, global_music: {7: "music/025"})"#,
         )?;
-        assert_eq!(table.spells[&5], -20);
-        assert_eq!(
-            table.units[&0],
-            UnitSound {
-                r#move: 6,
-                melee: 6
-            }
-        );
+        assert_eq!(table.spells[&5], "mymod/zap");
+        assert_eq!(table.units[&0].blow(), None);
         assert!(validate_sound(&table).is_empty());
-        let bad = parse_sound(r#"(units: {0: (move: 20, melee: 6)})"#)?;
-        assert_eq!(validate_sound(&bad).len(), 1);
+        for bad in ["soundfx/093.ogg", "../zap", "/zap", "", "a//b"] {
+            let t = parse_sound(&format!(r#"(spells: {{1: "{bad}"}})"#))?;
+            assert_eq!(validate_sound(&t).len(), 1, "{bad}");
+        }
         Ok(())
     }
 
@@ -87,8 +114,8 @@ mod tests {
     fn the_shipped_table_reads() -> TestResult {
         let table = load_sound(&[&crate::testutil::content_dir()])?;
         assert!(validate_sound(&table).is_empty());
-        assert_eq!(table.spells[&95 /* fireball */], 93);
-        assert_eq!(table.global_music[&79 /* time_stop */], 25);
+        assert!(table.spells.values().all(|v| !v.is_empty()));
+        assert!(!table.global_music.is_empty());
         Ok(())
     }
 }

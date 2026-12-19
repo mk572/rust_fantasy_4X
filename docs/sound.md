@@ -10,7 +10,7 @@ Track and effect numbers below are identifiers, not content.
 (`crates/f4x-client/src/audio.rs`, on macroquad's audio: OGG and WAV, needs ALSA on Linux) plays the effects and
 music from `assets-local/audio` and is silent without the files. The songs are XMI, which it cannot play: it looks
 for `music/NNN_name.ogg`, which task 363 will render, so until then the effects play and the music is silent.
-`crates/f4x-client/content/sound.ron` (made by `scripts/sound_table.py`) says which entry each spell and unit plays.
+`crates/f4x-client/content/sound.ron` (made by `scripts/sound_table.py`) says which file each spell and unit plays: a path under `assets-local/audio` without the extension (`soundfx/093` finds `soundfx/093_fireball.ogg`; a mod's own `assets/audio/mymod/zap.ogg` is `mymod/zap`). A spell or unit without an entry is silent. The files are found in the mods' `assets/audio` first, then in the player's audio folder; a file found twice is the first one's. Task 1116.
 
 What is wired:
 

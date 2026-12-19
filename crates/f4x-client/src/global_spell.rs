@@ -75,7 +75,7 @@ impl App {
             .table
             .global_music
             .get(&num)
-            .map(|&entry| Track::piece(u16::from(entry)));
+            .map(|file| Track::piece_file(file));
         self.modals.enqueue(GlobalCast {
             player,
             spell,

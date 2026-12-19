@@ -106,6 +106,7 @@ impl Modal for EventBox {
             } else {
                 music::EVENT_BAD
             },
+            file: None,
             looped: false,
             event: true,
         })

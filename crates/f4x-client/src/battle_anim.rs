@@ -72,7 +72,7 @@ pub enum Anim {
     Warning,
     /// A spell's cast sound (the spell row's number), played as its picture starts; it takes no time.
     Sound {
-        cast: i16,
+        cast: crate::audio::Key,
     },
     /// A spell's picture, played on each square in turn (the frames each waits before it
     /// starts), under the line that says who cast it.
