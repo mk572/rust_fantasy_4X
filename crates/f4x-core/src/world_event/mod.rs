@@ -173,20 +173,21 @@ impl Events {
     }
 
     /// What the moons add to the mana of a city's religious buildings, which together give
-    /// `religious` mana (`CITYCALC.c`, city magic power). A moon takes half of it from the
-    /// wizards of the opposite realm (Good Moon: death; Bad Moon: life) and gives the wizards of
-    /// its own realm (Good Moon: life; Bad Moon: death) as much again, so their buildings give
-    /// twice. The help says 50 percent; the game follows the code (more mana, a faster game).
+    /// `religious` mana (`CITYCALC.c`, city magic power). A moon takes
+    /// `moon_loss_percent` of it from the wizards of the opposite realm (Good Moon: death; Bad
+    /// Moon: life) and gives the wizards of its own realm (Good Moon: life; Bad Moon: death)
+    /// `moon_gain_percent` more. Caster of Magic: a half and all (the help says 50 percent; the
+    /// game follows the code); Warlord: a third and a half.
     /// A wizard with books of both realms gets both.
-    pub fn moon_mana(&self, religious: i32, life: bool, death: bool) -> i32 {
+    pub fn moon_mana(&self, rules: &EventRules, religious: i32, life: bool, death: bool) -> i32 {
         let good = self.is_ongoing(EventKind::GoodMoon);
         let bad = self.is_ongoing(EventKind::BadMoon);
         let mut change = 0;
         if (good && death) || (bad && life) {
-            change -= religious / 2;
+            change -= religious * rules.moon_loss_percent / 100;
         }
         if (good && life) || (bad && death) {
-            change += religious;
+            change += religious * rules.moon_gain_percent / 100;
         }
         change
     }

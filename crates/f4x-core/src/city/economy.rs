@@ -862,9 +862,12 @@ impl<'a> Economy<'a> {
                     .and_then(|o| self.wizard(o))
                     .is_some_and(|m| m.books_in(realm) > 0)
             };
-            let moon = self
-                .events
-                .moon_mana(religious, books(Realm::Life), books(Realm::Death));
+            let moon = self.events.moon_mana(
+                &self.content.rules.config.events,
+                religious,
+                books(Realm::Life),
+                books(Realm::Death),
+            );
             if moon != 0 {
                 mods.push(Modifier::new(
                     Stat::CityMana,

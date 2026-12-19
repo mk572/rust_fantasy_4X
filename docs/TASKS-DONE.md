@@ -859,6 +859,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1051 | Battle / Rules | Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Counter Immunity (done) |
 | 1053 | Mod / Rules | Caster of Magic: its random events (done) |
 | 1054 | Mod / Rules | Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done) |
+| 1055 | Mod | Warlord: its random events (done) |
 | 1056 | Battle / Mod | ~~Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision~~ (done) |
 | 1058 | Client / Mod | Art and sound tables and lookups use numbers, not names (done) |
 | 1060 | Mod / Rules | (done) Caster of Magic: close the remaining gaps of `caster_of_magic_gaps.md` |
@@ -2355,6 +2356,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1053. Caster of Magic: its random events (done).** AEther Flux and Stroke of Genius in place of Mana Short and Disjunction, and the extra effects of the moons and conjunctions (`docs/events.md`, last section).
 
 **1054. Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done).** Caster of Magic as its DOS `MAGIC.EXE` has it, Warlord as `Caster.exe` does (`docs/modding.md`, "Neutral cities").
+
+**1055. Warlord: its random events (done).** The mod has Caster of Magic's events (task 1053). The manual's change lists give two changes, both in: AEther Flux cuts a third (`flux_cost_cut: 33`), and the moons' religious mana is +50% for the realm they favour and -33% for the other (new settings `moon_gain_percent` and `moon_loss_percent`, 100 and 50 in the base and Caster of Magic). The two events only Warlord names are task 1135.
 
 **1056. ~~Warlord goblin abilities~~ (done).** Goblin Horde (a Warboss: each goblin unit of its side gives goblins +3% to hit and to defend, at most 20), Pox Host (Poxbearers: goblins -1 attack and armour, others -3, -3 and -1 resistance, while one lives) and Night Vision (+10% to hit and defend in Darkness or Eternal Night) (`HELP.TXT`, `DisAbil.CAS`, `UnitCalc.CAS`, `CombatEndTurn.CAS`). Split from task 1034. Plan: [`warlord.md`](warlord.md).
 

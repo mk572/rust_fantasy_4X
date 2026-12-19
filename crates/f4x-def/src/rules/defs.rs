@@ -3110,6 +3110,12 @@ pub struct EventRules {
     /// The Good Moon takes this percent off the unit enchantments.
     #[serde(default)]
     pub good_moon_enchantment_cut: i32,
+    /// The moon of its own realm gives a wizard's religious buildings this percent more mana.
+    #[serde(default)]
+    pub moon_gain_percent: i32,
+    /// The moon of the opposite realm takes this percent of the mana of its religious buildings.
+    #[serde(default)]
+    pub moon_loss_percent: i32,
     /// The Bad Moon takes this much resistance from every unit in battle.
     #[serde(default)]
     pub bad_moon_resistance: i32,

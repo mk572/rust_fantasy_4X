@@ -66,7 +66,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1046 | Low | Mod / Research | Warlord: find out whether the six item powers without an item type can be crafted |
 | 1048 | Low | Mod / Art | Warlord: find the missing building pictures |
 | 1052 | Low | Client | The text of a world event can spill out of its box |
-| 1055 | Medium | Mod | Warlord: its random events |
 | 1057 | Low | Mod / Art | Warlord: pictures of the four new races |
 | 1059 | Medium | Rules / Client / AI | The unit sheet's ability order is a list written in code |
 | 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
@@ -101,6 +100,7 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1131 | Low | Rules / Mod | Warlord: the To Defend percent of four units (40%) and of the goblins (20%) |
 | 1133 | Medium | Rules / Mod | Warlord: the growth a race has by the terrain of its city square and area (`EcoGrowth.CAS`), and Dwarf farmers |
 | 1134 | Low | Rules / Battle | Warlord: units with two levels of special attack (Sirens: poison and death gaze, Poxbearers: poison and death touch) |
+| 1135 | Medium | Rules / Mod | Warlord: the random events Raising Island and Monster Outbreak (`MASTER.CAS` `EvRaisingIsland` 19, `EvMonsterOutbreak` 20) |
 
 ## Descriptions
 
@@ -392,8 +392,6 @@ units. *Needs:* nothing.
 
 **1052. The text of a world event can spill out of its box.** Seen with the Conjunction of Chaos: its five lines run below the box (`f4x-client --seed 3 --turns 43 --shot FILE` with the Warlord mod).
 
-**1055. Warlord: its random events.** The mod has Caster of Magic's events (task 1053) as part of being on top of it (`docs/warlord.md`). Check which of them Warlord keeps and what it changes (manual, "events"), and correct `events` of `rules.ron` in the mod.
-
 **1057. Warlord: pictures of the four new races.** They borrow other races' townsfolk (`townsfolk` in `race_art.ron`), Goblin houses are the mounds (Warlord's house type 3 is not drawn). Settlers and Rakhshasa Manticores borrow unit pictures. Plan: [`warlord.md`](warlord.md).
 
 **1059. The unit sheet's ability order.** `LISTED` in `unit_sheet.rs` names the abilities the unit sheet shows and their order. It belongs in a setting file (the content rules in `CLAUDE.md`). Found in task 1058, which did not search the code for every such list.
@@ -463,5 +461,7 @@ units. *Needs:* nothing.
 **1133. Warlord: growth by terrain.** `EcoGrowth.CAS` (lines 296 to 620): the growth of a city depends on its race and on the terrain of its own square and of its area (Klackon, Dwarf, Xuanyuan, Goblin and the others have their own tables), and Dwarf farmers. Read the script, find what the game's growth rule (`city/growth.rs`) already holds, and put the rest in data per race and terrain. Plan: [`warlord.md`](warlord.md).
 
 **1134. Warlord: two levels of special attack.** Sirens have poison and a death gaze, Poxbearers poison and a death touch (`UNITS.INI`, two `SpecialLevel` values); the game has one `SpecialLevel` per unit. Give the unit a level for each special attack (or per attack), and set the units. Plan: [`warlord.md`](warlord.md).
+
+**1135. Warlord: the random events Raising Island and Monster Outbreak.** Task 1055 checked the mod's event table: Warlord names two events the game has not (`MASTER.CAS` `EvRaisingIsland` = 19, `EvMonsterOutbreak` = 20; no script reads them, the engine draws them, and the manual does not describe them). Find out from the game's files or play what they do, add them as event kinds, and list them in `events.table` of the mod. Plan: [`warlord.md`](warlord.md).
 
 **1116. A direct table from spell number to sound file.** `sound.ron` (`spells`) maps a spell number to a number that is a `SOUNDFX` entry when positive and a `NEWSOUND` entry when negative, 0 silent (`audio.rs`, `spell_sound`), so a spell's sound cannot be read or changed without knowing the archives, and a mod that brings its own sound has no way to name a file. Make the table name the file itself: spell number to a path under `assets-local/audio` (such as `soundfx/093` or the mod's own `assets/audio/...`), with silence written as no entry; the units' move and melee sounds and the global enchantments' music follow the same way. Keep the lookup through mods (key by key, the mod's own folders first), have `scripts/sound_table.py` write the paths, make `asset_check.rs` check that each named file exists, and update `docs/sound.md`, `docs/modding.md` and the example mod. *Needs:* nothing; do it before or with 1115.

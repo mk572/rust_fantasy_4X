@@ -134,7 +134,7 @@ Patch(
         ],
         donation_die: 5, donation_per_turn: true, rebellion_held_on_tie: true,
         gift_value: 6000, gift_any_item: true,
-        flux_cost_cut: 50, stroke_mastery_research: 10000,
+        flux_cost_cut: 50, moon_gain_percent: 100, moon_loss_percent: 50, stroke_mastery_research: 10000,
         good_moon_enchantment_cut: 50, bad_moon_resistance: 2, nature_creature_bonus: 2, chaos_damage_percent: 33,
         sorcery_skill_times: 3),
     item: (enchant_max_power_cost: 400),

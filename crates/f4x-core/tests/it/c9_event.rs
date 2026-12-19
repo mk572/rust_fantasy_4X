@@ -727,17 +727,26 @@ fn a_moon_raises_the_religious_mana_of_its_realm_and_lowers_the_other() {
         w.scenario_start_event(kind);
         let events = w.events();
         for religious in 0..30 {
-            let change = |life, death| events.moon_mana(religious, life, death);
+            let rules = &w.content().rules.config.events;
+            let change = |life, death| events.moon_mana(rules, religious, life, death);
             let (mine, theirs) = if favoured_life {
                 (change(true, false), change(false, true))
             } else {
                 (change(false, true), change(true, false))
             };
-            assert_eq!(mine, religious, "{kind:?}: doubled");
-            assert_eq!(theirs, -(religious / 2), "{kind:?}: halved");
+            assert_eq!(
+                mine,
+                religious * rules.moon_gain_percent / 100,
+                "{kind:?}: gain"
+            );
+            assert_eq!(
+                theirs,
+                -(religious * rules.moon_loss_percent / 100),
+                "{kind:?}: loss"
+            );
             assert_eq!(change(true, true), mine + theirs, "{kind:?}: both");
             assert_eq!(change(false, false), 0, "{kind:?}: neither");
-            assert_eq!(plain.moon_mana(religious, true, true), 0);
+            assert_eq!(plain.moon_mana(rules, religious, true, true), 0);
         }
     }
 }
